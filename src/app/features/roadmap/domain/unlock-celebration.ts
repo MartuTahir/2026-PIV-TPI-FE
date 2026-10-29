@@ -237,17 +237,37 @@ export class UnlockCelebrationRunner<T extends UnlockTarget> {
     if (wasBusy) this.hooks.cancel();
   }
 
+  /**
+   * Queues one celebration the ordinary diff in `update()` would not detect on its own (e.g. the
+   * next objective right after a reading closes, when the backend still reports it as pending
+   * instead of locked). Sharing the queue, instead of calling the hooks' `play` straight away, is
+   * what keeps this from racing `update()`: without it, two celebrations could both believe they
+   * are the only one playing, and the second would cancel the first's camera trip mid-flight.
+   * Returns whether it is playing now (or only queued, behind one already on screen).
+   */
+  enqueueDirect(target: T): boolean {
+    this.queue.enqueue([target]);
+    return this.startNext();
+  }
+
   /** Starts the next celebration, one at a time. */
   private pump(): void {
-    if (this.suspended || this.queue.current !== null) return;
+    this.startNext();
+  }
+
+  /** Starts the next queued celebration if the runner is idle; reports whether one started now. */
+  private startNext(): boolean {
+    if (this.suspended || this.queue.current !== null) return false;
     const next = this.queue.start();
-    if (next === null) return;
+    if (next === null) return false;
     const done = (): void => {
       // A cancelled celebration also calls this: only the one still playing may move the queue.
       if (this.queue.current !== next) return;
       this.queue.finish();
       this.pump();
     };
-    if (!this.hooks.play(next, done)) done();
+    const started = this.hooks.play(next, done);
+    if (!started) done();
+    return started;
   }
 }

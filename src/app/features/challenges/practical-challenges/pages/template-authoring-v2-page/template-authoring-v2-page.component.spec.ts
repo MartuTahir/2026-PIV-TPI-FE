@@ -1,7 +1,8 @@
-import { HttpErrorResponse } from '@angular/common/http';
-import { Component, input, signal } from '@angular/core';
-import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { GradingPlanService } from '../../data-access/grading-plan.service';
+import { GRADING_PLAN_ENABLED } from '../../data-access/grading-plan.flag';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { ApplicationRef, Component, input, signal } from '@angular/core';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import {
@@ -12,18 +13,33 @@ import {
   Router,
 } from '@angular/router';
 
-import { BehaviorSubject, NEVER, Observable, of, tap, throwError } from 'rxjs';
-import { expect, vi } from 'vitest';
+import { BehaviorSubject, NEVER, Observable, Subject, of, tap, throwError } from 'rxjs';
+import { expect, it as vitestIt, vi } from 'vitest';
 
+import { I18nPort } from '../../../../../core/i18n';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 import { ApiError } from '../../../../../core/models/problem-details.model';
+import { AuthService } from '../../../../../core/auth/auth.service';
 import { ToastService } from '../../../../../core/services/toast.service';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
+import { tooltipOf } from '../../../../../testing/tooltip.testing';
 
 import {
   BugFixPreview,
   ChallengeProvisioningHint,
 } from '../../data-access/challenge-authoring.models';
+import {
+  PracticalAuthoringOperation,
+  PracticalAuthoringProposal,
+} from '../../data-access/practical-authoring.models';
+import {
+  PracticalAuthoringError,
+  PracticalAuthoringService,
+} from '../../data-access/practical-authoring.service';
+import { PracticalAuthoringPoller } from '../../data-access/practical-authoring.poller';
+import { ChallengeProvisioningPoller } from '../../data-access/challenge-provisioning.poller';
+import { sha256Hex } from '../../data-access/sha256-hex';
 import {
   BUG_FIX_BASELINE_POLL_MS,
   BUG_FIX_BASELINE_TIMEOUT_MS,
@@ -44,6 +60,10 @@ import {
   readAuthoringDraft,
   writeAuthoringDraft,
 } from '../../data-access/authoring-draft.store';
+import {
+  readPracticalAuthoringTracking,
+  writePracticalAuthoringTracking,
+} from '../../data-access/practical-authoring-recovery.store';
 import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
 import {
   SAMPLE_CHALLENGE_MAIN_PATH,
@@ -51,6 +71,7 @@ import {
 } from '../../data-access/sample-challenge.fixture';
 import { unsavedChangesGuard } from '../../../data-access/unsaved-changes.guard';
 import { RubricAuthoringService } from '../../data-access/rubric-authoring.service';
+import { RubricLibraryService } from '../../data-access/rubric-library.service';
 import {
   TEST_CATALOG,
   TEST_DOCUMENT,
@@ -66,10 +87,10 @@ import {
   CourseCalibrationRunsService,
   CourseGoldenSetsService,
 } from '../../../../course-calibration/data-access/course-calibration-api';
-import { ChallengeCalibrationPanelComponent } from '../../../../course-calibration/pages/challenge-calibration-panel/challenge-calibration-panel.component';
 import { CohortMembershipService } from '../../../../courses/data-access/cohort-membership.service';
 import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-draft.store';
+import { MonacoDiffEditorComponent } from '../../ui/monaco/monaco-diff-editor.component';
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 import { PRACTICAL_CHALLENGES_ROUTES } from '../../practical-challenges.routes';
 import { AutoGradingPageComponent } from '../../auto-grading/pages/auto-grading-page/auto-grading-page.component';
@@ -88,10 +109,15 @@ class TestCardsSectionStubComponent {
   readonly testFiles = input<readonly WorkspaceFileDto[]>([]);
 }
 
+/** What the page's own read of the saved grading plan answers; each test sets it before the page exists. */
+let gradingPlanOn = false;
+let savedPlanState: unknown;
+
 describe('TemplateAuthoringV2PageComponent', () => {
   const COHORT_ID = '550e8400-e29b-41d4-a716-446655440000';
   const SECTION_ID = '6ba7b810-9dad-41d1-80b4-00c04fd430c8';
   const RETURN_URL = '/courses/12/sections/34';
+  const TEST_COMMIT_MESSAGE = 'test: commit message';
   const params = new BehaviorSubject<ParamMap>(convertToParamMap({}));
   const toast = {
     info: vi.fn(),
@@ -187,7 +213,6 @@ describe('TemplateAuthoringV2PageComponent', () => {
       autoGradingMemoryMbSignal.set(mb);
     }),
     reset: vi.fn(),
-    setChallengeId: vi.fn(),
     gradingYamlChanged: vi.fn(),
     validation: signal(initialGradingValidationState),
     clearServerErrors: vi.fn(),
@@ -246,12 +271,27 @@ describe('TemplateAuthoringV2PageComponent', () => {
     readTemplateBaseline: vi.fn(),
     adoptBaselineRefs: vi.fn(),
     templateResourceRefs: vi.fn((): readonly { ref: string; sha: string | null }[] => []),
+    holdsRepositoryRefs: vi.fn(() => true),
     syncTemplate: vi.fn(
-      (_files: readonly { path: string; content: string }[], _deleted: readonly string[] = []) =>
-        of({ commitSha: 'sha-1', branch: 'main', timestamp: '' }),
+      (
+        _files: readonly { path: string; content: string }[],
+        _deleted: readonly string[] = [],
+        _message = '',
+      ) => of({ commitSha: 'sha-1', branch: 'main', timestamp: '' }),
     ),
   };
   // The rubric tab container reads its own service; the page spec only checks it mounts.
+  /** The rubric library reads nothing here: the tab only mounts its panel. */
+  const rubricLibraryApi = {
+    profiles: {
+      hasValue: (): boolean => true,
+      value: (): unknown[] => [],
+      error: (): unknown => undefined,
+    },
+    current: { hasValue: (): boolean => false, value: (): unknown => undefined, reload: vi.fn() },
+    select: vi.fn(),
+    reload: vi.fn(),
+  };
   const rubricApi = {
     document: { ...resource(), set: vi.fn() },
     catalog: resource(),
@@ -287,14 +327,128 @@ describe('TemplateAuthoringV2PageComponent', () => {
   };
   const calibrationRuns = { activeResource: vi.fn(() => resource()) };
   const calibrationGoldenSets = { goldenSetsResource: vi.fn(() => resource()) };
+  const copilotOperation = signal<PracticalAuthoringOperation | undefined>(undefined);
+  const copilotProposalValue = signal<unknown>(undefined);
+  const copilotProposalError = signal<unknown>(undefined);
+  const copilotProposalLoading = signal(false);
+  const copilotProposalResource = {
+    ...resource(),
+    isLoading: (): boolean => copilotProposalLoading(),
+    error: (): unknown => copilotProposalError(),
+    hasValue: (): boolean => copilotProposalValue() !== undefined,
+    value: (): unknown => {
+      // Angular's ResourceImpl.value throws while the read is in error.
+      if (copilotProposalError()) throw new Error('ResourceValueError');
+      return copilotProposalValue();
+    },
+    headers: (): undefined => undefined,
+    status: (): string => 'idle',
+  };
+  // A resolved 204 is the settled absence: null, not undefined.
+  const copilotPendingProposalValue = signal<unknown>(null);
+  const copilotPendingProposalError = signal<unknown>(undefined);
+  const copilotPendingProposalLoading = signal(false);
+  const copilotPendingProposalResource = {
+    ...resource(),
+    isLoading: (): boolean => copilotPendingProposalLoading(),
+    error: (): unknown => copilotPendingProposalError(),
+    hasValue: (): boolean => copilotPendingProposalValue() !== undefined,
+    value: (): unknown => {
+      if (copilotPendingProposalError()) throw new Error('ResourceValueError');
+      return copilotPendingProposalValue();
+    },
+    headers: (): undefined => undefined,
+    status: (): string => 'idle',
+  };
+  const copilotTrackedOperationValue = signal<PracticalAuthoringOperation | undefined>(undefined);
+  const copilotTrackedOperationError = signal<unknown>(undefined);
+  const copilotTrackedOperationLoading = signal(false);
+  const copilotTrackedOperationResource = {
+    ...resource(),
+    isLoading: (): boolean => copilotTrackedOperationLoading(),
+    error: (): unknown => copilotTrackedOperationError(),
+    hasValue: (): boolean => copilotTrackedOperationValue() !== undefined,
+    value: (): unknown => {
+      if (copilotTrackedOperationError()) throw new Error('ResourceValueError');
+      return copilotTrackedOperationValue();
+    },
+    headers: (): undefined => undefined,
+    status: (): string => 'idle',
+  };
+  const copilotSnapshotValue = signal<unknown>(undefined);
+  const copilotSnapshotError = signal<unknown>(undefined);
+  const copilotSnapshotLoading = signal(false);
+  const copilotSnapshotResource = {
+    ...resource(),
+    isLoading: (): boolean => copilotSnapshotLoading(),
+    error: (): unknown => copilotSnapshotError(),
+    hasValue: (): boolean => copilotSnapshotValue() !== undefined,
+    value: (): unknown => {
+      if (copilotSnapshotError()) throw new Error('ResourceValueError');
+      return copilotSnapshotValue();
+    },
+    headers: (): undefined => undefined,
+    status: (): string => 'idle',
+  };
+  const copilotPoller = {
+    operation: copilotOperation.asReadonly(),
+    polling: signal(false),
+    lastError: signal<PracticalAuthoringError | undefined>(undefined),
+    proposalId: signal<string | undefined>(undefined),
+    observe: vi.fn(),
+    stop: vi.fn(),
+  };
+  const copilotApi = {
+    proposal: copilotProposalResource,
+    pendingProposal: copilotPendingProposalResource,
+    operation: copilotTrackedOperationResource,
+    snapshot: copilotSnapshotResource,
+    selectProposal: vi.fn(),
+    clearProposal: vi.fn(),
+    reloadProposal: vi.fn(),
+    selectPendingProposal: vi.fn(),
+    clearPendingProposal: vi.fn(),
+    reloadPendingProposal: vi.fn(),
+    selectOperation: vi.fn(),
+    clearOperation: vi.fn(),
+    reloadOperation: vi.fn(),
+    selectSnapshot: vi.fn(),
+    clearSnapshot: vi.fn(),
+    reloadSnapshot: vi.fn(),
+    createOperation: vi.fn(),
+    decideProposal: vi.fn(),
+  };
   let fixture: ComponentFixture<TemplateAuthoringV2PageComponent>;
   let storage: MemoryDraftStorage;
-  const render = (files: { path: string; content: string }[]): void => {
+  const render = (
+    files: { path: string; content: string }[],
+    overrides: Record<string, unknown> = {},
+  ): void => {
     api.challenge.hasValue = (): boolean => true;
-    api.challenge.value = (): unknown => ({ ...challenge, id: 'challenge-1', title: 'Suma' });
+    api.challenge.value = (): unknown => ({
+      ...challenge,
+      ...overrides,
+      id: 'challenge-1',
+      title: 'Suma',
+    });
     api.templateFiles.hasValue = (): boolean => true;
     api.templateFiles.value = (): unknown => files;
     fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.componentInstance.commitMessage.set(TEST_COMMIT_MESSAGE);
+    fixture.detectChanges();
+  };
+  const expectSynced = (
+    files: readonly { path: string; content: string }[],
+    deleted: readonly string[] = [],
+    message = TEST_COMMIT_MESSAGE,
+  ): void => {
+    expect(api.syncTemplate).toHaveBeenCalledWith(files, deleted, message);
+  };
+  const saveWithPrompt = (message = TEST_COMMIT_MESSAGE): void => {
+    fixture.componentInstance.saveHeader();
+    fixture.detectChanges();
+    fixture.componentInstance.commitMessage.set(message);
+    fixture.componentInstance.confirmSave();
     fixture.detectChanges();
   };
   const challenge = {
@@ -345,7 +499,53 @@ describe('TemplateAuthoringV2PageComponent', () => {
     api.templateResourceRefs.mockReturnValue([]);
     toast.error.mockClear();
     toast.show.mockClear();
-    api.syncTemplate.mockClear();
+    api.syncTemplate.mockReset();
+    api.syncTemplate.mockImplementation(
+      (
+        _files: readonly { path: string; content: string }[],
+        _deleted: readonly string[] = [],
+        _message = '',
+      ) => of({ commitSha: 'sha-1', branch: 'main', timestamp: '' }),
+    );
+    copilotOperation.set(undefined);
+    copilotProposalValue.set(undefined);
+    copilotProposalError.set(undefined);
+    copilotProposalLoading.set(false);
+    copilotProposalResource.reload.mockClear();
+    copilotPoller.polling.set(false);
+    copilotPoller.lastError.set(undefined);
+    copilotPoller.observe.mockClear();
+    copilotPoller.stop.mockClear();
+    copilotApi.selectProposal.mockClear();
+    copilotApi.clearProposal.mockClear();
+    copilotApi.reloadProposal.mockClear();
+    copilotApi.selectPendingProposal.mockClear();
+    copilotApi.clearPendingProposal.mockClear();
+    copilotApi.reloadPendingProposal.mockClear();
+    copilotApi.selectOperation.mockClear();
+    copilotApi.clearOperation.mockClear();
+    copilotApi.reloadOperation.mockClear();
+    copilotApi.selectSnapshot.mockClear();
+    copilotApi.clearSnapshot.mockClear();
+    copilotApi.reloadSnapshot.mockClear();
+    copilotApi.createOperation.mockClear();
+    copilotApi.decideProposal.mockClear();
+    copilotSnapshotValue.set(undefined);
+    copilotSnapshotError.set(undefined);
+    copilotSnapshotLoading.set(false);
+    copilotSnapshotResource.reload.mockClear();
+    copilotPendingProposalValue.set(null);
+    copilotPendingProposalError.set(undefined);
+    copilotPendingProposalLoading.set(false);
+    copilotPendingProposalResource.reload.mockClear();
+    copilotTrackedOperationValue.set(undefined);
+    copilotTrackedOperationError.set(undefined);
+    copilotTrackedOperationLoading.set(false);
+    copilotTrackedOperationResource.reload.mockClear();
+    memberships.getMembership.mockReset();
+    memberships.getMembership.mockReturnValue(of(undefined));
+    coursesApi.getCohortById.mockReset();
+    coursesApi.getCohortById.mockReturnValue(of(undefined));
     api.templateSource = (): 'SNAPSHOT' | 'REPOSITORY' => 'REPOSITORY';
     api.provisioningHint = (): ChallengeProvisioningHint | undefined => undefined;
     api.provisioningStatus.mockReset();
@@ -386,7 +586,11 @@ describe('TemplateAuthoringV2PageComponent', () => {
         provideFakeLanguageCatalog(),
         { provide: ToastService, useValue: toast },
         { provide: ChallengeAuthoringService, useValue: api },
+        { provide: GRADING_PLAN_ENABLED, useFactory: () => gradingPlanOn },
+        { provide: GradingPlanService, useFactory: () => ({ state: () => savedPlanState }) },
+        { provide: PracticalAuthoringService, useValue: copilotApi },
         { provide: RubricAuthoringService, useValue: rubricApi },
+        { provide: RubricLibraryService, useValue: rubricLibraryApi },
         { provide: LlmGradingRubricService, useValue: llmRubricApi },
         { provide: ChallengeCalibrationService, useValue: calibrationApi },
         { provide: CohortMembershipService, useValue: memberships },
@@ -409,10 +613,23 @@ describe('TemplateAuthoringV2PageComponent', () => {
         },
       ],
     });
+    TestBed.overrideComponent(TemplateAuthoringV2PageComponent, {
+      set: {
+        providers: [
+          ChallengeProvisioningPoller,
+          { provide: PracticalAuthoringPoller, useValue: copilotPoller },
+        ],
+      },
+    });
+    // jsdom cannot run Monaco; the empty templates keep the component inputs available
+    // without creating an editor that installs a window-level clipboard listener.
+    TestBed.overrideComponent(MonacoEditorComponent, { set: { template: '', imports: [] } });
+    TestBed.overrideComponent(MonacoDiffEditorComponent, { set: { template: '', imports: [] } });
     TestBed.overrideComponent(AutoGradingPageComponent, {
       remove: { imports: [TestCardsSectionComponent] },
       add: { imports: [TestCardsSectionStubComponent] },
     });
+    TestBed.inject(AuthService).currentUser.set(null);
   });
 
   it('loads the existing repository directly into the editor', () => {
@@ -572,6 +789,194 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(editor.value()).toBe('');
   });
 
+  describe('editor layout', () => {
+    const openEditor = (): HTMLElement => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
+      return fixture.nativeElement as HTMLElement;
+    };
+
+    it('fills the viewport, puts the tabs below the header row, the status beside the title and the save actions on the right', () => {
+      const host = openEditor();
+      const header = host.querySelector<HTMLElement>('.challenge-header');
+      const top = header?.querySelector<HTMLElement>('.challenge-top');
+      const tabs = header?.querySelector<HTMLElement>('generic-tabs') ?? null;
+
+      expect(host.getAttribute('data-shell-fullbleed')).not.toBeNull();
+      expect(header).not.toBeNull();
+      expect(top).not.toBeNull();
+      expect(top!.querySelector('.challenge-heading')).not.toBeNull();
+      expect(top!.querySelector('.challenge-actions')).not.toBeNull();
+      expect(top!.querySelector('generic-tabs')).toBeNull();
+      expect(tabs).not.toBeNull();
+      expect(top!.compareDocumentPosition(tabs!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+      const saveBlock = top!.querySelector<HTMLElement>('.save-block');
+      const save = saveBlock?.querySelector('[data-testid="action-group-save"]');
+      const heading = top!.querySelector<HTMLElement>('.challenge-heading');
+      const title = heading?.querySelector('generic-title');
+      const status = heading?.querySelector('[data-testid="action-group-status"]');
+      expect(saveBlock).not.toBeNull();
+      expect(save).not.toBeNull();
+      expect(status).not.toBeNull();
+      // The status sits right after the title, and no longer in the block with the buttons.
+      expect(
+        title!.compareDocumentPosition(status!) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(saveBlock!.querySelector('[data-testid="action-group-status"]')).toBeNull();
+      expect(status!.querySelector('.status')?.textContent).toContain('Sin cambios');
+    });
+
+    it('toggles the right copilot side panel from the editor toolbar', () => {
+      const host = openEditor();
+      const toggle = host.querySelector<HTMLButtonElement>('.copilot-toggle');
+      const aside = host.querySelector<HTMLElement>('.copilot-panel');
+
+      expect(toggle).not.toBeNull();
+      expect(aside).not.toBeNull();
+      expect(toggle!.getAttribute('aria-expanded')).toBe('false');
+      expect(toggle!.getAttribute('aria-controls')).toBe('authoring-copilot');
+      expect(aside!.hidden).toBe(true);
+      expect(host.querySelector('[data-testid="copilot-panel"]')).toBeNull();
+
+      toggle!.click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.copilotOpen()).toBe(true);
+      expect(toggle!.getAttribute('aria-expanded')).toBe('true');
+      expect(aside!.hidden).toBe(false);
+      expect(host.querySelector('[data-testid="copilot-panel"]')).not.toBeNull();
+      expect(host.querySelector('[data-testid="copilot-activator"]')).toBeNull();
+
+      toggle!.click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.copilotOpen()).toBe(false);
+      expect(aside!.hidden).toBe(true);
+      expect(host.querySelector('.editor app-monaco-editor')).not.toBeNull();
+    });
+
+    it('resizes the copilot panel with the keyboard separator', () => {
+      const host = openEditor();
+      const page = fixture.componentInstance;
+      const layout = host.querySelector<HTMLElement>('.editor-layout')!;
+      Object.defineProperty(layout, 'clientWidth', { configurable: true, value: 1400 });
+      page.copilotOpen.set(true);
+      fixture.detectChanges();
+
+      const separator = host.querySelector<HTMLElement>('.copilot-resizer')!;
+      const maximum = page.copilotMaximumWidth(layout);
+      const start = page.copilotWidth();
+
+      separator.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
+      expect(page.copilotWidth()).toBe(start + 16);
+
+      separator.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+      expect(page.copilotWidth()).toBe(start);
+
+      separator.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home' }));
+      expect(page.copilotWidth()).toBe(page.copilotMinimumWidth());
+
+      separator.dispatchEvent(new KeyboardEvent('keydown', { key: 'End' }));
+      fixture.detectChanges();
+      expect(page.copilotWidth()).toBe(maximum);
+      expect(separator.getAttribute('aria-valuenow')).toBe(String(maximum));
+      expect(separator.getAttribute('aria-valuemin')).toBe(String(page.copilotMinimumWidth()));
+    });
+
+    it('resizes the copilot panel by dragging its separator', () => {
+      const host = openEditor();
+      const page = fixture.componentInstance;
+      const layout = host.querySelector<HTMLElement>('.editor-layout')!;
+      Object.defineProperty(layout, 'clientWidth', { configurable: true, value: 1400 });
+      page.copilotOpen.set(true);
+      fixture.detectChanges();
+
+      let onMove: ((event: PointerEvent) => void) | undefined;
+      let onUp: ((event: PointerEvent) => void) | undefined;
+      const separator = {
+        setPointerCapture: vi.fn(),
+        addEventListener: vi.fn((type: string, handler: (event: PointerEvent) => void) => {
+          if (type === 'pointermove') onMove = handler;
+          if (type === 'pointerup') onUp = handler;
+        }),
+        removeEventListener: vi.fn(),
+      };
+      const start = page.copilotWidth();
+      page.startCopilotResize(
+        {
+          button: 0,
+          clientX: 700,
+          pointerId: 7,
+          preventDefault: vi.fn(),
+          currentTarget: separator,
+        } as unknown as PointerEvent,
+        layout,
+      );
+
+      expect(separator.setPointerCapture).toHaveBeenCalledWith(7);
+      expect(onMove).toBeDefined();
+      onMove!({ clientX: 660 } as PointerEvent);
+      expect(page.copilotWidth()).toBe(start + 40);
+
+      expect(onUp).toBeDefined();
+      onUp!({} as PointerEvent);
+      expect(separator.removeEventListener).toHaveBeenCalledWith('pointermove', onMove);
+    });
+
+    it('returns focus to the trigger when the open panel closes while focused', () => {
+      memberships.getMembership.mockReturnValue(
+        of({ courseCohortId: COHORT_ID, role: 'PROFESSOR', canRead: true, canWrite: true }),
+      );
+      coursesApi.getCohortById.mockReturnValue(
+        of({ id: COHORT_ID, status: 'ACTIVE', aiEnabled: true, authoringEnabled: true }),
+      );
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'Main.java', content: 'class Main {}' }], {
+        courseCohortId: COHORT_ID,
+        versionCommitSha: 'rev-1',
+      });
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      const toggle = host.querySelector<HTMLButtonElement>('.copilot-toggle')!;
+      toggle.click();
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+
+      const instruction = host.querySelector<HTMLTextAreaElement>(
+        'app-practical-authoring-panel textarea',
+      );
+      expect(instruction).not.toBeNull();
+      instruction!.focus();
+      expect(document.activeElement).toBe(instruction);
+
+      fixture.componentInstance.toggleCopilotPanel();
+      fixture.detectChanges();
+      TestBed.tick();
+
+      expect(fixture.componentInstance.copilotOpen()).toBe(false);
+      expect(document.activeElement).toBe(toggle);
+    });
+
+    it('clamps the explorer when the copilot opens so Monaco keeps working space', () => {
+      const host = openEditor();
+      const page = fixture.componentInstance;
+      const layout = host.querySelector<HTMLElement>('.editor-layout')!;
+      Object.defineProperty(layout, 'clientWidth', { configurable: true, value: 1000 });
+      page.explorerWidth.set(560);
+
+      page.toggleCopilotPanel();
+      fixture.detectChanges();
+
+      expect(page.copilotOpen()).toBe(true);
+      expect(page.explorerWidth()).toBeLessThan(560);
+      expect(page.explorerWidth()).toBeLessThanOrEqual(page.explorerMaximumWidth(layout));
+    });
+  });
+
   it('renders a fetch error with a retry action', () => {
     api.templateFiles.error = (): unknown => new Error('unavailable');
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
@@ -726,22 +1131,58 @@ describe('TemplateAuthoringV2PageComponent', () => {
     ]);
   });
 
-  it('uses matching back destinations and labels for course and standalone entries', async () => {
+  it('exits a clean standalone editor to the challenges list without a back link', async () => {
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     render([{ path: 'Main.java', content: 'class Main {}' }]);
     await fixture.whenStable();
-    const back = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>(
-      '.challenge-heading a',
+    const host = fixture.nativeElement as HTMLElement;
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const exit = host.querySelector<HTMLButtonElement>(
+      '[data-testid="exit-without-saving"] button',
+    )!;
+
+    expect(host.querySelector('.challenge-heading a')).toBeNull();
+    expect(exit.disabled).toBe(false);
+    expect(exit.textContent?.trim()).toBe('Volver a desafíos');
+    expect(fixture.componentInstance.exitHint()).toContain('listado de desafíos');
+
+    exit.click();
+    fixture.detectChanges();
+
+    expect(navigate).toHaveBeenCalledWith(['/challenges'], { state: undefined });
+  });
+
+  it('exits a clean course editor through its return URL with the node hand-back state', async () => {
+    params.next(
+      convertToParamMap({
+        origin: 'course',
+        courseCohortId: COHORT_ID,
+        sectionId: SECTION_ID,
+        returnUrl: RETURN_URL,
+        nodeUnitId: 'unit-7',
+      }),
     );
-
-    expect(back?.getAttribute('href')).toBe('/challenges');
-    expect(back?.textContent?.trim()).toBe('Regresar');
-
-    params.next(convertToParamMap({ returnUrl: '/courses/12/sections/34?tab=alumnos' }));
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
     await fixture.whenStable();
+    const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
 
-    expect(back?.getAttribute('href')).toBe('/courses/12/sections/34?tab=alumnos');
-    expect(back?.textContent?.trim()).toBe('Volver al curso');
+    const exitButton = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      '[data-testid="exit-without-saving"]',
+    )!;
+    expect(exitButton.textContent?.trim()).toBe('Volver al curso');
+    expect(fixture.componentInstance.exitHint()).toBe(
+      'Cierra la edición y vuelve al curso. Si hay cambios sin guardar, te pregunta antes.',
+    );
+    exitButton.click();
+    fixture.detectChanges();
+
+    expect(navigateByUrl).toHaveBeenCalledTimes(1);
+    const [target, extras] = navigateByUrl.mock.calls[0];
+    expect(target.toString()).toBe(RETURN_URL);
+    expect(extras).toEqual({
+      state: { createdChallengeForNode: { nodeUnitId: 'unit-7', challengeId: 'challenge-1' } },
+    });
   });
 
   it('selects the provided Main.java path or the first sorted file without changing its identity', () => {
@@ -786,8 +1227,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(fixture.componentInstance.draftFiles()).toEqual(files);
     fixture.componentInstance.selectFile(files[0].path);
     fixture.componentInstance.editContent('saved main');
-    fixture.componentInstance.save();
-    expect(api.syncTemplate).toHaveBeenCalledWith(
+    saveWithPrompt();
+    expectSynced(
       [
         { path: files[0].path, content: 'saved main' },
         { path: files[1].path, content: 'secret' },
@@ -804,10 +1245,14 @@ describe('TemplateAuthoringV2PageComponent', () => {
       const answers: boolean[] = [];
 
       fixture.componentInstance.saveFromExecution(saved => answers.push(saved));
+      fixture.componentInstance.commitMessage.set('fix: execution');
+      fixture.componentInstance.confirmSave();
+      fixture.detectChanges();
 
-      expect(api.syncTemplate).toHaveBeenCalledWith(
+      expectSynced(
         [{ path: 'Main.java', content: 'class Main { int answer = 42; }' }],
         [],
+        'fix: execution',
       );
       expect(answers).toEqual([true]);
     });
@@ -820,6 +1265,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
       const answers: boolean[] = [];
 
       fixture.componentInstance.saveFromExecution(saved => answers.push(saved));
+      fixture.componentInstance.commitMessage.set('fix: execution');
+      fixture.componentInstance.confirmSave();
+      fixture.detectChanges();
 
       expect(answers).toEqual([false]);
     });
@@ -836,13 +1284,287 @@ describe('TemplateAuthoringV2PageComponent', () => {
     });
   });
 
+  describe('commit message before a file save', () => {
+    const popoverPanel = (): HTMLElement | null =>
+      document.body.querySelector<HTMLElement>('.tpi-popover-panel[role="dialog"]');
+    const commitField = (): HTMLTextAreaElement | null =>
+      popoverPanel()?.querySelector<HTMLTextAreaElement>('generic-textarea textarea') ?? null;
+    const popoverButton = (label: string): HTMLButtonElement | undefined =>
+      Array.from(popoverPanel()?.querySelectorAll<HTMLButtonElement>('button') ?? []).find(
+        button => button.textContent?.trim() === label,
+      );
+    const saveTrigger = (): HTMLButtonElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        '.action-group-save generic-popover > button',
+      ) ??
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        '.action-group-save button.save-button',
+      );
+    const openSavePopover = async (): Promise<void> => {
+      fixture.detectChanges();
+      saveTrigger()?.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    const typeMessage = (message: string): void => {
+      const field = commitField();
+      if (!field) throw new Error('Expected the commit message field');
+      field.value = message;
+      field.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+    const pressPopoverButton = (label: string): void => {
+      const button = popoverButton(label);
+      if (!button) throw new Error(`Expected the ${label} button`);
+      button.click();
+      fixture.detectChanges();
+    };
+    const renderedDraft = (): string => fixture.componentInstance.draftFiles()[0]?.content ?? '';
+
+    it('opens from Guardar cambios and sends nothing until Enviar', async () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
+      fixture.componentInstance.editContent('class Main { int answer = 42; }');
+
+      await openSavePopover();
+
+      expect(popoverPanel()).not.toBeNull();
+      expect(commitField()).not.toBeNull();
+      expect(popoverPanel()?.textContent).toContain('Mensaje del commit');
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.isDirty()).toBe(true);
+    });
+
+    it('rejects a blank message, marks the field and keeps the draft', async () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
+      fixture.componentInstance.editContent('class Main { int answer = 42; }');
+      await openSavePopover();
+
+      typeMessage('   ');
+      pressPopoverButton('Enviar');
+
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+      expect(commitField()?.getAttribute('aria-invalid')).toBe('true');
+      expect(popoverPanel()?.textContent).toContain('obligatorio');
+      expect(document.activeElement).toBe(commitField());
+      expect(renderedDraft()).toBe('class Main { int answer = 42; }');
+    });
+
+    it('sends the raw message and the operation snapshot, not later draft edits', async () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      const pending = new Subject<{ commitSha: string; branch: string; timestamp: string }>();
+      api.syncTemplate.mockReturnValueOnce(pending);
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
+      fixture.componentInstance.editContent('class Main { int answer = 42; }');
+      await openSavePopover();
+
+      typeMessage('  fix: keep spacing  ');
+      pressPopoverButton('Enviar');
+
+      expect(api.syncTemplate).toHaveBeenCalledTimes(1);
+      const [files, deleted, message] = api.syncTemplate.mock.calls[0] as [
+        { path: string; content: string }[],
+        string[],
+        string,
+      ];
+      expect(message).toBe('  fix: keep spacing  ');
+      expect(files).toEqual([{ path: 'Main.java', content: 'class Main { int answer = 42; }' }]);
+      expect(files[0]).not.toBe(fixture.componentInstance.draftFiles()[0]);
+      expect(deleted).toEqual([]);
+
+      fixture.componentInstance.editContent('class Main { int later = 7; }');
+      expect(files[0].content).toBe('class Main { int answer = 42; }');
+
+      pending.next({ commitSha: 'sha-1', branch: 'main', timestamp: '' });
+      pending.complete();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.pendingChanges()).toBe(1);
+      expect(fixture.componentInstance.draftFiles()[0].content).toBe(
+        'class Main { int later = 7; }',
+      );
+      expect(fixture.componentInstance.isDirty()).toBe(true);
+    });
+
+    it('sends nothing on Cancelar and keeps the draft', async () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
+      fixture.componentInstance.editContent('class Main { int answer = 42; }');
+      await openSavePopover();
+
+      typeMessage('fix: not sent');
+      pressPopoverButton('Cancelar');
+
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+      expect(renderedDraft()).toBe('class Main { int answer = 42; }');
+      expect(fixture.componentInstance.isDirty()).toBe(true);
+    });
+
+    it('keeps the typed message and draft after a failure and retries with that message', async () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      api.syncTemplate.mockReturnValueOnce(throwError(() => new Error('unavailable')));
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
+      fixture.componentInstance.editContent('class Main { int answer = 42; }');
+      await openSavePopover();
+
+      typeMessage('fix: retry me');
+      pressPopoverButton('Enviar');
+
+      expect(api.syncTemplate).toHaveBeenCalledTimes(1);
+      expect(api.syncTemplate.mock.calls[0][2]).toBe('fix: retry me');
+      expect(fixture.componentInstance.saveError()).toBeTruthy();
+      expect(renderedDraft()).toBe('class Main { int answer = 42; }');
+
+      if (!popoverPanel()) await openSavePopover();
+      expect(commitField()?.value).toBe('fix: retry me');
+      pressPopoverButton('Enviar');
+
+      expect(api.syncTemplate).toHaveBeenCalledTimes(2);
+      expect(api.syncTemplate.mock.calls[1][2]).toBe('fix: retry me');
+    });
+
+    it('requires the same message when the execution tab asks for a save', async () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
+      fixture.componentInstance.editContent('class Main { int answer = 42; }');
+      const answers: boolean[] = [];
+
+      fixture.componentInstance.saveFromExecution(saved => answers.push(saved));
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+      expect(popoverPanel()).not.toBeNull();
+      expect(answers).toEqual([]);
+
+      typeMessage('fix: execution');
+      pressPopoverButton('Enviar');
+
+      expect(api.syncTemplate).toHaveBeenCalledTimes(1);
+      expect(api.syncTemplate.mock.calls[0][2]).toBe('fix: execution');
+      expect(answers).toEqual([true]);
+    });
+
+    it('asks for the commit message from the execution tab and settles its callback', async () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([
+        { path: 'tests/grading.yml', content: 'schemaVersion: 1\nprofile: java21-junit' },
+        { path: 'Main.java', content: 'class Main {}' },
+      ]);
+      fixture.componentInstance.editContent('class Main { int answer = 42; }', 'Main.java');
+      fixture.componentInstance.selectTab('execution');
+      fixture.detectChanges();
+
+      const autoGrading = fixture.debugElement.query(By.directive(AutoGradingPageComponent))
+        .componentInstance as AutoGradingPageComponent;
+      const saveBar = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        'app-save-bar .save-bar generic-button button',
+      )!;
+      const answers: boolean[] = [];
+      saveBar.focus();
+      autoGrading.saveRequested.emit(saved => answers.push(saved));
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(popoverPanel()).not.toBeNull();
+      expect(commitField()).not.toBeNull();
+      expect(fixture.componentInstance.activeTab()).toBe('execution');
+
+      typeMessage('   ');
+      pressPopoverButton('Enviar');
+
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+      expect(answers).toEqual([]);
+      expect(commitField()?.getAttribute('aria-invalid')).toBe('true');
+      expect(document.activeElement).toBe(commitField());
+
+      pressPopoverButton('Cancelar');
+
+      expect(answers).toEqual([false]);
+      expect(fixture.componentInstance.activeTab()).toBe('execution');
+      expect(
+        fixture.componentInstance.draftFiles().find(file => file.path === 'Main.java')?.content,
+      ).toBe('class Main { int answer = 42; }');
+      expect(document.activeElement).toBe(saveBar);
+
+      const sentAnswers: boolean[] = [];
+      autoGrading.saveRequested.emit(saved => sentAnswers.push(saved));
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      typeMessage('fix: execution tab');
+      pressPopoverButton('Enviar');
+
+      expectSynced(
+        [
+          { path: 'tests/grading.yml', content: 'schemaVersion: 1\nprofile: java21-junit' },
+          { path: 'Main.java', content: 'class Main { int answer = 42; }' },
+        ],
+        [],
+        'fix: execution tab',
+      );
+      expect(sentAnswers).toEqual([true]);
+    });
+
+    it('asks again for each secondary save instead of reusing a previous message', async () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
+      fixture.componentInstance.editContent('class Main { int answer = 42; }');
+      fixture.componentInstance.commitMessage.set('previous message');
+
+      fixture.componentInstance.save();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+      expect(popoverPanel()).not.toBeNull();
+    });
+
+    it('offers the profile Git link and keeps the draft when the save is refused for Git', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      api.syncTemplate.mockReturnValueOnce(
+        throwError(
+          () =>
+            new ChallengeAuthoringWriteError(422, 'Git not configured', {
+              code: 'PRACTICAL_PROFESSOR_GIT_NOT_CONFIGURED',
+              type: 'https://tpi.utn.frc/errors/professor-git-not-configured',
+              title: 'Git not configured',
+              detail: 'raw backend detail',
+              retryAfter: undefined,
+            }),
+        ),
+      );
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
+      fixture.componentInstance.editContent('class Main { int answer = 42; }');
+      saveWithPrompt();
+      fixture.detectChanges();
+
+      const link = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>(
+        'generic-callout a[href="/profile"]',
+      );
+      expect(link).not.toBeNull();
+      expect(link?.getAttribute('target')).toBe('_blank');
+      expect(link?.getAttribute('rel')).toContain('noopener');
+      expect(fixture.componentInstance.saveError()).toContain('GitHub');
+      expect(fixture.componentInstance.draftFiles()[0].content).toBe(
+        'class Main { int answer = 42; }',
+      );
+    });
+  });
+
   it('shows save failures in a visible callout as well as the live status', () => {
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     render([{ path: 'Main.java', content: 'class Main {}' }]);
     api.syncTemplate.mockReturnValueOnce(throwError(() => new Error('unavailable')));
 
     fixture.componentInstance.editContent('class Main { int answer = 42; }');
-    fixture.componentInstance.save();
+    saveWithPrompt();
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
@@ -926,7 +1648,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         renderBugFixing(COMPLETE_DRAFT);
         givenPreview({ status });
         fixture.componentInstance.editContent('class Main { int changed; }');
-        fixture.componentInstance.saveHeader();
+        saveWithPrompt();
         expect(api.syncTemplate).toHaveBeenCalledTimes(1);
         expect(api.rerunBugFixBaseline).not.toHaveBeenCalled();
       });
@@ -936,7 +1658,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       renderBugFixing(COMPLETE_DRAFT);
       fixture.componentInstance.editContent('class Main { int changed; }');
-      fixture.componentInstance.saveHeader();
+      saveWithPrompt();
       expect(api.syncTemplate).toHaveBeenCalledTimes(1);
       expect(api.rerunBugFixBaseline).not.toHaveBeenCalled();
     });
@@ -958,7 +1680,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         ),
       );
       fixture.componentInstance.editContent('class Main { int changed; }');
-      fixture.componentInstance.saveHeader();
+      saveWithPrompt();
       fixture.detectChanges();
       expect(fixture.componentInstance.isDirty()).toBe(true);
       expect(fixture.componentInstance.saveError()).toContain('No se');
@@ -1023,7 +1745,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
       fixture.componentInstance.editContent('class Main { int fixed; }');
 
-      fixture.componentInstance.save();
+      saveWithPrompt();
       next({
         baselineId: 'run-2',
         templateCommitSha: 'sha-1',
@@ -1188,7 +1910,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
       fixture.componentInstance.editContent('class Main { int fixed; }');
 
-      fixture.componentInstance.save();
+      saveWithPrompt();
 
       expect(api.bugFixBaseline.reload).toHaveBeenCalled();
     });
@@ -1201,7 +1923,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         renderBugFixing();
         fixture.componentInstance.editContent('class Main { int changed; }');
 
-        fixture.componentInstance.save();
+        saveWithPrompt();
         fixture.detectChanges();
 
         expect(text('[data-testid="bug-fix-run-status"]')).toContain('En ejecución');
@@ -1244,7 +1966,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         renderBugFixing();
         fixture.componentInstance.editContent('class Main { int changed; }');
 
-        fixture.componentInstance.save();
+        saveWithPrompt();
         fixture.detectChanges();
 
         vi.advanceTimersByTime(BUG_FIX_BASELINE_POLL_MS);
@@ -1254,7 +1976,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         );
         fixture.componentInstance.editContent('class Main { int changedAgain; }');
 
-        fixture.componentInstance.save();
+        saveWithPrompt();
         fixture.detectChanges();
         vi.advanceTimersByTime(BUG_FIX_BASELINE_TIMEOUT_MS - BUG_FIX_BASELINE_POLL_MS);
         fixture.detectChanges();
@@ -1297,7 +2019,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         api.bugFixBaseline.reload.mockImplementation(() => failure.set({ status: 404 }));
         renderBugFixing();
         fixture.componentInstance.editContent('class Main { int changed; }');
-        expect(() => fixture.componentInstance.save()).not.toThrow();
+        expect(() => saveWithPrompt()).not.toThrow();
         fixture.detectChanges();
 
         for (let i = 0; i < 2; i++) {
@@ -1562,10 +2284,6 @@ describe('TemplateAuthoringV2PageComponent', () => {
       fixture.componentInstance.selectTab('rubric');
       fixture.detectChanges();
       expect(actions?.hasAttribute('hidden')).toBe(false);
-
-      fixture.componentInstance.selectTab('calibration');
-      fixture.detectChanges();
-      expect(actions?.hasAttribute('hidden')).toBe(true);
     });
 
     it('shows the required files that are still missing', () => {
@@ -1595,7 +2313,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       ).not.toBeNull();
       expect(page().querySelector('[data-testid="refactoring-preview-stale"]')).not.toBeNull();
 
-      fixture.componentInstance.save();
+      saveWithPrompt();
       fixture.detectChanges();
       expect(api.clearRefactoringPreview).toHaveBeenCalled();
       expect(fixture.componentInstance.refactoringPreview()).toBeNull();
@@ -1734,7 +2452,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       renderRefactoring();
 
       fixture.componentInstance.editContent('class Main { int changed; }');
-      fixture.componentInstance.save();
+      saveWithPrompt();
       next({
         baselineId: 'run-2',
         templateCommitSha: 'sha-1',
@@ -1846,7 +2564,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       );
 
       fixture.componentInstance.editContent('class Main { int changed; }');
-      fixture.componentInstance.save();
+      saveWithPrompt();
       fixture.detectChanges();
 
       expect(fixture.componentInstance.saveError()).toContain('tests/refactoring.yml');
@@ -1904,7 +2622,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       api.refactoringBaseline.reload.mockClear();
 
       fixture.componentInstance.editContent('class Main { int x; }');
-      fixture.componentInstance.save();
+      saveWithPrompt();
 
       expect(api.syncTemplate).toHaveBeenCalled();
       expect(api.refactoringBaseline.reload).toHaveBeenCalled();
@@ -1918,7 +2636,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         const next = givenChangingBaseline({ status: 'READY', templateCommitSha: 'sha-0' });
         renderRefactoring();
         fixture.componentInstance.editContent('class Main { int changed; }');
-        fixture.componentInstance.save();
+        saveWithPrompt();
         fixture.detectChanges();
 
         expect(text('[data-testid="refactoring-run-status"]')).toContain('En ejecución');
@@ -1950,7 +2668,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         givenChangingBaseline({ status: 'READY', templateCommitSha: 'sha-0' });
         renderRefactoring();
         fixture.componentInstance.editContent('class Main { int changed; }');
-        fixture.componentInstance.save();
+        saveWithPrompt();
         fixture.detectChanges();
 
         vi.advanceTimersByTime(REFACTORING_BASELINE_DELAY_MS);
@@ -1981,7 +2699,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         const next = givenChangingBaseline({ status: 'READY', templateCommitSha: 'sha-0' });
         renderRefactoring();
         fixture.componentInstance.editContent('class Main { int changed; }');
-        fixture.componentInstance.save();
+        saveWithPrompt();
         fixture.detectChanges();
 
         next({ baselineId: 'failed-run', templateCommitSha: 'sha-1', status: 'FAILED' });
@@ -2009,7 +2727,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         api.refactoringBaseline.reload.mockImplementation(() => failure.set({ status: 404 }));
         renderRefactoring();
         fixture.componentInstance.editContent('class Main { int changed; }');
-        expect(() => fixture.componentInstance.save()).not.toThrow();
+        expect(() => saveWithPrompt()).not.toThrow();
         fixture.detectChanges();
 
         for (let i = 0; i < 2; i++) {
@@ -2125,9 +2843,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
     for (const content of ['class Main { int x; }', 'class Main { int x; int y; }']) {
       fixture.componentInstance.editContent(content);
 
-      fixture.componentInstance.save();
+      saveWithPrompt();
 
-      expect(api.syncTemplate).toHaveBeenCalledWith([{ path: 'Main.java', content }], []);
+      expectSynced([{ path: 'Main.java', content }], []);
       expect(fixture.componentInstance.isDirty()).toBe(false);
       expect(fixture.componentInstance.saveError()).toBe('');
       expect(navigateByUrl).not.toHaveBeenCalled();
@@ -2143,56 +2861,10 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
     fixture.componentInstance.editContent('class Main { int x; }');
 
-    fixture.componentInstance.save();
+    saveWithPrompt();
 
     expect(fixture.componentInstance.saveError()).toBeTruthy();
     expect(navigateByUrl).not.toHaveBeenCalled();
-  });
-
-  describe('publishCorrection', () => {
-    beforeEach(() => {
-      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
-      render([{ path: 'Main.java', content: 'class Main {}' }]);
-    });
-
-    it('syncsTheWorkingCopyAndReportsItAsPublished', () => {
-      fixture.componentInstance.editContent('class Main { int x; }');
-
-      fixture.componentInstance.publishCorrection();
-
-      expect(api.syncTemplate).toHaveBeenCalledWith(
-        [{ path: 'Main.java', content: 'class Main { int x; }' }],
-        [],
-      );
-      expect(fixture.componentInstance.publishState()).toBe('published');
-    });
-
-    it('reportsAFailedSyncAndKeepsTheDraft', () => {
-      api.syncTemplate.mockReturnValueOnce(throwError(() => new Error('unavailable')));
-      fixture.componentInstance.editContent('class Main { int x; }');
-
-      fixture.componentInstance.publishCorrection();
-
-      expect(fixture.componentInstance.publishState()).toBe('failed');
-      expect(fixture.componentInstance.isDirty()).toBe(true);
-    });
-
-    it('isPublishedWithoutSyncingWhenThereIsNothingLeftToSave', () => {
-      api.syncTemplate.mockClear();
-
-      fixture.componentInstance.publishCorrection();
-
-      expect(api.syncTemplate).not.toHaveBeenCalled();
-      expect(fixture.componentInstance.publishState()).toBe('published');
-    });
-
-    it('goesBackToIdleWhenTheWorkingCopyChangesAfterPublishing', () => {
-      fixture.componentInstance.publishCorrection();
-
-      fixture.componentInstance.editContent('class Main { int y; }');
-
-      expect(fixture.componentInstance.publishState()).toBe('idle');
-    });
   });
 
   it('keeps the editor when the entry was standalone', () => {
@@ -2201,7 +2873,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
 
     fixture.componentInstance.editContent('class Main { int x; }');
-    fixture.componentInstance.save();
+    saveWithPrompt();
 
     expect(api.syncTemplate).toHaveBeenCalled();
     expect(navigateByUrl).not.toHaveBeenCalled();
@@ -2264,14 +2936,12 @@ describe('TemplateAuthoringV2PageComponent', () => {
       'plantilla todavía no tiene archivos',
     );
     page.editContent('class Helper {}');
-    page.save();
-    expect(api.syncTemplate).toHaveBeenCalledWith(
-      [{ path: 'Helper.java', content: 'class Helper {}' }],
-      [],
-    );
+    saveWithPrompt();
+    expectSynced([{ path: 'Helper.java', content: 'class Helper {}' }], []);
     expect(page.isDirty()).toBe(false);
     expect(api.readTemplateBaseline).toHaveBeenCalledWith('challenge-1');
     expect(api.contentStatus.reload).toHaveBeenCalledTimes(1);
+    expect(api.challenge.reload).toHaveBeenCalledTimes(1);
   });
 
   it('persists an empty folder as a Git placeholder and creates files inside the selected folder', () => {
@@ -2288,8 +2958,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(page.newName()).toBe('');
     page.newName.set('Helper.java');
     page.createEntry();
-    page.save();
-    expect(api.syncTemplate).toHaveBeenCalledWith(
+    saveWithPrompt();
+    expectSynced(
       [
         { path: 'helpers/.gitkeep', content: '' },
         { path: 'helpers/Helper.java', content: '' },
@@ -2422,14 +3092,18 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(page.selectedPath()).toBe('Main.java');
   });
 
-  it('asks before the header Cancel discards the file changes and the local draft', () => {
+  it('asks before the header exit discards the file changes and then leaves once', async () => {
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     render([{ path: 'Main.java', content: 'main' }]);
     const page = fixture.componentInstance;
     const host = fixture.nativeElement as HTMLElement;
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
     page.cancelHeader();
+    await fixture.whenStable();
     expect(page.discardTarget()).toBeNull();
+    expect(navigate).toHaveBeenCalledWith(['/challenges'], { state: undefined });
+    navigate.mockClear();
 
     page.editContent('main edited');
     page.cancelHeader();
@@ -2445,25 +3119,53 @@ describe('TemplateAuthoringV2PageComponent', () => {
     page.cancelDiscard();
     expect(page.discardTarget()).toBeNull();
     expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: 'main edited' }]);
+    expect(navigate).not.toHaveBeenCalled();
 
     page.cancelHeader();
     page.confirmDiscard();
+    await fixture.whenStable();
 
     expect(page.discardTarget()).toBeNull();
     expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: 'main' }]);
     expect(readAuthoringDraft(TestBed.inject(DRAFT_STORAGE), 'challenge-1')).toBeNull();
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledWith(['/challenges'], { state: undefined });
+    expect(api.syncTemplate).not.toHaveBeenCalled();
   });
 
-  it('does not offer to discard while a save is in flight', () => {
+  it('keeps the header exit disabled while a save is in flight', () => {
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     render([{ path: 'Main.java', content: 'main' }]);
     const page = fixture.componentInstance;
+    const host = fixture.nativeElement as HTMLElement;
     page.editContent('main edited');
     page.saving.set(true);
+    fixture.detectChanges();
+
+    const exit = host.querySelector<HTMLButtonElement>(
+      '[data-testid="exit-without-saving"] button',
+    )!;
+    expect(exit.disabled).toBe(true);
 
     page.cancelHeader();
 
     expect(page.discardTarget()).toBeNull();
+  });
+
+  it('does not discard or leave when a save starts while the exit confirmation is open', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'main' }]);
+    const page = fixture.componentInstance;
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    page.editContent('main edited');
+    page.cancelHeader();
+    page.saving.set(true);
+
+    page.confirmDiscard();
+
+    expect(page.discardTarget()).toBe('files');
+    expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: 'main edited' }]);
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   it('opens the creation menu on right click and positions it inside the viewport', () => {
@@ -2580,8 +3282,16 @@ describe('TemplateAuthoringV2PageComponent', () => {
     };
     const headerButtons = (host: HTMLElement): HTMLButtonElement[] =>
       Array.from(host.querySelectorAll<HTMLButtonElement>('.challenge-actions button'));
+
+    const saveFromHeader = (host: HTMLElement): void => {
+      headerButtons(host)[1].click();
+      fixture.detectChanges();
+      fixture.componentInstance.commitMessage.set(TEST_COMMIT_MESSAGE);
+      fixture.componentInstance.confirmSave();
+      fixture.detectChanges();
+    };
     const statusText = (host: HTMLElement): string =>
-      host.querySelector('.challenge-actions .status')?.textContent ?? '';
+      host.querySelector('.challenge-heading .status')?.textContent ?? '';
     const editFile = (): void => {
       fixture.componentInstance.editContent('class Main { int a; }');
       fixture.detectChanges();
@@ -2589,29 +3299,18 @@ describe('TemplateAuthoringV2PageComponent', () => {
     const confirmButtons = (host: HTMLElement): HTMLButtonElement[] =>
       Array.from(host.querySelectorAll<HTMLButtonElement>('generic-confirm-modal button'));
 
-    it('shows the header block on the rubric tab and hides it on calibration', () => {
-      const host = openRubric();
-      const actions = host.querySelector<HTMLElement>('.challenge-actions')!;
-      expect(actions.hidden).toBe(false);
-
-      fixture.componentInstance.selectTab('calibration');
-      fixture.detectChanges();
-
-      expect(actions.hidden).toBe(true);
-    });
-
-    it('starts unchanged with the header disabled on every tab', () => {
+    it('starts unchanged with exit enabled and save disabled on every tab', () => {
       const host = openRubric();
 
       expect(statusText(host)).toContain('Sin cambios');
       expect(host.querySelector('.status-dirty')).toBeNull();
-      expect(headerButtons(host).map(button => button.disabled)).toEqual([true, true]);
+      expect(headerButtons(host).map(button => button.disabled)).toEqual([false, true]);
 
       for (const tab of ['content', 'rubric']) {
         fixture.componentInstance.selectTab(tab);
         fixture.detectChanges();
         expect(statusText(host)).toContain('Sin cambios');
-        expect(headerButtons(host).map(button => button.disabled)).toEqual([true, true]);
+        expect(headerButtons(host).map(button => button.disabled)).toEqual([false, true]);
       }
     });
 
@@ -2637,15 +3336,11 @@ describe('TemplateAuthoringV2PageComponent', () => {
       fixture.componentInstance.selectTab('content');
       fixture.componentInstance.editContent('class Main { int answer = 42; }');
       fixture.detectChanges();
-      headerButtons(host)[1].click();
-      fixture.detectChanges();
+      saveFromHeader(host);
 
       expect(rubricApi.saveDocument).not.toHaveBeenCalled();
       expect(api.syncTemplate).toHaveBeenCalledTimes(1);
-      expect(api.syncTemplate).toHaveBeenCalledWith(
-        [{ path: 'Main.java', content: 'class Main { int answer = 42; }' }],
-        [],
-      );
+      expectSynced([{ path: 'Main.java', content: 'class Main { int answer = 42; }' }], []);
       expect(fixture.componentInstance.isDirty()).toBe(false);
       expect(fixture.componentInstance.saveError()).toBe('');
     });
@@ -2655,8 +3350,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
       makeDirty();
 
-      expect(host.querySelector('.challenge-actions .status-dirty')).not.toBeNull();
-      expect(host.querySelector('.challenge-actions .status')?.textContent).toContain('pendiente');
+      expect(host.querySelector('.challenge-heading .status-dirty')).not.toBeNull();
+      expect(host.querySelector('.challenge-heading .status')?.textContent).toContain('pendiente');
       expect(headerButtons(host).map(button => button.disabled)).toEqual([false, false]);
     });
 
@@ -2679,7 +3374,10 @@ describe('TemplateAuthoringV2PageComponent', () => {
       headerButtons(host)[0].click();
       fixture.detectChanges();
 
-      const dialog = host.querySelector('generic-confirm-modal');
+      // The rubric library keeps its own (closed) confirmation mounted: take the one that is open.
+      const dialog = Array.from(host.querySelectorAll('generic-confirm-modal')).find(candidate =>
+        candidate.textContent?.includes('¿Descartar los cambios sin guardar?'),
+      );
       expect(fixture.componentInstance.discardTarget()).toBe('rubric');
       expect(dialog?.textContent).toContain('¿Descartar los cambios sin guardar?');
       expect(dialog?.textContent).toContain('La rúbrica vuelve a la última versión guardada');
@@ -2695,6 +3393,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     it('cancels from the header and restores the saved rubric once confirmed', () => {
       const host = openRubric();
       makeDirty();
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
       headerButtons(host)[0].click();
       fixture.detectChanges();
@@ -2703,7 +3402,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
       expect(fixture.componentInstance.discardTarget()).toBeNull();
       expect(editor().pendingChanges() > 0).toBe(false);
-      expect(host.querySelector('.challenge-actions .status-dirty')).toBeNull();
+      expect(host.querySelector('.challenge-heading .status-dirty')).toBeNull();
+      expect(navigate).toHaveBeenCalledTimes(1);
+      expect(navigate).toHaveBeenCalledWith(['/challenges'], { state: undefined });
     });
 
     it('keeps the content actions on the content tab', () => {
@@ -2720,12 +3421,12 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
     it('treats loading a ready-made level as an unsaved change', () => {
       const host = openRubric();
-      expect(host.querySelector('.challenge-actions .status-dirty')).toBeNull();
+      expect(host.querySelector('.challenge-heading .status-dirty')).toBeNull();
 
       editor().choosePreset('introductory');
       fixture.detectChanges();
 
-      expect(host.querySelector('.challenge-actions .status-dirty')).not.toBeNull();
+      expect(host.querySelector('.challenge-heading .status-dirty')).not.toBeNull();
       expect(headerButtons(host).map(button => button.disabled)).toEqual([false, false]);
       expect(fixture.componentInstance.canLeave('/courses')).toBe(false);
       fixture.componentInstance.cancelLeave();
@@ -2791,7 +3492,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(fixture.componentInstance.shownTab()).toBe('content');
       expect(fixture.componentInstance.pendingLeave()).toBeNull();
       expect(fixture.componentInstance.rubricDirty()).toBe(true);
-      expect(host.querySelector('.challenge-actions .status-dirty')).not.toBeNull();
+      expect(host.querySelector('.challenge-heading .status-dirty')).not.toBeNull();
       expect(statusText(host)).toContain('pendiente');
 
       fixture.componentInstance.selectTab('rubric');
@@ -2804,7 +3505,14 @@ describe('TemplateAuthoringV2PageComponent', () => {
         toast.success.mockClear();
         toast.error.mockClear();
         toast.warning.mockClear();
-        api.syncTemplate.mockClear();
+        api.syncTemplate.mockReset();
+        api.syncTemplate.mockImplementation(
+          (
+            _files: readonly { path: string; content: string }[],
+            _deleted: readonly string[] = [],
+            _message = '',
+          ) => of({ commitSha: 'sha-1', branch: 'main', timestamp: '' }),
+        );
       });
       /** Puts the rubric in the state a 422 of the dry run leaves it in: dirty and unsavable. */
       const blockRubric = (): void => {
@@ -2826,10 +3534,13 @@ describe('TemplateAuthoringV2PageComponent', () => {
         const save = headerButtons(host)[1];
 
         expect(save.getAttribute('aria-disabled')).toBe('true');
-        expect(save.getAttribute('aria-describedby')).toBe('save-hint');
-        expect(host.querySelector('[data-testid="save-disabled-reason"]')?.textContent).toContain(
-          'Corregí los problemas de la rúbrica',
-        );
+        expect(host.querySelector('[data-testid="save-disabled-reason"]')).toBeNull();
+        save.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+        fixture.detectChanges();
+        const tooltip = tooltipOf(save);
+        expect(tooltip).not.toBeNull();
+        expect(tooltip?.textContent).toContain('Corregí los problemas de la rúbrica');
+        expect(save.getAttribute('aria-describedby')).toBe(tooltip!.id);
 
         save.click();
         fixture.detectChanges();
@@ -2848,8 +3559,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         fixture.componentInstance.selectTab('content');
         editFile();
 
-        headerButtons(host)[1].click();
-        fixture.detectChanges();
+        saveFromHeader(host);
 
         expect(api.syncTemplate).toHaveBeenCalledTimes(1);
         expect(rubricApi.saveDocument).not.toHaveBeenCalled();
@@ -2871,8 +3581,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
           return of({ commitSha: 'sha-1', branch: 'main', timestamp: '' });
         });
 
-        headerButtons(host)[1].click();
-        fixture.detectChanges();
+        saveFromHeader(host);
 
         expect(rubricApi.saveDocument).not.toHaveBeenCalled();
         expect(toast.warning).toHaveBeenCalledTimes(1);
@@ -2888,10 +3597,15 @@ describe('TemplateAuthoringV2PageComponent', () => {
         fixture.detectChanges();
         const save = headerButtons(host)[1];
 
-        expect(save.getAttribute('aria-describedby')).toBe('save-hint');
-        expect(host.querySelector('[data-testid="save-disabled-reason"]')?.textContent).toContain(
+        expect(host.querySelector('[data-testid="save-disabled-reason"]')).toBeNull();
+        save.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+        fixture.detectChanges();
+        const tooltip = tooltipOf(save);
+        expect(tooltip).not.toBeNull();
+        expect(tooltip?.textContent).toContain(
           'Podés guardar cuando termine de crearse el repositorio.',
         );
+        expect(save.getAttribute('aria-describedby')).toBe(tooltip!.id);
 
         save.click();
         fixture.detectChanges();
@@ -2909,7 +3623,12 @@ describe('TemplateAuthoringV2PageComponent', () => {
         const save = headerButtons(host)[1];
 
         expect(save.getAttribute('aria-disabled')).toBe('true');
-        expect(host.querySelector('[data-testid="save-disabled-reason"]')).not.toBeNull();
+        expect(host.querySelector('[data-testid="save-disabled-reason"]')).toBeNull();
+        save.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+        fixture.detectChanges();
+        expect(tooltipOf(save)?.textContent).toContain(
+          'Podés guardar cuando termine de crearse el repositorio.',
+        );
         save.click();
         expect(api.syncTemplate).not.toHaveBeenCalled();
       });
@@ -2947,8 +3666,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         fixture.componentInstance.selectTab('rubric');
         fixture.detectChanges();
 
-        headerButtons(host)[1].click();
-        fixture.detectChanges();
+        saveFromHeader(host);
 
         expect(api.syncTemplate).toHaveBeenCalledTimes(1);
         expect(rubricApi.saveDocument).toHaveBeenCalledTimes(1);
@@ -2978,8 +3696,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         editFile();
         api.syncTemplate.mockReturnValueOnce(throwError(() => new Error('unavailable')));
 
-        headerButtons(host)[1].click();
-        fixture.detectChanges();
+        saveFromHeader(host);
 
         expect(rubricApi.saveDocument).toHaveBeenCalledTimes(1);
         expect(fixture.componentInstance.isDirty()).toBe(true);
@@ -2995,8 +3712,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         editFile();
         rubricApi.saveDocument.mockReturnValueOnce(throwError(() => new Error('unavailable')));
 
-        headerButtons(host)[1].click();
-        fixture.detectChanges();
+        saveFromHeader(host);
 
         expect(api.syncTemplate).toHaveBeenCalledTimes(1);
         expect(fixture.componentInstance.isDirty()).toBe(false);
@@ -3005,18 +3721,17 @@ describe('TemplateAuthoringV2PageComponent', () => {
         expect(toast.error).toHaveBeenCalledTimes(1);
       });
 
-      it('discards both from the header Cancel once confirmed', () => {
+      it('discards both from the header exit once confirmed and leaves once', () => {
         const host = openRubric();
         makeDirty();
         fixture.componentInstance.selectTab('content');
         editFile();
+        const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
         headerButtons(host)[0].click();
         fixture.detectChanges();
         expect(fixture.componentInstance.discardTarget()).toBe('both');
-        expect(host.querySelector('generic-confirm-modal')?.textContent).toContain(
-          'Los archivos y la rúbrica vuelven',
-        );
+        expect(host.textContent).toContain('Los archivos y la rúbrica vuelven');
         expect(fixture.componentInstance.isDirty()).toBe(true);
 
         confirmButtons(host)[1].click();
@@ -3025,6 +3740,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
         expect(fixture.componentInstance.isDirty()).toBe(false);
         expect(fixture.componentInstance.rubricDirty()).toBe(false);
         expect(statusText(host)).toContain('Sin cambios');
+        expect(navigate).toHaveBeenCalledTimes(1);
+        expect(navigate).toHaveBeenCalledWith(['/challenges'], { state: undefined });
       });
     });
 
@@ -3072,6 +3789,11 @@ describe('TemplateAuthoringV2PageComponent', () => {
         expect(fixture.componentInstance.leaveScope()).toBe('files');
         const text = document.body.textContent ?? '';
         expect(text).toContain('¿Salir sin guardar los cambios?');
+        // The dialog still asks to confirm leaving without saving; only the header button changed.
+        const dialogButtons = Array.from(
+          document.body.querySelectorAll<HTMLButtonElement>('generic-confirm-modal button'),
+        ).map(button => button.textContent?.trim());
+        expect(dialogButtons).toContain('Salir sin guardar');
         expect(text).toContain('cambios sin guardar en los archivos: 1');
         expect(text).toContain(
           'Los archivos conservan un borrador local en este navegador, pero no están guardados en el desafío.',
@@ -3140,12 +3862,12 @@ describe('TemplateAuthoringV2PageComponent', () => {
         expect(unload().defaultPrevented).toBe(false);
       });
 
-      it('does not ask when switching between content, execution and calibration with file changes', () => {
+      it('does not ask when switching between content and execution with file changes', () => {
         openRubric();
         fixture.componentInstance.selectTab('content');
         editFile();
 
-        for (const tab of ['execution', 'calibration', 'content', 'calibration', 'execution']) {
+        for (const tab of ['execution', 'content', 'execution']) {
           fixture.componentInstance.selectTab(tab);
           expect(fixture.componentInstance.activeTab()).toBe(tab);
           expect(fixture.componentInstance.pendingLeave()).toBeNull();
@@ -3223,7 +3945,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         editFile();
         expect(fixture.componentInstance.hasUnsavedChanges()).toBe(true);
 
-        fixture.componentInstance.save();
+        saveWithPrompt();
         fixture.detectChanges();
 
         expect(fixture.componentInstance.saving()).toBe(false);
@@ -3267,285 +3989,6 @@ describe('TemplateAuthoringV2PageComponent', () => {
     });
   });
 
-  it('mounts the calibration tab for the course the challenge was opened from', () => {
-    params.next(convertToParamMap({ origin: 'course', courseCohortId: COHORT_ID }));
-    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
-    render([{ path: 'Main.java', content: 'class Main {}' }]);
-    const host = fixture.nativeElement as HTMLElement;
-    expect(fixture.componentInstance.tabItems().map(tab => tab.id)).toContain('calibration');
-    expect(host.querySelector('app-challenge-calibration-panel')).toBeNull();
-
-    fixture.componentInstance.selectTab('calibration');
-    fixture.detectChanges();
-
-    const panel = fixture.debugElement.query(By.directive(ChallengeCalibrationPanelComponent));
-    expect(panel).not.toBeNull();
-    const instance = panel.componentInstance as ChallengeCalibrationPanelComponent;
-    expect(instance.courseId()).toBe(COHORT_ID);
-    expect(instance.challengeId()).toBe('challenge-1');
-    expect(host.querySelector<HTMLElement>('.challenge-actions')!.hidden).toBe(true);
-  });
-
-  describe('LLM evaluator permission of the rubric tab', () => {
-    const openRubric = (): void => {
-      params.next(convertToParamMap({ origin: 'course', courseCohortId: COHORT_ID }));
-      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
-      render([{ path: 'Main.java', content: 'class Main {}' }]);
-      fixture.componentInstance.selectTab('rubric');
-      fixture.detectChanges();
-      TestBed.tick();
-      fixture.detectChanges();
-    };
-
-    it('offers it only when the course says AI is enabled', () => {
-      coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, aiEnabled: true }));
-      openRubric();
-
-      expect(fixture.componentInstance.rubricAiEnabled()).toBe(true);
-    });
-
-    it('does not know yet while the course is being read, so no editor can be edited and lost', () => {
-      coursesApi.getCohortById.mockReturnValue(NEVER);
-      openRubric();
-
-      expect(fixture.componentInstance.rubricAiEnabled()).toBeUndefined();
-    });
-
-    it('reads the course once and keeps the answer for the next visits', () => {
-      coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, aiEnabled: true }));
-      openRubric();
-      const reads = coursesApi.getCohortById.mock.calls.length;
-
-      fixture.componentInstance.selectTab('content');
-      fixture.detectChanges();
-      TestBed.tick();
-      fixture.componentInstance.selectTab('rubric');
-      fixture.detectChanges();
-      TestBed.tick();
-
-      expect(coursesApi.getCohortById.mock.calls.length).toBe(reads);
-      expect(fixture.componentInstance.rubricAiEnabled()).toBe(true);
-    });
-
-    it('keeps the institutional editor when the course does not say AI is enabled', () => {
-      coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, status: 'ACTIVE' }));
-      openRubric();
-
-      expect(fixture.componentInstance.rubricAiEnabled()).toBe(false);
-    });
-
-    describe('evaluator intention from creation query param', () => {
-      /** The rubric tab asks only once it knows the evaluator in force: INTERNAL here. */
-      const internalEvaluator = (): void => {
-        llmRubricApi.evaluator.mockImplementationOnce(() => ({
-          ...resource(),
-          hasValue: (): boolean => true,
-          value: (): unknown => ({ challengeId: 'challenge-1', evaluator: 'INTERNAL' }),
-        }));
-      };
-
-      it('reads aiEvaluator=LLM query param and passes it as intention to the rubric tab', () => {
-        internalEvaluator();
-        params.next(
-          convertToParamMap({ origin: 'course', courseCohortId: COHORT_ID, aiEvaluator: 'LLM' }),
-        );
-        coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, aiEnabled: true }));
-        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
-        render([{ path: 'Main.java', content: 'class Main {}' }]);
-
-        expect(fixture.componentInstance.evaluatorIntention()).toBe('LLM');
-
-        fixture.componentInstance.selectTab('rubric');
-        fixture.detectChanges();
-        TestBed.tick();
-        fixture.detectChanges();
-
-        const tab = fixture.debugElement.query(By.directive(RubricAuthoringTabComponent))
-          .componentInstance as RubricAuthoringTabComponent;
-        expect(tab.evaluatorIntention()).toBe('LLM');
-        // The intention asks for the cost confirmation; nothing is prepared before it.
-        expect(tab.costOpen()).toBe(true);
-        expect(tab.preparingLlm()).toBe(false);
-      });
-
-      it('ignores intention when the course cohort does not allow AI', () => {
-        params.next(
-          convertToParamMap({ origin: 'course', courseCohortId: COHORT_ID, aiEvaluator: 'LLM' }),
-        );
-        coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, aiEnabled: false }));
-        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
-        render([{ path: 'Main.java', content: 'class Main {}' }]);
-
-        expect(fixture.componentInstance.evaluatorIntention()).toBe('LLM');
-
-        fixture.componentInstance.selectTab('rubric');
-        fixture.detectChanges();
-        TestBed.tick();
-        fixture.detectChanges();
-
-        expect(fixture.componentInstance.rubricAiEnabled()).toBe(false);
-
-        const tab = fixture.debugElement.query(By.directive(RubricAuthoringTabComponent))
-          .componentInstance as RubricAuthoringTabComponent;
-        expect(tab.aiEnabled()).toBe(false);
-        expect(tab.preparingLlm()).toBe(false);
-      });
-
-      it('asks once per load and keeps INTERNAL when the teacher cancels', () => {
-        internalEvaluator();
-        params.next(
-          convertToParamMap({ origin: 'course', courseCohortId: COHORT_ID, aiEvaluator: 'LLM' }),
-        );
-        coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, aiEnabled: true }));
-        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
-        render([{ path: 'Main.java', content: 'class Main {}' }]);
-
-        fixture.componentInstance.selectTab('rubric');
-        fixture.detectChanges();
-        TestBed.tick();
-        fixture.detectChanges();
-
-        const tab = fixture.debugElement.query(By.directive(RubricAuthoringTabComponent))
-          .componentInstance as RubricAuthoringTabComponent;
-        expect(tab.costOpen()).toBe(true);
-
-        tab.cancelLlm();
-        fixture.detectChanges();
-        expect(tab.costOpen()).toBe(false);
-        expect(tab.preparingLlm()).toBe(false);
-        expect(tab.selection()).toBe('INTERNAL');
-
-        // Navigating back and forth between tabs does not ask again
-        fixture.componentInstance.selectTab('content');
-        fixture.detectChanges();
-        fixture.componentInstance.selectTab('rubric');
-        fixture.detectChanges();
-
-        expect(tab.costOpen()).toBe(false);
-        expect(tab.preparingLlm()).toBe(false);
-        expect(tab.selection()).toBe('INTERNAL');
-      });
-
-      it('does not set intention and maintains default behavior without query param', () => {
-        params.next(convertToParamMap({ origin: 'course', courseCohortId: COHORT_ID }));
-        coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, aiEnabled: true }));
-        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
-        render([{ path: 'Main.java', content: 'class Main {}' }]);
-
-        expect(fixture.componentInstance.evaluatorIntention()).toBeUndefined();
-
-        fixture.componentInstance.selectTab('rubric');
-        fixture.detectChanges();
-        TestBed.tick();
-        fixture.detectChanges();
-
-        const tab = fixture.debugElement.query(By.directive(RubricAuthoringTabComponent))
-          .componentInstance as RubricAuthoringTabComponent;
-        expect(tab.evaluatorIntention()).toBeUndefined();
-        expect(tab.preparingLlm()).toBe(false);
-        expect(tab.selection()).toBe('INTERNAL');
-      });
-    });
-  });
-
-  describe('calibration write permission', () => {
-    const membership = (courseCohortId: string, canWrite: boolean): unknown => ({
-      courseCohortId,
-      role: canWrite ? 'PROFESSOR' : 'PROFESSOR_READ_ONLY',
-      canRead: true,
-      canWrite,
-    });
-    const openCalibration = (): ChallengeCalibrationPanelComponent => {
-      params.next(convertToParamMap({ origin: 'course', courseCohortId: COHORT_ID }));
-      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
-      render([{ path: 'Main.java', content: 'class Main {}' }]);
-      fixture.componentInstance.selectTab('calibration');
-      fixture.detectChanges();
-      TestBed.tick();
-      fixture.detectChanges();
-      return fixture.debugElement.query(By.directive(ChallengeCalibrationPanelComponent))
-        .componentInstance as ChallengeCalibrationPanelComponent;
-    };
-
-    it('lets a teacher who can write in that course change it', () => {
-      memberships.getMembership.mockReturnValue(of(membership(COHORT_ID, true)));
-      coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, status: 'ACTIVE' }));
-
-      expect(openCalibration().canWrite()).toBe(true);
-      expect(memberships.getMembership).toHaveBeenCalledWith(COHORT_ID);
-    });
-
-    it('keeps a read-only teacher of that course read-only', () => {
-      memberships.getMembership.mockReturnValue(of(membership(COHORT_ID, false)));
-      coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, status: 'ACTIVE' }));
-
-      expect(openCalibration().canWrite()).toBe(false);
-    });
-
-    it('never uses the membership of another course', () => {
-      memberships.getMembership.mockReturnValue(of(membership('other-course', true)));
-      coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, status: 'ACTIVE' }));
-
-      expect(openCalibration().canWrite()).toBe(false);
-    });
-
-    it('without a membership record, follows the teacher role in the course like the course page', () => {
-      memberships.getMembership.mockReturnValue(
-        throwError(() => new HttpErrorResponse({ status: 404 })),
-      );
-      coursesApi.getCohortById.mockReturnValue(
-        of({ id: COHORT_ID, status: 'ACTIVE', professorRole: 'PROFESSOR' }),
-      );
-      expect(openCalibration().canWrite()).toBe(true);
-
-      coursesApi.getCohortById.mockReturnValue(
-        of({ id: COHORT_ID, status: 'ACTIVE', professorRole: 'PROFESSOR_READ_ONLY' }),
-      );
-      expect(openCalibration().canWrite()).toBe(false);
-    });
-
-    it('is read-only in an archived course, and while the permission cannot be read', () => {
-      memberships.getMembership.mockReturnValue(of(membership(COHORT_ID, true)));
-      coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, status: 'ARCHIVED' }));
-      expect(openCalibration().canWrite()).toBe(false);
-
-      memberships.getMembership.mockReturnValue(throwError(() => new Error('down')));
-      coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, status: 'ACTIVE' }));
-      expect(openCalibration().canWrite()).toBe(false);
-    });
-  });
-
-  it('keeps the calibration panel mounted when the teacher switches tabs', () => {
-    params.next(convertToParamMap({ origin: 'course', courseCohortId: COHORT_ID }));
-    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
-    render([{ path: 'Main.java', content: 'class Main {}' }]);
-    fixture.componentInstance.selectTab('calibration');
-    fixture.detectChanges();
-    const before = fixture.debugElement.query(By.directive(ChallengeCalibrationPanelComponent));
-
-    fixture.componentInstance.selectTab('content');
-    fixture.detectChanges();
-    const hidden = fixture.debugElement.query(By.directive(ChallengeCalibrationPanelComponent));
-    expect(hidden.componentInstance).toBe(before.componentInstance);
-    expect((hidden.nativeElement as HTMLElement).closest('section')!.hidden).toBe(true);
-
-    fixture.componentInstance.selectTab('calibration');
-    fixture.detectChanges();
-    const after = fixture.debugElement.query(By.directive(ChallengeCalibrationPanelComponent));
-    expect(after.componentInstance).toBe(before.componentInstance);
-  });
-
-  it('explains the tab when the challenge has no course at all', () => {
-    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
-    render([{ path: 'Main.java', content: 'class Main {}' }]);
-    fixture.componentInstance.selectTab('calibration');
-    fixture.detectChanges();
-    const host = fixture.nativeElement as HTMLElement;
-    expect(host.querySelector('app-challenge-calibration-panel')).toBeNull();
-    expect(host.querySelector('.calibration-no-course')).not.toBeNull();
-    expect(fixture.componentInstance.calibrationCourseId()).toBeNull();
-  });
-
   it('uses the challenge cohort when the URL carries no course', () => {
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     api.challenge.hasValue = (): boolean => true;
@@ -3556,6 +3999,93 @@ describe('TemplateAuthoringV2PageComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance.calibrationCourseId()).toBe(COHORT_ID);
+  });
+
+  it('takes every AI option away when the node was configured without AI', () => {
+    params.next(
+      convertToParamMap({ origin: 'course', courseCohortId: COHORT_ID, usesAi: 'false' }),
+    );
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+
+    expect(fixture.componentInstance.copilotOffered()).toBe(false);
+    expect(fixture.componentInstance.rubricAiEnabled()).toBe(false);
+    expect((fixture.nativeElement as HTMLElement).querySelector('.copilot-toggle')).toBeNull();
+  });
+
+  it('keeps the AI options when the node was configured with AI', () => {
+    params.next(convertToParamMap({ origin: 'course', courseCohortId: COHORT_ID, usesAi: 'true' }));
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+
+    expect(fixture.componentInstance.copilotOffered()).toBe(true);
+    expect((fixture.nativeElement as HTMLElement).querySelector('.copilot-toggle')).not.toBeNull();
+  });
+
+  it('offers no AI criteria when the Evaluator was left unchecked at creation', () => {
+    params.next(
+      convertToParamMap({
+        origin: 'course',
+        courseCohortId: COHORT_ID,
+        usesAi: 'true',
+        aiEvaluator: 'INTERNAL',
+      }),
+    );
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'Main.java', content: 'class Main {}' }]);
+
+    expect(fixture.componentInstance.rubricAiEnabled()).toBe(false);
+    // The Tutor and the copilot are separate choices and stay on offer.
+    expect(fixture.componentInstance.copilotOffered()).toBe(true);
+  });
+
+  describe('exit guard with a saved prompt pending', () => {
+    const planState = (
+      overrides: Partial<Record<'isLoading' | 'error' | 'hasValue' | 'value', unknown>>,
+    ): unknown => ({
+      isLoading: () => false,
+      error: () => undefined,
+      hasValue: () => true,
+      value: () => ({ pendingPromptItemIds: [] }),
+      ...overrides,
+    });
+    const open = (state: unknown): TemplateAuthoringV2PageComponent => {
+      gradingPlanOn = true;
+      savedPlanState = state;
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
+      return fixture.componentInstance;
+    };
+
+    afterEach(() => {
+      gradingPlanOn = false;
+      savedPlanState = undefined;
+    });
+
+    it('blocks leaving from Content when the saved plan has a prompt waiting, without opening Rubric', () => {
+      const page = open(planState({ value: () => ({ pendingPromptItemIds: ['design'] }) }));
+      expect(page.activeTab()).toBe('content');
+      expect(page.exitBlocked()).toBe(true);
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      page.cancelHeader();
+      expect(navigate).not.toHaveBeenCalled();
+      expect(page.canLeave('/challenges')).toBe(false);
+    });
+
+    it('holds the exit while the saved plan is still being read', () => {
+      expect(open(planState({ isLoading: () => true, hasValue: () => false })).exitBlocked()).toBe(
+        true,
+      );
+    });
+
+    it('does not trap the professor when the saved plan cannot be read', () => {
+      const page = open(planState({ error: () => new Error('down'), hasValue: () => false }));
+      expect(page.exitBlocked()).toBe(false);
+    });
+
+    it('lets the professor leave when nothing is pending', () => {
+      expect(open(planState({})).exitBlocked()).toBe(false);
+    });
   });
 
   it('ignores unknown tab ids', () => {
@@ -3598,11 +4128,11 @@ describe('TemplateAuthoringV2PageComponent', () => {
     render([{ path: 'Main.java', content: 'class Main {}' }]);
 
     const tabIdsWithout = fixture.componentInstance.tabItems().map(tab => tab.id);
-    expect(tabIdsWithout).toEqual(['content', 'rubric', 'calibration']);
+    expect(tabIdsWithout).toEqual(['content', 'rubric']);
 
     canConfigureAutoGrading.set(true);
     const tabIdsWith = fixture.componentInstance.tabItems().map(tab => tab.id);
-    expect(tabIdsWith).toEqual(['content', 'execution', 'rubric', 'calibration']);
+    expect(tabIdsWith).toEqual(['content', 'execution', 'rubric']);
   });
 
   it('mounts the execution tab, keeps save actions visible, and hides content panel', () => {
@@ -3659,7 +4189,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(fixture.componentInstance.draftFiles()).toEqual(initialFiles);
   });
 
-  it('keeps Save focusable but does not save while the grading configuration is invalid', () => {
+  it('keeps Save focusable and explains the grading block in a tooltip without saving', () => {
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     render([
       { path: 'Main.java', content: 'class Main {}' },
@@ -3674,18 +4204,38 @@ describe('TemplateAuthoringV2PageComponent', () => {
       fixture.detectChanges();
       const host = fixture.nativeElement as HTMLElement;
       const save = host.querySelector<HTMLButtonElement>('.save-button')!;
+      const tooltipHost = save.closest<HTMLElement>('generic-tooltip');
 
+      expect(tooltipHost).not.toBeNull();
+      if (!tooltipHost) throw new Error('Expected the Save tooltip');
+      expect(save.closest('generic-tooltip')).toBe(tooltipHost);
       expect(save.disabled).toBe(false);
-      expect(save.getAttribute('aria-disabled')).toBe('true');
-      expect(save.getAttribute('aria-describedby')).toBe('save-hint');
-      expect(host.querySelector('.action-group-save generic-tooltip')).toBeNull();
-      expect(host.querySelector('#save-hint')?.classList.contains('sr-status')).toBe(false);
-      expect(host.querySelector('[data-testid="save-disabled-reason"]')?.textContent).toContain(
-        'Sumá 10 puntos',
-      );
+      expect(save.hasAttribute('title')).toBe(false);
+      expect(host.querySelector('#save-hint')).toBeNull();
+      expect(host.querySelector('[data-testid="save-disabled-reason"]')).toBeNull();
+      expect(save.textContent).not.toContain('Sumá 10 puntos');
+      expect(tooltipOf(tooltipHost)).toBeNull();
+
+      save.focus();
+      fixture.detectChanges();
+      expect(document.activeElement).toBe(save);
+      const focusedTooltip = tooltipOf(tooltipHost);
+      expect(focusedTooltip).not.toBeNull();
+      expect(focusedTooltip?.textContent).toContain('Sumá 10 puntos');
+      expect(save.getAttribute('aria-describedby')).toBe(focusedTooltip!.id);
+
+      save.blur();
+      fixture.detectChanges();
+      expect(tooltipOf(tooltipHost)).toBeNull();
+
+      tooltipHost.dispatchEvent(new MouseEvent('mouseenter'));
+      fixture.detectChanges();
+      expect(tooltipOf(tooltipHost)?.textContent).toContain('Sumá 10 puntos');
 
       save.click();
+      fixture.detectChanges();
       expect(api.syncTemplate).not.toHaveBeenCalled();
+      expect(document.body.querySelector('.tpi-popover-panel')).toBeNull();
     } finally {
       autoGradingCanSaveSignal.set(true);
       autoGradingSaveReasonSignal.set(null);
@@ -3733,8 +4283,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(gradingDraft?.content).toContain('name: Public Suites');
     expect(fixture.componentInstance.isDirty()).toBe(true);
 
-    fixture.componentInstance.save();
-    expect(api.syncTemplate).toHaveBeenCalledWith(
+    saveWithPrompt();
+    expectSynced(
       [
         { path: 'tests/grading.yml', content: gradingDraft!.content },
         { path: 'Main.java', content: 'class Main {}' },
@@ -3757,10 +4307,11 @@ describe('TemplateAuthoringV2PageComponent', () => {
       const host = fixture.nativeElement as HTMLElement;
 
       expect(fixture.componentInstance.canSave()).toBe(false);
-      expect(host.querySelector('.save-button')?.getAttribute('aria-disabled')).toBe('true');
-      expect(host.querySelector('[data-testid="save-disabled-reason"]')?.textContent).toContain(
-        'Hay errores en las pruebas configuradas.',
-      );
+      const save = host.querySelector<HTMLButtonElement>('button.save-button')!;
+      expect(host.querySelector('[data-testid="save-disabled-reason"]')).toBeNull();
+      save.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      fixture.detectChanges();
+      expect(tooltipOf(save)?.textContent).toContain('Hay errores en las pruebas configuradas.');
       fixture.componentInstance.saveHeader();
       expect(api.syncTemplate).not.toHaveBeenCalled();
 
@@ -3768,7 +4319,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       autoGradingSaveReasonSignal.set(null);
       fixture.detectChanges();
       expect(fixture.componentInstance.canSave()).toBe(true);
-      expect(host.querySelector('[data-testid="save-disabled-reason"]')).toBeNull();
+      expect(tooltipOf(save)).toBeNull();
     } finally {
       autoGradingCanSaveSignal.set(true);
       autoGradingSaveReasonSignal.set(null);
@@ -3791,7 +4342,13 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
       expect(fixture.componentInstance.canSave()).toBe(true);
       expect(host.querySelector('[data-testid="save-disabled-reason"]')).toBeNull();
-      fixture.componentInstance.saveHeader();
+      const save = host.querySelector<HTMLButtonElement>(
+        '.action-group-save generic-popover > button',
+      )!;
+      save.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      fixture.detectChanges();
+      expect(tooltipOf(save)).toBeNull();
+      saveWithPrompt();
       expect(api.syncTemplate).toHaveBeenCalledTimes(1);
     } finally {
       autoGradingCanSaveSignal.set(true);
@@ -4141,6 +4698,2868 @@ describe('TemplateAuthoringV2PageComponent', () => {
         '[data-testid="frontend-badge"]',
       );
       expect(badge?.textContent?.trim()).toBe('Frontend: Angular');
+    });
+  });
+
+  describe('authoring copilot', () => {
+    const MAIN = 'class Main {}';
+    const AFTER = 'class Main {\r\n  // árbol\r\n}\r\n';
+    const OTHER_COHORT_ID = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
+    const operation = (
+      overrides: Partial<PracticalAuthoringOperation> = {},
+    ): PracticalAuthoringOperation => ({
+      operationId: 'operation-1',
+      challengeId: 'challenge-1',
+      status: 'PENDING_DISPATCH',
+      baseRevision: 'rev-1',
+      snapshotSha256: 'a'.repeat(64),
+      proposalId: null,
+      createdAt: '2026-10-23T00:00:00Z',
+      updatedAt: '2026-10-23T00:00:00Z',
+      expiresAt: '2099-10-23T00:00:00Z',
+      errorCode: null,
+      ...overrides,
+    });
+    const proposal = (
+      operations: PracticalAuthoringProposal['operations'],
+      overrides: Partial<PracticalAuthoringProposal> = {},
+    ): PracticalAuthoringProposal => ({
+      proposalId: 'proposal-1',
+      operationId: 'operation-1',
+      challengeId: 'challenge-1',
+      status: 'PENDING_REVIEW',
+      baseRevision: 'rev-1',
+      snapshotSha256: 'a'.repeat(64),
+      summary: 'Agrega una validación.',
+      operations,
+      createdAt: '2026-10-23T00:00:00Z',
+      updatedAt: '2026-10-23T00:00:00Z',
+      expiresAt: '2099-10-23T00:00:00Z',
+      decidedAt: null,
+      ...overrides,
+    });
+    const settled = (): Promise<void> => TestBed.inject(ApplicationRef).whenStable();
+    const renderCopilot = (
+      files: { path: string; content: string }[] = [{ path: 'Main.java', content: MAIN }],
+      overrides: Record<string, unknown> = {},
+    ): TemplateAuthoringV2PageComponent => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render(files, { courseCohortId: COHORT_ID, versionCommitSha: 'rev-1', ...overrides });
+      return fixture.componentInstance;
+    };
+    const openCopilot = (
+      files: { path: string; content: string }[] = [{ path: 'Main.java', content: MAIN }],
+      cohort: Record<string, unknown> = {
+        id: COHORT_ID,
+        status: 'ACTIVE',
+        aiEnabled: true,
+        authoringEnabled: true,
+      },
+      overrides: Record<string, unknown> = {},
+    ): TemplateAuthoringV2PageComponent => {
+      memberships.getMembership.mockReturnValue(
+        of({ courseCohortId: COHORT_ID, role: 'PROFESSOR', canRead: true, canWrite: true }),
+      );
+      coursesApi.getCohortById.mockReturnValue(of(cohort));
+      const page = renderCopilot(files, overrides);
+      page.copilotOpen.set(true);
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+      return page;
+    };
+    const readyProposal = async (
+      page: TemplateAuthoringV2PageComponent,
+      operations: PracticalAuthoringProposal['operations'],
+      overrides: Partial<PracticalAuthoringProposal> = {},
+    ): Promise<PracticalAuthoringProposal> => {
+      const ready = proposal(operations, overrides);
+      const operationId = overrides.operationId ?? 'operation-1';
+      copilotSnapshotValue.set(await snapshotFor(page.draftFiles(), { operationId }));
+      copilotApi.createOperation.mockReturnValue(
+        of(
+          operation({
+            status: 'READY',
+            proposalId: ready.proposalId,
+            operationId,
+          }),
+        ),
+      );
+      page.startCopilotGeneration('agregá una validación');
+      copilotProposalValue.set(ready);
+      TestBed.tick();
+      fixture.detectChanges();
+      await vi.waitFor(() => expect(page.copilotPhase()).toBe('ready'));
+      fixture.detectChanges();
+      return ready;
+    };
+    const snapshotFor = async (
+      files: readonly { path: string; content: string }[],
+      overrides: Record<string, unknown> = {},
+    ): Promise<Record<string, unknown>> => ({
+      operationId: 'operation-1',
+      challengeId: 'challenge-1',
+      baseRevision: 'rev-1',
+      snapshotSha256: 'a'.repeat(64),
+      files: await Promise.all(
+        files.map(async file => ({
+          path: file.path,
+          content: file.content,
+          sha256: await sha256Hex(file.content),
+        })),
+      ),
+      ...overrides,
+    });
+    /** A decision whose response was lost, with the proposal still available for a manual consult. */
+    const lostDecision = async (): Promise<{
+      page: TemplateAuthoringV2PageComponent;
+      ready: PracticalAuthoringProposal;
+    }> => {
+      const page = openCopilot();
+      const ready = await readyProposal(page, [
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(MAIN),
+          afterContent: AFTER,
+        },
+      ]);
+      copilotApi.decideProposal.mockReturnValue(
+        throwError(() => new PracticalAuthoringError(0, 'network')),
+      );
+      await page.acceptCopilotProposal(['Main.java']);
+      TestBed.tick();
+      fixture.detectChanges();
+      return { page, ready };
+    };
+
+    it('discovers the pending proposal with no local tracking and shows it directly', async () => {
+      const ready = proposal([
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: 'a'.repeat(64),
+          afterContent: AFTER,
+        },
+      ]);
+      copilotPendingProposalValue.set(ready);
+      copilotSnapshotValue.set(await snapshotFor([{ path: 'Main.java', content: MAIN }]));
+
+      const page = renderCopilot();
+      TestBed.tick();
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+      await vi.waitFor(() => expect(page.copilotPhase()).toBe('ready'));
+
+      expect(copilotApi.selectPendingProposal).toHaveBeenCalledWith('challenge-1');
+      expect(copilotApi.selectOperation).not.toHaveBeenCalled();
+      expect(copilotApi.selectProposal).not.toHaveBeenCalled();
+      expect(page.copilotRecoveryPending()).toBe(false);
+      expect(page.copilotOpen()).toBe(true);
+      expect(page.copilotPhase()).toBe('ready');
+      expect(page.copilotProposal()).toEqual(ready);
+      expect(page.copilotPreviewPath()).toBe('Main.java');
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('[data-testid="copilot-central-diff"]')).not.toBeNull();
+      expect(host.textContent).toContain(ready.summary);
+      const diff = fixture.debugElement.query(By.directive(MonacoDiffEditorComponent))
+        .componentInstance as MonacoDiffEditorComponent;
+      expect(diff.original()).toBe(MAIN);
+      expect(diff.modified()).toBe(AFTER);
+      expect(copilotApi.createOperation).not.toHaveBeenCalled();
+      expect(copilotApi.decideProposal).not.toHaveBeenCalled();
+    });
+
+    it('shows the discovered proposal when its 200 settles before the template files', async () => {
+      // The server answers the discovery read before the slower template/files read
+      // (see reload-0062b80e-server-requests.log). Use the real service and resource
+      // so the HTTP 200, the wire decoding and the seed ordering are genuine.
+      TestBed.resetTestingModule();
+      const files = signal<readonly { path: string; content: string }[] | undefined>(undefined);
+      api.challenge.hasValue = (): boolean => true;
+      api.challenge.value = (): unknown => ({
+        ...challenge,
+        id: 'challenge-1',
+        courseCohortId: COHORT_ID,
+        versionCommitSha: 'rev-1',
+      });
+      api.templateFiles.hasValue = (): boolean => files() !== undefined;
+      api.templateFiles.isLoading = (): boolean => files() === undefined;
+      api.templateFiles.value = (): unknown => files();
+      api.templateFiles.error = (): unknown => undefined;
+      TestBed.configureTestingModule({
+        imports: [TemplateAuthoringV2PageComponent],
+        providers: [
+          provideFakeLanguageCatalog(),
+          { provide: ToastService, useValue: toast },
+          { provide: ChallengeAuthoringService, useValue: api },
+          { provide: RubricAuthoringService, useValue: rubricApi },
+          { provide: LlmGradingRubricService, useValue: llmRubricApi },
+          { provide: ChallengeCalibrationService, useValue: calibrationApi },
+          { provide: CohortMembershipService, useValue: memberships },
+          { provide: CoursesService, useValue: coursesApi },
+          { provide: CourseCalibrationRunsService, useValue: calibrationRuns },
+          { provide: CourseGoldenSetsService, useValue: calibrationGoldenSets },
+          { provide: DRAFT_STORAGE, useValue: storage },
+          { provide: PermissionsService, useValue: permissionsStub },
+          { provide: AutoGradingStore, useValue: autoGradingStoreMock },
+          provideHttpClient(withInterceptors([caseConverterInterceptor])),
+          provideHttpClientTesting(),
+          provideRouter([]),
+          provideSpanishI18n(),
+          {
+            provide: ActivatedRoute,
+            useValue: {
+              snapshot: { queryParamMap: params.getValue() },
+              queryParamMap: params.asObservable(),
+            },
+          },
+        ],
+      });
+      TestBed.overrideComponent(TemplateAuthoringV2PageComponent, {
+        set: {
+          providers: [
+            ChallengeProvisioningPoller,
+            { provide: PracticalAuthoringPoller, useValue: copilotPoller },
+          ],
+        },
+      });
+      TestBed.overrideComponent(MonacoEditorComponent, { set: { template: '', imports: [] } });
+      TestBed.overrideComponent(MonacoDiffEditorComponent, { set: { template: '', imports: [] } });
+      TestBed.overrideComponent(AutoGradingPageComponent, {
+        remove: { imports: [TestCardsSectionComponent] },
+        add: { imports: [TestCardsSectionStubComponent] },
+      });
+      TestBed.inject(AuthService).currentUser.set(null);
+      const http = TestBed.inject(HttpTestingController);
+
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      fixture.componentRef.setInput('challengeId', 'challenge-1');
+      fixture.detectChanges();
+      TestBed.tick();
+      http
+        .expectOne('/api/practical-challenge/challenges/challenge-1/authoring/proposals/pending')
+        .flush({
+          proposal_id: 'proposal-1',
+          operation_id: 'operation-1',
+          challenge_id: 'challenge-1',
+          status: 'PENDING_REVIEW',
+          base_revision: 'rev-1',
+          snapshot_sha256: 'a'.repeat(64),
+          summary: 'Agrega una validación.',
+          operations: [
+            {
+              operation: 'MODIFY',
+              path: 'Main.java',
+              before_sha256: 'a'.repeat(64),
+              after_content: AFTER,
+            },
+          ],
+          created_at: '2026-10-23T00:00:00Z',
+          updated_at: '2026-10-23T00:00:00Z',
+          expires_at: '2099-10-23T00:00:00Z',
+          decided_at: null,
+        });
+      await settled();
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.copilotRecoveryPending()).toBe(true);
+      expect(fixture.componentInstance.copilotPhase()).toBe('idle');
+
+      files.set([{ path: 'Main.java', content: MAIN }]);
+      TestBed.tick();
+      fixture.detectChanges();
+
+      http
+        .expectOne(
+          '/api/practical-challenge/challenges/challenge-1/authoring/operations/operation-1/snapshot',
+        )
+        .flush({
+          operation_id: 'operation-1',
+          challenge_id: 'challenge-1',
+          base_revision: 'rev-1',
+          snapshot_sha256: 'a'.repeat(64),
+          files: [
+            {
+              path: 'Main.java',
+              content: MAIN,
+              sha256: await sha256Hex(MAIN),
+            },
+          ],
+        });
+      await vi.waitFor(() => expect(fixture.componentInstance.copilotPhase()).toBe('ready'));
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.copilotRecoveryPending()).toBe(false);
+      expect(fixture.componentInstance.copilotOpen()).toBe(true);
+      expect(fixture.componentInstance.copilotPreviewPath()).toBe('Main.java');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector(
+          '[data-testid="copilot-central-diff"]',
+        ),
+      ).not.toBeNull();
+      http.verify();
+    });
+
+    it('leaves the panel closed and the editor usable when discovery finds nothing', () => {
+      const page = renderCopilot();
+      TestBed.tick();
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(copilotApi.selectPendingProposal).toHaveBeenCalledWith('challenge-1');
+      expect(copilotApi.selectOperation).not.toHaveBeenCalled();
+      expect(page.copilotRecoveryPending()).toBe(false);
+      expect(page.copilotOpen()).toBe(false);
+      expect(page.copilotPhase()).toBe('idle');
+      expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: MAIN }]);
+    });
+
+    it('settles discovery absence and leaves generation available without reading an operation', () => {
+      const page = openCopilot();
+
+      expect(copilotApi.selectPendingProposal).toHaveBeenCalledWith('challenge-1');
+      expect(copilotApi.selectOperation).not.toHaveBeenCalled();
+      expect(page.copilotRecoveryPending()).toBe(false);
+      expect(page.copilotPhase()).toBe('idle');
+      expect(page.copilotEnabled()).toBe(true);
+      expect(page.copilotOpen()).toBe(true);
+    });
+
+    it('recovers an active tracked operation only when discovery finds no proposal', () => {
+      const running = operation({ status: 'GENERATING' });
+      copilotTrackedOperationValue.set(running);
+      writePracticalAuthoringTracking(storage, null, 'challenge-1', running.operationId);
+
+      const page = renderCopilot();
+      TestBed.tick();
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(copilotApi.selectPendingProposal).toHaveBeenCalledWith('challenge-1');
+      expect(copilotApi.selectOperation).toHaveBeenCalledWith('challenge-1', 'operation-1');
+      expect(copilotPoller.observe).toHaveBeenCalledWith(running);
+      expect(page.copilotOpen()).toBe(true);
+      expect(page.copilotPhase()).toBe('active');
+      expect(page.copilotRecoveryPending()).toBe(false);
+      expect(copilotApi.createOperation).not.toHaveBeenCalled();
+      expect(copilotApi.decideProposal).not.toHaveBeenCalled();
+    });
+
+    it('does not discover a proposal without the authoring permission', () => {
+      permissionsStub.can.mockImplementation((cap: string) =>
+        cap === 'configureAutoGrading' ? canConfigureAutoGrading() : false,
+      );
+      try {
+        const page = renderCopilot();
+        TestBed.tick();
+        fixture.detectChanges();
+        TestBed.tick();
+        fixture.detectChanges();
+
+        expect(copilotApi.selectPendingProposal).not.toHaveBeenCalled();
+        expect(page.copilotRecoveryPending()).toBe(false);
+        expect(page.copilotPhase()).toBe('idle');
+        expect(page.copilotGateReason()).toContain('No tenés permiso');
+      } finally {
+        permissionsStub.can.mockImplementation((cap: string) =>
+          cap === 'configureAutoGrading' ? canConfigureAutoGrading() : true,
+        );
+      }
+    });
+
+    it('never lets stale local tracking override the discovered proposal', async () => {
+      const ready = proposal([
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: 'a'.repeat(64),
+          afterContent: AFTER,
+        },
+      ]);
+      copilotPendingProposalValue.set(ready);
+      copilotSnapshotValue.set(await snapshotFor([{ path: 'Main.java', content: MAIN }]));
+      copilotTrackedOperationValue.set(operation({ status: 'GENERATING' }));
+      writePracticalAuthoringTracking(storage, null, 'challenge-1', 'operation-1');
+
+      const page = renderCopilot();
+      TestBed.tick();
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+
+      await vi.waitFor(() => expect(page.copilotPhase()).toBe('ready'));
+      expect(copilotApi.selectOperation).not.toHaveBeenCalled();
+      expect(page.copilotProposal()).toEqual(ready);
+      expect(readPracticalAuthoringTracking(storage, null, 'challenge-1')).toBeNull();
+    });
+
+    it('blocks generation and offers a retry when discovery fails transiently', () => {
+      copilotPendingProposalError.set(new PracticalAuthoringError(503, 'unavailable'));
+
+      const page = renderCopilot();
+      TestBed.tick();
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(page.copilotRecoveryPending()).toBe(true);
+      expect(page.copilotRecoveryFailed()).toBe(true);
+      expect(page.copilotEnabled()).toBe(false);
+      expect(page.copilotGateReason()).toContain('No pudimos comprobar');
+      expect(page.copilotOpen()).toBe(true);
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain('Volver a comprobar');
+      expect(copilotApi.selectOperation).not.toHaveBeenCalled();
+      expect(copilotApi.createOperation).not.toHaveBeenCalled();
+    });
+
+    it('retries a transient discovery failure until it settles', () => {
+      copilotPendingProposalError.set(new PracticalAuthoringError(503, 'unavailable'));
+
+      const page = openCopilot();
+      TestBed.tick();
+      fixture.detectChanges();
+      expect(page.copilotRecoveryFailed()).toBe(true);
+
+      copilotPendingProposalError.set(undefined);
+      copilotPendingProposalValue.set(null);
+      page.retryCopilotRecovery();
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(copilotApi.reloadPendingProposal).toHaveBeenCalled();
+      expect(page.copilotRecoveryPending()).toBe(false);
+      expect(page.copilotRecoveryFailed()).toBe(false);
+      expect(page.copilotEnabled()).toBe(true);
+      expect(copilotApi.createOperation).not.toHaveBeenCalled();
+    });
+
+    it('settles discovery when the deployment has no discovery route', () => {
+      copilotPendingProposalError.set(new PracticalAuthoringError(404, 'not found'));
+
+      const page = renderCopilot();
+      TestBed.tick();
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(page.copilotRecoveryPending()).toBe(false);
+      expect(page.copilotRecoveryFailed()).toBe(false);
+      expect(page.copilotPhase()).toBe('idle');
+      expect(copilotApi.selectOperation).not.toHaveBeenCalled();
+    });
+
+    it('ignores a late discovery answer after the editor context changed', () => {
+      copilotPendingProposalLoading.set(true);
+      const ready = proposal([
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: 'a'.repeat(64),
+          afterContent: AFTER,
+        },
+      ]);
+
+      const page = renderCopilot();
+      TestBed.tick();
+      fixture.detectChanges();
+      expect(copilotApi.selectPendingProposal).toHaveBeenCalledWith('challenge-1');
+
+      fixture.componentRef.setInput('challengeId', 'challenge-2');
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+
+      copilotPendingProposalLoading.set(false);
+      copilotPendingProposalValue.set({ ...ready, challengeId: 'challenge-1' });
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(page.copilotPhase()).toBe('idle');
+      expect(page.copilotProposal()).toBeNull();
+    });
+
+    it('recovers a tracked READY operation when discovery lags behind it', async () => {
+      const ready = proposal([
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: 'a'.repeat(64),
+          afterContent: AFTER,
+        },
+      ]);
+      copilotSnapshotValue.set(await snapshotFor([{ path: 'Main.java', content: MAIN }]));
+      const readyOperation = operation({ status: 'READY', proposalId: ready.proposalId });
+      copilotTrackedOperationValue.set(readyOperation);
+      writePracticalAuthoringTracking(storage, null, 'challenge-1', readyOperation.operationId);
+
+      const page = renderCopilot();
+      TestBed.tick();
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(copilotApi.selectProposal).toHaveBeenCalledWith('challenge-1', ready.proposalId);
+      expect(page.copilotRecoveryPending()).toBe(false);
+      copilotProposalValue.set(ready);
+      TestBed.tick();
+      fixture.detectChanges();
+      await vi.waitFor(() => expect(page.copilotPhase()).toBe('ready'));
+
+      expect(page.copilotOpen()).toBe(true);
+      expect(page.copilotProposal()).toEqual(ready);
+      expect(copilotApi.createOperation).not.toHaveBeenCalled();
+      expect(copilotApi.decideProposal).not.toHaveBeenCalled();
+    });
+
+    it('forgets a tracked operation the backend no longer knows', () => {
+      copilotTrackedOperationError.set(new PracticalAuthoringError(404, 'not found'));
+      writePracticalAuthoringTracking(storage, null, 'challenge-1', 'operation-1');
+
+      renderCopilot();
+      TestBed.tick();
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(readPracticalAuthoringTracking(storage, null, 'challenge-1')).toBeNull();
+    });
+
+    it('remembers the started operation and forgets it after an accepted decision', async () => {
+      const page = openCopilot();
+      const ready = await readyProposal(page, [
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(MAIN),
+          afterContent: AFTER,
+        },
+      ]);
+      expect(readPracticalAuthoringTracking(storage, null, 'challenge-1')?.operationId).toBe(
+        'operation-1',
+      );
+
+      copilotApi.decideProposal.mockReturnValue(
+        of({ ...ready, status: 'ACCEPTED' as const, decidedAt: '2026-10-23T00:00:01Z' }),
+      );
+      await page.acceptCopilotProposal(['Main.java']);
+
+      expect(readPracticalAuthoringTracking(storage, null, 'challenge-1')).toBeNull();
+    });
+
+    it('reviews a proposed file in the central editor, not in the sidebar', async () => {
+      const page = openCopilot([
+        { path: 'Main.java', content: MAIN },
+        { path: 'src/old.txt', content: 'old' },
+      ]);
+      await readyProposal(page, [
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: 'a'.repeat(64),
+          afterContent: AFTER,
+        },
+        {
+          operation: 'DELETE',
+          path: 'src/old.txt',
+          beforeSha256: 'b'.repeat(64),
+          afterContent: null,
+        },
+      ]);
+      fixture.detectChanges();
+
+      const diff = fixture.debugElement.query(By.directive(MonacoDiffEditorComponent))
+        .componentInstance as MonacoDiffEditorComponent;
+      const host = fixture.nativeElement as HTMLElement;
+      expect(diff.original()).toBe(MAIN);
+      expect(diff.modified()).toBe(AFTER);
+      expect(host.querySelector('[data-testid="copilot-central-diff"]')).not.toBeNull();
+      expect(host.querySelector('[data-testid="copilot-panel"] app-monaco-diff-editor')).toBeNull();
+      expect(host.textContent).not.toContain('Cambio en');
+      expect(host.querySelector('.diff-review-hint')).toBeNull();
+      expect(host.querySelector('.diff-review-path')?.textContent).toContain('Versión propuesta');
+      expect(host.querySelector('[data-testid="copilot-preview-path"]')?.textContent?.trim()).toBe(
+        'Main.java',
+      );
+
+      page.copilotPreviewPath.set('src/old.txt');
+      fixture.detectChanges();
+      expect(diff.original()).toBe('old');
+      expect(diff.modified()).toBe('');
+    });
+
+    it('opens duplicate basenames from the panel by their full path and not in the explorer', async () => {
+      const page = openCopilot([
+        { path: 'src/main/Main.java', content: 'class Main {}' },
+        { path: 'src/test/Main.java', content: 'class Other {}' },
+      ]);
+      const ready = await readyProposal(page, [
+        {
+          operation: 'MODIFY',
+          path: 'src/main/Main.java',
+          beforeSha256: await sha256Hex('class Main {}'),
+          afterContent: 'class Main { int main; }',
+        },
+        {
+          operation: 'MODIFY',
+          path: 'src/test/Main.java',
+          beforeSha256: await sha256Hex('class Other {}'),
+          afterContent: 'class Other { int test; }',
+        },
+      ]);
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+
+      expect(host.querySelector('[data-testid="explorer-copilot-selection"]')).toBeNull();
+      const rows = host.querySelectorAll<HTMLElement>('#authoring-copilot .proposal-file');
+      expect(rows.length).toBe(2);
+      expect(rows[0].textContent).toContain('Main.java');
+      expect(rows[1].textContent).toContain('Main.java');
+      expect(rows[0].textContent).not.toContain('src/main/');
+      expect(rows[1].textContent).not.toContain('src/test/');
+
+      rows[1].querySelector<HTMLButtonElement>('button')!.click();
+      fixture.detectChanges();
+
+      expect(page.copilotPreviewPath()).toBe('src/test/Main.java');
+      const diff = fixture.debugElement.query(By.directive(MonacoDiffEditorComponent))
+        .componentInstance as MonacoDiffEditorComponent;
+      expect(diff.modified()).toBe('class Other { int test; }');
+      expect(host.textContent).toContain(ready.summary);
+    });
+
+    it('returns from the proposal diff to the unchanged draft editor', async () => {
+      const page = openCopilot();
+      await readyProposal(page, [
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: 'a'.repeat(64),
+          afterContent: AFTER,
+        },
+      ]);
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      const draftBefore = page.draftFiles();
+      const selectedBefore = page.selectedPath();
+
+      host.querySelector<HTMLElement>('[data-testid="copilot-back-to-editor"]')!.click();
+      fixture.detectChanges();
+
+      expect(host.querySelector('[data-testid="copilot-central-diff"]')).toBeNull();
+      const editor = fixture.debugElement.query(By.directive(MonacoEditorComponent))
+        .componentInstance as MonacoEditorComponent;
+      expect(editor.value()).toBe(MAIN);
+      expect(page.draftFiles()).toEqual(draftBefore);
+      expect(page.selectedPath()).toBe(selectedBefore);
+    });
+
+    it('reports preparing instead of forbidden before the closed panel reads the permission', () => {
+      memberships.getMembership.mockReturnValue(
+        of({ courseCohortId: COHORT_ID, role: 'PROFESSOR', canRead: true, canWrite: true }),
+      );
+      coursesApi.getCohortById.mockReturnValue(
+        of({ id: COHORT_ID, status: 'ACTIVE', aiEnabled: true, authoringEnabled: true }),
+      );
+      const page = renderCopilot([{ path: 'Main.java', content: MAIN }]);
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(page.copilotOpen()).toBe(false);
+      expect(page.copilotGateReason()).toContain('Esperá');
+      expect(page.copilotGateReason()).not.toContain('No tenés permiso');
+      expect(page.copilotEnabled()).toBe(false);
+      // Only the membership read is the lazy authoring permission; the course is
+      // already read eagerly for the page breadcrumb, outside this gate.
+      expect(memberships.getMembership).not.toHaveBeenCalled();
+
+      page.copilotOpen.set(true);
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(memberships.getMembership).toHaveBeenCalledWith(COHORT_ID);
+      expect(coursesApi.getCohortById).toHaveBeenCalledWith(COHORT_ID);
+      expect(page.copilotGateReason()).toBeNull();
+      expect(page.copilotEnabled()).toBe(true);
+    });
+
+    it('keeps a settled denial forbidden once the lazy permission is read', () => {
+      memberships.getMembership.mockReturnValue(
+        of({
+          courseCohortId: COHORT_ID,
+          role: 'PROFESSOR_READ_ONLY',
+          canRead: true,
+          canWrite: false,
+        }),
+      );
+      coursesApi.getCohortById.mockReturnValue(
+        of({ id: COHORT_ID, status: 'ACTIVE', aiEnabled: true, authoringEnabled: true }),
+      );
+      const page = renderCopilot([{ path: 'Main.java', content: MAIN }]);
+      page.copilotOpen.set(true);
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(memberships.getMembership).toHaveBeenCalledWith(COHORT_ID);
+      expect(page.calibrationCanWrite()).toBe(false);
+      expect(page.copilotGateReason()).toContain('No tenés permiso');
+      expect(page.copilotEnabled()).toBe(false);
+    });
+
+    it('keeps the disabled reason when the lazy permission read fails', () => {
+      memberships.getMembership.mockReturnValue(throwError(() => new Error('permission down')));
+      coursesApi.getCohortById.mockReturnValue(
+        of({ id: COHORT_ID, status: 'ACTIVE', aiEnabled: true, authoringEnabled: true }),
+      );
+      const page = renderCopilot([{ path: 'Main.java', content: MAIN }]);
+      page.copilotOpen.set(true);
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(memberships.getMembership).toHaveBeenCalledWith(COHORT_ID);
+      expect(page.copilotGateReason()).toContain('no está habilitado');
+      expect(page.copilotEnabled()).toBe(false);
+    });
+
+    it('fails closed when the cohort does not enable both AI and authoring', () => {
+      const page = openCopilot([{ path: 'Main.java', content: MAIN }], {
+        id: COHORT_ID,
+        status: 'ACTIVE',
+        aiEnabled: true,
+        authoringEnabled: false,
+      });
+
+      expect(page.copilotEnabled()).toBe(false);
+      expect(page.copilotGateReason()).toContain('no está habilitado');
+    });
+
+    vitestIt.each([
+      { name: 'AI disabled', aiEnabled: false, authoringEnabled: true },
+      { name: 'authoring disabled', aiEnabled: true, authoringEnabled: false },
+    ])(
+      'blocks ACCEPT when the course has $name even with a reviewed proposal',
+      async ({ aiEnabled, authoringEnabled }) => {
+        const page = openCopilot([{ path: 'Main.java', content: MAIN }], {
+          id: COHORT_ID,
+          status: 'ACTIVE',
+          aiEnabled,
+          authoringEnabled,
+        });
+        const ready = proposal([
+          {
+            operation: 'MODIFY',
+            path: 'Main.java',
+            beforeSha256: 'a'.repeat(64),
+            afterContent: AFTER,
+          },
+        ]);
+        page.copilotProposal.set(ready);
+        page.copilotPhase.set('ready');
+
+        await page.acceptCopilotProposal(['Main.java']);
+
+        expect(copilotApi.decideProposal).not.toHaveBeenCalled();
+        expect(page.copilotError()).toContain('no está habilitado');
+        expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: MAIN }]);
+      },
+    );
+
+    it('allows generation and further acceptance while local edits stay unsaved', () => {
+      const page = openCopilot();
+      page.editContent('class Main { int value; }');
+
+      expect(page.isDirty()).toBe(true);
+      expect(page.copilotGateReason()).toBeNull();
+      expect(page.copilotEnabled()).toBe(true);
+    });
+
+    it('reuses the idempotency key and frozen interface language only when retrying the same ambiguous creation', () => {
+      const page = openCopilot();
+      copilotApi.createOperation.mockReturnValueOnce(
+        throwError(() => new PracticalAuthoringError(0, 'network')),
+      );
+
+      page.startCopilotGeneration('agregá un test');
+      expect(page.copilotPhase()).toBe('failed');
+      expect(page.copilotError()).toContain('No pudimos confirmar si la generación se inició');
+      const first = copilotApi.createOperation.mock.calls[0][0] as {
+        idempotencyKey: string;
+        language: string;
+      };
+      expect(first.language).toBe('es');
+
+      void TestBed.inject(I18nPort).setLang('en');
+
+      copilotApi.createOperation.mockReturnValueOnce(of(operation()));
+      page.startCopilotGeneration('agregá un test');
+      const second = copilotApi.createOperation.mock.calls[1][0] as {
+        idempotencyKey: string;
+        language: string;
+      };
+
+      expect(second.idempotencyKey).toBe(first.idempotencyKey);
+      expect(second.language).toBe('es');
+      expect(copilotPoller.observe).toHaveBeenCalledTimes(1);
+
+      copilotApi.createOperation.mockReturnValueOnce(of(operation()));
+      page.startCopilotGeneration('otra instrucción');
+      const third = copilotApi.createOperation.mock.calls[2][0] as {
+        idempotencyKey: string;
+        language: string;
+      };
+
+      expect(third.idempotencyKey).not.toBe(first.idempotencyKey);
+      expect(third.language).toBe('en');
+    });
+
+    it('freezes the complete unsaved draft and sends it with the generate request', () => {
+      const page = openCopilot([
+        { path: 'Main.java', content: MAIN },
+        { path: 'tests/src/test/java/ar/edu/utn/hidden/MainHiddenTest.java', content: '' },
+      ]);
+      page.editContent('class Main { int draft; }', 'Main.java');
+      page.draftFiles.set([{ path: 'Main.java', content: 'class Main { int draft; }' }]);
+      copilotApi.createOperation.mockReturnValue(of(operation()));
+
+      page.startCopilotGeneration('agregá un test privado');
+
+      const [start] = copilotApi.createOperation.mock.calls[0] as [
+        {
+          instruction: string;
+          baseRevision: string;
+          draftFiles: { path: string; content: string }[];
+        },
+      ];
+      expect(start.baseRevision).toBe('rev-1');
+      expect(start.draftFiles).toEqual([
+        { path: 'Main.java', content: 'class Main { int draft; }' },
+      ]);
+    });
+
+    it('keeps the original frozen draft and key for an ambiguous retry after the editor changed', () => {
+      const page = openCopilot();
+      page.editContent('class Main { int first; }', 'Main.java');
+      copilotApi.createOperation.mockReturnValueOnce(
+        throwError(() => new PracticalAuthoringError(0, 'network')),
+      );
+
+      page.startCopilotGeneration('agregá un test');
+      const first = copilotApi.createOperation.mock.calls[0][0] as {
+        idempotencyKey: string;
+        draftFiles: { path: string; content: string }[];
+      };
+
+      page.editContent('class Main { int second; }', 'Main.java');
+      copilotApi.createOperation.mockReturnValueOnce(of(operation()));
+      page.startCopilotGeneration('agregá un test');
+      const retryAfterEdit = copilotApi.createOperation.mock.calls[1][0] as {
+        idempotencyKey: string;
+        draftFiles: { path: string; content: string }[];
+      };
+      expect(retryAfterEdit.idempotencyKey).toBe(first.idempotencyKey);
+      expect(retryAfterEdit.draftFiles).toEqual(first.draftFiles);
+
+      copilotApi.createOperation.mockReturnValueOnce(of(operation()));
+      page.startCopilotGeneration('otra instrucción');
+      const latest = copilotApi.createOperation.mock.calls[2][0] as {
+        idempotencyKey: string;
+        draftFiles: { path: string; content: string }[];
+      };
+      expect(latest.idempotencyKey).not.toBe(first.idempotencyKey);
+      expect(latest.draftFiles).toEqual([
+        { path: 'Main.java', content: 'class Main { int second; }' },
+      ]);
+    });
+
+    it('proves the live server snapshot against the frozen draft before showing the proposal', async () => {
+      const FROZEN = 'class Main { int frozen; }';
+      const page = openCopilot([{ path: 'Main.java', content: MAIN }]);
+      page.editContent(FROZEN, 'Main.java');
+      const ready = proposal([
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(FROZEN),
+          afterContent: AFTER,
+        },
+      ]);
+      copilotApi.createOperation.mockReturnValue(
+        of(operation({ status: 'READY', proposalId: ready.proposalId })),
+      );
+
+      page.startCopilotGeneration('agregá una validación');
+      copilotProposalValue.set(ready);
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(copilotApi.selectSnapshot).toHaveBeenCalledWith('challenge-1', 'operation-1');
+      expect(page.copilotPhase()).not.toBe('ready');
+      expect(page.copilotProposal()).toBeNull();
+
+      copilotSnapshotValue.set(await snapshotFor([{ path: 'Main.java', content: FROZEN }]));
+      TestBed.tick();
+      fixture.detectChanges();
+      // The snapshot proof hashes every file with Web Crypto, so wait for its promise.
+      await vi.waitFor(() => expect(page.copilotPhase()).toBe('ready'));
+
+      expect(page.copilotPhase()).toBe('ready');
+      expect(page.copilotProposal()).toEqual(ready);
+    });
+
+    it('fails closed when the server snapshot is not the complete frozen draft', async () => {
+      const FROZEN = 'class Main { int frozen; }';
+      const page = openCopilot([{ path: 'Main.java', content: MAIN }]);
+      page.editContent(FROZEN, 'Main.java');
+      const ready = proposal([
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(MAIN),
+          afterContent: AFTER,
+        },
+      ]);
+      copilotApi.createOperation.mockReturnValue(
+        of(operation({ status: 'READY', proposalId: ready.proposalId })),
+      );
+
+      page.startCopilotGeneration('agregá una validación');
+      copilotProposalValue.set(ready);
+      copilotSnapshotValue.set(await snapshotFor([{ path: 'Main.java', content: MAIN }]));
+      TestBed.tick();
+      fixture.detectChanges();
+      // The hash proof is asynchronous: wait for the failure it settles, not the tick.
+      await vi.waitFor(() => expect(page.copilotPhase()).toBe('failed'));
+
+      expect(page.copilotPhase()).toBe('failed');
+      expect(page.copilotError()).not.toBe('');
+      expect(page.copilotProposal()).toBeNull();
+      expect(copilotApi.decideProposal).not.toHaveBeenCalled();
+      expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: FROZEN }]);
+    });
+
+    it('accepts from the generating draft as merge base after a post-generation local edit', async () => {
+      const GENERATION = 'class Main {\n  int accepted = 1;\n  void a() {}\n  void c() {}\n}\n';
+      const CURRENT =
+        'class Main {\n  int accepted = 1;\n  int local = 2;\n  void a() {}\n  void c() {}\n}\n';
+      const PROPOSED =
+        'class Main {\n  int accepted = 1;\n  void a() { int remote; }\n  void c() {}\n}\n';
+      const MERGED =
+        'class Main {\n  int accepted = 1;\n  int local = 2;\n  void a() { int remote; }\n  void c() {}\n}\n';
+      const page = openCopilot([{ path: 'Main.java', content: MAIN }]);
+      page.editContent(GENERATION, 'Main.java');
+      const ready = proposal([
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(GENERATION),
+          afterContent: PROPOSED,
+        },
+      ]);
+      copilotApi.createOperation.mockReturnValue(
+        of(operation({ status: 'READY', proposalId: ready.proposalId })),
+      );
+      page.startCopilotGeneration('agregá una validación');
+      copilotProposalValue.set(ready);
+      copilotSnapshotValue.set(await snapshotFor([{ path: 'Main.java', content: GENERATION }]));
+      TestBed.tick();
+      fixture.detectChanges();
+      // The snapshot proof hashes every file with Web Crypto, so wait for its promise.
+      await vi.waitFor(() => expect(page.copilotPhase()).toBe('ready'));
+      expect(page.copilotPhase()).toBe('ready');
+
+      page.editContent(CURRENT, 'Main.java');
+      copilotApi.decideProposal.mockReturnValue(
+        of({ ...ready, status: 'ACCEPTED' as const, decidedAt: '2026-10-23T00:00:01Z' }),
+      );
+      await page.acceptCopilotProposal(['Main.java']);
+
+      expect(page.copilotError()).toBe('');
+      expect(page.copilotPhase()).toBe('accepted');
+      expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: MERGED }]);
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+    });
+
+    it('keeps a genuine post-generation overlap and applies nothing', async () => {
+      const GENERATION = 'class Main {\n  int value = 1;\n}\n';
+      const CURRENT = 'class Main {\n  int value = 2;\n}\n';
+      const PROPOSED = 'class Main {\n  int value = 3;\n}\n';
+      const page = openCopilot([{ path: 'Main.java', content: MAIN }]);
+      page.editContent(GENERATION, 'Main.java');
+      const ready = proposal([
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(GENERATION),
+          afterContent: PROPOSED,
+        },
+      ]);
+      copilotApi.createOperation.mockReturnValue(
+        of(operation({ status: 'READY', proposalId: ready.proposalId })),
+      );
+      page.startCopilotGeneration('agregá una validación');
+      copilotProposalValue.set(ready);
+      copilotSnapshotValue.set(await snapshotFor([{ path: 'Main.java', content: GENERATION }]));
+      TestBed.tick();
+      fixture.detectChanges();
+      // The snapshot proof hashes every file with Web Crypto, so wait for its promise.
+      await vi.waitFor(() => expect(page.copilotPhase()).toBe('ready'));
+
+      page.editContent(CURRENT, 'Main.java');
+      await page.acceptCopilotProposal(['Main.java']);
+
+      expect(copilotApi.decideProposal).not.toHaveBeenCalled();
+      expect(page.copilotError()).toContain('superponen');
+      expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: CURRENT }]);
+    });
+
+    it('recovers the pending proposal with the server generating base without overwriting the draft', async () => {
+      const GENERATION = 'class Main {\n  int accepted = 1;\n  void a() {}\n}\n';
+      const CURRENT = 'class Main {\n  int accepted = 1;\n  int local = 2;\n  void a() {}\n}\n';
+      const ready = proposal([
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(GENERATION),
+          afterContent: 'class Main {\n  int accepted = 1;\n  void a() { int remote; }\n}\n',
+        },
+      ]);
+      copilotPendingProposalValue.set(ready);
+
+      const page = renderCopilot([{ path: 'Main.java', content: CURRENT }], {
+        courseCohortId: COHORT_ID,
+        versionCommitSha: 'rev-1',
+      });
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(copilotApi.selectSnapshot).toHaveBeenCalledWith('challenge-1', 'operation-1');
+      expect(page.copilotPhase()).not.toBe('ready');
+
+      copilotSnapshotValue.set(await snapshotFor([{ path: 'Main.java', content: GENERATION }]));
+      TestBed.tick();
+      fixture.detectChanges();
+      await vi.waitFor(() => expect(page.copilotPhase()).toBe('ready'));
+
+      expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: CURRENT }]);
+      expect(page.centralPreview()?.original).toBe(GENERATION);
+    });
+
+    it('blocks a recovered proposal when the snapshot cannot be read', async () => {
+      const ready = proposal([
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: 'a'.repeat(64),
+          afterContent: AFTER,
+        },
+      ]);
+      copilotPendingProposalValue.set(ready);
+      copilotSnapshotError.set(new PracticalAuthoringError(404, 'not found'));
+
+      const page = renderCopilot([{ path: 'Main.java', content: MAIN }], {
+        courseCohortId: COHORT_ID,
+        versionCommitSha: 'rev-1',
+      });
+      TestBed.tick();
+      fixture.detectChanges();
+      await vi.waitFor(() => expect(page.copilotPhase()).toBe('failed'));
+
+      expect(page.copilotError()).not.toBe('');
+      expect(page.copilotProposal()).toBeNull();
+      expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: MAIN }]);
+      expect(copilotApi.decideProposal).not.toHaveBeenCalled();
+    });
+
+    it('sends the clean complete draft and always proves its snapshot before ready', async () => {
+      const page = openCopilot([{ path: 'Main.java', content: MAIN }]);
+      const ready = proposal([
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(MAIN),
+          afterContent: AFTER,
+        },
+      ]);
+      copilotApi.createOperation.mockReturnValue(
+        of(operation({ status: 'READY', proposalId: ready.proposalId })),
+      );
+
+      page.startCopilotGeneration('agregá una validación');
+      const [start] = copilotApi.createOperation.mock.calls[0] as [
+        { draftFiles: { path: string; content: string }[] },
+      ];
+      expect(start.draftFiles).toEqual([{ path: 'Main.java', content: MAIN }]);
+
+      copilotProposalValue.set(ready);
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(copilotApi.selectSnapshot).toHaveBeenCalledWith('challenge-1', 'operation-1');
+      expect(page.copilotPhase()).not.toBe('ready');
+
+      copilotSnapshotValue.set(await snapshotFor([{ path: 'Main.java', content: MAIN }]));
+      TestBed.tick();
+      fixture.detectChanges();
+      await vi.waitFor(() => expect(page.copilotPhase()).toBe('ready'));
+
+      expect(page.copilotProposal()).toEqual(ready);
+    });
+
+    it('fails closed when the settled snapshot belongs to another operation', async () => {
+      const page = openCopilot([{ path: 'Main.java', content: MAIN }]);
+      const ready = proposal([
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(MAIN),
+          afterContent: AFTER,
+        },
+      ]);
+      copilotApi.createOperation.mockReturnValue(
+        of(operation({ status: 'READY', proposalId: ready.proposalId })),
+      );
+      page.startCopilotGeneration('agregá una validación');
+      copilotProposalValue.set(ready);
+      TestBed.tick();
+      fixture.detectChanges();
+
+      copilotSnapshotValue.set(
+        await snapshotFor([{ path: 'Main.java', content: MAIN }], {
+          operationId: 'operation-2',
+        }),
+      );
+      TestBed.tick();
+      fixture.detectChanges();
+      await vi.waitFor(() => expect(page.copilotPhase()).toBe('failed'));
+
+      expect(page.copilotError()).not.toBe('');
+      expect(page.copilotProposal()).toBeNull();
+      expect(copilotApi.decideProposal).not.toHaveBeenCalled();
+    });
+
+    it('fails closed when the snapshot shape makes the hash proof impossible', async () => {
+      const page = openCopilot([{ path: 'Main.java', content: MAIN }]);
+      const ready = proposal([
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(MAIN),
+          afterContent: AFTER,
+        },
+      ]);
+      copilotApi.createOperation.mockReturnValue(
+        of(operation({ status: 'READY', proposalId: ready.proposalId })),
+      );
+      page.startCopilotGeneration('agregá una validación');
+      copilotProposalValue.set(ready);
+      copilotSnapshotValue.set({
+        operationId: 'operation-1',
+        challengeId: 'challenge-1',
+        baseRevision: 'rev-1',
+        snapshotSha256: 'a'.repeat(64),
+        files: null,
+      });
+      TestBed.tick();
+      fixture.detectChanges();
+      await vi.waitFor(() => expect(page.copilotPhase()).toBe('failed'));
+
+      expect(page.copilotError()).not.toBe('');
+      expect(page.copilotProposal()).toBeNull();
+      expect(copilotApi.decideProposal).not.toHaveBeenCalled();
+    });
+
+    it('keeps the tracked operation and retries the snapshot without generating again', async () => {
+      const page = openCopilot([{ path: 'Main.java', content: MAIN }]);
+      const ready = proposal([
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(MAIN),
+          afterContent: AFTER,
+        },
+      ]);
+      copilotApi.createOperation.mockReturnValue(
+        of(operation({ status: 'READY', proposalId: ready.proposalId })),
+      );
+      page.startCopilotGeneration('agregá una validación');
+      copilotProposalValue.set(ready);
+      TestBed.tick();
+      fixture.detectChanges();
+
+      copilotSnapshotError.set(new PracticalAuthoringError(503, 'unavailable'));
+      TestBed.tick();
+      fixture.detectChanges();
+      await settled();
+
+      expect(page.copilotPhase()).toBe('failed');
+      expect(page.copilotRecoveryFailed()).toBe(true);
+      expect(page.copilotRecoveryPending()).toBe(true);
+      expect(page.copilotEnabled()).toBe(false);
+      expect(readPracticalAuthoringTracking(storage, null, 'challenge-1')).not.toBeNull();
+
+      copilotSnapshotError.set(undefined);
+      page.retryCopilotRecovery();
+      copilotSnapshotValue.set(await snapshotFor([{ path: 'Main.java', content: MAIN }]));
+      TestBed.tick();
+      fixture.detectChanges();
+      await vi.waitFor(() => expect(page.copilotPhase()).toBe('ready'));
+
+      expect(copilotApi.reloadSnapshot).toHaveBeenCalled();
+      expect(copilotApi.createOperation).toHaveBeenCalledTimes(1);
+      expect(page.copilotRecoveryFailed()).toBe(false);
+      expect(page.copilotPhase()).toBe('ready');
+      expect(page.copilotProposal()).toEqual(ready);
+    });
+
+    it('settles a polled READY operation without a snapshot request loop', async () => {
+      const page = openCopilot();
+      const ready = proposal([
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(MAIN),
+          afterContent: AFTER,
+        },
+      ]);
+      copilotProposalValue.set(ready);
+      copilotSnapshotValue.set(await snapshotFor([{ path: 'Main.java', content: MAIN }]));
+      copilotOperation.set(operation({ status: 'READY', proposalId: ready.proposalId }));
+
+      TestBed.tick();
+      fixture.detectChanges();
+      await vi.waitFor(() => expect(page.copilotPhase()).toBe('ready'));
+
+      expect(page.copilotProposal()).toEqual(ready);
+      expect(copilotApi.selectSnapshot).toHaveBeenCalledTimes(1);
+
+      for (let tick = 0; tick < 3; tick += 1) {
+        TestBed.tick();
+        fixture.detectChanges();
+        await settled();
+      }
+
+      expect(page.copilotPhase()).toBe('ready');
+      expect(page.copilotProposal()).toEqual(ready);
+      expect(copilotApi.selectSnapshot).toHaveBeenCalledTimes(1);
+    });
+
+    vitestIt.each([
+      {
+        name: 'stale',
+        error: new PracticalAuthoringError(409, 'stale', {
+          code: 'stale_authoring_proposal',
+          type: undefined,
+          title: undefined,
+          detail: undefined,
+          retryAfter: undefined,
+        }),
+        phase: 'stale' as const,
+        text: 'La revisión cambió y la propuesta quedó desactualizada.',
+      },
+      {
+        name: 'expired',
+        error: new PracticalAuthoringError(410, 'expired'),
+        phase: 'expired' as const,
+        text: 'La propuesta expiró.',
+      },
+      {
+        name: 'failed',
+        error: new PracticalAuthoringError(503, 'unavailable'),
+        phase: 'failed' as const,
+        text: 'No pudimos completar la operación del copiloto.',
+      },
+    ])(
+      'does not read the proposal value while the resource is in error ($name)',
+      ({ error, phase, text }) => {
+        const page = openCopilot();
+        const value = vi.spyOn(copilotProposalResource, 'value');
+        try {
+          page.copilotPhase.set('active');
+          copilotProposalError.set(error);
+          TestBed.tick();
+
+          expect(() => fixture.detectChanges()).not.toThrow();
+          expect(value).not.toHaveBeenCalled();
+          expect(page.copilotPhase()).toBe(phase);
+          if (phase === 'failed') expect(page.copilotError()).toContain(text);
+          else expect(page.copilotStatus()).toContain(text);
+          expect((fixture.nativeElement as HTMLElement).textContent).toContain(text);
+        } finally {
+          value.mockRestore();
+        }
+      },
+    );
+
+    it('presents a locally expired operation and lets the professor generate again', () => {
+      const page = openCopilot();
+      copilotOperation.set(operation({ status: 'EXPIRED' }));
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(page.copilotPhase()).toBe('expired');
+      expect(page.copilotStatus()).toContain('La propuesta expiró');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('[data-testid="copilot-instruction"]'),
+      ).not.toBeNull();
+
+      copilotApi.createOperation.mockReturnValue(of(operation()));
+      page.startCopilotGeneration('otra instrucción');
+
+      const [start] = copilotApi.createOperation.mock.calls[0] as [{ instruction: string }];
+      expect(start.instruction).toBe('otra instrucción');
+      expect(copilotPoller.observe).toHaveBeenCalled();
+      expect(page.copilotPhase()).toBe('active');
+    });
+
+    it('accepts a reviewed subset into the draft without saving or syncing', async () => {
+      const page = openCopilot();
+      const ready = await readyProposal(page, [
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(MAIN),
+          afterContent: AFTER,
+        },
+      ]);
+      copilotApi.decideProposal.mockReturnValue(
+        of({ ...ready, status: 'ACCEPTED' as const, decidedAt: '2026-10-23T00:00:01Z' }),
+      );
+
+      await page.acceptCopilotProposal(['Main.java']);
+
+      expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: AFTER }]);
+      expect(page.pendingChanges()).toBe(1);
+      expect(page.copilotPhase()).toBe('accepted');
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+      expect(api.contentStatus.reload).not.toHaveBeenCalled();
+      expect(readAuthoringDraft(storage, 'challenge-1')?.files).toEqual([
+        { path: 'Main.java', content: AFTER },
+      ]);
+    });
+
+    it('only applies the operations returned by ACCEPT, never the whole proposal', async () => {
+      const page = openCopilot();
+      const ready = await readyProposal(page, [
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(MAIN),
+          afterContent: AFTER,
+        },
+        {
+          operation: 'CREATE',
+          path: 'src/main/a_B.java',
+          beforeSha256: null,
+          afterContent: 'class Nueva {}',
+        },
+      ]);
+      copilotApi.decideProposal.mockReturnValue(
+        of({
+          ...ready,
+          status: 'ACCEPTED' as const,
+          operations: [ready.operations[1]],
+        }),
+      );
+
+      await page.acceptCopilotProposal(['Main.java', 'src/main/a_B.java']);
+
+      expect(page.draftFiles()).toEqual([
+        { path: 'Main.java', content: MAIN },
+        { path: 'src/main/a_B.java', content: 'class Nueva {}' },
+      ]);
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+    });
+
+    it('composes two generate+accept cycles on the same file without saving', async () => {
+      const BASE = 'class Main {\n  void a() {}\n  void c() {}\n}\n';
+      const FIRST = 'class Main {\n  void a() { int local; }\n  void c() {}\n}\n';
+      // Generated from FIRST: keeps the accepted local edit and only adds b.
+      const SECOND = 'class Main {\n  void a() { int local; }\n  void c() {}\n  void b() {}\n}\n';
+      const page = openCopilot([{ path: 'Main.java', content: BASE }]);
+
+      const first = await readyProposal(page, [
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(BASE),
+          afterContent: FIRST,
+        },
+      ]);
+      copilotApi.decideProposal.mockReturnValue(
+        of({ ...first, status: 'ACCEPTED' as const, decidedAt: '2026-10-23T00:00:01Z' }),
+      );
+      await page.acceptCopilotProposal(['Main.java']);
+
+      expect(page.copilotPhase()).toBe('accepted');
+      expect(page.isDirty()).toBe(true);
+      expect(page.copilotEnabled()).toBe(true);
+
+      const second = await readyProposal(
+        page,
+        [
+          {
+            operation: 'MODIFY',
+            path: 'Main.java',
+            beforeSha256: await sha256Hex(FIRST),
+            afterContent: SECOND,
+          },
+        ],
+        { proposalId: 'proposal-2', operationId: 'operation-2' },
+      );
+      expect(page.copilotGateReason()).toBeNull();
+      copilotApi.decideProposal.mockReturnValue(
+        of({ ...second, status: 'ACCEPTED' as const, decidedAt: '2026-10-23T00:00:02Z' }),
+      );
+      await page.acceptCopilotProposal(['Main.java']);
+
+      const merged = page.draftFiles().find(file => file.path === 'Main.java')?.content ?? '';
+      expect(merged).toContain('int local;');
+      expect(merged).toContain('void b() {}');
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+      expect(page.isDirty()).toBe(true);
+      expect(readAuthoringDraft(storage, 'challenge-1')?.files).toEqual([
+        { path: 'Main.java', content: merged },
+      ]);
+    });
+
+    it('accepts after a rejection when the new proposal repeats an accepted hunk', async () => {
+      const BASE = 'class Main {\r\n  void a() {}\r\n  void c() {}\r\n}\r\n';
+      const FIRST = 'class Main {\r\n  void a() { int local; } // árbol\r\n  void c() {}\r\n}\r\n';
+      const REJECTED = 'class Main {\r\n  void a() { int rejected; }\r\n  void c() {}\r\n}\r\n';
+      const SECOND =
+        'class Main {\r\n  void a() { int local; } // árbol\r\n  void c() {}\r\n  void b() {}\r\n}\r\n';
+      const page = openCopilot([{ path: 'Main.java', content: BASE }]);
+
+      const first = await readyProposal(page, [
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(BASE),
+          afterContent: FIRST,
+        },
+      ]);
+      copilotApi.decideProposal.mockReturnValue(
+        of({ ...first, status: 'ACCEPTED' as const, decidedAt: '2026-10-23T00:00:01Z' }),
+      );
+      await page.acceptCopilotProposal(['Main.java']);
+      expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: FIRST }]);
+
+      const rejected = await readyProposal(
+        page,
+        [
+          {
+            operation: 'MODIFY',
+            path: 'Main.java',
+            beforeSha256: await sha256Hex(FIRST),
+            afterContent: REJECTED,
+          },
+        ],
+        { proposalId: 'proposal-rejected', operationId: 'operation-rejected' },
+      );
+      copilotApi.decideProposal.mockReturnValue(of({ ...rejected, status: 'REJECTED' }));
+      await page.rejectCopilotProposal();
+      expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: FIRST }]);
+
+      const second = await readyProposal(
+        page,
+        [
+          {
+            operation: 'MODIFY',
+            path: 'Main.java',
+            beforeSha256: await sha256Hex(FIRST),
+            afterContent: SECOND,
+          },
+        ],
+        { proposalId: 'proposal-2', operationId: 'operation-2' },
+      );
+      copilotApi.decideProposal.mockReturnValue(
+        of({ ...second, status: 'ACCEPTED' as const, decidedAt: '2026-10-23T00:00:02Z' }),
+      );
+      await page.acceptCopilotProposal(['Main.java']);
+
+      expect(page.copilotError()).toBe('');
+      expect(page.copilotPhase()).toBe('accepted');
+      expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: SECOND }]);
+      expect(readAuthoringDraft(storage, 'challenge-1')?.files).toEqual([
+        { path: 'Main.java', content: SECOND },
+      ]);
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+    });
+
+    it('fails closed when a second proposal overlaps the local accepted bytes', async () => {
+      const BASE = 'class Main {\n  void a() {}\n  void c() {}\n}\n';
+      const FIRST = 'class Main {\n  void a() { int local; }\n  void c() {}\n}\n';
+      const SECOND = 'class Main {\n  void a() { int remote; }\n  void c() {}\n}\n';
+      const page = openCopilot([{ path: 'Main.java', content: BASE }]);
+
+      const first = await readyProposal(page, [
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(BASE),
+          afterContent: FIRST,
+        },
+      ]);
+      copilotApi.decideProposal.mockReturnValue(
+        of({ ...first, status: 'ACCEPTED' as const, decidedAt: '2026-10-23T00:00:01Z' }),
+      );
+      await page.acceptCopilotProposal(['Main.java']);
+
+      await readyProposal(
+        page,
+        [
+          {
+            operation: 'MODIFY',
+            path: 'Main.java',
+            beforeSha256: await sha256Hex(FIRST),
+            afterContent: SECOND,
+          },
+        ],
+        { proposalId: 'proposal-2', operationId: 'operation-2' },
+      );
+      const overlapping = FIRST.replace('int local;', 'int local; int later;');
+      page.editContent(overlapping, 'Main.java');
+      await page.acceptCopilotProposal(['Main.java']);
+
+      expect(copilotApi.decideProposal).toHaveBeenCalledTimes(1);
+      expect(page.copilotPhase()).toBe('ready');
+      expect(page.copilotError()).toContain('se superponen');
+      expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: overlapping }]);
+    });
+
+    it('shows accepted new, modified and deleted files in the explorer against the saved baseline', async () => {
+      const page = openCopilot([
+        { path: 'Main.java', content: MAIN },
+        { path: 'old.txt', content: 'old' },
+      ]);
+      const ready = await readyProposal(page, [
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(MAIN),
+          afterContent: AFTER,
+        },
+        {
+          operation: 'DELETE',
+          path: 'old.txt',
+          beforeSha256: await sha256Hex('old'),
+          afterContent: null,
+        },
+        {
+          operation: 'CREATE',
+          path: 'src/main/New.java',
+          beforeSha256: null,
+          afterContent: 'class New {}',
+        },
+      ]);
+      copilotApi.decideProposal.mockReturnValue(
+        of({ ...ready, status: 'ACCEPTED' as const, decidedAt: '2026-10-23T00:00:01Z' }),
+      );
+
+      await page.acceptCopilotProposal(['Main.java', 'old.txt', 'src/main/New.java']);
+
+      const statuses = new Map(page.worktreeStatuses().map(status => [status.path, status.kind]));
+      expect(statuses.get('Main.java')).toBe('modified');
+      expect(statuses.get('old.txt')).toBe('deleted');
+      expect(statuses.get('src/main/New.java')).toBe('new');
+      expect(statuses.size).toBe(3);
+      expect(page.copilotProposal()).toBeNull();
+      expect(page.copilotSelectedList()).toEqual([]);
+      expect(page.copilotPreviewPath()).toBeNull();
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+
+      page.copilotPreviewPath.set('old.txt');
+      fixture.detectChanges();
+      expect(page.centralPreview()).toEqual({
+        path: 'old.txt',
+        operation: 'DELETE',
+        original: 'old',
+        modified: '',
+      });
+    });
+
+    it('applies the actual rendered ACCEPT click to the draft, local storage and existing Save', async () => {
+      const page = openCopilot([
+        { path: 'Main.java', content: MAIN },
+        { path: 'old.txt', content: 'old' },
+      ]);
+      const ready = await readyProposal(page, [
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(MAIN),
+          afterContent: AFTER,
+        },
+        {
+          operation: 'DELETE',
+          path: 'old.txt',
+          beforeSha256: await sha256Hex('old'),
+          afterContent: null,
+        },
+        {
+          operation: 'CREATE',
+          path: 'src/main/a_B.java',
+          beforeSha256: null,
+          afterContent: 'class Nueva {}',
+        },
+      ]);
+      copilotApi.decideProposal.mockReturnValue(
+        of({ ...ready, status: 'ACCEPTED' as const, decidedAt: '2026-10-23T00:00:01Z' }),
+      );
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      const accept = host.querySelector<HTMLElement>('[data-testid="copilot-accept"]')!;
+      accept.click();
+      await vi.waitFor(() => expect(page.copilotPhase()).toBe('accepted'));
+      fixture.detectChanges();
+
+      expect(copilotApi.decideProposal).toHaveBeenCalledTimes(1);
+      expect(copilotApi.decideProposal).toHaveBeenCalledWith({
+        challengeId: 'challenge-1',
+        proposalId: 'proposal-1',
+        decision: 'ACCEPT',
+        acceptedPaths: ['Main.java', 'old.txt', 'src/main/a_B.java'],
+      });
+      expect(page.draftFiles()).toEqual([
+        { path: 'Main.java', content: AFTER },
+        { path: 'src/main/a_B.java', content: 'class Nueva {}' },
+      ]);
+      expect(page.isDirty()).toBe(true);
+      expect(page.pendingChanges()).toBe(3);
+      expect(readAuthoringDraft(storage, 'challenge-1')?.files).toEqual([
+        { path: 'Main.java', content: AFTER },
+        { path: 'src/main/a_B.java', content: 'class Nueva {}' },
+      ]);
+      const editor = fixture.debugElement.query(By.directive(MonacoEditorComponent))
+        .componentInstance as MonacoEditorComponent;
+      expect(editor.value()).toBe(AFTER);
+      expect(host.querySelector('[data-testid="copilot-central-diff"]')).toBeNull();
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+
+      saveWithPrompt();
+      await vi.waitFor(() => expect(api.syncTemplate).toHaveBeenCalledTimes(1));
+      expectSynced(
+        [
+          { path: 'Main.java', content: AFTER },
+          { path: 'src/main/a_B.java', content: 'class Nueva {}' },
+        ],
+        ['old.txt'],
+      );
+    });
+
+    it('sends the rendered ACCEPT from an insecure-context browser without Web Crypto', async () => {
+      const page = openCopilot();
+      const ready = await readyProposal(page, [
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(MAIN),
+          afterContent: AFTER,
+        },
+      ]);
+      copilotApi.decideProposal.mockReturnValue(
+        of({ ...ready, status: 'ACCEPTED' as const, decidedAt: '2026-10-23T00:00:01Z' }),
+      );
+      fixture.detectChanges();
+
+      // http:// on a non-loopback host exposes no Web Crypto at all.
+      vi.stubGlobal('crypto', {});
+      try {
+        const host = fixture.nativeElement as HTMLElement;
+        host.querySelector<HTMLElement>('[data-testid="copilot-accept"]')!.click();
+        await vi.waitFor(() => expect(page.copilotPhase()).toBe('accepted'));
+      } finally {
+        vi.unstubAllGlobals();
+      }
+
+      expect(copilotApi.decideProposal).toHaveBeenCalledTimes(1);
+      expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: AFTER }]);
+      expect(page.isDirty()).toBe(true);
+      expect(readAuthoringDraft(storage, 'challenge-1')?.files).toEqual([
+        { path: 'Main.java', content: AFTER },
+      ]);
+    });
+
+    it('sends only the subset selected in the rendered panel and preserves the rest', async () => {
+      const page = openCopilot([
+        { path: 'Main.java', content: MAIN },
+        { path: 'old.txt', content: 'old' },
+      ]);
+      const ready = await readyProposal(page, [
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(MAIN),
+          afterContent: AFTER,
+        },
+        {
+          operation: 'DELETE',
+          path: 'old.txt',
+          beforeSha256: await sha256Hex('old'),
+          afterContent: null,
+        },
+        {
+          operation: 'CREATE',
+          path: 'src/main/a_B.java',
+          beforeSha256: null,
+          afterContent: 'class Nueva {}',
+        },
+      ]);
+      copilotApi.decideProposal.mockReturnValue(
+        of({
+          ...ready,
+          status: 'ACCEPTED' as const,
+          operations: [ready.operations[0], ready.operations[2]],
+        }),
+      );
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('[data-testid="copilot-changes"]')).toBeNull();
+      expect(host.querySelector('[data-testid="explorer-copilot-selection"]')).toBeNull();
+      const oldFile = host.querySelector<HTMLInputElement>(
+        'li[data-path="old.txt"] input[type="checkbox"]',
+      );
+      expect(oldFile?.checked).toBe(true);
+      oldFile?.click();
+      fixture.detectChanges();
+      expect(page.copilotSelectedList()).toEqual(['Main.java', 'src/main/a_B.java']);
+
+      host.querySelector<HTMLElement>('[data-testid="copilot-accept"]')!.click();
+      await vi.waitFor(() => expect(page.copilotPhase()).toBe('accepted'));
+
+      expect(copilotApi.decideProposal).toHaveBeenCalledWith({
+        challengeId: 'challenge-1',
+        proposalId: 'proposal-1',
+        decision: 'ACCEPT',
+        acceptedPaths: ['Main.java', 'src/main/a_B.java'],
+      });
+      expect(page.draftFiles()).toEqual([
+        { path: 'Main.java', content: AFTER },
+        { path: 'old.txt', content: 'old' },
+        { path: 'src/main/a_B.java', content: 'class Nueva {}' },
+      ]);
+      expect(page.isDirty()).toBe(true);
+    });
+
+    it('does not overwrite an edit made while the decision is in flight', async () => {
+      const page = openCopilot();
+      const ready = await readyProposal(page, [
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(MAIN),
+          afterContent: AFTER,
+        },
+      ]);
+      const decision = new Subject<PracticalAuthoringProposal>();
+      copilotApi.decideProposal.mockReturnValue(decision.asObservable());
+
+      const pending = page.acceptCopilotProposal(['Main.java']);
+      await vi.waitFor(() => expect(copilotApi.decideProposal).toHaveBeenCalled());
+      const edited = 'class Main { int edited; }';
+      page.editContent(edited);
+      decision.next({ ...ready, status: 'ACCEPTED', decidedAt: '2026-10-23T00:00:01Z' });
+      decision.complete();
+      await pending;
+
+      expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: edited }]);
+      expect(page.copilotPhase()).toBe('uncertain');
+      expect(page.copilotConfirmed()).toBe(true);
+      expect(page.copilotStatus()).toContain('El servidor registró la aceptación');
+      expect(page.copilotError()).toContain('Tu borrador cambió');
+      expect(page.copilotError()).toContain('No repitas la aceptación');
+      expect(page.copilotError()).not.toContain('volvé a intentar');
+      expect(copilotApi.decideProposal).toHaveBeenCalledTimes(1);
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+    });
+
+    it('drops the confirmed hint when a consult returns the original change set', async () => {
+      const page = openCopilot();
+      const ready = await readyProposal(page, [
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(MAIN),
+          afterContent: AFTER,
+        },
+      ]);
+      const decision = new Subject<PracticalAuthoringProposal>();
+      copilotApi.decideProposal.mockReturnValue(decision.asObservable());
+
+      const pending = page.acceptCopilotProposal(['Main.java']);
+      await vi.waitFor(() => expect(copilotApi.decideProposal).toHaveBeenCalled());
+      page.editContent('class Main { int edited; }');
+      decision.next({ ...ready, status: 'ACCEPTED', decidedAt: '2026-10-23T00:00:01Z' });
+      decision.complete();
+      await pending;
+      expect(page.copilotConfirmed()).toBe(true);
+
+      copilotProposalLoading.set(true);
+      page.consultCopilotDecision();
+      TestBed.tick();
+      fixture.detectChanges();
+      expect(page.copilotConfirmed()).toBe(true);
+      expect(page.copilotConsulting()).toBe(true);
+
+      copilotProposalValue.set({
+        ...ready,
+        status: 'ACCEPTED',
+        decidedAt: '2026-10-23T00:00:01Z',
+      });
+      copilotProposalLoading.set(false);
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(page.copilotConfirmed()).toBe(false);
+      expect(page.copilotStatus()).toContain('no el subconjunto aceptado');
+      expect(copilotApi.decideProposal).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not merge an unselected edit made while the decision is in flight', async () => {
+      const page = openCopilot([
+        { path: 'Main.java', content: MAIN },
+        { path: 'Other.java', content: 'class Other {}' },
+      ]);
+      const ready = await readyProposal(page, [
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(MAIN),
+          afterContent: AFTER,
+        },
+      ]);
+      const decision = new Subject<PracticalAuthoringProposal>();
+      copilotApi.decideProposal.mockReturnValue(decision.asObservable());
+
+      const pending = page.acceptCopilotProposal(['Main.java']);
+      await vi.waitFor(() => expect(copilotApi.decideProposal).toHaveBeenCalled());
+      const other = 'class Other { int changed; }';
+      page.editContent(other, 'Other.java');
+      decision.next({ ...ready, status: 'ACCEPTED', decidedAt: '2026-10-23T00:00:01Z' });
+      decision.complete();
+      await pending;
+
+      expect(page.draftFiles()).toEqual([
+        { path: 'Main.java', content: MAIN },
+        { path: 'Other.java', content: other },
+      ]);
+      expect(page.copilotPhase()).toBe('uncertain');
+      expect(page.copilotConfirmed()).toBe(true);
+      expect(page.copilotStatus()).toContain('El servidor registró la aceptación');
+      expect(page.copilotError()).toContain('Tu borrador cambió');
+      expect(page.copilotError()).toContain('No repitas la aceptación');
+      expect(page.copilotError()).not.toContain('volvé a intentar');
+      expect(copilotApi.decideProposal).toHaveBeenCalledTimes(1);
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+      expect(api.contentStatus.reload).not.toHaveBeenCalled();
+    });
+
+    it('ignores a create response that resolves after the page is destroyed', () => {
+      const page = openCopilot();
+      const create = new Subject<PracticalAuthoringOperation>();
+      copilotApi.createOperation.mockReturnValue(create.asObservable());
+      page.startCopilotGeneration('agregá una validación');
+      copilotApi.clearProposal.mockClear();
+      copilotPoller.observe.mockClear();
+
+      fixture.destroy();
+      create.next(operation({ status: 'PENDING_DISPATCH' }));
+      create.complete();
+
+      expect(copilotPoller.observe).not.toHaveBeenCalled();
+      expect(copilotApi.selectProposal).not.toHaveBeenCalled();
+      expect(copilotApi.clearProposal).toHaveBeenCalledTimes(1);
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+    });
+
+    it('does not apply a decision that resolves after the page is destroyed', async () => {
+      const page = openCopilot();
+      const ready = await readyProposal(page, [
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(MAIN),
+          afterContent: AFTER,
+        },
+      ]);
+      const decision = new Subject<PracticalAuthoringProposal>();
+      copilotApi.decideProposal.mockReturnValue(decision.asObservable());
+
+      const pending = page.acceptCopilotProposal(['Main.java']);
+      await vi.waitFor(() => expect(copilotApi.decideProposal).toHaveBeenCalled());
+      copilotApi.clearProposal.mockClear();
+      fixture.destroy();
+      decision.next({ ...ready, status: 'ACCEPTED', decidedAt: '2026-10-23T00:00:01Z' });
+      decision.complete();
+      await pending;
+
+      expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: MAIN }]);
+      expect(page.copilotPhase()).toBe('idle');
+      expect(copilotApi.clearProposal).toHaveBeenCalledTimes(1);
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+      expect(api.contentStatus.reload).not.toHaveBeenCalled();
+    });
+
+    it('rejects a draft change that lands while the pre-POST hashes are pending', async () => {
+      const page = openCopilot();
+      await readyProposal(page, [
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(MAIN),
+          afterContent: AFTER,
+        },
+      ]);
+
+      const pending = page.acceptCopilotProposal(['Main.java']);
+      const edited = 'class Main { int edited; }';
+      page.editContent(edited);
+      await pending;
+
+      expect(copilotApi.decideProposal).not.toHaveBeenCalled();
+      expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: edited }]);
+      expect(page.copilotError()).toContain(
+        'Tu borrador cambió mientras se confirmaba la decisión',
+      );
+      expect(page.copilotError()).toContain('volvé a intentar');
+    });
+
+    it('re-checks the editor context after the deferred pre-POST validation', async () => {
+      const page = openCopilot();
+      await readyProposal(page, [
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(MAIN),
+          afterContent: AFTER,
+        },
+      ]);
+      copilotApi.decideProposal.mockReturnValue(
+        of({ ...proposal([]), status: 'ACCEPTED' as const }),
+      );
+
+      const pending = page.acceptCopilotProposal(['Main.java']);
+      fixture.componentRef.setInput('challengeId', 'challenge-2');
+      fixture.detectChanges();
+      await pending;
+
+      expect(copilotApi.decideProposal).not.toHaveBeenCalled();
+    });
+
+    it('ignores an ACCEPT that resolves after the editor context changed', async () => {
+      const page = openCopilot();
+      const ready = await readyProposal(page, [
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(MAIN),
+          afterContent: AFTER,
+        },
+      ]);
+      const decision = new Subject<PracticalAuthoringProposal>();
+      copilotApi.decideProposal.mockReturnValue(decision.asObservable());
+
+      const pending = page.acceptCopilotProposal(['Main.java']);
+      await vi.waitFor(() => expect(copilotApi.decideProposal).toHaveBeenCalled());
+      fixture.componentRef.setInput('challengeId', 'challenge-2');
+      fixture.detectChanges();
+      decision.next({ ...ready, status: 'ACCEPTED', decidedAt: '2026-10-23T00:00:01Z' });
+      decision.complete();
+      await pending;
+
+      expect(page.copilotPhase()).not.toBe('accepted');
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+    });
+
+    it('keeps a lost decision uncertain, never retries it and never applies the GET', async () => {
+      const page = openCopilot();
+      const ready = await readyProposal(page, [
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(MAIN),
+          afterContent: AFTER,
+        },
+      ]);
+      copilotApi.decideProposal.mockReturnValue(
+        throwError(() => new PracticalAuthoringError(0, 'network')),
+      );
+
+      await page.acceptCopilotProposal(['Main.java']);
+
+      expect(page.copilotPhase()).toBe('uncertain');
+      expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: MAIN }]);
+      expect(copilotApi.decideProposal).toHaveBeenCalledTimes(1);
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+
+      copilotProposalValue.set({ ...ready, status: 'ACCEPTED', decidedAt: '2026-10-23T00:00:01Z' });
+      page.consultCopilotDecision();
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(page.copilotPhase()).toBe('uncertain');
+      expect(page.copilotStatus()).toContain('El servidor registró la aceptación');
+      expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: MAIN }]);
+      expect(copilotApi.decideProposal).toHaveBeenCalledTimes(1);
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+    });
+
+    it('waits for the consulted proposal reload instead of settling on the cached value', async () => {
+      const page = openCopilot();
+      const ready = await readyProposal(page, [
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(MAIN),
+          afterContent: AFTER,
+        },
+      ]);
+      copilotApi.decideProposal.mockReturnValue(
+        throwError(() => new PracticalAuthoringError(0, 'network')),
+      );
+      await page.acceptCopilotProposal(['Main.java']);
+      expect(page.copilotPhase()).toBe('uncertain');
+      expect(page.copilotConfirmed()).toBe(false);
+
+      // httpResource.reload keeps the previous PENDING_REVIEW value while the GET is in flight.
+      copilotProposalLoading.set(true);
+      page.consultCopilotDecision();
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(copilotApi.reloadProposal).toHaveBeenCalledTimes(1);
+      expect(page.copilotConsulting()).toBe(true);
+      expect(page.copilotStatus()).toContain('Consultando');
+      expect(page.copilotStatus()).not.toContain('sigue pendiente');
+      expect(page.copilotConfirmed()).toBe(false);
+
+      copilotProposalValue.set({
+        ...ready,
+        status: 'ACCEPTED',
+        decidedAt: '2026-10-23T00:00:01Z',
+      });
+      copilotProposalLoading.set(false);
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(page.copilotConsulting()).toBe(false);
+      expect(page.copilotPhase()).toBe('uncertain');
+      expect(page.copilotStatus()).toContain('El servidor registró la aceptación');
+      expect(page.copilotStatus()).toContain('no el subconjunto aceptado');
+      expect(page.copilotConfirmed()).toBe(false);
+      expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: MAIN }]);
+      expect(page.isDirty()).toBe(false);
+      expect(copilotApi.decideProposal).toHaveBeenCalledTimes(1);
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+    });
+
+    it('does not settle a manual consult on the cached proposal error', async () => {
+      const page = openCopilot();
+      const ready = await readyProposal(page, [
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(MAIN),
+          afterContent: AFTER,
+        },
+      ]);
+      copilotApi.decideProposal.mockReturnValue(
+        throwError(() => new PracticalAuthoringError(0, 'network')),
+      );
+      await page.acceptCopilotProposal(['Main.java']);
+
+      copilotProposalLoading.set(true);
+      copilotProposalError.set(new PracticalAuthoringError(503, 'unavailable'));
+      page.consultCopilotDecision();
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(page.copilotConsulting()).toBe(true);
+      expect(page.copilotStatus()).toContain('Consultando');
+      expect(page.copilotStatus()).not.toContain('No pudimos consultar el estado');
+
+      copilotProposalError.set(undefined);
+      copilotProposalValue.set({ ...ready, status: 'REJECTED' });
+      copilotProposalLoading.set(false);
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(page.copilotConsulting()).toBe(false);
+      expect(page.copilotStatus()).toContain('El servidor registró el rechazo');
+      expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: MAIN }]);
+      expect(copilotApi.decideProposal).toHaveBeenCalledTimes(1);
+    });
+
+    it('maps an expired proposal found by the consult instead of a generic failure', async () => {
+      const page = openCopilot();
+      await readyProposal(page, [
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(MAIN),
+          afterContent: AFTER,
+        },
+      ]);
+      copilotApi.decideProposal.mockReturnValue(
+        throwError(() => new PracticalAuthoringError(0, 'network')),
+      );
+      await page.acceptCopilotProposal(['Main.java']);
+
+      copilotProposalLoading.set(true);
+      page.consultCopilotDecision();
+      TestBed.tick();
+      fixture.detectChanges();
+      expect(page.copilotConsulting()).toBe(true);
+
+      copilotProposalValue.set(undefined);
+      copilotProposalError.set(
+        new PracticalAuthoringError(410, 'expired', {
+          code: 'authoring_proposal_expired',
+          type: undefined,
+          title: undefined,
+          detail: undefined,
+          retryAfter: undefined,
+        }),
+      );
+      copilotProposalLoading.set(false);
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(page.copilotConsulting()).toBe(false);
+      expect(page.copilotPhase()).toBe('expired');
+      expect(page.copilotStatus()).toContain('La propuesta expiró');
+      expect(page.copilotProposal()).toBeNull();
+      expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: MAIN }]);
+      expect(copilotApi.decideProposal).toHaveBeenCalledTimes(1);
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+    });
+
+    it('maps a stale proposal found by the consult instead of a generic failure', async () => {
+      const page = openCopilot();
+      await readyProposal(page, [
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(MAIN),
+          afterContent: AFTER,
+        },
+      ]);
+      copilotApi.decideProposal.mockReturnValue(
+        throwError(() => new PracticalAuthoringError(0, 'network')),
+      );
+      await page.acceptCopilotProposal(['Main.java']);
+
+      copilotProposalLoading.set(true);
+      page.consultCopilotDecision();
+      TestBed.tick();
+      fixture.detectChanges();
+
+      copilotProposalValue.set(undefined);
+      copilotProposalError.set(
+        new PracticalAuthoringError(409, 'stale', {
+          code: 'stale_authoring_proposal',
+          type: undefined,
+          title: undefined,
+          detail: undefined,
+          retryAfter: undefined,
+        }),
+      );
+      copilotProposalLoading.set(false);
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(page.copilotConsulting()).toBe(false);
+      expect(page.copilotPhase()).toBe('stale');
+      expect(page.copilotStatus()).toContain('desactualizada');
+      expect(page.copilotProposal()).toBeNull();
+      expect(copilotApi.decideProposal).toHaveBeenCalledTimes(1);
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+    });
+
+    it('reports a transient consult failure and lets the professor retry manually', async () => {
+      const page = openCopilot();
+      const ready = await readyProposal(page, [
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(MAIN),
+          afterContent: AFTER,
+        },
+      ]);
+      copilotApi.decideProposal.mockReturnValue(
+        throwError(() => new PracticalAuthoringError(0, 'network')),
+      );
+      await page.acceptCopilotProposal(['Main.java']);
+
+      copilotProposalLoading.set(true);
+      page.consultCopilotDecision();
+      TestBed.tick();
+      fixture.detectChanges();
+      expect(page.copilotConsulting()).toBe(true);
+
+      copilotProposalValue.set(undefined);
+      copilotProposalError.set(new PracticalAuthoringError(503, 'unavailable'));
+      copilotProposalLoading.set(false);
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(page.copilotConsulting()).toBe(false);
+      expect(page.copilotPhase()).toBe('uncertain');
+      expect(page.copilotStatus()).toContain('No pudimos consultar el estado');
+      expect(copilotApi.reloadProposal).toHaveBeenCalledTimes(1);
+      expect(copilotApi.decideProposal).toHaveBeenCalledTimes(1);
+
+      copilotProposalValue.set(ready);
+      copilotProposalError.set(undefined);
+      copilotProposalLoading.set(true);
+      page.consultCopilotDecision();
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(page.copilotConsulting()).toBe(true);
+      expect(copilotApi.reloadProposal).toHaveBeenCalledTimes(2);
+      expect(copilotApi.decideProposal).toHaveBeenCalledTimes(1);
+
+      copilotProposalLoading.set(false);
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(page.copilotConsulting()).toBe(false);
+      expect(page.copilotStatus()).toContain('sigue pendiente');
+      expect(copilotApi.decideProposal).toHaveBeenCalledTimes(1);
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+    });
+
+    vitestIt.each([
+      {
+        status: 'PENDING_REVIEW' as const,
+        statusText: 'La propuesta sigue pendiente de decisión.',
+      },
+      {
+        status: 'ACCEPTED' as const,
+        statusText:
+          'El servidor registró la aceptación, pero esta lectura muestra la propuesta original',
+      },
+      {
+        status: 'REJECTED' as const,
+        statusText: 'El servidor registró el rechazo. El borrador no cambió.',
+      },
+    ])(
+      'shows a definitive consulted status ($status) without a contradictory callout',
+      async ({ status, statusText }) => {
+        const { page, ready } = await lostDecision();
+
+        copilotProposalLoading.set(true);
+        page.consultCopilotDecision();
+        TestBed.tick();
+        fixture.detectChanges();
+
+        copilotProposalValue.set({
+          ...ready,
+          status,
+          decidedAt: status === 'PENDING_REVIEW' ? null : '2026-10-23T00:00:01Z',
+        });
+        copilotProposalLoading.set(false);
+        TestBed.tick();
+        fixture.detectChanges();
+
+        const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+        expect(page.copilotPhase()).toBe('uncertain');
+        expect(page.copilotStatus()).toContain(statusText);
+        expect(text).toContain(statusText);
+        expect(text).toContain('Estado de la decisión');
+        expect(text).toContain('Sin aplicar');
+        expect(text).not.toContain('No pudimos confirmar la decisión');
+        expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: MAIN }]);
+        expect(page.pendingChanges()).toBe(0);
+        expect(page.isDirty()).toBe(false);
+        expect(copilotApi.decideProposal).toHaveBeenCalledTimes(1);
+        expect(copilotApi.reloadProposal).toHaveBeenCalledTimes(1);
+        expect(api.syncTemplate).not.toHaveBeenCalled();
+        expect(api.contentStatus.reload).not.toHaveBeenCalled();
+      },
+    );
+
+    it('keeps an initial uncertain decision neutral while remaining read-only', async () => {
+      const { page } = await lostDecision();
+
+      const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+      expect(page.copilotStatus()).toBe('');
+      expect(text).toContain('Estado de la decisión');
+      expect(text).toContain('Sin aplicar');
+      expect(text).not.toContain('No pudimos confirmar la decisión');
+      expect(text).toContain('No se aplicó nada al borrador');
+      expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: MAIN }]);
+      expect(page.pendingChanges()).toBe(0);
+      expect(page.isDirty()).toBe(false);
+      expect(copilotApi.decideProposal).toHaveBeenCalledTimes(1);
+      expect(copilotApi.reloadProposal).not.toHaveBeenCalled();
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+      expect(api.contentStatus.reload).not.toHaveBeenCalled();
+    });
+
+    it('keeps the confirmed acceptance copy instead of the uncertain title', async () => {
+      const page = openCopilot();
+      const ready = await readyProposal(page, [
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(MAIN),
+          afterContent: AFTER,
+        },
+      ]);
+      const decision = new Subject<PracticalAuthoringProposal>();
+      copilotApi.decideProposal.mockReturnValue(decision.asObservable());
+      const pending = page.acceptCopilotProposal(['Main.java']);
+      await vi.waitFor(() => expect(copilotApi.decideProposal).toHaveBeenCalled());
+      const edited = 'class Main { int edited; }';
+      page.editContent(edited);
+      decision.next({ ...ready, status: 'ACCEPTED', decidedAt: '2026-10-23T00:00:01Z' });
+      decision.complete();
+      await pending;
+      TestBed.tick();
+      fixture.detectChanges();
+
+      const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+      expect(page.copilotConfirmed()).toBe(true);
+      expect(text).toContain('La aceptación quedó confirmada en el servidor');
+      expect(text).toContain('Contenido confirmado por el servidor');
+      expect(text).toContain('Sin aplicar');
+      expect(text).not.toContain('No pudimos confirmar la decisión');
+      expect(text).not.toContain('Estado de la decisión');
+      expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: edited }]);
+      expect(copilotApi.decideProposal).toHaveBeenCalledTimes(1);
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+      expect(api.contentStatus.reload).not.toHaveBeenCalled();
+    });
+
+    it('ignores a consulted proposal from another proposal or operation', async () => {
+      const page = openCopilot();
+      const ready = await readyProposal(page, [
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(MAIN),
+          afterContent: AFTER,
+        },
+      ]);
+      copilotApi.decideProposal.mockReturnValue(
+        throwError(() => new PracticalAuthoringError(0, 'network')),
+      );
+      await page.acceptCopilotProposal(['Main.java']);
+
+      copilotProposalLoading.set(true);
+      page.consultCopilotDecision();
+      TestBed.tick();
+      fixture.detectChanges();
+
+      copilotProposalValue.set({
+        ...ready,
+        proposalId: 'proposal-2',
+        operationId: 'operation-2',
+        status: 'ACCEPTED',
+      });
+      copilotProposalLoading.set(false);
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(page.copilotConsulting()).toBe(true);
+      expect(page.copilotStatus()).toContain('Consultando');
+      expect(page.copilotProposal()?.proposalId).toBe('proposal-1');
+      expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: MAIN }]);
+      expect(copilotApi.decideProposal).toHaveBeenCalledTimes(1);
+    });
+
+    it('rejects without touching the draft or saving', async () => {
+      const page = openCopilot();
+      const ready = await readyProposal(page, [
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(MAIN),
+          afterContent: AFTER,
+        },
+      ]);
+      copilotApi.decideProposal.mockReturnValue(of({ ...ready, status: 'REJECTED' }));
+
+      await page.rejectCopilotProposal();
+
+      expect(page.copilotPhase()).toBe('rejected');
+      expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: MAIN }]);
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+    });
+
+    it('rejects with a dirty draft because it never applies local content', async () => {
+      const page = openCopilot();
+      const ready = await readyProposal(page, [
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(MAIN),
+          afterContent: AFTER,
+        },
+      ]);
+      const edited = 'class Main { int edited; }';
+      page.editContent(edited);
+      copilotApi.decideProposal.mockReturnValue(of({ ...ready, status: 'REJECTED' }));
+
+      await page.rejectCopilotProposal();
+
+      expect(copilotApi.decideProposal).toHaveBeenCalledTimes(1);
+      expect(copilotApi.decideProposal).toHaveBeenCalledWith({
+        challengeId: 'challenge-1',
+        proposalId: 'proposal-1',
+        decision: 'REJECT',
+        acceptedPaths: [],
+      });
+      expect(page.copilotPhase()).toBe('rejected');
+      expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: edited }]);
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+    });
+
+    it('fails closed when a local edit overlaps the selected proposal change', async () => {
+      const page = openCopilot();
+      await readyProposal(page, [
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(MAIN),
+          afterContent: AFTER,
+        },
+      ]);
+      page.editContent('class Main { int edited; }');
+
+      await page.acceptCopilotProposal(['Main.java']);
+
+      expect(copilotApi.decideProposal).not.toHaveBeenCalled();
+      expect(page.copilotError()).toContain('se superponen');
+      expect(page.copilotPhase()).toBe('ready');
+      expect(page.draftFiles()).toEqual([
+        { path: 'Main.java', content: 'class Main { int edited; }' },
+      ]);
+    });
+
+    it('accepts a selected subset while preserving an edit of an unselected file', async () => {
+      const page = openCopilot([
+        { path: 'Main.java', content: MAIN },
+        { path: 'Other.java', content: 'class Other {}' },
+      ]);
+      const ready = await readyProposal(page, [
+        {
+          operation: 'MODIFY',
+          path: 'Main.java',
+          beforeSha256: await sha256Hex(MAIN),
+          afterContent: AFTER,
+        },
+      ]);
+      page.editContent('class Other { int edited; }', 'Other.java');
+      copilotApi.decideProposal.mockReturnValue(
+        of({ ...ready, status: 'ACCEPTED' as const, decidedAt: '2026-10-23T00:00:01Z' }),
+      );
+
+      await page.acceptCopilotProposal(['Main.java']);
+
+      expect(copilotApi.decideProposal).toHaveBeenCalledTimes(1);
+      expect(page.draftFiles()).toEqual([
+        { path: 'Main.java', content: AFTER },
+        { path: 'Other.java', content: 'class Other { int edited; }' },
+      ]);
+      expect(page.isDirty()).toBe(true);
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+    });
+
+    it('reports a cancelled operation as cancelled instead of expired', () => {
+      const page = openCopilot();
+      copilotOperation.set(operation({ status: 'CANCELLED' }));
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(page.copilotPhase()).toBe('idle');
+      expect(page.copilotStatus()).toContain('se canceló');
+    });
+
+    it('maps a stale proposal read to the stale phase', () => {
+      const page = openCopilot();
+      page.copilotPhase.set('active');
+      copilotProposalError.set(
+        new PracticalAuthoringError(409, 'stale', {
+          code: 'stale_authoring_proposal',
+          type: undefined,
+          title: undefined,
+          detail: undefined,
+          retryAfter: undefined,
+        }),
+      );
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(page.copilotPhase()).toBe('stale');
+      expect(page.copilotStatus()).toContain('desactualizada');
+    });
+
+    it('ignores a late creation response after the editor context changed', () => {
+      const page = openCopilot();
+      const response = new Subject<PracticalAuthoringOperation>();
+      copilotApi.createOperation.mockReturnValue(response.asObservable());
+
+      page.startCopilotGeneration('agregá un test');
+      fixture.componentRef.setInput('challengeId', 'challenge-2');
+      fixture.detectChanges();
+      response.next(operation());
+      response.complete();
+
+      expect(copilotPoller.observe).not.toHaveBeenCalled();
+    });
+
+    it('blocks without a saved revision', () => {
+      const page = openCopilot(
+        [{ path: 'Main.java', content: MAIN }],
+        { id: COHORT_ID, status: 'ACTIVE', aiEnabled: true, authoringEnabled: true },
+        { versionCommitSha: '' },
+      );
+
+      expect(page.copilotEnabled()).toBe(false);
+      expect(page.copilotGateReason()).toContain('Todavía no hay una revisión guardada');
+    });
+
+    it('refreshes the stale metadata once when provisioning becomes READY and enables generation', () => {
+      vi.useFakeTimers();
+      try {
+        const detail = signal<Record<string, unknown>>({
+          ...challenge,
+          id: 'challenge-1',
+          courseCohortId: COHORT_ID,
+          versionCommitSha: '',
+          provisioningStatus: 'PROVISIONING',
+        });
+        api.challenge.hasValue = (): boolean => true;
+        api.challenge.value = (): unknown => detail();
+        api.challenge.isLoading = (): boolean => false;
+        api.challenge.reload = vi.fn(() => {
+          detail.set({
+            ...challenge,
+            id: 'challenge-1',
+            courseCohortId: COHORT_ID,
+            versionCommitSha: 'rev-1',
+            provisioningStatus: 'READY',
+          });
+        });
+        api.templateFiles.hasValue = (): boolean => true;
+        api.templateFiles.value = (): unknown => [{ path: 'Main.java', content: MAIN }];
+        api.templateSource = (): 'SNAPSHOT' | 'REPOSITORY' => 'REPOSITORY';
+        api.readTemplateBaseline.mockReturnValue(
+          of({
+            files: [{ path: 'Main.java', content: MAIN }],
+            refs: [
+              { ref: 'refs/heads/main', sha: 'main-sha-1' },
+              { ref: 'refs/heads/tests', sha: null },
+            ],
+          }),
+        );
+        api.provisioningStatus.mockReturnValue(
+          of({
+            challengeId: 'challenge-1',
+            status: 'READY',
+            retryable: true,
+            errorCode: null,
+            baselineMatches: true,
+            updatedAt: '2026-10-24T00:00:00Z',
+          }),
+        );
+        memberships.getMembership.mockReturnValue(
+          of({ courseCohortId: COHORT_ID, role: 'PROFESSOR', canRead: true, canWrite: true }),
+        );
+        coursesApi.getCohortById.mockReturnValue(
+          of({ id: COHORT_ID, status: 'ACTIVE', aiEnabled: true, authoringEnabled: true }),
+        );
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        fixture.componentRef.setInput('challengeId', 'challenge-1');
+        fixture.detectChanges();
+        const page = fixture.componentInstance;
+        page.copilotOpen.set(true);
+        fixture.detectChanges();
+        TestBed.tick();
+        fixture.detectChanges();
+
+        expect(page.copilotEnabled()).toBe(false);
+        expect(api.challenge.reload).not.toHaveBeenCalled();
+
+        vi.advanceTimersByTime(1000);
+        fixture.detectChanges();
+        TestBed.tick();
+        fixture.detectChanges();
+        // The refresh effect starts the read; the metadata flag clears on the following pass.
+        TestBed.tick();
+        fixture.detectChanges();
+
+        expect(api.challenge.reload).toHaveBeenCalledTimes(1);
+        expect(page.copilotEnabled()).toBe(true);
+        expect(page.copilotGateReason()).toBeNull();
+        expect(api.syncTemplate).not.toHaveBeenCalled();
+
+        vi.advanceTimersByTime(30_000);
+        TestBed.tick();
+        expect(api.challenge.reload).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('keeps the gate closed without a loop when the READY refresh still has no revision', () => {
+      vi.useFakeTimers();
+      try {
+        const detail = signal<Record<string, unknown>>({
+          ...challenge,
+          id: 'challenge-1',
+          courseCohortId: COHORT_ID,
+          versionCommitSha: '',
+          provisioningStatus: 'PROVISIONING',
+        });
+        api.challenge.hasValue = (): boolean => true;
+        api.challenge.value = (): unknown => detail();
+        api.challenge.isLoading = (): boolean => false;
+        api.challenge.reload = vi.fn(() => {
+          detail.set({
+            ...challenge,
+            id: 'challenge-1',
+            courseCohortId: COHORT_ID,
+            versionCommitSha: '',
+            provisioningStatus: 'READY',
+          });
+        });
+        api.templateFiles.hasValue = (): boolean => true;
+        api.templateFiles.value = (): unknown => [{ path: 'Main.java', content: MAIN }];
+        api.templateSource = (): 'SNAPSHOT' | 'REPOSITORY' => 'REPOSITORY';
+        api.readTemplateBaseline.mockReturnValue(
+          of({
+            files: [{ path: 'Main.java', content: MAIN }],
+            refs: [
+              { ref: 'refs/heads/main', sha: 'main-sha-1' },
+              { ref: 'refs/heads/tests', sha: null },
+            ],
+          }),
+        );
+        api.provisioningStatus.mockReturnValue(
+          of({
+            challengeId: 'challenge-1',
+            status: 'READY',
+            retryable: true,
+            errorCode: null,
+            baselineMatches: true,
+            updatedAt: '2026-10-24T00:00:00Z',
+          }),
+        );
+        memberships.getMembership.mockReturnValue(
+          of({ courseCohortId: COHORT_ID, role: 'PROFESSOR', canRead: true, canWrite: true }),
+        );
+        coursesApi.getCohortById.mockReturnValue(
+          of({ id: COHORT_ID, status: 'ACTIVE', aiEnabled: true, authoringEnabled: true }),
+        );
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        fixture.componentRef.setInput('challengeId', 'challenge-1');
+        fixture.detectChanges();
+        const page = fixture.componentInstance;
+        page.copilotOpen.set(true);
+        fixture.detectChanges();
+        TestBed.tick();
+        fixture.detectChanges();
+
+        vi.advanceTimersByTime(1000);
+        fixture.detectChanges();
+        TestBed.tick();
+        fixture.detectChanges();
+        // The refresh effect starts the read; the metadata flag clears on the following pass.
+        TestBed.tick();
+        fixture.detectChanges();
+
+        expect(api.challenge.reload).toHaveBeenCalledTimes(1);
+        expect(page.copilotEnabled()).toBe(false);
+        expect(page.copilotGateReason()).toContain('Todavía no hay una revisión guardada');
+
+        vi.advanceTimersByTime(30_000);
+        TestBed.tick();
+        expect(api.challenge.reload).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('fails closed when the URL cohort is not the challenge own cohort', () => {
+      params.next(convertToParamMap({ origin: 'course', courseCohortId: OTHER_COHORT_ID }));
+      memberships.getMembership.mockReturnValue(
+        of({
+          courseCohortId: OTHER_COHORT_ID,
+          role: 'PROFESSOR',
+          canRead: true,
+          canWrite: true,
+        }),
+      );
+      coursesApi.getCohortById.mockImplementation((cohortId: string) =>
+        of(
+          cohortId === OTHER_COHORT_ID
+            ? { id: OTHER_COHORT_ID, status: 'ACTIVE', aiEnabled: true, authoringEnabled: true }
+            : { id: COHORT_ID, status: 'ACTIVE', aiEnabled: false, authoringEnabled: false },
+        ),
+      );
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'Main.java', content: MAIN }], {
+        courseCohortId: COHORT_ID,
+        versionCommitSha: 'rev-1',
+      });
+      fixture.componentInstance.copilotOpen.set(true);
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+
+      const page = fixture.componentInstance;
+      expect(page.calibrationCourseId()).toBe(OTHER_COHORT_ID);
+      expect(page.copilotEnabled()).toBe(false);
+      expect(page.copilotGateReason()).toContain('no está habilitado');
+    });
+
+    it('fails closed when the challenge has no own cohort', () => {
+      const page = openCopilot(
+        [{ path: 'Main.java', content: MAIN }],
+        { id: COHORT_ID, status: 'ACTIVE', aiEnabled: true, authoringEnabled: true },
+        { courseCohortId: undefined },
+      );
+
+      expect(page.copilotEnabled()).toBe(false);
+      expect(page.copilotGateReason()).toContain('no está habilitado');
+    });
+
+    it('blocks while the repository baseline is still a snapshot', () => {
+      api.templateSource = (): 'SNAPSHOT' | 'REPOSITORY' => 'SNAPSHOT';
+      const page = openCopilot();
+
+      expect(page.copilotEnabled()).toBe(false);
+      expect(page.copilotGateReason()).toContain('Esperá a que el repositorio');
+    });
+
+    it('blocks while the draft has unresolved conflicts', () => {
+      const page = openCopilot();
+      page.conflictPaths.set(['Main.java']);
+      TestBed.tick();
+
+      expect(page.copilotEnabled()).toBe(false);
+      expect(page.copilotGateReason()).toContain('Revisá los conflictos');
+    });
+
+    it('fails closed until the editor files are ready and seeded for the challenge', () => {
+      const filesLoading = signal(true);
+      const filesReady = signal(false);
+      const filesError = signal<unknown>(undefined);
+      const files = [{ path: 'Main.java', content: MAIN }];
+      api.templateFiles = {
+        isLoading: (): boolean => filesLoading(),
+        error: (): unknown => filesError(),
+        hasValue: (): boolean => filesReady(),
+        value: (): unknown => files,
+        reload: vi.fn(),
+      };
+      memberships.getMembership.mockReturnValue(
+        of({ courseCohortId: COHORT_ID, role: 'PROFESSOR', canRead: true, canWrite: true }),
+      );
+      coursesApi.getCohortById.mockReturnValue(
+        of({ id: COHORT_ID, status: 'ACTIVE', aiEnabled: true, authoringEnabled: true }),
+      );
+      api.challenge.hasValue = (): boolean => true;
+      api.challenge.value = (): unknown => ({
+        ...challenge,
+        id: 'challenge-1',
+        courseCohortId: COHORT_ID,
+        versionCommitSha: 'rev-1',
+      });
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      fixture.componentRef.setInput('challengeId', 'challenge-1');
+      fixture.componentInstance.copilotOpen.set(true);
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+
+      const page = fixture.componentInstance;
+      expect(page.copilotEnabled()).toBe(false);
+      expect(page.copilotGateReason()).toContain('Esperá a que el repositorio');
+      expect(page.draftFiles()).toEqual([]);
+
+      filesLoading.set(false);
+      filesReady.set(true);
+      expect(page.copilotEnabled()).toBe(false);
+
+      fixture.detectChanges();
+      TestBed.tick();
+
+      expect(page.draftFiles()).toEqual(files);
+      expect(page.copilotEnabled()).toBe(true);
+
+      filesError.set(new Error('files failed'));
+      fixture.detectChanges();
+      expect(page.copilotEnabled()).toBe(false);
+    });
+
+    it('reloads challenge metadata after Save and uses the new revision once it settles', () => {
+      const loading = signal(false);
+      api.challenge.isLoading = (): boolean => loading();
+      const page = openCopilot();
+      page.editContent('class Main { int value; }');
+      loading.set(true);
+
+      saveWithPrompt();
+
+      expect(api.challenge.reload).toHaveBeenCalledTimes(1);
+      expect(page.copilotMetadataRefreshing()).toBe(true);
+      expect(page.copilotEnabled()).toBe(false);
+      expect(page.copilotGateReason()).toContain('Esperá a que el repositorio');
+
+      loading.set(false);
+      api.challenge.value = (): unknown => ({
+        ...challenge,
+        courseCohortId: COHORT_ID,
+        versionCommitSha: 'rev-2',
+      });
+      TestBed.tick();
+      expect(page.copilotMetadataRefreshing()).toBe(false);
+      expect(page.copilotEnabled()).toBe(true);
+      copilotApi.createOperation.mockReturnValue(of(operation()));
+
+      page.startCopilotGeneration('usá la revisión nueva');
+
+      const start = copilotApi.createOperation.mock.calls[0][0] as { baseRevision: string };
+      expect(start.baseRevision).toBe('rev-2');
+    });
+
+    it('keeps deletedPaths for the explicit Save after accepting a deletion', async () => {
+      const page = openCopilot([
+        { path: 'Main.java', content: MAIN },
+        { path: 'Old.java', content: 'class Old {}' },
+      ]);
+      const ready = await readyProposal(page, [
+        {
+          operation: 'DELETE',
+          path: 'Old.java',
+          beforeSha256: await sha256Hex('class Old {}'),
+          afterContent: null,
+        },
+      ]);
+      copilotApi.decideProposal.mockReturnValue(
+        of({ ...ready, status: 'ACCEPTED' as const, decidedAt: '2026-10-23T00:00:01Z' }),
+      );
+
+      await page.acceptCopilotProposal(['Old.java']);
+      expect(api.syncTemplate).not.toHaveBeenCalled();
+
+      saveWithPrompt();
+
+      expectSynced([{ path: 'Main.java', content: MAIN }], ['Old.java']);
     });
   });
 });

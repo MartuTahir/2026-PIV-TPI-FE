@@ -47,7 +47,11 @@ describe('TotpPanelComponent', () => {
     disable: Mock<TotpApi['disable']>;
     regenerateRecoveryCodes: Mock<TotpApi['regenerateRecoveryCodes']>;
   };
-  let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
+  let toast: {
+    success: ReturnType<typeof vi.fn>;
+    error: ReturnType<typeof vi.fn>;
+    warning: ReturnType<typeof vi.fn>;
+  };
 
   const panel = (): PanelInternals => fixture.componentInstance as never;
   const panelStatus = (): unknown => panel().status();
@@ -84,7 +88,7 @@ describe('TotpPanelComponent', () => {
         of({ recoveryCodes: ['CCCCC-DDDDD'] }),
       ),
     };
-    toast = { success: vi.fn(), error: vi.fn() };
+    toast = { success: vi.fn(), error: vi.fn(), warning: vi.fn() };
     TestBed.configureTestingModule({
       imports: [TotpPanelComponent],
       providers: [
@@ -227,6 +231,7 @@ describe('TotpPanelComponent', () => {
       expect(text()).toContain('No pudimos leer el estado');
       expect(text()).not.toContain('Cargando');
       expect(toast.error).not.toHaveBeenCalled();
+      expect(toast.warning).not.toHaveBeenCalled();
 
       const retry = Array.from(
         (fixture.nativeElement as HTMLElement).querySelectorAll('button'),
@@ -246,6 +251,22 @@ describe('TotpPanelComponent', () => {
       beforeEach(async () => {
         create();
         await answerStatus(OFF);
+      });
+
+      it('warns with a toast that the status could not be synced, once per failed read', async () => {
+        panel().disable('secret', '123456');
+        await answerStatus(null);
+
+        expect(toast.warning).toHaveBeenCalledExactlyOnceWith(
+          'No pudimos sincronizar el estado de tu aplicación de autenticación.',
+        );
+      });
+
+      it('does not warn when the refresh works', async () => {
+        panel().disable('secret', '123456');
+        await answerStatus(OFF);
+
+        expect(toast.warning).not.toHaveBeenCalled();
       });
 
       it('still knows it is off after turning it off, so the confirmation can close', async () => {

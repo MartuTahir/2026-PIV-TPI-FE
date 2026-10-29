@@ -3,7 +3,7 @@ import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { GenericBadge, GenericTooltip } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericIcon, GenericTooltip } from '@2026-p4-fe/ui';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -29,6 +29,8 @@ const card = (overrides: Partial<FeedCard> = {}): FeedCard => ({
   authorUserId: 'u1',
   postType: 'QUESTION',
   isLocked: false,
+  images: [],
+  files: [],
   ...overrides,
 });
 
@@ -396,6 +398,90 @@ describe('CommunityPostCardComponent', () => {
       const host = render(card({ title: 'Un titulo largo', excerpt: 'Un texto largo' }));
       expect(host.querySelector('.title-link')?.getAttribute('title')).toBe('Un titulo largo');
       expect(host.querySelector('.excerpt')?.getAttribute('title')).toBe('Un texto largo');
+    });
+  });
+
+  describe('attachments', () => {
+    const images = [
+      { id: 'a1', name: 'uno.png', url: 'https://s3.test/a1' },
+      { id: 'a2', name: 'dos.jpg', url: 'https://s3.test/a2' },
+      { id: 'a3', name: 'tres.png', url: 'https://s3.test/a3' },
+    ];
+
+    const shownImage = (host: HTMLElement): HTMLImageElement | null =>
+      host.querySelector<HTMLImageElement>('.gallery img');
+
+    const button = (host: HTMLElement, selector: string): HTMLButtonElement =>
+      host.querySelector<HTMLButtonElement>(selector)!;
+
+    it('shows no gallery and no chips without attachments', () => {
+      const host = render(card());
+      expect(host.querySelector('.gallery')).toBeNull();
+      expect(host.querySelector('.files')).toBeNull();
+    });
+
+    it('shows a single image complete, lazily, named by its file and without controls', () => {
+      const host = render(card({ images: [images[0]] }));
+      const img = shownImage(host);
+
+      expect(img?.getAttribute('src')).toBe('https://s3.test/a1');
+      expect(img?.getAttribute('alt')).toBe('uno.png');
+      expect(img?.getAttribute('loading')).toBe('lazy');
+      expect(host.querySelector('.gallery-prev')).toBeNull();
+      expect(host.querySelector('.gallery-count')).toBeNull();
+    });
+
+    it('browses several images with labelled previous and next buttons and an n / total count', () => {
+      const host = render(card({ images }));
+
+      expect(text(host, '.gallery-count')).toBe('1 / 3');
+      expect(button(host, '.gallery-next').getAttribute('aria-label')).toBe(
+        'community.thread.attachments.preview.next',
+      );
+      expect(button(host, '.gallery-prev').getAttribute('aria-label')).toBe(
+        'community.thread.attachments.preview.previous',
+      );
+
+      button(host, '.gallery-next').click();
+      fixture.detectChanges();
+      expect(shownImage(host)?.getAttribute('src')).toBe('https://s3.test/a2');
+      expect(text(host, '.gallery-count')).toBe('2 / 3');
+
+      button(host, '.gallery-prev').click();
+      button(host, '.gallery-prev').click();
+      fixture.detectChanges();
+      expect(shownImage(host)?.getAttribute('src')).toBe('https://s3.test/a3');
+      expect(text(host, '.gallery-count')).toBe('3 / 3');
+    });
+
+    it('keeps the gallery controls out of the thread link', () => {
+      const host = render(card({ images }));
+      expect(host.querySelector('.gallery-next')?.closest('a')).toBeNull();
+    });
+
+    it('hides an image that fails to load, and the gallery when none is left', () => {
+      const host = render(card({ images: images.slice(0, 2) }));
+
+      shownImage(host)!.dispatchEvent(new Event('error'));
+      fixture.detectChanges();
+      expect(shownImage(host)?.getAttribute('src')).toBe('https://s3.test/a2');
+      expect(host.querySelector('.gallery-count')).toBeNull();
+
+      shownImage(host)!.dispatchEvent(new Event('error'));
+      fixture.detectChanges();
+      expect(host.querySelector('.gallery')).toBeNull();
+    });
+
+    it('shows every other file as a chip with its icon, name and size', () => {
+      const host = render(
+        card({ files: [{ id: 'f1', name: 'guia.pdf', size: '1.0 MB', icon: 'pdf' }] }),
+      );
+      const chip = host.querySelector('.files li');
+
+      expect(chip?.querySelector('.file-name')?.textContent?.trim()).toBe('guia.pdf');
+      expect(chip?.querySelector('.file-size')?.textContent?.trim()).toBe('1.0 MB');
+      const icon = fixture.debugElement.query(By.css('.files generic-icon'));
+      expect((icon.componentInstance as GenericIcon).name()).toBe('pdf');
     });
   });
 

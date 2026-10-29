@@ -1,7 +1,7 @@
 /**
  * Decisions of the drag and drop of the teacher's map, kept pure so they can be tested without a
  * browser: where a node was dropped, whether that swaps it with a sibling or moves it to another
- * unit. Swapping only changes their order; each node keeps its own rules.
+ * unit. A swap exchanges display order only: rules never travel with it (R05).
  */
 
 import { NODE_SLOT_HEIGHT, NODE_SLOT_WIDTH, type Point } from './map-layout';

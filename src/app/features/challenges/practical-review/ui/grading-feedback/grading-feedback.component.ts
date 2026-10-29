@@ -42,6 +42,7 @@ import {
   gradeText,
   hasFeedbackContent,
   hasUnpublishedDraft,
+  isFixedPlanSummary,
   rebaseWorkingCopy,
   sameCopy,
   workingCopyOf,
@@ -184,7 +185,7 @@ interface ServerCopy {
           </section>
         }
 
-        @if (criteriaRows().length > 0) {
+        @if (showCriteria() && criteriaRows().length > 0) {
           <section aria-labelledby="grading-criteria-title" class="block">
             <h3 id="grading-criteria-title">
               {{ 'practicalReview.gradingFeedback.criteriaTitle' | t }}
@@ -378,6 +379,11 @@ export class GradingFeedbackComponent {
   /** Public criteria of the attempt, to show and pick human-readable labels. */
   readonly criteria = input<readonly { criterionId: string; label: string }[]>([]);
   readonly editable = input(false);
+  /**
+   * Whether the explanation of each criterion is listed here. The page turns it off when the
+   * result table above already carries them, so they are not read twice.
+   */
+  readonly showCriteria = input(true);
   readonly busy = input(false);
   readonly error = input<ReviewError | null>(null);
 
@@ -461,7 +467,7 @@ export class GradingFeedbackComponent {
 
   readonly summaryText = computed(() => {
     const summary = this.source().summary.trim();
-    return summary ? summary : null;
+    return summary && !isFixedPlanSummary(summary) ? summary : null;
   });
   readonly criteriaRows = computed(() =>
     this.source().criteria.map(criterion => ({

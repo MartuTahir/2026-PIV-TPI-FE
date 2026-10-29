@@ -15,6 +15,7 @@ import {
   FRESHNESS_REFRESH_MS,
   IngestionMonitorPageComponent,
 } from './ingestion-monitor-page.component';
+import { tooltipOf } from '../../../../../../testing/tooltip.testing';
 
 interface FakeResourceState<T> {
   value?: T;
@@ -258,7 +259,7 @@ describe('IngestionMonitorPageComponent', () => {
     // THEN
     expect(cardLight).toBe('Con errores');
     expect(trigger?.textContent?.trim()).toBe(cardLight);
-    expect(element().querySelector('.view-head [role="tooltip"]')?.textContent).toBe(
+    expect(tooltipOf(trigger)?.textContent).toBe(
       'Con errores: más del 5 % de los eventos recibidos fallaron (histórico).',
     );
   });

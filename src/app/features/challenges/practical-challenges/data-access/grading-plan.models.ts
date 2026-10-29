@@ -66,6 +66,11 @@ export interface GradingPlanDocument {
   readonly passingThreshold: number;
   readonly items: readonly GradingPlanItem[];
   readonly instructionSections: readonly LlmGradingInstructionSection[];
+  /**
+   * Base rules of the AI prompt written by the teacher in place of the platform's; absent or null keeps
+   * the platform's.
+   */
+  readonly promptInstructions?: string | null;
 }
 
 /** An immutable version of the plan. */
@@ -93,6 +98,65 @@ export interface GradingPlanRequest {
   readonly document: GradingPlanDocument;
 }
 
+/** A hypothetical result supplied by the teacher for one plan item. */
+export interface PlanSimulationItemInput {
+  readonly itemId: string;
+  readonly state: 'EVALUATED' | 'NOT_APPLICABLE';
+  /** Required for EVALUATED, absent for NOT_APPLICABLE; AI item scores are integers. */
+  readonly score?: number;
+}
+
+/** One synthetic student outcome. Every plan item must appear exactly once. */
+export interface PlanSimulationCaseInput {
+  readonly caseId: string;
+  readonly label?: string;
+  readonly items: readonly PlanSimulationItemInput[];
+}
+
+/** Body of `POST /grading-plan/simulations`; document may still be an unsaved draft. */
+export interface GradingPlanSimulationRequest {
+  readonly document: GradingPlanDocument;
+  readonly cases: readonly PlanSimulationCaseInput[];
+}
+
+export type PlanSimulationReason =
+  | 'PASSED'
+  | 'BELOW_THRESHOLD'
+  | 'MINIMUM_NOT_MET'
+  | 'BELOW_THRESHOLD_AND_MINIMUM_NOT_MET'
+  | 'ALL_NOT_APPLICABLE';
+
+/** One calculator result row. `null` values mean the item did not contribute. */
+export interface PlanSimulationItemResult {
+  readonly itemId: string;
+  readonly source: PlanSource;
+  readonly state: 'EVALUATED' | 'NOT_APPLICABLE';
+  readonly score: number | null;
+  readonly weight: number | null;
+  readonly effectiveWeight: number | null;
+  readonly contribution: number | null;
+  readonly exactContribution: number | null;
+  readonly minimum: number | null;
+  readonly minimumMet: boolean | null;
+}
+
+/** Result of calculating one hypothetical student against the draft. */
+export interface PlanSimulationCaseResult {
+  readonly caseId: string;
+  readonly label: string | null;
+  readonly items: readonly PlanSimulationItemResult[];
+  readonly automaticGrade: number | null;
+  readonly suggestedPass: boolean | null;
+  readonly failedMinimumItemIds: readonly string[];
+  readonly reason: PlanSimulationReason;
+}
+
+/** Response of `POST /grading-plan/simulations`. */
+export interface GradingPlanSimulationResponse {
+  readonly passingThreshold: number;
+  readonly cases: readonly PlanSimulationCaseResult[];
+}
+
 /** The prompt an AI item sends, as the teacher reviews it. JSON travels as text. */
 export interface PlanPrompt {
   readonly rubricVersionId: string;
@@ -111,6 +175,9 @@ export interface PlanPromptEntry {
   readonly planVersionId: string;
   readonly itemId: string;
   readonly prompt: PlanPrompt;
+  /** Only a draft preview carries them: the base rules in force (the part the teacher edits) and the platform's own. */
+  readonly editableInstructions?: string;
+  readonly defaultInstructions?: string;
 }
 
 /** A catalog criterion as much as the plan needs of it. */

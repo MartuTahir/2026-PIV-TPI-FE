@@ -14,16 +14,30 @@ import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 
 import { filter, fromEvent, map, skip } from 'rxjs';
 
+import { GenericCallout } from '@2026-p4-fe/ui';
+
 import { MARKET_FIXED_VIEWPORT_QUERY } from '../market-viewport.constants';
+import { signOutLoginPath } from '../../auth/auth-navigation.util';
 import { AuthService } from '../../auth/auth.service';
 import { TermsNoticeSyncService } from '../../../features/auth/data-access/terms-notice-sync.service';
 import { NotificationsService } from '../../../features/notifications/data-access/services/notifications.service';
 import { TPipe } from '../../i18n';
+import { OrganizationContextService } from '../../organization/organization-context.service';
+import { organizationBrandName } from '../../organization/organization.models';
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+} from '../../organization/organization-route.util';
 import { PermissionsService } from '../../services/permissions.service';
 import { TokenStoreService } from '../../services/token-store.service';
 import { BottomNavComponent } from '../bottom-nav/bottom-nav.component';
 import { NavIconSpriteComponent } from '../nav-icon-sprite/nav-icon-sprite.component';
-import { navigationFor, primaryRole } from '../navigation/navigation';
+import {
+  injectCurrentUrl,
+  navigationForRole,
+  platformNavigation,
+  primaryRole,
+} from '../navigation/navigation';
 import { SidebarComponent } from '../sidebar/sidebar.component';
 import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
 
@@ -41,6 +55,7 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
   standalone: true,
   imports: [
     RouterOutlet,
+    GenericCallout,
     TPipe,
     NavIconSpriteComponent,
     SidebarComponent,
@@ -57,16 +72,34 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
       class="shell"
       [class.market-fixed-viewport]="marketFixedViewport() && !courseMarketRoute()"
     >
-      <app-sidebar [navigation]="navigation()" />
+      <app-sidebar
+        [navigation]="navigation()"
+        [brandName]="brandName()"
+        [brandLogoUrl]="brandLogoUrl()"
+        [routePrefix]="organizationRoutePrefix()"
+      />
       <div class="shell-col">
         <app-topbar
           #topbar
           [user]="user()"
-          [homePath]="navigation().primary[0]?.path ?? '/dashboard'"
+          [homePath]="homePath()"
+          [brandName]="brandName()"
+          [brandLogoUrl]="brandLogoUrl()"
+          [routePrefix]="organizationRoutePrefix()"
+          [isPlatform]="isPlatform()"
           [termsPending]="termsPending()"
           (signOut)="signOut()"
           (photoExpired)="refreshAvatar()"
         />
+        @if (showOrganizationSessionNotice()) {
+          <generic-callout
+            class="organization-session-notice"
+            tone="warning"
+            [title]="'organization.sessionMismatch.title' | t"
+          >
+            {{ 'organization.sessionMismatch.description' | t }}
+          </generic-callout>
+        }
         <main id="main" class="content" tabindex="-1" #main>
           <router-outlet />
         </main>
@@ -96,7 +129,11 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
       </span>
     </div>
 
-    <app-bottom-nav [items]="navigation().primary" [secondary]="navigation().secondary" />
+    <app-bottom-nav
+      [items]="navigation().primary"
+      [secondary]="navigation().secondary"
+      [routePrefix]="organizationRoutePrefix()"
+    />
   `,
   styles: [
     `
@@ -206,6 +243,42 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
         min-height: 0;
       }
 
+      .content:has([data-editor-viewport]) {
+        max-width: none;
+        margin-inline: 0;
+        display: flex;
+        flex-direction: column;
+        min-height: calc(
+          100dvh - var(--shell-header-height) - var(--shell-pad-top) - var(--shell-pad-bottom)
+        );
+      }
+
+      .shell:has([data-editor-viewport]) {
+        height: 100dvh;
+        min-height: 0;
+        overflow: hidden;
+      }
+
+      .shell:has([data-editor-viewport]) .shell-col {
+        height: 100%;
+        min-height: 0;
+        overflow: hidden;
+      }
+
+      @media (width <= 70rem), (height <= 44rem) {
+        .shell:has([data-editor-viewport]) {
+          height: auto;
+          min-height: 100dvh;
+          overflow: visible;
+        }
+
+        .shell:has([data-editor-viewport]) .shell-col {
+          height: auto;
+          min-height: 100dvh;
+          overflow: visible;
+        }
+      }
+
       .content:focus {
         outline: none;
       }
@@ -268,6 +341,7 @@ export class MainLayoutComponent {
   private readonly tokenStore = inject(TokenStoreService);
   private readonly permissions = inject(PermissionsService);
   private readonly termsSync = inject(TermsNoticeSyncService);
+  private readonly organizationContext = inject(OrganizationContextService);
   private readonly notifications = inject(NotificationsService);
   private readonly router = inject(Router);
   /** Embedded market pages scroll with the course instead of locking the shell's height. */
@@ -283,6 +357,26 @@ export class MainLayoutComponent {
   protected readonly panelWidthPercent = signal(36);
   protected readonly headerHeight = signal(56);
   protected readonly marketFixedViewport = signal(false);
+  private readonly currentUrl = injectCurrentUrl();
+  protected readonly isPlatform = computed(() => this.tokenStore.organizationId() === null);
+  protected readonly organizationRoutePrefix = computed(() =>
+    organizationPathPrefix(this.currentUrl()),
+  );
+  protected readonly showOrganizationSessionNotice = computed(
+    () =>
+      this.router.parseUrl(this.currentUrl()).queryParams['notice'] ===
+      'organization-session-mismatch',
+  );
+  protected readonly brandName = computed(() =>
+    this.organizationRoutePrefix()
+      ? organizationBrandName(this.organizationContext.organization())
+      : '',
+  );
+  protected readonly brandLogoUrl = computed(() =>
+    this.isPlatform() || !this.organizationRoutePrefix()
+      ? null
+      : (this.organizationContext.organization()?.logoUrl ?? null),
+  );
   /** A newer terms version is waiting: the account menu points the user to the profile. */
   protected readonly termsPending = this.tokenStore.termsNoticePending;
   protected resizing = false;
@@ -323,10 +417,20 @@ export class MainLayoutComponent {
     this.panelWidthPercent.set(Math.max(28, Math.min(58, widths[event.key])));
   }
 
-  /** The Backoffice roles get the groups they may open; the others, their fixed navigation. */
-  protected readonly navigation = computed(() =>
-    navigationFor(this.tokenStore.roles(), capability => this.permissions.can(capability)),
-  );
+  /** The session gets its regular destinations and every Backoffice group its permissions allow. */
+  protected readonly navigation = computed(() => {
+    if (this.isPlatform()) {
+      return platformNavigation(capability => this.permissions.can(capability));
+    }
+    const role = primaryRole(this.tokenStore.roles());
+    return navigationForRole(role, capability => this.permissions.can(capability));
+  });
+
+  protected readonly homePath = computed(() => {
+    const path =
+      this.navigation().primary[0]?.path ?? (this.isPlatform() ? '/platform' : '/dashboard');
+    return scopeOrganizationPath(this.organizationRoutePrefix(), path);
+  });
 
   protected readonly user = computed<TopbarUser | null>(() => {
     const current = this.authService.currentUser();
@@ -388,9 +492,10 @@ export class MainLayoutComponent {
   }
 
   protected signOut(): void {
+    const loginPath = signOutLoginPath(this.router, this.tokenStore);
     this.authService.logout().subscribe({
-      next: () => void this.router.navigateByUrl('/login'),
-      error: () => void this.router.navigateByUrl('/login'),
+      next: () => void this.router.navigateByUrl(loginPath),
+      error: () => void this.router.navigateByUrl(loginPath),
     });
   }
 }

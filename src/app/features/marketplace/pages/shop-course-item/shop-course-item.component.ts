@@ -32,7 +32,7 @@ import { VitrinaCardComponent } from '../../ui/vitrina-card';
 export class ShopCourseItemComponent {
   // One catalog request per card, fine for a student's handful of active courses. Replace it
   // with a per-course market summary endpoint if the picker ever lists many courses.
-  private readonly catalog = inject(MarketplaceService).catalog(computed(() => this.cohort().id));
+  private readonly catalog = inject(MarketplaceService).allOffers(computed(() => this.cohort().id));
 
   readonly cohort = input.required<CourseCohortItem>();
   readonly view = input<'cards' | 'list'>('cards');

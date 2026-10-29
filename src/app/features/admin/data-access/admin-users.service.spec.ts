@@ -40,6 +40,43 @@ describe('AdminUsersService (wire contract)', () => {
     request.flush({ accepted: true });
   });
 
+  it('counts the accounts in a state from the paged directory, without downloading it', () => {
+    let count: number | undefined;
+    service.countUsersByStatus('PENDING_EMAIL').subscribe(value => (count = value));
+
+    const req = controller.expectOne(r => r.method === 'GET' && r.url === API.usersPaged);
+    expect(req.request.params.get('status')).toBe('PENDING_EMAIL');
+    expect(req.request.params.get('size')).toBe('1');
+    req.flush({ content: [], page: 0, size: 1, total_elements: 7, total_pages: 7 });
+
+    expect(count).toBe(7);
+  });
+
+  it('keeps the error toast of a count unless the caller says it explains the failure', () => {
+    service.countUsersByStatus('PENDING_EMAIL').subscribe();
+    const loud = controller.expectOne(r => r.method === 'GET' && r.url === API.usersPaged);
+    expect(loud.request.context.get(SKIP_ERROR_TOAST)).toBe(false);
+    loud.flush({ content: [], page: 0, size: 1, total_elements: 0, total_pages: 0 });
+
+    service.countUsersByStatus('PENDING_EMAIL', { quiet: true }).subscribe();
+    const quiet = controller.expectOne(r => r.method === 'GET' && r.url === API.usersPaged);
+    expect(quiet.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    quiet.flush({ content: [], page: 0, size: 1, total_elements: 0, total_pages: 0 });
+  });
+
+  it('fails the count when the server fails, so the caller can show its own error', () => {
+    let failed: unknown;
+    service.countUsersByStatus('PENDING_COURSE', { quiet: true }).subscribe({
+      error: (error: unknown) => (failed = error),
+    });
+
+    controller
+      .expectOne(r => r.method === 'GET' && r.url === API.usersPaged)
+      .flush(null, { status: 500, statusText: 'Server Error' });
+
+    expect(failed).toBeDefined();
+  });
+
   it('reads the admin directory from snake_case', () => {
     let users: AdminUser[] | undefined;
     service.listUsers().subscribe(value => (users = value));
@@ -210,7 +247,7 @@ describe('AdminUsersService whitelist pagination', () => {
   });
 
   it('sends a trimmed email search so the backend filters the whole whitelist', () => {
-    service.listWhitelist(1, 10, '  prof@utn.edu.ar ').subscribe();
+    service.listWhitelist(1, 10, { email: '  prof@utn.edu.ar ' }).subscribe();
     const request = http.expectOne(item => item.url === API.whitelist);
     expect(request.request.params.get('email')).toBe('prof@utn.edu.ar');
     expect(request.request.params.get('page')).toBe('1');
@@ -219,10 +256,35 @@ describe('AdminUsersService whitelist pagination', () => {
   });
 
   it('leaves a blank email search out of the request', () => {
-    service.listWhitelist(0, 10, '   ').subscribe();
+    service.listWhitelist(0, 10, { email: '   ' }).subscribe();
     const request = http.expectOne(`${API.whitelist}?page=0&size=10`);
     expect(request.request.params.has('email')).toBe(false);
     request.flush({ content: [], page: 0, size: 10, totalElements: 0, totalPages: 0 });
+  });
+
+  it('sends the roles as one comma-separated parameter and leaves an empty selection out', () => {
+    service.listWhitelist(0, 10, { roles: ['PROFESSOR', 'GESTOR'] }).subscribe();
+    const request = http.expectOne(item => item.url === API.whitelist);
+    expect(request.request.params.get('role')).toBe('PROFESSOR,GESTOR');
+    request.flush({ content: [], page: 0, size: 10, totalElements: 0, totalPages: 0 });
+
+    service.listWhitelist(0, 10, { roles: [] }).subscribe();
+    const plain = http.expectOne(`${API.whitelist}?page=0&size=10`);
+    expect(plain.request.params.has('role')).toBe(false);
+    plain.flush({ content: [], page: 0, size: 10, totalElements: 0, totalPages: 0 });
+  });
+
+  it('sends the order as sort and direction, defaulting the direction to ascending', () => {
+    service.listWhitelist(0, 10, { sort: 'email', direction: 'desc' }).subscribe();
+    const first = http.expectOne(item => item.url === API.whitelist);
+    expect(first.request.params.get('sort')).toBe('email');
+    expect(first.request.params.get('direction')).toBe('desc');
+    first.flush({ content: [], page: 0, size: 10, totalElements: 0, totalPages: 0 });
+
+    service.listWhitelist(0, 10, { sort: 'createdAt' }).subscribe();
+    const second = http.expectOne(item => item.url === API.whitelist);
+    expect(second.request.params.get('direction')).toBe('asc');
+    second.flush({ content: [], page: 0, size: 10, totalElements: 0, totalPages: 0 });
   });
 
   it('lists the whitelist without the global error toast, because the page explains the failure', () => {
@@ -274,6 +336,8 @@ describe('AdminUsersService · whitelist request contract', () => {
     service.listWhitelistRequests().subscribe(value => (response = value));
     const request = http.expectOne('/api/users/whitelist/requests');
     expect(request.request.method).toBe('GET');
+    // The page shows its own callout, so the interceptor must not toast the same failure.
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     request.flush([
       {
         id: 'request-1',

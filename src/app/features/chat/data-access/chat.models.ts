@@ -63,20 +63,30 @@ export interface MessageRequestPage {
 
 /**
  * Body of `POST /api/notifications/chat/requests`.
- * Opens a request for someone the caller has not written to yet. The room stays closed
- * until that person accepts.
+ * Writes to someone the caller has not written to yet: the message opens the request, and the
+ * room stays closed until that person accepts. The backend refuses a request without text.
  */
 export interface CreateMessageRequest {
   readonly peerId: string;
   readonly courseId: string | null;
-  /** Optional first line shown before the other person accepts. */
+  /** Optional first line shown before the other person accepts; null sends no first message. */
   readonly preview: string | null;
+  /** Correlation id of the first message, when there is one. */
+  readonly clientMessageId?: string | null;
 }
 
-/** Answer to accepting a message request: the room both people may now write in. */
+/** State of a message request. A declined one is shown to the requester as still pending. */
+export type MessageRequestStatus = 'PENDING' | 'ACCEPTED' | 'DECLINED';
+
+/**
+ * Answer to creating or accepting a message request: the room both people may write in once it
+ * is accepted. `messageId` is null when the request carried no first message.
+ */
 export interface MessageRequestOutcome {
   readonly requestId: string;
   readonly channelId: string;
+  readonly status?: MessageRequestStatus;
+  readonly messageId?: string | null;
 }
 
 /** Most characters a friend group name may have. */
@@ -96,13 +106,259 @@ export interface BroadcastRecipient {
 
 /**
  * Body of `POST /api/notifications/chat/broadcasts`.
- * Sends the same private text to each recipient and stores it in the history.
+ * Creates a campaign: a name, an audience and its first message, sent privately to each recipient.
  */
 export interface CreateBroadcastRequest {
   readonly name: string;
   readonly body: string;
   readonly recipients: readonly BroadcastRecipient[];
 }
+
+/** Body of `POST /api/notifications/chat/broadcasts/{broadcastId}/messages`. */
+export interface AppendBroadcastMessageRequest {
+  readonly body: string;
+}
+
+/** Whether the private copy of one recipient was stored. */
+export type BroadcastRecipientStatus = 'SENT' | 'FAILED';
+
+/** Delivery result of one recipient of a campaign message. */
+export interface BroadcastRecipientResult {
+  readonly userId: string;
+  readonly courseId: string;
+  /** Direct room of that person, or null when it failed before opening it. */
+  readonly channelId: string | null;
+  readonly messageId: string | null;
+  readonly status: BroadcastRecipientStatus;
+  /** Technical detail of the failure. Never shown as is. */
+  readonly error: string | null;
+}
+
+/** One message of a campaign with its counters, without the per-recipient detail. */
+export interface BroadcastMessageSummary {
+  readonly messageId: string;
+  readonly body: string;
+  readonly sentAt: string;
+  readonly recipientCount: number;
+  readonly sentCount: number;
+  readonly failedCount: number;
+}
+
+/**
+ * Message just sent inside a campaign, with the result of each recipient
+ * (answer of `POST /broadcasts/{broadcastId}/messages`).
+ */
+export interface BroadcastMessageResult extends BroadcastMessageSummary {
+  readonly broadcastId?: string;
+  readonly recipients: readonly BroadcastRecipientResult[];
+}
+
+/** Answer of `POST /broadcasts`: the campaign created with its first message. */
+export interface BroadcastCreated {
+  readonly broadcastId: string;
+  readonly name: string;
+  readonly createdAt: string;
+  readonly recipientCount: number;
+  readonly courseNames: readonly string[];
+  readonly message: BroadcastMessageResult;
+}
+
+/** One row of `GET /broadcasts`: a campaign and its newest message. */
+export interface BroadcastSummary {
+  readonly broadcastId: string;
+  readonly name: string;
+  readonly createdAt: string;
+  readonly recipientCount: number;
+  readonly courseNames: readonly string[];
+  readonly messageCount: number;
+  readonly lastMessage: BroadcastMessageSummary | null;
+}
+
+/** `GET /broadcasts/{broadcastId}`: the campaign and the audience its next message reuses. */
+export interface BroadcastDetail {
+  readonly broadcastId: string;
+  readonly name: string;
+  readonly createdAt: string;
+  readonly recipientCount: number;
+  readonly courseNames: readonly string[];
+  readonly messageCount: number;
+  readonly recipients: readonly BroadcastRecipient[];
+}
+
+/** Zero-based page of the broadcast endpoints, newest first. */
+export interface BroadcastPageOf<T> {
+  readonly content: readonly T[];
+  readonly page: number;
+  readonly size: number;
+  readonly totalElements: number;
+  readonly totalPages: number;
+}
+
+/** Most messages a channel keeps pinned. The backend answers 409 to a fourth one. */
+export const CHAT_PIN_LIMIT = 3;
+
+/** One pinned message of a course channel. */
+export interface PinnedMessage {
+  readonly id: string;
+  readonly authorId: string;
+  readonly authorRole: string | null;
+  readonly authorType: 'USER' | 'AGENT' | null;
+  readonly content: string;
+  readonly createdAt: string;
+  readonly kind: ChannelMessageKind;
+}
+
+/** Answer of every pin endpoint: the pinned messages after the change. */
+export interface PinnedMessages {
+  readonly pinnedMessages: readonly PinnedMessage[];
+}
+
+/** How many options a poll voter may pick. */
+export type ChatPollSelectionMode = 'SINGLE' | 'MULTIPLE';
+
+/** Whether a poll still takes votes. */
+export type ChatPollStatus = 'OPEN' | 'CLOSED';
+
+/** One option of a poll and how many votes it has. */
+export interface ChatPollOption {
+  readonly optionId: string;
+  readonly text: string;
+  readonly votes: number;
+}
+
+/** A poll of a course channel, as seen by the caller. */
+export interface ChatPoll {
+  readonly pollId: string;
+  readonly messageId: string;
+  readonly channelId: string;
+  readonly creatorId: string;
+  readonly question: string;
+  readonly selectionMode: ChatPollSelectionMode;
+  readonly maxSelections: number;
+  readonly status: ChatPollStatus;
+  readonly options: readonly ChatPollOption[];
+  readonly totalVoters: number;
+  /** Options the caller voted for. */
+  readonly myOptionIds: readonly string[];
+  /** Whether the caller may close it. */
+  readonly canClose: boolean;
+  readonly createdAt: string;
+  readonly closedAt: string | null;
+}
+
+/**
+ * Channel-wide poll state carried by `POLL_UPDATED`. It has no caller fields: the same snapshot is
+ * broadcast to every member, so the viewer's vote and rights stay the ones already known.
+ */
+export type PollSnapshot = Omit<ChatPoll, 'myOptionIds' | 'canClose'>;
+
+/** Most characters of a poll question, as the backend checks it. */
+export const CHAT_POLL_QUESTION_MAX_LENGTH = 2000;
+/** Most characters of one poll option. */
+export const CHAT_POLL_OPTION_MAX_LENGTH = 500;
+/** Fewest options a poll needs. */
+export const CHAT_POLL_MIN_OPTIONS = 2;
+/** Most options the form offers. The backend sets no limit; ten keeps the card readable. */
+export const CHAT_POLL_MAX_OPTIONS = 10;
+
+/** Body of `POST /channels/{channelId}/polls`. */
+export interface CreatePollRequest {
+  readonly question: string;
+  readonly options: readonly string[];
+  readonly selectionMode: ChatPollSelectionMode;
+  readonly clientMessageId?: string | null;
+}
+
+/** Biggest voice note the backend stores: 16 MB. */
+export const CHAT_AUDIO_MAX_BYTES = 16 * 1024 * 1024;
+
+/** A stored voice note. `url` needs the session headers, so it is downloaded, never linked. */
+export interface ChatAudioAttachment {
+  readonly attachmentId: string;
+  readonly url: string;
+  readonly mimeType: string;
+  readonly sizeBytes: number;
+  readonly durationMs: number | null;
+}
+
+/** Body of `POST /channels/{channelId}/audio-messages`. */
+export interface SendAudioMessageRequest {
+  readonly attachmentId: string;
+  readonly clientMessageId?: string | null;
+  readonly durationMs?: number | null;
+}
+
+/** Answer of `POST /channels/{channelId}/audio-messages`. */
+export interface AudioMessageSent {
+  readonly messageId: string;
+  readonly channelId: string;
+  readonly audio: ChatAudioAttachment;
+}
+
+/** When one member last read a channel; null when they never did. */
+export interface MemberReadState {
+  readonly userId: string;
+  readonly lastReadAt: string | null;
+}
+
+/** `GET /channels/{channelId}/read-state`, paginated by member. */
+export interface ChannelReadState {
+  readonly channelId: string;
+  readonly members: readonly MemberReadState[];
+  readonly page: number;
+  readonly size: number;
+  readonly totalElements: number;
+  readonly totalPages: number;
+}
+
+/** Last read of each member of the open channel, by user id; null when they never read it. */
+export type SeenReadState = ReadonlyMap<string, string | null>;
+
+/** Server time-to-live of a typing note: it lapses unless it is sent again. */
+export const CHAT_TYPING_TTL_MS = 3000;
+
+/** Pinned messages changed (`/topic/channels/{channelId}/events`). */
+export interface PinnedChangedEvent {
+  readonly eventType: 'PINNED_CHANGED';
+  readonly channelId: string;
+  readonly pinnedMessages: readonly PinnedMessage[];
+}
+
+/** A poll was created, voted or closed. It carries the channel-wide snapshot, not the caller's vote. */
+export interface PollUpdatedEvent {
+  readonly eventType: 'POLL_UPDATED';
+  readonly channelId: string;
+  readonly poll: PollSnapshot;
+}
+
+/** A voice note was attached to a message that was already broadcast as a placeholder. */
+export interface AudioMessageEvent {
+  readonly eventType: 'AUDIO_MESSAGE';
+  readonly channelId: string;
+  readonly messageId: string;
+  readonly audio: ChatAudioAttachment;
+}
+
+/** A member read the channel up to `lastReadAt`. */
+export interface ReadStateUpdatedEvent {
+  readonly eventType: 'READ_STATE_UPDATED';
+  readonly channelId: string;
+  readonly userId: string;
+  readonly lastReadAt: string;
+}
+
+/** A member is (or stopped) writing; the note lapses at `expiresAt`. */
+export interface TypingEvent {
+  readonly eventType: 'TYPING';
+  readonly channelId: string;
+  readonly userId: string;
+  readonly typing: boolean;
+  readonly expiresAt: string;
+}
+
+/** Every event of `/topic/channels/{channelId}/events`. */
+export type ChannelEvent =
+  PinnedChangedEvent | PollUpdatedEvent | AudioMessageEvent | ReadStateUpdatedEvent | TypingEvent;
 
 /** Body of `POST /api/notifications/chat/groups`: a name and the people to invite (HU-06). */
 export interface CreateFriendGroupRequest {
@@ -260,7 +516,16 @@ export interface ChannelMessage {
   readonly authorType?: 'USER' | 'AGENT';
   /** Sources of an answer of the agent. */
   readonly citations?: readonly AgentCitation[];
+  /** What the line holds; absent on older backends, which only store text. */
+  readonly kind?: ChannelMessageKind;
+  /** The poll of a `POLL` line. */
+  readonly poll?: ChatPoll | null;
+  /** The voice note of an `AUDIO` line. */
+  readonly audio?: ChatAudioAttachment | null;
 }
+
+/** What a stored chat line holds. */
+export type ChannelMessageKind = 'TEXT' | 'POLL' | 'AUDIO';
 
 /** Newest-first page of a channel the caller belongs to. */
 export interface ChannelMessagePage {
@@ -487,6 +752,8 @@ export interface LocalChatMessage {
    * Must never contain rule names, scores, severity, or internal triggers.
    */
   readonly displayMessage?: string;
+  /** Removed after a report: the bubble stays red with the conduct notice. */
+  readonly conductBlock?: boolean;
   /** Server timestamp when the block event was registered. */
   readonly blockedAt?: string;
   /** Error detail if network transport failed. */
@@ -499,6 +766,12 @@ export interface LocalChatMessage {
   readonly agent?: boolean;
   /** Sources of an answer of the agent. */
   readonly citations?: readonly AgentCitation[];
+  /** `POLL` or `AUDIO` when the line is not plain text. */
+  readonly kind?: ChannelMessageKind;
+  /** The poll of a `POLL` line. */
+  readonly poll?: ChatPoll;
+  /** The voice note of an `AUDIO` line. */
+  readonly audio?: ChatAudioAttachment;
 }
 
 /**

@@ -11,6 +11,7 @@ import { GoalStatus, GoalSummary } from '../../data-access/course-goals-student.
 import { CourseGoalsStudentService } from '../../data-access/course-goals-student.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { CourseGoalsStudentPageComponent } from './course-goals-student-page.component';
+import { tooltipOf } from '../../../../testing/tooltip.testing';
 
 function goal(goalId: number, status: GoalStatus, title = `Meta ${goalId}`): GoalSummary {
   return {
@@ -85,7 +86,7 @@ describe('CourseGoalsStudentPageComponent', () => {
         },
         {
           provide: MarketplaceService,
-          useValue: { catalog: () => ({ value: () => [], error: () => undefined }) },
+          useValue: { allOffers: () => ({ value: () => [], error: () => undefined }) },
         },
         {
           provide: CourseMarketContextService,
@@ -318,11 +319,10 @@ describe('CourseGoalsStudentPageComponent', () => {
       longTitle,
     );
 
-    native()
-      .querySelector('generic-table generic-tooltip')
-      ?.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }));
+    const host = native().querySelector('generic-table generic-tooltip');
+    host?.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }));
     fixture.detectChanges();
-    expect(native().querySelector('[role="tooltip"]')?.textContent.trim()).toBe(longTitle);
+    expect(tooltipOf(host)?.textContent.trim()).toBe(longTitle);
   });
 
   it('has no back link of its own: the breadcrumb goes up to the course market', () => {

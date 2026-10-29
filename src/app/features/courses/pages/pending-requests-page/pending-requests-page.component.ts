@@ -12,22 +12,15 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { ApiError } from '../../../../core/models/problem-details.model';
 
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CoursesService } from '../../data-access/courses.service';
 import { EnrollmentResponse, EnrollmentStatus } from '../../data-access/enrollment.models';
+import { userErrorMessage } from '../../data-access/http-error.utils';
 import {
   EnrollmentDecisionMode,
   EnrollmentDecisionModalComponent,
 } from '../../ui/enrollment-decision-modal/enrollment-decision-modal.component';
-
-function backendErrorMessage(error: unknown, fallback: string): string {
-  if (error instanceof ApiError) {
-    return error.problem.detail ?? fallback;
-  }
-  return fallback;
-}
 
 /**
  * "Solicitudes Pendientes" submodule: lists enrollment requests waiting for a
@@ -370,7 +363,7 @@ export class PendingRequestsPageComponent {
       },
       error: (error: unknown) => {
         this.decisionRequestError.set(
-          backendErrorMessage(error, this.i18n.t('courses.enrollments.decisionError')),
+          userErrorMessage(error, this.i18n, this.i18n.t('courses.enrollments.decisionError')),
         );
       },
     });

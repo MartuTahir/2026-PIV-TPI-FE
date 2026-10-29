@@ -5,8 +5,6 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { firstValueFrom } from 'rxjs';
-
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import type { CourseAiQuery } from './course-ai-consumption.models';
@@ -75,8 +73,6 @@ describe('CourseAiConsumptionService', () => {
   it('does not fetch any endpoint without an authorized cohort context', () => {
     start(() => service.summaryResource(() => undefined));
     start(() => service.domainsResource(() => undefined));
-    start(() => service.budgetResource(() => undefined));
-    start(() => service.studentsResource(() => undefined));
     http.expectNone(() => true);
   });
 
@@ -92,40 +88,6 @@ describe('CourseAiConsumptionService', () => {
       .flush({ calls: 9 });
     await TestBed.inject(ApplicationRef).whenStable();
     expect(resource.value()?.calls).toBe(9);
-  });
-
-  it('loads lifetime budgets independently of analytics dates', () => {
-    start(() => service.budgetResource(() => 'cohort-1'));
-    start(() => service.studentsResource(() => 'cohort-1'));
-    const budget = http.expectOne(`${BASE}/ai-budget`);
-    expect(budget.request.params.keys()).toEqual([]);
-    budget.flush({ total_usd: '10.0000' });
-    http.expectOne(`${BASE}/ai-budget/students`).flush({ items: [] });
-  });
-
-  it('sends absolute single allocations with the caller UUID and no identity headers', async () => {
-    const key = crypto.randomUUID();
-    const result = firstValueFrom(service.assign('cohort-1', 'student-1', '10.0000', key));
-    const request = http.expectOne(`${BASE}/ai-budget/students/student-1`);
-    expect(request.request.method).toBe('PUT');
-    expect(request.request.body).toEqual({ allocated_usd: '10.0000' });
-    expect(request.request.headers.get('Idempotency-Key')).toBe(key);
-    expect(request.request.headers.has('X-User-Roles')).toBe(false);
-    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
-    request.flush({});
-    await result;
-  });
-
-  it('sends an atomic bulk allocation using snake_case body and the supplied key', async () => {
-    const result = firstValueFrom(
-      service.assignBulk('cohort-1', ['s1', 's2'], '0.0000', 'retry-key'),
-    );
-    const request = http.expectOne(`${BASE}/ai-budget/students/bulk`);
-    expect(request.request.method).toBe('POST');
-    expect(request.request.body).toEqual({ student_ids: ['s1', 's2'], allocated_usd: '0.0000' });
-    expect(request.request.headers.get('Idempotency-Key')).toBe('retry-key');
-    request.flush({});
-    await result;
   });
 
   it.each([403, 503])('preserves HTTP %s instead of returning an empty summary', async status => {
@@ -304,50 +266,26 @@ describe('CourseAiConsumptionService', () => {
     expect(roster.value()?.students).toHaveLength(2);
   });
 
-  it('sends true top-ups with an amount, reason and stable caller key', async () => {
-    const response = firstValueFrom(
-      service.topUp('cohort-1', 's1', '2.0000', 'Teacher adjustment', 'same-key'),
-    );
-    const request = http.expectOne(`${BASE}/ai-budget/students/s1/top-ups`);
-    expect(request.request.method).toBe('POST');
-    expect(request.request.body).toEqual({ amount_usd: '2.0000', reason: 'Teacher adjustment' });
-    expect(request.request.headers.get('Idempotency-Key')).toBe('same-key');
-    request.flush({ delta_usd: '2.00000000', allocated_usd: '7.0000' });
-    await response;
+  it('keeps a complete roster that includes pending invitations without an account', async () => {
+    const roster = start(() => service.studentsRosterResource(() => 'cohort-1'));
+    rosterRequest(0).flush({
+      content: [{ user_id: 's1' }, { user_id: null }, { user_id: null }],
+      page: 0,
+      size: 100,
+      total_pages: 1,
+      total_elements: 3,
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(roster.error()).toBeUndefined();
+    expect(roster.value()?.students.map(student => student.userId)).toEqual(['s1']);
+    expect(roster.value()?.complete).toBe(true);
   });
 
-  it('bounds top-up concurrency and returns explicit per-student outcomes', async () => {
-    const commands = ['s1', 's2', 's3', 's4'].map(studentId => ({
-      studentId,
-      key: `key-${studentId}`,
-    }));
-    const response = firstValueFrom(
-      service.topUpAll('cohort-1', commands, '1.0000', 'Teacher adjustment'),
-    );
-    const started = http.match(req => req.url.endsWith('/top-ups'));
-    expect(started).toHaveLength(3);
-    started[0].flush({});
-    const fourth = http.expectOne(`${BASE}/ai-budget/students/s4/top-ups`);
-    started[1].flush({}, { status: 503, statusText: 'Unavailable' });
-    started[2].flush({});
-    fourth.flush({});
-    const outcomes = await response;
-    expect(outcomes).toHaveLength(4);
-    expect(outcomes).toEqual(
-      expect.arrayContaining([
-        { studentId: 's1', success: true },
-        { studentId: 's2', success: false, status: 503 },
-        { studentId: 's3', success: true },
-        { studentId: 's4', success: true },
-      ]),
-    );
-  });
-
-  it('makes no requests for an already-completed empty top-up batch', async () => {
-    expect(
-      await firstValueFrom(service.topUpAll('cohort-1', [], '1.0000', 'Teacher adjustment')),
-    ).toEqual([]);
-    http.expectNone(() => true);
+  it('still rejects a roster page whose account id is not text', async () => {
+    const roster = start(() => service.studentsRosterResource(() => 'cohort-1'));
+    rosterRequest(0).flush({ ...rosterPage(0, 1), content: [{ user_id: 42 }] });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(roster.error()).toBeTruthy();
   });
   it('exposes the first page while later HTTP pages are still pending', async () => {
     const roster = start(() => service.studentsRosterResource(() => 'cohort-1'));

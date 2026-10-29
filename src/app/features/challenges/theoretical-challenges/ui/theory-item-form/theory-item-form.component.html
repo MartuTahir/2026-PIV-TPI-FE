@@ -466,6 +466,14 @@
             getFieldError('criterion.grading_instructions') || getFieldError('criterion.rubric_ref')
           "
         />
+        <!-- Only a course with AI has a corrector to ask; a new question starts with it on. -->
+        @if (courseHasAi()) {
+          <generic-switch
+            [label]="'theoryForm.aiCorrectionLabel' | t"
+            [hint]="'theoryForm.aiCorrectionHint' | t"
+            [(checked)]="aiCorrection"
+          />
+        }
       </fieldset>
     }
 

@@ -139,4 +139,30 @@ describe('AccountLinksState', () => {
     await settle();
     expect(state.secondaryEmail()).toBeNull();
   });
+
+  it('knows that Google is linked with the main e-mail, whatever the letter case', () => {
+    const { state } = setup(() => of({}));
+
+    state.seed({
+      email: 'Ada@gmail.com',
+      googleLinked: true,
+      googleEmail: 'ada@gmail.com',
+    } as never);
+
+    expect(state.googleOnMainEmail()).toBe(true);
+  });
+
+  it('does not take Google for the main e-mail when it is another address or not linked', () => {
+    const { state } = setup(() => of({}));
+
+    state.seed({
+      email: 'ada@gmail.com',
+      googleLinked: true,
+      googleEmail: 'otro@gmail.com',
+    } as never);
+    expect(state.googleOnMainEmail()).toBe(false);
+
+    state.seed({ email: 'ada@gmail.com', googleLinked: false, googleEmail: null } as never);
+    expect(state.googleOnMainEmail()).toBe(false);
+  });
 });

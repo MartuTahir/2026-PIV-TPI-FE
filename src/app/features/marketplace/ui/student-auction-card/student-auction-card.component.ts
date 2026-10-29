@@ -93,7 +93,7 @@ const MY_TONES: Record<StudentBidState, Tone> = {
                 </generic-badge>
                 <generic-button
                   class="detail-btn"
-                  variant="ghost"
+                  variant="quiet"
                   size="sm"
                   iconOnly
                   [title]="'marketplace.studentAuctions.details.open' | t"
@@ -253,72 +253,86 @@ const MY_TONES: Record<StudentBidState, Tone> = {
         [open]="detailOpen()"
         [title]="lotName()"
         [closeLabel]="'common.actions.close' | t"
-        size="md"
+        size="sm"
         (closed)="detailOpen.set(false)"
       >
         <div class="auction-detail-modal">
           <div class="detail-header">
-            <generic-item-icon [kind]="itemKind()" [size]="48" />
+            <generic-item-icon
+              [kind]="itemKind()"
+              [tier]="itemIcon().shape"
+              [variant]="itemIcon().variant"
+              [size]="36"
+            />
             <div class="detail-titles">
-              <h3 class="detail-title">{{ lotName() }}</h3>
               <generic-badge size="sm" appearance="outline" tone="gold">
                 {{ 'marketplace.studentAuctions.modes.' + auction().mode | t }}
               </generic-badge>
+              @if (lotDescription()) {
+                <p class="detail-desc">{{ lotDescription() }}</p>
+              }
             </div>
           </div>
 
-          <div class="detail-section">
-            <h4>{{ 'marketplace.studentAuctions.details.lotDescriptionTitle' | t }}</h4>
-            <p class="detail-desc">{{ lotDescription() }}</p>
-          </div>
-
-          <div class="detail-section">
-            <h4>{{ 'marketplace.studentAuctions.details.auctionInfoTitle' | t }}</h4>
-            <dl class="detail-grid">
-              <div class="detail-cell">
-                <dt>{{ 'marketplace.studentAuctions.details.bestBidLabel' | t }}</dt>
-                <dd>
-                  @if (view() === 'VISIBLE') {
-                    <span class="gold tpi-num">
-                      <generic-item-icon kind="coin" [size]="16" />
-                      {{ auction().bestBid ?? auction().baseAmount ?? 0 }}
-                    </span>
-                  } @else {
-                    <span class="muted">
-                      <generic-icon name="eye" [size]="14" />
-                      {{ 'marketplace.studentAuctions.hiddenShort' | t }}
-                    </span>
-                  }
-                </dd>
-              </div>
-              <div class="detail-cell">
-                <dt>{{ 'marketplace.studentAuctions.details.closesLabel' | t }}</dt>
-                <dd>
-                  <span class="time tpi-num" [class.urgent]="hoursLeft() < 24">
-                    <generic-icon name="clock" [size]="14" />
-                    {{ shortTime() }}
+          <dl class="detail-grid">
+            <div class="detail-cell">
+              <dt>{{ 'marketplace.studentAuctions.details.bestBidLabel' | t }}</dt>
+              <dd>
+                @if (view() === 'VISIBLE') {
+                  <span class="gold tpi-num detail-val">
+                    <generic-item-icon kind="coin" [size]="16" />
+                    {{ auction().bestBid ?? auction().baseAmount ?? 0 }}
                   </span>
-                </dd>
-              </div>
-              <div class="detail-cell">
-                <dt>{{ 'marketplace.studentAuctions.details.baseAmountLabel' | t }}</dt>
-                <dd class="tpi-num">
-                  <generic-item-icon kind="coin" [size]="16" aria-hidden="true" />
-                  {{ auction().baseAmount ?? 0 }}
-                </dd>
-              </div>
-              <div class="detail-cell">
-                <dt>{{ 'marketplace.studentAuctions.details.minIncrementLabel' | t }}</dt>
-                <dd class="tpi-num">
-                  <generic-item-icon kind="coin" [size]="16" aria-hidden="true" />
-                  +{{ auction().minIncrement ?? 1 }}
-                </dd>
-              </div>
-            </dl>
+                } @else {
+                  <span class="muted detail-val">
+                    <generic-icon name="eye" [size]="14" />
+                    {{ 'marketplace.studentAuctions.hiddenShort' | t }}
+                  </span>
+                }
+              </dd>
+            </div>
+            <div class="detail-cell">
+              <dt>{{ 'marketplace.studentAuctions.details.closesLabel' | t }}</dt>
+              <dd>
+                <span class="time tpi-num detail-val" [class.urgent]="hoursLeft() < 24">
+                  <generic-icon name="clock" [size]="14" />
+                  {{ shortTime() }}
+                </span>
+              </dd>
+            </div>
+            <div class="detail-cell">
+              <dt>{{ 'marketplace.studentAuctions.details.baseAmountLabel' | t }}</dt>
+              <dd class="tpi-num">
+                <generic-item-icon kind="coin" [size]="16" aria-hidden="true" />
+                {{ auction().baseAmount ?? 0 }}
+              </dd>
+            </div>
+            <div class="detail-cell">
+              <dt>{{ 'marketplace.studentAuctions.details.minIncrementLabel' | t }}</dt>
+              <dd class="tpi-num">
+                <generic-item-icon kind="coin" [size]="16" aria-hidden="true" />
+                +{{ auction().minIncrement ?? 1 }}
+              </dd>
+            </div>
+          </dl>
+
+          <div [class]="'detail-mine tone-state-' + myTone()">
+            <span class="detail-mine-label">
+              {{ 'marketplace.studentAuctions.details.mySituationTitle' | t }}
+            </span>
+            <p class="detail-mine-value">
+              <span class="state-label">
+                {{ 'marketplace.studentAuctions.my.' + myState() | t }}
+              </span>
+              @if (myBid(); as bid) {
+                <b class="tpi-num gold">
+                  {{ 'marketplace.studentAuctions.details.myBidAmount' | t: { n: bid } }}
+                </b>
+              }
+            </p>
           </div>
 
-          <div class="detail-section">
-            <h4>{{ 'marketplace.studentAuctions.details.rulesTitle' | t }}</h4>
+          <div class="detail-rules">
             <p class="detail-rule">
               {{
                 (auction().mode === 'VISIBLE'
@@ -333,30 +347,18 @@ const MY_TONES: Record<StudentBidState, Tone> = {
               </p>
             }
           </div>
-
-          @if (myBid(); as bid) {
-            <div class="detail-section detail-mine">
-              <h4>{{ 'marketplace.studentAuctions.details.mySituationTitle' | t }}</h4>
-              <p>
-                {{ 'marketplace.studentAuctions.my.' + myState() | t }}:
-                <b class="tpi-num gold">
-                  <generic-item-icon kind="coin" [size]="16" aria-hidden="true" />
-                  {{ 'marketplace.studentAuctions.details.myBidAmount' | t: { n: bid } }}
-                </b>
-              </p>
-            </div>
-          }
         </div>
 
         <div footer class="detail-footer">
-          <generic-button variant="primary" (click)="detailOpen.set(false)">
+          <generic-button variant="primary" size="sm" (click)="detailOpen.set(false)">
             {{ 'common.actions.close' | t }}
           </generic-button>
         </div>
       </generic-modal>
     }
   `,
-  styleUrl: './student-auction-card.component.css',
+  // Two sheets so each stays under the per-stylesheet budget.
+  styleUrls: ['./student-auction-card.component.css', './student-auction-card.actions.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StudentAuctionCardComponent {

@@ -269,6 +269,26 @@ describe('CodeReviewService', () => {
     http.expectNone(GRADES);
   });
 
+  it('sends the waiver of the minimums in snake_case', () => {
+    service
+      .adjustGrade('a1', {
+        quality: 80,
+        reason: 'Compila.',
+        minimumsWaived: true,
+        codeReviewId: null,
+      })
+      .subscribe();
+
+    const request = http.expectOne(GRADES);
+    expect(request.request.body).toEqual({
+      quality: 80,
+      reason: 'Compila.',
+      minimums_waived: true,
+      code_review_id: null,
+    });
+    request.flush({ adjustment_id: 'j1' }, { status: 201, statusText: 'Created' });
+  });
+
   it('does not repeat a grade that failed: it reports the failure of that action once', () => {
     let error: unknown;
     service

@@ -432,7 +432,12 @@ describe('error code dictionary', () => {
   const params = (text: string): string[] => [...text.matchAll(/{{\s*(\w+)\s*}}/g)].map(m => m[1]);
 
   it('uses upper snake case keys, as the backend sends the code', () => {
-    for (const code of Object.keys(codes(es))) expect(code).toMatch(/^[A-Z][A-Z0-9_]+$/);
+    // The LLM gateway of the AI credit administration answers with lower snake case codes.
+    const gatewayCodes = ['invalid_amount', 'budget_exceeded', 'idempotency_conflict'];
+    for (const code of Object.keys(codes(es))) {
+      if (gatewayCodes.includes(code)) continue;
+      expect(code).toMatch(/^[A-Z][A-Z0-9_]+$/);
+    }
   });
 
   it('interpolates the same params in Spanish and English', () => {
@@ -451,6 +456,7 @@ describe('error code dictionary', () => {
       expect.arrayContaining([
         'NOTIFICATIONS_CHAT_NOT_A_MEMBER',
         'NOTIFICATIONS_CHAT_CHANNEL_ACCESS_DENIED',
+        'NOTIFICATIONS_CHAT_DIRECTORY_PARTICIPANTS_ONLY',
       ]),
     );
   });
@@ -525,6 +531,38 @@ describe('Accounting errors through resolveErrorMessage', () => {
   it('answers a service-only code with the text of its status, not a made-up message', () => {
     const i18n = spanishI18n();
     expect(resolve(i18n, 'ACCOUNTING_INSUFFICIENT_LIVES', 409)).toBe(i18n.t('errors.byStatus.409'));
+  });
+});
+
+describe('chat directory refusal', () => {
+  const code = 'NOTIFICATIONS_CHAT_DIRECTORY_PARTICIPANTS_ONLY';
+  // The body as the notifications service sends it, already through the case converter.
+  const refusal = (): ProblemDetails => {
+    const problem = toProblemDetails({
+      type: 'https://api.example.com/errors/access-denied',
+      title: 'Access denied',
+      status: 403,
+      code,
+      params: { allowedRoles: ['STUDENT', 'PROFESSOR'] },
+      detail: 'Raw backend detail',
+    });
+    if (!problem) throw new Error('not a problem body');
+    return problem;
+  };
+
+  it('tells the person, in Spanish, that the directory is only for students and professors', () => {
+    const problem = refusal();
+    const text = resolveErrorMessage(spanishI18n(), problem, problemSlug(problem));
+
+    expect(text).toBe('El directorio del chat es solo para alumnos y profesores.');
+  });
+
+  it('has the same text in English, without the backend detail', () => {
+    const problem = refusal();
+    const text = resolveErrorMessage(englishI18n(), problem, problemSlug(problem));
+
+    expect(text).toBe('The chat directory is only for students and professors.');
+    expect(text).not.toContain('Raw backend detail');
   });
 });
 

@@ -1,4 +1,9 @@
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import {
+  HttpErrorResponse,
+  HttpEventType,
+  provideHttpClient,
+  withInterceptors,
+} from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Router } from '@angular/router';
 import { ApplicationRef } from '@angular/core';
@@ -14,6 +19,12 @@ import { caseConverterInterceptor } from '../../../../../core/interceptors/case-
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { ToastService } from '../../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../../core/services/token-store.service';
+import {
+  ChatStreamEvent,
+  EmptyChatMessageError,
+  LongChatMessageError,
+  MAX_CHAT_MESSAGE_LENGTH,
+} from './chat-stream';
 import { FunctionModelsService } from './function-models.service';
 
 describe('FunctionModelsService', () => {
@@ -150,6 +161,40 @@ describe('FunctionModelsService', () => {
     single.flush({});
   });
 
+  it('evaluatorCandidates_areListedQuietly_withTheirSlot', () => {
+    let listed: readonly unknown[] = [];
+    service.listEvaluatorCandidates().subscribe(items => (listed = items));
+    const list = http.expectOne('/api/llm/admin/evaluator-models');
+    expect(list.request.method).toBe('GET');
+    expect(list.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    list.flush({
+      items: [
+        { id: 'd3', credential_id: 'p2', model_id: 'claude', candidate_slot: 3, state: 'ACTIVE' },
+      ],
+    });
+
+    expect(listed).toEqual([
+      { id: 'd3', credentialId: 'p2', modelId: 'claude', candidateSlot: 3, state: 'ACTIVE' },
+    ]);
+  });
+
+  it('anEvaluatorCandidate_isCreatedInAnExplicitSlot', () => {
+    let created: unknown;
+    service.createEvaluatorCandidate('p 1', 'llama', 2).subscribe(item => (created = item));
+    const request = http.expectOne('/api/llm/admin/provider-credentials/p%201/deployments');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(request.request.body).toEqual({ model_id: 'llama', slot: 2 });
+    request.flush({ id: 'd10', model_id: 'llama', candidate_slot: 2, chat_verified_at: null });
+
+    expect(created).toEqual({
+      id: 'd10',
+      modelId: 'llama',
+      candidateSlot: 2,
+      chatVerifiedAt: null,
+    });
+  });
+
   it('evaluatorCandidate_isProposedAndDropped', () => {
     service.proposeEvaluator('d9').subscribe();
     const proposed = http.expectOne('/api/llm/admin/evaluator-models/d9/select-for-calibration');
@@ -160,6 +205,195 @@ describe('FunctionModelsService', () => {
     const dropped = http.expectOne('/api/llm/admin/evaluator-models/d9');
     expect(dropped.request.method).toBe('DELETE');
     expect(dropped.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('chatStream_sendsTheMessageAndReadsTheDeltasAndTheEnd', () => {
+    const events: ChatStreamEvent[] = [];
+    let completed = false;
+    service.chatStream('d 9', '  Hola  ').subscribe({
+      next: event => events.push(event),
+      complete: () => (completed = true),
+    });
+
+    const request = http.expectOne('/api/llm/admin/evaluator-models/d%209/chat/stream');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ message: 'Hola' });
+    expect(request.request.responseType).toBe('text');
+    expect(request.request.reportProgress).toBe(true);
+    expect(request.request.headers.get('Accept')).toBe('text/event-stream');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush('event:delta\ndata:Hola\n\nevent:delta\ndata:  mundo\n\nevent:done\ndata:\n\n');
+
+    expect(events).toEqual([
+      { type: 'delta', text: 'Hola' },
+      { type: 'delta', text: ' mundo' },
+      { type: 'done' },
+    ]);
+    expect(completed).toBe(true);
+  });
+
+  it('chatStream_emitsTheDeltasWhileTheAnswerArrives', () => {
+    const events: ChatStreamEvent[] = [];
+    service.chatStream('d1', 'Hola').subscribe(event => events.push(event));
+    const request = http.expectOne('/api/llm/admin/evaluator-models/d1/chat/stream');
+
+    request.event({
+      type: HttpEventType.DownloadProgress,
+      loaded: 20,
+      partialText: 'event:delta\ndata:Ho',
+    });
+    expect(events).toEqual([]);
+
+    const streamed = 'event:delta\ndata:Hola\n\nevent:del';
+    request.event({
+      type: HttpEventType.DownloadProgress,
+      loaded: streamed.length,
+      partialText: streamed,
+    });
+    expect(events).toEqual([{ type: 'delta', text: 'Hola' }]);
+
+    request.flush(`${streamed}ta\ndata:  mundo\n\nevent:done\ndata:\n\n`);
+    expect(events).toEqual([
+      { type: 'delta', text: 'Hola' },
+      { type: 'delta', text: ' mundo' },
+      { type: 'done' },
+    ]);
+  });
+
+  it('chatStream_ignoresAProgressReportThatShrinks', () => {
+    const events: ChatStreamEvent[] = [];
+    service.chatStream('d1', 'Hola').subscribe(event => events.push(event));
+    const request = http.expectOne('/api/llm/admin/evaluator-models/d1/chat/stream');
+    const first = 'event:delta\ndata:Hola\n\n';
+
+    request.event({
+      type: HttpEventType.DownloadProgress,
+      loaded: first.length,
+      partialText: first,
+    });
+    // A shorter report must not move the offset backwards: the tail would be read twice.
+    request.event({
+      type: HttpEventType.DownloadProgress,
+      loaded: 9,
+      partialText: 'event:del',
+    });
+    const grown = `${first}event:delta\ndata:  mundo\n\n`;
+    request.event({
+      type: HttpEventType.DownloadProgress,
+      loaded: grown.length,
+      partialText: grown,
+    });
+
+    expect(events).toEqual([
+      { type: 'delta', text: 'Hola' },
+      { type: 'delta', text: ' mundo' },
+    ]);
+  });
+
+  it('chatStream_readsTheTokenUsageWhenTheDoneEventCarriesIt', () => {
+    const events: ChatStreamEvent[] = [];
+    service.chatStream('d1', 'Hola').subscribe(event => events.push(event));
+
+    http
+      .expectOne('/api/llm/admin/evaluator-models/d1/chat/stream')
+      .flush('event:done\ndata:{"input_tokens":3,"output_tokens":2}\n\n');
+
+    expect(events).toEqual([{ type: 'done', tokens: { inputTokens: 3, outputTokens: 2 } }]);
+  });
+
+  it('chatStream_reportsTheProviderErrorEventWithoutThrowing', () => {
+    const events: ChatStreamEvent[] = [];
+    let failed = false;
+    service.chatStream('d1', 'Hola').subscribe({
+      next: event => events.push(event),
+      error: () => (failed = true),
+    });
+
+    http
+      .expectOne('/api/llm/admin/evaluator-models/d1/chat/stream')
+      .flush('event:error\ndata:No se pudo completar la respuesta del proveedor.\n\n');
+
+    expect(events).toEqual([
+      { type: 'error', message: 'No se pudo completar la respuesta del proveedor.' },
+    ]);
+    expect(failed).toBe(false);
+  });
+
+  it('chatStream_surfacesAnHttpFailure', () => {
+    let failure: unknown;
+    service.chatStream('d1', 'Hola').subscribe({
+      error: (error: unknown) => {
+        failure = error;
+      },
+    });
+
+    http
+      .expectOne('/api/llm/admin/evaluator-models/d1/chat/stream')
+      .flush('boom', { status: 500, statusText: 'Internal Server Error' });
+
+    expect(failure).toBeInstanceOf(HttpErrorResponse);
+  });
+
+  it('chatStream_rejectsAnEmptyMessageWithoutCallingTheBackend', () => {
+    let failure: unknown;
+    service.chatStream('d1', '   ').subscribe({
+      error: (error: unknown) => {
+        failure = error;
+      },
+    });
+
+    expect(failure).toBeInstanceOf(EmptyChatMessageError);
+    http.expectNone(() => true);
+  });
+
+  it('chatStream_rejectsAMessageOverTheLimitWithoutCallingTheBackend', () => {
+    let failure: unknown;
+    service.chatStream('d1', 'x'.repeat(MAX_CHAT_MESSAGE_LENGTH + 1)).subscribe({
+      error: (error: unknown) => {
+        failure = error;
+      },
+    });
+
+    expect(failure).toBeInstanceOf(LongChatMessageError);
+    http.expectNone(() => true);
+  });
+
+  it('chatStream_stopsAtDone_andIgnoresWhatTheBodyCarriesAfterwards', () => {
+    const events: ChatStreamEvent[] = [];
+    let completed = false;
+    service.chatStream('d1', 'Hola').subscribe({
+      next: event => events.push(event),
+      complete: () => (completed = true),
+    });
+
+    http
+      .expectOne('/api/llm/admin/evaluator-models/d1/chat/stream')
+      .flush('event:delta\ndata:a\n\nevent:done\ndata:\n\nevent:delta\ndata:b\n\n');
+
+    expect(events).toEqual([{ type: 'delta', text: 'a' }, { type: 'done' }]);
+    expect(completed).toBe(true);
+  });
+
+  it('chatStream_stopsAtTheProviderError_andIgnoresWhatTheBodyCarriesAfterwards', () => {
+    const events: ChatStreamEvent[] = [];
+    let completed = false;
+    let failed = false;
+    service.chatStream('d1', 'Hola').subscribe({
+      next: event => events.push(event),
+      complete: () => (completed = true),
+      error: () => (failed = true),
+    });
+
+    http
+      .expectOne('/api/llm/admin/evaluator-models/d1/chat/stream')
+      .flush('event:delta\ndata:a\n\nevent:error\ndata:falló\n\nevent:delta\ndata:b\n\n');
+
+    expect(events).toEqual([
+      { type: 'delta', text: 'a' },
+      { type: 'error', message: 'falló' },
+    ]);
+    expect(completed).toBe(true);
+    expect(failed).toBe(false);
   });
 
   it('courseCalls_useTheCoursePath', async () => {

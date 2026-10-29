@@ -1,0 +1,345 @@
+:host {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.num {
+  font-family: var(--font-mono);
+}
+
+.hint,
+.muted {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ui-kit#270: the table of the mock, drawn here until GenericTable covers it. */
+.breakdown {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
+  background: var(--tpi-surface);
+}
+
+.panel-head {
+  padding: var(--space-2) var(--space-5);
+}
+
+.table-fill {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-body);
+}
+
+.w-weight {
+  width: 7rem;
+}
+
+.w-score {
+  width: 14rem;
+}
+
+.w-contrib {
+  width: 11rem;
+}
+
+.row-xp {
+  display: block;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+
+.table th {
+  height: 2.25rem;
+  padding: 0 var(--space-3);
+  border-block: 1px solid var(--tpi-border);
+  background: var(--tpi-bg);
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.table td {
+  height: 2.75rem;
+  padding: var(--space-1) var(--space-3);
+  vertical-align: middle;
+}
+
+.row td,
+.detail-row td {
+  border-top: 1px solid var(--tpi-border);
+}
+
+.table th:first-child,
+.table td:first-child {
+  padding-left: var(--space-5);
+}
+
+.table th:last-child,
+.table td:last-child {
+  padding-right: var(--space-5);
+}
+
+/* The opened detail spans the row edge to edge; its own box carries the padding. */
+.table td.detail-cell {
+  height: auto;
+  padding: 0;
+}
+
+.table .foot {
+  height: 2.5rem;
+  border-top: 1px solid var(--tpi-border);
+  background: var(--tpi-bg);
+  color: var(--tpi-text);
+  font-size: var(--fs-body);
+  font-weight: 600;
+  text-align: left;
+}
+
+.table .r {
+  text-align: right;
+}
+
+.th-content {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* The whole row can be clicked; the name is the real control for keyboard and screen readers. */
+.row {
+  cursor: pointer;
+}
+
+.row:hover {
+  background: color-mix(in srgb, var(--tpi-text) 4%, transparent);
+}
+
+.row.is-linked {
+  background: color-mix(in srgb, var(--tpi-primary) 8%, transparent);
+}
+
+/* The outline of the row says how it did against its minimum: red under it, green over it. */
+.row[data-tone='danger'] td:first-child {
+  box-shadow: inset 3px 0 0 var(--tpi-danger);
+}
+
+.row[data-tone='success'] td:first-child {
+  box-shadow: inset 3px 0 0 var(--tpi-success);
+}
+
+.row.is-open:not([data-tone]) td:first-child {
+  box-shadow: inset 3px 0 0 var(--tpi-primary);
+}
+
+.name {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.row-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 1.875rem;
+  margin: -5px -6px;
+  padding: 5px 6px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.row-toggle:focus-visible {
+  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--tpi-primary));
+  outline-offset: 2px;
+}
+
+/* No animation: the detail opens in place, as everywhere else in the app. */
+.chev {
+  color: var(--tpi-text-secondary);
+}
+
+.row.is-open .chev {
+  transform: rotate(90deg);
+}
+
+.dot {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 2px;
+}
+
+.eval-name {
+  font-weight: 600;
+}
+
+.score {
+  display: grid;
+  gap: var(--space-1);
+  width: 100%;
+  max-width: 10.5rem;
+}
+
+.score .num {
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.score .of {
+  color: var(--tpi-text-secondary);
+  font-weight: 400;
+}
+
+.score.fail .num {
+  color: var(--tpi-danger);
+}
+
+.mini {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: var(--tpi-bg);
+}
+
+.mini i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+}
+
+.score.fail .mini i {
+  background: var(--tpi-danger);
+}
+
+.note {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.note.pending {
+  color: var(--tpi-warning);
+  font-weight: 500;
+}
+
+.contrib {
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.contrib.zero {
+  color: var(--tpi-text-secondary);
+  font-weight: 500;
+}
+
+/* The opened detail takes the colour of its minimum: green when it met it, red when it did not. */
+.eval-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(15rem, 20rem);
+  gap: var(--space-3) var(--space-7);
+  padding: var(--space-3) var(--space-5) var(--space-4);
+  background: var(--tpi-bg);
+}
+
+.eval-detail.is-pass {
+  background: color-mix(in srgb, var(--tpi-success) 12%, var(--tpi-bg));
+}
+
+.eval-detail.is-fail {
+  background: color-mix(in srgb, var(--tpi-danger) 12%, var(--tpi-bg));
+}
+
+.evidence {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.evidence-title {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.lines {
+  display: grid;
+  gap: var(--space-3);
+  max-width: 78ch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.line {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  line-height: 1.55;
+}
+
+.line-body {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.line-text {
+  overflow-wrap: anywhere;
+}
+
+.location {
+  color: var(--tpi-text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+
+.facts {
+  align-self: start;
+  padding: var(--space-3);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
+  background: var(--tpi-surface);
+}
+
+.table .foot-total {
+  text-align: right;
+}
+
+.total {
+  font-size: var(--fs-body);
+}
+
+@media (width <= 48rem) {
+  .eval-detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

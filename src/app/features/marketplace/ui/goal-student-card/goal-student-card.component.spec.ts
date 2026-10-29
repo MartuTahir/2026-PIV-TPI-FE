@@ -1,8 +1,5 @@
-import { signal } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { GenericItemIcon } from '@2026-p4-fe/ui';
-import { CourseGoalsStudentService } from '../../data-access/course-goals-student.service';
-import { GoalStudentView } from '../../data-access/course-goals-student.models';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -13,8 +10,6 @@ import { GoalStudentCardComponent } from './goal-student-card.component';
 
 describe('GoalStudentCardComponent', () => {
   let fixture: ComponentFixture<GoalStudentCardComponent>;
-  const detail = signal<Pick<GoalStudentView, 'goalId' | 'rewardItem'> | undefined>(undefined);
-
   const goal: GoalSummary = {
     goalId: 42,
     title: 'Escudo para el parcial',
@@ -32,17 +27,9 @@ describe('GoalStudentCardComponent', () => {
   const native = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
   beforeEach(async () => {
-    detail.set(undefined);
     await TestBed.configureTestingModule({
       imports: [GoalStudentCardComponent],
-      providers: [
-        provideRouter([]),
-        provideSpanishI18n(),
-        {
-          provide: CourseGoalsStudentService,
-          useValue: { get: () => ({ value: detail, hasValue: () => detail() !== undefined }) },
-        },
-      ],
+      providers: [provideRouter([]), provideSpanishI18n()],
     }).compileComponents();
 
     fixture = TestBed.createComponent(GoalStudentCardComponent);
@@ -106,9 +93,9 @@ describe('GoalStudentCardComponent', () => {
       'Faltan 0 monedas',
     );
   });
-  it('loads the reward omitted by the list and uses the exact source offer from the shop', () => {
-    detail.set({
-      goalId: 42,
+  it('uses the exact source offer from the shop for the reward the list sends', () => {
+    fixture.componentRef.setInput('goal', {
+      ...goal,
       rewardItem: { sourceOfferId: 17, itemType: 'BOOST_XP', customName: 'Nombre anterior' },
     });
     fixture.componentRef.setInput('offers', [
@@ -136,8 +123,8 @@ describe('GoalStudentCardComponent', () => {
   });
 
   it('keeps the reward snapshot if the source offer is no longer in the shop', () => {
-    detail.set({
-      goalId: 42,
+    fixture.componentRef.setInput('goal', {
+      ...goal,
       rewardItem: {
         sourceOfferId: 17,
         itemType: 'LIFE',

@@ -1,9 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { RouterLink } from '@angular/router';
 
 import {
   GenericButton,
-  GenericButtonStyle,
   GenericCallout,
   GenericEmptyState,
   GenericSkeleton,
@@ -24,9 +22,7 @@ import { StudentHomeComponent } from '../../ui/student-home/student-home.compone
   selector: 'app-dashboard-page',
   standalone: true,
   imports: [
-    RouterLink,
     GenericButton,
-    GenericButtonStyle,
     GenericCallout,
     GenericEmptyState,
     GenericSkeleton,
@@ -50,9 +46,6 @@ import { StudentHomeComponent } from '../../ui/student-home/student-home.compone
             }}
           </generic-text>
         </div>
-        <a genericButton variant="ghost" size="sm" routerLink="/courses">
-          {{ 'dashboard.viewCourses' | t }}
-        </a>
       </header>
 
       @if (cohortsResource.isLoading()) {

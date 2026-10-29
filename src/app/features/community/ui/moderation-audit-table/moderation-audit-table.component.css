@@ -1,0 +1,46 @@
+:host {
+  display: block;
+}
+
+.audit-toolbar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin-block-end: var(--space-6);
+}
+
+.audit-filters {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.filter-select {
+  min-inline-size: 14rem;
+}
+
+.reset-btn {
+  align-self: flex-end;
+}
+
+.audit-loading {
+  padding-block: var(--space-6);
+}
+
+.table-scroll {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.target-link {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.reason-cell {
+  overflow-wrap: anywhere;
+}

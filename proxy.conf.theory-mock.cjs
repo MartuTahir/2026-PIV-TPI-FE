@@ -1,4 +1,5 @@
-// Theoretical challenges mock profile (teacher feedback, student appeals and open-answer rubrics).
+// Theoretical challenges mock profile (teacher feedback, student appeals, the professor's appeals
+// inbox and open-answer rubrics).
 //
 // It reuses proxy.conf.json and only sends /api/theoretical-challenge
 // and /api/llm (the rubrics of the open questions) to the local mock server (mock-server/, port 8001),

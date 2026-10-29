@@ -50,6 +50,28 @@
       </generic-button>
     </generic-empty-state>
   } @else {
+    @if (evaluatorSlotsFull() && !isCourse()) {
+      <generic-callout
+        tone="danger"
+        role="alert"
+        [title]="'admin.llm.functions.noFreeSlot.title' | t"
+      >
+        <p>{{ 'admin.llm.functions.noFreeSlot.body' | t }}</p>
+        @for (holder of slotHolders(); track holder.id) {
+          <div class="slot-holder">
+            <span>{{ holder.modelId }} · {{ holder.credentialName }}</span>
+            <generic-button
+              variant="ghost"
+              size="sm"
+              [disabled]="!!busy().EVALUATOR"
+              (click)="dropCandidate(holder.id)"
+            >
+              {{ 'admin.llm.functions.dropCandidate' | t }}
+            </generic-button>
+          </div>
+        }
+      </generic-callout>
+    }
     <div class="grid">
       @for (fn of functions(); track fn.key) {
         <!-- the chat moderator goes right before the practical grader, side by side -->
@@ -78,11 +100,16 @@
           [overrides]="overridesOf(fn.key)"
           [evaluator]="fn.key === 'EVALUATOR' && !isCourse() ? evaluatorState() : null"
           [course]="courseState(fn.key)"
+          [editable]="editable(fn.key)"
           [inheritsFrom]="fn.key === 'AGENT' && !isCourse() ? agentInheritedFrom() : null"
           [inheritedLabel]="fn.key === 'AGENT' ? agentInheritedLabel() : ''"
           [canInherit]="fn.key === 'AGENT' && !isCourse() && agentHasOwnModel()"
+          [chat]="chatStates()[fn.key] ?? null"
           (saveRequested)="save(fn.key, $event)"
           (testRequested)="test($event)"
+          (chatRequested)="openChat(fn.key, $event)"
+          (chatSent)="sendChat($event)"
+          (chatClosed)="closeChat(fn.key)"
           (resetRequested)="reset(fn.key)"
           (dropCandidate)="dropCandidate($event)"
           (goToCalibration)="goToCalibration.emit()"

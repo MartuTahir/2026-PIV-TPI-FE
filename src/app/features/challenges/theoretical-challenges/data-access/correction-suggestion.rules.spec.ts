@@ -1,0 +1,192 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  canAcceptSuggestion,
+  isSuspectAnswer,
+  suggestionView,
+} from './correction-suggestion.rules';
+import { CorrectionSuggestion } from './manual-correction.models';
+
+const suggestion = (overrides: Partial<CorrectionSuggestion> = {}): CorrectionSuggestion => ({
+  status: 'SUGGESTED',
+  correct: true,
+  suggestedPoints: 25,
+  reviewReason: 'RUBRIC_MET',
+  source: 'LLM_SERVICE',
+  suspectAnswer: false,
+  coverage: null,
+  matchedTerms: null,
+  missingTerms: null,
+  needsReview: true,
+  correctionPath: 'AI',
+  aiOutcome: 'APPLIED',
+  score: 1,
+  justification: 'Explica la diferencia entre pila y cola.',
+  ...overrides,
+});
+
+const byTerms = (overrides: Partial<CorrectionSuggestion> = {}): CorrectionSuggestion =>
+  suggestion({
+    reviewReason: 'PARTIAL_COVERAGE',
+    correctionPath: 'NO_AI',
+    aiOutcome: 'NOT_APPLIED',
+    score: null,
+    justification: null,
+    coverage: 0.5,
+    matchedTerms: ['pila'],
+    missingTerms: ['cola'],
+    ...overrides,
+  });
+
+describe('correction suggestion rules (HU123)', () => {
+  describe('suggestionView', () => {
+    it('says there is no suggestion for an answer queued before HU91', () => {
+      expect(suggestionView(null, 100)).toEqual({ kind: 'none' });
+      expect(suggestionView(undefined, 100)).toEqual({ kind: 'none' });
+    });
+
+    it('says the suggestion is on its way while Tema 07 has not answered', () => {
+      expect(suggestionView(suggestion({ status: 'REQUESTED' }), 100)).toEqual({
+        kind: 'requested',
+      });
+    });
+
+    it('says the AI could not help when Tema 07 failed or could not grade it', () => {
+      expect(suggestionView(suggestion({ status: 'UNAVAILABLE' }), 100)).toEqual({
+        kind: 'unavailable',
+      });
+      expect(suggestionView(suggestion({ aiOutcome: 'UNAVAILABLE' }), 100)).toEqual({
+        kind: 'unavailable',
+      });
+    });
+
+    it('says there is no material when the question is not from the generator or has no support', () => {
+      expect(suggestionView(suggestion({ status: 'NO_ORIGIN' }), 100)).toEqual({
+        kind: 'noMaterial',
+      });
+      expect(suggestionView(byTerms({ reviewReason: 'NO_SUPPORT' }), 100)).toEqual({
+        kind: 'noMaterial',
+      });
+    });
+
+    it('shows the rubric verdict, the points on the scale and the justification when the AI graded it', () => {
+      expect(suggestionView(suggestion(), 10)).toEqual({
+        kind: 'rubric',
+        met: true,
+        points: '2,50',
+        justification: 'Explica la diferencia entre pila y cola.',
+      });
+    });
+
+    it('keeps the partial credit of a rubric not met, as the service suggests it', () => {
+      const view = suggestionView(
+        suggestion({
+          correct: false,
+          reviewReason: 'RUBRIC_NOT_MET',
+          score: 0.4,
+          suggestedPoints: 10,
+        }),
+        100,
+      );
+
+      expect(view).toEqual({
+        kind: 'rubric',
+        met: false,
+        points: '10,00',
+        justification: 'Explica la diferencia entre pila y cola.',
+      });
+    });
+
+    it('shows the found and the missing terms when the suggestion comes from the coverage', () => {
+      expect(suggestionView(byTerms({ correct: false, suggestedPoints: 0 }), 100)).toEqual({
+        kind: 'terms',
+        correct: false,
+        points: '0,00',
+        matchedTerms: ['pila'],
+        missingTerms: ['cola'],
+      });
+    });
+
+    it('reads a suggestion without ai_outcome, saved before D19, as one by terms', () => {
+      const view = suggestionView(
+        byTerms({ aiOutcome: null, matchedTerms: null, missingTerms: null }),
+        100,
+      );
+
+      expect(view).toEqual({
+        kind: 'terms',
+        correct: true,
+        points: '25,00',
+        matchedTerms: [],
+        missingTerms: [],
+      });
+    });
+
+    it('asks to review when the AI could not decide', () => {
+      expect(
+        suggestionView(byTerms({ reviewReason: 'SEMANTIC_UNCERTAIN', correct: null }), 100),
+      ).toEqual({
+        kind: 'review',
+      });
+      expect(suggestionView(suggestion({ reviewReason: 'REVIEW' }), 100)).toEqual({
+        kind: 'review',
+      });
+    });
+
+    it('asks to review a suggestion without a verdict or without points', () => {
+      expect(suggestionView(suggestion({ correct: null }), 100)).toEqual({ kind: 'review' });
+      expect(suggestionView(suggestion({ suggestedPoints: null }), 100)).toEqual({
+        kind: 'review',
+      });
+    });
+
+    it('never reads an unknown value as correct: it asks to review', () => {
+      expect(suggestionView(suggestion({ status: 'SOMETHING_NEW' }), 100)).toEqual({
+        kind: 'review',
+      });
+      expect(suggestionView(suggestion({ aiOutcome: 'PARTIALLY_APPLIED' }), 100)).toEqual({
+        kind: 'review',
+      });
+      expect(suggestionView(suggestion({ reviewReason: 'BRAND_NEW_REASON' }), 100)).toEqual({
+        kind: 'review',
+      });
+    });
+  });
+
+  describe('canAcceptSuggestion', () => {
+    it('lets the professor accept only a suggestion the AI made with the rubric', () => {
+      expect(canAcceptSuggestion(suggestionView(suggestion(), 100))).toBe(true);
+    });
+
+    it('does not offer to accept a suggestion by key terms: it did not go through the AI', () => {
+      expect(canAcceptSuggestion(suggestionView(byTerms(), 100))).toBe(false);
+    });
+
+    it('does not offer to accept when there is nothing to accept or it has to be reviewed', () => {
+      for (const view of [
+        suggestionView(null, 100),
+        suggestionView(suggestion({ status: 'REQUESTED' }), 100),
+        suggestionView(suggestion({ status: 'UNAVAILABLE' }), 100),
+        suggestionView(suggestion({ status: 'NO_ORIGIN' }), 100),
+        suggestionView(suggestion({ reviewReason: 'REVIEW' }), 100),
+      ]) {
+        expect(canAcceptSuggestion(view)).toBe(false);
+      }
+    });
+  });
+
+  describe('isSuspectAnswer', () => {
+    it('flags an answer that seems to carry instructions for a model, whatever the suggestion says', () => {
+      expect(isSuspectAnswer(suggestion({ suspectAnswer: true }))).toBe(true);
+      expect(isSuspectAnswer(suggestion({ suspectAnswer: true, status: 'UNAVAILABLE' }))).toBe(
+        true,
+      );
+    });
+
+    it('does not flag an answer without the mark or without a suggestion', () => {
+      expect(isSuspectAnswer(suggestion())).toBe(false);
+      expect(isSuspectAnswer(suggestion({ suspectAnswer: null }))).toBe(false);
+      expect(isSuspectAnswer(null)).toBe(false);
+    });
+  });
+});

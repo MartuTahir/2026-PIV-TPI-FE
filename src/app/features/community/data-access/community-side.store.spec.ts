@@ -14,7 +14,7 @@ import { FeedPage, FeedPost, FeedTag } from './feed.models';
 
 const COHORT = 'c1';
 const TAGS_URL = `/api/community/cohorts/${COHORT}/tags`;
-const STATS_URL = `/api/community/cohorts/${COHORT}/stats`;
+const STATS_URL = `/api/community/cohorts/${COHORT}/summary`;
 const POSTS_URL = `/api/community/cohorts/${COHORT}/posts`;
 
 const tag = (name: string): FeedTag => ({
@@ -103,6 +103,25 @@ describe('CommunitySideStore', () => {
       expect(request.request.params.get('size')).toBe('3');
       expect(request.request.params.has('forum_id')).toBe(false);
     }
+  });
+
+  it('shows 0 for posts and unanswered questions when the back returns null (no data yet)', async () => {
+    http.expectOne(TAGS_URL).flush([]);
+    postsRequest('unanswered').flush(page([]));
+    postsRequest('featured').flush(page([]));
+    http
+      .expectOne(STATS_URL)
+      .flush({ posts: null, questions_unanswered: null, median_first_response_seconds: null });
+    TestBed.tick();
+    await Promise.resolve();
+    TestBed.tick();
+
+    expect(store.stats()).toEqual({
+      posts: 0,
+      questionsUnanswered: 0,
+      activeParticipants: 0,
+      medianFirstResponseSeconds: null,
+    });
   });
 
   it('keeps the ten most used tag names', async () => {

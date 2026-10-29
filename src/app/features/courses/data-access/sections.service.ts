@@ -1,8 +1,9 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { EMPTY, Observable, expand, reduce } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
+import { skipErrorToast } from '../../../core/http/http-context-tokens';
 
 import {
   CreateSectionRequest,
@@ -16,6 +17,14 @@ import {
   UpdateSectionRequest,
   DEFAULT_SECTION_SETTINGS_RESPONSE,
 } from './section.models';
+
+/**
+ * The general page shows its own error for the completion calls, so the global toast stays
+ * quiet. A new context per request, because the interceptor writes to it.
+ */
+function screenHandledErrors(): HttpContext {
+  return skipErrorToast();
+}
 
 function normalizeSectionPage(raw: unknown): SectionPageResponse {
   if (typeof raw !== 'object' || raw === null) {
@@ -199,12 +208,15 @@ export class SectionsService {
     return this.httpService.put<SectionResponse, null>(
       `/course/course-sections/${courseSectionId}/completion`,
       null,
+      { context: screenHandledErrors() },
     );
   }
 
   /** Removes the current student's completion mark from one section or subsection. */
   uncompleteSection(courseSectionId: string): Observable<void> {
-    return this.httpService.delete<void>(`/course/course-sections/${courseSectionId}/completion`);
+    return this.httpService.delete<void>(`/course/course-sections/${courseSectionId}/completion`, {
+      context: screenHandledErrors(),
+    });
   }
 
   /**

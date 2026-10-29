@@ -18,6 +18,7 @@ import {
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { CourseStudentStatsService } from '../../data-access/course-student-stats.service';
 import {
@@ -522,6 +523,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
 })
 export class CourseListPageComponent {
   readonly facade = inject(CohortFacade);
+  private readonly permissions = inject(PermissionsService);
   private readonly service = inject(CoursesService);
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
@@ -684,7 +686,10 @@ export class CourseListPageComponent {
   readonly emptyStateDescription = this.facade.emptyStateDescription;
   readonly isGestor = this.facade.isGestor;
   readonly isAdmin = this.facade.isAdmin;
-  readonly canCreateSubject = this.facade.isGestor;
+  /** The permission grants it to any role; a cohort manager keeps the entry point they already had. */
+  readonly canCreateSubject = computed(
+    () => this.permissions.can('createSubject') || this.facade.isGestor(),
+  );
   readonly canCreateCohort = computed(() => !this.isAdmin());
   /**
    * Professors may also create a subject, but only from inside the cohort form; the page header
@@ -783,11 +788,13 @@ export class CourseListPageComponent {
    * Toasts a failed lookup: the specific reason of the backend code first, then a 403 explains the
    * role limit, anything else a translated message.
    */
-  private notifyError(error: unknown, fallbackKey: string, forbiddenKey: string): void {
+  private notifyError(error: unknown, fallbackKey: string, forbiddenKey?: string): void {
     this.toast.error(
       courseCodeMessage(error, this.i18n) ??
         (errorStatus(error) === 403
-          ? this.i18n.t(forbiddenKey)
+          ? forbiddenKey
+            ? this.i18n.t(forbiddenKey)
+            : userErrorMessage(error, this.i18n, this.i18n.t(fallbackKey))
           : userErrorMessage(error, this.i18n, this.i18n.t(fallbackKey))),
     );
   }
@@ -879,7 +886,7 @@ export class CourseListPageComponent {
 
     this.isLoadingInstitution.set(true);
     this.service
-      .getInstitutionByName(DEFAULT_INSTITUTION_NAME)
+      .getInstitutionByName(DEFAULT_INSTITUTION_NAME, { quiet: true })
       .pipe(finalize(() => this.isLoadingInstitution.set(false)))
       .subscribe({
         next: institution => {
@@ -950,11 +957,13 @@ export class CourseListPageComponent {
     const institution$ = this.institutionId()
       ? of({ id: this.institutionId()!, name: DEFAULT_INSTITUTION_NAME })
       : this.service
-          .getInstitutionByName(DEFAULT_INSTITUTION_NAME)
+          .getInstitutionByName(DEFAULT_INSTITUTION_NAME, { quiet: true })
           .pipe(tap(institution => this.institutionId.set(institution.id)));
 
     const bases$ = institution$.pipe(
-      switchMap(institution => this.service.getCourseBasesByInstitution(institution.id)),
+      switchMap(institution =>
+        this.service.getCourseBasesByInstitution(institution.id, { quiet: true }),
+      ),
     );
 
     forkJoin({ bases: bases$, professors: this.assignableProfessors() })
@@ -966,11 +975,7 @@ export class CourseListPageComponent {
           this.isCreateCohortModalOpen.set(true);
         },
         error: (error: unknown) => {
-          this.notifyError(
-            error,
-            'courses.list.errors.loadSubjects',
-            'courses.list.errors.createCourseForbidden',
-          );
+          this.notifyError(error, 'courses.list.errors.loadCohortOptions');
         },
       });
   }

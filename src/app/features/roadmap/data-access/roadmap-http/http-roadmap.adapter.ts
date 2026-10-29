@@ -90,6 +90,7 @@ import {
   toBackendRuleTreeBody,
   toBackendSectionRulesBody,
   fromBackendBiome,
+  nodePatchFor,
   toBackendSectionBody,
 } from './roadmap-mapper';
 import type {
@@ -335,15 +336,6 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
             error instanceof RoadmapApiError ? error : toRoadmapApiError(operation, error),
           ),
         ),
-      );
-  }
-
-  override initFromTemplate(courseCohortId: string): Observable<void> {
-    return this.http
-      .post<unknown>(`${ROADMAP_API_PREFIX}/courses/${courseCohortId}/init-mvp`, {})
-      .pipe(
-        map(() => undefined),
-        this.fail('initFromTemplate'),
       );
   }
 
@@ -605,40 +597,45 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
           );
         }
         previousContentId = current.contentId;
-        // Window and challenge limits are only writable through the full PUT contract.
-        // Keep the node's order, position and lives policy while replacing the editor fields.
-        const mergedLivesPolicy = dto.livesPolicy ?? current.livesPolicy;
-        return this.http.put<ApiResponse<BackendNodeResponse>>(
-          `${ROADMAP_API_PREFIX}/nodes/${activityId}`,
-          toBackendNodeBody(
-            {
-              ...dto,
-              challengeId: dto.challengeId ?? current.challengeId,
-              livesPolicy: mergedLivesPolicy,
-              iconKey: dto.iconKey ?? current.iconKey,
-              difficulty: dto.difficulty ?? current.difficulty,
-              positionX: dto.positionX ?? current.positionX,
-              positionY: dto.positionY ?? current.positionY,
-              biome: dto.biome ?? current.biome,
-              availableFrom: Object.hasOwn(dto, 'availableFrom')
-                ? dto.availableFrom
-                : current.availableFrom,
-              availableUntil: Object.hasOwn(dto, 'availableUntil')
-                ? dto.availableUntil
-                : current.availableUntil,
-              allowedRetries:
-                dto.allowedRetries !== undefined ? dto.allowedRetries : current.allowedRetries,
-              timeLimitMinutes:
-                dto.timeLimitMinutes !== undefined
-                  ? dto.timeLimitMinutes
-                  : current.timeLimitMinutes,
-            },
-            sortOrderOf(current, index),
-          ),
-        );
+        // The window and the challenge limits are only writable as a whole (`replaceBoundaries`):
+        // the full PUT replaces the node, and a side the edit does not carry is «sin límite».
+        // Every other edit is a PATCH with just the fields that changed, which leaves them alone.
+        if (dto.replaceBoundaries) {
+          return this.http
+            .put<ApiResponse<BackendNodeResponse>>(
+              `${ROADMAP_API_PREFIX}/nodes/${activityId}`,
+              toBackendNodeBody(
+                {
+                  ...dto,
+                  livesPolicy: dto.livesPolicy ?? current.livesPolicy,
+                  // Everything replaced travels as the edit says it: a missing challenge, icon,
+                  // window or limit is what the full contract reads as «cleared».
+                  positionX: dto.positionX ?? current.positionX,
+                  positionY: dto.positionY ?? current.positionY,
+                  biome: dto.biome ?? current.biome,
+                },
+                sortOrderOf(current, index),
+              ),
+            )
+            .pipe(
+              map((response: ApiResponse<BackendNodeResponse>) =>
+                backendNodeToActivity(response.data),
+              ),
+            );
+        }
+        const patch = nodePatchFor(dto, current);
+        if (Object.keys(patch).length === 0) return of(current);
+        return this.http
+          .patch<ApiResponse<BackendNodeResponse>>(
+            `${ROADMAP_API_PREFIX}/nodes/${activityId}`,
+            toBackendNodePatchBody(patch),
+          )
+          .pipe(
+            map((response: ApiResponse<BackendNodeResponse>) =>
+              backendNodeToActivity(response.data),
+            ),
+          );
       }),
-      // PUT /nodes/{id} returns the updated node itself, not the whole roadmap.
-      map((response: ApiResponse<BackendNodeResponse>) => backendNodeToActivity(response.data)),
       switchMap((saved: Activity) => {
         const contentId = dto.contentId;
         const changed = contentId !== undefined && (contentId ?? undefined) !== previousContentId;

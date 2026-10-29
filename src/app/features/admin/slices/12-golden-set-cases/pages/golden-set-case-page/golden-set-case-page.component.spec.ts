@@ -109,7 +109,7 @@ describe('GoldenSetCasePageComponent (institutional)', () => {
 
     page.setContent(0, 'Mi código no termina nunca');
     for (const [key, value] of Object.entries(SCORES)) {
-      page.setScore(key as keyof typeof SCORES, String(value));
+      page.setScore(key, String(value));
     }
     page.save();
 
@@ -186,7 +186,7 @@ describe('GoldenSetCasePageComponent (institutional)', () => {
     service.addCase.mockReturnValue(throwError(() => llmProblem(409)));
     page.setContent(0, 'Mi código no termina nunca');
     for (const [key, value] of Object.entries(SCORES)) {
-      page.setScore(key as keyof typeof SCORES, String(value));
+      page.setScore(key, String(value));
     }
 
     page.save();

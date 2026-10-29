@@ -282,26 +282,21 @@ describe('GeneralSectionCardComponent', () => {
     const component = fixture.componentInstance;
     expect(component.contentActionItems(false)).toEqual([
       { id: 'add-resource', label: 'Actividad o recurso' },
+      { id: 'add-repository', label: 'Repositorio de GitHub' },
       { id: 'add-challenge', label: 'Desafío' },
     ]);
     expect(component.contentActionItems(true).map(item => item.id)).toEqual([
       'add-resource',
+      'add-repository',
       'add-challenge',
       'add-subsection',
     ]);
   });
 
-  it('offers view, settings, unit rules, visibility and delete for each section', () => {
+  it('offers view, settings, visibility and delete for each section', () => {
     const items = fixture.componentInstance.sectionActionItems(SECTION);
 
-    expect(items.map(item => item.id)).toEqual([
-      'view',
-      'settings',
-      'unit-rules',
-      'visibility',
-      'delete',
-    ]);
-    expect(items.find(item => item.id === 'unit-rules')?.label).toBe('Reglas de la unidad');
+    expect(items.map(item => item.id)).toEqual(['view', 'settings', 'visibility', 'delete']);
     expect(items.find(item => item.id === 'visibility')?.label).toBe('Ocultar');
     expect(
       fixture.componentInstance
@@ -479,7 +474,7 @@ describe('GeneralSectionCardComponent', () => {
     expect(fixture.componentInstance.sectionExpanded()).toBe(true);
   });
 
-  it('expands or collapses when expandAll input changes', () => {
+  it('expands or collapses when bulkExpanded input changes', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.sectionExpanded()).toBe(false);
 
@@ -542,7 +537,7 @@ describe('GeneralSectionCardComponent', () => {
     expect(host().querySelector('.section-chevron')).toBeNull();
   });
 
-  it('prevents summary toggle when mouse was dragged or held down', () => {
+  it('prevents summary toggle when mouse was dragged', () => {
     fixture.detectChanges();
     const event = new MouseEvent('click', { cancelable: true });
     const preventDefaultSpy = vi.spyOn(event, 'preventDefault');
@@ -575,6 +570,23 @@ describe('GeneralSectionCardComponent', () => {
     expect(preventDefaultSpy).toHaveBeenCalled();
   });
 
+  it('toggles after a long press that did not move, since only the handle starts a drag', () => {
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000);
+    component.onSummaryPointerDown(
+      new PointerEvent('pointerdown', { clientX: 100, clientY: 100, button: 0 }),
+    );
+    now.mockReturnValue(1_600);
+
+    const event = new MouseEvent('click', { cancelable: true });
+    const preventDefaultSpy = vi.spyOn(event, 'preventDefault');
+    component.onSummaryClick(event);
+
+    expect(preventDefaultSpy).not.toHaveBeenCalled();
+    now.mockRestore();
+  });
+
   it('prevents summary toggle when isDragging input is true', () => {
     fixture.componentRef.setInput('isDragging', true);
     fixture.detectChanges();
@@ -603,7 +615,7 @@ describe('GeneralSectionCardComponent', () => {
     expect(preventDefaultSpy).not.toHaveBeenCalled();
   });
 
-  it('displays descriptive stats for subsections and fallback activities', () => {
+  it('displays descriptive stats for subsections and published resources', () => {
     fixture.componentRef.setInput('subsections', [SUBSECTION]);
     fixture.componentRef.setInput('resourceCounts', new Map([[SECTION.id, 2]]));
     fixture.componentRef.setInput('section', {
@@ -661,15 +673,17 @@ describe('GeneralSectionCardComponent', () => {
       expect(items.map(item => item.id)).toEqual(['edit', 'unit-rules', 'visibility', 'delete']);
     });
 
-    it('offers resource, challenge, and subsection in roadmapOnly mode', () => {
+    it('offers the same content as the primary roadmap in roadmapOnly mode', () => {
       const items = fixture.componentInstance.contentActionItems(true);
       expect(items.map(item => item.id)).toEqual([
         'add-resource',
+        'add-repository',
         'add-challenge',
         'add-subsection',
       ]);
       expect(items.map(item => item.label)).toEqual([
         'Actividad o recurso',
+        'Repositorio de GitHub',
         'Desafío',
         'Subsección',
       ]);

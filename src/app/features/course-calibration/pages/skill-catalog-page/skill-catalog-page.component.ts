@@ -4,9 +4,12 @@ import {
   computed,
   DestroyRef,
   inject,
+  Injector,
+  ResourceRef,
+  runInInjectionContext,
   signal,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { rxResource } from '@angular/core/rxjs-interop';
 
 import {
   GenericBadge,
@@ -23,6 +26,7 @@ import { CohortContextFacade } from '../../../courses/data-access/cohort-context
 import { EvaluatorSkillCatalogService } from '../../data-access/catalogs-api';
 import { SEARCH_DEBOUNCE_MS } from '../../data-access/catalogs.models';
 import { CourseEvaluatorSkillsService } from '../../data-access/evaluator-skills-api';
+import { EvaluatorSkillContent } from '../../data-access/evaluator-skills.models';
 
 /** What is known of one skill's instruction. */
 type InstructionState =
@@ -54,6 +58,7 @@ export class SkillCatalogPageComponent {
   private readonly catalogApi = inject(EvaluatorSkillCatalogService);
   private readonly skillsApi = inject(CourseEvaluatorSkillsService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
 
   readonly courseId = computed(() => this.facade.cohort()?.id);
   /** The tag the list is filtered by; empty for every skill. */
@@ -63,7 +68,19 @@ export class SkillCatalogPageComponent {
     [...(this.catalog.value() ?? [])].sort((a, b) => a.name.localeCompare(b.name)),
   );
 
-  readonly instructions = signal<Readonly<Record<string, InstructionState>>>({});
+  /** One resource per skill whose disclosure was opened: its instruction is read once. */
+  private readonly instructionResources = signal<
+    ReadonlyMap<string, ResourceRef<EvaluatorSkillContent | undefined>>
+  >(new Map());
+  readonly instructions = computed<Readonly<Record<string, InstructionState>>>(() => {
+    const states: Record<string, InstructionState> = {};
+    for (const [skillKey, resource] of this.instructionResources()) {
+      states[skillKey] = resource.hasValue()
+        ? { status: 'ready', text: resource.value().system_instruction }
+        : { status: resource.status() === 'error' ? 'error' : 'loading' };
+    }
+    return states;
+  });
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
@@ -88,19 +105,21 @@ export class SkillCatalogPageComponent {
 
   /** @param skillKey a skill @param open whether its disclosure opened */
   toggleInstruction(skillKey: string, open: boolean): void {
-    const current = this.instructions()[skillKey];
-    if (!open || current?.status === 'ready' || current?.status === 'loading') {
+    if (!open) {
       return;
     }
-    this.setInstruction(skillKey, { status: 'loading' });
-    this.skillsApi
-      .content(skillKey)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: content =>
-          this.setInstruction(skillKey, { status: 'ready', text: content.system_instruction }),
-        error: () => this.setInstruction(skillKey, { status: 'error' }),
-      });
+    const current = this.instructionResources().get(skillKey);
+    if (current) {
+      // Opening again retries a failed read; a loaded or loading one is left as it is.
+      if (current.status() === 'error') {
+        current.reload();
+      }
+      return;
+    }
+    const resource = runInInjectionContext(this.injector, () =>
+      rxResource({ stream: () => this.skillsApi.content(skillKey) }),
+    );
+    this.instructionResources.update(resources => new Map(resources).set(skillKey, resource));
   }
 
   /** @param skillKey a skill @returns what is known of its instruction */
@@ -115,15 +134,6 @@ export class SkillCatalogPageComponent {
 
   /** Asks once more for an instruction that failed to load. */
   retryInstruction(skillKey: string): void {
-    this.instructions.update(current => {
-      const next = { ...current };
-      delete next[skillKey];
-      return next;
-    });
     this.toggleInstruction(skillKey, true);
-  }
-
-  private setInstruction(skillKey: string, state: InstructionState): void {
-    this.instructions.update(current => ({ ...current, [skillKey]: state }));
   }
 }

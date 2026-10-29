@@ -317,11 +317,14 @@ export class ChallengeMarketplacePageComponent {
     const date = new Date(value);
     return Number.isNaN(date.getTime())
       ? '—'
-      : new Intl.DateTimeFormat(this.i18n.lang() === 'es' ? 'es-AR' : 'en-GB', {
-          day: '2-digit',
-          month: '2-digit',
-          year: 'numeric',
-        }).format(date);
+      : new Intl.DateTimeFormat(
+          this.i18n.lang() === 'es' ? 'es-AR' : this.i18n.lang() === 'pt' ? 'pt-BR' : 'en-GB',
+          {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+          },
+        ).format(date);
   }
 
   /** Debounces the title search and restarts from the first page once it is applied. */

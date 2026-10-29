@@ -198,25 +198,69 @@ export function periodStart(months: number, now: Date = new Date()): string {
   return start.toISOString();
 }
 
+/** The part of a ledger entry that says which challenge attempt it belongs to. */
+interface ChallengeRef {
+  movementType: string;
+  sourceReferenceId: string | null;
+}
+
 /** Coins movements whose `sourceReferenceId` is the Mercado order that bought an item. */
 const ORDER_KINDS: ReadonlySet<string> = new Set<BackendCoinsMovement['movementType']>([
   'DIRECT_PURCHASE_DEBIT',
   'AUCTION_WIN_DEBIT',
 ]);
 
-/** Translates an i18n key in the active language. */
-export type Translate = (key: string) => string;
+/** Translates an i18n key in the active language; `params` fill its `{{ name }}` placeholders. */
+export type Translate = (key: string, params?: Record<string, string>) => string;
+
+/**
+ * i18n key of the name of each coins movement whose `sourceReferenceId` is the Motor attempt id
+ * of a challenge, when the title of that challenge is known: a short kind ("Desafío resuelto")
+ * followed by `{{ challenge }}`.
+ */
+const CHALLENGE_COIN_KINDS: Readonly<
+  Partial<Record<BackendCoinsMovement['movementType'], string>>
+> = { CHALLENGE_CREDIT: 'accounting.movements.withChallenge.CHALLENGE_CREDIT' };
+
+/**
+ * Same as {@link CHALLENGE_COIN_KINDS} for lives: the title already says it was a challenge, so
+ * the kind drops it ("Vida perdida", not "Vida perdida en un desafío").
+ */
+const CHALLENGE_LIFE_KINDS: Readonly<
+  Partial<Record<BackendLivesMovement['movementType'], string>>
+> = {
+  CHALLENGE_DEDUCT: 'accounting.movements.withChallenge.CHALLENGE_DEDUCT',
+  CHALLENGE_RECOVERY_CREDIT: 'accounting.movements.withChallenge.CHALLENGE_RECOVERY_CREDIT',
+};
+
+/** True when some movement carries a Motor attempt id, so its challenge can be named. */
+export function hasChallengeMovements(
+  coins: readonly BackendCoinsMovement[],
+  lives: readonly BackendLivesMovement[],
+): boolean {
+  return (
+    coins.some(
+      entry => Object.hasOwn(CHALLENGE_COIN_KINDS, entry.movementType) && !!entry.sourceReferenceId,
+    ) ||
+    lives.some(
+      entry => Object.hasOwn(CHALLENGE_LIFE_KINDS, entry.movementType) && !!entry.sourceReferenceId,
+    )
+  );
+}
 
 /**
  * Merges both ledgers into one list, newest first. `translate` names each movement from its
  * kind. The free text (`description`) the backend sends is never shown: it carries internal ids
  * ("Coin hold 3cd62bbc-… confirmed"). The item a purchase bought is asked to Mercado by its
- * `orderId` instead.
+ * `orderId` instead. A challenge movement adds the title of its challenge to the name when
+ * `challengeTitles` has its attempt id; without it the name stays the kind's and the id is never
+ * shown.
  */
 export function toWalletMovements(
   coins: readonly BackendCoinsMovement[],
   lives: readonly BackendLivesMovement[],
   translate: Translate,
+  challengeTitles: ReadonlyMap<string, string> = new Map(),
 ): WalletMovement[] {
   // A handful of kinds for any number of entries: each name is translated once per call.
   const names = new Map<string, string>();
@@ -228,12 +272,28 @@ export function toWalletMovements(
     }
     return text;
   };
+  // The short kind and the challenge title when the attempt is known; else the kind's name.
+  const named = (
+    kind: string,
+    challengeKinds: Readonly<Partial<Record<string, string>>>,
+    entry: ChallengeRef,
+  ): string => {
+    const key = kindKey(challengeKinds, entry.movementType, '');
+    const title = key
+      ? challengeTitles.get(entry.sourceReferenceId?.toLowerCase() ?? '')
+      : undefined;
+    return key && title !== undefined ? translate(key, { challenge: title }) : kind;
+  };
   const rows: WalletMovement[] = [
     ...coins.map(entry => ({
       id: `coins-${entry.id}`,
       resource: 'coins' as const,
       amount: entry.amount,
-      title: name(kindKey(COIN_KIND_KEYS, entry.movementType, UNKNOWN_KIND_KEYS.coins)),
+      title: named(
+        name(kindKey(COIN_KIND_KEYS, entry.movementType, UNKNOWN_KIND_KEYS.coins)),
+        CHALLENGE_COIN_KINDS,
+        entry,
+      ),
       auction: entry.movementType === 'AUCTION_WIN_DEBIT',
       reversal: entry.movementType === 'COINS_REVERSAL',
       reversed: Boolean(entry.reversedByEntryId),
@@ -244,7 +304,11 @@ export function toWalletMovements(
       id: `lives-${entry.id}`,
       resource: 'lives' as const,
       amount: entry.quantity,
-      title: name(kindKey(LIFE_KIND_KEYS, entry.movementType, UNKNOWN_KIND_KEYS.lives)),
+      title: named(
+        name(kindKey(LIFE_KIND_KEYS, entry.movementType, UNKNOWN_KIND_KEYS.lives)),
+        CHALLENGE_LIFE_KINDS,
+        entry,
+      ),
       auction: false,
       reversal: entry.movementType === 'LIFE_REVERSAL',
       reversed: Boolean(entry.reversedByEntryId),
@@ -257,7 +321,8 @@ export function toWalletMovements(
 
 /**
  * Applies the resource filter and a case/accent-insensitive title search. The title is the kind
- * of movement, where it comes from included, since the backend sends no challenge or item names.
+ * of movement plus, for a challenge movement, the title of its challenge (read from Motor, see
+ * `toWalletMovements`). The backend sends no item names, so those are not searched.
  */
 export function filterMovements(
   movements: readonly WalletMovement[],

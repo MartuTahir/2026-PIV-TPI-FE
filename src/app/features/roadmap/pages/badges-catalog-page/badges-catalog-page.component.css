@@ -42,7 +42,9 @@
 }
 
 .catalog-form-columns-create {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
 }
 
 .catalog-form-columns-edit {
@@ -61,7 +63,9 @@
 }
 
 .catalog-form-primary-fields {
-  display: contents;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
 }
 
 .catalog-form-icon {
@@ -69,18 +73,14 @@
 }
 
 .catalog-form-columns-create .catalog-form-icon {
-  grid-column: 1 / -1;
-  grid-row: 2;
+  grid-column: auto;
+  grid-row: auto;
 }
 
-.catalog-form-columns-create .catalog-form-primary-fields > :first-child {
-  grid-column: 1;
-  grid-row: 1;
-}
-
+.catalog-form-columns-create .catalog-form-primary-fields > :first-child,
 .catalog-form-columns-create .catalog-form-primary-fields > :last-child {
-  grid-column: 2;
-  grid-row: 1;
+  grid-column: auto;
+  grid-row: auto;
 }
 
 .field {
@@ -110,16 +110,6 @@
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: flex-end;
   gap: var(--space-3);
-}
-
-.catalog-form-columns-create .field-row {
-  grid-column: 3;
-  grid-row: 1;
-}
-
-.catalog-form-columns-create .catalog-form-column:nth-child(2) > .field {
-  grid-column: 3;
-  grid-row: 3;
 }
 
 .icon-options {
@@ -240,6 +230,10 @@
 @media (width < 720px) {
   .catalog-form-columns-create,
   .catalog-form-columns-edit {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .catalog-form-primary-fields {
     grid-template-columns: minmax(0, 1fr);
   }
 

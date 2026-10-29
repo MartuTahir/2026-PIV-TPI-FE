@@ -31,7 +31,6 @@ import {
 } from '../../data-access/goal-manage-display';
 import { goalRemainingTimeText } from '../../data-access/goal-remaining-time';
 import { itemIconOf } from '../../data-access/item-icon';
-import { CourseGoalsManageService } from '../../data-access/course-goals-manage.service';
 
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
 
@@ -99,7 +98,8 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
             } @else {
               <generic-icon class="goal-icon" name="bag" [size]="40" />
             }
-            <h2 class="goal-title">{{ goal().title }}</h2>
+            <!-- ui-review: a long title is cut to two lines; the hover shows it whole and the heading keeps it for screen readers -->
+            <h2 class="goal-title" [attr.title]="goal().title">{{ goal().title }}</h2>
           </a>
           <!-- Benefit and mode are secondary in the preview: one muted line instead of two more chips. -->
           <p class="goal-kind">
@@ -254,20 +254,10 @@ export class GoalCardComponent {
 
   readonly statusTone = computed(() => GOAL_STATUS_TONE[this.goal().status] ?? 'neutral');
 
-  // Older list responses omit the reward snapshot; resolve it from the goal detail.
-  private readonly rewardDetail = inject(CourseGoalsManageService).get(
-    () => this.courseId(),
-    () =>
-      this.goal().benefitType === 'ITEM' && !this.goal().rewardItem?.itemType
-        ? this.goal().goalId
-        : undefined,
-  );
+  // Older list responses omit the reward snapshot: the card then shows the generic icon instead
+  // of asking for each goal's detail (one request per card).
   private readonly rewardItem = computed(() =>
-    this.goal().rewardItem?.itemType
-      ? this.goal().rewardItem
-      : this.rewardDetail.hasValue()
-        ? this.rewardDetail.value().rewardItem
-        : undefined,
+    this.goal().rewardItem?.itemType ? this.goal().rewardItem : undefined,
   );
 
   readonly rewardKind = computed<ItemKind | null>(() => {

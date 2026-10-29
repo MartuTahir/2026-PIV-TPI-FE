@@ -1,4 +1,17 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  afterRenderEffect,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import {
@@ -6,6 +19,7 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericIcon,
+  GenericPopover,
   ViewMode,
 } from '@2026-p4-fe/ui';
 
@@ -22,7 +36,7 @@ export type StudentCourseCardView = ViewMode | 'summary';
  * Displays visible course information for the student:
  * - Course title, description, modality, and period
  * - Gamification stats HUD (lives, coins, XP and level)
- * - Action buttons to enter / continue the course and open ranking
+ * - Action buttons to enter / continue the course and open Adventure Mode
  *
  * Framed like the teacher's course cards: the kit's `tpi-card tpi-studs` classes carry the
  * look (studs and hard shadow only in arcade), the same square layout serves both
@@ -32,11 +46,12 @@ export type StudentCourseCardView = ViewMode | 'summary';
   selector: 'app-student-course-card',
   standalone: true,
   imports: [
-    RouterLink,
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
     GenericIcon,
+    RouterLink,
+    GenericPopover,
     StudentCourseHudComponent,
     TPipe,
     VisionColorPipe,
@@ -55,7 +70,99 @@ export class StudentCourseCardComponent {
   /** The student opens this course in Adventure Mode (the 3D roadmap). */
   readonly openRoadmap = output<string>();
 
+  protected readonly isTruncated = signal(false);
+  protected readonly popoverOpen = signal(false);
+  private readonly isHovered = signal(false);
+  private readonly isKeyboardFocused = signal(false);
+
+  private readonly slotEl = viewChild<ElementRef<HTMLElement>>('slotEl');
+  private readonly descEl = viewChild<ElementRef<HTMLElement>>('descEl');
+
   private readonly i18n = inject(I18nPort);
+  private readonly document = inject(DOCUMENT);
+
+  constructor() {
+    effect(onCleanup => {
+      const slot = this.slotEl()?.nativeElement;
+      if (!slot || typeof ResizeObserver === 'undefined') {
+        return;
+      }
+      const observer = new ResizeObserver(() => this.measureClamp());
+      observer.observe(slot);
+      onCleanup(() => observer.disconnect());
+    });
+
+    afterRenderEffect(() => {
+      this.measureClamp();
+    });
+  }
+
+  private measureClamp(): void {
+    const el = this.descEl()?.nativeElement;
+    if (!el || !this.course().description) {
+      this.isTruncated.set(false);
+      return;
+    }
+    this.isTruncated.set(el.scrollHeight - el.clientHeight > 1);
+  }
+
+  protected onOpenChange(next: boolean): void {
+    this.popoverOpen.set(next);
+    if (!next) {
+      this.isHovered.set(false);
+      this.isKeyboardFocused.set(false);
+    }
+  }
+
+  protected onTriggerMouseEnter(): void {
+    if (this.isTruncated()) {
+      this.isHovered.set(true);
+      this.popoverOpen.set(true);
+    }
+  }
+
+  protected onTriggerMouseLeave(): void {
+    this.isHovered.set(false);
+    if (!this.isKeyboardFocused()) {
+      this.popoverOpen.set(false);
+      queueMicrotask(() => {
+        if (!this.isKeyboardFocused()) {
+          const active = this.document.activeElement as HTMLElement | null;
+          if (active?.closest('.tpi-popover-trigger')) {
+            active.blur();
+          }
+        }
+      });
+    }
+  }
+
+  protected onPanelMouseEnter(): void {
+    this.isHovered.set(true);
+  }
+
+  protected onPanelMouseLeave(): void {
+    this.onTriggerMouseLeave();
+  }
+
+  protected onTriggerFocusIn(): void {
+    if (this.isTruncated()) {
+      this.isKeyboardFocused.set(true);
+      this.popoverOpen.set(true);
+    }
+  }
+
+  protected onTriggerFocusOut(): void {
+    this.isKeyboardFocused.set(false);
+    if (!this.isHovered()) {
+      this.popoverOpen.set(false);
+    }
+  }
+
+  protected onPopoverClosed(): void {
+    this.isKeyboardFocused.set(false);
+    this.isHovered.set(false);
+    this.popoverOpen.set(false);
+  }
 
   /** The whole card opens the chosen mode, except clicks on its own controls. */
   protected onCardClick(event: MouseEvent): void {

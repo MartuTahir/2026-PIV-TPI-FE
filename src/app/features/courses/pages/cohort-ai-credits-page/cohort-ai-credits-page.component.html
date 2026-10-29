@@ -1,0 +1,254 @@
+<!-- ui-kit#265: use visible sections until disclosure chevron hit targets and nested states are fixed. -->
+<section class="page">
+  <app-course-tab-header
+    headingId="credits-title"
+    [heading]="'courseAiCredits.title' | t"
+    [description]="'courseAiCredits.description' | t"
+  />
+  @if (context.cohortId(); as cohort) {
+    <app-course-ai-section-nav [cohortId]="cohort" active="credits" />
+  }
+  @if (!context.aiEnabled()) {
+    <generic-empty-state
+      [title]="'aiCredits.disabled.title' | t"
+      [description]="'aiCredits.disabled.description' | t"
+    />
+  } @else if (!context.query()) {
+    <app-error-state
+      [title]="'aiCredits.errors.title' | t"
+      [description]="'aiCredits.errors.authentication' | t"
+    />
+  } @else {
+    <section aria-labelledby="pool-title">
+      <h2 id="pool-title">{{ 'courseAiCredits.pool.title' | t }}</h2>
+      @if (pool.error(); as error) {
+        <app-error-state
+          [title]="'aiCredits.errors.title' | t"
+          [description]="errorMessage(error)"
+          [retryLabel]="canRetry(error) ? ('aiCredits.retry' | t) : null"
+          (retry)="pool.reload()"
+        />
+      } @else if (pool.isLoading()) {
+        <p role="status">{{ 'aiCredits.loading' | t }}</p>
+      } @else if (pool.value(); as budget) {
+        <div class="balance-metrics">
+          <app-credit-amount
+            [label]="'courseAiCredits.pool.total' | t"
+            [amount]="budget.total ?? null"
+            [exactOnlyWhenFractional]="true"
+          />
+          <app-credit-amount
+            [label]="'courseAiCredits.pool.distributable' | t"
+            [amount]="
+              budget.distributableCredits === undefined || budget.distributableCredits === null
+                ? null
+                : {
+                    credits: budget.distributableCredits,
+                    exactCredits: budget.distributableCredits,
+                  }
+            "
+            [exactOnlyWhenFractional]="true"
+          />
+        </div>
+        @if (!budget.configured) {
+          <p role="status">{{ 'courseAiCredits.pool.unconfigured' | t }}</p>
+        }
+      }
+    </section>
+    <section class="course-balance" aria-labelledby="course-balance-title">
+      <div class="section-head">
+        <h2 id="course-balance-title">{{ 'courseAiCredits.balance.title' | t }}</h2>
+        @if (displayed(); as data) {
+          <p class="updated">
+            {{
+              'courseAiCredits.summary.updated'
+                | t: { date: (data.asOf | date: 'medium' : 'UTC' : i18n.locale()) ?? '' }
+            }}
+          </p>
+        }
+      </div>
+      @if (summary.error(); as error) {
+        @if (displayed()) {
+          <generic-callout tone="danger" [title]="'aiCredits.errors.title' | t">
+            <p>{{ 'courseAiCredits.balance.refreshFailed' | t }}</p>
+            <generic-button action variant="ghost" (click)="summary.reload()">
+              {{ 'aiCredits.retry' | t }}
+            </generic-button>
+          </generic-callout>
+        } @else {
+          <app-error-state
+            [title]="'aiCredits.errors.title' | t"
+            [description]="errorMessage(error)"
+            [retryLabel]="canRetry(error) ? ('aiCredits.retry' | t) : null"
+            (retry)="summary.reload()"
+          />
+        }
+      }
+      @if (displayed(); as data) {
+        <div class="balance-metrics">
+          @for (key of balanceKeys; track key) {
+            <div class="stat-help">
+              <app-credit-amount
+                [label]="'aiCredits.balance.' + key | t"
+                [amount]="data.financial.balance[key]"
+                [exactOnlyWhenFractional]="true"
+              />
+              @if (key === 'available') {
+                <app-help-hint [topic]="help.aiStudentAvailableCredits" />
+              }
+            </div>
+          }
+        </div>
+        <p>{{ 'courseAiCredits.balance.hint' | t }}</p>
+        @if (hasDebt()) {
+          <generic-callout tone="warning" [title]="'aiCredits.debt.title' | t">
+            <div class="balance-metrics">
+              <app-credit-amount
+                [label]="'aiCredits.balance.debt' | t"
+                [amount]="data.financial.balance.debt"
+                [exactOnlyWhenFractional]="true"
+              />
+              <app-credit-amount
+                [label]="'aiCredits.balance.commitmentShortfall' | t"
+                [amount]="data.financial.balance.commitmentShortfall"
+                [exactOnlyWhenFractional]="true"
+              />
+            </div>
+          </generic-callout>
+        }
+      } @else if (summary.isLoading()) {
+        <span class="tpi-sr-only" role="status">{{ 'aiCredits.loading' | t }}</span>
+        <generic-skeleton variant="card" aria-hidden="true" />
+      }
+    </section>
+
+    <app-course-credit-administration
+      [scope]="context.query()"
+      [students]="allocationStudents()"
+      [canWrite]="context.canWrite()"
+      [poolReady]="poolReady()"
+      [rosterComplete]="!roster.error() && roster.value()?.complete === true"
+      (saved)="refreshAfterWrite()"
+    />
+    <section
+      class="students"
+      aria-labelledby="credit-students-title"
+      [attr.aria-busy]="!allLoaded() || cursor.studentsPage.isLoading()"
+    >
+      <div class="title-help">
+        <h2 id="credit-students-title">{{ 'courseAiCredits.students.creditsTitle' | t }}</h2>
+        <app-help-hint [topic]="help.aiStudentCreditColumns" />
+      </div>
+      <div class="search">
+        <generic-input
+          [label]="'courses.aiConsumption.search' | t"
+          [placeholder]="'courses.aiConsumption.searchPlaceholder' | t"
+          [(value)]="search"
+        />
+      </div>
+      @if (roster.error(); as error) {
+        <generic-callout tone="danger">
+          {{ 'courseAiCredits.students.namesUnavailable' | t }}
+          @if (canRetry(error)) {
+            <generic-button
+              action
+              variant="ghost"
+              [disabled]="roster.isLoading()"
+              (click)="retryRoster()"
+            >
+              {{ 'aiCredits.retry' | t }}
+            </generic-button>
+          }
+        </generic-callout>
+      }
+      @if (rosterIncomplete()) {
+        <generic-callout tone="info">
+          {{ 'courses.aiConsumption.rosterIncompleteTitle' | t }}
+          <generic-button
+            action
+            variant="ghost"
+            [disabled]="roster.isLoading()"
+            (click)="retryRoster()"
+          >
+            {{ 'aiCredits.retry' | t }}
+          </generic-button>
+        </generic-callout>
+      }
+      @if (noLimit()) {
+        <p>{{ 'courseAiCredits.students.noLimit' | t }}</p>
+      }
+      @if (cursor.studentsPage.error() || cursor.studentsRefresh.error(); as error) {
+        @if (allLoaded() && rows().length) {
+          <generic-callout tone="danger" [title]="'aiCredits.errors.title' | t">
+            <p>{{ errorMessage(error) }}</p>
+            @if (canRetry(error)) {
+              <generic-button action variant="ghost" (click)="cursor.retryStudents()">
+                {{ 'aiCredits.retry' | t }}
+              </generic-button>
+            }
+          </generic-callout>
+        } @else {
+          <app-error-state
+            [title]="'aiCredits.errors.title' | t"
+            [description]="errorMessage(error)"
+            [retryLabel]="canRetry(error) ? ('aiCredits.retry' | t) : null"
+            (retry)="cursor.retryStudents()"
+          />
+        }
+      }
+      @if (!allLoaded()) {
+        @if (!cursor.studentsPage.error()) {
+          <div role="status">
+            <span class="tpi-sr-only">{{ 'aiCredits.loading' | t }}</span>
+            @for (item of [0, 1, 2, 3, 4]; track item) {
+              <generic-skeleton variant="text" [lines]="1" />
+            }
+          </div>
+        }
+      } @else {
+        <generic-table
+          #creditsTable
+          rowKey="id"
+          [columns]="studentColumns()"
+          [rows]="rows()"
+          [searchable]="false"
+          [pageSize]="pageSize"
+          [caption]="'courseAiCredits.students.creditsTitle' | t"
+          [emptyMessage]="
+            (search()
+              ? 'courseAiCredits.students.noMatches'
+              : 'courseAiCredits.students.noStudents'
+            ) | t
+          "
+          (sortChange)="onSort($event)"
+        >
+          <ng-template genericTableCell="name" let-row>
+            <a class="student-link" [routerLink]="studentLink(row.id)">{{ row.name }}</a>
+          </ng-template>
+          <ng-template genericTableCell="allocatedRank" let-row>{{ row.allocated }}</ng-template>
+          <ng-template genericTableCell="consumedRank" let-row>{{ row.consumed }}</ng-template>
+          <ng-template genericTableCell="availableRank" let-row>{{ row.available }}</ng-template>
+        </generic-table>
+        @if (filtered().length > pageSize) {
+          <div class="pagination">
+            <generic-pagination
+              [page]="page()"
+              (pageChange)="page.set($event)"
+              [pageSizeOptions]="[]"
+              [total]="filtered().length"
+              [pageSize]="pageSize"
+              [noun]="'courses.aiConsumption.studentsNoun' | t"
+              [navLabel]="'courses.aiConsumption.pagination' | t"
+              [previousLabel]="'courses.aiConsumption.previous' | t"
+              [nextLabel]="'courses.aiConsumption.next' | t"
+              [pageLabel]="'courses.aiConsumption.page' | t"
+              [showingLabel]="'courses.aiConsumption.showing' | t"
+              [ofLabel]="'courses.aiConsumption.of' | t"
+              [pageSizeLabel]="'common.pagination.pageSize' | t"
+            />
+          </div>
+        }
+      }
+    </section>
+  }
+</section>

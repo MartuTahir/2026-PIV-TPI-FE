@@ -1,8 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { By } from '@angular/platform-browser';
+
 import { PostAttachment } from '../../data-access/community.models';
+import { AttachmentTextPreviewComponent } from '../attachment-text-preview/attachment-text-preview.component';
 import { PostAttachmentsComponent } from './post-attachments.component';
 
 describe('PostAttachmentsComponent', () => {
@@ -33,6 +36,7 @@ describe('PostAttachmentsComponent', () => {
       fileSize: 2048,
       contentType: 'image/png',
       uploadedByUserId: 'user-1',
+      previewUrl: 'https://garage.example.com/diagram.png',
     },
     {
       id: 'att-2',
@@ -58,9 +62,36 @@ describe('PostAttachmentsComponent', () => {
       contentType: 'image/svg+xml',
       uploadedByUserId: 'user-2',
     },
+    {
+      id: 'att-5',
+      postId: 'post-1',
+      filename: 'photo.jpg',
+      fileSize: 4096,
+      contentType: 'image/jpeg',
+      uploadedByUserId: 'user-2',
+      previewUrl: 'https://garage.example.com/photo.jpg',
+    },
+    {
+      id: 'att-6',
+      postId: 'post-1',
+      filename: 'Main.java',
+      fileSize: 120,
+      contentType: 'text/html',
+      uploadedByUserId: 'user-1',
+      previewUrl: 'https://garage.example.com/Main.java',
+    },
   ];
 
+  afterEach(() => vi.unstubAllGlobals());
+
   beforeEach(async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        arrayBuffer: () => Promise.resolve(new TextEncoder().encode('class Main {}').buffer),
+      }),
+    );
     await TestBed.configureTestingModule({
       imports: [PostAttachmentsComponent],
       providers: [provideFakeI18n(fakeDictionary)],
@@ -69,10 +100,6 @@ describe('PostAttachmentsComponent', () => {
     fixture = TestBed.createComponent(PostAttachmentsComponent);
     component = fixture.componentInstance;
     fixture.componentRef.setInput('attachments', sampleAttachments);
-    fixture.componentRef.setInput(
-      'previewUrls',
-      new Map([['att-1', 'https://garage.example.com/diagram.png']]),
-    );
     fixture.componentRef.setInput('currentUserId', 'user-1');
     fixture.componentRef.setInput('isReadOnly', false);
     fixture.componentRef.setInput('isLocked', false);
@@ -81,33 +108,58 @@ describe('PostAttachmentsComponent', () => {
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
-  it('splits images into a thumbnail grid and keeps other files in the list', () => {
+  it('shows signed png and jpg images complete, text files as a preview and the rest in the list', () => {
     expect(host().querySelectorAll('.image-tile').length).toBe(2);
+    expect(host().querySelectorAll('.text-tile').length).toBe(1);
     const items = host().querySelectorAll('.attachment-item');
-    expect(items.length).toBe(2);
-    expect(items[0].querySelector('.item-name')?.textContent?.trim()).toBe('guidelines.pdf');
+    expect(
+      Array.from(items, item => item.querySelector('.item-name')?.textContent?.trim()),
+    ).toEqual(['guidelines.pdf', 'source.zip', 'logo.svg']);
     expect(items[0].querySelector('.item-meta')?.textContent?.trim()).toBe('1.0 MB');
     expect(items[1].querySelector('.item-meta')?.textContent?.trim()).toBe('500 B');
   });
 
-  it('draws the thumbnail once the signed URL is known and a spinner before that', () => {
-    const tiles = host().querySelectorAll('.image-tile');
-    const img = tiles[0].querySelector<HTMLImageElement>('img.thumb-image')!;
-    expect(img.src).toBe('https://garage.example.com/diagram.png');
-    expect(tiles[1].querySelector('img')).toBeNull();
-    expect(tiles[1].querySelector('generic-spinner')).toBeTruthy();
+  it('draws each image complete from its own preview URL, named by its file', () => {
+    const images = host().querySelectorAll<HTMLImageElement>('.image-tile img.full-image');
+    expect(Array.from(images, img => img.getAttribute('src'))).toEqual([
+      'https://garage.example.com/diagram.png',
+      'https://garage.example.com/photo.jpg',
+    ]);
+    expect(images[0].getAttribute('alt')).toBe('diagram.png');
+    expect(images[0].getAttribute('loading')).toBe('lazy');
   });
 
-  it('shows an error state per thumbnail when its URL failed or the image does not load', () => {
-    fixture.componentRef.setInput('previewFailedIds', new Set(['att-4']));
+  it('keeps an image without a safe preview URL in the file list', () => {
+    fixture.componentRef.setInput('attachments', [
+      { ...sampleAttachments[0], previewUrl: 'javascript:alert(1)' },
+      { ...sampleAttachments[4], previewUrl: null },
+    ]);
     fixture.detectChanges();
-    const tiles = host().querySelectorAll('.image-tile');
-    expect(tiles[1].querySelector('.thumb-state')?.textContent).toContain('Sin vista previa');
 
-    tiles[0].querySelector('img')!.dispatchEvent(new Event('error'));
+    expect(host().querySelector('.image-tile')).toBeNull();
+    expect(host().querySelectorAll('.attachment-item').length).toBe(2);
+  });
+
+  it('decides a text preview by extension, never by content type', () => {
+    const preview = fixture.debugElement.query(By.directive(AttachmentTextPreviewComponent));
+    const instance = preview.componentInstance as AttachmentTextPreviewComponent;
+    expect(instance.url()).toBe('https://garage.example.com/Main.java');
+    expect(instance.filename()).toBe('Main.java');
+
+    fixture.componentRef.setInput('attachments', [
+      { ...sampleAttachments[5], filename: 'page.html', contentType: 'text/plain' },
+    ]);
     fixture.detectChanges();
-    expect(tiles[0].querySelector('img')).toBeNull();
-    expect(tiles[0].querySelector('.thumb-state')?.textContent).toContain('Sin vista previa');
+    expect(host().querySelector('app-attachment-text-preview')).toBeNull();
+  });
+
+  it('shows an error state on an image whose bytes do not load', () => {
+    const tile = host().querySelectorAll('.image-tile')[0];
+    tile.querySelector('img')!.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+
+    expect(tile.querySelector('img')).toBeNull();
+    expect(tile.querySelector('.thumb-state')?.textContent).toContain('Sin vista previa');
   });
 
   it('opens the larger preview on the clicked image', () => {
@@ -117,17 +169,27 @@ describe('PostAttachmentsComponent', () => {
 
     expect(component.previewOpen()).toBe(true);
     expect(component.previewIndex()).toBe(1);
-    expect(component.lightboxImages().map(image => image.name)).toEqual([
-      'diagram.png',
-      'logo.svg',
+    expect(component.lightboxImages()).toEqual([
+      {
+        id: 'att-1',
+        name: 'diagram.png',
+        url: 'https://garage.example.com/diagram.png',
+        failed: false,
+      },
+      {
+        id: 'att-5',
+        name: 'photo.jpg',
+        url: 'https://garage.example.com/photo.jpg',
+        failed: false,
+      },
     ]);
   });
 
   it('emits downloadRequested for an attachment from the preview', () => {
     const downloadSpy = vi.fn();
     component.downloadRequested.subscribe(downloadSpy);
-    component.onPreviewDownload('att-4');
-    expect(downloadSpy).toHaveBeenCalledWith(sampleAttachments[3]);
+    component.onPreviewDownload('att-5');
+    expect(downloadSpy).toHaveBeenCalledWith(sampleAttachments[4]);
   });
 
   it('emits downloadRequested when clicking a download button', () => {
@@ -144,6 +206,8 @@ describe('PostAttachmentsComponent', () => {
     expect(tiles[0].querySelectorAll('.tile-actions button').length).toBe(2);
     expect(tiles[1].querySelectorAll('.tile-actions button').length).toBe(1);
 
+    expect(host().querySelectorAll('.text-tile .tile-actions button').length).toBe(2);
+
     const items = host().querySelectorAll('.attachment-item');
     expect(items[0].querySelector('.item-actions generic-tooltip button')).toBeNull();
     expect(items[1].querySelector('.item-actions generic-tooltip button')).toBeTruthy();
@@ -153,13 +217,13 @@ describe('PostAttachmentsComponent', () => {
     fixture.componentRef.setInput('isReadOnly', true);
     fixture.detectChanges();
     expect(host().querySelectorAll('.item-actions generic-tooltip button').length).toBe(0);
-    expect(host().querySelectorAll('.tile-actions button').length).toBe(2);
+    expect(host().querySelectorAll('.tile-actions button').length).toBe(3);
 
     fixture.componentRef.setInput('isReadOnly', false);
     fixture.componentRef.setInput('isLocked', true);
     fixture.detectChanges();
     expect(host().querySelectorAll('.item-actions generic-tooltip button').length).toBe(0);
-    expect(host().querySelectorAll('.tile-actions button').length).toBe(2);
+    expect(host().querySelectorAll('.tile-actions button').length).toBe(3);
   });
 
   it('opens confirmation modal and emits deleteRequested when confirmed', () => {

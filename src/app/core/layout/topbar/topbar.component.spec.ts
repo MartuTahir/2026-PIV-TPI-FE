@@ -10,12 +10,16 @@ import { NOTIFICATION_EVENT_SOURCE_FACTORY } from '../../../features/notificatio
 import { ChatPanelStateService } from '../../../features/chat/data-access/chat-panel-state.service';
 import { ChatUnreadPollingService } from '../../../features/chat/data-access/chat-unread-polling.service';
 import { provideFakeI18n, spanishI18n } from '../../i18n/i18n-testing';
+import { meWithRole } from '../../../testing/me-with-role.testing';
+import { TokenStoreService } from '../../services/token-store.service';
 import { TopbarComponent } from './topbar.component';
 
 describe('TopbarComponent', () => {
   let fixture: ComponentFixture<TopbarComponent>;
   const unreadTotal = signal(0);
-  const polling = { total: unreadTotal, start: vi.fn(), stop: vi.fn() };
+  const sessionOpen = signal(true);
+  const polling = { total: unreadTotal, sessionOpen, start: vi.fn(), stop: vi.fn() };
+  const createPolling = vi.fn(() => polling);
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const trigger = (): HTMLButtonElement => host().querySelector<HTMLButtonElement>('.me-chip')!;
@@ -23,13 +27,15 @@ describe('TopbarComponent', () => {
 
   beforeEach(() => {
     unreadTotal.set(0);
+    sessionOpen.set(true);
     polling.start.mockClear();
     polling.stop.mockClear();
+    createPolling.mockClear();
     TestBed.configureTestingModule({
       imports: [TopbarComponent],
       providers: [
         provideRouter([{ path: '**', children: [] }]),
-        { provide: ChatUnreadPollingService, useValue: polling },
+        { provide: ChatUnreadPollingService, useFactory: createPolling },
         provideSystemSettingsTesting(),
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -44,6 +50,11 @@ describe('TopbarComponent', () => {
             }) as unknown as EventSource,
         },
       ],
+    });
+    TestBed.inject(TokenStoreService).setFromMe({
+      ...meWithRole('PROFESSOR'),
+      organizationId: 'org-tup',
+      organizationSlug: 'tup',
     });
     fixture = TestBed.createComponent(TopbarComponent);
     fixture.componentRef.setInput('user', {
@@ -62,6 +73,56 @@ describe('TopbarComponent', () => {
     expect(trigger().textContent).toContain('FB');
     expect(trigger().textContent).toContain('Fabio B.');
     expect(trigger().textContent).toContain('Profesor');
+  });
+
+  it('does not instantiate chat polling or render notification controls for a platform session', () => {
+    fixture.destroy();
+    TestBed.resetTestingModule();
+    polling.start.mockClear();
+    polling.stop.mockClear();
+    createPolling.mockClear();
+    TestBed.configureTestingModule({
+      imports: [TopbarComponent],
+      providers: [
+        provideRouter([{ path: '**', children: [] }]),
+        { provide: ChatUnreadPollingService, useFactory: createPolling },
+        provideSystemSettingsTesting(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideFakeI18n({ 'navbar.roles.PROFESSOR': 'Profesor' }),
+        {
+          provide: NOTIFICATION_EVENT_SOURCE_FACTORY,
+          useValue: (): EventSource =>
+            ({
+              addEventListener: (): void => undefined,
+              close: (): void => undefined,
+            }) as unknown as EventSource,
+        },
+      ],
+    });
+    TestBed.inject(TokenStoreService).setFromMe({
+      ...meWithRole('ADMIN'),
+      organizationId: null,
+      organizationSlug: null,
+    });
+    fixture = TestBed.createComponent(TopbarComponent);
+    fixture.componentRef.setInput('user', {
+      firstName: 'Ana',
+      lastName: 'Pérez',
+      role: 'ADMIN',
+    });
+    fixture.componentRef.setInput('isPlatform', true);
+    fixture.detectChanges();
+
+    expect(host().querySelector('app-notification-bell')).toBeNull();
+    expect(host().querySelector('.chat-trigger')).toBeNull();
+    expect(createPolling).not.toHaveBeenCalled();
+    expect(polling.start).not.toHaveBeenCalled();
+
+    trigger().click();
+    fixture.detectChanges();
+
+    expect(menu()?.querySelector('a[href="/platform/profile"]')).not.toBeNull();
   });
 
   describe('profile photo', () => {
@@ -155,6 +216,23 @@ describe('TopbarComponent', () => {
 
     it('starts the unread polling for roles that have the chat', () => {
       expect(polling.start).toHaveBeenCalled();
+    });
+
+    it('does not start the unread polling while a gate keeps the chat closed', () => {
+      sessionOpen.set(false);
+      polling.start.mockClear();
+      polling.stop.mockClear();
+
+      const gated = TestBed.createComponent(TopbarComponent);
+      gated.componentRef.setInput('user', {
+        firstName: 'Fabio',
+        lastName: 'Bruschetti',
+        role: 'PROFESSOR',
+      });
+      gated.detectChanges();
+
+      expect(polling.start).not.toHaveBeenCalled();
+      expect(polling.stop).toHaveBeenCalled();
     });
 
     it('stops the unread polling when the signed-in role has no chat', () => {

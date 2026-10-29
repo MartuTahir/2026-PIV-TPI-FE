@@ -10,30 +10,22 @@ import {
 
 import {
   GenericBadge,
-  GenericButton,
+  GenericCard,
   GenericCodeBlock,
   GenericDisclosure,
-  GenericModal,
   GenericSegmented,
-  GenericTableCell,
-  GenericTable,
   GenericTabs,
   GenericTitle,
   type GenericSegmentedOption,
-  type GenericTableColumn,
-  type GenericTableRow,
   type GenericTabItem,
 } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 import { SqlTable } from '../../data-access/sql-attempt.models';
 import { scalesOfTable } from '../../data-access/sql-number-format';
 import { SqlResultTableComponent } from '../sql-result-table/sql-result-table.component';
-
-/** Separator of the constraints of a column inside one table cell value. */
-const CONSTRAINT_SEPARATOR = '|';
+import { SqlSchemaExplorerComponent } from '../sql-schema-explorer/sql-schema-explorer.component';
 
 /** Rows of a table the reference shows before the student asks for the rest. */
 const PREVIEW_ROWS = 6;
@@ -42,29 +34,25 @@ const PREVIEW_ROWS = 6;
 type ReferenceTab = 'data' | 'structure';
 
 /**
- * Reference data of the exercise, in one card with two tabs: the rows of each
- * table of the visible dataset (one pill per table) and the structure of the
- * tables (column, full type and constraints). A footer says that "Probar" runs
- * on this data and that the submission is also graded with hidden cases, and
- * "Ver SQL" opens the schema and the seed as text. Everything is drawn from the
- * tables the service sends; when it sends none (an older back) only the text
- * is offered.
+ * Reference data of the exercise, in one card with two tabs: "Datos de prueba", the rows of each
+ * table of the visible dataset (one pill per table when there are several), and "Tablas
+ * disponibles", a diagram of the tables to drag and zoom with the schema as SQL under it. The
+ * footer of the data says that "Probar consulta" runs on these rows. Everything is drawn from the
+ * tables the service sends; when it sends none (an older back) the schema and the data are shown
+ * as SQL text.
  */
 @Component({
   selector: 'app-sql-reference',
   imports: [
     GenericBadge,
-    GenericButton,
+    GenericCard,
     GenericCodeBlock,
     GenericDisclosure,
-    GenericModal,
     GenericSegmented,
-    GenericTable,
-    GenericTableCell,
     GenericTabs,
     GenericTitle,
-    OverlayFocusDirective,
     SqlResultTableComponent,
+    SqlSchemaExplorerComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -81,8 +69,6 @@ export class SqlReferenceComponent {
   /** Data of the visible dataset, as SQL text. */
   readonly seed = input.required<string>();
 
-  /** The card starts open; the student can fold it. */
-  protected readonly open = signal(true);
   protected readonly previewRows = PREVIEW_ROWS;
   protected readonly activeTab = signal<ReferenceTab>('data');
   protected readonly sqlOpen = signal(false);
@@ -102,6 +88,16 @@ export class SqlReferenceComponent {
     () => this.tables()?.find(table => table.name === this.selectedName()) ?? null,
   );
 
+  /** The badge of the card: the table when there is one, how many when there are more. */
+  protected readonly badge = computed(() => {
+    this.i18n.lang();
+    const tables = this.tables() ?? [];
+    if (tables.length === 1) return tables[0].name;
+    return tables.length
+      ? this.i18n.t('sqlAttempt.reference.tableCount', { count: tables.length })
+      : '';
+  });
+
   protected readonly tabItems = computed<GenericTabItem[]>(() => {
     this.i18n.lang();
     return [
@@ -114,15 +110,6 @@ export class SqlReferenceComponent {
     (this.tables() ?? []).map(table => ({ value: table.name, label: table.name })),
   );
 
-  protected readonly structureColumns = computed<GenericTableColumn[]>(() => {
-    this.i18n.lang();
-    return [
-      { key: 'name', header: this.i18n.t('sqlAttempt.reference.structure.column') },
-      { key: 'type', header: this.i18n.t('sqlAttempt.reference.structure.type') },
-      { key: 'constraints', header: this.i18n.t('sqlAttempt.reference.structure.constraints') },
-    ];
-  });
-
   protected scalesOf(table: SqlTable): (number | null)[] {
     return scalesOfTable(table);
   }
@@ -133,39 +120,5 @@ export class SqlReferenceComponent {
 
   protected onTab(id: string): void {
     this.activeTab.set(id === 'structure' ? 'structure' : 'data');
-  }
-
-  /**
-   * Rows of the structure grid of a table: one per column, with its constraints as text.
-   * @param table the table
-   * @returns the rows
-   */
-  protected structureRows(table: SqlTable): GenericTableRow[] {
-    return table.columns.map(column => {
-      const constraints = [
-        column.primaryKey ? 'PK' : '',
-        column.references
-          ? this.i18n.t('sqlAttempt.reference.structure.fk', {
-              table: column.references.table,
-              column: column.references.column,
-            })
-          : '',
-        !column.nullable && !column.primaryKey ? 'NOT NULL' : '',
-      ].filter(Boolean);
-      return {
-        name: column.name,
-        type: column.type,
-        constraints: constraints.join(CONSTRAINT_SEPARATOR),
-      };
-    });
-  }
-
-  /**
-   * Splits the constraints of a structure row back into its badges.
-   * @param value the constraints cell of a row
-   * @returns one text per constraint
-   */
-  protected constraintsOf(value: string | number | boolean | null | undefined): string[] {
-    return typeof value === 'string' && value ? value.split(CONSTRAINT_SEPARATOR) : [];
   }
 }

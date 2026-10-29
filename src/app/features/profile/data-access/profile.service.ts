@@ -11,7 +11,11 @@ import {
   WhitelistRequest,
   WhitelistRequestsSummary,
 } from '../../admin/data-access/admin-users.model';
-import { ProfileDetails, UpdateProfileDetailsRequest } from './profile-details.models';
+import {
+  OtherProfileDetails,
+  ProfileDetails,
+  UpdateProfileDetailsRequest,
+} from './profile-details.models';
 import {
   NotificationPreferenceKey,
   NotificationPreferencesResponse,
@@ -117,6 +121,21 @@ export class ProfileService {
   }
 
   /**
+   * The extended profile of another account, scoped to the caller's role by the backend.
+   * Read only: nothing here edits another account.
+   *
+   * @param options `quiet` skips the interceptor's error toast, for a caller that explains the failure itself.
+   */
+  getOtherProfileDetails(
+    id: string,
+    options: { quiet?: boolean } = {},
+  ): Observable<OtherProfileDetails> {
+    return this.httpService.get<OtherProfileDetails>(API.otherProfileDetails(id), {
+      context: new HttpContext().set(SKIP_ERROR_TOAST, options.quiet ?? false),
+    });
+  }
+
+  /**
    * Ask for an email to be whitelisted.
    *
    * NOTE: the call lives here, duplicated from `AdminUsersService`, because
@@ -203,9 +222,14 @@ export class ProfileService {
     }));
   }
 
-  /** Active enrollments of the signed-in student (STUDENT only). */
+  /**
+   * Active enrollments of the signed-in student (STUDENT only). The profile shows its own
+   * failure state with a retry, so the interceptor does not toast it.
+   */
   myEnrollments(): Observable<StudentEnrollment[]> {
-    return this.httpService.get<StudentEnrollment[]>(MY_ENROLLMENTS_ENDPOINT);
+    return this.httpService.get<StudentEnrollment[]>(MY_ENROLLMENTS_ENDPOINT, {
+      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+    });
   }
 
   /** Request url, PUT bytes, confirm; emits the updated profile. */

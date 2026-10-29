@@ -1,6 +1,6 @@
 import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ApplicationRef } from '@angular/core';
+import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
@@ -10,6 +10,7 @@ import {
   problemTypeSlug,
 } from '../../../core/models/problem-details.model';
 import { CourseCatalogManageOffer } from './catalog-manage.models';
+import { wireCatalogPage } from './catalog-page.testing';
 import { togglePayload } from './catalog-manage-update';
 import { CatalogManageService, mapApiError, mapOffer } from './catalog-manage.service';
 
@@ -260,28 +261,30 @@ describe('CatalogManageService · resources through caseConverterInterceptor', (
 
     TestBed.tick();
 
-    http.expectOne('/api/market/courses/C1/catalog/manage').flush([
-      {
-        id: 7,
-        course_id: 'C1',
-        template_id: 'tpl-shield-base',
-        item_type: 'SHIELD',
-        name: 'Escudo Rúnico',
-        coin_price: 350,
-        total_stock: 10,
-        available_stock: 7,
-        units_sold: 3,
-        limited_stock: true,
-        active: true,
-        publication_expires_at: '2026-10-11T18:30:00',
-        configuration: {
-          charges: 2,
-          applicable_challenges: 'ALL',
-          effect_summary: 'Absorbs 2 hits',
+    http.expectOne('/api/market/courses/C1/catalog/manage?page=0&size=100').flush(
+      wireCatalogPage([
+        {
+          id: 7,
+          course_id: 'C1',
+          template_id: 'tpl-shield-base',
+          item_type: 'SHIELD',
+          name: 'Escudo Rúnico',
+          coin_price: 350,
+          total_stock: 10,
+          available_stock: 7,
+          units_sold: 3,
+          limited_stock: true,
+          active: true,
+          publication_expires_at: '2026-10-11T18:30:00',
+          configuration: {
+            charges: 2,
+            applicable_challenges: 'ALL',
+            effect_summary: 'Absorbs 2 hits',
+          },
+          updated_at: '2026-10-04T10:00:00',
         },
-        updated_at: '2026-10-04T10:00:00',
-      },
-    ]);
+      ]),
+    );
     await TestBed.inject(ApplicationRef).whenStable();
 
     expect(resource.value()?.[0]).toEqual({
@@ -300,6 +303,216 @@ describe('CatalogManageService · resources through caseConverterInterceptor', (
       configuration: { charges: 2, applicableChallenges: 'ALL', effectSummary: 'Absorbs 2 hits' },
       updatedAt: '2026-10-04T10:00:00',
     });
+  });
+});
+
+describe('CatalogManageService · paged catalog', () => {
+  const CATALOG_URL = '/api/market/courses/C1/catalog/manage';
+  const raw = (id: number): Record<string, unknown> => ({
+    id,
+    course_id: 'C1',
+    item_type: 'SHIELD',
+    name: `Offer ${id}`,
+    coin_price: 10,
+    units_sold: 0,
+    limited_stock: false,
+    active: true,
+    configuration: {},
+  });
+  let service: CatalogManageService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+      ],
+    });
+    service = TestBed.inject(CatalogManageService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('sends every filter in snake_case and leaves the empty ones out', () => {
+    TestBed.runInInjectionContext(() =>
+      service.catalogPageResource({
+        courseId: () => 'C1',
+        itemType: () => 'BOOST_XP',
+        status: () => 'EXPIRED',
+        q: () => '  rúnico ',
+        sort: () => 'price_desc',
+        page: () => 2,
+        size: () => 10,
+      }),
+    );
+    TestBed.tick();
+
+    const req = http.expectOne(r => r.url.startsWith(CATALOG_URL));
+    expect(req.request.urlWithParams).toBe(
+      `${CATALOG_URL}?item_type=BOOST_XP&status=EXPIRED&q=r%C3%BAnico&sort=price_desc&page=2&size=10`,
+    );
+    req.flush(wireCatalogPage([]));
+  });
+
+  it('asks for the first page with nothing else when no filter is set', () => {
+    TestBed.runInInjectionContext(() =>
+      service.catalogPageResource({ courseId: () => 'C1', q: () => '' }),
+    );
+    TestBed.tick();
+
+    const req = http.expectOne(r => r.url.startsWith(CATALOG_URL));
+    expect(req.request.urlWithParams).toBe(`${CATALOG_URL}?page=0`);
+    req.flush(wireCatalogPage([]));
+  });
+
+  it('stays idle without a course and re-fetches when a filter changes', async () => {
+    const appRef = TestBed.inject(ApplicationRef);
+    const course = signal<string | undefined>(undefined);
+    const status = signal<'ALL' | 'ACTIVE'>('ALL');
+    TestBed.runInInjectionContext(() => service.catalogPageResource({ courseId: course, status }));
+    TestBed.tick();
+    http.expectNone(() => true);
+
+    course.set('C1');
+    TestBed.tick();
+    http.expectOne(`${CATALOG_URL}?status=ALL&page=0`).flush(wireCatalogPage([]));
+    await appRef.whenStable();
+
+    status.set('ACTIVE');
+    TestBed.tick();
+    http.expectOne(`${CATALOG_URL}?status=ACTIVE&page=0`).flush(wireCatalogPage([]));
+  });
+
+  it('reads the page envelope as camelCase', async () => {
+    const resource = TestBed.runInInjectionContext(() =>
+      service.catalogPageResource({ courseId: () => 'C1' }),
+    );
+    TestBed.tick();
+    http
+      .expectOne(r => r.url.startsWith(CATALOG_URL))
+      .flush(wireCatalogPage([raw(1)], { total: 41, size: 20, page: 1 }));
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(resource.value()?.content.length).toBe(1);
+    expect(resource.value()?.page).toEqual({
+      number: 1,
+      size: 20,
+      totalElements: 41,
+      totalPages: 3,
+    });
+  });
+
+  it('counts with a page of one', () => {
+    TestBed.runInInjectionContext(() =>
+      service.catalogTotalResource({
+        courseId: () => 'C1',
+        itemType: () => 'LIFE',
+        status: () => 'ACTIVE',
+      }),
+    );
+    TestBed.tick();
+
+    http
+      .expectOne(`${CATALOG_URL}?item_type=LIFE&status=ACTIVE&page=0&size=1`)
+      .flush(wireCatalogPage([], { total: 4 }));
+  });
+
+  it('loads a course with a single page of offers', async () => {
+    const resource = TestBed.runInInjectionContext(() => service.catalogResource(() => 'C1'));
+    TestBed.tick();
+
+    http.expectOne(`${CATALOG_URL}?page=0&size=100`).flush(wireCatalogPage([raw(1), raw(2)]));
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(resource.value()?.map(offer => offer.id)).toEqual([1, 2]);
+    expect(resource.hasValue()).toBe(true);
+    expect(resource.isLoading()).toBe(false);
+  });
+
+  it('walks every page when the catalog is longer than one', async () => {
+    const appRef = TestBed.inject(ApplicationRef);
+    const resource = TestBed.runInInjectionContext(() => service.catalogResource(() => 'C1'));
+    TestBed.tick();
+
+    http
+      .expectOne(`${CATALOG_URL}?page=0&size=100`)
+      .flush(wireCatalogPage([raw(1)], { total: 201 }));
+    http
+      .expectOne(`${CATALOG_URL}?page=1&size=100`)
+      .flush(wireCatalogPage([raw(2)], { total: 201, page: 1 }));
+    http
+      .expectOne(`${CATALOG_URL}?page=2&size=100`)
+      .flush(wireCatalogPage([raw(3)], { total: 201, page: 2 }));
+    await appRef.whenStable();
+
+    expect(resource.value()?.map(offer => offer.id)).toEqual([1, 2, 3]);
+  });
+
+  it('cancels the active page and stops walking when the resource is destroyed', () => {
+    const resource = TestBed.runInInjectionContext(() => service.catalogResource(() => 'C1'));
+    TestBed.tick();
+    http
+      .expectOne(`${CATALOG_URL}?page=0&size=100`)
+      .flush(wireCatalogPage([raw(1)], { total: 301 }));
+    const pending = http.expectOne(`${CATALOG_URL}?page=1&size=100`);
+
+    resource.destroy();
+
+    expect(pending.cancelled).toBe(true);
+    http.expectNone(() => true);
+  });
+
+  it('answers an empty list for a course without offers', async () => {
+    const resource = TestBed.runInInjectionContext(() => service.catalogResource(() => 'C1'));
+    TestBed.tick();
+
+    http.expectOne(`${CATALOG_URL}?page=0&size=100`).flush(wireCatalogPage([]));
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(resource.value()).toEqual([]);
+    expect(resource.hasValue()).toBe(true);
+  });
+
+  it('stops at the page that fails and reports the error', async () => {
+    const appRef = TestBed.inject(ApplicationRef);
+    const resource = TestBed.runInInjectionContext(() => service.catalogResource(() => 'C1'));
+    TestBed.tick();
+
+    http
+      .expectOne(`${CATALOG_URL}?page=0&size=100`)
+      .flush(wireCatalogPage([raw(1)], { total: 201 }));
+    http
+      .expectOne(`${CATALOG_URL}?page=1&size=100`)
+      .flush(null, { status: 503, statusText: 'Service Unavailable' });
+    await appRef.whenStable();
+
+    http.expectNone(() => true);
+    expect(resource.error()).toBeTruthy();
+    expect(resource.hasValue()).toBe(false);
+  });
+
+  it('reloads from the first page', async () => {
+    const appRef = TestBed.inject(ApplicationRef);
+    const resource = TestBed.runInInjectionContext(() => service.catalogResource(() => 'C1'));
+    TestBed.tick();
+    http.expectOne(`${CATALOG_URL}?page=0&size=100`).flush(wireCatalogPage([raw(1)]));
+    await appRef.whenStable();
+
+    resource.reload();
+    TestBed.tick();
+
+    http.expectOne(`${CATALOG_URL}?page=0&size=100`).flush(wireCatalogPage([raw(1), raw(2)]));
+    await appRef.whenStable();
+    expect(resource.value()?.length).toBe(2);
+  });
+
+  it('stays idle without a course', () => {
+    TestBed.runInInjectionContext(() => service.catalogResource(() => undefined));
+    TestBed.tick();
+
+    http.expectNone(() => true);
   });
 });
 

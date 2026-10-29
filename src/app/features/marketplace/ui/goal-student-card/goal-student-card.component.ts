@@ -13,7 +13,6 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { CourseGoalsStudentService } from '../../data-access/course-goals-student.service';
 import { MarketplaceOffer } from '../../data-access/marketplace.models';
 import { itemIconOf } from '../../data-access/item-icon';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
@@ -188,23 +187,9 @@ export class GoalStudentCardComponent {
     ];
   });
 
-  // Older list responses omit the reward; the student detail exposes its source offer.
-  private readonly detail = inject(CourseGoalsStudentService).get(
-    () => this.courseId(),
-    () => {
-      const goal = this.goal();
-      return goal.benefitType === 'ITEM' &&
-        (!goal.rewardItem?.itemType || !goal.rewardItem?.customName)
-        ? goal.goalId
-        : undefined;
-    },
-  );
-  private readonly rewardItem = computed(() => {
-    const detail = this.detail.hasValue() ? this.detail.value() : undefined;
-    const snapshot = detail?.goalId === this.goal().goalId ? detail.rewardItem : undefined;
-    const summary = this.goal().rewardItem;
-    return snapshot || summary ? { ...snapshot, ...summary } : undefined;
-  });
+  // Older list responses omit the reward: the card then falls back to the generic chest and name
+  // instead of asking for each goal's detail (one request per card).
+  private readonly rewardItem = computed(() => this.goal().rewardItem ?? undefined);
   private readonly sourceOffer = computed(() => {
     const item = this.rewardItem();
     return this.goal().benefitType === 'ITEM' && item?.sourceOfferId != null

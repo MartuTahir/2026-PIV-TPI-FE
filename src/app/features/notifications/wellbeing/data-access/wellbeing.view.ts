@@ -109,6 +109,7 @@ function normalizedKey(key: string): string {
 
 /** Locale used by the formatting helpers, derived from the active i18n language. */
 export function localeOf(lang: string): string {
+  if (lang === 'pt') return 'pt-BR';
   return lang === 'en' ? 'en' : 'es-AR';
 }
 

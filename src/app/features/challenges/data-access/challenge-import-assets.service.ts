@@ -2,7 +2,13 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
-/** Static assets shipped with the challenge import and export dialog. */
+/**
+ * Static assets shipped with the challenge import and export dialog.
+ *
+ * Uses `HttpClient` on purpose (audit #1314, M-04 exception): these files are served by the app
+ * itself from `/assets`, not by the backend, while `HttpGenericService` prefixes every path with
+ * the API base (`/api`).
+ */
 @Injectable({ providedIn: 'root' })
 export class ChallengeImportAssetsService {
   private readonly http = inject(HttpClient);

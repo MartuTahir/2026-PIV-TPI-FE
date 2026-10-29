@@ -1,6 +1,6 @@
 import '@angular/compiler';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, input, signal } from '@angular/core';
+import { Component, input, output, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
@@ -20,7 +20,12 @@ import {
   ChatPanelDataService,
   ChatPanelDataStatus,
 } from '../../data-access/chat-panel-data.service';
-import { Conversation, GroupInvitation, MessageRequest } from '../../data-access/chat.models';
+import {
+  Conversation,
+  CreateMessageRequest,
+  GroupInvitation,
+  MessageRequest,
+} from '../../data-access/chat.models';
 import { ChatGroupInvitationsService } from '../../data-access/chat-group-invitations.service';
 import { ChatMessageRequestsService } from '../../data-access/chat-message-requests.service';
 import { ChatService } from '../../data-access/chat.service';
@@ -88,7 +93,7 @@ class ChatServiceStub {
   readonly rooms = { reload: vi.fn() };
   readonly createFriendGroup = vi.fn((): Observable<{ id: string }> => of({ id: 'fg-new' }));
   requestHandler: () => Observable<{ requestId: string }> = () => of({ requestId: 'req-1' });
-  readonly createMessageRequest = vi.fn(() => this.requestHandler());
+  readonly createMessageRequest = vi.fn((_request: CreateMessageRequest) => this.requestHandler());
 }
 
 /** Message requests, without HTTP. */
@@ -122,6 +127,13 @@ class ChatGroupInvitationsServiceStub {
   template: '',
 })
 class ChatNotesStub {
+  readonly active = input(false);
+  readonly visible = input(false);
+  readonly cohortId = input<string | null>(null);
+  readonly roster = input<readonly unknown[]>([]);
+  readonly roleFilter = input('ALL');
+  readonly openingChat = input(false);
+  readonly openChat = output<unknown>();
   chatSelection(): null {
     return null;
   }
@@ -284,6 +296,26 @@ describe('ChatPanelPageComponent', () => {
     await fixture.whenStable();
 
     expect(data.load).toHaveBeenCalledTimes(1);
+  });
+
+  it('puts the dropdown back on screen when the full-screen chat closes, so it can open again', () => {
+    // The popover keeps one overlay pane for all its openings: a class left on it hides every later one.
+    const host = document.createElement('div');
+    host.className = 'chat-panel-host';
+    const pane = document.createElement('div');
+    pane.className = 'cdk-overlay-pane';
+    pane.appendChild(host);
+    document.body.appendChild(pane);
+    try {
+      fixture.componentInstance.setExpanded(true);
+      expect(pane.classList.contains('chat-dropdown-hidden')).toBe(true);
+
+      fixture.componentInstance.setExpanded(false);
+
+      expect(pane.classList.contains('chat-dropdown-hidden')).toBe(false);
+    } finally {
+      pane.remove();
+    }
   });
 
   it('does not load the data while the panel stays closed', async () => {
@@ -561,7 +593,7 @@ describe('ChatPanelPageComponent', () => {
     expect((results.componentInstance as ChatPanelSearchResultsComponent).loading()).toBe(true);
   });
 
-  it('sends a request and stays on the list when a result has no room yet', async () => {
+  it('asks for a first message when a result has no room yet, then sends it as the request', async () => {
     data.courses.set(COURSES);
     data.status.set('ready');
     data.searchResults.set([ANA]);
@@ -575,15 +607,49 @@ describe('ChatPanelPageComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    expect(chat.createMessageRequest).toHaveBeenCalledWith({
-      peerId: 'ana',
-      courseId: 'c1',
-      preview: null,
-    });
+    // The form opens first, so the request travels with a first line.
+    expect(chat.createMessageRequest).not.toHaveBeenCalled();
+    expect(element.querySelector('app-chat-first-message')).not.toBeNull();
+
+    fixture.componentInstance.sendFirstMessage('Hola, ¿te puedo consultar algo?');
+    fixture.detectChanges();
+
+    expect(chat.createMessageRequest).toHaveBeenCalledTimes(1);
+    const [request] = chat.createMessageRequest.mock.calls[0];
+    expect(request.peerId).toBe('ana');
+    expect(request.preview).toBe('Hola, ¿te puedo consultar algo?');
+    expect(request.clientMessageId).not.toBe('');
     expect(data.openWith).not.toHaveBeenCalled();
+    expect(chat.conversations.reload).toHaveBeenCalled();
+    expect(fixture.componentInstance.firstMessageTo()).toBeNull();
     expect(state.target()).toBeNull();
     expect(state.view()).toBe('list');
     expect(toast.success).toHaveBeenCalledWith('Le enviaste una solicitud a Ana Pérez');
+  });
+
+  it('keeps the first-message form with the backend reason when the request is refused', () => {
+    chat.requestHandler = (): Observable<{ requestId: string }> =>
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 403,
+            error: { code: 'NOTIFICATIONS_CHAT_REQUEST_PENDING' },
+          }),
+      );
+    data.courses.set(COURSES);
+    data.status.set('ready');
+    fixture.componentInstance.openResult(ANA);
+    fixture.componentInstance.sendFirstMessage('Hola');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.firstMessageTo()).toMatchObject({
+      userId: 'ana',
+      name: 'Ana Pérez',
+    });
+    expect(fixture.componentInstance.firstMessageError()).toBe(
+      'Tu solicitud de mensaje sigue esperando la respuesta de la otra persona. No podés escribir más hasta que la acepte.',
+    );
+    expect(toast.success).not.toHaveBeenCalled();
   });
 
   it('opens an existing chat without calling the backend', async () => {
@@ -693,46 +759,37 @@ describe('ChatPanelPageComponent', () => {
     expect(fixture.debugElement.injector.get(CHAT_COMPACT_LAYOUT)).toBe(true);
   });
 
-  it('blocks a second selection while a new chat is being opened and frees the rows afterwards', async () => {
+  it('sends a first message once while it is in flight and frees the form afterwards', () => {
     const pending = new Subject<{ requestId: string }>();
     data.courses.set(COURSES);
     data.status.set('ready');
-    data.searchResults.set([ANA]);
     chat.requestHandler = (): Observable<{ requestId: string }> => pending;
-    state.setQuery('ana');
-    fixture.detectChanges();
-    await fixture.whenStable();
+    fixture.componentInstance.openResult(ANA);
 
-    const row = (): HTMLButtonElement => element.querySelector<HTMLButtonElement>('.search-item')!;
-    row().click();
-    fixture.detectChanges();
-    expect(row().disabled).toBe(true);
-
-    row().click();
+    fixture.componentInstance.sendFirstMessage('Hola');
+    fixture.componentInstance.sendFirstMessage('Hola');
     expect(chat.createMessageRequest).toHaveBeenCalledTimes(1);
+    expect(fixture.componentInstance.opening()).toBe(true);
 
     pending.error(new HttpErrorResponse({ status: 500, statusText: 'Server Error' }));
-    fixture.detectChanges();
-    await fixture.whenStable();
 
-    expect(row().disabled).toBe(false);
+    expect(fixture.componentInstance.opening()).toBe(false);
+    expect(fixture.componentInstance.firstMessageError()).not.toBeNull();
   });
 
-  it('warns that the room is not enabled yet when the open answers 403', async () => {
+  it('falls back to its own text on the form when a refusal carries no code', () => {
     data.courses.set(COURSES);
     data.status.set('ready');
-    data.searchResults.set([ANA]);
     chat.requestHandler = (): Observable<{ requestId: string }> =>
       throwError(() => new HttpErrorResponse({ status: 403, statusText: 'Forbidden' }));
-    state.setQuery('ana');
-    fixture.detectChanges();
-    await fixture.whenStable();
+    fixture.componentInstance.openResult(ANA);
 
-    element.querySelector<HTMLButtonElement>('.search-item')!.click();
-    fixture.detectChanges();
-    await fixture.whenStable();
+    fixture.componentInstance.sendFirstMessage('Hola');
 
-    expect(toast.error).toHaveBeenCalledWith('Esa conversación todavía no está habilitada.');
+    expect(fixture.componentInstance.firstMessageError()).toBe(
+      'No pudimos enviar la solicitud. Probá de nuevo en un rato.',
+    );
+    expect(toast.error).not.toHaveBeenCalled();
     expect(state.target()).toBeNull();
     expect(state.view()).toBe('list');
   });
@@ -1033,21 +1090,18 @@ describe('ChatPanelPageComponent', () => {
     });
   });
 
-  it('reports a generic failure and keeps the list when the open fails', async () => {
+  it('keeps the list and the form with a generic text when the request fails unexpectedly', () => {
     data.courses.set(COURSES);
     data.status.set('ready');
-    data.searchResults.set([ANA]);
     chat.requestHandler = (): Observable<{ requestId: string }> =>
       throwError(() => new Error('boom'));
-    state.setQuery('ana');
-    fixture.detectChanges();
-    await fixture.whenStable();
+    fixture.componentInstance.openResult(ANA);
 
-    element.querySelector<HTMLButtonElement>('.search-item')!.click();
-    fixture.detectChanges();
-    await fixture.whenStable();
+    fixture.componentInstance.sendFirstMessage('Hola');
 
-    expect(toast.error).toHaveBeenCalledWith('No se pudo abrir la conversación.');
+    expect(fixture.componentInstance.firstMessageError()).toBe(
+      'No pudimos enviar la solicitud. Probá de nuevo en un rato.',
+    );
     expect(state.target()).toBeNull();
     expect(state.view()).toBe('list');
   });

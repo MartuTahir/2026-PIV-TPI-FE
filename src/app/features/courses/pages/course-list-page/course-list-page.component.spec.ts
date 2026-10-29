@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { ResourceRef, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -5,12 +6,11 @@ import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 
-import { vi } from 'vitest';
-
 import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { nameConflict } from '../../data-access/http-error.testing';
 import { User } from '../../../auth/data-access/auth.models';
@@ -94,6 +94,19 @@ class CoursesServiceStub {
       createdAt: '2026-09-21T00:00:00Z',
     },
   ]);
+  professorsResponse: Observable<{ id: string; name: string; email?: string; role?: string }[]> =
+    of([
+      {
+        id: '2db91e4f-a408-4b4f-85ec-a68804984cad',
+        name: 'Prof. Casamayor',
+        email: 'casamayor@utn.edu.ar',
+      },
+      {
+        id: '3fa85f64-5717-4562-b3fc-2c963f66afa6',
+        name: 'Prof. Almada',
+        email: 'almada@utn.edu.ar',
+      },
+    ]);
 
   createCohortResponse: Observable<CourseCohortResponse> = of({
     id: 'cohort-created-1',
@@ -149,19 +162,11 @@ class CoursesServiceStub {
     return this.createCohortResponse;
   }
 
-  professorsResponse: Observable<{ id: string; name: string; email?: string; role?: string }[]> =
-    of([
-      {
-        id: '2db91e4f-a408-4b4f-85ec-a68804984cad',
-        name: 'Prof. Casamayor',
-        email: 'casamayor@utn.edu.ar',
-      },
-      {
-        id: '3fa85f64-5717-4562-b3fc-2c963f66afa6',
-        name: 'Prof. Almada',
-        email: 'almada@utn.edu.ar',
-      },
-    ]);
+  getProfessors(_options?: {
+    quiet?: boolean;
+  }): Observable<{ id: string; name: string; email?: string; role?: string }[]> {
+    return this.professorsResponse;
+  }
 
   getAssignableProfessors(): Observable<
     { id: string; name: string; email?: string; role?: string }[]
@@ -219,6 +224,7 @@ describe('CourseListPageComponent', () => {
   let authService: AuthServiceStub;
   let accountingService: AccountingServiceStub;
   let router: Router;
+  let permissions: { can: ReturnType<typeof vi.fn> };
 
   const toastMessages = (): string[] =>
     TestBed.inject(ToastService)
@@ -229,6 +235,7 @@ describe('CourseListPageComponent', () => {
     coursesService = new CoursesServiceStub();
     authService = new AuthServiceStub();
     accountingService = new AccountingServiceStub();
+    permissions = { can: vi.fn(() => false) };
     await TestBed.configureTestingModule({
       imports: [CourseListPageComponent],
       providers: [
@@ -236,6 +243,7 @@ describe('CourseListPageComponent', () => {
         provideRouter([]),
         { provide: CoursesService, useValue: coursesService },
         { provide: AuthService, useValue: authService },
+        { provide: PermissionsService, useValue: permissions },
         { provide: AccountingService, useValue: accountingService },
         { provide: ExternalGroupsService, useValue: quietGroups() },
       ],
@@ -379,6 +387,24 @@ describe('CourseListPageComponent', () => {
 
       component.openCreateModal();
       expect(component.isCreateModalOpen()).toBe(false);
+    });
+
+    it('shows "Crear materia" to a non-gestor whose permission snapshot grants course base write', () => {
+      authService.currentUser.set({
+        id: 'user-admin',
+        email: 'admin@utn.edu.ar',
+        firstName: 'Org',
+        lastName: 'Admin',
+        role: 'admin' as unknown as 'teacher',
+      });
+      permissions.can.mockImplementation((capability: string) => capability === 'createSubject');
+      fixture.detectChanges();
+
+      expect(component.canCreateSubject()).toBe(true);
+      const createBtn = Array.from(compiled.querySelectorAll('.page-header generic-button')).find(
+        btn => btn.textContent?.includes('Crear materia'),
+      );
+      expect(createBtn).toBeTruthy();
     });
 
     it('blocks createCourseBase if user is not a gestor', () => {
@@ -737,12 +763,12 @@ describe('CourseListPageComponent', () => {
       component.openCreateCohortModal();
 
       expect(toastMessages()).toEqual([
-        'No se pudieron cargar los cursos bases. Revisá que el backend esté activo.',
+        'No se pudieron cargar las opciones para crear la cursada. Volvé a intentarlo.',
       ]);
       expect(component.isCreateCohortModalOpen()).toBe(false);
     });
 
-    it('tells a professor without permission why the course cannot be created', () => {
+    it('does not echo the raw denial when the course bases lookup is forbidden', () => {
       coursesService.courseBasesResponse = throwError(
         () => new HttpErrorResponse({ error: { message: 'Access Denied' }, status: 403 }),
       );
@@ -750,7 +776,7 @@ describe('CourseListPageComponent', () => {
       component.openCreateCohortModal();
 
       expect(toastMessages()).toEqual([
-        'Tu rol no puede crear cursos. Pedile a un gestor de tu institución que lo haga.',
+        'No se pudieron cargar las opciones para crear la cursada. Volvé a intentarlo.',
       ]);
       expect(compiled.textContent).not.toContain('Access Denied');
       expect(component.isCreateCohortModalOpen()).toBe(false);

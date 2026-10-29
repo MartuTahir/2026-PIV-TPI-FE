@@ -1,0 +1,158 @@
+<main class="page" aria-labelledby="create-organization-title">
+  <header class="page-header">
+    <div>
+      <h1 id="create-organization-title">{{ 'organization.platform.createTitle' | t }}</h1>
+      <p>{{ 'organization.platform.createDescription' | t }}</p>
+    </div>
+    <a genericButton variant="secondary" routerLink="/platform">
+      {{ 'organization.platform.backToList' | t }}
+    </a>
+  </header>
+
+  @if (createdOrganization(); as organization) {
+    <generic-card>
+      <generic-callout tone="success" [title]="'organization.platform.createSuccessTitle' | t">
+        {{ 'organization.platform.createSuccessDescription' | t: { name: organization.name } }}
+      </generic-callout>
+
+      @if (organization.initialAdminInvitation; as invitation) {
+        <dl class="invitation-details">
+          <div>
+            <dt>{{ 'organization.platform.initialAdmin' | t }}</dt>
+            <dd>{{ invitation.email }}</dd>
+          </div>
+          <div>
+            <dt>{{ 'organization.platform.invitationExpires' | t }}</dt>
+            <dd>{{ invitation.expiresAt | date: 'dd/MM/yyyy HH:mm' }}</dd>
+          </div>
+        </dl>
+      }
+
+      <div class="form-actions">
+        <a genericButton variant="primary" routerLink="/platform">
+          {{ 'organization.platform.backToList' | t }}
+        </a>
+      </div>
+    </generic-card>
+  } @else {
+    <generic-card>
+      <form
+        class="form"
+        (submit)="submit(); $event.preventDefault()"
+        novalidate
+        [attr.aria-busy]="loading()"
+      >
+        <generic-input
+          name="slug"
+          [label]="'organization.platform.slug' | t"
+          [hint]="'organization.platform.slugHint' | t"
+          [required]="true"
+          [disabled]="loading()"
+          [value]="slug()"
+          (valueChange)="updateSlug($event)"
+          [error]="slugErrorText() ? (slugErrorText() | t) : ''"
+        />
+        <generic-input
+          name="name"
+          [label]="'organization.platform.name' | t"
+          [required]="true"
+          [disabled]="loading()"
+          [value]="name()"
+          (valueChange)="updateName($event)"
+          [error]="nameErrorText() ? (nameErrorText() | t) : ''"
+        />
+        <generic-input
+          name="initialAdminEmail"
+          type="email"
+          autocomplete="email"
+          [label]="'organization.platform.initialAdminEmail' | t"
+          [hint]="'organization.platform.initialAdminEmailHint' | t"
+          [required]="true"
+          [disabled]="loading()"
+          [value]="initialAdminEmail()"
+          (valueChange)="updateInitialAdminEmail($event)"
+          [error]="emailErrorText() ? (emailErrorText() | t) : ''"
+        />
+        <section class="domain-editor" aria-labelledby="allowed-domains-title">
+          <h2 id="allowed-domains-title">{{ 'organization.platform.allowedDomainsTitle' | t }}</h2>
+          <div class="domain-entry">
+            <generic-input
+              name="allowedEmailDomain"
+              [label]="'organization.platform.allowedDomainEntryLabel' | t"
+              [hint]="'organization.platform.allowedDomainsHint' | t"
+              [placeholder]="'organization.platform.allowedDomainsPlaceholder' | t"
+              [value]="allowedDomainDraft()"
+              (valueChange)="updateAllowedDomainDraft($event)"
+              (keydown.enter)="addAllowedDomain($event)"
+              [error]="allowedDomainsError() ? (allowedDomainsError() | t) : ''"
+              [disabled]="loading()"
+            />
+            <generic-button
+              type="button"
+              variant="secondary"
+              [disabled]="loading() || !allowedDomainDraft().trim()"
+              (click)="addAllowedDomain()"
+            >
+              {{ 'organization.platform.allowedDomainsAdd' | t }}
+            </generic-button>
+          </div>
+          @if (allowedEmailDomains().length > 0) {
+            <app-allowed-domain-list
+              [domains]="allowedEmailDomains()"
+              [listLabel]="'organization.platform.allowedDomainsLabel' | t"
+              [editable]="true"
+              [disabled]="loading()"
+              (removed)="removeAllowedDomain($event)"
+            />
+          } @else {
+            <p class="domain-unrestricted">{{ 'organization.platform.allowedDomainsEmpty' | t }}</p>
+          }
+        </section>
+
+        <section class="brand-editor" aria-labelledby="brand-title">
+          <h2 id="brand-title">{{ 'organization.platform.brand.title' | t }}</h2>
+          <generic-input
+            name="displayName"
+            [label]="'organization.platform.brand.displayName' | t"
+            [hint]="'organization.platform.brand.displayNameHint' | t"
+            [disabled]="loading()"
+            [value]="displayName()"
+            (valueChange)="updateDisplayName($event)"
+            [error]="displayNameErrorText() ? (displayNameErrorText() | t) : ''"
+          />
+          <generic-input
+            name="logoUrl"
+            type="url"
+            autocomplete="off"
+            [label]="'organization.platform.brand.logoUrl' | t"
+            [hint]="'organization.platform.brand.logoUrlHint' | t"
+            [placeholder]="'organization.platform.brand.logoUrlPlaceholder' | t"
+            [disabled]="loading()"
+            [value]="logoUrl()"
+            (valueChange)="updateLogoUrl($event)"
+            [error]="logoUrlErrorText() ? (logoUrlErrorText() | t) : ''"
+          />
+          <app-organization-brand-preview [name]="previewName()" [logoUrl]="previewLogoUrl()" />
+        </section>
+
+        @if (errorKey(); as error) {
+          <generic-callout tone="danger" [title]="'organization.platform.createErrorTitle' | t">
+            {{ error | t }}
+          </generic-callout>
+        }
+
+        <div class="form-actions">
+          <a genericButton variant="secondary" routerLink="/platform">
+            {{ 'common.actions.cancel' | t }}
+          </a>
+          <generic-button type="submit" variant="primary" [disabled]="loading()">
+            {{
+              (loading() ? 'organization.platform.creating' : 'organization.platform.createAction')
+                | t
+            }}
+          </generic-button>
+        </div>
+      </form>
+    </generic-card>
+  }
+</main>

@@ -53,7 +53,16 @@ function declaredProps(text) {
 const known = new Set();
 const srcFiles = walk(join(ROOT, 'src'));
 for (const file of srcFiles) declaredProps(readFileSync(file, 'utf8')).forEach(p => known.add(p));
-for (const { name } of readKitTokenDeclarations(UI_DIR)) known.add(name);
+const kitTokens = readKitTokenDeclarations(UI_DIR);
+// Without the kit every kit token would read as unknown and the report would list false
+// violations (audit #1314, M-01): an incomplete node_modules is an environment failure.
+if (kitTokens.length === 0) {
+  console.error(
+    `[check:tokens] No tokens found in ${toRel(UI_DIR)}. Is @2026-p4-fe/ui installed? Run: npm run auth`,
+  );
+  process.exit(2);
+}
+for (const { name } of kitTokens) known.add(name);
 // Properties set at runtime from TypeScript (style.setProperty('--x', ...) / [style.--x]).
 for (const file of walkTs(join(ROOT, 'src'))) {
   const text = readFileSync(file, 'utf8');

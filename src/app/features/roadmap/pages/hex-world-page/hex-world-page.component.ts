@@ -94,7 +94,9 @@ import {
 } from '../../domain/world-gen/world-gen';
 import { CourseMentorService } from '../../data-access/mentor/course-mentor.service';
 import { genQuestion, type Question } from '../../domain/quiz/math';
+import { AssetCacheService } from '../../engine/asset-cache.service';
 import { World3dService } from '../../engine/world-3d.service';
+import { completeWorldInitialization } from '../../engine/world-initialization';
 import { AudioService } from '../../engine/audio.service';
 import type { View } from '../../engine/camera-controller';
 import { AvatarModularService, type AvatarBuild } from '../../engine/avatar-modular.service';
@@ -108,6 +110,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { pollEvery } from '../../../../core/utils/poll-every';
 
@@ -239,7 +242,7 @@ function isLookupFailure(err: unknown): boolean {
     Icon3dComponent,
     UnlockBannerComponent,
   ],
-  providers: [World3dService],
+  providers: [World3dService, AssetCacheService],
   templateUrl: './hex-world-page.component.html',
   styleUrl: './hex-world-page.component.css',
 })
@@ -252,7 +255,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     this.store.refreshProgress();
   }
   private port = inject(RoadmapDataPort);
-  private visits = inject(VisitService);
+  private readonly visits = inject(VisitService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private syncChannel = inject(SyncChannelService);
@@ -274,6 +277,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
   private auth = inject(AuthService);
   private toastService = inject(ToastService);
+  private readonly permissions = inject(PermissionsService);
   private readonly document = inject(DOCUMENT);
   private readonly cv = viewChild.required<ElementRef<HTMLCanvasElement>>('cv');
 
@@ -290,6 +294,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private readonly worldReady = signal(false);
   /** Route + biome the drawn world was built from; a change to it triggers a rebuild. */
   private appliedWorldKey = '';
+  private worldInitializationGeneration = 0;
+  private worldPageDestroyed = false;
 
   /** Sign of the unlock celebration on screen, over its node when the 3D knows the screen point. */
   protected readonly celebrationBanner = signal<{
@@ -514,6 +520,23 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     return challenge ? this.activityOf(challenge.moduleId) : undefined;
   });
 
+  protected readonly canPreviewChallenges = computed(() =>
+    this.permissions.can('previewChallenges'),
+  );
+
+  /** Opens the Motor preview with the challenge content; it never starts an attempt. */
+  protected openChallengePreview(activity: Activity): void {
+    if (!activity.challengeId) return;
+    void this.router.navigate(['/challenges', activity.challengeId, 'preview'], {
+      queryParams: {
+        origin: 'roadmap',
+        courseCohortId: this.aid(),
+        nodeId: activity.id,
+        returnUrl: this.router.url,
+      },
+    });
+  }
+
   /** Labels for the read-only challenge detail of the teacher preview. */
   protected readonly NODE_TYPE_LABEL = NODE_TYPE_LABEL;
   protected readonly DIFFICULTY_LABEL = DIFFICULTY_LABEL;
@@ -521,6 +544,16 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   protected readonly currentNodeDetail = computed((): NodeDetail | undefined =>
     this.nodeDetail.hasValue() ? this.nodeDetail.value() : undefined,
   );
+
+  /** Courses sections of this unit and its zones, where the node material is looked up. */
+  protected readonly unitCourseSectionIds = computed(() => {
+    const unit = this.store.sectionById(this.activeUnitId());
+    return unit
+      ? withSubsections([unit]).flatMap(section =>
+          section.courseSectionId ? [section.courseSectionId] : [],
+        )
+      : [];
+  });
 
   protected readonly unlockedNodeDetail = computed((): UnlockedNodeDetail | undefined => {
     const detail = this.currentNodeDetail();
@@ -844,14 +877,17 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   protected readonly readingSummary = computed(() => readingSummaryOf(this.unitNodes()));
 
-  /** Mandatory reading of this unit (HU: reading progress), for the HUD pill. */
+  /**
+   * Mandatory reading of this unit (HU: reading progress), for the HUD pill. Only a student has
+   * one: Roadmap answers 403 to the staff preview of the same unit.
+   */
   protected readonly readingProgress = rxResource({
     // The endpoint answers 403 to anyone who is not a student, so a teacher preview must not
     // ask for it (the rest of the page already treats non-students as a preview).
     params: () => {
       if (!this.isStudentSession()) return undefined;
       const studentId = this.auth.currentUser()?.id;
-      return this.aid() && this.activeUnitId()
+      return this.isStudentSession() && this.aid() && this.activeUnitId()
         ? { courseCohortId: this.aid(), sectionId: this.activeUnitId(), studentId }
         : undefined;
     },
@@ -891,12 +927,42 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     counted?: NodeCountedAttempt;
     summary?: AttemptFeedbackSummary;
   } | null>(null);
-  private readonly countedAttempts = signal(new Map<string, NodeCountedAttempt>());
+  protected readonly countedAttempts = signal(new Map<string, NodeCountedAttempt>());
   private readonly countedAttemptReads = new Set<string>();
   private countedAttemptPollBusy = false;
   private readonly countedAttemptPrefetch = effect(() => {
     const tower = this.nearTower();
     if (tower) this.prefetchCountedAttempt(tower);
+  });
+  private readonly unitChallengeAttemptsPrefetch = effect(() => {
+    if (!this.isStudentSession()) return;
+    const entries = this.unitEntries();
+    const courseId = this.aid();
+    if (!courseId) return;
+    for (const entry of entries) {
+      if (
+        (entry.type === 'practical-challenge' || entry.type === 'theoretical-challenge') &&
+        entry.status !== 'locked'
+      ) {
+        const activity = this.activityOf(entry.id);
+        if (
+          activity?.challengeId &&
+          !this.countedAttempts().has(entry.id) &&
+          !this.countedAttemptReads.has(entry.id)
+        ) {
+          this.countedAttemptReads.add(entry.id);
+          firstValueFrom(
+            this.nodeFeedback.countedAttempt(courseId, entry.id, activity.challengeId, {
+              quiet: true,
+            }),
+          )
+            .then(attempt =>
+              this.countedAttempts.update(current => new Map(current).set(entry.id, attempt)),
+            )
+            .catch(() => this.countedAttemptReads.delete(entry.id));
+        }
+      }
+    }
   });
   readonly wrongMsg = signal('');
   readonly atCastle = signal(false);
@@ -1092,7 +1158,13 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       if (!layout || !this.worldReady() || !progress || !unitId || !roadmapId) return;
       // Only a settled roadmap: while it reloads the nodes (and their lock state) are not final.
       if (this.store.roadmapStatus() !== 'ready') return;
-      const states = entries.map(entry => ({ id: entry.id, locked: entry.status === 'locked' }));
+      // Some content is never backend-locked at all: the fog is the only thing hiding it until the
+      // student reaches its stretch (worldUnlock/isOpenNode), so the fog has to count as locked too
+      // or that content would never celebrate.
+      const states = entries.map(entry => ({
+        id: entry.id,
+        locked: entry.status === 'locked' || !this.isOpenNode(entry.id),
+      }));
       untracked(() => {
         this.celebrations.update({ roadmapId, groupId, unitId }, states, id => {
           const entry = entries.find(candidate => candidate.id === id);
@@ -1151,6 +1223,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
 
   private async initWorld(): Promise<void> {
+    const generation = ++this.worldInitializationGeneration;
+    const isCurrent = (): boolean =>
+      !this.worldPageDestroyed && generation === this.worldInitializationGeneration;
     this.worldReady.set(false);
     this.lookupFailed.set(false);
     this.missing.set(false);
@@ -1169,6 +1244,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       this.store.open(id, inputRoadmap);
     }
     const found = await this.findSection(id, sectionId);
+    if (!isCurrent()) return;
     // Leaving for the group picker is not a missing unit: no "unit not found" flash meanwhile.
     if (found === 'group-picker') return;
     if (found === 'lookup-failed') {
@@ -1209,6 +1285,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     // The avatar is global: load the student's one before building, whatever the course.
     let avatarSpec: Avatar | AvatarBuild = 'Knight';
     await this.avatarModular.load();
+    if (!isCurrent()) return;
     const saved = this.avatarModular.read();
     if (saved) {
       this.avatarName.set(saved.characterClass);
@@ -1218,11 +1295,13 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         avatarSpec = 'Knight';
       }
     }
-    this.layout = withCourseMentor(this.layout, await mentor);
+    const mentorLook = await mentor;
+    if (!isCurrent()) return;
+    this.layout = withCourseMentor(this.layout, mentorLook);
     this.currentLayout.set(this.layout);
 
-    this.world3d
-      .init(
+    void completeWorldInitialization(
+      this.world3d.init(
         this.cv().nativeElement,
         this.layout,
         avatarSpec,
@@ -1248,8 +1327,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
           isOpenNode: nodeId => this.isOpenNode(nodeId),
         },
         this.theme.environment(),
-      )
-      .then(() => {
+      ),
+      () => {
         this.world3d.setEffectsEnabled(this.theme.effects());
         this.setView(this.theme.cameraView());
         const savedPos = consumeReturnPosition(id, u.id);
@@ -1258,12 +1337,14 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         }
         this.loading.set(false);
         this.worldReady.set(true);
-      })
-      .catch((e: unknown) => {
+      },
+      (e: unknown) => {
         this.logger.error('Failed to load the 3D world', e);
         this.error.set(this.i18n.t('hexWorld.loadFailedHint'));
         this.loading.set(false);
-      });
+      },
+      isCurrent,
+    );
   }
 
   /**
@@ -1736,9 +1817,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
 
   /**
-   * Plays one unlock of the open unit: the engine takes the camera to the node and pulses the gold
-   * ring, and the sign shows when the camera arrives. A node with no place in this world (a
-   * milestone) has nothing to point at: the runner moves on.
+   * Plays one unlock of the open unit: the engine takes the camera to the node and pulses its ring.
+   * The sign shows once the camera trip lands on the node, not while it is still travelling, so it
+   * does not sit there with a stale anchor during the trip. If the target has no place in this
+   * world, a toast still names what unlocked.
    */
   private playCelebration(target: UnlockTarget, done: () => void): boolean {
     this.celebrationDone = done;
@@ -1755,8 +1837,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       onArrive: () => this.showCelebration(target),
       onDone: finish,
     });
-    if (started) return true;
+    if (started) {
+      return true;
+    }
     this.celebrationDone = null;
+    this.showToast(`${this.i18n.t('unlockCelebration.nodeTitle')}: ${target.name}`);
     return false;
   }
 
@@ -1880,6 +1965,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   openChallenge(t: ModulePlaced): void {
     this.audio.playClick();
+    if (this.isStudentSession()) {
+      this.visits.openChallenge(this.aid(), t.moduleId);
+    }
     // A teacher preview shows the challenge detail read-only, but never starts an attempt.
     if (!this.isStudentSession()) {
       this.challenge.set(t);
@@ -1981,6 +2069,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
 
   private prefetchCountedAttempt(tower: ModulePlaced): void {
+    if (this.isStudentSession()) {
+      this.visits.openChallenge(this.aid(), tower.moduleId);
+    }
     const activity = this.activityOf(tower.moduleId);
     if (
       !this.isStudentSession() ||
@@ -2364,6 +2455,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.worldPageDestroyed = true;
+    this.worldInitializationGeneration++;
     document.removeEventListener('visibilitychange', this.onVisibility);
     clearTimeout(this.departureTimer);
     this.celebrationDone = null;

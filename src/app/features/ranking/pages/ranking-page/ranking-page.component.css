@@ -1,4 +1,4 @@
-/* src/app/features/ranking/pages/ranking-page/ranking-page.component.css */
+﻿/* src/app/features/ranking/pages/ranking-page/ranking-page.component.css */
 .title-row {
   display: flex;
   align-items: center;
@@ -230,11 +230,36 @@
   order: 3;
 }
 
+/* The whole step is the button that opens the detail (K-01): it resets the kit control box. */
 .podium-card {
   display: flex;
   flex-direction: column;
   align-items: stretch;
+  justify-content: flex-start;
+  gap: 0;
+  width: 100%;
+  height: auto;
   min-width: 0;
+  min-height: 0;
+  padding: 0;
+  white-space: normal;
+  border: none;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+.podium-card:disabled {
+  cursor: default;
+}
+
+.podium-card:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
 }
 
 /* The character, alone above its step. */
@@ -247,11 +272,23 @@
   transition: transform 0.2s ease;
 }
 
-.podium-card:hover .podium-character {
+.podium-card.me .podium-character {
+  padding-bottom: 0;
+  transform: translateY(var(--space-1));
+}
+
+/* The central character can use the free air above the neighboring steps for its pet. */
+.podium-card.gold app-ranking-own-character {
+  flex: 0 0 180%;
+  width: 180%;
+}
+
+.podium-card:not(:disabled, .me):hover .podium-character {
   transform: translateY(-4px);
 }
 
 .podium-name {
+  display: block;
   max-width: 100%;
   margin: auto 0 0;
   padding-top: var(--space-3);
@@ -366,6 +403,7 @@
 }
 
 .podium-empty {
+  display: block;
   margin: auto 0 0;
   text-align: center;
   color: var(--tpi-text-secondary);
@@ -377,6 +415,11 @@
 }
 
 @media (width <= 40rem) {
+  .podium-card.gold app-ranking-own-character {
+    flex-basis: 100%;
+    width: 100%;
+  }
+
   .podium-stage {
     padding-inline: var(--space-2);
   }
@@ -411,9 +454,9 @@
 }
 
 .zone-rows-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: var(--space-3);
   list-style: none;
   margin: 0;
   padding: 0;
@@ -501,393 +544,4 @@
   gap: var(--space-2);
   min-width: 0;
   flex-wrap: wrap;
-}
-
-/* An anonymous row of the student view is plain text, with the same look as the name button. */
-.row-name-btn,
-.row-name-text {
-  padding: 0;
-  font-size: var(--fs-body);
-  font-weight: 600;
-  color: var(--tpi-text);
-  text-align: left;
-  text-decoration: none;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.row-filenumber {
-  font-size: var(--fs-small);
-  color: var(--tpi-text-secondary);
-}
-
-.row-status {
-  flex-shrink: 0;
-}
-
-.row-metrics {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  margin-left: auto;
-  flex-shrink: 0;
-}
-
-.metric-pill {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  font-size: var(--fs-small);
-}
-
-.metric-label {
-  font-size: var(--fs-small);
-  color: var(--tpi-text-secondary);
-}
-
-.metric-val {
-  font-size: var(--fs-body);
-  font-weight: 600;
-  color: var(--tpi-text);
-  font-variant-numeric: tabular-nums;
-}
-
-.row-xp {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-1);
-  min-width: 4.5rem;
-  justify-content: flex-end;
-}
-
-/* The XP of the podium and of a card take the focus to show their help (the kit tooltip). */
-.podium-xp-pill:focus-visible,
-.row-xp:focus-visible {
-  outline: var(--focus-ring-width) solid var(--focus-ring-color);
-  outline-offset: var(--focus-ring-offset);
-}
-
-.row-xp-val {
-  font-size: var(--fs-ui);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: var(--tpi-text);
-}
-
-.row-xp-label {
-  font-size: var(--fs-small);
-  font-weight: 600;
-  color: var(--tpi-text-secondary);
-}
-
-.row-actions {
-  flex-shrink: 0;
-}
-
-@media (width <= 44rem) {
-  .leaderboard-row {
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    padding: var(--space-3);
-  }
-
-  .row-metrics {
-    width: 100%;
-    justify-content: space-between;
-    margin-left: 0;
-    padding-top: var(--space-2);
-    border-top: 1px solid color-mix(in srgb, var(--tpi-border) 50%, transparent);
-  }
-
-  .row-actions {
-    display: none;
-  }
-}
-
-.table-wrap {
-  overflow-x: auto;
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-card);
-  background: var(--tpi-surface);
-}
-
-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-th,
-td {
-  padding: var(--space-2) var(--space-3);
-  text-align: left;
-  border-bottom: 1px solid var(--tpi-border);
-  vertical-align: middle;
-}
-
-tbody tr:not(.cut, .rank-gap) {
-  height: 3.5rem;
-}
-
-th {
-  font-size: var(--fs-micro);
-  color: var(--tpi-text-secondary);
-  padding: 0;
-}
-
-.th-sort-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  width: 100%;
-  font: inherit;
-  font-size: var(--fs-micro);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--tpi-text-secondary);
-  padding: var(--space-2) var(--space-3);
-  min-height: auto;
-  height: 100%;
-  border-radius: 0;
-  justify-content: flex-start;
-  transition: color 0.15s ease;
-}
-
-/*
- * A student's headers do not sort: the look of the staff ones, as plain text. The border is the
- * one of the kit ghost button the staff headers are, which draws the lines between the columns.
- */
-.th-label {
-  display: block;
-  padding: var(--space-2) var(--space-3);
-  border: var(--border-width) solid var(--border-subtle);
-  font-size: var(--fs-micro);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--tpi-text-secondary);
-}
-
-/* A header with help keeps the full width of its cell, like the others. */
-.th-tip {
-  display: flex;
-  width: 100%;
-}
-
-.th-tip .th-label {
-  flex: 1;
-}
-
-.th-label:focus-visible {
-  outline: var(--focus-ring-width) solid var(--focus-ring-color);
-  outline-offset: calc(-1 * var(--focus-ring-width));
-}
-
-.th-sort-btn:hover {
-  color: var(--tpi-text);
-}
-
-.th-sort-btn.right {
-  justify-content: flex-end;
-}
-
-.th-sort-btn.center {
-  justify-content: center;
-}
-
-.sort-icon {
-  font-size: var(--fs-micro);
-  opacity: 0.35;
-  transition:
-    opacity 0.15s ease,
-    color 0.15s ease;
-}
-
-th[aria-sort='ascending'] .sort-icon,
-th[aria-sort='descending'] .sort-icon {
-  opacity: 1;
-  color: var(--tpi-primary);
-}
-
-th[aria-sort='ascending'] .th-sort-btn,
-th[aria-sort='descending'] .th-sort-btn {
-  color: var(--tpi-text);
-}
-
-.center {
-  text-align: center;
-}
-
-.num {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-th.center,
-td.center {
-  text-align: center;
-}
-
-.who {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-3);
-  height: 100%;
-}
-
-.who-text {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.tiebreak {
-  display: inline-flex;
-  align-items: center;
-  padding: var(--space-1) var(--space-2);
-  font-size: var(--fs-small);
-  font-weight: 500;
-  border-radius: var(--radius-control);
-  background: var(--tpi-surface);
-  border: 1px solid var(--tpi-border);
-  color: var(--tpi-text);
-  white-space: nowrap;
-}
-
-.muted {
-  color: var(--tpi-text-secondary);
-}
-
-tr.me td {
-  background: color-mix(in srgb, var(--tpi-primary) 12%, var(--tpi-surface));
-  font-weight: 700;
-}
-
-/* Places skipped in a student's list (the top, their own place, the bottom): a dashed rule. */
-.rank-gap {
-  list-style: none;
-  height: var(--space-4);
-  margin-inline: var(--space-6);
-  border-top: 2px dashed var(--tpi-border);
-}
-
-/* RF-RNK-04: the P90 and P10 cutoffs, a labelled dashed rule between two rows. */
-.cut {
-  list-style: none;
-}
-
-.cut-p90 {
-  color: var(--tpi-success);
-}
-
-.cut-p10 {
-  color: var(--tpi-danger);
-}
-
-.cut-rule {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: var(--fs-micro);
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  white-space: nowrap;
-}
-
-.cut-rule::before,
-.cut-rule::after {
-  content: '';
-  flex: 1;
-  border-top: 2px dashed currentcolor;
-}
-
-tr.cut td {
-  padding: var(--space-1) var(--space-3);
-  border-bottom: none;
-}
-
-tr.rank-gap td {
-  height: var(--space-3);
-  padding: 0;
-  border-top: 2px dashed var(--tpi-border);
-}
-
-/* Same highlight in the table: green candidates (RF-RNK-05), red risk (RF-RNK-06). */
-tr.row-standing-promo td {
-  background: color-mix(in srgb, var(--tpi-success) 12%, var(--tpi-surface));
-}
-
-tr.row-standing-risk td {
-  background: color-mix(in srgb, var(--tpi-danger) 12%, var(--tpi-surface));
-}
-
-tr.row-standing-promo td:first-child {
-  border-left: 4px solid var(--tpi-success);
-}
-
-tr.row-standing-risk td:first-child {
-  border-left: 4px solid var(--tpi-danger);
-}
-
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-.sk-pos {
-  width: 3.5rem;
-}
-
-.sk-num {
-  width: 5.5rem;
-}
-
-.sk-state {
-  width: 7rem;
-}
-
-.sk-who {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.sk-name {
-  flex: 1;
-  min-width: 6rem;
-}
-
-.who-open {
-  padding: 0;
-  text-align: left;
-}
-
-.who-open,
-.who-open:hover,
-.who-open:active,
-.who-open:focus {
-  text-decoration: none;
-}
-
-.who ::ng-deep generic-avatar .img,
-.card-who ::ng-deep generic-avatar .img,
-.podium-card ::ng-deep generic-avatar .img {
-  image-rendering: auto;
-}
-
-.pagination {
-  display: flex;
-  justify-content: center;
-  width: 100%;
-  padding-block: var(--space-4);
-}
-
-.pagination generic-pagination {
-  width: 100%;
 }

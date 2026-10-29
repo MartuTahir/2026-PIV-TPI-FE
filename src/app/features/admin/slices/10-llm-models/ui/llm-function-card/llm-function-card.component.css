@@ -431,8 +431,16 @@ generic-select {
 }
 
 .tier-test-btn {
-  margin-left: auto;
   flex-shrink: 0;
+}
+
+.slot-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-left: auto;
 }
 
 .btn-spinner-row {

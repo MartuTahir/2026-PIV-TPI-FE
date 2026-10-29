@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { By } from '@angular/platform-browser';
@@ -10,7 +11,7 @@ import {
 } from '@angular/router';
 
 import { BehaviorSubject, NEVER, Subject, of, throwError } from 'rxjs';
-import { it, vi } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
 import { GenericSelect } from '@2026-p4-fe/ui';
 
@@ -37,9 +38,10 @@ import {
 import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-draft.store';
 import { ChallengeType } from '../../data-access/practical-challenges.models';
 import { ChallengeProvisioningPoller } from '../../data-access/challenge-provisioning.poller';
-import { toSqlAnswerKeyFile } from '../../data-access/sql-answer-key';
+import { emptySqlAnswerKey, toSqlAnswerKeyFile } from '../../data-access/sql-answer-key';
 import { ChallengeContentPageComponent } from './challenge-content-page.component';
 import { TeachingOptionsService } from '../../../data-access/teaching-options.service';
+import { ChallengesService } from '../../../data-access/challenges.service';
 
 describe('ChallengeContentPageComponent', () => {
   const DEFAULT_HAND_OFF_TYPE = ChallengeType.AlgorithmsWithAutomaticTests;
@@ -72,6 +74,14 @@ describe('ChallengeContentPageComponent', () => {
     templateResourceRefs: vi.fn((): { ref: string; sha: string | null }[] => []),
   };
 
+  const SETUP_COMMIT_MESSAGE = 'Update challenge content';
+  const expectSynced = (
+    files: readonly { path: string; content: string }[],
+    deleted: readonly string[] = [],
+  ): void => {
+    expect(serviceStub.syncTemplate).toHaveBeenCalledWith(files, deleted, SETUP_COMMIT_MESSAGE);
+  };
+
   const readyChallenge = {
     id: 'challenge-1',
     title: 'Suma',
@@ -88,6 +98,33 @@ describe('ChallengeContentPageComponent', () => {
 
   let fixture: ComponentFixture<ChallengeContentPageComponent>;
   let storage: MemoryDraftStorage;
+
+  /** The engine keeps the name of the challenge; the SQL setup reads and renames it there. */
+  const engineVersion = {
+    id: 'version-1',
+    versionNumber: 3,
+    title: 'Clientes',
+    description: 'Ejercicio de SQL',
+    difficulty: 'BASIC',
+    mandatory: false,
+    retries: 2,
+    approvalThreshold: 60,
+    dueDate: '2026-11-30T23:59:00',
+    changedFields: [],
+    createdBy: 'professor-1',
+    createdAt: '2026-10-01T00:00:00',
+  };
+  const engineResource = (value: unknown): typeof resourceStub => ({
+    ...resourceStub,
+    hasValue: (): boolean => true,
+    value: (): unknown => value,
+  });
+  const engineStub = {
+    getChallengeResource: vi.fn(() => engineResource({ id: 'challenge-1', currentVersion: 4 })),
+    getChallengeVersionsResource: vi.fn(() => engineResource([engineVersion])),
+    getChallengeOpeningResource: vi.fn(() => engineResource({ opensAt: null })),
+    updateChallenge: vi.fn(),
+  };
   const teachingStub = {
     enabled: signal(false),
     loading: signal(false),
@@ -172,6 +209,7 @@ describe('ChallengeContentPageComponent', () => {
     serviceStub.syncTemplate.mockImplementation(() =>
       of({ commitSha: 'sha-1', branch: 'main', timestamp: '2026-01-01T00:00:00Z' }),
     );
+    engineStub.updateChallenge.mockImplementation(() => of({ id: 'challenge-1' }));
     TestBed.configureTestingModule({
       imports: [ChallengeContentPageComponent],
       providers: [
@@ -179,6 +217,7 @@ describe('ChallengeContentPageComponent', () => {
         { provide: ChallengeAuthoringService, useValue: serviceStub },
         { provide: DRAFT_STORAGE, useValue: storage },
         { provide: TeachingOptionsService, useValue: teachingStub },
+        { provide: ChallengesService, useValue: engineStub },
         provideSpanishI18n(),
         provideRouter([]),
         {
@@ -225,7 +264,7 @@ describe('ChallengeContentPageComponent', () => {
     const selects = fixture.debugElement.queryAll(By.directive(GenericSelect));
     expect(selects.length).toBe(2);
     expect((selects[1].componentInstance as GenericSelect).options()).toEqual([
-      { value: 'none', label: 'Sin frontend' },
+      { value: 'none', label: 'Ninguno' },
       { value: 'angular', label: 'Angular' },
     ]);
   });
@@ -632,7 +671,7 @@ describe('ChallengeContentPageComponent', () => {
     expect(fixture.componentInstance.statement()).toBe('Consigna');
   });
 
-  it('edits the statement in the UI kit textarea, with no save button of its own', () => {
+  it('edits the statement in the UI kit textarea with its own save action', () => {
     seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
     fixture.detectChanges();
 
@@ -640,7 +679,7 @@ describe('ChallengeContentPageComponent', () => {
     const field = host.querySelector<HTMLTextAreaElement>('generic-textarea textarea');
     expect(field?.value).toBe('Consigna');
     expect(field?.required).toBe(true);
-    expect(nativeText()).not.toContain('Guardar consigna');
+    expect(nativeText()).toContain('Guardar consigna');
 
     field!.value = 'Nueva consigna';
     field!.dispatchEvent(new Event('input'));
@@ -648,7 +687,93 @@ describe('ChallengeContentPageComponent', () => {
     expect(fixture.componentInstance.statement()).toBe('Nueva consigna');
   });
 
-  it('saves an edited statement with the content, before the files', () => {
+  it('saves only the statement, replaces the field with a preview and restores editing on demand', () => {
+    seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
+    page.onStatementChange('**Nueva consigna**');
+    page.saveStatement();
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(serviceStub.updateStatement).toHaveBeenCalledWith('**Nueva consigna**');
+    expect(serviceStub.syncTemplate).not.toHaveBeenCalled();
+    expect(page.statementDirty()).toBe(false);
+    expect(host.querySelector('generic-textarea')).toBeNull();
+    expect(host.querySelector('.statement app-markdown-viewer strong')?.textContent).toBe(
+      'Nueva consigna',
+    );
+    const edit = host.querySelector<HTMLButtonElement>('.statement generic-button button');
+    expect(edit?.textContent).toContain('Editar consigna');
+    expect(document.activeElement).toBe(edit);
+
+    edit!.click();
+    fixture.detectChanges();
+    const field = host.querySelector<HTMLTextAreaElement>('generic-textarea textarea');
+    expect(field?.value).toBe('**Nueva consigna**');
+    expect(document.activeElement).toBe(field);
+  });
+
+  it('keeps the statement editable on failure and rejects empty statements without a write', () => {
+    seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
+    page.onStatementChange('   ');
+    page.saveStatement();
+    fixture.detectChanges();
+    expect(serviceStub.updateStatement).not.toHaveBeenCalled();
+    expect(page.statementError()).toContain('Escribí la consigna');
+    expect(page.editingStatement()).toBe(true);
+
+    serviceStub.updateStatement.mockReturnValue(
+      throwError(() => new ChallengeAuthoringWriteError(503, 'unavailable')),
+    );
+    page.onStatementChange('Nueva consigna');
+    page.saveStatement();
+    fixture.detectChanges();
+    expect(page.statement()).toBe('Nueva consigna');
+    expect(page.statementDirty()).toBe(true);
+    expect(page.statementError()).toContain('guardar la consigna');
+    expect(page.editingStatement()).toBe(true);
+    expect(page.savingContent()).toBe(false);
+    expect(serviceStub.syncTemplate).not.toHaveBeenCalled();
+  });
+
+  it('keeps the editor open and blocks concurrent saves and leaving until the statement is saved', async () => {
+    seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const pending = new Subject<typeof readyChallenge>();
+    serviceStub.updateStatement.mockReturnValue(pending);
+    const page = fixture.componentInstance;
+    page.onStatementChange('Nueva consigna');
+    page.saveStatement();
+    page.saveStatement();
+    page.saveContent();
+    page.saveAndReturnToCatalog();
+    fixture.detectChanges();
+
+    expect(page.editingStatement()).toBe(true);
+    expect(page.savingContent()).toBe(true);
+    expect(page.canLeave('/challenges')).toBe(false);
+    expect(page.leaveScope()).toBe('saving');
+    expect(serviceStub.updateStatement).toHaveBeenCalledTimes(1);
+    expect(serviceStub.syncTemplate).not.toHaveBeenCalled();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLTextAreaElement>(
+        'generic-textarea textarea',
+      )?.disabled,
+    ).toBe(true);
+
+    pending.next({ ...readyChallenge, statement: 'Nueva consigna' });
+    pending.complete();
+    fixture.detectChanges();
+    expect(page.editingStatement()).toBe(false);
+    expect(page.savingContent()).toBe(false);
+    expect(page.canLeave('/challenges')).toBe(true);
+  });
+
+  it('keeps an isolated statement edit as a PATCH without an artificial file commit', () => {
     seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
     fixture.detectChanges();
 
@@ -656,23 +781,42 @@ describe('ChallengeContentPageComponent', () => {
     fixture.componentInstance.saveContent();
 
     expect(serviceStub.updateStatement).toHaveBeenCalledWith('Nueva consigna');
-    expect(serviceStub.syncTemplate).toHaveBeenCalledTimes(1);
-    expect(serviceStub.updateStatement.mock.invocationCallOrder[0]).toBeLessThan(
-      serviceStub.syncTemplate.mock.invocationCallOrder[0],
-    );
+    expect(serviceStub.syncTemplate).not.toHaveBeenCalled();
     expect(serviceStub.challenge.reload).toHaveBeenCalled();
     expect(serviceStub.contentStatus.reload).toHaveBeenCalled();
     expect(fixture.componentInstance.contentSaved()).toBe(true);
   });
 
-  it('does not resend a statement that did not change', () => {
+  it('saves a changed file with the authorized generic commit message after the statement', () => {
+    seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
+    fixture.detectChanges();
+
+    fixture.componentInstance.onStatementChange('Nueva consigna');
+    fixture.componentInstance.onFileContent(
+      'src/main/java/ar/edu/utn/Main.java',
+      'class Main { int x; }',
+    );
+    fixture.componentInstance.saveContent();
+
+    expect(serviceStub.updateStatement).toHaveBeenCalledWith('Nueva consigna');
+    expect(serviceStub.syncTemplate).toHaveBeenCalledWith(
+      [{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main { int x; }' }],
+      [],
+      SETUP_COMMIT_MESSAGE,
+    );
+    expect(serviceStub.updateStatement.mock.invocationCallOrder[0]).toBeLessThan(
+      serviceStub.syncTemplate.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('does not resend a statement or commit files that did not change', () => {
     seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
     fixture.detectChanges();
 
     fixture.componentInstance.saveContent();
 
     expect(serviceStub.updateStatement).not.toHaveBeenCalled();
-    expect(serviceStub.syncTemplate).toHaveBeenCalledTimes(1);
+    expect(serviceStub.syncTemplate).not.toHaveBeenCalled();
   });
 
   it('stops the save with an inline error while the statement is empty', () => {
@@ -806,13 +950,17 @@ describe('ChallengeContentPageComponent', () => {
       'src/main/java/ar/edu/utn/Main.java',
     );
 
+    fixture.componentInstance.onFileContent(
+      'src/main/java/ar/edu/utn/Main.java',
+      'class Main { int x; }',
+    );
     fixture.componentInstance.saveContent();
 
-    expect(serviceStub.syncTemplate).toHaveBeenCalledWith(
+    expectSynced(
       [
         { path: 'README.md', content: '# Readme' },
         { path: 'pom.xml', content: '<project />' },
-        { path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' },
+        { path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main { int x; }' },
         {
           path: 'tests/src/test/java/ar/edu/utn/hidden/HiddenTest.java',
           content: 'class HiddenTest {}',
@@ -1031,7 +1179,7 @@ describe('ChallengeContentPageComponent', () => {
     fixture.componentInstance.removeFile('src/test/java/ar/edu/utn/visible/case-1.java');
     fixture.componentInstance.saveContent();
 
-    expect(serviceStub.syncTemplate).toHaveBeenCalledWith(
+    expectSynced(
       [{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' }],
       ['src/test/java/ar/edu/utn/visible/case-1.java'],
     );
@@ -1168,6 +1316,10 @@ describe('ChallengeContentPageComponent', () => {
       ),
     );
     fixture.detectChanges();
+    fixture.componentInstance.onFileContent(
+      'src/main/java/ar/edu/utn/Main.java',
+      'class Main { int x; }',
+    );
 
     fixture.componentInstance.saveContent();
 
@@ -1181,6 +1333,10 @@ describe('ChallengeContentPageComponent', () => {
       throwError(() => new ChallengeAuthoringWriteError(400, 'incomplete')),
     );
     fixture.detectChanges();
+    fixture.componentInstance.onFileContent(
+      'src/main/java/ar/edu/utn/Main.java',
+      'class Main { int x; }',
+    );
 
     fixture.componentInstance.saveContent();
 
@@ -1188,7 +1344,7 @@ describe('ChallengeContentPageComponent', () => {
     expect(fixture.componentInstance.contentError()).toContain('Revisá lo que falta');
   });
 
-  it('shows status, problem type and retry delay for a rejected save, never the backend text (UUID-012)', () => {
+  it('says how long to wait for a rate-limited save, never HTTP details or the backend text (UUID-012, ERR-038)', () => {
     seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
     serviceStub.syncTemplate.mockReturnValue(
       throwError(
@@ -1202,18 +1358,20 @@ describe('ChallengeContentPageComponent', () => {
       ),
     );
     fixture.detectChanges();
+    fixture.componentInstance.onFileContent(
+      'src/main/java/ar/edu/utn/Main.java',
+      'class Main { int x; }',
+    );
 
     fixture.componentInstance.saveContent();
 
-    expect(fixture.componentInstance.contentError()).toContain('(HTTP 429)');
-    expect(fixture.componentInstance.contentError()).not.toContain('Límite de uso alcanzado');
-    expect(fixture.componentInstance.contentError()).not.toContain(
-      'Esperá antes de sincronizar nuevamente.',
-    );
-    expect(fixture.componentInstance.contentError()).toContain(
-      'https://example.test/problems/rate-limited',
-    );
-    expect(fixture.componentInstance.contentError()).toContain('Retry-After: 45');
+    const message = fixture.componentInstance.contentError();
+    expect(message).toContain('Esperá 45 segundos y volvé a intentar.');
+    expect(message).not.toContain('Límite de uso alcanzado');
+    expect(message).not.toContain('Esperá antes de sincronizar nuevamente.');
+    expect(message).not.toContain('HTTP');
+    expect(message).not.toContain('https://example.test/problems/rate-limited');
+    expect(message).not.toContain('Retry-After');
   });
 
   it('shows a protocol error instead of a network fallback for an empty success body', () => {
@@ -1222,6 +1380,10 @@ describe('ChallengeContentPageComponent', () => {
       throwError(() => new WriteHttpResponseError('empty-body', 'POST /template/sync')),
     );
     fixture.detectChanges();
+    fixture.componentInstance.onFileContent(
+      'src/main/java/ar/edu/utn/Main.java',
+      'class Main { int x; }',
+    );
 
     fixture.componentInstance.saveContent();
 
@@ -1755,6 +1917,10 @@ describe('ChallengeContentPageComponent', () => {
     useContext();
     seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' }]);
     fixture.detectChanges();
+    fixture.componentInstance.onFileContent(
+      'src/main/java/ar/edu/utn/Main.java',
+      'class Main { int x; }',
+    );
     const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
 
     fixture.componentInstance.saveAndReturnToCatalog();
@@ -1769,6 +1935,10 @@ describe('ChallengeContentPageComponent', () => {
     );
     seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' }]);
     fixture.detectChanges();
+    fixture.componentInstance.onFileContent(
+      'src/main/java/ar/edu/utn/Main.java',
+      'class Main { int x; }',
+    );
     const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
 
     fixture.componentInstance.saveAndReturnToCatalog();
@@ -1790,6 +1960,10 @@ describe('ChallengeContentPageComponent', () => {
       throwError(() => new ChallengeAuthoringWriteError(400, 'incomplete')),
     );
     fixture.detectChanges();
+    fixture.componentInstance.onFileContent(
+      'src/main/java/ar/edu/utn/Main.java',
+      'class Main { int x; }',
+    );
     const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
 
     fixture.componentInstance.saveAndReturnToCatalog();
@@ -1801,6 +1975,10 @@ describe('ChallengeContentPageComponent', () => {
   it('keeps the challenge catalog as the return destination when standalone', () => {
     seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' }]);
     fixture.detectChanges();
+    fixture.componentInstance.onFileContent(
+      'src/main/java/ar/edu/utn/Main.java',
+      'class Main { int x; }',
+    );
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
     const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
 
@@ -1924,40 +2102,93 @@ describe('ChallengeContentPageComponent', () => {
 
       expect(navigate).not.toHaveBeenCalled();
       expect(serviceStub.select).toHaveBeenCalledTimes(1);
-      expect(nativeText()).toContain('Consulta SQL: respuesta y datos');
+      expect(nativeText()).toContain('Diseñá el ejercicio, paso a paso.');
     });
 
-    it('does not gate SQL authoring on Git provisioning or start Git polling', () => {
+    it('treats the transient provisioning 409 as preparing, then reloads and shows the editor once READY', () => {
       vi.useFakeTimers();
       try {
-        seedSql([]);
+        serviceStub.provisioningStatus.mockReturnValue(
+          of({ status: 'READY', retryable: true, errorCode: null, baselineMatches: null }),
+        );
+        serviceStub.challenge.hasValue = (): boolean => true;
         serviceStub.challenge.value = (): unknown => ({
           ...readyChallenge,
           type: ChallengeType.SqlQuery,
           language: 'SQL',
           provisioningStatus: 'PROVISIONING',
         });
-        fixture.destroy();
-        fixture = TestBed.createComponent(ChallengeContentPageComponent);
+        serviceStub.templateFiles.error = (): unknown => ({
+          status: 409,
+          error: { type: 'https://tpi.utn.frc/errors/challenge-provisioning' },
+        });
+        // The reload re-reads the template, which now answers the files.
+        serviceStub.reload.mockImplementation(() => {
+          serviceStub.templateFiles.error = (): unknown => undefined;
+          serviceStub.templateFiles.hasValue = (): boolean => true;
+          serviceStub.templateFiles.value = (): unknown => [];
+        });
         fixture.componentRef.setInput('challengeId', 'challenge-1');
         fixture.detectChanges();
-        vi.advanceTimersByTime(10000);
+
+        expect(fixture.componentInstance.repositoryPending()).toBe(true);
+        expect(nativeText()).toContain('Creando el repositorio en GitHub');
+        expect(nativeText()).not.toContain('No se pudo cargar el desafío');
+        expect(serviceStub.reload).not.toHaveBeenCalled();
+
+        vi.advanceTimersByTime(1000);
         fixture.detectChanges();
 
+        expect(serviceStub.provisioningStatus).toHaveBeenCalledWith('challenge-1');
+        expect(serviceStub.reload).toHaveBeenCalled();
         expect(fixture.componentInstance.repositoryPending()).toBe(false);
-        expect(nativeText()).toContain('Consulta SQL: respuesta y datos');
-        expect(serviceStub.provisioningStatus).not.toHaveBeenCalled();
-        fixture.destroy();
+        expect(nativeText()).not.toContain('No se pudo cargar el desafío');
+        expect(nativeText()).toContain('Diseñá el ejercicio, paso a paso.');
       } finally {
         vi.useRealTimers();
       }
     });
+
+    it('waits on a files 409 even when the detail carries no provisioning status', () => {
+      serviceStub.challenge.hasValue = (): boolean => true;
+      serviceStub.challenge.value = (): unknown => ({
+        ...readyChallenge,
+        type: ChallengeType.SqlQuery,
+        language: 'SQL',
+        provisioningStatus: undefined,
+      });
+      serviceStub.templateFiles.error = (): unknown => ({
+        status: 409,
+        error: { type: 'https://tpi.utn.frc/errors/challenge-provisioning' },
+      });
+      fixture.componentRef.setInput('challengeId', 'challenge-1');
+      fixture.detectChanges();
+
+      expect(nativeText()).toContain('Creando el repositorio en GitHub');
+      expect(nativeText()).not.toContain('No se pudo cargar el desafío');
+    });
+
+    it('still reports a files failure that is not the provisioning refusal', () => {
+      serviceStub.challenge.hasValue = (): boolean => true;
+      serviceStub.challenge.value = (): unknown => ({
+        ...readyChallenge,
+        type: ChallengeType.SqlQuery,
+        language: 'SQL',
+      });
+      serviceStub.templateFiles.error = (): unknown => ({ status: 500, error: {} });
+      fixture.componentRef.setInput('challengeId', 'challenge-1');
+      fixture.detectChanges();
+
+      expect(nativeText()).toContain('No se pudo cargar el desafío');
+    });
+
     it('shows the SQL key editor instead of the project editor', () => {
       seedSql([{ path: 'README.md', content: '# Suma\n\nConsigna\n' }]);
       const page = fixture.componentInstance;
       expect(page.isSql()).toBe(true);
       expect(page.isInline()).toBe(false);
-      expect(nativeText()).toContain('Consulta SQL: respuesta y datos');
+      expect(nativeText()).toContain('Diseñá el ejercicio, paso a paso.');
+      expect(nativeText()).toContain('¿Qué debe resolver el alumno?');
       expect(nativeText()).not.toContain('Agregar archivo');
     });
 
@@ -2096,18 +2327,165 @@ describe('ChallengeContentPageComponent', () => {
       expect(page.draft().some(file => file.path === 'starter.sql')).toBe(false);
     });
 
-    it('stops the save before any write while the key is incomplete', () => {
+    it('rejects an incomplete SQL setup before any HTTP mutation', () => {
       seedSql([]);
-      fixture.componentInstance.saveContent();
+      const page = fixture.componentInstance;
+      page.onStatementChange('');
+      page.saveSqlSetup();
+
       expect(serviceStub.syncTemplate).not.toHaveBeenCalled();
-      expect(fixture.componentInstance.contentError()).toContain('esquema');
+      expect(page.contentError()).toBeTruthy();
+      expect(page.savingContent()).toBe(false);
+    });
+
+    it('does not silently replace a cleared exercise name', () => {
+      seedSql([]);
+      const page = fixture.componentInstance;
+      page.onSqlTitle('  ');
+      page.saveSqlSetup();
+
+      expect(engineStub.updateChallenge).not.toHaveBeenCalled();
+      expect(serviceStub.syncTemplate).not.toHaveBeenCalled();
+      expect(page.contentError()).toBeTruthy();
     });
 
     it('leaves a key written by hand untouched and says so', () => {
       seedSql([{ path: 'tests/answer-key.yml', content: 'schema_version: 1\nkind: QUERY\n' }]);
       expect(fixture.componentInstance.sqlKeyEditable()).toBe(false);
-      expect(nativeText()).not.toContain('Consulta SQL: respuesta y datos');
+      expect(nativeText()).not.toContain('Diseñá el ejercicio, paso a paso.');
     });
+
+    it('starts the name from the engine and renames the challenge there before the content', () => {
+      const success = vi.spyOn(TestBed.inject(ToastService), 'success');
+      seedSql([]);
+      const page = fixture.componentInstance;
+      expect(page.sqlTitle()).toBe('Clientes');
+
+      page.onSqlTitle('Clientes con más de una compra');
+      page.onSqlKey({
+        ...page.sqlKey(),
+        schema: 'CREATE TABLE a (id INT);',
+        reference: 'SELECT id FROM a',
+      });
+      page.saveSqlSetup();
+
+      expect(engineStub.updateChallenge).toHaveBeenCalledWith(
+        'challenge-1',
+        {
+          title: 'Clientes con más de una compra',
+          description: 'Ejercicio de SQL',
+          difficulty: 'BASIC',
+          retries: 2,
+          approvalThreshold: 60,
+          dueDate: '2026-11-30T23:59:00',
+          opensAt: null,
+          settings: expect.any(Object) as object,
+          baseVersion: 4,
+        },
+        expect.anything(),
+      );
+      expect(serviceStub.syncTemplate).toHaveBeenCalledTimes(1);
+      expect(success).toHaveBeenCalledWith('Ejercicio guardado');
+    });
+
+    it('does not touch the engine when the name did not change', () => {
+      seedSql([]);
+      const page = fixture.componentInstance;
+      page.onSqlKey({
+        ...page.sqlKey(),
+        schema: 'CREATE TABLE a (id INT);',
+        reference: 'SELECT id FROM a',
+      });
+      page.saveSqlSetup();
+
+      expect(engineStub.updateChallenge).not.toHaveBeenCalled();
+      expect(serviceStub.syncTemplate).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the content unsaved and says why when the engine refuses the name', () => {
+      engineStub.updateChallenge.mockImplementation(() =>
+        throwError(() => new HttpErrorResponse({ status: 409, statusText: 'Conflict' })),
+      );
+      seedSql([]);
+      const page = fixture.componentInstance;
+      page.onSqlTitle('Otro nombre');
+      page.onSqlKey({
+        ...page.sqlKey(),
+        schema: 'CREATE TABLE a (id INT);',
+        reference: 'SELECT id FROM a',
+      });
+      page.saveSqlSetup();
+
+      expect(serviceStub.syncTemplate).not.toHaveBeenCalled();
+      expect(page.contentError()).toContain('El desafío cambió mientras lo editabas');
+    });
+
+    describe('when the engine answers after the detail', () => {
+      const lateVersions = signal<unknown[] | undefined>(undefined);
+
+      beforeEach(() => {
+        lateVersions.set(undefined);
+        engineStub.getChallengeVersionsResource.mockReturnValueOnce({
+          ...resourceStub,
+          hasValue: (): boolean => lateVersions() !== undefined,
+          value: (): unknown => lateVersions(),
+        });
+        fixture.destroy();
+        fixture = TestBed.createComponent(ChallengeContentPageComponent);
+      });
+
+      it('keeps the name the professor already typed', () => {
+        seedSql([]);
+        const page = fixture.componentInstance;
+        expect(page.sqlTitle()).toBe('Suma');
+
+        page.onSqlTitle('Nombre nuevo');
+        lateVersions.set([{ ...engineVersion, title: 'Clientes' }]);
+        fixture.detectChanges();
+
+        expect(page.sqlTitle()).toBe('Nombre nuevo');
+        expect(page.sqlTitleDirty()).toBe(true);
+      });
+
+      it('takes the name of the engine while nothing was typed', () => {
+        seedSql([]);
+        const page = fixture.componentInstance;
+
+        lateVersions.set([{ ...engineVersion, title: 'Clientes' }]);
+        fixture.detectChanges();
+
+        expect(page.sqlTitle()).toBe('Clientes');
+        expect(page.sqlTitleDirty()).toBe(false);
+      });
+    });
+
+    it.each(['DML', 'DDL'] as const)(
+      'sends the verification query of a new %s exercise, which the backend requires',
+      kind => {
+        seedSql([]);
+        const page = fixture.componentInstance;
+        page.onSqlKey({
+          ...emptySqlAnswerKey(),
+          kind,
+          schema: 'CREATE TABLE a (id INT);',
+          reference: 'INSERT INTO a VALUES (1);',
+          verifyQuery: 'SELECT id FROM a',
+        });
+        page.saveSqlSetup();
+
+        const [files] = serviceStub.syncTemplate.mock.calls[0] as [
+          { path: string; content: string }[],
+        ];
+        const key = JSON.parse(
+          files.find(file => file.path === 'tests/answer-key.yml')!.content,
+        ) as {
+          kind: string;
+          verify_query?: string;
+        };
+        expect(key.kind).toBe(kind);
+        expect(key.verify_query).toBe('SELECT id FROM a');
+      },
+    );
 
     it('hands the challenge over in SQL whatever language the form held', () => {
       setChallenge('challenge-1', 'course-1', undefined, ChallengeType.SqlQuery);

@@ -433,7 +433,7 @@ export class CourseGoalsStudentPageComponent {
     this.goalsResource.error() ? [] : (this.goalsResource.value()?.content ?? []),
   );
   readonly pagedGoals = this.shownGoals;
-  private readonly rewardCatalog = inject(MarketplaceService).catalog(
+  private readonly rewardCatalog = inject(MarketplaceService).allOffers(
     computed(() =>
       this.viewMode() === 'cards' && this.pagedGoals().some(goal => goal.benefitType === 'ITEM')
         ? this.courseId()

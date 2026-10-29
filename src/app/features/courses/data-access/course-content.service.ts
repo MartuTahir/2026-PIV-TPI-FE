@@ -15,6 +15,11 @@ import {
   CreateCourseContentRequest,
   mimeTypeFor,
 } from './course-content.models';
+import { RepositoryFile, RepositoryFolder } from './repository-browser.models';
+import { RepositoryPreview, RepositorySelectionRules } from './repository-selection.models';
+
+/** The repository browser shows its own errors, next to what it could load. */
+const QUIET = (): HttpContext => new HttpContext().set(SKIP_ERROR_TOAST, true);
 
 /**
  * Data-access service for the academic content of a cohort (tpi-course).
@@ -26,6 +31,9 @@ import {
  * - POST   /course/course-contents/{courseContentId}/confirm
  * - GET    /course/course-contents/{courseContentId}/download-url
  * - DELETE /course/course-contents/{courseContentId}
+ * - GET    /course/course-contents/{courseContentId}/repository/tree[?path=]
+ * - GET    /course/course-contents/{courseContentId}/repository/file?path=
+ * - POST   /course/course-contents/{courseContentId}/repository/refresh
  *
  * The models are camelCase; the global case converter interceptor translates them
  * to and from the snake_case names of the contract. Query parameters are not
@@ -182,8 +190,8 @@ export class CourseContentService {
   }
 
   /**
-   * Publishes what the form collected: a file in three steps, or a link or an
-   * external video in one. If the upload of a file fails, the pending record is
+   * Publishes what the form collected: a file in three steps, or a link, an
+   * external video or a GitHub repository in one. If the upload of a file fails, the pending record is
    * deleted on a best-effort basis so it does not wait for the server cleanup.
    *
    * @param courseCohortId Identifier of the cohort.
@@ -203,6 +211,8 @@ export class CourseContentService {
       title: draft.title,
       externalUrl: draft.url,
       ...(courseSectionId ? { courseSectionId: courseSectionId } : {}),
+      ...(draft.repositoryToken ? { repositoryToken: draft.repositoryToken } : {}),
+      ...(draft.includePaths?.length ? { includePaths: draft.includePaths } : {}),
     }).pipe(map(created => created.content));
   }
 
@@ -213,7 +223,7 @@ export class CourseContentService {
    */
   replaceFile(
     courseCohortId: string,
-    courseSectionId: string,
+    courseSectionId: string | undefined,
     previousContentId: string,
     draft: CourseContentDraft,
   ): Observable<CourseContent> {
@@ -273,6 +283,129 @@ export class CourseContentService {
    */
   deleteContent(courseContentId: string): Observable<void> {
     return this.httpService.delete<void>(`/course/course-contents/${courseContentId}`);
+  }
+
+  /**
+   * Declarative query resource reading one folder of a published GitHub repository, from the tree
+   * saved at its pinned commit: it never reaches GitHub. Paused while no content id is available.
+   *
+   * @param courseContentId Signal returning the GITHUB_REPO content identifier (or undefined).
+   * @param path Signal returning the folder, from the root; the empty path is the root.
+   */
+  repositoryFolder(
+    courseContentId: () => string | undefined,
+    path: () => string,
+  ): HttpResourceRef<RepositoryFolder | undefined> {
+    return this.httpService.resource<RepositoryFolder>(() => {
+      const contentId = courseContentId();
+      if (!contentId) {
+        return undefined;
+      }
+      const folder = path();
+      const query = folder ? `?path=${encodeURIComponent(folder)}` : '';
+      return {
+        url: `/course/course-contents/${contentId}/repository/tree${query}`,
+        context: QUIET(),
+      };
+    });
+  }
+
+  /**
+   * Declarative query resource reading one file of a published GitHub repository as text. Paused
+   * while there is no content or no file to read.
+   *
+   * @param courseContentId Signal returning the GITHUB_REPO content identifier (or undefined).
+   * @param path Signal returning the file, from the root, or null when none is open.
+   */
+  repositoryFile(
+    courseContentId: () => string | undefined,
+    path: () => string | null,
+  ): HttpResourceRef<RepositoryFile | undefined> {
+    return this.httpService.resource<RepositoryFile>(() => {
+      const contentId = courseContentId();
+      const file = path();
+      if (!contentId || !file) {
+        return undefined;
+      }
+      return {
+        url: `/course/course-contents/${contentId}/repository/file?path=${encodeURIComponent(file)}`,
+        context: QUIET(),
+      };
+    });
+  }
+
+  /**
+   * Moves a published repository to the latest commit of its branch. Only teaching staff with
+   * write access; the backend allows one refresh per content and minute. A private repository
+   * needs the teacher's token again, since the backend did not keep it.
+   *
+   * @param courseContentId Identifier of the GITHUB_REPO content.
+   * @param repositoryToken GitHub token of a private repository; omitted for a public one.
+   */
+  refreshRepository(courseContentId: string, repositoryToken?: string): Observable<CourseContent> {
+    return this.httpService.post<CourseContent, { repositoryToken: string } | null>(
+      `/course/course-contents/${courseContentId}/repository/refresh`,
+      repositoryToken ? { repositoryToken } : null,
+      { context: QUIET() },
+    );
+  }
+
+  /**
+   * The whole tree of a repository before publishing it, so the teacher chooses what students
+   * see. Nothing is saved. The screen shows its own errors.
+   *
+   * @param courseCohortId Cohort it would be published in.
+   * @param externalUrl Link of the repository, or the permalink of a published one.
+   * @param repositoryToken GitHub token of a private repository; omitted for a public one.
+   */
+  previewRepository(
+    courseCohortId: string,
+    externalUrl: string,
+    repositoryToken?: string,
+  ): Observable<RepositoryPreview> {
+    return this.httpService.post<
+      RepositoryPreview,
+      { externalUrl: string; repositoryToken?: string }
+    >(
+      `/course/course-cohorts/${courseCohortId}/contents/repository-preview`,
+      { externalUrl, ...(repositoryToken ? { repositoryToken } : {}) },
+      { context: QUIET() },
+    );
+  }
+
+  /**
+   * The rules a published repository was published with; only teaching staff that edits it.
+   *
+   * @param courseContentId Identifier of the GITHUB_REPO content.
+   */
+  repositorySelection(courseContentId: string): Observable<RepositorySelectionRules> {
+    return this.httpService.get<RepositorySelectionRules>(
+      `/course/course-contents/${courseContentId}/repository/selection`,
+      { context: QUIET() },
+    );
+  }
+
+  /**
+   * Changes what students see of a published repository, at the commit it is pinned to. It shares
+   * the refresh cooldown, and a private repository needs the token again.
+   *
+   * @param courseContentId Identifier of the GITHUB_REPO content.
+   * @param rules The new rules; empty for the whole repository.
+   * @param repositoryToken GitHub token of a private repository; omitted for a public one.
+   */
+  updateRepositorySelection(
+    courseContentId: string,
+    rules: RepositorySelectionRules,
+    repositoryToken?: string,
+  ): Observable<CourseContent> {
+    return this.httpService.put<
+      CourseContent,
+      RepositorySelectionRules & { repositoryToken?: string }
+    >(
+      `/course/course-contents/${courseContentId}/repository/selection`,
+      { ...rules, ...(repositoryToken ? { repositoryToken } : {}) },
+      { context: QUIET() },
+    );
   }
 
   private publishFile(

@@ -12,7 +12,6 @@ import {
 import {
   GenericItemIcon,
   GenericButton,
-  GenericCallout,
   GenericEmptyState,
   GenericIcon,
   GenericSearchField,
@@ -35,6 +34,7 @@ import {
 } from '../../data-access/course-auctions-student.models';
 import { CourseAuctionsStudentService } from '../../data-access/course-auctions-student.service';
 import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
+import { FitToWindowDirective } from '../../ui/fit-to-window/fit-to-window.directive';
 import { StudentAuctionCardComponent } from '../../ui/student-auction-card/student-auction-card.component';
 import { MarketHeaderComponent } from '../market-header/market-header.component';
 
@@ -89,13 +89,14 @@ function writeViewPref(view: ViewMode): void {
  */
 @Component({
   selector: 'app-course-auctions-student-page',
+  host: { 'data-market-viewport': '' },
   imports: [
     GenericItemIcon,
     AnnouncePaginationDirective,
     ManageMarketFrameComponent,
     ErrorStateComponent,
+    FitToWindowDirective,
     GenericButton,
-    GenericCallout,
     GenericEmptyState,
     GenericIcon,
     GenericSearchField,
@@ -114,7 +115,12 @@ function writeViewPref(view: ViewMode): void {
       [showInventory]="showInventory()"
     />
 
-    <section class="auctions-page" [attr.aria-label]="'marketplace.studentAuctions.title' | t">
+    <section
+      class="auctions-page"
+      [appFitToWindow]="fitContent()"
+      fitFill
+      [attr.aria-label]="'marketplace.studentAuctions.title' | t"
+    >
       <div class="page-head">
         <div class="head-text">
           <h2 class="page-title">{{ 'marketplace.studentAuctions.title' | t }}</h2>
@@ -171,10 +177,6 @@ function writeViewPref(view: ViewMode): void {
             [value]="mode()"
             (valueChange)="setMode($event)"
           />
-
-          <generic-callout tone="info" [title]="'marketplace.studentAuctions.reservedTitle' | t">
-            {{ 'marketplace.studentAuctions.reservedNote' | t }}
-          </generic-callout>
         </ng-container>
         <ng-container toolbar>
           <p class="count" role="status">
@@ -304,6 +306,24 @@ export class CourseAuctionsStudentPageComponent {
   protected readonly page = signal(0);
   protected readonly viewMode = signal<ViewMode>(readViewPref());
 
+  readonly fitContent = computed(() =>
+    [
+      this.scope(),
+      this.mode(),
+      this.search(),
+      this.page(),
+      this.pageSize(),
+      this.viewMode(),
+      this.pageAuctions().length,
+      this.shown().length,
+      this.auctionsResource.isLoading(),
+      !!this.auctionsResource.error(),
+      this.i18n.lang(),
+    ]
+      .map(String)
+      .join('|'),
+  );
+
   protected readonly submittingId = signal<string | null>(null);
   protected readonly ownBids = signal<Record<string, number | undefined>>({});
   private readonly bidKeys = new Map<string, string>();
@@ -431,6 +451,13 @@ export class CourseAuctionsStudentPageComponent {
   });
 
   constructor() {
+    this.toast.show(
+      'info',
+      this.i18n.t('marketplace.studentAuctions.reservedTitle'),
+      this.i18n.t('marketplace.studentAuctions.reservedNote'),
+      10_000,
+    );
+
     const timer = setInterval(() => this.now.set(Date.now()), 5000);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
 

@@ -67,7 +67,7 @@ describe('MyAttemptsService', () => {
     const resource = TestBed.runInInjectionContext(() => {
       const service = TestBed.inject(MyAttemptsService);
       return service.resource(
-        () => ({ page: 0, size: 50, search: '', status: 'COMPLETED', type: '' }),
+        () => ({ page: 0, size: 48, search: '', status: 'COMPLETED', type: '' }),
         context,
       );
     });
@@ -78,6 +78,14 @@ describe('MyAttemptsService', () => {
     request.flush({}, { status: 503, statusText: 'Service Unavailable' });
     await TestBed.inject(ApplicationRef).whenStable();
     expect(resource.error()).toBeTruthy();
+  });
+
+  it('sends nothing while the caller has no query, such as a role without own attempts', () => {
+    TestBed.runInInjectionContext(() =>
+      TestBed.inject(MyAttemptsService).resource(() => undefined),
+    );
+    TestBed.tick();
+    http.expectNone(req => req.url.includes('/engine-challenge/attempts/me'));
   });
 
   it('cancels stale pages when filters change', () => {

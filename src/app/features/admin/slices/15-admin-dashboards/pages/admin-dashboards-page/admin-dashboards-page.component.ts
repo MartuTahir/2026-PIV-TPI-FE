@@ -1,11 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { catchError, of, tap } from 'rxjs';
+import { ActivatedRoute } from '@angular/router';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { catchError, filter, of, switchMap, tap } from 'rxjs';
 
 import {
+  GenericButton,
   GenericCallout,
   GenericCard,
   GenericChartPoint,
+  GenericInput,
   GenericSkeleton,
   GenericTabItem,
   GenericTabs,
@@ -13,6 +16,8 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
+import { todayIsoDate, weekAgoIsoDate } from '../../../../utils/date-range.util';
 import { DashboardAccessibleChartComponent } from '../../../../../dashboard/ui/dashboard-accessible-chart/dashboard-accessible-chart.component';
 import { AdminDashboardsService } from '../../data-access/admin-dashboards.service';
 import {
@@ -20,6 +25,7 @@ import {
   CourseMetricsData,
   UserMetricsData,
 } from '../../data-access/admin-dashboards.models';
+import { ADMIN_DASHBOARDS_HELP_TOPICS } from '../../help-topics';
 
 export type DashboardTab = 'courses' | 'users' | 'accounting';
 
@@ -27,28 +33,61 @@ export type DashboardTab = 'courses' | 'users' | 'accounting';
   selector: 'app-admin-dashboards-page',
   standalone: true,
   imports: [
+    GenericButton,
     GenericCallout,
     GenericCard,
+    GenericInput,
     GenericSkeleton,
     GenericTabs,
     GenericTitle,
     TPipe,
     DashboardAccessibleChartComponent,
+    HelpHintComponent,
   ],
   templateUrl: './admin-dashboards-page.component.html',
   styleUrl: './admin-dashboards-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AdminDashboardsPageComponent {
+  private readonly route = inject(ActivatedRoute);
   private readonly dashboardsService = inject(AdminDashboardsService);
   private readonly i18n = inject(I18nPort);
 
-  readonly selectedTab = signal<DashboardTab>('courses');
+  protected readonly help = ADMIN_DASHBOARDS_HELP_TOPICS;
+
+  readonly selectedTab = signal<DashboardTab>(this.initialTab());
 
   readonly usersLoading = signal(true);
   readonly usersError = signal<string | null>(null);
 
   readonly coursesState = this.dashboardsService.courseCatalogState;
+
+  // Date filters with 1-week default
+  readonly fromDate = signal<string>(weekAgoIsoDate());
+  readonly toDate = signal<string>(todayIsoDate());
+  readonly today = signal<string>(todayIsoDate());
+
+  readonly dateRangeError = computed<string | null>(() => {
+    this.i18n.lang();
+    const from = this.fromDate();
+    const to = this.toDate();
+    const today = this.today();
+
+    if (!from || !to) {
+      return this.i18n.t('admin.dashboards.filters.missing');
+    }
+    if (to < from) {
+      return this.i18n.t('admin.dashboards.filters.reversed');
+    }
+    if (from > today || to > today) {
+      return this.i18n.t('admin.dashboards.filters.future');
+    }
+    return null;
+  });
+
+  readonly hasCustomFilter = computed<boolean>(() => {
+    return this.fromDate() !== weekAgoIsoDate() || this.toDate() !== todayIsoDate();
+  });
 
   private readonly initialCourseMetrics: CourseMetricsData = {
     totalCourses: 0,
@@ -71,32 +110,70 @@ export class AdminDashboardsPageComponent {
     courseBalances: [],
   };
 
-  readonly courseMetrics = toSignal(this.dashboardsService.getCourseMetrics(), {
-    initialValue: this.initialCourseMetrics,
+  private readonly queryRange = computed(() => {
+    if (this.dateRangeError() !== null) {
+      return null;
+    }
+    return { from: this.fromDate(), to: this.toDate() };
   });
 
+  private readonly queryRange$ = toObservable(this.queryRange);
+
+  readonly courseMetrics = toSignal(
+    this.queryRange$.pipe(
+      filter((range): range is { from: string; to: string } => range !== null),
+      switchMap(range =>
+        this.dashboardsService
+          .getCourseMetrics(range.from, range.to)
+          .pipe(catchError(() => of(this.initialCourseMetrics))),
+      ),
+    ),
+    {
+      initialValue: this.initialCourseMetrics,
+    },
+  );
+
   readonly userMetrics = toSignal(
-    this.dashboardsService.getUserMetrics().pipe(
-      tap({
-        next: () => {
-          this.usersLoading.set(false);
-          this.usersError.set(null);
-        },
-        error: () => {
-          this.usersLoading.set(false);
-          this.usersError.set(this.i18n.t('admin.dashboards.users.error'));
-        },
+    this.queryRange$.pipe(
+      filter((range): range is { from: string; to: string } => range !== null),
+      tap(() => {
+        this.usersLoading.set(true);
+        this.usersError.set(null);
       }),
-      catchError(() => of(this.initialUserMetrics)),
+      switchMap(range =>
+        this.dashboardsService.getUserMetrics(range.from, range.to).pipe(
+          tap({
+            next: () => {
+              this.usersLoading.set(false);
+              this.usersError.set(null);
+            },
+            error: () => {
+              this.usersLoading.set(false);
+              this.usersError.set(this.i18n.t('admin.dashboards.users.error'));
+            },
+          }),
+          catchError(() => of(this.initialUserMetrics)),
+        ),
+      ),
     ),
     {
       initialValue: this.initialUserMetrics,
     },
   );
 
-  readonly accountingMetrics = toSignal(this.dashboardsService.getAccountingMetrics(), {
-    initialValue: this.initialAccountingMetrics,
-  });
+  readonly accountingMetrics = toSignal(
+    this.queryRange$.pipe(
+      filter((range): range is { from: string; to: string } => range !== null),
+      switchMap(range =>
+        this.dashboardsService
+          .getAccountingMetrics(range.from, range.to)
+          .pipe(catchError(() => of(this.initialAccountingMetrics))),
+      ),
+    ),
+    {
+      initialValue: this.initialAccountingMetrics,
+    },
+  );
 
   readonly tabs = computed<GenericTabItem[]>(() => [
     { id: 'courses', label: this.i18n.t('admin.dashboards.tabs.courses') },
@@ -137,6 +214,28 @@ export class AdminDashboardsPageComponent {
 
   onTabSelected(tabId: string): void {
     this.selectedTab.set(tabId as DashboardTab);
+  }
+
+  private initialTab(): DashboardTab {
+    const tab = this.route.snapshot.queryParamMap.get('tab');
+    return tab === 'users' || tab === 'accounting' ? tab : 'courses';
+  }
+
+  setFromDate(value: string): void {
+    this.fromDate.set(value);
+  }
+
+  setToDate(value: string): void {
+    this.toDate.set(value);
+  }
+
+  resetDates(): void {
+    this.fromDate.set(weekAgoIsoDate());
+    this.toDate.set(todayIsoDate());
+  }
+
+  refreshToday(): void {
+    this.today.set(todayIsoDate());
   }
 
   private translateCourseStatus(status: string): string {

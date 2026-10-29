@@ -91,3 +91,30 @@ export function lastSeenOwnId(
   }
   return null;
 }
+
+/**
+ * The newest message of mine that every other member read, by the server read marks
+ * (`GET /read-state` and `READ_STATE_UPDATED`). A member without a mark has not read it.
+ */
+export function lastSeenOwnIdFromReads(
+  reads: ReadonlyMap<string, string | null>,
+  selfId: string | null,
+  memberIds: readonly string[],
+  messages: readonly SeenCandidate[],
+): string | null {
+  const others = memberIds.filter(id => id && id !== selfId);
+  if (others.length === 0) return null;
+  const readAt = others.map(id => {
+    const at = reads.get(id);
+    return at ? Date.parse(at) : Number.NaN;
+  });
+  if (readAt.some(at => !Number.isFinite(at))) return null;
+  const everyoneUntil = Math.min(...readAt);
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index];
+    if (message.from !== 'me' || message.status !== 'DELIVERED' || !message.createdAt) continue;
+    const sentAt = Date.parse(message.createdAt);
+    if (Number.isFinite(sentAt) && sentAt <= everyoneUntil) return message.id;
+  }
+  return null;
+}

@@ -52,6 +52,12 @@ generic-card {
   border-radius: var(--radius-control);
 }
 
+/* Ended or cancelled: the lot loses its colour, like a paused offer (ui/catalog-offer). */
+.is-inactive .lot generic-item-icon {
+  filter: grayscale(1);
+  opacity: 0.5;
+}
+
 .lot-text {
   display: grid;
   gap: var(--space-1);
@@ -99,6 +105,7 @@ generic-card {
 .figures {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
   gap: var(--space-2);
   margin: 0;
 }
@@ -108,6 +115,7 @@ generic-card {
   align-content: start;
   gap: var(--space-1);
   min-width: 0;
+  height: 100%;
   padding: var(--space-2) var(--space-3);
   background: var(--bg-surface-alt);
   border-radius: var(--radius-control);
@@ -128,14 +136,22 @@ generic-card {
   margin: 0;
 }
 
-.bid-value {
+.bid-value,
+.rules-value {
   font-size: var(--fs-lead);
 }
 
-.rules {
-  flex-direction: column;
-  align-items: flex-start;
+.rules-increment {
+  width: fit-content;
+  max-width: 100%;
+  padding: 0 var(--space-1);
+  color: var(--tpi-text-secondary);
   font-size: var(--fs-small);
+  line-height: 1.4;
+  background: var(--bg-surface);
+  border: var(--border-width) solid var(--tpi-border);
+  border-radius: var(--radius-control);
+  overflow-wrap: anywhere;
 }
 
 .muted {

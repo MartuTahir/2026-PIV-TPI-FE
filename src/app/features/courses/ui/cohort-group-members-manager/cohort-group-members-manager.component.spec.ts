@@ -175,16 +175,37 @@ describe('CohortGroupMembersManagerComponent', () => {
       {
         value: 'candidate-2',
         label: 'Cora River',
-        description: 'cora@example.com • Sin grupo',
+        description: 'cora@example.com',
         disabled: false,
       },
       {
         value: 'candidate-3',
         label: 'Lucas Casamayor',
-        description: 'lucas@example.com • Grupo 2',
+        description: 'lucas@example.com • Ya en: Grupo 2',
         disabled: false,
       },
     ]);
+  });
+
+  it('toggles selection for all members and candidates', () => {
+    expect(component.allMembersSelected()).toBe(false);
+    expect(component.allCandidatesSelected()).toBe(false);
+
+    component.toggleAllMembers(true);
+    expect(component.selectedMemberIds().has('member-1')).toBe(true);
+    expect(component.allMembersSelected()).toBe(true);
+
+    component.toggleAllMembers(false);
+    expect(component.selectedMemberIds().size).toBe(0);
+    expect(component.allMembersSelected()).toBe(false);
+
+    component.toggleAllCandidates(true);
+    expect(component.selectedCandidateIds().has('candidate-1')).toBe(true);
+    expect(component.allCandidatesSelected()).toBe(true);
+
+    component.toggleAllCandidates(false);
+    expect(component.selectedCandidateIds().size).toBe(0);
+    expect(component.allCandidatesSelected()).toBe(false);
   });
 
   it('keeps selected candidate', () => {

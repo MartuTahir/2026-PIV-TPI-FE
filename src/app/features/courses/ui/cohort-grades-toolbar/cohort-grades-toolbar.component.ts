@@ -243,8 +243,8 @@ export class CohortGradesToolbarComponent {
   readonly search = model('');
   /** Selected group id, `''` for every group. */
   readonly groupId = model('');
-  /** Selected challenge id, `''` for every challenge. */
-  readonly challengeId = model('');
+  /** Selected challenge id, `''` for every challenge. The page owns it: every change is emitted. */
+  readonly challengeId = input('');
   readonly viewMode = model<ViewMode>('list');
 
   /** The CSV of the students the filters leave was requested. */
@@ -382,13 +382,12 @@ export class CohortGradesToolbarComponent {
   }
 
   onSelectChallengeFilter(value: string): void {
-    this.challengeId.set(value);
+    // The page owns the filter and writes it back, so the change only has to reach it.
     this.challengeChange.emit(value);
   }
 
   clearFilters(): void {
     this.groupId.set('');
-    this.challengeId.set('');
     this.challengeChange.emit('');
   }
 }

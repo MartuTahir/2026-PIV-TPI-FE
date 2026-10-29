@@ -23,8 +23,10 @@ import {
 import { I18nParams, I18nPort, TPipe } from '../../../../core/i18n';
 import { CourseAiPermission } from '../../utils/course-ai-permission';
 import { xpRangeOrProductDefault } from '../../utils/challenge-authoring.util';
+import { FieldHelpComponent } from '../field-help/field-help.component';
 import { NumberStepperComponent } from '../number-stepper/number-stepper.component';
 import {
+  CHALLENGE_ITEM_EFFECTS,
   CHALLENGE_SETTINGS_DEFAULTS,
   ChallengeGradingMode,
   ChallengeScoreRounding,
@@ -64,6 +66,7 @@ const TIME_LIMIT_ACTIONS: readonly ChallengeTimeLimitAction[] = ['SUBMIT', 'CLOS
     GenericSwitch,
     NumberStepperComponent,
     TPipe,
+    FieldHelpComponent,
   ],
   templateUrl: './challenge-rules-card.component.html',
   styleUrl: './challenge-rules-card.component.css',
@@ -85,6 +88,8 @@ export class ChallengeRulesCardComponent {
   readonly disabled = input(false);
   readonly validationErrors = input<Record<string, string>>({});
   readonly aiPermission = input<CourseAiPermission>('none');
+  /** The challenge cannot use AI at all (its node or its course says no): the field is not offered. */
+  readonly aiHidden = input(false);
   readonly aiLocked = input(false);
   readonly evaluatorAvailable = input(false);
   readonly evaluatorReason = input('');
@@ -128,14 +133,6 @@ export class ChallengeRulesCardComponent {
     return Number.isFinite(retries) ? Math.max(1, retries + 1) : 1;
   });
   readonly timeLimit = computed(() => this.settings().timeLimitMinutes);
-  readonly gradingHint = computed(() => {
-    this.i18n.lang();
-    return this.i18n.t(`challengeCreate.rules.gradingHelp.${this.settings().gradingMode}`);
-  });
-  readonly roundingHint = computed(() => {
-    this.i18n.lang();
-    return this.i18n.t(`challengeCreate.rules.roundingHelp.${this.settings().scoreRounding}`);
-  });
   readonly xpHint = computed(() => {
     this.i18n.lang();
     const baseXp = this.context().baseXp;
@@ -216,6 +213,11 @@ export class ChallengeRulesCardComponent {
         maximum: xpBounds?.max ?? this.xpRange().max,
       });
 
+    // The engine refuses items without any allowed effect.
+    if (settings.itemsAllowed && settings.allowedItemEffects.length === 0) {
+      errors['allowedItemEffects'] = t('challengeSettings.validation.effectsRequired');
+    }
+
     return errors;
   });
   /** Whether any setting would be rejected on save. */
@@ -280,7 +282,14 @@ export class ChallengeRulesCardComponent {
   updateItemsAllowed(allowed: boolean): void {
     this.settings.update(current =>
       allowed
-        ? { ...current, itemsAllowed: true }
+        ? {
+            ...current,
+            itemsAllowed: true,
+            // The engine refuses items without an allowed effect: switching them on allows all.
+            allowedItemEffects: current.allowedItemEffects.length
+              ? current.allowedItemEffects
+              : CHALLENGE_ITEM_EFFECTS.map(effect => effect.alias),
+          }
         : { ...current, itemsAllowed: false, allowedItemEffects: [], maxItemsPerAttempt: null },
     );
   }
@@ -318,6 +327,8 @@ export class ChallengeRulesCardComponent {
     }
   });
 
+  /** The AI block shows its reason on screen instead of in the field help while it cannot be used. */
+  readonly aiNotice = computed(() => this.aiLocked() || this.aiPermission() !== 'allowed');
   readonly aiHintText = computed(() => {
     this.i18n.lang();
     return this.i18n.t(this.aiHintKey());

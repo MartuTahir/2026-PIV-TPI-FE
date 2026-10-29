@@ -24,6 +24,7 @@ import {
   ChangeParticipantStatusRequest,
   CohortParticipant,
   CohortParticipantPageResponse,
+  UpdateCohortProfessorStatusRequest,
 } from '../../data-access/cohort-participant.models';
 import { CohortParticipantsService } from '../../data-access/cohort-participants.service';
 import { CoursesService } from '../../data-access/courses.service';
@@ -354,6 +355,24 @@ class MockCohortParticipantsService {
     }
     return of({ id: participantId, status: req.status } as CohortParticipant);
   }
+
+  lastProfessorStatusCall?: {
+    cohortId: string;
+    professorId: string;
+    req: UpdateCohortProfessorStatusRequest;
+  };
+
+  updateProfessorStatus(
+    cohortId: string,
+    professorId: string,
+    req: UpdateCohortProfessorStatusRequest,
+  ): Observable<CohortParticipant> {
+    this.lastProfessorStatusCall = { cohortId, professorId, req };
+    return of({
+      id: professorId,
+      status: req.active ? 'ACTIVE' : 'WITHDRAWN',
+    } as CohortParticipant);
+  }
 }
 
 class MockToastService {
@@ -674,6 +693,35 @@ describe('CohortParticipantsPageComponent', () => {
     const toolbar = (fixture.nativeElement as HTMLElement).querySelector('.toolbar-actions');
     expect(toolbar?.textContent).toContain('Importar');
     expect(toolbar?.textContent).toContain('Exportar');
+  });
+
+  it('clears the CSV feedback when the import modal reports a new file', () => {
+    component.isImportModalOpen.set(true);
+    component.upload.csvSuccess.set('Se procesaron 10 filas.');
+    component.upload.csvError.set('El servicio no está respondiendo bien.');
+    fixture.detectChanges();
+
+    fixture.debugElement
+      .query(By.css('app-roster-upload-modal'))
+      .triggerEventHandler('fileChanged', undefined);
+
+    expect(component.upload.csvSuccess()).toBe('');
+    expect(component.upload.csvError()).toBe('');
+    expect(component.upload.csvSummary()).toBeNull();
+  });
+
+  it('resets the upload state when the import modal is cancelled', () => {
+    component.isImportModalOpen.set(true);
+    component.upload.manualSuccess.set('alumno@academia.utn.edu.ar se agregó al padrón.');
+    fixture.detectChanges();
+
+    fixture.debugElement
+      .query(By.css('app-roster-upload-modal'))
+      .triggerEventHandler('cancelled', undefined);
+    fixture.detectChanges();
+
+    expect(component.isImportModalOpen()).toBe(false);
+    expect(component.upload.manualSuccess()).toBe('');
   });
 
   it('offers sort, role, group and status selects with translated options', () => {
@@ -1184,6 +1232,33 @@ describe('CohortParticipantsPageComponent', () => {
       expect(toastService.lastMessage).toContain('Participante dado de baja correctamente');
       expect(component.statusModalParticipant()).toBeNull();
       expect(participantsService.reloaded).toBe(true);
+    });
+
+    it('withdraws a professor through the professor assignment, not the enrollment', () => {
+      const professor = participantsService.mockData().content[1];
+      component.openStatusModal(professor);
+      component.statusWithdrawReason.set('Cambio de comisión');
+
+      component.confirmStatusChange();
+
+      expect(coursesService.lastWithdrawn).toBeUndefined();
+      expect(participantsService.lastProfessorStatusCall?.professorId).toBe(professor.id);
+      expect(participantsService.lastProfessorStatusCall?.req).toEqual({
+        active: false,
+        reason: 'Cambio de comisión',
+      });
+      expect(component.statusModalParticipant()).toBeNull();
+    });
+
+    it('reactivates a professor through the professor assignment', () => {
+      const professor = participantsService.mockData().content[1];
+      component.openReactivateModal(professor);
+
+      component.confirmReactivation();
+
+      expect(coursesService.lastReactivated).toBeUndefined();
+      expect(participantsService.lastProfessorStatusCall?.professorId).toBe(professor.id);
+      expect(participantsService.lastProfessorStatusCall?.req).toEqual({ active: true });
     });
 
     it('displays error in modal callout on withdrawEnrollment failure', () => {

@@ -2,7 +2,9 @@ import { Injectable, Type, computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, provideRouter, Router } from '@angular/router';
+import { GenericTooltip } from '@2026-p4-fe/ui';
 import { Observable, Subject, delayWhen, map, of, throwError } from 'rxjs';
 import { HexWorldPageComponent } from './hex-world-page.component';
 import type {
@@ -34,6 +36,7 @@ import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { tooltipOf } from '../../../../testing/tooltip.testing';
 
 /**
  * Engine double shared by the inventory specs. It has to answer `toggleView`, because the page
@@ -900,6 +903,15 @@ describe('PlayComponent', () => {
     const box = el.querySelector<HTMLElement>('[role="dialog"]')!;
     expect(document.activeElement).toBe(box);
 
+    // With the contents list open the box makes room for it instead of covering it
+    const talkHost = (): Element => el.querySelector('app-npc-dialogue')!;
+    component.contentsOpen.set(false);
+    fixture.detectChanges();
+    expect(talkHost().classList).not.toContain('hud-dialogue-beside-contents');
+    component.contentsOpen.set(true);
+    fixture.detectChanges();
+    expect(talkHost().classList).toContain('hud-dialogue-beside-contents');
+
     // Enter shows the whole line, then "Seguir" moves on to the next one
     const first = (press('Enter'), text());
     expect(options().some(b => b.textContent?.includes('Seguir'))).toBe(true);
@@ -1388,6 +1400,35 @@ describe('PlayComponent', () => {
       expect(html.querySelector('.hud-panel-reading')).toBeNull();
     });
 
+    /** A port that records every reading-progress read. */
+    const countingReads = (reads: (...args: unknown[]) => void): Type<RoadmapDataPort> =>
+      class Counting extends InMemoryRoadmapAdapter {
+        override getSectionReadingProgress(
+          ...args: Parameters<InMemoryRoadmapAdapter['getSectionReadingProgress']>
+        ): ReturnType<InMemoryRoadmapAdapter['getSectionReadingProgress']> {
+          reads(...args);
+          return super.getSectionReadingProgress(...args);
+        }
+      };
+
+    it('asks Roadmap for the reading progress of the unit a student plays', async () => {
+      const reads = vi.fn();
+      const fixture = await openSection('u1', countingReads(reads));
+      // The resource starts its stream on a later tick than the one that set the unit.
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(reads).toHaveBeenCalled();
+      });
+    });
+
+    it('does not ask Roadmap for a reading progress in a teacher preview, which only a student has', async () => {
+      const reads = vi.fn();
+      const fixture = await openSection('u1', countingReads(reads), 'teacher');
+      fixture.detectChanges();
+      await settle();
+      expect(reads).not.toHaveBeenCalled();
+    });
+
     it('falls back to the roadmap data for a teacher when the backend refuses the detail', async () => {
       class Refusing extends InMemoryRoadmapAdapter {
         override getNodeDetail(): Observable<NodeDetail> {
@@ -1480,8 +1521,8 @@ describe('PlayComponent', () => {
       accessUrlExpiresAt: '2099-01-01T00:00:00Z',
     });
 
-    function externalLinks(html: HTMLElement): string[] {
-      return Array.from(html.querySelectorAll('a[target="_blank"]')).map(
+    function materialLinks(html: HTMLElement): string[] {
+      return Array.from(html.querySelectorAll('app-material-access a[href]')).map(
         link => link.getAttribute('href') ?? '',
       );
     }
@@ -1509,13 +1550,13 @@ describe('PlayComponent', () => {
 
       // The card has a single action, "Leer"; the material opens from the reading panel (T-33.4).
       expect(card.textContent).toContain('Leer');
-      expect(externalLinks(card)).toEqual([]);
+      expect(materialLinks(card)).toEqual([]);
 
       const html = await walkUpAndRead(fixture, chestOf('u1-a1', 'u1'));
 
       expect(html.querySelector('.hud-panel-reading')).not.toBeNull();
       expect(html.textContent).toContain('Guía de Courses');
-      expect(externalLinks(html)).toEqual(['https://files.example/courses-guide']);
+      expect(materialLinks(html)).toEqual(['https://files.example/courses-guide']);
       expect(html.innerHTML).not.toContain('local.example');
     });
 
@@ -1526,7 +1567,7 @@ describe('PlayComponent', () => {
 
       expect(html.textContent).toContain('Pendiente');
       expect(html.querySelector('app-material-access section')).toBeNull();
-      expect(externalLinks(html)).toEqual([]);
+      expect(materialLinks(html)).toEqual([]);
     });
 
     it('does not break on a material the front does not know', async () => {
@@ -1554,7 +1595,7 @@ describe('PlayComponent', () => {
       );
       const html = await walkUpAndRead(fixture, chestOf('u1-a1', 'u1'));
 
-      html.querySelector<HTMLAnchorElement>('a[target="_blank"]')?.click();
+      html.querySelector<HTMLAnchorElement>('app-material-access a[href]')?.click();
       fixture.detectChanges();
       await settle();
       fixture.detectChanges();
@@ -1600,7 +1641,7 @@ describe('PlayComponent', () => {
         const fixture = await openSection('u1', slowRenewalAdapter(release, state));
         const html = await walkUpAndRead(fixture, chestOf('u1-a1', 'u1'));
         state.armed = true;
-        html.querySelector<HTMLAnchorElement>('a[target="_blank"]')?.click();
+        html.querySelector<HTMLAnchorElement>('app-material-access a[href]')?.click();
         fixture.detectChanges();
         await settle();
         return { fixture, html };
@@ -1611,7 +1652,7 @@ describe('PlayComponent', () => {
         const release = new Subject<void>();
         const { fixture, html } = await startRenewal(release);
 
-        expect(html.querySelector('a[target="_blank"]')).not.toBeNull();
+        expect(html.querySelector('app-material-access a[href]')).not.toBeNull();
 
         release.next();
         await settle();
@@ -1654,7 +1695,7 @@ describe('PlayComponent', () => {
       const fixture = await openSection('u1', adapterServing([expired]));
       const html = await walkUpAndRead(fixture, chestOf('u1-a1', 'u1'));
 
-      html.querySelector<HTMLAnchorElement>('a[target="_blank"]')?.click();
+      html.querySelector<HTMLAnchorElement>('app-material-access a[href]')?.click();
       fixture.detectChanges();
       await settle();
       fixture.detectChanges();
@@ -2017,7 +2058,13 @@ describe('PlayComponent', () => {
       // Its tooltip opens toward the inside of the panel, which clips what leaves it.
       close.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
       fixture.detectChanges();
-      expect(heading.querySelector('[role="tooltip"]')?.classList).toContain('pos-left');
+      // The bubble lives in the CDK overlay and its side is resolved from real geometry (jsdom has
+      // none), so the requested side is what the page controls.
+      const tooltip = fixture.debugElement
+        .queryAll(By.directive(GenericTooltip))
+        .find(node => node.nativeElement === heading.lastElementChild);
+      expect(tooltip?.injector.get(GenericTooltip).position()).toBe('left');
+      expect(tooltipOf(close)).not.toBeNull();
       expect(toggle.getAttribute('aria-expanded')).toBe('true');
       expect(panel.id).toBe(toggle.getAttribute('aria-controls'));
 
@@ -2489,7 +2536,12 @@ describe('PlayComponent', () => {
       tip.querySelector('button')!.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
       fixture.detectChanges();
 
-      expect(tip.querySelector('[role="tooltip"]')?.classList).toContain('pos-bottom');
+      // The side the bubble ends on is resolved by the CDK from real geometry, which jsdom lacks.
+      const tooltip = fixture.debugElement
+        .queryAll(By.directive(GenericTooltip))
+        .find(node => node.nativeElement === tip);
+      expect(tooltip?.injector.get(GenericTooltip).position()).toBe('bottom');
+      expect(tooltipOf(tip)).not.toBeNull();
     });
 
     it('keeps the bar alive when the progress request fails, instead of breaking the world', async () => {

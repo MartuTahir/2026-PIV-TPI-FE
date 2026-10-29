@@ -3,14 +3,17 @@ import { Injector, signal } from '@angular/core';
 
 import { signalStore } from '@ngrx/signals';
 
+import { vi } from 'vitest';
+
 import { HttpGenericService } from '../../../../../../core/http';
 
 import { GradingProfile, GradingProfilesWire } from '../auto-grading.models';
 import { AutoGradingStore } from '../auto-grading.store';
-import { DryRunService } from '../dry-run/dry-run.service';
 
 import { MAX_TEST_CARDS, TEST_CARD_UID_FACTORY, withTestCards } from './cards.store-slice';
 import { TestCardDraft } from './test-card.model';
+
+const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 const PROFILE: GradingProfile = {
   id: 'java21-junit',
@@ -515,7 +518,6 @@ describe('withTestCards (without TestBed)', () => {
     const injector = Injector.create({
       providers: [
         AutoGradingStore,
-        DryRunService,
         {
           provide: HttpGenericService,
           // The store reads the profiles through a resource that is already loaded here.
@@ -620,5 +622,70 @@ describe('withTestCards (without TestBed)', () => {
     expect(store.cards()[0].name).toBe('Modificada');
     expect(store.cards()[0].points).toBe(40);
     expect(store.cards()[1].name).toBe('Original 2');
+  });
+
+  it('loads a valid 100-point grading file when randomUUID is unavailable', () => {
+    const wire: GradingProfilesWire = {
+      profiles: [
+        {
+          id: 'java21-junit',
+          display_name: 'Java 21 + JUnit 5',
+          image: 'image@sha256:1',
+          desktop_toolchain_image: null,
+          card_types: [{ id: 'class', label: 'Clase completa', selectors: [] }],
+          limits: {
+            default_timeout_sec: 60,
+            max_timeout_sec: 60,
+            timeout_options_sec: [60],
+            default_memory_mb: 512,
+            max_memory_mb: 512,
+            memory_options_mb: [512],
+          },
+        },
+      ],
+    };
+    const injector = Injector.create({
+      providers: [
+        AutoGradingStore,
+        {
+          provide: HttpGenericService,
+          useValue: {
+            resource: (): Record<string, () => unknown> => ({
+              isLoading: (): boolean => false,
+              error: (): undefined => undefined,
+              hasValue: (): boolean => true,
+              value: (): GradingProfilesWire => wire,
+              reload: (): boolean => true,
+            }),
+          },
+        },
+      ],
+    });
+    const gradingStore = injector.get(AutoGradingStore);
+    gradingStore.loadProfiles();
+
+    vi.stubGlobal('crypto', {
+      getRandomValues: (array: Uint8Array<ArrayBuffer>): Uint8Array<ArrayBuffer> =>
+        array.fill(0x2a),
+    });
+    try {
+      gradingStore.applyGradingYaml(`schemaVersion: 1
+profile: java21-junit
+suites:
+  - id: example
+    name: Example test
+    points: 100
+    scoring: proportional
+    select:
+      classes:
+        - ar.edu.utn.hidden.MainTest
+`);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+
+    expect(gradingStore.cards().length).toBe(1);
+    expect(gradingStore.cards()[0].uid).toMatch(UUID_V4);
+    expect(gradingStore.canSaveGradingConfig()).toBe(true);
   });
 });

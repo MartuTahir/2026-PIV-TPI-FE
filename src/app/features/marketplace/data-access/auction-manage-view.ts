@@ -1,4 +1,4 @@
-import type { ItemKind } from '@2026-p4-fe/ui';
+import type { GenericMenuItem, ItemKind } from '@2026-p4-fe/ui';
 
 import { I18nParams, I18nPort } from '../../../core/i18n';
 import { StatusFamily } from '../../../core/ui/status/status-tone';
@@ -41,6 +41,14 @@ export function auctionStatusGroup(status: AuctionStatus): AuctionStatusGroup {
     default:
       return 'ENDED';
   }
+}
+
+/**
+ * Ended (closed, deserted, settling or failed) and cancelled auctions take no more bids and
+ * no more changes: the list dims their lot, like a paused offer.
+ */
+export function auctionIsOver(group: AuctionStatusGroup): boolean {
+  return group === 'ENDED' || group === 'CANCELLED';
 }
 
 /** Shared status family of each state (see `core/ui/status/status-tone.ts`). */
@@ -201,7 +209,7 @@ export function formatAuctionDuration(i18n: I18nPort, minutes: number | null | u
     : dayText || hourText;
 }
 
-/** What one auction card (and table row) shows, already translated. */
+/** What one auction card (and list row) shows, already translated. */
 export interface AuctionCardView {
   readonly id: string;
   readonly name: string;
@@ -215,7 +223,6 @@ export interface AuctionCardView {
   readonly family: StatusFamily;
   readonly statusLabel: string;
   readonly modeLabel: string;
-  readonly modeShort: string;
   readonly blind: boolean;
   /** Visible auction in its final blind phase while open. */
   readonly inFinalPhase: boolean;
@@ -225,18 +232,22 @@ export interface AuctionCardView {
   /** A blind auction that has not finished: its bid is kept from the screen. */
   readonly bidHidden: boolean;
   readonly bidText: string;
+  /** Starting price of the auction; null if no base was set. */
+  readonly baseAmount: number | null;
+  /** Minimum raise per bid in visible auctions; null in blind or when not set. */
+  readonly minIncrement: number | null;
   readonly baseText: string;
   readonly incrementText: string;
   /** Close of an open auction, for the countdown. */
   readonly endsAt: string | null;
   /** Opening, closing or cancellation line for the auctions that are not running. */
   readonly timeText: string;
-  readonly endsText: string;
   readonly canOpenNow: boolean;
   readonly canSchedule: boolean;
   readonly canEdit: boolean;
   readonly canDiscard: boolean;
   readonly canCancel: boolean;
+  readonly canClose: boolean;
   readonly version: number | undefined;
 }
 
@@ -287,13 +298,14 @@ export function toAuctionCardView(i18n: I18nPort, auction: AuctionListItem): Auc
     family: auctionStatusFamily(auction.status),
     statusLabel: t(`status.${auction.status}`),
     modeLabel: t(`mode.${auction.mode}`),
-    modeShort: t(`modeShort.${auction.mode}`),
     blind,
     inFinalPhase: open && auction.inFinalPhase === true,
     bidLabel,
     bidAmount: bidShown ? (auction.bestBid ?? null) : null,
     bidHidden,
     bidText,
+    baseAmount: auction.baseAmount ?? null,
+    minIncrement: auction.mode === 'VISIBLE' && auction.minIncrement ? auction.minIncrement : null,
     baseText:
       auction.baseAmount != null
         ? t('base', { amount: number.format(auction.baseAmount) })
@@ -304,12 +316,60 @@ export function toAuctionCardView(i18n: I18nPort, auction: AuctionListItem): Auc
         : '',
     endsAt: open ? auctionInstant(auction.endsAt) : null,
     timeText,
-    endsText: formatAuctionDateTime(auction.endsAt) || '—',
     canOpenNow: AUCTION_OPEN_NOW_AVAILABLE && auction.status === 'DRAFT',
     canSchedule: auction.status === 'DRAFT',
     canEdit: auction.status === 'DRAFT' || auction.status === 'SCHEDULED',
     canDiscard: auction.status === 'DRAFT',
     canCancel: auction.status === 'SCHEDULED' || auction.status === 'OPEN',
+    canClose: auction.status === 'OPEN',
     version: auction.version,
   };
+}
+
+/** What a card or a row asks its page to do with an auction. */
+export type AuctionAction = 'openNow' | 'schedule' | 'edit' | 'discard' | 'cancel';
+
+/** A visible control of an auction; `detail` is the link to its detail page. */
+export type AuctionButton = 'openNow' | 'schedule' | 'detail' | 'cancel';
+
+/** An entry of the "more actions" menu of a draft. */
+export type AuctionMenuAction = 'edit' | 'discard';
+
+export interface AuctionActions {
+  readonly buttons: readonly AuctionButton[];
+  readonly menu: readonly AuctionMenuAction[];
+}
+
+/**
+ * Actions of one auction, shared by its card and its row: a draft is scheduled (or opened now,
+ * once tpi-market can) and keeps edit and discard in a menu; any other auction opens its detail,
+ * and a scheduled or open one can be cancelled too. A read-only professor only opens the detail.
+ */
+export function auctionActionsFor(
+  auction: Pick<AuctionCardView, 'canOpenNow' | 'canSchedule' | 'canCancel'>,
+  readOnly: boolean,
+): AuctionActions {
+  if (!readOnly && auction.canSchedule) {
+    return {
+      buttons: auction.canOpenNow ? ['openNow', 'schedule'] : ['schedule'],
+      menu: ['edit', 'discard'],
+    };
+  }
+  return { buttons: !readOnly && auction.canCancel ? ['detail', 'cancel'] : ['detail'], menu: [] };
+}
+
+/** Entries of the "more actions" menu; discarding a draft is destructive. */
+export function auctionMenuItems(
+  i18n: I18nPort,
+  menu: readonly AuctionMenuAction[],
+): GenericMenuItem[] {
+  return menu.map(id => {
+    const label = i18n.t(`marketplace.professor.auctions.actions.${id}`);
+    return id === 'discard' ? { id, label, danger: true } : { id, label };
+  });
+}
+
+/** The menu action an entry picked from the menu stands for, if any. */
+export function auctionMenuAction(item: GenericMenuItem): AuctionMenuAction | null {
+  return item.id === 'edit' || item.id === 'discard' ? item.id : null;
 }

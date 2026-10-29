@@ -1,8 +1,8 @@
 :host {
   --note-tile-width: calc(var(--space-6) * 2.31);
-  --note-tile-height: calc(var(--space-6) * 3);
-  --note-bubble-height: calc(var(--space-6) * 1.5);
-  --note-overlap: calc(var(--space-2) * 2);
+  --note-tile-height: calc(var(--space-6) * 3.1);
+  --note-bubble-height: calc(var(--space-6) * 1.45);
+  --note-overlap: calc(var(--space-2) * 1.25);
 
   display: block;
   min-width: 0;

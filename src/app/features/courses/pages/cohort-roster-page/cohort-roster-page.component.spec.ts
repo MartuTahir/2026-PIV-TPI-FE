@@ -6,24 +6,47 @@ import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
+import {
+  ApiError,
+  ProblemDetails,
+  problemSlug,
+} from '../../../../core/models/problem-details.model';
 import { ExportService } from '../../../../core/services/export.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CoursesService } from '../../data-access/courses.service';
 import { RosterFacade } from '../../data-access/roster.facade';
 import { RosterStudent } from '../../data-access/roster.models';
+import { CsvImportResult } from '../../data-access/csv-import.models';
+import {
+  ManualEnrollmentRequest,
+  ManualEnrollmentResult,
+} from '../../data-access/roster-upload.models';
+import { RosterUploadService } from '../../data-access/roster-upload.service';
 import { CohortRosterPageComponent } from './cohort-roster-page.component';
 
-function problemDetail(detail: string, status = 400): ProblemDetails {
-  return {
-    type: 'https://api.utn.edu.ar/problems/access-denied',
-    title: 'Error',
-    status,
-    detail,
-    instance: '/course/course-cohorts/cohort-101/student-roster',
-    requestId: 'req-1',
-  };
+/** The `ApiError` the auth interceptor builds for this answer. */
+function interceptedProblem(problem: ProblemDetails): ApiError {
+  return new ApiError(problem, problemSlug(problem));
 }
+
+const UNTYPED_PROBLEM: ProblemDetails = {
+  type: 'about:blank',
+  title: 'Internal Server Error',
+  status: 500,
+  detail: 'Course Cohort cohort-101 roster query failed',
+  instance: '/course/course-cohorts/cohort-101/student-roster',
+  requestId: 'req-1',
+};
+
+const FORBIDDEN_PROBLEM: ProblemDetails = {
+  type: 'https://tpi.utn.frc/errors/access-denied',
+  title: 'Forbidden',
+  status: 403,
+  detail: 'User 42 is not a member of cohort cohort-101',
+  instance: '/course/course-cohorts/cohort-101/student-roster',
+  requestId: 'req-2',
+  code: 'FORBIDDEN',
+};
 
 class CoursesServiceStub {
   blobResponse: Observable<Blob> = of(
@@ -39,6 +62,39 @@ class CoursesServiceStub {
 
 class CohortContextFacadeStub {
   readonly canWrite = signal(true);
+}
+
+class RosterUploadServiceStub {
+  lastCohortId = '';
+  lastManualEmail = '';
+  lastImportedFile: File | null = null;
+
+  enrollManually(
+    cohortId: string,
+    payload: ManualEnrollmentRequest,
+  ): Observable<ManualEnrollmentResult> {
+    this.lastCohortId = cohortId;
+    this.lastManualEmail = payload.institutionalEmail;
+    return of({
+      processedCount: 1,
+      addedCount: 1,
+      duplicateCount: 0,
+      rejectedCount: 0,
+      errors: [],
+    });
+  }
+
+  importCsv(cohortId: string, file: File): Observable<CsvImportResult> {
+    this.lastCohortId = cohortId;
+    this.lastImportedFile = file;
+    return of({
+      processedCount: 1,
+      addedCount: 1,
+      duplicateCount: 0,
+      rejectedCount: 0,
+      errors: [],
+    });
+  }
 }
 
 class RosterFacadeStub {
@@ -94,12 +150,14 @@ describe('CohortRosterPageComponent', () => {
   let facade: RosterFacadeStub;
   let cohortFacade: CohortContextFacadeStub;
   let coursesService: CoursesServiceStub;
+  let uploadService: RosterUploadServiceStub;
   let saveSpy: ReturnType<typeof vi.fn>;
   let router: Router;
 
   beforeEach(async () => {
     facade = new RosterFacadeStub();
     cohortFacade = new CohortContextFacadeStub();
+    uploadService = new RosterUploadServiceStub();
     coursesService = new CoursesServiceStub();
     saveSpy = vi.fn();
 
@@ -110,6 +168,7 @@ describe('CohortRosterPageComponent', () => {
         provideRouter([]),
         { provide: RosterFacade, useValue: facade },
         { provide: CohortContextFacade, useValue: cohortFacade },
+        { provide: RosterUploadService, useValue: uploadService },
         { provide: CoursesService, useValue: coursesService },
         { provide: ExportService, useValue: { saveBlob: saveSpy } },
       ],
@@ -167,6 +226,10 @@ describe('CohortRosterPageComponent', () => {
 
     const callout = compiled.querySelector('generic-callout[tone="danger"]');
     expect(callout?.textContent).toContain('Error al cargar el padrón');
+    expect(callout?.textContent).toContain(
+      'No pudimos cargar el padrón de alumnos. Por favor, intentá nuevamente en unos minutos.',
+    );
+    expect(callout?.textContent).not.toContain('Backend offline');
 
     fixture.debugElement
       .queryAll(By.css('generic-button'))
@@ -175,6 +238,29 @@ describe('CohortRosterPageComponent', () => {
     fixture.detectChanges();
 
     expect(facade.reloadCalled).toBe(true);
+  });
+
+  it('shows the screen text, never the backend detail, when the roster load fails', () => {
+    facade.error.set(interceptedProblem(UNTYPED_PROBLEM));
+    facade.students.set([]);
+    fixture.detectChanges();
+
+    const callout = compiled.querySelector('generic-callout[tone="danger"]');
+    expect(callout?.textContent).toContain(
+      'No pudimos cargar el padrón de alumnos. Por favor, intentá nuevamente en unos minutos.',
+    );
+    expect(callout?.textContent).not.toContain('roster query failed');
+    expect(callout?.textContent).not.toContain('Internal Server Error');
+  });
+
+  it('shows the agreed text of the error type when the roster load is forbidden', () => {
+    facade.error.set(interceptedProblem(FORBIDDEN_PROBLEM));
+    facade.students.set([]);
+    fixture.detectChanges();
+
+    const callout = compiled.querySelector('generic-callout[tone="danger"]');
+    expect(callout?.textContent).toContain('No tenés permisos para realizar esta acción.');
+    expect(callout?.textContent).not.toContain('not a member');
   });
 
   it('shows the empty state without results when the roster is empty', () => {
@@ -253,6 +339,57 @@ describe('CohortRosterPageComponent', () => {
     expect(navigatedUrl).toEqual([]);
   });
 
+  it('enrolls the email the modal submitted and refreshes the roster', () => {
+    component.isUploadModalOpen.set(true);
+
+    component.submitManual('alumno@academia.utn.edu.ar');
+
+    expect(uploadService.lastCohortId).toBe('cohort-101');
+    expect(uploadService.lastManualEmail).toBe('alumno@academia.utn.edu.ar');
+    expect(facade.reloadCalled).toBe(true);
+    expect(component.isUploadModalOpen()).toBe(false);
+    expect(component.uploadNotice()).toContain('alumno@academia.utn.edu.ar');
+  });
+
+  it('imports the file the modal submitted and refreshes the roster', () => {
+    const file = new File(['x'], 'padron.csv', { type: 'text/csv' });
+
+    component.submitCsv(file);
+
+    expect(uploadService.lastCohortId).toBe('cohort-101');
+    expect(uploadService.lastImportedFile).toBe(file);
+    expect(facade.reloadCalled).toBe(true);
+  });
+
+  it('clears the CSV feedback when the modal reports a new file', () => {
+    component.isUploadModalOpen.set(true);
+    component.upload.csvSuccess.set('Se procesaron 4 filas.');
+    component.upload.csvError.set('El servicio no está respondiendo bien.');
+    fixture.detectChanges();
+
+    fixture.debugElement
+      .query(By.css('app-roster-upload-modal'))
+      .triggerEventHandler('fileChanged', undefined);
+
+    expect(component.upload.csvSuccess()).toBe('');
+    expect(component.upload.csvError()).toBe('');
+    expect(component.upload.csvSummary()).toBeNull();
+  });
+
+  it('resets the upload state when the modal is cancelled', () => {
+    component.isUploadModalOpen.set(true);
+    component.upload.manualSuccess.set('alumno@academia.utn.edu.ar se agregó al padrón.');
+    fixture.detectChanges();
+
+    fixture.debugElement
+      .query(By.css('app-roster-upload-modal'))
+      .triggerEventHandler('cancelled', undefined);
+    fixture.detectChanges();
+
+    expect(component.isUploadModalOpen()).toBe(false);
+    expect(component.upload.manualSuccess()).toBe('');
+  });
+
   it('exports the full roster as a CSV file when "Exportar" is clicked', () => {
     fixture.debugElement
       .queryAll(By.css('.roster-toolbar generic-button'))
@@ -288,20 +425,29 @@ describe('CohortRosterPageComponent', () => {
     expect(toolbarButtons.some(text => text.includes('Exportar'))).toBe(false);
   });
 
-  it('surfaces ApiError detail when CSV export fails with ProblemDetails', () => {
-    coursesService.blobResponse = throwError(
-      () =>
-        new ApiError(
-          problemDetail('No tenés permisos para exportar el padrón.', 403),
-          'access-denied',
-        ),
-    );
+  it('shows the screen text, never the backend detail, when the CSV export fails', () => {
+    coursesService.blobResponse = throwError(() => interceptedProblem(UNTYPED_PROBLEM));
 
     component.exportRoster();
     fixture.detectChanges();
 
     expect(saveSpy).not.toHaveBeenCalled();
     const callout = compiled.querySelector('generic-callout[tone="danger"]');
-    expect(callout?.textContent).toContain('No tenés permisos para exportar el padrón.');
+    expect(callout?.textContent).toContain(
+      'No se pudo generar el CSV del padrón. Intentalo nuevamente.',
+    );
+    expect(callout?.textContent).not.toContain('roster query failed');
+  });
+
+  it('shows the agreed text of the error type when the CSV export is forbidden', () => {
+    coursesService.blobResponse = throwError(() => interceptedProblem(FORBIDDEN_PROBLEM));
+
+    component.exportRoster();
+    fixture.detectChanges();
+
+    expect(saveSpy).not.toHaveBeenCalled();
+    const callout = compiled.querySelector('generic-callout[tone="danger"]');
+    expect(callout?.textContent).toContain('No tenés permisos para realizar esta acción.');
+    expect(callout?.textContent).not.toContain('not a member');
   });
 });

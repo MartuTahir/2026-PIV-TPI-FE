@@ -14,6 +14,7 @@ import {
   PlanPromptEntry,
 } from '../../data-access/grading-plan.models';
 import { GradingPlanService, GradingPlanWriteError } from '../../data-access/grading-plan.service';
+import { GradingPlanTemplatesService } from '../../data-access/grading-plan-templates.service';
 import { LanguageCatalogService } from '../../data-access/language-catalog.service';
 import { GradingPlanTabComponent } from './grading-plan-tab.component';
 
@@ -55,12 +56,16 @@ describe('GradingPlanTabComponent', () => {
       configuration: { label: 'Names', description: 'Clear names', params: {} },
     });
 
-  const documentOf = (items: GradingPlanItem[]): GradingPlanDocument => ({
+  const documentOf = (
+    items: GradingPlanItem[],
+    extra: Partial<GradingPlanDocument> = {},
+  ): GradingPlanDocument => ({
     schemaVersion: 1,
     language: 'JAVA',
     passingThreshold: 60,
     items,
     instructionSections: [],
+    ...extra,
   });
 
   const criterion = {
@@ -135,6 +140,7 @@ describe('GradingPlanTabComponent', () => {
       catalog: vi.fn(() => resource()),
       presets: vi.fn(() => resource()),
       save: vi.fn(() => of(empty)),
+      simulate: vi.fn(() => of({ passingThreshold: 60, cases: [] })),
       read: vi.fn(() => of(empty)),
       prompts: vi.fn(() => of([entry])),
       approvePrompt: vi.fn(() => of(undefined)),
@@ -142,6 +148,7 @@ describe('GradingPlanTabComponent', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: GradingPlanService, useValue: service },
+        { provide: GradingPlanTemplatesService, useValue: { list: () => resource([]) } },
         { provide: LanguageCatalogService, useValue: { descriptor: () => undefined } },
         { provide: ToastService, useValue: toast },
         provideSpanishI18n(),
@@ -208,6 +215,62 @@ describe('GradingPlanTabComponent', () => {
     tab().changeItem(0, { minimum: 50 });
     tab().saveChanges();
     expect(service['save'].mock.calls[0][1]).toBeNull();
+  });
+
+  it('sends the current unsaved draft to simulation and shows the returned result', () => {
+    render(stateOf(documentOf([item('correctness', 100)])));
+    tab().changeThreshold('75');
+    tab().activeView.set('simulate');
+    const cases = [
+      {
+        caseId: 'case-1',
+        items: [{ itemId: 'correctness', state: 'EVALUATED' as const, score: 80 }],
+      },
+    ];
+    const result = { passingThreshold: 75, cases: [] };
+    service['simulate'].mockReturnValue(of(result));
+
+    tab().simulate(cases);
+
+    expect(service['simulate']).toHaveBeenCalledWith('challenge-1', tab().draft(), cases);
+    expect(tab().simulationResult()).toEqual(result);
+    expect(tab().simulationLoading()).toBe(false);
+  });
+
+  it('keeps a read-only plan sidebar visible in the simulation tab', () => {
+    render(stateOf(documentOf([item('correctness', 100)])));
+    tab().activeView.set('simulate');
+    fixture.detectChanges();
+
+    const rendered = fixture.nativeElement as HTMLElement;
+    expect(rendered.querySelector('app-plan-nav')).not.toBeNull();
+    expect(rendered.querySelector('.plan-layout-testing.plan-layout-rail')).toBeNull();
+    expect(rendered.querySelector('app-plan-nav generic-input')).toBeNull();
+    expect(rendered.querySelector('app-plan-nav .side-bottom')).toBeNull();
+    expect(rendered.querySelector('app-plan-nav .row')?.getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('clears stale simulation results when either the draft or case inputs change', () => {
+    render(stateOf(documentOf([item('correctness', 100)])));
+    tab().simulationResult.set({ passingThreshold: 60, cases: [] });
+    tab().changeThreshold('75');
+    expect(tab().simulationResult()).toBeNull();
+    tab().simulationResult.set({ passingThreshold: 75, cases: [] });
+    tab().clearSimulation();
+    expect(tab().simulationResult()).toBeNull();
+  });
+
+  it('shows an inline error when the simulation endpoint fails', () => {
+    render(stateOf(documentOf([item('correctness', 100)])));
+    service['simulate'].mockReturnValue(failing(new GradingPlanWriteError(503, 'unavailable')));
+    tab().simulate([
+      {
+        caseId: 'case-1',
+        items: [{ itemId: 'correctness', state: 'EVALUATED', score: 80 }],
+      },
+    ]);
+    expect(tab().simulationFailed()).toBe(true);
+    expect(tab().simulationLoading()).toBe(false);
   });
 
   it('keeps the edits on a 409 and saves on top of the current candidate if the teacher goes on', () => {
@@ -308,13 +371,14 @@ describe('GradingPlanTabComponent', () => {
     render(waiting);
     expect(service['prompts']).toHaveBeenCalledWith('challenge-1', 'v-1');
     expect(tab().waiting()).toBe(true);
-    expect(tab().showPrompt(ai('names', 40))).toBe(true);
-    expect(tab().showPrompt(item('correctness', 60))).toBe(false);
+    expect(tab().showReview()).toBe(true);
+    expect(tab().reviewEntries()).toEqual([entry]);
+    expect(tab().reviewWeights().get('names')).toBe(40);
 
     service['read'].mockReturnValue(
       of(stateOf(documentOf([item('correctness', 60), ai('names', 40)]))),
     );
-    tab().approvePrompt(entry);
+    tab().approvePrompts([entry]);
 
     expect(service['approvePrompt']).toHaveBeenCalledWith(
       'challenge-1',
@@ -324,6 +388,85 @@ describe('GradingPlanTabComponent', () => {
     );
     expect(service['read']).toHaveBeenCalledWith('challenge-1');
     expect(stateResource.set).toHaveBeenCalled();
+    expect(tab().approving()).toBeNull();
+  });
+
+  it('reviews the prompts of all the AI items together and approves the pending ones in order', () => {
+    const other: PlanPromptEntry = {
+      ...entry,
+      itemId: 'tone',
+      prompt: { ...entry.prompt, rubricVersionId: 'r-2' },
+    };
+    const approved: PlanPromptEntry = {
+      ...entry,
+      itemId: 'style',
+      prompt: { ...entry.prompt, rubricVersionId: 'r-3', approvalStatus: 'APPROVED' },
+    };
+    service['prompts'].mockReturnValue(of([approved, entry, other]));
+    render(
+      stateOf(documentOf([ai('names', 30), ai('style', 30), ai('tone', 40)]), {
+        active: null,
+        pendingPromptItemIds: ['names', 'tone'],
+      }),
+    );
+
+    expect(tab().showReview()).toBe(true);
+    expect(
+      tab()
+        .reviewEntries()
+        .map(value => value.itemId),
+    ).toEqual(['names', 'style', 'tone']);
+
+    service['read'].mockReturnValue(of(stateOf(documentOf([ai('names', 30)]))));
+    tab().approvePrompts([entry, other]);
+
+    expect(service['approvePrompt'].mock.calls).toEqual([
+      ['challenge-1', 'v-1', 'names', entry.prompt],
+      ['challenge-1', 'v-1', 'tone', other.prompt],
+    ]);
+    expect(service['read']).toHaveBeenCalledTimes(1);
+    expect(tab().approving()).toBeNull();
+  });
+
+  it('hides the review while an AI item on screen is not the saved one', () => {
+    render(
+      stateOf(documentOf([item('correctness', 60), ai('names', 40)]), {
+        active: null,
+        pendingPromptItemIds: ['names'],
+      }),
+    );
+    expect(tab().showReview()).toBe(true);
+
+    const edited = tab().draft()!;
+    tab().draft.set({
+      ...edited,
+      items: edited.items.map(value =>
+        value.itemId === 'names'
+          ? { ...value, configuration: { ...value.configuration, label: 'Edited' } }
+          : value,
+      ),
+    });
+
+    expect(tab().showReview()).toBe(false);
+  });
+
+  it('stops at the first prompt that fails and reads the plan again', () => {
+    const other: PlanPromptEntry = { ...entry, itemId: 'tone' };
+    service['prompts'].mockReturnValue(of([entry, other]));
+    render(
+      stateOf(documentOf([ai('names', 60), ai('tone', 40)]), {
+        active: null,
+        pendingPromptItemIds: ['names', 'tone'],
+      }),
+    );
+    service['approvePrompt'].mockReturnValue(failing(new GradingPlanWriteError(400, 'stale')));
+    service['read'].mockClear();
+
+    tab().approvePrompts([entry, other]);
+
+    expect(service['approvePrompt']).toHaveBeenCalledTimes(1);
+    expect(toast.error).toHaveBeenCalled();
+    expect(service['read']).toHaveBeenCalledWith('challenge-1');
     expect(tab().approving()).toBeNull();
   });
 
@@ -337,7 +480,7 @@ describe('GradingPlanTabComponent', () => {
     service['prompts'].mockClear();
     service['approvePrompt'].mockReturnValue(failing(new GradingPlanWriteError(400, 'stale')));
 
-    tab().approvePrompt(entry);
+    tab().approvePrompts([entry]);
 
     expect(toast.error).toHaveBeenCalled();
     expect(service['prompts']).toHaveBeenCalledWith('challenge-1', 'v-1');
@@ -354,16 +497,81 @@ describe('GradingPlanTabComponent', () => {
     const readResponse = new Subject<GradingPlanState>();
     service['read'].mockReturnValue(readResponse.asObservable());
 
-    tab().approvePrompt(entry);
-    tab().changeSections([{ sectionId: 's', title: 'Edited', content: 'Keep' }]);
+    tab().approvePrompts([entry]);
     readResponse.next(refreshed);
     readResponse.complete();
 
     expect(tab().draft()?.passingThreshold).toBe(75);
-    expect(tab().draft()?.instructionSections).toEqual([
-      { sectionId: 's', title: 'Edited', content: 'Keep' },
-    ]);
     expect(tab().isDirty()).toBe(true);
+  });
+
+  describe('the base rules of the prompt', () => {
+    const pendingState = (promptInstructions?: string): GradingPlanState =>
+      stateOf(documentOf([ai('names', 100)], promptInstructions ? { promptInstructions } : {}), {
+        active: null,
+        pendingPromptItemIds: ['names'],
+      });
+
+    it('counts an edit of the rules as a change and goes back to nothing when restored', () => {
+      render(pendingState());
+      expect(tab().isDirty()).toBe(false);
+
+      tab().changePromptInstructions('Grade only the supplied criteria.');
+      expect(tab().draft()?.promptInstructions).toBe('Grade only the supplied criteria.');
+      expect(tab().isDirty()).toBe(true);
+
+      tab().changePromptInstructions(null);
+      expect(tab().draft()?.promptInstructions).toBeNull();
+      expect(tab().isDirty()).toBe(false);
+    });
+
+    it('offers the saved prompt to approve until the rules are edited, then shows the draft', () => {
+      render(pendingState());
+      expect(tab().showReview()).toBe(true);
+      expect(tab().showPromptPanel()).toBe(true);
+
+      tab().changePromptInstructions('Another text.');
+      expect(tab().showReview()).toBe(false);
+      // The same panel keeps going as the draft: nothing to approve until it is saved.
+      expect(tab().showPromptPanel()).toBe(true);
+
+      tab().changePromptInstructions(null);
+      expect(tab().showReview()).toBe(true);
+    });
+
+    it('shows the saved prompt again when the saved plan already carries the same rules', () => {
+      render(pendingState('Own rules.'));
+      expect(tab().showReview()).toBe(true);
+      tab().changePromptInstructions('Own rules.');
+      expect(tab().showReview()).toBe(true);
+    });
+
+    it('keeps the text and says so when the backend answers a plan without the rules that were sent', () => {
+      render(pendingState());
+      // The backend ignores the field it does not know and answers the plan it already had.
+      service['save'].mockReturnValue(of(pendingState()));
+
+      tab().changePromptInstructions('Own rules.');
+      tab().saveChanges();
+
+      expect(tab().draft()?.promptInstructions).toBe('Own rules.');
+      expect(tab().isDirty()).toBe(true);
+      expect(toast.error).toHaveBeenCalledTimes(1);
+      expect(toast.success).not.toHaveBeenCalled();
+    });
+
+    it('never approves by itself when it saves: the teacher approves the saved prompt', () => {
+      const state = pendingState();
+      render(state);
+      service['approvePrompt'].mockClear();
+      service['save'].mockReturnValue(of(pendingState('Own rules.')));
+
+      tab().changePromptInstructions('Own rules.');
+      tab().saveChanges();
+
+      expect(service['save']).toHaveBeenCalledTimes(1);
+      expect(service['approvePrompt']).not.toHaveBeenCalled();
+    });
   });
 
   it('adds a catalog criterion with its default parameters and edits them', () => {

@@ -12,6 +12,7 @@ import {
   linkedSignal,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 
 import { Subscription } from 'rxjs';
@@ -20,15 +21,19 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericCard,
   GenericConfirmModal,
   GenericCountdownTimer,
   GenericDisclosure,
+  GenericEmptyState,
+  GenericIcon,
   GenericPageLoading,
   GenericSpinner,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { ToastService } from '../../../../../core/services/toast.service';
 
 import { InlineResult, toInlineResult } from '../../data-access/inline-attempt.models';
 import { InlineAttemptService } from '../../data-access/inline-attempt.service';
@@ -43,9 +48,13 @@ import {
 import { SqlAttemptService } from '../../data-access/sql-attempt.service';
 import { describeSqlError } from '../../data-access/sql-error-text';
 import { scalesOfResult } from '../../data-access/sql-number-format';
-import { EditorErrorMarker, MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
+import { MarkdownViewerComponent } from '../../ui/markdown-viewer/markdown-viewer.component';
+import {
+  EditorErrorMarker,
+  EditorHistory,
+  MonacoEditorComponent,
+} from '../../ui/monaco/monaco-editor.component';
 import { SqlReferenceComponent } from '../../ui/sql-reference/sql-reference.component';
-import { SqlSchemaDiagramComponent } from '../../ui/sql-schema-diagram/sql-schema-diagram.component';
 import { SqlResultTableComponent } from '../../ui/sql-result-table/sql-result-table.component';
 import { SqlVerdictPanelComponent } from '../../ui/sql-verdict-panel/sql-verdict-panel.component';
 
@@ -70,12 +79,22 @@ const EDITOR_HEIGHT = { min: 150, max: 320 } as const;
 /** Where the autosave of the script stands. */
 type SaveState = 'idle' | 'pending' | 'saving' | 'saved' | 'error' | 'conflict' | 'closed';
 
+/** The script of the last trial run and whether it gave a result. */
+interface LastRun {
+  readonly script: string;
+  readonly ok: boolean;
+}
+
+let nextId = 0;
+
 /**
  * Workspace of an SQL attempt (SQL Server dialect), solved in the browser: the
- * statement and the database next to a SQL editor, a "Probar" button that runs
- * the script on the visible dataset, and "Entregar", which freezes the attempt
- * and shows the grade with the verdict of each dataset. The script autosaves
- * through the inline endpoints; the server runs and grades every script.
+ * goal and the reference data (the rows to try on and a diagram of the tables)
+ * on the left, and on the right the editor with undo and redo, "Probar consulta",
+ * which runs the script on the visible dataset, and "Entregar", which freezes the
+ * attempt and shows the grade with the verdict of each dataset. The result card
+ * says when the script changed after the last run. The script autosaves through
+ * the inline endpoints; the server runs and grades every script.
  */
 @Component({
   selector: 'app-sql-attempt',
@@ -83,16 +102,19 @@ type SaveState = 'idle' | 'pending' | 'saving' | 'saved' | 'error' | 'conflict' 
     GenericBadge,
     GenericButton,
     GenericCallout,
+    GenericCard,
     GenericConfirmModal,
     GenericCountdownTimer,
     GenericDisclosure,
+    GenericEmptyState,
+    GenericIcon,
     GenericPageLoading,
     GenericSpinner,
     GenericTitle,
+    MarkdownViewerComponent,
     MonacoEditorComponent,
     SqlReferenceComponent,
     SqlResultTableComponent,
-    SqlSchemaDiagramComponent,
     SqlVerdictPanelComponent,
     TPipe,
   ],
@@ -114,6 +136,12 @@ export class SqlAttemptComponent {
   private readonly i18n = inject(I18nPort);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly toast = inject(ToastService);
+  /** The editor, by its template name so a test double fits too. */
+  private readonly editor = viewChild<Pick<MonacoEditorComponent, 'undo' | 'redo'>>('editor');
+
+  /** Id of the line under "Probar consulta" that names its shortcut. */
+  protected readonly runHelpId = `sql-run-help-${nextId++}`;
 
   /** The attempt, in its wire form. */
   readonly viewResource = this.sqlApi.viewResource(() => this.attemptId());
@@ -163,6 +191,18 @@ export class SqlAttemptComponent {
   /** Whether the submit confirmation is open. */
   readonly confirmOpen = signal(false);
 
+  /** Whether the confirmation to go back to the starter text is open. */
+  readonly resetOpen = signal(false);
+
+  /** Whether the attempt was submitted from this page, to confirm it on the screen. */
+  readonly justSubmitted = signal(false);
+
+  /** Whether the editor has edits to undo and to redo. */
+  readonly history = signal<EditorHistory>({ canUndo: false, canRedo: false });
+
+  /** The last trial run, to tell whether the script changed after it. */
+  private readonly lastRun = signal<LastRun | null>(null);
+
   /** Whether the submit request is running. */
   readonly submitting = signal(false);
 
@@ -175,9 +215,6 @@ export class SqlAttemptComponent {
   readonly editorHeight = EDITOR_HEIGHT;
   readonly resultPreviewRows = RESULT_PREVIEW_ROWS;
   readonly resultStep = RESULT_STEP_ROWS;
-
-  /** The diagram card starts open; the student can fold it. */
-  readonly diagramOpen = signal(true);
 
   /** Whether the technical detail of a run error is open. */
   readonly errorDetailOpen = signal(false);
@@ -249,20 +286,16 @@ export class SqlAttemptComponent {
   /** Whether the script has something to run. */
   readonly hasScript = computed(() => hasSqlStatement(this.script()));
 
-  /** Whether "Probar" can run now. */
-  readonly canRun = computed(
-    () =>
-      !this.running() &&
-      !this.locked() &&
-      this.cooldown() === 0 &&
-      this.hasScript() &&
-      !this.overLimit(),
-  );
+  /**
+   * Whether "Probar consulta" can be pressed now. An empty or too long script still lets it be
+   * pressed: the press says what is missing and takes the focus to the editor.
+   */
+  readonly canRun = computed(() => !this.running() && !this.locked() && this.cooldown() === 0);
 
-  /** Whether "Entregar" can be asked now. */
-  readonly canSubmit = computed(() => !this.running() && !this.locked() && !this.overLimit());
+  /** Whether "Entregar" can be pressed now; an empty or too long script is told on the press. */
+  readonly canSubmit = computed(() => !this.running() && !this.locked());
 
-  /** Why "Probar" is off, in words, so a disabled button is never a mystery. */
+  /** Why "Probar consulta" is off, in words, so a disabled button is never a mystery. */
   readonly runHint = computed<string | null>(() => {
     this.i18n.lang();
     if (this.frozen() || this.timeUp() || this.saveState() === 'closed') {
@@ -271,10 +304,31 @@ export class SqlAttemptComponent {
     if (this.cooldown() > 0) {
       return this.i18n.t('sqlAttempt.run.hint.cooldown', { seconds: this.cooldown() });
     }
-    if (this.overLimit()) {
-      return this.i18n.t('sqlAttempt.run.hint.tooLong', { max: this.maxChars() });
-    }
-    return this.hasScript() ? null : this.i18n.t('sqlAttempt.run.hint.empty');
+    return null;
+  });
+
+  /** Whether the script in the editor is the one the last run gave a result for. */
+  readonly tested = computed(() => {
+    const last = this.lastRun();
+    return !!last?.ok && last.script === this.script();
+  });
+
+  /** Short state of the result next to its title: rows of the run, an error or a stale run. */
+  readonly resultStatus = computed<string | null>(() => {
+    this.i18n.lang();
+    const last = this.lastRun();
+    const outcome = this.runResult();
+    if (!last || !outcome) return null;
+    if (last.script !== this.script()) return this.i18n.t('sqlAttempt.run.status.modified');
+    return outcome.status === 'OK'
+      ? this.i18n.t('sqlAttempt.run.status.ok', { count: outcome.rowCount, ms: outcome.durationMs })
+      : this.i18n.t('sqlAttempt.run.status.error');
+  });
+
+  /** Whether "Volver al texto inicial" makes sense: there is one and the script moved away from it. */
+  readonly canResetStarter = computed(() => {
+    const starter = this.view()?.starter ?? '';
+    return !this.locked() && !!starter.trim() && this.script() !== starter;
   });
 
   /** Title of the result: the rows of a query, or the state a data or definition script leaves. */
@@ -347,6 +401,9 @@ export class SqlAttemptComponent {
         this.running.set(false);
         this.runResult.set(undefined);
         this.runFailure.set(undefined);
+        this.lastRun.set(null);
+        this.justSubmitted.set(false);
+        this.resetOpen.set(false);
         this.errorMarker.set(null);
         this.remainingSeconds.set(null);
         this.confirmOpen.set(false);
@@ -395,15 +452,18 @@ export class SqlAttemptComponent {
     if (!id || !this.canRun()) {
       return;
     }
+    if (!this.scriptReady('sqlAttempt.toast.emptyRun')) return;
+    const sent = this.script();
     this.running.set(true);
     this.runFailure.set(undefined);
     this.announce('sqlAttempt.announce.running');
     this.requests.add(
-      this.sqlApi.run(id, this.script()).subscribe({
+      this.sqlApi.run(id, sent).subscribe({
         next: outcome => {
           if (id !== this.attemptId()) return;
           this.running.set(false);
           this.runResult.set(outcome);
+          this.lastRun.set({ script: sent, ok: outcome.status === 'OK' });
           this.errorDetailOpen.set(false);
           this.errorMarker.set(this.markerOf(outcome));
           this.announceOutcome(outcome);
@@ -428,8 +488,50 @@ export class SqlAttemptComponent {
 
   askSubmit(): void {
     if (!this.canSubmit()) return;
+    if (!this.scriptReady('sqlAttempt.toast.emptySubmit')) return;
     this.submitFailure.set(undefined);
     this.confirmOpen.set(true);
+  }
+
+  /** Undoes the last edit of the script. */
+  undo(): void {
+    if (!this.locked()) this.editor()?.undo();
+  }
+
+  /** Redoes the last undone edit of the script. */
+  redo(): void {
+    if (!this.locked()) this.editor()?.redo();
+  }
+
+  /** Replaces the script with the starter text of the exercise, once the student confirmed it. */
+  resetToStarter(): void {
+    this.onScriptChange(this.view()?.starter ?? '');
+    this.focusEditor();
+  }
+
+  /**
+   * Tells whether the script can be run or submitted: it has a statement and fits the limit.
+   * Otherwise it says why in a toast and takes the focus to the editor.
+   * @param emptyKey translation key of the message for an empty script
+   * @returns whether the script is ready
+   */
+  private scriptReady(emptyKey: string): boolean {
+    if (!this.hasScript()) {
+      this.toast.warning(this.i18n.t(emptyKey));
+      this.focusEditor();
+      return false;
+    }
+    if (this.overLimit()) {
+      this.toast.warning(this.i18n.t('sqlAttempt.run.hint.tooLong', { max: this.maxChars() }));
+      this.focusEditor();
+      return false;
+    }
+    return true;
+  }
+
+  /** Takes the focus to the text of the editor. */
+  private focusEditor(): void {
+    this.host.nativeElement.querySelector<HTMLElement>('.editor textarea')?.focus();
   }
 
   /** Submits the attempt, flushing a pending autosave first so the server grades this script. */
@@ -447,6 +549,8 @@ export class SqlAttemptComponent {
             if (id !== this.attemptId()) return;
             this.submitting.set(false);
             this.submittedResult.set(graded);
+            this.justSubmitted.set(true);
+            this.toast.success(this.i18n.t('sqlAttempt.toast.submitted'));
             this.announce('sqlAttempt.announce.submitted', { quality: graded.quality ?? 0 });
             this.focusVerdicts();
           },

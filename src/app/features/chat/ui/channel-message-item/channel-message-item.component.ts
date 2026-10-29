@@ -18,13 +18,21 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
 import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
 import { chatRoleLabelKey } from '../../data-access/course-people.logic';
-import { LocalMessageDeliveryStatus } from '../../data-access/chat.models';
+import {
+  ChannelMessageKind,
+  ChatAudioAttachment,
+  ChatPoll,
+  LocalMessageDeliveryStatus,
+} from '../../data-access/chat.models';
+import { ChatAudioSourceState } from '../../data-access/chat-audio-playback.service';
 import { linkSegments, mentionSegments } from '../../data-access/chat-mentions.logic';
 import { ReplyQuote } from '../../data-access/chat-reply.logic';
 import { AgentCitation } from '../../../../shared/agent/agent.models';
 import { AgentSourcesComponent } from '../../../../shared/ui/agent-sources/agent-sources.component';
 import { UserMiniProfileComponent } from '../../../../shared/ui/user-mini-profile/user-mini-profile.component';
 import { isPlaceholderPersonName } from '../../data-access/person-name';
+import { ChatAudioMessageComponent } from '../chat-audio-message/chat-audio-message.component';
+import { ChatPollCardComponent } from '../chat-poll-card/chat-poll-card.component';
 import { InstitutionalMessageBadgeComponent } from '../institutional-message-badge/institutional-message-badge.component';
 import { ResolvedPersonNameComponent } from '../resolved-person-name/resolved-person-name.component';
 
@@ -32,7 +40,7 @@ const SERVER_MESSAGE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9
 
 /** One entry of the actions menu of a message. */
 interface MessageMenuItem {
-  readonly id: 'reply' | 'copy' | 'report';
+  readonly id: 'reply' | 'copy' | 'pin' | 'unpin' | 'report';
   readonly label: string;
   readonly danger?: boolean;
 }
@@ -67,8 +75,22 @@ export interface CourseChannelMessage {
   readonly reported?: boolean;
   /** pending while moderation decides; cleared once the message is allowed to stand. */
   readonly review?: 'pending' | 'cleared';
+  /** Removed after a report. The red notice replaces the original text. */
+  readonly conductBlock?: boolean;
   /** When the message was sent, so a later read can mark it visto. */
   readonly createdAt?: string;
+  /** `POLL` or `AUDIO` when the line is not plain text. */
+  readonly kind?: ChannelMessageKind;
+  /** The poll of a `POLL` line; its question replaces the text. */
+  readonly poll?: ChatPoll;
+  /** True while a vote or a close of that poll is in flight. */
+  readonly pollBusy?: boolean;
+  /** The voice note of an `AUDIO` line; it replaces the placeholder text. */
+  readonly audio?: ChatAudioAttachment;
+  /** Where the sound of that voice note is, once the person asked to hear it. */
+  readonly audioSource?: ChatAudioSourceState | null;
+  /** True when the message is pinned in the channel. */
+  readonly pinned?: boolean;
 }
 
 /**
@@ -83,6 +105,8 @@ export interface CourseChannelMessage {
   selector: 'app-channel-message-item',
   standalone: true,
   imports: [
+    ChatAudioMessageComponent,
+    ChatPollCardComponent,
     TPipe,
     GenericBadge,
     GenericButtonStyle,
@@ -132,26 +156,21 @@ export interface CourseChannelMessage {
             {{ 'agent.badge' | t }}
           </generic-badge>
         }
+        @if (message().pinned) {
+          <generic-badge tone="neutral" appearance="outline" size="sm">
+            {{ 'chat.pins.badge' | t }}
+          </generic-badge>
+        }
         @if (message().highlighted) {
           <generic-badge tone="gold" appearance="soft" size="sm">
             {{ 'chat.mentions.highlighted' | t }}
           </generic-badge>
         }
-        @if (isReviewed()) {
-          <span
-            class="message__reviewed"
-            role="img"
-            [attr.title]="'chat.channel.statusReviewed' | t"
-            [attr.aria-label]="'chat.channel.statusReviewed' | t"
-          >
-            ✓
-          </span>
-        }
       </div>
       @if (isBlocked()) {
         <p class="message__text">
           {{
-            message().reported
+            isConductBlock()
               ? ('chat.channel.blockedByNorms' | t)
               : message().displayMessage ||
                 ((message().from === 'me'
@@ -174,25 +193,40 @@ export interface CourseChannelMessage {
             </span>
           </div>
         }
-        <p class="message__text">
-          @for (segment of segments(); track $index) {
-            @if (segment.mention; as name) {
-              <mark class="message__mention" tabindex="0">
-                <span class="message__sr-only">
-                  {{ 'chat.mentions.mentionOf' | t: { name: name } }}
-                </span>
-                <span aria-hidden="true">{{ segment.text }}</span>
-              </mark>
-            } @else if (segment.href; as href) {
-              <a class="message__link" [href]="href" target="_blank" rel="noopener noreferrer">
-                {{ segment.text }}
-              </a>
-            } @else {
-              <!-- Wrapped so the template's line breaks do not add spaces around the text. -->
-              <span>{{ segment.text }}</span>
+        @if (pollOf(); as poll) {
+          <app-chat-poll-card
+            [poll]="poll"
+            [busy]="message().pollBusy ?? false"
+            (vote)="vote.emit($event)"
+            (closePoll)="closePoll.emit()"
+          />
+        } @else if (audioOf(); as audio) {
+          <app-chat-audio-message
+            [audio]="audio"
+            [source]="message().audioSource ?? null"
+            (requestLoad)="loadAudio.emit()"
+          />
+        } @else {
+          <p class="message__text">
+            @for (segment of segments(); track $index) {
+              @if (segment.mention; as name) {
+                <mark class="message__mention" tabindex="0">
+                  <span class="message__sr-only">
+                    {{ 'chat.mentions.mentionOf' | t: { name: name } }}
+                  </span>
+                  <span aria-hidden="true">{{ segment.text }}</span>
+                </mark>
+              } @else if (segment.href; as href) {
+                <a class="message__link" [href]="href" target="_blank" rel="noopener noreferrer">
+                  {{ segment.text }}
+                </a>
+              } @else {
+                <!-- Wrapped so the template's line breaks do not add spaces around the text. -->
+                <span>{{ segment.text }}</span>
+              }
             }
-          }
-        </p>
+          </p>
+        }
         @if (message().agent) {
           <app-agent-sources [citations]="message().citations ?? []" />
         }
@@ -251,10 +285,31 @@ export interface CourseChannelMessage {
         </div>
       }
     </article>
+    @if (isReviewed()) {
+      <span
+        class="message__reviewed"
+        role="img"
+        [attr.title]="'chat.channel.statusReviewed' | t"
+        [attr.aria-label]="'chat.channel.statusReviewed' | t"
+      >
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+          <path
+            d="M5 12.5 10 17.5 19 7"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+      </span>
+    }
   `,
   styles: `
     :host {
       display: flex;
+      align-items: center;
+      gap: 0.35rem;
       width: 100%;
       min-width: 0;
       max-width: 100%;
@@ -452,9 +507,11 @@ export interface CourseChannelMessage {
     }
 
     .message__reviewed {
-      color: var(--tpi-success);
-      font-weight: 800;
-      line-height: 1;
+      display: inline-grid;
+      flex: none;
+      place-items: center;
+      color: var(--tpi-success, #22c55e);
+      line-height: 0;
     }
 
     /* The answered message above the text, as in a messaging app: a bar, its author and two lines. */
@@ -590,6 +647,16 @@ export class ChannelMessageItemComponent {
   readonly report = output<void>();
   /** The person picked "Responder". The reply itself is built by a later feature. */
   readonly reply = output<void>();
+  /** Whether the room lets its members pin messages (course channels only). */
+  readonly pinnable = input(false);
+  /** The person asked to pin (true) or unpin (false) this message. */
+  readonly pinToggle = output<boolean>();
+  /** The person voted in the poll of this line, replacing a previous vote. */
+  readonly vote = output<readonly string[]>();
+  /** The person closed the poll of this line. */
+  readonly closePoll = output<void>();
+  /** The person wants to hear the voice note of this line. */
+  readonly loadAudio = output<void>();
 
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
@@ -625,6 +692,13 @@ export class ChannelMessageItemComponent {
   );
 
   readonly isBlocked = computed(() => this.message().status === 'BLOCKED');
+
+  /** A report (or the moderation that followed it) took the message down. */
+  readonly isConductBlock = computed(
+    () =>
+      this.isBlocked() &&
+      (this.message().reported === true || this.message().conductBlock === true),
+  );
 
   readonly isPending = computed(() => this.message().status === 'PENDING_REVIEW');
 
@@ -662,13 +736,40 @@ export class ChannelMessageItemComponent {
 
   protected readonly menuOpen = signal(false);
 
+  /** The poll of a `POLL` line, drawn instead of its question as plain text. */
+  protected readonly pollOf = computed(() =>
+    this.message().kind === 'POLL' ? (this.message().poll ?? null) : null,
+  );
+
+  /** The voice note of an `AUDIO` line, drawn instead of its placeholder text. */
+  protected readonly audioOf = computed(() =>
+    this.message().kind === 'AUDIO' ? (this.message().audio ?? null) : null,
+  );
+
+  /** A stored message of a course channel can be pinned or unpinned by any member. */
+  private readonly canPin = computed(
+    () =>
+      this.pinnable() &&
+      this.message().status === 'DELIVERED' &&
+      SERVER_MESSAGE_ID.test(this.message().id),
+  );
+
   protected readonly menuItems = computed<MessageMenuItem[]>(() => {
     this.i18n.lang();
-    const items: MessageMenuItem[] = [
-      { id: 'copy', label: this.i18n.t('chat.channel.actionCopy') },
-    ];
+    // A voice note has no text worth copying: its line only says "Nota de voz".
+    const items: MessageMenuItem[] =
+      this.audioOf() === null
+        ? [{ id: 'copy', label: this.i18n.t('chat.channel.actionCopy') }]
+        : [];
     if (this.canReply()) {
       items.unshift({ id: 'reply', label: this.i18n.t('chat.channel.actionReply') });
+    }
+    if (this.canPin()) {
+      items.push(
+        this.message().pinned
+          ? { id: 'unpin', label: this.i18n.t('chat.pins.unpin') }
+          : { id: 'pin', label: this.i18n.t('chat.pins.pin') },
+      );
     }
     if (this.canReport()) {
       items.push({ id: 'report', label: this.i18n.t('chat.channel.actionReport'), danger: true });
@@ -682,6 +783,8 @@ export class ChannelMessageItemComponent {
       this.reply.emit();
     } else if (item.id === 'copy') {
       void this.copyText();
+    } else if (item.id === 'pin' || item.id === 'unpin') {
+      this.pinToggle.emit(item.id === 'pin');
     } else if (item.id === 'report') {
       this.report.emit();
     }

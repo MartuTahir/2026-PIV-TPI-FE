@@ -219,10 +219,13 @@ export class SubmissionTrackingPageComponent {
     const parsed = new Date(date);
     return Number.isNaN(parsed.getTime())
       ? '—'
-      : new Intl.DateTimeFormat(this.i18n.lang() === 'es' ? 'es-AR' : 'en', {
-          dateStyle: 'short',
-          timeStyle: 'short',
-        }).format(parsed);
+      : new Intl.DateTimeFormat(
+          this.i18n.lang() === 'es' ? 'es-AR' : this.i18n.lang() === 'pt' ? 'pt-BR' : 'en',
+          {
+            dateStyle: 'short',
+            timeStyle: 'short',
+          },
+        ).format(parsed);
   }
 
   /** Score that counts (G09-HU41): the effective one when the engine reports it. */

@@ -1,8 +1,9 @@
 import { BackendAccountState } from '../../../accounting/data-access/accounting-http/backend-accounting.dto';
 import { provideMarketHeaderTesting } from '../../../../testing/market-header.testing';
-import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 
 import { Observable, Subject, TimeoutError, of, throwError } from 'rxjs';
@@ -24,7 +25,10 @@ import { elementOf } from '../../../../testing/dom.testing';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { CourseWallet } from '../../data-access/market-header-data.service';
 import { MarketplaceOffer } from '../../data-access/marketplace.models';
-import { MarketplaceService } from '../../data-access/marketplace.service';
+import { ManageMarketFrameComponent } from '../../ui/manage-market-frame/manage-market-frame.component';
+import { MarketplaceService, StorefrontQuery } from '../../data-access/marketplace.service';
+import { fakeStorefront } from '../../data-access/catalog-page.testing';
+import { SEARCH_DEBOUNCE_MS } from '../../data-access/catalog-paging';
 import { PURCHASE_ERROR_KEYS } from '../../data-access/orders.errors';
 import { normalizeCatalogSearch } from '../../data-access/catalog-search';
 import { CreateOrderRequest, CreateOrderResponse } from '../../data-access/orders.models';
@@ -134,19 +138,25 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
   const wallet = signal<CourseWallet | null | undefined>(undefined);
   const accountState = signal<BackendAccountState | undefined>(undefined);
 
-  const fakeResource = {
-    value: mockValue.asReadonly(),
+  /** A storefront that answers like the server over `mockValue`. */
+  const fakeMarketplaceService = fakeStorefront(mockValue, {
     isLoading: mockIsLoading.asReadonly(),
     error: mockError.asReadonly(),
     reload: reloadSpy,
-  };
-
-  const fakeMarketplaceService = {
-    catalog: (): typeof fakeResource => fakeResource,
-  };
+  });
 
   function element(): HTMLElement {
     return elementOf(fixture);
+  }
+
+  /** Opens the store's filters popover and returns its panel (rendered in the overlay). */
+  function filters(): HTMLElement {
+    const frame = fixture.debugElement.query(By.directive(ManageMarketFrameComponent));
+    (frame.componentInstance as ManageMarketFrameComponent).filtersOpen.set(true);
+    fixture.detectChanges();
+    const panel = document.body.querySelector<HTMLElement>('.filters-panel');
+    if (!panel) throw new Error('Filters panel not found');
+    return panel;
   }
 
   function text(selector: string): string {
@@ -180,6 +190,14 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
     if (!input) throw new Error('Search input not found');
     input.value = query;
     input.dispatchEvent(new Event('input', { bubbles: true }));
+    // The term reaches the server once the typing stops: let that moment pass.
+    vi.useFakeTimers();
+    try {
+      fixture.detectChanges();
+      vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS);
+    } finally {
+      vi.useRealTimers();
+    }
     fixture.detectChanges();
   }
 
@@ -356,7 +374,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       fixture.detectChanges();
       expect(element().querySelector('.toolbar-card generic-search-field')).not.toBeNull();
       expect(element().querySelector('.toolbar-card generic-view-toggle')).not.toBeNull();
-      expect(element().querySelector('.filters generic-radio-group')).not.toBeNull();
+      expect(filters().querySelector('generic-radio-group')).not.toBeNull();
       expect(element().querySelector('.hero-art')).toBeNull();
     });
 
@@ -433,7 +451,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       mockValue.set(MIXED);
       fixture.detectChanges();
 
-      const labels = Array.from(element().querySelectorAll('generic-radio-group label')).map(b =>
+      const labels = Array.from(filters().querySelectorAll('generic-radio-group label')).map(b =>
         b.textContent?.trim(),
       );
       expect(labels).toEqual(['Todo (3)', 'Escudos (1)', 'XP (1)', 'Monedas (0)', 'Vidas (1)']);
@@ -444,7 +462,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       fixture.detectChanges();
       search('elixir');
 
-      const labels = Array.from(element().querySelectorAll('generic-radio-group label')).map(b =>
+      const labels = Array.from(filters().querySelectorAll('generic-radio-group label')).map(b =>
         b.textContent?.trim(),
       );
       expect(labels[0]).toBe('Todo (3)');
@@ -456,11 +474,11 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       fixture.detectChanges();
       expect(names().length).toBe(3);
 
-      element().querySelector<HTMLInputElement>('generic-radio-group input[value="LIFE"]')?.click();
+      filters().querySelector<HTMLInputElement>('generic-radio-group input[value="LIFE"]')?.click();
       fixture.detectChanges();
       expect(names()).toEqual(['Vida épica']);
 
-      element().querySelector<HTMLInputElement>('generic-radio-group input[value="ALL"]')?.click();
+      filters().querySelector<HTMLInputElement>('generic-radio-group input[value="ALL"]')?.click();
       fixture.detectChanges();
       expect(names().length).toBe(3);
     });
@@ -469,7 +487,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       mockValue.set(MIXED);
       fixture.detectChanges();
 
-      element()
+      filters()
         .querySelector<HTMLInputElement>('generic-radio-group input[value="SHIELD"]')
         ?.click();
       search('vida');
@@ -489,7 +507,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       component.sort.set('priceAsc');
       fixture.detectChanges();
       expect(names()).toEqual(['Barato', 'Caro']);
-      element().querySelector<HTMLInputElement>('generic-checkbox input')?.click();
+      filters().querySelector<HTMLInputElement>('generic-checkbox input')?.click();
       fixture.detectChanges();
       expect(names()).toEqual(['Barato']);
       component.clearFilters();
@@ -504,7 +522,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       ]);
       coins(200);
       fixture.detectChanges();
-      element().querySelector<HTMLInputElement>('generic-checkbox input')?.click();
+      filters().querySelector<HTMLInputElement>('generic-checkbox input')?.click();
       fixture.detectChanges();
 
       expect(names()).toEqual(['Disponible']);
@@ -517,30 +535,31 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       fixture.detectChanges();
       coins(300);
 
-      const filters = element().querySelector('.filters')!;
-      expect(filters.textContent).toContain('Me alcanza');
-      expect(filters.textContent).toContain('Solo lo que podés pagar con tus 300 monedas');
+      const panel = filters();
+      expect(panel.textContent).toContain('Me alcanza');
+      expect(panel.textContent).toContain('Solo lo que podés pagar con tus 300 monedas');
       // The backend has no discount field yet, so there is nothing to filter by.
-      expect(filters.textContent).not.toContain('En oferta');
+      expect(panel.textContent).not.toContain('En oferta');
     });
 
     it('disables "Limpiar filtros" until a filter is on, then clears them all', () => {
       mockValue.set([OFFER]);
       fixture.detectChanges();
-      const clear = (): HTMLButtonElement => buttonText('Limpiar filtros')!;
+      // The search is not a filter: only the type and "Me alcanza" count.
+      const clear = (): HTMLButtonElement =>
+        Array.from(filters().querySelectorAll<HTMLButtonElement>('button')).find(candidate =>
+          candidate.textContent?.trim().startsWith('Limpiar filtros'),
+        )!;
       expect(clear().disabled).toBe(true);
 
-      search('escudo');
+      filters().querySelector<HTMLInputElement>('generic-radio-group input[value="LIFE"]')?.click();
+      fixture.detectChanges();
       expect(clear().disabled).toBe(false);
 
       clear().click();
       fixture.detectChanges();
-      expect(component.searchQuery()).toBe('');
+      expect(component.typeFilter()).toBe('ALL');
       expect(clear().disabled).toBe(true);
-
-      element().querySelector<HTMLInputElement>('generic-radio-group input[value="LIFE"]')?.click();
-      fixture.detectChanges();
-      expect(clear().disabled).toBe(false);
     });
   });
 
@@ -763,7 +782,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       fixture.detectChanges();
       component.requestedPage.set(1);
 
-      element()
+      filters()
         .querySelector<HTMLInputElement>('generic-radio-group input[value="SHIELD"]')
         ?.click();
       fixture.detectChanges();
@@ -782,6 +801,162 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
 
       expect(component.page()).toBe(0);
       expect(cards().length).toBe(3);
+    });
+  });
+
+  describe('server query', () => {
+    const queries = fakeMarketplaceService.queries;
+
+    /** What the screen asks the server for right now (the component of this test is the last). */
+    function asked(): Record<string, unknown> {
+      const query = queries[queries.length - 1];
+      return {
+        itemType: query.itemType?.(),
+        q: query.q?.(),
+        sort: query.sort?.(),
+        affordableUpTo: query.affordableUpTo?.(),
+        page: query.page?.(),
+        size: query.size?.(),
+      };
+    }
+
+    it('asks for the first page with no filter, sized to what the area fits', () => {
+      mockValue.set(manyOffers(3));
+      fixture.detectChanges();
+
+      expect(asked()).toEqual({
+        itemType: undefined,
+        q: '',
+        sort: undefined,
+        affordableUpTo: undefined,
+        page: 0,
+        size: 6,
+      });
+    });
+
+    it('sends the chosen type, order and price ceiling', () => {
+      mockValue.set(manyOffers(3));
+      coins(500);
+      component.typeFilter.set('LIFE');
+      component.sort.set('priceDesc');
+      component.affordableOnly.set(true);
+      fixture.detectChanges();
+
+      expect(asked()).toMatchObject({ itemType: 'LIFE', sort: 'price_desc', affordableUpTo: 500 });
+    });
+
+    it('maps each order of the menu to the order of the server', () => {
+      mockValue.set(manyOffers(3));
+      fixture.detectChanges();
+      const sortOf = (id: string): unknown => {
+        component.sort.set(id);
+        fixture.detectChanges();
+        return asked()['sort'];
+      };
+
+      expect(sortOf('priceAsc')).toBe('price_asc');
+      expect(sortOf('priceDesc')).toBe('price_desc');
+      expect(sortOf('name')).toBe('name');
+      expect(sortOf('featured')).toBeUndefined();
+    });
+
+    it('sends no ceiling while the balance is unknown, and a ceiling of zero coins', () => {
+      mockValue.set(manyOffers(3));
+      component.affordableOnly.set(true);
+      fixture.detectChanges();
+      expect(asked()['affordableUpTo']).toBeUndefined();
+
+      coins(0);
+      expect(asked()['affordableUpTo']).toBe(0);
+    });
+
+    it('sends the search only once the typing stops, trimmed', () => {
+      mockValue.set(manyOffers(3));
+      fixture.detectChanges();
+      vi.useFakeTimers();
+      try {
+        component.searchQuery.set('es');
+        fixture.detectChanges();
+        vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS - 1);
+        component.searchQuery.set(' esc ');
+        fixture.detectChanges();
+        vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS - 1);
+        expect(asked()['q']).toBe('');
+
+        vi.advanceTimersByTime(1);
+        expect(asked()['q']).toBe('esc');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('clears the search at once, with no wait', () => {
+      mockValue.set(manyOffers(3));
+      fixture.detectChanges();
+      search('vida');
+      expect(asked()['q']).toBe('vida');
+
+      component.clearFilters();
+      fixture.detectChanges();
+
+      expect(asked()['q']).toBe('');
+    });
+
+    it('asks for the page the pager moves to', () => {
+      mockValue.set(manyOffers(14));
+      fixture.detectChanges();
+
+      component.changePage(2);
+      fixture.detectChanges();
+
+      expect(asked()['page']).toBe(2);
+      expect(names()).toEqual(['Oferta 13', 'Oferta 14']);
+    });
+
+    it('reads the pager and the count from the server total, not from the page', () => {
+      mockValue.set(manyOffers(14));
+      fixture.detectChanges();
+
+      expect(cards().length).toBe(6);
+      expect(text('.count')).toBe('14 objetos');
+      expect(element().querySelector('generic-pagination')?.textContent).toContain('14');
+    });
+
+    it('keeps the cards in place while the next answer is on its way', () => {
+      mockValue.set(manyOffers(3));
+      fixture.detectChanges();
+
+      mockValue.set(undefined);
+      mockIsLoading.set(true);
+      fixture.detectChanges();
+
+      expect(cards().length).toBe(3);
+      expect(element().querySelector('generic-skeleton')).toBeNull();
+      expect(element().querySelector('generic-search-field')).not.toBeNull();
+    });
+
+    it('shows the skeletons again when the course changes while the next answer loads', () => {
+      mockValue.set(manyOffers(3));
+      fixture.detectChanges();
+
+      mockValue.set(undefined);
+      mockIsLoading.set(true);
+      fixture.componentRef.setInput('courseId', 'OTHER_COURSE');
+      fixture.detectChanges();
+
+      expect(cards().length).toBe(0);
+      expect(element().querySelector('generic-skeleton')).not.toBeNull();
+    });
+
+    it('drops the old cards when a later answer fails', () => {
+      mockValue.set(manyOffers(3));
+      fixture.detectChanges();
+
+      mockError.set(apiError('service-unavailable', 503));
+      fixture.detectChanges();
+
+      expect(cards().length).toBe(0);
+      expect(element().textContent).toContain('No pudimos abrir la vitrina');
     });
   });
 
@@ -906,7 +1081,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
         fixture.detectChanges();
       }
 
-      it('follows the order in its heading and keeps the same offers as when idle', () => {
+      it('keeps the same offers as when idle and leaves the order to the owning page', () => {
         renderIn({ width: 1600, height: 900 }, false, true);
         const idleCards = cards().length;
         const idleGrid = element().querySelector('.offers')?.getAttribute('style');
@@ -916,59 +1091,9 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
         expect(idleCards).toBe(6);
         expect(cards().length).toBe(idleCards);
         expect(element().querySelector('.offers')?.getAttribute('style')).toBe(idleGrid);
-        // No band of its own above the offers: the order sits on the heading's line.
+        // No band of its own above the offers: the owning page places the tracking template.
         expect(element().querySelector('.order-tracking-bar')).toBeNull();
-        const tracking = element().querySelector<HTMLElement>(
-          '.showcase-heading .showcase-tracking',
-        );
-        expect(tracking?.classList).not.toContain('tpi-sr-only');
-        expect(tracking?.querySelector('[aria-live="polite"]')?.textContent).toContain(
-          'Compra en proceso',
-        );
-        expect(tracking?.querySelector('generic-callout')).toBeNull();
-      });
-
-      it('keeps the cancel action reachable in the heading', () => {
-        renderIn({ width: 1600, height: 900 }, false, true);
-        startProcessingOrder();
-
-        const cancel = element().querySelector<HTMLButtonElement>(
-          '.showcase-heading app-cancel-order button',
-        );
-        expect(cancel?.textContent).toContain('Cancelar compra');
-        expect(cancel?.disabled).toBe(false);
-
-        cancel?.click();
-        fixture.detectChanges();
-        expect(document.querySelector('[role="alertdialog"]')?.textContent).toContain(
-          'Cancelar compra',
-        );
-      });
-
-      it('keeps the status region mounted but hidden in the heading with no order to show', () => {
-        renderIn({ width: 1600, height: 900 }, false, true);
-
-        const tracking = element().querySelector<HTMLElement>(
-          '.showcase-heading .showcase-tracking',
-        );
-        expect(tracking?.classList).toContain('tpi-sr-only');
-        expect(tracking?.querySelector('[aria-live="polite"]')).not.toBeNull();
-        expect(tracking?.querySelector('app-cancel-order')).toBeNull();
-      });
-
-      it('offers to check the status in the heading when tracking is interrupted', () => {
-        renderIn({ width: 1600, height: 900 }, false, true);
-        startProcessingOrder();
-        trackingStub.interrupted.set(true);
-        fixture.detectChanges();
-
-        const notice = element().querySelector<HTMLElement>(
-          '.showcase-heading .showcase-interrupted',
-        );
-        expect(notice?.getAttribute('role')).toBe('status');
-        notice?.querySelector<HTMLButtonElement>('generic-button button')?.click();
-        expect(trackingStub.retry).toHaveBeenCalled();
-        expect(cards().length).toBe(6);
+        expect(component.purchaseTracking()).toBeDefined();
       });
     });
   });
@@ -977,7 +1102,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
     it('says nothing matches and clears the filters through the UI', () => {
       mockValue.set([OFFER]);
       fixture.detectChanges();
-      element().querySelector<HTMLInputElement>('generic-radio-group input[value="LIFE"]')?.click();
+      filters().querySelector<HTMLInputElement>('generic-radio-group input[value="LIFE"]')?.click();
       search('missing');
 
       expect(element().textContent).toContain('Nada coincide con esa búsqueda.');
@@ -1001,7 +1126,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       );
       expect(empty?.querySelector('generic-item-icon')).not.toBeNull();
       expect(text('.count')).toBe('0 objetos');
-      expect(element().querySelector('generic-radio-group')).not.toBeNull();
+      expect(element().querySelector('app-manage-market-frame .filters-trigger')).not.toBeNull();
     });
 
     it('shows card skeletons while the vitrina opens', () => {
@@ -1165,14 +1290,14 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       fixture.detectChanges();
 
       expect(component.isMaxLivesOffer(LIFE_OFFER)).toBe(true);
-      expect(component.partialLivesOf(LIFE_OFFER)).toBeNull();
+      expect(component.livesRoomOf(LIFE_OFFER)).toBeNull();
       expect(component.purchaseViewFor(LIFE_OFFER).disabled).toBe(true);
 
       component.openPurchaseDialog(LIFE_OFFER);
       expect(component.isConfirmOpen()).toBe(false);
     });
 
-    it('computes partial lives notice when currentLives + livesGranted > maxLives', () => {
+    it('blocks purchase when the offer grants more lives than are left to the maximum', () => {
       mockValue.set([LIFE_OFFER]);
       accountState.set({
         availableBalance: 500,
@@ -1187,8 +1312,12 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       fixture.detectChanges();
 
       expect(component.isMaxLivesOffer(LIFE_OFFER)).toBe(false);
-      expect(component.partialLivesOf(LIFE_OFFER)).toBe(1);
-      expect(component.purchaseViewFor(LIFE_OFFER).disabled).toBe(false);
+      expect(component.livesRoomOf(LIFE_OFFER)).toBe(1);
+      // Mercado rejects the whole purchase (422 MARKET_LIFE_CAP_REACHED): it never credits part.
+      expect(component.purchaseViewFor(LIFE_OFFER).disabled).toBe(true);
+
+      component.openPurchaseDialog(LIFE_OFFER);
+      expect(component.isConfirmOpen()).toBe(false);
     });
 
     it('does not block purchase if account query is missing or failed', () => {
@@ -1197,7 +1326,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       fixture.detectChanges();
 
       expect(component.isMaxLivesOffer(LIFE_OFFER)).toBe(false);
-      expect(component.partialLivesOf(LIFE_OFFER)).toBeNull();
+      expect(component.livesRoomOf(LIFE_OFFER)).toBeNull();
       expect(component.purchaseViewFor(LIFE_OFFER).disabled).toBe(false);
     });
 
@@ -1216,7 +1345,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       fixture.detectChanges();
 
       expect(component.isMaxLivesOffer(OFFER)).toBe(false);
-      expect(component.partialLivesOf(OFFER)).toBeNull();
+      expect(component.livesRoomOf(OFFER)).toBeNull();
     });
   });
 });
@@ -1229,18 +1358,17 @@ describe('CatalogPageComponent · without a course (unreachable through routing)
   const mockError = signal<unknown>(undefined);
   const catalogSpy = vi.fn();
 
-  const fakeResource = {
-    value: mockValue.asReadonly(),
+  const storefront = fakeStorefront(mockValue, {
     isLoading: mockIsLoading.asReadonly(),
     error: mockError.asReadonly(),
-    reload: vi.fn(),
-  };
+  });
 
   const fakeMarketplaceService = {
-    catalog: (): typeof fakeResource => {
+    catalog: (query: StorefrontQuery): ReturnType<typeof storefront.catalog> => {
       catalogSpy();
-      return fakeResource;
+      return storefront.catalog(query);
     },
+    catalogTotal: storefront.catalogTotal,
   };
 
   function element(): HTMLElement {
@@ -1349,16 +1477,10 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
 
   class MarketplaceServiceStub {
     readonly offers = signal<MarketplaceOffer[] | undefined>([SHIELD, LIFE, SOLD_OUT]);
+    private readonly storefront = fakeStorefront(this.offers, { reload: vi.fn() });
 
-    catalog = vi.fn(
-      () =>
-        ({
-          value: this.offers,
-          isLoading: signal(false),
-          error: signal<unknown>(undefined),
-          reload: vi.fn(),
-        }) as unknown as HttpResourceRef<MarketplaceOffer[] | undefined>,
-    );
+    catalog = vi.fn((query: StorefrontQuery) => this.storefront.catalog(query));
+    catalogTotal = this.storefront.catalogTotal;
   }
 
   class OrdersServiceStub {

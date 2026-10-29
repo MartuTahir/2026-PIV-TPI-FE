@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   Injector,
   afterNextRender,
   computed,
@@ -14,16 +15,20 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { Subscription, switchMap } from 'rxjs';
+import { Subscription, concat, defer, switchMap, toArray } from 'rxjs';
 
 import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericConfirmModal,
+  GenericDisclosure,
   GenericInput,
   GenericSelect,
+  GenericSelectGroup,
   GenericSelectOption,
   GenericSkeleton,
+  GenericTabs,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
@@ -44,6 +49,13 @@ import {
 import { planIssueText } from '../../data-access/grading-plan-issue-text';
 import { planFromPreset } from '../../data-access/grading-plan-presets';
 import {
+  GradingPlanTemplate,
+  planTemplateIdOf,
+  planTemplateKey,
+  sameTemplateName,
+} from '../../data-access/grading-plan-templates.models';
+import { GradingPlanTemplatesStore } from '../../data-access/grading-plan-templates.store';
+import {
   GradingPlanDocument,
   GradingPlanItem,
   GradingPlanState,
@@ -51,6 +63,8 @@ import {
   PLAN_DIMENSIONS,
   PlanDimension,
   PlanPromptEntry,
+  GradingPlanSimulationResponse,
+  PlanSimulationCaseInput,
   adjustPlanWeights,
   newCatalogItem,
   newDimensionItem,
@@ -60,7 +74,6 @@ import {
 import { GradingPlanService, GradingPlanWriteError } from '../../data-access/grading-plan.service';
 import { JAVA_LANGUAGE } from '../../data-access/language-registry';
 import { LanguageCatalogService } from '../../data-access/language-catalog.service';
-import { LlmGradingInstructionSection } from '../../data-access/llm-grading-rubric.models';
 import { RubricStyleCheck } from '../../data-access/rubric-authoring.models';
 import { CatalogCriterion, paramKey } from '../../data-access/rubric-document.models';
 import { CriterionSupport, criterionSupport, defaultParams } from '../../data-access/rubric-draft';
@@ -71,13 +84,14 @@ import {
   GradingPlanAddDialogComponent,
   NewAiCriterion,
 } from '../../ui/grading-plan-add-dialog/grading-plan-add-dialog.component';
-import { GradingPlanInstructionsComponent } from '../../ui/grading-plan-instructions/grading-plan-instructions.component';
 import {
   GradingPlanItemPanelComponent,
   PlanItemChange,
   PlanParamChange,
 } from '../../ui/grading-plan-item-panel/grading-plan-item-panel.component';
 import { GradingPlanPromptComponent } from '../../ui/grading-plan-prompt/grading-plan-prompt.component';
+import { GradingPlanSimulationComponent } from '../../ui/grading-plan-simulation/grading-plan-simulation.component';
+import { GradingPlanTemplateDialogComponent } from '../../ui/grading-plan-template-dialog/grading-plan-template-dialog.component';
 import { PlanNavComponent } from '../../ui/plan-nav/plan-nav.component';
 import { PlanTotalComponent } from '../../ui/plan-total/plan-total.component';
 
@@ -89,6 +103,9 @@ interface SummaryLine {
   readonly where: string;
   readonly text: string;
 }
+
+/** Pause after the last edit before the draft prompts are asked for again. */
+const DRAFT_PROMPT_DEBOUNCE_MS = 600;
 
 /**
  * Container of the rubric tab when the hybrid grading plan is on. One plan holds the items the
@@ -106,13 +123,17 @@ interface SummaryLine {
     GenericBadge,
     GenericButton,
     GenericCallout,
+    GenericConfirmModal,
+    GenericDisclosure,
     GenericInput,
     GenericSelect,
     GenericSkeleton,
+    GenericTabs,
     GradingPlanAddDialogComponent,
-    GradingPlanInstructionsComponent,
     GradingPlanItemPanelComponent,
     GradingPlanPromptComponent,
+    GradingPlanSimulationComponent,
+    GradingPlanTemplateDialogComponent,
     HelpHintComponent,
     PlanNavComponent,
     PlanTotalComponent,
@@ -120,12 +141,15 @@ interface SummaryLine {
   ],
   templateUrl: './grading-plan-tab.component.html',
   styleUrl: './grading-plan-tab.component.css',
+  providers: [GradingPlanTemplatesStore],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GradingPlanTabComponent {
   readonly challengeId = input.required<string>();
   /** Whether the course lets the AI grade: without it no AI criterion can be added. */
   readonly aiEnabled = input<boolean | undefined>(false);
+  /** Whether an AI criterion can be added: the course (and the node) allow the AI. */
+  readonly aiOffered = computed(() => this.aiEnabled() === true);
   /** Language of the challenge; the plan only applies to it. */
   readonly language = input('JAVA');
 
@@ -135,7 +159,11 @@ export class GradingPlanTabComponent {
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly nav = viewChild(PlanNavComponent);
+
+  /** The professor's own templates of this language, offered next to the built-in levels. */
+  readonly templates = inject(GradingPlanTemplatesStore);
 
   readonly state = this.service.state(() => this.challengeId());
   private readonly catalogResource = this.service.catalog(() => true);
@@ -165,6 +193,11 @@ export class GradingPlanTabComponent {
   readonly navCollapsed = signal(false);
   readonly addOpen = signal(false);
   readonly presetKey = signal(CUSTOM_PRESET_KEY);
+  readonly activeView = signal('edit');
+  readonly simulationResult = signal<GradingPlanSimulationResponse | null>(null);
+  readonly simulationLoading = signal(false);
+  readonly simulationFailed = signal(false);
+  private simulationRequest: Subscription | null = null;
   /** Problems the backend found, placed on their rows. */
   private readonly serverIssues = signal<readonly PlanIssue[]>([]);
   /** The backend rejected the plan as a whole, without saying which field. */
@@ -208,6 +241,7 @@ export class GradingPlanTabComponent {
     return draft ? validatePlan(draft, this.context()) : [];
   });
   readonly issues = computed(() => [...this.clientIssues(), ...this.serverIssues()]);
+  readonly planValid = computed(() => this.clientIssues().length === 0);
 
   // Sidebar.
   private readonly groups = computed(() => {
@@ -248,6 +282,10 @@ export class GradingPlanTabComponent {
   readonly activeVersion = computed(() => this.stored()?.active?.version ?? null);
   readonly candidateVersion = computed(() => this.stored()?.candidate?.version ?? null);
   readonly pendingItemIds = computed(() => this.stored()?.pendingPromptItemIds ?? []);
+  /** The saved plan was read, so `promptPending` is an answer and not a blank. */
+  readonly promptKnown = computed(() => this.state.hasValue());
+  /** A saved AI prompt still waits for the teacher: leaving now would strand the plan half-approved. */
+  readonly promptPending = computed(() => this.pendingItemIds().length > 0);
   readonly waiting = computed(
     () =>
       !!this.stored()?.candidate &&
@@ -335,6 +373,78 @@ export class GradingPlanTabComponent {
       { value: CUSTOM_PRESET_KEY, label: this.i18n.t('rubricAuthoring.preset.custom') },
     ];
   });
+  /**
+   * The starting points in two labelled groups once the professor has templates; without them the
+   * select is the plain list of built-in levels it always was.
+   */
+  readonly presetGroups = computed<GenericSelectGroup[]>(() => {
+    this.i18n.lang();
+    const templates = this.templates.templates();
+    if (templates.length === 0) return [];
+    return [
+      {
+        label: this.i18n.t('rubricAuthoring.gradingPlan.templates.groupBuiltIn'),
+        options: this.presetOptions(),
+      },
+      {
+        label: this.i18n.t('rubricAuthoring.gradingPlan.templates.groupMine'),
+        options: templates.map(template => ({
+          value: planTemplateKey(template.templateId),
+          label: template.name,
+        })),
+      },
+    ];
+  });
+
+  // Templates: saving the plan under a name and deleting templates.
+  readonly templateDialogOpen = signal(false);
+  readonly templateName = signal('');
+  /**
+   * The template the draft was last loaded from or saved as. Unlike the preset key it survives edits,
+   * so the save dialog can still offer that name to update the template.
+   */
+  private readonly appliedTemplateId = signal<string | null>(null);
+  /** The template the starting point select shows now, while the draft is still untouched. */
+  readonly selectedTemplate = computed(() => {
+    const id = planTemplateIdOf(this.presetKey());
+    return id ? this.templates.find(id) : undefined;
+  });
+  /** The template whose delete is waiting for the professor's answer. */
+  readonly deleteTarget = signal<GradingPlanTemplate | null>(null);
+  /** The name typed is one the professor already uses: saving replaces that template. */
+  readonly overwritingTemplate = computed(() => {
+    const name = this.templateName();
+    return (
+      name.trim() !== '' && this.templates.templates().some(t => sameTemplateName(t.name, name))
+    );
+  });
+  /** Language of another template that already uses the typed name, or null. */
+  readonly nameClashLanguage = computed(() => {
+    const name = this.templateName();
+    return name.trim() === '' ? null : this.templates.languageOfClash(name);
+  });
+  /** The professor has 50 templates and the typed name would be a new one. */
+  readonly templateCapReached = computed(
+    () => this.templates.atCapacity() && !this.overwritingTemplate() && !this.nameClashLanguage(),
+  );
+  /** Saving as a template needs a plan the editor already accepts. */
+  readonly templateSaveDisabled = computed(
+    () => !this.planValid() || this.templates.saving() || this.draft() === null,
+  );
+  readonly deleteTitle = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t('rubricAuthoring.gradingPlan.templates.manage.deleteTitle', {
+      name: this.deleteTarget()?.name ?? '',
+    });
+  });
+
+  readonly viewTabs = computed(() => {
+    this.i18n.lang();
+    return [
+      { id: 'edit', label: this.i18n.t('rubricAuthoring.gradingPlan.simulation.tabEdit') },
+      { id: 'simulate', label: this.i18n.t('rubricAuthoring.gradingPlan.simulation.tabTest') },
+    ];
+  });
   readonly styleItem = computed(() =>
     this.draft()?.items.find(item => item.refType === 'DIMENSION' && item.refId === 'STYLE'),
   );
@@ -365,7 +475,24 @@ export class GradingPlanTabComponent {
   });
 
   constructor() {
-    this.destroyRef.onDestroy(() => this.promptRequest?.unsubscribe());
+    this.destroyRef.onDestroy(() => {
+      this.promptRequest?.unsubscribe();
+      this.simulationRequest?.unsubscribe();
+      this.draftRequest?.unsubscribe();
+      if (this.draftTimer) clearTimeout(this.draftTimer);
+    });
+    effect(() => this.templates.language.set(this.language()));
+    // The preview follows the draft once the teacher pauses typing.
+    effect(() => {
+      this.draft();
+      const shown = this.showDraftPreview();
+      untracked(() => {
+        if (this.draftTimer) clearTimeout(this.draftTimer);
+        this.draftTimer = shown
+          ? setTimeout(() => this.refreshDraftPrompts(), DRAFT_PROMPT_DEBOUNCE_MS)
+          : null;
+      });
+    });
     // The prompts to review belong to the saved candidate, whenever AI items wait for approval.
     effect(() => {
       const stored = this.stored();
@@ -389,6 +516,15 @@ export class GradingPlanTabComponent {
         this.saving.set(false);
         this.serverIssues.set([]);
         this.rejectedAsWhole.set(false);
+        // A backend that does not know the teacher's rules ignores them and answers the plan it already
+        // had: say so and keep the text, instead of showing a prompt that is not the one that was written.
+        const sent = draft.promptInstructions ?? null;
+        if (sent !== null && (saved.candidate?.document.promptInstructions ?? null) !== sent) {
+          this.draft.set(draft);
+          this.toast.error(this.i18n.t('rubricAuthoring.gradingPlan.prompt.notStored'));
+          options?.onSettled?.(false);
+          return;
+        }
         if (!options?.quietSuccess) {
           const active =
             !!saved.active && saved.active.planVersionId === saved.candidate?.planVersionId;
@@ -421,10 +557,36 @@ export class GradingPlanTabComponent {
     this.serverIssues.set([]);
     this.rejectedAsWhole.set(false);
     this.presetKey.set(CUSTOM_PRESET_KEY);
+    this.appliedTemplateId.set(null);
   }
 
   reload(): void {
     this.state.reload();
+  }
+
+  simulate(cases: readonly PlanSimulationCaseInput[]): void {
+    const document = this.draft();
+    if (!document || this.simulationLoading() || this.clientIssues().length > 0) return;
+    this.simulationRequest?.unsubscribe();
+    this.simulationResult.set(null);
+    this.simulationFailed.set(false);
+    this.simulationLoading.set(true);
+    const submittedDraft = JSON.stringify(document);
+    this.simulationRequest = this.service.simulate(this.challengeId(), document, cases).subscribe({
+      next: result => {
+        if (JSON.stringify(this.draft()) === submittedDraft) this.simulationResult.set(result);
+        this.simulationLoading.set(false);
+      },
+      error: () => {
+        this.simulationLoading.set(false);
+        this.simulationFailed.set(true);
+      },
+    });
+  }
+
+  clearSimulation(): void {
+    this.simulationResult.set(null);
+    this.simulationFailed.set(false);
   }
 
   /** After a conflict: drops the teacher's edits and shows the plan the backend holds. */
@@ -436,6 +598,7 @@ export class GradingPlanTabComponent {
     this.serverIssues.set([]);
     this.rejectedAsWhole.set(false);
     this.presetKey.set(CUSTOM_PRESET_KEY);
+    this.appliedTemplateId.set(null);
   }
 
   /** After a conflict: keeps editing; the next save is made on top of the current candidate. */
@@ -470,10 +633,12 @@ export class GradingPlanTabComponent {
     this.edit({ ...draft, items: remaining });
     if (this.activeKey() !== planItemKey(gone.itemId)) return;
     const neighbour = remaining[index] ?? remaining[index - 1];
-    const key = neighbour ? planItemKey(neighbour.itemId) : 'instructions';
-    this.selectedKey.set(key);
+    this.selectedKey.set(neighbour ? planItemKey(neighbour.itemId) : null);
     // The button that had the focus went with its row: hand the focus to the open one.
-    afterNextRender(() => this.nav()?.focusItem(key), { injector: this.injector });
+    if (neighbour) {
+      const key = planItemKey(neighbour.itemId);
+      afterNextRender(() => this.nav()?.focusItem(key), { injector: this.injector });
+    }
   }
 
   addDimension(dimension: PlanDimension): void {
@@ -515,11 +680,6 @@ export class GradingPlanTabComponent {
     this.append(newLlmItem(criterion.label, criterion.description, this.usedIds()));
   }
 
-  changeSections(sections: readonly LlmGradingInstructionSection[]): void {
-    const draft = this.draft();
-    if (draft) this.edit({ ...draft, instructionSections: sections });
-  }
-
   changeThreshold(text: string): void {
     const draft = this.draft();
     if (draft) this.edit({ ...draft, passingThreshold: text.trim() === '' ? NaN : Number(text) });
@@ -531,6 +691,11 @@ export class GradingPlanTabComponent {
   }
 
   choosePreset(id: string): void {
+    const templateId = planTemplateIdOf(id);
+    if (templateId !== null) {
+      this.chooseTemplate(id, templateId);
+      return;
+    }
     const draft = this.draft();
     const presets = this.presetsResource.hasValue() ? this.presetsResource.value().presets : [];
     const preset = presets.find(candidate => candidate.id === id);
@@ -551,7 +716,77 @@ export class GradingPlanTabComponent {
       ),
     );
     this.presetKey.set(id);
+    this.appliedTemplateId.set(null);
     this.selectedKey.set(null);
+  }
+
+  /** Loads a template of the professor into the draft, the way a built-in level is loaded. */
+  private chooseTemplate(key: string, templateId: string): void {
+    const draft = this.draft();
+    const template = this.templates.find(templateId);
+    if (!draft || !template) {
+      this.presetKey.set(CUSTOM_PRESET_KEY);
+      return;
+    }
+    this.edit({ ...template.document, language: draft.language });
+    this.presetKey.set(key);
+    this.appliedTemplateId.set(templateId);
+    this.selectedKey.set(null);
+  }
+
+  openTemplateDialog(): void {
+    if (this.templateSaveDisabled()) return;
+    const applied = this.appliedTemplateId();
+    // Starting from a template, even after editing it, the name offered is its own: saving again
+    // updates it.
+    this.templateName.set((applied ? this.templates.find(applied)?.name : undefined) ?? '');
+    this.templates.clearSaveFailure();
+    this.templateDialogOpen.set(true);
+  }
+
+  closeTemplateDialog(): void {
+    if (this.templates.saving()) return;
+    this.templateDialogOpen.set(false);
+    this.templates.clearSaveFailure();
+  }
+
+  saveTemplate(name: string): void {
+    const draft = this.draft();
+    if (!draft || !this.planValid()) return;
+    if (this.templates.languageOfClash(name) !== null || this.templateCapReached()) return;
+    this.templates.save(name, draft, template => {
+      this.presetKey.set(planTemplateKey(template.templateId));
+      this.appliedTemplateId.set(template.templateId);
+      this.templateDialogOpen.set(false);
+    });
+  }
+
+  askDeleteTemplate(template: GradingPlanTemplate): void {
+    if (this.templates.removingId() !== null) return;
+    this.deleteTarget.set(template);
+  }
+
+  cancelDeleteTemplate(): void {
+    if (this.templates.removingId() !== null) return;
+    this.deleteTarget.set(null);
+  }
+
+  /** Deleting a template never touches the draft; only a starting point that pointed at it goes. */
+  confirmDeleteTemplate(): void {
+    const target = this.deleteTarget();
+    if (!target) return;
+    this.templates.remove(target, gone => {
+      this.deleteTarget.set(null);
+      if (gone && this.presetKey() === planTemplateKey(target.templateId)) {
+        this.presetKey.set(CUSTOM_PRESET_KEY);
+      }
+      if (gone && this.appliedTemplateId() === target.templateId) this.appliedTemplateId.set(null);
+      // The row that had the focus went with the template: hand it to the starting-point select.
+      afterNextRender(
+        () => this.host.nativeElement.querySelector<HTMLSelectElement>('.preset select')?.focus(),
+        { injector: this.injector },
+      );
+    });
   }
 
   applyStyleChecks(checks: readonly RubricStyleCheck[]): void {
@@ -567,11 +802,8 @@ export class GradingPlanTabComponent {
   }
 
   // Prompts.
-  /** The prompt review of an AI item, only while the saved item is the one on screen. */
-  showPrompt(item: GradingPlanItem): boolean {
-    if (item.source !== 'NON_DETERMINISTIC' || !this.pendingItemIds().includes(item.itemId)) {
-      return false;
-    }
+  /** Whether the saved item is the one on screen, so its prompt is what the teacher is reading. */
+  private matchesSaved(item: GradingPlanItem): boolean {
     const saved = this.stored()?.candidate?.document.items.find(
       candidate => candidate.itemId === item.itemId,
     );
@@ -582,39 +814,136 @@ export class GradingPlanTabComponent {
     );
   }
 
-  promptOf(itemId: string): PlanPromptEntry | null {
-    return this.prompts().find(entry => entry.itemId === itemId) ?? null;
+  /** The AI items of the plan on screen, whose prompts the teacher reviews together. */
+  private readonly reviewItems = computed(() =>
+    (this.draft()?.items ?? []).filter(item => item.source === 'NON_DETERMINISTIC'),
+  );
+
+  /**
+   * The saved prompt of the plan, waiting for approval or already approved: shown only once every AI
+   * item on screen and the rules are the saved ones, so what is read is what would be (or was)
+   * approved. Anything else is the draft.
+   */
+  readonly showReview = computed(
+    () =>
+      this.savedHasAi() &&
+      this.reviewItems().length > 0 &&
+      this.reviewItems().every(item => this.matchesSaved(item)) &&
+      (this.draft()?.promptInstructions ?? null) ===
+        (this.stored()?.candidate?.document.promptInstructions ?? null),
+  );
+  /** The saved plan has criteria the AI grades, so it has a saved prompt: waiting for approval or approved. */
+  private readonly savedHasAi = computed(
+    () =>
+      this.stored()?.candidate?.document.items.some(item => item.source === 'NON_DETERMINISTIC') ??
+      false,
+  );
+  /** The prompt panel: the saved prompt to approve, or the draft while it is being written. */
+  readonly showPromptPanel = computed(() => this.showReview() || this.showDraftPreview());
+
+  /** An edit of the base rules of the prompt, made in the prompt itself. */
+  changePromptInstructions(text: string | null): void {
+    const draft = this.draft();
+    if (draft && !this.saving()) this.edit({ ...draft, promptInstructions: text });
+  }
+
+  /** The prompts of the AI items, in the order of the plan. */
+  readonly reviewEntries = computed<readonly PlanPromptEntry[]>(() =>
+    this.reviewItems().flatMap(
+      item => this.prompts().find(entry => entry.itemId === item.itemId) ?? [],
+    ),
+  );
+
+  /** The weight of each AI item in the plan, which the review shows instead of its own 100 %. */
+  readonly reviewWeights = computed<ReadonlyMap<string, number>>(
+    () => new Map(this.reviewItems().map(item => [item.itemId, item.weight])),
+  );
+
+  // Live preview of the prompts of the plan being edited, before anything is saved.
+  readonly draftPrompts = signal<readonly PlanPromptEntry[]>([]);
+  readonly draftLoading = signal(false);
+  readonly draftFailed = signal(false);
+  private draftRequest: Subscription | null = null;
+  private draftTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** The prompt of the plan being edited is shown while there is no saved prompt to approve. */
+  readonly showDraftPreview = computed(
+    () => this.activeView() === 'edit' && this.reviewItems().length > 0 && !this.showReview(),
+  );
+
+  /** Asks for the prompts of the draft now. */
+  refreshDraftPrompts(): void {
+    const draft = this.draft();
+    this.draftRequest?.unsubscribe();
+    if (!draft || this.reviewItems().length === 0) {
+      this.draftPrompts.set([]);
+      this.draftLoading.set(false);
+      this.draftFailed.set(false);
+      return;
+    }
+    this.draftLoading.set(true);
+    this.draftFailed.set(false);
+    this.draftRequest = this.service.previewPrompts(this.challengeId(), draft).subscribe({
+      next: entries => {
+        this.draftPrompts.set(entries);
+        this.draftLoading.set(false);
+      },
+      error: () => {
+        this.draftLoading.set(false);
+        this.draftFailed.set(true);
+      },
+    });
   }
 
   retryPrompts(): void {
     this.loadPrompts(this.challengeId(), this.stored());
   }
 
-  approvePrompt(entry: PlanPromptEntry): void {
-    if (this.approving() !== null) return;
+  /** Approves the prompts the teacher read, one after the other, and reads the plan once. */
+  approvePrompts(entries: readonly PlanPromptEntry[]): void {
+    if (this.approving() !== null || entries.length === 0) return;
     const challengeId = this.challengeId();
-    this.approving.set(entry.itemId);
-    this.service
-      .approvePrompt(challengeId, entry.planVersionId, entry.itemId, entry.prompt)
-      .pipe(switchMap(() => this.service.read(challengeId)))
+    this.approving.set(entries[0].itemId);
+    // Lazy, so a failure stops the chain before the next prompt is sent.
+    concat(
+      ...entries.map(entry =>
+        defer(() =>
+          this.service.approvePrompt(challengeId, entry.planVersionId, entry.itemId, entry.prompt),
+        ),
+      ),
+    )
+      .pipe(
+        toArray(),
+        switchMap(() => this.service.read(challengeId)),
+      )
       .subscribe({
         next: state => {
-          // Approval refreshes the saved plan resource with a new object identity. Keep any edits
-          // made before or during that request instead of letting linkedSignal reset the draft.
-          const currentDraft = this.draft();
-          const hasPendingEdits = this.isDirty();
-          this.approving.set(null);
-          this.state.set(state);
-          if (hasPendingEdits && currentDraft) this.draft.set(currentDraft);
+          this.applyReadState(state);
           this.toast.success(this.i18n.t('rubricAuthoring.gradingPlan.prompt.approvedToast'));
         },
         error: () => {
           this.approving.set(null);
           this.toast.error(this.i18n.t('rubricAuthoring.gradingPlan.prompt.approveError'));
-          // The prompt may have changed under the hash that was sent: read it again, never retry it.
+          // The prompt that failed may have changed under the hash that was sent: read the prompts
+          // again, never retry the same one.
           this.loadPrompts(challengeId, this.stored());
+          // Earlier prompts of the chain may already be approved, so the plan is read again too.
+          if (entries.length > 1) {
+            this.service.read(challengeId).subscribe({ next: state => this.applyReadState(state) });
+          }
         },
       });
+  }
+
+  /** The saved plan was read again: take it, but keep the edits made meanwhile. */
+  private applyReadState(state: GradingPlanState): void {
+    // Reading the plan gives the saved resource a new object identity. Keep any edits made before
+    // or during the request instead of letting linkedSignal reset the draft.
+    const currentDraft = this.draft();
+    const hasPendingEdits = this.isDirty();
+    this.approving.set(null);
+    this.state.set(state);
+    if (hasPendingEdits && currentDraft) this.draft.set(currentDraft);
   }
 
   // Helpers for the template.
@@ -624,10 +953,6 @@ export class GradingPlanTabComponent {
 
   issuesOfItem(index: number): readonly PlanIssue[] {
     return this.issues().filter(issue => issue.target === 'item' && issue.index === index);
-  }
-
-  sectionIssues(): readonly PlanIssue[] {
-    return this.issues().filter(issue => issue.target === 'section');
   }
 
   thresholdError(): string {
@@ -676,6 +1001,7 @@ export class GradingPlanTabComponent {
   /** Every edit by hand clears what the backend said about the previous version of the draft. */
   private edit(next: GradingPlanDocument): void {
     this.draft.set(next);
+    this.clearSimulation();
     this.serverIssues.set([]);
     this.rejectedAsWhole.set(false);
     this.presetKey.set(CUSTOM_PRESET_KEY);
@@ -698,7 +1024,10 @@ export class GradingPlanTabComponent {
     this.promptRequest?.unsubscribe();
     const version = stored?.candidate?.planVersionId;
     this.promptsFailed.set(false);
-    if (!version || (stored?.pendingPromptItemIds.length ?? 0) === 0) {
+    const hasAi = stored?.candidate?.document.items.some(
+      item => item.source === 'NON_DETERMINISTIC',
+    );
+    if (!version || !hasAi) {
       this.prompts.set([]);
       this.promptsLoading.set(false);
       return;

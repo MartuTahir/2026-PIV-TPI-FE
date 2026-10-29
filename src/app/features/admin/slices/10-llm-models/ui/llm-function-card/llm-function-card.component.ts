@@ -42,6 +42,10 @@ import {
   sameDraft,
   tutorProblem,
 } from '../../data-access/function-models.models';
+import {
+  FunctionChatState,
+  LlmChatProbeComponent,
+} from '../llm-chat-probe/llm-chat-probe.component';
 
 const FUNCTION_HELP_KEY_MAP: Record<LlmFunction, keyof typeof LLM_MODELS_HELP_TOPICS> = {
   TUTOR: 'tutor',
@@ -97,6 +101,7 @@ export interface EvaluatorState {
     GenericStatusIcon,
     NgTemplateOutlet,
     OverlayFocusDirective,
+    LlmChatProbeComponent,
     TPipe,
   ],
   templateUrl: './llm-function-card.component.html',
@@ -120,6 +125,8 @@ export class LlmFunctionCardComponent {
   readonly overrides = input(0);
   readonly evaluator = input<EvaluatorState | null>(null);
   readonly course = input<CourseFunctionState | null>(null);
+  /** Whether whoever looks may save the function or drop its candidate; otherwise it only reads. */
+  readonly editable = input(true);
   /**
    * Only shows what the function runs with: no selectors, no test, no save. A teacher sees the
    * course AI this way, since only an ADMIN changes the models of a course.
@@ -136,9 +143,16 @@ export class LlmFunctionCardComponent {
   readonly canInherit = input(false);
   /** The model it inherits, readable ("Groq · llama-3.3-70b-versatile"), when `inheritsFrom` is set. */
   readonly inheritedLabel = input('');
+  /** The open administrator chat of this function, or null when it is closed. */
+  readonly chat = input<FunctionChatState | null>(null);
 
   readonly saveRequested = output<FunctionDraft>();
   readonly testRequested = output<string>();
+  /** "Probar en chat" of a saved or picked model. */
+  readonly chatRequested = output<string>();
+  readonly chatSent = output<string>();
+  /** The function whose chat ended, so only that conversation is dropped. */
+  readonly chatClosed = output<LlmFunction>();
   readonly resetRequested = output<void>();
   readonly dropCandidate = output<string>();
   readonly goToCalibration = output<void>();
@@ -377,6 +391,9 @@ export class LlmFunctionCardComponent {
       const saved = this.savedValue();
       if (this.saving() && sameDraft(this.draft(), saved)) {
         this.saving.set(false);
+        // Saving closes the drawer without going through closeDrawer(): the chat must end too,
+        // or its stream would keep running for a panel that is no longer shown.
+        this.endChat();
         this.drawerOpen.set(false);
       }
     });
@@ -466,15 +483,57 @@ export class LlmFunctionCardComponent {
     }));
   }
 
+  private chatTrigger: HTMLElement | null = null;
+
   openDrawer(): void {
     this.drawerOpen.set(true);
   }
 
+  /**
+   * Opens the test chat of a model and remembers the button that opened it, so closing the chat
+   * can give the keyboard back to that button instead of dropping the focus on the page.
+   *
+   * @param event the click that asked for the chat
+   * @param ref selector value of the model
+   */
+  openChat(event: Event, ref: string): void {
+    // The click bubbles from the kit's native button: that is the element that can take the focus.
+    const button = event.target instanceof Element ? event.target.closest('button') : null;
+    this.chatTrigger = button instanceof HTMLElement ? button : null;
+    this.chatRequested.emit(ref);
+  }
+
+  /** Closes the inline chat and returns the focus to its trigger, without closing the drawer. */
+  closeChat(): void {
+    this.endChat();
+    // Only here: with the drawer closing, the focus belongs to the overlay that is going away.
+    this.chatTrigger?.focus();
+    this.chatTrigger = null;
+  }
+
   closeDrawer(): void {
-    if (!this.busy() && !this.saving()) {
-      this.discard();
+    // While a save is in flight the drawer can refuse to close: the conversation must outlive the
+    // attempt, or an answer still arriving would vanish from a panel that is still on screen.
+    if (this.busy() || this.saving()) {
+      if (!this.drawerOpen()) {
+        // It closed anyway, so there is nothing left to show: the stream stops with it.
+        this.endChat();
+        this.chatTrigger = null;
+      }
+      return;
     }
+    this.endChat();
+    // The drawer is going away: the trigger cannot take the focus back.
+    this.chatTrigger = null;
+    this.discard();
     this.drawerOpen.set(false);
+  }
+
+  /** Ends the inline chat: the container drops the conversation and its stream. */
+  private endChat(): void {
+    if (this.chat()) {
+      this.chatClosed.emit(this.key());
+    }
   }
 
   discard(): void {

@@ -3,8 +3,12 @@ import { describe, expect, it } from 'vitest';
 
 import { spanishI18n } from '../../../../core/i18n/i18n-testing';
 import {
+  ApiError,
+  ProblemDetails,
+  problemTypeSlug,
+} from '../../../../core/models/problem-details.model';
+import {
   CORRECTION_EXPIRED_MESSAGE,
-  earliestDueAt,
   formatTimeLeft,
   isCorrectionExpired,
 } from './correction-deadline';
@@ -34,23 +38,6 @@ describe('correction deadline (HU82)', () => {
     });
   });
 
-  describe('earliestDueAt', () => {
-    it('picks the closest deadline among the contents and skips the ones without one', () => {
-      expect(
-        earliestDueAt([
-          { contentId: 'a', pending: 2, nextDueAt: '2026-10-12T17:00:00Z' },
-          { contentId: 'b', pending: 1, nextDueAt: null },
-          { contentId: 'c', pending: 4, nextDueAt: '2026-10-11T17:00:00Z' },
-        ]),
-      ).toBe('2026-10-11T17:00:00Z');
-    });
-
-    it('is null when no content has a deadline', () => {
-      expect(earliestDueAt([{ contentId: 'a', pending: 2, nextDueAt: null }])).toBeNull();
-      expect(earliestDueAt([])).toBeNull();
-    });
-  });
-
   describe('isCorrectionExpired', () => {
     it('recognizes the 409 the back answers when the correction deadline passed', () => {
       expect(
@@ -74,6 +61,25 @@ describe('correction deadline (HU82)', () => {
           new HttpErrorResponse({ status: 400, error: { message: CORRECTION_EXPIRED_MESSAGE } }),
         ),
       ).toBe(false);
+    });
+
+    it('HU96: recognizes it in the ApiError the interceptor makes of the problem+json', () => {
+      const problem = (status: number, detail: string): ProblemDetails => ({
+        type: 'about:blank',
+        title: 'Conflict',
+        status,
+        detail,
+        instance: '/theoretical-challenge/corrections/c-1',
+        requestId: 'r1',
+      });
+      const wrap = (body: ProblemDetails): ApiError => new ApiError(body, problemTypeSlug(body));
+
+      expect(isCorrectionExpired(wrap(problem(409, CORRECTION_EXPIRED_MESSAGE)))).toBe(true);
+      expect(isCorrectionExpired(wrap(problem(409, 'la correccion ya esta finalizada')))).toBe(
+        false,
+      );
+      expect(isCorrectionExpired(wrap(problem(400, CORRECTION_EXPIRED_MESSAGE)))).toBe(false);
+      expect(isCorrectionExpired(new Error(CORRECTION_EXPIRED_MESSAGE))).toBe(false);
     });
   });
 });

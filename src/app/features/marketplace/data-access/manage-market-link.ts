@@ -1,6 +1,8 @@
 import { inject, InjectionToken } from '@angular/core';
 
-/** Base path of the professor's market inside the course shell. */
+/**
+ * Where the professor's course market lives: `/courses/:courseId/market` under the course shell.
+ */
 export const MANAGE_MARKET_BASE = new InjectionToken<(courseId: string) => string[]>(
   'MANAGE_MARKET_BASE',
   {

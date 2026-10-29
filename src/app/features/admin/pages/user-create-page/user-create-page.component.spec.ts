@@ -154,6 +154,22 @@ describe('UserCreatePageComponent', () => {
     http.verify();
   });
 
+  it('sends the invitation when Enter is pressed in the email field, once', () => {
+    setup();
+    internals().form.controls['email'].setValue('ana@frc.utn.edu.ar');
+    fixture.detectChanges();
+    const email = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      'input[type="email"]',
+    );
+
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    email?.dispatchEvent(enter);
+
+    expect(enter.defaultPrevented).toBe(true);
+    http.expectOne(API.whitelist).flush({ id: 'entry-enter' });
+    http.verify();
+  });
+
   it('clears the form after a successful invitation in embedded mode', () => {
     canCreateUsers = false;
     setup();

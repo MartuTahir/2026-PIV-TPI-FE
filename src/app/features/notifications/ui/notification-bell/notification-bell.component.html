@@ -128,22 +128,6 @@
                 *ngTemplateOutlet="itemContent; context: { $implicit: item, clamped: true }"
               />
             </button>
-            @if (item.isActionable) {
-              <div class="bell-item-actions">
-                <generic-button
-                  variant="primary"
-                  size="sm"
-                  type="button"
-                  [disabled]="isActionDisabled(item)"
-                  (click)="onExecuteAction($event, item)"
-                >
-                  @if (executingActionId() === item.id) {
-                    <generic-spinner [label]="'kit.loading' | t" size="sm" />
-                  }
-                  {{ getActionLabel(item) }}
-                </generic-button>
-              </div>
-            }
             @if (peek()?.id === item.id) {
               <!-- Visual only: the button above already carries the full text for screen readers. -->
               <div
@@ -181,7 +165,7 @@
 </generic-popover>
 
 <ng-template #itemContent let-item let-clamped="clamped">
-  <app-notification-icon [category]="item.category" />
+  <app-notification-icon [category]="itemIcon(item)" />
   <span class="bell-item-text">
     <strong class="bell-item-title" [class.bell-clamp]="clamped">{{ itemTitle(item) }}</strong>
     <span class="bell-item-body" [class.bell-clamp]="clamped">{{ itemBody(item) }}</span>

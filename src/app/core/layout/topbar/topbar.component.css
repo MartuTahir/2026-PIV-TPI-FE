@@ -40,6 +40,29 @@
   align-self: stretch;
 }
 
+.brand {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  min-width: 0;
+  max-width: min(18rem, 28vw);
+  color: var(--text-primary);
+  text-decoration: none;
+}
+
+/* The desktop rail owns the identity; the top bar brand returns when that rail is hidden. */
+@media (width > 820px) {
+  .brand {
+    display: none;
+  }
+}
+
+@media (width <= 820px) {
+  .brand {
+    max-width: 8rem;
+  }
+}
+
 .actions {
   display: flex;
   align-items: center;

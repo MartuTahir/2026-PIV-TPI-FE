@@ -1,0 +1,223 @@
+import { computed, signal, type Signal, type WritableSignal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { CommunityService } from './community.service';
+import { CommunityStore } from './community.store';
+import type {
+  CohortMe,
+  ModerationAuditItem,
+  ModerationAuditPage,
+  ModerationAuditQuery,
+} from './community.models';
+import { ModerationAuditStore } from './moderation-audit.store';
+
+interface FakeResource<T> {
+  readonly value: Signal<T | undefined>;
+  readonly isLoading: WritableSignal<boolean>;
+  readonly error: WritableSignal<unknown>;
+  hasValue(): boolean;
+  reload: ReturnType<typeof vi.fn>;
+  set(value: T | undefined): void;
+}
+
+function fakeResource<T>(initial?: T): FakeResource<T> {
+  const value = signal<T | undefined>(initial);
+  const isLoading = signal(false);
+  const error = signal<unknown>(undefined);
+  return {
+    value: computed(() => {
+      if (error() !== undefined) throw new Error('ResourceValueError: the resource failed');
+      return value();
+    }),
+    isLoading,
+    error,
+    hasValue: () => error() === undefined && value() !== undefined,
+    reload: vi.fn(),
+    set: next => value.set(next),
+  };
+}
+
+const permissions: CohortMe['permissions'] = {
+  canCreatePosts: true,
+  canReply: true,
+  canVote: true,
+  canEditTagsAndTitles: true,
+  canCloseQuestions: true,
+  canMarkDuplicates: true,
+  canHideContent: true,
+  canManageReports: true,
+  canValidateOfficially: true,
+  canLockPosts: true,
+  canFeaturePosts: true,
+  canAssignModerators: true,
+  canViewAudit: true,
+  canCreateForums: true,
+};
+
+const me = (overrides: Partial<CohortMe> = {}): CohortMe => ({
+  userId: 'user-9',
+  cohortId: 'cohort-1',
+  cohortRole: 'PROFESSOR',
+  isCohortModerator: false,
+  isReadOnly: false,
+  permissions,
+  ...overrides,
+});
+
+const auditItem = (
+  id: string,
+  overrides: Partial<ModerationAuditItem> = {},
+): ModerationAuditItem => ({
+  id,
+  cohortId: 'cohort-1',
+  createdAt: '2026-10-25T12:00:00Z',
+  moderatorUserId: 'user-mod-1',
+  moderatorDisplayName: 'Profe Moderador',
+  moderatorRole: 'PROFESSOR',
+  isDelegated: false,
+  action: 'HIDE_CONTENT',
+  targetType: 'POST',
+  targetId: 'post-123',
+  targetPostId: 'post-123',
+  targetExcerpt: 'Texto reportado',
+  reason: 'Spam reiterado',
+  ...overrides,
+});
+
+const auditPage = (items: ModerationAuditItem[], total = items.length): ModerationAuditPage => ({
+  items,
+  page: 0,
+  size: 10,
+  total,
+});
+
+describe('ModerationAuditStore', () => {
+  let store: ModerationAuditStore;
+  let resource: FakeResource<ModerationAuditPage | undefined>;
+  let capturedQuery: (() => ModerationAuditQuery | undefined) | undefined;
+
+  const currentCohortId = signal<string | null>('cohort-1');
+  const meSignal = signal<CohortMe | null>(me());
+  const isLoadingSignal = signal(false);
+
+  beforeEach(() => {
+    capturedQuery = undefined;
+    resource = fakeResource<ModerationAuditPage | undefined>(undefined);
+    currentCohortId.set('cohort-1');
+    meSignal.set(me());
+    isLoadingSignal.set(false);
+
+    const communityServiceMock = {
+      moderationAuditPage: vi.fn(
+        (
+          queryFn: () => ModerationAuditQuery | undefined,
+        ): FakeResource<ModerationAuditPage | undefined> => {
+          capturedQuery = queryFn;
+          return resource;
+        },
+      ),
+    };
+
+    const communityStoreMock = {
+      currentCohortId,
+      me: meSignal,
+      isLoading: isLoadingSignal,
+    };
+
+    TestBed.configureTestingModule({
+      providers: [
+        ModerationAuditStore,
+        { provide: CommunityService, useValue: communityServiceMock },
+        { provide: CommunityStore, useValue: communityStoreMock },
+      ],
+    });
+
+    store = TestBed.inject(ModerationAuditStore);
+  });
+
+  it('initializes with default pagination and empty filters', () => {
+    expect(store.page()).toBe(0);
+    expect(store.pageSize()).toBe(10);
+    expect(store.action()).toBeNull();
+    expect(store.moderatorUserId()).toBeNull();
+    expect(store.canViewAudit()).toBe(true);
+
+    const q = capturedQuery?.();
+    expect(q).toEqual({
+      cohortId: 'cohort-1',
+      page: 0,
+      size: 10,
+      action: undefined,
+      moderatorUserId: undefined,
+    });
+  });
+
+  it('reflects canViewAudit false when user lacks the permission', () => {
+    meSignal.set(
+      me({
+        cohortRole: 'STUDENT',
+        permissions: { ...permissions, canViewAudit: false },
+      }),
+    );
+    expect(store.canViewAudit()).toBe(false);
+  });
+
+  it('updates page index with selectPage', () => {
+    store.selectPage(2);
+    expect(store.page()).toBe(2);
+
+    const q = capturedQuery?.();
+    expect(q?.page).toBe(2);
+  });
+
+  it('applies action filter and resets page to 0', () => {
+    store.selectPage(3);
+    store.filterByAction('HIDE_CONTENT');
+
+    expect(store.action()).toBe('HIDE_CONTENT');
+    expect(store.page()).toBe(0);
+
+    const q = capturedQuery?.();
+    expect(q?.action).toBe('HIDE_CONTENT');
+    expect(q?.page).toBe(0);
+  });
+
+  it('applies moderator filter and resets page to 0', () => {
+    store.selectPage(2);
+    store.filterByModerator('mod-42');
+
+    expect(store.moderatorUserId()).toBe('mod-42');
+    expect(store.page()).toBe(0);
+
+    const q = capturedQuery?.();
+    expect(q?.moderatorUserId).toBe('mod-42');
+  });
+
+  it('clears all filters with resetFilters', () => {
+    store.filterByAction('CLOSE_QUESTION');
+    store.filterByModerator('mod-42');
+    store.selectPage(3);
+
+    store.resetFilters();
+
+    expect(store.action()).toBeNull();
+    expect(store.moderatorUserId()).toBeNull();
+    expect(store.page()).toBe(0);
+  });
+
+  it('returns items and total when resource resolves data', () => {
+    const item1 = auditItem('1');
+    const item2 = auditItem('2');
+    resource.set(auditPage([item1, item2], 2));
+
+    expect(store.items()).toEqual([item1, item2]);
+    expect(store.total()).toBe(2);
+  });
+
+  it('reloads query via reload()', () => {
+    store.reload();
+    expect(resource.reload).toHaveBeenCalledOnce();
+  });
+});

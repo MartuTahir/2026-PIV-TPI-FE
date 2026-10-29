@@ -2,8 +2,7 @@ export const environment = {
   production: true,
   godMode: false,
   apiUrl: '/api',
-  // Organization logo (SYS-07). Supported by the backend since V44: the shell draws the logo
-  // brand (falling back to text "TUP") and the settings form exposes the logo field.
+  // Organization logo (SYS-07). Supported by the backend since V44; the settings form exposes it.
   organizationLogoEnabled: true,
   // Public OAuth client id of the Google sign-in (not a secret). The backend checks it against the token's
   // audience. Blank keeps the buttons visible but answers "not available".
@@ -12,5 +11,5 @@ export const environment = {
   customNotificationSoundsEnabled: true,
   // Practical challenge rubric tab edits the hybrid grading plan (`/grading-plan`) instead of the
   // legacy rubric. Off until the backend ships it; preview it with `npm run dev:grading-plan`.
-  gradingPlanEnabled: false,
+  gradingPlanEnabled: true,
 };

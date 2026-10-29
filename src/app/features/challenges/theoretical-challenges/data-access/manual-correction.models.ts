@@ -1,13 +1,67 @@
 import { GradeScale } from './grade-scale';
 
 /**
- * An open answer waiting for the professor's grade (HU36 CA1). It never carries
- * who the student is nor which attempt it came from (HU56): the answer is only
- * identified by `correctionId`.
+ * Where the Tema 07 suggestion of an answer stands (HU91): asked and not
+ * answered yet, answered, failed, or not possible because the question does
+ * not come from the generator.
  */
-export interface PendingCorrection {
+export type SuggestionStatus = 'REQUESTED' | 'SUGGESTED' | 'UNAVAILABLE' | 'NO_ORIGIN';
+
+/** D19: what happened with the AI grading by the rubric. */
+export type AiOutcome = 'APPLIED' | 'NOT_APPLIED' | 'UNAVAILABLE';
+
+/** Why Tema 07 suggests what it suggests (HU91, D19). `REVIEW` means "review it". */
+export type ReviewReason =
+  | 'FULL_COVERAGE'
+  | 'PARTIAL_COVERAGE'
+  | 'NO_COVERAGE'
+  | 'NO_SUPPORT'
+  | 'SEMANTIC_MATCH'
+  | 'SEMANTIC_MISMATCH'
+  | 'JUDGED_CONFIDENT'
+  | 'JUDGED_LOW_CONFIDENCE'
+  | 'SEMANTIC_UNCERTAIN'
+  | 'RUBRIC_MET'
+  | 'RUBRIC_NOT_MET'
+  | 'REVIEW';
+
+/**
+ * The Tema 07 suggestion for an open answer (HU91), only for the professor:
+ * the student never sees the terms, the score nor the justification. Every
+ * code may bring a value this front does not know yet, which reads as
+ * "review it" (HU123).
+ */
+export interface CorrectionSuggestion {
+  readonly status: SuggestionStatus | (string & {});
+  readonly correct: boolean | null;
+  /** The suggested points, on 100: the AI score of the question's points, or all or nothing. */
+  readonly suggestedPoints: number | null;
+  readonly reviewReason: ReviewReason | (string & {}) | null;
+  /** Who suggested it, e.g. `LLM_SERVICE`. */
+  readonly source: string | null;
+  /** The answer seems to carry instructions for a model: it does not change the suggestion. */
+  readonly suspectAnswer: boolean | null;
+  /** Share of the key terms in the answer, from 0 to 1. */
+  readonly coverage: number | null;
+  readonly matchedTerms: readonly string[] | null;
+  readonly missingTerms: readonly string[] | null;
+  /** Always true since Tema 07 4.14.0: the professor confirms every grade. */
+  readonly needsReview: boolean | null;
+  /** `NO_AI` (term coverage) or `AI` (the professor's rubric). */
+  readonly correctionPath: string | null;
+  readonly aiOutcome: AiOutcome | (string & {}) | null;
+  /** D19: the AI score from 0 to 1, only with `APPLIED`. Not a grade. */
+  readonly score: number | null;
+  /** D19: why the AI graded it so, only with `APPLIED`. Shown as text. */
+  readonly justification: string | null;
+}
+
+/** Datos de una respuesta anónima, compartidos por corrección y rectificación. */
+export interface CorrectionAnswer {
   readonly correctionId: string;
   readonly contentId: string;
+  /** HU123: the engine challenge of the content, to name it; absent before the service sends it. */
+  readonly challengeId?: string | null;
   readonly statement: string;
   readonly instructions: string | null;
   readonly rubric: string | null;
@@ -16,8 +70,16 @@ export interface PendingCorrection {
   readonly answer: string | null;
   /** HU71: the scale the professor reads and enters grades in, 10 or 100. */
   readonly gradeScale: GradeScale;
-  /** HU34: The currently settled score out of 100, if this answer was already graded. */
+  /**
+   * HU34 / HU123: the settled score out of 100, for an answer already graded.
+   * The queue brings graded answers only with `include_graded` (HU123).
+   */
   readonly currentScore?: number | null;
+}
+
+export interface PendingCorrection extends CorrectionAnswer {
+  /** HU123 / HU121: what the professor wrote for the student of a graded answer, if anything. */
+  readonly teacherFeedback?: string | null;
   /**
    * HU82: whether its correction deadline is close (12 h by default). The
    * instant itself is not sent: it would tell answers of the same submission
@@ -26,14 +88,33 @@ export interface PendingCorrection {
   readonly dueSoon: boolean;
   /** HU115: count of OPEN or CONTACTED integrity alerts for this answer. */
   readonly integrityFlags?: number;
+  /** HU91: the Tema 07 suggestion; null for an answer queued before HU91. */
+  readonly suggestion?: CorrectionSuggestion | null;
+  /**
+   * HU96: if nobody grades it before the content closes, the system settles
+   * its suggestion. The instant itself is not sent (HU56).
+   */
+  readonly handedToAi?: boolean;
+  /**
+   * HU96: once handed to the AI, whether its own suggestion meets the rule the
+   * system settles with. Not a promise: closing settles a whole submission or
+   * none of it, and the service does not say which answers share one (HU56).
+   */
+  readonly suggestionSettleable?: boolean;
 }
 
 /** How many answers wait for a grade in one content (HU36 extra). */
 export interface PendingByContent {
   readonly contentId: string;
+  /** HU123: the engine challenge of the content; absent before the service sends it. */
+  readonly challengeId?: string | null;
   readonly pending: number;
   /** HU82: when the closest correction of this content expires (ISO-8601 UTC), or null. */
   readonly nextDueAt: string | null;
+  /** HU96: the closest professor's deadline (ISO-8601 UTC); after it, answers go to the AI. */
+  readonly nextTeacherDueAt?: string | null;
+  /** HU96: the closest last moment to set or change a grade (ISO-8601 UTC): the real cutoff. */
+  readonly nextEditableUntil?: string | null;
 }
 
 /** The grade sent to `POST /corrections/{id}`, always out of 100. */
@@ -41,6 +122,13 @@ export interface SettleCorrectionRequest {
   readonly points: number;
   /** HU34: Mandatory reason when modifying an already settled grade. */
   readonly reason?: string | null;
+  /** HU121: what the student reads, up to 2,000 characters. Left out, a re-grade keeps the previous one. */
+  readonly teacherFeedback?: string;
+}
+
+/** The body of `POST /corrections/{id}/accept-suggestion` (HU121). Empty, the student sees no text. */
+export interface AcceptSuggestionRequest {
+  readonly teacherFeedback?: string;
 }
 
 /** The settled grade, and whether it was the last open answer of the challenge. */

@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -16,20 +15,18 @@ import {
   GenericCallout,
   GenericDropdown,
   GenericIcon,
-  GenericSpinner,
   type GenericMenuItem,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { ToastService } from '../../../../core/services/toast.service';
 import { chatNotificationTitle, visibleNoticeBody } from '../../data-access/chat-bell-title';
-import { isActionExecuted } from '../../data-access/models/notification.model';
 import {
   getAlertTone,
   isRetentionAlert,
   UserNotificationItem,
 } from '../../data-access/notifications.models';
 import { categoryAccent } from '../../data-access/notification-filter-tabs';
+import { presentedCategory } from '../../data-access/notification-presentation';
 import { absoluteTime, relativeTime } from '../../data-access/notification-time';
 import { NotificationsService } from '../../data-access/services/notifications.service';
 import { NotificationIconComponent } from '../notification-icon/notification-icon.component';
@@ -54,7 +51,6 @@ const MENU_OPEN = 'open';
     GenericCallout,
     GenericDropdown,
     GenericIcon,
-    GenericSpinner,
     NotificationIconComponent,
     NotificationMuteComponent,
     TPipe,
@@ -77,7 +73,7 @@ const MENU_OPEN = 'open';
           <generic-icon [name]="isFinalExpiration() ? 'fire' : 'clock'" [size]="20" />
         </span>
       } @else {
-        <app-notification-icon class="card-icon" size="md" [category]="item().category" />
+        <app-notification-icon class="card-icon" size="md" [category]="iconCategory()" />
       }
 
       <div class="card-content">
@@ -96,7 +92,7 @@ const MENU_OPEN = 'open';
             </generic-badge>
           }
           @if (category(); as categoryName) {
-            <generic-badge class="category-badge" tone="primary" size="sm">
+            <generic-badge class="category-badge" [tone]="badgeTone()" size="sm">
               {{ categoryName }}
             </generic-badge>
           }
@@ -112,32 +108,11 @@ const MENU_OPEN = 'open';
           </div>
         }
 
-        @if (item().isActionable || (isUrgent() && item().targetUrl)) {
+        @if (isUrgent() && item().targetUrl) {
           <footer class="card-footer">
-            @if (item().isActionable) {
-              <generic-button
-                variant="primary"
-                size="sm"
-                type="button"
-                [disabled]="isActionDisabled()"
-                (click)="onExecuteAction($event)"
-              >
-                @if (executingActionId() === item().id) {
-                  <generic-spinner [label]="'kit.loading' | t" size="sm" />
-                }
-                {{ getActionLabel() }}
-              </generic-button>
-            }
-            @if (isUrgent() && item().targetUrl) {
-              <generic-button
-                variant="ghost"
-                size="sm"
-                type="button"
-                (click)="onActionClick($event)"
-              >
-                {{ 'notifications.card.manageRetention' | t }}
-              </generic-button>
-            }
+            <generic-button variant="ghost" size="sm" type="button" (click)="onActionClick($event)">
+              {{ 'notifications.card.manageRetention' | t }}
+            </generic-button>
           </footer>
         }
       </div>
@@ -288,7 +263,7 @@ const MENU_OPEN = 'open';
         height: 0.5rem;
         margin-top: var(--space-2);
         border-radius: 50%;
-        background: var(--accent-primary);
+        background: var(--notice-accent, var(--accent-primary));
       }
 
       .card-menu {
@@ -321,23 +296,22 @@ const MENU_OPEN = 'open';
 export class NotificationCardComponent {
   private readonly i18n = inject(I18nPort);
   private readonly notificationsService = inject(NotificationsService);
-  private readonly toast = inject(ToastService);
 
   /** Notification data item to render. */
   readonly item = input.required<UserNotificationItem>();
-  /** Left edge colour, the same one as the category filter and the preference dot. */
-  protected readonly accent = computed(() => categoryAccent(this.item().category));
+  /** Left edge colour. Alerts stay red even when the server filed them with grades. */
+  protected readonly accent = computed(() => categoryAccent(presentedCategory(this.item())));
+  /** Icon category, same split as the edge colour. */
+  protected readonly iconCategory = computed(() => presentedCategory(this.item()));
+  /** The tag keeps its usual colour, except an alert, which wears its own red. */
+  protected readonly badgeTone = computed(() =>
+    presentedCategory(this.item()) === 'ALERTS' ? 'danger' : 'primary',
+  );
   /** Category name in the active language, shown as a tag when known. */
   readonly category = input<string | null>(null);
 
   /** Emits when the user navigates or activates the notification. */
   readonly actionSelected = output<UserNotificationItem>();
-
-  /** ID of the notification currently executing an action, or null if none. */
-  readonly executingActionId = signal<string | null>(null);
-
-  /** Tracks local execution state after successful action call. */
-  readonly isActionLocallyExecuted = signal<boolean>(false);
 
   /** Detects mobile screen size for WCAG responsive handling. */
   readonly isMobile = signal<boolean>(
@@ -349,21 +323,26 @@ export class NotificationCardComponent {
 
   /** Resolved person name for a chat title, when the page already looked it up. */
   readonly senderName = input<string | null>(null);
+  /** Message text the page read from the chat, when the notice itself has none. */
+  readonly detail = input<string | null>(null);
 
   /** The title as a sentence; a title that was only an id still gets a readable label. */
   readonly visibleTitle = computed(() => {
     this.i18n.lang();
-    return (
-      chatNotificationTitle(
-        this.item().title,
-        this.senderName(),
-        this.item().notificationType,
-        this.i18n,
-      ) || this.i18n.t('notifications.untitled')
+    const title = chatNotificationTitle(
+      this.item().title,
+      this.senderName(),
+      this.item().notificationType,
+      this.i18n,
     );
+    return title.length > 0 ? title : this.i18n.t('notifications.untitled');
   });
 
-  readonly visibleBody = computed(() => visibleNoticeBody(this.item().body));
+  readonly visibleBody = computed(() => {
+    const body = visibleNoticeBody(this.item().body);
+    if (body.length > 0) return body;
+    return this.detail()?.trim() ?? '';
+  });
 
   /** How long ago it arrived: "Hace 4 minutos". */
   readonly relativeTime = computed(() =>
@@ -434,7 +413,7 @@ export class NotificationCardComponent {
    * Click handler on the notification card. Clicks on its menu stay in the menu.
    */
   onClick(event?: Event): void {
-    if (isInsideMenu(event)) return;
+    if (isInsideMenu(event) || isInsideAction(event)) return;
     this.handleAction();
   }
 
@@ -442,7 +421,7 @@ export class NotificationCardComponent {
    * Keyboard accessibility: Enter or Space triggers the action, except on the menu button.
    */
   onKeyAction(event: Event): void {
-    if (isInsideMenu(event)) return;
+    if (isInsideMenu(event) || isInsideAction(event)) return;
     event.preventDefault();
     this.handleAction();
   }
@@ -469,49 +448,16 @@ export class NotificationCardComponent {
   private handleAction(): void {
     this.actionSelected.emit(this.item());
   }
-
-  isActionDisabled(): boolean {
-    const current = this.item();
-    return (
-      this.executingActionId() === current.id ||
-      isActionExecuted(current) ||
-      this.isActionLocallyExecuted()
-    );
-  }
-
-  getActionLabel(): string {
-    const current = this.item();
-    if (isActionExecuted(current) || this.isActionLocallyExecuted()) {
-      return this.i18n.t('notifications.actionExecuted');
-    }
-    return current.actionLabel ?? this.i18n.t('notifications.executeAction');
-  }
-
-  onExecuteAction(event: MouseEvent): void {
-    event.stopPropagation();
-    const current = this.item();
-    if (this.isActionDisabled()) {
-      return;
-    }
-
-    this.executingActionId.set(current.id);
-    this.notificationsService.executeAction(current.id).subscribe({
-      next: response => {
-        this.executingActionId.set(null);
-        this.isActionLocallyExecuted.set(true);
-        this.toast.success(response.message ?? this.i18n.t('notifications.actionSuccess'));
-        this.notificationsService.markAsRead(current.id);
-      },
-      error: (_err: HttpErrorResponse) => {
-        this.executingActionId.set(null);
-        this.toast.error(this.i18n.t('notifications.actionError'));
-      },
-    });
-  }
 }
 
 /** Whether an event started on the card menu, which handles its own clicks and keys. */
 function isInsideMenu(event: Event | undefined): boolean {
   const target = event?.target;
   return target instanceof Element && target.closest('.card-menu, app-notification-mute') !== null;
+}
+
+/** The action button lives in the footer. A click there must not also open the notice. */
+function isInsideAction(event: Event | undefined): boolean {
+  const target = event?.target;
+  return target instanceof Element && target.closest('.card-footer') !== null;
 }

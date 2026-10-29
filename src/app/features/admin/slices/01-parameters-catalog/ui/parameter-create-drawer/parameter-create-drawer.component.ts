@@ -140,7 +140,12 @@ export class ParameterCreateDrawerComponent {
     if (key === MANUAL_CAPABILITY) {
       return undefined;
     }
-    return this.capabilities().find(c => c.param_key === key && c.status === 'OFFERED');
+    return this.capabilities().find(
+      capability =>
+        capability.param_key === key &&
+        capability.status === 'OFFERED' &&
+        capability.parameter_type === this.defaultClassification(),
+    );
   });
 
   readonly isManualMode = computed(() => this.selectedCapabilityKey() === MANUAL_CAPABILITY);
@@ -156,7 +161,10 @@ export class ParameterCreateDrawerComponent {
         label: this.i18n.t('admin.backoffice.parameters.create.freeEntryOption'),
       },
     ];
-    for (const cap of caps.filter(candidate => candidate.status === 'OFFERED')) {
+    for (const cap of caps.filter(
+      candidate =>
+        candidate.status === 'OFFERED' && candidate.parameter_type === this.defaultClassification(),
+    )) {
       options.push({
         value: cap.param_key,
         label: cap.name,
@@ -185,7 +193,10 @@ export class ParameterCreateDrawerComponent {
       return;
     }
     const capability = this.capabilities().find(
-      candidate => candidate.param_key === key && candidate.status === 'OFFERED',
+      candidate =>
+        candidate.param_key === key &&
+        candidate.status === 'OFFERED' &&
+        candidate.parameter_type === this.defaultClassification(),
     );
     if (!capability) return;
     this.selectedCapabilityKey.set(key);
@@ -196,7 +207,9 @@ export class ParameterCreateDrawerComponent {
     this.paramKey.set(capability.param_key);
     this.name.set(capability.name);
     this.description.set(capability.description ?? '');
-    this.parameterType.set(capability.parameter_type);
+    if (!this.lockClassification()) {
+      this.parameterType.set(capability.parameter_type);
+    }
     this.valueType.set(capability.value_type);
 
     this.minVal.set('');
@@ -268,6 +281,10 @@ export class ParameterCreateDrawerComponent {
   readonly parameterType = linkedSignal(() => this.defaultClassification());
   readonly valueType = signal<ParameterValueType>('INTEGER');
   readonly defaultValue = signal('');
+  readonly hasDeclaredLimits = computed(() => {
+    const rules = this.selectedCapability()?.validation_rules;
+    return rules !== null && rules !== undefined && Object.keys(rules).length > 0;
+  });
   readonly catalogBooleanValue = signal(false);
   readonly catalogAllowsBlank = computed(
     () => this.selectedCapability()?.validation_rules?.['allow_blank'] === true,
@@ -297,27 +314,8 @@ export class ParameterCreateDrawerComponent {
     const type = VALUE_TYPE_KEYS.find(option => option.value === capability.value_type);
     return [
       {
-        label: this.i18n.t('admin.backoffice.parameters.create.keyLabel'),
-        value: capability.param_key,
-      },
-      {
         label: this.i18n.t('admin.backoffice.parameters.create.nameLabel'),
         value: capability.name,
-      },
-      {
-        label: this.i18n.t('admin.backoffice.parameters.create.descriptionLabel'),
-        value:
-          capability.description ??
-          this.i18n.t('admin.backoffice.parameters.create.catalogNoDescription'),
-        wide: true,
-      },
-      {
-        label: this.i18n.t('admin.backoffice.parameters.create.paramTypeLabel'),
-        value: this.i18n.t(
-          capability.parameter_type === 'COURSE'
-            ? 'admin.backoffice.parameters.create.paramTypes.course'
-            : 'admin.backoffice.parameters.create.paramTypes.system',
-        ),
       },
       {
         label: this.i18n.t('admin.backoffice.parameters.create.valueTypeLabel'),
@@ -645,20 +643,19 @@ export class ParameterCreateDrawerComponent {
 
   readonly isStep0Valid = computed(() => {
     if (!this.ownerMicroservice()) return false;
-    if (this.capabilitiesLoading() || this.capabilitiesFailed()) return false;
-    if (this.isCatalogMode()) {
-      return this.selectedCapability() !== undefined;
-    }
-    return true;
+    if (this.isManualMode()) return true;
+    return !this.capabilitiesLoading() && !this.capabilitiesFailed() && !!this.selectedCapability();
   });
 
   readonly isStep1Valid = computed(() => {
     if (this.isCatalogMode()) {
       return this.selectedCapability() !== undefined;
     }
-    return (
-      !this.keyError() &&
-      !this.nameError() &&
+    return !this.keyError() && !this.nameError();
+  });
+
+  readonly areManualRulesValid = computed(
+    () =>
       !this.minValError() &&
       !this.maxValError() &&
       !this.numericRangeError() &&
@@ -669,12 +666,13 @@ export class ParameterCreateDrawerComponent {
       !this.patternError() &&
       !this.minItemsError() &&
       !this.maxItemsError() &&
-      !this.itemsRangeError()
-    );
-  });
+      !this.itemsRangeError(),
+  );
 
   readonly isStep2Valid = computed(() => {
-    return this.isCatalogMode() ? !this.catalogDefaultError() : !this.defaultValueError();
+    return this.isCatalogMode()
+      ? !this.catalogDefaultError()
+      : this.areManualRulesValid() && !this.defaultValueError();
   });
 
   readonly steps = computed<GenericStep[]>(() => {
@@ -698,27 +696,24 @@ export class ParameterCreateDrawerComponent {
     ];
   });
 
-  readonly isValid = computed(() => {
-    if (this.isCatalogMode()) {
-      return this.selectedCapability() !== undefined && !this.catalogDefaultError();
+  readonly isValid = computed(
+    () => this.isStep0Valid() && this.isStep1Valid() && this.isStep2Valid(),
+  );
+
+  onValueTypeChange(value: string): void {
+    if (value === this.valueType()) return;
+    switch (value) {
+      case 'INTEGER':
+      case 'DECIMAL':
+      case 'BOOLEAN':
+      case 'STRING':
+      case 'OBJECT':
+      case 'ARRAY':
+        this.valueType.set(value);
+        this.defaultValue.set(value === 'BOOLEAN' ? 'false' : '');
+        break;
     }
-    return (
-      !this.keyError() &&
-      !this.nameError() &&
-      !this.defaultValueError() &&
-      !this.minValError() &&
-      !this.maxValError() &&
-      !this.numericRangeError() &&
-      !this.jsonRulesError() &&
-      !this.minLengthError() &&
-      !this.maxLengthError() &&
-      !this.lengthRangeError() &&
-      !this.patternError() &&
-      !this.minItemsError() &&
-      !this.maxItemsError() &&
-      !this.itemsRangeError()
-    );
-  });
+  }
 
   constructor() {
     effect(() => {
@@ -912,7 +907,7 @@ export class ParameterCreateDrawerComponent {
     this.touched.set(false);
   }
 
-  private formatCapabilityRules(rules: Record<string, unknown> | null | undefined): string {
+  protected formatCapabilityRules(rules: Record<string, unknown> | null | undefined): string {
     if (!rules || Object.keys(rules).length === 0) {
       return this.i18n.t('admin.backoffice.parameters.create.catalogNoRules');
     }

@@ -99,18 +99,20 @@ export interface TinyMceEditorConfig {
   providers: [{ provide: TINYMCE_SCRIPT_SRC, useValue: '/tinymce/tinymce.min.js' }],
   template: `
     <section class="settings-editor" [attr.aria-label]="'courses.sectionEditor.aria' | t">
-      <div class="editor-navigation" [attr.aria-label]="'courses.sectionEditor.aria' | t">
-        <generic-dropdown
-          [label]="'courses.contentActions.add' | t"
-          [items]="addContentItems()"
-          (itemSelect)="addContent.emit($event)"
-        />
-        <generic-dropdown
-          [label]="'courses.sectionEditor.more' | t"
-          [items]="moreItems()"
-          align="right"
-        />
-      </div>
+      @if (!embedded()) {
+        <div class="editor-navigation" [attr.aria-label]="'courses.sectionEditor.aria' | t">
+          <generic-dropdown
+            [label]="'courses.contentActions.add' | t"
+            [items]="addContentItems()"
+            (itemSelect)="addContent.emit($event)"
+          />
+          <generic-dropdown
+            [label]="'courses.sectionEditor.more' | t"
+            [items]="moreItems()"
+            align="right"
+          />
+        </div>
+      }
 
       <form class="editor-form" (submit)="submit($event)" novalidate>
         @if (requestError()) {
@@ -132,6 +134,20 @@ export interface TinyMceEditorConfig {
               [disabled]="saving()"
               (valueChange)="title.set($event)"
             />
+            <generic-switch
+              [label]="'courses.sectionForm.visible' | t"
+              [disabled]="saving()"
+              [checked]="isVisible()"
+              (checkedChange)="isVisible.set($event)"
+            />
+          </div>
+        </generic-disclosure>
+
+        <generic-disclosure
+          [title]="'courses.sectionEditor.descriptionSection' | t"
+          [summary]="'courses.sectionEditor.descriptionSectionHint' | t"
+        >
+          <div class="group-content">
             <generic-textarea
               [label]="'courses.sectionEditor.summary' | t"
               [hint]="'courses.sectionEditor.summaryHelp' | t"
@@ -143,6 +159,14 @@ export interface TinyMceEditorConfig {
               [error]="descriptionError()"
               (valueChange)="setDescription($event)"
             />
+          </div>
+        </generic-disclosure>
+
+        <generic-disclosure
+          [title]="'courses.sectionEditor.contentSection' | t"
+          [summary]="'courses.sectionEditor.contentSectionHint' | t"
+        >
+          <div class="group-content">
             <generic-select
               [label]="'courses.sectionEditor.format' | t"
               [options]="formatOptions()"
@@ -182,12 +206,6 @@ export interface TinyMceEditorConfig {
                 }}
               </p>
             }
-            <generic-switch
-              [label]="'courses.sectionForm.visible' | t"
-              [disabled]="saving()"
-              [checked]="isVisible()"
-              (checkedChange)="isVisible.set($event)"
-            />
           </div>
         </generic-disclosure>
 
@@ -248,19 +266,21 @@ export interface TinyMceEditorConfig {
           </div>
         </generic-disclosure>
 
-        <div class="actions">
-          <generic-button
-            type="button"
-            variant="ghost"
-            [disabled]="saving()"
-            (click)="cancelled.emit()"
-          >
-            {{ 'courses.common.cancel' | t }}
-          </generic-button>
-          <generic-button type="submit" variant="primary" [disabled]="saving()">
-            {{ (saving() ? 'courses.common.saving' : 'courses.sectionForm.saveChanges') | t }}
-          </generic-button>
-        </div>
+        @if (!embedded()) {
+          <div class="actions">
+            <generic-button
+              type="button"
+              variant="ghost"
+              [disabled]="saving()"
+              (click)="cancelled.emit()"
+            >
+              {{ 'courses.common.cancel' | t }}
+            </generic-button>
+            <generic-button type="submit" variant="primary" [disabled]="saving()">
+              {{ (saving() ? 'courses.common.saving' : 'courses.sectionForm.saveChanges') | t }}
+            </generic-button>
+          </div>
+        }
       </form>
     </section>
   `,
@@ -336,6 +356,8 @@ export class SectionSettingsEditorComponent {
   readonly section = input.required<SectionResponse>();
   readonly saving = input(false);
   readonly requestError = input('');
+  /** Inside a drawer: it keeps the form only, and the host draws the single save/cancel footer. */
+  readonly embedded = input(false);
   readonly saved = output<SectionEditorValue>();
   readonly cancelled = output<void>();
   readonly addContent = output<GenericMenuItem>();
@@ -490,10 +512,19 @@ export class SectionSettingsEditorComponent {
 
   submit(event: SubmitEvent): void {
     event.preventDefault();
+    const value = this.collect();
+    if (value) this.saved.emit(value);
+  }
+
+  /**
+   * Current form value, or `null` while the title or the description is invalid. The drawer that
+   * embeds the form uses it for its single save button.
+   */
+  collect(): SectionEditorValue | null {
     const title = this.title().trim();
     if (!title) {
       this.titleError.set(this.i18n.t('courses.sectionForm.errors.titleRequired'));
-      return;
+      return null;
     }
     this.titleError.set('');
     const description = this.description().trim();
@@ -503,15 +534,15 @@ export class SectionSettingsEditorComponent {
           max: SECTION_DESCRIPTION_MAX_LENGTH,
         }),
       );
-      return;
+      return null;
     }
     this.descriptionError.set('');
-    this.saved.emit({
+    return {
       title,
       description,
       isVisible: this.isVisible(),
       settings: this.currentSettings(),
-    });
+    };
   }
 
   private currentSettings(): SectionSettingsRequest {

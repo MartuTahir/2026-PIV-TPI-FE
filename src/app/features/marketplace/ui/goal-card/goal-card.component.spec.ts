@@ -71,6 +71,25 @@ describe('GoalCardComponent', () => {
     );
   });
 
+  it('clamps a long title to two lines and shows it whole only on the title', () => {
+    const title = 'W'.repeat(150);
+    const root = render({ title });
+    const heading = root.querySelector<HTMLElement>('.goal-title');
+    if (!heading) throw new Error('No goal title');
+
+    expect(heading.textContent?.trim()).toBe(title);
+    expect(heading.getAttribute('title')).toBe(title);
+    expect(root.querySelector('.goal-title-link')?.hasAttribute('title')).toBe(false);
+    // An unbroken title wraps first, so the clamp can cut it at the second line.
+    const style = getComputedStyle(heading);
+    expect(style.overflowWrap).toBe('anywhere');
+    expect(style.overflow).toBe('hidden');
+    // jsdom resolves the reserved `2lh` height to pixels, so the clamp is checked instead.
+    expect(style.display).toBe('-webkit-box');
+    expect(style.getPropertyValue('-webkit-line-clamp')).toBe('2');
+    expect(style.getPropertyValue('line-clamp')).toBe('2');
+  });
+
   it('groups the thousands of the confirmed and target amounts (G11)', () => {
     fixture.componentRef.setInput('goal', {
       ...mockGoal,

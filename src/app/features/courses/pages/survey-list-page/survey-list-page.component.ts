@@ -12,6 +12,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { userErrorMessage } from '../../data-access/http-error.utils';
 import { PendingSurvey } from '../../data-access/survey.models';
 import { SurveysService } from '../../data-access/surveys.service';
 
@@ -117,8 +118,8 @@ export class SurveyListPageComponent implements OnInit {
           void this.router.navigate(['/courses', surveys[0].cohortId, 'survey']);
         }
       },
-      error: () => {
-        this.error.set(this.i18n.t('surveys.list.loadError'));
+      error: (error: unknown) => {
+        this.error.set(userErrorMessage(error, this.i18n, this.i18n.t('surveys.list.loadError')));
         this.loading.set(false);
       },
     });

@@ -93,7 +93,8 @@ export class ChallengeMarketplacePreviewComponent {
     if (points === null || !Number.isFinite(points)) {
       return this.i18n.t('challengeMarketplace.unavailable');
     }
-    const locale = this.i18n.lang() === 'es' ? 'es-AR' : 'en-GB';
+    const locale =
+      this.i18n.lang() === 'es' ? 'es-AR' : this.i18n.lang() === 'pt' ? 'pt-BR' : 'en-GB';
     return new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(points);
   }
 

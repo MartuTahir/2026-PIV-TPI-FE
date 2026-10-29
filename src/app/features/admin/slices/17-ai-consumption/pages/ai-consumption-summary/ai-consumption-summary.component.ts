@@ -1,20 +1,10 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  DestroyRef,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
 import { GenericSelect, GenericSelectOption, GenericTitle } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
-import { ToastService } from '../../../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 
-import { CeilingRequest } from '../../data-access/ai-consumption.models';
 import { AiConsumptionService } from '../../data-access/ai-consumption.service';
 import { toConsumptionProblem } from '../../data-access/consumption-error';
 import {
@@ -30,7 +20,6 @@ import { ConsumptionStateComponent } from '../../ui/consumption-state/consumptio
 import { FundsBalanceComponent } from '../../ui/funds-balance/funds-balance.component';
 import { DomainCostRankingComponent } from '../../ui/domain-cost-ranking/domain-cost-ranking.component';
 import { MonthMetricsComponent } from '../../ui/month-metrics/month-metrics.component';
-import { SetCeilingDrawerComponent } from '../../ui/set-ceiling-drawer/set-ceiling-drawer.component';
 
 /**
  * Summary of the month of the "Consumo de IA" tab (Backoffice AI group, `GET
@@ -53,7 +42,6 @@ import { SetCeilingDrawerComponent } from '../../ui/set-ceiling-drawer/set-ceili
   standalone: true,
   imports: [
     CeilingUsageComponent,
-    SetCeilingDrawerComponent,
     ConsumptionStateComponent,
     DomainCostRankingComponent,
     FundsBalanceComponent,
@@ -102,7 +90,6 @@ import { SetCeilingDrawerComponent } from '../../ui/set-ceiling-drawer/set-ceili
               [usedPct]="current.month.ceilingUsedPct"
               [costUsd]="current.month.costUsd"
               [ceilingUsd]="current.month.ceilingUsd"
-              (editRequested)="openCeiling()"
             />
             <div class="body" [class.split]="domainItems()">
               @if (domainItems(); as items) {
@@ -116,15 +103,6 @@ import { SetCeilingDrawerComponent } from '../../ui/set-ceiling-drawer/set-ceili
           </div>
         }
       </app-consumption-state>
-
-      <app-set-ceiling-drawer
-        [open]="ceilingOpen()"
-        [current]="data()?.month?.ceilingUsd ?? ''"
-        [sending]="ceilingSending()"
-        [submissionError]="ceilingError()"
-        (closed)="ceilingOpen.set(false)"
-        (submitted)="saveCeiling($event)"
-      />
     </section>
   `,
   styleUrl: './ai-consumption-summary.component.css',
@@ -186,43 +164,4 @@ export class AiConsumptionSummaryComponent {
 
   /** A month without calls has nothing to show but its own empty state. */
   protected readonly isEmpty = computed(() => this.data()?.month.calls === 0);
-
-  private readonly toasts = inject(ToastService);
-  private readonly destroyRef = inject(DestroyRef);
-
-  protected readonly ceilingOpen = signal(false);
-  protected readonly ceilingSending = signal(false);
-  protected readonly ceilingError = signal('');
-
-  protected openCeiling(): void {
-    this.ceilingError.set('');
-    this.ceilingOpen.set(true);
-  }
-
-  /** Sends the new ceiling and asks the summary again, so the bar and the level follow it. */
-  protected saveCeiling(body: CeilingRequest): void {
-    this.ceilingSending.set(true);
-    this.ceilingError.set('');
-    this.service
-      .setMonthlyCeiling(body)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: () => {
-          this.ceilingSending.set(false);
-          this.ceilingOpen.set(false);
-          this.summary.reload();
-          this.toasts.success(this.i18n.t('admin.aiConsumption.summary.ceiling.edit.saved'));
-        },
-        error: (failure: unknown) => {
-          this.ceilingSending.set(false);
-          // The service refused the amount or the reason: say so, instead of a generic failure.
-          const refused = toConsumptionProblem(failure).status === 422;
-          this.ceilingError.set(
-            this.i18n.t(
-              `admin.aiConsumption.summary.ceiling.edit.${refused ? 'rejected' : 'saveFailed'}`,
-            ),
-          );
-        },
-      });
-  }
 }

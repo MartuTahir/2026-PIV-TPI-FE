@@ -27,6 +27,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { formatPercent, formatUsd, percentOf } from '../../data-access/decimal-usd';
@@ -420,7 +421,11 @@ function sortValue(item: ProviderConsumption, field: string): string | number {
           [empty]="false"
           (retry)="credentials.reload()"
         >
-          <app-key-funds-table [items]="filteredKeys()" (loadRequest)="onKeyLoad($event)" />
+          <app-key-funds-table
+            [items]="filteredKeys()"
+            [editable]="canEditFunds()"
+            (loadRequest)="onKeyLoad($event)"
+          />
         </app-consumption-state>
       </section>
 
@@ -436,6 +441,13 @@ export class ConsumptionProvidersPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly permissions = inject(PermissionsService);
+
+  /**
+   * The global key funds are written with `llm.consumption.write`, a code only the platform pack
+   * holds: an organization ADMIN reads the balances without the load and correct actions.
+   */
+  readonly canEditFunds = computed(() => this.permissions.can('manageAiFunds'));
 
   protected readonly help = AI_CONSUMPTION_HELP_TOPICS;
 
@@ -456,8 +468,15 @@ export class ConsumptionProvidersPageComponent {
   /** Pending debounce for writing the query into the URL; `undefined` when nothing is pending. */
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
 
-  /** Filter by live status ('all', 'LIVE', 'DECLARED_ONLY') */
-  readonly statusFilter = computed(() => this.queryParamMap().get('status') ?? 'all');
+  /**
+   * Filter by balance status: `all`, or `DECLARED_ONLY` (the only one llm-service returns today).
+   * A deep link to a state the service cannot return falls back to every provider instead of
+   * leaving the table empty.
+   */
+  readonly statusFilter = computed(() => {
+    const status = this.queryParamMap().get('status');
+    return status === 'DECLARED_ONLY' ? status : 'all';
+  });
 
   /** Sort order */
   readonly sortBy = computed(() => this.queryParamMap().get('sort') ?? DEFAULT_SORT);
@@ -473,6 +492,14 @@ export class ConsumptionProvidersPageComponent {
       if (urlSearch !== this.appliedSearch) {
         this.appliedSearch = urlSearch;
         this.searchTerm.set(urlSearch);
+      }
+    });
+    // A state the service cannot return is removed from the URL, so the filter and the address
+    // never disagree (an old ?status=LIVE keeps showing every provider).
+    effect(() => {
+      const status = this.queryParamMap().get('status');
+      if (status && status !== 'DECLARED_ONLY') {
+        this.navigate({ status: null });
       }
     });
     // The kit marks the sorted column from its own state; the URL (also set by the sort select)
@@ -602,10 +629,6 @@ export class ConsumptionProvidersPageComponent {
       {
         value: 'all',
         label: this.i18n.t('admin.aiConsumption.providers.filters.statusAll'),
-      },
-      {
-        value: 'LIVE',
-        label: this.i18n.t('admin.aiConsumption.providers.status.live'),
       },
       {
         value: 'DECLARED_ONLY',

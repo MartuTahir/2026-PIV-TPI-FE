@@ -5,7 +5,7 @@
     </h3>
 
     @if (images().length > 0) {
-      <ul class="image-grid" role="list">
+      <ul class="image-list" role="list">
         @for (attachment of images(); track attachment.id) {
           <li class="image-tile">
             <button
@@ -19,27 +19,74 @@
               "
               (click)="openPreview(attachment)"
             >
-              @if (previewUrl(attachment.id) && !isThumbnailBroken(attachment.id)) {
-                <img
-                  class="thumb-image"
-                  alt=""
-                  [src]="previewUrl(attachment.id)!"
-                  (error)="onImageError(attachment.id)"
-                />
-              } @else if (isThumbnailBroken(attachment.id)) {
+              @if (isThumbnailBroken(attachment.id)) {
                 <span class="thumb-state">
                   <generic-icon name="alert" [size]="20" aria-hidden="true" />
                   <span>{{ 'community.thread.attachments.preview.thumbnailError' | t }}</span>
                 </span>
               } @else {
-                <span class="thumb-state" role="status">
-                  <generic-spinner [label]="'kit.loading' | t" size="sm" />
-                  <span class="tpi-sr-only">
-                    {{ 'community.thread.attachments.preview.loading' | t }}
-                  </span>
-                </span>
+                <img
+                  class="full-image"
+                  loading="lazy"
+                  [src]="previewUrl(attachment)!"
+                  [alt]="displayName(attachment)"
+                  (error)="onImageError(attachment.id)"
+                />
               }
             </button>
+
+            <div class="tile-footer">
+              <generic-tooltip class="name-tip" [text]="displayName(attachment)">
+                <span class="item-name">{{ displayName(attachment) }}</span>
+              </generic-tooltip>
+              <span class="item-meta">{{ formatFileSize(attachment.fileSize) }}</span>
+              <div class="tile-actions">
+                <button
+                  type="button"
+                  genericButton
+                  variant="ghost"
+                  size="sm"
+                  iconOnly
+                  [attr.aria-label]="
+                    'community.thread.attachments.downloadAria'
+                      | t: { filename: displayName(attachment) }
+                  "
+                  (click)="onDownload(attachment)"
+                >
+                  <generic-icon name="arrow-down" [size]="14" aria-hidden="true" />
+                </button>
+                @if (canDelete(attachment)) {
+                  <button
+                    type="button"
+                    genericButton
+                    variant="ghost"
+                    size="sm"
+                    iconOnly
+                    [attr.aria-label]="
+                      'community.thread.attachments.deleteAria'
+                        | t: { filename: displayName(attachment) }
+                    "
+                    (click)="onAskDelete(attachment)"
+                  >
+                    <generic-icon name="trash" [size]="14" aria-hidden="true" />
+                  </button>
+                }
+              </div>
+            </div>
+          </li>
+        }
+      </ul>
+    }
+
+    @if (texts().length > 0) {
+      <ul class="text-list" role="list">
+        @for (attachment of texts(); track attachment.id) {
+          <li class="text-tile">
+            <app-attachment-text-preview
+              class="text-body"
+              [url]="previewUrl(attachment)!"
+              [filename]="displayName(attachment)"
+            />
 
             <div class="tile-footer">
               <generic-tooltip class="name-tip" [text]="displayName(attachment)">

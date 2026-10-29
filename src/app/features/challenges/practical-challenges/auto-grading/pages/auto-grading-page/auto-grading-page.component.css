@@ -5,6 +5,9 @@
   flex-direction: column;
   gap: var(--space-4);
   width: 100%;
+
+  /* Air under the tabs and at the sides, without giving up the screen width. */
+  padding: var(--space-4) var(--space-4) 0;
 }
 
 /* The drawer opens in an overlay; its empty host must not add a gap to the column. */

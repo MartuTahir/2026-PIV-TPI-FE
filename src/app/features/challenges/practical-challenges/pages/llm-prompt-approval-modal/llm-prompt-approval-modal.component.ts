@@ -26,6 +26,7 @@ import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.di
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
 
+import { placeholderLabel, promptMarkdown } from '../../data-access/llm-grading-prompt.markdown';
 import {
   LlmGradingPrompt,
   prettyJson,
@@ -36,18 +37,6 @@ import { WriteHttpError } from '../../data-access/write-http-error';
 
 /** Where the read of the preview stands. */
 type PreviewState = 'idle' | 'loading' | 'ready' | 'empty' | 'failed';
-
-/** Tokens of an attempt the backend fills in; each one is explained in the teacher's words. */
-const KNOWN_PLACEHOLDERS: ReadonlySet<string> = new Set([
-  'attempt.language',
-  'attempt.frozen_statement',
-  'attempt.file_path',
-  'attempt.file_content',
-  'sandbox.tests_total',
-  'sandbox.case_outcomes_reported',
-  'sandbox.case_outcomes_passed',
-  'sandbox.case_outcomes_timed_out',
-]);
 
 /** Characters of the fingerprint shown to the teacher; the full value travels in the approval. */
 const FINGERPRINT_PREVIEW_LENGTH = 12;
@@ -250,37 +239,7 @@ export class LlmPromptApprovalModalComponent {
   readonly promptMarkdown = computed(() => {
     this.i18n.lang();
     const current = this.prompt();
-    if (!current) return '';
-    const t = (key: string, params?: Record<string, string | number>): string =>
-      this.i18n.t('llmPromptApproval.' + key, params);
-    const parts = ['# ' + t('document.rules'), current.systemInstructions.trim()];
-    const view = this.inputView();
-    if (!view) {
-      return [...parts, '# ' + t('document.criteria'), this.inputText()].join('\n\n');
-    }
-    parts.push(
-      '# ' + t('document.criteria'),
-      view.criteria
-        .map(
-          (criterion, index) =>
-            `${index + 1}. **${criterion.label}** (${t('criteria.weight', { weight: criterion.weight })}): ${criterion.description}`,
-        )
-        .join('\n'),
-    );
-    if (view.privateSections.length > 0) {
-      parts.push(
-        '# ' + t('document.guidance'),
-        ...view.privateSections.map(section => `## ${section.title}\n\n${section.content.trim()}`),
-      );
-    }
-    if (view.placeholders.length > 0) {
-      parts.push(
-        '# ' + t('document.data'),
-        t('document.dataBody'),
-        view.placeholders.map(token => `- ${this.placeholderLabel(token) || token}`).join('\n'),
-      );
-    }
-    return parts.join('\n\n');
+    return current ? promptMarkdown(current, (key, params) => this.i18n.t(key, params)) : '';
   });
   readonly fingerprint = computed(() =>
     (this.prompt()?.previewSha256 ?? '').slice(0, FINGERPRINT_PREVIEW_LENGTH),
@@ -303,12 +262,7 @@ export class LlmPromptApprovalModalComponent {
 
   /** @returns the plain-language meaning of a `{{token}}`, or nothing when it is not a known one */
   placeholderLabel(token: string): string {
-    if (KNOWN_PLACEHOLDERS.has(token)) {
-      return this.i18n.t(`llmPromptApproval.placeholders.${token.replace('.', '_')}`);
-    }
-    return token.startsWith('refactoring.')
-      ? this.i18n.t('llmPromptApproval.placeholders.refactoring')
-      : '';
+    return placeholderLabel(token, (key, params) => this.i18n.t(key, params));
   }
 
   /** Reads the saved prompt. A prompt that is already approved needs no review. */

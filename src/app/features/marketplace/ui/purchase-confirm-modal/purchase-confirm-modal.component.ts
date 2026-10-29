@@ -13,19 +13,25 @@ import { GenericBadge, GenericCard, GenericItemIcon, GenericModal } from '@2026-
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { MascotComponent, MascotMood } from '../../../../core/ui/mascot/mascot.component';
 import { MarketplaceOffer } from '../../data-access/marketplace.models';
-import { describePrice } from '../../data-access/offer-effect.text';
+import { StorefrontOffer } from '../../data-access/offer-detail.models';
+import {
+  OfferEffectLine,
+  describeOfferEffect,
+  describePrice,
+  describeStock,
+} from '../../data-access/offer-effect.text';
 import { lackWords } from '../catalog-offer/catalog-offer-view';
 import { ShopOffer, toShopOffer } from '../catalog-offer/shop-offer-view';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
 /**
- * Purchase confirmation modal of the student shop: what is being bought, what it
- * costs and what is left, on a card the mascot peeks over (as on the login). The offer's
- * full detail lives on its page. It stays open while the order processes, then changes
- * to its success step (`success`) when the purchase is confirmed, which
- * has no footer and is announced politely because the page closes it by itself once its check has
- * drawn itself (`successAnimationDone`). Purely
- * presentational: the purchase itself lives in the projected `[footer]` content.
+ * Purchase confirmation modal of the student shop: shows the full detail of the item being bought
+ * (icon, type/badge, name, description, effect, duration or uses, availability, validity, price,
+ * current balance, and balance after purchase), with the mascot peeking above the modal box.
+ * It stays open while the order processes, then changes to its success step (`success`) when the
+ * purchase is confirmed, which has no footer and is announced politely because the page closes it
+ * by itself once its check has drawn itself (`successAnimationDone`). Purely presentational: the
+ * purchase itself lives in the projected `[footer]` content.
  */
 @Component({
   selector: 'app-purchase-confirm-modal',
@@ -60,9 +66,9 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
       [title]="title()"
       size="md"
     >
-      @if (shop(); as current) {
+      @if (open() && shop(); as current) {
         <div class="detail">
-          <!-- Same staging as the login: the mascot peeks over the top edge of the card. -->
+          <!-- The mascot is positioned relative to the dialog panel so it peeks over the modal's top edge. -->
           <div class="rig">
             <app-mascot [mood]="mood()" />
             <generic-card padding="md">
@@ -102,37 +108,27 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
                   </div>
                   <div class="item-text">
                     <generic-badge size="sm" appearance="soft" [tone]="current.view.tone">
-                      {{ current.view.typeLabel }}
+                      {{ badgeLabel() }}
                     </generic-badge>
                     <h3 class="tpi-offer-name">{{ current.offer.name }}</h3>
                     <p>
                       {{ current.offer.description || ('marketplace.shop.noDescription' | t) }}
                     </p>
-                    @if (partialLives(); as count) {
-                      <p class="partial-lives-notice">
-                        {{
-                          (count === 1
-                            ? 'marketplace.shop.partialLivesNoticeOne'
-                            : 'marketplace.shop.partialLivesNoticeMany'
-                          ) | t: { count }
-                        }}
-                      </p>
-                    }
                   </div>
                 </div>
               }
             </generic-card>
           </div>
 
-          <!-- The effect and the stock are on the card and the detail page. The compact card shows
-               the validity only for an unlimited offer, so the confirmation keeps it. -->
           @if (!success() && !processing()) {
-            @if (current.view.publicationExpiry; as expiry) {
+            @if (facts().length > 0) {
               <dl class="facts">
-                <div>
-                  <dt>{{ 'marketplace.shop.validityTerm' | t }}</dt>
-                  <dd>{{ expiry }}</dd>
-                </div>
+                @for (row of facts(); track row.label) {
+                  <div>
+                    <dt>{{ row.label }}</dt>
+                    <dd>{{ row.value }}</dd>
+                  </div>
+                }
               </dl>
             }
 
@@ -185,9 +181,6 @@ export class PurchaseConfirmModalComponent {
   /** Waiting for the request or the final order confirmation. */
   readonly processing = input(false);
 
-  /** When buying a LIFE offer that exceeds the cap, partial credit notice. */
-  readonly partialLives = input<number | null>(null);
-
   /** Item of the confirmed purchase; turns the dialog into its success step (no footer). */
   readonly success = input<{ readonly name: string } | null>(null);
 
@@ -222,6 +215,67 @@ export class PurchaseConfirmModalComponent {
     const offer = this.offer();
     this.i18n.lang();
     return offer ? toShopOffer(this.i18n, offer, null) : null;
+  });
+
+  protected readonly badgeLabel = computed(() => {
+    const current = this.shop();
+    if (!current) return '';
+    const custom = current.offer.badgeLabel?.trim();
+    if (custom && custom.length > 0) {
+      return custom;
+    }
+    return current.view.typeLabel;
+  });
+
+  protected readonly facts = computed<readonly OfferEffectLine[]>(() => {
+    const current = this.shop();
+    this.i18n.lang();
+    if (!current) {
+      return [];
+    }
+    const { offer, view } = current;
+    const config = offer.configuration ?? {};
+    const storefront: StorefrontOffer = {
+      ...offer,
+      totalStock: offer.totalStock ?? null,
+      availableStock: offer.availableStock ?? null,
+      active: offer.active ?? true,
+      configuration: config,
+    };
+    const effectLines = describeOfferEffect(this.i18n, storefront);
+    const effectLabel = this.i18n.t('marketplace.effect.effect');
+    const hasEffectLabel = effectLines.some(line => line.label === effectLabel);
+    const summary = config.effectSummary?.trim();
+    const rows: OfferEffectLine[] = [];
+
+    if (summary && !hasEffectLabel) {
+      rows.push({ label: effectLabel, value: summary });
+    }
+    rows.push(...effectLines);
+    if (summary && hasEffectLabel && !effectLines.some(line => line.value === summary)) {
+      rows.push({ label: this.i18n.t('marketplace.shop.rowSummary'), value: summary });
+    }
+
+    rows.push({
+      label: this.i18n.t('marketplace.shop.rowAvailability'),
+      value: describeStock(this.i18n, storefront),
+    });
+
+    if (view.publicationExpiry) {
+      rows.push({
+        label: this.i18n.t('marketplace.shop.validityTerm'),
+        value: view.publicationExpiry,
+      });
+    }
+
+    if (typeof this.balance() !== 'number') {
+      rows.push({
+        label: this.i18n.t('marketplace.shop.priceTerm'),
+        value: describePrice(this.i18n, offer.coinPrice),
+      });
+    }
+
+    return rows;
   });
 
   protected readonly money = computed(() => {

@@ -4,6 +4,7 @@ import {
   DestroyRef,
   ElementRef,
   afterEveryRender,
+  computed,
   inject,
   input,
   output,
@@ -11,7 +12,7 @@ import {
 
 import { MonacoTreeElement, NgxMonacoTreeComponent } from 'ngx-monaco-tree';
 
-import { TPipe } from '../../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 export interface WorktreeContext {
   readonly directory: string;
@@ -19,6 +20,16 @@ export interface WorktreeContext {
   readonly x: number;
   readonly y: number;
   readonly origin: HTMLElement;
+}
+
+/** Status a worktree row shows against the saved baseline or the pending proposal. */
+export type AuthoringWorktreeStatusKind = 'new' | 'modified' | 'deleted';
+
+/** One row status; `proposed` marks a change waiting for the professor decision. */
+export interface AuthoringWorktreeStatus {
+  readonly path: string;
+  readonly kind: AuthoringWorktreeStatusKind;
+  readonly proposed?: boolean;
 }
 
 /** Keep the library's nested tree and folder expansion, adding keyboard and context integration. */
@@ -81,6 +92,30 @@ export interface WorktreeContext {
         padding-inline: 0.15em;
         color: var(--tpi-text-secondary);
       }
+      :host ::ng-deep .worktree-file--new .monaco-tree-name,
+      :host ::ng-deep .worktree-file--new .worktree-path-segment {
+        color: var(--tpi-success);
+      }
+      :host ::ng-deep .worktree-file--modified .monaco-tree-name,
+      :host ::ng-deep .worktree-file--modified .worktree-path-segment {
+        color: var(--tpi-warning);
+      }
+      :host ::ng-deep .worktree-file--deleted .monaco-tree-name,
+      :host ::ng-deep .worktree-file--deleted .worktree-path-segment {
+        color: var(--tpi-danger);
+        text-decoration: line-through;
+      }
+      :host ::ng-deep .worktree-status {
+        flex: none;
+        margin-inline-start: var(--space-1);
+        padding-inline: var(--space-1);
+        border: 1px solid currentcolor;
+        border-radius: var(--radius-pill);
+        color: var(--tpi-text-secondary);
+        font-size: var(--fs-micro);
+        line-height: 1.5;
+        white-space: nowrap;
+      }
       @media (prefers-reduced-motion: reduce) {
         :host ::ng-deep .monaco-tree-arrow {
           transition: none;
@@ -94,9 +129,22 @@ export class AuthoringWorktreeComponent {
   readonly tree = input.required<MonacoTreeElement[]>();
   readonly selectedPath = input<string | null>(null);
   readonly theme = input<'vs-dark' | 'vs-light'>('vs-dark');
+  /** File statuses against the saved baseline and the pending proposal. */
+  readonly statuses = input<readonly AuthoringWorktreeStatus[]>([]);
+  /** Paths the professor can include in or exclude from the current proposal. */
+  readonly selectableChangePaths = input<readonly string[]>([]);
+  /** Proposal paths currently included in the ACCEPT subset. */
+  readonly selectedChangePaths = input<readonly string[]>([]);
   readonly selected = output<string>();
+  readonly changeToggled = output<string>();
   readonly contextRequested = output<WorktreeContext>();
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly i18n = inject(I18nPort);
+  private readonly statusByPath = computed(
+    () => new Map(this.statuses().map(status => [status.path, status])),
+  );
+  private readonly selectablePaths = computed(() => new Set(this.selectableChangePaths()));
+  private readonly includedPaths = computed(() => new Set(this.selectedChangePaths()));
 
   constructor() {
     const element = this.host.nativeElement;
@@ -172,8 +220,30 @@ export class AuthoringWorktreeComponent {
     const active = rows.find(row => this.pathOf(row) === this.selectedPath());
     for (const row of rows) {
       const path = this.pathOf(row);
+      const file = !row.querySelector('.monaco-tree-arrow');
+      const status = file ? this.statusByPath().get(path) : undefined;
+      const selectable = file && this.selectablePaths().has(path);
+      const included = selectable && this.includedPaths().has(path);
+      const hiddenTests = this.isRootTestsFolder(row, path);
       row.setAttribute('role', 'treeitem');
-      row.setAttribute('aria-label', path);
+      row.setAttribute(
+        'aria-label',
+        [
+          path,
+          hiddenTests ? this.i18n.t('practicalAuthoringV2.status.hiddenTestsAria') : '',
+          status ? this.statusLabel(status.kind) : '',
+          status?.proposed ? this.i18n.t('practicalAuthoringV2.status.proposed') : '',
+          selectable
+            ? this.i18n.t(
+                included
+                  ? 'practicalAuthoringV2.status.included'
+                  : 'practicalAuthoringV2.status.excluded',
+              )
+            : '',
+        ]
+          .filter(Boolean)
+          .join(', '),
+      );
       row.setAttribute('aria-level', String(path.split('/').length));
       const selectedPath = this.selectedPath();
       row.setAttribute(
@@ -188,8 +258,92 @@ export class AuthoringWorktreeComponent {
       const arrow = row.querySelector('.monaco-tree-arrow');
       if (arrow) row.setAttribute('aria-expanded', String(arrow.classList.contains('open')));
       row.querySelector('img')?.setAttribute('alt', '');
+      row.classList.toggle('worktree-file--new', status?.kind === 'new');
+      row.classList.toggle('worktree-file--modified', status?.kind === 'modified');
+      row.classList.toggle('worktree-file--deleted', status?.kind === 'deleted');
       this.decoratePathSegments(row, path, selectedPath);
+      this.decorateStatus(row, path, status, selectable, included);
+      this.decorateHiddenTests(row, hiddenTests);
     }
+  }
+  private statusLabel(kind: AuthoringWorktreeStatusKind): string {
+    return this.i18n.t(`practicalAuthoringV2.status.${kind}`);
+  }
+  private decorateStatus(
+    row: HTMLElement,
+    path: string,
+    status: AuthoringWorktreeStatus | undefined,
+    selectable: boolean,
+    included: boolean,
+  ): void {
+    const name = row.querySelector<HTMLElement>('.monaco-tree-name');
+    if (!name) return;
+    let marker = name.querySelector<HTMLElement>('[data-worktree-status]');
+    if (!status) {
+      marker?.remove();
+    } else {
+      if (!marker) {
+        marker = document.createElement('span');
+        marker.className = 'worktree-status';
+        marker.dataset['worktreeStatus'] = '';
+        marker.setAttribute('aria-hidden', 'true');
+        name.append(marker);
+      }
+      marker.textContent = this.i18n.t(
+        status.proposed
+          ? 'practicalAuthoringV2.status.proposed'
+          : `practicalAuthoringV2.status.${status.kind}`,
+      );
+    }
+    let includeState = name.querySelector<HTMLElement>('[data-worktree-include-state]');
+    if (!selectable) {
+      includeState?.remove();
+      return;
+    }
+    if (!includeState) {
+      includeState = document.createElement('span');
+      includeState.className = 'worktree-status';
+      includeState.dataset['worktreeIncludeState'] = '';
+      includeState.setAttribute('aria-hidden', 'true');
+      name.append(includeState);
+    }
+    includeState.textContent = this.i18n.t(
+      included ? 'practicalAuthoringV2.status.included' : 'practicalAuthoringV2.status.excluded',
+    );
+  }
+  /**
+   * Marks the root tests/ folder, including a compressed chain such as
+   * tests/src/test/java. A nested folder below it and an unrelated
+   * src/tests folder are not marked.
+   */
+  private isRootTestsFolder(row: HTMLElement, path: string): boolean {
+    if (!row.querySelector('.monaco-tree-arrow')) return false;
+    if (path !== 'tests' && !path.startsWith('tests/')) return false;
+    const parent = this.parentFolderPath(row);
+    return parent !== 'tests' && !parent.startsWith('tests/');
+  }
+  private parentFolderPath(row: HTMLElement): string {
+    const own = row.closest('monaco-tree-file');
+    const parent = own?.parentElement?.closest('monaco-tree-file');
+    const parentRow = parent?.querySelector<HTMLElement>(':scope > .monaco-tree-row');
+    return parentRow ? this.pathOf(parentRow) : '';
+  }
+  private decorateHiddenTests(row: HTMLElement, hiddenTests: boolean): void {
+    const name = row.querySelector<HTMLElement>('.monaco-tree-name');
+    if (!name) return;
+    let marker = name.querySelector<HTMLElement>('[data-worktree-hidden-tests]');
+    if (!hiddenTests) {
+      marker?.remove();
+      return;
+    }
+    if (!marker) {
+      marker = document.createElement('span');
+      marker.className = 'worktree-status worktree-hidden-tests';
+      marker.dataset['worktreeHiddenTests'] = '';
+      marker.setAttribute('aria-hidden', 'true');
+      name.append(marker);
+    }
+    marker.textContent = this.i18n.t('practicalAuthoringV2.status.hiddenTests');
   }
   private decoratePathSegments(row: HTMLElement, path: string, selectedPath: string | null): void {
     const name = row.querySelector<HTMLElement>('.monaco-tree-name');
@@ -246,12 +400,18 @@ export class AuthoringWorktreeComponent {
     if (!row) return;
     const rows = this.rows();
     const index = rows.indexOf(row);
+    const path = this.pathOf(row);
     let target: HTMLElement | undefined;
     if (event.key === 'ArrowDown') target = rows[Math.min(index + 1, rows.length - 1)];
     else if (event.key === 'ArrowUp') target = rows[Math.max(index - 1, 0)];
     else if (event.key === 'Home') target = rows[0];
     else if (event.key === 'End') target = rows.at(-1);
-    else if (event.key === 'Enter' || event.key === ' ') row.click();
+    else if (event.key === ' ' && this.selectablePaths().has(path)) {
+      event.preventDefault();
+      event.stopPropagation();
+      this.changeToggled.emit(path);
+      return;
+    } else if (event.key === 'Enter' || event.key === ' ') row.click();
     else if (event.key === 'ArrowRight') {
       if (row.getAttribute('aria-expanded') === 'false') row.click();
       else if (row.getAttribute('aria-expanded') === 'true') target = rows[index + 1];

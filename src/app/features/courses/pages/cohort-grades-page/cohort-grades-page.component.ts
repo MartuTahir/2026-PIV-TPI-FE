@@ -11,7 +11,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 
 import {
   GenericButton,
@@ -134,6 +134,7 @@ export class CohortGradesPageComponent {
   private readonly exportService = inject(ExportService);
   private readonly permissions = inject(PermissionsService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
 
   private readonly results = viewChild<ElementRef<HTMLElement>>('results');
 
@@ -164,7 +165,13 @@ export class CohortGradesPageComponent {
 
   readonly search = signal('');
   readonly groupId = signal('');
-  readonly challengeId = signal('');
+  /** `challengeId` query param: the telemetry back link sets it and the toolbar filter keeps it. */
+  readonly challengeId = input<string>();
+  /**
+   * Challenge filter of the toolbar and of the student drawer, which expands that challenge. It
+   * follows the query param, and `setChallengeFilter` writes it back so both stay in step.
+   */
+  readonly challengeFilter = linkedSignal(() => this.challengeId() ?? '');
   readonly viewMode = signal<ViewMode>(readGradesView());
   /** Fixed by the screen: the kit's pager no longer offers a page size select. */
   readonly pageSize = PAGE_SIZE;
@@ -175,12 +182,12 @@ export class CohortGradesPageComponent {
   private readonly filters = computed<GradebookFilters>(() => ({
     search: this.search(),
     groupId: this.groupId() ?? null,
-    challengeId: this.challengeId() ?? '',
+    challengeId: this.challengeFilter(),
   }));
 
   /** Changing a filter goes back to the first page; toggling the view does not. */
   readonly page = linkedSignal<GradebookFilters, number>({
-    source: computed(() => ({ ...this.filters(), challengeId: this.challengeId() })),
+    source: this.filters,
     computation: () => 0,
   });
 
@@ -205,14 +212,14 @@ export class CohortGradesPageComponent {
 
   /** A chosen challenge narrows the grade detail while student/group filters narrow the roster. */
   readonly shownColumns = computed(() => {
-    const challengeId = this.challengeId();
+    const challengeId = this.challengeFilter();
     return challengeId
       ? this.columns().filter(column => column.challengeId === challengeId)
       : this.columns();
   });
 
   readonly shownRows = computed<GradebookRow[]>(() => {
-    const challengeId = this.challengeId();
+    const challengeId = this.challengeFilter();
     if (!challengeId) return this.visibleRows();
     return this.visibleRows().map(row => {
       const cells = row.cells.filter(cell => cell.challengeId === challengeId);
@@ -481,7 +488,20 @@ export class CohortGradesPageComponent {
   clearFilters(): void {
     this.search.set(NO_GRADEBOOK_FILTERS.search);
     this.groupId.set('');
-    this.challengeId.set('');
+    this.setChallengeFilter('');
+  }
+
+  /** Keeps the URL in step with the filter, so a reload or a shared link lands on the same view. */
+  setChallengeFilter(challengeId: string): void {
+    // Setting the same value again would only add a navigation nobody asked for.
+    if (challengeId === this.challengeFilter()) return;
+    this.challengeFilter.set(challengeId);
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { challengeId: challengeId || null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   /** A page change keeps keyboard and screen reader users at the top of the new results. */

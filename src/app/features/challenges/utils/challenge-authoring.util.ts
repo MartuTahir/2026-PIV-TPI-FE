@@ -33,7 +33,7 @@ export function formatChallengeDate(
   if (!value) return emptyFallback;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return unavailableFallback;
-  return new Intl.DateTimeFormat(lang === 'es' ? 'es-AR' : 'en-GB', {
+  return new Intl.DateTimeFormat(lang === 'es' ? 'es-AR' : lang === 'pt' ? 'pt-BR' : 'en-GB', {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
@@ -62,6 +62,16 @@ export function localDateOf(moment: Date = new Date()): string {
   const month = String(moment.getMonth() + 1).padStart(2, '0');
   const day = String(moment.getDate()).padStart(2, '0');
   return `${moment.getFullYear()}-${month}-${day}`;
+}
+
+/** Days a new challenge stays open by default: a due date of today would close it the same day. */
+export const DEFAULT_DEADLINE_DAYS = 7;
+
+/** Local `YYYY-MM-DD` a new challenge is due by default, {@link DEFAULT_DEADLINE_DAYS} after `moment`. */
+export function defaultDeadlineDateOf(moment: Date = new Date()): string {
+  const due = new Date(moment);
+  due.setDate(due.getDate() + DEFAULT_DEADLINE_DAYS);
+  return localDateOf(due);
 }
 
 /** Why a due date blocks creating or saving, as a `challengeForm.validation` key. */

@@ -2,14 +2,11 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  DestroyRef,
   effect,
   inject,
   input,
   output,
-  signal,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import {
   GenericBadge,
@@ -59,7 +56,8 @@ const GENERIC_ERROR_KEY = 'courses.settingsForm.gitResult.errors.generic';
 
 /**
  * Git integration of a cohort. The organization is read-only and comes from the backend
- * (`GET .../git`); the button starts the GitHub App installation and navigates in the same tab.
+ * (`GET .../git`). The button asks the container to start the GitHub App installation, which it
+ * does and then navigates in the same tab; the container reports progress and failure back.
  * A 409 from the GET means "not linked yet", any other failure offers a retry.
  */
 @Component({
@@ -72,18 +70,21 @@ const GENERIC_ERROR_KEY = 'courses.settingsForm.gitResult.errors.generic';
 })
 export class CohortGitIntegrationComponent {
   private readonly service = inject(CoursesService);
-  private readonly destroyRef = inject(DestroyRef);
 
   readonly cohortId = input.required<string>();
   readonly readOnly = input(false);
   readonly unsavedChanges = input(false);
   readonly result = input<GitLinkResult | null>(null);
+  /** True while the container starts the installation and until the browser navigates away. */
+  readonly linking = input(false);
+  /** i18n key of the failure to start the installation, or empty. */
+  readonly linkError = input('');
   /** Emits the canonical linked state so the settings summary counts the integration. */
   readonly linkedChange = output<boolean>();
+  /** The user asked to link the organization; the container starts the installation. */
+  readonly linkRequested = output<void>();
 
   readonly gitResource = this.service.getCohortGitConfigResource(() => this.cohortId());
-  readonly linking = signal(false);
-  readonly linkError = signal('');
 
   /**
    * Organization read from the backend; empty when there is no active integration. The value is
@@ -120,36 +121,14 @@ export class CohortGitIntegrationComponent {
 
   link(): void {
     if (this.linkDisabled()) return;
-    this.linking.set(true);
-    this.linkError.set('');
-    this.service
-      .startCohortGithubInstallation(this.cohortId())
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: response => this.redirect(response.redirectUrl),
-        error: (error: unknown) => {
-          this.linking.set(false);
-          this.linkError.set(this.startErrorKey(errorStatus(error)));
-        },
-      });
+    this.linkRequested.emit();
   }
 
   retry(): void {
     this.gitResource.reload();
   }
 
-  /** Navigates in the same tab; the backend callback returns to this screen. */
-  redirect(url: string): void {
-    window.location.assign(url);
-  }
-
   private installationErrorKey(code: string | undefined): string {
     return code ? (INSTALLATION_ERROR_KEYS.get(code) ?? GENERIC_ERROR_KEY) : GENERIC_ERROR_KEY;
-  }
-
-  private startErrorKey(status: number): string {
-    if (status === 403) return 'courses.settingsForm.gitStartErrors.forbidden';
-    if (status === 409) return 'courses.settingsForm.gitStartErrors.conflict';
-    return 'courses.settingsForm.gitStartErrors.generic';
   }
 }

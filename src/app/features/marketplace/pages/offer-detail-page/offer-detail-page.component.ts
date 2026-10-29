@@ -94,7 +94,7 @@ type OfferFailure = 'unavailable' | 'forbidden' | 'failed';
           <app-offer-detail
             [offer]="current"
             [maxLivesReached]="maxLivesReached()"
-            [partialLives]="partialLives()"
+            [livesRoom]="livesRoom()"
           />
         } @else if (offerResource.isLoading()) {
           <div>
@@ -172,7 +172,7 @@ export class OfferDetailPageComponent {
     livesCapOf(this.offer(), this.header.accountOf(this.courseId())),
   );
   protected readonly maxLivesReached = computed(() => this.livesCap().maxReached);
-  protected readonly partialLives = computed(() => this.livesCap().partial);
+  protected readonly livesRoom = computed(() => this.livesCap().room);
 
   protected retry(): void {
     this.offerResource.reload();

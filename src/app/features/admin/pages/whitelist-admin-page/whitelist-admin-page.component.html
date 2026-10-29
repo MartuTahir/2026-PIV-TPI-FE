@@ -19,6 +19,17 @@
     />
   </div>
 
+  @if (view() === 'enabled') {
+    <generic-filter-chips
+      class="filters"
+      [label]="'admin.whitelist.columns.role' | t"
+      [multiple]="true"
+      [options]="roleOptions()"
+      [value]="roles()"
+      (valueChange)="setRoles($event)"
+    />
+  }
+
   @if (proposedEmail(); as email) {
     <div class="propose" role="group" [attr.aria-label]="'admin.whitelist.proposeGroup' | t">
       <p class="propose-text">
@@ -60,34 +71,7 @@
       <div class="results">
         @switch (enabledState()) {
           @case ('loading') {
-            <div class="list tpi-table-wrap" aria-busy="true">
-              <table class="tpi-data t-enabled">
-                <colgroup>
-                  <col />
-                  <col />
-                  <col />
-                  <col />
-                </colgroup>
-                <thead>
-                  <tr>
-                    <th scope="col">{{ 'admin.whitelist.columns.email' | t }}</th>
-                    <th scope="col">{{ 'admin.whitelist.columns.role' | t }}</th>
-                    <th scope="col">{{ 'admin.whitelist.columns.added' | t }}</th>
-                    <th scope="col" class="end">{{ 'admin.whitelist.columns.actions' | t }}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (row of skeletonRows; track row) {
-                    <tr>
-                      <td><generic-skeleton variant="text" [lines]="1" /></td>
-                      <td><generic-skeleton variant="text" [lines]="1" /></td>
-                      <td><generic-skeleton variant="text" [lines]="1" /></td>
-                      <td></td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
+            <generic-skeleton variant="text" [lines]="skeletonLines" aria-hidden="true" />
           }
           @case ('error') {
             <generic-callout
@@ -106,52 +90,33 @@
           }
           @default {
             @if (visibleEntries().length) {
-              <div class="list tpi-table-wrap">
-                <table class="tpi-data t-enabled">
-                  <colgroup>
-                    <col />
-                    <col />
-                    <col />
-                    <col />
-                  </colgroup>
-                  <thead>
-                    <tr>
-                      <th scope="col">{{ 'admin.whitelist.columns.email' | t }}</th>
-                      <th scope="col">{{ 'admin.whitelist.columns.role' | t }}</th>
-                      <th scope="col">{{ 'admin.whitelist.columns.added' | t }}</th>
-                      <th scope="col" class="end">{{ 'admin.whitelist.columns.actions' | t }}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (entry of visibleEntries(); track entry.id) {
-                      <tr>
-                        <td [title]="entry.email">{{ entry.email }}</td>
-                        <td>{{ entry.role | roleLabel }}</td>
-                        <td class="date" [title]="entry.createdAt | localDateTime">
-                          {{ entry.createdAt | localDay }}
-                        </td>
-                        <td class="end">
-                          <generic-button
-                            variant="ghost"
-                            size="sm"
-                            [destructive]="true"
-                            [disabled]="removingId() !== null"
-                            [ariaLabel]="'admin.whitelist.removeAria' | t: { email: entry.email }"
-                            (click)="askRemove(entry, $event)"
-                          >
-                            {{ 'admin.whitelist.remove' | t }}
-                          </generic-button>
-                        </td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            } @else if (searching()) {
+              <generic-table
+                [attr.aria-busy]="entriesLoading()"
+                [caption]="'admin.whitelist.entriesTable' | t"
+                [columns]="enabledColumns()"
+                [rows]="enabledRows()"
+                [searchable]="false"
+                [pageSize]="pageSize"
+                [actionsHeader]="'admin.whitelist.columns.actions' | t"
+                actionsMode="menu"
+                actionsLabelKey="email"
+                [actions]="enabledActions()"
+                (sortChange)="onSort($event)"
+                (actionClick)="onEnabledAction($event.row)"
+              >
+                <ng-template genericTableCell="createdAt" let-row>
+                  <span class="date" [title]="row['createdAt'] | localDateTime">
+                    {{ row['createdAt'] | localDay }}
+                  </span>
+                </ng-template>
+              </generic-table>
+            } @else if (searching() || roles().length) {
               @if (!proposedEmail()) {
                 <generic-empty-state
                   [title]="'admin.whitelist.noMatchEnabled.title' | t"
-                  [description]="'admin.whitelist.noMatchEnabled.description' | t"
+                  [description]="
+                    roles().length ? '' : ('admin.whitelist.noMatchEnabled.description' | t)
+                  "
                 />
               }
             } @else {
@@ -181,6 +146,13 @@
             <generic-pagination
               appAnnouncePagination
               [noun]="'admin.whitelist.noun' | t"
+              [showingLabel]="'common.pagination.showing' | t"
+              [ofLabel]="'common.pagination.of' | t"
+              [pageSizeLabel]="'common.pagination.pageSize' | t"
+              [navLabel]="'common.pagination.nav' | t"
+              [previousLabel]="'common.pagination.previous' | t"
+              [nextLabel]="'common.pagination.next' | t"
+              [pageLabel]="'common.pagination.page' | t"
               [page]="page()"
               [pageSize]="pageSize"
               [pageSizeOptions]="[]"
@@ -195,20 +167,10 @@
     <!-- ───────── Pending ───────── -->
     @case ('pending') {
       @if (requests() === undefined) {
-        <div class="list tpi-table-wrap" aria-busy="true">
-          <table class="tpi-data t-pending">
-            <tbody>
-              @for (row of skeletonRows; track row) {
-                <tr>
-                  <td><generic-skeleton variant="text" [lines]="1" /></td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
+        <generic-skeleton variant="text" [lines]="skeletonLines" aria-hidden="true" />
       } @else if (requests() === null) {
         <generic-callout tone="danger" [title]="'admin.whitelist.loadError.requests' | t">
-          {{ 'admin.whitelist.serviceHint' | t }}
+          {{ requestsError() }}
           <generic-button action variant="ghost" size="sm" (click)="retryRequests()">
             {{ 'common.actions.retry' | t }}
           </generic-button>
@@ -219,64 +181,27 @@
           <b>{{ 'navbar.roles.PROFESSOR' | t }}</b>
           .
         </p>
-        <div class="list tpi-table-wrap">
-          <table class="tpi-data t-pending">
-            <colgroup>
-              <col />
-              <col />
-              <col />
-              <col />
-              <col />
-            </colgroup>
-            <thead>
-              <tr>
-                <th scope="col">{{ 'admin.whitelist.columns.email' | t }}</th>
-                <th scope="col">{{ 'admin.whitelist.columns.reason' | t }}</th>
-                <th scope="col">{{ 'admin.whitelist.columns.requested' | t }}</th>
-                <th scope="col">{{ 'admin.whitelist.columns.expires' | t }}</th>
-                <th scope="col" class="end">{{ 'admin.whitelist.columns.actions' | t }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (request of visiblePending(); track request.id) {
-                <tr>
-                  <td [title]="request.email">{{ request.email }}</td>
-                  <td class="wrap muted">{{ request.reason || '—' }}</td>
-                  <td class="date">{{ request.createdAt | localDateTime }}</td>
-                  <td class="date">
-                    @if (request.expiresAt) {
-                      <generic-badge tone="gold" size="sm">
-                        {{ request.expiresAt | localDay }}
-                      </generic-badge>
-                    }
-                  </td>
-                  <td class="end actions-cell">
-                    <div class="row-actions">
-                      <generic-button
-                        class="pair"
-                        variant="secondary"
-                        size="sm"
-                        [disabled]="processingId() !== null"
-                        (click)="askReject(request, $event)"
-                      >
-                        {{ 'admin.whitelist.reject' | t }}
-                      </generic-button>
-                      <generic-button
-                        class="pair"
-                        variant="secondary"
-                        size="sm"
-                        [disabled]="processingId() !== null"
-                        (click)="approve(request)"
-                      >
-                        {{ 'admin.whitelist.approve' | t }}
-                      </generic-button>
-                    </div>
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
+        <generic-table
+          [caption]="'admin.whitelist.views.pending' | t"
+          [columns]="pendingColumns()"
+          [rows]="pendingRows()"
+          [searchable]="false"
+          [pageSize]="pageSize"
+          [actionsHeader]="'admin.whitelist.columns.actions' | t"
+          [actions]="pendingActions()"
+          [paginationLabels]="requestsPagination()"
+          [rangeLabel]="requestsRange"
+          (actionClick)="onPendingAction($event.row, $event.action.id)"
+        >
+          <ng-template genericTableCell="createdAt" let-row>
+            <span class="date">{{ row['createdAt'] | localDateTime }}</span>
+          </ng-template>
+          <ng-template genericTableCell="expiresAt" let-row>
+            @if (row['expiresAt']) {
+              <generic-badge tone="gold" size="sm">{{ row['expiresAt'] | localDay }}</generic-badge>
+            }
+          </ng-template>
+        </generic-table>
       } @else {
         <generic-empty-state
           [title]="
@@ -289,77 +214,44 @@
     <!-- ───────── Done ───────── -->
     @case ('done') {
       @if (requests() === undefined) {
-        <div class="list tpi-table-wrap" aria-busy="true">
-          <table class="tpi-data t-done">
-            <tbody>
-              @for (row of skeletonRows; track row) {
-                <tr>
-                  <td><generic-skeleton variant="text" [lines]="1" /></td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
+        <generic-skeleton variant="text" [lines]="skeletonLines" aria-hidden="true" />
       } @else if (requests() === null) {
         <generic-callout tone="danger" [title]="'admin.whitelist.loadError.requests' | t">
-          {{ 'admin.whitelist.serviceHint' | t }}
+          {{ requestsError() }}
           <generic-button action variant="ghost" size="sm" (click)="retryRequests()">
             {{ 'common.actions.retry' | t }}
           </generic-button>
         </generic-callout>
       } @else if (visibleResolved().length) {
-        <div class="list tpi-table-wrap">
-          <table class="tpi-data t-done">
-            <colgroup>
-              <col />
-              <col />
-              <col />
-              <col />
-            </colgroup>
-            <thead>
-              <tr>
-                <th scope="col">{{ 'admin.whitelist.columns.email' | t }}</th>
-                <th scope="col">{{ 'admin.whitelist.columns.result' | t }}</th>
-                <th scope="col">{{ 'admin.whitelist.columns.detail' | t }}</th>
-                <th scope="col">{{ 'admin.whitelist.columns.date' | t }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (request of visibleResolved(); track request.id) {
-                <tr>
-                  <td [title]="request.email">{{ request.email }}</td>
-                  <td>
-                    <generic-badge
-                      size="sm"
-                      [tone]="
-                        request.status === 'APPROVED'
-                          ? 'success'
-                          : request.status === 'REJECTED'
-                            ? 'danger'
-                            : 'neutral'
-                      "
-                      [appearance]="request.status === 'EXPIRED' ? 'outline' : 'soft'"
-                    >
-                      {{ statusLabel(request.status) }}
-                    </generic-badge>
-                  </td>
-                  <td class="wrap muted">
-                    @if (request.status === 'EXPIRED' && request.expiresAt) {
-                      {{
-                        'admin.whitelist.expiredOn' | t: { at: request.expiresAt | localDateTime }
-                      }}
-                    } @else {
-                      {{ request.rejectionReason || '—' }}
-                    }
-                  </td>
-                  <td class="date">
-                    {{ request.reviewedAt ?? request.expiresAt ?? request.createdAt | localDay }}
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
+        <generic-table
+          [caption]="'admin.whitelist.views.done' | t"
+          [columns]="doneColumns()"
+          [rows]="doneRows()"
+          [searchable]="false"
+          [pageSize]="pageSize"
+          [paginationLabels]="requestsPagination()"
+          [rangeLabel]="requestsRange"
+        >
+          <ng-template genericTableCell="result" let-row>
+            <generic-badge
+              size="sm"
+              [tone]="statusTone(row['status'])"
+              [appearance]="row['status'] === 'EXPIRED' ? 'outline' : 'soft'"
+            >
+              {{ row['result'] }}
+            </generic-badge>
+          </ng-template>
+          <ng-template genericTableCell="detail" let-row>
+            @if (row['status'] === 'EXPIRED' && row['expiresAt']) {
+              {{ 'admin.whitelist.expiredOn' | t: { at: row['expiresAt'] | localDateTime } }}
+            } @else {
+              {{ row['rejectionReason'] || '—' }}
+            }
+          </ng-template>
+          <ng-template genericTableCell="date" let-row>
+            <span class="date">{{ row['date'] | localDay }}</span>
+          </ng-template>
+        </generic-table>
       } @else {
         <generic-empty-state
           [title]="

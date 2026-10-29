@@ -307,6 +307,7 @@
               [nextNodeId]="nextObjective()?.nodeId ?? null"
               [fogged]="foggedNodeInfo()"
               [prerequisiteIds]="prerequisiteIdsByNode()"
+              [countedAttempts]="countedAttempts()"
               (picked)="pickNode($event)"
               (highlighted)="hoveredNode.set($event)"
             />
@@ -318,6 +319,7 @@
     @if (dialogue(); as talk) {
       <!-- Talking to a character: the dialogue box replaces every other HUD panel -->
       <app-npc-dialogue
+        [class.hud-dialogue-beside-contents]="contentsOpen()"
         [speaker]="talk.character.displayName ?? (talk.character.name | t)"
         [character]="talk.character"
         [look]="currentLayout()?.mentorLook ?? null"
@@ -399,6 +401,8 @@
         @if (unlockedNodeDetail(); as d) {
           <app-material-access
             [material]="d.material"
+            [courseCohortId]="aid()"
+            [courseSectionIds]="unitCourseSectionIds()"
             [failed]="materialOpenFailed()"
             (opened)="materialSeen.set(true)"
             (renewalRequested)="renewMaterial()"
@@ -514,6 +518,17 @@
           @if (challengeActivity(); as a) {
             @if (a.description) {
               <p class="hud-text">{{ a.description }}</p>
+            }
+            @if (a.challengeId && canPreviewChallenges()) {
+              <generic-button
+                block
+                variant="primary"
+                size="sm"
+                class="hud-btn"
+                (click)="openChallengePreview(a)"
+              >
+                {{ 'hexWorld.viewChallenge' | t }}
+              </generic-button>
             }
             <p class="hud-hint">
               @if (a.type) {

@@ -45,12 +45,21 @@
 
       <app-course-picker
         [label]="'admin.alerts.thresholdModal.courseLabel' | t"
-        [hint]="'admin.alerts.thresholdModal.courseHint' | t"
+        [hint]="isEditing() ? '' : ('admin.alerts.thresholdModal.courseHint' | t)"
         [allowAll]="true"
         [disabled]="isEditing()"
         [value]="courseId()"
         (valueChange)="onCourseIdChange($event)"
       />
+
+      @if (isEditing()) {
+        <div class="immutable-rule-notice" role="note">
+          <strong class="rule-title">
+            {{ 'admin.alerts.thresholdModal.editImmutableTitle' | t }}:
+          </strong>
+          <span class="rule-body">{{ 'admin.alerts.thresholdModal.editImmutableBody' | t }}</span>
+        </div>
+      }
 
       <div class="form-row">
         <generic-input

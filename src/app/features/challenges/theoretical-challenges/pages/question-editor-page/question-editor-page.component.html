@@ -47,6 +47,7 @@
         <app-theory-item-form
           class="editor-form"
           [columns]="true"
+          [courseHasAi]="courseHasAi()"
           [type]="type"
           [item]="seedFor(type)"
           [fieldErrors]="type === selectedType() ? fieldErrors() : {}"
@@ -84,7 +85,11 @@
         </generic-button>
       }
     </div>
-    <generic-button variant="primary" [disabled]="isSaving()" (click)="saveQuestion()">
+    <generic-button
+      variant="primary"
+      [disabled]="isSaving() || courseLoading()"
+      (click)="saveQuestion()"
+    >
       @if (isSaving()) {
         {{ 'theoryBankUi.editor.saving' | t }}
       } @else if (isEditMode()) {

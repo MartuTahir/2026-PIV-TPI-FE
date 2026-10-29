@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { disclosureStates, disclosureToggle } from '../../../../testing/disclosure.testing';
 import { CohortSummary } from '../../data-access/cohort-dashboard.models';
 import { CohortCoursesSummaryComponent } from './cohort-courses-summary.component';
 
@@ -54,15 +55,76 @@ describe('CohortCoursesSummaryComponent', () => {
     fixture.detectChanges();
   }
 
-  it('loading_showsSkeletonsAnAnnouncedStatusAndNoNumbers', () => {
+  /** The line under the title of each section, in order: enrollment, then attendance. */
+  const summaryLines = (): string[] =>
+    Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.tpi-disc-sum')).map(line =>
+      (line.textContent ?? '').trim(),
+    );
+
+  it('loading_keepsBothSectionsClosedWithSkeletonsAnAnnouncedStatusAndNoNumbers', () => {
     // GIVEN / WHEN
     show({ state: 'loading' });
 
     // THEN
     const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelectorAll('generic-disclosure h2').length).toBe(2);
+    expect(summaryLines()).toEqual(['Cargando…', 'Cargando…']);
     expect(el.querySelectorAll('generic-skeleton').length).toBeGreaterThan(0);
     expect(el.querySelector('[role="status"]')?.textContent).toContain('Cargando el resumen');
     expect(el.querySelector('generic-stat')).toBeNull();
+  });
+
+  it('ready_showsTwoClosedSectionsWhoseSummaryLineCarriesTheHeadlineNumbers', () => {
+    // GIVEN / WHEN
+    show({ state: 'ready', summary: summary() });
+
+    // THEN
+    const el = fixture.nativeElement as HTMLElement;
+    const titles = Array.from(el.querySelectorAll('generic-disclosure h2')).map(h =>
+      (h.querySelector('.title-text')?.textContent ?? '').trim(),
+    );
+    expect(titles).toEqual(['Matrícula', 'Asistencia']);
+    expect(disclosureStates(el)).toEqual([false, false]);
+    expect(summaryLines()).toEqual([
+      'Validadas: 38 · Pendientes: 1 · Bajas: 3',
+      'Promedio: 81,5% · Clases dadas: 12',
+    ]);
+  });
+
+  it('ready_eachSectionOpensOnItsOwnWithoutClosingTheOther', async () => {
+    // GIVEN
+    show({ state: 'ready', summary: summary() });
+    const el = fixture.nativeElement as HTMLElement;
+    const toggles = Array.from(el.querySelectorAll<HTMLElement>('generic-disclosure'));
+
+    // WHEN
+    disclosureToggle(toggles[0])!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    disclosureToggle(toggles[1])!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    // THEN
+    expect(disclosureStates(el)).toEqual([true, true]);
+  });
+
+  it('ready_hiddenAverage_neverWritesZeroInTheSummaryLine', () => {
+    // GIVEN
+    const hidden = summary({
+      attendance: {
+        status: 'INSUFFICIENT_SAMPLE',
+        classesGiven: 12,
+        averagePercent: null,
+        flaggedStudents: 4,
+      },
+    });
+
+    // WHEN
+    show({ state: 'ready', summary: hidden });
+
+    // THEN
+    expect(summaryLines()[1]).toBe('Promedio: No disponible · Clases dadas: 12');
   });
 
   it('ready_showsEveryEnrollmentCountAndKeepsTheWithdrawalsApart', () => {
@@ -162,8 +224,9 @@ describe('CohortCoursesSummaryComponent', () => {
     );
     retry?.click();
 
-    // THEN
+    // THEN: one error in the place of both sections, on screen and not behind a closed section
     expect(text()).toContain('No pudimos cargar el resumen');
+    expect((fixture.nativeElement as HTMLElement).querySelector('generic-disclosure')).toBeNull();
     expect(retries).toBe(1);
   });
 

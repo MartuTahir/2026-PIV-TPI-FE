@@ -17,7 +17,7 @@ import { meWithRole } from '../../../../testing/me-with-role.testing';
 import { AuctionFormValue, emptyAuctionForm } from '../../data-access/auction-form';
 import { toMarketDateTime } from '../../data-access/goal-closes-at';
 import { AuctionFormComponent } from '../../ui/auction-form/auction-form.component';
-import { MARKETPLACE_ROUTES } from '../../marketplace.routes';
+import { MANAGE_COURSE_ROUTES } from '../../marketplace.routes';
 import { unsavedChangesGuard } from '../../../../core/guards/unsaved-changes.guard';
 import { AuctionFormPageComponent } from './auction-form-page.component';
 
@@ -267,9 +267,9 @@ describe('AuctionFormPageComponent', () => {
     }
 
     it('guards the create and edit routes', () => {
-      const flatten = (routes: typeof MARKETPLACE_ROUTES): typeof MARKETPLACE_ROUTES =>
+      const flatten = (routes: typeof MANAGE_COURSE_ROUTES): typeof MANAGE_COURSE_ROUTES =>
         routes.flatMap(route => [route, ...flatten(route.children ?? [])]);
-      const formRoutes = flatten(MARKETPLACE_ROUTES).filter(
+      const formRoutes = flatten(MANAGE_COURSE_ROUTES).filter(
         route => route.component === AuctionFormPageComponent,
       );
 

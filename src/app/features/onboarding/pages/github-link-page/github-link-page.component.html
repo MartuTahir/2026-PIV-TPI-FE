@@ -22,15 +22,16 @@
         <div class="alert alert-danger" role="alert">{{ errorMessage() }}</div>
       }
 
-      <generic-button
-        variant="primary"
-        size="md"
-        class="submit"
-        [disabled]="loading()"
-        (click)="next()"
-      >
-        {{ (stepIndex() === steps.length - 1 ? 'onboarding.continue' : 'onboarding.next') | t }}
-      </generic-button>
+      <div class="actions">
+        @if (stepIndex() > 0) {
+          <generic-button variant="secondary" size="md" [disabled]="loading()" (click)="back()">
+            {{ 'onboarding.back' | t }}
+          </generic-button>
+        }
+        <generic-button variant="primary" size="md" [disabled]="loading()" (click)="next()">
+          {{ (stepIndex() === steps.length - 1 ? 'onboarding.continue' : 'onboarding.next') | t }}
+        </generic-button>
+      </div>
     } @else {
       <ng-container *ngTemplateOutlet="stepContent; context: { $implicit: repositoriesStep }" />
 
@@ -43,16 +44,18 @@
 
       @if (providersUnavailable()) {
         <p class="subtitle">{{ 'onboarding.providersUnavailable' | t }}</p>
-        <generic-button
-          variant="primary"
-          size="md"
-          class="submit"
-          [disabled]="loading()"
-          (click)="enter()"
-        >
-          {{ 'onboarding.finishAndEnter' | t }}
-        </generic-button>
       }
+
+      <div class="actions">
+        <generic-button variant="secondary" size="md" [disabled]="loading()" (click)="back()">
+          {{ 'onboarding.back' | t }}
+        </generic-button>
+        @if (providersUnavailable()) {
+          <generic-button variant="primary" size="md" [disabled]="loading()" (click)="enter()">
+            {{ 'onboarding.finishAndEnter' | t }}
+          </generic-button>
+        }
+      </div>
     }
   </div>
 }

@@ -16,6 +16,8 @@ import { inlineErrors } from './challenge-error-message';
 import {
   Challenge,
   ChallengeCatalog,
+  ChallengeOpening,
+  ChallengeOpeningMode,
   ChallengeQueryFilters,
   ChallengeResponse,
   ChallengeStatus,
@@ -24,10 +26,9 @@ import {
   StartAttemptRequest,
   StartAttemptResponse,
   UpdateChallengeRequest,
-  ChallengeOpening,
-  ChallengeOpeningMode,
   UpdateChallengeStatusRequest,
 } from '../types/challenge-response';
+import { ChallengePreview } from '../types/challenge-preview';
 
 interface ChallengeCatalogResource {
   readonly value: WritableSignal<ChallengeResponse | undefined>;
@@ -197,6 +198,22 @@ export class ChallengesService {
     return this.httpService.resource<ChallengeOpening>(() => {
       const id = idFn();
       return id ? { url: `${this.endpoint}/${id}/opening`, context: inlineErrors() } : undefined;
+    });
+  }
+
+  /**
+   * Read-only preview for teaching staff (issue #302): statement, current version, material
+   * reference and, for theoretical challenges, the student-facing content without correction
+   * keys. It never opens an attempt.
+   *
+   * @param idFn Resolves the challenge UUID, or undefined while there is none.
+   */
+  getChallengePreviewResource(
+    idFn: () => string | undefined,
+  ): HttpResourceRef<ChallengePreview | undefined> {
+    return this.httpService.resource<ChallengePreview>(() => {
+      const id = idFn();
+      return id ? { url: `${this.endpoint}/${id}/preview`, context: inlineErrors() } : undefined;
     });
   }
 

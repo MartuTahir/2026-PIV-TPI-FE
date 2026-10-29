@@ -511,6 +511,15 @@ describe('AccountingPageComponent', () => {
       expect(latest.querySelector('.recent-empty')?.textContent).toContain('Sin movimientos');
     });
 
+    it('has a button beside the title of the latest auctions to the active auctions of its course in the Mercado', async () => {
+      const { host } = await open(`/accounting?course=${first.courseId}`);
+      const [auctions] = Array.from(host.querySelectorAll('generic-section-card'));
+      const link = auctions.querySelector<HTMLAnchorElement>('.card-foot a.auctions-action');
+
+      expect(link?.textContent?.trim()).toBe('Ver subastas activas');
+      expect(link?.getAttribute('href')).toBe(`/marketplace/course/${first.courseId}/auctions`);
+    });
+
     it('links "Ver más" to the full list of movements and of auctions, keeping the course', async () => {
       const { host } = await open(`/accounting?course=${first.courseId}`);
       const [auctions, latest] = Array.from(

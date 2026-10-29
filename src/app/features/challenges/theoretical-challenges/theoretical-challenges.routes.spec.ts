@@ -14,8 +14,12 @@ import { BreadcrumbPath } from '../../../core/layout/breadcrumb/breadcrumb.servi
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { Role } from '../../../core/models/auth.model';
 import { TokenStoreService } from '../../../core/services/token-store.service';
+import { cohortProfessorGuard } from '../../courses/data-access/cohort-professor.guard';
 import { unsavedChangesGuard } from '../data-access/unsaved-changes.guard';
 import { localRoleGuard, THEORETICAL_CHALLENGES_ROUTES } from './theoretical-challenges.routes';
+
+/** HU86/HU87: the review of a generated draft. */
+const DRAFT_REVIEW_PATH = 'generator/:cohortId/requests/:requestId';
 
 const EXPECTED_TITLES: Record<string, string> = {
   generator: 'Generar preguntas con IA',
@@ -24,7 +28,8 @@ const EXPECTED_TITLES: Record<string, string> = {
   'authoring/:challengeId': 'Mi cuestionario',
   'attempts/:attemptId': 'Desafío teórico',
   'attempts/:attemptId/review': 'Mis respuestas',
-  corrections: 'Corrección pendiente',
+  corrections: 'Corrección de preguntas abiertas',
+  ':challengeId/rectify': 'Rectificar respuestas',
   'quizzes/:contentId/preview': 'Vista previa',
   integrity: 'Revisión de integridad',
   'integrity/:evaluationId': 'Detalle de integridad',
@@ -96,7 +101,8 @@ describe('theoretical challenge authorization', () => {
   for (const route of ROUTES.filter(route => route.loadComponent)) {
     it(`protects the mounted ${route.path} route`, () => {
       const required = route.path?.startsWith('attempts/') ? 'STUDENT' : 'PROFESSOR';
-      expect(route.canActivate?.length).toBe(1);
+      // HU123: the review of a request also checks the course, after the role.
+      expect(route.canActivate?.length).toBe(route.path === DRAFT_REVIEW_PATH ? 2 : 1);
       const guard = route.canActivate![0] as () => true | UrlTree;
       role.set(required);
       expect(TestBed.runInInjectionContext(guard)).toBe(true);
@@ -124,6 +130,12 @@ describe('theoretical challenge authorization', () => {
     const root = THEORETICAL_CHALLENGES_ROUTES.find(route => route.path === '');
 
     expect(root?.redirectTo).toBe('corrections');
+  });
+
+  it('lets into the review of a request only a professor of its course (HU123)', () => {
+    const review = ROUTES.find(route => route.path === DRAFT_REVIEW_PATH);
+
+    expect(review?.canActivate?.[1]).toBe(cohortProfessorGuard);
   });
 
   it('mounts the AI generator routes now that it is offered (HU85, HU86/HU87, HU120)', () => {

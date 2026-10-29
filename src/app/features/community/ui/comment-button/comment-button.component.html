@@ -6,7 +6,12 @@
       variant="quiet"
       size="sm"
       class="comment-button"
-      [attr.aria-label]="'community.thread.comments.toggleAria' | t: { count: count() }"
+      [attr.aria-label]="
+        (label() === 'conversation'
+          ? 'community.thread.comments.toggleConversationAria'
+          : 'community.thread.comments.toggleAria'
+        ) | t: { count: count() }
+      "
       [attr.aria-expanded]="expanded()"
       (click)="toggled.emit()"
     >
@@ -18,7 +23,12 @@
   <span class="comment-stat">
     <generic-icon name="chat" [size]="16" aria-hidden="true" />
     <span class="tpi-sr-only">
-      {{ 'community.thread.comments.countAria' | t: { count: count() } }}
+      {{
+        (label() === 'conversation'
+          ? 'community.thread.comments.countConversationAria'
+          : 'community.thread.comments.countAria'
+        ) | t: { count: count() }
+      }}
     </span>
     <span class="comment-count" aria-hidden="true">{{ count() }}</span>
   </span>

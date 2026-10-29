@@ -23,7 +23,7 @@
   },
   "src/app/features/admin/pages/whitelist-admin-page/whitelist-admin-page.component.css": {
     "font-size": 3,
-    "color": 8
+    "color": 7
   },
   "src/app/features/admin/slices/01-parameters-catalog/pages/parameter-catalog-page/parameter-catalog-page.component.css": {
     "font-family": 1,

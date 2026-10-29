@@ -33,6 +33,9 @@ async function navigateAs(
           roles: (): string[] => ['STUDENT'],
           isAdmin: (): boolean => false,
           hasAnyRole: (): boolean => false,
+          // An organization session from a token without the slug claim, so the root URLs apply.
+          organizationId: (): string | null | undefined => (authenticated ? 'org-tup' : undefined),
+          organizationSlug: (): string | null => null,
           accountStatus: (): string | null => (authenticated ? 'ACTIVE' : null),
           mustChangePassword: (): boolean => false,
           onboardingPending: (): boolean => gates.onboardingPending ?? false,
@@ -49,12 +52,15 @@ async function navigateAs(
 }
 
 const AUTH_SCREENS = ['/login', '/verify-code', '/resend-activation'];
-const PUBLIC_SCREENS = [
-  '/forgot-password',
-  '/activate?token=abc',
-  '/reset?token=abc',
-  '/secondary-email?token=abc',
-];
+/**
+ * The root auth entry points (and the password recovery) belong to the platform namespace: with no
+ * organization in the URL or in the `returnUrl`, they are moved under `/platform`.
+ */
+const platformPath = (url: string): string => `/platform${url}`;
+/** The login an anonymous visitor is sent to, carrying where they were headed. */
+const platformLogin = (returnUrl: string): string =>
+  `/platform/login?reason=not-authenticated&returnUrl=${encodeURIComponent(returnUrl)}`;
+const PUBLIC_SCREENS = ['/activate?token=abc', '/reset?token=abc', '/secondary-email?token=abc'];
 const GATE_SCREENS = ['/account-pending', '/change-password', '/accept-terms'];
 const GITHUB_RETURNS = [
   '/onboarding/github/callback?code=c&state=s',
@@ -66,10 +72,14 @@ describe('app routes', () => {
 
   describe('anonymous visitor', () => {
     for (const url of AUTH_SCREENS) {
-      it(`reaches the auth screen ${url}`, async () => {
-        expect(await navigateAs(false, url)).toBe(url);
+      it(`reaches the auth screen ${url} in the platform namespace`, async () => {
+        expect(await navigateAs(false, url)).toBe(platformPath(url));
       });
     }
+
+    it('reaches the password recovery in the platform namespace', async () => {
+      expect(await navigateAs(false, '/forgot-password')).toBe('/platform/forgot-password');
+    });
 
     for (const url of PUBLIC_SCREENS) {
       it(`reaches the public screen ${url} with its URL intact`, async () => {
@@ -79,16 +89,12 @@ describe('app routes', () => {
 
     for (const url of [...GATE_SCREENS, '/dashboard', '/attempts']) {
       it(`is sent to login from ${url}`, async () => {
-        expect(await navigateAs(false, url)).toBe(
-          `/login?returnUrl=${encodeURIComponent(url)}&reason=not-authenticated`,
-        );
+        expect(await navigateAs(false, url)).toBe(platformLogin(url));
       });
     }
 
     it('sends the old attempt history path to its own screen', async () => {
-      expect(await navigateAs(false, '/challenges/attempts')).toBe(
-        `/login?returnUrl=${encodeURIComponent('/attempts')}&reason=not-authenticated`,
-      );
+      expect(await navigateAs(false, '/challenges/attempts')).toBe(platformLogin('/attempts'));
     });
 
     for (const url of ['/register', '/register/confirmation']) {
@@ -125,6 +131,10 @@ describe('app routes', () => {
         expect(await navigateAs(true, url)).toBe(url);
       });
     }
+
+    it('still reaches the password recovery, in the platform namespace', async () => {
+      expect(await navigateAs(true, '/forgot-password')).toBe('/platform/forgot-password');
+    });
 
     for (const url of GATE_SCREENS) {
       it(`reaches the gate screen ${url}`, async () => {

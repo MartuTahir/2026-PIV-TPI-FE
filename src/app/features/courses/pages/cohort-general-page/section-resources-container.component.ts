@@ -12,8 +12,10 @@ import {
   viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
+import { catchError, forkJoin, map, of } from 'rxjs';
 
 import {
+  GenericBadge,
   GenericButton,
   GenericCallout,
   GenericConfirmModal,
@@ -29,6 +31,7 @@ import { CourseContentService } from '../../data-access/course-content.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { isHtmlPage } from '../../data-access/html-page';
 import { SectionsService } from '../../data-access/sections.service';
+import { RepositoryFolderTreeComponent } from '../../ui/repository-folder-tree/repository-folder-tree.component';
 import {
   contentDetails,
   contentIconName,
@@ -43,6 +46,10 @@ import {
   type SectionResource,
 } from '../../../roadmap/embeds';
 import { ChallengeAttemptService } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.service';
+import {
+  NodeFeedbackService,
+  type NodeCountedAttempt,
+} from '../../../roadmap/data-access/challenge-attempt/node-feedback.service';
 import type { Activity } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import {
   isEditableActivity,
@@ -50,6 +57,11 @@ import {
   withSubsections,
 } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
+import { VisitService } from '../../../roadmap/data-access/roadmap/visit.service';
+import {
+  resolveStudentNodeStatus,
+  type StudentNodeBadge,
+} from '../../../roadmap/domain/node-student-status';
 import { combinedRuleOf } from '../../../roadmap/domain/rule-tree';
 import { prerequisitesOf } from '../../../roadmap/domain/unlock-rules';
 import { prerequisiteRuleMetOf } from '../../../roadmap/domain/world-unlock';
@@ -63,6 +75,18 @@ import { PrerequisiteJumpService } from '../../../roadmap/ui/prerequisite-chips/
 /** Focus key of a listed content that has no node in the roadmap. */
 const looseContentKey = (contentId: string): string => `content:${contentId}`;
 
+/** Opened through Courses, by its id: a file or a repository, each in its own viewer. */
+function opensThroughCourses(content: CourseContent): boolean {
+  return content.type === 'FILE' || content.type === 'GITHUB_REPO';
+}
+
+/** How a roadmap node reads a resource: a repository is read in Courses, like a file. */
+function roadmapKindOf(content: CourseContent): SectionResource['kind'] {
+  if (opensThroughCourses(content)) return 'FILE';
+  if (content.type === 'VIDEO_EXTERNAL') return 'VIDEO';
+  return 'LINK';
+}
+
 /**
  * Smart section-level resource loader used by the cohort overview. For whoever edits the course,
  * the resources are the reading nodes of the section's roadmap unit, listed with its challenges.
@@ -71,11 +95,13 @@ const looseContentKey = (contentId: string): string => `content:${contentId}`;
   selector: 'app-section-resources-container',
   standalone: true,
   imports: [
+    GenericBadge,
     GenericButton,
     GenericCallout,
     GenericConfirmModal,
     GenericIcon,
     PrerequisiteChipsComponent,
+    RepositoryFolderTreeComponent,
     RoadmapSectionNodesComponent,
     SectionResourceListComponent,
     TPipe,
@@ -101,6 +127,8 @@ export class SectionResourcesContainerComponent {
   readonly roadmapOnly = input(false);
   /** Set only for a top-level card that represents an OWN roadmap unit. */
   readonly roadmapUnitId = input<string | null>(null);
+  /** Courses section a unit of a non-primary roadmap follows; it hosts its pages and repositories. */
+  readonly linkedCourseSectionId = input<string | undefined>(undefined);
   readonly showCompletion = input(false);
   readonly completionLabel = input('');
   readonly completionDescription = input('');
@@ -110,6 +138,8 @@ export class SectionResourcesContainerComponent {
 
   /** Attempts service: the same entry the 3D world uses, so the student opens the challenge here. */
   private readonly attempts = inject(ChallengeAttemptService);
+  private readonly nodeFeedback = inject(NodeFeedbackService, { optional: true });
+  private readonly visits = inject(VisitService, { optional: true });
   /** True while the gate + attempt round-trip is in flight. */
   readonly opening = this.attempts.opening;
   /** A challenge waits while another opens, but its own pending attempt can be re-entered. */
@@ -118,6 +148,8 @@ export class SectionResourcesContainerComponent {
   }
   /** Roadmap unit store, provided on the courses route; absent on pages that only read resources. */
   private readonly store = inject(RoadmapStore, { optional: true });
+
+  readonly countedAttempts = signal<ReadonlyMap<string, NodeCountedAttempt>>(new Map());
 
   /**
    * Own-roadmap cards map by id; primary/Courses sections pair by `courseSectionId`, and by name
@@ -167,6 +199,49 @@ export class SectionResourcesContainerComponent {
 
   isCompleted(node: Activity): boolean {
     return this.completedNodeIds().has(node.id);
+  }
+
+  private readonly unblockedChallengeNodes = computed(() =>
+    this.challengeNodes().filter(
+      node => !!node.challengeId && this.studentNodeState(node) !== 'blocked',
+    ),
+  );
+
+  private readonly loadCountedAttemptsEffect = effect(() => {
+    const service = this.nodeFeedback;
+    const courseId = this.courseCohortId();
+    const nodes = this.unblockedChallengeNodes();
+    if (!service || !courseId || nodes.length === 0) return;
+    untracked(() => {
+      forkJoin(
+        nodes.map(node =>
+          service.countedAttempt(courseId, node.id, node.challengeId!, { quiet: true }).pipe(
+            map(attempt => [node.id, attempt] as const),
+            catchError(() => of([node.id, null] as const)),
+          ),
+        ),
+      ).subscribe(entries => {
+        const map = new Map<string, NodeCountedAttempt>();
+        for (const [id, attempt] of entries) {
+          if (attempt) map.set(id, attempt);
+        }
+        this.countedAttempts.set(map);
+      });
+    });
+  });
+
+  challengeBadge(node: Activity): StudentNodeBadge | null {
+    const isLocked = this.studentNodeState(node) === 'blocked';
+    if (isLocked) return null;
+    const counted = this.countedAttempts().get(node.id);
+    const isVisited = this.visits?.isChallengeOpened(this.courseCohortId(), node.id) ?? false;
+    const progress = this.progressNodesById().get(node.id);
+    return resolveStudentNodeStatus({
+      nodeType: node.type ?? '',
+      progressStatus: progress?.status ?? (this.isCompleted(node) ? 'completed' : 'enabled'),
+      countedAttempt: counted,
+      isVisited,
+    });
   }
 
   /** Reading nodes of the unit: the contents the student sees listed under «Recursos». */
@@ -355,6 +430,7 @@ export class SectionResourcesContainerComponent {
   openChallenge(node: Activity): void {
     const unit = this.unit();
     if (!node.challengeId || !unit) return;
+    this.visits?.openChallenge(this.courseCohortId(), node.id);
     this.attempts.open({
       courseId: this.courseCohortId(),
       nodeId: node.id,
@@ -438,17 +514,30 @@ export class SectionResourcesContainerComponent {
   /** The ready resources as the roadmap nodes list shows them. */
   readonly resources = computed<SectionResource[]>(() => {
     this.i18n.lang();
-    return this.contents().map(content => ({
-      id: content.id,
-      title: content.title,
-      kind: content.type === 'FILE' ? 'FILE' : content.type === 'LINK' ? 'LINK' : 'VIDEO',
-      icon: contentIconName(content),
-      detail: isHtmlPage(content)
-        ? this.i18n.t('courses.htmlPage.kind')
-        : contentDetails(this.i18n, content),
-      url: content.type === 'FILE' ? null : content.externalUrl,
-      ...(isHtmlPage(content) ? { htmlPage: true } : {}),
-    }));
+    return this.contents().map(content => {
+      const htmlPage = isHtmlPage(content);
+      const richContentFormat = htmlPage
+        ? 'html'
+        : contentPreviewKindOf(content) === 'markdown'
+          ? 'markdown'
+          : undefined;
+      return {
+        id: content.id,
+        courseSectionId: content.courseSectionId,
+        title: content.title,
+        kind: roadmapKindOf(content),
+        icon: contentIconName(content),
+        detail: htmlPage
+          ? this.i18n.t('courses.htmlPage.kind')
+          : contentDetails(this.i18n, content),
+        url: opensThroughCourses(content) ? null : content.externalUrl,
+        ...(richContentFormat ? { richContentFormat } : {}),
+        // A repository opens its folders under its own row, without leaving the page.
+        ...(content.type === 'GITHUB_REPO'
+          ? { expandable: true, kindLabel: this.i18n.t('courses.resourceList.repositoryUnnamed') }
+          : {}),
+      };
+    });
   });
 
   private readonly nodes = viewChild(RoadmapSectionNodesComponent);
@@ -463,13 +552,14 @@ export class SectionResourcesContainerComponent {
    * its draft and links the page on the way back), or a saved page to change.
    */
   private openHtmlPageEditor(contentId?: string): void {
+    // A unit of its own roadmap has no Courses section: the page is the course's.
+    const sectionId = this.roadmapOnly() ? this.linkedCourseSectionId() : this.courseSectionId();
     void this.router.navigate(
       [
         '/courses',
         this.courseCohortId(),
         'general',
-        'sections',
-        this.courseSectionId(),
+        ...(sectionId ? ['sections', sectionId] : []),
         'html-page',
       ],
       { queryParams: { ...(contentId ? { contentId } : {}), returnUrl: this.router.url } },
@@ -489,6 +579,11 @@ export class SectionResourcesContainerComponent {
     return this.nodes()?.addContent() ?? false;
   }
 
+  /** «Añadir contenido → Repositorio de GitHub» in a unit of its own roadmap. */
+  addRepository(): void {
+    this.nodes()?.addRepository();
+  }
+
   /**
    * Takes the teacher to make the resource a new reading needs, with the way back to this page,
    * where the node dialog opens again with the draft: the resources of the section to upload a
@@ -496,15 +591,15 @@ export class SectionResourcesContainerComponent {
    */
   openSectionResources(target: ResourceTarget = 'file'): void {
     if (target === 'html') {
-      if (this.roadmapOnly()) return;
       this.openHtmlPageEditor();
       return;
     }
     if (this.roadmapOnly()) {
-      void this.router.navigate(
-        ['/courses', this.courseCohortId(), 'general', 'resources', 'new'],
-        { queryParams: { returnUrl: this.router.url } },
-      );
+      // Only a unit of its own roadmap asks for a repository here; it is published for the course.
+      const page = target === 'repository' ? ['repository'] : ['resources', 'new'];
+      void this.router.navigate(['/courses', this.courseCohortId(), 'general', ...page], {
+        queryParams: { returnUrl: this.router.url },
+      });
       return;
     }
     void this.router.navigate(
@@ -575,12 +670,22 @@ export class SectionResourcesContainerComponent {
   /**
    * Opens a file, or a YouTube or Vimeo video, in the viewer page of the course, with the way back
    * to this page. The viewer shows it inside the page when the browser can, and offers the new tab
-   * and the download.
+   * and the download. A GitHub repository opens in its own browser.
    */
   openFile(content: CourseContent): void {
     // A reading the server locks does not open from the list either.
     const rows = this.resourceEntries().filter(entry => entry.content.id === content.id);
     if (rows.length && rows.every(entry => entry.info?.state === 'blocked')) return;
+    if (content.type === 'GITHUB_REPO') {
+      void this.router.navigate(['/courses', this.courseCohortId(), 'repositories', content.id], {
+        queryParams: {
+          sectionId: content.courseSectionId ?? undefined,
+          returnUrl: this.router.url,
+        },
+      });
+      return;
+    }
+    // External links render as anchors that open themselves: opening them here too would double up.
     if (content.type !== 'FILE' && contentPreviewKindOf(content) !== 'video') return;
     // An HTML page is never opened as a raw file: on the app's origin it would run as the user.
     if (isHtmlPage(content)) {

@@ -22,6 +22,7 @@ import { isInlineType } from '../../data-access/inline-attempt.models';
 import { LanguageCatalogService } from '../../data-access/language-catalog.service';
 import { PracticalLaunchHandoff } from '../../data-access/practical-launch-handoff';
 import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
+import { rendersStatementAsMarkdown } from '../../data-access/statement-preview';
 import { ViewportService } from '../../data-access/viewport.service';
 import { AttemptLaunchBriefComponent } from '../../ui/attempt-launch-brief/attempt-launch-brief.component';
 import { DesktopOnlyNoticeComponent } from '../../ui/desktop-only-notice/desktop-only-notice.component';
@@ -82,6 +83,7 @@ import {
       } @else if (progress(); as current) {
         <app-attempt-launch-brief
           [statement]="statement()"
+          [markdown]="statementIsMarkdown()"
           [loading]="detailLoading()"
           [failed]="detailFailed()"
         />
@@ -89,10 +91,21 @@ import {
         @if (current.phase === 'failed') {
           <generic-callout tone="danger" [title]="'attemptPreparing.failedTitle' | t">
             <p data-testid="preparing-failure">{{ current.failure }}</p>
+            @if (current.gitLinkRequired) {
+              <generic-button
+                action
+                variant="primary"
+                size="sm"
+                (click)="linkGitAccount()"
+                data-testid="preparing-link-git"
+              >
+                {{ 'attemptPreparing.linkGitAccount' | t }}
+              </generic-button>
+            }
             <generic-button
               #retryButton
               action
-              variant="primary"
+              [variant]="current.gitLinkRequired ? 'secondary' : 'primary'"
               size="sm"
               (click)="retry()"
               data-testid="preparing-retry"
@@ -185,6 +198,10 @@ export class AttemptPreparingPageComponent {
     return (title === '' ? undefined : title) ?? this.i18n.t('attemptLaunch.title');
   });
   readonly statement = computed(() => this.challengeDetail()?.statement ?? null);
+  /** The challenge type authors its statement as Markdown, so the brief renders it. */
+  readonly statementIsMarkdown = computed(() =>
+    rendersStatementAsMarkdown(this.challengeDetail()?.type),
+  );
   readonly chips = computed(() => {
     this.i18n.lang();
     const challenge = this.challengeDetail();
@@ -224,6 +241,11 @@ export class AttemptPreparingPageComponent {
     });
     // Leaving the page, by any route, tells the starter; the request keeps going.
     inject(DestroyRef).onDestroy(() => this.handoff.leave());
+  }
+
+  /** The Git accounts are linked from the profile, whose OAuth callback comes back to it. */
+  linkGitAccount(): void {
+    void this.router.navigate(['/profile'], { queryParams: { tab: 'account' } });
   }
 
   /** Sends the request again after a refusal. */

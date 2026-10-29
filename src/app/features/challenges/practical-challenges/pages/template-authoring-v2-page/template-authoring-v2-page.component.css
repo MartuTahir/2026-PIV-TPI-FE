@@ -1,19 +1,27 @@
 :host {
-  display: block;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   min-width: 0;
+  min-height: 0;
 }
 
 .ide-shell {
-  height: calc(100dvh - 6.875rem);
-  min-height: 32rem;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: var(--space-1) var(--space-4) var(--space-3);
   background: var(--tpi-bg);
 }
 
 .workspace {
   display: flex;
+  flex: 1;
   flex-direction: column;
   height: 100%;
   min-width: 0;
+  min-height: 0;
   gap: var(--space-2);
 }
 
@@ -38,18 +46,29 @@
 
 .challenge-header {
   display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.challenge-top {
+  position: relative;
+  inset-block-start: var(--space-1);
+  display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-2) var(--space-4);
   min-width: 0;
+
+  /* Air above and at the sides, so the title and the actions do not touch the edges. */
+  padding: var(--space-3) var(--space-4) 0;
 }
 
 /* One row: back button and title on the left, the status and the actions on the right. */
 .challenge-heading {
   display: flex;
-  align-items: center;
-  gap: var(--space-3);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
   min-width: 0;
 }
 
@@ -60,14 +79,37 @@
   font-size: var(--fs-h3);
 }
 
+/* The save status sits right after the title and wraps under it when the title is long. */
+.title-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  min-width: 0;
+}
+
+.header-tabs {
+  min-width: 0;
+}
+
 .challenge-actions {
   display: flex;
   flex: 1 1 auto;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-2) var(--space-4);
+  gap: var(--space-2) var(--space-3);
   min-width: 0;
+  margin-inline-start: auto;
+}
+
+/* Exit and save sit at the right edge of the header row. */
+.save-block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1);
+  min-width: 0;
+  margin-inline-start: auto;
 }
 
 .action-group {
@@ -75,6 +117,42 @@
   align-items: center;
   gap: var(--space-2);
   flex-shrink: 0;
+}
+
+/* Visual content of the kit popover trigger: the kit owns the button and its focus/overlay. */
+.save-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: 38px;
+  padding: 0 var(--space-4);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-control);
+  color: var(--on-accent-primary);
+  background: var(--accent-primary-fill);
+  font: inherit;
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.save-trigger:hover {
+  filter: brightness(1.08);
+}
+
+.save-prompt {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4);
+}
+
+.save-prompt-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
 }
 
 .action-group-tests {
@@ -114,9 +192,13 @@
 
 .action-group-save {
   flex-wrap: wrap;
+  justify-content: flex-end;
   flex-shrink: 1;
   min-width: 0;
-  margin-inline-start: auto;
+}
+
+.action-group-status {
+  justify-content: flex-start;
 }
 
 .status {
@@ -150,6 +232,20 @@
   background: var(--tpi-surface);
 }
 
+.editor-layout.explorer-collapsed {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.editor-layout.copilot-open {
+  grid-template-columns:
+    minmax(14rem, var(--explorer-width, 18rem)) 0.75rem minmax(0, 1fr) 0.75rem
+    minmax(18rem, var(--copilot-width, 26rem));
+}
+
+.editor-layout.explorer-collapsed.copilot-open {
+  grid-template-columns: minmax(0, 1fr) 0.75rem minmax(18rem, var(--copilot-width, 26rem));
+}
+
 .explorer {
   display: flex;
   flex-direction: column;
@@ -158,13 +254,15 @@
   padding: 0.9rem 0;
 }
 
-.explorer-resizer {
+.explorer-resizer,
+.copilot-resizer {
   position: relative;
   cursor: col-resize;
   touch-action: none;
 }
 
-.explorer-resizer::before {
+.explorer-resizer::before,
+.copilot-resizer::before {
   position: absolute;
   top: 0;
   bottom: 0;
@@ -175,9 +273,31 @@
   transform: translateX(-50%);
 }
 
-.explorer-resizer:is(:hover, :focus-visible)::before {
+.explorer-resizer:is(:hover, :focus-visible)::before,
+.copilot-resizer:is(:hover, :focus-visible)::before {
   width: 2px;
   background: var(--tpi-warning);
+}
+
+.copilot-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-inline-start: 1px solid var(--tpi-border);
+  background: var(--tpi-bg);
+}
+
+.copilot-panel[hidden] {
+  display: none;
+}
+
+.copilot-panel app-practical-authoring-panel {
+  display: flex;
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
 }
 
 .panel-heading {
@@ -215,6 +335,24 @@
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
+}
+
+.editor-toolbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.editor-toolbar app-authoring-open-files {
+  flex: 1;
+  min-width: 0;
+}
+
+.copilot-toggle {
+  flex: none;
+  margin-inline-end: var(--space-1);
 }
 
 .state {
@@ -258,13 +396,49 @@
   min-height: 0;
 }
 
+.diff-review {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.diff-review-header {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--tpi-border);
+}
+
+.diff-review-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.diff-review-path {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--fs-small);
+}
+
+.diff-review-editor {
+  border-top: 1px solid var(--tpi-border);
+}
+
 @media (width <= 64rem) {
   .ide-shell {
-    height: auto;
-    min-height: 0;
+    overflow: auto;
   }
 
   .workspace {
+    flex: none;
     height: auto;
   }
 
@@ -272,14 +446,57 @@
     flex: none;
     min-height: 36rem;
   }
+
+  .editor-layout.copilot-open,
+  .editor-layout.explorer-collapsed.copilot-open {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .editor-layout.copilot-open .explorer {
+    border-bottom: 1px solid var(--tpi-border);
+  }
+
+  .editor-layout.copilot-open .explorer .tree-wrap {
+    flex: none;
+    max-height: 12rem;
+  }
+
+  .editor-layout.copilot-open .explorer-resizer,
+  .editor-layout.copilot-open .copilot-resizer {
+    display: none;
+  }
+
+  .editor-layout.copilot-open .editor {
+    height: 26rem;
+  }
+
+  .editor-layout.copilot-open .copilot-panel {
+    max-height: 50vh;
+    border-inline-start: 0;
+    border-top: 1px solid var(--tpi-border);
+  }
+}
+
+@media (width <= 51.25rem) {
+  .ide-shell {
+    padding-bottom: calc(5.25rem + var(--space-3));
+  }
 }
 
 @media (width <= 52rem) {
-  .action-group-save {
+  .challenge-top {
+    align-items: stretch;
+  }
+
+  .challenge-actions {
+    width: 100%;
     margin-inline-start: 0;
   }
 
-  .editor-layout {
+  .editor-layout,
+  .editor-layout.explorer-collapsed,
+  .editor-layout.copilot-open,
+  .editor-layout.explorer-collapsed.copilot-open {
     flex: none;
     grid-template-columns: minmax(0, 1fr);
   }
@@ -288,7 +505,8 @@
     border-bottom: 1px solid var(--tpi-border);
   }
 
-  .explorer-resizer {
+  .explorer-resizer,
+  .copilot-resizer {
     display: none;
   }
 
@@ -300,6 +518,12 @@
   .editor {
     height: 26rem;
   }
+
+  .copilot-panel {
+    max-height: 60vh;
+    border-inline-start: 0;
+    border-top: 1px solid var(--tpi-border);
+  }
 }
 
 @media (width <= 35rem) {
@@ -310,6 +534,10 @@
   .action-group {
     flex-wrap: wrap;
   }
+
+  .ide-shell {
+    padding-inline: var(--space-2);
+  }
 }
 
 .explorer-actions {
@@ -317,11 +545,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.125rem;
-}
-
-app-authoring-open-files {
-  flex: none;
-  min-width: 0;
 }
 
 .creation-form {
@@ -345,22 +568,6 @@ app-authoring-open-files {
 app-authoring-worktree {
   flex: 1;
   min-height: 0;
-}
-
-.calibration-panel {
-  padding: var(--space-4);
-  overflow-y: auto;
-}
-
-.calibration-no-course {
-  margin: 0;
-  color: var(--tpi-text-secondary);
-}
-
-.save-hint {
-  color: var(--tpi-warning);
-  font-size: var(--fs-small);
-  max-width: 30rem;
 }
 
 .statement-preview {

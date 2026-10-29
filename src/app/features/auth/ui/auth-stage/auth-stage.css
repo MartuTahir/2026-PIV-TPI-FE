@@ -70,10 +70,6 @@
   padding-top: 118px;
 }
 
-.rig.plain {
-  padding-top: 0;
-}
-
 /* The mascot sits behind the top edge of the card, so the card hides its lower body. */
 app-mascot {
   position: absolute;
@@ -124,6 +120,13 @@ app-mascot {
   border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
+}
+
+.organization-brand {
+  width: 100%;
+  height: 3rem;
+  margin-bottom: var(--space-4);
+  color: var(--tpi-text);
 }
 
 @media (width <= 640px) {

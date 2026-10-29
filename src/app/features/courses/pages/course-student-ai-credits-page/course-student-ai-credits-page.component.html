@@ -1,0 +1,161 @@
+<!-- ui-kit#265: use visible sections until disclosure chevron hit targets and nested states are fixed. -->
+<section class="page">
+  <app-course-tab-header
+    headingId="credits-title"
+    [heading]="'courseAiCredits.studentTitle' | t"
+    [description]="name()"
+  >
+    <!--
+      An action, not the shared back link: `app-back-link` may only live inside `<app-page>` outside
+      the migration allow-list (scripts/check-back-links.mjs), and this screen uses the course tab
+      header. It returns to the Credits list the person came from, which the breadcrumb cannot do.
+    -->
+    @if (context.cohortId(); as cohort) {
+      <a
+        actions
+        genericButton
+        variant="secondary"
+        [routerLink]="['/courses', cohort, 'ai-consumption', 'credits']"
+      >
+        <generic-icon name="arrow-left" [size]="16" />
+        {{ 'common.actions.backTo' | t: { name: ('courseAiCredits.title' | t) } }}
+      </a>
+    }
+    <generic-button actions variant="secondary" (click)="refresh()">
+      {{ 'courseAiCredits.refresh' | t }}
+    </generic-button>
+  </app-course-tab-header>
+  @if (!context.aiEnabled()) {
+    <generic-empty-state
+      [title]="'aiCredits.disabled.title' | t"
+      [description]="'aiCredits.disabled.description' | t"
+    />
+  } @else if (!context.query()) {
+    <app-error-state
+      [title]="'aiCredits.errors.title' | t"
+      [description]="'aiCredits.errors.authentication' | t"
+    />
+  } @else {
+    @if (!context.canWrite()) {
+      <generic-callout tone="info">{{ 'courseAiCredits.readOnly' | t }}</generic-callout>
+    }
+    <div class="credit-panel" [attr.aria-busy]="detail.isLoading() && !displayed()">
+      <div class="activity-controls">
+        <generic-select
+          [label]="'courseAiCredits.activity.show' | t"
+          [options]="activityOptions()"
+          [value]="activityType()"
+          (valueChange)="setActivityType($event)"
+        />
+      </div>
+
+      <generic-section-card
+        [title]="'courseAiCredits.period.title' | t"
+        [description]="
+          context.range().from
+            ? context.range().from + ' / ' + context.range().to
+            : ('courseAiCredits.layout.filterHint' | t)
+        "
+      >
+        <div class="filter-content">
+          <p>{{ 'courseAiCredits.period.description' | t }}</p>
+          <form class="filters" (submit)="$event.preventDefault(); applyRange()">
+            <generic-input
+              #fromControl
+              type="date"
+              name="from"
+              [label]="'aiCredits.period.from' | t"
+              [(value)]="context.from"
+              [error]="context.rangeError() ? ('aiCredits.period.invalid' | t) : ''"
+            />
+            <generic-input
+              #toControl
+              type="date"
+              name="to"
+              [label]="'aiCredits.period.to' | t"
+              [(value)]="context.to"
+              [error]="context.rangeError() ? ('aiCredits.period.invalid' | t) : ''"
+            />
+            <generic-button type="submit" variant="primary">
+              {{ 'aiCredits.period.apply' | t }}
+            </generic-button>
+            <generic-button variant="ghost" (click)="context.clearRange()">
+              {{ 'aiCredits.period.clear' | t }}
+            </generic-button>
+          </form>
+        </div>
+      </generic-section-card>
+
+      @if (roster.error()) {
+        <generic-callout tone="info">
+          {{ 'courseAiCredits.students.namesUnavailable' | t }}
+        </generic-callout>
+      }
+      @if (detail.error(); as error) {
+        <app-error-state
+          [title]="'aiCredits.errors.title' | t"
+          [description]="errorMessage(error)"
+          [retryLabel]="canRetry(error) ? ('aiCredits.retry' | t) : null"
+          (retry)="detail.reload()"
+        />
+      }
+      @if (displayed(); as data) {
+        <app-course-credit-financial
+          mode="summary"
+          [balance]="data.balance"
+          [totals]="data.recordedTotals"
+          [quality]="data.financialQuality"
+        />
+        @if (
+          data.availability.status !== 'NOT_ENFORCED' &&
+          data.availability.status !== 'CHECK_ON_REQUEST'
+        ) {
+          <app-credit-availability
+            [availability]="data.availability"
+            [showInitialization]="data.availability.status !== 'INITIALIZATION_REQUIRED'"
+          />
+        }
+        <p>
+          {{
+            'aiCredits.asOf'
+              | t: { date: (data.asOf | date: 'medium' : 'UTC' : i18n.locale()) ?? '' }
+          }}
+        </p>
+      } @else if (detail.isLoading()) {
+        <generic-skeleton variant="card" aria-hidden="true" />
+      }
+      <app-course-credit-history
+        [items]="historyCurrent() ? cursor.historyItems() : []"
+        [loading]="!historyCurrent() || cursor.historyPage.isLoading()"
+        [error]="historyCurrent() ? cursor.historyPage.error() : undefined"
+        [asOf]="historyCurrent() ? cursor.historyAsOf() : null"
+        [nextCursor]="historyCurrent() ? cursor.historyNextCursor() : null"
+        [view]="view()"
+        (more)="cursor.moreHistory()"
+        (retry)="cursor.retryHistory()"
+      />
+      @if (displayed(); as data) {
+        <section [attr.aria-label]="'courseAiCredits.layout.accountDetails' | t">
+          <div class="filter-content">
+            <app-course-credit-financial
+              mode="details"
+              [balance]="data.balance"
+              [totals]="data.recordedTotals"
+              [quality]="data.financialQuality"
+            />
+            @if (
+              data.availability.status === 'NOT_ENFORCED' ||
+              data.availability.status === 'CHECK_ON_REQUEST'
+            ) {
+              <!-- A course without limits never opens accounts: its "not open yet" says nothing. -->
+              <app-credit-availability
+                [availability]="data.availability"
+                [showInitialization]="data.availability.status !== 'NOT_ENFORCED'"
+              />
+            }
+          </div>
+        </section>
+      }
+    </div>
+  }
+</section>

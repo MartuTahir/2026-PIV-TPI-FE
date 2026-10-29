@@ -42,32 +42,41 @@
 
 .detail {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-3);
   color: var(--text-muted);
   font-size: var(--fs-body);
 }
 
 /*
- * Login staging: the mascot heads the dialog, larger than the item card under it, and the card
- * hides only the lower edge of the mascot (its hands rest on the card). The mascot draws at
- * 200x150, so 176px wide is 132px tall; the padding leaves the last 12px under the card.
+ * Stage above the modal box: `.tpi-modal-body`, `.detail`, and `.rig` stay `position: static`,
+ * so `.panel` (`[role="dialog"]`, `position: relative`) is the containing block of `app-mascot`.
+ * That places the mascot peeking over the top edge of the dialog panel, outside `.tpi-modal-body`'s
+ * scroll clipping and clear of the dialog header title.
  */
 .rig {
-  position: relative;
-  padding-top: 120px; /* ui-review: follows the mascot height (132px) minus the 12px the card covers, not a spacing step */
+  display: block;
 }
 
 app-mascot {
   position: absolute;
-  top: 0;
+  bottom: calc(100% - var(--space-3));
   left: 50%;
-  width: 176px;
+  z-index: 2;
+  width: 8.5rem;
+  clip-path: inset(
+    calc(var(--space-4) * -1) calc(var(--space-4) * -1) var(--space-3) calc(var(--space-4) * -1)
+  );
   transform: translateX(-50%);
 }
 
-.rig generic-card {
-  position: relative;
-  z-index: 1;
+@media (width <= 480px) {
+  app-mascot {
+    bottom: calc(100% - var(--space-2));
+    width: 7rem;
+    clip-path: inset(
+      calc(var(--space-4) * -1) calc(var(--space-4) * -1) var(--space-2) calc(var(--space-4) * -1)
+    );
+  }
 }
 
 /* Success step: the check, the item and where it went, centred under the mascot. */

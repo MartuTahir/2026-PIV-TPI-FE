@@ -32,6 +32,7 @@ describe('MarketDashboardPageComponent', () => {
   const loading = signal(false);
   const error = signal<unknown>(undefined);
   const student = signal(true);
+  const manager = signal(false);
   const reloadAccount = vi.fn();
   const reloadInventory = vi.fn();
   const myItemsResource = vi.fn();
@@ -48,6 +49,7 @@ describe('MarketDashboardPageComponent', () => {
     loading.set(false);
     error.set(undefined);
     student.set(true);
+    manager.set(false);
     myItemsResource.mockReturnValue({
       value: inventoryValue,
       isLoading: loading,
@@ -77,6 +79,7 @@ describe('MarketDashboardPageComponent', () => {
           useValue: {
             courseName: (): ReturnType<typeof signal<string>> => signal('Curso real'),
             canSeeOwnInventory: student,
+            canManageCatalog: manager,
           },
         },
       ],
@@ -216,5 +219,35 @@ describe('MarketDashboardPageComponent', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.account()).toBeUndefined();
     expect(element().querySelector('.resources')).toBeNull();
+  });
+
+  it('replaces the purchase storefront with the catalog management entry for a professor', () => {
+    student.set(false);
+    manager.set(true);
+    fixture.detectChanges();
+
+    expect(fixture.debugElement.query(By.directive(CatalogStub))).toBeNull();
+    expect(element().querySelector('.resources')).toBeNull();
+    const link = element().querySelector<HTMLAnchorElement>('.manage-widget a');
+    expect(link?.getAttribute('href')).toBe('/marketplace/manage/c-1');
+    expect(link?.textContent?.trim()).toBe('Gestionar vitrina');
+  });
+
+  it('keeps the storefront and offers no management entry to a student', () => {
+    fixture.detectChanges();
+
+    expect(fixture.debugElement.query(By.directive(CatalogStub))).not.toBeNull();
+    expect(element().querySelector('.manage-widget')).toBeNull();
+  });
+
+  it('shows neither the storefront nor the management entry when the viewer may do neither', () => {
+    student.set(false);
+    manager.set(false);
+    fixture.detectChanges();
+
+    expect(fixture.debugElement.query(By.directive(CatalogStub))).toBeNull();
+    expect(element().querySelector('.manage-widget')).toBeNull();
+    expect(element().querySelector('a[href^="/marketplace/manage"]')).toBeNull();
+    expect(element().querySelector('.dashboard')?.classList.contains('no-shop')).toBe(true);
   });
 });

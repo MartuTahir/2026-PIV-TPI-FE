@@ -1,7 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseContent } from '../../data-access/course-content.models';
+import { CourseContentService } from '../../data-access/course-content.service';
 import { SectionResourceListComponent } from './section-resource-list.component';
 
 const BASE: CourseContent = {
@@ -23,7 +25,23 @@ describe('SectionResourceListComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      providers: [provideSpanishI18n()],
+      providers: [
+        provideSpanishI18n(),
+        provideRouter([]),
+        {
+          provide: CourseContentService,
+          useValue: {
+            repositoryFolder: (): unknown => ({
+              error: () => undefined,
+              isLoading: () => false,
+              value: () => ({
+                entries: [{ name: 'src', path: 'src', type: 'DIRECTORY', size: null }],
+              }),
+              reload: () => undefined,
+            }),
+          },
+        },
+      ],
       imports: [SectionResourceListComponent],
     }).compileComponents();
     fixture = TestBed.createComponent(SectionResourceListComponent);
@@ -55,6 +73,89 @@ describe('SectionResourceListComponent', () => {
     expect(host.textContent).toContain('Clase grabada');
     expect(host.textContent).not.toContain('Abrir archivo');
     expect(host.querySelectorAll('a').length).toBe(2);
+
+    // A link opens from its own anchor: a plain href that Angular sanitises, a new tab, and the
+    // screen-reader note that says so.
+    const link = host.querySelector<HTMLAnchorElement>('a[href="https://example.test"]');
+    expect(link?.getAttribute('target')).toBe('_blank');
+    expect(link?.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(link?.getAttribute('href')).toBe('https://example.test');
+    expect(link?.querySelector('.sr-only')?.textContent).toContain('pestaña nueva');
+  });
+
+  it('shows a repository by its owner and name and opens its folders under its title', () => {
+    fixture.componentRef.setInput('contents', [
+      {
+        ...BASE,
+        id: 'repo-1',
+        type: 'GITHUB_REPO',
+        title: 'TP final',
+        externalUrl: 'https://github.com/utn/tp-final/tree/0123abc',
+        fileName: null,
+        contentType: null,
+        size: null,
+        repository: {
+          owner: 'utn',
+          name: 'tp-final',
+          ref: 'main',
+          commitSha: '0123abc',
+          description: null,
+          treeTruncated: false,
+        },
+      },
+    ]);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    let emitted: CourseContent | undefined;
+    fixture.componentInstance.openFileRequested.subscribe(content => (emitted = content));
+
+    expect(host.textContent).toContain('Repositorio de GitHub · utn/tp-final');
+    expect(host.querySelector('a')).toBeNull();
+    expect(host.querySelector('app-repository-folder-tree')).toBeNull();
+    const title = host.querySelector<HTMLButtonElement>('button[aria-expanded]');
+    expect(title?.textContent).toContain('TP final');
+    expect(title?.getAttribute('aria-expanded')).toBe('false');
+
+    title?.click();
+    fixture.detectChanges();
+
+    expect(title?.getAttribute('aria-expanded')).toBe('true');
+    expect(host.querySelector('app-repository-folder-tree')?.textContent).toContain('src');
+    expect(emitted).toBeUndefined();
+
+    title?.click();
+    fixture.detectChanges();
+    expect(host.querySelector('app-repository-folder-tree')).toBeNull();
+  });
+
+  it('marks a private repository in its second line', () => {
+    fixture.componentRef.setInput('contents', [
+      {
+        ...BASE,
+        id: 'repo-2',
+        type: 'GITHUB_REPO',
+        title: 'TP privado',
+        externalUrl: 'https://github.com/utn/tp-privado/tree/0123abc',
+        fileName: null,
+        contentType: null,
+        size: null,
+        repository: {
+          owner: 'utn',
+          name: 'tp-privado',
+          ref: 'main',
+          commitSha: '0123abc',
+          description: null,
+          treeTruncated: false,
+          visibility: 'PRIVATE',
+        },
+      },
+    ]);
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Repositorio privado de GitHub · utn/tp-privado',
+    );
   });
 
   it('emits a file when its open action is activated', () => {

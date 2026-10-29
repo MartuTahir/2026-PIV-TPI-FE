@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 
 import { type Observable, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -78,6 +79,9 @@ describe('NotificationChannelsComponent', () => {
     setCategoryEnabled: ReturnType<typeof vi.fn>;
     soundEnabled: ReturnType<typeof vi.fn>;
     setSoundEnabled: ReturnType<typeof vi.fn>;
+    chatSoundEnabled: ReturnType<typeof vi.fn>;
+    setChatSoundEnabled: ReturnType<typeof vi.fn>;
+    categories: ReturnType<typeof signal<Record<string, boolean>>>;
   };
 
   function host(): HTMLElement {
@@ -112,11 +116,21 @@ describe('NotificationChannelsComponent', () => {
       setCategoryEnabled: vi.fn(),
       soundEnabled: vi.fn(() => true),
       setSoundEnabled: vi.fn(),
+      chatSoundEnabled: vi.fn(() => true),
+      setChatSoundEnabled: vi.fn(),
+      categories: signal({
+        MENSAJES: true,
+        DESAFIOS: true,
+        NOTAS: true,
+        SUBASTAS: true,
+        SISTEMA: true,
+      }),
     };
 
     TestBed.configureTestingModule({
       imports: [NotificationChannelsComponent],
       providers: [
+        provideRouter([]),
         provideSpanishI18n(),
         { provide: PersonalPreferencesService, useValue: service },
         { provide: NotificationPreferencesService, useValue: mockWebPreferences },
@@ -132,6 +146,7 @@ describe('NotificationChannelsComponent', () => {
     expect(host().querySelectorAll('.integration-card').length).toBe(3);
     expect(host().textContent).toContain('123***789');
     expect(host().textContent).toContain('Alertas Sonoras');
+    expect(host().textContent).toContain('Sonidos habilitados');
     expect(host().querySelectorAll('.prefs-row:not(.prefs-head)').length).toBe(
       ALL_NOTIFICATION_CATEGORIES.length,
     );
@@ -215,28 +230,28 @@ describe('NotificationChannelsComponent', () => {
     expect(service.unlinkDiscord).not.toHaveBeenCalled();
   });
 
-  describe('HU2/29 Web Preferences & Sound Alert Toggles', () => {
-    it('calls updatePreferences on web category toggle and notifies success', () => {
-      component.setWebCategory('CHAT', false);
-
-      expect(mockWebPreferences.setCategoryEnabled).toHaveBeenCalledWith('MENSAJES', false);
-      expect(mockWebPreferences.updatePreferences).toHaveBeenCalledWith({
-        categories: { MENSAJES: false },
-      });
-      expect(toast.success).toHaveBeenCalled();
+  it('displays DM unreachable warning when discord is linked but discord_dm_reachable is false', () => {
+    preferences.set({
+      ...LINKED,
+      discord_linked: true,
+      discord_dm_reachable: false,
     });
+    fixture.detectChanges();
 
-    it('reverts web category and shows error toast when API fails (CA6 / BR-01)', () => {
-      mockWebPreferences.isCategoryEnabled.mockReturnValueOnce(true);
-      mockWebPreferences.updatePreferences.mockReturnValueOnce(
-        throwError(() => new Error('HTTP 500 Server Error')),
-      );
+    expect(component.isDiscordDmUnreachable()).toBe(true);
+    expect(host().textContent).toContain('Atención: mensajes directos no entregados');
+    expect(host().textContent).toContain(
+      'Habilitá mensajes directos del bot o unite al servidor del curso para recibir alertas.',
+    );
+  });
 
-      component.setWebCategory('CHAT', false);
-
-      expect(mockWebPreferences.setCategoryEnabled).toHaveBeenNthCalledWith(1, 'MENSAJES', false);
-      expect(mockWebPreferences.setCategoryEnabled).toHaveBeenNthCalledWith(2, 'MENSAJES', true);
-      expect(toast.error).toHaveBeenCalled();
+  describe('HU2/29 Web Preferences & Sound Alert Toggles', () => {
+    it('renders the web column as always active for each category', () => {
+      const alwaysActiveCells = host().querySelectorAll('.prefs-always');
+      expect(alwaysActiveCells.length).toBe(ALL_NOTIFICATION_CATEGORIES.length);
+      for (const cell of alwaysActiveCells) {
+        expect(cell.textContent).toContain('Siempre activa');
+      }
     });
 
     it('calls updatePreferences on sound toggle and notifies success (CA4)', () => {

@@ -68,7 +68,7 @@ describe('ShopCourseItemComponent', () => {
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
-        { provide: MarketplaceService, useValue: { catalog } },
+        { provide: MarketplaceService, useValue: { allOffers: catalog } },
         {
           provide: AccountingService,
           useValue: {

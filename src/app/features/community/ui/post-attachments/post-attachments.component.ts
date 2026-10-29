@@ -5,30 +5,35 @@ import {
   GenericConfirmModal,
   GenericIcon,
   GenericIconName,
-  GenericSpinner,
   GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import {
-  PostAttachment,
-  getAttachmentDisplayName,
-  isImageAttachment,
-} from '../../data-access/community.models';
+  AttachmentPreviewKind,
+  attachmentIcon,
+  attachmentPreviewKind,
+  formatFileSize,
+  safePreviewUrl,
+} from '../../data-access/attachment-preview';
+import { PostAttachment, getAttachmentDisplayName } from '../../data-access/community.models';
+import { AttachmentTextPreviewComponent } from '../attachment-text-preview/attachment-text-preview.component';
 import { ImageLightboxComponent, LightboxImage } from '../image-lightbox/image-lightbox.component';
 
 /**
- * Presentational component displaying the attachments of a post. Images (png, jpg, jpeg, gif, webp,
- * svg) are a thumbnail grid whose tiles open a larger preview in a lightbox; every other file keeps
- * the list with a type icon. Both offer download, and the uploader can delete (with confirmation).
+ * Presentational component displaying the attachments of a post, from the preview URL each one
+ * carries. Images (png, jpg) are shown complete and open the lightbox; text files (java, sql, json,
+ * txt) are shown complete in a code block with «Copiar»; every other file, or one without a safe
+ * preview URL, keeps the list with a type icon. All offer download, and the uploader can delete
+ * (with confirmation). The kind comes from the extension, never from the content type.
  */
 @Component({
   selector: 'app-post-attachments',
   imports: [
+    AttachmentTextPreviewComponent,
     GenericButtonStyle,
     GenericConfirmModal,
     GenericIcon,
-    GenericSpinner,
     GenericTooltip,
     ImageLightboxComponent,
     TPipe,
@@ -49,12 +54,6 @@ export class PostAttachmentsComponent {
 
   /** Whether the post is locked. */
   readonly isLocked = input<boolean>(false);
-
-  /** Map of signed preview URLs for image attachments, keyed by attachment ID. */
-  readonly previewUrls = input<Map<string, string>>(new Map());
-
-  /** Ids of image attachments whose signed URL could not be obtained. */
-  readonly previewFailedIds = input<ReadonlySet<string>>(new Set());
 
   /** Emits when the user clicks download for an attachment. */
   readonly downloadRequested = output<PostAttachment>();
@@ -77,25 +76,30 @@ export class PostAttachmentsComponent {
   /** Position, among the images, of the one the larger preview shows. */
   readonly previewIndex = signal(0);
 
-  /** Image attachments, shown as thumbnails. */
-  readonly images = computed(() => this.attachments().filter(item => isImageAttachment(item)));
+  /** Image attachments with a safe preview URL, shown complete. */
+  readonly images = computed(() => this.attachments().filter(item => this.shownAs(item, 'image')));
+
+  /** Text attachments with a safe preview URL, shown in a code block. */
+  readonly texts = computed(() => this.attachments().filter(item => this.shownAs(item, 'text')));
 
   /** Every other attachment, shown as a file list. */
-  readonly files = computed(() => this.attachments().filter(item => !isImageAttachment(item)));
+  readonly files = computed(() =>
+    this.attachments().filter(item => !this.shownAs(item, 'image') && !this.shownAs(item, 'text')),
+  );
 
   /** The images in the shape the lightbox needs. */
   readonly lightboxImages = computed<LightboxImage[]>(() =>
     this.images().map(item => ({
       id: item.id,
       name: getAttachmentDisplayName(item),
-      url: this.previewUrls().get(item.id),
-      failed: this.previewFailedIds().has(item.id),
+      url: this.previewUrl(item) ?? undefined,
+      failed: false,
     })),
   );
 
-  /** Signed URL of an attachment, once requested. */
-  previewUrl(id: string): string | undefined {
-    return this.previewUrls().get(id);
+  /** Preview URL of an attachment, only when it is an absolute http(s) URL. */
+  previewUrl(attachment: PostAttachment): string | null {
+    return safePreviewUrl(attachment.previewUrl);
   }
 
   /** Resolves the display filename from the attachment filename property. */
@@ -105,28 +109,12 @@ export class PostAttachmentsComponent {
 
   /** Formats raw byte count into human-readable B, KB, or MB units. */
   formatFileSize(bytes: number | null | undefined): string {
-    if (bytes == null || isNaN(bytes) || bytes < 0) {
-      return '—';
-    }
-    if (bytes < 1024) {
-      return `${bytes} B`;
-    }
-    if (bytes < 1024 * 1024) {
-      const kb = (bytes / 1024).toFixed(1);
-      return `${kb} KB`;
-    }
-    const mb = (bytes / (1024 * 1024)).toFixed(1);
-    return `${mb} MB`;
+    return formatFileSize(bytes);
   }
 
-  /** Determines whether an attachment represents an image. */
-  isImage(attachment: PostAttachment): boolean {
-    return isImageAttachment(attachment);
-  }
-
-  /** Whether the thumbnail of an image cannot be shown: its URL failed or the bytes did not load. */
+  /** Whether the bytes of an image did not load (an expired URL). */
   isThumbnailBroken(id: string): boolean {
-    return this.failedImageIds().has(id) || this.previewFailedIds().has(id);
+    return this.failedImageIds().has(id);
   }
 
   /** Handles thumbnail image loading failure by recording the attachment ID. */
@@ -138,25 +126,16 @@ export class PostAttachmentsComponent {
     });
   }
 
-  /** Resolves the appropriate GenericIconName for the attachment type. */
+  /** Resolves the kit icon of the attachment, by its extension. */
   iconNameFor(attachment: PostAttachment): GenericIconName {
-    const type = attachment.contentType?.toLowerCase() ?? '';
-    const name = this.displayName(attachment).toLowerCase();
+    return attachmentIcon(this.displayName(attachment));
+  }
 
-    if (type.includes('pdf') || name.endsWith('.pdf')) {
-      return 'pdf';
-    }
-    if (this.isImage(attachment)) {
-      return 'eye';
-    }
-    if (
-      /\.(zip|tar|gz|7z|rar)$/i.test(name) ||
-      type.includes('zip') ||
-      type.includes('compressed')
-    ) {
-      return 'folder';
-    }
-    return 'scroll';
+  /** Whether an attachment is previewed as the given kind: right extension and a safe URL. */
+  private shownAs(attachment: PostAttachment, kind: AttachmentPreviewKind): boolean {
+    return (
+      attachmentPreviewKind(this.displayName(attachment)) === kind && !!this.previewUrl(attachment)
+    );
   }
 
   /** Evaluates if the current user has permission to delete the attachment. */

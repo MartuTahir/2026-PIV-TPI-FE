@@ -2,14 +2,24 @@ import { Injectable, Injector, computed, inject } from '@angular/core';
 import { toObservable } from '@angular/core/rxjs-interop';
 import { Observable, map } from 'rxjs';
 
-import { AdminCourseCatalogService } from '../../../data-access/admin-course-catalog.service';
+import {
+  AdminCourseCatalogService,
+  CourseCatalogEntry,
+} from '../../../data-access/admin-course-catalog.service';
 import { AdminUsersService } from '../../../data-access/admin-users.service';
+import { AdminUser } from '../../../data-access/admin-users.model';
 import {
   ADMIN_ACCOUNTING_SOURCE,
   AccountingMetricsData,
   CourseMetricsData,
   UserMetricsData,
 } from './admin-dashboards.models';
+
+function extractIsoDate(dateStr?: string | null): string {
+  if (!dateStr) return '';
+  const trimmed = dateStr.trim();
+  return /^\d{4}-\d{2}-\d{2}/.test(trimmed) ? trimmed.slice(0, 10) : '';
+}
 
 @Injectable({ providedIn: 'root' })
 export class AdminDashboardsService {
@@ -20,14 +30,17 @@ export class AdminDashboardsService {
 
   readonly courseCatalogState = computed(() => this.courseCatalog.state());
 
-  getCourseMetrics(): Observable<CourseMetricsData> {
+  getCourseMetrics(from?: string, to?: string): Observable<CourseMetricsData> {
     this.courseCatalog.ensureLoaded();
     return toObservable(this.courseCatalog.entries, { injector: this.injector }).pipe(
       map(courses => {
-        const total = courses.length;
-        const active = courses.filter(c => (c.status as string) === 'ACTIVE').length;
-        const planned = courses.filter(c => (c.status as string) === 'DRAFT').length;
-        const finished = courses.filter(c => (c.status as string) === 'ARCHIVED').length;
+        const filtered =
+          from || to ? courses.filter(c => this.isCourseInRange(c, from, to)) : courses;
+
+        const total = filtered.length;
+        const active = filtered.filter(c => c.status === 'ACTIVE').length;
+        const planned = filtered.filter(c => c.status === 'DRAFT').length;
+        const finished = filtered.filter(c => c.status === 'ARCHIVED').length;
 
         return {
           totalCourses: total,
@@ -44,19 +57,23 @@ export class AdminDashboardsService {
     );
   }
 
-  getUserMetrics(): Observable<UserMetricsData> {
+  getUserMetrics(from?: string, to?: string): Observable<UserMetricsData> {
     return this.usersService.listUsers({ quiet: true }).pipe(
       map(users => {
-        const total = users.length;
-        const active = users.filter(u => (u.accountStatus ?? '').toUpperCase() === 'ACTIVE').length;
+        const filtered = from || to ? users.filter(u => this.isUserInRange(u, from, to)) : users;
 
-        const roleCounts = users.reduce<Record<string, number>>((acc, u) => {
+        const total = filtered.length;
+        const active = filtered.filter(
+          u => (u.accountStatus ?? '').toUpperCase() === 'ACTIVE',
+        ).length;
+
+        const roleCounts = filtered.reduce<Record<string, number>>((acc, u) => {
           const role = u.role ?? 'OTHER';
           acc[role] = (acc[role] ?? 0) + 1;
           return acc;
         }, {});
 
-        const statusCounts = users.reduce<Record<string, number>>((acc, u) => {
+        const statusCounts = filtered.reduce<Record<string, number>>((acc, u) => {
           const status = u.accountStatus ?? 'UNKNOWN';
           acc[status] = (acc[status] ?? 0) + 1;
           return acc;
@@ -75,7 +92,40 @@ export class AdminDashboardsService {
     );
   }
 
-  getAccountingMetrics(): Observable<AccountingMetricsData> {
-    return this.accountingSource.getAccountingData();
+  getAccountingMetrics(from?: string, to?: string): Observable<AccountingMetricsData> {
+    return this.accountingSource.getAccountingData(from, to);
+  }
+
+  private isCourseInRange(c: CourseCatalogEntry, from?: string, to?: string): boolean {
+    const start = extractIsoDate(c.startDate);
+    const end = extractIsoDate(c.endDate);
+
+    if (!start && !end) {
+      return true;
+    }
+    if (from && end && end < from) {
+      return false;
+    }
+    if (to && start && start > to) {
+      return false;
+    }
+    if (from && !end && start && start < from && c.status === 'ARCHIVED') {
+      return false;
+    }
+    return true;
+  }
+
+  private isUserInRange(u: AdminUser, from?: string, to?: string): boolean {
+    const created = extractIsoDate(u.createdAt);
+    if (!created) {
+      return true;
+    }
+    if (from && created < from) {
+      return false;
+    }
+    if (to && created > to) {
+      return false;
+    }
+    return true;
   }
 }

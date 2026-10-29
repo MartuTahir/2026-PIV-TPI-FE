@@ -91,6 +91,12 @@ export interface TheoryItemSummary extends TheoryItemBase {
 export interface TheoryItem extends TheoryItemBase {
   payload: unknown;
   criterion: unknown;
+  /**
+   * Open answers only: the AI proposes a score and feedback for each answer. The backend always
+   * sends it since HU123; absent only comes from an older backend, and then the form shows it off
+   * but does not send that `false` back unless the professor changes it, so the saved value stays.
+   */
+  aiCorrection?: boolean;
 }
 
 /** Questions per page of the bank in the composer: five fit the drawer without scrolling (1 to 50). */
@@ -533,6 +539,11 @@ export interface TheoryItemRequest {
    * the categories of an existing question change through their own endpoint, without a version.
    */
   categoryIds?: number[];
+  /**
+   * Open answers of a course with AI: ask for the AI correction suggestion on the answers. Absent
+   * means false on a creation and "keep the saved value" on an update; other types ignore it.
+   */
+  aiCorrection?: boolean;
 }
 
 /** HU48: how the backend classified an edit. Only the backend decides it (CI-17). */

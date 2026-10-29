@@ -145,6 +145,11 @@ export class AvatarModularService {
     });
   }
 
+  /** Only a student has a global avatar in Roadmap (`/students/me/avatar`). */
+  private ownsGlobalAvatar(): boolean {
+    return this.identity.hasAnyRole(['STUDENT']);
+  }
+
   private draftKey(): string | null {
     const userId = this.identity.userId();
     return userId ? `${MODULAR_CONFIG_KEY}_draft:${userId}` : null;
@@ -232,6 +237,9 @@ export class AvatarModularService {
     }
     this.remote.set(undefined);
     if (!this.http) return;
+    // The global avatar is the student's (Roadmap answers 403 to staff): a teacher previewing the
+    // world keeps the local copy without asking.
+    if (!this.ownsGlobalAvatar()) return;
     try {
       const response = await firstValueFrom(
         this.http.get<ApiResponse<{ avatar: Partial<AvatarModularConfig> | null }>>(
@@ -290,7 +298,7 @@ export class AvatarModularService {
     if (this.uploading) return;
     const pending = this.pending;
     this.pending = null;
-    if (!pending || !this.http) return;
+    if (!pending || !this.http || !this.ownsGlobalAvatar()) return;
     const draft = this.draft;
     if (draft && draft.key !== this.draftKey()) return;
     this.uploading = true;
@@ -1164,8 +1172,8 @@ export class AvatarModularService {
       (headClass === 'Barbarian' ? 'long' : headClass === 'Ranger' ? 'short' : 'none');
     const hairType = config.hairStyle || 'default';
 
-    let effectiveHeadClass = headClass;
-    let shouldMountSeparateBeard = false;
+    let effectiveHeadClass: string;
+    let shouldMountSeparateBeard: boolean;
     const wantMask = beardType === 'mask';
     const isHoodedNative = headClass === 'Rogue_Hooded';
     const shouldMountMask = wantMask && !isHoodedNative;
