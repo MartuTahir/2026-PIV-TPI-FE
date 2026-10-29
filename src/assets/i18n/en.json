@@ -31975,6 +31975,7 @@
   },
   "graphEditor": {
     "mobile": {
+      "menu": "Map options",
       "connect": "Connect",
       "moveUp": "Move up",
       "moveDown": "Move down"

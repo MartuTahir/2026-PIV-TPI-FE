@@ -252,6 +252,9 @@ describe('GraphEditorPageComponent on a narrow viewport', () => {
     const { page, view } = mount({});
     expect(page.isMobile()).toBe(true);
     expect(page.mobilePanel()).toBeNull();
+    const host = view.nativeElement as HTMLElement;
+    expect(host.querySelector('generic-disclosure')).toBeTruthy();
+    expect(host.querySelector('.toolbar-search')).toBeTruthy();
     page.toggleTreePanel();
     view.detectChanges();
     expect(page.treeVisible()).toBe(true);

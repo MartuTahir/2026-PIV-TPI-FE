@@ -11,83 +11,92 @@
       (retry)="store.reload()"
     />
   } @else {
-    <div class="map-context">
-      @if (commissionOptions().length > 1) {
-        <generic-select
-          class="context-select"
-          variant="native"
-          [label]="'graphEditor.context.commission' | t"
-          [options]="commissionOptions()"
-          [value]="selectedGroupId()"
-          (valueChange)="onCommissionChange($event)"
+    <ng-template #editorTools>
+      <div class="map-context">
+        @if (commissionOptions().length > 1) {
+          <generic-select
+            class="context-select"
+            variant="native"
+            [label]="'graphEditor.context.commission' | t"
+            [options]="commissionOptions()"
+            [value]="selectedGroupId()"
+            (valueChange)="onCommissionChange($event)"
+          />
+        }
+        @if (roadmapOptions().length > 1) {
+          <generic-select
+            class="context-select roadmap-select"
+            variant="native"
+            [label]="'graphEditor.context.roadmap' | t"
+            [options]="roadmapOptions()"
+            [value]="activeRoadmapId()"
+            (valueChange)="onRoadmapChange($event)"
+          />
+        }
+        <p aria-live="polite" aria-atomic="true">
+          {{ 'graphEditor.context.roadmap' | t }}: {{ activeRoadmapName() }} ·
+          {{ 'graphEditor.context.commission' | t }}: {{ commissionLabel() }}
+        </p>
+      </div>
+      <div class="toolbar" role="toolbar" [attr.aria-label]="'graphEditor.toolbar' | t">
+        <generic-input
+          class="toolbar-search"
+          type="search"
+          [label]="'graphEditor.search.label' | t"
+          [value]="searchQuery()"
+          (valueChange)="setSearchQuery($event)"
+          (keydown)="searchNext($event)"
         />
-      }
-      @if (roadmapOptions().length > 1) {
-        <generic-select
-          class="context-select roadmap-select"
-          variant="native"
-          [label]="'graphEditor.context.roadmap' | t"
-          [options]="roadmapOptions()"
-          [value]="activeRoadmapId()"
-          (valueChange)="onRoadmapChange($event)"
+        <generic-segmented
+          size="sm"
+          [label]="'graphEditor.mode.label' | t"
+          [options]="modeOptions()"
+          [value]="mode()"
+          (valueChange)="setMode($event)"
         />
-      }
-      <p aria-live="polite" aria-atomic="true">
-        {{ 'graphEditor.context.roadmap' | t }}: {{ activeRoadmapName() }} ·
-        {{ 'graphEditor.context.commission' | t }}: {{ commissionLabel() }}
-      </p>
-    </div>
+        <ul class="legend" [attr.aria-label]="'graphEditor.legend.label' | t">
+          <li class="legend-item" data-style="solid">{{ 'graphEditor.legend.requires' | t }}</li>
+          <li class="legend-item" data-style="dashed">{{ 'graphEditor.legend.recommends' | t }}</li>
+          <li class="legend-item" data-style="dotted">{{ 'graphEditor.legend.related' | t }}</li>
+        </ul>
+        <div class="toolbar-view">
+          <generic-select
+            variant="native"
+            [inline]="true"
+            [label]="'graphEditor.nodeShape.label' | t"
+            [options]="nodeShapeOptions()"
+            [value]="nodeShape()"
+            (valueChange)="setNodeShape($event)"
+          />
+          <generic-select
+            class="toolbar-filter"
+            variant="native"
+            [inline]="true"
+            [label]="'graphEditor.filter.label' | t"
+            [options]="filterOptions()"
+            [value]="relationFilter()"
+            (valueChange)="setFilter($event)"
+          />
+          <generic-checkbox
+            [label]="'graphEditor.showHidden' | t"
+            [checked]="showHidden()"
+            (checkedChange)="showHidden.set($event)"
+          />
+        </div>
+      </div>
+    </ng-template>
+    @if (isMobile()) {
+      <generic-disclosure [title]="'graphEditor.mobile.menu' | t" [flush]="true">
+        <ng-container *ngTemplateOutlet="editorTools" />
+      </generic-disclosure>
+    } @else {
+      <ng-container *ngTemplateOutlet="editorTools" />
+    }
     @if (hasNoVisibleRoadmaps()) {
       <generic-callout tone="warning" [title]="'courseEditor.commissionSelect.emptyTitle' | t">
         <p>{{ 'courseEditor.commissionSelect.emptyBody' | t }}</p>
       </generic-callout>
     }
-    <div class="toolbar" role="toolbar" [attr.aria-label]="'graphEditor.toolbar' | t">
-      <generic-input
-        class="toolbar-search"
-        type="search"
-        [label]="'graphEditor.search.label' | t"
-        [value]="searchQuery()"
-        (valueChange)="setSearchQuery($event)"
-        (keydown)="searchNext($event)"
-      />
-      <generic-segmented
-        size="sm"
-        [label]="'graphEditor.mode.label' | t"
-        [options]="modeOptions()"
-        [value]="mode()"
-        (valueChange)="setMode($event)"
-      />
-      <ul class="legend" [attr.aria-label]="'graphEditor.legend.label' | t">
-        <li class="legend-item" data-style="solid">{{ 'graphEditor.legend.requires' | t }}</li>
-        <li class="legend-item" data-style="dashed">{{ 'graphEditor.legend.recommends' | t }}</li>
-        <li class="legend-item" data-style="dotted">{{ 'graphEditor.legend.related' | t }}</li>
-      </ul>
-      <div class="toolbar-view">
-        <generic-select
-          variant="native"
-          [inline]="true"
-          [label]="'graphEditor.nodeShape.label' | t"
-          [options]="nodeShapeOptions()"
-          [value]="nodeShape()"
-          (valueChange)="setNodeShape($event)"
-        />
-        <generic-select
-          class="toolbar-filter"
-          variant="native"
-          [inline]="true"
-          [label]="'graphEditor.filter.label' | t"
-          [options]="filterOptions()"
-          [value]="relationFilter()"
-          (valueChange)="setFilter($event)"
-        />
-        <generic-checkbox
-          [label]="'graphEditor.showHidden' | t"
-          [checked]="showHidden()"
-          (checkedChange)="showHidden.set($event)"
-        />
-      </div>
-    </div>
 
     @if (searchQuery().trim() && !searchResults().length) {
       <p role="status">{{ 'graphEditor.search.noResults' | t }}</p>
