@@ -1,4 +1,3 @@
-import { vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideSystemSettingsTesting } from '../../../../core/config/system-settings/system-settings.testing';
@@ -321,12 +320,12 @@ describe('ModerationTableComponent', () => {
   });
 
   it('shows filtered empty state with reset button when hasFilter is true', () => {
-    const resetSpy = vi.fn();
+    let resetCalls = 0;
     fixture.componentRef.setInput('items', []);
     fixture.componentRef.setInput('status', 'PENDING');
     fixture.componentRef.setInput('hasFilter', true);
     fixture.componentRef.setInput('filterTerm', 'spam');
-    fixture.componentRef.instance.resetFilters.subscribe(resetSpy);
+    fixture.componentRef.instance.resetFilters.subscribe(() => resetCalls++);
     fixture.detectChanges();
 
     const empty = host.querySelector('generic-empty-state');
@@ -337,7 +336,7 @@ describe('ModerationTableComponent', () => {
     const button = host.querySelector<HTMLButtonElement>('generic-empty-state button');
     expect(button).not.toBeNull();
     button?.click();
-    expect(resetSpy).toHaveBeenCalled();
+    expect(resetCalls).toBe(1);
   });
 
   it('quotes the description of the report in the expandable row detail', () => {
