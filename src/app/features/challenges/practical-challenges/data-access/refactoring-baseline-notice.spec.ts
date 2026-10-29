@@ -10,6 +10,7 @@ import { ChallengeAuthoringWriteError } from './challenge-authoring.service';
 import {
   refactoringBaselineMatchesCommits,
   refactoringBaselineNotice,
+  refactoringMetricsComparison,
   refactoringPreviewNotice,
   refactoringPreviewProblem,
   refactoringPreviewRequestProblem,
@@ -390,5 +391,102 @@ describe('refactoringPreviewProblem', () => {
       key: 'practicalAuthoringV2.refactoringBaseline.previewUnsafePath',
       params: { path: '../A.java' },
     });
+  });
+});
+
+describe('refactoringMetricsComparison', () => {
+  it('reports no metrics until a baseline or a preview exists', () => {
+    const comparison = refactoringMetricsComparison(null, null);
+
+    expect(comparison.hasMetrics).toBe(false);
+    expect(comparison.rows.map(row => row.key)).toEqual([
+      'complexityScore',
+      'styleScore',
+      'cyclomaticComplexity',
+      'maxNestingDepth',
+      'complexityIssueCount',
+      'styleIssueCount',
+    ]);
+    expect(comparison.rows.every(row => row.baseline === null && row.draft === null)).toBe(true);
+    expect(comparison.complexityImprovementMet).toBeNull();
+    expect(comparison.styleRegressionMet).toBeNull();
+  });
+
+  it('uses the saved baseline metrics when there is no preview yet', () => {
+    const comparison = refactoringMetricsComparison(baseline('READY'), null);
+
+    expect(comparison.hasMetrics).toBe(true);
+    expect(comparison.hasBaseline).toBe(true);
+    expect(comparison.rows.find(row => row.key === 'complexityScore')?.baseline).toBe(45);
+    expect(comparison.rows.every(row => row.draft === null)).toBe(true);
+  });
+
+  it('does not present an INVALID baseline as a frozen baseline', () => {
+    const comparison = refactoringMetricsComparison(
+      baseline('INVALID'),
+      preview('INVALID', { baselineMetrics: null }),
+    );
+
+    expect(comparison.hasBaseline).toBe(false);
+    expect(comparison.rows.find(row => row.key === 'complexityScore')?.baseline).toBeNull();
+    expect(comparison.rows.find(row => row.key === 'complexityScore')?.draft).toBe(52.5);
+  });
+
+  it('lets the preview baseline win and compares the draft against the thresholds', () => {
+    const comparison = refactoringMetricsComparison(
+      baseline('READY', { metrics: { ...METRICS, complexityScore: 20 } }),
+      preview('READY'),
+    );
+
+    expect(comparison.rows.find(row => row.key === 'complexityScore')?.baseline).toBe(45);
+    expect(comparison.rows.find(row => row.key === 'complexityScore')?.draft).toBe(52.5);
+    expect(comparison.complexityImprovementPct).toBe(16.67);
+    expect(comparison.minComplexityImprovementPct).toBe(10);
+    expect(comparison.complexityImprovementMet).toBe(true);
+    expect(comparison.styleRegressionPct).toBe(0);
+    expect(comparison.maxStyleRegressionPct).toBe(0);
+    expect(comparison.styleRegressionMet).toBe(true);
+  });
+
+  it('marks a draft that misses the policy thresholds', () => {
+    const comparison = refactoringMetricsComparison(
+      null,
+      preview('READY', {
+        complexityImprovementPct: 4,
+        styleRegressionPct: 3,
+        minComplexityImprovementPct: 10,
+        maxStyleRegressionPct: 2,
+      }),
+    );
+
+    expect(comparison.complexityImprovementMet).toBe(false);
+    expect(comparison.styleRegressionMet).toBe(false);
+  });
+
+  it('cannot evaluate a threshold the backend did not report', () => {
+    const comparison = refactoringMetricsComparison(
+      null,
+      preview('PENDING', {
+        complexityImprovementPct: null,
+        minComplexityImprovementPct: null,
+        styleRegressionPct: null,
+        maxStyleRegressionPct: null,
+      }),
+    );
+
+    expect(comparison.complexityImprovementMet).toBeNull();
+    expect(comparison.styleRegressionMet).toBeNull();
+  });
+
+  it('does not fall back to the saved baseline when the preview has none', () => {
+    const comparison = refactoringMetricsComparison(
+      baseline('READY'),
+      preview('READY', { baselineMetrics: null }),
+    );
+
+    expect(comparison.hasBaseline).toBe(false);
+    expect(comparison.hasMetrics).toBe(true);
+    expect(comparison.rows.find(row => row.key === 'complexityScore')?.baseline).toBeNull();
+    expect(comparison.rows.find(row => row.key === 'complexityScore')?.draft).toBe(52.5);
   });
 });
