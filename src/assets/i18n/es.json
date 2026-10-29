@@ -32036,8 +32036,8 @@
     },
     "nodeShape": {
       "label": "Forma del nodo",
-      "card": "Tarjeta",
-      "circle": "Círculo",
+      "card": "Tarjetas",
+      "circle": "Círculos",
       "changed": "Forma del nodo: {{ shape }}."
     },
     "search": {
@@ -32075,9 +32075,9 @@
       "malformed": "La regla no es válida. Revisá sus grupos y volvé a intentar."
     },
     "tree": {
-      "label": "Estructura del mapa",
-      "expandAll": "Expandir todo",
-      "collapseAll": "Contraer todo"
+      "label": "Estructura",
+      "expandAll": "Desplegar todo",
+      "collapseAll": "Plegar todo"
     },
     "frame": {
       "addSection": "Agregar nodo en {{ name }}",
@@ -32090,7 +32090,7 @@
       "subsections": "Subsecciones",
       "rules": "Reglas",
       "review": "Para revisar",
-      "emptySection": "Sección vacía:",
+      "emptySection": "«{{ name }}» no tiene nodos",
       "nodeWithoutRules": "Nodo sin reglas:",
       "nothingToReview": "No hay elementos para revisar.",
       "shortcuts": "Atajos de teclado",
@@ -32098,7 +32098,20 @@
       "newNode": "Nuevo nodo",
       "panels": "Abrir o cerrar paneles",
       "cancel": "Cancelar",
-      "confirm": "Confirmar"
+      "confirm": "Confirmar",
+      "nodes": "Nodos",
+      "relations": "Relaciones",
+      "sections": "Secciones",
+      "unconnected": "«{{ name }}» no está conectado",
+      "add": "Agregar",
+      "view": "Ver",
+      "howto": {
+        "title": "Cómo se arma",
+        "relate": "Arrastrá desde el punto derecho de un nodo hasta otro para relacionarlos. Al soltar elegís el tipo.",
+        "dropEmpty": "Si soltás la flecha en un espacio vacío, se crea un nodo nuevo que ya la requiere.",
+        "add": "Con «+» en una sección agregás un desafío, contenido o subsección con el mismo paso a paso de la vista simple.",
+        "move": "Arrastrá una tarjeta a otra sección para moverla. Sus requisitos se mantienen."
+      }
     },
     "connect": {
       "remove": {
@@ -32358,7 +32371,8 @@
       "label": "Tipos de línea",
       "requires": "Requiere",
       "recommends": "Recomienda",
-      "related": "Relacionado"
+      "related": "Relacionado",
+      "hud": "Requiere · cada flecha es una regla de desbloqueo"
     },
     "unit": {
       "kind": "Región del mapa",
@@ -32466,6 +32480,41 @@
       "renameZoneOf": "Editar el nombre de {{ name }}",
       "zoneDeleteTitle": "¿Borrar la subsección?",
       "zoneDeleteMessage": "Se dan de baja «{{ name }}» y sus nodos."
+    },
+    "create": {
+      "title": "¿Qué querés crear?",
+      "where": "¿Dónde va?",
+      "kind": {
+        "theory": {
+          "title": "Contenido teórico",
+          "hint": "Un archivo de la sección o un link"
+        },
+        "practical-challenge": {
+          "title": "Desafío práctico",
+          "hint": "Del banco de desafíos, con XP y dificultad"
+        },
+        "theoretical-challenge": {
+          "title": "Desafío teórico",
+          "hint": "Preguntas o cuestionario del banco"
+        },
+        "subsection": {
+          "title": "Subsección",
+          "hint": "Un grupo dentro de una unidad, con sus propias reglas"
+        },
+        "section": {
+          "title": "Sección",
+          "hint": "Una unidad nueva del roadmap"
+        }
+      }
+    },
+    "topbar": {
+      "saved": "Todo guardado",
+      "saving": "Guardando…",
+      "more": "Más opciones del mapa",
+      "new": "Nuevo",
+      "searchPlaceholder": "Buscar nodo o sección",
+      "hiddenOn": "Ocultar relaciones ocultas",
+      "hiddenOff": "Mostrar relaciones ocultas"
     }
   },
   "worldSettings": {

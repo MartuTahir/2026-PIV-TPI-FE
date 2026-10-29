@@ -31210,8 +31210,8 @@
     },
     "nodeShape": {
       "label": "Forma do nó",
-      "card": "Cartão",
-      "circle": "Círculo",
+      "card": "Cartões",
+      "circle": "Círculos",
       "changed": "Forma do nó: {{ shape }}."
     },
     "search": {
@@ -31249,7 +31249,7 @@
       "malformed": "A regra é inválida. Revise os grupos e tente novamente."
     },
     "tree": {
-      "label": "Estrutura do mapa",
+      "label": "Estrutura",
       "expandAll": "Expandir tudo",
       "collapseAll": "Recolher tudo"
     },
@@ -31264,7 +31264,7 @@
       "subsections": "Subseções",
       "rules": "Regras",
       "review": "Para revisar",
-      "emptySection": "Seção vazia:",
+      "emptySection": "“{{ name }}” não tem nós",
       "nodeWithoutRules": "Nó sem regras:",
       "nothingToReview": "Não há itens para revisar.",
       "shortcuts": "Atalhos de teclado",
@@ -31272,7 +31272,20 @@
       "newNode": "Novo nó",
       "panels": "Abrir ou fechar painéis",
       "cancel": "Cancelar",
-      "confirm": "Confirmar"
+      "confirm": "Confirmar",
+      "nodes": "Nós",
+      "relations": "Relações",
+      "sections": "Seções",
+      "unconnected": "“{{ name }}” não está conectado",
+      "add": "Adicionar",
+      "view": "Ver",
+      "howto": {
+        "title": "Como se monta",
+        "relate": "Arraste do ponto direito de um nó até outro para relacioná-los. Ao soltar, você escolhe o tipo.",
+        "dropEmpty": "Se você soltar a seta em um espaço vazio, é criado um novo nó que já a requer.",
+        "add": "Com “+” em uma seção você adiciona um desafio, conteúdo ou subseção com os mesmos passos da visão simples.",
+        "move": "Arraste um cartão para outra seção para movê-lo. Seus requisitos são mantidos."
+      }
     },
     "connect": {
       "remove": {
@@ -31532,7 +31545,8 @@
       "label": "Tipos de linha",
       "requires": "Requer",
       "recommends": "Recomenda",
-      "related": "Relacionado"
+      "related": "Relacionado",
+      "hud": "Requer · cada seta é uma regra de desbloqueio"
     },
     "unit": {
       "kind": "Região do mapa",
@@ -31640,6 +31654,41 @@
       "renameZoneOf": "Editar o nome de {{ name }}",
       "zoneDeleteTitle": "Excluir a subseção?",
       "zoneDeleteMessage": "«{{ name }}» e seus nós serão desativados."
+    },
+    "create": {
+      "title": "O que você quer criar?",
+      "where": "Onde vai?",
+      "kind": {
+        "theory": {
+          "title": "Conteúdo teórico",
+          "hint": "Um arquivo da seção ou um link"
+        },
+        "practical-challenge": {
+          "title": "Desafio prático",
+          "hint": "Do banco de desafios, com XP e dificuldade"
+        },
+        "theoretical-challenge": {
+          "title": "Desafio teórico",
+          "hint": "Perguntas ou questionário do banco"
+        },
+        "subsection": {
+          "title": "Subseção",
+          "hint": "Um grupo dentro de uma unidade, com suas próprias regras"
+        },
+        "section": {
+          "title": "Seção",
+          "hint": "Uma nova unidade do roadmap"
+        }
+      }
+    },
+    "topbar": {
+      "saved": "Tudo salvo",
+      "saving": "Salvando…",
+      "more": "Mais opções do mapa",
+      "new": "Novo",
+      "searchPlaceholder": "Buscar nó ou seção",
+      "hiddenOn": "Ocultar relações ocultas",
+      "hiddenOff": "Mostrar relações ocultas"
     }
   },
   "organization": {

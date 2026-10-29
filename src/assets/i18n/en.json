@@ -32036,8 +32036,8 @@
     },
     "nodeShape": {
       "label": "Node shape",
-      "card": "Card",
-      "circle": "Circle",
+      "card": "Cards",
+      "circle": "Circles",
       "changed": "Node shape: {{ shape }}."
     },
     "search": {
@@ -32075,7 +32075,7 @@
       "malformed": "The rule is invalid. Review its groups and try again."
     },
     "tree": {
-      "label": "Map structure",
+      "label": "Structure",
       "expandAll": "Expand all",
       "collapseAll": "Collapse all"
     },
@@ -32090,7 +32090,7 @@
       "subsections": "Subsections",
       "rules": "Rules",
       "review": "To review",
-      "emptySection": "Empty section:",
+      "emptySection": "“{{ name }}” has no nodes",
       "nodeWithoutRules": "Node without rules:",
       "nothingToReview": "There are no items to review.",
       "shortcuts": "Keyboard shortcuts",
@@ -32098,7 +32098,20 @@
       "newNode": "New node",
       "panels": "Open or close panels",
       "cancel": "Cancel",
-      "confirm": "Confirm"
+      "confirm": "Confirm",
+      "nodes": "Nodes",
+      "relations": "Relations",
+      "sections": "Sections",
+      "unconnected": "“{{ name }}” is not connected",
+      "add": "Add",
+      "view": "View",
+      "howto": {
+        "title": "How it works",
+        "relate": "Drag from the right dot of a node to another one to relate them. When you drop, you choose the type.",
+        "dropEmpty": "If you drop the arrow on empty space, a new node that requires it is created.",
+        "add": "With “+” on a section you add a challenge, content or subsection with the same steps as the simple view.",
+        "move": "Drag a card to another section to move it. Its requirements are kept."
+      }
     },
     "connect": {
       "remove": {
@@ -32358,7 +32371,8 @@
       "label": "Line types",
       "requires": "Requires",
       "recommends": "Recommends",
-      "related": "Related"
+      "related": "Related",
+      "hud": "Requires · each arrow is an unlock rule"
     },
     "unit": {
       "kind": "Map region",
@@ -32466,6 +32480,41 @@
       "renameZoneOf": "Edit the name of {{ name }}",
       "zoneDeleteTitle": "Delete the subsection?",
       "zoneDeleteMessage": "«{{ name }}» and its nodes are removed."
+    },
+    "create": {
+      "title": "What do you want to create?",
+      "where": "Where does it go?",
+      "kind": {
+        "theory": {
+          "title": "Reading content",
+          "hint": "A file from the section or a link"
+        },
+        "practical-challenge": {
+          "title": "Practical challenge",
+          "hint": "From the challenge bank, with XP and difficulty"
+        },
+        "theoretical-challenge": {
+          "title": "Theoretical challenge",
+          "hint": "Questions or a quiz from the bank"
+        },
+        "subsection": {
+          "title": "Subsection",
+          "hint": "A group inside a unit, with its own rules"
+        },
+        "section": {
+          "title": "Section",
+          "hint": "A new unit of the roadmap"
+        }
+      }
+    },
+    "topbar": {
+      "saved": "All saved",
+      "saving": "Saving…",
+      "more": "More map options",
+      "new": "New",
+      "searchPlaceholder": "Search node or section",
+      "hiddenOn": "Hide hidden relations",
+      "hiddenOff": "Show hidden relations"
     }
   },
   "worldSettings": {

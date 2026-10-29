@@ -225,7 +225,9 @@ const NODE_NAME_MIN = 2;
     TPipe,
   ],
   template: `
-    @if (presentation() === 'drawer') {
+    @if (presentation() === 'editor') {
+      <ng-container [ngTemplateOutlet]="detailEditor" />
+    } @else if (presentation() === 'drawer') {
       <generic-drawer
         [closeLabel]="'common.actions.close' | t"
         [open]="true"
@@ -401,56 +403,7 @@ const NODE_NAME_MIN = 2;
           }
 
           @if (activeStepId() === 'detail') {
-            <app-entity-editor-dialog
-              presentation="inline"
-              kind="node"
-              [isNew]="true"
-              [saving]="saving()"
-              [initialNodeType]="nodeType()"
-              [hideNodeType]="true"
-              [lockChallengeType]="true"
-              [initialTitle]="initialDraft()?.name ?? ''"
-              [initialDescription]="initialDraft()?.description ?? ''"
-              [initialChallengeId]="initialDraft()?.challengeId ?? ''"
-              [initialChallengeTitle]="initialDraft()?.challengeTitle ?? ''"
-              [initialContentId]="initialDraft()?.contentId || undefined"
-              [initialDifficulty]="initialDraft()?.difficulty"
-              [initialIconKey]="initialDraft()?.iconKey"
-              [initialItemEffects]="initialDraft()?.allowedItemEffects"
-              [initialIsMandatory]="initialDraft()?.isMandatory ?? true"
-              [initialLivesPolicy]="initialDraft()?.livesPolicy ?? 'STANDARD'"
-              [initialAvailable]="initialDraft()?.available ?? true"
-              [initialUsesAi]="initialDraft()?.usesAi ?? false"
-              [initialAvailableFrom]="localDateTimeToIso(initialDraft()?.availableFromField ?? '')"
-              [initialAvailableUntil]="
-                localDateTimeToIso(initialDraft()?.availableUntilField ?? '')
-              "
-              [initialAllowedRetries]="
-                countOf(initialDraft()?.allowedRetriesField ?? '') ?? undefined
-              "
-              [initialTimeLimitMinutes]="countOf(initialDraft()?.timeLimitField ?? '') ?? undefined"
-              [initialRule]="initialDraft()?.rule ?? prerequisiteRule()"
-              [initialRuleIds]="editorInitialRuleIds()"
-              [initialRuleMode]="initialDraft()?.ruleMode ?? 'AND'"
-              [ruleOptions]="editorRuleOptions()"
-              [materials]="materials()"
-              [challengePool]="challengePool()"
-              [canCreateChallenge]="canCreateChallenge()"
-              [challengeAuthoring]="challengeAuthoring()"
-              [aiEnabled]="aiEnabled()"
-              [canAddResource]="
-                !!courseCohortId() &&
-                (!requireLinkedCourseSection() || !!effectiveCourseSectionId())
-              "
-              [courseCohortId]="courseCohortId() || null"
-              [courseSectionId]="effectiveCourseSectionId() || undefined"
-              (cancelled)="cancelled.emit()"
-              (saveResult)="saveEditorResult($event)"
-              (createChallenge)="authorEditorChallenge($event)"
-              (retryMaterials)="retryMaterials.emit()"
-              (retryChallengePool)="retryChallengePool.emit()"
-              (resourceUploaded)="retryMaterials.emit()"
-            />
+            <ng-container [ngTemplateOutlet]="detailEditor" />
           }
         </div>
         @if (activeStepId() !== 'detail') {
@@ -500,6 +453,59 @@ const NODE_NAME_MIN = 2;
         }
       </div>
     </ng-template>
+    <ng-template #detailEditor>
+      <app-entity-editor-dialog
+        [presentation]="presentation() === 'editor' ? 'drawer' : 'inline'"
+        kind="node"
+        [heading]="
+          (nodeType() === 'theory'
+            ? 'roadmapNodes.newContentHeading'
+            : 'roadmapNodes.newChallengeHeading'
+          ) | t
+        "
+        [isNew]="true"
+        [saving]="saving()"
+        [initialNodeType]="nodeType()"
+        [hideNodeType]="true"
+        [lockChallengeType]="true"
+        [initialTitle]="initialDraft()?.name ?? ''"
+        [initialDescription]="initialDraft()?.description ?? ''"
+        [initialChallengeId]="initialDraft()?.challengeId ?? ''"
+        [initialChallengeTitle]="initialDraft()?.challengeTitle ?? ''"
+        [initialContentId]="initialDraft()?.contentId || undefined"
+        [initialDifficulty]="initialDraft()?.difficulty"
+        [initialIconKey]="initialDraft()?.iconKey"
+        [initialItemEffects]="initialDraft()?.allowedItemEffects"
+        [initialIsMandatory]="initialDraft()?.isMandatory ?? true"
+        [initialLivesPolicy]="initialDraft()?.livesPolicy ?? 'STANDARD'"
+        [initialAvailable]="initialDraft()?.available ?? true"
+        [initialUsesAi]="initialDraft()?.usesAi ?? false"
+        [initialAvailableFrom]="localDateTimeToIso(initialDraft()?.availableFromField ?? '')"
+        [initialAvailableUntil]="localDateTimeToIso(initialDraft()?.availableUntilField ?? '')"
+        [initialAllowedRetries]="countOf(initialDraft()?.allowedRetriesField ?? '') ?? undefined"
+        [initialTimeLimitMinutes]="countOf(initialDraft()?.timeLimitField ?? '') ?? undefined"
+        [initialRule]="initialDraft()?.rule ?? prerequisiteRule()"
+        [initialRuleIds]="editorInitialRuleIds()"
+        [initialRuleMode]="initialDraft()?.ruleMode ?? 'AND'"
+        [ruleOptions]="editorRuleOptions()"
+        [materials]="materials()"
+        [challengePool]="challengePool()"
+        [canCreateChallenge]="canCreateChallenge()"
+        [challengeAuthoring]="challengeAuthoring()"
+        [aiEnabled]="aiEnabled()"
+        [canAddResource]="
+          !!courseCohortId() && (!requireLinkedCourseSection() || !!effectiveCourseSectionId())
+        "
+        [courseCohortId]="courseCohortId() || null"
+        [courseSectionId]="effectiveCourseSectionId() || undefined"
+        (cancelled)="cancelled.emit()"
+        (saveResult)="saveEditorResult($event)"
+        (createChallenge)="authorEditorChallenge($event)"
+        (retryMaterials)="retryMaterials.emit()"
+        (retryChallengePool)="retryChallengePool.emit()"
+        (resourceUploaded)="retryMaterials.emit()"
+      />
+    </ng-template>
   `,
   styleUrl: './node-creation-wizard.component.css',
 })
@@ -523,7 +529,10 @@ export class NodeCreationWizardComponent implements OnInit {
   readonly sections = input.required<Section[]>();
 
   /** Preselected unit (the one that opened the assistant). */
-  readonly presentation = input<'drawer' | 'inline'>('drawer');
+  /** `editor`: only the shared editor drawer, for a node whose type and unit are already known. */
+  readonly presentation = input<'drawer' | 'inline' | 'editor'>('drawer');
+  /** Kind picked outside (a node type, `section` or `subsection`): skips the first step. */
+  readonly initialKind = input('');
   readonly initialSectionId = input<string>('');
   readonly initialPrerequisiteId = input<string>('');
   readonly initialPrerequisiteKind = input<'node' | 'section'>('node');
@@ -1566,6 +1575,11 @@ export class NodeCreationWizardComponent implements OnInit {
   ngOnInit(): void {
     if (!this.initialDraft() && this.initialSectionId())
       this.sectionId.set(this.initialSectionId());
+    const initialKind = this.initialKind();
+    if (initialKind && !this.initialDraft()) {
+      this.kindValue = initialKind;
+      this.advanceFromKind();
+    }
     const prerequisite = this.contextPrerequisiteId();
     if (prerequisite && this.contextPrerequisiteKind() === 'node' && !this.initialDraft()) {
       this.editedPrerequisites.set({
