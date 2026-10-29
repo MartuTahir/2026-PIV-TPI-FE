@@ -13,6 +13,7 @@
   "src/app/features/admin/slices/07-admin-dashboard-shell/services/report-export.models.ts": 2,
   "src/app/features/admin/slices/08-resilience-error-api/data-access/admin-error-notification.service.ts": 1,
   "src/app/features/admin/slices/11-admin-audit/data-access/audit-entry.view.ts": 2,
+  "src/app/features/admin/slices/11-admin-audit/data-access/audit-error.ts": 1,
   "src/app/features/admin/slices/15-report-builder/data-access/freshness.ts": 6,
   "src/app/features/admin/slices/15-report-builder/data-access/report-builder.models.ts": 11,
   "src/app/features/admin/slices/15-report-builder/data-access/report-config.validation.ts": 6,
