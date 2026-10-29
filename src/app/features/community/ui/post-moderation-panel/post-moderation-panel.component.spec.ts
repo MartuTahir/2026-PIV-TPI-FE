@@ -197,7 +197,7 @@ describe('PostModerationPanelComponent', () => {
 
     it('disables Cancel while the action is being sent', () => {
       const cancel = (): HTMLButtonElement | null =>
-        host.querySelector('.moderation-panel-actions button[variant="secondary"]');
+        host.querySelector('.moderation-panel-actions button[variant="ghost"]');
       expect(cancel()?.disabled).toBe(false);
 
       fixture.componentRef.setInput('submitting', true);

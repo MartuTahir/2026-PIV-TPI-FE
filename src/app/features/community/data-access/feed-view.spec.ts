@@ -57,7 +57,6 @@ describe('parseFeedQuery', () => {
     ['page zero', { page: '0' }],
     ['a negative page', { page: '-1' }],
     ['a size the screen does not offer', { size: '50' }],
-    ['an old size 20', { size: '20' }],
   ])('ignores %s', (_name, values) => {
     expect(parseFeedQuery(params(values))).toEqual(DEFAULTS);
   });

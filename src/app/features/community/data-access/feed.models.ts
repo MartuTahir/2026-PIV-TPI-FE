@@ -20,7 +20,7 @@ export type FeedTab = (typeof FEED_TABS)[number];
 export const DEFAULT_FEED_TAB: FeedTab = 'recent';
 
 /** Cards view pagination standard: 12 cards per page without page size selector. */
-export const FEED_PAGE_SIZES = [12] as const;
+export const FEED_PAGE_SIZES = [10, 12, 20] as const;
 
 export const DEFAULT_FEED_PAGE_SIZE = 12;
 

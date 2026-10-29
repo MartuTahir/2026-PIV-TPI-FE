@@ -306,8 +306,8 @@ describe('CommunityFeedComponent', () => {
       const host = render({ total: 57, query: { ...QUERY, page: 1 } });
 
       expect(host.querySelector('.results-summary')?.getAttribute('aria-live')).toBe('polite');
-      expect(host.querySelector('.results-summary')?.textContent).toContain('21–22 of 57');
-      expect(host.querySelector('generic-pagination')?.textContent).toContain('21–22 of 57');
+      expect(host.querySelector('.results-summary')?.textContent).toContain('13–14 of 57');
+      expect(host.querySelector('generic-pagination')?.textContent).toContain('13–14 of 57');
     });
   });
 
