@@ -796,7 +796,9 @@ describe('ThreadPageComponent', () => {
     fixture.detectChanges();
 
     expect(
-      (fixture.nativeElement as HTMLElement).querySelector('app-post-attachment-upload'),
+      (fixture.nativeElement as HTMLElement).querySelector(
+        '.post-content-col app-post-attachment-upload',
+      ),
     ).toBeTruthy();
 
     store.setMe({
@@ -806,8 +808,40 @@ describe('ThreadPageComponent', () => {
     fixture.detectChanges();
 
     expect(
-      (fixture.nativeElement as HTMLElement).querySelector('app-post-attachment-upload'),
+      (fixture.nativeElement as HTMLElement).querySelector(
+        '.post-content-col app-post-attachment-upload',
+      ),
     ).toBeNull();
+  });
+
+  it('renders attachments in answers and comments when present', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    component.answers.set([
+      {
+        ...mockPost.answers[0],
+        id: 'answer-1',
+        attachments: [
+          {
+            id: 'att-ans-1',
+            answerId: 'answer-1',
+            filename: 'doc.pdf',
+            fileSize: 2048,
+            contentType: 'application/pdf',
+            uploadedByUserId: 'u-1',
+            previewUrl: 'https://garage.example.com/doc.pdf',
+          },
+        ],
+      },
+    ]);
+    fixture.detectChanges();
+
+    const answerArticle = (fixture.nativeElement as HTMLElement).querySelector('#answer-answer-1');
+    expect(answerArticle).not.toBeNull();
+    const answerAttachments = answerArticle?.querySelector('app-post-attachments');
+    expect(answerAttachments).not.toBeNull();
   });
 
   it('uploads an author-selected Java file and appends the confirmed attachment to the thread', async () => {

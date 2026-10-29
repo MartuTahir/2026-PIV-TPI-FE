@@ -349,9 +349,13 @@
 
       @if (!p.isDeleted) {
         <app-comment-thread
-          [comments]="p.comments ?? []"
+          [comments]="p.comments"
           [currentUserId]="currentUserId()"
           [canDelete]="!isReadOnly()"
+          [isReadOnly]="isReadOnly()"
+          [isLocked]="p.status === 'LOCKED'"
+          (downloadAttachmentRequested)="onDownloadAttachment($event)"
+          (deleteAttachmentRequested)="onDeleteAttachment($event)"
           [composerOpen]="commentComposerTarget() === 'post'"
           [submitting]="isCommenting()"
           [submitError]="commentSubmitError()"
@@ -419,6 +423,16 @@
             [value]="answerText()"
             [disabled]="isSubmitting()"
             (valueChange)="answerText.set($event)"
+          />
+
+          <app-post-attachment-upload
+            [items]="answerAttachmentUploads()"
+            [existingCount]="0"
+            [disabled]="isSubmitting()"
+            [showUploadAction]="false"
+            [showRetryAction]="false"
+            (filesSelected)="onAnswerAttachmentFilesSelected($event)"
+            (removeRequested)="onAnswerAttachmentUploadRemoved($event)"
           />
 
           @if (answerError()) {
@@ -641,6 +655,16 @@
                         [source]="answer.contentMarkdown"
                         [topHeadingLevel]="3"
                       />
+                      @if (answer.attachments && answer.attachments.length > 0) {
+                        <app-post-attachments
+                          [attachments]="answer.attachments"
+                          [currentUserId]="currentUserId()"
+                          [isReadOnly]="isReadOnly()"
+                          [isLocked]="p.status === 'LOCKED'"
+                          (downloadRequested)="onDownloadAttachment($event)"
+                          (deleteRequested)="onDeleteAttachment($event)"
+                        />
+                      }
                     }
                     @for (note of agentNotesOf(answer.id); track note.id) {
                       <app-agent-note class="answer-agent-note" [note]="note" />
@@ -740,6 +764,10 @@
                     [comments]="answer.comments ?? []"
                     [currentUserId]="currentUserId()"
                     [canDelete]="!isReadOnly()"
+                    [isReadOnly]="isReadOnly()"
+                    [isLocked]="p.status === 'LOCKED'"
+                    (downloadAttachmentRequested)="onDownloadAttachment($event)"
+                    (deleteAttachmentRequested)="onDeleteAttachment($event)"
                     [composerOpen]="commentComposerTarget() === answer.id"
                     [submitting]="isCommenting()"
                     [submitError]="commentSubmitError()"

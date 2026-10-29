@@ -47,6 +47,16 @@
                 <p class="comment-note">{{ 'community.hidden.reason' | t }}</p>
               }
               <p class="comment-text">{{ comment.contentText }}</p>
+              @if (comment.attachments && comment.attachments.length > 0) {
+                <app-post-attachments
+                  [attachments]="comment.attachments"
+                  [currentUserId]="currentUserId()"
+                  [isReadOnly]="isReadOnly()"
+                  [isLocked]="isLocked()"
+                  (downloadRequested)="downloadAttachmentRequested.emit($event)"
+                  (deleteRequested)="deleteAttachmentRequested.emit($event)"
+                />
+              }
             }
 
             @if (confirmingCommentId() === comment.id) {

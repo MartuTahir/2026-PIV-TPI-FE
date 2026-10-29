@@ -26,6 +26,11 @@ describe('PostAttachmentsComponent', () => {
     'community.thread.attachments.preview.open': 'Ver {{ filename }} en grande',
     'community.thread.attachments.preview.loading': 'Cargando vista previa',
     'community.thread.attachments.preview.thumbnailError': 'Sin vista previa',
+    'community.thread.attachments.preview.viewPdf': 'Ver PDF',
+    'community.thread.attachments.preview.viewPdfAria': 'Abrir vista previa de {{ filename }}',
+    'community.thread.attachments.preview.openInNewTab': 'Abrir en pestaña nueva',
+    'community.thread.attachments.preview.pdfError': 'No se pudo mostrar el PDF',
+    'community.thread.attachments.preview.close': 'Cerrar',
   };
 
   const sampleAttachments: PostAttachment[] = [
@@ -261,6 +266,35 @@ describe('PostAttachmentsComponent', () => {
     expect(component.formatFileSize(undefined)).toBe('—');
     expect(component.formatFileSize(-5)).toBe('—');
     expect(component.formatFileSize(0)).toBe('0 B');
+  });
+
+  it('renders a "Ver PDF" button and opens the pdf modal for pdf attachments with safe preview url', () => {
+    const pdfAttachment: PostAttachment = {
+      id: 'att-pdf-1',
+      postId: 'post-1',
+      filename: 'document.pdf',
+      fileSize: 1024,
+      contentType: 'application/pdf',
+      uploadedByUserId: 'user-1',
+      previewUrl: 'https://garage.example.com/document.pdf',
+    };
+    fixture.componentRef.setInput('attachments', [pdfAttachment]);
+    fixture.detectChanges();
+
+    const pdfBtn = host().querySelector<HTMLButtonElement>('.pdf-preview-trigger');
+    expect(pdfBtn).not.toBeNull();
+    expect(pdfBtn?.textContent).toContain('Ver PDF');
+
+    pdfBtn?.click();
+    fixture.detectChanges();
+
+    expect(component.pdfModalOpen()).toBe(true);
+    expect(component.selectedPdf()).toEqual(pdfAttachment);
+
+    const downloadSpy = vi.fn();
+    component.downloadRequested.subscribe(downloadSpy);
+    component.onPdfModalDownload();
+    expect(downloadSpy).toHaveBeenCalledWith(pdfAttachment);
   });
 
   it('identifies correct icon names for file types', () => {

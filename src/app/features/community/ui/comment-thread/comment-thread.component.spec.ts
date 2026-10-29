@@ -451,6 +451,28 @@ describe('CommentThreadComponent', () => {
       expect(cancelled).toHaveBeenCalledTimes(2);
     });
 
+    it('renders attachments inside the comment when present', () => {
+      const attachmentComment: PostComment = {
+        ...baseComment,
+        attachments: [
+          {
+            id: 'att-comm-1',
+            commentId: 'c-1',
+            filename: 'screenshot.png',
+            fileSize: 1024,
+            contentType: 'image/png',
+            uploadedByUserId: 'u-me',
+            previewUrl: 'https://garage.example.com/screenshot.png',
+          },
+        ],
+      };
+      fixture.componentRef.setInput('comments', [attachmentComment]);
+      fixture.detectChanges();
+
+      const postAttachments = root().querySelector('app-post-attachments');
+      expect(postAttachments).not.toBeNull();
+    });
+
     it('starts empty every time the composer is reopened', () => {
       type('Borrador');
 

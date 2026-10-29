@@ -171,6 +171,7 @@ export class ThreadPageComponent implements OnInit {
 
   /** Per-file upload state for the post author, kept separate from persisted attachments. */
   readonly attachmentUploads = signal<AttachmentUploadItem[]>([]);
+  readonly answerAttachmentUploads = signal<AttachmentUploadItem[]>([]);
 
   /** Prevents concurrent upload batches from starting in the same thread. */
   readonly isUploadingAttachments = signal(false);
@@ -1509,34 +1510,83 @@ export class ThreadPageComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: created => {
-          this.answers.update(list => [...list, created]);
-          this.answerText.set('');
-          if (this.canMentionAgent() && mentionsAgent(content)) {
-            this.waitForAgent(created.id);
+          const queued = this.answerAttachmentUploads().filter(item => item.status === 'queued');
+          if (queued.length > 0) {
+            this.uploadAnswerAttachments(created, queued, 0, []);
+          } else {
+            this.finishAnswerCreation(created, content);
           }
-          this.isSubmitting.set(false);
-          this.post.update(p =>
-            p
-              ? {
-                  ...p,
-                  answersCount: p.answersCount + 1,
-                  totalAnswers: p.totalAnswers + 1,
-                }
-              : null,
-          );
-          afterNextRender(
-            () => {
-              const el = this.document.getElementById(`answer-${created.id}`);
-              el?.focus();
-            },
-            { injector: this.injector },
-          );
         },
         error: err => {
           this.isSubmitting.set(false);
           this.showPageToast('error', this.resolveAnswerError(err));
         },
       });
+  }
+
+  private uploadAnswerAttachments(
+    answer: ThreadAnswer,
+    pending: AttachmentUploadItem[],
+    index: number,
+    uploaded: PostAttachment[],
+  ): void {
+    if (index >= pending.length) {
+      const finalAnswer: ThreadAnswer = {
+        ...answer,
+        attachments: [...(answer.attachments ?? []), ...uploaded],
+      };
+      this.answerAttachmentUploads.set([]);
+      this.finishAnswerCreation(finalAnswer, this.answerText().trim());
+      return;
+    }
+
+    const item = pending[index];
+    this.communityService
+      .uploadAnswerAttachment(
+        answer.id,
+        item.file,
+        {
+          filename: item.file.name,
+          contentType: communityAttachmentContentType(item.file),
+          size: item.file.size,
+        },
+        () => undefined,
+      )
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: att => {
+          this.loadUploadedAttachmentPreview(att);
+          this.uploadAnswerAttachments(answer, pending, index + 1, [...uploaded, att]);
+        },
+        error: () => {
+          this.uploadAnswerAttachments(answer, pending, index + 1, uploaded);
+        },
+      });
+  }
+
+  private finishAnswerCreation(created: ThreadAnswer, content: string): void {
+    this.answers.update(list => [...list, created]);
+    this.answerText.set('');
+    if (this.canMentionAgent() && mentionsAgent(content)) {
+      this.waitForAgent(created.id);
+    }
+    this.isSubmitting.set(false);
+    this.post.update(p =>
+      p
+        ? {
+            ...p,
+            answersCount: p.answersCount + 1,
+            totalAnswers: p.totalAnswers + 1,
+          }
+        : null,
+    );
+    afterNextRender(
+      () => {
+        const el = this.document.getElementById(`answer-${created.id}`);
+        el?.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   /**
@@ -1869,6 +1919,20 @@ export class ThreadPageComponent implements OnInit {
                 }
               : post,
           );
+          if (attachment.answerId) {
+            this.answers.update(answers =>
+              answers.map(ans =>
+                ans.id === attachment.answerId
+                  ? {
+                      ...ans,
+                      attachments: ans.attachments?.map(item =>
+                        item.id === attachment.id ? { ...item, previewUrl: res.url } : item,
+                      ),
+                    }
+                  : ans,
+              ),
+            );
+          }
         },
         // Without a URL the file stays a download chip.
         error: () => undefined,
@@ -1930,6 +1994,16 @@ export class ThreadPageComponent implements OnInit {
               attachments: p.attachments.filter(a => a.id !== attachment.id),
             };
           });
+          this.answers.update(answers =>
+            answers.map(ans => ({
+              ...ans,
+              attachments: ans.attachments?.filter(a => a.id !== attachment.id),
+              comments: ans.comments?.map(c => ({
+                ...c,
+                attachments: c.attachments?.filter(a => a.id !== attachment.id),
+              })),
+            })),
+          );
           this.attachmentUrls.update(map => {
             const next = new Map(map);
             next.delete(attachment.id);
@@ -1944,6 +2018,25 @@ export class ThreadPageComponent implements OnInit {
   }
 
   /** Adds selected files to the thread queue after checking author, lock, and read-only rules. */
+  onAnswerAttachmentFilesSelected(files: File[]): void {
+    if (this.isReadOnly() || this.post()?.status === 'LOCKED') return;
+    const selected = files.map(file =>
+      createAttachmentUploadItem(file, `answer-attachment-${++this.nextAttachmentUploadId}`),
+    );
+    this.answerAttachmentUploads.update(items =>
+      revalidateAttachmentQueue([...items, ...selected], 0),
+    );
+  }
+
+  onAnswerAttachmentUploadRemoved(id: string): void {
+    this.answerAttachmentUploads.update(items =>
+      revalidateAttachmentQueue(
+        items.filter(item => item.id !== id),
+        0,
+      ),
+    );
+  }
+
   onAttachmentFilesSelected(files: File[]): void {
     if (!this.canUploadAttachments()) return;
     const selected = files.map(file =>

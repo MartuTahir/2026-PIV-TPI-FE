@@ -23,7 +23,12 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
-import { MAX_COMMENT_LENGTH, PostComment } from '../../data-access/community.models';
+import {
+  MAX_COMMENT_LENGTH,
+  PostAttachment,
+  PostComment,
+} from '../../data-access/community.models';
+import { PostAttachmentsComponent } from '../post-attachments/post-attachments.component';
 import { CommunityAuthorComponent } from '../community-author/community-author.component';
 import { RelativeTimePipe } from '../relative-time.pipe';
 
@@ -45,6 +50,7 @@ import { RelativeTimePipe } from '../relative-time.pipe';
     GenericIcon,
     GenericTextarea,
     GenericTooltip,
+    PostAttachmentsComponent,
     RelativeTimePipe,
   ],
   templateUrl: './comment-thread.component.html',
@@ -62,6 +68,8 @@ export class CommentThreadComponent {
 
   /** Whether deleting is allowed at all (false while the community is read only). */
   readonly canDelete = input(false, { transform: booleanAttribute });
+  readonly isReadOnly = input(false, { transform: booleanAttribute });
+  readonly isLocked = input(false, { transform: booleanAttribute });
 
   /** Whether the composer is shown. */
   readonly composerOpen = input(false, { transform: booleanAttribute });
@@ -95,6 +103,8 @@ export class CommentThreadComponent {
 
   /** Emitted when the person dismisses the confirmation without deleting. */
   readonly deleteCancelled = output<PostComment>();
+  readonly downloadAttachmentRequested = output<PostAttachment>();
+  readonly deleteAttachmentRequested = output<PostAttachment>();
 
   protected readonly maxLength = MAX_COMMENT_LENGTH;
 

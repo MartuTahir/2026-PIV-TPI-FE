@@ -26237,7 +26237,11 @@
           "position": "Image {{ current }} of {{ total }}",
           "loading": "Loading preview",
           "error": "Could not show {{ filename }}. Try downloading it.",
-          "thumbnailError": "No preview"
+          "thumbnailError": "No preview",
+          "viewPdf": "View PDF",
+          "viewPdfAria": "Open preview of {{ filename }}",
+          "openInNewTab": "Open in new tab",
+          "pdfError": "Could not display the PDF \"{{ filename }}\". Try downloading it."
         },
         "text": {
           "copy": "Copy",
