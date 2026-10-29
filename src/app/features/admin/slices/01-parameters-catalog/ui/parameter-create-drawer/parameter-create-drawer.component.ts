@@ -820,7 +820,7 @@ export class ParameterCreateDrawerComponent {
    */
   protected onDismiss(): void {
     if (!this.submitting() && this.hasUnsavedWork()) {
-      // TODO(ui-kit): needs a beforeClose hook; this reopen relies on the kit closing synchronously.
+      // TODO(ui-kit#301): needs a beforeClose hook; this reopen relies on the kit closing synchronously.
       this.drawer().open.set(true);
     }
     this.onCancel();
