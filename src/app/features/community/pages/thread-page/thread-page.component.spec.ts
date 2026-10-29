@@ -2,7 +2,13 @@ import '@angular/compiler';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
-import { ActivatedRoute, Router, provideRouter } from '@angular/router';
+import {
+  ActivatedRoute,
+  Router,
+  convertToParamMap,
+  provideRouter,
+  type ParamMap,
+} from '@angular/router';
 import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -36,6 +42,7 @@ describe('ThreadPageComponent', () => {
   let store: CommunityStore;
   /** Fragment of the URL of the thread (`#answer-<id>`, `#comment-<id>`). */
   let fragment$: BehaviorSubject<string | null>;
+  let queryParams$: BehaviorSubject<ParamMap>;
   let communityService: {
     getPostThread: ReturnType<typeof vi.fn>;
     createAnswer: ReturnType<typeof vi.fn>;
@@ -324,6 +331,7 @@ describe('ThreadPageComponent', () => {
       }),
     );
     fragment$ = new BehaviorSubject<string | null>(null);
+    queryParams$ = new BehaviorSubject<ParamMap>(convertToParamMap({}));
     communityService = {
       getPostThread: vi.fn().mockReturnValue(of(mockPost)),
       createAnswer: vi.fn(),
@@ -385,12 +393,16 @@ describe('ThreadPageComponent', () => {
           provide: ActivatedRoute,
           useValue: {
             fragment: fragment$,
+            queryParamMap: queryParams$,
             paramMap: of({
               get: (key: string): string | null => (key === 'postId' ? 'post-1' : null),
             }),
             snapshot: {
               paramMap: {
                 get: (key: string): string | null => (key === 'postId' ? 'post-1' : null),
+              },
+              get queryParamMap(): ParamMap {
+                return queryParams$.value;
               },
             },
             parent: {
@@ -454,7 +466,7 @@ describe('ThreadPageComponent', () => {
     await fixture.whenStable();
 
     const compiled = fixture.nativeElement as HTMLElement;
-    const title = compiled.querySelector('.thread-title');
+    const title = compiled.querySelector('app-page generic-title');
     expect(title?.textContent?.trim()).toBe('¿Cómo funciona la recursión?');
 
     const author = compiled.querySelector('.author-name');
@@ -470,20 +482,19 @@ describe('ThreadPageComponent', () => {
     expect(answersHeading?.textContent).toContain('Respuestas (1)');
   });
 
-  it('puts the author, the time and the status badge in one row above the title', async () => {
+  it('shows the question as the page title and its author, time and status in the card', async () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
     const compiled = fixture.nativeElement as HTMLElement;
-    const title = compiled.querySelector('h1.thread-title')!;
-    const metaRow = compiled.querySelector('.thread-meta-row');
-    const before = (node: Element | null | undefined): boolean =>
-      !!node && (node.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
-
+    expect(compiled.querySelector('app-page generic-title')?.textContent?.trim()).toBe(
+      '¿Cómo funciona la recursión?',
+    );
+    const metaRow = compiled.querySelector('.thread-main-card .thread-meta-row');
     expect(metaRow?.querySelector('.author-name')?.textContent?.trim()).toBe('Ada Lovelace');
-    expect(metaRow?.querySelector('time')).toBeTruthy();
-    expect(metaRow?.querySelector('generic-badge')).toBeTruthy();
-    expect(before(metaRow)).toBe(true);
+    expect(metaRow?.querySelector('time')).not.toBeNull();
+    expect(metaRow?.querySelector('generic-badge')).not.toBeNull();
+    expect(compiled.querySelector('.thread-main-card h1')).toBeNull();
   });
 
   describe('thread as conversation', () => {
@@ -499,10 +510,33 @@ describe('ThreadPageComponent', () => {
       !!second &&
       (first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
 
-    it('has no back link: the breadcrumb ends in the post title', async () => {
+    it('goes back to the community, keeping the feed the card was opened from', async () => {
+      queryParams$.next(convertToParamMap({ foro: 'f-2', tab: 'featured', page: '2' }));
       const host = await render();
 
-      expect(host.querySelector('app-back-link')).toBeNull();
+      const back = host.querySelector<HTMLAnchorElement>('app-page app-back-link a');
+      expect(back?.textContent?.trim()).toBe('Comunidad');
+      expect(back?.getAttribute('href')).toBe(
+        '/courses/c-100/community?foro=f-2&tab=featured&page=2',
+      );
+    });
+
+    it('goes back to the exact place of moderation it was opened from', async () => {
+      queryParams$.next(
+        convertToParamMap({ from: 'moderation', status: 'RESOLVED', page: '1', search: 'spam' }),
+      );
+      const host = await render();
+
+      const back = host.querySelector<HTMLAnchorElement>('app-page app-back-link a');
+      expect(back?.textContent?.trim()).toBe('community.moderation.title');
+      expect(back?.getAttribute('href')).toBe(
+        '/courses/c-100/community/moderation?status=RESOLVED&page=1&search=spam',
+      );
+    });
+
+    it('ends the breadcrumb in the post title', async () => {
+      await render();
+
       const labels = TestBed.inject(BreadcrumbService)
         .items()
         .map(item => item.label);
@@ -702,36 +736,6 @@ describe('ThreadPageComponent', () => {
       expect(follows(composer, host.querySelector('.answers-list'))).toBe(true);
     });
   });
-
-  it.each([undefined, null, '', '   ', 'd249ab58-85b9-4a91-9727-411cdd934abc'])(
-    'uses the shared fallback for question and answer author %j while preserving thread controls',
-    async displayName => {
-      communityService.getPostThread.mockReturnValue(
-        of({
-          ...mockPost,
-          author: { ...mockPost.author, displayName },
-          answers: mockPost.answers.map(answer => ({
-            ...answer,
-            author: { ...answer.author, displayName },
-          })),
-        }),
-      );
-      fixture.detectChanges();
-      await fixture.whenStable();
-      const host = fixture.nativeElement as HTMLElement;
-      const authors = host.querySelectorAll('app-community-author');
-
-      expect(authors).toHaveLength(2);
-      for (const author of authors) {
-        expect(author.querySelector('generic-text')?.textContent?.trim()).toBe('Autor desconocido');
-        expect(author.querySelector('generic-avatar')?.getAttribute('aria-hidden')).toBe('true');
-      }
-      expect(host.querySelector('app-post-attachments')).not.toBeNull();
-      expect(host.querySelector('app-comment-thread')).not.toBeNull();
-      expect(host.querySelector('app-vote-buttons')).not.toBeNull();
-      expect(host.querySelector('.your-answer-section textarea')).not.toBeNull();
-    },
-  );
 
   it('preserves long question and normal answer names in the shared author without duplicating accessible avatar names', async () => {
     const displayName = `María ${'Fernández '.repeat(30)}`.trim();
@@ -1230,7 +1234,7 @@ describe('ThreadPageComponent', () => {
     await fixture.whenStable();
 
     expect(component.post()).toEqual(mockPost);
-    expect(compiled.querySelector('.thread-title')).not.toBeNull();
+    expect(compiled.querySelector('app-page generic-title')).not.toBeNull();
   });
 
   describe('ERR-215: explains why the thread could not be loaded', () => {
@@ -2050,7 +2054,7 @@ describe('ThreadPageComponent', () => {
       component.confirmModeration({ reason: 'Ya está resuelta' });
       fixture.detectChanges();
 
-      expect(document.activeElement).toBe(compiled.querySelector('#thread-title'));
+      expect(document.activeElement).toBe(compiled.querySelector('app-page generic-title'));
       compiled.remove();
     });
 

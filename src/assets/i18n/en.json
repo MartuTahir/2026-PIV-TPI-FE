@@ -25347,6 +25347,7 @@
         "actions": "Actions",
         "actionsFor": "Actions for {{ name }}",
         "revoke": "Revoke",
+        "reassign": "Reassign",
         "unknownStudent": "Student name unavailable",
         "noExpiry": "No expiry",
         "revocationReasonLabel": "Revocation reason:",
@@ -25358,6 +25359,7 @@
       },
       "assign": {
         "title": "Assign moderator",
+        "reassignTitle": "Reassign moderator",
         "subtitle": "The student will be able to moderate this cohort's community.",
         "closeLabel": "Close assign moderator panel",
         "requiredText": "Fields marked as required must be completed.",
@@ -25394,28 +25396,27 @@
         }
       },
       "page": {
-        "title": "Moderators",
         "subtitle": "Assign students as moderators of the cohort and review the assignment history.",
         "assignButton": "Assign moderator",
-        "loading": "Loading the moderators of the cohort",
         "loadError": {
           "title": "We could not load the moderators",
           "description": "We could not load the moderators. Try again in a moment."
         },
         "retry": "Try again",
-        "denied": {
-          "title": "You cannot manage moderators",
-          "description": "Only the teaching team of the cohort can assign and revoke moderators."
-        },
-        "permissionsError": {
-          "title": "We could not load your permissions in this cohort",
-          "description": "Without your permissions we cannot tell whether you can manage moderators. Try again in a few seconds."
-        },
         "toast": {
           "assigned": "Moderator assigned.",
           "revoked": "Assignment revoked."
-        },
-        "entryLink": "Manage moderators"
+        }
+      },
+      "filters": {
+        "searchLabel": "Search moderators",
+        "searchPlaceholder": "Student, who assigned, reason or date…",
+        "statusLabel": "Status",
+        "all": "All",
+        "results": "Moderators found: {{ count }}.",
+        "noResultsTitle": "No moderator matches the filters",
+        "noResultsDescription": "Try another search or change the status.",
+        "reset": "Clear filters"
       }
     },
     "markdown": {
@@ -25617,6 +25618,18 @@
         "title": "How to answer",
         "step1": "Write your answer clearly and respectfully.",
         "step2": "You can include detailed explanations and code snippets to help your peers."
+      },
+      "reports": {
+        "title": "Reports",
+        "step1": "Each report points at a question, answer or comment someone in the cohort finds inappropriate, with its reason.",
+        "step2": "The arrow on the left of each row expands the detail: the whole content, the description of the report, its status, the author and, once decided, who reviewed it, when and why.",
+        "step3": "From the ⋮ menu you can open the thread, hide the content, restore it or reject the report; hiding and restoring are recorded in Audit."
+      },
+      "audit": {
+        "title": "Audit",
+        "step1": "Every moderation action on content (hide, restore, close, lock, feature or edit) is recorded and cannot be deleted.",
+        "step2": "It shows who did it, with which role, whether they acted as a student moderator and the reason they wrote.",
+        "step3": "Teachers, managers and administrators see it; student moderators do not."
       }
     },
     "moderation": {
@@ -25626,10 +25639,15 @@
       "loading": "Loading the reports of the cohort",
       "readOnlyDescription": "The community is archived: you can read the reports, but you cannot resolve them.",
       "tabs": {
+        "reports": "Reports",
+        "audit": "Audit",
+        "moderators": "Moderators"
+      },
+      "statusFilter": {
+        "label": "Status",
         "pending": "Pending",
         "resolved": "Resolved",
-        "dismissed": "Dismissed",
-        "audit": "Audit"
+        "dismissed": "Rejected"
       },
       "audit": {
         "title": "Moderation Audit",
@@ -25642,7 +25660,12 @@
         "filterModeratorAll": "All moderators",
         "filterReset": "Clear filters",
         "filteredEmptyTitle": "No results for selected filters",
-        "filteredEmptyDescription": "Try changing the action or moderator filters.",
+        "filteredEmptyDescription": "Try another search or change the action or moderator filters.",
+        "search": {
+          "label": "Search the audit",
+          "placeholder": "Moderator, action, content or reason…",
+          "results": "Entries found: {{ count }}."
+        },
         "table": {
           "caption": "Moderation audit history",
           "date": "Date",
@@ -25718,13 +25741,13 @@
       "status": {
         "pending": "Pending",
         "resolved": "Resolved",
-        "dismissed": "Dismissed"
+        "dismissed": "Rejected"
       },
       "actions": {
         "menu": "Report actions",
         "viewThread": "View thread",
         "hide": "Hide",
-        "dismiss": "Dismiss",
+        "dismiss": "Reject",
         "restore": "Restore"
       },
       "table": {
@@ -25753,8 +25776,8 @@
           "description": "The reports you resolve will be listed here."
         },
         "dismissed": {
-          "title": "No dismissed reports",
-          "description": "The reports you dismiss will be listed here."
+          "title": "No rejected reports",
+          "description": "The reports you reject will be listed here."
         }
       },
       "pagination": {
@@ -25782,7 +25805,7 @@
         "results": "Reports found: {{ count }}.",
         "clear": "Clear search",
         "noResultsTitle": "The search found no reports",
-        "noResultsDescription": "No report in this tab matches “{{ term }}”. Try another word or clear the search."
+        "noResultsDescription": "No report with this status matches “{{ term }}”. Try another word or clear the search."
       },
       "permissionsError": {
         "title": "We could not load your permissions in this cohort",
@@ -25798,6 +25821,10 @@
         "visible": "Visible",
         "restored": "Restored",
         "gone": "No longer exists"
+      },
+      "intro": {
+        "reports": "Review what the community reported and decide what to do with each piece of content.",
+        "audit": "History of the moderation actions of the cohort: who did what and why."
       }
     },
     "postModeration": {
@@ -25844,7 +25871,8 @@
         "notFound": "That question no longer exists.",
         "invalid": "We could not apply the action with that data. Check the reason and try again.",
         "generic": "We could not apply the action. Try again in a moment."
-      }
+      },
+      "reasonOptionalHint": "Optional. If you leave it empty, the audit records «Sin motivo» (no reason)."
     },
     "duplicate": {
       "title": "Mark as duplicate",
@@ -25900,30 +25928,31 @@
       "title": {
         "hide": "Hide content",
         "restore": "Restore content",
-        "dismiss": "Dismiss report"
+        "dismiss": "Reject report"
       },
       "subtitle": "By {{ author }} · reported by {{ reporter }}",
       "subtitleAuthorOnly": "By {{ author }}",
       "subtitleReporterOnly": "Reported by {{ reporter }}",
       "body": {
         "hide": "The content is hidden from the cohort and every pending report about it is resolved with this reason.",
-        "restore": "The content becomes visible to the whole cohort again. Pending reports about it are dismissed with this reason.",
-        "dismiss": "The content stays visible and every pending report about it is dismissed."
+        "restore": "The content becomes visible to the whole cohort again. Pending reports about it are rejected with this reason.",
+        "dismiss": "The content stays visible and every pending report about it is rejected."
       },
       "reasonLabel": "Reason for the decision",
       "reasonHint": "It is logged in the history and the author sees it.",
       "reasonPlaceholder": {
         "hide": "Explain why you hide this content…",
         "restore": "Explain why you restore this content…",
-        "dismiss": "Explain why you dismiss this report…"
+        "dismiss": "Explain why you reject this report…"
       },
       "reasonRequired": "The reason is required",
       "confirm": {
         "hide": "Hide content",
         "restore": "Restore content",
-        "dismiss": "Dismiss report"
+        "dismiss": "Reject report"
       },
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "reasonOptionalHint": "Optional. If you leave it empty, the audit records «Sin motivo» (no reason)."
     },
     "hidden": {
       "badge": "Hidden",
@@ -25936,7 +25965,7 @@
     },
     "toast": {
       "hidden": "Content hidden. The author can see the reason.",
-      "dismissed": "Report dismissed.",
+      "dismissed": "Report rejected.",
       "restored": "Content restored."
     },
     "errors": {
@@ -25970,18 +25999,18 @@
         "unexpected": "Something unexpected stopped hiding the content. Reload the page and try again; if it keeps happening, tell the team."
       },
       "dismiss": {
-        "offline": "We could not dismiss the report: there is no connection to the server. Check your internet and try again.",
-        "session": "Your session ended before dismissing the report. Sign in again to keep moderating.",
+        "offline": "We could not reject the report: there is no connection to the server. Check your internet and try again.",
+        "session": "Your session ended before rejecting the report. Sign in again to keep moderating.",
         "forbidden": "You can no longer resolve reports of this cohort; your moderator assignment may have expired.",
         "notFound": "That report no longer exists. Refresh the tray.",
         "conflict": "Another moderator already resolved this report. Refresh the tray to see the outcome.",
         "readOnly": "The community is archived: reports cannot be resolved.",
-        "invalid": "We could not dismiss the report with that data. Check the reason and try again.",
-        "tooMany": "You took many actions in a row. Wait a few seconds and dismiss it again.",
+        "invalid": "We could not reject the report with that data. Check the reason and try again.",
+        "tooMany": "You took many actions in a row. Wait a few seconds and reject it again.",
         "unavailable": "The community service is not available right now and the report is still pending. Try again in a few minutes.",
         "server": "The server had a problem and the report is still pending. Try again in a while.",
         "contract": "This version of the app cannot resolve reports on the server. Reload the page; if it keeps happening, tell the team.",
-        "unexpected": "Something unexpected stopped dismissing the report. Reload the page and try again; if it keeps happening, tell the team."
+        "unexpected": "Something unexpected stopped rejecting the report. Reload the page and try again; if it keeps happening, tell the team."
       },
       "restore": {
         "offline": "We could not restore the content: there is no connection to the server. Check your internet and try again.",
@@ -26355,7 +26384,8 @@
         }
       },
       "filterByTag": "See questions tagged {{ tag }}",
-      "forumArchivedNotice": "This forum is archived: it is read only. You cannot answer, comment, vote or edit."
+      "forumArchivedNotice": "This forum is archived: it is read only. You cannot answer, comment, vote or edit.",
+      "pageTitle": "Question"
     },
     "votes": {
       "upvote": "Upvote",
@@ -26562,7 +26592,7 @@
     "management": {
       "title": "Management",
       "moderation": "Moderation",
-      "moderators": "Moderators"
+      "pendingAria": "{{ count }} pending reports"
     },
     "tagExplorer": {
       "viewAll": "View all ({{ count }})",

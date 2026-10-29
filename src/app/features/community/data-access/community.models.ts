@@ -471,7 +471,8 @@ export interface ResolveReportRequest {
 /** Body of `POST /{posts|answers|comments}/{id}/moderation`. */
 export interface ModerationActionRequest {
   readonly action: ModerationAction;
-  readonly reason: string;
+  /** Optional for the reversible actions; the backend then records «Sin motivo». */
+  readonly reason?: string;
   /** Report the action closes, or `null` when the action is not tied to one. */
   readonly reportId: string | null;
   /** Original question; mandatory for `DUPLICATE`, ignored by the other actions. */
@@ -506,24 +507,24 @@ export const MODERATION_AUDIT_PAGE_SIZE = 10;
 // --- Moderation audit (HU-C6.6) ----------------------------------------------------
 
 /**
- * Action codes the backend records in the immutable audit log
- * (`ModerationAuditLogEntity.ACTION_*` in tpi-community); the action filter sends them as-is.
+ * Moderation actions the backend records in the immutable audit log, with the codes it
+ * sends (`ModerationAuditLogEntity.ACTION_*`), in the order the action filter offers them.
  */
 export const MODERATION_AUDIT_ACTIONS = [
-  'EDIT_TAGS',
-  'EDIT_TITLE',
-  'EDIT_BODY',
   'HIDE_CONTENT',
   'RESTORE_CONTENT',
-  'MARK_DUPLICATE',
-  'FEATURE_POST',
   'CLOSE_POST',
   'REOPEN_POST',
   'LOCK_POST',
   'UNLOCK_POST',
+  'MARK_DUPLICATE',
+  'FEATURE_POST',
+  'EDIT_TITLE',
+  'EDIT_BODY',
+  'EDIT_TAGS',
 ] as const;
 
-/** Moderation actions recorded in the immutable audit log. */
+/** One of the audited moderation actions. */
 export type ModerationAuditAction = (typeof MODERATION_AUDIT_ACTIONS)[number];
 
 /** Platform roles the backend stores as `moderator_system_role` of an audit entry. */
@@ -568,6 +569,8 @@ export interface ModerationAuditQuery {
   readonly cohortId: string;
   readonly action?: string;
   readonly moderatorUserId?: string;
+  /** Free-text term matched against any field of an entry; omitted when not searching. */
+  readonly search?: string;
   readonly page: number;
   readonly size: number;
 }
@@ -609,9 +612,41 @@ export interface CohortModerator {
   readonly expiresAt: string | null;
   readonly revokedAt: string | null;
   readonly revokedByUserId: string | null;
+  /** Display name of who assigned; absent from backends that do not send it yet. */
+  readonly assignedByName?: string | null;
+  /** Display name of who revoked, `null` while not revoked. */
+  readonly revokedByName?: string | null;
   readonly reason: string | null;
   readonly revocationReason: string | null;
   readonly active: boolean;
+}
+
+/** Status of an assignment as the backend filters it. */
+export type ModeratorStatusCode = 'ACTIVE' | 'REVOKED' | 'EXPIRED';
+
+/** Columns the backend can order the moderators history by. */
+export type ModeratorSortColumn =
+  'ASSIGNED_AT' | 'STUDENT' | 'ASSIGNED_BY' | 'STATUS' | 'EXPIRES_AT' | 'REASON';
+
+/** Query of `GET /cohorts/{cohortId}/moderators`. */
+export interface ModeratorQuery {
+  readonly status?: ModeratorStatusCode;
+  /** Free-text term; the backend matches names, reasons, status and dates as shown. */
+  readonly search?: string;
+  readonly sort: ModeratorSortColumn;
+  readonly direction: 'ASC' | 'DESC';
+  readonly page: number;
+  readonly size: number;
+}
+
+/** One page of the moderators history. */
+export interface ModeratorPage {
+  readonly items: readonly CohortModerator[];
+  readonly page: number;
+  readonly size: number;
+  readonly total: number;
+  /** Students with a valid assignment in the whole cohort, whatever the filters. */
+  readonly activeStudentIds: readonly string[];
 }
 
 /** Body of `POST /cohorts/{cohortId}/moderators`. */

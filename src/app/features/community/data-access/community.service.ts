@@ -178,6 +178,7 @@ export class CommunityService {
         if (current.moderatorUserId) {
           params = params.set('moderator_user_id', current.moderatorUserId);
         }
+        if (current.search) params = params.set('search', current.search);
         return {
           url: `${COMMUNITY_BASE}/cohorts/${current.cohortId}/moderation-audit`,
           params,
@@ -278,9 +279,11 @@ export class CommunityService {
     body: ModerationActionRequest,
   ): Observable<ModerationActionResponse> {
     const segment = TARGET_SEGMENT[targetType];
+    // An empty reason is left out: the backend records «Sin motivo» for a reversible action.
+    const reason = body.reason?.trim();
     return this.http.post<ModerationActionResponse>(
       `${COMMUNITY_BASE}/${segment}/${targetId}/moderation`,
-      body,
+      reason ? { ...body, reason } : { ...body, reason: undefined },
       INLINE_FAILURE,
     );
   }

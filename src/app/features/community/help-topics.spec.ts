@@ -28,8 +28,10 @@ describe('COMMUNITY_HELP_TOPICS', () => {
   it('has a help for exactly the concepts that exist', () => {
     expect(Object.keys(COMMUNITY_HELP_TOPICS).sort()).toEqual([
       'answers',
+      'audit',
       'community',
       'moderators',
+      'reports',
       'yourAnswer',
     ]);
   });
@@ -53,7 +55,7 @@ describe('COMMUNITY_HELP_TOPICS', () => {
 
   // The `community` topic predates the sources file and belongs to another team.
   it('has sources only for the topics added with evidence', () => {
-    expect(Object.keys(COMMUNITY_HELP_SOURCES)).toEqual(['moderators']);
+    expect(Object.keys(COMMUNITY_HELP_SOURCES)).toEqual(['reports', 'audit', 'moderators']);
   });
 
   it('does not repeat the id or the keys of another topic', () => {
