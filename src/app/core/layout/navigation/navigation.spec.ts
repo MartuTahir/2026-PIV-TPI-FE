@@ -4,6 +4,7 @@ import {
   backofficeNavigation,
   isNavItemActive,
   NAVIGATION_BY_ROLE,
+  navigationFor,
   navigationForRole,
   NavItem,
   primaryRole,
@@ -57,6 +58,20 @@ describe('shell navigation', () => {
       '/admin/reports/builder',
     ]);
     expect(NAVIGATION_BY_ROLE.ADMIN.secondary.map(item => item.path)).toEqual(['/courses']);
+  });
+
+  it('gives managers the ranking beside the courses, and not to admins', () => {
+    const all = (): boolean => true;
+    const noBackoffice = (capability: string): boolean => capability !== 'openBackoffice';
+    const secondaryOf = (navigation: { secondary: readonly NavItem[] }): string[] =>
+      navigation.secondary.map(item => item.path);
+
+    expect(secondaryOf(NAVIGATION_BY_ROLE.GESTOR)).toEqual(['/courses', '/ranking']);
+    expect(secondaryOf(navigationForRole('GESTOR', all))).toEqual(['/courses', '/ranking']);
+    expect(secondaryOf(navigationForRole('GESTOR', noBackoffice))).toEqual(['/ranking']);
+    expect(secondaryOf(navigationFor(['GESTOR'], all))).toContain('/ranking');
+    expect(secondaryOf(navigationForRole('ADMIN', all))).not.toContain('/ranking');
+    expect(secondaryOf(navigationFor(['ADMIN'], all))).not.toContain('/ranking');
   });
 
   it('leaves out the groups the session cannot open and leads to the first section it can', () => {
