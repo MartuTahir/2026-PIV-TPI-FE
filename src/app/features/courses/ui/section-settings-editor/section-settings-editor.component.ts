@@ -440,6 +440,36 @@ export class SectionSettingsEditorComponent {
     height: 380,
     min_height: 300,
     menubar: 'edit view insert format tools table help',
+    setup: (editor: unknown) => {
+      const ed = editor as {
+        on: (event: string, callback: () => void) => void;
+        getElement: () => HTMLElement;
+      };
+      let observer: MutationObserver | null = null;
+      const moveAuxToDialog = (): void => {
+        const elm = ed.getElement();
+        if (!elm) return;
+        const dialog = elm.closest('dialog');
+        if (!dialog) return;
+        document.querySelectorAll<HTMLElement>('.tox-tinymce-aux').forEach(aux => {
+          if (!dialog.contains(aux)) {
+            dialog.appendChild(aux);
+          }
+        });
+      };
+      ed.on('init', () => {
+        moveAuxToDialog();
+        observer = new MutationObserver(() => moveAuxToDialog());
+        observer.observe(document.body, { childList: true });
+      });
+      ed.on('OpenWindow', moveAuxToDialog);
+      ed.on('remove', () => {
+        if (observer) {
+          observer.disconnect();
+          observer = null;
+        }
+      });
+    },
     plugins: [
       'advlist',
       'anchor',
