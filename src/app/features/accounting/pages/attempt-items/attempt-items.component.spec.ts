@@ -97,7 +97,7 @@ describe('AttemptItemsComponent', () => {
     ]);
 
     expect(text()).toContain('Entraste con estos ítems');
-    expect(rowsText()).toEqual(['Escudo Reservado', 'Poción No entró']);
+    expect(rowsText()).toEqual(['Escudo', 'Poción No entró']);
     expect(text()).toContain('El desafío no tomó los ítems marcados «No entró»');
     expect(text()).toContain('se gastan según el resultado');
     expect(toggle()?.getAttribute('aria-expanded')).toBe('false');
@@ -116,7 +116,7 @@ describe('AttemptItemsComponent', () => {
     fixture.detectChanges();
     await answer([unit('a', 'Escudo', 'RESERVED')]);
 
-    expect(rowsText()).toEqual(['Escudo Reservado']);
+    expect(rowsText()).toEqual(['Escudo']);
   });
 
   it('reads the course and challenge kept on entry when the address does not bring them', async () => {
@@ -127,7 +127,7 @@ describe('AttemptItemsComponent', () => {
     fixture.detectChanges();
     await answer([unit('a', 'Escudo', 'RESERVED')]);
 
-    expect(rowsText()).toEqual(['Escudo Reservado']);
+    expect(rowsText()).toEqual(['Escudo']);
   });
 
   it('shows nothing when the attempt entered without items, whatever else is reserved', async () => {
@@ -144,7 +144,7 @@ describe('AttemptItemsComponent', () => {
       unit('other', 'Bomba', 'RESERVED', { reservedChallengeId: 'chal-2' }),
     ]);
 
-    expect(rowsText()).toEqual(['Escudo Reservado']);
+    expect(rowsText()).toEqual(['Escudo']);
     expect(readAttemptItems('att-1')?.items.map(item => item.id)).toEqual(['a']);
   });
 
@@ -205,6 +205,11 @@ describe('AttemptItemsComponent', () => {
         button => button.textContent?.trim() === label,
       );
 
+    // The hide button leads the line, and the line carries no help hint.
+    expect(box()?.querySelector('.bar')?.firstElementChild?.getAttribute('aria-label')).toBe(
+      'Ocultar los ítems del intento',
+    );
+    expect(box()?.querySelector('app-help-hint')).toBeNull();
     box()
       ?.querySelector<HTMLButtonElement>('button[aria-label="Ocultar los ítems del intento"]')
       ?.click();
@@ -236,7 +241,7 @@ describe('AttemptItemsComponent', () => {
     await answer([unit('a', 'Escudo', 'RESERVED'), unit('b', 'Poción', 'RESERVED')]);
 
     expect(box()?.querySelector('generic-skeleton')).toBeNull();
-    expect(rowsText()).toEqual(['Escudo Reservado', 'Poción Reservado']);
+    expect(rowsText()).toEqual(['Escudo', 'Poción']);
   });
 
   it('is a single closed line while answering, and opens its detail from the button', async () => {

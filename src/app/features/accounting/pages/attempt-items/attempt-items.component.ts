@@ -22,7 +22,6 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
-import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { AccountingApiService } from '../../data-access/accounting-http/accounting-api.service';
 import {
   type AttemptEntry,
@@ -37,7 +36,6 @@ import {
   saveAttemptItems,
   stateOf,
 } from '../../data-access/attempt-items';
-import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
 
 /** An item of the attempt with where it stands; no outcome while the inventory is being read. */
 interface AttemptItemRow extends AttemptItem {
@@ -62,9 +60,11 @@ let nextId = 0;
  * Which equipped items an attempt entered with, and, once it has a result, which of them the
  * result spent. The items come from the entry question of the roadmap, or from Accounting when it
  * says which challenge reserved them, and are kept for the tab, because a settled attempt moves
- * them out of RESERVED. Each one shows where it stands, read from the inventory.
+ * them out of RESERVED. Each one shows where it stands, read from the inventory; reserved, the
+ * normal state while the attempt runs, gets no badge.
  *
- * Closed it is a single line: a button with the sprites and the count that opens the detail.
+ * Closed it is a single line: the hide button, then a button with the sprites and the count that
+ * opens the detail.
  * `inline` opens it below the line (classic view, open by default once there is a result);
  * `overlay` opens it floating under the button (arcade view, over the scene). The student can
  * hide it for the attempt after a confirmation. The entry kept by the roadmap draws it at once,
@@ -84,7 +84,6 @@ let nextId = 0;
     GenericIconButton,
     GenericItemIcon,
     GenericSkeleton,
-    HelpHintComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -96,6 +95,15 @@ let nextId = 0;
     @if (rows(); as rows) {
       <div class="attempt-items" data-testid="attempt-items">
         <div class="bar">
+          <button
+            genericIconButton
+            size="sm"
+            type="button"
+            [attr.aria-label]="'attemptItems.hide' | t"
+            (click)="confirmingHide.set(true)"
+          >
+            <generic-icon name="close" [size]="16" />
+          </button>
           <generic-button
             class="toggle"
             variant="ghost"
@@ -117,18 +125,6 @@ let nextId = 0;
               <generic-icon class="chevron" name="chevron" [size]="14" />
             </span>
           </generic-button>
-          <span class="actions">
-            <app-help-hint [topic]="help" [placement]="mode() === 'overlay' ? 'bottom' : 'left'" />
-            <button
-              genericIconButton
-              size="sm"
-              type="button"
-              [attr.aria-label]="'attemptItems.hide' | t"
-              (click)="confirmingHide.set(true)"
-            >
-              <generic-icon name="close" [size]="16" />
-            </button>
-          </span>
         </div>
         <div class="panel" [id]="panelId" [hidden]="!expanded()">
           <ul class="items">
@@ -139,9 +135,12 @@ let nextId = 0;
                 }
                 <span>{{ row.name }}</span>
                 @if (row.outcome; as outcome) {
-                  <generic-badge size="sm" [tone]="toneOf(outcome)">
-                    {{ 'attemptItems.outcome.' + outcome | t }}
-                  </generic-badge>
+                  <!-- Reserved is what any item in the attempt is: only the exceptions get a badge. -->
+                  @if (outcome !== 'reserved') {
+                    <generic-badge size="sm" [tone]="toneOf(outcome)">
+                      {{ 'attemptItems.outcome.' + outcome | t }}
+                    </generic-badge>
+                  }
                 } @else {
                   <generic-skeleton class="badge-placeholder" variant="text" [lines]="1" />
                 }
@@ -221,18 +220,6 @@ let nextId = 0;
       transform: rotate(-90deg);
     }
 
-    .actions {
-      display: inline-flex;
-      align-items: center;
-      gap: var(--space-1);
-      margin-inline-start: auto;
-    }
-
-    /* Over the scene the actions stay next to the button: there is no row to push them to. */
-    :host(.overlay) .actions {
-      margin-inline-start: 0;
-    }
-
     .panel {
       padding-block: var(--space-2);
     }
@@ -304,7 +291,6 @@ export class AttemptItemsComponent {
   protected readonly items = this.accounting.myItemsResource(() =>
     this.hidden() ? undefined : (this.course() ?? undefined),
   );
-  protected readonly help = ACCOUNTING_HELP_TOPICS.itemUse;
   protected readonly panelId = `attempt-items-${nextId++}`;
   protected readonly barSprites = BAR_SPRITES;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
