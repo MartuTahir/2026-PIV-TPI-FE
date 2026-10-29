@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -283,13 +282,10 @@ export class NotificationChannelsComponent {
           window.open(url, '_blank', 'noopener,noreferrer');
         }
       },
-      error: (error: unknown) => {
+      error: () => {
         this.isGeneratingDiscordOAuth.set(false);
         popup?.close();
-        const detail = discordErrorDetail(error);
-        this.toast.error(
-          detail ?? this.i18n.t('notifications.personalPreferences.errorGeneratingDiscord'),
-        );
+        this.toast.error(this.i18n.t('notifications.personalPreferences.errorGeneratingDiscord'));
       },
     });
   }
@@ -379,13 +375,4 @@ function discordAuthorizeUrl(response: DiscordUserOAuthResponse | null | undefin
   const raw = response as DiscordUserOAuthResponse & { authorizeUrl?: string };
   const url = raw.authorize_url ?? raw.authorizeUrl ?? '';
   return url.startsWith('https://') ? url : null;
-}
-
-/** Sentence the server sent with the failure, when it has one. */
-function discordErrorDetail(error: unknown): string | null {
-  if (!(error instanceof HttpErrorResponse)) return null;
-  const body: unknown = error.error;
-  if (!body || typeof body !== 'object') return null;
-  const detail = (body as { detail?: unknown }).detail;
-  return typeof detail === 'string' && detail.trim() ? detail.trim() : null;
 }
