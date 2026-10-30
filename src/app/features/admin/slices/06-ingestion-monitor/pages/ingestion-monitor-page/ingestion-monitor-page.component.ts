@@ -40,6 +40,7 @@ import {
   IngestionPeriodKey,
 } from '../../data-access/ingestion-monitor.model';
 import { IngestionMonitorService } from '../../data-access/ingestion-monitor.service';
+import { pageOfQuery } from '../../data-access/ingestion-paging';
 import { INGESTION_MONITOR_HELP_TOPICS } from '../../help-topics';
 import { IngestionFailuresPanelComponent } from '../../ui/ingestion-failures-panel/ingestion-failures-panel.component';
 import { IngestionHistoryPanelComponent } from '../../ui/ingestion-history-panel/ingestion-history-panel.component';
@@ -117,14 +118,12 @@ export class IngestionMonitorPageComponent {
   readonly overviewResource = this.service.overviewResource(() => this.from());
 
   // Resource.value() throws while the resource is in error, and a failed reload is routine with
-  // the polling: read it only through hasValue(). A reload, even a failed one, keeps the last data.
-  private readonly lastOverview = linkedSignal<
-    IngestionOverview | undefined,
-    IngestionOverview | undefined
-  >({
-    source: () => (this.overviewResource.hasValue() ? this.overviewResource.value() : undefined),
-    computation: (current, previous) => current ?? previous?.value,
-  });
+  // the polling: read it only through hasValue(). A reload of the same period, even a failed one,
+  // keeps the last data; another period never shows the figures of the previous one.
+  private readonly lastOverview = pageOfQuery<IngestionOverview>(
+    () => this.period(),
+    () => (this.overviewResource.hasValue() ? this.overviewResource.value() : undefined),
+  );
 
   readonly overview = computed(() => this.lastOverview());
   readonly refreshFailed = computed(

@@ -166,6 +166,24 @@ describe('IngestionMonitorPageComponent', () => {
     expect(text()).toContain('No se pudo actualizar');
   });
 
+  it('periodChangeThenReadFails_showsNoFigureOfThePreviousPeriod', async () => {
+    // GIVEN the figures of 24 h on screen
+    await createFixture();
+    fakes.overview.set({ value: overview([sourceOverview({ status: 'ACTIVE' })]) });
+    fixture.detectChanges();
+
+    // WHEN the admin picks 7 days and that read fails
+    fixture.componentInstance.period.set('7d');
+    fixture.detectChanges();
+    expect(text()).not.toContain('Funcionando');
+    fakes.overview.set({ error: new Error('down') });
+    fixture.detectChanges();
+
+    // THEN nothing of 24 h stays under "7 days": the error is the one of a first read
+    expect(text()).not.toContain('Funcionando');
+    expect(text()).toContain('No se pudo cargar el estado de los eventos');
+  });
+
   it('overviewNeverLoads_showsTheErrorWithRetry', async () => {
     // GIVEN
     await createFixture();
