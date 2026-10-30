@@ -25579,6 +25579,11 @@
     "readOnlyTitle": "Comunidad archivada",
     "readOnlyBody": "Podés consultar preguntas y debates anteriores, pero no se permiten nuevas publicaciones ni respuestas.",
     "feedPlaceholder": "Las publicaciones de este foro estarán disponibles próximamente.",
+    "feedLifecycleExplanation": {
+      "DUPLICATE": "Esta publicación fue marcada como duplicada de otra pregunta.",
+      "LOCKED": "Esta publicación está bloqueada: no admite respuestas ni votos.",
+      "CLOSED": "Esta publicación está cerrada: no admite nuevas respuestas."
+    },
     "feed": {
       "tabs": {
         "all": "Todas",
@@ -26666,7 +26671,7 @@
           "resolutions": "Resoluciones"
         },
         "suggestions": {
-          "tags": "Etiquetas más usadas",
+          "tags": "Etiquetas populares",
           "tagAria": "Filtrar por la etiqueta {{ tag }}",
           "recent": "Búsquedas recientes",
           "recentAria": "Buscar de nuevo {{ term }}",
@@ -26693,7 +26698,7 @@
         "retry": "Reintentar"
       },
       "trending": {
-        "title": "Temas en tendencia",
+        "title": "Etiquetas populares",
         "description": "Etiquetas ordenadas por la cantidad total de veces que se usaron.",
         "usage": "{{ count }} usos",
         "tagAria": "Filtrar por la etiqueta {{ tag }}, usada {{ count }} veces",
