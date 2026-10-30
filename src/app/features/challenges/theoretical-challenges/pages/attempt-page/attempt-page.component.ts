@@ -425,7 +425,6 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               [delivery]="delivery()"
               (exit)="submit()"
               (seeResult)="showResultNow()"
-              (detail)="openDetail()"
               (leave)="leaveDelivered()"
             >
               <!-- HU97: the controls of the page are over the scene itself, not in a bar above it. -->
@@ -1289,6 +1288,7 @@ export class AttemptPageComponent {
    * asks for the detail, or at once when there is no grade to wait for. Null otherwise.
    */
   readonly arcadeDetail = computed(() => {
+    if (this.arcade()) return null;
     const result = this.result();
     if (!result?.submitted || this.delivery() !== 'idle') {
       return null;

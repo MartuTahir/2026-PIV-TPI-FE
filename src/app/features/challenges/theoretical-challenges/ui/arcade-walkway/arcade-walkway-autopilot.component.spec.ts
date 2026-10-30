@@ -218,7 +218,7 @@ describe('ArcadeWalkwayComponent with the autopilot', () => {
       expect(open()).toBe(true);
     });
 
-    it('walks to the farthest chest at the pace of the other walks, not squeezed into a short time', () => {
+    it('walks to the chest at the pace of the other walks, not squeezed into a short time', () => {
       const four: StudentQuestion[] = [
         {
           itemVersionId: 1,
@@ -233,19 +233,20 @@ describe('ArcadeWalkwayComponent with the autopilot', () => {
         spot.kind === 'door' ? [{ spot, k }] : [],
       );
       const last = doors[doors.length - 1];
+      const picked = last.spot.options?.[3].response;
       const chestX = walkway.spotX(0, last.k);
       runUntil(() => walkway.openIndex() === 0);
       // The student picked the D in the dialog.
-      fixture.componentRef.setInput('answers', { 1: last.spot.response });
+      fixture.componentRef.setInput('answers', { 1: picked });
       fixture.detectChanges();
       const distance = Math.abs(chestX - walkway.playerX());
 
       walkway.closeDialog();
       const seconds = runUntil(() => walkway.playerX() === chestX);
 
-      expect(doors.length).toBe(4);
-      // The walk to the chest used to be squeezed into 1,2 s: a far chest made the player race.
-      expect(distance).toBeGreaterThan(SPEED * 1.2);
+      expect(doors.length).toBe(1);
+      // The walk to the chest used to be squeezed into 1,2 s: the player raced to a far chest.
+      expect(distance).toBeGreaterThan(0);
       expect(distance / seconds).toBeLessThanOrEqual(Math.max(SPEED, distance / LEG_SECONDS) * 1.1);
     });
 

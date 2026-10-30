@@ -134,6 +134,7 @@
         class="actor npc"
         [class.locked]="isLocked(i)"
         [class.cheer]="outcomeOf(i) === 'correct'"
+        [class.shake]="outcomeOf(i) === 'incorrect' || outcomeOf(i) === 'penalized'"
         [class.flip]="art().charactersFaceRight"
         [style.left.px]="screenLeft(npcX(i), levelOf(npcX(i)))"
         [style.bottom]="screenLift(npcX(i), levelOf(npcX(i)))"
@@ -153,9 +154,10 @@
             [class.drawn]="art().door === null && !skinned()"
             [class.skinned]="skinned()"
             [class.chosen]="chestOpen(i, k, spot)"
+            [gold]="goldPlaying().has(i)"
             [class.near]="isNear(i, k)"
             [class.locked]="isLocked(i)"
-            [letter]="autopilot() ? null : spot.letter"
+            [letter]="autopilot() || spot.options ? null : spot.letter"
             [gapLabel]="firstOfGapLabel(i, k)"
             [style.left.px]="screenLeft(spotX(i, k), levelOf(spotX(i, k)))"
             [style.bottom]="screenLift(spotX(i, k), levelOf(spotX(i, k)))"
@@ -353,6 +355,8 @@
       arcadeActor
       class="actor player"
       [class.entering]="playerGone()"
+      [class.cheer]="playerReaction() === 'cheer'"
+      [class.shake]="playerReaction() === 'shake'"
       [style.left.px]="screenLeft(playerX(), playerLevel())"
       [style.bottom]="screenLift(playerX(), playerLevel())"
       [style.--sprite]="playerSize() + 'cqh'"
@@ -632,21 +636,81 @@
   @if (rainCoins() > 0) {
     <app-arcade-coin-rain [amount]="rainCoins()" />
   }
-  @if (pixelPhase() !== 'idle') {
-    <!-- The pixel exit: blocks cover the scene, the page moves to the detail, the blocks clear. -->
-    <div
-      class="pixel-exit"
-      [class.reveal]="pixelPhase() === 'reveal'"
-      [style.--cols]="pixelColumns"
-      [style.--rows]="pixelRows"
-      aria-hidden="true"
-    >
-      @for (cell of pixelCells; track $index) {
-        <span [style.--delay]="cell.delay"></span>
+</div>
+
+<generic-modal
+  [open]="reviewIndex() !== null"
+  (openChange)="!$event && closeReview()"
+  [title]="'theoretical.attempt.review.title' | t"
+  [closeLabel]="'common.actions.close' | t"
+  size="md"
+>
+  @if (reviewView(); as review) {
+    <div class="review-content" aria-live="polite">
+      <h3>{{ 'theoretical.attempt.review.question' | t: { number: review.index + 1 } }}</h3>
+      <p class="review-status">{{ review.status }}</p>
+      <h4>{{ 'theoretical.attempt.review.yourAnswer' | t }}</h4>
+      @if (review.lines.length === 0) {
+        <p>{{ 'theoretical.attempt.review.noAnswer' | t }}</p>
+      } @else {
+        @for (line of review.lines; track $index) {
+          <p>
+            @if (line.label) {
+              <strong>{{ line.label }}:</strong>
+            }
+            {{ line.text }}
+          </p>
+        }
       }
+      <nav class="review-navigation" [attr.aria-label]="'theoretical.attempt.review.listLabel' | t">
+        <generic-button
+          class="review-previous"
+          variant="secondary"
+          [disabled]="review.index === 0"
+          (click)="moveReview(-1)"
+        >
+          {{ 'common.actions.previous' | t }}
+        </generic-button>
+        <generic-button
+          class="review-next"
+          variant="secondary"
+          [disabled]="review.index === questions().length - 1"
+          (click)="moveReview(1)"
+        >
+          {{ 'common.actions.next' | t }}
+        </generic-button>
+      </nav>
     </div>
   }
-</div>
+</generic-modal>
+
+<generic-modal
+  [open]="choiceIndex() !== null"
+  (openChange)="!$event && closeChoiceSelector()"
+  [title]="'theoretical.attempt.review.question' | t: { number: (choiceIndex() ?? 0) + 1 }"
+  [closeLabel]="'common.actions.close' | t"
+  size="md"
+>
+  @if (choiceView(); as choice) {
+    <div class="review-content">
+      <app-statement-view [statement]="questions()[choice.index].statement" />
+      <generic-radio-group
+        [name]="'arcade-choice-' + choice.index"
+        [label]="'theoretical.attempt.review.yourAnswer' | t"
+        [options]="choice.options"
+        [value]="choiceValue()"
+        (valueChange)="choiceValue.set($event)"
+      />
+      <generic-button
+        class="choice-confirm"
+        [disabled]="choiceValue() === undefined"
+        (click)="confirmChoice()"
+      >
+        {{ 'common.actions.confirm' | t }}
+      </generic-button>
+    </div>
+  }
+</generic-modal>
 
 <!-- The door asks before submitting with the kit's confirmation. Submitting cannot be undone, so
      the focus starts on "Seguir jugando" and a key held at the door is ignored. -->

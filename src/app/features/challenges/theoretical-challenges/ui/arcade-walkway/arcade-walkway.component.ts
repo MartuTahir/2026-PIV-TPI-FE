@@ -15,14 +15,22 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { GenericButtonStyle, GenericConfirmModal } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericButtonStyle,
+  GenericConfirmModal,
+  GenericModal,
+  GenericRadioGroup,
+} from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import {
   StatementTextPipe,
   StatementViewComponent,
 } from '../statement-view/statement-view.component';
 import { RoadmapWorld } from '../../data-access/roadmap-world';
+import { describeResponse } from '../../data-access/attempt-review';
 import { StudentQuestion } from '../../data-access/student-attempt.models';
 import { QuestionOutcome } from './question-outcome';
 import {
@@ -277,33 +285,8 @@ const TOUR_PAUSE_MS = 700;
 /** The most the stops of the tour back add up to, in ms, however many characters there are. */
 const TOUR_PAUSES_MS = 6000;
 
-/** The screen of the pixel exit is this many blocks wide and tall. */
-const PIXEL_COLUMNS = 24;
-const PIXEL_ROWS = 14;
-
-/** How long the blocks take to cover the scene, in ms: its last block is in by then. */
-export const PIXEL_COVER_MS = 1200;
-
-/** How long the blocks take to uncover it again, in ms. */
-export const PIXEL_REVEAL_MS = 900;
-
-/** How long the sign of an attempt under review stays before the pixel exit takes the student on, in ms. */
-export const AUTO_DETAIL_MS = 3500;
-
-/**
- * The blocks of the pixel exit, each with the delay it starts at: a diagonal wave with some
- * scatter, so the scene breaks up into blocks instead of fading. The scatter is fixed, not
- * random, so every run looks the same.
- */
-const PIXEL_CELLS: readonly { readonly delay: string }[] = Array.from(
-  { length: PIXEL_COLUMNS * PIXEL_ROWS },
-  (_, index) => {
-    const column = index % PIXEL_COLUMNS;
-    const row = Math.floor(index / PIXEL_COLUMNS);
-    const scatter = ((index * 7919) % 100) / 100;
-    return { delay: `${(column + row) * 0.015 + scatter * 0.35}s` };
-  },
-);
+/** How long the gold of a chest takes to spill, in ms: the CSS animation lasts the same. */
+const GOLD_MS = 1400;
 
 /** The mark on a character's bubble once its answer is graded. */
 const OUTCOME_MARKS: Readonly<Record<QuestionOutcome, string>> = {
@@ -360,7 +343,11 @@ const OUTCOME_NAMES: Readonly<Record<QuestionOutcome, string>> = {
     StatementTextPipe,
     StatementViewComponent,
     GenericButtonStyle,
+    GenericButton,
     GenericConfirmModal,
+    GenericModal,
+    GenericRadioGroup,
+    OverlayFocusDirective,
     TheoryQuestionAnswerComponent,
     CalculatorPadComponent,
     TypewriterPadComponent,
@@ -517,20 +504,72 @@ export class ArcadeWalkwayComponent {
   /** The student asked to leave the delivered attempt, from the sign at the end of the tour. */
   readonly leave = output<void>();
 
-  /** The student asked to see the detail of the attempt, from the sign at the end of the tour. */
-  readonly detail = output<void>();
+  /** Pregunta visible en el panel de respuestas; nulo cuando está cerrado. */
+  readonly reviewIndex = signal<number | null>(null);
 
-  /** The blocks of the pixel exit, and where it stands: covering the scene, or uncovering it. */
-  protected readonly pixelCells = PIXEL_CELLS;
-  protected readonly pixelColumns = PIXEL_COLUMNS;
-  protected readonly pixelRows = PIXEL_ROWS;
-  readonly pixelPhase = signal<'idle' | 'cover' | 'reveal'>('idle');
+  /** Preguntas cuyo cofre ya tiró su oro: sale una sola vez por pregunta, aunque se cambie la elección. */
+  private readonly goldSpent = new Set<number>();
+  private goldTimers: ReturnType<typeof setTimeout>[] = [];
 
-  private pixelTimer: ReturnType<typeof setTimeout> | undefined;
-  private autoDetailTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Preguntas cuyo cofre está tirando oro ahora mismo. */
+  readonly goldPlaying = signal<ReadonlySet<number>>(new Set());
 
-  /** Whether the sign already scheduled the pixel exit by itself: it does once per attempt. */
-  private autoDetailScheduled = false;
+  /**
+   * Cómo reacciona el jugador al resultado, una vez que el recorrido terminó: festeja si todo lo
+   * corregido está bien y se sacude si todo está mal. Con resultados mezclados, o mientras algo
+   * espera al profesor, no reacciona: lo dicen los personajes uno por uno.
+   */
+  readonly playerReaction = computed<'cheer' | 'shake' | null>(() => {
+    const graded = Object.values(this.outcomes() ?? {}).filter(outcome => outcome !== 'pending');
+    if (!this.tourDone() || graded.length === 0) {
+      return null;
+    }
+    if (graded.every(outcome => outcome === 'correct')) {
+      return 'cheer';
+    }
+    return graded.every(outcome => outcome === 'incorrect' || outcome === 'penalized')
+      ? 'shake'
+      : null;
+  });
+
+  /** Cofre cuyo selector está abierto; abrirlo no guarda una respuesta. */
+  readonly choiceIndex = signal<number | null>(null);
+  readonly choiceValue = signal<string | undefined>(undefined);
+
+  readonly choiceView = computed(() => {
+    const index = this.choiceIndex();
+    if (index === null) return null;
+    const spot = this.stations()[index]?.spots[0];
+    return spot?.kind === 'door' && spot.options
+      ? {
+          index,
+          options: spot.options.map((option, position) => ({
+            value: String(position),
+            label: `${option.letter}. ${option.label}`,
+          })),
+        }
+      : null;
+  });
+
+  /** Estado y respuesta enviados por la página, sin calcular correcciones en el juego. */
+  readonly reviewView = computed(() => {
+    const index = this.reviewIndex();
+    if (index === null) return null;
+    const question = this.questions()[index];
+    if (!question) return null;
+    this.i18n.lang();
+    const outcome = this.outcomes()?.[question.itemVersionId] ?? 'pending';
+    return {
+      index,
+      status: this.i18n.t(OUTCOME_NAMES[outcome]),
+      lines: describeResponse(
+        question.type,
+        question.payload,
+        this.answers()[question.itemVersionId],
+        (key, params) => this.i18n.t(key, params),
+      ),
+    };
+  });
 
   /** The student confirmed at the door: the page submits. */
   readonly exit = output<void>();
@@ -729,6 +768,7 @@ export class ArcadeWalkwayComponent {
     () =>
       this.openIndex() !== null ||
       this.machineIndex() !== null ||
+      this.choiceIndex() !== null ||
       this.confirmingExit() ||
       this.tourX() !== null,
   );
@@ -1028,14 +1068,14 @@ export class ArcadeWalkwayComponent {
           kind: 'choices',
           entries: spots.flatMap((spot, spotIndex) =>
             spot.kind === 'door'
-              ? [
-                  {
-                    letter: spot.letter,
-                    label: spot.label,
-                    near: this.isNear(index, spotIndex),
-                    chosen: this.isChosen(spot, this.answers()[question.itemVersionId]),
-                  },
-                ]
+              ? (spot.options ?? [spot]).map(option => ({
+                  letter: option.letter,
+                  label: option.label,
+                  near: this.isNear(index, spotIndex),
+                  chosen:
+                    JSON.stringify(option.response) ===
+                    JSON.stringify(this.answers()[question.itemVersionId]),
+                }))
               : [],
           ),
         },
@@ -1283,8 +1323,7 @@ export class ArcadeWalkwayComponent {
     destroyRef.onDestroy(() => {
       clearTimeout(this.sentTimer);
       clearTimeout(this.machineTimer);
-      clearTimeout(this.pixelTimer);
-      clearTimeout(this.autoDetailTimer);
+      this.goldTimers.forEach(timer => clearTimeout(timer));
       this.stopWalking();
       this.stopAutoWalk();
       this.stopTour();
@@ -1309,18 +1348,6 @@ export class ArcadeWalkwayComponent {
     effect(() => {
       if (this.submitted() && this.outcomes() !== null && !this.tourStarted && !this.closing()) {
         untracked(() => this.startTour());
-      }
-    });
-    // An attempt under review has nothing more to play: after a moment on its sign, the pixel
-    // exit takes the student to the detail, where the professor's pending correction is said.
-    effect(() => {
-      if (this.tourDone() && this.awaitingReview() && !this.autoDetailScheduled) {
-        untracked(() => {
-          this.autoDetailScheduled = true;
-          if (!this.prefersReducedMotion()) {
-            this.autoDetailTimer = setTimeout(() => this.seeDetail(), AUTO_DETAIL_MS);
-          }
-        });
       }
     });
     // Tells the page where the player is, so the classic view can open on the same question.
@@ -1707,6 +1734,8 @@ export class ArcadeWalkwayComponent {
           this.cancelExit();
         } else if (this.machineIndex() !== null) {
           this.closeMachine();
+        } else if (this.choiceIndex() !== null) {
+          this.closeChoiceSelector();
         } else {
           this.closeDialog();
         }
@@ -1755,7 +1784,7 @@ export class ArcadeWalkwayComponent {
 
   /** Applies one touch-control direction and starts the existing movement frame loop. */
   setTouchDirection(direction: number): void {
-    if (this.submitted()) {
+    if (this.submitted() || this.choiceIndex() !== null) {
       return;
     }
     this.direction.set(direction);
@@ -1856,7 +1885,7 @@ export class ArcadeWalkwayComponent {
    * is where the answers are reviewed.
    */
   interact(): void {
-    if (this.submitted()) {
+    if (this.submitted() || this.choiceIndex() !== null) {
       return;
     }
     const near = this.nearby();
@@ -1943,7 +1972,8 @@ export class ArcadeWalkwayComponent {
       return;
     }
     if (spot.kind === 'door') {
-      this.answerSpot(index, blankOf(spot), spot.response);
+      if (spot.options) this.openChoiceSelector(index);
+      else this.answerSpot(index, blankOf(spot), spot.response);
     } else if (spot.kind === 'plank') {
       this.carried.set(
         this.carriesPlank(index, spot.gap, spot.option)
@@ -2200,6 +2230,9 @@ export class ArcadeWalkwayComponent {
     const response = this.answers()[this.questions()[index].itemVersionId];
     const carried = this.carried();
     if (spot.kind === 'door') {
+      if (spot.options) {
+        return say(isChosen(spot, response) ? 'checkpointChange' : 'checkpointOpen');
+      }
       return isChosen(spot, response)
         ? say('doorChosen', { letter: spot.letter, label: spot.label })
         : say('doorEnter', { letter: spot.letter, label: spot.label });
@@ -2443,6 +2476,68 @@ export class ArcadeWalkwayComponent {
     }
   }
 
+  /** Abre el selector del cofre sin crear ni modificar una respuesta. */
+  openChoiceSelector(index: number): void {
+    const spot = this.stations()[index]?.spots[0];
+    if (spot?.kind !== 'door' || !spot.options || this.disabled() || this.isLocked(index)) return;
+    const saved = this.answers()[this.questions()[index].itemVersionId];
+    const position = spot.options.findIndex(
+      option => JSON.stringify(option.response) === JSON.stringify(saved),
+    );
+    this.choiceValue.set(position < 0 ? undefined : String(position));
+    this.direction.set(0);
+    this.stopWalking();
+    this.choiceIndex.set(index);
+  }
+
+  /** Confirma la opción por la misma ruta de guardado de las puertas anteriores. */
+  confirmChoice(): void {
+    const index = this.choiceIndex();
+    const position = Number(this.choiceValue());
+    const spot = index === null ? undefined : this.stations()[index]?.spots[0];
+    if (
+      index === null ||
+      this.choiceValue() === undefined ||
+      spot?.kind !== 'door' ||
+      !spot.options?.[position] ||
+      this.disabled() ||
+      this.isLocked(index)
+    )
+      return;
+    this.setChestsUnopened(index, false);
+    this.answerSpot(index, undefined, spot.options[position].response);
+    this.closeChoiceSelector();
+    this.spillGold(index);
+  }
+
+  /**
+   * Hace que el cofre de la pregunta tire su oro. Pasa una sola vez por pregunta: si en modo libre
+   * el alumno reabre el selector y cambia la elección, el cofre cambia pero no vuelve a tirar oro.
+   * @param index la pregunta, desde 0
+   */
+  private spillGold(index: number): void {
+    if (this.goldSpent.has(index)) {
+      return;
+    }
+    this.goldSpent.add(index);
+    this.goldPlaying.update(current => new Set(current).add(index));
+    this.goldTimers.push(
+      setTimeout(() => {
+        this.goldPlaying.update(current => {
+          const next = new Set(current);
+          next.delete(index);
+          return next;
+        });
+      }, GOLD_MS),
+    );
+  }
+
+  /** Cierra el selector sin responder cuando no hubo confirmación. */
+  closeChoiceSelector(): void {
+    this.choiceIndex.set(null);
+    this.choiceValue.set(undefined);
+  }
+
   /**
    * The student sealed a text on the lectern: it is the answer, and the parchment closes.
    * A blank parchment is no answer, as in the dialog.
@@ -2510,14 +2605,15 @@ export class ArcadeWalkwayComponent {
     }
   }
 
-  /**
-   * Jumps in front of a character and talks to it as E does: its sign, or its dialog. A sign
-   * takes no focus, so the scene gets it back from the button and the keys move the player.
-   * @param index the question, from 0
-   */
+  /** Salta al lado del personaje desde el lado de llegada y abre su cartel o diálogo. */
   private talkTo(index: number): void {
-    this.placeOnGround(this.npcX(index) - TALK_RANGE / 2);
-    this.facingLeft.set(false);
+    const npc = this.npcX(index);
+    const side = this.playerX() <= npc ? -1 : 1;
+    const renderedWidth =
+      ((this.playerSize() + this.art().spriteSize) * this.viewportHeight()) / 200;
+    const distance = Math.min(TALK_RANGE, Math.max(TALK_RANGE * 0.75, renderedWidth + 8));
+    this.placeOnGround(npc + side * distance);
+    this.facingLeft.set(side > 0);
     this.talkOrShowSign(index);
     if (this.signIndex() === index) {
       this.scene()?.nativeElement.focus();
@@ -2781,26 +2877,21 @@ export class ArcadeWalkwayComponent {
     });
   }
 
-  /**
-   * Takes the student to the detail of the attempt. Under review it goes through the pixel exit:
-   * the scene breaks up into blocks, the page moves to the detail behind them, and they clear.
-   * Under reduced motion, or for a graded attempt, it goes straight there.
-   */
+  /** Abre las respuestas enviadas encima de la escena, desde el cartel final. */
   seeDetail(): void {
-    clearTimeout(this.autoDetailTimer);
-    if (!this.awaitingReview() || this.prefersReducedMotion()) {
-      this.detail.emit();
-      return;
-    }
-    if (this.pixelPhase() !== 'idle') {
-      return;
-    }
-    this.pixelPhase.set('cover');
-    this.pixelTimer = setTimeout(() => {
-      this.detail.emit();
-      this.pixelPhase.set('reveal');
-      this.pixelTimer = setTimeout(() => this.pixelPhase.set('idle'), PIXEL_REVEAL_MS);
-    }, PIXEL_COVER_MS);
+    if (this.tourDone() && this.questions().length > 0) this.reviewIndex.set(0);
+  }
+
+  /** Cierra el panel; la directiva de foco devuelve el teclado al cartel final. */
+  closeReview(): void {
+    this.reviewIndex.set(null);
+  }
+
+  /** Navega sin salir de la lista de preguntas. */
+  moveReview(step: -1 | 1): void {
+    const index = this.reviewIndex();
+    if (index !== null)
+      this.reviewIndex.set(Math.max(0, Math.min(this.questions().length - 1, index + step)));
   }
 
   /** Ends the tour: the camera follows the player again and every outcome shows. */

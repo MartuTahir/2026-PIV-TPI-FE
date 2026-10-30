@@ -39,50 +39,23 @@
   display: none;
 }
 
-/*
- * The pixel exit of an attempt under review: a grid of blocks over the scene, each one turning
- * on after its own delay, so the picture breaks up into pixels; then they turn off the same way.
- */
-.pixel-exit {
-  position: absolute;
-  inset: 0;
-  z-index: 30;
+.review-content {
   display: grid;
-  grid-template-columns: repeat(var(--cols), 1fr);
-  grid-template-rows: repeat(var(--rows), 1fr);
-  pointer-events: none;
+  gap: 0.75rem;
+  min-width: 0;
 }
 
-.pixel-exit span {
-  background: var(--walk-night);
-
-  /* A little overlap, so the seams between blocks do not show the scene through once covered. */
-  box-shadow: 0 0 0 1px var(--walk-night);
-  opacity: 0;
-  animation: pixel-on 0.25s steps(3, end) var(--delay) forwards;
+.review-content h3,
+.review-content h4,
+.review-content p {
+  margin: 0;
 }
 
-.pixel-exit.reveal span {
-  opacity: 1;
-  animation-name: pixel-off;
-}
-
-@keyframes pixel-on {
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes pixel-off {
-  to {
-    opacity: 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .pixel-exit {
-    display: none;
-  }
+.review-navigation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  justify-content: space-between;
 }
 
 .scene:focus-visible {
@@ -314,7 +287,7 @@
   overscroll-behavior: contain;
 
   /* A reading size that does not shrink with the scene, and room between the lines. */
-  font-size: 1rem;
+  font-size: var(--fs-body);
   line-height: 1.6;
 }
 
@@ -443,7 +416,7 @@
 .machine-statement {
   margin: 0;
   font-family: var(--font-retro, monospace);
-  font-size: 1rem;
+  font-size: var(--fs-body);
 }
 
 .machine-tools {

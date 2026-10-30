@@ -19249,6 +19249,8 @@
       "typewriter": "E: use the typewriter",
       "calculator": "E: use the calculator",
       "doorChosen": "You chose {{ letter }}: {{ label }}",
+      "checkpointOpen": "Open the chest and choose (E)",
+      "checkpointChange": "Open the chest and change your answer (E)",
       "doorEnter": "Enter through {{ letter }}: {{ label }} (E)",
       "plankDrop": "Drop «{{ label }}» (E)",
       "plankGrab": "Grab «{{ label }}» (E)",

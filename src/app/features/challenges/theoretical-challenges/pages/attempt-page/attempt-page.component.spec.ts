@@ -1711,7 +1711,7 @@ describe('AttemptPageComponent', () => {
       expect(host().querySelector('.attempt-detail')).toBeNull();
     });
 
-    it('shows the detail below the walkway when it is asked, and scrolls down to it (HU74)', () => {
+    it('keeps the classic result out of the arcade after detail is requested', () => {
       const scrollIntoView = vi.fn();
       Element.prototype.scrollIntoView = scrollIntoView;
       service.submit.mockReturnValue(of(graded(100)));
@@ -1724,17 +1724,15 @@ describe('AttemptPageComponent', () => {
       fixture.detectChanges();
       TestBed.tick();
 
-      const detail = host().querySelector('.attempt-detail');
-      expect(detail?.querySelector('app-attempt-result')).not.toBeNull();
-      expect(host().querySelector('app-arcade-walkway')?.nextElementSibling).toBe(detail);
-      expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
+      expect(host().querySelector('.attempt-detail')).toBeNull();
+      expect(scrollIntoView).not.toHaveBeenCalled();
     });
 
-    it('shows the detail at once, without a click, when the grade is still under review (HU74)', () => {
+    it('keeps pending teacher review on the arcade scene', () => {
       service.result.mockReturnValue(of({ ...open, status: 'UNDER_REVIEW', submitted: true }));
       render();
 
-      expect(host().querySelector('.attempt-detail app-attempt-result')).not.toBeNull();
+      expect(host().querySelector('.attempt-detail')).toBeNull();
       expect(host().querySelector('app-arcade-walkway')).not.toBeNull();
     });
 
@@ -1745,7 +1743,7 @@ describe('AttemptPageComponent', () => {
       vi.advanceTimersByTime(ANIMATION_MS);
       page.openDetail();
       fixture.detectChanges();
-      expect(host().querySelector('.attempt-detail')).not.toBeNull();
+      expect(host().querySelector('.attempt-detail')).toBeNull();
 
       page.restart();
       fixture.detectChanges();
@@ -2249,8 +2247,8 @@ describe('AttemptPageComponent', () => {
         fixture.detectChanges();
 
         expect(page.delivery()).toBe('idle');
-        expect(page.arcadeDetail()).not.toBeNull();
-        expect(host().querySelector('.attempt-detail')).not.toBeNull();
+        expect(page.arcadeDetail()).toBeNull();
+        expect(host().querySelector('.attempt-detail')).toBeNull();
       });
 
       it('shows the arcade delivery on the sign of the scene, not in a callout', () => {
@@ -2269,7 +2267,7 @@ describe('AttemptPageComponent', () => {
         expect(host().querySelector('generic-callout.delivery-status')).toBeNull();
       });
 
-      it('lets the arcade run its own tour when it has a grade, and opens the result from its sign', () => {
+      it('lets the arcade keep its result inside the scene', () => {
         service.view.mockReturnValue(
           of({ ...freeView, presentationMode: 'ARCADE' as const, questions: three }),
         );
@@ -2280,12 +2278,15 @@ describe('AttemptPageComponent', () => {
         vi.advanceTimersByTime(ARCADE_ANIMATION_MS);
         expect(page.delivery()).toBe('idle');
 
-        fixture.debugElement.query(By.css('app-arcade-walkway')).triggerEventHandler('detail');
+        const walkway = fixture.debugElement.query(By.css('app-arcade-walkway'))
+          .componentInstance as ArcadeWalkwayComponent;
+        walkway.tourDone.set(true);
+        walkway.seeDetail();
         fixture.detectChanges();
         expect(page.delivery()).toBe('idle');
-        expect(page.showDetail()).toBe(true);
-        expect(host().querySelector('.attempt-detail')?.textContent).toContain('80,00');
-        expect(button('theoretical.attempt.result.viewAnswers')).toBeDefined();
+        expect(host().querySelector('.attempt-detail')).toBeNull();
+        expect(walkway.reviewIndex()).toBe(0);
+        expect(host().querySelector('app-arcade-walkway generic-modal')).not.toBeNull();
       });
     });
   });

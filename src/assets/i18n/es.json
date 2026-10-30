@@ -19249,6 +19249,8 @@
       "typewriter": "E: usar la máquina de escribir",
       "calculator": "E: usar la calculadora",
       "doorChosen": "Elegiste {{ letter }}: {{ label }}",
+      "checkpointOpen": "Abrir el cofre y elegir (E)",
+      "checkpointChange": "Abrir el cofre y cambiar la respuesta (E)",
       "doorEnter": "Entrar por {{ letter }}: {{ label }} (E)",
       "plankDrop": "Dejar «{{ label }}» (E)",
       "plankGrab": "Agarrar «{{ label }}» (E)",
