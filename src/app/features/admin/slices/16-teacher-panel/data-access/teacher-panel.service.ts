@@ -2,7 +2,7 @@ import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 
-import { HttpGenericService } from '../../../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 
@@ -85,12 +85,16 @@ export class TeacherPanelService {
    * id keeps the resource idle, so nothing is requested until there is a course to ask for.
    * Resources must be created from an injection context (e.g. a component field initializer).
    *
+   * Every screen that reads it shows a failure itself (the teacher panel, the risk block of the
+   * Backoffice overview and of a student's progress) and reads it again every minute, so it raises
+   * no global toast.
+   *
    * @param courseId reactive source of the course id, usually a route param signal
    */
   panelResource(courseId: () => string | undefined): HttpResourceRef<TeacherPanel | undefined> {
     return this.httpService.resource<TeacherPanel>(() => {
       const id = courseId()?.trim();
-      return id ? teacherPanelEndpoint(id) : undefined;
+      return id ? { url: teacherPanelEndpoint(id), context: skipErrorToast() } : undefined;
     });
   }
 
@@ -99,7 +103,8 @@ export class TeacherPanelService {
    * own: the notice is a manual alert of the course addressed to that one student
    * (`POST /reports/alerts/manual`, `backoffice.alerts.read` plus teaching the course). The
    * idempotency key makes the call safe to retry: the backend returns the stored alert instead of
-   * a duplicate.
+   * a duplicate. The teacher panel words a failure in its own toast, so neither the global toast
+   * nor the Backoffice banner repeats it.
    *
    * @param courseId course the student belongs to
    * @param studentId student who receives the notice
@@ -122,7 +127,7 @@ export class TeacherPanelService {
           recipients: 'SELECTED',
           studentIds: [studentId],
         },
-        { headers: { 'Idempotency-Key': idempotencyKey } },
+        { headers: { 'Idempotency-Key': idempotencyKey }, context: skipErrorToast() },
       )
       .pipe(
         map(alert => ({

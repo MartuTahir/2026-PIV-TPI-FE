@@ -8765,6 +8765,8 @@
         "loadingLabel": "Identificando os alunos afetados…",
         "loadingDescription": "Identificando alunos em risco no curso…",
         "studentsListAria": "Lista de alunos afetados",
+        "studentsLoadErrorTitle": "Não foi possível carregar os alunos afetados",
+        "studentsLoadError": "Sem a lista não sabemos quem avisar, e a notificação chegaria a todos os alunos ativos da coorte. Tente novamente antes de enviá-la.",
         "noIndividualStudents": "Nenhum aluno individual foi identificado com transgressão de limite. Os alunos ativos da coorte serão notificados.",
         "reasonLabel": "Motivo ou mensagem pedagógica (opcional)",
         "reasonPlaceholder": "Ex.: Entramos em contato para lembrar os canais de tutoria e o prazo de entrega...",
@@ -9487,6 +9489,7 @@
     "userRole": {
       "updated": "Função atualizada",
       "pick": "Escolha a nova função para este usuário.",
+      "save": "Salvar função",
       "errors": {
         "lastAdmin": "Não é possível remover o papel ADMIN do último administrador.",
         "invalidTransition": "Essa mudança de função não é permitida.",
@@ -10700,6 +10703,7 @@
           },
           "noMatch": "Nenhum parâmetro corresponde à pesquisa.",
           "readOnlyHint": "Somente ADMIN pode editar parâmetros",
+          "notInRegistry": "Sem valor no registro",
           "loading": "Carregando catálogo de parâmetros...",
           "errorTitle": "Erro ao carregar parâmetros",
           "caption": "Catálogo de parâmetros globais",
@@ -10715,6 +10719,7 @@
           "button": "Criar parâmetro",
           "title": "Novo parâmetro",
           "subtitle": "Escolha um ajuste e o valor com que ele vai começar.",
+          "discardMessage": "Se você sair agora, o que preencheu nas três etapas será perdido. Para criar o parâmetro, volte ao formulário e pressione “Criar parâmetro”.",
           "errorTitle": "Não foi possível criar o parâmetro",
           "forbidden": "Você não tem permissão para criar definições de parâmetros.",
           "conflict": "Já existe uma definição de parâmetro com esta chave.",
@@ -11653,6 +11658,11 @@
         "notOffered": "O provedor não oferece mais este modelo",
         "notApplied": "As alterações não serão aplicadas até que você salve.",
         "discard": "Descartar",
+        "discardConfirm": {
+          "title": "Descartar as alterações não salvas?",
+          "message": "Os modelos que você escolheu serão perdidos e a função continua com os que tem salvos.",
+          "stay": "Continuar editando"
+        },
         "save": "Salvar",
         "saveReindex": "Salvar e reindexar",
         "saving": "Salvando…",
@@ -12191,7 +12201,17 @@
         "publishing": "Publicando…",
         "creatingNext": "Criando a nova versão…",
         "saved": "Rascunho salvo.",
-        "published": "Modelo publicado."
+        "published": "Modelo publicado.",
+        "publishConfirm": {
+          "title": "Publicar este modelo?",
+          "body": "Uma versão publicada não pode ser editada nem excluída. As rubricas que os cursos criarem a partir de agora a usam; as que já foram criadas mantêm sua cópia."
+        },
+        "leave": {
+          "title": "Sair sem salvar o modelo?",
+          "message": "As alterações que você não salvou no rascunho serão perdidas.",
+          "stay": "Continuar editando",
+          "confirm": "Sair sem salvar"
+        }
       }
     },
     "settings": {
@@ -12376,6 +12396,10 @@
         "cancel": "Continuar editando",
         "apply": "Aplicar a toda a plataforma"
       },
+      "discardConfirm": {
+        "title": "Descartar as alterações não salvas?",
+        "description": "Os campos voltam aos valores salvos e o que você alterou será perdido."
+      },
       "leave": {
         "title": "Sair sem salvar as configurações?",
         "description": "As alterações que você não salvou serão perdidas.",
@@ -12514,7 +12538,13 @@
         "back": "Voltar para a versão",
         "title": "Caso do golden set institucional",
         "intro": "Carregue a conversa entre o aluno e o tutor, e a nota de referência para cada uma das cinco dimensões institucionais.",
-        "readOnlyBody": "Esta versão já está publicada. Para alterar um caso, crie a versão seguinte."
+        "readOnlyBody": "Esta versão já está publicada. Para alterar um caso, crie a versão seguinte.",
+        "leave": {
+          "title": "Sair sem salvar o caso?",
+          "message": "A conversa, as notas e suas justificativas que você não salvou serão perdidas.",
+          "stay": "Continuar editando",
+          "confirm": "Sair sem salvar"
+        }
       },
       "help": {
         "institutionalGoldenSet": {

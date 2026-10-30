@@ -9,6 +9,7 @@ import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { HttpGenericService } from '../../../../../core/http/http-generic.service';
+import { SKIP_ERROR_TOAST } from '../../../../../core/http';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 
 import { buildEventsRequest, IngestionMonitorService } from './ingestion-monitor.service';
@@ -40,8 +41,10 @@ describe('IngestionMonitorService', () => {
     // GIVEN / WHEN
     service.freshnessResource();
 
-    // THEN
-    expect(httpService.capturedRequestFns[0]()).toBe('/backoffice/reports/health/freshness');
+    // THEN: the screens that read it show a failure themselves, so no global toast repeats it
+    const request = httpService.capturedRequestFns[0]() as HttpResourceRequest;
+    expect(request.url).toBe('/backoffice/reports/health/freshness');
+    expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('eventsResource_emptySourceTeam_requestsNothing', () => {
@@ -61,10 +64,9 @@ describe('IngestionMonitorService', () => {
     sourceTeam.set('T03');
 
     // THEN
-    expect(httpService.capturedRequestFns[0]()).toEqual({
-      url: '/backoffice/reports/ingestion/events',
-      params: { limit: 50, sourceTeam: 'T03' },
-    });
+    const request = httpService.capturedRequestFns[0]() as HttpResourceRequest;
+    expect(request.url).toBe('/backoffice/reports/ingestion/events');
+    expect(request.params).toEqual({ limit: 50, sourceTeam: 'T03' });
   });
 });
 
@@ -75,6 +77,8 @@ describe('buildEventsRequest', () => {
 
     // THEN
     expect(request?.params).toEqual({ limit: 50, sourceTeam: 'T02' });
+    // The monitor shows a failure in its own callout.
+    expect(request?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('buildEventsRequest_emptySourceTeam_returnsNoRequest', () => {

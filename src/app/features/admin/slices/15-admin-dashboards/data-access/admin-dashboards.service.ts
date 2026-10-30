@@ -1,6 +1,6 @@
-import { Injectable, Injector, computed, inject } from '@angular/core';
+import { DestroyRef, Injectable, Injector, computed, inject } from '@angular/core';
 import { toObservable } from '@angular/core/rxjs-interop';
-import { Observable, map } from 'rxjs';
+import { EMPTY, Observable, map } from 'rxjs';
 
 import {
   AdminCourseCatalogService,
@@ -29,6 +29,24 @@ export class AdminDashboardsService {
   private readonly injector = inject(Injector);
 
   readonly courseCatalogState = computed(() => this.courseCatalog.state());
+
+  /** Whether a real accounting source exists; without one the accounting tab is not offered. */
+  readonly hasAccountingSource = this.accountingSource !== null;
+
+  /**
+   * The courses tab shows a failed course read itself, with a retry: while the screen is on
+   * display the catalog raises no toast on top of it.
+   *
+   * @param destroyRef the screen's
+   */
+  explainCourseFailures(destroyRef: DestroyRef): void {
+    this.courseCatalog.explainFailuresWhileOnDisplay(destroyRef);
+  }
+
+  /** Reads the courses again after a failure. */
+  retryCourses(): void {
+    this.courseCatalog.reload();
+  }
 
   getCourseMetrics(from?: string, to?: string): Observable<CourseMetricsData> {
     this.courseCatalog.ensureLoaded();
@@ -92,8 +110,9 @@ export class AdminDashboardsService {
     );
   }
 
+  /** Without a source it emits nothing: there is no data, and no tab asks for it. */
   getAccountingMetrics(from?: string, to?: string): Observable<AccountingMetricsData> {
-    return this.accountingSource.getAccountingData(from, to);
+    return this.accountingSource ? this.accountingSource.getAccountingData(from, to) : EMPTY;
   }
 
   private isCourseInRange(c: CourseCatalogEntry, from?: string, to?: string): boolean {

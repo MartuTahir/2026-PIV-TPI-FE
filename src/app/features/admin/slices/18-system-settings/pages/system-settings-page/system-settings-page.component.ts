@@ -422,6 +422,9 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     () => this.confirmingSave() && !this.saving() && this.sensitiveChanges().length > 0,
   );
 
+  /** "Descartar cambios" was pressed: the changes go only once the admin confirms it. */
+  protected readonly confirmingDiscard = signal(false);
+
   /** A navigation held back by unsaved changes, waiting for the admin's answer. */
   protected readonly pendingLeave = signal<string | null>(null);
   private leaveConfirmed = false;
@@ -754,6 +757,26 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   /** The institutional domain field lost focus: its validation error shows from now on. */
   protected onDomainBlur(): void {
     this.domainTouched.set(true);
+  }
+
+  /** "Descartar cambios" drops every unsaved change, so it asks first. */
+  protected requestDiscard(): void {
+    if (this.dirty() && !this.saving()) {
+      this.confirmingDiscard.set(true);
+    }
+  }
+
+  /** The admin confirmed: the fields go back to what is saved. */
+  protected confirmDiscard(): void {
+    this.confirmingDiscard.set(false);
+    this.discard();
+    // The discard button turns disabled under the focus: move it to the status line.
+    this.form()?.focusStatus();
+  }
+
+  /** Back to editing, with every change kept. */
+  protected cancelDiscard(): void {
+    this.confirmingDiscard.set(false);
   }
 
   protected discard(): void {
