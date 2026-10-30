@@ -398,57 +398,6 @@ export class CohortParticipantsPageComponent {
   readonly selectedParticipantIds = signal<string[]>([]);
 
   /**
-   * Declarative query resource using Angular 22 httpResource for cohort groups.
-   * Loads groups directly from GET /course/course-cohorts/{cohortId}/groups.
-   */
-  readonly cohortGroupsResource = this.cohortGroupsService.listGroups(
-    () => this.effectiveCohortId(),
-    { quiet: true },
-  );
-
-  /**
-   * Available groups in the cohort, loaded from the cohort groups endpoint. A failed load leaves
-   * the group filter without groups: `value()` throws while the resource is in error.
-   */
-  readonly availableGroups = computed<CohortGroup[]>(() =>
-    this.cohortGroupsResource.hasValue() ? (this.cohortGroupsResource.value() ?? []) : [],
-  );
-
-  /** Options of the group filter: every group, the unassigned students, or all of them. */
-  readonly groupFilterOptions = computed<GenericSelectOption[]>(() => {
-    this.i18n.lang();
-    return [
-      { value: '', label: this.i18n.t('courses.participants.allGroups') },
-      { value: 'UNASSIGNED', label: this.i18n.t('courses.participants.unassigned') },
-      ...this.availableGroups().map(group => ({ value: group.name, label: group.name })),
-    ];
-  });
-
-  /** Selected participant IDs for bulk actions. */
-  readonly selectedParticipantIds = signal<string[]>([]);
-
-  /** Whether the bulk group change modal is open. */
-  readonly bulkGroupModalOpen = signal(false);
-
-  /** Selected target group id in the bulk group modal ('' means remove from groups). */
-  readonly selectedTargetGroupId = signal<string>('');
-
-  /** Whether a bulk operation is currently in progress. */
-  readonly isMutatingBulk = signal(false);
-
-  /** Error message displayed inside the bulk modal. */
-  readonly bulkGroupError = signal('');
-
-  /** Options for selecting a group in the bulk assignment modal. */
-  readonly bulkGroupSelectOptions = computed<GenericSelectOption[]>(() => {
-    this.i18n.lang();
-    return [
-      { value: '', label: this.i18n.t('courses.participants.bulkGroupModal.noGroupOption') },
-      ...this.availableGroups().map(group => ({ value: group.id, label: group.name })),
-    ];
-  });
-
-  /**
    * Declarative query resource using Angular 22 httpResource for cohort participants.
    * Loads participants directly from GET /course/course-cohorts/{cohortId}/participants.
    */
@@ -789,11 +738,13 @@ export class CohortParticipantsPageComponent {
   });
 
   onSearchChange(term: string): void {
+    this.selectedParticipantIds.set([]);
     this.searchTerm.set(term);
     this.page.set(0);
   }
 
   selectSort(option: string): void {
+    this.selectedParticipantIds.set([]);
     if (option === 'NEWEST_CONNECTION' || option === 'OLDEST_CONNECTION') {
       this.sortBy.set(option);
       this.sortKey.set('lastConnection');
@@ -807,6 +758,7 @@ export class CohortParticipantsPageComponent {
   }
 
   onSortChange(event: { key: ParticipantSortKey; dir: ParticipantSortDir }): void {
+    this.selectedParticipantIds.set([]);
     this.sortKey.set(event.key);
     this.sortDir.set(event.dir);
     if (event.key === 'lastConnection') {
@@ -818,21 +770,25 @@ export class CohortParticipantsPageComponent {
   }
 
   selectRole(role: string): void {
+    this.selectedParticipantIds.set([]);
     this.roleFilter.set(role);
     this.page.set(0);
   }
 
   selectGroup(group: string): void {
+    this.selectedParticipantIds.set([]);
     this.groupFilter.set(group);
     this.page.set(0);
   }
 
   selectStatus(status: string): void {
+    this.selectedParticipantIds.set([]);
     this.statusFilter.set(status);
     this.page.set(0);
   }
 
   clearAllFilters(): void {
+    this.selectedParticipantIds.set([]);
     this.roleFilter.set('');
     this.groupFilter.set('');
     this.statusFilter.set('');
@@ -1023,6 +979,7 @@ export class CohortParticipantsPageComponent {
   }
 
   onPageChange(newPage: number): void {
+    this.selectedParticipantIds.set([]);
     this.page.set(newPage);
   }
 
