@@ -505,6 +505,127 @@ describe('AlertThresholdModalComponent', () => {
     expect(component.durationMinutes()).toBe(45);
   });
 
+  describe('duration on edit (backend ignores a null duration on update)', () => {
+    const withDuration = (durationMinutes: number | null): AlertThreshold => ({
+      id: 'th-1',
+      indicator: 'INACTIVITY_DAYS',
+      courseId: 'CURS-1',
+      minValue: 1,
+      maxValue: 10,
+      durationMinutes,
+      enabled: true,
+      createdAt: '2026-10-07T12:00:00Z',
+      updatedAt: null,
+    });
+
+    function openEditing(existing: AlertThreshold): void {
+      fixture.componentRef.setInput('isOpen', true);
+      fixture.componentRef.setInput('initialThreshold', existing);
+      fixture.detectChanges();
+    }
+
+    it('edit_clearingAnExistingDuration_isInvalidWithAHintAndCannotSave', () => {
+      // GIVEN a threshold that has a 45 minute duration
+      openEditing(withDuration(45));
+      const emitted = vi.fn();
+      component.save.subscribe(emitted);
+
+      // WHEN the duration is emptied
+      component.onDurationChange('');
+      fixture.detectChanges();
+
+      // THEN the form explains why it cannot be saved and nothing is emitted
+      expect(component.durationError()).toBe(
+        'No se puede quitar la duración de un umbral existente; ingresá un valor en minutos.',
+      );
+      expect(component.validationError()).not.toBeNull();
+      const saveButton = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        '[footer] generic-button[variant="primary"] button',
+      );
+      expect(saveButton?.disabled).toBe(true);
+      component.onSave();
+      expect(emitted).not.toHaveBeenCalled();
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+        'No se puede quitar la duración de un umbral existente',
+      );
+    });
+
+    it('edit_changingTheDuration_sendsTheNewValue', () => {
+      // GIVEN
+      openEditing(withDuration(45));
+      let payload: unknown;
+      component.save.subscribe(p => {
+        payload = p;
+      });
+
+      // WHEN
+      component.onDurationChange('30');
+      component.onSave();
+
+      // THEN
+      expect(component.durationError()).toBe('');
+      expect(payload).toEqual({
+        indicator: 'INACTIVITY_DAYS',
+        courseId: 'CURS-1',
+        minValue: 1,
+        maxValue: 10,
+        durationMinutes: 30,
+        enabled: true,
+      });
+    });
+
+    it('edit_unchangedDuration_canStillBeSaved', () => {
+      // GIVEN
+      openEditing(withDuration(45));
+      const emitted = vi.fn();
+      component.save.subscribe(emitted);
+
+      // WHEN
+      component.onSave();
+
+      // THEN
+      expect(component.durationError()).toBe('');
+      expect(emitted).toHaveBeenCalledTimes(1);
+    });
+
+    it('edit_thresholdThatNeverHadADuration_emptyDurationStaysValid', () => {
+      // GIVEN a threshold without duration: sending null on update is a harmless no-op
+      openEditing(withDuration(null));
+      let payload: { durationMinutes?: number | null } | undefined;
+      component.save.subscribe(p => {
+        payload = p;
+      });
+
+      // WHEN
+      component.onDurationChange('');
+      component.onSave();
+
+      // THEN
+      expect(component.durationError()).toBe('');
+      expect(payload?.durationMinutes).toBeNull();
+    });
+
+    it('create_emptyDuration_stillMeansNoLimitAndSendsNull', () => {
+      // GIVEN
+      fixture.componentRef.setInput('isOpen', true);
+      fixture.componentRef.setInput('initialThreshold', null);
+      fixture.detectChanges();
+      let payload: { durationMinutes?: number | null } | undefined;
+      component.save.subscribe(p => {
+        payload = p;
+      });
+      component.minValue.set(5);
+
+      // WHEN
+      component.onDurationChange('');
+      component.onSave();
+
+      // THEN
+      expect(component.durationError()).toBe('');
+      expect(payload?.durationMinutes).toBeNull();
+    });
+  });
+
   it('render_creationMode_rendersCreateButtonLabel', () => {
     // GIVEN
     fixture.componentRef.setInput('isOpen', true);

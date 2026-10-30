@@ -9296,7 +9296,8 @@
           "maxNegative": "O valor máximo não pode ser negativo.",
           "maxPercent": "A porcentagem máxima não pode superar 100%.",
           "noLimit": "Você deve especificar pelo menos um limite (mínimo ou máximo).",
-          "durationMinMultiple": "A duração deve ser de pelo menos 15 minutos e múltiplo de 15."
+          "durationMinMultiple": "A duração deve ser de pelo menos 15 minutos e múltiplo de 15.",
+          "durationCannotClear": "Não é possível remover a duração de um limite existente; informe um valor em minutos."
         },
         "editImmutableTitle": "Regra do limite",
         "editImmutableBody": "O indicador e o curso definem a que se aplica a métrica e não podem ser modificados em um limite existente. Se precisar alterá-los, você pode criar um novo limite.",

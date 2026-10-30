@@ -9297,7 +9297,8 @@
           "maxNegative": "The maximum value cannot be negative.",
           "maxPercent": "The maximum percentage cannot be over 100%.",
           "noLimit": "Set at least one limit (minimum or maximum).",
-          "durationMinMultiple": "Duration must be at least 15 minutes and a multiple of 15."
+          "durationMinMultiple": "Duration must be at least 15 minutes and a multiple of 15.",
+          "durationCannotClear": "The duration of an existing threshold cannot be removed; enter a value in minutes."
         },
         "editImmutableTitle": "Threshold rule",
         "editImmutableBody": "The indicator and course define what this metric applies to and cannot be modified on an existing threshold. If you need to change them, you can create a new threshold.",
