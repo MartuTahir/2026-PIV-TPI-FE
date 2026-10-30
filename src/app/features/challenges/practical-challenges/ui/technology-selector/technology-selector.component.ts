@@ -1,7 +1,12 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
-import { GenericBadge, GenericCheckbox } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericCheckbox,
+  GenericRadioGroup,
+  GenericRadioOption,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
@@ -30,37 +35,53 @@ const KIND_TONE = {
  */
 @Component({
   selector: 'app-technology-selector',
-  imports: [GenericBadge, GenericCheckbox, NgTemplateOutlet, TPipe],
+  imports: [GenericBadge, GenericCheckbox, GenericRadioGroup, NgTemplateOutlet, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <fieldset class="selector" [disabled]="disabled()" [attr.aria-describedby]="hintId">
-      <legend class="legend">{{ 'technologySelector.legend' | t }}</legend>
-      <p class="hint" [id]="hintId">{{ 'technologySelector.hint' | t }}</p>
-      <ul class="options" [attr.aria-label]="'technologySelector.group.languages' | t">
-        @for (option of languageOptions(); track option.id) {
-          <ng-container
-            [ngTemplateOutlet]="entry"
-            [ngTemplateOutletContext]="{ $implicit: option }"
-          />
+    @if (single()) {
+      <div class="selector">
+        <p class="hint" [id]="hintId">{{ 'technologySelector.singleHint' | t }}</p>
+        <generic-radio-group
+          name="technology"
+          [label]="'technologySelector.legend' | t"
+          [options]="radioOptions()"
+          [value]="selection()[0]"
+          (valueChange)="pick($event)"
+        />
+      </div>
+    } @else {
+      <ng-container [ngTemplateOutlet]="multiple" />
+    }
+    <ng-template #multiple>
+      <fieldset class="selector" [disabled]="disabled()" [attr.aria-describedby]="hintId">
+        <legend class="legend">{{ 'technologySelector.legend' | t }}</legend>
+        <p class="hint" [id]="hintId">{{ 'technologySelector.hint' | t }}</p>
+        <ul class="options" [attr.aria-label]="'technologySelector.group.languages' | t">
+          @for (option of languageOptions(); track option.id) {
+            <ng-container
+              [ngTemplateOutlet]="entry"
+              [ngTemplateOutletContext]="{ $implicit: option }"
+            />
+          }
+        </ul>
+        @if (queryOptions().length) {
+          <section class="query-group" [attr.aria-labelledby]="queryTitleId">
+            <h3 class="group-title" [id]="queryTitleId">
+              {{ 'technologySelector.group.query' | t }}
+            </h3>
+            <p class="group-hint">{{ 'technologySelector.group.queryHint' | t }}</p>
+            <ul class="options" [attr.aria-labelledby]="queryTitleId">
+              @for (option of queryOptions(); track option.id) {
+                <ng-container
+                  [ngTemplateOutlet]="entry"
+                  [ngTemplateOutletContext]="{ $implicit: option }"
+                />
+              }
+            </ul>
+          </section>
         }
-      </ul>
-      @if (queryOptions().length) {
-        <section class="query-group" [attr.aria-labelledby]="queryTitleId">
-          <h3 class="group-title" [id]="queryTitleId">
-            {{ 'technologySelector.group.query' | t }}
-          </h3>
-          <p class="group-hint">{{ 'technologySelector.group.queryHint' | t }}</p>
-          <ul class="options" [attr.aria-labelledby]="queryTitleId">
-            @for (option of queryOptions(); track option.id) {
-              <ng-container
-                [ngTemplateOutlet]="entry"
-                [ngTemplateOutletContext]="{ $implicit: option }"
-              />
-            }
-          </ul>
-        </section>
-      }
-    </fieldset>
+      </fieldset>
+    </ng-template>
     <ng-template #entry let-option>
       <li
         class="option"
@@ -168,6 +189,8 @@ export class TechnologySelectorComponent {
    */
   readonly reasons = input<Readonly<Record<string, string | null>>>({});
   readonly disabled = input(false);
+  /** One technology at most: the entries become a radio group and picking one replaces the pick. */
+  readonly single = input(false);
   readonly toggled = output<TechnologyToggle>();
 
   private readonly i18n = inject(I18nPort);
@@ -182,6 +205,23 @@ export class TechnologySelectorComponent {
   protected readonly queryOptions = computed(() =>
     this.options().filter(option => isQueryKind(option.kind)),
   );
+
+  /** The entries as radios, languages first; the capability and any reason go in the description. */
+  protected readonly radioOptions = computed<GenericRadioOption[]>(() => {
+    this.i18n.lang();
+    return [...this.languageOptions(), ...this.queryOptions()].map(option => ({
+      value: option.id,
+      label: option.name,
+      description: [this.i18n.t('technologySelector.kind.' + option.kind), this.reasonText(option)]
+        .filter(text => text !== '')
+        .join(' · '),
+      disabled: this.disabled() || this.isBlocked(option),
+    }));
+  });
+
+  protected pick(id: string | undefined): void {
+    if (id) this.toggled.emit({ id, checked: true });
+  }
 
   protected tone(kind: TechnologyKind): (typeof KIND_TONE)[TechnologyKind] {
     return KIND_TONE[kind];

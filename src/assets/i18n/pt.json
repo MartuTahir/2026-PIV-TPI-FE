@@ -8380,6 +8380,7 @@
   "technologySelector": {
     "legend": "Tecnologias",
     "hint": "Marque todas as tecnologias que o desafio usa. A plataforma verifica a combinação para você.",
+    "singleHint": "Um desafio deste tipo mostra um único arquivo: escolha uma só linguagem.",
     "group": {
       "languages": "Linguagens e frameworks",
       "query": "Consulta SQL e persistência",
@@ -8394,6 +8395,8 @@
     },
     "unavailableWithReason": "Indisponível: {{ reason }}",
     "notOffered": "Não é oferecida para este tipo de desafio",
+    "notStandalone": "um desafio deste tipo é escrito em uma só linguagem, sem frontend nem persistência",
+    "dropped": "{{ names }} foi removido: um desafio deste tipo é escrito em uma só linguagem.",
     "role": {
       "BACKEND": "Executa como backend",
       "FRONTEND": "Executa como frontend"
@@ -8413,6 +8416,7 @@
       "csharp_standalone_only": "C# é usado sozinho; não se combina com outra tecnologia.",
       "sql_query_is_distinct": "Um desafio de consulta SQL é escolhido sozinho, à parte da persistência de uma aplicação.",
       "single_frontend_only": "Um desafio tem no máximo um frontend.",
+      "inline_single_technology_only": "Um desafio de caça a erros ou de completar código mostra um único arquivo: é escrito em uma só linguagem, sem frontend nem persistência.",
       "js_backend_with_frontend_not_supported": "JavaScript com um frontend implica um backend em JavaScript, que ainda não está disponível.",
       "execution_function_not_applicable": "A função de execução só se aplica a um desafio de JavaScript sozinho.",
       "technology_unavailable": "Uma das tecnologias escolhidas não está disponível no momento.",

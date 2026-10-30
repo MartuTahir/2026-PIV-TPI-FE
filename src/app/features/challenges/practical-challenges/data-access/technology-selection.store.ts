@@ -1,11 +1,12 @@
 import { HttpContext } from '@angular/common/http';
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 
 import { map } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http/http-generic.service';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import { isInlineType } from './inline-attempt.models';
 import { LanguageCatalogService } from './language-catalog.service';
 import {
   EXECUTION_FUNCTION_QUESTION,
@@ -15,6 +16,7 @@ import {
   SelectionResolution,
   TechnologyOption,
   compatibleTypeOf,
+  isStandaloneLanguage,
   parseSelectionResolution,
   unavailableReasonOf,
 } from './technology-selection.models';
@@ -60,6 +62,35 @@ export class TechnologySelectionStore {
 
   /** The execution function the author chose for a standalone JavaScript pick. */
   readonly chosenFunction = this.answer.asReadonly();
+
+  /**
+   * Whether the challenge type takes one standalone language only: a bug hunting or code
+   * completion challenge shows the student one file, so it has no frontend and no persistence.
+   */
+  readonly singleTechnology = computed(() => isInlineType(this.challengeType()));
+
+  private readonly droppedIds = signal<readonly string[]>([]);
+  /** Technologies taken out of the pick when the type became one that takes a single language. */
+  readonly dropped = this.droppedIds.asReadonly();
+
+  constructor() {
+    // Moving to a single-language type keeps the first standalone language of the pick.
+    effect(() => {
+      if (!this.singleTechnology()) return;
+      untracked(() => {
+        const current = this.selection();
+        const kept = current.find(id => {
+          const option = this.options().find(entry => entry.id === id);
+          return option != null && isStandaloneLanguage(option);
+        });
+        const next = kept ? [kept] : [];
+        if (next.length === current.length) return;
+        this.droppedIds.set(current.filter(id => id !== kept));
+        this.picked.set(new Set(next));
+        this.answer.set(null);
+      });
+    });
+  }
 
   private readonly request = computed<SelectionRequest | undefined>(
     () => {
@@ -140,10 +171,16 @@ export class TechnologySelectionStore {
     return unavailableReasonOf(option);
   }
 
+  /** Whether the type takes a single language and this entry is not one (a framework, H2). */
+  notStandaloneForType(option: TechnologyOption): boolean {
+    return this.singleTechnology() && !isStandaloneLanguage(option);
+  }
+
   /**
    * Ticks or unticks one technology; the answer to a function question never outlives its pick.
    * Ticking one the current challenge type does not accept (SQL under algorithms) moves the type to
-   * one it does, so the pick and the type are chosen together instead of blocking each other.
+   * one it does, so the pick and the type are chosen together instead of blocking each other. Under
+   * a type that takes a single language, ticking one replaces the pick.
    */
   toggle(id: string, checked: boolean): void {
     const next = new Set(this.picked());
@@ -153,9 +190,14 @@ export class TechnologySelectionStore {
       const current = this.challengeType();
       const compatible = option ? compatibleTypeOf(option, current) : null;
       if (compatible && compatible !== current) this.challengeType.set(compatible);
+      if (this.singleTechnology()) {
+        next.clear();
+        next.add(id);
+      }
     } else {
       next.delete(id);
     }
+    this.droppedIds.set([]);
     this.picked.set(next);
     this.answer.set(null);
   }

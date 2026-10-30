@@ -373,8 +373,14 @@ const writeEditorHeight = (key: string, height: number): void => {
               [selection]="selection.selection()"
               [reasons]="technologyReasons()"
               [disabled]="ensuring()"
+              [single]="selection.singleTechnology()"
               (toggled)="selection.toggle($event.id, $event.checked)"
             />
+            @if (droppedTechnologies()) {
+              <generic-callout tone="info" density="compact" [live]="true">
+                <p>{{ 'technologySelector.dropped' | t: { names: droppedTechnologies() } }}</p>
+              </generic-callout>
+            }
             <app-language-catalog-notice
               [state]="languageCatalog.state()"
               [availableCount]="availableTechnologyCount()"
@@ -1287,6 +1293,11 @@ const writeEditorHeight = (key: string, height: number): void => {
         justify-items: start;
       }
 
+      /* A size container has no intrinsic width, so it takes the whole row instead of shrinking to 0. */
+      app-technology-selector {
+        justify-self: stretch;
+      }
+
       input,
       select {
         padding: 0.5rem;
@@ -1968,10 +1979,26 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       this.selection.resolved() &&
       this.selection.challengeType() === this.selectedType(),
   );
-  readonly technologyReasons = computed(() =>
-    Object.fromEntries(
-      this.selection.options().map(option => [option.id, this.selection.disabledReason(option)]),
-    ),
+  readonly technologyReasons = computed(() => {
+    this.i18n.lang();
+    return Object.fromEntries(
+      this.selection
+        .options()
+        .map(option => [
+          option.id,
+          this.selection.disabledReason(option) ??
+            (this.selection.notStandaloneForType(option)
+              ? this.i18n.t('technologySelector.notStandalone')
+              : null),
+        ]),
+    );
+  });
+  /** Names of the technologies taken out when the type became one that takes a single language. */
+  readonly droppedTechnologies = computed(() =>
+    this.selection
+      .dropped()
+      .map(id => this.selection.options().find(option => option.id === id)?.name ?? id)
+      .join(', '),
   );
   readonly availableTechnologyCount = computed(
     () => this.selection.options().filter(option => option.available).length,

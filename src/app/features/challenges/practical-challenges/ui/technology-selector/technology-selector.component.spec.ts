@@ -86,6 +86,40 @@ describe('TechnologySelectorComponent', () => {
     ]);
   });
 
+  describe('with a single pick', () => {
+    const radios = (): HTMLInputElement[] =>
+      Array.from(host().querySelectorAll<HTMLInputElement>('input[type="radio"]'));
+
+    beforeEach(() => fixture.componentRef.setInput('single', true));
+
+    it('is one radio group per technology instead of checkboxes, with the single hint', () => {
+      fixture.componentRef.setInput('selection', ['java']);
+      fixture.detectChanges();
+      expect(host().querySelectorAll('input[type="checkbox"]').length).toBe(0);
+      expect(radios().length).toBe(4);
+      expect(radios()[0]?.checked).toBe(true);
+      expect(host().querySelector('.hint')?.textContent).toContain('elegí un único lenguaje');
+      expect(host().textContent).toContain('Frontend o backend');
+    });
+
+    it('emits a tick of the entry picked', () => {
+      const toggles: TechnologyToggle[] = [];
+      fixture.componentInstance.toggled.subscribe(toggle => toggles.push(toggle));
+      fixture.componentRef.setInput('selection', ['java']);
+      fixture.detectChanges();
+      radios()[1]?.click();
+      expect(toggles).toEqual([{ id: 'javascript', checked: true }]);
+    });
+
+    it('disables an entry that cannot be picked and says why', () => {
+      fixture.componentRef.setInput('reasons', { angular: 'solo un lenguaje' });
+      fixture.detectChanges();
+      expect(radios()[2]?.disabled).toBe(true);
+      expect(host().textContent).toContain('No disponible: solo un lenguaje');
+      expect(radios()[0]?.disabled).toBe(false);
+    });
+  });
+
   it('disables an entry that cannot be picked and says why', () => {
     fixture.componentRef.setInput('reasons', {
       angular: 'Angular frontend stack is not configured for composition',

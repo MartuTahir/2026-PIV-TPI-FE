@@ -369,6 +369,68 @@ describe('TechnologySelectionStore', () => {
     expect(store.resolved()).toBe(false);
   });
 
+  describe('under a type that shows one file', () => {
+    const LANGUAGES = [
+      option('java', { language: 'JAVA' }),
+      option('javascript', { language: 'JAVASCRIPT', kind: 'dual' }),
+      option('angular', { language: 'TYPESCRIPT', framework: 'angular', kind: 'frontend' }),
+      option('h2', { kind: 'persistence' }),
+    ];
+
+    beforeEach(() => fakeLanguageCatalog().options.set(LANGUAGES));
+
+    it('replaces the pick instead of adding to it', async () => {
+      store.challengeType.set('BUG_HUNTING');
+      store.toggle('java', true);
+      store.toggle('javascript', true);
+      await settle();
+
+      expect(store.singleTechnology()).toBe(true);
+      expect(store.selection()).toEqual(['javascript']);
+      http.match(URL);
+    });
+
+    it('keeps the first standalone language when the type changes and says what it dropped', async () => {
+      store.challengeType.set('ALGORITHMS_WITH_AUTOMATIC_TESTS');
+      store.toggle('java', true);
+      store.toggle('angular', true);
+      await settle();
+      expect(store.selection()).toEqual(['java', 'angular']);
+
+      store.challengeType.set('CODE_COMPLETION');
+      await settle();
+
+      expect(store.selection()).toEqual(['java']);
+      expect(store.dropped()).toEqual(['angular']);
+      store.toggle('javascript', true);
+      expect(store.dropped()).toEqual([]);
+      http.match(URL);
+    });
+
+    it('marks a framework or a persistence as not standalone only for that type', () => {
+      const [java, , angular, h2] = LANGUAGES;
+      expect(store.notStandaloneForType(angular)).toBe(false);
+
+      store.challengeType.set('BUG_HUNTING');
+
+      expect(store.notStandaloneForType(angular)).toBe(true);
+      expect(store.notStandaloneForType(h2)).toBe(true);
+      expect(store.notStandaloneForType(java)).toBe(false);
+    });
+
+    it('leaves the other types combinable', async () => {
+      store.challengeType.set('ALGORITHMS_WITH_AUTOMATIC_TESTS');
+      store.toggle('java', true);
+      store.toggle('angular', true);
+      await settle();
+
+      expect(store.singleTechnology()).toBe(false);
+      expect(store.selection()).toEqual(['java', 'angular']);
+      expect(store.dropped()).toEqual([]);
+      http.match(URL);
+    });
+  });
+
   it('blocks a previous resolution when the catalog fails or removes availability', async () => {
     store.toggle('java', true);
     await settle();
