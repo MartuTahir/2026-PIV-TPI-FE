@@ -248,6 +248,15 @@ describe('MyInventoryPageComponent', () => {
     expect(port.lastCourseId).toBe(ROUTED_COURSE_ID);
   });
 
+  it('uses the menu course instead of the current route without navigating', async () => {
+    queryParams.next(convertToParamMap({ course: ROUTED_COURSE_ID }));
+    const fixture = TestBed.createComponent(MyInventoryPageComponent);
+    fixture.componentRef.setInput('embeddedCourseId', OTHER_COURSE_ID);
+    await settle(fixture);
+    expect(port.lastCourseId).toBe(OTHER_COURSE_ID);
+    expect(accountCourseIds).toContain(OTHER_COURSE_ID);
+  });
+
   it('gives the HUD the maximum lives that Accounting reports for the routed course', async () => {
     accountAnswer = of(account({ maxLives: 5 }));
     const fixture = await render();

@@ -109,14 +109,6 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     return of(structuredClone(roadmap));
   }
 
-  initFromTemplate(courseCohortId: string): Observable<void> {
-    // The mock has no template: it only creates the empty roadmap, idempotent like the backend.
-    if (!this.load(courseCohortId)) {
-      this.save(this.create(courseCohortId));
-    }
-    return of(void 0);
-  }
-
   syncSections(courseCohortId: string): Observable<Roadmap> {
     // The mock has no Courses to reconcile with: the units are left as they are.
     return this.getRoadmap(courseCohortId);

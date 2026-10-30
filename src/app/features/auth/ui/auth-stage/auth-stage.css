@@ -122,6 +122,13 @@ app-mascot {
   box-shadow: var(--shadow-card);
 }
 
+.organization-brand {
+  width: 100%;
+  height: 3rem;
+  margin-bottom: var(--space-4);
+  color: var(--tpi-text);
+}
+
 @media (width <= 640px) {
   .stage {
     padding-top: 84px;

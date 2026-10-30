@@ -22,3 +22,34 @@ describe('Git link API paths', () => {
     expect(API.gitLinkByProvider(provider)).toBe(`/api/users/me/git-links/${encoded}`);
   });
 });
+
+describe('Market chest API paths', () => {
+  const courseId = 'COURSE 1';
+  const encodedCourse = 'COURSE%201';
+  const chestId = 42;
+
+  it('builds professor chest endpoints with URL encoding', () => {
+    expect(API.marketChests(courseId)).toBe(`/api/market/courses/${encodedCourse}/chests`);
+    expect(API.marketChest(courseId, chestId)).toBe(
+      `/api/market/courses/${encodedCourse}/chests/${chestId}`,
+    );
+    expect(API.marketChestPublish(courseId, chestId)).toBe(
+      `/api/market/courses/${encodedCourse}/chests/${chestId}/publish`,
+    );
+    expect(API.marketChestDeactivate(courseId, chestId)).toBe(
+      `/api/market/courses/${encodedCourse}/chests/${chestId}/deactivate`,
+    );
+  });
+
+  it('builds student chest catalog and purchase endpoints with URL encoding', () => {
+    expect(API.marketStudentChests(courseId)).toBe(
+      `/api/market/courses/${encodedCourse}/catalog/chests`,
+    );
+    expect(API.marketStudentChest(courseId, chestId)).toBe(
+      `/api/market/courses/${encodedCourse}/catalog/chests/${chestId}`,
+    );
+    expect(API.marketStudentChestPurchase(courseId, chestId)).toBe(
+      `/api/market/courses/${encodedCourse}/catalog/chests/${chestId}/orders`,
+    );
+  });
+});

@@ -1,5 +1,6 @@
 /* The suitcase stretches its card to the height the inventory gives it. */
 :host {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
 }
@@ -200,4 +201,43 @@
   .slots {
     justify-content: flex-start;
   }
+}
+
+/* Use the menu width, rather than the viewport: the sidebar also occupies space. */
+@container (min-width: 28rem) {
+  .suitcase-body.horizontal {
+    display: grid;
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+    align-items: center;
+    padding: var(--space-3);
+  }
+
+  .horizontal .pack-head {
+    min-width: 0;
+  }
+
+  .horizontal .compartments {
+    min-width: 0;
+  }
+
+  .horizontal .compartment {
+    padding: var(--space-2);
+    gap: var(--space-2);
+  }
+
+  .horizontal .target {
+    grid-column: 1 / -1;
+  }
+
+  .horizontal .target:empty {
+    display: none;
+  }
+}
+
+/* The menu already provides the surface; avoid a second card around its contents. */
+.suitcase-body.horizontal {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
 }

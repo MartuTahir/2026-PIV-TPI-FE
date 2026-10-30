@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { HttpGenericService } from '../../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../../core/http';
 
 import { IntegrityResolution, IntegrityResolutionRequest } from './integrity-resolution.models';
 
@@ -41,6 +41,7 @@ export class IntegrityResolutionService {
     return this.httpService.patch<IntegrityResolution, IntegrityResolutionRequest>(
       integrityFlagEndpoint(evaluationId, flagId),
       request,
+      { context: skipErrorToast() },
     );
   }
 }

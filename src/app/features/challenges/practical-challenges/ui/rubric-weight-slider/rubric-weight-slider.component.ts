@@ -10,7 +10,9 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { GenericButtonStyle } from '@2026-p4-fe/ui';
+import { NgTemplateOutlet } from '@angular/common';
+
+import { GenericButtonStyle, GenericInput } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../../core/i18n';
 
@@ -33,9 +35,60 @@ let nextSliderId = 0;
  */
 @Component({
   selector: 'app-rubric-weight-slider',
-  imports: [GenericButtonStyle],
+  imports: [GenericButtonStyle, GenericInput, NgTemplateOutlet],
   template: `
-    @if (layout() === 'stepper') {
+    <ng-template #bar>
+      <div
+        class="track"
+        role="slider"
+        [attr.tabindex]="disabled() ? null : 0"
+        [attr.aria-labelledby]="labelId"
+        [attr.aria-describedby]="descriptionId"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        [attr.aria-valuenow]="value()"
+        [attr.aria-valuetext]="valueText() || value() + '%'"
+        [attr.aria-disabled]="disabled()"
+        [attr.aria-readonly]="disabled() ? 'true' : null"
+        [class.track-dragging]="dragging()"
+        (pointerdown)="onPointerDown($event)"
+        (pointermove)="onPointerMove($event)"
+        (pointerup)="onPointerEnd($event)"
+        (pointercancel)="onPointerEnd($event)"
+        (keydown)="onKeydown($event)"
+      >
+        <div class="rail-area" #railArea>
+          <span class="rail"></span>
+          @for (mark of marks; track mark) {
+            <span class="tick" aria-hidden="true" [style.left.%]="mark"></span>
+          }
+          <span class="fill" [style.width.%]="value()"></span>
+          <span class="handle" aria-hidden="true" [style.left.%]="value()"></span>
+        </div>
+      </div>
+    </ng-template>
+    @if (layout() === 'field') {
+      <!-- Free weight: the bar moves one point at a time and the box takes the exact number. -->
+      <div class="field-block" [class.weight-disabled]="disabled()">
+        <span class="field-heading" [id]="labelId">{{ heading() || label() }}</span>
+        <div class="field-control">
+          <ng-container [ngTemplateOutlet]="bar" />
+          <generic-input
+            class="field-input"
+            type="number"
+            inputmode="decimal"
+            unit="%"
+            labelHidden
+            [label]="label()"
+            [value]="'' + value()"
+            [error]="error()"
+            [disabled]="disabled()"
+            (valueChange)="onTyped($event)"
+          />
+        </div>
+        <span class="field-note" [id]="descriptionId">{{ description() }}</span>
+      </div>
+    } @else if (layout() === 'stepper') {
       <!-- The mock's weight control: a label, a big value between minus and plus, a note under it. -->
       <div class="stepper-block" [class.weight-disabled]="disabled()">
         <span class="stepper-heading" [id]="labelId">{{ heading() }}</span>
@@ -90,34 +143,7 @@ let nextSliderId = 0;
           <span class="weight-value">{{ shown() }}%</span>
         </div>
         <p class="weight-description" [id]="descriptionId">{{ description() }}</p>
-        <div
-          class="track"
-          role="slider"
-          [attr.tabindex]="disabled() ? null : 0"
-          [attr.aria-labelledby]="labelId"
-          [attr.aria-describedby]="descriptionId"
-          aria-valuemin="0"
-          aria-valuemax="100"
-          [attr.aria-valuenow]="value()"
-          [attr.aria-valuetext]="valueText() || value() + '%'"
-          [attr.aria-disabled]="disabled()"
-          [attr.aria-readonly]="disabled() ? 'true' : null"
-          [class.track-dragging]="dragging()"
-          (pointerdown)="onPointerDown($event)"
-          (pointermove)="onPointerMove($event)"
-          (pointerup)="onPointerEnd($event)"
-          (pointercancel)="onPointerEnd($event)"
-          (keydown)="onKeydown($event)"
-        >
-          <div class="rail-area" #railArea>
-            <span class="rail"></span>
-            @for (mark of marks; track mark) {
-              <span class="tick" aria-hidden="true" [style.left.%]="mark"></span>
-            }
-            <span class="fill" [style.width.%]="value()"></span>
-            <span class="handle" aria-hidden="true" [style.left.%]="value()"></span>
-          </div>
-        </div>
+        <ng-container [ngTemplateOutlet]="bar" />
       </div>
     }
   `,
@@ -135,10 +161,12 @@ export class RubricWeightSliderComponent {
   readonly share = input<number | null>(null);
   /** Spoken value of the position, for when it differs from the number on screen. */
   readonly valueText = input('');
+  /** Message under the box of the `field` layout when the weight is not valid. */
+  readonly error = input('');
   /** Shows the selector as read-only. */
   readonly disabled = input(false);
-  /** `bar` is the draggable bar; `stepper` is the big value with minus and plus buttons. */
-  readonly layout = input<'bar' | 'stepper'>('bar');
+  /** `bar` is the draggable bar; `stepper` is the big value with minus and plus buttons; `field` is a bar of one-point steps with a box for the exact number. */
+  readonly layout = input<'bar' | 'stepper' | 'field'>('bar');
   /** Small uppercase label above the stepper ("Peso en el resultado"). */
   readonly heading = input('');
   /** Accessible names of the stepper buttons. */
@@ -159,6 +187,9 @@ export class RubricWeightSliderComponent {
   readonly dragging = signal(false);
 
   private readonly railArea = viewChild.required<ElementRef<HTMLElement>>('railArea');
+
+  /** Points moved by a click, a drag or an arrow key: the `field` layout is free, the others keep the 5-point grid. */
+  private readonly stepSize = computed(() => (this.layout() === 'field' ? 1 : RUBRIC_WEIGHT_STEP));
 
   /** One step of the stepper, in the same 5-point grid as the keyboard. */
   nudge(direction: 1 | -1): void {
@@ -193,9 +224,9 @@ export class RubricWeightSliderComponent {
     const current = this.value();
     let next: number | undefined;
     if (event.key === 'ArrowRight' || event.key === 'ArrowUp') {
-      next = Math.min(100, (Math.floor(current / RUBRIC_WEIGHT_STEP) + 1) * RUBRIC_WEIGHT_STEP);
+      next = Math.min(100, (Math.floor(current / this.stepSize()) + 1) * this.stepSize());
     } else if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') {
-      next = Math.max(0, (Math.ceil(current / RUBRIC_WEIGHT_STEP) - 1) * RUBRIC_WEIGHT_STEP);
+      next = Math.max(0, (Math.ceil(current / this.stepSize()) - 1) * this.stepSize());
     } else if (event.key === 'Home') {
       next = 0;
     } else if (event.key === 'End') {
@@ -206,11 +237,19 @@ export class RubricWeightSliderComponent {
     this.choose(next);
   }
 
+  /** The typed number, kept as written up to two decimals; an empty or unreadable box changes nothing. */
+  onTyped(text: string): void {
+    if (this.disabled()) return;
+    const typed = Number(text.replace(',', '.'));
+    if (text.trim() === '' || !Number.isFinite(typed)) return;
+    this.choose(Math.round(Math.min(100, Math.max(0, typed)) * 100) / 100);
+  }
+
   private chooseFromPointer(clientX: number): void {
     const rect = this.railArea().nativeElement.getBoundingClientRect();
     if (rect.width <= 0) return;
     const fraction = Math.min(Math.max((clientX - rect.left) / rect.width, 0), 1);
-    this.choose(Math.round((fraction * 100) / RUBRIC_WEIGHT_STEP) * RUBRIC_WEIGHT_STEP);
+    this.choose(Math.round((fraction * 100) / this.stepSize()) * this.stepSize());
   }
 
   private choose(position: number): void {
