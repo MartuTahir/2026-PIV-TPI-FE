@@ -1378,7 +1378,11 @@ describe('RankingPageComponent', () => {
 
 describe('RankingPageComponent without a course (sidebar entry)', () => {
   const getRanking = vi.fn();
-  const course = (id: string, courseBaseName: string): object => ({ id, courseBaseName });
+  const course = (id: string, courseBaseName: string): object => ({
+    id,
+    courseBaseName,
+    status: 'ACTIVE',
+  });
 
   async function open(courses: object[]): Promise<{ el: HTMLElement; navigate: unknown }> {
     getRanking.mockReset();
