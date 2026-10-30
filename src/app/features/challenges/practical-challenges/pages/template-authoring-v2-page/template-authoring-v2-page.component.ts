@@ -198,6 +198,7 @@ import {
 } from '../../ui/authoring-copilot/practical-authoring-acceptance';
 import { LeaveConfirmable } from '../../../data-access/unsaved-changes.guard';
 import { RubricAuthoringTabComponent } from '../rubric-authoring-tab/rubric-authoring-tab.component';
+import { RetestNoticeComponent } from '../../retest/ui/retest-notice/retest-notice.component';
 import { buildTestsScope } from '../../auto-grading/data-access/execution-target/execution-target.models';
 import { AutoGradingPageComponent } from '../../auto-grading/pages/auto-grading-page/auto-grading-page.component';
 import { AutoGradingStore } from '../../auto-grading/data-access/auto-grading.store';
@@ -266,6 +267,7 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
     '[attr.data-shell-fullbleed]': "''",
   },
   imports: [
+    RetestNoticeComponent,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
@@ -639,6 +641,7 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
             (tabChange)="selectTab($event.id)"
           />
         </header>
+        <tpi-retest-notice [challengeId]="challengeId()" />
         @if (saveError(); as error) {
           <generic-callout
             role="alert"
