@@ -155,6 +155,12 @@ import {
   type NodeRow,
 } from '../../ui/unit-node-list/unit-node-list.component';
 import { UnlockBannerComponent } from '../../ui/unlock-banner/unlock-banner.component';
+import { OutOfLivesModalComponent } from '../../ui/out-of-lives-modal/out-of-lives-modal.component';
+import { recoveryNodeOf } from '../../domain/lives-recovery';
+import {
+  LivesNoticeService,
+  type OutOfLivesNotice,
+} from '../../data-access/lives/lives-notice.service';
 import {
   isUnitLocked,
   loadUnitContent,
@@ -249,6 +255,7 @@ function isLookupFailure(err: unknown): boolean {
     NodeMenuDetailComponent,
     Icon3dComponent,
     UnlockBannerComponent,
+    OutOfLivesModalComponent,
   ],
   providers: [World3dService, AssetCacheService],
   templateUrl: './hex-world-page.component.html',
@@ -256,6 +263,13 @@ function isLookupFailure(err: unknown): boolean {
 })
 export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private readonly stageMusic = inject(StageMusicService);
+  private readonly livesNotice = inject(LivesNoticeService);
+  /** Set when the attempt the student left spent their last life; the dialog explains it once. */
+  protected readonly outOfLives = signal<OutOfLivesNotice | null>(null);
+  /** Recovery node of the course, the way back to a life; null when the roadmap has none. */
+  protected readonly recoveryNode = computed(() =>
+    recoveryNodeOf(this.store.sections(), this.activeUnitId()),
+  );
   private readonly i18n = inject(I18nPort);
   private readonly logger = inject(LoggerService);
   private store = inject(RoadmapStore);
@@ -1079,6 +1093,15 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   };
 
   constructor() {
+    // Coming back from an attempt refreshes the progress (see `prepareWorld`): if the last life is
+    // gone, the student learns it here, where both ways out are one click away.
+    effect(() => {
+      const lives = this.store.progress()?.currentLives;
+      const courseId = this.aid();
+      if (!this.isStudentSession() || lives === undefined) return;
+      const notice = untracked(() => this.livesNotice.observe(courseId, lives));
+      if (notice) untracked(() => this.outOfLives.set(notice));
+    });
     effect(() =>
       this.world3d.setControlsBlocked(
         this.settingsOpen() || this.contentsOpen() || this.nodeMenuDetail() !== null,
@@ -1819,6 +1842,28 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     if (nodeId === this.node() && !this.loading()) this.goToNode(nodeId);
   }
 
+  /** Walks to the recovery node of the course: the only challenge that opens without lives. */
+  protected goToRecoveryNode(): void {
+    const node = this.recoveryNode();
+    this.outOfLives.set(null);
+    if (!node) return;
+    void this.router.navigate(['/roadmap/play', this.aid(), node.sectionId], {
+      queryParams: { node: node.nodeId },
+    });
+  }
+
+  /** Back to the unit the attempt came from; the one the student is in when it is unknown. */
+  protected backToRoadmapFromNotice(): void {
+    const sectionId = this.outOfLives()?.sectionId ?? this.activeUnitId();
+    this.outOfLives.set(null);
+    void this.router.navigate(['/roadmap/play', this.aid(), sectionId]);
+  }
+
+  /** The student closed the notice: they keep browsing the unit. */
+  protected dismissOutOfLives(): void {
+    this.outOfLives.set(null);
+  }
+
   /** Close the index before opening its detail; focus returns to a surviving trigger. */
   protected showNodeMenuDetail(row: NodeRow): void {
     this.closeContents();
@@ -2030,6 +2075,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     });
     this.countedAttemptReads.delete(t.moduleId);
     const open = (nodeType: 'theoretical-challenge' | 'practical-challenge'): void => {
+      // Until the student comes back we do not know the lives; this is the one that may be spent.
+      this.livesNotice.markAttemptOpened(
+        this.aid(),
+        this.activeUnitId(),
+        this.store.progress()?.currentLives ?? null,
+      );
       this.challengeAttempts.open({
         courseId: this.aid(),
         nodeId: t.moduleId,
@@ -2037,6 +2088,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         nodeType,
         sectionId: this.activeUnitId(),
         livesPolicy: activity.livesPolicy,
+        ...(activity.type === 'boss' ? { isExam: true } : {}),
       });
     };
     if (activity.type === 'theoretical-challenge' || activity.type === 'practical-challenge') {

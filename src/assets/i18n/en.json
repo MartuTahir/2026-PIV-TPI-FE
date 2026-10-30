@@ -20175,7 +20175,8 @@
       "origin_unavailable": "We could not check whether you can enter: a service is not responding. Try again in a few minutes",
       "challenge_unavailable": "This node's challenge is no longer available",
       "date_restricted": "Available on {{ date }}",
-      "exam_date_restricted": "Available on {{ date }} at {{ time }}"
+      "exam_date_restricted": "Available on {{ date }} at {{ time }}",
+      "lives_available": "You still have lives: this challenge opens when you run out of them."
     },
     "material": {
       "FILE": "File",
@@ -21398,7 +21399,8 @@
         "nodeUnavailable": "Your teacher has not enabled the nodes of this unit yet.",
         "groupRestricted": "Ask your teacher to enable the unit for your group.",
         "notEnrolled": "Ask your teacher to enroll you in the course.",
-        "generic": "Open the previous units and complete their mandatory nodes, then come back."
+        "generic": "Open the previous units and complete their mandatory nodes, then come back.",
+        "livesAvailable": "You still have lives: the recovery challenge opens when you run out of them."
       }
     },
     "unitOrder": {
@@ -21505,7 +21507,8 @@
     "unitRulesFailed": "The unit rules could not be saved. Check selected units and minimum XP, avoid cycles and save again.",
     "levelFailed": "Your level and XP could not be updated.",
     "networkFailed": "A connection could not be established. Check your connection and try the action again.",
-    "courseManagement": "Courses are managed from My courses. Return to that screen to create or manage a course."
+    "courseManagement": "Courses are managed from My courses. Return to that screen to create or manage a course.",
+    "lastRecoveryNode": "The course needs at least one recovery node: you cannot remove it or change its profile."
   },
   "rulesWizard": {
     "misplaced": "It no longer comes before this node: untick it to take it out of the rule.",
@@ -22003,7 +22006,8 @@
     "unit_prerequisite_pending": "You still have to complete an earlier unit",
     "date_restricted": "This challenge is not open on this date yet",
     "origin_unavailable": "We could not check whether you can enter: a service is not responding. Try again in a few minutes",
-    "challenge_unavailable": "This node's challenge is no longer available"
+    "challenge_unavailable": "This node's challenge is no longer available",
+    "lives_available": "It can only be taken when you have no lives left"
   },
   "avatarEditor": {
     "toCourses": "My courses",
@@ -30092,5 +30096,18 @@
       "next": "Next recommendation",
       "page": "Recommendation {{page}}"
     }
+  },
+  "outOfLives": {
+    "title": "You ran out of lives",
+    "body": "Challenges spend one life per attempt and you have none left.",
+    "recoveryHint": "You can get one back at the course recovery node, or go back to the roadmap and keep reading.",
+    "noRecovery": "This course has no recovery node yet: tell your teacher.",
+    "goToRecovery": "Go to the recovery node",
+    "backToRoadmap": "Back to the roadmap"
+  },
+  "recoveryRequired": {
+    "title": "The recovery node is missing",
+    "body": "The course needs at least one node with the «Life recovery» profile: it is the only way a student without lives can get one back.",
+    "action": "Create recovery node"
   }
 }

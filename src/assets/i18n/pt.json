@@ -20173,7 +20173,8 @@
       "origin_unavailable": "Não foi possível verificar se você pode entrar: um serviço não está respondendo. Tente em alguns minutos",
       "challenge_unavailable": "O desafio deste nó não está mais disponível",
       "date_restricted": "Habilita-se em {{ date }}",
-      "exam_date_restricted": "Habilita-se em {{ date }} às {{ time }}"
+      "exam_date_restricted": "Habilita-se em {{ date }} às {{ time }}",
+      "lives_available": "Você ainda tem vidas: este desafio abre quando ficar sem nenhuma."
     },
     "material": {
       "FILE": "Arquivo",
@@ -21396,7 +21397,8 @@
         "nodeUnavailable": "Seu docente ainda não habilitou os nós desta unidade.",
         "groupRestricted": "Peça ao seu docente que habilite a unidade para a sua comissão.",
         "notEnrolled": "Peça ao seu docente que matricule você na disciplina.",
-        "generic": "Abra as unidades anteriores e complete os nós obrigatórios; depois volte a esta."
+        "generic": "Abra as unidades anteriores e complete os nós obrigatórios; depois volte a esta.",
+        "livesAvailable": "Você ainda tem vidas: o desafio de recuperação abre quando ficar sem nenhuma."
       }
     },
     "unitOrder": {
@@ -21503,7 +21505,8 @@
     "unitRulesFailed": "As regras da unidade não puderam ser salvas. Revise as unidades escolhidas e o XP mínimo, evite ciclos e salve novamente.",
     "levelFailed": "Não foi possível atualizar seu nível e XP.",
     "networkFailed": "A conexão não pôde ser estabelecida. Verifique sua conexão e tente a ação novamente.",
-    "courseManagement": "Os cursos são gerenciados em Meus cursos. Retorne a essa tela para criar ou gerenciar um curso."
+    "courseManagement": "Os cursos são gerenciados em Meus cursos. Retorne a essa tela para criar ou gerenciar um curso.",
+    "lastRecoveryNode": "O curso precisa de pelo menos um nó de recuperação: você não pode removê-lo nem mudar o perfil."
   },
   "rulesWizard": {
     "misplaced": "Já não vem antes deste nó: desmarque-o para tirá-lo da regra.",
@@ -22001,7 +22004,8 @@
     "unit_prerequisite_pending": "Falta completar uma unidade anterior",
     "date_restricted": "Este desafio ainda não está habilitado por data",
     "origin_unavailable": "Não foi possível verificar se você pode entrar: um serviço não está respondendo. Tente em alguns minutos",
-    "challenge_unavailable": "O desafio deste nó não está mais disponível"
+    "challenge_unavailable": "O desafio deste nó não está mais disponível",
+    "lives_available": "Só pode ser feito quando você não tiver mais vidas"
   },
   "avatarEditor": {
     "toCourses": "Meus cursos",
@@ -30090,5 +30094,18 @@
       "next": "Próxima recomendação",
       "page": "Recomendação {{page}}"
     }
+  },
+  "outOfLives": {
+    "title": "Você ficou sem vidas",
+    "body": "Os desafios gastam uma vida por tentativa e você não tem mais nenhuma.",
+    "recoveryHint": "Você pode recuperar uma no nó de recuperação do curso, ou voltar ao roadmap e continuar com as leituras.",
+    "noRecovery": "Este curso ainda não tem um nó de recuperação: avise ao seu professor.",
+    "goToRecovery": "Ir ao nó de recuperação",
+    "backToRoadmap": "Voltar ao roadmap"
+  },
+  "recoveryRequired": {
+    "title": "Falta o nó de recuperação",
+    "body": "O curso precisa de pelo menos um nó com o perfil «Recuperação de vida»: é a única forma de um aluno sem vidas recuperar uma.",
+    "action": "Criar nó de recuperação"
   }
 }

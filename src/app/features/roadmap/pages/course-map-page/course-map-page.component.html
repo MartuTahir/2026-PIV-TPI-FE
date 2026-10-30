@@ -136,6 +136,20 @@
       <p>{{ 'courseEditor.commissionSelect.emptyBody' | t }}</p>
     </generic-callout>
   }
+  @if (!hasNoVisibleRoadmaps() && store.needsRecoveryNode()) {
+    <!-- A course without a recovery node leaves a student out of lives with no way back. -->
+    <generic-callout
+      class="recovery-required"
+      tone="danger"
+      [live]="false"
+      [title]="'recoveryRequired.title' | t"
+    >
+      <p>{{ 'recoveryRequired.body' | t }}</p>
+      <generic-button action variant="secondary" size="sm" (click)="openRecoveryNode()">
+        {{ 'recoveryRequired.action' | t }}
+      </generic-button>
+    </generic-callout>
+  }
   <div class="map-body" [hidden]="hasNoVisibleRoadmaps()">
     <!-- The accessible view of the same graph: units and nodes as a list, not only as circles. -->
     @if (showListView()) {

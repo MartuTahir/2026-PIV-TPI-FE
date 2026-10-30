@@ -723,6 +723,7 @@ const KNOWN_BLOCK_REASONS: ReadonlySet<string> = new Set<NodeBlockReason>([
   'prerequisite_pending',
   'unit_prerequisite_pending',
   'no_lives',
+  'lives_available',
   'node_unavailable',
   'origin_unavailable',
   'challenge_unavailable',

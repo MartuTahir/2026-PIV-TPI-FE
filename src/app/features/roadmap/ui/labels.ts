@@ -98,6 +98,7 @@ export const NODE_BLOCK_REASON_LABEL: Record<NodeBlockReason, string> = {
   unit_prerequisite_pending: 'roadmapLabels.blockReason.unit_prerequisite_pending',
   content_not_read: 'roadmapLabels.blockReason.content_not_read',
   no_lives: 'roadmapLabels.blockReason.no_lives',
+  lives_available: 'roadmapLabels.blockReason.lives_available',
   node_unavailable: 'roadmapLabels.blockReason.node_unavailable',
   course_archived: 'roadmapLabels.blockReason.course_archived',
   not_enrolled: 'roadmapLabels.blockReason.not_enrolled',

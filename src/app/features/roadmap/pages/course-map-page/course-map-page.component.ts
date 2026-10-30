@@ -3369,6 +3369,23 @@ export class CourseMapPageComponent {
     });
   }
 
+  /** Opens the node editor in the first unit with the recovery profile already chosen. */
+  openRecoveryNode(): void {
+    const sectionId = this.store.sections()[0]?.id;
+    if (!sectionId) return;
+    this.dlg.set({
+      isNew: true,
+      sectionId,
+      heading: 'courseMap.newNode',
+      title: '',
+      description: '',
+      biome: 'meadow',
+      nodeType: 'practical-challenge',
+      url: '',
+      livesPolicy: 'RECOVERY',
+    });
+  }
+
   readonly assistantSaving = signal(false);
   readonly contentUploadPending = signal(false);
   readonly contentUploadError = signal<string | null>(null);

@@ -43,6 +43,7 @@ import {
 } from './roadmap.models';
 import { combinedRuleOf, needsRuleTree, replaceElement, ruleLeaves } from '../../domain/rule-tree';
 import { prerequisitesOf } from '../../domain/unlock-rules';
+import { hasRecoveryNode } from '../../domain/lives-recovery';
 import { SaveFeedbackService } from '../feedback/save-feedback.service';
 import { SyncChannelService } from './sync-channel.service';
 import { RoadmapSelection } from './roadmap-selection';
@@ -1127,6 +1128,12 @@ export class RoadmapStore {
     onOk: () => void = noop,
     onError: () => void = noop,
   ): void {
+    // The last recovery node cannot stop being one: the course would lose its only way back.
+    if (this.isLastRecoveryNode(activityId) && dto.livesPolicy !== 'RECOVERY') {
+      this.feedback.error(this.i18n.t('roadmapStore.lastRecoveryNode'));
+      onError();
+      return;
+    }
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) return;
     const before = activitiesOf(this.sections()).find(activity => activity.id === activityId);
@@ -1156,7 +1163,25 @@ export class RoadmapStore {
     });
   }
 
+  /**
+   * Whether this node is the only recovery one of the roadmap. Removing it or turning it into
+   * something else would leave a student without lives with no way back, so both are refused.
+   */
+  isLastRecoveryNode(activityId: string): boolean {
+    const recoveries = withSubsections(this.sections())
+      .flatMap(section => section.activities)
+      .filter(activity => activity.livesPolicy === 'RECOVERY');
+    return recoveries.length === 1 && recoveries[0]?.id === activityId;
+  }
+
+  /** Whether the open roadmap still owes the teacher a recovery node (each course needs one). */
+  readonly needsRecoveryNode = computed(() => !hasRecoveryNode(this.sections()));
+
   removeActivity(sectionId: string, activityId: string, onOk: () => void = noop): void {
+    if (this.isLastRecoveryNode(activityId)) {
+      this.feedback.error(this.i18n.t('roadmapStore.lastRecoveryNode'));
+      return;
+    }
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) return;
     this.port.removeActivity(courseCohortId, sectionId, activityId).subscribe({

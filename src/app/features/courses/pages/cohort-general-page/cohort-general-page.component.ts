@@ -237,6 +237,19 @@ function errorCode(error: unknown): string | undefined {
       }
       <p class="sr-only" role="status" aria-live="polite">{{ sectionStatus() }}</p>
 
+      @if (canWrite() && roadmapStore.needsRecoveryNode()) {
+        <generic-callout
+          class="prerequisites-pending"
+          tone="danger"
+          [title]="'recoveryRequired.title' | t"
+        >
+          {{ 'recoveryRequired.body' | t }}
+          <generic-button action variant="secondary" size="sm" (click)="openRoadmapEditor()">
+            {{ 'recoveryRequired.action' | t }}
+          </generic-button>
+        </generic-callout>
+      }
+
       @if (sectionPrerequisitesPending()) {
         <generic-callout
           class="prerequisites-pending"

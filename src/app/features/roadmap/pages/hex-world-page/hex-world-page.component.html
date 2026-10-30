@@ -882,6 +882,16 @@
   </div>
 }
 
+<!-- Running out of lives after an attempt: said once, with the two ways out. -->
+@if (outOfLives()) {
+  <app-out-of-lives-modal
+    [hasRecovery]="!!recoveryNode()"
+    (goToRecovery)="goToRecoveryNode()"
+    (backToRoadmap)="backToRoadmapFromNotice()"
+    (dismissed)="dismissOutOfLives()"
+  />
+}
+
 @if (settingsOpen()) {
   <app-world-settings
     [(open)]="settingsOpen"

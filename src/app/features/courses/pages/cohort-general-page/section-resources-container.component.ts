@@ -58,6 +58,7 @@ import {
   withSubsections,
 } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
+import { LivesNoticeService } from '../../../roadmap/data-access/lives/lives-notice.service';
 import { VisitService } from '../../../roadmap/data-access/roadmap/visit.service';
 import {
   resolveStudentNodeStatus,
@@ -150,6 +151,7 @@ export class SectionResourcesContainerComponent {
   }
   /** Roadmap unit store, provided on the courses route; absent on pages that only read resources. */
   private readonly store = inject(RoadmapStore, { optional: true });
+  private readonly livesNotice = inject(LivesNoticeService);
 
   readonly countedAttempts = signal<ReadonlyMap<string, NodeCountedAttempt>>(new Map());
 
@@ -435,6 +437,12 @@ export class SectionResourcesContainerComponent {
     const unit = this.unit();
     if (!node.challengeId || !unit) return;
     this.visits?.openChallenge(this.courseCohortId(), node.id);
+    // If this attempt spends the last life, the world explains it when the student comes back.
+    this.livesNotice.markAttemptOpened(
+      this.courseCohortId(),
+      unit.id,
+      this.store?.progress()?.currentLives ?? null,
+    );
     const open = (nodeType: 'theoretical-challenge' | 'practical-challenge'): void => {
       this.attempts.open({
         courseId: this.courseCohortId(),
@@ -443,6 +451,7 @@ export class SectionResourcesContainerComponent {
         nodeType,
         sectionId: unit.id,
         livesPolicy: node.livesPolicy,
+        ...(node.type === 'boss' ? { isExam: true } : {}),
       });
     };
     if (node.type === 'theoretical-challenge' || node.type === 'practical-challenge') {

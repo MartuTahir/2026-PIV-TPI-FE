@@ -20175,7 +20175,8 @@
       "origin_unavailable": "No pudimos verificar si podés entrar: un servicio no responde. Probá en unos minutos",
       "challenge_unavailable": "El desafío de este nodo ya no está disponible",
       "date_restricted": "Se habilita el {{ date }}",
-      "exam_date_restricted": "Se habilita el {{ date }} a las {{ time }}"
+      "exam_date_restricted": "Se habilita el {{ date }} a las {{ time }}",
+      "lives_available": "Ya tenés vidas disponibles: este desafío abre cuando te quedes sin ninguna."
     },
     "material": {
       "FILE": "Archivo",
@@ -21398,7 +21399,8 @@
         "nodeUnavailable": "Tu docente todavía no habilitó los nodos de esta unidad.",
         "groupRestricted": "Pedile a tu docente que habilite la unidad para tu comisión.",
         "notEnrolled": "Pedile a tu docente que te inscriba en la materia.",
-        "generic": "Abrí las unidades anteriores y completá sus nodos obligatorios; después volvé a esta."
+        "generic": "Abrí las unidades anteriores y completá sus nodos obligatorios; después volvé a esta.",
+        "livesAvailable": "Ya tenés vidas: el desafío de recuperación abre cuando te quedes sin ninguna."
       }
     },
     "unitOrder": {
@@ -21505,7 +21507,8 @@
     "unitRulesFailed": "No se pudieron guardar las reglas de la unidad. Revisá las unidades elegidas y el mínimo de XP, evitá ciclos y volvé a guardar.",
     "levelFailed": "No pudimos actualizar tu nivel y XP.",
     "networkFailed": "No se pudo establecer la conexión. Revisá tu conexión y volvé a intentar la acción.",
-    "courseManagement": "Los cursos se gestionan desde Mis cursos. Volvé a esa pantalla para crear o administrar un curso."
+    "courseManagement": "Los cursos se gestionan desde Mis cursos. Volvé a esa pantalla para crear o administrar un curso.",
+    "lastRecoveryNode": "El curso necesita al menos un nodo de recuperación: no podés quitarlo ni cambiarle el perfil."
   },
   "rulesWizard": {
     "misplaced": "Ya no va antes de este nodo: destildalo para sacarlo de la regla.",
@@ -22003,7 +22006,8 @@
     "unit_prerequisite_pending": "Te falta completar una unidad anterior",
     "date_restricted": "Este desafío todavía no está habilitado por fecha",
     "origin_unavailable": "No pudimos verificar si podés entrar: un servicio no responde. Probá en unos minutos",
-    "challenge_unavailable": "El desafío de este nodo ya no está disponible"
+    "challenge_unavailable": "El desafío de este nodo ya no está disponible",
+    "lives_available": "Solo se puede rendir cuando no te queden vidas"
   },
   "avatarEditor": {
     "toCourses": "Mis cursos",
@@ -30092,5 +30096,18 @@
       "next": "Recomendación siguiente",
       "page": "Recomendación {{page}}"
     }
+  },
+  "outOfLives": {
+    "title": "Te quedaste sin vidas",
+    "body": "Los desafíos consumen una vida por intento y ya no te queda ninguna.",
+    "recoveryHint": "Podés recuperar una en el nodo de recuperación del curso, o volver al roadmap y seguir con las lecturas.",
+    "noRecovery": "Este curso todavía no tiene un nodo de recuperación: avisale a tu docente.",
+    "goToRecovery": "Ir al nodo de recuperación",
+    "backToRoadmap": "Volver al roadmap"
+  },
+  "recoveryRequired": {
+    "title": "Falta el nodo de recuperación",
+    "body": "El curso necesita al menos un nodo con el perfil «Recuperación de vida»: es la única forma de que un alumno sin vidas pueda recuperar una.",
+    "action": "Crear nodo de recuperación"
   }
 }

@@ -2,16 +2,18 @@ import { LivesPolicy } from '../roadmap/roadmap.models';
 
 /**
  * Attempt kind the Motor creates for a node (mirror of the backend's `GateDtos.AttemptType`,
- * HU-48 T6): derived from the node's lives policy — STANDARD -> NORMAL, RECOVERY -> LIVES,
- * LLM -> LLM.
+ * HU-48 T6): the node type decides first — an exam is `EXAM` — and otherwise the lives policy:
+ * STANDARD -> NORMAL, RECOVERY -> LIVES, LLM -> LLM.
  */
-export type AttemptKind = 'NORMAL' | 'LIVES' | 'LLM';
+export type AttemptKind = 'NORMAL' | 'LIVES' | 'LLM' | 'EXAM';
 
 /**
- * Attempt kind of a node's lives policy (same rule as the backend's `GateDtos.AttemptType.from`):
+ * Attempt kind of a node (same rule as the backend's `GateDtos.AttemptType.of`): an exam is `EXAM`
+ * because it is taken without putting a life at stake; the rest follow their lives policy —
  * RECOVERY -> LIVES, LLM -> LLM, anything else (absent included) -> NORMAL.
  */
-export function attemptKindOf(livesPolicy: LivesPolicy | undefined): AttemptKind {
+export function attemptKindOf(livesPolicy: LivesPolicy | undefined, isExam = false): AttemptKind {
+  if (isExam) return 'EXAM';
   if (livesPolicy === 'RECOVERY') return 'LIVES';
   if (livesPolicy === 'LLM') return 'LLM';
   return 'NORMAL';
@@ -29,6 +31,7 @@ export type GateReason =
   // A required unit (all its mandatory nodes) is still to be completed.
   | 'unit_prerequisite_pending'
   | 'no_lives'
+  | 'lives_available'
   | 'group_restricted'
   | 'date_restricted'
   // Accounting or Courses did not answer and there is no fresh data (gate v1.4, HT-31 T-31.1).
@@ -67,4 +70,6 @@ export interface OpenAttemptCommand {
    * what types the attempt when the gate cannot be consulted with the student's session.
    */
   livesPolicy: LivesPolicy | undefined;
+  /** Whether the node is an exam: it is typed `EXAM` and never puts a life at stake. */
+  isExam?: boolean;
 }
