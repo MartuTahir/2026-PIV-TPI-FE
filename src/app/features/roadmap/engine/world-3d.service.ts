@@ -2462,7 +2462,7 @@ export class World3dService {
       if (scale !== 1) m.scale.setScalar(scale);
       fitDesertBuilding(m, model);
       fitLavaBuilding(m, model);
-      fitSnowBuilding(m, model);
+      fitSnowBuilding(m, model, this.tileTop);
       if (isSpaceProp(model)) this.normalizeSpaceProp(m, model);
       this.fitCyber(m, model);
       if (isJapanProp(model)) this.normalizeJapanProp(m, model);
@@ -2511,7 +2511,7 @@ export class World3dService {
       this.fitCemetery(g, m.model);
       fitDesertBuilding(g, m.model);
       fitLavaBuilding(g, m.model);
-      fitSnowBuilding(g, m.model);
+      fitSnowBuilding(g, m.model, this.tileTop);
       shadowed(g);
       this.scene.add(g);
       if (cyber && m.model !== CYBER.market) {
@@ -2572,7 +2572,7 @@ export class World3dService {
       this.fitCemetery(g, x.model);
       fitDesertBuilding(g, x.model);
       fitLavaBuilding(g, x.model);
-      fitSnowBuilding(g, x.model);
+      fitSnowBuilding(g, x.model, this.tileTop);
       // Space kit: its models are not the hexagon pack's size and may be off-centre
       if (isSpaceProp(x.model)) {
         fitSpaceAnnex(g, (SPACE_SCALE[x.model] ?? 0.2) * SPACE_ANNEX_BOOST);
