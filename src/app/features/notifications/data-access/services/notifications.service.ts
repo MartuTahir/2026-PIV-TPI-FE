@@ -463,7 +463,8 @@ export class NotificationsService {
   }
 
   private isChatNotification(notification: UserNotification): boolean {
-    return this.normalizeUrl(notification.targetUrl).startsWith('/chat/');
+    const path = this.normalizeUrl(notification.targetUrl);
+    return /^(?:\/o\/[^/]+)?\/(?:chat\/|courses\/[^/]+\/chat(?:\/|$))/.test(path);
   }
 
   private isBlockedChatNotification(notification: UserNotification): boolean {

@@ -78,7 +78,10 @@ export class NamedUrlSerializer extends DefaultUrlSerializer {
   private rewrite(tree: UrlTree, direction: 'id' | 'name'): UrlTree {
     const primary = tree.root.children[PRIMARY_OUTLET];
     if (!primary || primary.segments.length < 2) return tree;
-    const [namespace, resource] = primary.segments;
+    const namespaceIndex = primary.segments[0].path === 'o' ? 2 : 0;
+    const namespace = primary.segments[namespaceIndex];
+    const resource = primary.segments[namespaceIndex + 1];
+    if (!namespace || !resource) return tree;
     const replacement = this.names[direction](namespace.path, resource.path);
     if (!replacement || replacement === resource.path) return tree;
 
@@ -87,7 +90,9 @@ export class NamedUrlSerializer extends DefaultUrlSerializer {
       new UrlSegmentGroup(
         group === primary
           ? group.segments.map((segment, index) =>
-              index === 1 ? new UrlSegment(replacement, segment.parameters) : segment,
+              index === namespaceIndex + 1
+                ? new UrlSegment(replacement, segment.parameters)
+                : segment,
             )
           : group.segments,
         Object.fromEntries(

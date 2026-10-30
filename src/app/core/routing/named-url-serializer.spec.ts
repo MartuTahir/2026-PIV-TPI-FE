@@ -49,6 +49,16 @@ describe('NamedUrlSerializer', () => {
     expect(child.parent).toBe(parent);
   });
 
+  it('rewrites organization course URLs while preserving the prefix and URL details', () => {
+    const fallback = new DefaultUrlSerializer();
+    const original = fallback.parse(`/o/acme/courses/${id};view=all/general?tab=files#materials`);
+    const named = '/o/acme/courses/programacion-iii;view=all/general?tab=files#materials';
+    expect(serializer.serialize(original)).toBe(named);
+    expect(fallback.serialize(serializer.parse(named))).toBe(fallback.serialize(original));
+    expect(fallback.serialize(original)).toContain(id);
+    expect(serializer.serialize(serializer.parse('/o/acme'))).toBe('/o/acme');
+  });
+
   it('drops names when the feature directory is cleared', () => {
     names.clear('courses');
     expect(serializer.serialize(serializer.parse(`/courses/${id}/general`))).toBe(

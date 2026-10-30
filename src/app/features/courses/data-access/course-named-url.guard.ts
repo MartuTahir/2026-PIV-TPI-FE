@@ -1,5 +1,11 @@
 import { inject } from '@angular/core';
-import { CanMatchFn, DefaultUrlSerializer, RedirectCommand, Router } from '@angular/router';
+import {
+  CanMatchFn,
+  DefaultUrlSerializer,
+  PRIMARY_OUTLET,
+  RedirectCommand,
+  Router,
+} from '@angular/router';
 
 import { map } from 'rxjs';
 
@@ -33,8 +39,11 @@ export const courseNamedUrlGuard: CanMatchFn = (_route, segments) => {
   return directory.load(segment).pipe(
     map(loaded => {
       const id = names.id('courses', segment);
-      if (loaded && id && id !== segment) {
-        return new RedirectCommand(router.parseUrl(original), { replaceUrl: true });
+      const target = router.parseUrl(original);
+      const changed =
+        target.root.children[PRIMARY_OUTLET]?.segments.some(part => part.path === id) ?? false;
+      if (loaded && id && id !== segment && changed) {
+        return new RedirectCommand(target, { replaceUrl: true });
       }
       if (loaded && names.name('courses', segment)) return false;
       return new RedirectCommand(router.parseUrl(loaded ? '/courses/access-denied' : '/courses'), {

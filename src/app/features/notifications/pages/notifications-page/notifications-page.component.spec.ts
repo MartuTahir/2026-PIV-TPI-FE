@@ -1,7 +1,13 @@
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { ActivatedRoute, type ParamMap, Router, convertToParamMap } from '@angular/router';
+import {
+  ActivatedRoute,
+  DefaultUrlSerializer,
+  type ParamMap,
+  Router,
+  convertToParamMap,
+} from '@angular/router';
 
 import { BehaviorSubject, type Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
@@ -108,7 +114,12 @@ describe('NotificationsPageComponent', () => {
   let fixture: ComponentFixture<NotificationsPageComponent>;
   let http: HttpStub;
   let queryParams: BehaviorSubject<ParamMap>;
-  let router: { navigate: ReturnType<typeof vi.fn>; navigateByUrl: ReturnType<typeof vi.fn> };
+  let router: {
+    parseUrl: DefaultUrlSerializer['parse'];
+    serializeUrl: DefaultUrlSerializer['serialize'];
+    navigate: ReturnType<typeof vi.fn>;
+    navigateByUrl: ReturnType<typeof vi.fn>;
+  };
 
   let roles: string[];
   let pendingInvitations: ExternalInvitation[];
@@ -167,6 +178,8 @@ describe('NotificationsPageComponent', () => {
   beforeEach(() => {
     http = new HttpStub();
     router = {
+      parseUrl: new DefaultUrlSerializer().parse,
+      serializeUrl: new DefaultUrlSerializer().serialize,
       navigate: vi.fn().mockResolvedValue(true),
       navigateByUrl: vi.fn().mockResolvedValue(true),
     };

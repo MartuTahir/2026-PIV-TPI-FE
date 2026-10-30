@@ -5,6 +5,8 @@ import { TestBed } from '@angular/core/testing';
 import {
   ActivatedRoute,
   Router,
+  NavigationStart,
+  DefaultUrlSerializer,
   UrlSerializer,
   provideRouter,
   withComponentInputBinding,
@@ -60,6 +62,19 @@ describe('readable course routing', () => {
         provideRouter(
           [
             {
+              path: 'o/:slug',
+              children: [
+                {
+                  path: 'courses',
+                  children: [
+                    { path: '', canMatch: [courseNamedUrlGuard], children: [] },
+                    { path: 'access-denied', component: CourseRouteProbe },
+                    { path: ':cohortId/general', component: CourseRouteProbe },
+                  ],
+                },
+              ],
+            },
+            {
               path: 'courses',
               children: [
                 { path: '', canMatch: [courseNamedUrlGuard], children: [] },
@@ -101,6 +116,48 @@ describe('readable course routing', () => {
         TestBed.inject(Router).createUrlTree(['/courses', id, 'participants']),
       ),
     ).toBe('/courses/programacion-iii-11wn0a0/participants');
+  });
+
+  it('displays organization UUID links as names and binds the backend ID', async () => {
+    const harness = await RouterTestingHarness.create();
+    const component = await harness.navigateByUrl(
+      `/o/acme/courses/${id}/general`,
+      CourseRouteProbe,
+    );
+    expect(component.cohortId()).toBe(id);
+    expect(TestBed.inject(Router).url).toBe('/o/acme/courses/programacion-iii-11wn0a0/general');
+  });
+
+  it('resolves a fresh organization named link with one redirect', async () => {
+    const harness = await RouterTestingHarness.create();
+    const router = TestBed.inject(Router);
+    const starts: NavigationStart[] = [];
+    const subscription = router.events.subscribe(event => {
+      if (event instanceof NavigationStart) {
+        starts.push(event);
+        if (starts.length > 3) throw new Error('Repeated named URL redirect');
+      }
+    });
+    try {
+      const component = await harness.navigateByUrl(
+        '/o/acme/courses/programacion-iii-11wn0a0/general?tab=all#materials',
+        CourseRouteProbe,
+      );
+      expect(component.cohortId()).toBe(id);
+      expect(router.url).toBe('/o/acme/courses/programacion-iii-11wn0a0/general?tab=all#materials');
+      expect(starts.length).toBe(2);
+    } finally {
+      subscription.unsubscribe();
+    }
+  });
+
+  it('does not redirect to the same named URL when parsing cannot resolve it', async () => {
+    const harness = await RouterTestingHarness.create();
+    vi.spyOn(TestBed.inject(Router), 'parseUrl').mockImplementation(url =>
+      new DefaultUrlSerializer().parse(url),
+    );
+    await harness.navigateByUrl('/o/acme/courses/programacion-iii-11wn0a0/general');
+    expect(TestBed.inject(Router).url).toBe('/courses/access-denied');
   });
 
   it('keeps a named link unchanged without a session', async () => {

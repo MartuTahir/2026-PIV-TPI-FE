@@ -1,6 +1,6 @@
 import { untracked } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router } from '@angular/router';
+import { DefaultUrlSerializer, Router } from '@angular/router';
 
 import { Observable, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -148,6 +148,8 @@ describe('NotificationBellComponent', () => {
         {
           provide: Router,
           useValue: {
+            parseUrl: new DefaultUrlSerializer().parse,
+            serializeUrl: new DefaultUrlSerializer().serialize,
             navigateByUrl: (url: string): Promise<boolean> => {
               navigated.push(url);
               return Promise.resolve(true);

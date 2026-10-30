@@ -13,9 +13,9 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { SKIP_CASE_CONVERSION } from '../../../../core/interceptors/case-converter.interceptor';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
+import { NamedUrlSerializer, RouteNames } from '../../../../core/routing/named-url-serializer';
 import { NotificationSoundEngineService } from '../../../../core/services/notification-sound-engine.service';
 import { ToastService } from '../../../../core/services/toast.service';
-import { NamedUrlSerializer, RouteNames } from '../../../../core/routing/named-url-serializer';
 import type {
   NotificationCategoriesResponse,
   UnreadCountResponse,
@@ -632,29 +632,34 @@ describe('NotificationsService', () => {
     );
   });
 
-  it('recognizes the current named course URL when a notification still carries the UUID', () => {
-    const id = '550e8400-e29b-41d4-a716-446655440000';
-    const serializer = TestBed.runInInjectionContext(() => new NamedUrlSerializer());
-    TestBed.inject(RouteNames).replace('courses', [
-      { id, name: 'programacion-iii-abc', key: 'abc' },
-    ]);
-    router.parseUrl = url => serializer.parse(url);
-    router.serializeUrl = tree => serializer.serialize(tree);
-    router.url = '/courses/programacion-iii-abc/chat';
-    vi.spyOn(document, 'hasFocus').mockReturnValue(true);
-    service.connectStream();
-    FakeEventSource.last?.emit(
-      'NOTIFICATION_RECEIVED',
-      JSON.stringify({
-        type: 'NOTIFICATION_RECEIVED',
-        occurredAt: '2026-09-29T12:00:00.000Z',
-        unreadCount: 1,
-        notification: { ...notification('chat-named'), targetUrl: `/courses/${id}/chat` },
-      }),
-    );
-    expect(toast.info).not.toHaveBeenCalled();
-    expect(service.notifications()[0]?.isRead).toBe(true);
-  });
+  for (const prefix of ['', '/o/acme']) {
+    it(`recognizes the current named course URL under "${prefix}" when a notification still carries the UUID`, () => {
+      const id = '550e8400-e29b-41d4-a716-446655440000';
+      const serializer = TestBed.runInInjectionContext(() => new NamedUrlSerializer());
+      TestBed.inject(RouteNames).replace('courses', [
+        { id, name: 'programacion-iii-abc', key: 'abc' },
+      ]);
+      router.parseUrl = url => serializer.parse(url);
+      router.serializeUrl = tree => serializer.serialize(tree);
+      router.url = `${prefix}/courses/programacion-iii-abc/chat`;
+      vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+      service.connectStream();
+      FakeEventSource.last?.emit(
+        'NOTIFICATION_RECEIVED',
+        JSON.stringify({
+          type: 'NOTIFICATION_RECEIVED',
+          occurredAt: '2026-09-29T12:00:00.000Z',
+          unreadCount: 1,
+          notification: {
+            ...notification('chat-named'),
+            targetUrl: `${prefix}/courses/${id}/chat`,
+          },
+        }),
+      );
+      expect(toast.info).not.toHaveBeenCalled();
+      expect(service.notifications()[0]?.isRead).toBe(true);
+    });
+  }
 
   it('shows a toast for chat notifications outside the active focused room', () => {
     router.url = '/chat/other-channel';
