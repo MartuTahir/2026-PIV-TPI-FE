@@ -475,6 +475,20 @@ export const parseSortOption = (value: string): BankSort | undefined => {
       }
       <div footer class="preview-actions">
         @if (previewing(); as item) {
+          <generic-button variant="ghost" destructive (click)="askDiscard(item)">
+            {{ 'theoryBankUi.actions.discard' | t }}
+          </generic-button>
+          <generic-button variant="secondary" (click)="openCategories(item)">
+            {{ 'theoryBankUi.categories.rowAction' | t }}
+          </generic-button>
+          <a
+            genericButton
+            variant="secondary"
+            [routerLink]="newQuestionLink()"
+            [queryParams]="{ from: item.itemId }"
+          >
+            {{ 'theoryBankUi.actions.duplicate' | t }}
+          </a>
           <a genericButton variant="primary" [routerLink]="editLink(item)">
             {{ 'theoryBankUi.actions.edit' | t }}
           </a>

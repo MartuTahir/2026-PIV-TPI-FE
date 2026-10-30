@@ -689,16 +689,60 @@ describe('TheoryBankPageComponent', () => {
       expect(pageText()).not.toContain('Pregunta #4');
     });
 
-    it('keeps only the primary edit action in the preview footer', () => {
+    it('keeps edit and duplicate navigation in the preview footer', () => {
       const page = render();
       page.openPreview(question(4));
       fixture.detectChanges();
 
-      const footer = (fixture.nativeElement as HTMLElement).querySelector('.preview-actions');
-      expect(footer?.textContent).toContain('Editar');
-      expect(footer?.textContent).not.toContain('Duplicar');
-      expect(footer?.textContent).not.toContain('Categorías');
-      expect(footer?.textContent).not.toContain('Dar de baja');
+      const links = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>(
+          '.preview-actions a',
+        ),
+      );
+      expect(links.find(link => link.textContent?.includes('Editar'))?.getAttribute('href')).toBe(
+        TestBed.inject(Router).serializeUrl(
+          TestBed.inject(Router).createUrlTree(page.editLink(question(4))),
+        ),
+      );
+      expect(links.find(link => link.textContent?.includes('Duplicar'))?.getAttribute('href')).toBe(
+        TestBed.inject(Router).serializeUrl(
+          TestBed.inject(Router).createUrlTree(page.newQuestionLink(), {
+            queryParams: { from: 4 },
+          }),
+        ),
+      );
+    });
+
+    it('opens category assignment from the preview footer', () => {
+      const page = render();
+      page.openPreview(question(4));
+      fixture.detectChanges();
+
+      const button = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+          '.preview-actions button',
+        ),
+      ).find(button => button.textContent?.includes('Categorías'));
+      expect(button).toBeDefined();
+      button?.click();
+      expect(page.assigning()?.itemId).toBe(4);
+      expect(page.previewing()).toBeNull();
+    });
+
+    it('asks for confirmation before discarding from the preview footer', () => {
+      const page = render();
+      page.openPreview(question(4));
+      fixture.detectChanges();
+
+      const button = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+          '.preview-actions button',
+        ),
+      ).find(button => button.textContent?.includes('Dar de baja'));
+      expect(button).toBeDefined();
+      button?.click();
+      expect(page.discarding()?.itemId).toBe(4);
+      expect(deleteItem).not.toHaveBeenCalled();
     });
 
     it('a click on a row opens the panel instead of the editor', () => {

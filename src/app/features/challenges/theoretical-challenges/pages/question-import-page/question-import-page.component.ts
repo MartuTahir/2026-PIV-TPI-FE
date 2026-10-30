@@ -132,10 +132,13 @@ export class QuestionImportPageComponent {
     maxSize: formatMegabytes(QUESTION_IMPORT_MAX_BYTES),
   };
 
-  /** The bank destination, including the search and filters the professor came from. */
+  /** Any added questions invalidate the previous list context, even across subsequent imports. */
+  private readonly hasImportedQuestions = signal(false);
+
+  /** Preserve the previous bank context only while no questions have been added. */
   readonly bankReturnTree = computed(() =>
     this.router.createUrlTree(bankUrl(this.cohortId()), {
-      queryParams: this.route.snapshot.queryParams,
+      queryParams: this.hasImportedQuestions() ? {} : this.route.snapshot.queryParams,
     }),
   );
   readonly bankReturnLink = computed(() => this.router.serializeUrl(this.bankReturnTree()));
@@ -431,6 +434,7 @@ export class QuestionImportPageComponent {
           this._selectedFile.set(undefined);
           this.focusAfterRender(this.resultHeading);
           if (result.addedCount > 0) {
+            this.hasImportedQuestions.set(true);
             // The bank lists the new questions when the professor goes back to it.
             this.bank.reload();
           }
