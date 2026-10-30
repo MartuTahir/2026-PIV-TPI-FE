@@ -324,6 +324,29 @@ describe('ChallengeContentPageComponent', () => {
     expect(fixture.componentInstance.typeChosen()).toBe(ChallengeType.Refactoring);
   });
 
+  it('never prepares a refactoring challenge from a frontend composition', () => {
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.componentRef.setInput('courseId', 'course-1');
+    fixture.detectChanges();
+    fixture.componentInstance.chooseType(ChallengeType.Refactoring);
+    selection().challengeType.set('REFACTORING');
+    selection().resolveAs(
+      resolvedSelection(['java', 'angular'], {
+        status: 'UNSUPPORTED',
+        language: null,
+        frontendKind: null,
+        compositionVersion: null,
+        unsupportedReason: 'combination_unavailable',
+        message: 'REFACTORING does not accept a frontend_kind',
+      }),
+    );
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.compositionValid()).toBe(false);
+    fixture.componentInstance.chooseCourse();
+    expect(serviceStub.ensureFromMotor).not.toHaveBeenCalled();
+  });
+
   it('uses one reusable selector and summary, without duplicate language or frontend selects', () => {
     fixture.componentRef.setInput('challengeId', 'challenge-1');
     fixture.detectChanges();
