@@ -13284,7 +13284,10 @@
         "trustedDevicesOff": "Turned off",
         "globalGit": "GitHub connection",
         "globalGitLinked": "Linked",
-        "globalGitUnlinked": "Not linked"
+        "globalGitUnlinked": "Not linked",
+        "organizationGit": "GitHub connection",
+        "organizationGitLinked": "Linked",
+        "organizationGitUnlinked": "Not linked"
       },
       "actions": {
         "save": "Save changes",
@@ -13380,6 +13383,12 @@
           "step1": "This connection links a GitHub organization for global challenge templates.",
           "step2": "Choose the organization and install the app on GitHub; when you finish, you return to this screen.",
           "step3": "The connection is saved separately from the other settings."
+        },
+        "organizationGit": {
+          "title": "GitHub integration",
+          "step1": "The GitHub integration connects this organization's GitHub App installation to Backoffice.",
+          "step2": "Backoffice uses that installation to resolve the institution's challenge templates.",
+          "step3": "Each organization has its own installation; it is not shared with others."
         }
       },
       "gitLink": {
@@ -13411,6 +13420,30 @@
           "cancelled": "You cancelled the installation. The previous connection is preserved; you can try again.",
           "expired": "The installation link expired or was already used. Start a new connection from this screen.",
           "failed": "We could not complete the connection. Check the current status and start the flow again if needed."
+        }
+      },
+      "organizationGit": {
+        "title": "GitHub integration",
+        "loading": "Loading the GitHub connection…",
+        "loadError": "We couldn't read the GitHub connection.",
+        "organization": "GitHub organization",
+        "link": "Connect GitHub",
+        "linking": "Starting the connection…",
+        "unsaved": "Save or discard your changes before linking the organization.",
+        "forbidden": "You don't have permission to connect GitHub in this organization.",
+        "startError": "We couldn't start the connection. Try again.",
+        "pendingInstallation": "There is already a connection in progress for this organization. Wait a few minutes and try again.",
+        "inactiveHint": "The installation exists but is not active.",
+        "states": {
+          "linked": "Connected",
+          "disabled": "Disabled",
+          "attention": "Needs attention"
+        },
+        "results": {
+          "completed": "The GitHub organization was linked successfully.",
+          "cancelled": "You cancelled the installation. Nothing changed.",
+          "expired": "The connection expired or was already used. Start a new one.",
+          "failed": "We couldn't complete the connection. Try again."
         }
       }
     },
@@ -22272,7 +22305,9 @@
     "unitRulesFailed": "The unit rules could not be saved. Check selected units and minimum XP, avoid cycles and save again.",
     "levelFailed": "Your level and XP could not be updated.",
     "networkFailed": "A connection could not be established. Check your connection and try the action again.",
-    "courseManagement": "Courses are managed from My courses. Return to that screen to create or manage a course."
+    "courseManagement": "Courses are managed from My courses. Return to that screen to create or manage a course.",
+    "templateOk": "Roadmap created from the template",
+    "templateFailed": "The roadmap could not be created from the template. Refresh the page to check whether it was created before trying again."
   },
   "rulesWizard": {
     "misplaced": "It no longer comes before this node: untick it to take it out of the rule.",
@@ -25893,6 +25928,32 @@
       "discordThreadTitle": "Announcement thread",
       "discordThreadStep1": "If you want the bot to write inside a thread, say which one. Otherwise it writes in the channel you picked.",
       "discordThreadStep2": "In Discord, right-click the thread and Copy Thread ID. If you do not see that option, turn on Developer Mode in Discord settings."
+    },
+    "courseAlerts": {
+      "title": "Early inactivity alerts",
+      "subtitle": "Set thresholds to detect students at risk of dropping out or prolonged inactivity.",
+      "statusActive": "Active",
+      "statusDisabled": "Disabled",
+      "switchLabel": "Automatic assessment enabled",
+      "switchHint": "The system will assess submissions and course access daily.",
+      "thresholdDays": "Days of inactivity",
+      "thresholdDaysPlaceholder": "Example: 7",
+      "thresholdPercent": "Minimum percentage of students",
+      "thresholdPercentPlaceholder": "Example: 10",
+      "helpDaysTitle": "Days of inactivity",
+      "helpDaysStep1": "Sets how many consecutive days without submissions or course access count as inactivity.",
+      "helpDaysStep2": "The nightly scan checks enrolled students and raises alerts when they exceed that threshold.",
+      "helpPercentTitle": "Percentage of students",
+      "helpPercentStep1": "Percentage of the course that must be inactive to send the collective alert to the teaching team.",
+      "saveRule": "Save rule",
+      "saving": "Saving…",
+      "saveSuccess": "The alert rule was saved.",
+      "saveError": "The alert rule could not be saved.",
+      "triggerAlert": "Test alert now",
+      "triggering": "Evaluating…",
+      "triggerSuccess": "The alert was generated in your notification bell.",
+      "triggerError": "The test alert could not be generated.",
+      "validationError": "Check the values: days must be between 1 and 90, and the percentage between 1 and 100."
     }
   },
   "challenges": {

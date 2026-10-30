@@ -55,10 +55,12 @@ export const ADMIN_ROUTES: Routes = [
             m => m.ParameterCatalogPageComponent,
           ),
       },
-      // 18-system-settings (HU19, ADMIN-only, as PUT /backoffice/system-settings/{key})
+      // 18-system-settings (HU19, ADMIN-only, as PUT /backoffice/system-settings/{key}).
+      // The organization Git grant (`backoffice.git.write`) opens the same screen with only its
+      // fieldset visible; the SYS write still owns every other section.
       {
         path: 'settings',
-        canMatch: [permissionGuard('manageSystemSettings')],
+        canMatch: [permissionGuard('openSystemSettings')],
         canDeactivate: [unsavedSettingsGuard],
         loadComponent: () =>
           import('./slices/18-system-settings/pages/system-settings-page/system-settings-page.component').then(

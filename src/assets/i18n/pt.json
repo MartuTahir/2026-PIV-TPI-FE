@@ -13283,7 +13283,10 @@
         "trustedDevicesOff": "Desativado",
         "globalGit": "Conexão com o GitHub",
         "globalGitLinked": "Vinculada",
-        "globalGitUnlinked": "Não vinculada"
+        "globalGitUnlinked": "Não vinculada",
+        "organizationGit": "Conexão com o GitHub",
+        "organizationGitLinked": "Vinculada",
+        "organizationGitUnlinked": "Não vinculada"
       },
       "actions": {
         "save": "Salvar alterações",
@@ -13379,6 +13382,12 @@
           "step1": "Esta vinculação conecta uma organização do GitHub aos modelos globais de desafios.",
           "step2": "Escolha a organização e instale o aplicativo no GitHub; ao terminar, você volta a esta tela.",
           "step3": "A vinculação é salva separadamente das demais configurações."
+        },
+        "organizationGit": {
+          "title": "Integração com o GitHub",
+          "step1": "A integração com o GitHub conecta a instalação do GitHub App desta organização ao Backoffice.",
+          "step2": "O Backoffice usa essa instalação para resolver os modelos de desafios da instituição.",
+          "step3": "Cada organização tem sua própria instalação; ela não é compartilhada com outras."
         }
       },
       "gitLink": {
@@ -13410,6 +13419,30 @@
           "cancelled": "Você cancelou a instalação. A vinculação anterior foi mantida; você pode tentar novamente.",
           "expired": "O link de instalação expirou ou já foi usado. Inicie uma nova vinculação nesta tela.",
           "failed": "Não foi possível concluir a vinculação. Verifique o estado atual e reinicie o processo se necessário."
+        }
+      },
+      "organizationGit": {
+        "title": "Integração com o GitHub",
+        "loading": "Carregando a conexão com o GitHub…",
+        "loadError": "Não conseguimos ler a conexão com o GitHub.",
+        "organization": "Organização do GitHub",
+        "link": "Vincular GitHub",
+        "linking": "Iniciando a vinculação…",
+        "unsaved": "Salve ou descarte as alterações antes de vincular a organização.",
+        "forbidden": "Você não tem permissão para vincular o GitHub nesta organização.",
+        "startError": "Não conseguimos iniciar a vinculação. Tente novamente.",
+        "pendingInstallation": "Já há uma vinculação em andamento para esta organização. Aguarde alguns minutos e tente novamente.",
+        "inactiveHint": "A instalação existe, mas não está ativa.",
+        "states": {
+          "linked": "Vinculada",
+          "disabled": "Desativada",
+          "attention": "Requer atenção"
+        },
+        "results": {
+          "completed": "A organização do GitHub foi vinculada com sucesso.",
+          "cancelled": "Você cancelou a instalação. Não alteramos nada.",
+          "expired": "A vinculação expirou ou já foi usada. Inicie uma nova.",
+          "failed": "Não conseguimos concluir a vinculação. Tente novamente."
         }
       }
     },
@@ -22270,7 +22303,9 @@
     "unitRulesFailed": "As regras da unidade não puderam ser salvas. Revise as unidades escolhidas e o XP mínimo, evite ciclos e salve novamente.",
     "levelFailed": "Não foi possível atualizar seu nível e XP.",
     "networkFailed": "A conexão não pôde ser estabelecida. Verifique sua conexão e tente a ação novamente.",
-    "courseManagement": "Os cursos são gerenciados em Meus cursos. Retorne a essa tela para criar ou gerenciar um curso."
+    "courseManagement": "Os cursos são gerenciados em Meus cursos. Retorne a essa tela para criar ou gerenciar um curso.",
+    "templateOk": "Roteiro criado a partir do template",
+    "templateFailed": "Não foi possível criar o roteiro a partir do template. Atualize a página para verificar se foi criado antes de tentar de novo."
   },
   "rulesWizard": {
     "misplaced": "Já não vem antes deste nó: desmarque-o para tirá-lo da regra.",
@@ -26024,6 +26059,32 @@
       "discordThreadTitle": "Tópico de aviso",
       "discordThreadStep1": "Se quiser que o bot escreva dentro de um tópico, indique qual. Se não, escreve no canal que você escolheu.",
       "discordThreadStep2": "No Discord, clique com o botão direito no tópico e copie o ID do tópico. Se você não vir essa opção, ative o Modo de desenvolvedor nas configurações do Discord."
+    },
+    "courseAlerts": {
+      "title": "Alertas antecipados de inatividade",
+      "subtitle": "Configure limites para detectar alunos em risco de abandono ou inatividade prolongada.",
+      "statusActive": "Ativo",
+      "statusDisabled": "Desativado",
+      "switchLabel": "Avaliação automática ativada",
+      "switchHint": "O sistema avaliará diariamente as entregas e o acesso ao curso.",
+      "thresholdDays": "Dias de inatividade",
+      "thresholdDaysPlaceholder": "Exemplo: 7",
+      "thresholdPercent": "Porcentagem mínima de alunos",
+      "thresholdPercentPlaceholder": "Exemplo: 10",
+      "helpDaysTitle": "Dias de inatividade",
+      "helpDaysStep1": "Define quantos dias seguidos sem entregas nem acessos ao curso são considerados inatividade.",
+      "helpDaysStep2": "A varredura noturna avalia os alunos matriculados e aciona alertas caso eles ultrapassem esse limite.",
+      "helpPercentTitle": "Porcentagem de alunos",
+      "helpPercentStep1": "Percentual do curso que deve estar inativo para envio do alerta coletivo à equipe docente.",
+      "saveRule": "Salvar regra",
+      "saving": "Salvando...",
+      "saveSuccess": "Regra de alerta salva com sucesso.",
+      "saveError": "A regra de alerta não pôde ser salva.",
+      "triggerAlert": "Testar alerta agora",
+      "triggering": "Avaliando...",
+      "triggerSuccess": "Alerta gerado no seu sino de notificação.",
+      "triggerError": "O alerta de teste não pôde ser gerado.",
+      "validationError": "Confira os valores: os dias devem estar entre 1 e 90, e a porcentagem entre 1 e 100."
     }
   },
   "challenges": {
