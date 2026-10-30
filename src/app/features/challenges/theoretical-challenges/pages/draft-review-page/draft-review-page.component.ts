@@ -13,6 +13,7 @@ import { RouterLink } from '@angular/router';
 import { Observable, catchError, concatMap, from, map, of, tap, toArray } from 'rxjs';
 
 import {
+  GenericBadge,
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
@@ -21,10 +22,10 @@ import {
   GenericIcon,
   GenericIconButton,
   GenericProgress,
+  GenericSegmented,
+  GenericSegmentedOption,
   GenericSkeleton,
   GenericSubtitle,
-  GenericTabItem,
-  GenericTabs,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
@@ -64,6 +65,7 @@ import {
   DraftQuestionCardComponent,
 } from '../../ui/draft-question-card/draft-question-card.component';
 import { THEORY_HELP_TOPICS } from '../../help-topics';
+import { statusView } from '../../../../../core/ui/status/status-tone';
 import { GeneratorStepsComponent } from '../../ui/generator-steps/generator-steps.component';
 
 /** Filter of the question list. */
@@ -115,6 +117,7 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
     TPipe,
     RouterLink,
     DraftQuestionCardComponent,
+    GenericBadge,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
@@ -123,9 +126,9 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
     GenericIcon,
     GenericIconButton,
     GenericProgress,
+    GenericSegmented,
     GenericSkeleton,
     GenericSubtitle,
-    GenericTabs,
     GenericTitle,
     GeneratorStepsComponent,
     HelpHintComponent,
@@ -178,27 +181,30 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
               </h2>
               <app-help-hint [topic]="help.draftVersion" />
             </div>
-            <p class="counts">
-              {{
-                'theoretical.draftReview.counts'
-                  | t
-                    : {
-                        pending: current.counts.pending,
-                        approved: current.counts.approved,
-                        discarded: current.counts.discarded,
-                      }
-              }}
-            </p>
+            <ul class="counts">
+              @for (count of countBadges(); track count.label) {
+                <li>
+                  <generic-badge [tone]="count.view.tone" [appearance]="count.view.appearance">
+                    @if (count.view.icon; as icon) {
+                      <generic-icon [name]="icon" [size]="14" />
+                    }
+                    {{ count.label }}
+                  </generic-badge>
+                </li>
+              }
+            </ul>
           </div>
           <div class="toolbar-actions">
             @if (current.status === 'IN_REVIEW') {
-              <generic-button
-                variant="ghost"
-                [disabled]="working() || approvablePending().length === 0"
-                (click)="confirming.set('approvePending')"
-              >
-                {{ 'theoretical.draftReview.approvePending' | t }}
-              </generic-button>
+              @if (approvablePending().length > 0) {
+                <generic-button
+                  variant="ghost"
+                  [disabled]="working()"
+                  (click)="confirming.set('approvePending')"
+                >
+                  {{ 'theoretical.draftReview.approvePending' | t }}
+                </generic-button>
+              }
               <generic-button
                 variant="primary"
                 [disabled]="working() || !draftApprovable()"
@@ -329,19 +335,14 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
               />
             </div>
           }
-          <!-- Tabs without counts, the kit standard: the counts line of the toolbar already says them. -->
-          <generic-tabs
-            [idPrefix]="tabsId"
-            [tabs]="filterTabs()"
-            [activeId]="filter()"
-            (activeIdChange)="setFilter($event)"
+          <!-- Without counts, the kit standard: the badges of the toolbar already say them. -->
+          <generic-segmented
+            [label]="'theoretical.draftReview.filterLabel' | t"
+            [options]="filterOptions()"
+            [value]="filter()"
+            (valueChange)="setFilter($event)"
           />
-          <div
-            class="filter-panel"
-            role="tabpanel"
-            [id]="tabsId + '-panel-' + filter()"
-            [attr.aria-labelledby]="tabsId + '-tab-' + filter()"
-          >
+          <div class="filter-panel">
             @if (shown().length === 0) {
               <generic-empty-state
                 [title]="'theoretical.draftReview.filterEmpty' | t"
@@ -532,7 +533,15 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
         color: var(--tpi-text);
       }
 
-      .counts,
+      .counts {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-2);
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
       .hint {
         margin: 0;
         color: var(--tpi-text-secondary);
@@ -671,13 +680,33 @@ export class DraftReviewPageComponent {
   /** HU120: the version and the import explain their rules here, not in paragraphs. */
   protected readonly help = THEORY_HELP_TOPICS;
 
-  protected readonly tabsId = 'draft-filter';
-  protected readonly filterTabs = computed<GenericTabItem[]>(() => [
-    { id: 'ALL', label: this.t('theoretical.draftReview.filters.all') },
-    { id: 'PENDING', label: this.t('theoretical.draftReview.filters.pending') },
-    { id: 'APPROVED', label: this.t('theoretical.draftReview.filters.approved') },
-    { id: 'DISCARDED', label: this.t('theoretical.draftReview.filters.discarded') },
+  protected readonly filterOptions = computed<GenericSegmentedOption[]>(() => [
+    { value: 'ALL', label: this.t('theoretical.draftReview.filters.all') },
+    { value: 'PENDING', label: this.t('theoretical.draftReview.filters.pending') },
+    { value: 'APPROVED', label: this.t('theoretical.draftReview.filters.approved') },
+    { value: 'DISCARDED', label: this.t('theoretical.draftReview.filters.discarded') },
   ]);
+
+  /** The counts of the version as status badges, with the look of each state from the shared map. */
+  protected readonly countBadges = computed(() => {
+    const counts = this.draft()?.counts;
+    return counts
+      ? [
+          {
+            label: this.t('theoretical.draftReview.countPending', { count: counts.pending }),
+            view: statusView('attention'),
+          },
+          {
+            label: this.t('theoretical.draftReview.countApproved', { count: counts.approved }),
+            view: statusView('done'),
+          },
+          {
+            label: this.t('theoretical.draftReview.countDiscarded', { count: counts.discarded }),
+            view: statusView('idle'),
+          },
+        ]
+      : [];
+  });
 
   protected readonly shown = computed(() =>
     filterQuestions(this.draft()?.questions ?? [], this.filter()),
@@ -871,7 +900,7 @@ export class DraftReviewPageComponent {
     }
   }
 
-  /** Another tab shows other questions: what was picked in the previous one is let go. */
+  /** Another filter shows other questions: what was picked in the previous one is let go. */
   protected setFilter(value: string): void {
     this.filter.set(value as DraftFilter);
     this.selectedIds.set(new Set());

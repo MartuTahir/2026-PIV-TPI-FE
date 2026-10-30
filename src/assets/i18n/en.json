@@ -8399,6 +8399,7 @@
       "importTitle": "Import to the bank",
       "importDone": "Import finished",
       "questions": "Questions",
+      "filterLabel": "Filter questions",
       "filterEmpty": "No questions match this filter",
       "filterHint": "Choose another filter.",
       "filters": {
@@ -8424,7 +8425,9 @@
         "PENDING": "pending again"
       },
       "versionHeading": "Version {{ version }} · {{ status }}",
-      "counts": "{{ pending }} pending · {{ approved }} approved · {{ discarded }} discarded",
+      "countPending": "{{ count }} pending",
+      "countApproved": "{{ count }} approved",
+      "countDiscarded": "{{ count }} discarded",
       "progressLabel": "Review progress",
       "progressText": "{{ reviewed }} of {{ total }} questions reviewed",
       "importButton": "Import to the bank",

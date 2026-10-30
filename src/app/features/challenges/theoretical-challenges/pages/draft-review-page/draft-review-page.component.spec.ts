@@ -70,6 +70,12 @@ const apiError = (status: number, body: object): ApiError =>
 const conflict = (body: object): HttpErrorResponse =>
   new HttpErrorResponse({ status: 409, error: body });
 
+/** The texts of the count badges of the toolbar. */
+const countBadges = (fixture: ComponentFixture<DraftReviewPageComponent>): string[] =>
+  [...(fixture.nativeElement as HTMLElement).querySelectorAll('.counts generic-badge')].map(
+    badge => badge.textContent?.trim() ?? '',
+  );
+
 describe('filterQuestions', () => {
   it('keeps the questions of the filter in position order', () => {
     const questions = [
@@ -185,7 +191,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
     );
 
     expect(cards(fixture)).toHaveLength(2);
-    expect(text(fixture)).toContain('1 pendientes · 0 aprobadas · 1 descartadas');
+    expect(countBadges(fixture)).toEqual(['1 pendientes', '0 aprobadas', '1 descartadas']);
   });
 
   describe('the review progress', () => {
@@ -214,7 +220,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
       const fixture = render(draftOf([question(), question({ id: 'q-2', position: 2 })]));
 
       expect(progress(fixture)).not.toBeNull();
-      expect(text(fixture)).toContain('2 pendientes · 0 aprobadas · 0 descartadas');
+      expect(countBadges(fixture)).toEqual(['2 pendientes', '0 aprobadas', '0 descartadas']);
     });
 
     it('rests while some question is pending', () => {
@@ -262,28 +268,37 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
     });
   });
 
-  it('HU120 - filters the questions with tabs, the kit standard without counts', () => {
+  it('HU92 - filters the questions with a segmented control, without counts', () => {
     const fixture = render(
       draftOf([question(), question({ id: 'q-2', position: 2, reviewStatus: 'DISCARDED' })]),
     );
-    const tabs = (): HTMLButtonElement[] => [
-      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('[role="tab"]'),
+    const host = fixture.nativeElement as HTMLElement;
+    const options = (): HTMLButtonElement[] => [
+      ...host.querySelectorAll<HTMLButtonElement>('generic-segmented button'),
     ];
 
-    expect(tabs().map(tab => tab.textContent?.trim())).toEqual([
+    expect(options().map(option => option.textContent?.trim())).toEqual([
       'Todas',
       'Pendientes',
       'Aprobadas',
       'Descartadas',
     ]);
-    expect(text(fixture)).not.toContain('Mostrar preguntas');
+    expect(host.querySelector('generic-segmented [role="group"]')?.getAttribute('aria-label')).toBe(
+      'Filtrar preguntas',
+    );
+    expect(host.querySelector('[role="tab"]')).toBeNull();
 
-    tabs()[3].click();
+    options()[3].click();
     fixture.detectChanges();
 
     expect(cards(fixture).map(card => card.question().id)).toEqual(['q-2']);
-    const panel = (fixture.nativeElement as HTMLElement).querySelector('[role="tabpanel"]');
-    expect(panel?.getAttribute('aria-labelledby')).toBe(tabs()[3].id);
+    expect(options()[3].getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('HU92 - hides "Aprobar todas las pendientes" when no pending question can be approved', () => {
+    const fixture = render(draftOf([question({ reviewStatus: 'APPROVED' })]));
+
+    expect(text(fixture)).not.toContain('Aprobar todas las pendientes');
   });
 
   it('CA2 - editing an approved question sends it back to pending and updates the counts', () => {
@@ -303,7 +318,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
       statement: 'Una pila sigue LIFO, ¿verdadero?',
       correctAnswer: true,
     });
-    expect(text(fixture)).toContain('1 pendientes · 0 aprobadas · 0 descartadas');
+    expect(countBadges(fixture)).toEqual(['1 pendientes', '0 aprobadas', '0 descartadas']);
   });
 
   it('CA3 - reports regeneration_limit_reached without changing the question', () => {
@@ -408,7 +423,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
     answer(fixture, 'Aprobar 2');
 
     expect(generator['reviewQuestion']).toHaveBeenCalledTimes(2);
-    expect(text(fixture)).toContain('1 pendientes · 2 aprobadas');
+    expect(countBadges(fixture)).toEqual(['1 pendientes', '2 aprobadas', '0 descartadas']);
   });
 
   it('CA6 - an approved version is read-only and offers a new version', () => {
@@ -774,7 +789,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
       expect(text(fixture)).toContain('0 seleccionadas');
     });
 
-    it('"Seleccionar todas" picks every question of the tab, and lets them go again', () => {
+    it('"Seleccionar todas" picks every question of the filter, and lets them go again', () => {
       const fixture = render(draftOf(three()));
 
       click(fixture, 'Seleccionar todas');
@@ -821,16 +836,16 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
       ]);
     });
 
-    it('lets the picked ones go when another tab is opened', () => {
+    it('lets the picked ones go when another filter is chosen', () => {
       const fixture = render(draftOf(three()));
       pick(fixture, 'q-1');
 
-      const tab = [
+      const option = [
         ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
-          '[role="tab"]',
+          'generic-segmented button',
         ),
       ].find(candidate => candidate.textContent?.trim() === 'Pendientes');
-      tab!.click();
+      option!.click();
       fixture.detectChanges();
 
       expect(text(fixture)).toContain('0 seleccionadas');

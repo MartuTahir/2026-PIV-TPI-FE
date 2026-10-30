@@ -363,7 +363,9 @@ describe('Question generator, from the request to the bank (HU92)', () => {
     for (const position of [1, 2, 3, 4, 5]) {
       expect(text()).toContain(`¿Cuál es la pregunta número ${position}?`);
     }
-    expect(text()).toContain('5 pendientes · 0 aprobadas · 0 descartadas');
+    expect(text()).toContain('5 pendientes');
+    expect(text()).toContain('0 aprobadas');
+    expect(text()).toContain('0 descartadas');
   });
 
   it('Scenario 4 - a request without enough material is adjusted with one more document and sent as a new request that becomes ready', async () => {
@@ -474,7 +476,9 @@ describe('Question generator, from the request to the bank (HU92)', () => {
       review.flush(wireQuestion(position, status));
       await settle();
     }
-    expect(text()).toContain('0 pendientes · 3 aprobadas · 2 descartadas');
+    expect(text()).toContain('0 pendientes');
+    expect(text()).toContain('3 aprobadas');
+    expect(text()).toContain('2 descartadas');
 
     // E8: the whole set is approved; the draft is frozen.
     buttonByText('Aprobar el conjunto').click();

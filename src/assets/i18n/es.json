@@ -8399,6 +8399,7 @@
       "importTitle": "Importar al banco",
       "importDone": "Importación terminada",
       "questions": "Preguntas",
+      "filterLabel": "Filtrar preguntas",
       "filterEmpty": "No hay preguntas en este filtro",
       "filterHint": "Elegí otro filtro.",
       "filters": {
@@ -8424,7 +8425,9 @@
         "PENDING": "vuelve a pendiente"
       },
       "versionHeading": "Versión {{ version }} · {{ status }}",
-      "counts": "{{ pending }} pendientes · {{ approved }} aprobadas · {{ discarded }} descartadas",
+      "countPending": "{{ count }} pendientes",
+      "countApproved": "{{ count }} aprobadas",
+      "countDiscarded": "{{ count }} descartadas",
       "progressLabel": "Avance de la revisión",
       "progressText": "{{ reviewed }} de {{ total }} preguntas revisadas",
       "importButton": "Importar al banco",
