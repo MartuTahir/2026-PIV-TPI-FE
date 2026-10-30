@@ -35,7 +35,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { RegionalFormatService } from '../../../../core/format/regional-format.service';
 import { userErrorMessage } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { ApiError, httpStatusOf } from '../../../../core/models/problem-details.model';
+import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import { MultiSelectDropdownComponent } from '../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.component';
 import { MultiSelectOption } from '../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.models';
@@ -1199,7 +1199,6 @@ export class ChatPanelPageComponent {
     if (status === 403) return this.i18n.t('chat.difusion.errors.forbidden');
     if (status === 404) return this.i18n.t('chat.difusion.errors.notFound');
     if (status === 409) return this.i18n.t('chat.difusion.errors.conflict');
-    if (error instanceof ApiError && !error.hidesServerDetail) return error.message;
     return this.i18n.t('chat.difusion.sendFailed');
   }
 
