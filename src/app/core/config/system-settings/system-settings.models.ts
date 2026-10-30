@@ -50,7 +50,7 @@ export const MAX_ORGANIZATION_FAVICON_BYTES = 512 * 1024;
 export const ORGANIZATION_FAVICON_ACCEPT = `${ORGANIZATION_FAVICON_TYPES.join(',')},.ico,.svg,.png,.webp`;
 
 /** Languages the platform ships dictionaries for (SYS-01). */
-export const SUPPORTED_LANGUAGES = ['es', 'en'] as const;
+export const SUPPORTED_LANGUAGES = ['es', 'en', 'pt'] as const;
 
 export type SystemLanguage = (typeof SUPPORTED_LANGUAGES)[number];
 

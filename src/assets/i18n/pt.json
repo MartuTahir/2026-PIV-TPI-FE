@@ -7141,7 +7141,24 @@
           "hourLabel": "Hora",
           "minuteLabel": "Minutos"
         },
-        "viewLabel": "Visualização dos leilões"
+        "viewLabel": "Visualização dos leilões",
+        "bids": {
+          "title": "Lances",
+          "empty": "Ainda ninguém deu lances neste leilão.",
+          "error": "Não foi possível carregar os lances.",
+          "retry": "Tentar novamente",
+          "student": "Aluno",
+          "amount": "Valor",
+          "placedAt": "Data e hora",
+          "statusHeader": "Status",
+          "status": {
+            "WINNING": "Vencedor",
+            "ACTIVE": "Vigente",
+            "REPLACED": "Substituído",
+            "WITHDRAWN": "Retirado",
+            "UNKNOWN": "Sem status"
+          }
+        }
       },
       "time": {
         "dayUnit": "d",
@@ -7305,7 +7322,8 @@
           "reload": "Recarregar",
           "cancel": "Cancelar",
           "saveSuccess": "Baú salvo com sucesso.",
-          "noPrizesError": "O baú precisa de pelo menos um prêmio."
+          "noPrizesError": "O baú precisa de pelo menos um prêmio.",
+          "pricePlaceholder": "Ex.: 150"
         },
         "list": {
           "countOne": "1 baú",
@@ -7434,7 +7452,8 @@
         "announcementWon": "Parabéns! Você obteve {{ name }}, raridade {{ rarity }}.",
         "confirmedTitle": "Compra confirmada!",
         "confirmedPrizePending": "Compra realizada com sucesso! Seu prêmio aparecerá no seu inventário ou pedidos de compra.",
-        "retryLoadPrize": "Tentar carregar prêmio novamente"
+        "retryLoadPrize": "Tentar carregar prêmio novamente",
+        "lifeNotCredited": "Você tirou {{ name }}, mas não pôde ser creditado: você já tem o máximo de vidas."
       },
       "editor": {
         "titleCreate": "Montar baú",
@@ -13265,7 +13284,8 @@
       },
       "languages": {
         "es": "Espanhol",
-        "en": "Inglês"
+        "en": "Inglês",
+        "pt": "Português"
       },
       "timeZones": {
         "cordoba": "Córdoba (Argentina)",
@@ -13833,7 +13853,45 @@
         "REJECTED": "A reserva de moedas foi rejeitada"
       }
     },
-    "footnote": "Os pedidos rejeitados no momento da criação por falta de estoque não são registrados, por isso não aparecem nesta lista."
+    "footnote": "Os pedidos rejeitados no momento da criação por falta de estoque não são registrados, por isso não aparecem nesta lista.",
+    "history": {
+      "title": "Histórico de compras",
+      "hint": "Quem comprou o quê e quando. Filtre por pessoa ou por item para ver quanto gastou e quantas unidades comprou.",
+      "filters": {
+        "student": "Pessoa",
+        "item": "Item",
+        "sort": "Ordenar por",
+        "allStudents": "Todas as pessoas",
+        "allItems": "Todos os itens",
+        "clear": "Limpar filtros",
+        "optionWithCoins": "{{ label }} · {{ coins }} moedas"
+      },
+      "sort": {
+        "newest": "Mais recentes primeiro",
+        "oldest": "Mais antigas primeiro",
+        "mostCoins": "Mais moedas primero",
+        "fewestCoins": "Menos moedas primeiro"
+      },
+      "totals": {
+        "orders": "Compras",
+        "units": "Unidades",
+        "coins": "Moedas gastas"
+      },
+      "columns": {
+        "purchasedAt": "Data e hora",
+        "student": "Pessoa",
+        "item": "Item",
+        "units": "Unidades",
+        "coins": "Moedas"
+      },
+      "chestItem": "Baú: {{ name }}",
+      "empty": "Ainda não há compras neste período.",
+      "noMatch": "Nenhuma compra corresponde aos filtros.",
+      "error": "Não foi possível carregar o histórico de compras.",
+      "pager": {
+        "noun": "compras"
+      }
+    }
   },
   "ranking": {
     "groups": {

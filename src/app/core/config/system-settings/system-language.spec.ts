@@ -1,9 +1,18 @@
+// @vitest-environment jsdom
+import '@angular/compiler';
 import { ApplicationInitStatus } from '@angular/core';
+import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
+
+try {
+  TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
+} catch {
+  // Already initialized
+}
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { I18nPort, LangCode } from '../../i18n';
+import { BROWSER_LANG, I18nPort, LangCode } from '../../i18n';
 import { provideFakeI18n } from '../../i18n/i18n-testing';
 import { DeferredI18n, provideDeferredI18n } from '../../i18n/i18n-deferred-testing';
 import { SystemLanguage } from './system-settings.models';
@@ -24,13 +33,14 @@ interface Setup {
  */
 async function setup(
   language: SystemLanguage,
-  options: { loaded?: boolean; active?: LangCode } = {},
+  options: { loaded?: boolean; active?: LangCode; browserLang?: LangCode | null } = {},
 ): Promise<Setup> {
   const settings = createSystemSettingsStub({ language });
   settings.isLoaded.set(options.loaded ?? true);
   TestBed.configureTestingModule({
     providers: [
       provideFakeI18n(),
+      { provide: BROWSER_LANG, useValue: (): LangCode | null => options.browserLang ?? null },
       { provide: SystemSettingsService, useValue: settings },
       provideSystemLanguage(),
     ],
@@ -183,6 +193,27 @@ describe('provideSystemLanguage', () => {
     expect(change).toHaveBeenCalledTimes(1);
     expect(change).toHaveBeenCalledWith('en');
   });
+
+  it('keeps a supported browser language over SYS-01 when the person has no stored preference', async () => {
+    // GIVEN: user has no stored preference, but browser is in English
+    const { i18n } = await setup('es', { browserLang: 'en', active: 'en' });
+
+    // THEN: English is kept
+    expect(i18n.lang()).toBe('en');
+  });
+
+  it('updates the default fallback language when SYS-01 changes', async () => {
+    // GIVEN
+    const { i18n, settings } = await setup('es');
+    expect(i18n.defaultLang()).toBe('es');
+
+    // WHEN
+    await firstValueFrom(settings.update('SYS-01', 'en'));
+    TestBed.tick();
+
+    // THEN
+    expect(i18n.defaultLang()).toBe('en');
+  });
 });
 
 describe('provideSystemLanguage against a human pick still loading', () => {
@@ -199,6 +230,7 @@ describe('provideSystemLanguage against a human pick still loading', () => {
     TestBed.configureTestingModule({
       providers: [
         ...dictionaries.providers,
+        { provide: BROWSER_LANG, useValue: (): LangCode | null => null },
         { provide: SystemSettingsService, useValue: settings },
         provideSystemLanguage(),
       ],
@@ -218,6 +250,7 @@ describe('provideSystemLanguage against a human pick still loading', () => {
   it('keeps the human pick when SYS-01 arrives while its dictionary downloads and it finishes last', async () => {
     // GIVEN: the person picked Portuguese, which is still downloading
     const { i18n, settings } = await bootReal('en');
+
     const pick = i18n.selectLang('pt');
     const apply = vi.spyOn(i18n, 'setLang');
 
@@ -238,6 +271,7 @@ describe('provideSystemLanguage against a human pick still loading', () => {
   it('keeps the human pick when its dictionary finishes before SYS-01 would have', async () => {
     // GIVEN
     const { i18n, settings } = await bootReal('en');
+
     const pick = i18n.selectLang('pt');
 
     // WHEN
@@ -256,6 +290,7 @@ describe('provideSystemLanguage against a human pick still loading', () => {
   it('keeps the human pick over a SYS-01 that was already downloading when the person picked', async () => {
     // GIVEN: SYS-01 = en started first and is still downloading
     const { i18n, settings } = await bootReal('en');
+
     settings.isLoaded.set(true);
     TestBed.tick();
 
@@ -274,6 +309,7 @@ describe('provideSystemLanguage against a human pick still loading', () => {
   it('does not remember a failed pick and lets SYS-01 apply afterwards', async () => {
     // GIVEN: the person picked Portuguese while the settings were not loaded yet
     const { i18n, settings } = await bootReal('en');
+
     const pick = i18n.selectLang('pt');
     settings.isLoaded.set(true);
     TestBed.tick();
