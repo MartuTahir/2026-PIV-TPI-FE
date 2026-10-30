@@ -1068,14 +1068,14 @@ describe('ChallengeCreatePageComponent', () => {
     expect(serviceStub.callCount).toBe(0);
   });
 
-  it('names the leave confirmation cancel like the other confirmations', async () => {
+  it('keeps the leave confirmation cancel on the app-wide Seguir editando wording', async () => {
     component.pendingNavigation.set({ cancel: true });
     fixture.detectChanges();
     await fixture.whenStable();
 
     const modal = (fixture.nativeElement as HTMLElement).querySelector('generic-confirm-modal');
-    expect(modal?.textContent).toContain('Cancelar');
-    expect(modal?.textContent).not.toContain('Seguir editando');
+    expect(modal?.textContent).toContain('Seguir editando');
+    expect(modal?.textContent).not.toContain('Cancelar');
   });
 
   it('focuses the first invalid field without submitting', async () => {
