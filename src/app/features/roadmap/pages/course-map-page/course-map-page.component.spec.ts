@@ -54,6 +54,9 @@ const WIRE_NODE_TYPE: Record<NodeType, BackendGraphNodeType> = {
   milestone: 'UNIT',
 };
 
+/** Pool read the page asks for when the node editor opens; cleared before every test. */
+const enableChallengePool = vi.fn();
+
 /** Nodes and edges the wire answers instead of the ones the roadmap holds, for one test. */
 let wireNodes: BackendGraphViewNode[] | null = null;
 let wireEdges: BackendGraphViewEdge[] | null = null;
@@ -162,6 +165,7 @@ class FakeRoadmapGraphViewService {
 describe('CourseMapPageComponent (teacher map in nodes)', () => {
   beforeEach(() => {
     localStorage.clear();
+    enableChallengePool.mockClear();
     wireNodes = null;
     wireEdges = null;
     wireSections = null;
@@ -206,7 +210,11 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
         },
         {
           provide: ChallengePoolStore,
-          useValue: { catalog: signal(emptyChallengePoolCatalog()), reload: (): void => undefined },
+          useValue: {
+            catalog: signal(emptyChallengePoolCatalog()),
+            reload: (): void => undefined,
+            enable: enableChallengePool,
+          },
         },
         {
           provide: CourseParametersStore,
@@ -326,6 +334,18 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     fixture.detectChanges();
 
     expect(root.querySelector('a[data-testid="open-graph-editor"]')).toBeNull();
+  });
+
+  it('reads the challenge pool only once the node editor opens', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    expect(enableChallengePool).not.toHaveBeenCalled();
+
+    component.openNewNode(component.sections()[0]?.id ?? '');
+    fixture.detectChanges();
+
+    // Opening the editor that offers challenges is what asks the Motor for its catalogues.
+    expect(enableChallengePool).toHaveBeenCalled();
   });
 
   it('creates a node inside a section with the chosen type', async () => {

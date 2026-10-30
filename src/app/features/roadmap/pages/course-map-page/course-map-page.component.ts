@@ -672,6 +672,11 @@ export class CourseMapPageComponent {
   /** Storage slot already read, so later signal changes never overwrite the live arrangement. */
   private layoutLoadedFor = '';
   constructor() {
+    // The pool is only read when the node editor that offers challenges opens: mounting the map
+    // must not ask the Motor for the catalogues of a course nobody is editing.
+    effect(() => {
+      if (this.dlg()) untracked(() => this.challengePoolStore.enable());
+    });
     effect(() => {
       const units = this.store.sections();
       const signature = units.map(unit => unit.id).join('|');

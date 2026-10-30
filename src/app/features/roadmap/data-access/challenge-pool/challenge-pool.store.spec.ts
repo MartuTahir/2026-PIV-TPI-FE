@@ -108,6 +108,27 @@ describe('ChallengePoolStore', () => {
     http.expectOne(poolUrl('c-1', 'THEORETICAL')).flush(envelope([]));
   });
 
+  it('reads the pool when the screen asks for a retry, even if it never enabled it', async () => {
+    // A screen that shows the picker without calling `enable()` used to leave «Volver a buscar»
+    // doing nothing at all: the person pressed it and no request left.
+    store().reload();
+    await settle();
+
+    http.expectOne(poolUrl('c-1', 'PRACTICAL')).flush(envelope([]));
+    http.expectOne(poolUrl('c-1', 'THEORETICAL')).flush(envelope([]));
+  });
+
+  it('asks a student for nothing, not even the roadmap, on a retry', async () => {
+    canReadPool.set(false);
+    reloadRoadmap.mockClear();
+
+    store().reload();
+    await settle();
+
+    http.expectNone(() => true);
+    expect(reloadRoadmap).not.toHaveBeenCalled();
+  });
+
   it('reports the pool as unreadable, not empty, when the course never loaded', async () => {
     courseCohortId.set('');
     openStore();

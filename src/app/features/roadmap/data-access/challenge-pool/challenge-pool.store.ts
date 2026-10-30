@@ -71,8 +71,12 @@ export class ChallengePoolStore {
 
   /** Reads both modalities again: after a failure, or to pick up challenges created in the Motor. */
   reload(): void {
+    // Asking for a retry is itself asking for the pool: a screen that forgot to `enable()` it still
+    // answers the person who pressed the button.
+    this.enable();
+    if (!this.permissions.can('readChallengePool')) return;
     // With no course there is nothing to ask: retrying means reading the roadmap again, which is
-    // what failed and left the pool idle.
+    // what failed and left the pool unreadable.
     if (!this.courseCohortId()) {
       this.roadmapStore.reload();
       return;
