@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import {
@@ -124,7 +124,9 @@ describe('IntegrityContactFormComponent (HU117)', () => {
     fixture.componentRef.setInput('lastResult', NOTIFIED);
     fixture.detectChanges();
 
-    expect(host.textContent).toContain('El alumno recibió la notificación con tu mensaje.');
+    expect(host.textContent).toContain(
+      'El contacto quedó registrado y se solicitó avisar al alumno.',
+    );
   });
 
   it('says the contact was recorded without a notification when notified is false, in words and not color', () => {
@@ -134,7 +136,7 @@ describe('IntegrityContactFormComponent (HU117)', () => {
     fixture.detectChanges();
 
     expect(host.textContent).toContain(
-      'El contacto quedó guardado, pero la notificación no salió.',
+      'El contacto quedó registrado sin solicitar un aviso al alumno.',
     );
     expect(host.textContent).not.toContain('El alumno recibió la notificación');
   });
@@ -155,18 +157,18 @@ describe('IntegrityContactFormComponent (HU117)', () => {
     const host = render();
     type(host, 'Hola');
 
-    fixture.componentRef.setInput('errorKey', 'integrityContactUi.failed');
+    fixture.componentRef.setInput('errorKey', 'integrityContactUi.uncertain');
     fixture.detectChanges();
 
     expect(host.querySelector('textarea')!.value).toBe('Hola');
-    expect(host.textContent).toContain('Revisá tu conexión e intentá de nuevo.');
+    expect(host.textContent).toContain('Actualizá el historial antes de volver a enviarlo.');
   });
 
   it('closes the form for an alert already dismissed or confirmed', () => {
-    const host = render({ flagId: 'flag-9', status: 'DISMISSED' });
+    const host = render({ flagId: 'flag-9', status: 'DISMISSED' }, false);
 
     expect(host.querySelector('textarea')).toBeNull();
-    expect(host.querySelector('button')).toBeNull();
+    expect(button(host, 'Actualizar historial')).not.toBeNull();
     expect(host.textContent).toContain('Esta alerta ya fue descartada o confirmada');
   });
   it('shows the contact history it receives, with the date and the message of each contact', () => {
@@ -198,6 +200,26 @@ describe('IntegrityContactFormComponent (HU117)', () => {
   it('shows no history section while the alert has no contacts', () => {
     const host = render();
 
-    expect(host.querySelector('.contact-history')).toBeNull();
+    expect(host.querySelector('.contact-history')).not.toBeNull();
+    expect(host.textContent).not.toContain('El historial consultado no contiene contactos.');
+    fixture.componentRef.setInput('historyStatus', 'loaded');
+    fixture.detectChanges();
+    expect(host.textContent).toContain('El historial consultado no contiene contactos.');
+  });
+
+  it('exposes a real history action and its busy state without sending a contact', () => {
+    const host = render();
+    const refreshed = vi.fn();
+    const contacted = vi.fn();
+    fixture.componentInstance.historyRefreshRequested.subscribe(refreshed);
+    fixture.componentInstance.contactRequested.subscribe(contacted);
+    button(host, 'Actualizar historial')!.click();
+    expect(refreshed).toHaveBeenCalledTimes(1);
+    expect(contacted).not.toHaveBeenCalled();
+    fixture.componentRef.setInput('historyStatus', 'loading');
+    fixture.detectChanges();
+    expect(button(host, 'Consultando historial')!.disabled).toBe(true);
+    button(host, 'Consultando historial')!.click();
+    expect(refreshed).toHaveBeenCalledTimes(1);
   });
 });

@@ -2359,12 +2359,16 @@ describe('PracticalReviewPageComponent', () => {
       await drain();
     });
 
-    it('never asks Practical for the AI evaluation in teacher mode, which only the student may read', async () => {
+    it('asks Practical for the AI evaluation in teacher mode too, once the details are open', async () => {
       await openTeacher();
+      http.expectNone(PRACTICAL('a1', 'ai-evaluation'));
       fixture.componentInstance.detailsOpen.set(true);
       await tick();
-      http.expectNone(PRACTICAL('a1', 'ai-evaluation'));
-      expect(text()).not.toContain('practicalReview.aiEvaluation.title');
+      http
+        .expectOne(PRACTICAL('a1', 'ai-evaluation'))
+        .flush(null, { status: 404, statusText: 'Not Found' });
+      await tick();
+      expect(text()).toContain('practicalReview.aiEvaluation.title');
       await drain();
     });
 

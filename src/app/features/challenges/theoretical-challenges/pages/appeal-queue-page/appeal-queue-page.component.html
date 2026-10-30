@@ -69,8 +69,8 @@
 
               <div class="block">
                 <span class="block-label">{{ 'teacherAppeals.answer' | t }}</span>
-                @if (appeal.answer) {
-                  <p class="block-text">{{ appeal.answer }}</p>
+                @if (appeal.answer | openAnswerText; as answerText) {
+                  <p class="block-text">{{ answerText }}</p>
                 } @else {
                   <p class="muted">{{ 'teacherAppeals.noAnswer' | t }}</p>
                 }
