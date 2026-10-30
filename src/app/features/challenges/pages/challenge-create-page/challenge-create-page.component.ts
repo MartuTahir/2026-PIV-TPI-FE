@@ -866,6 +866,20 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     return [base, frontend].flatMap(option => (option ? [option.id] : []));
   }
 
+  /**
+   * Why the practical configuration cannot be created, as an i18n key, checked in the order of
+   * `practicalConfigurationValid`: a missing cohort is only reported when it is the cause.
+   */
+  private practicalConfigurationErrorKey(): string {
+    if (!this.practicalDestination()) return 'challengeForm.practical.destinationRequired';
+    if (!this.selection.resolved()) return 'technologySelector.notResolved';
+    const language = this.programmingLanguage();
+    if (!this.languageCatalog.languages().some(entry => entry.code === language)) {
+      return 'challengeForm.practical.languageUnavailable';
+    }
+    return 'challengeForm.practical.modalityUnavailable';
+  }
+
   /** Applies the modality the resolved technologies offer, after the author agreed to it. */
   confirmTypeReplacement(): void {
     const next = this.pendingType();
@@ -1103,16 +1117,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       return;
     }
     if (this.needsPracticalPreparation() && !this.practicalConfigurationValid()) {
-      // A cohort that resolved but a modality the language does not offer is the author's to fix.
-      const modalityOnly =
-        !!this.practicalDestination() && !this.isCreatableType(this.practicalType());
-      this.errorMessage.set(
-        this.i18n.t(
-          modalityOnly
-            ? 'challengeForm.practical.modalityUnavailable'
-            : 'challengeForm.practical.destinationRequired',
-        ),
-      );
+      this.errorMessage.set(this.i18n.t(this.practicalConfigurationErrorKey()));
       return;
     }
 
@@ -1249,7 +1254,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       !this.isCreatableType(practicalType)
     ) {
       this.submitting.set(false);
-      this.errorMessage.set(this.i18n.t('challengeForm.practical.destinationRequired'));
+      this.errorMessage.set(this.i18n.t(this.practicalConfigurationErrorKey()));
       return;
     }
     this.preparingPractical.set(true);

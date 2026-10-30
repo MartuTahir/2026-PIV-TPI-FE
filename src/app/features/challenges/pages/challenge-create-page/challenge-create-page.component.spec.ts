@@ -768,6 +768,25 @@ describe('ChallengeCreatePageComponent', () => {
     expect(serviceStub.callCount).toBe(0);
   });
 
+  it('names the real cause of an unsupported practical configuration, not a missing cohort', () => {
+    fillRequired();
+    component.programmingLanguage.set('PYTHON');
+    component.onSubmit();
+    expect(component.errorMessage()).toContain('no ofrece por ahora el lenguaje');
+    expect(component.errorMessage()).not.toContain('comisión');
+
+    component.programmingLanguage.set('JAVA');
+    component.practicalType.set('UNSUPPORTED');
+    component.onSubmit();
+    expect(component.errorMessage()).toContain('no ofrece la modalidad seleccionada');
+
+    component.practicalType.set(PracticalChallengeType.AlgorithmsWithAutomaticTests);
+    teaching.options.set({ courses: [], cohorts: [] });
+    component.onSubmit();
+    expect(component.errorMessage()).toContain('comisión');
+    expect(serviceStub.callCount).toBe(0);
+  });
+
   it('retries preparation with the same created id instead of creating another challenge', async () => {
     fillRequired();
     ensureFromMotor.mockReturnValueOnce(throwError(() => new Error('Offline')));
