@@ -26,9 +26,7 @@ import {
   GenericDisclosure,
   GenericDrawer,
   GenericIcon,
-  GenericIconPicker,
   type GenericIconName,
-  type GenericIconPickerOption,
   GenericInput,
   GenericImportButton,
   GenericModal,
@@ -333,7 +331,6 @@ interface PublishedResource {
     GenericDisclosure,
     GenericBreadcrumb,
     GenericIcon,
-    GenericIconPicker,
     GenericInput,
     GenericImportButton,
     GenericModal,
@@ -1810,14 +1807,27 @@ export class EntityEditorDialogComponent implements OnInit {
     this.aiRoles.set(AI_ROLES.filter(role => values.includes(role)));
   }
 
-  /** Icon picker options: the catalogue, each named by its dictionary label. */
-  readonly iconOptions = computed<GenericIconPickerOption[]>(() => {
+  /**
+   * Icon options of the compact select. The label is the dictionary name; the marker carries the
+   * glyph, which the kit only paints inside the open listbox.
+   */
+  readonly iconOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
     return ICON_KEYS.map(code => ({
       value: code,
       label: this.i18n.t(this.iconKeyLabel[code]),
+      marker: this.iconEmoji(code),
     }));
   });
+
+  /** Value of the icon select: the chosen icon, or the type's own while none was picked. */
+  get iconValue(): string {
+    return this.effectiveIconKey();
+  }
+
+  set iconValue(value: string) {
+    this.setIconKey(value);
+  }
 
   /**
    * Glyph the icon catalogue shows for a key. The tiles are a small, dense grid, so a plain emoji
@@ -2131,9 +2141,6 @@ export class EntityEditorDialogComponent implements OnInit {
         break;
     }
   }
-
-  /** Whether the icon catalogue is unfolded under the compact icon row. */
-  readonly iconsOpen = signal(false);
 
   /** Gives every overridable group back to the challenge, in one action. */
   inheritEverything(): void {

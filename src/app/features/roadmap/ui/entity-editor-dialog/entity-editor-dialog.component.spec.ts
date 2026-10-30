@@ -2503,16 +2503,15 @@ describe('EntityEditorDialogComponent — icon of the node', () => {
     fixture.detectChanges();
   }
 
-  it('draws the kit picker with one choice per icon', async () => {
+  it('offers the catalogue as a compact select, one choice per icon', async () => {
     await open();
-    // The catalogue stays folded under the compact row until the teacher asks for it.
-    component.iconsOpen.set(true);
-    fixture.detectChanges();
-    const picker = (fixture.nativeElement as HTMLElement).querySelector('generic-icon-picker');
+    const select = (fixture.nativeElement as HTMLElement).querySelector('generic-select');
 
-    expect(picker).not.toBeNull();
+    expect(select).not.toBeNull();
     expect(component.iconOptions().length).toBe(component.iconKeys.length);
     expect(component.iconOptions().map(option => option.value)).toEqual([...component.iconKeys]);
+    // The glyph rides in the option marker; the 3D preview next to the select shows the current one.
+    expect(component.iconOptions().every(option => !!option.marker)).toBe(true);
   });
 
   it('falls back to the icon of the node type until the teacher picks one', async () => {

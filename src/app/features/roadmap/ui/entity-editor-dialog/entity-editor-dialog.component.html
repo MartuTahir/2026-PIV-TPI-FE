@@ -376,38 +376,15 @@
           }
           @if (kind() === 'node' && supportsChallengeConfig()) {
             <div class="icon-field">
-              <span class="icon-label">{{ 'entityEditor.icon' | t }}</span>
-              <div class="icon-row">
-                <span class="icon-emoji" aria-hidden="true">
-                  {{ iconEmoji(effectiveIconKey()) }}
-                </span>
-                <span class="icon-name">{{ iconKeyLabel[effectiveIconKey()] | t }}</span>
-                <button
-                  type="button"
-                  genericButton
-                  variant="ghost"
-                  size="sm"
-                  [attr.aria-expanded]="iconsOpen()"
-                  aria-controls="node-icon-catalogue"
-                  (click)="iconsOpen.set(!iconsOpen())"
-                >
-                  {{ 'entityEditor.changeIcon' | t }}
-                </button>
-              </div>
-              @if (iconsOpen()) {
-                <div id="node-icon-catalogue" class="icon-catalogue">
-                  <generic-icon-picker
-                    [label]="'entityEditor.icon' | t"
-                    [options]="iconOptions()"
-                    [value]="effectiveIconKey()"
-                    (valueChange)="setIconKey($event)"
-                  >
-                    <ng-template genericIconPickerPreview let-option>
-                      <span class="icon-emoji icon-emoji-lg">{{ iconEmoji(option.value) }}</span>
-                    </ng-template>
-                  </generic-icon-picker>
-                </div>
-              }
+              <span class="icon-preview" aria-hidden="true">
+                <app-icon-3d [iconKey]="effectiveIconKey()" [size]="24" />
+              </span>
+              <generic-select
+                class="icon-select"
+                [label]="'entityEditor.icon' | t"
+                [options]="iconOptions()"
+                [(value)]="iconValue"
+              />
             </div>
           }
         </fieldset>

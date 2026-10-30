@@ -1,3 +1,34 @@
+/* ---------------------------------------------------------------- icon field */
+
+/*
+ * One compact line inside «Información general»: the current icon and a select with the catalogue.
+ * The preview is the 3D render the map already uses, so it never depends on an emoji font.
+ */
+.icon-field {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  min-width: 0;
+}
+
+.icon-preview {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  background: var(--bg-surface-alt, var(--bg-surface));
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+}
+
+.icon-select {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 18rem;
+}
+
 .field {
   display: block;
   margin-top: var(--space-3);
@@ -1026,52 +1057,4 @@
   display: flex;
   justify-content: flex-start;
   padding-top: var(--space-1);
-}
-
-/* ---------------------------------------------------------------- icon row */
-
-/*
- * One line inside «Información general»: the glyph, its name and the way to the catalogue. The
- * catalogue only takes space while it is open, and it draws emoji tiles instead of 3D renders.
- */
-.icon-field {
-  display: grid;
-  gap: var(--space-1);
-  margin-top: var(--space-3);
-  min-width: 0;
-}
-
-.icon-label {
-  font-size: var(--fs-micro);
-  font-weight: 600;
-  color: var(--tpi-text-secondary);
-}
-
-.icon-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.icon-name {
-  font-size: var(--fs-small);
-  font-weight: 600;
-  color: var(--tpi-text);
-}
-
-.icon-emoji {
-  flex: 0 0 auto;
-  font-size: var(--fs-lead);
-  line-height: 1;
-}
-
-.icon-emoji-lg {
-  font-size: var(--fs-h3);
-}
-
-/* The catalogue is a compact grid: it stays narrow so the section does not grow sideways. */
-.icon-catalogue {
-  max-width: 22rem;
-  margin-top: var(--space-2);
 }
