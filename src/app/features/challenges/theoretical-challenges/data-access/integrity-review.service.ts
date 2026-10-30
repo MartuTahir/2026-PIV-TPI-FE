@@ -1,7 +1,7 @@
 import type { HttpResourceRef } from '@angular/common/http';
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
 
-import { HttpGenericService } from '../../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../../core/http';
 import { ChallengeResponse } from '../../types/challenge-response';
 
 import { IntegrityReviewDetail, IntegrityReviewList } from './integrity-review.models';
@@ -32,7 +32,7 @@ export class IntegrityReviewService {
     });
     const challengeId = this.challengeId().trim();
     if (challengeId) params.set('challenge_id', challengeId);
-    return `${INTEGRITY_REVIEW_PATH}?${params.toString()}`;
+    return { url: `${INTEGRITY_REVIEW_PATH}?${params.toString()}`, context: skipErrorToast() };
   });
 
   /**
@@ -61,7 +61,9 @@ export class IntegrityReviewService {
   detail(evaluationId: () => string): HttpResourceRef<IntegrityReviewDetail | undefined> {
     return this.http.resource<IntegrityReviewDetail>(() => {
       const id = evaluationId();
-      return id ? `${INTEGRITY_REVIEW_PATH}/${encodeURIComponent(id)}` : undefined;
+      return id
+        ? { url: `${INTEGRITY_REVIEW_PATH}/${encodeURIComponent(id)}`, context: skipErrorToast() }
+        : undefined;
     });
   }
 }

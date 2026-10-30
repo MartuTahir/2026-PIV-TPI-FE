@@ -143,7 +143,10 @@ export class IntegrityFlagActionsComponent {
       }
       if (this.awaitingOutcome) {
         this.awaitingOutcome = false;
-        this.pending.set(null);
+        if (!this.errorKey()) {
+          this.pending.set(null);
+          this.reason.set('');
+        }
         this.open.set(false);
       }
     });
@@ -154,8 +157,8 @@ export class IntegrityFlagActionsComponent {
    * @param action the decision the professor picked
    */
   ask(action: IntegrityResolutionAction): void {
+    if (this.pending() !== action || !this.errorKey()) this.reason.set('');
     this.pending.set(action);
-    this.reason.set('');
     this.reasonInvalid.set(false);
     this.open.set(true);
   }

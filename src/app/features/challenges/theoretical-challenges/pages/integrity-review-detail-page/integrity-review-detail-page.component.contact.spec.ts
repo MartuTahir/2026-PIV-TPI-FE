@@ -1,11 +1,16 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
-import { ActivatedRoute, convertToParamMap } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, ParamMap, provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { of } from 'rxjs';
+import { BehaviorSubject } from 'rxjs';
+import { AuthService } from '../../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { authInterceptor } from '../../../../../core/interceptors/auth.interceptor';
+import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
+import { ToastService } from '../../../../../core/services/toast.service';
+import { TokenStoreService } from '../../../../../core/services/token-store.service';
 import { IntegrityContactHistoryItem } from '../../data-access/integrity-contact.models';
 import { IntegrityReviewDetail } from '../../data-access/integrity-review.models';
 import { IntegrityReviewService } from '../../data-access/integrity-review.service';
@@ -15,6 +20,8 @@ import { IntegrityReviewDetailPageComponent } from './integrity-review-detail-pa
 describe('IntegrityReviewDetailPageComponent: contacto con el alumno (HU117)', () => {
   let fixture: ComponentFixture<IntegrityReviewDetailPageComponent>;
   let httpMock: HttpTestingController;
+  let params: BehaviorSubject<ParamMap>;
+  const globalError = vi.fn();
 
   const CONTACT_URL = '/corrections/integrity/eval-1/flags/f-1/contact';
   const HISTORY_URL = '/corrections/integrity/eval-1/flags/f-1/contacts';
@@ -134,16 +141,25 @@ describe('IntegrityReviewDetailPageComponent: contacto con el alumno (HU117)', (
   beforeEach(() => {
     detail.set(initialDetail);
     reload.mockReset();
+    globalError.mockReset();
+    params = new BehaviorSubject(convertToParamMap({ evaluationId: 'eval-1' }));
     TestBed.configureTestingModule({
       imports: [IntegrityReviewDetailPageComponent],
       providers: [
         provideSpanishI18n(),
-        provideHttpClient(),
+        provideHttpClient(withInterceptors([authInterceptor, caseConverterInterceptor])),
         provideHttpClientTesting(),
+        { provide: AuthService, useValue: { clearLocalSession: vi.fn() } },
+        provideRouter([]),
+        { provide: ToastService, useValue: { error: globalError } },
+        {
+          provide: TokenStoreService,
+          useValue: { patchClaims: vi.fn(), roles: () => [], organizationId: () => null },
+        },
         {
           provide: ActivatedRoute,
           useValue: {
-            paramMap: of(convertToParamMap({ evaluationId: 'eval-1' })),
+            paramMap: params.asObservable(),
             snapshot: { paramMap: convertToParamMap({ evaluationId: 'eval-1' }) },
           },
         },
@@ -153,7 +169,11 @@ describe('IntegrityReviewDetailPageComponent: contacto con el alumno (HU117)', (
     httpMock = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => httpMock.verify());
+  afterEach(() => {
+    vi.useRealTimers();
+    httpMock.verify();
+    expect(globalError).not.toHaveBeenCalled();
+  });
 
   it('shows the contact form for an open alert and not for a dismissed one', () => {
     mount();
@@ -162,7 +182,9 @@ describe('IntegrityReviewDetailPageComponent: contacto con el alumno (HU117)', (
 
     setFlagStatus('DISMISSED');
 
-    expect(host.querySelector('app-integrity-contact-form')).toBeNull();
+    expect(host.querySelector('app-integrity-contact-form')).not.toBeNull();
+    expect(host.textContent).toContain('ya fue descartada o confirmada');
+    expect(button(host, 'Actualizar historial')).toBeTruthy();
   });
 
   it('reads the contact history of an open alert and shows the contacts it has', () => {
@@ -191,7 +213,9 @@ describe('IntegrityReviewDetailPageComponent: contacto con el alumno (HU117)', (
     fixture.detectChanges();
 
     expect(reload).toHaveBeenCalledTimes(1);
-    expect(host.textContent).toContain('El alumno recibió la notificación con tu mensaje.');
+    expect(host.textContent).toContain(
+      'El contacto quedó registrado y se solicitó avisar al alumno.',
+    );
     expect(host.textContent).toContain('Pasá por mi consulta.');
   });
 
@@ -207,12 +231,174 @@ describe('IntegrityReviewDetailPageComponent: contacto con el alumno (HU117)', (
     fixture.detectChanges();
 
     expect(host.querySelector('textarea')!.value).toBe('Hola');
-    expect(host.textContent).toContain('Revisá tu conexión e intentá de nuevo.');
+    expect(host.textContent).toContain('No se pudo completar la solicitud de contacto.');
     expect(reload).not.toHaveBeenCalled();
   });
 
   it('keeps the page usable with an empty history: the form shows no contacts yet', () => {
     mount([]);
-    expect((fixture.nativeElement as HTMLElement).querySelector('.contact-history')).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'El historial consultado no contiene contactos.',
+    );
+  });
+
+  it('distinguishes loading, failed history and a successful empty query', () => {
+    create();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(button(host, 'Consultando historial').disabled).toBe(true);
+    expect(host.textContent).not.toContain('no contiene contactos');
+    httpMock
+      .expectOne(req => req.url.endsWith(HISTORY_URL))
+      .flush({}, { status: 500, statusText: 'Failure' });
+    fixture.detectChanges();
+    expect(host.textContent).toContain('No pudimos consultar los contactos');
+    expect(host.textContent).not.toContain('no contiene contactos');
+    button(host, 'Actualizar historial').click();
+    fixture.detectChanges();
+    httpMock.expectOne(req => req.url.endsWith(HISTORY_URL)).flush([]);
+    fixture.detectChanges();
+    expect(host.textContent).toContain('El historial consultado no contiene contactos.');
+  });
+
+  it('preserves older history as pending when a refresh fails', () => {
+    mount(HISTORY);
+    const host = fixture.nativeElement as HTMLElement;
+    button(host, 'Actualizar historial').click();
+    fixture.detectChanges();
+    expect(host.textContent).toContain('La consulta anterior está pendiente');
+    httpMock
+      .expectOne(req => req.url.endsWith(HISTORY_URL))
+      .flush({}, { status: 503, statusText: 'Failure' });
+    fixture.detectChanges();
+    expect(host.textContent).toContain('Pasá por mi consulta.');
+    expect(host.textContent).toContain('No pudimos consultar los contactos');
+    expect(host.textContent).toContain('La consulta anterior está pendiente');
+  });
+
+  it('refreshes after an uncertain contact without clearing or automatically resending the message', () => {
+    mount();
+    const host = fixture.nativeElement as HTMLElement;
+    type(host, 'Conservar este mensaje');
+    sendButton(host).click();
+    httpMock.expectOne(req => req.url.endsWith(CONTACT_URL)).error(new ProgressEvent('error'));
+    fixture.detectChanges();
+    expect(host.querySelector('textarea')?.value).toBe('Conservar este mensaje');
+    expect(host.textContent).toContain('No pudimos confirmar que el contacto se haya registrado');
+    httpMock.expectOne(req => req.url.endsWith(HISTORY_URL)).flush([]);
+    fixture.detectChanges();
+    httpMock.expectNone(req => req.method === 'POST');
+    expect(host.querySelector('textarea')?.value).toBe('Conservar este mensaje');
+  });
+
+  it('keeps a rejected draft and blocks another contact when the stable code says the alert is resolved', () => {
+    mount();
+    const host = fixture.nativeElement as HTMLElement;
+    type(host, 'Conservar el texto rechazado');
+    sendButton(host).click();
+    httpMock
+      .expectOne(req => req.url.endsWith(CONTACT_URL))
+      .flush(
+        {
+          type: 'about:blank',
+          status: 409,
+          code: 'THEORY_INTEGRITY_FLAG_RESOLVED',
+          detail: 'Internal flag diagnostic',
+        },
+        { status: 409, statusText: 'Conflict' },
+      );
+    fixture.detectChanges();
+    expect(host.querySelector('textarea')?.value).toBe('Conservar el texto rechazado');
+    expect(sendButton(host).disabled).toBe(true);
+    expect(host.textContent).not.toContain('Internal flag diagnostic');
+    expect(reload).not.toHaveBeenCalled();
+    httpMock.expectNone(req => req.url.endsWith(HISTORY_URL));
+  });
+
+  it('never retries a contact POST through the interceptor even with a Retry-After response', () => {
+    vi.useFakeTimers();
+    mount();
+    const host = fixture.nativeElement as HTMLElement;
+    type(host, 'Conservar sin reenviar');
+    sendButton(host).click();
+    httpMock
+      .expectOne(req => req.url.endsWith(CONTACT_URL))
+      .flush(
+        {
+          type: 'https://example.test/errors/service-unavailable',
+          status: 503,
+          detail: 'Internal dependency diagnostic',
+        },
+        { status: 503, statusText: 'Unavailable', headers: { 'Retry-After': '1' } },
+      );
+    fixture.detectChanges();
+    expect(host.textContent).toContain('No se pudo completar la solicitud de contacto.');
+    expect(host.textContent).not.toContain('Internal dependency diagnostic');
+    expect(host.querySelector('textarea')?.value).toBe('Conservar sin reenviar');
+    expect(sendButton(host).disabled).toBe(false);
+    vi.advanceTimersByTime(2000);
+    httpMock.expectNone(req => req.method === 'POST');
+    httpMock.expectNone(req => req.url.endsWith(HISTORY_URL));
+  });
+
+  it('lets the teacher retry a failed automatic history refresh without resending the uncertain contact', () => {
+    mount(HISTORY);
+    const host = fixture.nativeElement as HTMLElement;
+    type(host, 'Nuevo mensaje sin confirmación');
+    sendButton(host).click();
+    httpMock.expectOne(req => req.url.endsWith(CONTACT_URL)).error(new ProgressEvent('error'));
+    fixture.detectChanges();
+    httpMock
+      .expectOne(req => req.url.endsWith(HISTORY_URL))
+      .flush(
+        { type: 'about:blank', status: 500, detail: 'Internal history diagnostic' },
+        { status: 500, statusText: 'Failure' },
+      );
+    fixture.detectChanges();
+    expect(host.textContent).toContain('No pudimos consultar los contactos');
+    expect(host.textContent).toContain('La consulta anterior está pendiente');
+    expect(host.textContent).toContain('Pasá por mi consulta.');
+    expect(host.textContent).not.toContain('Internal history diagnostic');
+    button(host, 'Actualizar historial').click();
+    fixture.detectChanges();
+    httpMock.expectOne(req => req.url.endsWith(HISTORY_URL)).flush([]);
+    fixture.detectChanges();
+    expect(host.textContent).toContain('El historial consultado no contiene contactos.');
+    expect(host.textContent).not.toContain('La consulta anterior está pendiente');
+    expect(host.querySelector('textarea')?.value).toBe('Nuevo mensaje sin confirmación');
+    httpMock.expectNone(req => req.method === 'POST');
+  });
+
+  it('cancels an older history query when a newer one replaces it', () => {
+    create();
+    const older = httpMock.expectOne(req => req.url.endsWith(HISTORY_URL));
+    (fixture.componentInstance as unknown as { loadHistory(id: string): void }).loadHistory('f-1');
+    expect(older.cancelled).toBe(true);
+    httpMock.expectOne(req => req.url.endsWith(HISTORY_URL)).flush(HISTORY);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Pasá por mi consulta.');
+  });
+
+  it('ignores the result of a contact belonging to a previous evaluation', () => {
+    mount();
+    const host = fixture.nativeElement as HTMLElement;
+    type(host, 'Mensaje del intento anterior');
+    sendButton(host).click();
+    const oldPost = httpMock.expectOne(req => req.url.endsWith(CONTACT_URL));
+    params.next(convertToParamMap({ evaluationId: 'eval-2' }));
+    detail.set({
+      ...initialDetail,
+      evaluationId: 'eval-2',
+      questions: initialDetail.questions.map(question => ({
+        ...question,
+        flags: question.flags.map(flag => ({ ...flag, flagId: 'new-flag' })),
+      })),
+    });
+    fixture.detectChanges();
+    httpMock.expectOne(req => req.url.endsWith('/eval-2/flags/new-flag/contacts')).flush([]);
+    oldPost.flush({ contactId: 'old-contact', flagStatus: 'CONTACTED', notified: true });
+    fixture.detectChanges();
+    expect(reload).not.toHaveBeenCalled();
+    expect(host.textContent).not.toContain('se solicitó avisar al alumno');
+    expect(host.textContent).not.toContain('Mensaje del intento anterior');
   });
 });

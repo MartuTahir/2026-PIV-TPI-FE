@@ -14,7 +14,7 @@ export interface AiEvaluation {
 export interface AiEvaluationDimension {
   key: string;
   label: string;
-  weight: number;
+  weight: number | null;
   score: number;
   justification: string | null;
 }

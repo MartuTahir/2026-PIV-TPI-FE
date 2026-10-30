@@ -13,7 +13,7 @@ export const MANAGE_MARKET_BASE = new InjectionToken<(courseId: string) => strin
   },
 );
 
-/** Builds the router commands of a screen of the course market, e.g. `link(id, 'goals', goalId)`. */
+/** Base path of the professor's market inside the course shell. */
 export function injectManageMarketLink(): (
   courseId: string,
   ...segments: (string | number)[]

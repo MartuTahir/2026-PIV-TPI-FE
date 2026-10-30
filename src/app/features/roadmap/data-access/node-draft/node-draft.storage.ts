@@ -172,6 +172,7 @@ function isNodeDraft(value: unknown): value is NodeDraft {
     optionalString(draft['nodeId']) &&
     typeof draft['courseSectionId'] === 'string' &&
     (draft['intent'] === 'resource' || draft['intent'] === 'challenge') &&
+    optionalString(draft['nodeId']) &&
     typeof draft['savedAt'] === 'number' &&
     (draft['wizard'] === undefined || isWizardDraft(draft['wizard'])) &&
     Array.isArray(draft['knownIds']) &&

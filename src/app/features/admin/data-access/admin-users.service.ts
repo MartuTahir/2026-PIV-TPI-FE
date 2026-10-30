@@ -102,9 +102,14 @@ export class AdminUsersService {
     return this.http.post<unknown, Record<string, never>>(API.staffInvitationResend(id), {});
   }
 
-  /** ADMIN/GESTOR review queue — GET /api/users/whitelist/requests (DEC-29). */
+  /**
+   * ADMIN/GESTOR review queue — GET /api/users/whitelist/requests (DEC-29).
+   * Skips the interceptor's toast: the whitelist page explains the failure in its own callout.
+   */
   listWhitelistRequests(): Observable<WhitelistRequest[]> {
-    return this.http.get<WhitelistRequest[]>(API.whitelistRequests);
+    return this.http.get<WhitelistRequest[]>(API.whitelistRequests, {
+      context: skipErrorToast(),
+    });
   }
 
   /**

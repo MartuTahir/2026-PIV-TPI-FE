@@ -50,10 +50,16 @@ generic-card {
 }
 
 .goal-title-link {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   min-width: 0;
   text-decoration: none;
   color: inherit;
+}
+
+.goal-icon {
+  flex-shrink: 0;
 }
 
 /* The title always takes two lines: a short one keeps the space and a long one is cut with an
@@ -67,6 +73,7 @@ generic-card {
   -webkit-line-clamp: 2;
   line-clamp: 2;
   block-size: 2lh;
+  min-width: 0;
   margin: 0;
   font-family: var(--font-retro);
   font-size: var(--fs-h3);
