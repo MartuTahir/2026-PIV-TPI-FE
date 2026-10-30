@@ -6906,7 +6906,26 @@
           "publishedSuccess": "El cofre se publicó correctamente.",
           "deactivatedSuccess": "El cofre se desactivó correctamente.",
           "deletedSuccess": "El cofre se descartó correctamente.",
-          "prizesFrozenNotice": "Los premios y pesos están congelados porque el cofre ya fue publicado."
+          "prizesFrozenNotice": "Los premios y pesos están congelados porque el cofre ya fue publicado.",
+          "groups": {
+            "prizesLabel": "Premios",
+            "prizesInRarities": "{{ prizes }} en {{ rarities }}",
+            "raritiesOne": "1 rareza",
+            "raritiesMany": "{{ count }} rarezas",
+            "averageLabel": "Valor promedio",
+            "averageOfPrice": "{{ percent }} del precio",
+            "abovePrice": "Por encima del precio",
+            "noAverage": "Sin sorteo posible",
+            "caption": "Premios del cofre agrupados por rareza, de Legendaria a Común, con su probabilidad",
+            "empty": "El cofre todavía no tiene premios.",
+            "columnPrize": "Premio",
+            "columnType": "Tipo",
+            "columnValue": "Precio en tienda",
+            "columnProbability": "Probabilidad",
+            "share": "Peso {{ weight }} · {{ share }} del sorteo",
+            "notDrawn": "Peso 0 · no sale en el sorteo",
+            "worthMore": "(vale más que el cofre)"
+          }
         },
         "status": {
           "DRAFT": "Borrador",
