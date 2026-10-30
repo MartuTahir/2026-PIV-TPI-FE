@@ -41,6 +41,29 @@ const RULES = {
   readChallengePool: ['PROFESSOR', 'GESTOR', 'ADMIN'],
   /** Correcting attempts stays with the professor even when staff may author challenges. */
   correctAttempts: ['PROFESSOR'],
+  /**
+   * The AI question generator and the review of its drafts (llm-service `llm.generation.write`).
+   * The ADMIN pack holds the code too, but the flow lists the own cohorts (`/course-cohorts/me`
+   * answers 403 to an ADMIN, tpi-course#75) and ends in the bank (`theoretical-challenge.item.write`,
+   * PROFESSOR pack only), so the role must hold as well.
+   */
+  generateQuestions: ['PROFESSOR'],
+  /**
+   * The manual correction queue and the rectification of settled answers of theoretical challenges.
+   * Gated by the write code (`theoretical-challenge.correction.write`, PROFESSOR pack): the ADMIN and
+   * GESTOR packs only read the queue, so every grade they tried would answer 403.
+   */
+  correctTheoreticalAnswers: ['PROFESSOR'],
+  /**
+   * The integrity review of the evaluations of the own quizzes (HU115-HU117). Gated by the write code
+   * (`theoretical-challenge.integrity.write`, PROFESSOR pack): contacting the student and resolving a
+   * flag is what the screen is for, and the ADMIN and GESTOR packs only read the flags.
+   */
+  reviewIntegrityFlags: ['PROFESSOR'],
+  /** Answering an own theoretical attempt (`theoretical-challenge.attempt.write`, STUDENT pack). */
+  answerTheoreticalAttempts: ['STUDENT'],
+  /** The review of an own submitted theoretical attempt (`theoretical-challenge.attempt.read`). */
+  reviewOwnTheoreticalAttempts: ['STUDENT'],
   /** The catalogue management entry of a course in the market hub (picker and manage screens). */
   manageCourseCatalog: ['PROFESSOR'],
   editCourseCatalog: ['PROFESSOR', 'GESTOR', 'ADMIN'],
@@ -280,6 +303,8 @@ const ROLE_BOUND_CAPABILITIES: readonly Capability[] = [
   'readCohortById',
   // `/me/items` is authorized by the STUDENT role; a catalogue snapshot must not hide it.
   'viewOwnInventory',
+  // The generator needs the own cohorts and the bank, which an ADMIN does not reach (see RULES).
+  'generateQuestions',
 ];
 
 /** Permission codes delivered by the capability snapshot; unmigrated capabilities keep role fallback. */
@@ -327,6 +352,11 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   requestWhitelist: ['users.whitelist-requests.write'],
   managePersonalAiKeys: ['llm.provider-credential.write'],
   correctAttempts: ['engine-challenge.attempt.grade'],
+  generateQuestions: ['llm.generation.write'],
+  correctTheoreticalAnswers: ['theoretical-challenge.correction.write'],
+  reviewIntegrityFlags: ['theoretical-challenge.integrity.write'],
+  answerTheoreticalAttempts: ['theoretical-challenge.attempt.write'],
+  reviewOwnTheoreticalAttempts: ['theoretical-challenge.attempt.read'],
   manageCourseCatalog: ['market.catalog-management.read'],
   editCourseCatalog: ['market.offer.write', 'market.goal.write'],
   viewOwnWallet: ['course.enrollment.self'],

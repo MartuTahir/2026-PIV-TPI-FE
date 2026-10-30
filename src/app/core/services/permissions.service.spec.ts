@@ -51,6 +51,8 @@ const EXPECTED: Record<Role, Capability[]> = {
     'viewOwnWallet',
     'respondSurveys',
     'viewOwnAttempts',
+    'answerTheoreticalAttempts',
+    'reviewOwnTheoreticalAttempts',
     'listOwnCohorts',
     'pickTeacherPanelCourse',
     'readCohortById',
@@ -66,6 +68,9 @@ const EXPECTED: Record<Role, Capability[]> = {
     'readChallengePool',
     'previewChallenges',
     'correctAttempts',
+    'generateQuestions',
+    'correctTheoreticalAnswers',
+    'reviewIntegrityFlags',
     'manageCourseCatalog',
     'editCourseCatalog',
     'viewIaGovernanceAlerts',
@@ -215,6 +220,61 @@ describe('PermissionsService · resource-level rules', () => {
 
   it('honors a ready permission snapshot that denies challenge authoring', () => {
     expect(permissionsFor('PROFESSOR', 'ready').can('authorChallenges')).toBe(false);
+  });
+
+  it('opens the question generator to a professor holding the generation write permission', () => {
+    expect(
+      permissionsFor('PROFESSOR', 'ready', ['llm.generation.write']).can('generateQuestions'),
+    ).toBe(true);
+  });
+
+  it('honors a ready permission snapshot that denies the question generator', () => {
+    expect(permissionsFor('PROFESSOR', 'ready').can('generateQuestions')).toBe(false);
+  });
+
+  it('keeps the question generator closed to an ADMIN pack that holds the generation code', () => {
+    expect(
+      permissionsFor('ADMIN', 'ready', ['llm.generation.write']).can('generateQuestions'),
+    ).toBe(false);
+  });
+
+  it('opens the theoretical corrections to a pack holding the correction write permission', () => {
+    expect(
+      permissionsFor('PROFESSOR', 'ready', ['theoretical-challenge.correction.write']).can(
+        'correctTheoreticalAnswers',
+      ),
+    ).toBe(true);
+  });
+
+  it('keeps the theoretical corrections closed to a pack that may only read them', () => {
+    expect(
+      permissionsFor('GESTOR', 'ready', ['theoretical-challenge.correction.read']).can(
+        'correctTheoreticalAnswers',
+      ),
+    ).toBe(false);
+  });
+
+  it('opens the integrity review to a pack holding the integrity write permission', () => {
+    expect(
+      permissionsFor('PROFESSOR', 'ready', ['theoretical-challenge.integrity.write']).can(
+        'reviewIntegrityFlags',
+      ),
+    ).toBe(true);
+  });
+
+  it('keeps the integrity review closed to a pack that may only read the flags', () => {
+    expect(
+      permissionsFor('ADMIN', 'ready', ['theoretical-challenge.integrity.read']).can(
+        'reviewIntegrityFlags',
+      ),
+    ).toBe(false);
+  });
+
+  it('splits answering a theoretical attempt from reviewing it', () => {
+    const reader = permissionsFor('STUDENT', 'ready', ['theoretical-challenge.attempt.read']);
+
+    expect(reader.can('reviewOwnTheoreticalAttempts')).toBe(true);
+    expect(reader.can('answerTheoreticalAttempts')).toBe(false);
   });
 
   it('lets an ADMIN edit another ADMIN', () => {

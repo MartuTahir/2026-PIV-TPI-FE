@@ -1,25 +1,13 @@
 import { inject } from '@angular/core';
-import { ActivatedRouteSnapshot, Routes, Router, UrlTree } from '@angular/router';
+import { ActivatedRouteSnapshot, Routes } from '@angular/router';
 
+import { permissionGuard } from '../../../core/guards/permission.guard';
 import { I18nPort } from '../../../core/i18n';
 import { GENERATOR_ENABLED } from './generator-flag';
-import { Role } from '../../../core/models/auth.model';
-import { TokenStoreService } from '../../../core/services/token-store.service';
 
 import { cohortProfessorGuard } from '../../courses/data-access/cohort-professor.guard';
 import { unsavedChangesGuard } from '../data-access/unsaved-changes.guard';
 import { COHORT_PARAM, GENERATOR_COURSE_PARAM, generatorUrl } from './data-access/course-bank';
-
-/**
- * Lets in only the given platform role. It reads the session claims
- * (`PROFESSOR`, `STUDENT`), not `AuthService.roles()`, which holds the legacy
- * names (`teacher`, `student`) and never matches.
- */
-export const localRoleGuard =
-  (requiredRole: Role): (() => true | UrlTree) =>
-  () =>
-    inject(TokenStoreService).hasAnyRole([requiredRole]) ||
-    inject(Router).createUrlTree(['/dashboard']);
 
 /**
  * The AI generator (HU85) and the review of its drafts (HU86/HU87) are mounted only
@@ -44,7 +32,7 @@ export const GENERATOR_ROUTES: Routes = [
       // HU85: el profesor pide preguntas al generador de LLM (Tema 07) y sigue el pedido.
       {
         path: 'generator',
-        canActivate: [localRoleGuard('PROFESSOR')],
+        canMatch: [permissionGuard('generateQuestions')],
         title: () => inject(I18nPort).t('theoretical.generator.title'),
         loadComponent: () =>
           import('./pages/question-generator-page/question-generator-page.component').then(
@@ -55,7 +43,8 @@ export const GENERATOR_ROUTES: Routes = [
       {
         path: 'generator/:cohortId/requests/:requestId',
         // HU123: only a professor of that course, and the guard puts the course in context.
-        canActivate: [localRoleGuard('PROFESSOR'), cohortProfessorGuard],
+        canMatch: [permissionGuard('generateQuestions')],
+        canActivate: [cohortProfessorGuard],
         title: () => inject(I18nPort).t('theoretical.draftReview.title'),
         loadComponent: () =>
           import('./pages/draft-review-page/draft-review-page.component').then(
@@ -83,7 +72,7 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
     children: [
       {
         path: 'quizzes',
-        canActivate: [localRoleGuard('PROFESSOR')],
+        canMatch: [permissionGuard('authorChallenges')],
         pathMatch: 'full',
         title: () => inject(I18nPort).t('myQuizzes.title'),
         loadComponent: () =>
@@ -93,7 +82,7 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
       },
       {
         path: 'quizzes/:contentId/preview',
-        canActivate: [localRoleGuard('PROFESSOR')],
+        canMatch: [permissionGuard('authorChallenges')],
         title: () => inject(I18nPort).t('myQuiz.preview.title'),
         loadComponent: () =>
           import('./pages/quiz-preview-page/quiz-preview-page.component').then(
@@ -111,7 +100,7 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
   {
     // HU64: el motor redirige al profesor aca con el desafio que esta armando.
     path: 'authoring/:challengeId',
-    canActivate: [localRoleGuard('PROFESSOR')],
+    canMatch: [permissionGuard('authorChallenges')],
     canDeactivate: [unsavedChangesGuard],
     title: () => inject(I18nPort).t('myQuiz.title'),
     loadComponent: () =>
@@ -122,7 +111,7 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
   {
     // HU61/HU62: el motor abre el intento y redirige al alumno con su attemptId.
     path: 'attempts/:attemptId',
-    canActivate: [localRoleGuard('STUDENT')],
+    canMatch: [permissionGuard('answerTheoreticalAttempts')],
     title: () => inject(I18nPort).t('theoretical.attempt.header.title'),
     loadComponent: () =>
       import('./pages/attempt-page/attempt-page.component').then(m => m.AttemptPageComponent),
@@ -130,7 +119,7 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
   {
     // HU74: el alumno repasa lo que respondio y como salio cada pregunta, ya entregado el intento.
     path: 'attempts/:attemptId/review',
-    canActivate: [localRoleGuard('STUDENT')],
+    canMatch: [permissionGuard('reviewOwnTheoreticalAttempts')],
     title: () => inject(I18nPort).t('theoretical.attempt.review.title'),
     loadComponent: () =>
       import('./pages/attempt-review-page/attempt-review-page.component').then(
@@ -140,7 +129,7 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
   {
     // HU36/HU56: la cola de correccion manual del profesor, sin datos del alumno.
     path: 'corrections',
-    canActivate: [localRoleGuard('PROFESSOR')],
+    canMatch: [permissionGuard('correctTheoreticalAnswers')],
     title: () => inject(I18nPort).t('manualCorrection.title'),
     loadComponent: () =>
       import('./pages/manual-correction-page/manual-correction-page.component').then(
@@ -149,7 +138,7 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
   },
   {
     path: ':challengeId/rectify',
-    canActivate: [localRoleGuard('PROFESSOR')],
+    canMatch: [permissionGuard('correctTheoreticalAnswers')],
     title: () => inject(I18nPort).t('rectifyAnswers.title'),
     loadComponent: () =>
       import('./pages/rectify-answers-page/rectify-answers-page.component').then(
@@ -158,7 +147,7 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
   },
   {
     path: 'integrity',
-    canActivate: [localRoleGuard('PROFESSOR')],
+    canMatch: [permissionGuard('reviewIntegrityFlags')],
     title: () => inject(I18nPort).t('integrity.title'),
     loadComponent: () =>
       import('./pages/integrity-review-page/integrity-review-page.component').then(
@@ -167,7 +156,7 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
   },
   {
     path: 'integrity/:evaluationId',
-    canActivate: [localRoleGuard('PROFESSOR')],
+    canMatch: [permissionGuard('reviewIntegrityFlags')],
     title: () => inject(I18nPort).t('integrity.detailTitleShort'),
     loadComponent: () =>
       import('./pages/integrity-review-detail-page/integrity-review-detail-page.component').then(

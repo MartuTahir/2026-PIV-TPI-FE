@@ -8,15 +8,20 @@ import {
   Router,
   UrlTree,
 } from '@angular/router';
+import { Observable, of } from 'rxjs';
 
-import { AuthService } from '../../../core/auth/auth.service';
 import { BreadcrumbPath } from '../../../core/layout/breadcrumb/breadcrumb.service';
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { Role } from '../../../core/models/auth.model';
 import { TokenStoreService } from '../../../core/services/token-store.service';
+import {
+  CapabilityLoadState,
+  UserCapabilitiesService,
+} from '../../../core/services/user-capabilities.service';
+import { fakeTokenStore, runCanMatchGuard } from '../../../testing/route-guard.testing';
 import { cohortProfessorGuard } from '../../courses/data-access/cohort-professor.guard';
 import { unsavedChangesGuard } from '../data-access/unsaved-changes.guard';
-import { localRoleGuard, THEORETICAL_CHALLENGES_ROUTES } from './theoretical-challenges.routes';
+import { THEORETICAL_CHALLENGES_ROUTES } from './theoretical-challenges.routes';
 
 /** HU86/HU87: the review of a generated draft. */
 const DRAFT_REVIEW_PATH = 'generator/:cohortId/requests/:requestId';
@@ -35,10 +40,49 @@ const EXPECTED_TITLES: Record<string, string> = {
   'integrity/:evaluationId': 'Detalle de integridad',
 };
 
+/**
+ * Who each screen lets in: develop's role (the fallback while the snapshot is unknown) and the
+ * catalogue code of the action the screen exists for (what decides once the snapshot is ready).
+ */
+const EXPECTED_GATES: Record<string, { role: Role; permission: string }> = {
+  generator: { role: 'PROFESSOR', permission: 'llm.generation.write' },
+  'generator/:cohortId/requests/:requestId': {
+    role: 'PROFESSOR',
+    permission: 'llm.generation.write',
+  },
+  quizzes: { role: 'PROFESSOR', permission: 'practical-challenge.challenge.write' },
+  'quizzes/:contentId/preview': {
+    role: 'PROFESSOR',
+    permission: 'practical-challenge.challenge.write',
+  },
+  'authoring/:challengeId': {
+    role: 'PROFESSOR',
+    permission: 'practical-challenge.challenge.write',
+  },
+  'attempts/:attemptId': { role: 'STUDENT', permission: 'theoretical-challenge.attempt.write' },
+  'attempts/:attemptId/review': {
+    role: 'STUDENT',
+    permission: 'theoretical-challenge.attempt.read',
+  },
+  corrections: { role: 'PROFESSOR', permission: 'theoretical-challenge.correction.write' },
+  ':challengeId/rectify': {
+    role: 'PROFESSOR',
+    permission: 'theoretical-challenge.correction.write',
+  },
+  integrity: { role: 'PROFESSOR', permission: 'theoretical-challenge.integrity.write' },
+  'integrity/:evaluationId': {
+    role: 'PROFESSOR',
+    permission: 'theoretical-challenge.integrity.write',
+  },
+};
+
+const ROLES: readonly Role[] = ['STUDENT', 'PROFESSOR', 'GESTOR', 'ADMIN'];
+
 /** Every route, whichever group it sits in. */
 const flat = (routes: readonly Route[]): Route[] =>
   routes.flatMap(route => [route, ...flat(route.children ?? [])]);
 const ROUTES = flat(THEORETICAL_CHALLENGES_ROUTES);
+const SCREENS = ROUTES.filter(route => route.loadComponent);
 
 /** A grouping route snapshot with the params of its child and the query params of the URL. */
 const snapshot = (
@@ -57,57 +101,61 @@ const crumbOf = (group: Route, route: ActivatedRouteSnapshot): string => {
 };
 
 describe('theoretical challenge authorization', () => {
-  const role = signal<Role | undefined>(undefined);
-  const tokenStore = {
-    hasAnyRole: (allowed: Role[]): boolean => {
-      const current = role();
-      return current !== undefined && allowed.includes(current);
-    },
+  const tokenStore = fakeTokenStore();
+  const snapshotState = signal<CapabilityLoadState>('error');
+  const grants = new Set<string>();
+  const capabilities = {
+    state: snapshotState,
+    has: (permission: string): boolean => grants.has(permission),
+    ensureLoaded: (): Observable<CapabilityLoadState> => of(snapshotState()),
+  };
+
+  /** Runs the only `canMatch` guard of a screen and says whether it lets the session in. */
+  const lets = (route: Route): boolean => {
+    expect(route.canMatch?.length).toBe(1);
+    const result = runCanMatchGuard(route.canMatch![0]);
+    if (result === true) return true;
+    expect(result instanceof UrlTree).toBe(true);
+    expect(TestBed.inject(Router).serializeUrl(result as UrlTree)).toBe('/dashboard');
+    return false;
   };
 
   beforeEach(() => {
-    role.set(undefined);
+    tokenStore.role.set(undefined);
+    tokenStore.authenticated.set(true);
+    snapshotState.set('error');
+    grants.clear();
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
         provideSpanishI18n(),
         { provide: TokenStoreService, useValue: tokenStore },
-        // AuthService keeps the legacy role names; the guard must not read them.
-        { provide: AuthService, useValue: { roles: signal('teacher') } },
+        { provide: UserCapabilitiesService, useValue: capabilities },
       ],
     });
   });
 
-  for (const required of ['PROFESSOR', 'STUDENT'] as const) {
-    it(`allows the ${required} role`, () => {
-      role.set(required);
-      expect(TestBed.runInInjectionContext(() => localRoleGuard(required)())).toBe(true);
+  it('gates every screen it mounts, and only those', () => {
+    expect(SCREENS.map(route => route.path).sort()).toEqual(Object.keys(EXPECTED_GATES).sort());
+  });
+
+  for (const route of SCREENS) {
+    const gate = EXPECTED_GATES[route.path!];
+
+    it(`keeps the ${route.path} route for the ${gate.role} role of develop while the snapshot is unknown`, () => {
+      for (const role of ROLES) {
+        tokenStore.role.set(role);
+        expect(lets(route)).toBe(role === gate.role);
+      }
     });
 
-    for (const actual of [
-      undefined,
-      'ADMIN',
-      required === 'PROFESSOR' ? 'STUDENT' : 'PROFESSOR',
-    ] as const) {
-      it(`denies ${actual ?? 'missing role'} when ${required} is required`, () => {
-        role.set(actual);
-        const result = TestBed.runInInjectionContext(() => localRoleGuard(required)());
-        expect(result instanceof UrlTree).toBe(true);
-        expect(TestBed.inject(Router).serializeUrl(result as UrlTree)).toBe('/dashboard');
-      });
-    }
-  }
+    it(`opens the ${route.path} route with ${gate.permission} once the snapshot is ready`, () => {
+      tokenStore.role.set(gate.role);
+      snapshotState.set('ready');
+      expect(lets(route)).toBe(false);
 
-  for (const route of ROUTES.filter(route => route.loadComponent)) {
-    it(`protects the mounted ${route.path} route`, () => {
-      const required = route.path?.startsWith('attempts/') ? 'STUDENT' : 'PROFESSOR';
-      // HU123: the review of a request also checks the course, after the role.
-      expect(route.canActivate?.length).toBe(route.path === DRAFT_REVIEW_PATH ? 2 : 1);
-      const guard = route.canActivate![0] as () => true | UrlTree;
-      role.set(required);
-      expect(TestBed.runInInjectionContext(guard)).toBe(true);
-      role.set(required === 'STUDENT' ? 'PROFESSOR' : 'STUDENT');
-      expect(TestBed.runInInjectionContext(guard) instanceof UrlTree).toBe(true);
+      grants.add(gate.permission);
+      expect(lets(route)).toBe(true);
     });
 
     it(`resolves the ${route.path} route title to its translated heading`, () => {
@@ -118,9 +166,25 @@ describe('theoretical challenge authorization', () => {
     });
   }
 
+  it('hands an anonymous visitor to the auth guard so the deep link survives login', () => {
+    tokenStore.authenticated.set(false);
+
+    for (const route of SCREENS) expect(runCanMatchGuard(route.canMatch![0])).toBe(true);
+  });
+
+  it('no longer gates any screen by role alone in canActivate', () => {
+    const roleGated = SCREENS.filter(route =>
+      (route.canActivate ?? []).some(guard => guard !== cohortProfessorGuard),
+    ).map(route => route.path);
+
+    expect(roleGated).toEqual([]);
+  });
+
   it('never puts a guard on a redirect, which the router rejects for the whole slice (NG04014)', () => {
     const guardedRedirects = ROUTES.filter(
-      route => route.redirectTo !== undefined && route.canActivate !== undefined,
+      route =>
+        route.redirectTo !== undefined &&
+        (route.canActivate !== undefined || route.canMatch !== undefined),
     ).map(route => route.path);
 
     expect(guardedRedirects).toEqual([]);
@@ -135,7 +199,7 @@ describe('theoretical challenge authorization', () => {
   it('lets into the review of a request only a professor of its course (HU123)', () => {
     const review = ROUTES.find(route => route.path === DRAFT_REVIEW_PATH);
 
-    expect(review?.canActivate?.[1]).toBe(cohortProfessorGuard);
+    expect(review?.canActivate).toEqual([cohortProfessorGuard]);
   });
 
   it('mounts the AI generator routes now that it is offered (HU85, HU86/HU87, HU120)', () => {
@@ -145,16 +209,16 @@ describe('theoretical challenge authorization', () => {
     expect(paths).toContain('generator/:cohortId/requests/:requestId');
   });
 
-  it('keeps the shortcut to a new quiz behind the professor guard of the authoring route', () => {
+  it('keeps the shortcut to a new quiz behind the guard of the authoring route', () => {
     const shortcut = ROUTES.find(route => route.path === 'quizzes/new');
     const authoring = ROUTES.find(route => route.path === 'authoring/:challengeId');
 
     expect(shortcut?.redirectTo).toMatch(/^authoring\//);
-    expect(authoring?.canActivate?.length).toBe(1);
+    expect(authoring?.canMatch?.length).toBe(1);
   });
 
   it('sends the crumb of each group to a screen the group contains', () => {
-    const screens = new Set(ROUTES.filter(route => route.loadComponent).map(route => route.path));
+    const screens = new Set(SCREENS.map(route => route.path));
     const groups = ROUTES.filter(route => route.data?.['breadcrumbPath'] !== undefined);
 
     expect(groups.length).toBeGreaterThan(0);
