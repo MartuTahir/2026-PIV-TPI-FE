@@ -238,7 +238,7 @@ export class NotificationBellComponent {
   /** Leaves the panel for the full history page. */
   openHistory(): void {
     this.service.closePanel();
-    void this.router.navigateByUrl(HISTORY_ROUTE);
+    void this.router.navigateByUrl(scopeOrganizationPath(this.routePrefix(), HISTORY_ROUTE));
   }
 
   itemBody(item: UserNotification): string {
