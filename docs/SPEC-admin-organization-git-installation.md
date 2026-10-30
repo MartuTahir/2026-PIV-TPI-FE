@@ -23,16 +23,20 @@ its own gate, and the SYS write still owns every non-Git section.
   login and its state visible but offers no link or relaunch button, including a disabled or
   inactive installation.
 - Linking starts a new installation and is offered only when the GET answered 404 (never
-  configured). The POST always sends the relative `return_path` of this screen
-  (`/o/<slug>/admin/settings`) and no organization id. Backoffice validates it against the
-  configured frontend origin, persists it with the flow and redirects there after the callback; a
-  static `/o/tup` or the slug of another session is impossible.
+  configured). The POST always sends the relative `return_path` of this screen and no organization
+  id. The slug is dynamic: it comes from `organizationContext.slug()` of the validated session,
+  URL-encoded into `/o/<slug>/admin/settings`; when the slug is absent, linking stops with the
+  generic start error instead of guessing `/o/tup`. Backoffice accepts only
+  `^/o/[a-z0-9][a-z0-9-]{0,62}/admin/settings$` (no host, query, fragment, traversal or encoded
+  segment), persists the path with the flow and redirects there under the configured frontend
+  origin after the callback. A static `/o/tup` or the slug of another session is impossible.
 - A 409 from the POST means a pending installation already exists for this organization. The
-  API's known pending `detail` maps to the translated, reactive
-  `admin.settings.organizationGit.pendingInstallation` message, which follows the selected
-  language without repeating the POST; any other 409 `detail` stays as escaped text. A 409
-  without a detail falls back to the generic start error, and a 403 keeps the permission message.
-  No other backend text is shown.
+  API's known pending `detail` maps to the reactive
+  `admin.settings.organizationGit.pendingInstallation` key, which exists in the Spanish, English
+  and Portuguese dictionaries and follows the selected language without repeating the POST. Any
+  other 409, including an unknown `detail`, falls back to the translated generic start error and
+  never renders the raw backend detail; a 409 without a detail and a 403 keep their translated
+  fallbacks too. The page and its spec cover this fallback, and the focused run below validates it.
 - The browser opens the returned HTTPS authorization URL in the same tab, only for
   `github.com`/`www.github.com` without credentials. Unsafe schemes or hosts are rejected.
 - The callback query is feedback only. It never writes canonical organization or status; every
@@ -54,20 +58,55 @@ its own gate, and the SYS write still owns every non-Git section.
 
 ## Endpoint evidence
 
-The frozen contract comes from the Backoffice plan and the W1 confirmation recorded for this task.
+The contract was verified read-only in the Backoffice source, not inferred from a previous frontend
+confirmation. The reference is [PR #299](https://github.com/2026-P4-BE/tpi-backoffice/pull/299),
+rechecked through the GitHub API on 2026-10-30 at its current head
+[`95c6435b`](https://github.com/2026-P4-BE/tpi-backoffice/commit/95c6435b749b8b04d735baa41c46bb770abfddf5)
+(the feature commit `51cd8d` plus the develop merge and two follow-up fixes). The PR is OPEN with
+`mergeable_state=dirty`: its `V155__organization_git_integration.sql` still collides with develop's
+`V155__reporting_ingestion_failure.sql`, so it is not deployed or merged. The frontend declaration
+is `API.adminOrganizationGitIntegration` in `src/app/core/config/api.config.ts`.
 
 | Operation               | Contract                                                                                                                                                         |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Read installation       | `GET /api/backoffice/git-integrations/organization-repository`, person session, 404 if never configured                                                          |
+| Read installation       | `GET /api/backoffice/git-integrations/organization-repository`, person session, 404 if never configured or no organization context                               |
 | Start installation      | `POST /api/backoffice/git-integrations/organization-repository/installations`, body `{ "return_path": "/o/<slug>/admin/settings" }`, 201                         |
 | Start response          | `authorization_url`, `expires_at`                                                                                                                                |
 | Administrative response | `provider`, `organization` (GitHub login), `organization_id` (institutional UUID), `api_base_url`, `installation_id`, `enabled`, `status`, `updated_at`          |
 | M2M (not called)        | `GET .../organization-repository/resolved?organization_id=<uuid>`, audience `backoffice-service`, scope `backoffice.git.organization-repository.read`            |
 | Public callback         | `GET /api/backoffice/public/git-integrations/github/callback` with `state`, optional `installation_id` and `setup_action`; the tenant comes from the stored flow |
 
-Shared HTTP interceptors convert snake_case responses to camelCase frontend models. Reads use
-`httpResource`; the POST uses an event-driven Observable. Both suppress automatic global error
-toasts because the screen handles their failures, including the expected empty-state 404.
+Source references at `95c6435b`:
+
+- [`GitIntegrationController.java`](https://github.com/2026-P4-BE/tpi-backoffice/blob/95c6435b749b8b04d735baa41c46bb770abfddf5/src/main/java/ar/edu/utn/frc/tup/p4/administration/controllers/GitIntegrationController.java#L38-L117)
+  defines the private `organization-repository` path, `POST /installations`, `GET`, `PUT` and the
+  M2M `GET /resolved` with mandatory `organization_id`.
+- [`GitIntegrationCallbackController.java`](https://github.com/2026-P4-BE/tpi-backoffice/blob/95c6435b749b8b04d735baa41c46bb770abfddf5/src/main/java/ar/edu/utn/frc/tup/p4/administration/controllers/GitIntegrationCallbackController.java#L36-L82)
+  keeps the public callback path already present in develop and resolves the tenant only from the
+  persisted flow.
+- [`GitIntegrationResponseDto.java`](https://github.com/2026-P4-BE/tpi-backoffice/blob/95c6435b749b8b04d735baa41c46bb770abfddf5/src/main/java/ar/edu/utn/frc/tup/p4/administration/dtos/gitintegration/GitIntegrationResponseDto.java#L19-L51)
+  and [`ResolvedGitIntegrationDto.java`](https://github.com/2026-P4-BE/tpi-backoffice/blob/95c6435b749b8b04d735baa41c46bb770abfddf5/src/main/java/ar/edu/utn/frc/tup/p4/administration/dtos/gitintegration/ResolvedGitIntegrationDto.java#L19-L40)
+  carry `organization_id`; `organization` is the GitHub login, not the institutional UUID.
+- [`GitInstallationFlowService.java`](https://github.com/2026-P4-BE/tpi-backoffice/blob/95c6435b749b8b04d735baa41c46bb770abfddf5/src/main/java/ar/edu/utn/frc/tup/p4/administration/services/impl/GitInstallationFlowService.java#L37-L110)
+  holds the pending `409` detail (`There is already a pending installation for this organization`)
+  and the strict `/o/<slug>/admin/settings` allowlist.
+- [`V155__organization_git_integration.sql`](https://github.com/2026-P4-BE/tpi-backoffice/blob/95c6435b749b8b04d735baa41c46bb770abfddf5/src/main/resources/db/migration/V155__organization_git_integration.sql#L14-L95)
+  enforces `organization_id NOT NULL`, one row per organization, unique installation and one
+  pending flow per tenant.
+- [`BackofficePermissions.java`](https://github.com/2026-P4-BE/tpi-backoffice/blob/95c6435b749b8b04d735baa41c46bb770abfddf5/src/main/java/ar/edu/utn/frc/tup/p4/configs/security/BackofficePermissions.java#L71)
+  and [`SecurityExpressions.java`](https://github.com/2026-P4-BE/tpi-backoffice/blob/95c6435b749b8b04d735baa41c46bb770abfddf5/src/main/java/ar/edu/utn/frc/tup/p4/configs/security/SecurityExpressions.java#L35-L36)
+  define `backoffice.git.write` and the M2M `MS` + scope expression.
+- The Backoffice operational guide
+  [`guia-operativa-git-integration.md`](https://github.com/2026-P4-BE/tpi-backoffice/blob/95c6435b749b8b04d735baa41c46bb770abfddf5/docs/sprint03/guia-operativa-git-integration.md)
+  documents the same paths, the unchanged Setup URL, the manual legacy-row transfer and the
+  operational gates that remain pending.
+
+The callback path is unchanged because develop already mounts
+`/api/backoffice/public/git-integrations/github/callback`; only the private administrative path
+changes from `global-repository` to `organization-repository`. Shared HTTP interceptors convert
+snake_case responses to camelCase frontend models. Reads use `httpResource`; the POST uses an
+event-driven Observable. Both suppress automatic global error toasts because the screen handles
+their failures, including the expected empty-state 404.
 
 The frontend never calls the M2M-only `/resolved` endpoint, verifier endpoints, the public callback
 itself, or any course endpoint. It does not expose installation IDs, state tokens, provider API URLs
@@ -78,8 +117,9 @@ or backend wire statuses in the interface.
 - Capability `manageOrganizationGit` maps to the organization permission `backoffice.git.write`.
   It is not in `PLATFORM_CAPABILITIES`: a platform session without an organization never receives
   it.
-- The capability follows the permission snapshot only; there is no role fallback. W2 grants the
-  code to the ADMIN/ORG_ADMIN packs.
+- The capability follows the permission snapshot only; there is no role fallback. The catalogue
+  and Users work grants the code to the ADMIN and ORG_ADMIN packs; a platform account without an
+  organization never receives it, and no platform bypass is added.
 - `backofficeEntryGuard` opens `/admin` for `openBackoffice` or, on the exact settings route, for
   `openSystemSettings` (SYS write or organization Git grant). It never opens another Backoffice
   child or another permission.
@@ -91,12 +131,53 @@ or backend wire statuses in the interface.
   role fallback, and gates both the read resource and the write; the institutional screen never
   queries it.
 
-## Operational prerequisite
+Two different authorities are involved and must not be conflated. The person permission
+`backoffice.git.write` (organization scope, ADMIN/ORG_ADMIN packs) gates the administrative GET,
+POST and PUT. The M2M service scope `backoffice.git.organization-repository.read` (role `MS` plus
+audience `backoffice-service`) gates only the `/resolved` call Prácticos makes. The frontend never
+holds or calls the M2M scope.
 
-Backoffice must configure the frontend origin used by the callback and the GitHub App/callback and
-verification grant must be operational. The callback path does not contain `global-repository`, so
-the Setup URL does not change for this contract. This task changes no deployment configuration and
-performs no real installation or mutating calls to deployed services.
+## Route guard
+
+`backofficeEntryGuard` derives the settings exception only from the matched router `segments`
+(`segments.length === 2 && segments[0].path === 'admin' && segments[1].path === 'settings'),
+never by re-parsing `router.currentNavigation()?.finalUrl` (commit
+[`0fdd4f3a3`](https://github.com/2026-P4-FE/2026-PIV-TPI-FE/commit/0fdd4f3a33f444041f751d24ccfb50b2bc6fb0f6)).
+The rule is unchanged: only `/o/:slug/admin/settings`is opened by the Git grant, never another`/admin` child. The real-router specs cover A/B slugs, deeper admin paths and a platform session
+without organization, and pass in the focused run below.
+
+## Operational prerequisite and rollout order
+
+Backoffice must configure the frontend origin used by the callback, and the GitHub App, callback
+and verification grant must be operational. The callback path is already
+`/api/backoffice/public/git-integrations/github/callback` in develop, so the Setup URL does not
+change for this contract; only the private administrative path changes. This task changes no
+deployment configuration and performs no real installation or mutating calls to deployed services.
+
+The coordinated rollout is a dependency chain, not a frontend-only change:
+
+1. Users and Compose publish the organization scope
+   `backoffice.git.organization-repository.read` and move `backoffice.git.write` to the
+   ADMIN/ORG_ADMIN packs **in place**, without rotating client secrets or recreating service
+   clients. The platform-only Users git-link policy is untouched.
+2. Backoffice merges develop first and renumbers its `V155` migration (develop already has a
+   different `V155`), then deploys the schema, the new administrative path and the resolver.
+   Databases start empty on the new platform; the approved legacy installation is handled by the
+   documented operator step below, not by Flyway.
+3. The approved legacy row transfer is an explicit, guarded SQL operation after `V155`, limited to
+   `organization='Plataforma-Unificada-TPI' AND installation_id=176609885 AND
+scope='GLOBAL_REPOSITORY'` and TUP `00000000-0000-4000-8000-000000000001`. It was **not
+   executed** in this work; unknown or extra legacy rows stay archived and must not be assigned to
+   TUP. Legacy pending flows are not marked consumed and cannot fake success; they expire or are
+   restarted.
+4. Prácticos consumes the resolver with an explicit `organization_id` and rejects another tenant;
+   it must not keep a global singleton fallback. Its deployment follows the Backoffice contract.
+5. The frontend deploys after the Backoffice path exists, so an older backend is never paired with
+   a consumer that calls `organization-repository` as a stable state.
+
+No secret rotation, GitHub App replacement, Vault change, production database write or deployment
+is part of this task. The Setup URL update is not needed; if a deployment later changes it, the App
+owner does it explicitly in the rollout window, not a worker.
 
 ## Design and verification scope
 
@@ -113,29 +194,51 @@ establish them. No `ng build` command is run.
 
 ## Verification results
 
-Run under `systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=2G -p CPUQuota=200%`, one
-frontend run at a time, with stdout/stderr and exit code kept under
-`/home/kron/orca/plans/organization-git-evidence/W4/implementation/`.
+This candidate (committed on top of `0fdd4f3a3`) ran the nine focused specs in one Vitest process
+under `systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=2G -p CPUQuota=200%`, with
+`VITEST_MAX_WORKERS=1` and `NODE_OPTIONS=--max-old-space-size=3072`:
 
-- `npx tsc -p tsconfig.app.json --noEmit`: exit 0.
-- `npx tsc -p tsconfig.spec.json --noEmit`: exit 0.
-- Focused `npx ng test --no-watch --include=...` over the nine touched specs (permissions,
-  navigation, authenticated-shell routes, admin routes, help topics, organization Git service,
-  trusted-devices service, settings page, dictionaries): **9 files, 535 tests passed**, exit 0.
-- `dictionaries.spec.ts` passes with full `es`/`en`/`pt` parity. Every
-  `admin.settings.organizationGit.*` key exists in the three dictionaries and the dedicated
-  `admin.organizationGit.*` / `sections.gitIntegration` keys are gone.
-- `npm run check:fast`: exit 0 (ESLint, Stylelint, Prettier, UI-kit usage and design tokens).
-- `git diff --check`: exit 0.
+- **9 files, 553 tests passed, exit 0** (started 2026-10-30T11:14:47Z, finished 2026-10-30T11:17:56Z).
+- Specs: dictionaries, permissions service, navigation, authenticated-shell routes, admin routes,
+  system-settings help topics, organization Git service, trusted-devices service and system
+  settings page.
+- The first run of the same nine specs exited 1 with 3 failures, all from two test-helper fixtures,
+  not production code: `navigation.spec.ts` treated `manageOrganizationGit` as Backoffice access,
+  and `authenticated-shell.routes.spec.ts` turned an explicit `null` organization into `org-a`.
+  Both helpers were corrected and the rerun passed; the failed run's stdout, stderr and exit code
+  are kept under
+  `/home/kron/orca/plans/organization-git-evidence/pr1829-review/final-validation/`.
+- Earlier `tsc --noEmit` (app and spec) and `check:fast` runs exited 0 on the pre-guard candidate;
+  they were not repeated here.
 
-No `ng build` / `npm run build`, no full `npm run test`, no final `npm run verify`, no real browser
-or GitHub App installation. Those are later independent gates.
+No `ng build` / `npm run build`, no full test suite, no final `npm run verify`, no real browser, no
+GitHub App installation and no cross-repository E2E were run. Those remain independent gates;
+jsdom tests are not browser or end-to-end evidence.
+
+## Pending gates
+
+None of the following is claimed as done, and a mock or jsdom response does not replace it:
+
+- The single final `npm run verify` on the integrated HEAD, dispatched by the coordinator after
+  this candidate is clean.
+- A real browser A/B walk with two organizations: ADMIN A manages only A, ADMIN B only B,
+  STUDENT/PROFESSOR/GESTOR are rejected, a platform session gets no institutional access, session
+  changes clear A before B, and no institutional screen calls the Users git-link endpoint.
+- The cross-repository circuit Backoffice + Users/Compose + Prácticos through the real gateway,
+  including the resolver scope/audience, two tenants, provisioning/tokens/jobs and the callback
+  host/session behavior.
+- Rendered contrast, keyboard-only navigation, screen reader, 200 % zoom and reduced motion.
+- A fresh independent audit after the final verify succeeds, on the exact HEAD.
+- Backoffice PR #299 merge/renumber and deployment; this frontend depends on that contract but
+  does not prove it.
 
 ## Settings restoration
 
 The user-requested remediation removed the dedicated `/admin/git-integration` page, its route,
 its catalog entry and its presentational panel. The organization GitHub fieldset now lives in
-`/o/:slug/admin/settings` at its original position and appearance. The Users platform switch keeps
-its platform-only `managePlatformGitLinkSettings` gate and is never requested by an institutional
-session. Focused verification evidence lives under
+`/o/:slug/admin/settings` at its original position and appearance; the current
+`admin.routes.ts` has no dedicated Git route, and the source keeps the fieldset between the
+organization and repository-linking groups. The Users platform switch keeps its platform-only
+`managePlatformGitLinkSettings` gate and is never requested by an institutional session. Focused
+verification evidence lives under
 `/home/kron/orca/plans/organization-git-evidence/restore-settings/frontend/`.

@@ -1041,7 +1041,7 @@ describe('SystemSettingsPageComponent', () => {
       );
     });
 
-    it('renders the conflict detail as escaped text', () => {
+    it('never renders an unknown conflict detail and uses the translated fallback', () => {
       showUnlinked();
       organizationGitStart.mockReturnValue(
         throwError(
@@ -1057,7 +1057,14 @@ describe('SystemSettingsPageComponent', () => {
       fixture.detectChanges();
 
       expect(organizationGitGroup().querySelector('strong')).toBeNull();
-      expect(organizationGitGroup().textContent).toContain('<strong>pending</strong>');
+      expect(organizationGitGroup().textContent).not.toContain('<strong>pending</strong>');
+      expect(organizationGitGroup().textContent).not.toContain('pending');
+      expect(organizationGitGroup().textContent).toContain(
+        'No pudimos iniciar la vinculación. Intentá de nuevo.',
+      );
+      expect(organizationGitGroup().textContent).not.toContain(
+        'Ya hay una vinculación en curso para esta organización',
+      );
     });
 
     it('maps a forbidden start to the permission message', () => {

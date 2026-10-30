@@ -60,7 +60,7 @@ interface Account {
 async function navigate(url: string, account: Account = {}): Promise<string> {
   TestBed.resetTestingModule();
   const authenticated = account.authenticated ?? true;
-  const organizationId = account.organizationId ?? 'org-a';
+  const organizationId = account.organizationId === undefined ? 'org-a' : account.organizationId;
   const roles = account.roles ?? ['ADMIN'];
   const permissions = new Set(account.permissions ?? []);
 

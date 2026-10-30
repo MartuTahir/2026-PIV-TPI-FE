@@ -802,17 +802,11 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
             this.organizationGitError.set('admin.settings.organizationGit.forbidden');
             return;
           }
-          // The known pending conflict follows the language; any other 409 detail stays escaped.
+          // The known pending conflict follows the language; any other 409 falls back to the
+          // translated generic error, so a backend detail never reaches the screen.
           if (isPendingInstallationConflict(error)) {
             this.organizationGitDetail.set('');
             this.organizationGitError.set('admin.settings.organizationGit.pendingInstallation');
-            return;
-          }
-          const detail =
-            status === 409 && error instanceof ApiError ? (error.problem.detail ?? '').trim() : '';
-          if (detail) {
-            this.organizationGitDetail.set(detail);
-            this.organizationGitError.set('');
             return;
           }
           this.organizationGitDetail.set('');

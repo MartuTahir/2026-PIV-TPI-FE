@@ -62,7 +62,8 @@ describe('shell navigation', () => {
 
   it('gives managers the ranking beside the courses, and not to admins', () => {
     const all = (): boolean => true;
-    const noBackoffice = (capability: string): boolean => capability !== 'openBackoffice';
+    const noBackoffice = (capability: string): boolean =>
+      capability !== 'openBackoffice' && capability !== 'manageOrganizationGit';
     const secondaryOf = (navigation: { secondary: readonly NavItem[] }): string[] =>
       navigation.secondary.map(item => item.path);
 
@@ -75,7 +76,8 @@ describe('shell navigation', () => {
   });
 
   it('builds the session navigation as the rail does, also without Backoffice access', () => {
-    const noBackoffice = (capability: string): boolean => capability !== 'openBackoffice';
+    const noBackoffice = (capability: string): boolean =>
+      capability !== 'openBackoffice' && capability !== 'manageOrganizationGit';
     const professorWithUsers = (capability: string): boolean =>
       capability === 'openBackoffice' || capability === 'readUsers';
 
@@ -144,6 +146,13 @@ describe('shell navigation', () => {
       '/admin/git-integration',
     );
     expect(gitOnly.secondary.map(item => item.path)).toEqual(['/courses']);
+
+    const gestorGitOnly = navigationForRole('GESTOR', capability =>
+      ['manageOrganizationGit', 'openSystemSettings'].includes(capability),
+    );
+
+    expect(gestorGitOnly.primary.map(item => item.path)).toEqual(['/dashboard', '/admin/settings']);
+    expect(gestorGitOnly.secondary.map(item => item.path)).toEqual(['/courses', '/ranking']);
   });
 
   it('hides Backoffice navigation from an ADMIN when a ready policy denies entry', () => {
