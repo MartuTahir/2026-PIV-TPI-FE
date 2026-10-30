@@ -59,6 +59,7 @@ import {
   type ViewMode,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { VisionService } from '../../../../core/a11y/vision.service';
 import { AccentService } from '../../../../core/accent/accent.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -261,6 +262,7 @@ function createErrorKey(err: unknown, editing = false): string {
     BadgeStatsComponent,
     GenericBadge,
     GenericSegmented,
+    OverlayFocusDirective,
     PageComponent,
     PixelIconComponent,
     StudentBadgesComponent,

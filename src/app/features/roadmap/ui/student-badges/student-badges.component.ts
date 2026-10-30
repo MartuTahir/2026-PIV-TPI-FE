@@ -33,6 +33,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AccentService } from '../../../../core/accent/accent.service';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { VisionService } from '../../../../core/a11y/vision.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { RegionalFormatService } from '../../../../core/format';
@@ -81,6 +82,7 @@ const VIEW_KEY = 'tpi.view.roadmap.mybadges';
     GenericViewToggle,
     GenericSpinner,
     GenericSubtitle,
+    OverlayFocusDirective,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
