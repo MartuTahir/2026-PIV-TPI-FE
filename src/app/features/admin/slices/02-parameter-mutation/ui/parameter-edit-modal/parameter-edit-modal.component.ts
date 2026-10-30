@@ -13,7 +13,13 @@ import {
 } from '@angular/core';
 import { disabled, form, FormField, maxLength } from '@angular/forms/signals';
 
-import { GenericButton, GenericCallout, GenericDrawer, GenericTextarea } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericButton,
+  GenericCallout,
+  GenericDrawer,
+  GenericTextarea,
+} from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort } from '../../../../../../core/i18n';
@@ -21,6 +27,7 @@ import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 
 import { ParameterValueComponent } from '../../../01-parameters-catalog/ui/parameter-value/parameter-value.component';
+import { formatMicroserviceList } from '../../../01-parameters-catalog/data-access/format-microservice';
 import {
   findDifficultiesBelowBase,
   hasUnsavedChanges,
@@ -36,13 +43,12 @@ import { ParameterValueEditorComponent } from '../parameter-value-editor/paramet
 import { PARAMETER_MUTATION_HELP_TOPICS } from '../../help-topics';
 
 /**
- * Longest reason the panel accepts. It is a limit of this form only: the reason is optional
- * and stored as `TEXT` in the backend, with no maximum.
+ * Longest reason the panel accepts.
  */
 const REASON_MAX_LENGTH = 500;
 
-/** Values of the form: the reason is its only text field, so it is the only signal form. */
-interface ReasonFormModel {
+/** Values of the form: only the reason is typed; the value lives in `ParameterValueDraft`. */
+interface ParameterEditFormModel {
   reason: string;
 }
 
@@ -54,18 +60,15 @@ type PendingDialog =
 /**
  * Edit form for a single global parameter (HU01 CA1/CA2/CA4, Slice 2).
  *
- * Shows the current parameter value formatted nicely with Spanish labels and units
- * and friendly form controls (select/number/grid inputs) for editing the new value.
- * The admin never sees or types JSON: the draft is kept as a typed value (number,
- * text or flat object of numbers) and goes to the backend exactly as such.
- * The controls are `ParameterValueEditorComponent`; this form adds the reason, the
- * questions before saving or leaving, and the drawer.
+ * Shows the parameter key, name and description (all read-only), affected consumer
+ * microservices, visual editor for value and reason textarea.
  */
 @Component({
   selector: 'app-parameter-edit-modal',
   standalone: true,
   imports: [
     FormField,
+    GenericBadge,
     GenericButton,
     GenericCallout,
     GenericDrawer,
@@ -109,6 +112,60 @@ type PendingDialog =
             <p>{{ 'admin.backoffice.parameters.edit.notRetroactiveBody' | t }}</p>
           </generic-callout>
 
+          <!-- Read-only Key and Affected Services Info -->
+          <div class="param-header-card">
+            <div class="key-field">
+              <span class="section-label">
+                {{ 'admin.backoffice.parameters.edit.keyLabel' | t }}
+              </span>
+              <span class="param-key-badge">{{ parameter().key }}</span>
+            </div>
+
+            <div class="affected-services-section">
+              <span class="section-label">
+                {{ 'admin.backoffice.parameters.edit.affectedServices' | t }}
+              </span>
+              @if (formattedAffectedServices().length > 0) {
+                <div class="affected-chips">
+                  @for (service of formattedAffectedServices(); track service) {
+                    <generic-badge tone="secondary" size="sm">{{ service }}</generic-badge>
+                  }
+                </div>
+              } @else {
+                <span class="no-affected-notice">
+                  {{ 'admin.backoffice.parameters.edit.noAffected' | t }}
+                </span>
+              }
+            </div>
+          </div>
+
+          <!--
+            Name and description are read-only: the backend persists only the value and the reason
+            today (tpi-backoffice GlobalParameterServiceImpl.update). Make them editable again, and
+            send them in the PUT, once it stores them.
+          -->
+          <div class="metadata-fields">
+            @if (parameter().name) {
+              <div class="metadata-field">
+                <span class="section-label">
+                  {{ 'admin.backoffice.parameters.edit.nameLabel' | t }}
+                </span>
+                <span class="metadata-text">{{ parameter().name }}</span>
+              </div>
+            }
+            @if (parameter().description) {
+              <div class="metadata-field">
+                <span class="section-label">
+                  {{ 'admin.backoffice.parameters.edit.descriptionLabel' | t }}
+                </span>
+                <span class="metadata-text">{{ parameter().description }}</span>
+              </div>
+            }
+            <p class="metadata-hint">
+              {{ 'admin.backoffice.parameters.edit.metadataReadOnlyHint' | t }}
+            </p>
+          </div>
+
           <!-- Current parameter value presentation -->
           <div class="current-value-section">
             <span class="section-label">
@@ -143,7 +200,7 @@ type PendingDialog =
             [placeholder]="'admin.backoffice.parameters.edit.reasonPlaceholder' | t"
             [rows]="2"
             [error]="reasonError()"
-            [formField]="reasonForm.reason"
+            [formField]="editForm.reason"
           />
         </div>
 
@@ -205,7 +262,7 @@ export class ParameterEditModalComponent {
   /** Error message from the last failed submit attempt, if any. */
   readonly requestError = input('');
 
-  /** Emits the new value and reason once both pass client-side validation. */
+  /** Emits the new value and the reason once validated. */
   readonly confirmed = output<UpdateParameterPayload>();
   /** Emits when the admin cancels or dismisses the modal. */
   readonly cancelled = output<void>();
@@ -215,24 +272,34 @@ export class ParameterEditModalComponent {
   private readonly injector = inject(Injector);
   private readonly i18n = inject(I18nPort);
 
-  // The form state is linked to the parameter: when the container reuses this
-  // instance for another parameter, the value is preloaded again and the
-  // reason and submit attempt start over instead of leaking from the last one.
-  /** Values of the signal form; they start over with each parameter. */
-  private readonly reasonModel = linkedSignal<ParameterToEdit, ReasonFormModel>({
+  /** Form model linked to the current parameter. */
+  private readonly formModel = linkedSignal<ParameterToEdit, ParameterEditFormModel>({
     source: this.parameter,
     computation: () => ({ reason: '' }),
   });
-  /**
-   * Signal form of the change. The reason is optional; if provided it is capped at `REASON_MAX_LENGTH`.
-   * `formField` carries the rules to the textarea (length limit and disabled state).
-   */
-  readonly reasonForm = form(this.reasonModel, path => {
+
+  /** Signal form for the reason. */
+  readonly editForm = form(this.formModel, path => {
     disabled(path.reason, () => this.isLocked());
     maxLength(path.reason, REASON_MAX_LENGTH);
   });
-  /** Reason for the change, as typed. */
-  readonly reason = computed(() => this.reasonModel().reason);
+
+  /** Field accessors. */
+  readonly reason = computed(() => this.formModel().reason);
+
+  /** Formatted affected consumer microservices list. */
+  readonly formattedAffectedServices = computed<string[]>(() => {
+    const param = this.parameter();
+    const rawServices: string[] = [];
+    if (param.ownerMicroservice) {
+      rawServices.push(param.ownerMicroservice);
+    }
+    if (param.consumers && param.consumers.length > 0) {
+      rawServices.push(...param.consumers);
+    }
+    return formatMicroserviceList(rawServices, key => this.i18n.t(key));
+  });
+
   /** Becomes true after the first submit attempt, so errors only show then. */
   readonly hasSubmitted = linkedSignal({ source: this.parameter, computation: () => false });
   /** Question the panel is asking the admin; it starts over with each parameter. */
@@ -246,8 +313,7 @@ export class ParameterEditModalComponent {
   /** Help beside the new value, for the parameters whose options grow (HC-05). */
   protected readonly help = PARAMETER_MUTATION_HELP_TOPICS;
   /**
-   * New value being edited, preloaded with the current one. A blank number field
-   * is `undefined`, so it is reported as missing instead of being sent as `""`.
+   * New value being edited, preloaded with the current one.
    */
   readonly draftValue = this.valueDraft.draftValue;
 
@@ -257,16 +323,9 @@ export class ParameterEditModalComponent {
   /** Fields and buttons are locked while saving or while a question is open in the panel. */
   readonly isLocked = computed(() => this.submitting() || this.dialog() !== null);
 
-  readonly canSubmit = computed(() => {
-    if (this.isLocked()) return false;
-    if (!this.hasUnsavedWork()) return false;
-    if (!this.isReasonValid()) return false;
-    return this.valueDraft.hasValidLevelCount();
-  });
-
   readonly reasonError = computed(() => {
     this.i18n.lang();
-    const kinds = this.reasonForm
+    const kinds = this.editForm
       .reason()
       .errors()
       .map(error => error.kind);
@@ -283,6 +342,13 @@ export class ParameterEditModalComponent {
   private readonly hasUnsavedWork = computed(() =>
     hasUnsavedChanges(this.parameter().value, this.valueDraft.finalValue(), this.reason()),
   );
+
+  readonly canSubmit = computed(() => {
+    if (this.isLocked()) return false;
+    if (!this.hasUnsavedWork()) return false;
+    if (!this.isReasonValid()) return false;
+    return this.valueDraft.hasValidLevelCount();
+  });
 
   /** One sentence per added difficulty, naming every base difficulty that grants more XP. */
   readonly lowXpLines = computed(() => {
@@ -311,12 +377,13 @@ export class ParameterEditModalComponent {
 
   submit(event: SubmitEvent): void {
     event.preventDefault();
-    // Enter can submit again before the disabled button reaches the DOM.
-    if (this.isLocked()) return;
+    // Enter inside a field submits the form even with Save disabled: nothing changed, nothing to send.
+    if (this.isLocked() || !this.hasUnsavedWork()) return;
     this.hasSubmitted.set(true);
-    if (this.valueDraft.valueError() || this.valueDraft.extrasError() || this.reasonError()) return;
+    if (this.valueDraft.valueError() || this.valueDraft.extrasError() || this.reasonError()) {
+      return;
+    }
 
-    // The backend accepts a custom difficulty below the lowest base one, so the admin decides.
     const belowBase = findDifficultiesBelowBase(
       this.parameter().key,
       this.parameter().value,
@@ -329,7 +396,6 @@ export class ParameterEditModalComponent {
     this.emitConfirmed();
   }
 
-  /** Closes the panel, or asks first when that would lose changes that were not saved. */
   requestClose(): void {
     if (this.isLocked()) return;
     if (this.hasUnsavedWork()) {
@@ -339,22 +405,16 @@ export class ParameterEditModalComponent {
     this.cancelled.emit();
   }
 
-  /** The admin accepted the XP below the lowest difficulty: the change goes ahead. */
   acceptLowXp(): void {
     this.dialog.set(null);
     this.emitConfirmed();
   }
 
-  /** The admin gave up the changes: the panel closes. */
   discardChanges(): void {
     this.dialog.set(null);
     this.cancelled.emit();
   }
 
-  /**
-   * Back to editing: the form keeps everything the admin did. The focus goes to the value that
-   * raised the question, or to the reason when the question was about leaving.
-   */
   dismissDialog(): void {
     const pending = this.dialog();
     this.dialog.set(null);
@@ -362,7 +422,9 @@ export class ParameterEditModalComponent {
     afterNextRender(
       () => {
         if (!this.valueEditor()?.focusField(flaggedKey)) {
-          this.host.nativeElement.querySelector<HTMLTextAreaElement>('textarea')?.focus();
+          const textareas =
+            this.host.nativeElement.querySelectorAll<HTMLTextAreaElement>('textarea');
+          textareas[textareas.length - 1]?.focus();
         }
       },
       { injector: this.injector },
@@ -385,10 +447,11 @@ export class ParameterEditModalComponent {
   }
 
   private emitConfirmed(): void {
-    this.confirmed.emit({
+    const payload: UpdateParameterPayload = {
       value: this.valueDraft.finalValue(),
       reason: this.reason().trim(),
-    });
+    };
+    this.confirmed.emit(payload);
   }
 }
 

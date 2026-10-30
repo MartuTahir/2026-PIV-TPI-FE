@@ -16,6 +16,7 @@ import {
 import {
   MANUAL_NOTICE_TITLE,
   ManualNoticeResult,
+  PLATFORM_TEACHER_PANEL_ENDPOINT,
   SOURCES_FRESHNESS_ENDPOINT,
   TeacherPanel,
   teacherPanelEndpoint,
@@ -82,7 +83,8 @@ export class TeacherPanelService {
 
   /**
    * Panel of the course returned by `courseId`, re-read whenever it changes. A blank or missing
-   * id keeps the resource idle, so nothing is requested until there is a course to ask for.
+   * id keeps the resource idle, so nothing is requested until there is a course to ask for, unless
+   * `platform` asks for the panel of every course together (ADMIN only).
    * Resources must be created from an injection context (e.g. a component field initializer).
    *
    * Every screen that reads it shows a failure itself (the teacher panel, the risk block of the
@@ -90,9 +92,16 @@ export class TeacherPanelService {
    * no global toast.
    *
    * @param courseId reactive source of the course id, usually a route param signal
+   * @param platform reactive switch: true reads the panel of the whole platform instead
    */
-  panelResource(courseId: () => string | undefined): HttpResourceRef<TeacherPanel | undefined> {
+  panelResource(
+    courseId: () => string | undefined,
+    platform: () => boolean = () => false,
+  ): HttpResourceRef<TeacherPanel | undefined> {
     return this.httpService.resource<TeacherPanel>(() => {
+      if (platform()) {
+        return PLATFORM_TEACHER_PANEL_ENDPOINT;
+      }
       const id = courseId()?.trim();
       return id ? { url: teacherPanelEndpoint(id), context: skipErrorToast() } : undefined;
     });

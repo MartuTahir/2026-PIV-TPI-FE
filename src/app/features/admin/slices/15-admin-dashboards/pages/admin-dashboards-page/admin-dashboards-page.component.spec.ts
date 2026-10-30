@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import '@angular/compiler';
-import { signal } from '@angular/core';
+import { provideHttpClient } from '@angular/common/http';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  TestRequest,
+} from '@angular/common/http/testing';
+import { signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute } from '@angular/router';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
@@ -13,16 +19,31 @@ try {
   // Already initialized
 }
 
+import { API } from '../../../../../../core/config/api.config';
 import { provideSwitchableI18n } from '../../../../../../core/i18n/i18n-testing';
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { todayIsoDate, weekAgoIsoDate } from '../../../../utils/date-range.util';
 import { AdminDashboardsPageComponent } from './admin-dashboards-page.component';
 import { AdminDashboardsService } from '../../data-access/admin-dashboards.service';
+import { HttpAdminAccountingSource } from '../../data-access/http-admin-accounting-source.service';
 import {
   AccountingMetricsData,
   CourseMetricsData,
+  MarketMetricsData,
   UserMetricsData,
 } from '../../data-access/admin-dashboards.models';
+
+type CatalogState = 'idle' | 'loading' | 'ready' | 'error';
+
+interface FakeDashboardsService {
+  courseCatalogState: WritableSignal<CatalogState>;
+  explainCourseFailures: () => void;
+  retryCourses: () => void;
+  getCourseMetrics: () => Observable<CourseMetricsData>;
+  getUserMetrics: () => Observable<UserMetricsData>;
+  getAccountingMetrics: () => Observable<AccountingMetricsData>;
+  getMarketMetrics: () => Observable<MarketMetricsData>;
+}
 
 describe('AdminDashboardsPageComponent', () => {
   let component: AdminDashboardsPageComponent;
@@ -30,9 +51,9 @@ describe('AdminDashboardsPageComponent', () => {
   let i18n: I18nPort;
   let catalogStateSignal: ReturnType<typeof signal<'idle' | 'loading' | 'ready' | 'error'>>;
 
-  const fakeDashboardsService = {
+  // A fresh fake per test: a test that makes a read fail must not leak into the next one.
+  const createFakeDashboardsService = (): FakeDashboardsService => ({
     courseCatalogState: signal<'idle' | 'loading' | 'ready' | 'error'>('ready'),
-    hasAccountingSource: true,
     explainCourseFailures: vi.fn(),
     retryCourses: vi.fn(),
     getCourseMetrics: (): Observable<CourseMetricsData> =>
@@ -46,6 +67,9 @@ describe('AdminDashboardsPageComponent', () => {
           { label: 'DRAFT', value: 1 },
           { label: 'ARCHIVED', value: 1 },
         ],
+        totalEnrollments: 50,
+        activeEnrollments: 45,
+        totalProfessors: 4,
       }),
     getUserMetrics: (): Observable<UserMetricsData> =>
       of<UserMetricsData>({
@@ -57,25 +81,54 @@ describe('AdminDashboardsPageComponent', () => {
           { label: 'PENDING_COURSE', value: 5 },
           { label: 'PENDING_EMAIL', value: 4 },
         ],
+        activeLast24h: 3,
+        activeLast7d: 8,
+        activeLast30d: 12,
+        twoFactorEnabledPct: 60,
+        signups: [{ period: '2026-10', count: 17 }],
       }),
     getAccountingMetrics: (): Observable<AccountingMetricsData> =>
       of<AccountingMetricsData>({
         totalCoins: 500,
         totalLives: 15,
         courseBalances: [{ courseId: 'c1', courseName: 'Curso 1', coins: 200, lives: 5 }],
+        coinsEarned: 600,
+        coinsSpent: 100,
+        coinsInCirculation: 500,
+        coinsReserved: 20,
+        avgCoinsPerStudent: 25,
+        livesLost: 5,
+        studentsWithoutLives: 1,
+        cohortsWithAccounts: 2,
       }),
-  };
+    getMarketMetrics: (): Observable<MarketMetricsData> =>
+      of<MarketMetricsData>({
+        coursesWithSales: 2,
+        totalSales: 10,
+        confirmedOrders: 9,
+        failedOrders: 1,
+        grossRevenue: 3000,
+        activeOffers: 5,
+        orderStatusDistribution: [
+          { label: 'CONFIRMED', value: 9 },
+          { label: 'FAILED', value: 1 },
+        ],
+      }),
+  });
+  let fakeDashboardsService: FakeDashboardsService;
 
   beforeEach(async () => {
     TestBed.resetTestingModule();
     catalogStateSignal = signal<'idle' | 'loading' | 'ready' | 'error'>('ready');
+    fakeDashboardsService = createFakeDashboardsService();
     fakeDashboardsService.courseCatalogState = catalogStateSignal;
-    fakeDashboardsService.hasAccountingSource = true;
 
     await TestBed.configureTestingModule({
       imports: [AdminDashboardsPageComponent],
       providers: [
         provideSwitchableI18n(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
         {
           provide: ActivatedRoute,
           useValue: { snapshot: { queryParamMap: { get: (): null => null } } },
@@ -139,6 +192,17 @@ describe('AdminDashboardsPageComponent', () => {
     expect(
       host.querySelector('#admin-dashboards-panel-accounting generic-title app-help-hint'),
     ).toBeNull();
+
+    // Market tab active
+    component.onTabSelected('market');
+    fixture.detectChanges();
+    const marketTabHelp = host.querySelector(
+      '#admin-dashboards-panel-market .title-row app-help-hint',
+    );
+    expect(marketTabHelp).not.toBeNull();
+    expect(
+      host.querySelector('#admin-dashboards-panel-market generic-title app-help-hint'),
+    ).toBeNull();
   });
 
   it('should switch tabs and update active tab signal', (): void => {
@@ -147,6 +211,9 @@ describe('AdminDashboardsPageComponent', () => {
 
     component.onTabSelected('accounting');
     expect(component.selectedTab()).toBe('accounting');
+
+    component.onTabSelected('market');
+    expect(component.selectedTab()).toBe('market');
   });
 
   it('defaults date filter to one week (from 7 days ago to today)', (): void => {
@@ -224,6 +291,16 @@ describe('AdminDashboardsPageComponent', () => {
       'admin-dashboards-tab-accounting',
     );
     expect(accountingPanel?.getAttribute('tabindex')).toBe('0');
+
+    // Switch to market
+    component.onTabSelected('market');
+    fixture.detectChanges();
+
+    const marketPanel = host.querySelector<HTMLElement>('#admin-dashboards-panel-market');
+    expect(marketPanel).not.toBeNull();
+    expect(marketPanel?.getAttribute('role')).toBe('tabpanel');
+    expect(marketPanel?.getAttribute('aria-labelledby')).toBe('admin-dashboards-tab-market');
+    expect(marketPanel?.getAttribute('tabindex')).toBe('0');
   });
 
   it('renders loading skeleton when course catalog state is loading', (): void => {
@@ -242,22 +319,6 @@ describe('AdminDashboardsPageComponent', () => {
 
     const errorContainer = host.querySelector<HTMLElement>('[data-testid="courses-error"]');
     expect(errorContainer).not.toBeNull();
-  });
-
-  it('hides the accounting tab while there is no real accounting source', (): void => {
-    fakeDashboardsService.hasAccountingSource = false;
-    const withoutSource = TestBed.createComponent(AdminDashboardsPageComponent);
-    withoutSource.detectChanges();
-
-    expect(withoutSource.componentInstance.tabs().map(tab => tab.id)).toEqual(['courses', 'users']);
-    withoutSource.componentInstance.onTabSelected('accounting');
-    expect(withoutSource.componentInstance.selectedTab()).toBe('courses');
-    withoutSource.detectChanges();
-    expect(
-      (withoutSource.nativeElement as HTMLElement).querySelector(
-        '#admin-dashboards-panel-accounting',
-      ),
-    ).toBeNull();
   });
 
   it('explains a failed course read itself, with a retry, and keeps the toast out', (): void => {
@@ -285,6 +346,23 @@ describe('AdminDashboardsPageComponent', () => {
     expect(errorContainer?.textContent).toContain(
       'No se pudieron cargar las métricas de usuarios.',
     );
+  });
+
+  it('renders loading skeleton and danger callout on market tab when appropriate', (): void => {
+    component.onTabSelected('market');
+    component.marketLoading.set(true);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('[data-testid="market-loading"]')).not.toBeNull();
+
+    component.marketLoading.set(false);
+    component.marketError.set('No se pudieron cargar las métricas de mercado.');
+    fixture.detectChanges();
+
+    const errorContainer = host.querySelector<HTMLElement>('[data-testid="market-error"]');
+    expect(errorContainer).not.toBeNull();
+    expect(errorContainer?.textContent).toContain('No se pudieron cargar las métricas de mercado.');
   });
 
   it('translates user status and role enums in the active language', async (): Promise<void> => {
@@ -327,6 +405,23 @@ describe('AdminDashboardsPageComponent', () => {
     ]);
   });
 
+  it('translates market order statuses in the active language', async (): Promise<void> => {
+    // Starts in Spanish
+    expect(component.marketChartPoints()).toEqual([
+      { label: 'Confirmada', value: 9 },
+      { label: 'Fallida', value: 1 },
+    ]);
+
+    // Switch to English
+    await i18n.setLang('en');
+    fixture.detectChanges();
+
+    expect(component.marketChartPoints()).toEqual([
+      { label: 'Confirmed', value: 9 },
+      { label: 'Failed', value: 1 },
+    ]);
+  });
+
   it('safely recovers when accounting metrics or course metrics fail, keeping reactive pipeline alive', (): void => {
     fakeDashboardsService.getAccountingMetrics = (): Observable<never> =>
       throwError(() => new Error('Accounting unavailable'));
@@ -337,7 +432,116 @@ describe('AdminDashboardsPageComponent', () => {
     component.setToDate('2026-10-10');
     fixture.detectChanges();
 
-    expect(component.accountingMetrics().totalCoins).toBe(0);
+    // The pipeline stays alive and the page reports the failure; no figure is invented.
+    expect(component.accountingMetrics().totalCoins).toBeNull();
+    expect(component.accountingError()).not.toBeNull();
     expect(component.courseMetrics().totalCourses).toBe(0);
+  });
+
+  describe('accounting tab', () => {
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    let httpMock: HttpTestingController;
+
+    /** Wires the page to the real accounting source, so the HTTP answers reach the page. */
+    function useRealAccountingSource(): void {
+      const source = TestBed.inject(HttpAdminAccountingSource);
+      fakeDashboardsService.getAccountingMetrics = (): Observable<AccountingMetricsData> =>
+        source.getAccountingData();
+      httpMock = TestBed.inject(HttpTestingController);
+      component.onTabSelected('accounting');
+      // A new range makes the page ask again, now through the real source.
+      component.setFromDate('2026-10-01');
+      component.setToDate('2026-10-10');
+      fixture.detectChanges();
+    }
+
+    const summaryRequest = (): TestRequest =>
+      httpMock.expectOne(req => req.url.startsWith(API.accountingEconomySummary));
+
+    describe.each([403, 503])('when the economy summary answers %i', status => {
+      it('showsTheErrorStateAndNoFigures', () => {
+        useRealAccountingSource();
+
+        summaryRequest().flush('nope', { status, statusText: 'error' });
+        fixture.detectChanges();
+
+        expect(host().querySelector('[data-testid="accounting-error"]')).not.toBeNull();
+        expect(host().textContent).toContain(i18n.t('admin.dashboards.accounting.error'));
+        expect(host().querySelectorAll('#admin-dashboards-panel-accounting .kpi-card').length).toBe(
+          0,
+        );
+      });
+    });
+
+    it('aGenuineZeroFromTheBackend_isShownAsZero', () => {
+      useRealAccountingSource();
+
+      summaryRequest().flush({
+        cohorts: { withAccounts: 0 },
+        coins: { earned: 0, spent: 0, inCirculation: 0, reserved: 0, averagePerStudent: 0 },
+        lives: { lostTotal: 0, studentsWithoutLives: 0, averagePerStudent: 0 },
+      });
+      fixture.detectChanges();
+
+      const values = Array.from(host().querySelectorAll('.kpi-value')).map(el =>
+        el.textContent?.trim(),
+      );
+      expect(values).toEqual(['0', '0', '0', '0', '0', '0']);
+      expect(host().querySelector('[data-testid="accounting-error"]')).toBeNull();
+      expect(host().querySelector('.kpi-value-unavailable')).toBeNull();
+    });
+
+    it('aFieldTheBackendOmits_isShownAsUnavailableNotZero', () => {
+      useRealAccountingSource();
+
+      summaryRequest().flush({ cohorts: { withAccounts: 2 }, coins: { earned: 40 } });
+      fixture.detectChanges();
+
+      const unavailable = i18n.t('admin.dashboards.unavailable');
+      const values = Array.from(host().querySelectorAll('.kpi-value')).map(el =>
+        el.textContent?.trim(),
+      );
+      // total coins, total lives, earned, spent, cohorts, students without lives
+      expect(values).toEqual([unavailable, unavailable, '40', unavailable, '2', unavailable]);
+      expect(host().querySelectorAll('.kpi-value-unavailable').length).toBe(4);
+    });
+  });
+
+  describe('users tab', () => {
+    it('figuresTheFallbackCannotMeasure_areShownAsUnavailableNotZero', () => {
+      fakeDashboardsService.getUserMetrics = (): Observable<UserMetricsData> =>
+        of<UserMetricsData>({
+          totalUsers: 17,
+          activeUsers: 8,
+          roleDistribution: [{ label: 'STUDENT', value: 7 }],
+          statusDistribution: [{ label: 'ACTIVE', value: 8 }],
+          activeLast24h: null,
+          activeLast7d: null,
+          activeLast30d: null,
+          twoFactorEnabledPct: null,
+          signups: [],
+        });
+      component.onTabSelected('users');
+      component.setFromDate('2026-10-01');
+      component.setToDate('2026-10-10');
+      fixture.detectChanges();
+
+      const unavailable = i18n.t('admin.dashboards.unavailable');
+      const values = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('.kpi-value'),
+      ).map(el => el.textContent?.trim());
+      // total users, active users, active 24h, active 7d, two-factor
+      expect(values).toEqual(['17', '8', unavailable, unavailable, unavailable]);
+    });
+
+    it('aReportedTwoFactorPercentage_keepsItsUnit', () => {
+      component.onTabSelected('users');
+      fixture.detectChanges();
+
+      const values = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('.kpi-value'),
+      ).map(el => el.textContent?.trim());
+      expect(values.at(-1)).toBe('60%');
+    });
   });
 });

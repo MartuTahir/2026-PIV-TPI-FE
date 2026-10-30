@@ -34,8 +34,8 @@ export class CohortFacade {
   readonly pageSize = signal<number>(10);
 
   /**
-   * Reactive HTTP resource querying cohorts for the authenticated professor. Quiet on failure:
-   * its screens (the courses list, the harbor sidebar) show their own error with a retry.
+   * Reactive HTTP resource querying cohorts for the authenticated professor.
+   * The course list shows the load error itself, so the request skips the global toast.
    */
   readonly cohortsResource = this.coursesService.getMyCohortsResource(
     () => this.selectedTab(),
@@ -152,10 +152,26 @@ export class CohortFacade {
 
   /**
    * Switches the active lifecycle filter tab and resets page index to 0.
+   * If the tab is already active, forces a reload so stale cached data is refreshed.
    */
   setTab(tab: CohortStatus | 'ALL'): void {
+    const isSameTab = this.selectedTab() === tab;
     this.selectedTab.set(tab);
     this.page.set(0);
+    if (isSameTab) {
+      this.reload();
+    }
+  }
+
+  /**
+   * Resets active lifecycle tab, page index and page size,
+   * then reloads the underlying reactive HTTP resource to guarantee fresh data.
+   */
+  reset(tab: CohortStatus | 'ALL' = 'ACTIVE', pageSize = 10): void {
+    this.selectedTab.set(tab);
+    this.page.set(0);
+    this.pageSize.set(pageSize);
+    this.reload();
   }
 
   /**

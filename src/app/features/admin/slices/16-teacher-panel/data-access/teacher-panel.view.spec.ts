@@ -34,10 +34,12 @@ import {
   livesSourceNoteKey,
   MAX_DRAWN_HEARTS,
   pageWindow,
+  platformRowKey,
   riskFilterItems,
   riskWords,
   rowStudentIds,
   sameIds,
+  studentIdOfRowKey,
   DETAIL_ACTION,
   STUDENT_TABLE_ACTIONS,
   STUDENT_TABLE_COLUMNS,
@@ -82,6 +84,30 @@ describe('rowStudentIds', () => {
 
     // WHEN / THEN: nothing like "undefined" is ever looked up
     expect(rowStudentIds(rows)).toEqual(['stu-1', 'stu-2']);
+  });
+
+  it('rowStudentIds_rowsOfThePlatform_lookUpTheStudentNotTheCourse', () => {
+    // GIVEN: the same student in two courses
+    const rows: GenericTableRow[] = [
+      { id: platformRowKey('C-1', 'stu-1') },
+      { id: platformRowKey('C-2', 'stu-1') },
+    ];
+
+    // WHEN / THEN
+    expect(rowStudentIds(rows)).toEqual(['stu-1', 'stu-1']);
+  });
+});
+
+describe('platformRowKey', () => {
+  it('platformRowKey_sameStudentInTwoCourses_givesTwoKeys', () => {
+    // GIVEN / WHEN / THEN
+    expect(platformRowKey('C-1', 'stu-1')).not.toBe(platformRowKey('C-2', 'stu-1'));
+  });
+
+  it('studentIdOfRowKey_keyOrPlainId_givesTheStudent', () => {
+    // GIVEN / WHEN / THEN
+    expect(studentIdOfRowKey(platformRowKey('C-1', 'stu-1'))).toBe('stu-1');
+    expect(studentIdOfRowKey('stu-1')).toBe('stu-1');
   });
 });
 
@@ -858,6 +884,23 @@ describe('toTableRows', () => {
     // THEN
     expect(Object.keys(row)).toEqual(['id', ...STUDENT_TABLE_COLUMNS.map(column => column.key)]);
     expect(row['id']).toBe('stu-1');
+  });
+
+  it('toTableRows_withCourseNames_keysTheRowByCourseAndSaysItsCourse', () => {
+    // GIVEN / WHEN
+    const [row] = toTableRows(rowOf({ courseId: 'C-2' }), courseId => `Curso ${courseId}`);
+
+    // THEN
+    expect(row['id']).toBe(platformRowKey('C-2', 'stu-1'));
+    expect(row['course']).toBe('Curso C-2');
+  });
+
+  it('toTableRows_withoutCourseNames_hasNoCourseCell', () => {
+    // GIVEN / WHEN
+    const [row] = toTableRows(rowOf());
+
+    // THEN
+    expect(row['course']).toBeUndefined();
   });
 
   it('toTableRows_student_putsNameAndEmailInOneCell', () => {

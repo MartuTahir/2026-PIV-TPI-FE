@@ -1,5 +1,7 @@
 import { inject } from '@angular/core';
-import { ResolveFn, Route } from '@angular/router';
+import { CanMatchFn, ResolveFn, Route, UrlSegment } from '@angular/router';
+
+import { Observable, map } from 'rxjs';
 
 import { authGuard } from '../auth/auth.guard';
 import { gatesGuard } from '../guards/gates.guard';
@@ -7,6 +9,7 @@ import { permissionGuard } from '../guards/permission.guard';
 import { I18nPort } from '../i18n';
 import { MainLayoutComponent } from '../layout/main-layout/main-layout.component';
 import { organizationSessionGuard } from '../organization/organization-context.guard';
+import { PermissionsService } from '../services/permissions.service';
 import { TokenStoreService } from '../services/token-store.service';
 import { onboardingGuard } from '../../features/onboarding/onboarding.guard';
 
@@ -18,6 +21,32 @@ const sectionTitle =
   (item: 'dashboard' | 'courses' | 'ranking' | 'wallet' | 'marketplace'): ResolveFn<string> =>
   () =>
     inject(I18nPort).t(`navbar.items.${item}`);
+
+/** Whether the matched route is exactly `/admin/settings`, and nothing else under /admin. */
+function isSystemSettings(segments: readonly UrlSegment[]): boolean {
+  return segments.length === 2 && segments[0].path === 'admin' && segments[1].path === 'settings';
+}
+
+/**
+ * Entry to the Backoffice. The staff packs open it with `openBackoffice`; the settings screen is
+ * the only exception, because the organization Git grant (`backoffice.git.write`) opens it
+ * without the users write code. Any other `/admin` path keeps the original gate.
+ */
+export const backofficeEntryGuard: CanMatchFn = (route, segments, currentSnapshot) => {
+  const tokenStore = inject(TokenStoreService);
+  if (!tokenStore.isAuthenticated()) return true;
+
+  const permissions = inject(PermissionsService);
+  const settingsPath = isSystemSettings(segments);
+  const result = permissionGuard('openBackoffice')(route, segments, currentSnapshot);
+  const settingsOnly = (): boolean => permissions.can('openSystemSettings') && settingsPath;
+
+  if (result === true) return true;
+  if (result instanceof Observable) {
+    return result.pipe(map(allowed => (allowed === true || settingsOnly() ? true : allowed)));
+  }
+  return settingsOnly() ? true : result;
+};
 
 /** Shared authenticated feature tree for the legacy and organization URL namespaces. */
 export const AUTHENTICATED_SHELL_ROUTE: Route = {
@@ -121,7 +150,7 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
         },
         {
           path: 'admin',
-          canMatch: [permissionGuard('openBackoffice')],
+          canMatch: [backofficeEntryGuard],
           loadChildren: () => import('../../features/admin/admin.routes').then(m => m.ADMIN_ROUTES),
         },
         {

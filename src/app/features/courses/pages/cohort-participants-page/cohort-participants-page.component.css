@@ -150,12 +150,6 @@
   color: var(--tpi-text-secondary);
 }
 
-.invitation-error {
-  margin: 0;
-  font-size: var(--fs-small);
-  color: var(--tpi-danger);
-}
-
 /* Narrow screens: one column, tabs and code aligned to the start. */
 @media (width <= 40rem) {
   .module-top {

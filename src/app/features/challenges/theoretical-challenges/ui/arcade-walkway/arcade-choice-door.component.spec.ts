@@ -8,7 +8,7 @@ describe('ArcadeChoiceDoorComponent', () => {
   beforeEach(() => {
     fixture = TestBed.createComponent(ArcadeChoiceDoorComponent);
     fixture.componentRef.setInput('letter', 'B');
-    fixture.componentRef.setInput('gapLabel', 'Hueco 2');
+    fixture.componentRef.setInput('gapLabel', 'Espacio 2');
   });
 
   it('keeps the option plaque and the first gap label inside the door drawing', () => {
@@ -16,7 +16,7 @@ describe('ArcadeChoiceDoorComponent', () => {
     const host = fixture.nativeElement as HTMLElement;
 
     expect(host.querySelector('.door-sign')?.textContent).toContain('B');
-    expect(host.querySelector('.gap-tag')?.textContent).toContain('Hueco 2');
+    expect(host.querySelector('.gap-tag')?.textContent).toContain('Espacio 2');
 
     fixture.componentRef.setInput('gapLabel', null);
     fixture.detectChanges();

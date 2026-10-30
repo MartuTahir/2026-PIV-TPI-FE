@@ -50,9 +50,8 @@ describe('ProfessorCourseSummaryComponent', () => {
     fixture.componentInstance.flaggedChange.subscribe(event => flagged.push(event));
     fixture.detectChanges();
 
-    const [cohortId, options] = historySpy.mock.calls[0] as unknown as [() => string, object];
+    const [cohortId] = historySpy.mock.calls[0] as unknown as [() => string];
     expect(cohortId()).toBe('c-1');
-    expect(options).toEqual({ quiet: true });
     expect(flagged).toEqual([]);
 
     history.value.set({ classes: [], students: [], summary: { classesGiven: 4, flaggedCount: 3 } });

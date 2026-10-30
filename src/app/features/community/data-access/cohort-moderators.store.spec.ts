@@ -264,6 +264,28 @@ describe('CohortModeratorsStore', () => {
     ]);
   });
 
+  it('parses Spring content pagination and derives activeStudentIds', () => {
+    moderators.list.mockReturnValue(
+      of({
+        content: [moderator('1'), moderator('2', { active: false })],
+        totalElements: 2,
+      } as unknown as ModeratorPage),
+    );
+    const store = setup();
+    participants.set(pageOf([student('student-1', 'Ana'), student('student-2', 'Beto')]));
+
+    TestBed.tick();
+    store.load();
+
+    expect(store.rows()).toHaveLength(2);
+    expect(store.total()).toBe(2);
+    expect(store.activeStudentIds().has('student-1')).toBe(true);
+    expect(store.activeStudentIds().has('student-2')).toBe(false);
+    expect(store.studentOptions()).toEqual([
+      { value: 'student-2', label: 'Beto', studentNumber: null, email: 'student-2@utn.test' },
+    ]);
+  });
+
   it('carries the student number, trimmed, so the picker can tell namesakes apart', () => {
     const store = setup();
     participants.set(pageOf([{ ...student('student-3', 'Carla'), studentNumber: '  45678 ' }]));

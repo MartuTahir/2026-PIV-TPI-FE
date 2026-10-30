@@ -270,6 +270,7 @@ describe('SectionResourcesContainerComponent', () => {
       confirmButton('Eliminar')?.click();
       fixture.detectChanges();
 
+      // A one-off action: a failure is the global toast.
       expect(service.deleteContent).toHaveBeenCalledWith(FILE_CONTENT.id);
       expect(service.contentsResource.reload).toHaveBeenCalled();
       expect(document.body.textContent).not.toContain('¿Querés eliminar');

@@ -23,6 +23,7 @@ import {
 } from '../../data-access/roster-upload.models';
 import { RosterUploadService } from '../../data-access/roster-upload.service';
 import { CohortRosterPageComponent } from './cohort-roster-page.component';
+import { ToastService } from '../../../../core/services/toast.service';
 
 /** The `ApiError` the auth interceptor builds for this answer. */
 function interceptedProblem(problem: ProblemDetails): ApiError {
@@ -141,6 +142,13 @@ class RosterFacadeStub {
   reload(): void {
     this.reloadCalled = true;
   }
+}
+
+/** Texts of the toasts on screen. */
+function toastMessages(): string[] {
+  return TestBed.inject(ToastService)
+    .toasts()
+    .map(toast => toast.message);
 }
 
 describe('CohortRosterPageComponent', () => {
@@ -348,7 +356,7 @@ describe('CohortRosterPageComponent', () => {
     expect(uploadService.lastManualEmail).toBe('alumno@academia.utn.edu.ar');
     expect(facade.reloadCalled).toBe(true);
     expect(component.isUploadModalOpen()).toBe(false);
-    expect(component.uploadNotice()).toContain('alumno@academia.utn.edu.ar');
+    expect(toastMessages().join(' ')).toContain('alumno@academia.utn.edu.ar');
   });
 
   it('imports the file the modal submitted and refreshes the roster', () => {
@@ -403,15 +411,16 @@ describe('CohortRosterPageComponent', () => {
     expect(blob.type).toContain('text/csv');
   });
 
-  it('surfaces an error callout when the CSV export fails', () => {
+  it('toasts a failed CSV export once', () => {
     coursesService.blobResponse = throwError(() => new Error('Backend offline'));
 
     component.exportRoster();
     fixture.detectChanges();
 
     expect(saveSpy).not.toHaveBeenCalled();
-    const callout = compiled.querySelector('generic-callout[tone="danger"]');
-    expect(callout?.textContent).toContain('No se pudo exportar el padrón');
+    // A one-off action: one toast.
+    const toast = toastMessages().join(' ');
+    expect(toast).toContain('No se pudo exportar el padrón');
   });
 
   it('hides the import and export buttons when canWrite is false', () => {
@@ -432,11 +441,10 @@ describe('CohortRosterPageComponent', () => {
     fixture.detectChanges();
 
     expect(saveSpy).not.toHaveBeenCalled();
-    const callout = compiled.querySelector('generic-callout[tone="danger"]');
-    expect(callout?.textContent).toContain(
-      'No se pudo generar el CSV del padrón. Intentalo nuevamente.',
-    );
-    expect(callout?.textContent).not.toContain('roster query failed');
+    // A one-off action: one toast.
+    const toast = toastMessages().join(' ');
+    expect(toast).toContain('No se pudo generar el CSV del padrón. Intentalo nuevamente.');
+    expect(toast).not.toContain('roster query failed');
   });
 
   it('shows the agreed text of the error type when the CSV export is forbidden', () => {
@@ -446,8 +454,9 @@ describe('CohortRosterPageComponent', () => {
     fixture.detectChanges();
 
     expect(saveSpy).not.toHaveBeenCalled();
-    const callout = compiled.querySelector('generic-callout[tone="danger"]');
-    expect(callout?.textContent).toContain('No tenés permisos para realizar esta acción.');
-    expect(callout?.textContent).not.toContain('not a member');
+    // A one-off action: one toast.
+    const toast = toastMessages().join(' ');
+    expect(toast).toContain('No tenés permisos para realizar esta acción.');
+    expect(toast).not.toContain('not a member');
   });
 });
