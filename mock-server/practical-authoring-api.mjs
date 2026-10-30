@@ -11,7 +11,8 @@
  * - demo-failed       PROVISIONING for 2 s, then FAILED; "Reintentar" -> PROVISIONING -> READY
  * - demo-mismatch     READY with `baseline_matches=false`: the repository changed Util.java
  * - demo-conflict     READY with `baseline_matches=false`: the repository changed Main.java
- * - demo-ready        already READY, nothing to wait for
+ * - demo-ready        already READY, nothing to wait for; a variant can be added from the "Variantes" tab
+ * - demo-pool         READY base with two variants: variant 1 READY, variant 2 FAILED (retry -> READY after 3 s)
  *
  * Rules the mock reproduces:
  * - `template/files` answers a bare array; while PROVISIONING it adds `X-Template-Source: SNAPSHOT`
@@ -36,6 +37,7 @@ const DEMO_IDS = [
   'demo-bug-hunting',
   'demo-code-completion',
   'demo-validating',
+  'demo-pool',
 ];
 
 const MAIN_PATH = 'src/main/java/ar/edu/utn/Main.java';
@@ -126,9 +128,17 @@ export function registerPracticalAuthoringMock(app, { requireSession }) {
       committed: null,
       type: 'ALGORITHMS_WITH_AUTOMATIC_TESTS',
       courseCohortId: DEMO_IDS.includes(id) ? 'mock-course-cohort' : null,
+      /** Base challenge of a variant, or null for a challenge that is not a variant. */
+      variantOf: null,
+      /** Variant ids of a base, in creation order. */
+      variantIds: [],
       ...extra,
     };
-    if (state.scenario === 'demo-ready' || state.scenario === 'demo-validating') {
+    if (
+      state.scenario === 'demo-ready' ||
+      state.scenario === 'demo-validating' ||
+      state.scenario === 'demo-pool'
+    ) {
       state.createdAt -= readyAfterMs;
     }
     if (id === 'demo-bug-hunting' || id === 'demo-code-completion') {
@@ -166,7 +176,42 @@ export function registerPracticalAuthoringMock(app, { requireSession }) {
       ];
     }
     challenges.set(id, state);
+    if (id === 'demo-pool') {
+      addVariant(state, { createdAt: Date.now() - readyAfterMs });
+      addVariant(state, { scenario: 'demo-failed', createdAt: Date.now() - failAfterMs });
+    }
     return state;
+  };
+
+  /**
+   * Adds a variant to a READY base. The variant copies the base's title, statement, type, cohort and
+   * saved files; it gets the next free `<base>-variant-<n>` id.
+   */
+  const addVariant = (base, extra = {}) => {
+    let number = base.variantIds.length + 1;
+    while (challenges.has(`${base.id}-variant-${number}`)) number += 1;
+    const variant = create(`${base.id}-variant-${number}`, {
+      title: base.title,
+      statement: base.statement,
+      type: base.type,
+      courseCohortId: base.courseCohortId,
+      committed: base.committed ? structuredClone(base.committed) : null,
+      variantOf: base.id,
+      ...extra,
+    });
+    base.variantIds.push(variant.id);
+    return variant;
+  };
+
+  /** Pool rows of a challenge: the base first, then its variants in creation order. */
+  const poolRows = state => {
+    const base = state.variantOf ? challenges.get(state.variantOf) : state;
+    return [base, ...base.variantIds.map(id => challenges.get(id))].map(row => ({
+      id: row.id,
+      challenge_id: base.id,
+      provisioning_status: statusOf(row),
+      creation_datetime: new Date(row.createdAt).toISOString(),
+    }));
   };
 
   /** PROVISIONING | READY | FAILED, derived from the clock so no timers are needed. */
@@ -231,6 +276,8 @@ export function registerPracticalAuthoringMock(app, { requireSession }) {
   const find = (req, res) => {
     if (!requireSession(req, res)) return null;
     const { id } = req.params;
+    // The seeded variants of demo-pool can be opened directly, before the base was touched.
+    if (id.startsWith('demo-pool-variant-') && !challenges.has('demo-pool')) create('demo-pool');
     const state = challenges.get(id) ?? (DEMO_IDS.includes(id) ? create(id) : null);
     if (!state) {
       problem(res, 404, 'challenge-not-found', 'The challenge has not been prepared.');
@@ -261,6 +308,39 @@ export function registerPracticalAuthoringMock(app, { requireSession }) {
     if (!state) return;
     if (typeof req.body?.statement === 'string') state.statement = req.body.statement;
     res.json(detail(state));
+  });
+
+  app.get(`${BASE}/challenges/:id/variants`, (req, res) => {
+    const state = find(req, res);
+    if (state) res.json(poolRows(state));
+  });
+
+  app.post(`${BASE}/challenges/:id/variants`, (req, res) => {
+    const state = find(req, res);
+    if (!state) return;
+    if (state.variantOf) {
+      problem(
+        res,
+        422,
+        'PRACTICAL_CHALLENGE_VARIANT_NOT_ALLOWED',
+        'A variant cannot have variants of its own.',
+        {},
+        { code: 'PRACTICAL_CHALLENGE_VARIANT_NOT_ALLOWED' },
+      );
+      return;
+    }
+    if (statusOf(state) !== 'READY') {
+      problem(
+        res,
+        422,
+        'PRACTICAL_CHALLENGE_VARIANT_NOT_ALLOWED',
+        'The base challenge must be READY before a variant can be added.',
+        {},
+        { code: 'PRACTICAL_CHALLENGE_VARIANT_NOT_ALLOWED' },
+      );
+      return;
+    }
+    res.status(201).json(detail(addVariant(state)));
   });
 
   app.get(`${BASE}/challenges/:id/provisioning-status`, (req, res) => {

@@ -62,8 +62,10 @@ const SESSION_TTL_SECONDS = 60 * 60;
 
 /** sessionToken -> userId. Reset on server restart. */
 const sessions = new Map();
-/** challengeId -> { userId, code }. Reset on server restart. */
+/** challengeId -> { userId, code, organizationSlug }. Reset on server restart. */
 const challenges = new Map();
+/** sessionToken -> organization slug, for the sessions opened from `/o/<slug>/login`. */
+const sessionOrganizations = new Map();
 
 let db;
 
@@ -118,9 +120,22 @@ function requireSession(req, res) {
   return user;
 }
 
-function issueSession(res, userId) {
+/** The organization a sign-in names (`organizationSlug` reaches the mock as `organization_slug`). */
+function requestedOrganizationSlug(body) {
+  const slug = body?.organization_slug;
+  return db.organizations.some(organization => organization.slug === slug) ? slug : null;
+}
+
+/** The organization of this request's session, or null for a platform or legacy session. */
+function sessionOrganization(req) {
+  const slug = sessionOrganizations.get(req.cookies[SESSION_COOKIE]);
+  return db.organizations.find(organization => organization.slug === slug) ?? null;
+}
+
+function issueSession(res, userId, organizationSlug = null) {
   const sessionToken = randomUUID();
   sessions.set(sessionToken, userId);
+  if (organizationSlug) sessionOrganizations.set(sessionToken, organizationSlug);
   res.cookie(SESSION_COOKIE, sessionToken, {
     httpOnly: true,
     sameSite: 'lax',
@@ -200,15 +215,16 @@ app.post('/api/users/public/auth/login', (req, res) => {
   }
 
   // A trusted-device cookie skips the code, unless a step-up flow forces it.
+  const organizationSlug = requestedOrganizationSlug(req.body);
   if (req.body?.force_challenge !== true && trustedDevices.tryConsume(req, res, user)) {
-    issueSession(res, user.id);
+    issueSession(res, user.id, organizationSlug);
     res.status(200).json({ expires_in: SESSION_TTL_SECONDS, trusted_device: true });
     return;
   }
 
   const challengeId = randomUUID();
   const code = String(Math.floor(100000 + Math.random() * 900000));
-  challenges.set(challengeId, { userId: user.id, code });
+  challenges.set(challengeId, { userId: user.id, code, organizationSlug });
 
   console.log(`🔐 2FA code for ${user.email}: ${code}  (or use bypass ${BYPASS_2FA_CODE})`);
   res.status(200).json({
@@ -230,7 +246,7 @@ app.post('/api/users/public/auth/2fa/verify', (req, res) => {
   }
 
   challenges.delete(challenge_id);
-  issueSession(res, challenge.userId);
+  issueSession(res, challenge.userId, challenge.organizationSlug);
   const user = db.users.find(u => u.id === challenge.userId);
   const remembered = req.body?.remember_device === true && trustedDevices.register(req, res, user);
   res.status(200).json({ expires_in: SESSION_TTL_SECONDS, trusted_device: remembered });
@@ -239,13 +255,14 @@ app.post('/api/users/public/auth/2fa/verify', (req, res) => {
 app.post('/api/users/public/auth/refresh', (req, res) => {
   const user = requireSession(req, res);
   if (!user) return;
-  issueSession(res, user.id);
+  issueSession(res, user.id, sessionOrganizations.get(req.cookies[SESSION_COOKIE]));
   res.status(200).json({ expires_in: SESSION_TTL_SECONDS });
 });
 
 app.post('/api/users/auth/logout', (req, res) => {
   const sessionToken = req.cookies[SESSION_COOKIE];
   if (sessionToken) sessions.delete(sessionToken);
+  if (sessionToken) sessionOrganizations.delete(sessionToken);
   res.clearCookie(SESSION_COOKIE);
   res.status(204).end();
 });
@@ -253,7 +270,14 @@ app.post('/api/users/auth/logout', (req, res) => {
 app.get('/api/users/me', (req, res) => {
   const user = requireSession(req, res);
   if (!user) return;
-  res.status(200).json(toMeResponse(user));
+  const organization = sessionOrganization(req);
+  res.status(200).json({
+    ...toMeResponse(user),
+    // Only an organization session names its organization; the legacy root login keeps none.
+    ...(organization
+      ? { organization_id: organization.id, organization_slug: organization.slug }
+      : {}),
+  });
 });
 
 // DEC-GL-11/14: the tour only closes the gate when a provider is linked too.
@@ -367,6 +391,80 @@ app.delete('/api/users/me/git-links/:provider', (req, res) => {
 
 app.get('/api/users/public/legal/terms', (_req, res) => {
   res.status(200).json(db.terms);
+});
+
+// --- Organizations (multi-organization front, development fixtures) ----------
+// `/o/<slug>/login` reads the public branding of its organization first; an unknown slug is a 404,
+// which the front shows as "organization not found". The organization comes from db.json.
+app.get('/api/users/public/organizations/:slug', (req, res) => {
+  const organization = db.organizations.find(candidate => candidate.slug === req.params.slug);
+  if (!organization) {
+    sendProblem(res, 404, 'organization-not-found', 'La organización no existe.');
+    return;
+  }
+  const { id: _id, ...publicOrganization } = organization;
+  res.status(200).json(publicOrganization);
+});
+
+/**
+ * Permission codes of the PROFESSOR pack, as `PERMISSION_CODES` in permissions.service.ts reads
+ * them (the codes of the capabilities whose role rule includes PROFESSOR). Only organization
+ * sessions get a snapshot; the other roles get an empty one.
+ */
+const PROFESSOR_PERMISSIONS = [
+  'users.whitelist-requests.write',
+  'llm.provider-credential.write',
+  'practical-challenge.challenge.write',
+  'practical-challenge.challenge.read',
+  'practical-challenge.bugfix-baseline.read',
+  'practical-challenge.bugfix-baseline.write',
+  'practical-challenge.refactoring-baseline.read',
+  'practical-challenge.refactoring-baseline.write',
+  'practical-challenge.assessment-evidence.read',
+  'engine-challenge.challenge.read',
+  'engine-challenge.attempt.grade',
+  'engine-challenge.course-attempt.read',
+  'roadmap.challenge.read',
+  'roadmap.graph.write',
+  'roadmap.badges.read',
+  'market.catalog-management.read',
+  'market.offer.write',
+  'market.goal.write',
+  'market.goal-contributors.read',
+  'notifications.ia-governance.read',
+  'community.audit.read',
+  'backoffice.reports.read',
+  'backoffice.csat.read',
+  'llm.budget.read',
+  'sandbox.grading-profile.read',
+  'course.content.read',
+  'course.attendances.read',
+  'course.cohort.configure',
+  'course.cohort.read',
+  'accounting.cohort-economy.read',
+];
+
+// GET /me/capabilities: the snapshot of the organization session. A platform or legacy session
+// answers 404 (as before this route existed), so the front falls back to the role table for it.
+app.get('/api/users/me/capabilities', (req, res) => {
+  const user = requireSession(req, res);
+  if (!user) return;
+  const organization = sessionOrganization(req);
+  if (!organization) {
+    sendProblem(
+      res,
+      404,
+      'route-not-found',
+      'Capacidades no disponibles fuera de una organización.',
+    );
+    return;
+  }
+  res.status(200).json({
+    user_id: user.id,
+    organization_id: organization.id,
+    version: 1,
+    permissions: user.role === 'PROFESSOR' ? PROFESSOR_PERMISSIONS : [],
+  });
 });
 
 // --- Public cohort invitations (development fixtures) --------------------
@@ -872,6 +970,42 @@ app.patch('/api/users/whitelist/requests/:id', (req, res) => {
 });
 
 await loadDb();
+
+// --- Cohort membership of an organization session (development fixtures) ---------
+// Registered before the community mock, whose `/membership` answers STUDENT for everyone. Only an
+// organization session is answered here, as the professor who can write the cohort, so the practical
+// editor's course rule opens. Other sessions fall through to the older routes. The cohort itself
+// (`/course-cohorts/me`, `/:cohortId`) is already answered by the community mock.
+app.get('/api/course/course-cohorts/:cohortId/membership', (req, res, next) => {
+  if (!sessionOrganization(req)) return next();
+  if (!requireSession(req, res)) return;
+  res.status(200).json({
+    course_cohort_id: req.params.cohortId,
+    role: 'PROFESSOR',
+    can_read: true,
+    can_write: true,
+  });
+});
+
+app.get('/api/course/course-cohorts/:cohortId/participants', (req, res, next) => {
+  if (!sessionOrganization(req)) return next();
+  if (!requireSession(req, res)) return;
+  res.status(200).json({ content: [], page: 0, size: 50, total_elements: 0, total_pages: 0 });
+});
+
+// The bell's history, empty: the unread badge is answered by the authoring mock.
+app.get('/api/notifications', (req, res) => {
+  if (!requireSession(req, res)) return;
+  res.status(200).json({
+    items: [],
+    page: 0,
+    size: 20,
+    total: 0,
+    total_pages: 0,
+    has_next: false,
+  });
+});
+
 // --- AI usage (llm-service of Tema 07), for the Backoffice screens ------
 
 registerCommunityMock(app, { requireSession });

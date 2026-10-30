@@ -1712,9 +1712,11 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   private copilotSnapshotRequestKey: string | null = null;
   private copilotSnapshotRequestId = 0;
   private copilotDecisionContext: CopilotDecisionContext | null = null;
-  /** The course whose permission the copilot needs, once it has been opened. */
+  /** The course whose permission the copilot or the variants tab needs, once either is in use. */
   private readonly calibrationPermissionCourse = computed(() =>
-    this.copilotOpen() ? (this.calibrationCourseId() ?? undefined) : undefined,
+    this.copilotOpen() || this.variantsTabVisible()
+      ? (this.calibrationCourseId() ?? undefined)
+      : undefined,
   );
   /**
    * The teacher's own membership in that course, read for it. The shared course context is not

@@ -228,3 +228,137 @@ test('the validating demo answers 202 and resumes with the same operation id', a
     assert.equal((await resumed.json()).branch, 'main');
   });
 });
+
+test('the variant pool lists the base first, then the variants in creation order', async () => {
+  await withMock(async origin => {
+    const rows = await (await fetch(`${origin}/challenges/demo-pool/variants`)).json();
+    assert.deepEqual(
+      rows.map(row => row.id),
+      ['demo-pool', 'demo-pool-variant-1', 'demo-pool-variant-2'],
+    );
+    assert.deepEqual(
+      rows.map(row => row.provisioning_status),
+      ['READY', 'READY', 'FAILED'],
+    );
+    for (const row of rows) {
+      assert.deepEqual(Object.keys(row).sort(), [
+        'challenge_id',
+        'creation_datetime',
+        'id',
+        'provisioning_status',
+      ]);
+      assert.equal(row.challenge_id, 'demo-pool');
+    }
+    // A variant id lists the same pool as its base.
+    const fromVariant = await (
+      await fetch(`${origin}/challenges/demo-pool-variant-1/variants`)
+    ).json();
+    assert.deepEqual(fromVariant, rows);
+  });
+});
+
+test('a challenge without variants lists only its base row and unknown ids answer 404', async () => {
+  await withMock(async origin => {
+    const rows = await (await fetch(`${origin}/challenges/demo-ready/variants`)).json();
+    assert.deepEqual(
+      rows.map(row => [row.id, row.challenge_id]),
+      [['demo-ready', 'demo-ready']],
+    );
+    assert.equal((await fetch(`${origin}/challenges/unknown-id/variants`)).status, 404);
+  });
+});
+
+test('a variant is created PROVISIONING with the base statement and turns READY later', async () => {
+  const previousReadyMs = process.env.PRACTICAL_AUTHORING_MOCK_READY_MS;
+  process.env.PRACTICAL_AUTHORING_MOCK_READY_MS = '1000';
+  try {
+    await withMock(async origin => {
+      const base = await (await fetch(`${origin}/challenges/demo-ready`)).json();
+      const created = await fetch(`${origin}/challenges/demo-ready/variants`, { method: 'POST' });
+      assert.equal(created.status, 201);
+      const variant = await created.json();
+      assert.notEqual(variant.id, 'demo-ready');
+      assert.equal(variant.provisioning_status, 'PROVISIONING');
+      assert.equal(variant.statement, base.statement);
+
+      const rows = await (await fetch(`${origin}/challenges/demo-ready/variants`)).json();
+      assert.deepEqual(
+        rows.map(row => [row.id, row.challenge_id]),
+        [
+          ['demo-ready', 'demo-ready'],
+          [variant.id, 'demo-ready'],
+        ],
+      );
+
+      const statusUrl = `${origin}/challenges/${variant.id}/provisioning-status`;
+      assert.equal((await (await fetch(statusUrl)).json()).status, 'PROVISIONING');
+      await new Promise(resolve => setTimeout(resolve, 1100));
+      assert.equal((await (await fetch(statusUrl)).json()).status, 'READY');
+      const detail = await (await fetch(`${origin}/challenges/${variant.id}`)).json();
+      assert.equal(detail.provisioning_status, 'READY');
+      const files = await fetch(`${origin}/challenges/${variant.id}/template/files`);
+      assert.equal(files.status, 200);
+      assert.ok(Array.isArray(await files.json()));
+    });
+  } finally {
+    if (previousReadyMs === undefined) delete process.env.PRACTICAL_AUTHORING_MOCK_READY_MS;
+    else process.env.PRACTICAL_AUTHORING_MOCK_READY_MS = previousReadyMs;
+  }
+});
+
+test('adding a variant is refused with 422 for a variant or a base that is not READY', async () => {
+  await withMock(async origin => {
+    const addVariant = id => fetch(`${origin}/challenges/${id}/variants`, { method: 'POST' });
+
+    const ofVariant = await addVariant('demo-pool-variant-1');
+    assert.equal(ofVariant.status, 422);
+    assert.equal((await ofVariant.json()).code, 'PRACTICAL_CHALLENGE_VARIANT_NOT_ALLOWED');
+
+    // demo-failed is still PROVISIONING right after its first touch.
+    const failedBase = await addVariant('demo-failed');
+    assert.equal(failedBase.status, 422);
+    assert.equal((await failedBase.json()).code, 'PRACTICAL_CHALLENGE_VARIANT_NOT_ALLOWED');
+
+    const created = await fetch(`${origin}/challenges`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ challenge_id: 'new-pool-base' }),
+    });
+    assert.equal(created.status, 201);
+    const provisioningBase = await addVariant('new-pool-base');
+    assert.equal(provisioningBase.status, 422);
+    assert.equal((await provisioningBase.json()).code, 'PRACTICAL_CHALLENGE_VARIANT_NOT_ALLOWED');
+
+    assert.equal((await addVariant('unknown-id')).status, 404);
+  });
+});
+
+test('the demo pool seeds a READY variant and a FAILED variant with a retryable error', async () => {
+  await withMock(async origin => {
+    const base = await (await fetch(`${origin}/challenges/demo-pool`)).json();
+    assert.equal(base.provisioning_status, 'READY');
+    const ready = await (await fetch(`${origin}/challenges/demo-pool-variant-1`)).json();
+    assert.equal(ready.provisioning_status, 'READY');
+    const failed = await (
+      await fetch(`${origin}/challenges/demo-pool-variant-2/provisioning-status`)
+    ).json();
+    assert.equal(failed.status, 'FAILED');
+    assert.equal(failed.error_code, 'GITHUB_RATE_LIMIT');
+    assert.equal(failed.retryable, true);
+  });
+});
+
+test('retrying the FAILED demo variant goes PROVISIONING and then READY', async () => {
+  await withMock(async origin => {
+    const retry = await fetch(`${origin}/challenges/demo-pool-variant-2/provisioning/retry`, {
+      method: 'POST',
+    });
+    assert.equal(retry.status, 202);
+    assert.equal((await retry.json()).status, 'PROVISIONING');
+    await new Promise(resolve => setTimeout(resolve, 3100));
+    const status = await (
+      await fetch(`${origin}/challenges/demo-pool-variant-2/provisioning-status`)
+    ).json();
+    assert.equal(status.status, 'READY');
+  });
+});

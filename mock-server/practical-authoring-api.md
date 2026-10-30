@@ -18,6 +18,13 @@ MOCK_AUTH_PORT=8301 npx ng serve --port 4301 --proxy-config proxy.conf.practical
 
 Log in at `http://localhost:4301` as `profesor@utn.edu.ar` / `profesor123` (2FA code `000000`).
 
+Organization login: open `http://localhost:4301/o/tup/login` with the same credentials. The mock
+serves the organization `tup` (`db.json`, `organizations`): its public branding, a session that
+names it on `/me` (`organization_id`, `organization_slug`), a capabilities snapshot with the
+PROFESSOR codes at `/api/users/me/capabilities`, and a membership with write rights for any cohort
+id (`/api/course/course-cohorts/:id/membership`, organization sessions only). A root session
+(`/login`) keeps the legacy answers: no organization, and `/me/capabilities` answers 404.
+
 ## Scenarios
 
 For inline authoring UX previews, open `/challenges/practical/setup/demo-bug-hunting` or
@@ -34,6 +41,8 @@ settings for the authenticated shell, plus a Java language catalog.
 | `/challenges/practical/edit/demo-conflict`               | Same, but the repository changed `Main.java`. Edit `Main.java` meanwhile: the conflict notice lists it.                                                                   |
 | `/challenges/practical/edit/demo-ready`                  | Already `READY`, no banner.                                                                                                                                               |
 | `/challenges/practical/edit/demo-validating`             | Already `READY`; the first `template/sync` answers `202` with `operation_id`/`validation_id`, and the resend with that `operation_id` commits.                            |
+| `/challenges/practical/edit/demo-pool`                   | Base `READY` with two variants in "Variantes": `demo-pool-variant-1` is `READY`, `demo-pool-variant-2` is `FAILED` (`GITHUB_RATE_LIMIT`, retryable). "Reintentar" on variant 2 goes `PROVISIONING`, then `READY` after 3 s. |
+| `/challenges/practical/edit/demo-ready`                  | Already `READY`, with no variants: "Agregar variante" in "Variantes" answers `201` `PROVISIONING`, then `READY` after ~4 s. The variant copies the base statement and files. |
 
 Behaviours reproduced: `template/files` is a bare array with `X-Template-Source: SNAPSHOT` and
 `X-Template-Snapshot-Id` while provisioning; `template/sync` requires a nonblank JSON
@@ -41,7 +50,9 @@ Behaviours reproduced: `template/files` is a bare array with `X-Template-Source:
 `VALIDATION_ERROR` with `errors[].field = commit_message`); `template/sync` answers
 `409 challenge-provisioning` with `Retry-After: 2` until `READY`; the statement `PATCH` works in
 every state and takes no commit message; an unknown id answers `404` on `GET /challenges/:id`
-(demo ids are created on first touch).
+(demo ids are created on first touch). `GET .../variants` lists the base first, then its variants in
+creation order; `POST .../variants` answers `201` with a `PROVISIONING` variant, and `422`
+`PRACTICAL_CHALLENGE_VARIANT_NOT_ALLOWED` when the target is a variant or its base is not `READY`.
 
 `MOCK_AUTH_PORT` also overrides the port of the mock login server (default 8001).
 
