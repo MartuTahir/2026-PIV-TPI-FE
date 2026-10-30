@@ -174,8 +174,8 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     this.languageCatalog.descriptor(this.programmingLanguage()),
   );
   /**
-   * Types offered for the chosen language: bug fixing, refactoring and the inline ones (bug
-   * hunting, code completion) need Java.
+   * Types offered for the chosen language: bug fixing and refactoring need Java; the inline ones
+   * (bug hunting, code completion) take any language, SQL included.
    */
   readonly practicalTypeOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
@@ -555,6 +555,16 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     return refused?.settings === this.settings() ? refused.fields : [];
   });
 
+  /** The engine's item refusal stays next to the switch until the submitted settings change. */
+  readonly itemsRefusalMessage = computed(() => {
+    this.i18n.lang();
+    return this.refusedSettingsFields().some(
+      field => field === 'itemsAllowed' || field === 'allowedItemEffects',
+    )
+      ? this.i18n.t('challengeSettings.validation.effectsRefused')
+      : '';
+  });
+
   /** Score scale of the form: the threshold has to stay inside it. */
   readonly maximumThreshold = computed(() => this.settings().maxScore);
 
@@ -849,7 +859,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     effect(() => {
       if (this.needsPracticalPreparation()) this.teaching.load();
     });
-    // A language that does not offer the chosen type (an inline one outside Java, anything but a
+    // A language that does not offer the chosen type (bug fixing outside Java, anything but a
     // query for SQL) falls back to the first type it offers, so the form never prepares a pair its
     // selector does not show.
     effect(() => {

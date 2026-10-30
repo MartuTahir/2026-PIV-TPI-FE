@@ -186,6 +186,8 @@ describe('AvatarModularService global avatar (#203)', () => {
     const srv = service();
     const loading = srv.load();
     srv.save(sanitizeConfigModular({ characterClass: 'Rogue' }));
+    // save() updates the read model immediately and invalidates this older in-flight response.
+    expect(srv.read()?.characterClass).toBe('Rogue');
     answer(0, { characterClass: 'Mage' });
     await loading;
 

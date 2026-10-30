@@ -228,7 +228,7 @@ export class WorldSettingsComponent {
   protected readonly visited = signal(new Set<string>());
   private readonly auth = inject(AuthService);
   private readonly permissions = inject(PermissionsService);
-  // Wellbeing follows the full page student guard; equipment reuses its existing capability.
+  // Wellbeing follows the full page student guard; equipment uses the student-bound inventory rule.
   protected readonly sections = computed(() =>
     (
       [
