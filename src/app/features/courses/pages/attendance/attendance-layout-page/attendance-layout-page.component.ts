@@ -1,8 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
 import {
-  GenericButtonStyle,
   GenericCallout,
   GenericNavTabLink,
   type GenericNavTabItem,
@@ -11,6 +10,10 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+} from '../../../../../core/organization/organization-route.util';
 import { CourseTabHeaderComponent } from '../../../../../shared/ui/course-tab-header/course-tab-header.component';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { AttendanceSettingsStore } from '../../../data-access/attendance/attendance-settings.store';
@@ -37,7 +40,6 @@ interface AttendanceTab {
     RouterLinkActive,
     RouterOutlet,
     CourseTabHeaderComponent,
-    GenericButtonStyle,
     GenericCallout,
     GenericNavTabLink,
     GenericNavTabs,
@@ -49,25 +51,13 @@ interface AttendanceTab {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="attendance">
-      <!-- "Tomar asistencia" does something, so it is the header action; the other entries change
-           the view, so they are tabs under the header. -->
+      <!-- Every view of the module is a tab, taking attendance first: where you are is always
+           marked, and there is no header action pointing at the page you are on. -->
       <app-course-tab-header
         [heading]="'courses.attendance.title' | t"
         [description]="'courses.attendance.description' | t"
       >
         <app-help-hint titleExtra [topic]="help.attendancePercent" />
-        <a
-          actions
-          genericButton
-          variant="primary"
-          size="sm"
-          routerLinkActive
-          ariaCurrentWhenActive="page"
-          [routerLinkActiveOptions]="{ exact: true }"
-          [routerLink]="tabLink(takeTab)"
-        >
-          {{ takeTab.label | t }}
-        </a>
         <generic-nav-tabs [items]="navItems()" [navLabel]="'courses.attendance.nav.aria' | t">
           <ng-template genericNavTabLink let-item>
             <a
@@ -75,6 +65,7 @@ interface AttendanceTab {
               [routerLink]="item.href"
               routerLinkActive
               #active="routerLinkActive"
+              [routerLinkActiveOptions]="{ exact: item.id === '' }"
               [attr.aria-current]="active.isActive ? 'page' : null"
             >
               {{ item.label }}
@@ -144,15 +135,9 @@ export class AttendanceLayoutPageComponent {
 
   protected readonly activeCohortId = computed(() => this.cohortId() ?? this.facade.cohort()?.id);
 
-  /** The header action: taking attendance is the attendance route itself. */
-  protected readonly takeTab: AttendanceTab = {
-    label: 'courses.attendance.nav.take',
-    path: '',
-    exact: true,
-  };
-
-  /** Views of the module, shown as tabs under the header. */
+  /** Views of the module, shown as tabs under the header; taking attendance is the route itself. */
   protected readonly tabs: readonly AttendanceTab[] = [
+    { label: 'courses.attendance.nav.take', path: '', exact: true },
     { label: 'courses.attendance.nav.history', path: 'history', exact: false },
     { label: 'courses.attendance.nav.ranking', path: 'ranking', exact: false },
     { label: 'courses.attendance.nav.settings', path: 'settings', exact: false },
@@ -167,8 +152,14 @@ export class AttendanceLayoutPageComponent {
     }));
   });
 
+  /** `/courses` inside the active organization, so routerLinkActive matches the scoped URL. */
+  private readonly coursesPath = scopeOrganizationPath(
+    organizationPathPrefix(inject(Router).url),
+    '/courses',
+  );
+
   protected tabLink(tab: AttendanceTab): string[] {
-    const base = ['/courses', this.activeCohortId() ?? '', 'attendance'];
+    const base = [this.coursesPath, this.activeCohortId() ?? '', 'attendance'];
     return tab.path ? [...base, tab.path] : base;
   }
 

@@ -1,5 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+} from '../../../../../core/organization/organization-route.util';
 
 import { GenericButtonStyle, GenericTitle } from '@2026-p4-fe/ui';
 
@@ -115,8 +119,14 @@ export class AttendanceStudentLayoutPageComponent {
     { label: 'courses.attendance.nav.ranking', path: 'ranking', exact: false },
   ];
 
+  /** `/courses` inside the active organization, so routerLinkActive matches the scoped URL. */
+  private readonly coursesPath = scopeOrganizationPath(
+    organizationPathPrefix(inject(Router).url),
+    '/courses',
+  );
+
   protected tabLink(tab: StudentAttendanceTab): string[] {
-    const base = ['/courses', this.activeCohortId() ?? '', 'progress', 'attendance'];
+    const base = [this.coursesPath, this.activeCohortId() ?? '', 'progress', 'attendance'];
     return tab.path ? [...base, tab.path] : base;
   }
 }

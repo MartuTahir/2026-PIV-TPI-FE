@@ -50,15 +50,19 @@ describe('AttendanceLayoutPageComponent', () => {
     fixture.detectChanges();
   });
 
-  it('shows "Tomar asistencia" as the header action and the other views as tabs', () => {
-    const action = host().querySelector('.tab-header-actions a');
+  it('shows every view as a tab, taking attendance first, with no header action', () => {
     const tabs = Array.from(host().querySelectorAll('generic-nav-tabs a')).map(link =>
       link.textContent?.trim(),
     );
 
     expect(host().textContent).toContain('Asistencias');
-    expect(action?.textContent).toContain('Tomar asistencia');
-    expect(tabs).toEqual(['Historial y alertas', 'Ranking', 'Configuración']);
+    expect(host().querySelector('.tab-header-actions a')).toBeNull();
+    expect(tabs).toEqual([
+      'Tomar asistencia',
+      'Historial y alertas',
+      'Ranking de asistencia',
+      'Reglas de asistencia',
+    ]);
   });
 
   it('explains the attendance percentage next to the title, not inside it', () => {

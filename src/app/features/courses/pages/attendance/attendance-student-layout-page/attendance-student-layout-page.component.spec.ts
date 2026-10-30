@@ -42,7 +42,10 @@ describe('AttendanceStudentLayoutPageComponent', () => {
     const links = Array.from(host.querySelectorAll('nav.tabs a'));
 
     expect(host.textContent).toContain('Mis asistencias');
-    expect(links.map(link => link.textContent?.trim())).toEqual(['Mi asistencia', 'Ranking']);
+    expect(links.map(link => link.textContent?.trim())).toEqual([
+      'Mi asistencia',
+      'Ranking de asistencia',
+    ]);
     expect(links.map(link => link.getAttribute('href'))).toEqual([
       '/courses/cohort-1/progress/attendance',
       '/courses/cohort-1/progress/attendance/ranking',
