@@ -307,6 +307,24 @@ describe('OpenAnswerCriterionComponent (D19)', () => {
       expect(text()).not.toContain('Propuesta del asistente');
     });
 
+    it('puts the ghost discard before the primary use of the proposal', () => {
+      setup({ text: 'Mi criterio' });
+
+      click('Mejorar con IA');
+      answer.next({
+        gradingInstructions: 'Criterio mejorado',
+        rationale: '',
+        model: 'm',
+        promptVersion: 'p',
+      });
+      fixture.detectChanges();
+      const buttons = [...host().querySelectorAll('.proposal-actions generic-button')];
+
+      expect(buttons.map(button => button.textContent?.trim())).toEqual(['Descartar', 'Usar esta']);
+      expect(buttons[0].querySelector('button')?.classList.contains('tpi-btn-ghost')).toBe(true);
+      expect(buttons[1].querySelector('button')?.classList.contains('tpi-btn-primary')).toBe(true);
+    });
+
     it('lets the professor cancel the wait', () => {
       setup();
 
