@@ -2264,6 +2264,30 @@
           "name": "Colado no editor informado",
           "help": "O agente informou uma colagem. Por si só, não identifica a origem do texto nem demonstra uso indevido de assistência."
         },
+        "previewWindowOpened": {
+          "name": "Pré-visualização da aplicação aberta",
+          "help": "A aplicação informou que a janela de pré-visualização da página web do aluno foi aberta. Indica que foi executada, não que funcione bem nem o que foi visto nela."
+        },
+        "previewWindowClosed": {
+          "name": "Pré-visualização da aplicação fechada",
+          "help": "A aplicação informou o fechamento da janela de pré-visualização e por quanto tempo ficou aberta. Não descreve o que foi visto nem o que foi feito nela."
+        },
+        "devtoolsOpened": {
+          "name": "Ferramentas do navegador abertas",
+          "help": "A aplicação informou que as ferramentas para desenvolvedores foram abertas na pré-visualização. São permitidas: o que foi feito nelas não é registrado, e alterar a página por ali não deixa outro rastro."
+        },
+        "devtoolsClosed": {
+          "name": "Ferramentas do navegador fechadas",
+          "help": "A aplicação informou o fechamento das ferramentas para desenvolvedores e por quanto tempo ficaram abertas. O que a pré-visualização mostra nesse trecho não prova por si só o que o código faz."
+        },
+        "browserConsoleSummary": {
+          "name": "Resumo do console da pré-visualização",
+          "help": "A aplicação informou quantos erros e avisos a página escreveu no console, com os erros mais frequentes encurtados e sem segredos. Não inclui as demais mensagens nem demonstra por si só uma falha do aluno."
+        },
+        "appQuit": {
+          "name": "Aplicação fechada durante o trabalho",
+          "help": "A aplicação informou que foi fechada enquanto havia uma tentativa ou uma preparação em andamento. Explica uma pausa na evidência posterior; não é uma sanção nem prova conduta indevida."
+        },
         "sessionStarted": {
           "name": "Sessão iniciada pelo servidor",
           "help": "O servidor registrou o início da sessão. O ciclo de vida e a conectividade são eixos distintos; iniciar não significa estar online o tempo todo."

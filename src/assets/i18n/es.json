@@ -2264,6 +2264,30 @@
           "name": "Pegado en el editor informado",
           "help": "El agente informó un pegado. No identifica por sí solo el origen del texto ni demuestra uso indebido de asistencia."
         },
+        "previewWindowOpened": {
+          "name": "Se abrió la vista previa de la aplicación",
+          "help": "La aplicación informó que se abrió la ventana de vista previa de la página web del alumno. Indica que la ejecutó, no que funcione bien ni qué se vio en ella."
+        },
+        "previewWindowClosed": {
+          "name": "Se cerró la vista previa de la aplicación",
+          "help": "La aplicación informó el cierre de la ventana de vista previa y cuánto tiempo estuvo abierta. No describe lo que se vio ni lo que se hizo en ella."
+        },
+        "devtoolsOpened": {
+          "name": "Se abrieron las herramientas del navegador",
+          "help": "La aplicación informó que se abrieron las herramientas para desarrolladores en la vista previa. Están permitidas: no se registra qué se hizo en ellas, y modificar la página desde ahí no deja otro rastro."
+        },
+        "devtoolsClosed": {
+          "name": "Se cerraron las herramientas del navegador",
+          "help": "La aplicación informó el cierre de las herramientas para desarrolladores y cuánto tiempo estuvieron abiertas. Lo que se vea en la vista previa durante ese tramo no prueba por sí solo qué hace el código."
+        },
+        "browserConsoleSummary": {
+          "name": "Resumen de la consola de la vista previa",
+          "help": "La aplicación informó cuántos errores y advertencias escribió la página en la consola, con los errores más frecuentes acortados y sin secretos. No incluye el resto de los mensajes ni demuestra por sí solo una falla del alumno."
+        },
+        "appQuit": {
+          "name": "La aplicación se cerró durante el trabajo",
+          "help": "La aplicación informó que se cerró mientras había un intento o una preparación en curso. Explica una pausa en la evidencia posterior; no es una sanción ni prueba una conducta indebida."
+        },
         "sessionStarted": {
           "name": "Sesión iniciada por el servidor",
           "help": "El servidor registró el inicio de sesión. El ciclo de vida y la conectividad son ejes distintos; iniciar no significa estar en línea todo el tiempo."
