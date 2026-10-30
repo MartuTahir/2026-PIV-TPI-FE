@@ -16032,10 +16032,10 @@
       "identificationHint": "Principais informações exibidas no conteúdo do curso.",
       "summary": "Resumo",
       "summaryHelp": "Texto curto exibido no cabeçalho da seção.",
-      "descriptionSection": "Descripción",
-      "descriptionSectionHint": "Resumen breve que acompaña el título; se puede plegar.",
-      "contentSection": "Contenido",
-      "contentSectionHint": "Cuerpo de la sección; se puede plegar para no cargar la vista.",
+      "descriptionSection": "Descrição",
+      "descriptionSectionHint": "Resumo breve que acompanha o título; pode ser recolhido.",
+      "contentSection": "Conteúdo",
+      "contentSectionHint": "Corpo da seção; pode ser recolhido para não sobrecarregar a visualização.",
       "content": "Conteúdo",
       "format": "Formato de conteúdo",
       "formatOptions": {
@@ -21275,22 +21275,22 @@
     },
     "materialSourceHtml": "Código HTML",
     "materialSourceHtmlHint": "Você escreve ou cola uma página web com prévia e, ao salvá-la, ela fica vinculada a esta leitura.",
-    "help": "Ayuda",
-    "helpAbout": "Ayuda sobre: {{ topic }}",
+    "help": "Ajuda",
+    "helpAbout": "Ajuda sobre: {{ topic }}",
     "scopeTitle": "Escopo destas alterações",
     "scopeBody": "Estas alterações se aplicam somente a este nó neste curso. Não modificam a configuração geral do desafio no catálogo.",
     "rulesPicker": {
-      "hint": "Los prerrequisitos se eligen en modo selección: cualquier nodo del curso, sin importar la unidad ni el orden, y también una unidad o subsección como elemento. Entrá con «Elegir prerrequisitos».",
-      "unitsLabel": "Elementos que pueden ser prerrequisito",
+      "hint": "Os pré-requisitos são escolhidos no modo de seleção: qualquer nó do curso, independentemente da unidade ou da ordem, e também uma unidade ou subseção como elemento. Entre com «Escolher pré-requisitos».",
+      "unitsLabel": "Elementos que podem ser pré-requisito",
       "newHint": "Se você não escolher nada aqui, o nó é liberado ao concluir o anterior da unidade.",
-      "startSelection": "Elegir prerrequisitos",
-      "finishSelection": "Terminar selección",
-      "cancelSelection": "Descartar la selección",
-      "added": "«{{ name }}» se sumó a la regla.",
-      "removed": "«{{ name }}» salió de la regla.",
-      "selectionMode": "Modo selección activo: elegí los elementos y terminá con «Terminar selección».",
-      "selectionKept": "Selección terminada: lo elegido sigue en la regla, sin guardar todavía.",
-      "selectionCleared": "Se descartó la selección: la regla quedó como estaba."
+      "startSelection": "Escolher pré-requisitos",
+      "finishSelection": "Concluir seleção",
+      "cancelSelection": "Descartar a seleção",
+      "added": "«{{ name }}» foi adicionado à regra.",
+      "removed": "«{{ name }}» saiu da regra.",
+      "selectionMode": "Modo de seleção ativo: escolha os elementos e conclua com «Concluir seleção».",
+      "selectionKept": "Seleção concluída: o que foi escolhido continua na regra, ainda sem salvar.",
+      "selectionCleared": "Seleção descartada: a regra ficou como estava."
     },
     "challengeSource": "Origem do desafio",
     "challengeTabs": {
@@ -24861,7 +24861,7 @@
       "stateTitle": "Estado deixado pelo seu script",
       "stateHint": "Mostra como ficam os dados depois de executar seu script, não o que cada instrução devolve.",
       "running": "Executando seu script…",
-      "truncatedTitle": "Resultado recortado",
+      "truncatedTitle": "Resultado truncado",
       "truncatedBody": "Há mais resultados do que os mostrados (até {{ max }} linhas). Adicione um filtro ou um TOP para ver menos.",
       "serverMessage": "Mensagem do servidor:",
       "failedTitle": "Não foi possível testar o script",
@@ -26173,8 +26173,8 @@
     "label": "Curso"
   },
   "userMiniProfile": {
-    "open": "Ver mini perfil de {{ name }}",
-    "panel": "Mini perfil de {{ name }}",
+    "open": "Ver miniperfil de {{ name }}",
+    "panel": "Miniperfil de {{ name }}",
     "viewProfile": "Ver perfil",
     "loading": "Carregando perfil",
     "missing": "Não encontramos este perfil. A conta pode não estar mais disponível.",
@@ -29357,29 +29357,29 @@
   },
   "sectionDrawer": {
     "title": "Editar {{ name }}",
-    "subtitle": "Ajustá la identidad, el mapa y las reglas de la unidad.",
-    "save": "Guardar cambios",
-    "saving": "Guardando…",
+    "subtitle": "Ajuste a identidade, o mapa e as regras da unidade.",
+    "save": "Salvar alterações",
+    "saving": "Salvando…",
     "tabs": {
-      "identity": "Identidad",
-      "rules": "Reglas"
+      "identity": "Identidade",
+      "rules": "Regras"
     },
     "map": {
       "title": "Mapa",
       "biome": "Bioma",
-      "biomeHint": "Aspecto visual de la unidad en el mapa 2D y el mundo 3D."
+      "biomeHint": "Aspecto visual da unidade no mapa 2D e no mundo 3D."
     },
     "visibility": {
-      "title": "Visibilidad",
-      "summary": "Filtrar por grupo o comisión y por fecha.",
-      "anyGroup": "Cualquier grupo",
-      "hint": "Si elegís un grupo, la sección solo se muestra a sus integrantes. Las fechas limitan cuándo está disponible; podés dejar una o las dos vacías.",
-      "loadError": "No se pudieron leer las restricciones actuales. Se guardarán los demás cambios sin tocarlas."
+      "title": "Visibilidade",
+      "summary": "Filtrar por grupo ou comissão e por data.",
+      "anyGroup": "Qualquer grupo",
+      "hint": "Se você escolher um grupo, a seção só será exibida aos integrantes dele. As datas limitam quando ela fica disponível; você pode deixar uma ou as duas em branco.",
+      "loadError": "Não foi possível ler as restrições atuais. As demais alterações serão salvas sem mexer nelas."
     },
     "rules": {
-      "title": "Reglas de la unidad",
-      "intro": "Elegí qué unidades tienen que completarse antes de entrar a esta.",
-      "noUnit": "Esta sección todavía no está sincronizada con el mapa. Sincronizala para editar sus reglas.",
+      "title": "Regras da unidade",
+      "intro": "Escolha quais unidades precisam ser concluídas antes de entrar nesta.",
+      "noUnit": "Esta seção ainda não está sincronizada com o mapa. Sincronize-a para editar as regras dela.",
       "empty": "Ainda não há outras unidades para escolher."
     }
   },
