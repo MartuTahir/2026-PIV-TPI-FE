@@ -35,6 +35,7 @@ import {
 } from '../../../../../../core/services/permissions.service';
 
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
+import { ReportExportSectionComponent } from '../../../07-admin-dashboard-shell/pages/report-export-section/report-export-section.component';
 import {
   ReportConfig,
   ReportMetricInfo,
@@ -293,6 +294,98 @@ describe('ReportBuilderPageComponent', () => {
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('app-report-export-section'),
     ).toBeNull();
+  });
+
+  describe('report handed to the export tab', () => {
+    const exportedReport = (): ReportConfig | null =>
+      (
+        fixture.debugElement.query(By.directive(ReportExportSectionComponent))
+          .componentInstance as ReportExportSectionComponent
+      ).definition();
+
+    it('displayedConfig_beforeAnyRun_isNullAndTheExportTabGetsNothing', async () => {
+      // GIVEN / WHEN
+      await render(true);
+
+      // THEN
+      expect(component.displayedConfig()).toBeNull();
+      expect(exportedReport()).toBeNull();
+    });
+
+    it('displayedConfig_runInFlight_isNull', async () => {
+      // GIVEN a run that was asked for but has no answer yet
+      await render(true);
+      component.onConfigSubmitted(CONFIG);
+
+      // WHEN
+      fixture.detectChanges();
+
+      // THEN
+      expect(component.displayedConfig()).toBeNull();
+      expect(exportedReport()).toBeNull();
+    });
+
+    it('displayedConfig_successfulRun_isTheConfigOfThatRun', async () => {
+      // GIVEN
+      await render(true);
+      component.onConfigSubmitted(CONFIG);
+
+      // WHEN
+      service.run.value.set(RESPONSE);
+      fixture.detectChanges();
+
+      // THEN
+      expect(component.displayedConfig()).toEqual(CONFIG);
+      expect(exportedReport()).toEqual(CONFIG);
+    });
+
+    it('displayedConfig_anotherPageOfTheSameRun_keepsTheConfig', async () => {
+      // GIVEN
+      await render(true);
+      component.onConfigSubmitted(CONFIG);
+      service.run.value.set(RESPONSE);
+
+      // WHEN
+      component.onPageRequested(1);
+      service.run.value.set({ ...RESPONSE, page: 1 });
+      fixture.detectChanges();
+
+      // THEN
+      expect(exportedReport()).toEqual(CONFIG);
+    });
+
+    it('displayedConfig_newRunWithTheOtherConfig_followsTheNewOne', async () => {
+      // GIVEN
+      await render(true);
+      component.onConfigSubmitted(CONFIG);
+      service.run.value.set(RESPONSE);
+      const other: ReportConfig = { ...CONFIG, courseId: null, metrics: ['ACTIVE_STUDENTS'] };
+
+      // WHEN
+      component.onConfigSubmitted(other);
+      service.run.value.set({ ...RESPONSE, metrics: ['ACTIVE_STUDENTS'] });
+      fixture.detectChanges();
+
+      // THEN
+      expect(exportedReport()).toEqual(other);
+    });
+
+    it('displayedConfig_failedRun_isNullBecauseNoReportIsOnScreen', async () => {
+      // GIVEN a report on screen
+      await render(true);
+      component.onConfigSubmitted(CONFIG);
+      service.run.value.set(RESPONSE);
+      expect(component.displayedConfig()).toEqual(CONFIG);
+
+      // WHEN the next run fails
+      component.onConfigSubmitted({ ...CONFIG, to: '2026-12-31' });
+      service.run.error.set(new HttpErrorResponse({ status: 500 }));
+      fixture.detectChanges();
+
+      // THEN
+      expect(component.displayedConfig()).toBeNull();
+      expect(exportedReport()).toBeNull();
+    });
   });
 
   it('viewTabs_admin_rendersTabsAndSwitchesViews', async () => {

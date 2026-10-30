@@ -58,6 +58,31 @@ describe('ItemCategoryPickerComponent', () => {
     expect(chips(host)).toEqual(['Angular – signals', 'POO', 'HTTP y REST', 'Testing']);
   });
 
+  it('pages the categories with arrows when they do not fit in one row, with no search', () => {
+    const host = render(many().slice(0, 10));
+    const arrow = (label: string): HTMLButtonElement =>
+      Array.from(host.querySelectorAll<HTMLButtonElement>('generic-pagination button')).find(
+        button => button.getAttribute('aria-label') === label,
+      )!;
+
+    expect(host.querySelector('generic-search-field')).toBeNull();
+    expect(chips(host)).toHaveLength(4);
+    expect(host.querySelector('[aria-current="page"]')?.textContent?.trim()).toBe('1');
+    expect(arrow('Categorías anteriores').disabled).toBe(true);
+
+    arrow('Más categorías').click();
+    fixture.detectChanges();
+
+    expect(host.querySelector('[aria-current="page"]')?.textContent?.trim()).toBe('2');
+    expect(chips(host)).not.toContain('Angular – signals');
+  });
+
+  it('shows no arrows when every category fits in one page', () => {
+    const host = render(many().slice(0, 4));
+
+    expect(host.querySelector('generic-pagination')).toBeNull();
+  });
+
   it('offers the most used ones while the search is empty, with nothing else to read', () => {
     const host = render([...many()].reverse());
 

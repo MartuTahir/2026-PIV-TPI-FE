@@ -343,6 +343,8 @@
       "BACKOFFICE_EXPORT_EXPIRED": "The export link expired. Request a new download.",
       "BACKOFFICE_EXPORT_NOT_READY": "The export is still being generated. Wait a few seconds and try again.",
       "BACKOFFICE_EXPORT_FAILED": "The export could not be generated. Request a new one.",
+      "BACKOFFICE_EXPORT_COURSE_MISMATCH": "The course of the export does not match the course of the report. Request the export again from the report on screen.",
+      "BACKOFFICE_EXPORT_DEFINITION_NOT_ALLOWED": "This type of report does not take its own definition. To export a report from the builder, choose “Dynamic metrics”.",
       "BACKOFFICE_LLM_NOT_CONFIGURED": "AI evaluation is not configured yet. Configure an AI provider and try again.",
       "BACKOFFICE_LLM_REJECTED": "The AI service rejected the request. Check the data and try again.",
       "BACKOFFICE_LLM_CREDENTIALS_REJECTED": "The AI provider rejected the credentials. Check the configured key.",
@@ -2264,6 +2266,30 @@
           "name": "Reported editor paste",
           "help": "The agent reported a paste. This alone does not identify the text's source or demonstrate improper assistance."
         },
+        "previewWindowOpened": {
+          "name": "Application preview opened",
+          "help": "The application reported that the preview window of the student's web page was opened. It shows the page was run, not that it works or what was seen in it."
+        },
+        "previewWindowClosed": {
+          "name": "Application preview closed",
+          "help": "The application reported that the preview window was closed and how long it stayed open. It does not describe what was seen or done in it."
+        },
+        "devtoolsOpened": {
+          "name": "Browser developer tools opened",
+          "help": "The application reported that the developer tools were opened in the preview. They are allowed: what was done in them is not recorded, and changing the page from there leaves no other trace."
+        },
+        "devtoolsClosed": {
+          "name": "Browser developer tools closed",
+          "help": "The application reported that the developer tools were closed and how long they stayed open. What the preview shows during that span does not prove by itself what the code does."
+        },
+        "browserConsoleSummary": {
+          "name": "Preview console summary",
+          "help": "The application reported how many errors and warnings the page wrote to the console, with the most frequent errors shortened and without secrets. It does not include the other messages and does not show a student fault by itself."
+        },
+        "appQuit": {
+          "name": "Application closed during the work",
+          "help": "The application reported that it was closed while an attempt or a setup was in progress. It explains a pause in the later evidence; it is not a penalty and does not prove improper conduct."
+        },
         "sessionStarted": {
           "name": "Server-started session",
           "help": "The server recorded session start. Lifecycle and connectivity are separate axes; starting does not mean staying online throughout."
@@ -2985,10 +3011,10 @@
     },
     "remove": "Archive",
     "loadContent": "Add content",
-    "editQuestions": "Edit questions",
+    "editQuestions": "Edit quiz",
     "quizEdit": {
       "title": "Quiz",
-      "action": "Edit questions",
+      "action": "Edit quiz",
       "archived": "This challenge is archived: its questions can no longer be edited."
     },
     "create": "Create challenge",
@@ -3472,6 +3498,11 @@
         "title": "The badge could not be created",
         "titleEdit": "The badge could not be saved",
         "duplicateName": "A badge with this name already exists in the course. Choose another name.",
+        "duplicateRule": "A badge with this rule already exists in the course. Change the value or edit the existing one.",
+        "valueOutOfRange": "The value is not within what is allowed. Check it and try again.",
+        "criterionNotAllowed": "That criterion already comes with a platform badge. Pick another.",
+        "visibilityTitle": "The badge could not be changed",
+        "visibilityGeneric": "We could not hide or show the badge. Try again in a few minutes.",
         "forbidden": "You do not have edit permissions in this course.",
         "invalid": "The criterion, value or icon is not valid. Check them and try again.",
         "invalidEdit": "The name, description or icon are not valid. Check them and try again.",
@@ -3484,11 +3515,31 @@
       },
       "bar": "Badge catalog",
       "total": "{{ n }} in total",
+      "searchLabel": "Search badges",
+      "searchPlaceholder": "Search by name or description",
+      "clearSearch": "Clear search",
+      "viewLabel": "Badges view",
+      "viewCards": "Cards",
+      "viewCardsTitle": "View as cards",
+      "viewList": "List",
+      "viewListTitle": "View as list",
+      "tableCaption": "Course badges",
+      "colName": "Badge",
+      "colDescription": "Description",
+      "colCategory": "Category",
+      "colOrigin": "Origin",
+      "colActions": "Actions",
       "back": "◀ Back to the course",
       "newTitle": "New badge",
       "editTitle": "Edit badge",
       "edit": "Edit",
       "editAria": "Edit the badge {{ name }}",
+      "openAria": "See the detail of {{ name }}",
+      "detail": {
+        "how": "How to earn it",
+        "about": "About this badge",
+        "close": "Close"
+      },
       "editBlocked": "It cannot be edited: its rule has no criterion.",
       "delete": "Delete",
       "deleteAria": "Delete the badge {{ name }}",
@@ -3506,6 +3557,18 @@
       "criterion": "Criterion",
       "pickCriterion": "Pick a criterion…",
       "value": "Value",
+      "valueXp": "XP the student must gather (for example, 500).",
+      "valueLevel": "Level the student must reach (for example, 3).",
+      "valueLevelOf": "Level the student must reach (your course has {{ max }} levels).",
+      "valueTopPercent": "Top percentage of the ranking, from 1 to 50 (for example, 10).",
+      "hide": "Hide",
+      "hideAria": "Hide the badge {{ name }} in this course",
+      "show": "Show again",
+      "showAria": "Show the badge {{ name }} again in this course",
+      "hiddenTag": "Hidden",
+      "hiddenExplanation": "It is turned off in this course: it is not awarded nor shown to students. Those who already earned it keep it.",
+      "showHidden": "Show hidden ({{ count }})",
+      "hideHidden": "Do not show hidden",
       "valueStreakDays": "Streak days (for example, 7).",
       "node": "Node",
       "pickNode": "Pick a node…",
@@ -3514,20 +3577,54 @@
       "cancel": "Cancel",
       "new": "＋ New badge",
       "loading": "Loading...",
-      "typePerNodeLabel": "per node",
-      "typeCrossLabel": "cross-cutting",
-      "origin": {
-        "SYSTEM": "System",
-        "TEACHER": "Teacher"
+      "category": {
+        "PROGRESS": "Progress",
+        "PERFORMANCE": "Performance",
+        "NODES": "Nodes and timing"
       },
+      "origin": {
+        "SYSTEM": "From the platform",
+        "TEACHER": "Of the course"
+      },
+      "systemExplanation": "Included in the platform and the same in every course. It cannot be edited or deleted.",
       "help": {
         "teacherBadge": {
           "title": "Editable badge",
           "step1": "This badge was created by a teacher and can be edited."
+        },
+        "purpose": {
+          "title": "What badges are for",
+          "step1": "Badges recognise what students achieve in the course: making progress, playing well or completing certain nodes.",
+          "step2": "They break ties in the ranking: if two students have the same XP, the one with more badges ranks higher; after that, whoever lost fewer lives."
         }
-      }
+      },
+      "categoryExplanation": {
+        "PROGRESS": "Earned for what the student gathers in the course: XP, level, streak or their place in the ranking.",
+        "PERFORMANCE": "Earned for how they play: without losing lives, without retries or recovering from a mistake.",
+        "NODES": "Earned for the nodes they complete: a specific one, an optional one, being first or a section in one day."
+      },
+      "teacherExplanation": "Created by the teaching team of this course. It can be edited and deleted.",
+      "filterAll": "All",
+      "filterCategoryLabel": "Filter by category",
+      "sortLabel": "Sort",
+      "sortNameAsc": "Name (A–Z)",
+      "sortNameDesc": "Name (Z–A)",
+      "discardTitle": "Discard the changes?",
+      "discardMessage": "What you wrote will not be saved.",
+      "discardConfirm": "Discard",
+      "discardKeep": "Keep editing",
+      "filterCategoryShort": "Category",
+      "filterOriginShort": "Origin",
+      "filterOriginLabel": "Filter by origin",
+      "sortShort": "Order"
     },
     "mine": {
+      "backLabel": "Course",
+      "help": {
+        "title": "What badges are for",
+        "step1": "Badges recognise what you achieve in the course: making progress, playing well or completing certain nodes.",
+        "step2": "They break ties in the ranking: if two students have the same XP, the one with more badges ranks higher; after that, whoever lost fewer lives."
+      },
       "earned": "Earned badges",
       "loading": "Loading your badges...",
       "pending": "Pending badges",
@@ -3541,7 +3638,200 @@
       "openFromCourse": "Open the ranking from one of your courses to see your badges",
       "title": "My badges",
       "earnedCount": "Earned badges ({{ n }})",
+      "viewLabel": "Badges view",
+      "viewCards": "Cards",
+      "viewCardsTitle": "View as cards",
+      "viewList": "List",
+      "viewListTitle": "View as list",
+      "tableCaption": "Your badges of the course",
+      "col": {
+        "name": "Badge",
+        "how": "How to earn it",
+        "date": "Date earned"
+      },
+      "detail": {
+        "how": "How to earn it",
+        "about": "About this badge",
+        "close": "Close"
+      },
+      "earnedLabel": "Earned",
+      "lockedLabel": "Locked",
+      "badgeLabel": "Badge",
       "pendingCount": "Pending badges ({{ n }})"
+    },
+    "rule": {
+      "MIN_XP": "Earned on reaching {{ value }} XP in the course.",
+      "SECTION_NO_LIVES_LOST": "Earned on completing a whole section without losing a life.",
+      "NODE_NO_RETRIES": "Earned on passing a node without needing retries.",
+      "LIFE_RECOVERED": "Earned on recovering a life with a recovery challenge.",
+      "LEVEL_REACHED": "Earned on reaching level {{ value }}.",
+      "ZONE_P90": "Earned on entering the top {{ value }} % of the course ranking (by XP).",
+      "SPECIFIC_MANDATORY_NODE": "Earned on completing the mandatory node «{{ node }}».",
+      "OPTIONAL_NODE_COMPLETED": "Earned on completing an optional node.",
+      "SECTION_IN_ONE_DAY": "Earned on completing a whole section in a single day.",
+      "FIRST_ON_NODE": "Earned on being the first in the course to pass a node.",
+      "MAX_STREAK": "Earned on keeping a streak of {{ value }} days in a row.",
+      "perNodeAuto": "Badge for a node — earned on completing the chosen node.",
+      "perNode": "Earned on completing the node «{{ node }}».",
+      "perNodeInUnit": "Earned on completing the node «{{ node }}» of the unit «{{ unit }}».",
+      "specificNodeInUnit": "Earned on completing the mandatory node «{{ node }}» of the unit «{{ unit }}»."
+    },
+    "stats": {
+      "title": "Badge statistics",
+      "summary": "How many students earned each one, which nobody has earned yet and which is earned the most.",
+      "loading": "Loading the statistics…",
+      "errorTitle": "The statistics could not be loaded",
+      "errorDescription": "Try again in a few minutes.",
+      "noStudentsTitle": "There are no active students yet",
+      "noStudentsDescription": "Once students are enrolled you will see how many earned each badge.",
+      "awarded": "Badges awarded",
+      "neverEarned": "Nobody has earned yet",
+      "mostEarned": "Most earned",
+      "none": "None yet",
+      "earnedOf": "{{ earned }} of {{ total }} students",
+      "nobody": "Nobody has earned it yet"
+    },
+    "celebration": {
+      "titleOne": "You earned a badge!",
+      "titleMany": "You earned {{ n }} badges!",
+      "subtitle": "Look at what you achieved since last time.",
+      "view": "See my badges",
+      "close": "Close"
+    },
+    "system": {
+      "badge_first_steps": {
+        "name": "First steps",
+        "description": "You completed your first mandatory node."
+      },
+      "badge_explorer": {
+        "name": "Explorer",
+        "description": "You completed an optional node."
+      },
+      "badge_marathon": {
+        "name": "Marathon",
+        "description": "You completed a whole section in a single day."
+      },
+      "badge_pioneer": {
+        "name": "Pioneer",
+        "description": "You were the first in the course to complete a node."
+      },
+      "badge_perfect_section": {
+        "name": "Perfect section",
+        "description": "You completed a whole section without losing lives."
+      },
+      "badge_first_try": {
+        "name": "First try",
+        "description": "You passed a node without using retries."
+      },
+      "badge_second_chance": {
+        "name": "Second chance",
+        "description": "You recovered a lost life."
+      },
+      "badge_elite_zone": {
+        "name": "Elite zone",
+        "description": "You entered the top 10 % of the course ranking."
+      }
+    },
+    "tier": {
+      "label": "Icon metal",
+      "none": "Original",
+      "BRONZE": "Bronze",
+      "SILVER": "Silver",
+      "GOLD": "Gold",
+      "PLATINUM": "Platinum",
+      "EMERALD": "Emerald",
+      "RUBY": "Ruby"
+    },
+    "iconPicker": {
+      "recommendedHint": "These fit best with what the badge rewards.",
+      "pickRewardHint": "Pick what the badge rewards and the icons that fit best show first.",
+      "showAll": "See all icons ({{ n }})",
+      "showRecommended": "See only the recommended"
+    },
+    "suggested": {
+      "title": "Your course has no XP, level or streak badges",
+      "description": "Start by creating the suggested badges. You can change or remove them afterwards.",
+      "create": "Create suggested badges",
+      "creating": "Creating…",
+      "panelTitle": "Suggested badges",
+      "cardPick": "Pick",
+      "cardPicked": "Picked",
+      "panelHelp": "Pick which ones to create in this course. You can edit or remove them later.",
+      "selectAll": "Select all",
+      "selectNone": "None",
+      "selected": "{{ count }} of {{ total }} selected",
+      "createSelected": "Create {{ count }} badges",
+      "exists": "Already exists",
+      "doneTitle": "Suggested badges",
+      "done": "Badges created: {{ created }}. Already there: {{ existing }}.",
+      "failedTitle": "Not all the suggested badges could be created",
+      "items": {
+        "xpBronze": "XP milestone · Bronze",
+        "xpSilver": "XP milestone · Silver",
+        "xpGold": "XP milestone · Gold",
+        "level": "You leveled up",
+        "streak30": "Consistency · 30 days",
+        "streak60": "Consistency · 60 days",
+        "streak90": "Consistency · 90 days"
+      }
+    },
+    "editor": {
+      "groupProgress": "Student progress",
+      "groupPerformance": "Performance",
+      "groupNodes": "Nodes and timing",
+      "pickIconPreview": "Pick an icon to see the badge.",
+      "section2": "When it is earned",
+      "previewTitle": "How the student sees it",
+      "previewName": "Badge name",
+      "icon": {
+        "generic_star": "Star",
+        "generic_gem": "Gem",
+        "generic_sword": "Sword",
+        "generic_book": "Book",
+        "generic_lightning": "Lightning",
+        "generic_medal": "Medal",
+        "generic_key": "Key",
+        "generic_skull": "Skull",
+        "badge_milestone_xp_bronze": "Bronze trophy",
+        "badge_milestone_xp_silver": "Silver trophy",
+        "badge_milestone_xp_gold": "Gold trophy",
+        "badge_level_up": "Level up",
+        "badge_streak_flame": "Streak flame",
+        "badge_first_steps": "First steps",
+        "badge_explorer": "Explorer",
+        "badge_marathon": "Marathon",
+        "badge_pioneer": "Pioneer",
+        "badge_perfect_section": "Perfect section",
+        "badge_first_try": "First try",
+        "badge_second_chance": "Second chance",
+        "badge_elite_zone": "Elite zone",
+        "badge_boss": "Final boss",
+        "badge_event": "Event"
+      },
+      "rewardLabel": "What does it reward?",
+      "rewardPick": "Pick what it rewards and what it asks for shows up here.",
+      "valueInvalid": "Enter a whole number between 1 and {{ max }}.",
+      "repeatedRuleTitle": "A badge with this rule already exists",
+      "repeatedRule": "«{{ name }}» already has this rule: another one with the same rule cannot be saved.",
+      "reward": {
+        "MIN_XP": "XP",
+        "LEVEL_REACHED": "Level",
+        "MAX_STREAK": "Streak",
+        "ZONE_P90": "Ranking",
+        "NODE": "Completing a node"
+      },
+      "rewardHint": {
+        "MIN_XP": "Earned on gathering an amount of XP in the course.",
+        "LEVEL_REACHED": "Earned on reaching a level.",
+        "MAX_STREAK": "Earned on keeping a streak of days in a row with activity.",
+        "ZONE_P90": "Earned on entering the top X % of the course ranking. At least 10 students are needed.",
+        "NODE": "Earned on finishing a specific node of the roadmap."
+      },
+      "pickRule": "Pick when it is earned and the rule shows up here.",
+      "ruleLocked": "The rule cannot be changed after the badge is created. If you need another rule, create a new badge.",
+      "ruleEditNote": "You can change the rule. Students who already earned it keep it; the change applies to those who have not yet.",
+      "noMatches": "No matches",
+      "searchOption": "Type to search"
     },
     "criteria": {
       "MIN_XP": "Minimum accumulated XP",
@@ -3578,8 +3868,7 @@
       "admin": "Admin",
       "profile": "Profile",
       "economy": "Inventory",
-      "wallet": "Inventory",
-      "community": "Community"
+      "wallet": "Inventory"
     },
     "mainNav": "Main navigation",
     "more": "More",
@@ -3764,6 +4053,24 @@
           "invalid": "That code doesn't match or was already used. Check that your phone's clock is set to automatic, wait for the next code, or try a recovery code."
         }
       }
+    },
+    "invitationFlow": {
+      "progress": "Progress",
+      "steps": {
+        "invitation": "Invitation",
+        "data": "Your details",
+        "photo": "Photo",
+        "verification": "Verification",
+        "course": "Course",
+        "done": "Done"
+      },
+      "back": "Back",
+      "skip": "Skip for now",
+      "finish": "Finish",
+      "photoTitle": "Add your profile photo",
+      "photoPick": "Choose a photo from your device",
+      "changePhoto": "Change photo",
+      "resendCode": "Resend code"
     },
     "staffInvitation": {
       "title": "Activate your access",
@@ -4828,7 +5135,9 @@
         "penaltyYes": "Subtracts what the question is worth",
         "penaltyNo": "Worth 0"
       },
-      "previousStep": "Back to the previous step"
+      "previousStep": "Back to the previous step",
+      "classicOnly": "Classic only",
+      "classicOnlyHint": "It has long text or code: it does not fit the arcade, so the student answers it in the Classic view."
     },
     "back": "Challenge catalog",
     "title": "My quiz",
@@ -4836,11 +5145,16 @@
       "title": "Edit quiz",
       "loading": "Loading the quiz…",
       "attemptsTitle": "This quiz already has attempts",
-      "attempts": "In progress: {{ open }} · Submitted: {{ submitted }}. They keep their version and grade; the next attempts get the one you save.",
       "failedTitle": "We could not load the quiz",
       "failed": "Try again in a moment. If the problem continues, go back to the list.",
       "retry": "Try again",
-      "backToCatalog": "Back to the challenges"
+      "backToCatalog": "Back to the challenges",
+      "submittedCount": "This quiz has {{ count }} submissions.",
+      "submittedCountOne": "This quiz has 1 submission.",
+      "openCount": "{{ count }} open attempts keep the questions and points they started with.",
+      "openCountOne": "1 open attempt keeps the questions and points it started with.",
+      "addingQuestions": "Adding questions does not change the grades already given: attempts started afterwards get them.",
+      "correctingKey": "Correcting a question's answer key recalculates the grades of its submissions: they can go up or down. Before saving you will see how many."
     },
     "information": {
       "title": "Quiz information",
@@ -7105,6 +7419,76 @@
         "confirmedTitle": "Purchase confirmed!",
         "confirmedPrizePending": "Purchase successful! Your prize will appear in your inventory or purchase orders.",
         "retryLoadPrize": "Retry loading prize"
+      },
+      "editor": {
+        "titleCreate": "Build chest",
+        "titleEdit": "Edit chest",
+        "subtitleCreate": "Configure a chest with catalog prizes and their probabilities.",
+        "subtitleEdit": "Modify the chest configuration.",
+        "cancel": "Cancel",
+        "next": "Next: {{ step }}",
+        "back": "Back to {{ step }}",
+        "steps": {
+          "data": "Details",
+          "prizes": "Prizes",
+          "rarities": "Rarities",
+          "review": "Review"
+        },
+        "pending": {
+          "prizes": "Here you will choose the prizes of the chest. This step is not available yet.",
+          "rarities": "Here you will set the weight of each rarity. This step is not available yet.",
+          "review": "Here you will review the chest before saving or publishing it. This step is not available yet."
+        },
+        "frozenNotice": "Prizes and rarity weights are locked because this chest was already published.",
+        "data": {
+          "title": "Chest details",
+          "nameLabel": "Chest name",
+          "namePlaceholder": "E.g. Chest of Knowledge",
+          "descriptionLabel": "Description",
+          "descriptionPlaceholder": "Briefly explain what this chest offers...",
+          "priceLabel": "Price in coins",
+          "pricePlaceholder": "E.g. 150",
+          "showProbabilitiesLabel": "Show probabilities to students",
+          "limitSectionTitle": "Limit per student",
+          "limitSwitchLabel": "Limit purchases per student",
+          "limitUnlimited": "No purchase limit",
+          "limitMaxLabel": "Maximum quantity",
+          "limitMaxPlaceholder": "E.g. 3",
+          "limitPeriodLabel": "Limit period",
+          "periods": {
+            "DAY": "Per day",
+            "WEEK": "Per week",
+            "COHORT": "Per course"
+          }
+        },
+        "help": {
+          "showProbabilities": {
+            "title": "Show probabilities",
+            "step1": "When active, students see the exact chance percentage for each prize before opening the chest.",
+            "step2": "When disabled, students will only see the list of possible prizes without numeric chances."
+          }
+        },
+        "preview": {
+          "title": "Live preview",
+          "badge": "Live",
+          "defaultName": "Chest without name",
+          "coins": "{{ price }} coins",
+          "unlimited": "No student limit",
+          "limit": "Up to {{ max }} {{ period }}",
+          "probabilitiesVisible": "Probabilities visible",
+          "probabilitiesHidden": "Probabilities hidden",
+          "prizesCountOne": "1 prize",
+          "prizesCountMany": "{{ count }} prizes",
+          "noPrizes": "No prizes yet"
+        },
+        "errors": {
+          "nameRequired": "Name is required.",
+          "nameTooLong": "Name cannot exceed 50 characters.",
+          "descriptionTooLong": "Description cannot exceed 500 characters.",
+          "priceRequired": "Price is required.",
+          "priceRange": "Price must be an integer between 1 and 999,999 coins.",
+          "limitMaxRequired": "Enter an integer greater than zero."
+        }
       }
     }
   },
@@ -7677,7 +8061,7 @@
       "presetPlaceholder": "Choose a rubric...",
       "defaultOption": "{{ title }} (recommended)",
       "fieldLabel": "Grading criterion for the AI (optional)",
-      "fieldHint": "The AI applies it when it suggests a grade. It is separate from the rubric above, which whoever grades reads. The student never sees it.",
+      "fieldHint": "The AI applies it when it suggests a grade. It is separate from the rubric, which whoever grades reads. The student never sees it.",
       "fieldPlaceholder": "What a good answer has to say and how the grade is split",
       "improve": "Improve with AI",
       "suggesting": "Asking the assistant for a proposal...",
@@ -7867,7 +8251,8 @@
           "incorrect": "Incorrect",
           "penalized": "Incorrect, with a penalty",
           "pending": "Pending correction"
-        }
+        },
+        "manuallyAdjusted": "Grade adjusted by the professor"
       },
       "result": {
         "title": "Result",
@@ -9280,6 +9665,19 @@
         "parametersAudit": "Parameters audit"
       },
       "platformOnlyHint": "This report covers the whole platform.",
+      "dynamic": {
+        "courseHint": "The course comes from the report you generated.",
+        "readyTitle": "The report you generated is exported",
+        "missingTitle": "Generate a report first",
+        "missingBody": "This export uses the report you generated in the “Dynamic builder” tab. Generate it there and come back to this tab.",
+        "summary": {
+          "metrics": "Metrics: {{ metrics }}.",
+          "grouping": "Grouped by: {{ grouping }}.",
+          "ungrouped": "Not grouped.",
+          "risk": "Risk levels: {{ levels }}.",
+          "period": "Period: from {{ from }} to {{ to }}."
+        }
+      },
       "courseRequired": "The course is required for this report.",
       "wholePlatform": "The whole platform",
       "unnamedCourse": "Unnamed course",
@@ -9313,6 +9711,7 @@
         "expired": "The download link has expired. Generate the file again."
       },
       "failedDetail": "The report export could not be completed. Please request a new download.",
+      "failedDynamicDetail": "The report export could not be completed. If it covers a lot of data, try a shorter period or a single course and request it again.",
       "toast": {
         "ready": "Your {{ format }} is ready",
         "failed": "The {{ format }} could not be generated"
@@ -19097,7 +19496,7 @@
     "gapN": "Gap",
     "removeGap": "Remove gap",
     "markCorrectForGap": "Mark as the correct answer for this gap",
-    "openTitle": "Prompt and rubric",
+    "openTitle": "Open answer",
     "openHelp": "You grade it: the quiz is graded later.",
     "aiCorrectionLabel": "Correct with AI",
     "aiCorrectionHint": "The AI suggests a score and feedback for each answer; you decide in the correction queue.",
@@ -19228,7 +19627,6 @@
       "mwMismatch": "The number of «_» markers ({{ markers }}) does not match the configured gaps ({{ gaps }}).",
       "mwGapMinOptions": "Gap {{ n }} needs at least 2 options.",
       "mwGapBlank": "In gap {{ n }}, some options are not filled in.",
-      "openMissingPrompt": "The prompt is missing.",
       "clozeMissingText": "The text with the blanks is missing.",
       "clozeNoBlanks": "The text has no blanks: write _ where each blank goes.",
       "clozeCountMismatch": "Blanks in the text: {{ count }}; configured blanks: {{ rows }}. Check the text.",
@@ -19254,7 +19652,10 @@
       "WEIGHTED": "With weights"
     },
     "partialLabel": "Give a partial score for each right answer",
-    "partialDescription": "When off, it only scores if exactly every correct answer is picked. Either way, a wrong answer cancels the question."
+    "partialDescription": "When off, it only scores if exactly every correct answer is picked. Either way, a wrong answer cancels the question.",
+    "openManualHint": "The statement is the prompt: the student reads it and you grade the answer.",
+    "correctorTitle": "For the corrector (AI)",
+    "correctorSummary": "It comes from the AI or from the import. Review it before saving."
   },
   "contentPage": {
     "editStatement": "Edit statement",
@@ -19456,7 +19857,11 @@
       "plankTake": "Take «{{ word }}» (E)",
       "plankBring": "Bring a plank"
     },
-    "roleDescription": "walkway"
+    "roleDescription": "walkway",
+    "rewardCalculating": "Calculating your coins…",
+    "rewardHeading": "Rewards",
+    "rewardCoins": "coins",
+    "rewardLives": "lives"
   },
   "arcadeAssets": {
     "scene": {
@@ -22130,6 +22535,12 @@
         "course_cohort": {
           "not_member": "You are not a teacher with edit permission in the course of this challenge",
           "mismatch": "This challenge is already published in another course"
+        },
+        "points": {
+          "has_attempts": "There are open attempts: the scores they have already seen stay frozen. Close those attempts before changing the scores. Existing submissions are recalculated and their grade may go up or down."
+        },
+        "edit": {
+          "type_change_with_open_attempts": "There are open attempts: the type of a question cannot change until they close. You can fix the key without changing the type."
         }
       },
       "item_import": {
@@ -22406,7 +22817,30 @@
       "question": "Question {{ number }}: {{ statement }}",
       "recalculations": "{{ count }} recalculations",
       "recalculationsOne": "1 recalculation",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "confirmQuiz": "Confirm and recalculate",
+      "studentsTitle": "Submissions whose grade changes",
+      "increased": "{{ count }} submissions go up.",
+      "increasedOne": "1 submission goes up.",
+      "decreased": "{{ count }} submissions go down.",
+      "decreasedOne": "1 submission goes down.",
+      "unchanged": "{{ count }} submissions stay the same.",
+      "unchangedOne": "1 submission stays the same.",
+      "passedToFailed": "Pass to fail: {{ count }}.",
+      "passedToFailedOne": "Pass to fail: 1.",
+      "failedToPassed": "Fail to pass: {{ count }}.",
+      "failedToPassedOne": "Fail to pass: 1.",
+      "incompatible": "{{ count }} submissions cannot be recalculated.",
+      "incompatibleOne": "1 submission cannot be recalculated.",
+      "manualTotal": "{{ count }} submissions have a total grade set by hand: it is kept and left for you to decide.",
+      "manualTotalOne": "1 submission has a total grade set by hand: it is kept and left for you to decide.",
+      "studentsCaption": "Grades per submission",
+      "studentsDelivery": "Submission",
+      "studentsPrevious": "Previous grade",
+      "studentsNext": "New grade",
+      "studentsNoGrade": "No grade",
+      "studentsManualTotal": "Manual grade kept",
+      "studentsMore": "{{ count }} more, not listed."
     },
     "categories": {
       "manage": "Categories",
@@ -22463,7 +22897,9 @@
       "noMatch": "No results for “{{ q }}”",
       "editorTitle": "Categories",
       "savedNoVersion": "The categories were saved. The question stays in version {{ number }}.",
-      "assignFailedDetail": "The question categories could not be updated. Review the selection and try again."
+      "assignFailedDetail": "The question categories could not be updated. Review the selection and try again.",
+      "prevPage": "Previous categories",
+      "nextPage": "More categories"
     },
     "questionsNoun": "questions",
     "clearSearchLabel": "Clear the search",
@@ -22665,7 +23101,21 @@
     "correctOne": "{{ correct }} of {{ total }} question correct",
     "correctMany": "{{ correct }} of {{ total }} questions correct",
     "detail": "Detail by question",
-    "points": "{{ points }} pts"
+    "points": "{{ points }} pts",
+    "reward": {
+      "title": "Attempt reward",
+      "heading": "Rewards",
+      "correcting": "Correcting your submission…",
+      "settling": "Calculating your coins and lives…",
+      "coinsLabel": "Coins",
+      "livesLabel": "Lives",
+      "xpLabel": "XP",
+      "adjusted": "Grade change adjustment",
+      "nothing": "Your submission did not change your coins or lives.",
+      "pendingManual": "Pending correction. You will see your coins and lives once the professor corrects your submission.",
+      "timeout": "Your coins and lives have not arrived yet. They are added to your account as soon as they are processed."
+    },
+    "manuallyAdjusted": "Grade adjusted by the professor"
   },
   "quizList": {
     "gradeScaleRange": "0 to {{ max }}",
@@ -22701,7 +23151,9 @@
     "emptyTitle": "You have no theoretical challenges yet",
     "emptyDescription": "Create a theoretical challenge from the catalog to see it here.",
     "open": "Open",
-    "openNamed": "Open {{ title }}"
+    "openNamed": "Open {{ title }}",
+    "editQuiz": "Edit quiz",
+    "editQuizNamed": "Edit the quiz of {{ title }}"
   },
   "presentationMode": {
     "legend": "Play mode",
@@ -22709,7 +23161,8 @@
     "classicDescription": "The questions one at a time, on a simple screen.",
     "arcadeLabel": "Arcade",
     "arcadeDescription": "A 2D walkway: your pet walks and the characters ask you the questions.",
-    "sampleQuestion": "{{ n }}. Which protocol is connection-oriented?"
+    "sampleQuestion": "{{ n }}. Which protocol is connection-oriented?",
+    "arcadeBlocked": "This quiz has long questions or code: it can only be answered in Classic mode."
   },
   "typewriter": {
     "saved": "Answer saved: {{ text }}",
@@ -22752,7 +23205,8 @@
     "quizzes": "My theoretical challenges",
     "bank": "Question bank",
     "corrections": "Pending grading",
-    "integrity": "Integrity review"
+    "integrity": "Integrity review",
+    "recalculation": "Recalculation conflicts"
   },
   "teacherAppeals": {
     "title": "Pending appeals",
@@ -25642,6 +26096,10 @@
       },
       "announce": {
         "ready": "The agent answered. Its note is under the message that mentioned it."
+      },
+      "timeout": {
+        "message": "The agent is taking longer than usual. Its note may arrive in a few minutes.",
+        "keepWaiting": "Keep waiting"
       }
     },
     "attachments": {
@@ -27973,20 +28431,27 @@
       "refreshFailed": "We could not update the credits. Showing the latest data received."
     },
     "administration": {
-      "title": "Add Credits",
-      "allocation": "Set total allocation",
-      "topUp": "Add top-up",
+      "title": "Distribute credits",
+      "allocation": "Set allocated total",
+      "topUp": "Add credits",
+      "topUpDescription": "Adds the amount to what each student already has allocated.",
+      "allocationDescription": "Replaces each student's allocated total. It can lower it down to the minimum their usage allows.",
+      "amountAllocation": "New allocated total per student",
+      "reviewAllocation": "Review allocation",
+      "confirmAllocationAction": "Set total",
+      "confirmReason": "Reason: {{ reason }}",
+      "retryAllocation": "Review and retry the same allocation",
       "operation": "Operation",
       "amount": "Credits to add per student",
       "amountHint": "Enter a positive whole multiple of 10, up to 13 digits, without separators. Example: 50000.",
       "reason": "Comments",
-      "allocationHint": "Allocation replaces the total assigned to each recipient. It does not add to the previous balance.",
+      "allocationHint": "Replaces the total of each selected student; it does not add to the previous one. Selecting all includes the whole cohort, regardless of the search or the page.",
       "topUpHint": "A top-up adds this amount to the student’s current allocation.",
       "incomplete": "Administration requires the complete roster. Retry loading it before continuing.",
       "readOnly": "You have read-only access. Administration requires a teacher with write permission.",
       "review": "Review top-up",
       "confirm": "Add Credits",
-      "confirmAllocation": "Set the total allocation to {{ credits }} credits for {{ count }} student(s). This replaces their previous allocation.",
+      "confirmAllocation": "The allocated total of {{ count }} student(s) will be set to {{ credits }} credits. It replaces their previous allocation.",
       "confirmTopUp": "Add {{ credits }} credits to the student’s current allocation.",
       "success": "Operation confirmed. Credit balances are being refreshed.",
       "saving": "Applying credits…",
@@ -27995,6 +28460,10 @@
       "reasonTooLong": "Comments can have up to {{ max }} characters.",
       "tooManyRecipients": "You selected {{ count }} students and one operation allows up to {{ max }}. Choose fewer recipients.",
       "budgetExceeded": "The course does not have enough credits for this operation. {{ available }} credits can still be allocated; check the amount or the recipients.",
+      "belowMinimum": "The total cannot go below {{ minimum }} credits for this student: they already used or reserved them.",
+      "idempotencyConflict": "This operation is still being processed or was already recorded with other data. Wait a few seconds and check the balances before retrying.",
+      "retryAfter": "Try again in {{ seconds }} seconds.",
+      "timeout": "There was no answer in time and we do not know if it was applied. Retry the same operation to learn its result.",
       "recipientRequired": "Choose at least one student.",
       "fieldInvalid": "Check this field and try again.",
       "recipients": "Recipients",
@@ -28005,6 +28474,9 @@
       "search": "Find a student",
       "searchPlaceholder": "Type a name",
       "noMatches": "No active student matches the search.",
+      "noStudents": "There are no active students in the cohort yet. Students whose enrollment is pending do not receive credits.",
+      "unconfiguredTitle": "You cannot distribute credits yet",
+      "unconfigured": "The course has no Credits budget yet.",
       "moreMatches": "{{ count }} more. Keep typing to narrow it down.",
       "allChosen": "All active students selected ({{ count }})",
       "moreSelected": "and {{ count }} more",
@@ -30018,6 +30490,130 @@
       "previous": "Previous recommendation",
       "next": "Next recommendation",
       "page": "Recommendation {{page}}"
+    }
+  },
+  "recalculationConflicts": {
+    "title": "Recalculation conflicts",
+    "subtitle": "When a change to the questions recalculates grades, it can clash with a grade you set by hand or with a manual score. Resolve them here. The student does not appear on this screen.",
+    "emptyTitle": "No pending conflicts",
+    "emptyDescription": "When a recalculation clashes with a grade or score of yours, you will see it here.",
+    "loading": "Looking for recalculation conflicts…",
+    "loadErrorTitle": "We could not load the conflicts",
+    "loadErrorDescription": "Check your connection and try again.",
+    "retry": "Retry",
+    "errorTitle": "We could not save your decision",
+    "resolveFailed": "The decision was not applied. Check the list: if the conflict is gone, it was resolved somewhere else.",
+    "keptNotice": "You kept your grade.",
+    "usedCalculatedNotice": "The grade went back to the calculated one.",
+    "totalGrades": {
+      "title": "Total grades set by hand",
+      "description": "A recalculation proposes another total grade for these attempts. Choose which one stays in force.",
+      "attempt": "Attempt {{ id }}",
+      "content": "Content {{ id }}",
+      "yours": "Your grade: {{ grade }}",
+      "calculated": "Calculated grade: {{ grade }}",
+      "keep": "Keep my grade",
+      "keepAria": "Keep my grade for attempt {{ id }}",
+      "useCalculated": "Go back to the calculated one",
+      "useCalculatedAria": "Go back to the calculated grade for attempt {{ id }}",
+      "keepTitle": "Keep your grade?",
+      "keepMessage": "The grade you set by hand stays in force and the recalculation does not change it. The decision is recorded.",
+      "useCalculatedTitle": "Go back to the calculated grade?",
+      "useCalculatedMessage": "The grade set by hand is replaced by the calculated one, and the student sees the change. The decision is recorded.",
+      "confirm": "Confirm",
+      "cancel": "Cancel"
+    },
+    "points": {
+      "title": "Manual scores above the new maximum",
+      "description": "A recalculation lowered the maximum of these answers and your score no longer fits. Grade them again from the correction queue.",
+      "answer": "Answer {{ id }}",
+      "yours": "Your score: {{ points }}",
+      "newMax": "New maximum: {{ points }}",
+      "currentMax": "Current maximum: {{ points }}",
+      "hint": "Your score is above the new maximum, so the answer has to be graded again.",
+      "goCorrections": "Go to pending grading"
+    }
+  },
+  "teacherAttempt": {
+    "title": "Attempt delivery",
+    "back": "Back to grades",
+    "loading": "Loading the delivery...",
+    "loadErrorTitle": "We could not open the delivery",
+    "loadError": "The theoretical challenges service did not respond. Try again in a while.",
+    "retry": "Retry",
+    "summary": "Delivery summary",
+    "student": "Student",
+    "studentUnknown": "Student without a name available",
+    "status": {
+      "OPEN": "In progress",
+      "DEADLINE_PASSED": "Expired without delivery",
+      "UNDER_REVIEW": "Under review",
+      "GRADED": "Graded",
+      "NO_ANSWERS": "No answers",
+      "CORRECTION_EXPIRED": "Correction expired",
+      "CLOSED_BY_ENGINE": "Closed by the engine",
+      "LATE_REJECTED": "Late delivery rejected"
+    },
+    "effectiveGrade": "Effective total grade",
+    "manuallyAdjusted": "Grade adjusted by the professor",
+    "savedTitle": "Changes saved",
+    "saved": "The grade was recorded in the rectification history.",
+    "questionsTitle": "Questions",
+    "answerHidden": "This delivery does not show the answer key.",
+    "question": "Question {{ number }}",
+    "studentAnswer": "Student answer",
+    "answerKey": "Key",
+    "points": "{{ obtained }} of {{ possible }}",
+    "pointsPending": "No points out of {{ possible }}",
+    "noCorrection": "This question has no correction that can be changed from here.",
+    "feedback": "Feedback to the student",
+    "pointsLabel": "Points (maximum {{ max }})",
+    "preview": {
+      "title": "Grade preview",
+      "pending": "Unapplied changes",
+      "change": "{{ from }} → {{ to }} ({{ delta }})",
+      "firstGrade": "With these points the total grade would be {{ to }}.",
+      "noChanges": "No changes to the points.",
+      "manualTitle": "The professor adjusted the grade",
+      "manualNote": "Changing a question does not modify the adjusted grade. This preview does not change the grade until you correct it."
+    },
+    "rectify": {
+      "title": "Correct the grade"
+    },
+    "totalLabel": "Total grade (out of {{ max }})",
+    "reasonLabel": "Reason for the change",
+    "reasonHint": "Optional. It is kept in the rectification history.",
+    "actions": {
+      "discard": "Discard",
+      "correct": "Correct",
+      "saving": "Saving..."
+    },
+    "rectifications": {
+      "title": "Rectification history",
+      "empty": "There have been no rectifications yet.",
+      "change": "{{ previous }} → {{ next }}",
+      "noReason": "no reason given",
+      "actor": "Teacher",
+      "origin": {
+        "MANUAL_UPDATE": "Question points",
+        "TOTAL_ADJUSTMENT": "Total grade adjusted",
+        "RECALCULATION": "Recalculated",
+        "INTEGRITY": "Integrity",
+        "OTHER": "Grade change"
+      }
+    },
+    "errors": {
+      "title": "The correction was not saved",
+      "invalid": "Check this value.",
+      "saveFailed": "We could not save the changes. Check the data and try again.",
+      "pointsRange": "Points must be between 0 and {{ max }}.",
+      "totalRange": "The total grade must be between 0 and {{ max }}."
+    },
+    "leave": {
+      "title": "Leave with unapplied changes",
+      "message": "You have changes you did not correct. If you leave now they are lost.",
+      "confirm": "Leave anyway",
+      "cancel": "Keep editing"
     }
   }
 }

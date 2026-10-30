@@ -1,7 +1,7 @@
 import { HttpContext } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 
-import { type Observable, tap, throwError, catchError, finalize } from 'rxjs';
+import { type Observable, tap, throwError, catchError, finalize, timeout } from 'rxjs';
 
 import { errorBody } from '../../../core/http/user-error-message';
 import { HttpGenericService } from '../../../core/http';
@@ -24,6 +24,9 @@ export interface CourseCreditCommand {
  * to 13 digits, a reason of up to 500 characters and up to 500 students in one atomic bulk operation.
  */
 export const CREDIT_COMMAND_LIMITS = { digits: 13, reason: 500, recipients: 500 } as const;
+
+/** Wait for a command answer, as the ADMIN budget does; past it the outcome is unknown. */
+export const CREDIT_COMMAND_TIMEOUT_MS = 30_000;
 
 /** Positive multiple of 10, without separators nor leading zeros, of up to 13 digits. */
 export function isValidCreditAllocation(value: string): boolean {
@@ -109,6 +112,8 @@ export class CourseCreditCommandsService {
       this.revision.update(value => value + 1);
     };
     return request.pipe(
+      // A timeout has no status: the operation stays pending with its key, like a network failure.
+      timeout(CREDIT_COMMAND_TIMEOUT_MS),
       tap(() => clear()),
       catchError((error: unknown) => {
         // Network and server failures can follow a committed payment. Keep its exact payload/key.

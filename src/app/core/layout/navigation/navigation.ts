@@ -74,10 +74,10 @@ export interface RoleNavigation {
 const dashboard: NavItem = { path: '/dashboard', labelKey: 'navbar.items.dashboard', icon: 'home' };
 const courses: NavItem = { path: '/courses', labelKey: 'navbar.items.courses', icon: 'book' };
 const ranking: NavItem = { path: '/ranking', labelKey: 'navbar.items.ranking', icon: 'trophy' };
-/** Community chat: lives in the top bar, not in the rail, for the roles that have it. */
+/** Chat: lives in the top bar, not in the rail, for the roles that have it. */
 export const CHAT_ITEM: NavItem = {
   path: '/chat',
-  labelKey: 'navbar.items.community',
+  labelKey: 'navbar.items.chat',
   icon: 'chat',
 };
 
