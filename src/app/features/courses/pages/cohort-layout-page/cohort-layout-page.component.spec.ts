@@ -29,6 +29,7 @@ class CoursesServiceStub {
     hasValue: () => this.rosterResource.value() !== undefined,
     isLoading: this.rosterLoading,
     error: this.rosterError,
+    hasValue: () => this.rosterError() === undefined,
     reload: vi.fn<() => void>(),
   } as unknown as HttpResourceRef<CourseCohortProfessorPageResponse | undefined>;
 
@@ -347,11 +348,12 @@ describe('CohortLayoutPageComponent', () => {
             createdAt: '2026-10-15T00:00:00Z',
           });
         }
+        // A 409 now means "already assigned, reactivate" and succeeds, so fail with a server error.
         return throwError(
           () =>
             new HttpErrorResponse({
-              status: 409,
-              error: { code: 'CONFLICT' },
+              status: 500,
+              error: { code: 'INTERNAL_ERROR' },
             }),
         );
       });
