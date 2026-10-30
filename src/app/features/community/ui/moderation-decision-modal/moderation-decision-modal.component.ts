@@ -81,7 +81,7 @@ import { reasonIsOptional, type ModerationDecision } from '../../data-access/com
       </div>
 
       <div footer class="decision-actions">
-        <button genericButton type="button" variant="secondary" (click)="open.set(false)">
+        <button genericButton type="button" variant="ghost" (click)="open.set(false)">
           {{ 'community.decision.cancel' | t }}
         </button>
         <button

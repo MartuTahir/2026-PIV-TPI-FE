@@ -16,15 +16,7 @@ import {
 import { javaAuthoringTemplate } from './java-authoring-templates';
 import type { AuthoringTemplate } from './authoring-file-templates';
 
-/** Refactoring capability of one language, as the language catalog reports it. */
-export interface RefactoringCapability {
-  readonly supported: boolean;
-  readonly applicableDimensions: readonly RubricDimension[];
-  readonly availableStyleChecks: readonly RubricStyleCheck[];
-  readonly defaultStyleChecks: readonly RubricStyleCheck[];
-}
-
-/** Camel-case projection of GET /languages, converted by the shared interceptor. */
+/** Authoring metadata of one available language in GET /technology-catalog, read by `parseTechnologyCatalog`. */
 export interface LanguageDescriptor {
   readonly code: string;
   readonly name: string;
@@ -34,10 +26,6 @@ export interface LanguageDescriptor {
   readonly availableStyleChecks: readonly RubricStyleCheck[];
   readonly defaultStyleChecks: readonly RubricStyleCheck[];
   readonly availableFrontendKinds: readonly string[];
-  /** Challenge types the deployment can create in this language; absent on an older catalog. */
-  readonly challengeTypes?: readonly string[];
-  /** Refactoring capability of the language; absent on an older catalog. */
-  readonly refactoring?: RefactoringCapability;
 }
 
 export interface LanguageDefinition {

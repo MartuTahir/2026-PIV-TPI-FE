@@ -179,6 +179,21 @@ describe('RubricAuthoringService', () => {
     expect(request.params).toEqual({ language: 'JAVA' });
   });
 
+  it('reads the rubric in force, with its own language metadata, once a challenge is selected', () => {
+    const service = TestBed.inject(RubricAuthoringService);
+    const current = resourceCallbacks[3];
+    expect(current()).toBeUndefined();
+
+    service.select('challenge-1');
+    const request = current();
+    if (!request || typeof request === 'string') throw new Error('Expected a request');
+    expect(request.url).toBe('/practical-challenge/challenges/challenge-1/evaluation-rubric');
+    expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+
+    service.select(undefined);
+    expect(current()).toBeUndefined();
+  });
+
   describe('document', () => {
     const document: RubricDocument = {
       schemaVersion: 1,

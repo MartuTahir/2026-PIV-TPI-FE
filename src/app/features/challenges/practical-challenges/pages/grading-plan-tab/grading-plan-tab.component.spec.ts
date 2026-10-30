@@ -15,7 +15,11 @@ import {
 } from '../../data-access/grading-plan.models';
 import { GradingPlanService, GradingPlanWriteError } from '../../data-access/grading-plan.service';
 import { GradingPlanTemplatesService } from '../../data-access/grading-plan-templates.service';
-import { LanguageCatalogService } from '../../data-access/language-catalog.service';
+import {
+  fakeLanguageCatalog,
+  provideFakeLanguageCatalog,
+} from '../../data-access/language-catalog-testing';
+import { JAVA_LANGUAGE } from '../../data-access/language-registry';
 import { GradingPlanTabComponent } from './grading-plan-tab.component';
 
 describe('GradingPlanTabComponent', () => {
@@ -122,12 +126,13 @@ describe('GradingPlanTabComponent', () => {
   let fixture: ComponentFixture<GradingPlanTabComponent>;
   const tab = (): GradingPlanTabComponent => fixture.componentInstance;
 
-  const render = (state: GradingPlanState = empty): void => {
+  const render = (state: GradingPlanState = empty, language = 'JAVA'): void => {
     stateResource = resource(state);
     service['state'].mockReturnValue(stateResource);
     fixture = TestBed.createComponent(GradingPlanTabComponent);
     fixture.componentRef.setInput('challengeId', 'challenge-1');
     fixture.componentRef.setInput('aiEnabled', true);
+    fixture.componentRef.setInput('language', language);
     fixture.detectChanges();
   };
 
@@ -149,7 +154,7 @@ describe('GradingPlanTabComponent', () => {
       providers: [
         { provide: GradingPlanService, useValue: service },
         { provide: GradingPlanTemplatesService, useValue: { list: () => resource([]) } },
-        { provide: LanguageCatalogService, useValue: { descriptor: () => undefined } },
+        provideFakeLanguageCatalog(),
         { provide: ToastService, useValue: toast },
         provideSpanishI18n(),
       ],
@@ -167,6 +172,104 @@ describe('GradingPlanTabComponent', () => {
     tab().changeItem(0, { minimum: 50 });
     expect(tab().isDirty()).toBe(true);
     expect(tab().canSaveChanges()).toBe(true);
+  });
+
+  it('keeps the saved plan visible but locked and unsavable while the language catalog failed', () => {
+    const catalog = fakeLanguageCatalog();
+    catalog.languages.set([]);
+    catalog.state.set('error');
+    const stored = documentOf([
+      item('correctness', 50),
+      item('style', 30),
+      item('performance', 20),
+    ]);
+    render(stateOf(stored));
+
+    expect(tab().canSaveChanges()).toBe(false);
+    expect(tab().draft()).toEqual(stored);
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('app-language-catalog-notice generic-callout')).not.toBeNull();
+    expect(host.querySelector('app-plan-nav')).not.toBeNull();
+    host
+      .querySelector<HTMLButtonElement>('app-language-catalog-notice generic-button button')
+      ?.click();
+    expect(catalog.reloads()).toBe(1);
+  });
+
+  ['CSHARP', 'TYPESCRIPT', 'JAVA'].forEach(language => {
+    describe(`a ${language} challenge the catalog cannot describe`, () => {
+      const official = documentOf([
+        item('correctness', 40),
+        item('performance', 20),
+        item('complexity', 10),
+        item('style', 30),
+      ]);
+
+      beforeEach(() => {
+        const catalog = fakeLanguageCatalog();
+        catalog.languages.set([]);
+        catalog.unavailable.set([{ code: language, name: language, reason: 'Down' }]);
+      });
+
+      it('keeps the official dimensions and weights exactly as stored', () => {
+        render(stateOf({ ...official, language }), language);
+
+        expect(
+          tab()
+            .draft()
+            ?.items.map(entry => [entry.refId, entry.weight]),
+        ).toEqual([
+          ['CORRECTNESS', 40],
+          ['PERFORMANCE', 20],
+          ['COMPLEXITY', 10],
+          ['STYLE', 30],
+        ]);
+        expect(tab().total()).toBe(100);
+        // The stored plan is not reported as invalid because the language is unknown.
+        expect(tab().issues()).toEqual([]);
+        expect(tab().pendingChanges()).toBe(0);
+        expect(
+          (fixture.nativeElement as HTMLElement).querySelector('app-language-catalog-notice'),
+        ).toBeNull();
+        expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+          'no están disponibles ahora',
+        );
+      });
+
+      it('cannot be edited or saved, so defaults never replace it', () => {
+        render(stateOf({ ...official, language }), language);
+
+        tab().changeItem(0, { minimum: 50 });
+        tab().changeThreshold('75');
+        tab().choosePreset('standard');
+        tab().addDimension('STYLE');
+        tab().adjustWeights();
+
+        expect(tab().draft()).toEqual({ ...official, language });
+        expect(tab().canSaveChanges()).toBe(false);
+        tab().saveChanges();
+        expect(service['save']).not.toHaveBeenCalled();
+        expect(tab().templateSaveDisabled()).toBe(true);
+      });
+    });
+  });
+
+  it('unlocks the same plan once the catalog describes the language again', () => {
+    const catalog = fakeLanguageCatalog();
+    const stored = documentOf([item('correctness', 70), item('style', 30)]);
+    catalog.languages.set([]);
+    catalog.state.set('error');
+    render(stateOf(stored));
+    expect(tab().languageLocked()).toBe(true);
+
+    catalog.languages.set([JAVA_LANGUAGE]);
+    catalog.state.set('ready');
+    fixture.detectChanges();
+
+    expect(tab().languageLocked()).toBe(false);
+    expect(tab().draft()).toEqual(stored);
+    tab().changeItem(0, { minimum: 50 });
+    expect(tab().pendingChanges()).toBe(1);
   });
 
   it('has nothing to save when the stored plan is untouched', () => {
