@@ -51,6 +51,19 @@ const DIAGNOSTIC_KEY: Readonly<Record<string, string>> = {
 
 const ERROR_PREFIX = 'practicalAuthoringV2.componentAdd.errors.';
 
+interface NameSource {
+  readonly open: boolean;
+  readonly id: string | null;
+  readonly fn: ComponentFunction | null;
+  readonly existing: readonly ExistingComponentRef[];
+}
+
+interface RootSource {
+  readonly open: boolean;
+  readonly fn: ComponentFunction | null;
+  readonly existing: readonly ExistingComponentRef[];
+}
+
 /**
  * "Agregar componente": asks which function (backend or frontend) and which technology a new
  * component has, plus its id and root folder. It only emits that intent; nothing about files,
@@ -217,15 +230,53 @@ export class ComponentAddDialogComponent {
     },
   });
 
-  protected readonly name = linkedSignal(() => {
-    const id = this.technologyId();
-    const fn = this.selectedFunction();
-    return id && fn ? suggestComponentName(id, fn, this.existingComponents()) : '';
+  /**
+   * The components as values: a reload that delivers equivalent components (new array, same ids and
+   * roots) is not a change, so it must not make the suggestions below recompute.
+   */
+  private readonly existingByValue = computed(() => this.existingComponents(), {
+    equal: (a, b) =>
+      a.length === b.length &&
+      a.every((item, i) => item.id === b[i].id && item.rootPath === b[i].rootPath),
   });
 
-  protected readonly rootPath = linkedSignal(() => {
-    const fn = this.selectedFunction();
-    return fn ? suggestRootPath(fn, this.existingComponents()) : '';
+  /**
+   * Starts as a suggestion and follows it while the author has not typed. Once the author edits the
+   * field it keeps the typed value until the dialog reopens or the function or technology changes.
+   */
+  protected readonly name = linkedSignal<NameSource, string>({
+    source: () => ({
+      open: this.open(),
+      id: this.technologyId(),
+      fn: this.selectedFunction(),
+      existing: this.existingByValue(),
+    }),
+    computation: (source, previous) => {
+      const suggest = (s: NameSource): string =>
+        s.id && s.fn ? suggestComponentName(s.id, s.fn, s.existing) : '';
+      const sameContext =
+        previous?.source.open === source.open &&
+        previous.source.id === source.id &&
+        previous.source.fn === source.fn;
+      return sameContext && previous.value !== suggest(previous.source)
+        ? previous.value
+        : suggest(source);
+    },
+  });
+
+  protected readonly rootPath = linkedSignal<RootSource, string>({
+    source: () => ({
+      open: this.open(),
+      fn: this.selectedFunction(),
+      existing: this.existingByValue(),
+    }),
+    computation: (source, previous) => {
+      const suggest = (s: RootSource): string => (s.fn ? suggestRootPath(s.fn, s.existing) : '');
+      const sameContext = previous?.source.open === source.open && previous.source.fn === source.fn;
+      return sameContext && previous.value !== suggest(previous.source)
+        ? previous.value
+        : suggest(source);
+    },
   });
 
   /** Local errors appear on the first try to send; reported ones are always shown. */

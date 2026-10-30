@@ -92,6 +92,37 @@ describe('ComponentAddDialogComponent', () => {
     expect(inputs().map(input => input.value)).toEqual(['java-backend-2', 'api-2']);
   });
 
+  it('keeps the typed id and root when the components are reloaded as equal values', () => {
+    set('existingComponents', [{ id: 'billing', rootPath: 'services/billing' }]);
+    type(inputs()[0], 'reports-api');
+    type(inputs()[1], 'services/reports');
+
+    set('existingComponents', [{ id: 'billing', rootPath: 'services/billing' }]);
+
+    expect(inputs().map(input => input.value)).toEqual(['reports-api', 'services/reports']);
+  });
+
+  it('keeps what the author typed when other components really change, and refreshes untouched defaults', () => {
+    set('existingComponents', [{ id: 'billing', rootPath: 'services/billing' }]);
+    type(inputs()[0], 'reports-api');
+
+    set('existingComponents', [
+      { id: 'billing', rootPath: 'services/billing' },
+      { id: 'java-backend', rootPath: 'api' },
+    ]);
+
+    expect(inputs()[0].value).toBe('reports-api');
+    expect(inputs()[1].value).toBe('api-2');
+  });
+
+  it('suggests again after the function changes or the dialog reopens', () => {
+    type(inputs()[0], 'reports-api');
+    set('open', false);
+    set('open', true);
+
+    expect(inputs().map(input => input.value)).toEqual(['java-backend', 'api']);
+  });
+
   it('blocks a duplicate id and a root that nests an existing one, and sends nothing', () => {
     set('existingComponents', [{ id: 'java-backend', rootPath: 'api' }]);
     type(inputs()[0], 'java-backend');
