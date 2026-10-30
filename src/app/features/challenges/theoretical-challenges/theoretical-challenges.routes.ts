@@ -138,9 +138,9 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
       ),
   },
   {
-    // Calificaciones (10.2/10.3b/10.6): el profesor ve la entrega y rectifica sus notas. Con cambios sin
-    // aplicar, pide confirmacion antes de salir. Va bajo `teacher/` y no bajo `attempts/` porque la
-    // vista del alumno exige el rol STUDENT.
+    // Grading (10.2/10.3b/10.6): the professor reviews the attempt and corrects its grades. With
+    // unapplied changes, the page asks before leaving. It lives under `teacher/`, not `attempts/`,
+    // because the student view requires the STUDENT role.
     path: 'teacher/attempts/:attemptId',
     canActivate: [localRoleGuard('PROFESSOR')],
     canDeactivate: [unsavedChangesGuard],
@@ -170,7 +170,7 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
       ),
   },
   {
-    // O-6 y HU53: el profesor resuelve los conflictos de recalculo de sus notas, sin datos del alumno.
+    // O-6 and HU53: the professor resolves grade recalculation conflicts without student data.
     path: 'recalculation-conflicts',
     canActivate: [localRoleGuard('PROFESSOR')],
     title: () => inject(I18nPort).t('recalculationConflicts.title'),

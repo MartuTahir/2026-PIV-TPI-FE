@@ -11,7 +11,7 @@ import {
 import {
   GenericFilterChipOption,
   GenericFilterChips,
-  GenericIconButton,
+  GenericPagination,
   GenericPopover,
   GenericSearchField,
 } from '@2026-p4-fe/ui';
@@ -60,7 +60,7 @@ function normalize(text: string): string {
   selector: 'app-item-category-picker',
   imports: [
     GenericFilterChips,
-    GenericIconButton,
+    GenericPagination,
     GenericPopover,
     GenericSearchField,
     HelpHintComponent,
@@ -114,33 +114,20 @@ function normalize(text: string): string {
         />
         @if (pageCount() > 1) {
           <!-- The offered categories do not fit in one row: arrows go through them by pages. -->
-          <span class="picker-pager">
-            <button
-              genericIconButton
-              size="sm"
-              type="button"
-              class="pager-arrow"
-              [disabled]="pageIndex() === 0"
-              [attr.aria-label]="'theoryBankUi.categories.prevPage' | t"
-              (click)="turnPage(-1)"
-            >
-              ‹
-            </button>
-            <span class="pager-count" aria-live="polite">
-              {{ pageIndex() + 1 }}/{{ pageCount() }}
-            </span>
-            <button
-              genericIconButton
-              size="sm"
-              type="button"
-              class="pager-arrow"
-              [disabled]="pageIndex() >= pageCount() - 1"
-              [attr.aria-label]="'theoryBankUi.categories.nextPage' | t"
-              (click)="turnPage(1)"
-            >
-              ›
-            </button>
-          </span>
+          <generic-pagination
+            class="picker-pager"
+            [page]="pageIndex()"
+            [pageSize]="offeredPerPage"
+            [pageSizeOptions]="noPageSizeChoices"
+            [total]="offeredCount()"
+            [noun]="'theoryBankUi.categories.rowAction' | t"
+            [showSummary]="false"
+            [navLabel]="'common.pagination.nav' | t"
+            [previousLabel]="'theoryBankUi.categories.prevPage' | t"
+            [nextLabel]="'theoryBankUi.categories.nextPage' | t"
+            [pageLabel]="'common.pagination.page' | t"
+            (pageChange)="turnPageTo($event)"
+          />
         }
         <!-- More matches than the suggestions: «+N» lists them all, so nothing is a guess. -->
         @if (moreMatches() > 0) {
@@ -240,30 +227,6 @@ function normalize(text: string): string {
       .picker-pager {
         display: inline-flex;
         align-items: center;
-        gap: var(--space-1);
-      }
-
-      .pager-arrow {
-        min-width: 1.75rem;
-        height: 1.75rem;
-        border: 1px solid var(--tpi-border);
-        border-radius: var(--tpi-radius-md);
-        background: transparent;
-        color: var(--tpi-text);
-        font-size: 1.1rem;
-        line-height: 1;
-        cursor: pointer;
-      }
-
-      .pager-arrow:disabled {
-        opacity: 0.4;
-        cursor: default;
-      }
-
-      .pager-count {
-        font-size: var(--fs-small);
-        color: var(--tpi-text-secondary);
-        font-variant-numeric: tabular-nums;
       }
 
       /* Looks like one more chip: the trigger of a panel with more categories. */
@@ -403,8 +366,17 @@ export class ItemCategoryPickerComponent {
     return this.suggestions().filter(category => !chosen.has(category.id));
   });
 
+  /** Number of categories offered, exposed to the template for its shared pager. */
+  protected readonly offeredCount = computed(() => this.offered().length);
+
   /** The page of offered categories in sight, when they are few and do not fit in a row. */
   protected readonly page = signal(0);
+
+  /** Fixed page size for the short list of offered categories. */
+  protected readonly offeredPerPage = OFFERED_PER_PAGE;
+
+  /** The page-size choices are hidden because this picker uses a fixed number of categories. */
+  protected readonly noPageSizeChoices: number[] = [];
 
   /** How many pages the offered categories take; with a search the «+N» panels do the job. */
   protected readonly pageCount = computed(() =>
@@ -427,8 +399,8 @@ export class ItemCategoryPickerComponent {
    * Goes to the next or the previous page of categories.
    * @param step 1 for the next page, -1 for the previous one
    */
-  protected turnPage(step: number): void {
-    this.page.set(Math.max(0, Math.min(this.pageCount() - 1, this.pageIndex() + step)));
+  protected turnPageTo(page: number): void {
+    this.page.set(Math.max(0, Math.min(this.pageCount() - 1, page)));
   }
 
   /** That nothing matches the search; else nothing (the «+N» lists the matches left out). */

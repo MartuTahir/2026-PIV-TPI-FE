@@ -311,7 +311,7 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
     await answerPending(reviewBody({ grade_scale: 10 }));
   });
 
-  it('shows the field error the backend names for the total, without losing the typed values', async () => {
+  it('shows the catalogue field error for the total without exposing backend text or losing typed values', async () => {
     await open();
 
     ui().typeTotal('80');
@@ -326,14 +326,20 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
         request_id: 'r',
         code: 'VALIDATION_FAILED',
         errors: [
-          { field: 'grade', code: 'VALIDATION_RANGE', params: {}, message: 'Fuera de rango' },
+          {
+            field: 'grade',
+            code: 'VALIDATION_OUT_OF_RANGE',
+            params: {},
+            message: 'Backend text must stay hidden',
+          },
         ],
       },
       { status: 422, statusText: 'Unprocessable Content' },
     );
     await answerPending(reviewBody());
 
-    expect(text()).toContain('Fuera de rango');
+    expect(text()).toContain('Un valor está fuera del rango permitido.');
+    expect(text()).not.toContain('Backend text must stay hidden');
     expect(text()).toContain('No pudimos guardar los cambios');
   });
 

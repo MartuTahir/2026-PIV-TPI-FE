@@ -2598,7 +2598,7 @@ describe('AttemptPageComponent', () => {
       button(label)?.click();
       fixture.detectChanges();
     };
-    /** Presses the view that is not shown in the Clásico / Arcade control, as a click does. */
+    /** Presses the view that is not shown in the Classic / Arcade control, as a click does. */
     const toggleMode = (): void => {
       host().querySelector<HTMLButtonElement>('.mode-switch button[aria-pressed="false"]')?.click();
       fixture.detectChanges();

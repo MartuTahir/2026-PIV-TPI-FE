@@ -772,7 +772,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         }
       }
 
-      /* Clásico / Arcade with its small "?", as "Repartir equitativamente" in the composer. */
+      /* Classic / Arcade with its small "?", as "Repartir equitativamente" in the composer. */
       .mode-tool {
         display: inline-flex;
         gap: 0.35rem;

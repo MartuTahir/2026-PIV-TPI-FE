@@ -24,7 +24,11 @@ import {
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
-import { ApiError, ProblemFieldError } from '../../../../../core/models/problem-details.model';
+import {
+  ApiError,
+  ProblemFieldError,
+  fieldErrorMessageKey,
+} from '../../../../../core/models/problem-details.model';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { LeaveConfirmable } from '../../../../../core/guards/unsaved-changes.guard';
@@ -112,13 +116,23 @@ const fieldErrorsOf = (error: unknown, i18n: I18nPort): Record<string, FieldErro
         ? (error.error as { errors?: ProblemFieldError[] } | null)
         : null;
   return Object.fromEntries(
-    (body?.errors ?? []).map(entry => [
-      entry.field,
-      {
-        field: entry.field,
-        message: entry.message ?? i18n.t('teacherAttempt.errors.invalid'),
-      },
-    ]),
+    (body?.errors ?? []).map(entry => {
+      // The text comes from the catalogue by code, never from the backend message (FORBIDDEN #12).
+      const codeKey = fieldErrorMessageKey(entry.code);
+      const params: Record<string, string | number> = {};
+      for (const [name, value] of Object.entries(entry.params ?? {})) {
+        if (typeof value === 'string' || typeof value === 'number') {
+          params[name] = value;
+        }
+      }
+      return [
+        entry.field,
+        {
+          field: entry.field,
+          message: i18n.t(i18n.has(codeKey) ? codeKey : 'teacherAttempt.errors.invalid', params),
+        },
+      ];
+    }),
   );
 };
 
