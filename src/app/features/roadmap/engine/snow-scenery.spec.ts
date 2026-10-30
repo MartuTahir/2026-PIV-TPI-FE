@@ -1,0 +1,70 @@
+import * as THREE from 'three';
+import { describe, expect, it, vi } from 'vitest';
+import { buildSnowScenery } from './snow-scenery';
+import { findSnowPonds, SNOW_POND_CLEARANCE } from './snow-wildlife-placement';
+
+describe('restored snow valley', () => {
+  it('reserves complete rinks outside real structure footprints', () => {
+    const original = findSnowPonds(0, 0, 20, []);
+    const p = original[0];
+    const mountain = new THREE.Box3(
+      new THREE.Vector3(p.x - 4, -1, p.y - 4),
+      new THREE.Vector3(p.x + 4, 15, p.y + 4),
+    );
+    const ponds = findSnowPonds(0, 0, 20, [mountain]);
+    expect(ponds).toHaveLength(3);
+    for (const pond of ponds)
+      expect(mountain.distanceToPoint(new THREE.Vector3(pond.x, 0, pond.y))).toBeGreaterThanOrEqual(
+        SNOW_POND_CLEARANCE,
+      );
+    expect(ponds).toEqual(findSnowPonds(0, 0, 20, [mountain]));
+    expect(
+      findSnowPonds(0, 0, 20, [
+        new THREE.Box3(new THREE.Vector3(-200, -10, -200), new THREE.Vector3(200, 100, 200)),
+      ]),
+    ).toEqual([]);
+  });
+
+  it('animates wildlife and aurora, pauses for reduced motion, and batches the scene', () => {
+    const scenery = buildSnowScenery(0, 0, 20);
+    const penguins = scenery.group.getObjectByName('penguins') as THREE.InstancedMesh;
+    expect(penguins.count).toBe(9);
+    expect(scenery.group.getObjectByName('polar-bear-heads')).toBeDefined();
+    expect(scenery.group.getObjectByName('snow-aurora')).toBeDefined();
+    const before = Array.from(penguins.instanceMatrix.array);
+    scenery.update(0.1, false);
+    const after = Array.from(penguins.instanceMatrix.array);
+    expect(after).not.toEqual(before);
+    scenery.update(0.1, true);
+    expect(Array.from(penguins.instanceMatrix.array)).toEqual(after);
+    let meshes = 0;
+    scenery.group.traverse(o => {
+      if (o instanceof THREE.Mesh) meshes++;
+    });
+    expect(meshes).toBeLessThan(30);
+    scenery.dispose();
+  });
+
+  it('leaves rinks free of procedural trees and disposes resources once', () => {
+    const scenery = buildSnowScenery(12, -7, 20);
+    const trees = scenery.group.getObjectByName('snow-forest') as THREE.InstancedMesh;
+    const ponds = findSnowPonds(12, -7, 20, []);
+    const matrix = new THREE.Matrix4();
+    const position = new THREE.Vector3();
+    for (let i = 0; i < trees.count; i++) {
+      trees.getMatrixAt(i, matrix);
+      if (matrix.getMaxScaleOnAxis() === 0) continue;
+      position.setFromMatrixPosition(matrix);
+      for (const pond of ponds)
+        expect(Math.hypot(position.x - pond.x, position.z - pond.y)).toBeGreaterThan(
+          SNOW_POND_CLEARANCE,
+        );
+    }
+    const geometry = vi.spyOn(trees.geometry, 'dispose');
+    const material = vi.spyOn(trees.material as THREE.Material, 'dispose');
+    scenery.dispose();
+    scenery.dispose();
+    expect(geometry).toHaveBeenCalledOnce();
+    expect(material).toHaveBeenCalledOnce();
+  });
+});

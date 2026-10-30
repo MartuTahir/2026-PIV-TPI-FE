@@ -1,0 +1,210 @@
+import * as THREE from 'three';
+import { seededRand } from './zombie-props';
+import { SnowResources } from './snow-resources';
+import { findSnowPonds, SNOW_POND_CLEARANCE } from './snow-wildlife-placement';
+import { buildSnowWildlife } from './snow-wildlife';
+
+/** Scene art palette, independent of the application's UI tokens. */
+export const SNOW_NIGHT = { sky: 0x172c51, haze: 0x566d91 };
+export interface SnowScenery {
+  group: THREE.Group;
+  update(dt: number, reducedMotion: boolean): void;
+  dispose(): void;
+}
+
+/** The valley owns its resources and never mutates the playable map or shared models. */
+export function buildSnowScenery(
+  cx: number,
+  cz: number,
+  islandRadius: number,
+  obstacles: readonly THREE.Box3[] = [],
+): SnowScenery {
+  const owner = new SnowResources();
+  const group = new THREE.Group();
+  group.name = 'snow-valley';
+  let disposed = false;
+  const dispose = (): void => {
+    if (disposed) return;
+    disposed = true;
+    group.removeFromParent();
+    owner.dispose();
+    group.clear();
+  };
+  try {
+    const radius = Math.max(14, islandRadius);
+    const random = seededRand(61403);
+    const ponds = findSnowPonds(cx, cz, radius, obstacles);
+    const nearPond = (x: number, z: number, margin: number): boolean =>
+      ponds.some(p => Math.hypot(p.x - x, p.y - z) < SNOW_POND_CLEARANCE + margin);
+    const snow = owner.surface(0xc9ddec);
+    const rock = owner.surface(0x63758d);
+    const pine = owner.surface(0x244e59);
+    const cone = owner.geometry(new THREE.ConeGeometry(1, 1, 7));
+    const box = owner.geometry(new THREE.BoxGeometry(1, 1, 1));
+    const span = Math.max(540, radius * 8);
+    const floor = owner.geometry(new THREE.PlaneGeometry(span, span, 64, 64));
+    floor.rotateX(-Math.PI / 2);
+    const points = floor.getAttribute('position');
+    for (let i = 0; i < points.count; i++) {
+      const x = points.getX(i),
+        z = points.getZ(i);
+      points.setY(
+        i,
+        -0.8 -
+          Math.min(2, Math.max(0, Math.hypot(x, z) - radius - 5) * 0.025) +
+          Math.sin(x * 0.06) * 0.12,
+      );
+    }
+    floor.computeVertexNormals();
+    const ground = new THREE.Mesh(floor, snow);
+    ground.name = 'snow-valley-ground';
+    ground.position.set(cx, 0, cz);
+    ground.receiveShadow = true;
+    ground.raycast = (): void => undefined;
+    group.add(ground);
+    const mountains = owner.batch(group, 'snow-mountains', cone, rock, 44);
+    const caps = owner.batch(group, 'snow-mountain-caps', cone, snow, 44);
+    for (let i = 0; i < 44; i++) {
+      const angle = (i / 22) * Math.PI * 2 + random() * 0.13;
+      const width = 10 + random() * 14,
+        height = (i >= 22 ? 28 : 13) + random() * 25;
+      const distance = radius + (i >= 22 ? 75 : 33) + width;
+      const x = cx + Math.cos(angle) * distance,
+        z = cz + Math.sin(angle) * distance,
+        yaw = random() * Math.PI;
+      owner.put(mountains, i, x, height / 2 - 2, z, width, height, width, yaw);
+      owner.put(caps, i, x, height * 0.8 - 1.8, z, width * 0.42, height * 0.4, width * 0.42, yaw);
+    }
+    const trees = owner.batch(group, 'snow-forest', cone, pine, 720);
+    const treeSnow = owner.batch(group, 'snow-forest-caps', cone, snow, 720);
+    for (let i = 0; i < 240; i++) {
+      const angle = random() * Math.PI * 2,
+        distance = radius + 12 + random() * 65;
+      const x = cx + Math.cos(angle) * distance,
+        z = cz + Math.sin(angle) * distance;
+      const originalSize = 0.8 + random() * 1.5,
+        size = nearPond(x, z, originalSize * 1.5) ? 0 : originalSize;
+      for (let tier = 0; tier < 3; tier++) {
+        const width = size * (1.5 - tier * 0.3),
+          y = -0.1 + size * (1 + tier * 0.85);
+        owner.put(trees, i * 3 + tier, x, y, z, width, size * 2, width);
+        owner.put(
+          treeSnow,
+          i * 3 + tier,
+          x,
+          y + size * 0.35,
+          z,
+          width * 0.85,
+          size * 1.4,
+          width * 0.85,
+        );
+      }
+    }
+    const crystal = owner.geometry(new THREE.CylinderGeometry(0, 1, 1, 5));
+    const crystals = owner.batch(group, 'snow-ice-crystals', crystal, owner.surface(0x71c8e0), 48);
+    const posts = owner.batch(group, 'snow-lantern-posts', box, owner.surface(0x59483f), 24);
+    const lamps = owner.batch(
+      group,
+      'snow-lantern-glow',
+      box,
+      owner.material(new THREE.MeshBasicMaterial({ color: 0xffc878 })),
+      24,
+    );
+    for (let i = 0; i < 48; i++) {
+      const angle = random() * Math.PI * 2,
+        distance = radius + 7 + random() * 12;
+      const x = cx + Math.cos(angle) * distance,
+        z = cz + Math.sin(angle) * distance;
+      const visible = nearPond(x, z, 1) ? 0 : 1;
+      owner.put(
+        crystals,
+        i,
+        x,
+        0,
+        z,
+        (0.4 + random() * 0.5) * visible,
+        (1.5 + random() * 2) * visible,
+        0.6 * visible,
+        angle,
+      );
+    }
+    for (let i = 0; i < 24; i++) {
+      const angle = (i / 24) * Math.PI * 2,
+        x = cx + Math.cos(angle) * (radius + 5),
+        z = cz + Math.sin(angle) * (radius + 5);
+      const v = nearPond(x, z, 0.6) ? 0 : 1;
+      owner.put(posts, i, x, 0.6, z, 0.14 * v, 2.8 * v, 0.14 * v);
+      owner.put(lamps, i, x, 2, z, 0.4 * v, 0.55 * v, 0.4 * v);
+    }
+    const skyMaterial = owner.material(
+      new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        depthWrite: false,
+        fog: false,
+        vertexShader: `varying vec3 vDirection;
+        void main(){vDirection=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.0);gl_Position=p.xyww;}`,
+        fragmentShader: `varying vec3 vDirection;
+        void main(){
+          vec3 d=normalize(vDirection);
+          vec3 c=mix(vec3(.31,.41,.57),vec3(.025,.055,.14),smoothstep(0.,.8,d.y));
+          vec2 cell=floor(d.xz/max(.1,d.y+.3)*500.);
+          float star=step(.998,fract(sin(dot(cell,vec2(127.1,311.7)))*43758.5453));
+          c+=star*smoothstep(.12,.4,d.y)*.55;
+          float moon=smoothstep(.9991,.9995,dot(d,normalize(vec3(-.5,.65,-.7))));
+          c+=vec3(.65,.75,.85)*moon;gl_FragColor=vec4(c,1.);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
+      }),
+    );
+    const sky = new THREE.Mesh(owner.geometry(new THREE.SphereGeometry(1, 32, 16)), skyMaterial);
+    sky.name = 'snow-night-sky';
+    sky.frustumCulled = false;
+    sky.renderOrder = -10;
+    sky.raycast = (): void => undefined;
+    group.add(sky);
+    const auroraMaterial = owner.material(
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        uniforms: { uTime: { value: 0 } },
+        vertexShader: `varying vec2 vUv;uniform float uTime;
+        void main(){vUv=uv;vec3 p=position;p.z+=sin(uv.x*12.+uTime*.08)*5.;p.y+=sin(uv.x*9.+uTime*.12)*3.;gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
+        fragmentShader: `varying vec2 vUv;uniform float uTime;
+        void main(){float curtain=.55+.45*sin(vUv.x*130.+sin(vUv.x*28.+uTime*.1)*3.);
+          float edge=sin(vUv.x*3.14159)*pow(sin(vUv.y*3.14159),1.8);
+          vec3 c=mix(vec3(.08,.85,.55),vec3(.22,.28,.8),vUv.y);
+          gl_FragColor=vec4(c,edge*curtain*.4);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
+      }),
+    );
+    const aurora = new THREE.Mesh(
+      owner.geometry(new THREE.PlaneGeometry(180, 30, 100, 8)),
+      auroraMaterial,
+    );
+    aurora.name = 'snow-aurora';
+    aurora.position.set(cx, 59, cz - radius - 70);
+    aurora.raycast = (): void => undefined;
+    group.add(aurora);
+    const wildlife = buildSnowWildlife(owner, ponds);
+    group.add(wildlife.group);
+    owner.upload();
+    return {
+      group,
+      dispose,
+      update(dt, reducedMotion): void {
+        if (disposed) return;
+        if (!reducedMotion)
+          auroraMaterial.uniforms['uTime'].value += Math.min(Math.max(dt, 0), 0.1);
+        wildlife.update(dt, reducedMotion);
+      },
+    };
+  } catch (error) {
+    dispose();
+    throw error;
+  }
+}

@@ -9,6 +9,7 @@ import { WorldTextures } from './world-3d.textures';
 import { buildDesertDuel, type DesertDuel } from './desert-duel';
 import { buildDesertScenery, DESERT_DAY, type DesertScenery } from './desert-scenery';
 import { buildLavaScenery, LAVA_ATMOSPHERE, type LavaScenery } from './lava-scenery';
+import { buildSnowScenery, SNOW_NIGHT, type SnowScenery } from './snow-scenery';
 import { RAIL_TIME_CAR_ASSET } from './rail-time-car';
 import {
   DESERT_DUEL_CLASSES,
@@ -681,6 +682,7 @@ export class World3dService {
   private emberVel: Float32Array | null = null;
   private magmaMats: THREE.MeshStandardMaterial[] = [];
   private lavaScenery: LavaScenery | null = null;
+  private snowScenery: SnowScenery | null = null;
   /** Original projection belongs to the room; the volcanic sky borrows a wider far plane. */
   private lavaCameraFar: number | null = null;
   private lavaSurfaces: { mesh: THREE.Mesh; material: THREE.Material | THREE.Material[] }[] = [];
@@ -1377,6 +1379,7 @@ export class World3dService {
     this.applyMeadowEffectsState(on);
     this.applyDesertEffectsState(on);
     this.applyLavaEffectsState(on);
+    this.applySnowEffectsState(on);
   }
 
   /** Fires, their sparks, smoke and glow only exist with the effects on (logs and stones stay). */
@@ -1426,6 +1429,10 @@ export class World3dService {
       this.applyLavaEffectsState(this.effectsOn);
       return;
     }
+    if (this.biome === 'snow') {
+      this.applySnowEffectsState(this.effectsOn);
+      return;
+    }
     if (this.biome === 'space') {
       if (this.environmentGroup) this.environmentGroup.visible = false;
       this.scene.background = new THREE.Color(SPACE_SKY_COLOR);
@@ -1439,12 +1446,7 @@ export class World3dService {
       this.hemiLight?.groundColor.setHex(style.hemiGround);
       return;
     }
-    if (
-      this.biome === 'snow' ||
-      this.biome === 'japan' ||
-      this.biome === 'zombie' ||
-      this.biome === 'cemetery'
-    ) {
+    if (this.biome === 'japan' || this.biome === 'zombie' || this.biome === 'cemetery') {
       const fog = this.scene.fog as THREE.Fog | null;
       if (fog) fog.color.setHex(style.sky);
       else this.scene.fog = new THREE.Fog(style.sky, 50, 130);
@@ -2167,6 +2169,7 @@ export class World3dService {
     this.callbacks = callbacks;
     this.isDestroyed = false;
     this.disposeLavaScenery();
+    this.disposeSnowScenery();
     this.lavaSurfaces = [];
     this.disposeDesertScenery();
     this.disposeDesertDuel();
@@ -2799,6 +2802,9 @@ export class World3dService {
     await this.charController.loadAnimations();
     await this.charController.setAvatar(avatar, this.scene);
 
+    // Reserve skating space only after the structures have their actual world-space bounds.
+    if (this.biome === 'snow') this.initSnowScenery();
+
     // Safe spawn outside colliders
     const free = (wx: number, wz: number): boolean =>
       this.colliders.every(c => Math.hypot(wx - c.x, wz - c.z) > c.r + this.sx * 0.6);
@@ -2934,6 +2940,7 @@ export class World3dService {
             this.effectsOn &&
             (this.biome === 'desert' ||
               (this.biome === 'lava' && this.lavaScenery !== null) ||
+              (this.biome === 'snow' && this.snowScenery !== null) ||
               (this.biome === 'meadow' && this.currentTheme === 'tabletop'))
           ) {
             return;
@@ -3791,6 +3798,7 @@ export class World3dService {
         this.updateDesertScenery(dt);
       }
       if (this.biome === 'lava' && this.effectsOn) this.lavaScenery?.update(dt, this.reducedMotion);
+      if (this.biome === 'snow' && this.effectsOn) this.snowScenery?.update(dt, this.reducedMotion);
       // Storm sky: the clouds drift (still with the effects off or reduced motion)
       if (this.stormSkyTime && this.effectsOn && !this.reducedMotion) this.stormSkyTime.value = t;
 
@@ -6222,6 +6230,7 @@ export class World3dService {
     this.camController = null;
 
     // Remove independently owned backdrop resources before traversing shared scene assets.
+    this.disposeSnowScenery();
     this.disposeLavaScenery();
     this.lavaSurfaces = [];
     this.disposeDesertScenery();
@@ -6385,6 +6394,65 @@ export class World3dService {
   }
 
   /** The landscape never changes the playable graph, existing structures, or movement colliders. */
+  private initSnowScenery(): void {
+    this.disposeSnowScenery();
+    if (this.biome !== 'snow') return;
+    const { cx, cz, radius } = this.islandBounds();
+    const obstacles: THREE.Box3[] = [];
+    for (const object of this.scene.children) {
+      if (!(object instanceof THREE.Group) || object === this.environmentGroup) continue;
+      const bounds = new THREE.Box3().setFromObject(object);
+      if (!bounds.isEmpty() && bounds.min.y < this.tileTop + 2 && bounds.max.y > this.tileTop + 0.5)
+        obstacles.push(bounds);
+    }
+    try {
+      this.snowScenery = buildSnowScenery(cx, cz, radius, obstacles);
+      this.scene.add(this.snowScenery.group);
+    } catch (error) {
+      this.disposeSnowScenery();
+      this.logger.error('Failed to build snow surroundings', error);
+    }
+    this.applySnowEffectsState(this.effectsOn);
+  }
+
+  private applySnowEffectsState(on: boolean): void {
+    if (this.biome !== 'snow') return;
+    const active = on && this.snowScenery !== null;
+    if (this.environmentGroup) this.environmentGroup.visible = !active;
+    if (this.snowScenery) this.snowScenery.group.visible = active;
+    if (!active) {
+      this.applyRoomLighting(this.currentTheme);
+      return;
+    }
+    const { radius } = this.islandBounds();
+    this.scene.background = new THREE.Color(SNOW_NIGHT.sky);
+    this.scene.fog = new THREE.Fog(
+      SNOW_NIGHT.haze,
+      Math.max(45, radius + 15),
+      Math.max(190, radius + 155),
+    );
+    if (this.hemiLight) {
+      this.hemiLight.color.setHex(0xb6d6ff);
+      this.hemiLight.groundColor.setHex(0x536b8d);
+      this.hemiLight.intensity = 1.3;
+    }
+    if (this.dirLight) {
+      this.dirLight.color.setHex(0xc5d9ff);
+      this.dirLight.intensity = 1.5;
+    }
+    if (this.accentLight1) {
+      this.accentLight1.color.setHex(0xffc878);
+      this.accentLight1.intensity = 1.4;
+      this.accentLight1.visible = true;
+    }
+    if (this.accentLight2) this.accentLight2.visible = false;
+  }
+
+  private disposeSnowScenery(): void {
+    this.snowScenery?.dispose();
+    this.snowScenery = null;
+  }
+
   private initLavaScenery(): void {
     this.disposeLavaScenery();
     const layout = this.layout;
