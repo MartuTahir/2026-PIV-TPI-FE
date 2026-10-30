@@ -1280,16 +1280,19 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * own AI setting decides, as before.
    */
   private readonly nodeAllowsAi = computed(() => this.authoringContext().usesAi !== false);
-  /** The course read up front only to know whether its AI is off, which hides the copilot. */
-  private readonly courseAi = rxResource({
+  /**
+   * The challenge's course: read once and shared by every place that needs it (copilot AI flag,
+   * rubric evaluator gate, calibration rule and the top-bar crumb), so the page pays a single
+   * `GET /course-cohorts/{id}` instead of one per consumer (sheet row43).
+   */
+  private readonly course = rxResource({
     params: () => this.calibrationCourseId() ?? undefined,
     stream: ({ params }) => this.courses.getCohortById(params),
   });
   /** The copilot is an AI tool: neither a node without AI nor a course without it offers it. */
   readonly copilotOffered = computed(
     () =>
-      this.nodeAllowsAi() &&
-      !(this.courseAi.hasValue() && this.courseAi.value().aiEnabled === false),
+      this.nodeAllowsAi() && !(this.course.hasValue() && this.course.value().aiEnabled === false),
   );
 
   /** Course context carried by the entry link (`origin=course`). */
@@ -1627,11 +1630,6 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
           ),
         ),
   });
-  /** The course itself, for the teacher's role in it and whether it is archived. */
-  private readonly calibrationCohort = rxResource({
-    params: () => this.calibrationPermissionCourse(),
-    stream: ({ params }) => this.courses.getCohortById(params),
-  });
   /**
    * Whether the teacher may change the calibration, by the same rule as the course's own
    * calibration page ({@link canWriteCohort}), applied to that very course. Until both reads
@@ -1639,11 +1637,11 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    */
   readonly calibrationCanWrite = computed(() => {
     const courseId = this.calibrationCourseId();
-    if (!courseId || !this.calibrationMembership.hasValue() || !this.calibrationCohort.hasValue()) {
+    if (!courseId || !this.calibrationMembership.hasValue() || !this.course.hasValue()) {
       return false;
     }
     const membership = this.calibrationMembership.value();
-    const cohort = this.calibrationCohort.value();
+    const cohort = this.course.value();
     if (cohort.id !== courseId || (membership && membership.courseCohortId !== courseId)) {
       return false;
     }
@@ -1654,7 +1652,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * compiles before C1 is integrated. A missing or failed flag never enables.
    */
   private readonly copilotAuthoringAvailable = computed<boolean>(() => {
-    const cohort = this.calibrationCohort;
+    const cohort = this.course;
     return cohort.hasValue() && !cohort.error()
       ? isCohortAuthoringAvailable(cohort.value())
       : false;
@@ -1707,15 +1705,15 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     if (!detail.courseCohortId || !cohortId || detail.courseCohortId !== cohortId) {
       return this.i18n.t('practicalAuthoringCopilot.gate.authoringDisabled');
     }
-    if (this.calibrationMembership.isLoading() || this.calibrationCohort.isLoading()) {
+    if (this.calibrationMembership.isLoading() || this.course.isLoading()) {
       return this.i18n.t('practicalAuthoringCopilot.gate.preparing');
     }
-    if (this.calibrationMembership.error() || this.calibrationCohort.error()) {
+    if (this.calibrationMembership.error() || this.course.error()) {
       return this.i18n.t('practicalAuthoringCopilot.gate.authoringDisabled');
     }
     // The permission reads are lazy: while the panel has never been open they are idle and have
     // no value yet. That is preparing, not a settled denial, so it must not say "forbidden".
-    if (!this.calibrationMembership.hasValue() || !this.calibrationCohort.hasValue()) {
+    if (!this.calibrationMembership.hasValue() || !this.course.hasValue()) {
       return this.i18n.t('practicalAuthoringCopilot.gate.preparing');
     }
     if (!this.calibrationCanWrite()) {
@@ -1742,19 +1740,6 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly copilotEnabled = computed(() => this.copilotGateReason() === null);
 
   /**
-   * The course of the challenge whose AI permission gates the LLM evaluator. It is read only while
-   * the rubric tab is open: any other tab never pays for it, and a course without AI never sends an
-   * LLM-related request. It is read the first time the tab opens, not on every visit.
-   */
-  private readonly rubricCourse = rxResource({
-    params: () =>
-      this.rubricVisited() || this.activeTab() === 'rubric'
-        ? (this.calibrationCourseId() ?? undefined)
-        : undefined,
-    stream: ({ params }) => this.courses.getCohortById(params),
-  });
-
-  /**
    * Whether the rubric tab may offer the LLM evaluator, or `undefined` while that is still not
    * known: the tab then shows neither editor, because edits made in the institutional one would be
    * lost when the answer swaps it. Only an explicit `true` offers the LLM; a failed read, a missing
@@ -1769,11 +1754,11 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       const challenge = this.service.challenge;
       return !challenge.hasValue() && !challenge.error() ? undefined : false;
     }
-    if (this.rubricCourse.hasValue()) {
-      const cohort = this.rubricCourse.value();
+    if (this.course.hasValue()) {
+      const cohort = this.course.value();
       return cohort.id === courseId && cohort.aiEnabled === true;
     }
-    return this.rubricCourse.error() ? false : undefined;
+    return this.course.error() ? false : undefined;
   });
   readonly selectedPath = signal<string | null>(null);
   readonly openPaths = signal<string[]>([]);
@@ -2384,19 +2369,13 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     return 'project';
   }
 
-  /** The challenge's course, read for its name and the way back shown in the top bar. */
-  private readonly crumbCourse = rxResource({
-    params: () => this.calibrationCourseId() ?? undefined,
-    stream: ({ params }) => this.courses.getCohortById(params),
-  });
-
   constructor() {
     // The way back is the course the challenge belongs to, not the catalog: the entry link's own
     // return URL when it carried one, else the course home. Until the course answers (or when the
     // challenge has none) the route's "Desafíos" crumb stays.
     inject(BreadcrumbService).bindParentCrumb(() => {
       const courseId = this.calibrationCourseId();
-      const course = this.crumbCourse.hasValue() ? this.crumbCourse.value() : undefined;
+      const course = this.course.hasValue() ? this.course.value() : undefined;
       if (!courseId || course?.id !== courseId) return null;
       return {
         label: cohortDisplayName(course),
@@ -4298,13 +4277,13 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     if (!detail.courseCohortId || !cohortId || detail.courseCohortId !== cohortId) {
       return this.i18n.t('practicalAuthoringCopilot.gate.authoringDisabled');
     }
-    if (this.calibrationMembership.isLoading() || this.calibrationCohort.isLoading()) {
+    if (this.calibrationMembership.isLoading() || this.course.isLoading()) {
       return this.i18n.t('practicalAuthoringCopilot.gate.preparing');
     }
-    if (this.calibrationMembership.error() || this.calibrationCohort.error()) {
+    if (this.calibrationMembership.error() || this.course.error()) {
       return this.i18n.t('practicalAuthoringCopilot.gate.authoringDisabled');
     }
-    if (!this.calibrationMembership.hasValue() || !this.calibrationCohort.hasValue()) {
+    if (!this.calibrationMembership.hasValue() || !this.course.hasValue()) {
       return this.i18n.t('practicalAuthoringCopilot.gate.preparing');
     }
     if (!this.calibrationCanWrite()) {

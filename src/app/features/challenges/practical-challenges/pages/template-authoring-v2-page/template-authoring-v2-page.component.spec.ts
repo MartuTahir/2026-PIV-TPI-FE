@@ -4709,6 +4709,20 @@ describe('TemplateAuthoringV2PageComponent', () => {
       fixture.detectChanges();
     };
 
+    it('reads the challenge course once for every consumer of the page (sheet row43)', () => {
+      // The copilot AI flag, the rubric evaluator gate, the calibration rule and the top-bar
+      // crumb used to each open their own resource: four reads of the same cohort became one.
+      renderWithChallenge({ courseCohortId: COHORT_ID }, [
+        { path: 'Main.java', content: 'class Main {}' },
+      ]);
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(coursesApi.getCohortById).toHaveBeenCalledTimes(1);
+      expect(coursesApi.getCohortById).toHaveBeenCalledWith(COHORT_ID);
+    });
+
     it('shows the badge with "Frontend: Angular" when challenge has frontendKind angular', () => {
       renderWithChallenge({ frontendKind: 'angular' }, [
         { path: 'Main.java', content: 'class Main {}' },
