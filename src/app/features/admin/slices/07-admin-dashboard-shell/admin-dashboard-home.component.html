@@ -113,14 +113,19 @@
             }
           </section>
 
-          @if (canReadPlatformAudit) {
+          @if (canReadAudit) {
             <section class="changes" aria-labelledby="changes-title">
               <div class="panel-head">
                 <div class="title-row">
                   <h3 id="changes-title">{{ 'admin.backoffice.home.changes.title' | t }}</h3>
                   <app-help-hint [topic]="help.recentChanges" />
                 </div>
-                <a genericButton variant="secondary" size="sm" routerLink="/platform/audit">
+                <a
+                  genericButton
+                  variant="secondary"
+                  size="sm"
+                  [routerLink]="scopePath('/admin/audit')"
+                >
                   {{ 'admin.backoffice.home.changes.link' | t }}
                 </a>
               </div>

@@ -10894,7 +10894,7 @@
           },
           "recentChanges": {
             "title": "Últimos cambios",
-            "step1": "Registro breve de las modificaciones más recientes efectuadas sobre el sistema.",
+            "step1": "Registro breve de los cambios más recientes en los parámetros de tu organización.",
             "step2": "Informa la fecha, hora y el tipo de acción o parámetro modificado.",
             "step3": "El botón 'Ver auditoría' abre el historial completo con filtros y detalle de cambios."
           },
@@ -11000,7 +11000,7 @@
           "title": "Últimos cambios",
           "link": "Ver auditoría",
           "empty": "Todavía no hay cambios registrados.",
-          "parameterChanged": "Cambio de parámetro {{ key }}",
+          "parameterChanged": "Actualización de parámetro {{ key }}",
           "parameterConfirmed": "Parámetro {{ key }} confirmado"
         },
         "riskChart": {
@@ -11082,15 +11082,16 @@
           "invalidFilter": "Algún filtro de la búsqueda no es válido. Revisá las fechas y los demás filtros, y volvé a buscar.",
           "invalidSession": "Tu sesión no es válida. Volvé a iniciar sesión.",
           "forbidden": "No tenés permisos para ver la auditoría administrativa.",
+          "notFound": "La auditoría no está disponible en este contexto. Abrila desde una organización.",
           "network": "No pudimos conectarnos con el Backoffice. Revisá tu conexión a internet y reintentá.",
           "unavailable": "El Backoffice no está disponible. Reintentá en unos minutos.",
           "timeout": "El Backoffice no pudo devolver el historial de auditoría a tiempo. Reintentá en unos instantes.",
           "generic": "No se pudo cargar la auditoría administrativa. Reintentá en unos instantes; si sigue pasando, avisá al equipo de Backoffice."
         },
         "events": {
-          "parameterChanged": "Cambio de parámetro",
+          "parameterChanged": "Actualización de parámetro",
           "parameterConfirmed": "Parámetro confirmado",
-          "parameterDefinitionCreated": "Alta de parámetro",
+          "parameterDefinitionCreated": "Creación de parámetro",
           "systemSettingChanged": "Cambio de configuración del sistema",
           "adminAssigned": "Alta de administrador",
           "adminRevoked": "Baja de administrador",
@@ -11123,15 +11124,15 @@
         "help": {
           "overview": {
             "title": "Auditoría",
-            "step1": "Por ahora solo registra los parámetros globales: cada valor guardado y cada parámetro creado desde el catálogo.",
-            "step2": "«Alta de parámetro» es uno creado desde el catálogo; «Cambio de parámetro», cada valor que se guardó después, y también los valores iniciales de la plataforma.",
-            "step3": "Lo que escribe la propia plataforma, como los valores iniciales y los ajustes automáticos, figura como «Sistema»."
+            "step1": "Por ahora solo registra los parámetros de tu organización: cada valor que se guardó en ella.",
+            "step2": "«Actualización de parámetro» es cada valor que se guardó en tu organización.",
+            "step3": "Lo que escribe el propio sistema, y no una persona, figura como «Sistema»."
           },
           "beforeAfter": {
             "title": "Antes y después",
-            "step1": "«Antes» es el valor anterior y «Después», el que quedó; en un alta, «Después» lista los campos de la definición.",
+            "step1": "«Antes» es el valor anterior y «Después», el que quedó.",
             "step2": "Si el valor es un objeto, cada campo va en su fila y los que cambiaron dicen «Cambió».",
-            "step3": "Cuando no hay un valor anterior, como en un alta o en el primer valor cargado, «Antes» dice «— (nuevo registro)»."
+            "step3": "Cuando no hay un valor anterior, como en un alta o en el primer valor cargado, la tabla no tiene columna «Antes» y muestra solo el «Valor inicial»; en una actualización, un campo sin valor previo dice «Sin valor previo»."
           }
         },
         "page": {
@@ -11141,6 +11142,10 @@
           "exportErrorTitle": "No se pudo exportar la auditoría",
           "noun": "registros",
           "navLabel": "Paginación de la auditoría"
+        },
+        "platformScope": {
+          "title": "La auditoría se consulta dentro de una organización",
+          "description": "El historial de parámetros y de usuarios y accesos es de cada organización. Entrá a una organización como administrador para verlo."
         },
         "export": {
           "truncated": "Se exportaron los primeros {{ max }} registros. Acotá los filtros para exportar el resto.",
@@ -11153,29 +11158,152 @@
         "table": {
           "caption": "Historial de auditoría administrativa",
           "loading": "Cargando el historial de auditoría…",
-          "range": "Mostrando {{ from }}–{{ to }} de {{ total }}",
+          "range": "Mostrando {{ from }}–{{ to }} de {{ total }} registros",
           "rangeOpen": "Mostrando {{ from }}–{{ to }}",
           "columns": {
-            "occurredAt": "Cuándo",
-            "user": "Usuario",
-            "event": "Evento",
-            "resource": "Recurso y detalle",
+            "occurredAt": "Fecha y hora",
+            "user": "Responsable",
+            "event": "Tipo de evento",
+            "resource": "Registro afectado",
+            "resourceKey": "Clave",
+            "change": "Cambio",
             "actions": "Acciones"
           },
           "emptyTitle": "Sin registros de auditoría",
           "emptyDescription": "No hay acciones administrativas para los filtros elegidos.",
           "unnamedPerson": "Usuario sin nombre",
-          "viewChange": "Ver cambio",
-          "viewChangeOf": "Ver cambio de {{ name }}",
-          "viewDetail": "Ver detalle",
-          "viewDetailOf": "Ver detalle de {{ name }}",
+          "viewDetail": "Ver detalles",
+          "viewDetailOf": "Ver detalles de {{ name }}",
           "createdFields": "Campos del nuevo registro: {{ count }}",
           "changedFields": "Campos que cambiaron: {{ count }}",
           "removedFields": "Campos quitados: {{ count }}",
           "createdValue": "Nuevo: {{ value }}",
-          "removedValue": "Quitado: {{ value }}"
+          "removedValue": "Quitado: {{ value }}",
+          "rangeSingle": "Mostrando 1 de 1 registro"
+        },
+        "tabs": {
+          "label": "Fuentes de auditoría",
+          "parameters": "Parámetros",
+          "users": "Usuarios y accesos"
+        },
+        "users": {
+          "filters": {
+            "label": "Filtros de usuarios y accesos",
+            "kind": "Módulo / Entidad",
+            "allKinds": "Todos los módulos",
+            "period": "Período",
+            "from": "Desde",
+            "to": "Hasta",
+            "actor": "Responsable",
+            "account": "Cuenta afectada",
+            "anyone": "Todas",
+            "peoplePlaceholder": "Nombre, email o legajo",
+            "noPeople": "Ninguna cuenta activa coincide"
+          },
+          "errors": {
+            "invalidFilter": "Algún filtro del historial de usuarios y accesos no es válido. Revisá las fechas y los demás filtros, y volvé a buscar.",
+            "invalidSession": "Tu sesión no es válida. Volvé a iniciar sesión.",
+            "forbidden": "No tenés permisos para ver el historial de usuarios y accesos de tu organización.",
+            "notFound": "El historial de usuarios y accesos no está disponible en este contexto. Abrilo desde una organización.",
+            "network": "No pudimos conectarnos con el servicio de usuarios. Revisá tu conexión a internet y reintentá.",
+            "unavailable": "El servicio de usuarios no está disponible. Reintentá en unos minutos.",
+            "timeout": "El servicio de usuarios no pudo devolver el historial a tiempo. Reintentá en unos instantes.",
+            "generic": "No se pudo cargar el historial de usuarios y accesos. Reintentá en unos instantes; si sigue pasando, avisá al equipo de usuarios."
+          },
+          "kinds": {
+            "USER": "Cuentas",
+            "WHITELIST_ENTRY": "Lista blanca",
+            "WHITELIST_REQUEST": "Solicitudes de acceso",
+            "STAFF_INVITATION": "Invitaciones de personal",
+            "SERVICE_CLIENT": "Clientes de servicio",
+            "GIT_PROVIDER_LINK": "Vínculos con Git",
+            "PLATFORM_SETTINGS": "Ajustes de la plataforma",
+            "LEGAL_SETTINGS": "Ajustes legales"
+          },
+          "actions": {
+            "created": "Creación",
+            "removed": "Baja",
+            "restored": "Restauración",
+            "roleChanged": "Actualización de rol",
+            "statusChanged": "Actualización de estado",
+            "updated": "Actualización de datos",
+            "unchanged": "Guardado sin modificaciones"
+          },
+          "summary": {
+            "created": "{{ actor }} creó «{{ subject }}».",
+            "createdNoActor": "Se creó «{{ subject }}».",
+            "removed": "{{ actor }} dio de baja «{{ subject }}».",
+            "removedNoActor": "Se dio de baja «{{ subject }}».",
+            "restored": "{{ actor }} restauró «{{ subject }}».",
+            "restoredNoActor": "Se restauró «{{ subject }}».",
+            "roleChanged": "{{ actor }} actualizó el rol de «{{ subject }}».",
+            "roleChangedNoActor": "Se actualizó el rol de «{{ subject }}».",
+            "statusChanged": "{{ actor }} actualizó el estado de «{{ subject }}».",
+            "statusChangedNoActor": "Se actualizó el estado de «{{ subject }}».",
+            "updated": "{{ actor }} actualizó los datos de «{{ subject }}».",
+            "updatedNoActor": "Se actualizaron los datos de «{{ subject }}».",
+            "unchanged": "{{ actor }} guardó «{{ subject }}» sin modificaciones.",
+            "unchangedNoActor": "Se guardó «{{ subject }}» sin modificaciones."
+          },
+          "table": {
+            "caption": "Historial de usuarios y accesos",
+            "columns": {
+              "changedAt": "Fecha y hora",
+              "actor": "Responsable",
+              "action": "Tipo de evento",
+              "kind": "Módulo / Entidad",
+              "subject": "Registro afectado",
+              "actions": "Acciones"
+            },
+            "emptyTitle": "Sin movimientos",
+            "emptyDescription": "No hay cambios de usuarios ni de accesos con estos filtros.",
+            "viewDetail": "Ver detalles",
+            "viewDetailOf": "Ver detalles de {{ name }}",
+            "loading": "Cargando el historial de usuarios y accesos…",
+            "loadErrorTitle": "No se pudo cargar el historial de usuarios y accesos",
+            "noun": "movimientos",
+            "navLabel": "Paginación del historial de usuarios y accesos",
+            "range": "Mostrando {{ from }}–{{ to }} de {{ total }} registros"
+          },
+          "actor": {
+            "noActor": "Responsable no identificado",
+            "service": "Servicio: {{ name }}"
+          },
+          "detail": {
+            "who": "Responsable",
+            "what": "Tipo de evento",
+            "kind": "Registro",
+            "subject": "Afectado",
+            "when": "Fecha y hora",
+            "changes": "Qué cambió",
+            "initialValues": "Datos con los que se creó",
+            "loadingPrevious": "Leyendo el estado anterior…",
+            "previousFailed": "No se pudo leer el estado anterior, así que no se muestra la comparación.",
+            "unchanged": "Esta escritura no cambió ningún dato auditado.",
+            "close": "Cerrar"
+          },
+          "values": {
+            "yes": "Sí",
+            "no": "No"
+          },
+          "actionWithResult": "{{ action }}: {{ result }}",
+          "export": {
+            "changes": "Campos modificados"
+          }
         },
         "diff": {
+          "who": "Responsable",
+          "noActor": "Responsable no identificado",
+          "noReason": "Sin motivo registrado",
+          "summary": {
+            "created": "{{ actor }} creó el parámetro «{{ name }}».",
+            "createdNoActor": "Se creó el parámetro «{{ name }}».",
+            "changedValue": "{{ actor }} actualizó «{{ name }}» de {{ before }} a {{ after }}.",
+            "changedValueNoActor": "«{{ name }}» se actualizó de {{ before }} a {{ after }}.",
+            "changed": "{{ actor }} actualizó «{{ name }}».",
+            "changedNoActor": "«{{ name }}» se actualizó."
+          },
+          "currentNameNote": "Es el nombre actual: pudo ser otro cuando se registró el cambio.",
           "heading": "Antes y después",
           "caption": "Comparación antes y después",
           "captionOf": "Comparación antes y después de {{ name }}",
@@ -11183,16 +11311,46 @@
           "before": "Antes",
           "after": "Después",
           "changed": "Cambió",
-          "newRecord": "— (nuevo registro)",
+          "initialValue": "Valor inicial",
+          "initialNote": "Registro nuevo: estos son los valores con los que se creó.",
+          "noPreviousValue": "Sin valor previo",
           "removed": "— (quitado)",
           "noDetail": "Esta entrada no trae el detalle del cambio.",
-          "reason": "Motivo:",
-          "support": "Datos técnicos (soporte)",
-          "trace": "Traza",
-          "noTrace": "Sin traza registrada",
-          "copyTrace": "Copiar traza",
-          "traceCopied": "Traza copiada",
+          "reason": "Motivo",
           "fields": {
+            "firstNames": "Nombres",
+            "lastNames": "Apellidos",
+            "legajo": "Legajo",
+            "email": "Email",
+            "secondaryEmail": "Email secundario",
+            "secondaryEmailVerified": "Email secundario verificado",
+            "googleEmail": "Email de Google",
+            "role": "Rol",
+            "accountStatus": "Estado de la cuenta",
+            "emailVerified": "Email verificado",
+            "mustChangePassword": "Debe cambiar la contraseña",
+            "passwordChangedAt": "Último cambio de contraseña",
+            "githubUsername": "Usuario de GitHub",
+            "deletedAt": "Dado de baja",
+            "addedBy": "Agregado por",
+            "requestedEmail": "Email solicitado",
+            "requestedBy": "Solicitado por",
+            "reason": "Motivo",
+            "resolvedBy": "Resuelto por",
+            "rejectionReason": "Motivo del rechazo",
+            "resolvedAt": "Resuelto el",
+            "inviterId": "Invitado por",
+            "state": "Estado",
+            "expiresAt": "Vence el",
+            "acceptedAt": "Aceptada el",
+            "revokedAt": "Revocada el",
+            "clientId": "Identificador del cliente",
+            "userId": "Usuario",
+            "provider": "Proveedor",
+            "username": "Usuario en el proveedor",
+            "gitLinkRequired": "Vínculo con Git obligatorio",
+            "minDaysBetweenVersions": "Días mínimos entre versiones",
+            "fallbackLocale": "Idioma por defecto",
             "paramKey": "Clave",
             "name": "Nombre",
             "description": "Descripción",
@@ -11227,8 +11385,8 @@
         },
         "filters": {
           "label": "Filtros de la auditoría",
-          "searchLabel": "Buscar en auditoría",
-          "searchPlaceholder": "Buscar por usuario, email o recurso…",
+          "searchLabel": "Buscar por clave de parámetro",
+          "searchPlaceholder": "Clave exacta, p. ej. PAR-13",
           "eventType": "Tipo de evento",
           "allEvents": "Todos los eventos",
           "selectedOne": "1 seleccionado",
@@ -11242,10 +11400,9 @@
             "last24Hours": "Últimas 24 horas",
             "last30Days": "Últimos 30 días",
             "any": "Cualquier fecha",
-            "custom": "Personalizado…"
+            "custom": "Rango de fechas (desde / hasta)"
           },
           "clear": "Limpiar filtros",
-          "refresh": "Actualizar",
           "customRange": "Rango personalizado:",
           "from": "Desde:",
           "to": "Hasta:",

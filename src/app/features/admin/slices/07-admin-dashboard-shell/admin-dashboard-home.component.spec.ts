@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 
 import { vi } from 'vitest';
@@ -223,6 +223,81 @@ describe('AdminDashboardHomeComponent', () => {
     await settle();
 
     expect(host().querySelector('.changes')).toBeNull();
+  });
+
+  describe('recent changes card', () => {
+    const feed = (): (string | undefined)[] =>
+      Array.from(host().querySelectorAll('.feed li span'), span => span.textContent?.trim());
+    const auditLink = (): string | null | undefined =>
+      host()
+        .querySelector('#changes-title')
+        ?.closest('.panel-head')
+        ?.querySelector('a')
+        ?.getAttribute('href');
+
+    it('shows the card and reads the audit for an organization admin that may read it', async () => {
+      create(['editGlobalConfig', 'readAdministrativeAudit']);
+      await settle();
+
+      expect(host().querySelector('.changes')).not.toBeNull();
+      expect(feed()).toEqual(['Parámetro confirmado', 'MODEL_RETIRED']);
+      expect(auditLink()).toBe('/admin/audit');
+    });
+
+    it('links the card to the audit of the organization the admin is in', async () => {
+      const url = vi.spyOn(Router.prototype, 'url', 'get').mockReturnValue('/o/tup/admin');
+      try {
+        create(['editGlobalConfig', 'readAdministrativeAudit']);
+        await settle();
+
+        expect(auditLink()).toBe('/o/tup/admin/audit');
+      } finally {
+        url.mockRestore();
+      }
+    });
+
+    it('shows no card and asks nothing for an admin that may not read the audit', async () => {
+      create(['editGlobalConfig']);
+      http.expectNone(request => request.url.includes(AUDIT));
+      await settle();
+
+      expect(host().querySelector('.changes')).toBeNull();
+    });
+
+    it('shows no card and asks nothing in a platform session, which cannot read the audit', async () => {
+      // A platform account reads the platform access, but the audit is the organization's
+      create(['editGlobalConfig', 'readPlatformAccess']);
+      http.expectNone(request => request.url.includes(AUDIT));
+      await settle();
+
+      expect(host().querySelector('.changes')).toBeNull();
+      expect(
+        Array.from(host().querySelectorAll('a'), link => link.getAttribute('href')),
+      ).not.toContain('/platform/audit');
+    });
+
+    it('keeps offering every course with data to a platform session, and only the catalog to an organization', async () => {
+      const legacy: Responses = {
+        ...HEALTHY,
+        [ALERTS]: [alert('legacy-alert', 'LEGACY-1')],
+        [PLATFORM]: [kpi(null, 90), kpi('LEGACY-1', 50)],
+        [panelOf('LEGACY-1')]: panel('LEGACY-1', 1, 1, 1),
+      };
+
+      // GIVEN / WHEN a platform session sees a course the catalog does not list
+      create(['editGlobalConfig', 'readPlatformAccess']);
+      await settle(legacy);
+
+      // THEN it is offered: the platform is not limited to a catalog
+      expect(fixture.componentInstance.seenCourseIds()).toEqual(['LEGACY-1']);
+
+      // WHEN an organization admin reads the same data
+      create(['editGlobalConfig', 'readAdministrativeAudit']);
+      await settle(legacy);
+
+      // THEN the course outside the organization catalog is not offered
+      expect(fixture.componentInstance.seenCourseIds()).toEqual([]);
+    });
   });
 
   /** Lets the resources apply what they were answered and the effects ask for what comes next. */
@@ -640,9 +715,9 @@ describe('AdminDashboardHomeComponent', () => {
         span.textContent?.trim(),
       );
       expect(feed).toEqual([
-        'Cambio de parámetro PAR-01',
+        'Actualización de parámetro PAR-01',
         'Parámetro PAR-13 confirmado',
-        'Cambio de parámetro',
+        'Actualización de parámetro',
       ]);
     });
 

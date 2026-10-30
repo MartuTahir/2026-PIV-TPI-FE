@@ -10894,7 +10894,7 @@
           },
           "recentChanges": {
             "title": "Recent changes",
-            "step1": "Chronological log of recent configuration and platform events.",
+            "step1": "Short log of the most recent changes to the parameters of your organization.",
             "step2": "Displays the timestamp and type of action or parameter modified.",
             "step3": "The 'View audit' button opens the full audit log with filters and detailed diffs."
           },
@@ -11000,7 +11000,7 @@
           "title": "Latest changes",
           "link": "View audit",
           "empty": "No changes recorded yet.",
-          "parameterChanged": "Parameter {{ key }} changed",
+          "parameterChanged": "Parameter {{ key }} updated",
           "parameterConfirmed": "Parameter {{ key }} confirmed"
         },
         "riskChart": {
@@ -11082,15 +11082,16 @@
           "invalidFilter": "One of the search filters is not valid. Check the dates and the other filters, and search again.",
           "invalidSession": "Your session is not valid. Sign in again.",
           "forbidden": "You do not have permission to see the administrative audit.",
+          "notFound": "Audit is not available in this context. Open it from inside an organization.",
           "network": "We could not reach the Backoffice. Check your internet connection and try again.",
           "unavailable": "The Backoffice is not available. Try again in a few minutes.",
           "timeout": "The Backoffice could not return the audit history in time. Try again in a few moments.",
           "generic": "The administrative audit could not be loaded. Try again in a few moments; if it keeps happening, tell the Backoffice team."
         },
         "events": {
-          "parameterChanged": "Parameter change",
+          "parameterChanged": "Parameter update",
           "parameterConfirmed": "Parameter confirmed",
-          "parameterDefinitionCreated": "Parameter created",
+          "parameterDefinitionCreated": "Parameter creation",
           "systemSettingChanged": "System setting changed",
           "adminAssigned": "Administrator added",
           "adminRevoked": "Administrator removed",
@@ -11123,15 +11124,15 @@
         "help": {
           "overview": {
             "title": "Audit",
-            "step1": "For now it only records the global parameters: every value saved and every parameter created from the catalog.",
-            "step2": "“Parameter created” is one created from the catalog; “Parameter change”, every value saved after that, and also the platform’s initial values.",
-            "step3": "What the platform writes itself, such as the initial values and the automatic adjustments, shows as “System”."
+            "step1": "For now it only records the parameters of your organization: every value saved in it.",
+            "step2": "“Parameter update” is every value saved in your organization.",
+            "step3": "What the system writes itself, rather than a person, shows as “System”."
           },
           "beforeAfter": {
             "title": "Before and after",
-            "step1": "“Before” is the previous value and “After”, the one that stayed; for a new parameter, “After” lists its definition.",
+            "step1": "“Before” is the previous value and “After”, the one that stayed.",
             "step2": "If the value is an object, each field gets its own row, and the ones that changed say “Changed”.",
-            "step3": "When there is no previous value, as in a new parameter or the first value loaded, “Before” says “— (new record)”."
+            "step3": "When there is no previous value, as in a new parameter or the first value loaded, the table has no “Before” column and shows only the “Initial value”; in an update, a field with no previous value says “No previous value”."
           }
         },
         "page": {
@@ -11141,6 +11142,10 @@
           "exportErrorTitle": "The audit could not be exported",
           "noun": "records",
           "navLabel": "Audit pagination"
+        },
+        "platformScope": {
+          "title": "The audit is read inside an organization",
+          "description": "The history of parameters and of users and access belongs to each organization. Enter an organization as an administrator to see it."
         },
         "export": {
           "truncated": "The first {{ max }} records were exported. Narrow the filters to export the rest.",
@@ -11153,29 +11158,152 @@
         "table": {
           "caption": "Administrative audit history",
           "loading": "Loading the audit history…",
-          "range": "Showing {{ from }}–{{ to }} of {{ total }}",
+          "range": "Showing {{ from }}–{{ to }} of {{ total }} records",
           "rangeOpen": "Showing {{ from }}–{{ to }}",
           "columns": {
-            "occurredAt": "When",
-            "user": "User",
-            "event": "Event",
-            "resource": "Resource and detail",
+            "occurredAt": "Date and time",
+            "user": "Responsible",
+            "event": "Event type",
+            "resource": "Affected record",
+            "resourceKey": "Key",
+            "change": "Change",
             "actions": "Actions"
           },
           "emptyTitle": "No audit records",
           "emptyDescription": "There are no administrative actions for the chosen filters.",
           "unnamedPerson": "Unnamed user",
-          "viewChange": "View change",
-          "viewChangeOf": "View change of {{ name }}",
-          "viewDetail": "View detail",
-          "viewDetailOf": "View detail of {{ name }}",
+          "viewDetail": "View details",
+          "viewDetailOf": "View details of {{ name }}",
           "createdFields": "Fields of the new record: {{ count }}",
           "changedFields": "Fields that changed: {{ count }}",
           "removedFields": "Removed fields: {{ count }}",
           "createdValue": "New: {{ value }}",
-          "removedValue": "Removed: {{ value }}"
+          "removedValue": "Removed: {{ value }}",
+          "rangeSingle": "Showing 1 of 1 record"
+        },
+        "tabs": {
+          "label": "Audit sources",
+          "parameters": "Parameters",
+          "users": "Users and access"
+        },
+        "users": {
+          "filters": {
+            "label": "Users and access filters",
+            "kind": "Module / Entity",
+            "allKinds": "All modules",
+            "period": "Period",
+            "from": "From",
+            "to": "To",
+            "actor": "Responsible",
+            "account": "Affected account",
+            "anyone": "All",
+            "peoplePlaceholder": "Name, email or file number",
+            "noPeople": "No active account matches"
+          },
+          "errors": {
+            "invalidFilter": "One of the filters of the users and access history is not valid. Check the dates and the other filters, and search again.",
+            "invalidSession": "Your session is not valid. Sign in again.",
+            "forbidden": "You do not have permission to see the users and access history of your organization.",
+            "notFound": "The users and access history is not available in this context. Open it from inside an organization.",
+            "network": "We could not reach the users service. Check your internet connection and try again.",
+            "unavailable": "The users service is not available. Try again in a few minutes.",
+            "timeout": "The users service could not return the history in time. Try again in a few moments.",
+            "generic": "The users and access history could not be loaded. Try again in a few moments; if it keeps happening, tell the users team."
+          },
+          "kinds": {
+            "USER": "Accounts",
+            "WHITELIST_ENTRY": "Whitelist",
+            "WHITELIST_REQUEST": "Access requests",
+            "STAFF_INVITATION": "Staff invitations",
+            "SERVICE_CLIENT": "Service clients",
+            "GIT_PROVIDER_LINK": "Git links",
+            "PLATFORM_SETTINGS": "Platform settings",
+            "LEGAL_SETTINGS": "Legal settings"
+          },
+          "actions": {
+            "created": "Creation",
+            "removed": "Removal",
+            "restored": "Restoration",
+            "roleChanged": "Role update",
+            "statusChanged": "Status update",
+            "updated": "Data update",
+            "unchanged": "Saved without changes"
+          },
+          "summary": {
+            "created": "{{ actor }} created “{{ subject }}”.",
+            "createdNoActor": "“{{ subject }}” was created.",
+            "removed": "{{ actor }} removed “{{ subject }}”.",
+            "removedNoActor": "“{{ subject }}” was removed.",
+            "restored": "{{ actor }} restored “{{ subject }}”.",
+            "restoredNoActor": "“{{ subject }}” was restored.",
+            "roleChanged": "{{ actor }} updated the role of “{{ subject }}”.",
+            "roleChangedNoActor": "The role of “{{ subject }}” was updated.",
+            "statusChanged": "{{ actor }} updated the status of “{{ subject }}”.",
+            "statusChangedNoActor": "The status of “{{ subject }}” was updated.",
+            "updated": "{{ actor }} updated the data of “{{ subject }}”.",
+            "updatedNoActor": "The data of “{{ subject }}” was updated.",
+            "unchanged": "{{ actor }} saved “{{ subject }}” without changes.",
+            "unchangedNoActor": "“{{ subject }}” was saved without changes."
+          },
+          "table": {
+            "caption": "Users and access history",
+            "columns": {
+              "changedAt": "Date and time",
+              "actor": "Responsible",
+              "action": "Event type",
+              "kind": "Module / Entity",
+              "subject": "Affected record",
+              "actions": "Actions"
+            },
+            "emptyTitle": "No activity",
+            "emptyDescription": "There are no user or access changes with these filters.",
+            "viewDetail": "View details",
+            "viewDetailOf": "View details of {{ name }}",
+            "loading": "Loading the users and access history…",
+            "loadErrorTitle": "The users and access history could not be loaded",
+            "noun": "entries",
+            "navLabel": "Users and access history pagination",
+            "range": "Showing {{ from }}–{{ to }} of {{ total }} records"
+          },
+          "actor": {
+            "noActor": "Responsible not identified",
+            "service": "Service: {{ name }}"
+          },
+          "detail": {
+            "who": "Responsible",
+            "what": "Event type",
+            "kind": "Record",
+            "subject": "Affected",
+            "when": "Date and time",
+            "changes": "What changed",
+            "initialValues": "Data it was created with",
+            "loadingPrevious": "Reading the previous state…",
+            "previousFailed": "The previous state could not be read, so the comparison is not shown.",
+            "unchanged": "This write did not change any audited data.",
+            "close": "Close"
+          },
+          "values": {
+            "yes": "Yes",
+            "no": "No"
+          },
+          "actionWithResult": "{{ action }}: {{ result }}",
+          "export": {
+            "changes": "Changed fields"
+          }
         },
         "diff": {
+          "who": "Responsible",
+          "noActor": "Responsible not identified",
+          "noReason": "No reason recorded",
+          "summary": {
+            "created": "{{ actor }} created the parameter “{{ name }}”.",
+            "createdNoActor": "The parameter “{{ name }}” was created.",
+            "changedValue": "{{ actor }} updated “{{ name }}” from {{ before }} to {{ after }}.",
+            "changedValueNoActor": "“{{ name }}” was updated from {{ before }} to {{ after }}.",
+            "changed": "{{ actor }} updated “{{ name }}”.",
+            "changedNoActor": "“{{ name }}” was updated."
+          },
+          "currentNameNote": "This is the current name: it may have been different when the change was recorded.",
           "heading": "Before and after",
           "caption": "Before and after comparison",
           "captionOf": "Before and after comparison of {{ name }}",
@@ -11183,16 +11311,46 @@
           "before": "Before",
           "after": "After",
           "changed": "Changed",
-          "newRecord": "— (new record)",
+          "initialValue": "Initial value",
+          "initialNote": "New record: these are the values it was created with.",
+          "noPreviousValue": "No previous value",
           "removed": "— (removed)",
           "noDetail": "This entry does not carry the detail of the change.",
-          "reason": "Reason:",
-          "support": "Technical details (support)",
-          "trace": "Trace",
-          "noTrace": "No trace recorded",
-          "copyTrace": "Copy trace",
-          "traceCopied": "Trace copied",
+          "reason": "Reason",
           "fields": {
+            "firstNames": "First names",
+            "lastNames": "Last names",
+            "legajo": "File number",
+            "email": "Email",
+            "secondaryEmail": "Secondary email",
+            "secondaryEmailVerified": "Secondary email verified",
+            "googleEmail": "Google email",
+            "role": "Role",
+            "accountStatus": "Account status",
+            "emailVerified": "Email verified",
+            "mustChangePassword": "Must change password",
+            "passwordChangedAt": "Last password change",
+            "githubUsername": "GitHub user",
+            "deletedAt": "Removed",
+            "addedBy": "Added by",
+            "requestedEmail": "Requested email",
+            "requestedBy": "Requested by",
+            "reason": "Reason",
+            "resolvedBy": "Resolved by",
+            "rejectionReason": "Rejection reason",
+            "resolvedAt": "Resolved on",
+            "inviterId": "Invited by",
+            "state": "Status",
+            "expiresAt": "Expires on",
+            "acceptedAt": "Accepted on",
+            "revokedAt": "Revoked on",
+            "clientId": "Client id",
+            "userId": "User",
+            "provider": "Provider",
+            "username": "Provider user name",
+            "gitLinkRequired": "Git link required",
+            "minDaysBetweenVersions": "Minimum days between versions",
+            "fallbackLocale": "Default language",
             "paramKey": "Key",
             "name": "Name",
             "description": "Description",
@@ -11227,8 +11385,8 @@
         },
         "filters": {
           "label": "Audit filters",
-          "searchLabel": "Search the audit",
-          "searchPlaceholder": "Search by user, email or resource…",
+          "searchLabel": "Search by parameter key",
+          "searchPlaceholder": "Exact key, e.g. PAR-13",
           "eventType": "Event type",
           "allEvents": "All events",
           "selectedOne": "1 selected",
@@ -11242,10 +11400,9 @@
             "last24Hours": "Last 24 hours",
             "last30Days": "Last 30 days",
             "any": "Any date",
-            "custom": "Custom…"
+            "custom": "Date range (from / to)"
           },
           "clear": "Clear filters",
-          "refresh": "Refresh",
           "customRange": "Custom range:",
           "from": "From:",
           "to": "To:",

@@ -92,6 +92,11 @@ const RULES = {
    * holds inside an organization.
    */
   readAdministrativeAudit: ['ADMIN'],
+  /**
+   * The users and access history (users-service `GET /users/admin/audit`, `users.audit.read`,
+   * organization scope, ADMIN pack). Its own code: a pack with only the Backoffice one gets 403.
+   */
+  readUsersAudit: ['ADMIN'],
   /** Alert thresholds: even reading them needs the write code (`AlertThresholdController`). */
   manageAlertThresholds: ['ADMIN'],
   /**
@@ -378,6 +383,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   manageParameters: ['backoffice.parameters.write'],
   manageSystemSettings: ['backoffice.settings.write'],
   readAdministrativeAudit: ['backoffice.audit.read'],
+  readUsersAudit: ['users.audit.read'],
   manageTerms: ['users.legal-terms.read', 'users.legal-terms.write'],
   viewAlerts: ['backoffice.alerts.read', 'backoffice.alerts.write'],
   manageAlertThresholds: ['backoffice.alerts.write'],
