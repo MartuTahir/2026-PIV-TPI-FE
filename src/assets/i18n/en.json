@@ -29337,8 +29337,8 @@
       },
       "note": "This status is a guide to support you and does not replace your teachers' feedback."
     },
-    "pet": {
-      "aria": "Pet: {{ pet }}"
+    "avatar": {
+      "alt": "Your avatar"
     },
     "metric": {
       "avance": "Progress",

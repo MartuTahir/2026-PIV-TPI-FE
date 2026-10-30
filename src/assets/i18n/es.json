@@ -29337,8 +29337,8 @@
       },
       "note": "Este estado es una guía para acompañarte y no reemplaza la devolución de tus docentes."
     },
-    "pet": {
-      "aria": "Mascota: {{ pet }}"
+    "avatar": {
+      "alt": "Tu avatar"
     },
     "metric": {
       "avance": "Avance",

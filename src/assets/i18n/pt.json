@@ -29468,8 +29468,8 @@
       },
       "note": "Este status é um guia para acompanhá-lo e não substitui o retorno de seus professores."
     },
-    "pet": {
-      "aria": "Mascote: {{ pet }}"
+    "avatar": {
+      "alt": "Seu avatar"
     },
     "metric": {
       "avance": "Progresso",
