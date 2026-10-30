@@ -571,8 +571,10 @@ export class RoadmapStore {
    *
    * @param options.quiet the editor syncs on its own when it opens: no success toast, and a 404
    *   (sync turned off or no units in Courses yet) is not an error, there was just nothing to do.
+   * @param onDone runs once the sync answered and the roadmap is in memory, so the caller can look
+   *   up a section it just created in Courses. It never runs when the sync is skipped or fails.
    */
-  syncSections(options: { quiet?: boolean } = {}): void {
+  syncSections(options: { quiet?: boolean } = {}, onDone: () => void = noop): void {
     if (this._sectionSync().status === 'syncing') return;
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) return;
@@ -592,6 +594,7 @@ export class RoadmapStore {
         this._roadmapMissing.set(false);
         this._sectionSync.set({ status: 'idle' });
         if (!options.quiet) this.feedback.ok(this.i18n.t('roadmapStore.syncOk'));
+        onDone();
       },
       error: (err: unknown) => {
         if (this.courseCohortId() !== courseCohortId) return;

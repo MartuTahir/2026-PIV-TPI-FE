@@ -1258,7 +1258,77 @@ describe('CohortGeneralPageComponent', () => {
       });
 
       expect(sectionsService.createSection).toHaveBeenCalled();
-      expect(syncSpy).toHaveBeenCalledWith({ quiet: true });
+      // The sync carries the callback that looks the new section up in the roadmap.
+      expect(syncSpy).toHaveBeenCalledWith({ quiet: true }, expect.any(Function));
+    });
+
+    it('attaches the picked prerequisites once the roadmap holds the new section', () => {
+      const roadmapStore = TestBed.inject(RoadmapStore);
+      const syncSpy = vi
+        .spyOn(roadmapStore, 'syncSections')
+        .mockImplementation((_options, onDone) => onDone?.());
+      const resolveSpy = vi
+        .spyOn(roadmapStore, 'unitOfCourseSection')
+        .mockReturnValue({ id: 'unit-1' } as never);
+      const rulesSpy = vi
+        .spyOn(roadmapStore, 'updateSectionRules')
+        .mockImplementation(() => undefined);
+
+      fixture.componentInstance.createSection({
+        title: 'Nueva sección',
+        description: '',
+        isVisible: true,
+        prerequisiteIds: ['unit-0'],
+      });
+
+      expect(syncSpy).toHaveBeenCalled();
+      // The created section, not the fixture's: `subsections-created` comes from the stubbed service.
+      expect(resolveSpy).toHaveBeenCalledWith('Nueva sección', 'subsection-created');
+      expect(rulesSpy).toHaveBeenCalledWith(
+        'unit-1',
+        'AND',
+        ['unit-0'],
+        expect.any(Function),
+        expect.any(Function),
+      );
+      expect(fixture.componentInstance.sectionPrerequisitesPending()).toBe(false);
+    });
+
+    it('keeps the section and flags the rule when the roadmap has not synced it yet', () => {
+      const roadmapStore = TestBed.inject(RoadmapStore);
+      vi.spyOn(roadmapStore, 'syncSections').mockImplementation((_options, onDone) => onDone?.());
+      vi.spyOn(roadmapStore, 'unitOfCourseSection').mockReturnValue(undefined);
+      const rulesSpy = vi
+        .spyOn(roadmapStore, 'updateSectionRules')
+        .mockImplementation(() => undefined);
+
+      fixture.componentInstance.createSection({
+        title: 'Nueva sección',
+        description: '',
+        isVisible: true,
+        prerequisiteIds: ['unit-0'],
+      });
+
+      // The section is created either way; only the rule waits.
+      expect(sectionsService.createSection).toHaveBeenCalled();
+      expect(rulesSpy).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.sectionPrerequisitesPending()).toBe(true);
+    });
+
+    it('does not touch the rules when no prerequisite was picked', () => {
+      const roadmapStore = TestBed.inject(RoadmapStore);
+      vi.spyOn(roadmapStore, 'syncSections').mockImplementation((_options, onDone) => onDone?.());
+      const rulesSpy = vi
+        .spyOn(roadmapStore, 'updateSectionRules')
+        .mockImplementation(() => undefined);
+
+      fixture.componentInstance.createSection({
+        title: 'Nueva sección',
+        description: '',
+        isVisible: true,
+      });
+
+      expect(rulesSpy).not.toHaveBeenCalled();
     });
 
     it('syncs sections quietly with roadmapStore after toggling section visibility', () => {

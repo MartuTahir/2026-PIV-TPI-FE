@@ -77,6 +77,7 @@ import { rankingRoadmapSelection } from '../../../roadmap/data-access/course-roa
 import { RoadmapCourseStatusComponent } from '../../../roadmap/embeds';
 import { ChallengePoolStore } from '../../../roadmap/data-access/challenge-pool/challenge-pool.store';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
+import type { PrerequisiteSection } from '../../../roadmap/domain/prerequisite-options';
 import type {
   MaterialChoices,
   Section as RoadmapSection,
@@ -234,6 +235,16 @@ function errorCode(error: unknown): string | undefined {
       }
       <p class="sr-only" role="status" aria-live="polite">{{ sectionStatus() }}</p>
 
+      @if (sectionPrerequisitesPending()) {
+        <generic-callout
+          class="prerequisites-pending"
+          tone="warning"
+          [title]="'courses.general.prerequisitesPendingTitle' | t"
+        >
+          {{ 'courses.general.prerequisitesPendingBody' | t }}
+        </generic-callout>
+      }
+
       @if (hasNoVisibleRoadmaps()) {
         <generic-empty-state
           [title]="'courseEditor.noRoadmapTitle' | t"
@@ -312,6 +323,8 @@ function errorCode(error: unknown): string | undefined {
         [entityKind]="subsectionParent() ? 'subsection' : 'section'"
         [submitting]="isCreatingSection()"
         [requestError]="sectionCreateError()"
+        [showPrerequisites]="true"
+        [prerequisiteOptions]="sectionPrerequisiteOptions()"
         (submitted)="createSection($event)"
         (cancelled)="closeCreateSection()"
       />
@@ -810,6 +823,29 @@ export class CohortGeneralPageComponent {
   readonly sectionSuccess = signal('');
   readonly sectionActionError = signal('');
   readonly sectionStatus = signal('');
+  /** The section was created but the roadmap had not synced it yet, so its rule is still pending. */
+  readonly sectionPrerequisitesPending = signal(false);
+
+  /**
+   * Units the new section can require, as the picker lists them. Only top-level units: a rule
+   * that asks for a node or a subsection of another unit is the roadmap editor's job.
+   */
+  readonly sectionPrerequisiteOptions = computed<readonly PrerequisiteSection[]>(() =>
+    this.roadmapStore
+      .sections()
+      .filter(section => !section.parentSectionId)
+      .map(section => ({
+        element: {
+          id: section.id,
+          kind: 'section',
+          name: section.name,
+          path: '',
+          blocked: false,
+        },
+        nodes: [],
+        sections: [],
+      })),
+  );
   readonly isCreateSectionOpen = signal(false);
   readonly isCreatingSection = signal(false);
   readonly sectionCreateError = signal('');
@@ -1194,6 +1230,24 @@ export class CohortGeneralPageComponent {
     });
   }
 
+  /**
+   * Attaches the picked units to the roadmap section. The section is already created, so a failure
+   * here never undoes it: it only leaves the rule pending and says so.
+   */
+  private savePrerequisites(
+    sectionId: string,
+    prerequisiteIds: readonly string[] | undefined,
+  ): void {
+    if (!prerequisiteIds?.length) return;
+    this.roadmapStore.updateSectionRules(
+      sectionId,
+      'AND',
+      [...prerequisiteIds],
+      () => this.sectionPrerequisitesPending.set(false),
+      () => this.sectionPrerequisitesPending.set(true),
+    );
+  }
+
   createSection(value: SectionFormValue): void {
     const cohortId = this.cohortId();
     if (!this.canWrite() || !cohortId || this.isCreatingSection()) return;
@@ -1210,7 +1264,7 @@ export class CohortGeneralPageComponent {
           ...(parentSection ? { parentSectionId: parentSection.id } : {}),
         },
         '__end',
-        () => {
+        created => {
           this.isCreatingSection.set(false);
           this.isCreateSectionOpen.set(false);
           const entity = this.i18n.t(
@@ -1223,6 +1277,7 @@ export class CohortGeneralPageComponent {
           this.sectionStatus.set(
             this.i18n.t('courses.general.createdStatus', { entity, title: value.title }),
           );
+          this.savePrerequisites(created.id, value.prerequisiteIds);
         },
         () => {
           this.isCreatingSection.set(false);
@@ -1259,7 +1314,14 @@ export class CohortGeneralPageComponent {
           this.sectionStatus.set(
             this.i18n.t('courses.general.createdStatus', { entity, title: section.title }),
           );
-          this.reloadSections();
+          // The section belongs to the course first: the roadmap learns about it on the sync that
+          // `reloadSections` already starts, and only then can the rule be attached to it.
+          this.reloadSections(() => {
+            if (!value.prerequisiteIds?.length) return;
+            const unit = this.roadmapStore.unitOfCourseSection(section.title, section.id);
+            if (unit) this.savePrerequisites(unit.id, value.prerequisiteIds);
+            else this.sectionPrerequisitesPending.set(true);
+          });
         },
         error: (error: HttpErrorResponse) =>
           this.sectionCreateError.set(
@@ -1599,9 +1661,14 @@ export class CohortGeneralPageComponent {
     });
   }
 
-  private reloadSections(): void {
+  /**
+   * Reads the sections again and mirrors them into the roadmap. `onSynced` runs after the sync
+   * answered, which is the only moment a section created in Courses has a roadmap counterpart.
+   */
+  private reloadSections(onSynced?: () => void): void {
     this.sectionsResource.reload();
-    this.roadmapStore.syncSections({ quiet: true });
+    if (onSynced) this.roadmapStore.syncSections({ quiet: true }, onSynced);
+    else this.roadmapStore.syncSections({ quiet: true });
   }
 
   /** The order endpoint replaces the complete cohort order, including nested sections. */

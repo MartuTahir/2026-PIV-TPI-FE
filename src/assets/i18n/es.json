@@ -15295,7 +15295,9 @@
       "staffActions": "Acciones de gestión",
       "manageMarketplace": "Gestionar vitrina",
       "dragHint": "Arrastrá una unidad para cambiar su orden en el curso.",
-      "roadmap": "Roadmap"
+      "roadmap": "Roadmap",
+      "prerequisitesPendingTitle": "La regla quedó pendiente",
+      "prerequisitesPendingBody": "La sección se creó, pero el roadmap todavía no la sincronizó: los prerrequisitos se van a poder aplicar cuando aparezca en el mapa."
     },
     "sectionCard": {
       "outOfIndex": "Fuera del índice",

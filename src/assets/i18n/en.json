@@ -15295,7 +15295,9 @@
       "staffActions": "Management actions",
       "manageMarketplace": "Manage storefront",
       "dragHint": "Drag a unit to change its order in the course.",
-      "roadmap": "Roadmap"
+      "roadmap": "Roadmap",
+      "prerequisitesPendingTitle": "The rule is still pending",
+      "prerequisitesPendingBody": "The section was created, but the roadmap has not synced it yet: the prerequisites can be applied once it shows up on the map."
     },
     "sectionCard": {
       "outOfIndex": "Not in the index",

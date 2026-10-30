@@ -15293,7 +15293,9 @@
       "staffActions": "Ações de gestão",
       "manageMarketplace": "Gerenciar vitrine",
       "dragHint": "Arraste uma unidade para mudar a ordem dela no curso.",
-      "roadmap": "Roadmap"
+      "roadmap": "Roadmap",
+      "prerequisitesPendingTitle": "A regra ficou pendente",
+      "prerequisitesPendingBody": "A seção foi criada, mas o roadmap ainda não a sincronizou: os pré-requisitos poderão ser aplicados quando ela aparecer no mapa."
     },
     "sectionCard": {
       "outOfIndex": "Fora do índice",
