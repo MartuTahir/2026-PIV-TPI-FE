@@ -326,6 +326,20 @@ export const COURSES_ROUTES: Routes = [
             data: {
               title: 'courses.routes.participants.title',
               description: 'courses.routes.participants.description',
+              view: 'participants',
+            },
+          },
+          {
+            path: 'invitations',
+            title: titleOf('courses.participants.invitationsTab'),
+            loadComponent: () =>
+              import('./pages/cohort-participants-page/cohort-participants-page.component').then(
+                m => m.CohortParticipantsPageComponent,
+              ),
+            data: {
+              title: 'courses.routes.participants.title',
+              description: 'courses.routes.participants.description',
+              view: 'invitations',
             },
           },
           {

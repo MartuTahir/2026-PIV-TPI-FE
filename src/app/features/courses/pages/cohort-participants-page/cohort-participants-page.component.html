@@ -11,13 +11,16 @@
       <app-help-hint titleExtra [topic]="help.participants" />
     </app-course-tab-header>
 
-    <generic-tabs
-      class="module-tabs"
-      idPrefix="participants-view"
-      [tabs]="viewTabs()"
-      [activeId]="activeViewTab()"
-      (activeIdChange)="onViewTabChange($event)"
-    />
+    <!-- Inside the students' section tabs the route picks the view: no second row of tabs. -->
+    @if (!routeView) {
+      <generic-tabs
+        class="module-tabs"
+        idPrefix="participants-view"
+        [tabs]="viewTabs()"
+        [activeId]="activeViewTab()"
+        (activeIdChange)="onViewTabChange($event)"
+      />
+    }
 
     <!-- Secondary context: compact, its rare actions inside "Administrar". -->
     @if (invitationCode() && !isStudent()) {

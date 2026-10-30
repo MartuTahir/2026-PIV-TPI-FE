@@ -84,6 +84,10 @@ export type SortOption = 'DEFAULT' | 'NEWEST_CONNECTION' | 'OLDEST_CONNECTION';
 /** Segmented view tabs for participants and invitations. */
 export type ParticipantsViewTab = 'participants' | 'invitations';
 
+function readRouteView(value: unknown): ParticipantsViewTab | null {
+  return value === 'participants' || value === 'invitations' ? value : null;
+}
+
 /** Safely extracts content array from an HttpResourceRef without throwing on error status. */
 function safeResourceContent<T>(
   resource: HttpResourceRef<{ content?: T[]; data?: T[] | { content?: T[] } } | T[] | undefined>,
@@ -359,9 +363,16 @@ export class CohortParticipantsPageComponent {
   /** Whether the CSV import modal is open. */
   readonly isImportModalOpen = signal<boolean>(false);
 
+  /** The view the route asks for (the students' section tabs); null when the page picks it. */
+  readonly routeView: ParticipantsViewTab | null = readRouteView(
+    this.route.snapshot?.data?.['view'],
+  );
+
   constructor() {
     const tab = this.route.snapshot?.queryParamMap?.get('tab');
-    if (tab === 'invitations') {
+    if (this.routeView) {
+      this.activeViewTab.set(this.routeView);
+    } else if (tab === 'invitations') {
       this.activeViewTab.set('invitations');
     }
   }

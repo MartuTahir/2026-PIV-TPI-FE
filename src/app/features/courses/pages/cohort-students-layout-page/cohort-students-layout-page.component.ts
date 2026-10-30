@@ -10,12 +10,13 @@ import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 /** Sections of the course students, relative to `/courses/:cohortId/participants`. */
 const SECTIONS = [
   { path: '', label: 'courses.nav.participants' },
+  { path: 'invitations', label: 'courses.participants.invitationsTab' },
   { path: 'groups', label: 'courses.nav.groups' },
 ] as const;
 
 /**
- * The students of a course (NAV-21): the participants and the groups they form, as sections of
- * one place, since the groups are built looking at the participants.
+ * The students of a course (NAV-21): the participants, their invitations and the groups they form,
+ * as sections of one place, so the page has a single row of tabs.
  */
 @Component({
   selector: 'app-cohort-students-layout-page',

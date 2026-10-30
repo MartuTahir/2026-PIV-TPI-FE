@@ -20,6 +20,11 @@
   justify-self: center;
 }
 
+/* Without its own tabs (the route picks the view), the title and the code split the row. */
+.module-top:not(:has(.module-tabs)) {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
 /* The panel of each view keeps the same rhythm as the page. */
 .module-panel {
   display: flex;
