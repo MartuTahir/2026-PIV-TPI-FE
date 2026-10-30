@@ -51,10 +51,16 @@ its own gate, and the SYS write still owns every non-Git section.
 - Changing the organization session drops the previous feedback at once and re-reads the
   installation. A response without `organization_id`, or whose UUID belongs to another tenant, is
   rejected (fail closed); an installation started in A is ignored if the session becomes B.
-- The Users platform-wide git-link switch is not part of this screen. It remains gated for an
-  authorized platform session whose validated snapshot holds `users.platform-settings.write`; an
-  organization session never calls `GET/PUT /api/users/admin/settings/git-link`. Users keeps that
-  setting and its policy untouched.
+- The Users platform-wide git-link switch is not reachable in this frontend. The platform-only
+  plumbing exists — the `managePlatformGitLinkSettings` capability
+  (`users.platform-settings.write`) gates the `GitLinkSettingsService` read and write of
+  `GET/PUT /api/users/admin/settings/git-link`, and the form keeps a branch for the switch — but no
+  route mounts a platform surface for it. The only route that renders `SystemSettingsPageComponent`
+  is the institutional `/o/:slug/admin/settings`, and the switch is nested under the non-platform
+  `showSystemSettings()` gate, so both conditions cannot hold. Its availability is neither proven
+  nor provided by this change; mounting it on a platform surface is separate owner work. An
+  organization session still never calls `GET/PUT /api/users/admin/settings/git-link`, and Users
+  keeps that setting and its backend policy untouched.
 
 ## Endpoint evidence
 
@@ -128,8 +134,11 @@ or backend wire statuses in the interface.
   visible. A Git-only session makes no SYS or trusted-device requests.
 - The Users git-link switch uses the separate platform capability
   `managePlatformGitLinkSettings` (`users.platform-settings.write`). It is platform-only, has no
-  role fallback, and gates both the read resource and the write; the institutional screen never
-  queries it.
+  role fallback, and gates both the read resource and the write. It is not reachable in this
+  frontend: the only mounted screen is the institutional `/o/:slug/admin/settings`, whose
+  `showSystemSettings` is a non-platform gate, and no platform route renders that page. The
+  institutional screen therefore never queries it, and this change neither proves nor provides the
+  switch's availability.
 
 Two different authorities are involved and must not be conflated. The person permission
 `backoffice.git.write` (organization scope, ADMIN/ORG_ADMIN packs) gates the administrative GET,
@@ -211,16 +220,17 @@ under `systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=2G -p CPUQuot
 - Earlier `tsc --noEmit` (app and spec) and `check:fast` runs exited 0 on the pre-guard candidate;
   they were not repeated here.
 
-No `ng build` / `npm run build`, no full test suite, no final `npm run verify`, no real browser, no
-GitHub App installation and no cross-repository E2E were run. Those remain independent gates;
-jsdom tests are not browser or end-to-end evidence.
+No `ng build` / `npm run build`, no full test suite, no real browser, no GitHub App installation
+and no cross-repository E2E were run. Those remain independent gates; jsdom tests are not browser
+or end-to-end evidence. The single final `npm run verify` on the committed source candidate
+`27cced678` exited 0; the documentation correction committed afterwards changes no source file.
 
 ## Pending gates
 
 None of the following is claimed as done, and a mock or jsdom response does not replace it:
 
-- The single final `npm run verify` on the integrated HEAD, dispatched by the coordinator after
-  this candidate is clean.
+- The single final `npm run verify` on the documentation-corrected HEAD, run after this change is
+  committed and the tree is clean.
 - A real browser A/B walk with two organizations: ADMIN A manages only A, ADMIN B only B,
   STUDENT/PROFESSOR/GESTOR are rejected, a platform session gets no institutional access, session
   changes clear A before B, and no institutional screen calls the Users git-link endpoint.
@@ -239,6 +249,8 @@ its catalog entry and its presentational panel. The organization GitHub fieldset
 `/o/:slug/admin/settings` at its original position and appearance; the current
 `admin.routes.ts` has no dedicated Git route, and the source keeps the fieldset between the
 organization and repository-linking groups. The Users platform switch keeps its platform-only
-`managePlatformGitLinkSettings` gate and is never requested by an institutional session. Focused
+`managePlatformGitLinkSettings` gate, but no platform route mounts the settings page and the switch
+is nested under the non-platform SYS gate, so it is not reachable here; an institutional session
+never requests the Users git-link endpoint. Its availability is not claimed. Focused
 verification evidence lives under
 `/home/kron/orca/plans/organization-git-evidence/restore-settings/frontend/`.
