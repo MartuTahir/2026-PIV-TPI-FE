@@ -4754,6 +4754,7 @@
       "removeQuestion": "Remover pergunta {{ position }}",
       "bankTitle": "Banco de perguntas",
       "bankToggle": "Banco de perguntas",
+      "aiQuiz": "Criar com IA",
       "closeBank": "Fechar o banco",
       "closeBankBack": "Voltar ao questionário",
       "toolsLabel": "Ferramentas da lista",
@@ -8087,6 +8088,38 @@
       "restoreSelected": "Voltar para pendente ({{ count }})",
       "backToTop": "Voltar ao topo",
       "dismissImport": "Fechar o resumo da importação"
+    },
+    "aiQuiz": {
+      "title": "Criar questionário com IA",
+      "subtitle": "Peça as perguntas e o questionário fica montado para você revisar antes de salvá-lo.",
+      "close": "Fechar",
+      "notice": "As perguntas são aprovadas automaticamente e salvas no banco deste curso. O questionário só passa a existir quando você o salva.",
+      "loadingMaterial": "Carregando o material do curso…",
+      "noMaterialTitle": "Este curso não tem material",
+      "noMaterial": "Para gerar perguntas é preciso ter material no curso. Envie documentos e tente novamente.",
+      "progressLabel": "Progresso da criação do questionário",
+      "steps": {
+        "requesting": "Enviando o pedido",
+        "generating": "Gerando as perguntas",
+        "reviewing": "Revisando as perguntas",
+        "reviewingCount": "Revisando as perguntas ({{ done }} de {{ total }})",
+        "importing": "Salvando as perguntas no banco",
+        "importingCount": "Salvando as perguntas no banco ({{ done }} de {{ total }})"
+      },
+      "cancel": "Cancelar",
+      "cancelHint": "Se você cancelar, o gerador continua com o pedido, mas o questionário não é montado.",
+      "failedTitle": "Não foi possível criar o questionário",
+      "back": "Voltar ao pedido",
+      "reviewDraft": "Revisar o rascunho",
+      "errors": {
+        "nothing": "O gerador não deixou nenhuma pergunta que possa ser aprovada automaticamente. Revise o rascunho manualmente.",
+        "importAll": "Nenhuma das perguntas pôde ser salva no banco do curso. Revise o rascunho e importe-as a partir de lá."
+      },
+      "done": {
+        "added": "Foram adicionadas {{ count }} perguntas geradas com IA. Revise-as antes de salvar o questionário.",
+        "partial": "Foram adicionadas {{ count }} perguntas geradas com IA. {{ missing }} não entraram: as que não puderam ser geradas, as que o gerador marcou como suspeitas e as que o banco rejeitou. Revise-as antes de salvar o questionário.",
+        "title": "Questionário montado com IA"
+      }
     },
     "generator": {
       "validation": {

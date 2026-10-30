@@ -4754,6 +4754,7 @@
       "removeQuestion": "Remove question {{ position }}",
       "bankTitle": "Question bank",
       "bankToggle": "Question bank",
+      "aiQuiz": "Create with AI",
       "closeBank": "Close the bank",
       "closeBankBack": "Back to the quiz",
       "toolsLabel": "List tools",
@@ -8088,6 +8089,38 @@
       "restoreSelected": "Back to pending ({{ count }})",
       "backToTop": "Back to top",
       "dismissImport": "Close the import summary"
+    },
+    "aiQuiz": {
+      "title": "Create a quiz with AI",
+      "subtitle": "Ask for the questions and the quiz is built for you to review before saving it.",
+      "close": "Close",
+      "notice": "Questions are approved automatically and saved in this course's bank. The quiz only exists once you save it.",
+      "loadingMaterial": "Loading the course material…",
+      "noMaterialTitle": "This course has no material",
+      "noMaterial": "Generating questions needs material in the course. Upload documents and try again.",
+      "progressLabel": "Progress of the quiz creation",
+      "steps": {
+        "requesting": "Sending the request",
+        "generating": "Generating the questions",
+        "reviewing": "Reviewing the questions",
+        "reviewingCount": "Reviewing the questions ({{ done }} of {{ total }})",
+        "importing": "Saving the questions in the bank",
+        "importingCount": "Saving the questions in the bank ({{ done }} of {{ total }})"
+      },
+      "cancel": "Cancel",
+      "cancelHint": "If you cancel, the generator keeps working on the request, but the quiz is not built.",
+      "failedTitle": "The quiz could not be created",
+      "back": "Back to the request",
+      "reviewDraft": "Review the draft",
+      "errors": {
+        "nothing": "The generator left no question that can be approved automatically. Review the draft by hand.",
+        "importAll": "None of the questions could be saved in the course bank. Review the draft and import them from there."
+      },
+      "done": {
+        "added": "{{ count }} AI-generated questions were added. Review them before saving the quiz.",
+        "partial": "{{ count }} AI-generated questions were added. {{ missing }} did not make it: the ones that could not be generated, the ones the generator flagged as suspect and the ones the bank rejected. Review them before saving the quiz.",
+        "title": "Quiz built with AI"
+      }
     },
     "generator": {
       "validation": {
