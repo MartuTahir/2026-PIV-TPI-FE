@@ -19,6 +19,7 @@ import {
 import { IngestionHistoryPanelComponent } from './ingestion-history-panel.component';
 
 const FROM = '2026-10-27T12:00:00.000Z';
+const TO = '2026-10-28T12:00:00.000Z';
 
 describe('IngestionHistoryPanelComponent', () => {
   let fixture: ComponentFixture<IngestionHistoryPanelComponent>;
@@ -43,7 +44,9 @@ describe('IngestionHistoryPanelComponent', () => {
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(IngestionHistoryPanelComponent);
+    fixture.componentRef.setInput('period', '24h');
     fixture.componentRef.setInput('from', FROM);
+    fixture.componentRef.setInput('to', TO);
     fixture.componentRef.setInput('sources', [
       sourceOverview({
         sourceTeam: 'T03',
@@ -64,6 +67,22 @@ describe('IngestionHistoryPanelComponent', () => {
     return fakes.historyQuery[0]() as PagedQuery<IngestionHistoryFilters>;
   }
 
+  /** A refresh of the page; the real resource reads its request on every change. */
+  function moveWindow(from: string, to: string): void {
+    fixture.componentRef.setInput('from', from);
+    fixture.componentRef.setInput('to', to);
+    query();
+  }
+
+  function goToPage(index: number): void {
+    fixture.componentInstance.page.set(index);
+    query();
+  }
+
+  function windowOf(q: { from: string; to: string; page: number }): object {
+    return { from: q.from, to: q.to, page: q.page };
+  }
+
   function open(row: GenericTableRow): void {
     (fixture.componentInstance as unknown as { open: (r: GenericTableRow) => void }).open(row);
   }
@@ -75,9 +94,71 @@ describe('IngestionHistoryPanelComponent', () => {
     // THEN
     expect(query()).toEqual({
       from: FROM,
+      to: TO,
       page: 0,
       filters: { sourceTeam: '', eventType: '', order: 'DESC' },
     });
+  });
+
+  it('nextPage_keepsTheWindowOfTheFirstPageSoInsertedRowsDoNotShiftTheOffsets', async () => {
+    // GIVEN
+    await createFixture();
+    moveWindow('2026-10-27T12:00:10.000Z', '2026-10-28T12:00:10.000Z');
+
+    // WHEN
+    goToPage(1);
+    moveWindow('2026-10-27T12:00:20.000Z', '2026-10-28T12:00:20.000Z');
+
+    // THEN
+    expect(windowOf(query())).toEqual({
+      from: '2026-10-27T12:00:10.000Z',
+      to: '2026-10-28T12:00:10.000Z',
+      page: 1,
+    });
+  });
+
+  it('periodChangeOnALaterPage_goesBackToTheFirstPageOfTheNewPeriod', async () => {
+    // GIVEN
+    await createFixture();
+    goToPage(1);
+
+    // WHEN
+    fixture.componentRef.setInput('period', '7d');
+    moveWindow('2026-10-21T12:00:00.000Z', TO);
+
+    // THEN
+    expect(windowOf(query())).toEqual({ from: '2026-10-21T12:00:00.000Z', to: TO, page: 0 });
+  });
+
+  it('sourceChangeThenRequestFails_showsNoRowOfThePreviousSource', async () => {
+    // GIVEN: the events of T03 on screen
+    await createFixture();
+    fakes.history.set({ value: page([acceptedEvent()]) });
+    fixture.detectChanges();
+
+    // WHEN: the admin picks T02 and that request fails
+    fixture.componentRef.setInput('sourceTeam', 'T02');
+    fakes.history.set({ error: new Error('down') });
+    fixture.detectChanges();
+
+    // THEN
+    expect(fixture.componentInstance.rows()).toEqual([]);
+    expect(fixture.componentInstance.hasPage()).toBe(false);
+  });
+
+  it('reloadOfTheSameQueryFails_keepsTheRows', async () => {
+    // GIVEN
+    await createFixture();
+    fakes.history.set({ value: page([acceptedEvent()]) });
+    fixture.detectChanges();
+
+    // WHEN
+    fakes.history.set({ error: new Error('down') });
+    fixture.detectChanges();
+
+    // THEN
+    expect(fixture.componentInstance.rows().length).toBe(1);
+    expect(fixture.componentInstance.reloadFailed()).toBe(true);
   });
 
   it('typeOptions_onlyOfferTheTypesSeenForTheFilteredSource', async () => {

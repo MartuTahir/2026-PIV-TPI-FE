@@ -13,6 +13,7 @@ import {
 import { IngestionFailuresPanelComponent } from './ingestion-failures-panel.component';
 
 const FROM = '2026-10-27T12:00:00.000Z';
+const TO = '2026-10-28T12:00:00.000Z';
 
 describe('IngestionFailuresPanelComponent', () => {
   let fixture: ComponentFixture<IngestionFailuresPanelComponent>;
@@ -28,7 +29,9 @@ describe('IngestionFailuresPanelComponent', () => {
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(IngestionFailuresPanelComponent);
+    fixture.componentRef.setInput('period', '24h');
     fixture.componentRef.setInput('from', FROM);
+    fixture.componentRef.setInput('to', TO);
     fixture.componentRef.setInput('sources', [
       sourceOverview({ sourceTeam: 'T03', deadLetteredWithoutDetail: 57 }),
       sourceOverview({ sourceTeam: 'T02', topic: 'courses.events', deadLetteredWithoutDetail: 0 }),
@@ -38,6 +41,25 @@ describe('IngestionFailuresPanelComponent', () => {
 
   function query(): PagedQuery<IngestionFailureFilters> {
     return fakes.failuresQuery[0]() as PagedQuery<IngestionFailureFilters>;
+  }
+
+  /**
+   * What the page does on every refresh: both ends of the period move. The real resource reads its
+   * request on every change, so the fake query is read here as well.
+   */
+  function moveWindow(from: string, to: string): void {
+    fixture.componentRef.setInput('from', from);
+    fixture.componentRef.setInput('to', to);
+    query();
+  }
+
+  function goToPage(index: number): void {
+    fixture.componentInstance.page.set(index);
+    query();
+  }
+
+  function windowOf(q: { from: string; to: string; page: number }): object {
+    return { from: q.from, to: q.to, page: q.page };
   }
 
   function text(): string {
@@ -51,6 +73,7 @@ describe('IngestionFailuresPanelComponent', () => {
     // THEN
     expect(query()).toEqual({
       from: FROM,
+      to: TO,
       page: 0,
       filters: { sourceTeam: '', status: 'FAILED', stage: '' },
     });
@@ -100,10 +123,107 @@ describe('IngestionFailuresPanelComponent', () => {
     expect(query().from).toBe(FROM);
 
     // WHEN
-    fixture.componentRef.setInput('from', '2026-10-27T12:00:10.000Z');
+    moveWindow('2026-10-27T12:00:10.000Z', '2026-10-28T12:00:10.000Z');
 
     // THEN
-    expect(query().from).toBe(FROM);
+    expect(windowOf(query())).toEqual({ from: FROM, to: TO, page: 1 });
+  });
+
+  it('nextPage_keepsTheWindowOfTheFirstPageSoInsertedRowsDoNotShiftTheOffsets', async () => {
+    // GIVEN: the polling moved the first page twice
+    await createFixture();
+    moveWindow('2026-10-27T12:00:10.000Z', '2026-10-28T12:00:10.000Z');
+    moveWindow('2026-10-27T12:00:20.000Z', '2026-10-28T12:00:20.000Z');
+
+    // WHEN: the reader goes to page 2 and then 3 while the polling keeps moving
+    goToPage(1);
+    moveWindow('2026-10-27T12:00:30.000Z', '2026-10-28T12:00:30.000Z');
+    goToPage(2);
+
+    // THEN: both pages read the window the first page last showed, end included
+    expect(windowOf(query())).toEqual({
+      from: '2026-10-27T12:00:20.000Z',
+      to: '2026-10-28T12:00:20.000Z',
+      page: 2,
+    });
+  });
+
+  it('periodChangeOnALaterPage_goesBackToTheFirstPageOfTheNewPeriod', async () => {
+    // GIVEN
+    await createFixture();
+    fixture.componentInstance.page.set(1);
+
+    // WHEN: 24 h to 7 d, as the page does it
+    fixture.componentRef.setInput('period', '7d');
+    moveWindow('2026-10-21T12:00:00.000Z', TO);
+
+    // THEN
+    expect(fixture.componentInstance.page()).toBe(0);
+    expect(windowOf(query())).toEqual({ from: '2026-10-21T12:00:00.000Z', to: TO, page: 0 });
+  });
+
+  it('sourceChangeFromTheSourcesTable_goesBackToTheFirstPage', async () => {
+    // GIVEN
+    await createFixture();
+    fixture.componentInstance.page.set(2);
+
+    // WHEN
+    fixture.componentRef.setInput('sourceTeam', 'T02');
+
+    // THEN
+    expect(query().page).toBe(0);
+    expect(query().filters.sourceTeam).toBe('T02');
+  });
+
+  it('filterChangeThenRequestFails_showsNoRowOfThePreviousFilter', async () => {
+    // GIVEN: the errors of T03 on screen
+    await createFixture();
+    fakes.failures.set({ value: page([failure()]) });
+    fixture.detectChanges();
+
+    // WHEN: the admin picks T02 and that request fails
+    fixture.componentRef.setInput('sourceTeam', 'T02');
+    fakes.failures.set({ error: new Error('down') });
+    fixture.detectChanges();
+
+    // THEN
+    expect(fixture.componentInstance.rows()).toEqual([]);
+    expect(fixture.componentInstance.hasPage()).toBe(false);
+    expect(fixture.componentInstance.reloadFailed()).toBe(false);
+  });
+
+  it('filterChangeWhileLoading_doesNotShowTheOldResponseUnderTheNewFilter', async () => {
+    // GIVEN
+    await createFixture();
+    const t03 = page([failure()]);
+    fakes.failures.set({ value: t03 });
+    fixture.detectChanges();
+
+    // WHEN: the filter changes and the resource still holds the T03 answer
+    fixture.componentRef.setInput('sourceTeam', 'T02');
+    fixture.detectChanges();
+
+    // THEN
+    expect(fixture.componentInstance.rows()).toEqual([]);
+
+    // WHEN: the T02 answer arrives
+    fakes.failures.set({ value: page([failure({ id: 'f-2', sourceTeam: 'T02' })]) });
+    fixture.detectChanges();
+
+    // THEN
+    expect(fixture.componentInstance.rows().map(row => row['id'])).toEqual(['f-2']);
+  });
+
+  it('filterChange_closesTheDrawerOfTheOldList', async () => {
+    // GIVEN
+    await createFixture();
+    fixture.componentInstance.selected.set(failure());
+
+    // WHEN
+    fixture.componentInstance.status.set('RECOVERED');
+
+    // THEN
+    expect(fixture.componentInstance.selected()).toBeNull();
   });
 
   it('rows_speakInPlainWordsAndShowNoIdentifier', async () => {

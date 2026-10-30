@@ -66,13 +66,17 @@
     >
       @if (activeTab() === 'failures') {
         <app-ingestion-failures-panel
+          [period]="period()"
           [from]="from()"
+          [to]="to()"
           [sources]="current.sources"
           [(sourceTeam)]="sourceTeam"
         />
       } @else {
         <app-ingestion-history-panel
+          [period]="period()"
           [from]="from()"
+          [to]="to()"
           [sources]="current.sources"
           [(sourceTeam)]="sourceTeam"
         />

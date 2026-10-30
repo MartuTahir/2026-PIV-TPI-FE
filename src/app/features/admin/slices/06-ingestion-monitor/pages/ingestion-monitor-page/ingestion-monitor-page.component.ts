@@ -101,11 +101,11 @@ export class IngestionMonitorPageComponent {
   readonly period = signal<IngestionPeriodKey>(DEFAULT_INGESTION_PERIOD);
   /** Instant the period ends at; each refresh moves it to now. */
   private readonly now = signal(Date.now());
-  /** Start of the period, to the second, as the backend reads it. */
+  /** End of the period (exclusive), to the second, as the backend reads it. */
+  readonly to = computed(() => new Date(Math.floor(this.now() / 1000) * 1000).toISOString());
+  /** Start of the period, to the second. */
   readonly from = computed(() =>
-    new Date(
-      Math.floor((this.now() - INGESTION_PERIODS[this.period()]) / 1000) * 1000,
-    ).toISOString(),
+    new Date(Date.parse(this.to()) - INGESTION_PERIODS[this.period()]).toISOString(),
   );
 
   /** Source the lists are filtered by: the route's at first, then the one the admin picks. */

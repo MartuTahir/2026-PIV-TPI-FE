@@ -24,6 +24,7 @@ class HttpGenericServiceStub {
 }
 
 const FROM = '2026-10-27T12:00:00.000Z';
+const TO = '2026-10-28T12:00:00.000Z';
 
 describe('IngestionMonitorService', () => {
   let httpService: HttpGenericServiceStub;
@@ -91,6 +92,7 @@ describe('buildFailuresRequest', () => {
     // WHEN
     const request = buildFailuresRequest({
       from: FROM,
+      to: TO,
       page: 0,
       filters: { sourceTeam: '', status: '', stage: '' },
     });
@@ -98,7 +100,7 @@ describe('buildFailuresRequest', () => {
     // THEN
     expect(request).toEqual({
       url: '/backoffice/reports/ingestion/failures',
-      params: { from: FROM, page: 0, size: INGESTION_PAGE_SIZE },
+      params: { from: FROM, to: TO, page: 0, size: INGESTION_PAGE_SIZE },
     });
   });
 
@@ -106,6 +108,7 @@ describe('buildFailuresRequest', () => {
     // WHEN
     const request = buildFailuresRequest({
       from: FROM,
+      to: TO,
       page: 2,
       filters: { sourceTeam: 'T03', status: 'FAILED', stage: 'PAYLOAD' },
     });
@@ -113,6 +116,7 @@ describe('buildFailuresRequest', () => {
     // THEN
     expect(request.params).toEqual({
       from: FROM,
+      to: TO,
       page: 2,
       size: INGESTION_PAGE_SIZE,
       sourceTeam: 'T03',
@@ -127,6 +131,7 @@ describe('buildHistoryRequest', () => {
     // WHEN
     const request = buildHistoryRequest({
       from: FROM,
+      to: TO,
       page: 1,
       filters: { sourceTeam: 'T02', eventType: 'COURSE_CREATED', order: 'ASC' },
     });
@@ -136,6 +141,7 @@ describe('buildHistoryRequest', () => {
       url: '/backoffice/reports/ingestion/history',
       params: {
         from: FROM,
+        to: TO,
         page: 1,
         size: INGESTION_PAGE_SIZE,
         sourceTeam: 'T02',

@@ -41,10 +41,11 @@ import { eventLabel, sourceLabel } from '../../data-access/ingestion-labels';
 import {
   INGESTION_PAGE_SIZE,
   IngestionHistoryFilters,
-  IngestionPage,
+  IngestionPeriodKey,
   IngestionSourceOverview,
 } from '../../data-access/ingestion-monitor.model';
 import { IngestionMonitorService } from '../../data-access/ingestion-monitor.service';
+import { pageOfQuery, stableWindow } from '../../data-access/ingestion-paging';
 
 /**
  * Events received in the period, newest first, filtered by source and event. Only the events that
@@ -79,8 +80,12 @@ export class IngestionHistoryPanelComponent {
   private readonly service = inject(IngestionMonitorService);
   protected readonly courses = inject(CourseLookupService);
 
+  /** Period chosen by the admin; changing it goes back to the first page. */
+  readonly period = input.required<IngestionPeriodKey>();
   /** Start of the period; it moves on every refresh of the page. */
   readonly from = input.required<string>();
+  /** End of the period (exclusive); it moves with `from`. */
+  readonly to = input.required<string>();
   /** Every known source, for the source filter and the events seen in the period. */
   readonly sources = input.required<IngestionSourceOverview[]>();
   /** Source filter, shared with the sources table and the errors. */
@@ -88,36 +93,46 @@ export class IngestionHistoryPanelComponent {
 
   readonly eventType = signal('');
   readonly order = signal<IngestionHistoryFilters['order']>('DESC');
-  readonly page = signal(0);
-  /** Row of the event open in the drawer; empty while closed. */
-  readonly selectedId = signal('');
-
-  // Same rule as the errors: only the first page follows the moving period.
-  private readonly queryFrom = linkedSignal<{ from: string; page: number }, string>({
-    source: () => ({ from: this.from(), page: this.page() }),
-    computation: (current, previous) =>
-      current.page === 0 || previous?.source.page !== current.page ? current.from : previous.value,
+  /** Zero-based page; a new period or filter, here or from the sources table, starts over. */
+  readonly page = linkedSignal({
+    source: () => [this.period(), this.sourceTeam(), this.eventType(), this.order()],
+    computation: () => 0,
   });
 
-  readonly resource = this.service.historyResource(() => ({
-    from: this.queryFrom(),
-    page: this.page(),
-    filters: {
-      sourceTeam: this.sourceTeam(),
-      eventType: this.eventType(),
-      order: this.order(),
-    },
+  private readonly filters = computed<IngestionHistoryFilters>(() => ({
+    sourceTeam: this.sourceTeam(),
+    eventType: this.eventType(),
+    order: this.order(),
   }));
+
+  // Same rules as the errors: the polling moves the window, never the query.
+  private readonly queryKey = computed(() =>
+    JSON.stringify({ period: this.period(), page: this.page(), filters: this.filters() }),
+  );
+
+  private readonly window = stableWindow(
+    () => ({ from: this.from(), to: this.to() }),
+    () => this.page(),
+  );
+
+  readonly resource = this.service.historyResource(() => ({
+    ...this.window(),
+    page: this.page(),
+    filters: this.filters(),
+  }));
+
+  /** Row of the event open in the drawer; empty while closed. Another query closes it. */
+  readonly selectedId = linkedSignal<string, string>({
+    source: () => this.queryKey(),
+    computation: () => '',
+  });
 
   readonly detailResource = this.service.eventDetailResource(() => this.selectedId());
 
-  private readonly lastPage = linkedSignal<
-    IngestionPage<IngestedEvent> | undefined,
-    IngestionPage<IngestedEvent> | undefined
-  >({
-    source: () => (this.resource.hasValue() ? this.resource.value() : undefined),
-    computation: (current, previous) => current ?? previous?.value,
-  });
+  private readonly lastPage = pageOfQuery(
+    () => this.queryKey(),
+    () => (this.resource.hasValue() ? this.resource.value() : undefined),
+  );
 
   readonly hasPage = computed(() => this.lastPage() !== undefined);
   readonly reloadFailed = computed(() => this.hasPage() && Boolean(this.resource.error()));
@@ -218,10 +233,7 @@ export class IngestionHistoryPanelComponent {
   constructor() {
     effect(() => {
       this.sourceTeam();
-      untracked(() => {
-        this.page.set(0);
-        this.eventType.set('');
-      });
+      untracked(() => this.eventType.set(''));
     });
     // A course is shown by its name: ask for the courses of the page once it loaded.
     effect(() => {
@@ -249,12 +261,10 @@ export class IngestionHistoryPanelComponent {
 
   protected setType(value: string): void {
     this.eventType.set(value);
-    this.page.set(0);
   }
 
   protected setOrder(value: string): void {
     this.order.set(value === 'ASC' ? 'ASC' : 'DESC');
-    this.page.set(0);
   }
 
   protected open(row: GenericTableRow): void {

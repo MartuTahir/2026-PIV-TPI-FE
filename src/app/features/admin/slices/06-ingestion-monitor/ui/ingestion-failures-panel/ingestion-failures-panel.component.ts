@@ -2,13 +2,11 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  effect,
   inject,
   input,
   linkedSignal,
   model,
   signal,
-  untracked,
 } from '@angular/core';
 
 import {
@@ -42,10 +40,11 @@ import {
   IngestionFailure,
   IngestionFailureFilters,
   IngestionFailureStage,
-  IngestionPage,
+  IngestionPeriodKey,
   IngestionSourceOverview,
 } from '../../data-access/ingestion-monitor.model';
 import { IngestionMonitorService } from '../../data-access/ingestion-monitor.service';
+import { pageOfQuery, stableWindow } from '../../data-access/ingestion-paging';
 
 /**
  * Errors of the period (backend V57), in words the admin understands: when, which source, which
@@ -81,8 +80,12 @@ export class IngestionFailuresPanelComponent {
   private readonly format = inject(RegionalFormatService);
   private readonly service = inject(IngestionMonitorService);
 
+  /** Period chosen by the admin; changing it goes back to the first page. */
+  readonly period = input.required<IngestionPeriodKey>();
   /** Start of the period; it moves on every refresh of the page. */
   readonly from = input.required<string>();
+  /** End of the period (exclusive); it moves with `from`. */
+  readonly to = input.required<string>();
   /** Every known source, for the source filter and the count of errors without detail. */
   readonly sources = input.required<IngestionSourceOverview[]>();
   /** Source filter, shared with the sources table and the received events. */
@@ -90,34 +93,44 @@ export class IngestionFailuresPanelComponent {
 
   readonly status = signal<IngestionFailureFilters['status']>('FAILED');
   readonly stage = signal<IngestionFailureFilters['stage']>('');
-  readonly page = signal(0);
-  readonly selected = signal<IngestionFailure | null>(null);
-
-  // The first page follows the moving period; a later page keeps the period it was opened with,
-  // so the rows do not shift under the reader. Changing a filter goes back to the first page.
-  private readonly queryFrom = linkedSignal<{ from: string; page: number }, string>({
-    source: () => ({ from: this.from(), page: this.page() }),
-    computation: (current, previous) =>
-      current.page === 0 || previous?.source.page !== current.page ? current.from : previous.value,
+  /** Zero-based page; a new period or filter, here or from the sources table, starts over. */
+  readonly page = linkedSignal({
+    source: () => [this.period(), this.sourceTeam(), this.status(), this.stage()],
+    computation: () => 0,
   });
 
-  readonly resource = this.service.failuresResource(() => ({
-    from: this.queryFrom(),
-    page: this.page(),
-    filters: {
-      sourceTeam: this.sourceTeam(),
-      status: this.status(),
-      stage: this.stage(),
-    },
+  private readonly filters = computed<IngestionFailureFilters>(() => ({
+    sourceTeam: this.sourceTeam(),
+    status: this.status(),
+    stage: this.stage(),
   }));
 
-  /** Last page that loaded fine: a reload, even a failed one, keeps it on screen. */
-  private readonly lastPage = linkedSignal<
-    IngestionPage<IngestionFailure> | undefined,
-    IngestionPage<IngestionFailure> | undefined
-  >({
-    source: () => (this.resource.hasValue() ? this.resource.value() : undefined),
-    computation: (current, previous) => current ?? previous?.value,
+  /** What the list shows: the polling moves the window, never the query. */
+  private readonly queryKey = computed(() =>
+    JSON.stringify({ period: this.period(), page: this.page(), filters: this.filters() }),
+  );
+
+  private readonly window = stableWindow(
+    () => ({ from: this.from(), to: this.to() }),
+    () => this.page(),
+  );
+
+  readonly resource = this.service.failuresResource(() => ({
+    ...this.window(),
+    page: this.page(),
+    filters: this.filters(),
+  }));
+
+  /** Last page of this query that loaded fine: a reload, even a failed one, keeps it on screen. */
+  private readonly lastPage = pageOfQuery(
+    () => this.queryKey(),
+    () => (this.resource.hasValue() ? this.resource.value() : undefined),
+  );
+
+  /** Error open in the drawer; another query closes it. */
+  readonly selected = linkedSignal<string, IngestionFailure | null>({
+    source: () => this.queryKey(),
+    computation: () => null,
   });
 
   readonly hasPage = computed(() => this.lastPage() !== undefined);
@@ -226,14 +239,6 @@ export class IngestionFailuresPanelComponent {
     };
   });
 
-  constructor() {
-    // A filter changed by another part of the page (the sources table) also starts over.
-    effect(() => {
-      this.sourceTeam();
-      untracked(() => this.page.set(0));
-    });
-  }
-
   /** Reloads the current page. */
   reload(): void {
     this.resource.reload();
@@ -245,12 +250,10 @@ export class IngestionFailuresPanelComponent {
 
   protected setStatus(value: string): void {
     this.status.set(value as IngestionFailureFilters['status']);
-    this.page.set(0);
   }
 
   protected setStage(value: string): void {
     this.stage.set(value as IngestionFailureFilters['stage']);
-    this.page.set(0);
   }
 
   protected open(row: GenericTableRow): void {

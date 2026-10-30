@@ -68,9 +68,13 @@ export class IngestionMonitorService {
   }
 }
 
-/** A query of a list: the start of the period, the zero-based page and the filters. */
+/**
+ * A query of a list: the window of the period, the zero-based page and the filters. `to` is sent so
+ * the pages of one list read the same window.
+ */
 export interface PagedQuery<F> {
   from: string;
+  to: string;
   page: number;
   filters: F;
 }
@@ -88,6 +92,7 @@ export function buildFailuresRequest(
     url: `${BASE}/failures`,
     params: withoutEmpty({
       from: query.from,
+      to: query.to,
       page: query.page,
       size: INGESTION_PAGE_SIZE,
       sourceTeam: query.filters.sourceTeam,
@@ -105,6 +110,7 @@ export function buildHistoryRequest(
     url: `${BASE}/history`,
     params: withoutEmpty({
       from: query.from,
+      to: query.to,
       page: query.page,
       size: INGESTION_PAGE_SIZE,
       sourceTeam: query.filters.sourceTeam,
