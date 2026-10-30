@@ -152,7 +152,7 @@ const DESCRIPTION_MAX_LENGTH = 1000;
   styles: `
     /*
      * Text fields keep their height: dragging the corner made the drawer grow and hid the buttons.
-     * TODO(ui-kit): expose a \`resize\` input on \`GenericTextarea\` instead of reaching into it.
+     * TODO(ui-kit#303): expose a \`resize\` input on \`GenericTextarea\` instead of reaching into it.
      */
     generic-textarea ::ng-deep textarea {
       resize: none;

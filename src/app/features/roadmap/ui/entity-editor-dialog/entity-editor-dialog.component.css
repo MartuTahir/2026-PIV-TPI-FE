@@ -1133,7 +1133,7 @@
 /*
  * Text fields keep their height: a draggable corner made the drawer jump and pushed the fields
  * below out of view. The control scrolls inside and follows the caret instead.
- * TODO(ui-kit): expose a `resize` input on `GenericTextarea` instead of reaching into it.
+ * TODO(ui-kit#303): expose a `resize` input on `GenericTextarea` instead of reaching into it.
  */
 generic-textarea ::ng-deep textarea {
   resize: none;
