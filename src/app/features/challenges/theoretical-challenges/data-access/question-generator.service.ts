@@ -2,7 +2,7 @@ import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { HttpGenericService } from '../../../../core/http';
+import { HttpGenericService, RequestOptions, skipErrorToast } from '../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 
 import {
@@ -122,6 +122,7 @@ export class QuestionGeneratorService {
     return this.httpService.resource<MyCohortPage>(() => ({
       url: MY_COHORTS_PATH,
       params: { page: 0, size: MY_COHORTS_PAGE_SIZE },
+      context: skipErrorToast(),
     }));
   }
 
@@ -135,7 +136,7 @@ export class QuestionGeneratorService {
   ): HttpResourceRef<GenerationMaterialList | undefined> {
     return this.httpService.resource<GenerationMaterialList>(() => {
       const id = cohortId();
-      return id ? generationMaterialPath(id) : undefined;
+      return id ? { url: generationMaterialPath(id), context: skipErrorToast() } : undefined;
     });
   }
 
@@ -149,7 +150,7 @@ export class QuestionGeneratorService {
   ): HttpResourceRef<GenerationRequestList | undefined> {
     return this.httpService.resource<GenerationRequestList>(() => {
       const id = cohortId();
-      return id ? generationRequestsPath(id) : undefined;
+      return id ? { url: generationRequestsPath(id), context: skipErrorToast() } : undefined;
     });
   }
 
@@ -166,7 +167,9 @@ export class QuestionGeneratorService {
     return this.httpService.resource<GenerationRequest>(() => {
       const cohort = cohortId();
       const request = requestId();
-      return cohort && request ? generationRequestPath(cohort, request) : undefined;
+      return cohort && request
+        ? { url: generationRequestPath(cohort, request), context: skipErrorToast() }
+        : undefined;
     });
   }
 
@@ -279,10 +282,12 @@ export class QuestionGeneratorService {
     requestId: string,
     questionId: string,
     reviewStatus: DraftQuestionReviewStatus,
+    options?: RequestOptions,
   ): Observable<DraftQuestion> {
     return this.httpService.put<DraftQuestion, { reviewStatus: DraftQuestionReviewStatus }>(
       `${draftQuestionPath(cohortId, requestId, questionId)}/review`,
       { reviewStatus },
+      options,
     );
   }
 
@@ -316,10 +321,12 @@ export class QuestionGeneratorService {
     cohortId: string,
     requestId: string,
     approval: DraftApproval = {},
+    options?: RequestOptions,
   ): Observable<DraftView> {
     return this.httpService.post<DraftView, DraftApproval>(
       `${draftPath(cohortId, requestId)}/approval`,
       approval,
+      options,
     );
   }
 

@@ -9,6 +9,9 @@
   flex-wrap: wrap;
   align-items: flex-start;
   gap: var(--space-2, 0.5rem);
+
+  /* The whole header opens and closes the card, not only its chevron. */
+  cursor: pointer;
 }
 
 /* The kit chevron points right: collapsed keeps it, expanded turns it down. */

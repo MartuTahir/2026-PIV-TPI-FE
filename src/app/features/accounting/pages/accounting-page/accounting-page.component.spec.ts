@@ -143,6 +143,8 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
       value: computed(() => (loaded ? courses.find(c => c.courseId === courseId()) : undefined)),
       isLoading: signal(options.accounting?.loading ?? false),
       error: signal(failureOf(options.accounting)),
+      accountingError: signal(failureOf(options.accounting)),
+      noCourse: signal(false),
       reload: vi.fn<() => void>(),
       applyEquipped: vi.fn<(equipped: readonly string[]) => void>(),
       reloadItems: vi.fn<() => void>(),
@@ -509,6 +511,15 @@ describe('AccountingPageComponent', () => {
       const [, latest] = Array.from(host.querySelectorAll('generic-section-card'));
 
       expect(latest.querySelector('.recent-empty')?.textContent).toContain('Sin movimientos');
+    });
+
+    it('has a button beside the title of the latest auctions to the active auctions of its course in the Mercado', async () => {
+      const { host } = await open(`/accounting?course=${first.courseId}`);
+      const [auctions] = Array.from(host.querySelectorAll('generic-section-card'));
+      const link = auctions.querySelector<HTMLAnchorElement>('.card-foot a.auctions-action');
+
+      expect(link?.textContent?.trim()).toBe('Ver subastas activas');
+      expect(link?.getAttribute('href')).toBe(`/marketplace/course/${first.courseId}/auctions`);
     });
 
     it('links "Ver más" to the full list of movements and of auctions, keeping the course', async () => {

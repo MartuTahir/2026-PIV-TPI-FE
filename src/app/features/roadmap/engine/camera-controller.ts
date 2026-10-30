@@ -18,6 +18,8 @@ export interface CameraFocusOptions {
 }
 
 const FOCUS_DURATION = 0.9;
+/** Radians/second the camera drifts around a held focus target (view "3", free/orbital). */
+const FOCUS_ORBIT_SPEED = 0.18;
 
 /**
  * Base movement yaw: in third it moves relative to the character's front
@@ -64,6 +66,12 @@ export class CameraController {
   private focusArrived = false;
   private focusOnArrive?: () => void;
   private focusOnDone?: () => void;
+  // Orbit around the target while held (view "3" / free's own motion), picked up where the
+  // approach left the camera so the hold does not jump to a different angle.
+  private focusOrbitCenter = new THREE.Vector3();
+  private focusOrbitDist = 0;
+  private focusOrbitHeight = 0;
+  private focusOrbitYaw = 0;
 
   constructor(aspect: number) {
     this.camera = new THREE.PerspectiveCamera(55, aspect, 0.1, 300);
@@ -211,6 +219,12 @@ export class CameraController {
       target.y + height,
       target.z + Math.cos(this.yaw) * dist,
     );
+    // The hold orbits around the same framing the approach arrives at: same center, radius and
+    // height, starting at the approach's own yaw so it picks up smoothly instead of snapping.
+    this.focusOrbitCenter.set(target.x, target.y + 1, target.z);
+    this.focusOrbitDist = dist;
+    this.focusOrbitHeight = target.y + height;
+    this.focusOrbitYaw = this.yaw;
     this.focusDuration = options.duration ?? FOCUS_DURATION;
     this.focusHold = options.hold ?? 0;
     this.focusHoldT = 0;
@@ -261,7 +275,14 @@ export class CameraController {
       look.lerpVectors(this.focusFromLook, this.focusLook, k);
       this.camera.lookAt(look);
     } else {
-      this.camera.position.copy(this.focusTo);
+      // Held: drift slowly around the target (view "3" / free's own motion) instead of staying
+      // locked in one framing, so the reveal keeps a little life to it.
+      this.focusOrbitYaw += dt * FOCUS_ORBIT_SPEED;
+      this.camera.position.set(
+        this.focusOrbitCenter.x + Math.sin(this.focusOrbitYaw) * this.focusOrbitDist,
+        this.focusOrbitHeight,
+        this.focusOrbitCenter.z + Math.cos(this.focusOrbitYaw) * this.focusOrbitDist,
+      );
       this.camera.lookAt(this.focusLook);
     }
     if (!this.focusArrived && this.focusT >= 1) {

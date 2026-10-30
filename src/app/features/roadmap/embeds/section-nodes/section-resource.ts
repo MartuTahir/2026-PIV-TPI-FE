@@ -8,6 +8,8 @@
 export interface SectionResource {
   /** Courses content id used by the reading node for files, links, and external videos. */
   readonly id: string;
+  /** Courses section that owns this content; absent for course-level content. */
+  readonly courseSectionId?: string | null;
   readonly title: string;
   readonly kind: 'FILE' | 'LINK' | 'VIDEO';
   /** Icon of the UI kit for the kind of resource. */
@@ -18,4 +20,14 @@ export interface SectionResource {
   readonly url: string | null;
   /** Source format a teacher can edit in the node drawer. */
   readonly richContentFormat?: 'html' | 'markdown';
+  /**
+   * Its title opens and closes what the embedding page draws under the row (`resourceDetail`),
+   * instead of asking the page to open it, e.g. the folders of a repository.
+   */
+  readonly expandable?: boolean;
+  /**
+   * What the resource is, written under its title like the type of a node: «Repositorio de
+   * GitHub». Courses writes it already translated.
+   */
+  readonly kindLabel?: string;
 }

@@ -23,7 +23,7 @@ const YAML_KEYWORDS = new Set(['y', 'n', 'yes', 'no', 'true', 'false', 'on', 'of
 
 /**
  * Compiles the form model to the canonical `grading.yml` (`schemaVersion: 1`, without `image`).
- * The single compile point for validating, dry-running and publishing. Pure and never throws:
+ * The single compile point for validating and saving. Pure and never throws:
  * missing values are omitted so the Sandbox reports them on their exact path.
  * @param model profile, limits and cards of the form
  * @returns the YAML text, with LF line endings and a single trailing newline

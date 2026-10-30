@@ -1,15 +1,16 @@
-<section class="card" aria-labelledby="hRules" aria-describedby="tipRules">
+<section class="card" aria-labelledby="hRules">
   <div class="cardh">
     <span class="ch-ic" aria-hidden="true">⚙</span>
-    <h2 id="hRules" tabindex="0">{{ 'challengeCreate.rules.title' | t }}</h2>
-    <span class="ch-tip" id="tipRules" role="tooltip">
-      {{ 'challengeCreate.rules.tooltip' | t }}
-    </span>
+    <h2 id="hRules">{{ 'challengeCreate.rules.title' | t }}</h2>
+    <app-field-help placement="right" field="rulesCard" />
     <span class="meta" id="based" hidden></span>
   </div>
   <div class="grid2">
     <div class="field">
-      <div class="lbl">{{ 'challengeCreate.rules.gradingLabel' | t }}</div>
+      <div class="lbl">
+        {{ 'challengeCreate.rules.gradingLabel' | t }}
+        <app-field-help id="gradingHelp" placement="right" field="gradingMode" />
+      </div>
       <generic-select
         [label]="'challengeCreate.rules.gradingLabel' | t"
         [labelHidden]="true"
@@ -19,11 +20,18 @@
         [error]="validationErrors()['gradingMode'] || ''"
         (valueChange)="updateGradingMode($event)"
       />
-      <div class="hint" id="gradingHelp" role="tooltip">{{ gradingHint() }}</div>
+      @if (gradingLocked()) {
+        <div class="hint hint-notice" id="gradingLockedNote">
+          {{ 'challengeCreate.rules.gradingLockedTheoretical' | t }}
+        </div>
+      }
     </div>
 
     <div class="field">
-      <div class="lbl">{{ 'challengeCreate.rules.roundingLabel' | t }}</div>
+      <div class="lbl">
+        {{ 'challengeCreate.rules.roundingLabel' | t }}
+        <app-field-help placement="right" field="scoreRounding" />
+      </div>
       <generic-select
         [label]="'challengeCreate.rules.roundingLabel' | t"
         [labelHidden]="true"
@@ -32,13 +40,13 @@
         [disabled]="disabled()"
         (valueChange)="updateRounding($event)"
       />
-      <div class="hint" id="roundHelp" role="tooltip">{{ roundingHint() }}</div>
     </div>
 
     <div class="field">
       <div class="lbl">
         {{ 'challengeCreate.rules.approvalThresholdLabel' | t }}
         <span class="req">*</span>
+        <app-field-help placement="right" field="approvalThreshold" />
       </div>
       <generic-input
         type="number"
@@ -54,13 +62,13 @@
         [error]="validationErrors()['approvalThreshold'] || ''"
         (valueChange)="updateThreshold($event)"
       />
-      <div class="hint" id="thresholdHint" role="tooltip">
-        {{ 'challengeCreate.rules.thresholdHint' | t }}
-      </div>
     </div>
 
     <div class="field">
-      <div class="lbl">{{ 'challengeCreate.rules.coinsLabel' | t }}</div>
+      <div class="lbl">
+        {{ 'challengeCreate.rules.coinsLabel' | t }}
+        <app-field-help placement="right" field="coins" />
+      </div>
       <generic-input
         type="number"
         name="coins"
@@ -74,13 +82,13 @@
         [error]="errors()['coins'] || ''"
         (valueChange)="updateCoins($event)"
       />
-      <div class="hint" id="coinsHint" role="tooltip">
-        {{ 'challengeCreate.rules.coinsHint' | t }}
-      </div>
     </div>
 
     <div class="field">
-      <div class="lbl">{{ xpLabel() }}</div>
+      <div class="lbl">
+        {{ xpLabel() }}
+        <app-field-help placement="right" field="xp" />
+      </div>
       <generic-input
         type="number"
         name="xp"
@@ -91,17 +99,22 @@
         [unit]="'challengeCreate.rules.xpSuffix' | t"
         [label]="xpLabel()"
         [labelHidden]="true"
+        [ariaDescribedBy]="xpHint() ? 'xpStdLabel' : ''"
         [disabled]="disabled() || context().baseXp === null"
         [error]="errors()['xp'] || ''"
         (valueChange)="updateXp($event)"
       />
-      <div class="hint" id="xpStdLabel" role="tooltip">{{ xpHint() }}</div>
+      @if (xpHint(); as hint) {
+        <!-- Read with the field; the visible help of the field is its "i". -->
+        <span class="tpi-sr-only" id="xpStdLabel">{{ hint }}</span>
+      }
     </div>
 
     <div class="field">
       <div class="lbl">
         {{ 'challengeCreate.rules.attemptsLabel' | t }}
         <span class="req">*</span>
+        <app-field-help placement="right" field="retries" />
       </div>
       <app-number-stepper
         [label]="'challengeCreate.rules.attemptsLabel' | t"
@@ -117,7 +130,10 @@
     </div>
 
     <div class="field">
-      <div class="lbl">{{ 'challengeCreate.rules.timeLimitLabel' | t }}</div>
+      <div class="lbl">
+        {{ 'challengeCreate.rules.timeLimitLabel' | t }}
+        <app-field-help placement="right" field="timeLimitMinutes" />
+      </div>
       <app-number-stepper
         [label]="'challengeCreate.rules.timeLimitLabel' | t"
         [min]="1"
@@ -131,11 +147,15 @@
     </div>
 
     <div class="field">
-      <div class="lbl">{{ 'challengeCreate.rules.itemsLabel' | t }}</div>
+      <div class="lbl">
+        {{ 'challengeCreate.rules.itemsLabel' | t }}
+        <app-field-help placement="right" field="itemsAllowed" />
+      </div>
       <generic-switch
         id="itemsSwitch"
         [checked]="settings().itemsAllowed"
         [disabled]="disabled()"
+        [hint]="errors()['allowedItemEffects'] || validationErrors()['itemsAllowed'] || ''"
         [label]="
           (settings().itemsAllowed
             ? 'challengeCreate.rules.itemsAllowed'
@@ -144,13 +164,13 @@
         "
         (checkedChange)="updateItemsAllowed($event)"
       />
-      <div class="hint" id="itemsHint" role="tooltip">
-        {{ 'challengeCreate.rules.itemsHint' | t }}
-      </div>
     </div>
 
     <div class="field">
-      <div class="lbl">{{ 'challengeCreate.rules.timeLimitActionLabel' | t }}</div>
+      <div class="lbl">
+        {{ 'challengeCreate.rules.timeLimitActionLabel' | t }}
+        <app-field-help placement="right" field="onTimeLimit" />
+      </div>
       <generic-select
         [label]="'challengeCreate.rules.timeLimitActionLabel' | t"
         [labelHidden]="true"
@@ -159,52 +179,51 @@
         [disabled]="disabled() || timeLimit() === null"
         (valueChange)="updateTimeLimitAction($event)"
       />
-      <div class="hint" id="onTimeLimitHint" role="tooltip">
-        {{
-          (timeLimit() === null
-            ? 'challengeCreate.rules.timeLimitActionDisabledHint'
-            : 'challengeCreate.rules.timeLimitActionHint'
-          ) | t
-        }}
-      </div>
     </div>
 
-    <div class="field">
-      <div class="lbl">{{ 'challengeCreate.rules.aiLabel' | t }}</div>
-      <div class="ai-ctl">
-        <generic-filter-chips
-          class="ai-uses"
-          [label]="'challengeCreate.rules.aiGroupLabel' | t"
-          [options]="aiUseOptions()"
-          [value]="aiUses()"
-          (valueChange)="setAiUses($event)"
-          [multiple]="true"
-          [disabled]="disabled() || aiLocked()"
-          [attr.aria-describedby]="evaluatorReasonText() ? 'aiEvalReason' : null"
-        />
-      </div>
-      <div
-        class="hint"
-        id="aiHint"
-        [class.hint-notice]="aiLocked() || aiPermission() !== 'allowed'"
-        [attr.role]="aiLocked() || aiPermission() !== 'allowed' ? null : 'tooltip'"
-      >
-        <span aria-live="polite">{{ aiHintText() }}</span>
-        @if (canRetryAi()) {
-          <button
-            genericButton
-            variant="link"
-            type="button"
-            class="ai-retry"
-            (click)="retryAiPermission()"
-          >
-            {{ 'challengeCreate.rules.aiRetry' | t }}
-          </button>
+    @if (!aiHidden()) {
+      <div class="field">
+        <div class="lbl">
+          {{ 'challengeCreate.rules.aiLabel' | t }}
+          <app-field-help placement="right" field="llmAllowed" />
+        </div>
+        <div class="ai-ctl">
+          <generic-filter-chips
+            class="ai-uses"
+            appearance="pill"
+            size="md"
+            [label]="'challengeCreate.rules.aiGroupLabel' | t"
+            [options]="aiUseOptions()"
+            [value]="aiUses()"
+            (valueChange)="setAiUses($event)"
+            [multiple]="true"
+            [disabled]="disabled() || aiLocked()"
+            [attr.aria-describedby]="evaluatorReasonText() ? 'aiEvalReason' : null"
+          />
+        </div>
+        <!-- The live region stays in the page, so a notice that appears later is announced. -->
+        <div class="ai-live" aria-live="polite">
+          @if (aiNotice()) {
+            <div class="hint hint-notice" id="aiHint">
+              <span>{{ aiHintText() }}</span>
+              @if (canRetryAi()) {
+                <button
+                  genericButton
+                  variant="link"
+                  type="button"
+                  class="ai-retry"
+                  (click)="retryAiPermission()"
+                >
+                  {{ 'challengeCreate.rules.aiRetry' | t }}
+                </button>
+              }
+            </div>
+          }
+        </div>
+        @if (evaluatorReasonText(); as reason) {
+          <div class="hint hint-notice" id="aiEvalReason">{{ reason }}</div>
         }
       </div>
-      @if (evaluatorReasonText(); as reason) {
-        <div class="hint" id="aiEvalReason">{{ reason }}</div>
-      }
-    </div>
+    }
   </div>
 </section>

@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { provideFakeAuthoringParameters } from '../../data-access/authoring-parameters.testing';
 import { CHALLENGE_SETTINGS_DEFAULTS, ChallengeSettings } from '../../types/challenge-settings';
 import { ChallengeRulesCardComponent } from './challenge-rules-card.component';
 
@@ -16,7 +17,7 @@ describe('ChallengeRulesCardComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [ChallengeRulesCardComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), provideFakeAuthoringParameters()],
     }).compileComponents();
     fixture = TestBed.createComponent(ChallengeRulesCardComponent);
     component = fixture.componentInstance;
@@ -52,6 +53,18 @@ describe('ChallengeRulesCardComponent', () => {
     expect(component.settings().maxItemsPerAttempt).toBeNull();
   });
 
+  it('shows a server refusal beside the item switch and clears it when the input clears', () => {
+    const message = 'El servidor rechazó los efectos permitidos.';
+    fixture.componentRef.setInput('validationErrors', { itemsAllowed: message });
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('#itemsSwitch')?.textContent).toContain(message);
+
+    fixture.componentRef.setInput('validationErrors', {});
+    fixture.detectChanges();
+    expect(root.querySelector('#itemsSwitch')?.textContent).not.toContain(message);
+  });
+
   it('preserves hidden settings while editing a visible field', () => {
     fixture.componentRef.setInput(
       'settings',
@@ -66,6 +79,49 @@ describe('ChallengeRulesCardComponent', () => {
     expect(component.settings().resultsVisibility).toBe('AFTER_CLOSE');
     expect(component.settings().allowedItemEffects).toEqual(['SHIELD']);
     expect(component.settings().scoreRounding).toBe('DOWN');
+  });
+
+  describe('grading help', () => {
+    const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const lockNote = (): string | undefined =>
+      root().querySelector('#gradingLockedNote')?.textContent?.trim();
+
+    it('says on screen that a theoretical challenge does not choose its grading', () => {
+      fixture.componentRef.setInput('type', 'THEORETICAL');
+      fixture.detectChanges();
+      expect(lockNote()).toBe('En los desafíos teóricos la forma de corrección no se elige.');
+      // The type may be locked too (editing), so the note never asks to change it.
+      expect(lockNote()).not.toContain('Práctico');
+    });
+
+    it('keeps the shared field help and no note while a practical challenge chooses it', () => {
+      fixture.componentRef.setInput('type', 'PRACTICAL');
+      fixture.detectChanges();
+      expect(lockNote()).toBeUndefined();
+      expect(root().querySelector('app-field-help#gradingHelp button')).not.toBeNull();
+    });
+  });
+
+  it('keeps the attempts, time and experience summaries read with their fields', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    fixture.componentRef.setInput('retries', '2');
+    fixture.componentRef.setInput('context', {
+      retries: null,
+      approvalThreshold: null,
+      baseXp: 202,
+      xpRange: { min: 202, max: 500 },
+    });
+    fixture.detectChanges();
+    const described = (id: string): string | null | undefined =>
+      root.querySelector(`[aria-describedby~="${id}"]`)?.tagName.toLowerCase();
+
+    // The testing dictionary leaves `{{count}}` as it is; the app fills it in.
+    expect(root.querySelector('#attemptsHint')?.textContent).toContain('Puede entregar');
+    expect(described('attemptsHint')).toBe('input');
+    expect(root.querySelector('#timeHint')?.textContent?.trim()).toBe('Sin límite de tiempo.');
+    expect(described('timeHint')).toBe('input');
+    expect(root.querySelector('#xpStdLabel')?.textContent?.trim()).toBe(component.xpHint());
+    expect(described('xpStdLabel')).toBe('input');
   });
 
   it('locks theoretical grading at automatic', () => {
@@ -253,10 +309,9 @@ describe('ChallengeRulesCardComponent', () => {
       expect(aiTutor().disabled).toBe(false);
       // Evaluator still disabled because evaluatorAvailable is false by default
       expect(aiEval().disabled).toBe(true);
-      expect(aiHint().textContent).toContain(
-        'Tutor durante el intento y variante LLM para la consigna.',
-      );
-      expect(aiHint().classList).not.toContain('hint-notice');
+      // Usable: no notice on screen; the live region stays for the next one.
+      expect(root().querySelector('#aiHint')).toBeNull();
+      expect(root().querySelector('.ai-live[aria-live="polite"]')).not.toBeNull();
     });
 
     it('disables the AI block when card disabled is true', () => {
@@ -357,13 +412,20 @@ describe('ChallengeRulesCardComponent', () => {
     });
 
     it('announces the notice once and skips the evaluator reason while editing', () => {
+      fixture.componentRef.setInput('aiPermission', 'denied');
+      fixture.detectChanges();
+      expect(aiHint().closest('[aria-live="polite"]')).not.toBeNull();
+      // One live region around the notice, never a second one inside it.
+      expect(aiHint().querySelectorAll('[aria-live]').length).toBe(0);
+      expect(root().textContent?.split(aiHint().textContent?.trim() ?? '\u0000').length).toBe(2);
+
       fixture.componentRef.setInput('aiPermission', 'allowed');
       fixture.componentRef.setInput('evaluatorAvailable', false);
       fixture.componentRef.setInput('evaluatorReason', 'manual');
       fixture.detectChanges();
-      expect(aiHint().querySelectorAll('[aria-live]').length).toBe(1);
-      expect(root().textContent?.split(aiHint().textContent?.trim() ?? '\u0000').length).toBe(2);
+      // The reason is on screen and read with the chips.
       expect(evalReason()).not.toBeNull();
+      expect(root().querySelector('#aiEvalReason')?.classList).toContain('hint-notice');
 
       fixture.componentRef.setInput('aiLocked', true);
       fixture.detectChanges();
@@ -377,13 +439,13 @@ describe('ChallengeRulesCardComponent', () => {
         retryCount++;
       });
       const retry = (): HTMLButtonElement | null =>
-        aiHint().querySelector<HTMLButtonElement>('button.ai-retry');
+        root().querySelector<HTMLButtonElement>('#aiHint button.ai-retry');
 
       for (const state of ['allowed', 'denied', 'checking', 'none'] as const) {
         fixture.componentRef.setInput('aiPermission', state);
         fixture.detectChanges();
         expect(retry()).toBeNull();
-        expect(aiHint().getAttribute('tabindex')).toBeNull();
+        expect(root().querySelector('#aiHint')?.getAttribute('tabindex') ?? null).toBeNull();
       }
 
       fixture.componentRef.setInput('aiPermission', 'unknown');

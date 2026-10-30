@@ -118,6 +118,42 @@ describe('FundsBalanceComponent', () => {
     });
   }
 
+  it('names the providers with usage and no declared funds, one by one', () => {
+    // GIVEN a provider that spent without ever declaring funds
+    // WHEN the balance renders
+    render({ ...BALANCE, undeclaredProviders: 1 });
+
+    // THEN the block says so, in singular, without hiding the figures that are known
+    expect(element().querySelector('.undeclared')?.textContent?.trim()).toBe(
+      '1 proveedor con uso no tiene fondos declarados: su consumo no tiene saldo contra el que restarse.',
+    );
+    expect(valueOf('Consumido')).toBe('US$ 62,25');
+  });
+
+  it('counts the providers with usage and no declared funds in plural', () => {
+    // GIVEN three providers that spent without declaring funds
+    // WHEN the balance renders
+    render({ ...BALANCE, undeclaredProviders: 3 });
+
+    // THEN the notice counts them
+    expect(element().querySelector('.undeclared')?.textContent?.trim()).toBe(
+      '3 proveedores con uso no tienen fondos declarados: su consumo no tiene saldo contra el que restarse.',
+    );
+  });
+
+  it('says nothing when every provider declared its funds, or when the service is older', () => {
+    // GIVEN a count of zero, and a service that does not send the count at all
+    // WHEN the balance renders
+    render({ ...BALANCE, undeclaredProviders: 0 });
+    const withZero = element().querySelector('.undeclared');
+    fixture.componentRef.setInput('balance', BALANCE);
+    fixture.detectChanges();
+
+    // THEN there is no notice to explain
+    expect(withZero).toBeNull();
+    expect(element().querySelector('.undeclared')).toBeNull();
+  });
+
   it('shows US$ 0,00 and not the notice when the funds were provided and are all spent', () => {
     // GIVEN funds that were provided and used up to the last cent
     // WHEN

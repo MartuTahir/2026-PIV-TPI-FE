@@ -3,6 +3,9 @@
   flex-direction: column;
   gap: var(--space-4, 1rem);
   width: 100%;
+
+  /* A little more room from the card above. */
+  margin-top: var(--space-2, 0.5rem);
 }
 
 .test-cards-section-list {
@@ -14,10 +17,10 @@
   list-style: none;
 }
 
-/* The dialogs render in an overlay; their empty hosts must not add a gap to the column. */
+/* The dialogs and the drawer render in an overlay; their empty hosts must not add a gap to the column. */
 .test-cards-section > app-bulk-apply-dialog,
 .test-cards-section > app-by-class-dialog,
-.test-cards-section > app-import-dialog {
+.test-cards-section > app-import-drawer {
   display: contents;
 }
 

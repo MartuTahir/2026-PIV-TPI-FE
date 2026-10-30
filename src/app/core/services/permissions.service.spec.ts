@@ -1,18 +1,37 @@
 import { TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { Role } from '../models/auth.model';
 import { meWithRole } from '../../testing/me-with-role.testing';
 import { ALL_CAPABILITIES, Capability, PermissionsService } from './permissions.service';
 import { TokenStoreService } from './token-store.service';
+import { CapabilityLoadState, UserCapabilitiesService } from './user-capabilities.service';
 
 /**
  * Uses the REAL TokenStoreService rather than a stub: hasAnyRole() is the
  * single place role arithmetic happens, so a stub that reimplements it would
  * leave the actual method untested and a bug in it would pass this suite.
  */
-function permissionsFor(role: Role): PermissionsService {
-  TestBed.configureTestingModule({ providers: [provideRouter([])] });
-  TestBed.inject(TokenStoreService).setFromMe(meWithRole(role));
+function permissionsFor(
+  role: Role,
+  state: CapabilityLoadState = 'error',
+  grantedPermissions: readonly string[] = [],
+  organizationId: string | null = 'org-tup',
+): PermissionsService {
+  const grants = new Set(grantedPermissions);
+  TestBed.configureTestingModule({
+    providers: [
+      provideRouter([]),
+      {
+        provide: UserCapabilitiesService,
+        useValue: {
+          state: signal(state),
+          has: (permission: string): boolean => grants.has(permission),
+        },
+      },
+    ],
+  });
+  TestBed.inject(TokenStoreService).setFromMe({ ...meWithRole(role), organizationId });
   return TestBed.inject(PermissionsService);
 }
 
@@ -27,16 +46,25 @@ function permissionsFor(role: Role): PermissionsService {
  */
 const EXPECTED: Record<Role, Capability[]> = {
   STUDENT: [
+    'readCourseContent',
     'viewOwnInventory',
+    'viewOwnWallet',
+    'respondSurveys',
     'viewOwnAttempts',
     'listOwnCohorts',
     'pickTeacherPanelCourse',
     'readCohortById',
   ],
   PROFESSOR: [
+    'editRoadmap',
+    'readCourseContent',
+    'readCourseAttendance',
+    'configureCohortParameters',
     'requestWhitelist',
     'managePersonalAiKeys',
     'authorChallenges',
+    'readChallengePool',
+    'previewChallenges',
     'correctAttempts',
     'manageCourseCatalog',
     'editCourseCatalog',
@@ -47,28 +75,90 @@ const EXPECTED: Record<Role, Capability[]> = {
     'configureAutoGrading',
     'pickTeacherPanelCourse',
     'readCohortById',
+    'manageBadges',
+    'readGoalContributors',
+    'viewCohortEconomy',
   ],
   GESTOR: [
+    'editRoadmap',
+    'readCourseContent',
+    'readCourseAttendance',
+    'configureCohortParameters',
+    'readUsers',
     'managePersonalAiKeys',
+    'previewChallenges',
     'manageUsers',
+    'openBackoffice',
+    'createStaffInvitations',
+    'inviteUsers',
     'manageWhitelist',
+    'resolveWhitelistRequests',
+    'manageUserRoles',
+    'editUsers',
     'editCourseCatalog',
+    'readChallengePool',
+    'createSubject',
     'listOwnCohorts',
     'pickTeacherPanelCourse',
     'readCohortById',
+    'viewAlerts',
+    'viewUserStats',
+    'viewCohortEconomy',
+    'viewCourseStats',
   ],
   ADMIN: [
+    'editRoadmap',
+    'readUsers',
     'manageUsers',
+    'openBackoffice',
+    'createStaffInvitations',
+    'previewChallenges',
     'createUsers',
+    'inviteUsers',
     'manageWhitelist',
+    'resolveWhitelistRequests',
     'editGlobalConfig',
+    'readChallengePool',
+    'readParameters',
+    'manageParameters',
+    'manageSystemSettings',
+    'viewAlerts',
+    'manageAlertThresholds',
+    'viewPlatformKpis',
+    'useReportBuilder',
+    'saveReportTemplates',
+    'viewAiProviders',
+    'viewAiModels',
+    'viewAiConsumption',
+    'viewAiCalibration',
+    'viewAiRubricTemplates',
+    'manageAiProviders',
+    'manageAiModels',
+    'manageAiFunds',
+    'startInstitutionalCalibration',
+    'manageBadges',
+    'readGoalContributors',
     'manageTerms',
+    'readAdministrativeAudit',
     'editCourseCatalog',
+    'createSubject',
     'viewIaGovernanceAlerts',
     'viewTeacherPanel',
     'viewCourseAttempts',
     'pickTeacherPanelCourse',
-    'followSourcesFreshness',
+    'editUsers',
+    'manageUserRoles',
+    'viewUserStats',
+    'viewOrganizationEconomy',
+    'viewCohortEconomy',
+    'viewCourseStats',
+    'settleAuctions',
+    'readOrganizationPacks',
+    'manageOrganizationPacks',
+    'readOrganizationAccess',
+    'manageOrganizationAccess',
+    'readOrganizationEmailDomains',
+    'manageOrganizationEmailDomains',
   ],
 };
 
@@ -82,10 +172,50 @@ describe('PermissionsService · capability table', () => {
       expect(actual.sort()).toEqual([...granted].sort());
     });
   }
+
+  it('allows source freshness only without organization context', () => {
+    expect(permissionsFor('ADMIN').can('followSourcesFreshness')).toBe(false);
+    TestBed.resetTestingModule();
+    expect(permissionsFor('ADMIN', 'error', [], null).can('followSourcesFreshness')).toBe(true);
+  });
+
+  it('denies organization capabilities to platform sessions while allowing granted platform capabilities', () => {
+    const permissions = permissionsFor(
+      'ADMIN',
+      'ready',
+      ['users.users.read', 'notifications.ia-governance.read', 'platform.account.read'],
+      null,
+    );
+
+    expect(permissions.can('readUsers')).toBe(false);
+    expect(permissions.can('viewIaGovernanceAlerts')).toBe(false);
+    expect(permissions.can('openBackoffice')).toBe(false);
+    expect(permissions.can('readPlatformAccounts')).toBe(true);
+  });
 });
 
 describe('PermissionsService · resource-level rules', () => {
   afterEach(() => TestBed.resetTestingModule());
+
+  it('grants challenge authoring to an account with the practical challenge write permission', () => {
+    expect(
+      permissionsFor('PROFESSOR', 'ready', ['practical-challenge.challenge.write']).can(
+        'authorChallenges',
+      ),
+    ).toBe(true);
+  });
+
+  it('does not grant the professor challenge catalog from Engine write permission alone', () => {
+    expect(
+      permissionsFor('GESTOR', 'ready', ['engine-challenge.challenge.write']).can(
+        'authorChallenges',
+      ),
+    ).toBe(false);
+  });
+
+  it('honors a ready permission snapshot that denies challenge authoring', () => {
+    expect(permissionsFor('PROFESSOR', 'ready').can('authorChallenges')).toBe(false);
+  });
 
   it('lets an ADMIN edit another ADMIN', () => {
     expect(permissionsFor('ADMIN').canEditUser({ role: 'ADMIN' })).toBe(true);
@@ -105,5 +235,513 @@ describe('PermissionsService · resource-level rules', () => {
 
   it('never offers ADMIN to a GESTOR', () => {
     expect(permissionsFor('GESTOR').assignableRoles()).not.toContain('ADMIN');
+  });
+
+  it('does not grant user management from a read-only permission', () => {
+    expect(permissionsFor('PROFESSOR', 'ready', ['users.users.read']).can('manageUsers')).toBe(
+      false,
+    );
+  });
+
+  it('grants user management to a GESTOR with the write permission', () => {
+    expect(permissionsFor('GESTOR', 'ready', ['users.users.write']).can('manageUsers')).toBe(true);
+  });
+
+  it('grants subject creation to any role holding the course base write permission', () => {
+    expect(
+      permissionsFor('PROFESSOR', 'ready', ['course.course-base.write']).can('createSubject'),
+    ).toBe(true);
+  });
+
+  it('denies subject creation to a ready snapshot with only the course base read permission', () => {
+    expect(
+      permissionsFor('GESTOR', 'ready', ['course.course-base.read']).can('createSubject'),
+    ).toBe(false);
+  });
+
+  it('grants user management to any role with the write permission', () => {
+    expect(permissionsFor('PROFESSOR', 'ready', ['users.users.write']).can('manageUsers')).toBe(
+      true,
+    );
+  });
+
+  it('denies Backoffice entry to an ADMIN when a ready policy has no grant', () => {
+    expect(permissionsFor('ADMIN', 'ready').can('openBackoffice')).toBe(false);
+  });
+
+  it('keeps Backoffice entry closed to a role holding only read permissions', () => {
+    expect(permissionsFor('PROFESSOR', 'ready', ['users.users.read']).can('openBackoffice')).toBe(
+      false,
+    );
+  });
+
+  it('keeps Backoffice entry closed to a professor holding the reports permission', () => {
+    expect(
+      permissionsFor('PROFESSOR', 'ready', ['backoffice.reports.read']).can('openBackoffice'),
+    ).toBe(false);
+  });
+
+  it('opens Backoffice entry to any pack holding the users write permission', () => {
+    for (const role of ['GESTOR', 'ADMIN'] as const) {
+      expect(permissionsFor(role, 'ready', ['users.users.write']).can('openBackoffice')).toBe(true);
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('opens the roadmap builder to the packs holding roadmap.graph.write only', () => {
+    for (const role of ['PROFESSOR', 'GESTOR', 'ADMIN'] as const) {
+      expect(permissionsFor(role, 'ready', ['roadmap.graph.write']).can('editRoadmap')).toBe(true);
+      TestBed.resetTestingModule();
+    }
+    // The STUDENT pack holds roadmap.graph.read and roadmap.progress.self, never the write code.
+    expect(
+      permissionsFor('STUDENT', 'ready', ['roadmap.graph.read', 'roadmap.progress.self']).can(
+        'editRoadmap',
+      ),
+    ).toBe(false);
+  });
+
+  it('keeps the alert thresholds closed to a GESTOR pack, which lacks backoffice.alerts.write', () => {
+    expect(
+      permissionsFor('GESTOR', 'ready', ['backoffice.alerts.read']).can('manageAlertThresholds'),
+    ).toBe(false);
+  });
+
+  it('uses the ready snapshot for teacher-panel access', () => {
+    expect(
+      permissionsFor('PROFESSOR', 'ready', ['backoffice.reports.read']).can('viewTeacherPanel'),
+    ).toBe(true);
+    TestBed.resetTestingModule();
+    expect(permissionsFor('ADMIN', 'ready').can('viewTeacherPanel')).toBe(false);
+    TestBed.resetTestingModule();
+    expect(
+      permissionsFor('GESTOR', 'ready', ['backoffice.reports.read']).can('viewTeacherPanel'),
+    ).toBe(true);
+  });
+
+  it('uses the ready snapshot for AI-governance access, even when the role fallback allows it', () => {
+    expect(permissionsFor('PROFESSOR', 'ready').can('viewIaGovernanceAlerts')).toBe(false);
+    TestBed.resetTestingModule();
+    expect(
+      permissionsFor('PROFESSOR', 'ready', ['notifications.ia-governance.read']).can(
+        'viewIaGovernanceAlerts',
+      ),
+    ).toBe(true);
+  });
+
+  it('grants the accounts admin to any role with the account administration permission', () => {
+    expect(permissionsFor('PROFESSOR', 'ready', ['users.users.read']).can('readUsers')).toBe(true);
+  });
+
+  it('keeps the accounts admin and the Backoffice closed to a staff-directory-only professor', () => {
+    const professor = permissionsFor('PROFESSOR', 'ready', ['users.directory.read']);
+
+    expect(professor.can('readUsers')).toBe(false);
+    expect(professor.can('openBackoffice')).toBe(false);
+  });
+
+  it('keeps the teacher panel of a professor who has the directory and the reports permission', () => {
+    const professor = permissionsFor('PROFESSOR', 'ready', [
+      'users.directory.read',
+      'backoffice.reports.read',
+    ]);
+
+    expect(professor.can('readUsers')).toBe(false);
+    expect(professor.can('viewTeacherPanel')).toBe(true);
+    expect(professor.can('openBackoffice')).toBe(false);
+  });
+
+  it('denies the staff directory when a ready snapshot has no read permission', () => {
+    expect(permissionsFor('PROFESSOR', 'ready').can('readUsers')).toBe(false);
+  });
+
+  it('denies user management when a ready snapshot contains read but not write permission', () => {
+    expect(permissionsFor('ADMIN', 'ready', ['users.users.read']).can('manageUsers')).toBe(false);
+  });
+
+  it('denies user management when the ready snapshot does not include write permission', () => {
+    expect(permissionsFor('ADMIN', 'ready').can('manageUsers')).toBe(false);
+  });
+
+  it('maps whitelist read permission to whitelist access', () => {
+    const readOnly = permissionsFor('STUDENT', 'ready', ['users.whitelist-requests.read']);
+
+    expect(readOnly.can('manageWhitelist')).toBe(true);
+    expect(readOnly.can('inviteUsers')).toBe(false);
+  });
+
+  it('maps whitelist write permission to inviting users', () => {
+    const invite = permissionsFor('STUDENT', 'ready', ['users.whitelist.write']);
+
+    expect(invite.can('inviteUsers')).toBe(true);
+    expect(invite.can('manageWhitelist')).toBe(false);
+  });
+
+  it('maps staff invitation permission to the create user affordance', () => {
+    const allowed = permissionsFor('PROFESSOR', 'ready', ['users.staff-invitations.write']);
+    expect(allowed.can('createStaffInvitations')).toBe(true);
+  });
+
+  it('hides the staff invitation affordance when its permission is absent', () => {
+    expect(permissionsFor('PROFESSOR', 'ready').can('createStaffInvitations')).toBe(false);
+  });
+
+  it('maps request resolution to its own capability', () => {
+    const resolver = permissionsFor('STUDENT', 'ready', ['users.whitelist-requests.resolve']);
+
+    expect(resolver.can('resolveWhitelistRequests')).toBe(true);
+    expect(resolver.can('manageWhitelist')).toBe(false);
+  });
+
+  it('does not grant role changes from the Users write permission', () => {
+    const deactivateOnly = permissionsFor('GESTOR', 'ready', ['users.users.write']);
+
+    expect(deactivateOnly.canChangeUserRole({ role: 'PROFESSOR' })).toBe(false);
+  });
+
+  it('does not grant account deactivation from the role write permission', () => {
+    const roleOnly = permissionsFor('GESTOR', 'ready', ['users.roles.write']);
+
+    expect(roleOnly.canChangeUserRole({ role: 'PROFESSOR' })).toBe(true);
+    expect(roleOnly.canDeactivateUser({ role: 'PROFESSOR' })).toBe(false);
+    expect(roleOnly.canChangeUserRole({ role: 'ADMIN' })).toBe(false);
+  });
+
+  it('does not let a GESTOR deactivate an ADMIN with the Users write permission', () => {
+    const deactivateOnly = permissionsFor('GESTOR', 'ready', ['users.users.write']);
+
+    expect(deactivateOnly.canDeactivateUser({ role: 'ADMIN' })).toBe(false);
+  });
+
+  it('does not offer the ADMIN role to a GESTOR with roles.write', () => {
+    expect(
+      permissionsFor('GESTOR', 'ready', ['users.roles.write']).assignableRoles(),
+    ).not.toContain('ADMIN');
+  });
+
+  it('falls back to the old role table when capabilities could not be loaded', () => {
+    expect(permissionsFor('ADMIN', 'error').can('manageUsers')).toBe(true);
+  });
+
+  it('does not give an organization ADMIN the platform organization permission', () => {
+    expect(permissionsFor('ADMIN', 'error').can('managePlatformOrganizations')).toBe(false);
+  });
+
+  it('gives a platform account nothing from the role while capabilities are not loaded', () => {
+    expect(permissionsFor('ADMIN', 'error', [], null).can('managePlatformOrganizations')).toBe(
+      false,
+    );
+  });
+
+  it('does not use a platform permission for an organization account', () => {
+    expect(
+      permissionsFor('ADMIN', 'ready', ['platform.organization.write']).can(
+        'managePlatformOrganizations',
+      ),
+    ).toBe(false);
+  });
+
+  it('lets organization write grant platform organization management', () => {
+    expect(
+      permissionsFor('STUDENT', 'ready', ['platform.organization.write'], null).can(
+        'managePlatformOrganizations',
+      ),
+    ).toBe(true);
+  });
+
+  it('lets organization read grant platform organization directory access', () => {
+    expect(
+      permissionsFor('STUDENT', 'ready', ['platform.organization.read'], null).can(
+        'managePlatformOrganizations',
+      ),
+    ).toBe(true);
+  });
+
+  it('lets the lifecycle permission grant platform organization access', () => {
+    expect(
+      permissionsFor('STUDENT', 'ready', ['platform.organization.suspend'], null).can(
+        'managePlatformOrganizations',
+      ),
+    ).toBe(true);
+  });
+
+  it('denies platform organization management when the capability is absent', () => {
+    expect(permissionsFor('ADMIN', 'ready', [], null).can('managePlatformOrganizations')).toBe(
+      false,
+    );
+  });
+
+  it('keeps platform read access independent from create and lifecycle permissions', () => {
+    const readOnly = permissionsFor('STUDENT', 'ready', ['platform.organization.read'], null);
+    expect(readOnly.can('readPlatformOrganizations')).toBe(true);
+    expect(readOnly.can('createPlatformOrganization')).toBe(false);
+    expect(readOnly.can('suspendPlatformOrganization')).toBe(false);
+  });
+
+  it('keeps platform create access independent from read and lifecycle permissions', () => {
+    const writer = permissionsFor('STUDENT', 'ready', ['platform.organization.write'], null);
+    expect(writer.can('readPlatformOrganizations')).toBe(false);
+    expect(writer.can('createPlatformOrganization')).toBe(true);
+    expect(writer.can('suspendPlatformOrganization')).toBe(false);
+  });
+
+  it('keeps platform lifecycle access independent from read and create permissions', () => {
+    const lifecycle = permissionsFor('STUDENT', 'ready', ['platform.organization.suspend'], null);
+    expect(lifecycle.can('readPlatformOrganizations')).toBe(false);
+    expect(lifecycle.can('createPlatformOrganization')).toBe(false);
+    expect(lifecycle.can('suspendPlatformOrganization')).toBe(true);
+  });
+
+  it('maps organization pack and account access capabilities independently', () => {
+    const packs = permissionsFor('STUDENT', 'ready', ['users.pack.read']);
+
+    expect(packs.can('readOrganizationPacks')).toBe(true);
+    expect(packs.can('manageOrganizationPacks')).toBe(false);
+  });
+
+  it('maps organization account access capabilities independently', () => {
+    const access = permissionsFor('STUDENT', 'ready', ['users.access.write']);
+
+    expect(access.can('readOrganizationAccess')).toBe(false);
+    expect(access.can('manageOrganizationAccess')).toBe(true);
+  });
+
+  it('maps platform pack administration to its dedicated permission', () => {
+    const platform = permissionsFor('STUDENT', 'ready', ['platform.pack.write'], null);
+    expect(platform.can('managePlatformPacks')).toBe(true);
+  });
+
+  it('maps base pack editing to its dedicated platform permission only', () => {
+    const platform = permissionsFor('STUDENT', 'ready', ['platform.base-packs.write'], null);
+    expect(platform.can('manageBasePacks')).toBe(true);
+    expect(platform.can('managePlatformPacks')).toBe(false);
+
+    TestBed.resetTestingModule();
+    const packWriter = permissionsFor('STUDENT', 'ready', ['platform.pack.write'], null);
+    expect(packWriter.can('manageBasePacks')).toBe(false);
+  });
+
+  it('does not map organization pack write to platform pack administration', () => {
+    const organization = permissionsFor('STUDENT', 'ready', ['users.pack.write']);
+    expect(organization.can('managePlatformPacks')).toBe(false);
+  });
+
+  it('keeps platform account and permission administration scoped to platform capabilities', () => {
+    const platform = permissionsFor(
+      'STUDENT',
+      'ready',
+      ['platform.account.read', 'platform.access.write'],
+      null,
+    );
+
+    expect(platform.can('readPlatformAccounts')).toBe(true);
+    expect(platform.can('managePlatformAccounts')).toBe(false);
+    expect(platform.can('readPlatformAccess')).toBe(false);
+    expect(platform.can('managePlatformAccess')).toBe(true);
+  });
+
+  it('does not expose platform capabilities from an organization context', () => {
+    expect(
+      permissionsFor('ADMIN', 'ready', ['platform.account.read'], 'org-tup').can(
+        'readPlatformAccounts',
+      ),
+    ).toBe(false);
+  });
+});
+
+describe('PermissionsService · capabilities decided by the catalogue', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  const MAPPED: readonly [Capability, string][] = [
+    ['viewAiProviders', 'llm.provider.read'],
+    ['viewAiModels', 'llm.catalog.read'],
+    ['viewAiConsumption', 'llm.consumption.read'],
+    ['viewAiCalibration', 'llm.calibrations.read'],
+    ['readParameters', 'backoffice.parameter.read'],
+    ['manageParameters', 'backoffice.parameters.write'],
+    ['manageSystemSettings', 'backoffice.settings.write'],
+    ['manageAlertThresholds', 'backoffice.alerts.write'],
+    ['useReportBuilder', 'backoffice.reports.read'],
+    ['saveReportTemplates', 'backoffice.reports.write'],
+    ['manageNotificationTriggers', 'notifications.triggers.write'],
+    ['manageCourseCatalog', 'market.catalog-management.read'],
+    ['editCourseCatalog', 'market.offer.write'],
+    ['requestWhitelist', 'users.whitelist-requests.write'],
+    ['correctAttempts', 'engine-challenge.attempt.grade'],
+    ['readChallengePool', 'roadmap.challenge.read'],
+    ['viewOwnWallet', 'course.enrollment.self'],
+    ['respondSurveys', 'course.surveys.respond'],
+    ['viewOwnAttempts', 'engine-challenge.my-attempt.read'],
+    ['viewAttemptEvidence', 'practical-challenge.assessment-evidence.read'],
+    ['configureAutoGrading', 'sandbox.grading-profile.read'],
+    ['readCourseContent', 'course.content.read'],
+    ['readCourseAttendance', 'course.attendances.read'],
+    ['configureCohortParameters', 'course.cohort.configure'],
+    ['listOwnCohorts', 'course.cohort.read'],
+    ['readCohortById', 'course.cohort.read'],
+    ['pickTeacherPanelCourse', 'course.cohort.read'],
+    ['viewCourseAttempts', 'engine-challenge.course-attempt.read'],
+    ['manageBadges', 'roadmap.badge.read'],
+    ['readGoalContributors', 'market.goal-contributors.read'],
+    ['viewUserStats', 'users.stats.read'],
+    ['viewOrganizationEconomy', 'accounting.economy.read'],
+    ['viewCohortEconomy', 'accounting.cohort-economy.read'],
+    ['viewCourseStats', 'course.stats.read'],
+    ['settleAuctions', 'market.auction-settlement.write'],
+    ['previewChallenges', 'engine-challenge.challenge.read'],
+    ['readAdministrativeAudit', 'backoffice.audit.read'],
+  ];
+
+  for (const [capability, code] of MAPPED) {
+    it(`${capability} follows ${code} once the snapshot is ready, whatever the role`, () => {
+      expect(permissionsFor('STUDENT', 'ready', [code]).can(capability)).toBe(true);
+      TestBed.resetTestingModule();
+      expect(permissionsFor('ADMIN', 'ready', []).can(capability)).toBe(false);
+    });
+  }
+
+  it('keeps own inventory role-bound when the ready snapshot omits its read code', () => {
+    expect(permissionsFor('STUDENT', 'ready', []).can('viewOwnInventory')).toBe(true);
+    TestBed.resetTestingModule();
+    expect(
+      permissionsFor('PROFESSOR', 'ready', ['accounting.inventory.read']).can('viewOwnInventory'),
+    ).toBe(false);
+  });
+
+  it('keeps rubric templates closed to a GESTOR that holds the rubric codes', () => {
+    const gestor = permissionsFor('GESTOR', 'ready', ['llm.calibrations.read', 'llm.rubric.read']);
+    expect(gestor.can('viewAiRubricTemplates')).toBe(false);
+    expect(gestor.can('viewAiCalibration')).toBe(true);
+  });
+
+  it('requires the teacher role on top of the code for the personal AI keys', () => {
+    expect(
+      permissionsFor('PROFESSOR', 'ready', ['llm.provider-credential.write']).can(
+        'managePersonalAiKeys',
+      ),
+    ).toBe(true);
+    TestBed.resetTestingModule();
+    expect(
+      permissionsFor('ADMIN', 'ready', ['llm.provider-credential.write']).can(
+        'managePersonalAiKeys',
+      ),
+    ).toBe(false);
+    TestBed.resetTestingModule();
+    expect(permissionsFor('GESTOR', 'ready', []).can('managePersonalAiKeys')).toBe(false);
+  });
+
+  const ADMIN_BOUND: readonly [Capability, string][] = [
+    ['manageAiProviders', 'llm.provider.write'],
+    ['manageAiModels', 'llm.catalog.write'],
+    ['manageAiFunds', 'llm.consumption.write'],
+    ['startInstitutionalCalibration', 'llm.calibration.write'],
+    ['viewAiRubricTemplates', 'llm.rubric.read'],
+    ['manageTerms', 'users.legal-terms.write'],
+    // GESTOR holds the code in its pack, develop keeps the organization-wide scope to ADMIN.
+    ['editGlobalConfig', 'backoffice.org-reports.read'],
+  ];
+
+  for (const [capability, code] of ADMIN_BOUND) {
+    it(`${capability} needs both ${code} and the ADMIN role`, () => {
+      expect(permissionsFor('ADMIN', 'ready', [code]).can(capability)).toBe(true);
+      TestBed.resetTestingModule();
+      expect(permissionsFor('ADMIN', 'ready', ['llm.provider.read']).can(capability)).toBe(false);
+      TestBed.resetTestingModule();
+      expect(permissionsFor('PROFESSOR', 'ready', [code]).can(capability)).toBe(false);
+    });
+  }
+
+  it('opens the organization alerts to ADMIN and GESTOR with the code, never to a PROFESSOR', () => {
+    expect(permissionsFor('GESTOR', 'ready', ['backoffice.alerts.read']).can('viewAlerts')).toBe(
+      true,
+    );
+    TestBed.resetTestingModule();
+    expect(permissionsFor('ADMIN', 'ready', ['backoffice.alerts.read']).can('viewAlerts')).toBe(
+      true,
+    );
+    TestBed.resetTestingModule();
+    expect(permissionsFor('PROFESSOR', 'ready', ['backoffice.alerts.read']).can('viewAlerts')).toBe(
+      false,
+    );
+    TestBed.resetTestingModule();
+    expect(permissionsFor('ADMIN', 'ready', []).can('viewAlerts')).toBe(false);
+  });
+
+  it('keeps the platform KPI board on the ADMIN role on top of backoffice.csat.read', () => {
+    expect(permissionsFor('ADMIN', 'ready', ['backoffice.csat.read']).can('viewPlatformKpis')).toBe(
+      true,
+    );
+    TestBed.resetTestingModule();
+    expect(
+      permissionsFor('PROFESSOR', 'ready', ['backoffice.csat.read']).can('viewPlatformKpis'),
+    ).toBe(false);
+  });
+
+  it('gives the notification triggers to no role while the snapshot is not ready', () => {
+    expect(permissionsFor('ADMIN', 'error').can('manageNotificationTriggers')).toBe(false);
+  });
+
+  it('keeps the role fallback of the AI monitoring while the snapshot is not ready', () => {
+    expect(permissionsFor('ADMIN', 'error').can('viewAiConsumption')).toBe(true);
+    TestBed.resetTestingModule();
+    expect(permissionsFor('PROFESSOR', 'error').can('viewAiConsumption')).toBe(false);
+  });
+
+  it('opens source freshness with backoffice.ingestion.read only without organization', () => {
+    expect(
+      permissionsFor('ADMIN', 'ready', ['backoffice.ingestion.read'], null).can(
+        'followSourcesFreshness',
+      ),
+    ).toBe(true);
+    TestBed.resetTestingModule();
+    expect(
+      permissionsFor('ADMIN', 'ready', ['backoffice.ingestion.read']).can('followSourcesFreshness'),
+    ).toBe(false);
+  });
+});
+
+describe('PermissionsService · role-bound cohort and inventory screens', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  for (const [capability, code] of [
+    ['listOwnCohorts', 'course.cohort.read'],
+    ['readCohortById', 'course.cohort.read'],
+    ['viewOwnInventory', 'accounting.inventory.read'],
+  ] as const) {
+    it(`keeps ${capability} closed to an ADMIN that holds ${code}`, () => {
+      expect(permissionsFor('ADMIN', 'ready', [code]).can(capability)).toBe(false);
+    });
+  }
+});
+
+describe('PermissionsService · aggregated statistics codes', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('does not open the backoffice by itself with a statistics or economy code', () => {
+    for (const code of [
+      'users.stats.read',
+      'course.stats.read',
+      'accounting.economy.read',
+      'accounting.cohort-economy.read',
+    ]) {
+      expect(permissionsFor('GESTOR', 'ready', [code]).can('openBackoffice')).toBe(false);
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('offers the platform user statistics to a platform session only', () => {
+    expect(
+      permissionsFor('ADMIN', 'ready', ['platform.user-stats.read'], null).can(
+        'viewPlatformUserStats',
+      ),
+    ).toBe(true);
+    TestBed.resetTestingModule();
+    expect(
+      permissionsFor('ADMIN', 'ready', ['platform.user-stats.read']).can('viewPlatformUserStats'),
+    ).toBe(false);
+  });
+
+  it('keeps the organization pack screens off the role fallback of a GESTOR', () => {
+    expect(permissionsFor('GESTOR', 'error').can('readOrganizationPacks')).toBe(false);
   });
 });

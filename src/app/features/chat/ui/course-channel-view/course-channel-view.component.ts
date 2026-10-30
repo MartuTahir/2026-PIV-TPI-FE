@@ -188,26 +188,28 @@ let nextMentionListId = 0;
                 variant="quiet"
                 type="button"
                 class="channel__pin-note"
+                [attr.title]="'chat.pins.goTo' | t"
                 (click)="goToPinned(pin.id)"
               >
-                <svg
-                  class="channel__pin-clip"
-                  viewBox="0 0 24 24"
-                  width="14"
-                  height="14"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.75"
-                  aria-hidden="true"
-                >
-                  <path d="M16 6.5v8a4 4 0 0 1-8 0V7a2.5 2.5 0 0 1 5 0v7a1 1 0 0 1-2 0V8" />
-                </svg>
-                <span class="channel__pin-text">
+                <span class="channel__pin-head">
+                  <svg
+                    class="channel__pin-clip"
+                    viewBox="0 0 24 24"
+                    width="14"
+                    height="14"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.75"
+                    aria-hidden="true"
+                  >
+                    <path d="M16 6.5v8a4 4 0 0 1-8 0V7a2.5 2.5 0 0 1 5 0v7a1 1 0 0 1-2 0V8" />
+                  </svg>
+                  <span class="channel__pin-badge">{{ 'chat.pins.badge' | t }}</span>
                   @if (pin.authorName) {
                     <span class="channel__pin-author">{{ pin.authorName }}</span>
                   }
-                  {{ pin.text }}
                 </span>
+                <span class="channel__pin-text">{{ pin.text }}</span>
               </button>
               <button
                 genericIconButton
@@ -215,6 +217,7 @@ let nextMentionListId = 0;
                 class="channel__pin-remove"
                 [disabled]="pinBusy()"
                 [attr.aria-label]="'chat.pins.unpin' | t"
+                [attr.title]="'chat.pins.unpin' | t"
                 (click)="pinToggle.emit({ messageId: pin.id, pin: false })"
               >
                 <generic-icon name="close" [size]="12" />
@@ -374,7 +377,7 @@ let nextMentionListId = 0;
             />
             <button
               genericIconButton
-              size="sm"
+              class="channel__control"
               type="button"
               [disabled]="readOnly()"
               [attr.aria-label]="'chat.poll.open' | t"
@@ -386,7 +389,7 @@ let nextMentionListId = 0;
             </button>
             <button
               genericIconButton
-              size="sm"
+              class="channel__control"
               type="button"
               [disabled]="readOnly()"
               [attr.aria-label]="'chat.audio.open' | t"
@@ -410,9 +413,17 @@ let nextMentionListId = 0;
                 <path d="M8 21h8" />
               </svg>
             </button>
-            <generic-button type="submit" [disabled]="!canSend()">
-              {{ 'chat.courseChannel.send' | t }}
-            </generic-button>
+            <button
+              genericButton
+              iconOnly
+              class="channel__control channel__send"
+              type="submit"
+              [disabled]="!canSend()"
+              [attr.aria-label]="'chat.courseChannel.send' | t"
+              [attr.title]="'chat.courseChannel.send' | t"
+            >
+              <generic-icon name="arrow-right" [size]="18" />
+            </button>
           </div>
           @if (emojiGuard.removed()) {
             <p class="channel__notice" aria-hidden="true">{{ 'chat.emoji.removed' | t }}</p>
@@ -488,31 +499,53 @@ let nextMentionListId = 0;
 
     .channel__pin {
       display: flex;
-      align-items: center;
-      gap: 0.15rem;
+      align-items: flex-start;
+      gap: 0.25rem;
       min-width: 0;
+      padding-inline-end: 0.25rem;
+      border-inline-start: 3px solid var(--tpi-warning);
+      border-radius: var(--radius-control, 0.5rem);
+      background: var(--bg-surface-alt, var(--tpi-surface));
     }
 
     .channel__pin-note {
-      display: flex;
-      flex: 1 1 auto;
-      align-items: center;
-      gap: 0.35rem;
+      display: grid;
+      flex: 1 1 0;
+      grid-template-columns: minmax(0, 1fr);
+      justify-items: stretch;
+      gap: 0.15rem;
       min-width: 0;
-      padding: 0.15rem 0.35rem;
+      padding: 0.4rem 0.5rem;
       border: 0;
-      border-radius: 2px;
-      background: color-mix(in srgb, var(--tpi-warning) 14%, transparent);
-      color: inherit;
+      border-radius: inherit;
+      background: transparent;
+      color: var(--text-primary, var(--tpi-text));
       font: inherit;
-      font-size: var(--fs-micro);
+      font-size: var(--fs-small);
       line-height: 1.3;
       text-align: start;
       cursor: pointer;
     }
 
     .channel__pin-note:hover {
-      background: color-mix(in srgb, var(--tpi-warning) 24%, transparent);
+      background: color-mix(in srgb, var(--tpi-warning) 12%, transparent);
+    }
+
+    .channel__pin-head {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.3rem;
+      width: 100%;
+      min-width: 0;
+      color: var(--tpi-text-secondary);
+      font-size: var(--fs-micro);
+    }
+
+    .channel__pin-badge {
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
     }
 
     .channel__pin-clip {
@@ -522,27 +555,32 @@ let nextMentionListId = 0;
     }
 
     .channel__pin-text {
+      display: -webkit-box;
       min-width: 0;
+      overflow: hidden;
+      overflow-wrap: anywhere;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+    }
+
+    .channel__pin-author {
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
 
-    .channel__pin-author {
-      font-weight: 600;
-    }
-
-    .channel__pin-author::after {
-      content: ' · ';
-      font-weight: 400;
+    .channel__pin-author::before {
+      content: '· ';
     }
 
     .channel__pin-remove {
       display: inline-grid;
       flex: none;
       place-items: center;
-      width: 1.25rem;
-      height: 1.25rem;
+      width: 1.5rem;
+      height: 1.5rem;
+      margin-block-start: 0.25rem;
       padding: 0;
       border: 0;
       background: transparent;
@@ -594,6 +632,73 @@ let nextMentionListId = 0;
       align-items: center;
     }
 
+    /* In the floating chat the text field takes the whole width and the buttons go below it. */
+    :host-context(.panel-conversation) .channel__composer {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    :host-context(.panel-conversation) .channel__actions {
+      grid-column: 1 / -1;
+      justify-content: flex-end;
+    }
+
+    /* Every control is as tall as the text field (38px, the kit's default button), none is smaller. */
+    .channel__actions button.channel__control {
+      width: 2.375rem;
+      height: 2.375rem;
+      padding: 0;
+    }
+
+    /* Send: the platform's light blue, rounded like its neighbours, dimmed while there is nothing to send. */
+    .channel__actions button.channel__send {
+      border: var(--border-width, 1px) solid transparent;
+      border-radius: var(--radius-control, 0.5rem);
+      background: var(--accent-primary);
+      color: var(--on-accent-primary, #03131f);
+      transition:
+        background-color 0.15s ease,
+        box-shadow 0.15s ease,
+        filter 0.15s ease,
+        transform 0.15s ease;
+    }
+
+    .channel__actions button.channel__send:hover:not(:disabled) {
+      box-shadow: 0 4px 12px color-mix(in srgb, var(--accent-primary) 45%, transparent);
+      filter: brightness(1.12);
+      transform: translateY(-1px);
+    }
+
+    .channel__actions button.channel__send:active:not(:disabled) {
+      box-shadow: none;
+      filter: brightness(0.94);
+      transform: none;
+    }
+
+    .channel__actions button.channel__send:focus-visible {
+      outline: 2px solid var(--accent-primary);
+      outline-offset: 2px;
+    }
+
+    .channel__actions button.channel__send:disabled {
+      border-color: var(--border-subtle);
+      background: var(--bg-surface-alt, var(--tpi-surface));
+      box-shadow: none;
+      color: var(--text-muted);
+      cursor: not-allowed;
+      filter: none;
+      opacity: 1;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .channel__actions button.channel__send {
+        transition: none;
+      }
+
+      .channel__actions button.channel__send:hover:not(:disabled) {
+        transform: none;
+      }
+    }
+
     /* The sentence is also read through the live region, so the visible copy stays silent. */
     .channel__notice {
       grid-column: 1 / -1;
@@ -639,14 +744,6 @@ let nextMentionListId = 0;
       overflow: hidden;
       clip: rect(0 0 0 0);
       white-space: nowrap;
-    }
-
-    :host-context(.panel-conversation) .channel__composer {
-      grid-template-columns: minmax(0, 1fr);
-    }
-
-    :host-context(.panel-conversation) .channel__actions {
-      grid-column: 1 / -1;
     }
 
     :host(.conversation-compact) .channel__feed {

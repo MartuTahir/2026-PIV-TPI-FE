@@ -1,0 +1,201 @@
+import { describe, expect, it } from 'vitest';
+
+import type { Activity, Connection, Section } from '../data-access/roadmap/roadmap.models';
+import {
+  optionIdsOf,
+  optionNameOf,
+  prerequisiteOptionsForNewNode,
+  prerequisiteOptionsOf,
+  ruleNamesSection,
+} from './prerequisite-options';
+
+function node(id: string, extra: Partial<Activity> = {}): Activity {
+  return {
+    id,
+    name: `Nodo ${id}`,
+    type: 'theory',
+    isMandatory: true,
+    positionX: 0,
+    positionY: 0,
+    ...extra,
+  };
+}
+
+function section(id: string, activities: Activity[] = [], extra: Partial<Section> = {}): Section {
+  return { id, name: `Unidad ${id}`, xpThreshold: 0, order: 1, activities, ...extra };
+}
+
+function edge(from: string, to: string): Connection {
+  return { id: `${from}->${to}`, nodeOriginId: from, nodeDestinationId: to };
+}
+
+/**
+ * Unidad u1 (a, b, the optional o and the start boundary) with the subsection z1 (c), and Unidad
+ * u2 (d, e). The node being edited is normally one of them.
+ */
+const SECTIONS: Section[] = [
+  section(
+    'u1',
+    [
+      node('a'),
+      node('b'),
+      node('o', { isMandatory: false }),
+      {
+        id: 'start',
+        name: 'Inicio',
+        isMandatory: true,
+        boundary: 'start',
+        positionX: 0,
+        positionY: 0,
+      },
+    ],
+    {
+      subsections: [section('z1', [node('c')], { parentSectionId: 'u1' })],
+    },
+  ),
+  section('u2', [node('d'), node('e')], { order: 2 }),
+];
+
+describe('prerequisiteOptionsForNewNode', () => {
+  it('offers the same nodes as for a saved node, since the new one has nothing to exclude', () => {
+    const options = prerequisiteOptionsForNewNode(SECTIONS, [], 'u2');
+
+    expect(options.elements.filter(element => element.kind === 'node').map(e => e.id)).toEqual([
+      'a',
+      'b',
+      'c',
+      'd',
+      'e',
+    ]);
+  });
+
+  it('blocks the unit the node will live in, so it cannot require its own container', () => {
+    const options = prerequisiteOptionsForNewNode(SECTIONS, [], 'u2');
+    const blocked = (id: string): boolean | undefined =>
+      options.elements.find(element => element.id === id)?.blocked;
+
+    expect(blocked('u2')).toBe(true);
+    expect(blocked('u1')).toBe(false);
+  });
+
+  it('keeps the nodes of that unit pickable and its row open: a node may require one of its unit', () => {
+    const options = prerequisiteOptionsForNewNode(SECTIONS, [], 'u2');
+    const own = options.sections.find(entry => entry.element.id === 'u2');
+
+    expect(own?.element.self).toBeFalsy();
+    expect(own?.nodes.map(node => node.id)).toEqual(['d', 'e']);
+    expect(own?.nodes.every(node => !node.blocked)).toBe(true);
+  });
+
+  it('blocks a subsection and every unit above it', () => {
+    const options = prerequisiteOptionsForNewNode(SECTIONS, [], 'z1');
+    const blocked = (id: string): boolean | undefined =>
+      options.elements.find(element => element.id === id)?.blocked;
+
+    expect(blocked('z1')).toBe(true);
+    expect(blocked('u1')).toBe(true);
+    expect(blocked('u2')).toBe(false);
+  });
+});
+
+describe('prerequisiteOptionsOf', () => {
+  it('offers every mandatory node of the course, whatever its unit and its order', () => {
+    const options = prerequisiteOptionsOf(SECTIONS, [], 'd');
+
+    expect(options.elements.filter(element => element.kind === 'node').map(e => e.id)).toEqual([
+      'a',
+      'b',
+      'c',
+      'e',
+    ]);
+  });
+
+  it('leaves out the node of the rule, the optional nodes and the boundaries', () => {
+    const ids = optionIdsOf(prerequisiteOptionsOf(SECTIONS, [], 'd'));
+
+    expect(ids.has('d')).toBe(false);
+    expect(ids.has('o')).toBe(false);
+    expect(ids.has('start')).toBe(false);
+  });
+
+  it('offers units and subsections as elements of their own, with the path of a subsection', () => {
+    const options = prerequisiteOptionsOf(SECTIONS, [], 'd');
+    const sections = options.elements.filter(element => element.kind === 'section');
+
+    expect(sections.map(element => element.id)).toEqual(['u1', 'z1', 'u2']);
+    expect(sections.find(element => element.id === 'u1')?.path).toBe('');
+    expect(sections.find(element => element.id === 'z1')?.path).toBe('Unidad u1');
+    expect(optionNameOf(options, 'z1')).toBe('Unidad z1');
+  });
+
+  it('keeps the order of the course: a section, its nodes and then its subsections', () => {
+    const options = prerequisiteOptionsOf(SECTIONS, [], 'd');
+
+    expect(options.elements.map(element => element.id)).toEqual([
+      'u1',
+      'a',
+      'b',
+      'z1',
+      'c',
+      'u2',
+      'e',
+    ]);
+  });
+
+  it('blocks a node whose prerequisite would close a requires cycle', () => {
+    const options = prerequisiteOptionsOf(SECTIONS, [edge('d', 'e')], 'd');
+    const byId = new Map(options.elements.map(element => [element.id, element]));
+
+    expect(byId.get('e')?.blocked).toBe(true);
+    expect(byId.get('a')?.blocked).toBe(false);
+  });
+
+  it('blocks a section that holds the node: requiring it would ask the node to come before itself', () => {
+    const inOwnUnit = prerequisiteOptionsOf(SECTIONS, [], 'a');
+    const ids = (options: ReturnType<typeof prerequisiteOptionsOf>): Map<string, boolean> =>
+      new Map(options.elements.map(element => [element.id, element.blocked]));
+
+    // The node sits in u1, so u1 is blocked; its subsection z1 and the other unit are not.
+    expect(ids(inOwnUnit).get('u1')).toBe(true);
+    expect(ids(inOwnUnit).get('z1')).toBe(false);
+    expect(ids(inOwnUnit).get('u2')).toBe(false);
+
+    // A node inside the subsection blocks both the subsection and its unit.
+    const inSubsection = ids(prerequisiteOptionsOf(SECTIONS, [], 'c'));
+    expect(inSubsection.get('z1')).toBe(true);
+    expect(inSubsection.get('u1')).toBe(true);
+  });
+
+  it('keeps a saved prerequisite pickable even when it would be blocked', () => {
+    // `e` is already required by `d` (edge e -> d) and the other direction closes a cycle.
+    const options = prerequisiteOptionsOf(SECTIONS, [edge('e', 'd'), edge('d', 'e')], 'd');
+    const byId = new Map(options.elements.map(element => [element.id, element]));
+
+    expect(byId.get('e')?.blocked).toBe(false);
+  });
+
+  it('reads the saved rule of a node with groups as its prerequisites', () => {
+    const grouped: Section[] = [
+      section('u1', [
+        node('a', {
+          rule: { op: 'AND', operands: [{ op: 'OR', operands: [{ elementId: 'b' }] }] },
+        }),
+        node('b', { isMandatory: false }),
+      ]),
+      section('u2', [node('c')], { order: 2 }),
+    ];
+    const options = prerequisiteOptionsOf(grouped, [], 'a');
+    const byId = new Map(options.elements.map(element => [element.id, element]));
+
+    // The optional node is kept because the saved rule names it, so it can be taken out.
+    expect(byId.has('b')).toBe(true);
+    expect(byId.get('b')?.blocked).toBe(false);
+  });
+
+  it('tells whether a rule names a section, which only the tree form can say', () => {
+    const options = prerequisiteOptionsOf(SECTIONS, [], 'd');
+
+    expect(ruleNamesSection(options, ['a', 'e'])).toBe(false);
+    expect(ruleNamesSection(options, ['a', 'u2'])).toBe(true);
+  });
+});

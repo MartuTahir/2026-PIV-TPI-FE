@@ -3,12 +3,25 @@
 // cohort and assigns positions and zones; the page only reads them with these rules.
 
 import {
+  RankingAnonRow,
   RankingGroupMembers,
   RankingOrder,
   RankingRow,
   TiebreakCriterion,
+  Zone,
 } from '../data-access/ranking.models';
 import { compareText } from '../../../core/format';
+
+/**
+ * Row of somebody else as the student view shows it (RF-RNK-03): the stats under the given
+ * pseudonym, with no id, name, file number or photo, even if the row came identified.
+ */
+export function censorRow(row: RankingRow | RankingAnonRow, pseudonym: string): RankingAnonRow {
+  const { studentId, name, lastName, fileNumber, photoUrl, ...stats } = row as Partial<RankingRow> &
+    RankingAnonRow;
+  void [studentId, name, lastName, fileNumber, photoUrl];
+  return { ...stats, pseudonym };
+}
 
 /** RF-RNK-09: the P90/P10 percentiles are only activated with 10 or more enrolled. */
 const MIN_ENROLLED_PERCENTILES = 10;
@@ -26,10 +39,15 @@ type RiskData = Pick<RankingRow, 'zone' | 'mandatoryPassedPct'>;
 /**
  * Promotion candidate (RF-RNK-05): P90 **and** never lost a life **and** 100 % of
  * mandatory items passed.
- * Without lost-lives data (`null`) nobody is a candidate: unknown is not a clean record.
+ * Without lost-lives data (`null`) the lives are not held against the row: an absent count means
+ * the source did not send it, not that a life was lost.
  */
 export function isCandidatePromotion(row: PromotionData): boolean {
-  return row.zone === 'p90' && row.lostLives === 0 && row.mandatoryPassedPct >= 100;
+  return (
+    row.zone === 'p90' &&
+    (row.lostLives === null || row.lostLives === 0) &&
+    row.mandatoryPassedPct >= 100
+  );
 }
 
 /**
@@ -255,4 +273,33 @@ export function rankGroups(
     return second || compareText(a.name, b.name, locale, { sensitivity: 'base' });
   });
   return built.map((group, i) => ({ ...group, position: i + 1 }));
+}
+
+/** Consecutive course places define the same zones in full and compact rankings. */
+export function coursePlacement(place: number, total: number): { zone: Zone; percentile: number } {
+  const decile = Math.max(1, Math.floor(total / 10));
+  const zone: Zone = !activeCutoffs(total)
+    ? 'none'
+    : place <= decile
+      ? 'p90'
+      : place >= total - decile + 1
+        ? 'p10'
+        : 'none';
+  return { zone, percentile: total > 0 ? Math.round(((total - place + 1) * 100) / total) : 0 };
+}
+
+/** Shared state classification after course zones have been resolved. */
+export function standingOf(row: PromotionData): 'promo' | 'risk' | 'regular' {
+  return isCandidatePromotion(row) ? 'promo' : inRiskRegularity(row) ? 'risk' : 'regular';
+}
+
+/** Stable source order breaks identical backend positions without losing the row identity. */
+export function consecutiveCourseRows<T extends { position: number }>(
+  rows: readonly T[],
+  total: number,
+): { row: T; sourceIndex: number; place: number; zone: Zone; percentile: number }[] {
+  return rows
+    .map((row, sourceIndex) => ({ row, sourceIndex }))
+    .sort((a, b) => a.row.position - b.row.position)
+    .map((entry, index) => ({ ...entry, place: index + 1, ...coursePlacement(index + 1, total) }));
 }

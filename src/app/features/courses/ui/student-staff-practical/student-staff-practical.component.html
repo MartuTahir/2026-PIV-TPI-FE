@@ -1,8 +1,9 @@
-<generic-card padding="md">
-  <section class="card-body" aria-labelledby="staff-practical-heading">
-    <generic-title id="staff-practical-heading" [level]="2">
-      {{ 'dashboard.studentProgress.staff.practical.title' | t }}
-    </generic-title>
+<generic-disclosure
+  [title]="'dashboard.studentProgress.staff.practical.title' | t"
+  icon="folder"
+  [summary]="summary()"
+>
+  <div class="card-body">
     @switch (state()) {
       @case ('loading') {
         <generic-skeleton variant="text" [lines]="4" />
@@ -105,5 +106,5 @@
         }
       }
     }
-  </section>
-</generic-card>
+  </div>
+</generic-disclosure>

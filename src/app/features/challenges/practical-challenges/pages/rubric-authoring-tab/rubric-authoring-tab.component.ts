@@ -40,6 +40,7 @@ import {
   RubricAuthoringService,
   RubricWriteError,
 } from '../../data-access/rubric-authoring.service';
+import { RubricLibraryService } from '../../data-access/rubric-library.service';
 import {
   IDLE_VALIDATION,
   RubricDocument,
@@ -50,6 +51,7 @@ import { GradingPlanTabComponent } from '../grading-plan-tab/grading-plan-tab.co
 import { LlmGradingRubricTabComponent } from '../llm-grading-rubric-tab/llm-grading-rubric-tab.component';
 import { LlmPromptApprovalModalComponent } from '../llm-prompt-approval-modal/llm-prompt-approval-modal.component';
 import { RubricEditorComponent } from '../../ui/rubric-editor/rubric-editor.component';
+import { RubricLibraryPanelComponent } from '../rubric-library-panel/rubric-library-panel.component';
 
 /** Quiet time after the last edit before the rubric is checked against the backend. */
 const VALIDATION_DELAY_MS = 400;
@@ -92,6 +94,7 @@ interface EvaluatorFailure {
     LlmGradingRubricTabComponent,
     LlmPromptApprovalModalComponent,
     RubricEditorComponent,
+    RubricLibraryPanelComponent,
     TPipe,
   ],
   template: `
@@ -176,6 +179,15 @@ interface EvaluatorFailure {
           [languageDescriptor]="languageCatalog.descriptor(service.document.value()!.language)"
           [validation]="validation()"
           [saving]="saving()"
+        />
+        <!-- After the editor on purpose: its computeds need the editor inputs, set earlier in the pass. -->
+        <app-rubric-library-panel
+          [challengeId]="challengeId()"
+          [language]="service.document.value()!.language"
+          [candidate]="libraryCandidate()"
+          [dirty]="libraryDirty()"
+          [rubricInvalid]="libraryRubricInvalid()"
+          (applied)="libraryProfileApplied()"
         />
       } @else if (hasError()) {
         <generic-callout tone="danger" [title]="'rubricAuthoring.loadError' | t">
@@ -284,6 +296,7 @@ export class RubricAuthoringTabComponent {
 
   readonly service = inject(RubricAuthoringService);
   readonly languageCatalog = inject(LanguageCatalogService);
+  private readonly library = inject(RubricLibraryService);
   private readonly llm = inject(LlmGradingRubricService);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
@@ -379,8 +392,25 @@ export class RubricAuthoringTabComponent {
   readonly isLoading = computed(() => !this.isReady() && !this.hasError());
 
   private readonly editor = viewChild(RubricEditorComponent);
+  /** The rubric on screen, which the library panel saves. */
+  protected readonly libraryCandidate = computed(() => this.editor()?.builtDocument() ?? null);
+  /** The editor has unsaved edits: the panel does not apply a profile over them. */
+  protected readonly libraryDirty = computed(() => (this.editor()?.pendingChanges() ?? 0) > 0);
+  /** The editor's own validation rejects the draft, so the backend would answer 400 to a save. */
+  protected readonly libraryRubricInvalid = computed(
+    () => this.validation().status === 'invalid' || (this.editor()?.styleBlocked() ?? false),
+  );
   private readonly llmTab = viewChild(LlmGradingRubricTabComponent);
   private readonly planTab = viewChild(GradingPlanTabComponent);
+
+  /** Whether `promptPending` is already an answer; the hybrid plan reads its state when it mounts. */
+  readonly promptKnown = computed(() =>
+    this.planMode ? (this.planTab()?.promptKnown() ?? false) : true,
+  );
+  /** A prompt waits for the teacher's approval, whichever evaluator flow holds it. */
+  readonly promptPending = computed(() =>
+    this.planMode ? (this.planTab()?.promptPending() ?? false) : this.approvalPending(),
+  );
 
   /** Whether a save is in flight, whichever evaluator editor started it. */
   readonly isSaving = computed(
@@ -499,6 +529,22 @@ export class RubricAuthoringTabComponent {
     this.editor()?.reset();
   }
 
+  /** A library profile became the rubric of the challenge: the editor starts over from it. */
+  libraryProfileApplied(): void {
+    // Edits made while the request ran must not be overwritten by the stored document.
+    if (this.libraryDirty()) return;
+    this.service
+      .refreshDocument()
+      .pipe(
+        catchError(() => {
+          this.service.document.reload();
+          return EMPTY;
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe();
+  }
+
   reloadEvaluator(): void {
     this.evaluatorError.set(null);
     this.evaluatorResource.reload();
@@ -602,6 +648,8 @@ export class RubricAuthoringTabComponent {
       .subscribe({
         complete: () => {
           this.saving.set(false);
+          // A published document is a new version of the challenge: no library profile is in force.
+          this.library.current.reload();
           if (!options?.quietSuccess) this.toast.success(this.i18n.t('rubricAuthoring.saved'));
           options?.onSettled?.(true);
         },

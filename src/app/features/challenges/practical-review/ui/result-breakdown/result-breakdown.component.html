@@ -6,20 +6,27 @@
 
 <div class="breakdown">
   <div class="panel-head">
-    <p class="hint" id="result-breakdown-hint">{{ 'practicalReview.resultBreakdown.hint' | t }}</p>
+    <p class="hint" id="result-breakdown-hint">{{ textKey() + '.hint' | t }}</p>
+    @if (experienceRows() !== null && variant() === 'result') {
+      <p class="hint">{{ 'practicalReview.resultBreakdown.xpExact' | t }}</p>
+    }
   </div>
 
   <div class="table-fill">
     <!-- ui-kit#270: GenericTable has no header help, footer row nor in-place detail yet. -->
     <table class="table" aria-describedby="result-breakdown-hint">
       <caption class="visually-hidden">
-        {{ 'practicalReview.resultBreakdown.caption' | t }}
+        {{ textKey() + '.caption' | t }}
       </caption>
       <colgroup>
         <col />
-        <col class="w-weight" />
+        @if (showWeight()) {
+          <col class="w-weight" />
+        }
         <col class="w-score" />
-        <col class="w-contrib" />
+        @if (showContribution()) {
+          <col class="w-contrib" />
+        }
       </colgroup>
       <thead>
         <tr>
@@ -35,9 +42,14 @@
       <tbody>
         @for (item of views(); track item.id) {
           <tr
+            #criterionRow
             class="row"
             [class.is-open]="isOpen(item.id)"
+            [class.is-linked]="activeRowId() === item.id"
+            [attr.data-row-id]="item.id"
             [attr.data-tone]="item.tone"
+            (mouseenter)="rowHovered.emit(item.id)"
+            (mouseleave)="rowHovered.emit(null)"
             (click)="onRowClick($event, item.id)"
           >
             <td class="cell-name">
@@ -65,7 +77,11 @@
                 }
               </span>
             </td>
-            <td class="r num">{{ item.weightText ?? '—' }}</td>
+            @if (showWeight()) {
+              <td class="r num">
+                {{ item.weightText ?? ('practicalReview.resultBreakdown.state.unavailable' | t) }}
+              </td>
+            }
             <td>
               @if (item.stateText) {
                 <span class="note" [class.pending]="item.row.state === 'pending'">
@@ -86,19 +102,31 @@
                 </span>
               }
             </td>
-            <td class="r">
-              @if (item.row.cappedByCorrectness) {
-                <span class="contrib zero">{{ 'practicalReview.resultBreakdown.capped' | t }}</span>
-              } @else {
-                <span class="contrib num" [class.zero]="!item.row.contribution">
-                  {{ item.contributionText ?? '—' }}
-                </span>
-              }
-            </td>
+            @if (showContribution()) {
+              <td class="r">
+                @if (item.row.cappedByCorrectness) {
+                  <span class="contrib zero">
+                    {{ 'practicalReview.resultBreakdown.capped' | t }}
+                  </span>
+                } @else {
+                  <span class="contrib num" [class.zero]="item.row.contribution === 0">
+                    {{
+                      item.contributionText ??
+                        ('practicalReview.resultBreakdown.state.unavailable' | t)
+                    }}
+                  </span>
+                }
+                @if (item.experienceText; as xp) {
+                  <span class="row-xp num">
+                    {{ 'practicalReview.resultSummary.xpRow' | t: { value: xp } }}
+                  </span>
+                }
+              </td>
+            }
           </tr>
           @if (isOpen(item.id)) {
             <tr class="detail-row" [id]="'result-breakdown-detail-' + item.id">
-              <td class="detail-cell" colspan="4">
+              <td class="detail-cell" [attr.colspan]="columns().length">
                 <div
                   class="eval-detail"
                   [class.is-pass]="item.tone === 'success'"
@@ -106,10 +134,10 @@
                 >
                   <section class="evidence" [attr.aria-labelledby]="'breakdown-found-' + item.id">
                     <h3 class="evidence-title" [id]="'breakdown-found-' + item.id">
-                      {{ 'practicalReview.resultBreakdown.found' | t }}
+                      {{ textKey() + '.found' | t }}
                     </h3>
                     @if (item.lines.length === 0) {
-                      <p class="muted">{{ 'practicalReview.resultBreakdown.noEvidence' | t }}</p>
+                      <p class="muted">{{ textKey() + '.noEvidence' | t }}</p>
                     } @else {
                       <ul class="lines">
                         @for (line of visibleLines(item); track line.key) {
@@ -138,19 +166,21 @@
                       }
                     }
                   </section>
-                  <generic-data-list class="facts" [items]="item.facts" [columns]="1" dense>
-                    <ng-template genericDataValue="grader">
-                      @if (item.graderText) {
-                        <generic-badge
-                          [tone]="item.row.grader === 'ai' ? 'secondary' : 'neutral'"
-                          size="sm"
-                          [explanation]="item.graderHelp ?? ''"
-                        >
-                          {{ item.graderText }}
-                        </generic-badge>
-                      }
-                    </ng-template>
-                  </generic-data-list>
+                  @if (item.facts.length > 0) {
+                    <generic-data-list class="facts" [items]="item.facts" [columns]="1" dense>
+                      <ng-template genericDataValue="grader">
+                        @if (item.graderText) {
+                          <generic-badge
+                            [tone]="item.row.grader === 'ai' ? 'secondary' : 'neutral'"
+                            size="sm"
+                            [explanation]="item.graderHelp ?? ''"
+                          >
+                            {{ item.graderText }}
+                          </generic-badge>
+                        }
+                      </ng-template>
+                    </generic-data-list>
+                  }
                 </div>
               </td>
             </tr>
@@ -161,8 +191,9 @@
         <tfoot>
           <tr>
             <th class="foot" scope="row">{{ totalLabelKey() | t }}</th>
-            <td class="foot"></td>
-            <td class="foot"></td>
+            @for (column of columns().slice(1, -1); track column.key) {
+              <td class="foot"></td>
+            }
             <td class="foot foot-total">
               <span class="total num">{{ total }}</span>
             </td>

@@ -1,20 +1,24 @@
 :host {
-  display: block;
+  display: flex;
+  flex-direction: column;
   min-width: 0;
   height: 100%;
 }
 
 :host:has(.is-row) {
+  display: block;
   height: auto;
 }
 
 generic-card.auction-card {
   display: flex;
+  flex: 1;
   flex-direction: column;
   height: 100%;
 }
 
 generic-card.auction-card.is-row {
+  flex: none;
   height: auto;
 }
 
@@ -22,6 +26,7 @@ generic-card.auction-card.is-row {
   --offer: var(--accent-primary-fill);
 
   display: flex;
+  flex: 1;
   flex-direction: column;
   height: 100%;
   min-height: 0;
@@ -53,11 +58,11 @@ h3 {
 /* 1. Header band */
 .art {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-2);
-  min-height: 3.25rem;
+  min-height: 4.5rem;
   height: auto;
-  padding: var(--space-1) var(--space-3);
+  padding: var(--space-2) var(--space-3);
   border-bottom: var(--border-width) solid var(--border-subtle);
   background: color-mix(in srgb, var(--offer) 12%, var(--bg-surface-alt));
   box-sizing: border-box;
@@ -73,31 +78,20 @@ h3 {
 
 .title-row {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-1);
+  min-width: 0;
 }
 
 .badge-actions {
   display: flex;
   align-items: center;
   gap: var(--space-1);
-  flex-shrink: 0;
 }
 
 .mode {
   flex-shrink: 0;
-}
-
-.title-link {
-  display: block;
-  max-width: 100%;
-  overflow: hidden;
-  font: inherit;
-  text-align: start;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .detail-btn {
@@ -109,12 +103,41 @@ h3 {
 }
 
 h3 {
+  width: 100%;
+  min-width: 0;
   overflow: hidden;
-  font-size: var(--fs-body);
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui);
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 1.25;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.title-link {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  padding: 0;
+  overflow: hidden;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.title-link:hover,
+.title-link:focus-visible {
+  color: var(--accent-primary);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.title-link:focus-visible {
+  outline-offset: calc(-1 * var(--focus-ring-width));
 }
 
 .muted {
@@ -127,6 +150,7 @@ h3 {
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
+  min-height: calc(2 * 1.25em);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: normal;
@@ -138,7 +162,7 @@ h3 {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
   box-sizing: border-box;
 }
@@ -146,7 +170,7 @@ h3 {
 /* 2.1 Figures */
 .figures {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-2);
 }
 
@@ -188,6 +212,10 @@ h3 {
   line-height: 1.2;
 }
 
+.time {
+  font-size: var(--fs-small);
+}
+
 .time.last {
   padding: 0 var(--space-1);
   border-radius: var(--radius-control);
@@ -204,7 +232,7 @@ h3 {
   flex-wrap: wrap;
   gap: var(--space-2);
   min-height: 2rem;
-  padding: 0 var(--space-2);
+  padding: var(--space-1) var(--space-2);
   border-left: 3px solid var(--state);
   border-radius: var(--radius-control);
   background: color-mix(in srgb, var(--state) 12%, var(--bg-surface-alt));
@@ -309,7 +337,7 @@ h3 {
 
 .btn-group {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(6.25rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
   gap: var(--space-2);
   width: 100%;
 }
@@ -321,351 +349,4 @@ h3 {
 .btn-group generic-button {
   width: 100%;
   min-width: 0;
-}
-
-.action-footer {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 1rem;
-  height: auto;
-  box-sizing: border-box;
-}
-
-.action-hint {
-  font-size: var(--fs-micro);
-  color: var(--text-secondary);
-  line-height: 1.2;
-  text-align: center;
-  overflow-wrap: break-word;
-}
-
-.action-hint.error-hint {
-  color: var(--urgent);
-  font-weight: 600;
-}
-
-.locked-box {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2);
-  min-height: 3.25rem;
-  height: auto;
-  border-radius: var(--radius-control);
-  background: color-mix(in srgb, var(--urgent) 12%, var(--bg-surface-alt));
-  border: var(--border-width) solid color-mix(in srgb, var(--urgent) 30%, transparent);
-  color: var(--urgent);
-  font-size: var(--fs-small);
-  line-height: 1.25;
-  box-sizing: border-box;
-}
-
-/* ==========================================================================
-   2.5 Detail Modal Presentation
-   ========================================================================== */
-.auction-detail-modal {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  color: var(--text-primary);
-}
-
-.detail-header {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-control);
-  background: color-mix(in srgb, var(--offer) 12%, var(--bg-surface-alt));
-  border: var(--border-width) solid var(--border-subtle);
-}
-
-.detail-titles {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.detail-titles h3.detail-title {
-  margin: 0;
-  font-size: var(--fs-h3);
-  font-weight: 700;
-  line-height: 1.2;
-}
-
-.detail-section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.detail-section h4 {
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: var(--fs-micro);
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.detail-desc {
-  margin: 0;
-  padding: var(--space-2);
-  border-radius: var(--radius-control);
-  background: var(--bg-surface-alt);
-  border: var(--border-width) solid var(--border-subtle);
-  font-size: var(--fs-body);
-  line-height: 1.4;
-  color: var(--text-primary);
-}
-
-.detail-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
-  margin: 0;
-}
-
-.detail-cell {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-2);
-  background: var(--bg-surface-alt);
-  border-radius: var(--radius-control);
-  border: var(--border-width) solid var(--border-subtle);
-}
-
-.detail-cell dt {
-  color: var(--text-secondary);
-  font-size: var(--fs-micro);
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.detail-cell dd {
-  margin: 0;
-  font-size: var(--fs-body);
-  font-weight: 700;
-  line-height: 1.2;
-}
-
-.detail-rule {
-  margin: 0;
-  font-size: var(--fs-small);
-  line-height: 1.35;
-  color: var(--text-secondary);
-}
-
-.detail-mine {
-  padding: var(--space-2);
-  border-radius: var(--radius-control);
-  background: color-mix(in srgb, var(--state) 12%, var(--bg-surface-alt));
-  border-left: 3px solid var(--state);
-}
-
-.detail-mine p {
-  margin: 0;
-  font-size: var(--fs-small);
-  line-height: 1.3;
-}
-
-.detail-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-2);
-}
-
-/* ==========================================================================
-   3. List View Row Presentation (.is-row)
-   ========================================================================== */
-.auction.is-row {
-  display: grid;
-  grid-template-columns:
-    minmax(10rem, 1.3fr) minmax(11rem, 1.2fr) minmax(7.5rem, 0.9fr)
-    minmax(10rem, 1.4fr) minmax(12.5rem, 1.35fr);
-  align-items: stretch;
-  gap: var(--space-3);
-  padding: var(--space-1) var(--space-3);
-  height: auto;
-  min-height: 5.25rem;
-  box-sizing: border-box;
-}
-
-.auction.is-row .art {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  height: 100%;
-  min-height: 0;
-  padding: 0;
-  border-bottom: 0;
-  background: transparent;
-}
-
-.auction.is-row .body {
-  display: contents; /* Direct grid placement for all body cells */
-}
-
-.auction.is-row .figures {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(5.25rem, 1fr));
-  gap: var(--space-2);
-  height: 100%;
-  margin: 0;
-}
-
-.auction.is-row .figure-box {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  height: 100%;
-  min-height: 4.75rem;
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-control);
-  background: var(--bg-surface-alt);
-  border: var(--border-width) solid var(--border-subtle);
-  box-sizing: border-box;
-}
-
-.auction.is-row .figure-box dt {
-  margin-bottom: var(--space-1);
-  color: var(--text-secondary);
-  font-size: var(--fs-micro);
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  line-height: 1.1;
-  text-transform: uppercase;
-  overflow-wrap: break-word;
-}
-
-.auction.is-row .figure-box dd {
-  margin: 0;
-  line-height: 1.2;
-}
-
-.auction.is-row .time {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-size: var(--fs-small);
-  line-height: 1.25;
-  white-space: normal;
-}
-
-.auction.is-row .state {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: flex-start;
-  gap: var(--space-1);
-  height: 100%;
-  min-height: 4.75rem;
-  padding: var(--space-1) var(--space-2);
-  border-left: 3px solid var(--state);
-  border-radius: var(--radius-control);
-  background: color-mix(in srgb, var(--state) 12%, var(--bg-surface-alt));
-  box-sizing: border-box;
-}
-
-.auction.is-row .mode-block {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: var(--space-1);
-  height: 100%;
-  min-height: 4.75rem;
-  padding: var(--space-1) var(--space-2);
-  border: var(--border-width) solid var(--border-subtle);
-  border-radius: var(--radius-control);
-  background: color-mix(in srgb, var(--bg-surface-alt) 70%, transparent);
-  box-sizing: border-box;
-}
-
-.auction.is-row .action {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  height: 100%;
-  min-height: 4.75rem;
-  margin-top: 0;
-  gap: var(--space-1);
-  box-sizing: border-box;
-}
-
-.auction.is-row .btn-group {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(5.75rem, 1fr));
-  gap: var(--space-2);
-  width: 100%;
-}
-
-.auction.is-row .btn-group.is-single {
-  grid-template-columns: 1fr;
-}
-
-.auction.is-row generic-button,
-.auction.is-row .btn-group generic-button {
-  width: 100%;
-  min-width: 0;
-}
-
-.auction.is-row .locked-box {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 100%;
-  min-height: 4.75rem;
-  padding: var(--space-1) var(--space-2);
-  box-sizing: border-box;
-}
-
-.auction.is-row .action-footer {
-  min-height: 1.125rem;
-  height: auto;
-}
-
-@media (width <= 1280px) {
-  .auction.is-row {
-    grid-template-columns:
-      minmax(9rem, 1.2fr) minmax(10rem, 1.15fr) minmax(7rem, 0.85fr)
-      minmax(9rem, 1.25fr) minmax(11.5rem, 1.3fr);
-    gap: var(--space-2);
-  }
-}
-
-@media (width <= 1100px) {
-  .auction.is-row {
-    grid-template-columns:
-      minmax(8.5rem, 1.3fr) minmax(9.5rem, 1.2fr) minmax(6.5rem, 0.9fr)
-      minmax(11rem, 1.35fr);
-    gap: var(--space-2);
-  }
-
-  .auction.is-row .mode-block {
-    display: none;
-  }
-}
-
-@media (width <= 900px) {
-  .auction.is-row {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: var(--space-2);
-    padding: var(--space-3);
-  }
-
-  .auction.is-row .body {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-  }
-
-  .auction.is-row .art {
-    padding-bottom: var(--space-1);
-    border-bottom: var(--border-width) solid var(--border-subtle);
-  }
 }

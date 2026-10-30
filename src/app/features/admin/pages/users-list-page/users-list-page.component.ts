@@ -1,10 +1,12 @@
-import { NgTemplateOutlet } from '@angular/common';
 import { httpResource } from '@angular/common/http';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -34,7 +36,12 @@ import { API } from '../../../../core/config/api.config';
 import { LocalDayPipe } from '../../../../core/format/local-date.pipes';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { AccountStatus, Role } from '../../../../core/models/auth.model';
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+} from '../../../../core/organization/organization-route.util';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { PhotoLoadState } from '../../../../core/utils/photo-load-state';
 import { RoleLabelPipe } from '../../../../core/utils/role-label.pipe';
 import { UserMiniProfileComponent } from '../../../../shared/ui/user-mini-profile/user-mini-profile.component';
 import { AdminUser } from '../../data-access/admin-users.model';
@@ -104,7 +111,7 @@ const STATUS_META: Record<string, StatusMeta> = {
 };
 
 /** Ids of the row menu; the labels come from the dictionary, see `menus`. */
-type RowAction = 'profile' | 'role' | 'delete';
+type RowAction = 'profile' | 'role' | 'delete' | 'access';
 
 /** Query params that `updateParams` may write; `null` removes the param from the URL. */
 type ParamsPatch = Partial<
@@ -138,7 +145,6 @@ function statusValues(raw: string | undefined): string[] {
   imports: [
     AnnouncePaginationDirective,
     LocalDayPipe,
-    NgTemplateOutlet,
     RoleLabelPipe,
     RouterLink,
     GenericAvatar,
@@ -164,6 +170,8 @@ function statusValues(raw: string | undefined): string[] {
 })
 export class UsersListPageComponent {
   private readonly router = inject(Router);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly perms = inject(PermissionsService);
@@ -211,21 +219,17 @@ export class UsersListPageComponent {
    */
   private readonly menus = computed(() => {
     this.i18n.lang();
-    const profile: GenericMenuItem = {
-      id: 'profile' satisfies RowAction,
-      label: this.i18n.t('admin.usersList.menu.profile'),
-    };
     return {
-      view: [profile],
-      edit: [
-        profile,
-        { id: 'role' satisfies RowAction, label: this.i18n.t('admin.usersList.menu.role') },
-        {
-          id: 'delete' satisfies RowAction,
-          label: this.i18n.t('admin.usersList.menu.delete'),
-          danger: true,
-        },
-      ],
+      profile: {
+        id: 'profile' satisfies RowAction,
+        label: this.i18n.t('admin.usersList.menu.profile'),
+      },
+      role: { id: 'role' satisfies RowAction, label: this.i18n.t('admin.usersList.menu.role') },
+      delete: {
+        id: 'delete' satisfies RowAction,
+        label: this.i18n.t('admin.usersList.menu.delete'),
+        danger: true,
+      },
     };
   });
 
@@ -339,6 +343,9 @@ export class UsersListPageComponent {
     return this.sorted().slice(start, start + DEFAULT_PAGE_SIZE);
   });
 
+  /** Which photo urls load: an expired or unreachable one leaves the initials instead of a broken image. */
+  private readonly photos = new PhotoLoadState();
+
   /** The pagination only shows up when the results do not fit in one page. */
   protected readonly showPager = computed(() => this.filtered().length > DEFAULT_PAGE_SIZE);
 
@@ -354,6 +361,16 @@ export class UsersListPageComponent {
         this.searchText.set(urlQuery);
       }
     });
+    // Only the rows on screen are probed; the avatar draws a photo once its url is known to load.
+    effect(() => {
+      if (!this.users.hasValue()) return;
+      for (const user of this.pageRows()) this.photos.preload(user.avatarUrl);
+    });
+  }
+
+  /** The photo of an account once it loads, or nothing (the initials) while it loads or if it fails. */
+  protected avatarSrc(user: AdminUser): string | undefined {
+    return this.photos.srcFor(user.avatarUrl);
   }
 
   protected statusMeta(status: AccountStatus): StatusMeta {
@@ -364,9 +381,19 @@ export class UsersListPageComponent {
       : { label: status, tone: 'neutral', appearance: 'outline' };
   }
 
-  /** Everyone can open a profile; changing a role or deleting needs the right over that account. */
+  /** Each account action appears only when the current permission allows that specific change. */
   protected menuFor(user: AdminUser): GenericMenuItem[] {
-    return this.perms.canEditUser(user) ? this.menus().edit : this.menus().view;
+    const menus = this.menus();
+    const items: GenericMenuItem[] = [menus.profile];
+    if (this.perms.can('readOrganizationAccess')) {
+      items.push({
+        id: 'access' satisfies RowAction,
+        label: this.i18n.t('organization.permissions.accountTitle'),
+      });
+    }
+    if (this.perms.canChangeUserRole(user)) items.push(menus.role);
+    if (this.perms.canDeactivateUser(user)) items.push(menus.delete);
+    return items;
   }
 
   protected ariaSort(key: SortKey): 'ascending' | 'descending' | null {
@@ -413,11 +440,18 @@ export class UsersListPageComponent {
 
   protected onAction(user: AdminUser, item: GenericMenuItem): void {
     if (item.id === 'profile') {
-      void this.router.navigate(['/profile/public', user.publicRef ?? user.id]);
+      void this.router.navigateByUrl(this.profilePath(user.publicRef ?? user.id));
+    } else if (item.id === 'access') {
+      if (!this.perms.can('readOrganizationAccess')) return;
+      void this.router.navigateByUrl(
+        this.scopedPath(`/admin/users/${encodeURIComponent(user.id)}/access`),
+      );
     } else if (item.id === 'role') {
+      if (!this.perms.canChangeUserRole(user)) return;
       this.creating.set(false);
       this.roleUser.set(user);
     } else if (item.id === 'delete') {
+      if (!this.perms.canDeactivateUser(user)) return;
       this.deleteTarget.set({
         id: user.id,
         email: user.email,
@@ -442,8 +476,27 @@ export class UsersListPageComponent {
   }
 
   protected onRoleSaved(): void {
-    this.roleUser.set(null);
+    this.closeRole();
     this.users.reload();
+  }
+
+  /**
+   * Closes the role drawer. The menu item that opened it is gone by then, so the focus goes back
+   * to the menu button of the same row instead of falling to the page body.
+   */
+  protected closeRole(): void {
+    const id = this.roleUser()?.id;
+    this.roleUser.set(null);
+    if (!id) return;
+    afterNextRender(
+      () =>
+        this.host.nativeElement
+          .querySelector<HTMLElement>(
+            `tr[data-user-id="${CSS.escape(id)}"] generic-dropdown button`,
+          )
+          ?.focus(),
+      { injector: this.injector },
+    );
   }
 
   private updateParams(patch: ParamsPatch): void {
@@ -452,6 +505,14 @@ export class UsersListPageComponent {
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
+  }
+
+  protected scopedPath(path: string): string {
+    return scopeOrganizationPath(organizationPathPrefix(this.router.url), path);
+  }
+
+  protected profilePath(userId: string): string {
+    return this.scopedPath(`/profile/public/${encodeURIComponent(userId)}`);
   }
 
   /** Writes the typed query to the URL once, after the pause (or from the clear button). */

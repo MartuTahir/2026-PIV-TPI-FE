@@ -132,7 +132,9 @@ describe('WellbeingPageComponent', () => {
 
     expect(text()).toContain('Estado de Salud del Alumno');
     expect(text()).toContain('64');
-    expect(text()).toContain('Neutro');
+    // The hero shows the descriptor only; the happy state is named in the next-goal hint.
+    expect(text()).toContain('Estable');
+    expect(text()).toContain('Te faltan 8 puntos para llegar a Feliz.');
     expect(text()).toContain('Avance');
     expect(text()).toContain('Experiencia / XP');
     expect(host().querySelector('a[href="/challenges"]')).toBeNull();
@@ -153,7 +155,8 @@ describe('WellbeingPageComponent', () => {
 
     expect(text()).toContain('84');
     expect(text()).toContain('En forma');
-    expect(text()).toContain('Feliz');
+    // A healthy student gets the keep-it-up hint instead of a next state.
+    expect(text()).toContain('Mantené el estado.');
     expect(text()).toContain('+6 esta semana');
     expect(text()).toContain('+340');
     expect(text()).toContain('92%');

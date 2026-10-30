@@ -27,8 +27,13 @@ export interface QueueGroup {
   readonly challengeId: string | null;
   /** 1-based, in the order the queue shows the groups: names a group without a title. */
   readonly position: number;
-  /** When its closest correction expires (ISO-8601 UTC), or null. */
+  /**
+   * HU96: the closest last moment to grade (ISO-8601 UTC), or null. Falls back
+   * to the HU82 deadline when the service does not send the HU96 cutoff.
+   */
   readonly dueAt: string | null;
+  /** HU96: the closest professor's deadline (ISO-8601 UTC), or null. */
+  readonly teacherDueAt: string | null;
   /** Every answer in the order the queue first showed it, so each keeps its number. */
   readonly answers: readonly QueueAnswer[];
   /** The answers still to grade, in the same order. */
@@ -82,15 +87,17 @@ export const groupQueue = (
   const countOf = new Map(counts.map(count => [count.contentId, count]));
   return contents.map((contentId, index) => {
     const answers = answersOf.get(contentId) ?? [];
+    const count = countOf.get(contentId);
     const challengeId =
       answers.find(answer => answer.item.challengeId)?.item.challengeId ??
-      countOf.get(contentId)?.challengeId ??
+      count?.challengeId ??
       null;
     return {
       contentId,
       challengeId,
       position: index + 1,
-      dueAt: countOf.get(contentId)?.nextDueAt ?? null,
+      dueAt: count?.nextEditableUntil ?? count?.nextDueAt ?? null,
+      teacherDueAt: count?.nextTeacherDueAt ?? null,
       answers,
       pending: answers.filter(answer => !answer.graded).map(answer => answer.item),
       gradedCount: answers.filter(answer => answer.graded).length,

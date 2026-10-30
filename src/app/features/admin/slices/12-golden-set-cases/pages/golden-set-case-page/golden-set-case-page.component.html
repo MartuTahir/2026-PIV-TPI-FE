@@ -159,7 +159,7 @@
     >
       <div class="section">
         <p class="hint">{{ 'courses.calibration.caseEditor.scoresHint' | t }}</p>
-        @for (key of dimensions; track key) {
+        @for (key of dimensions(); track key) {
           <fieldset class="score">
             <legend>{{ dimensionLabel(key) }}</legend>
             <div class="field score-value" [attr.data-field]="'score.' + key">

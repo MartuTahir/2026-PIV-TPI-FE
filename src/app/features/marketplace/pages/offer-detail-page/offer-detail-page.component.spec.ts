@@ -229,7 +229,7 @@ describe('OfferDetailPageComponent', () => {
 
     const emptyStateDe = fixture.debugElement.query(By.css('generic-empty-state'));
     const routerLink = emptyStateDe?.query(By.directive(RouterLink))?.injector.get(RouterLink);
-    expect(routerLink?.urlTree?.toString()).toBe('/marketplace/course/COURSE_PROG4_2026');
+    expect(routerLink?.urlTree?.toString()).toBe('/courses/COURSE_PROG4_2026/market/catalog');
 
     expect(host.querySelector('app-offer-detail')).toBeNull();
   });
@@ -350,7 +350,7 @@ describe('OfferDetailPageComponent', () => {
       expect(host.querySelector('generic-callout[tone="warning"]')).not.toBeNull();
     });
 
-    it('passes partialLives count when purchase would exceed maxLives', () => {
+    it('warns when the offer grants more lives than are left to the maximum', () => {
       service.offer.set(LIFE_STOREFRONT_OFFER);
       accountState.set({
         availableBalance: 500,
@@ -367,7 +367,9 @@ describe('OfferDetailPageComponent', () => {
 
       const detailEl = host.querySelector('app-offer-detail');
       expect(detailEl).not.toBeNull();
-      expect(host.querySelector('generic-callout[tone="info"]')).not.toBeNull();
+      expect(host.querySelector('generic-callout[tone="warning"]')?.textContent).toContain(
+        'no podés comprarla',
+      );
     });
 
     it('does not show any callout when account is unavailable or error', () => {

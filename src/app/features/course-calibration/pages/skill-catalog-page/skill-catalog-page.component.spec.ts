@@ -85,26 +85,29 @@ describe('SkillCatalogPageComponent', () => {
     }
   });
 
-  it('readsAnInstructionOnceWhenItsDisclosureOpens', () => {
+  it('readsAnInstructionOnceWhenItsDisclosureOpens', async () => {
     render([skill('a', 'Claridad')]);
 
     page.toggleInstruction('a', false);
     page.toggleInstruction('a', true);
     page.toggleInstruction('a', true);
+    await fixture.whenStable();
 
     expect(content).toHaveBeenCalledTimes(1);
     expect(page.instructionText(page.instruction('a'))).toBe('Instrucción de a');
   });
 
-  it('aFailedInstructionCanBeAskedAgain', () => {
+  it('aFailedInstructionCanBeAskedAgain', async () => {
     render([skill('a', 'Claridad')]);
     content.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })));
 
     page.toggleInstruction('a', true);
+    await fixture.whenStable();
     expect(page.instruction('a')?.status).toBe('error');
     expect(page.instructionText(page.instruction('a'))).toBe('');
 
     page.retryInstruction('a');
+    await fixture.whenStable();
     expect(page.instruction('a')?.status).toBe('ready');
   });
 

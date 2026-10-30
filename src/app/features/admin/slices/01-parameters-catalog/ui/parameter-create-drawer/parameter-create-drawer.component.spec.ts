@@ -49,7 +49,7 @@ describe('ParameterCreateDrawerComponent', () => {
         key &&
         capability.compareDocumentPosition(key) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    expect(element.textContent).toContain('Origen y microservicio');
+    expect(element.textContent).toContain('¿Qué querés configurar?');
   });
 
   it('names the validation rules group by its heading and explains it beside it', () => {
@@ -65,7 +65,7 @@ describe('ParameterCreateDrawerComponent', () => {
     // THEN: a legend cannot hold the button, so the group takes its name from the heading
     expect(group?.getAttribute('role')).toBe('group');
     expect(group?.querySelector('legend')).toBeNull();
-    expect(nameElement?.textContent?.trim()).toBe('Restricciones de validación (opcional)');
+    expect(nameElement?.textContent?.trim()).toBe('Límites (opcional)');
     expect(triggers.map(button => button.getAttribute('aria-label'))).toEqual([
       'Ayuda: Restricciones de validación',
     ]);
@@ -716,7 +716,7 @@ describe('ParameterCreateDrawerComponent', () => {
     fixture.componentRef.setInput('capabilities', []);
     fixture.detectChanges();
 
-    expect(element.textContent).toContain('no ofrece capacidades disponibles');
+    expect(element.textContent).toContain('no ofrece ajustes disponibles');
   });
 
   it('distinguishes a catalog not received yet from an intentionally empty catalog', () => {
@@ -724,8 +724,8 @@ describe('ParameterCreateDrawerComponent', () => {
     fixture.componentRef.setInput('capabilities', []);
     fixture.detectChanges();
 
-    expect(element.textContent).toContain('Todavía no se recibió');
-    expect(element.textContent).not.toContain('no ofrece capacidades disponibles');
+    expect(element.textContent).toContain('Todavía no hay ajustes de esta área en la lista');
+    expect(element.textContent).not.toContain('no ofrece ajustes disponibles');
   });
 
   it('shows a recoverable error instead of the empty state when capabilities fail to load', () => {
@@ -733,8 +733,12 @@ describe('ParameterCreateDrawerComponent', () => {
     fixture.componentRef.setInput('capabilitiesFailed', true);
     fixture.detectChanges();
 
-    expect(element.textContent).toContain('No se pudieron cargar las capacidades');
-    expect(element.textContent).not.toContain('no ofrece capacidades disponibles');
+    const errorCallout = element.querySelector('generic-callout');
+
+    expect(errorCallout?.textContent).toContain('No se pudieron cargar los ajustes disponibles');
+    expect(errorCallout?.textContent).toContain('Podés volver a intentarlo');
+    expect(errorCallout?.textContent).not.toContain('microservicio');
+    expect(element.textContent).not.toContain('no ofrece ajustes disponibles');
   });
 
   it('retries a failed capabilities lookup when requested', () => {
@@ -836,12 +840,233 @@ describe('ParameterCreateDrawerComponent', () => {
     }
   });
 
+  it('explains the selected setting on the first step and keeps its rules fixed', () => {
+    const capability: ParameterCapability = {
+      param_key: 't07.chat.daily_queries_per_student',
+      name: 'Consultas diarias',
+      description: 'Cantidad de consultas que puede hacer cada alumno por día.',
+      parameter_type: 'COURSE',
+      value_type: 'INTEGER',
+      default_value: 60,
+      validation_rules: { min: 1, max: 10000 },
+      readiness: 'READY',
+      status: 'OFFERED',
+      drift: false,
+    };
+    fixture.componentRef.setInput('capabilities', [capability]);
+    fixture.detectChanges();
+
+    component.onCapabilityChange(capability.param_key);
+    fixture.detectChanges();
+
+    expect(element.querySelector('.selected-setting-explanation')?.textContent).toContain(
+      capability.description,
+    );
+    component.goToStep(1);
+    fixture.detectChanges();
+    expect(element.querySelector('.declared-setting-details')?.textContent).not.toContain(
+      capability.description,
+    );
+    component.goToStep(2);
+    fixture.detectChanges();
+    expect(element.querySelector('.declared-limits')?.textContent).toContain('10000');
+  });
+
+  it('keeps the announcement region ready before a setting is selected', () => {
+    const announcement = element.querySelector('.selection-announcement');
+
+    expect(announcement?.getAttribute('aria-live')).toBe('polite');
+    expect(announcement?.textContent?.trim()).toBe('');
+
+    const capability: ParameterCapability = {
+      param_key: 't07.chat.daily_queries_per_student',
+      name: 'Consultas diarias',
+      description: 'Cantidad de consultas que puede hacer cada alumno por día.',
+      parameter_type: 'COURSE',
+      value_type: 'INTEGER',
+      default_value: 60,
+      readiness: 'READY',
+      status: 'OFFERED',
+      drift: false,
+    };
+    fixture.componentRef.setInput('capabilities', [capability]);
+    fixture.detectChanges();
+    component.onCapabilityChange(capability.param_key);
+    fixture.detectChanges();
+
+    expect(element.querySelector('.selection-announcement')).toBe(announcement);
+    expect(announcement?.textContent).toContain(capability.description);
+    expect(element.querySelector('.selected-setting-explanation h4')).toBeTruthy();
+  });
+
+  it('hides the declared limits card when a setting has no rules', () => {
+    fixture.componentRef.setInput('capabilities', [
+      {
+        param_key: 't07.chat.enabled',
+        name: 'Activado',
+        parameter_type: 'COURSE',
+        value_type: 'BOOLEAN',
+        default_value: false,
+        readiness: 'READY',
+        status: 'OFFERED',
+        drift: false,
+      } satisfies ParameterCapability,
+    ]);
+    fixture.detectChanges();
+    component.onCapabilityChange('t07.chat.enabled');
+    component.goToStep(2);
+    fixture.detectChanges();
+
+    expect(element.querySelector('.declared-limits')).toBeNull();
+  });
+
+  it('starts an own boolean setting at false and lets it be created', () => {
+    component.paramKey.set('t07.chat.enabled');
+    component.name.set('Activado');
+    component.onValueTypeChange('BOOLEAN');
+    const created = vi.fn<(payload: ParameterDefinitionRequest) => void>();
+    component.created.subscribe(created);
+
+    expect(component.defaultValue()).toBe('false');
+    expect(component.defaultValueError()).toBe('');
+    component.onSubmit();
+
+    expect(created).toHaveBeenCalledOnce();
+    expect(created.mock.calls[0][0].default_value).toBe(false);
+    expect(element.querySelector('.rules-fieldset h4')).toBeTruthy();
+  });
+
+  it('includes the first step in the overall form validity', () => {
+    component.paramKey.set('t07.chat.enabled');
+    component.name.set('Activado');
+    component.defaultValue.set('1');
+    component.ownerMicroservice.set('');
+
+    expect(component.isStep1Valid()).toBe(true);
+    expect(component.isStep2Valid()).toBe(true);
+    expect(component.isValid()).toBe(false);
+  });
+
+  it('lets a person set an own setting range on the final step', () => {
+    fixture.detectChanges();
+    component.goToStep(1);
+    fixture.detectChanges();
+    expect(element.querySelector('.step-pane:not([hidden]) .rules-fieldset')).toBeNull();
+
+    component.paramKey.set('t07.chat.daily_queries_per_student');
+    component.name.set('Consultas diarias');
+    component.goToStep(2);
+    fixture.detectChanges();
+    expect(element.querySelector('.step-pane:not([hidden]) .rules-fieldset')).not.toBeNull();
+  });
+
+  it('names the courses area in everyday language', () => {
+    const courses = component
+      .ownerMicroserviceOptions()
+      .find(option => option.value === 'T02_COURSES');
+    expect(courses?.label).toBe('Cursos y Materias');
+  });
+
+  it('allows an own setting when the list of available settings cannot load', () => {
+    fixture.componentRef.setInput('capabilitiesFailed', true);
+    fixture.detectChanges();
+
+    expect(component.isManualMode()).toBe(true);
+    expect(component.isStep0Valid()).toBe(true);
+    component.nextStep();
+    expect(component.currentStep()).toBe(1);
+  });
+
+  it('checks an own setting limits on the final step before creating it', () => {
+    component.paramKey.set('t07.chat.daily_queries_per_student');
+    component.name.set('Consultas diarias');
+    component.defaultValue.set('5');
+    component.minVal.set('10');
+    component.maxVal.set('2');
+    component.goToStep(2);
+    const created = vi.fn();
+    component.created.subscribe(created);
+
+    expect(component.currentStep()).toBe(2);
+    expect(component.isStep1Valid()).toBe(true);
+    expect(component.isStep2Valid()).toBe(false);
+    component.onSubmit();
+    expect(created).not.toHaveBeenCalled();
+    expect(component.currentStep()).toBe(2);
+  });
+
+  describe('classification of the offered capabilities', () => {
+    const capability = (
+      param_key: string,
+      parameter_type: 'COURSE' | 'SYSTEM',
+      status = 'OFFERED',
+    ): ParameterCapability => ({
+      param_key,
+      name: param_key,
+      parameter_type,
+      value_type: 'INTEGER',
+      default_value: 1,
+      readiness: 'READY',
+      status,
+      drift: false,
+    });
+
+    const offeredKeys = (): string[] =>
+      component
+        .capabilityOptions()
+        .map(option => option.value)
+        .slice(1);
+
+    beforeEach(() => {
+      fixture.componentRef.setInput('capabilities', [
+        capability('t10.course.depth', 'COURSE'),
+        capability('t12.system.timeout', 'SYSTEM'),
+        capability('t12.system.old', 'SYSTEM', 'DEPRECATED'),
+      ]);
+    });
+
+    it('offers only the course capabilities on a course screen', () => {
+      fixture.componentRef.setInput('defaultClassification', 'COURSE');
+      fixture.detectChanges();
+
+      expect(offeredKeys()).toEqual(['t10.course.depth']);
+    });
+
+    it('offers only the system capabilities on a system screen', () => {
+      fixture.componentRef.setInput('defaultClassification', 'SYSTEM');
+      fixture.detectChanges();
+
+      expect(offeredKeys()).toEqual(['t12.system.timeout']);
+    });
+
+    it('ignores a capability of the other classification when it is picked', () => {
+      fixture.componentRef.setInput('defaultClassification', 'COURSE');
+      fixture.detectChanges();
+
+      component.onCapabilityChange('t12.system.timeout');
+
+      expect(component.selectedCapability()).toBeUndefined();
+      expect(component.paramKey()).toBe('');
+    });
+
+    it('keeps the locked classification of the screen when a capability is picked', () => {
+      fixture.componentRef.setInput('defaultClassification', 'SYSTEM');
+      fixture.componentRef.setInput('lockClassification', true);
+      fixture.detectChanges();
+
+      component.onCapabilityChange('t12.system.timeout');
+
+      expect(component.paramKey()).toBe('t12.system.timeout');
+      expect(component.parameterType()).toBe('SYSTEM');
+    });
+  });
+
   it('offers only current capabilities through a searchable selector', () => {
     fixture.componentRef.setInput('capabilities', [
       {
         param_key: 't10.rules.max_depth',
         name: 'Profundidad',
-        parameter_type: 'SYSTEM',
+        parameter_type: 'COURSE',
         value_type: 'INTEGER',
         default_value: 3,
         readiness: 'READY',
@@ -851,7 +1076,7 @@ describe('ParameterCreateDrawerComponent', () => {
       {
         param_key: 't10.rules.old_depth',
         name: 'Profundidad anterior',
-        parameter_type: 'SYSTEM',
+        parameter_type: 'COURSE',
         value_type: 'INTEGER',
         default_value: 2,
         readiness: 'READY',
@@ -873,7 +1098,7 @@ describe('ParameterCreateDrawerComponent', () => {
       {
         param_key: 't10.rules.max_depth',
         name: 'Profundidad',
-        parameter_type: 'SYSTEM',
+        parameter_type: 'COURSE',
         value_type: 'INTEGER',
         default_value: 3,
         validation_rules: { min: 1 },
@@ -916,7 +1141,7 @@ describe('ParameterCreateDrawerComponent', () => {
       param_key: 't10.rules.max_depth',
       name: 'Profundidad',
       description: 'Máximo del mapa',
-      parameter_type: 'SYSTEM',
+      parameter_type: 'COURSE',
       value_type: 'INTEGER',
       default_value: 3,
       validation_rules: { min: 1, max: 10 },
@@ -954,7 +1179,7 @@ describe('ParameterCreateDrawerComponent', () => {
       {
         param_key: 't10.rules.max_depth',
         name: 'Profundidad',
-        parameter_type: 'SYSTEM',
+        parameter_type: 'COURSE',
         value_type: 'INTEGER',
         default_value: 3,
         validation_rules: { min: 1, max: 10 },
@@ -982,7 +1207,7 @@ describe('ParameterCreateDrawerComponent', () => {
       {
         param_key: 't10.message.optional',
         name: 'Mensaje',
-        parameter_type: 'SYSTEM',
+        parameter_type: 'COURSE',
         value_type: 'STRING',
         default_value: '',
         validation_rules: { allow_blank: true },
@@ -1006,7 +1231,7 @@ describe('ParameterCreateDrawerComponent', () => {
     const capability: ParameterCapability = {
       param_key: 't10.rules.max_depth',
       name: 'Profundidad',
-      parameter_type: 'SYSTEM',
+      parameter_type: 'COURSE',
       value_type: 'INTEGER',
       default_value: 3,
       readiness: 'READY',
@@ -1032,7 +1257,7 @@ describe('ParameterCreateDrawerComponent', () => {
       {
         param_key: 't10.flags.enabled',
         name: 'Activado',
-        parameter_type: 'SYSTEM',
+        parameter_type: 'COURSE',
         value_type: 'BOOLEAN',
         default_value: true,
         readiness: 'READY',
@@ -1066,15 +1291,20 @@ describe('ParameterCreateDrawerComponent', () => {
     component.onCapabilityChange('t10.unit.characters_limit');
     fixture.detectChanges();
 
+    const plannedCallout = element.querySelector('generic-callout');
+
     expect(component.isCapabilityLocked()).toBe(true);
-    expect(element.textContent).toContain('Capacidad planificada');
+    expect(plannedCallout?.textContent).toContain('Ajuste todavía no disponible');
+    expect(plannedCallout?.textContent).toContain('no se aplicará hasta que el área lo habilite');
+    expect(plannedCallout?.textContent).not.toContain('PLANNED');
+    expect(plannedCallout?.textContent).not.toContain('microservicio');
   });
 
   it('does not describe a missing microservice as a successful empty catalog', () => {
     component.ownerMicroservice.set('');
     fixture.detectChanges();
 
-    expect(element.textContent).toContain('Seleccioná un microservicio');
-    expect(element.textContent).not.toContain('no ofrece capacidades disponibles');
+    expect(element.textContent).toContain('Seleccioná un área');
+    expect(element.textContent).not.toContain('no ofrece ajustes disponibles');
   });
 });

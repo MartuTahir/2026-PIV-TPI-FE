@@ -38,6 +38,7 @@ function configure(providers: unknown[] = []): void {
           hasAnyRole: (): boolean => true,
           isAdmin: (): boolean => true,
           userId: signal<string | null>(null),
+          organizationId: (): string => 'org-tup',
         },
       },
       ...(providers as never[]),
@@ -160,6 +161,7 @@ describe('BackofficeShellComponent', () => {
         'Funcionalidades',
         'Evolución del costo',
         'Consumo por curso',
+        'Créditos',
         'Sistemas',
       ]);
       expect(host.querySelectorAll('generic-nav-tabs').length).toBe(1);
@@ -213,6 +215,7 @@ describe('BackofficeShellComponent', () => {
             hasAnyRole: (allowed: Role[]): boolean => allowed.includes('GESTOR'),
             isAdmin: (): boolean => false,
             userId: signal<string | null>(null),
+            organizationId: (): string => 'org-tup',
           },
         },
       ]);
@@ -229,6 +232,27 @@ describe('BackofficeShellComponent', () => {
       TestBed.inject(HttpTestingController).expectNone(() => true);
     });
 
+    it('skips platform-only source freshness for an organization ADMIN', () => {
+      configure([
+        {
+          provide: TokenStoreService,
+          useValue: {
+            roles: (): Role[] => ['ADMIN'],
+            hasAnyRole: (allowed: Role[]): boolean => allowed.includes('ADMIN'),
+            isAdmin: (): boolean => true,
+            userId: signal<string | null>(null),
+            organizationId: (): string => 'org-tup',
+          },
+        },
+      ]);
+      const shell = TestBed.createComponent(BackofficeShellComponent);
+      shell.detectChanges();
+
+      const http = TestBed.inject(HttpTestingController);
+      http.expectNone(request => request.url.includes('freshness'));
+      http.expectOne(request => request.url.includes('alerts')).flush([]);
+    });
+
     it('shows the teacher panel on its own capability, without the governance sections', async () => {
       const { host } = await renderAt('/admin/reports/teacher', [allowing(['viewTeacherPanel'])]);
 
@@ -239,7 +263,7 @@ describe('BackofficeShellComponent', () => {
     });
 
     it('draws no tab bar when only one section of the group is left to the user', async () => {
-      // Parameters and system settings need editGlobalConfig, so the terms are left alone.
+      // Parameters and system settings need readParameters and manageSystemSettings, so the terms are left alone.
       const { host } = await renderAt('/admin/legal/terms', [allowing(['manageTerms'])]);
 
       expect(tabButtons(host)).toEqual([]);
@@ -262,6 +286,14 @@ describe('BackofficeShellComponent', () => {
       expect(tabButtons(host).every(tab => tab.getAttribute('href')?.startsWith('/admin'))).toBe(
         true,
       );
+    });
+
+    it('keeps the active organization slug on every section link', async () => {
+      const { host } = await renderAt('/o/tup/admin/users', [allowing('all')]);
+
+      const links = tabButtons(host).map(tab => tab.getAttribute('href'));
+      expect(links.length).toBeGreaterThan(1);
+      expect(links.every(link => link?.startsWith('/o/tup/admin/'))).toBe(true);
     });
 
     it('goes to a section when its tab is clicked', async () => {
@@ -434,7 +466,7 @@ describe('BackofficeShellComponent', () => {
     it('names the domain of the AI usage detail under Funcionalidades, with its translated name', async () => {
       const { shell } = await openAt('/admin/ai-consumption/domains/open_answer_grader');
 
-      expect(trail(shell)).toBe('Consumo de IA / Funcionalidades / Corrector de desafíos teóricos');
+      expect(trail(shell)).toBe('Consumo de IA / Funcionalidades / Evaluador Teórico');
     });
 
     it('shows a domain code it cannot name as it came, instead of an empty crumb', async () => {

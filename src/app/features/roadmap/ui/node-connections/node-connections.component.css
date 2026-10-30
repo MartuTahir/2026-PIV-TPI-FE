@@ -1,0 +1,88 @@
+/* No box of its own: the toggle and the list stay two rows of the inspector head. */
+:host {
+  display: contents;
+}
+
+/* No button grows to a second line: short labels, never wrapped. */
+:host [genericButton] {
+  white-space: nowrap;
+}
+
+/* Secondary micro text. */
+.connections-count,
+.connection-type,
+.section-label {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-micro);
+}
+
+.section-label {
+  margin: 0;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.connections-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  margin-top: var(--space-1);
+  padding-inline: 0;
+}
+
+.connections-title {
+  flex: 1;
+  text-align: start;
+}
+
+.connection-groups {
+  display: grid;
+  gap: var(--space-1);
+  max-height: 9rem;
+  overflow-y: auto;
+}
+
+.connection-group {
+  display: grid;
+}
+
+.connection-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.connection {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  justify-content: stretch;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  height: 1.75rem;
+  padding-inline: var(--space-1);
+  font-weight: 400;
+  text-align: start;
+}
+
+.connection-dir {
+  color: var(--tpi-text-secondary);
+}
+
+.connection-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.connection[data-kind='requires'] .connection-type {
+  color: var(--tpi-primary);
+}
+
+.connection.is-hidden {
+  color: var(--tpi-text-secondary);
+  font-style: italic;
+}

@@ -1,6 +1,9 @@
+import { injectStudentMarketLink } from '../../data-access/student-market-link';
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  TemplateRef,
   DestroyRef,
   ElementRef,
   afterNextRender,
@@ -30,7 +33,6 @@ import {
   GenericSearchField,
   GenericRadioGroup,
   GenericCheckbox,
-  GenericCard,
   GenericDropdown,
   GenericMenuItem,
   GenericRadioOption,
@@ -44,7 +46,7 @@ import { LoggerService } from '../../../../core/logger/logger.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
 
 import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
-import { livesCapOf } from '../../data-access/lives-cap';
+import { isLivesCapBlocked, livesCapOf } from '../../data-access/lives-cap';
 import { parseEnrollmentError } from '../../data-access/enrollment-notice.models';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import {
@@ -80,6 +82,7 @@ import { CancelOrderComponent } from '../../ui/cancel-order/cancel-order.compone
 import { MarketHeaderComponent } from '../market-header/market-header.component';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
+import { ManageMarketFrameComponent } from '../../ui/manage-market-frame/manage-market-frame.component';
 
 /**
  * Purchase flow of the storefront. Only one purchase runs at a time: from the
@@ -218,10 +221,11 @@ function forShopCard(shop: ShopOffer): ShopOffer {
  */
 @Component({
   selector: 'app-catalog-page',
-  host: { '[attr.data-market-viewport]': "showcase() ? null : ''" },
   standalone: true,
   imports: [
     AnnouncePaginationDirective,
+    NgTemplateOutlet,
+    ManageMarketFrameComponent,
     RouterLink,
     TPipe,
     GenericButton,
@@ -233,7 +237,6 @@ function forShopCard(shop: ShopOffer): ShopOffer {
     GenericSearchField,
     GenericRadioGroup,
     GenericCheckbox,
-    GenericCard,
     GenericDropdown,
     GenericSkeleton,
     GenericViewToggle,
@@ -255,39 +258,49 @@ function forShopCard(shop: ShopOffer): ShopOffer {
           [courseId]="id"
           [courseName]="courseName()"
           [showInventory]="showInventory()"
-        />
+        >
+          <ng-container [ngTemplateOutlet]="purchaseTracking" />
+        </app-market-header>
       }
 
-      <!-- The showcase follows the order inside its heading instead (see below), so its offers
-           keep the same rows while a purchase runs. -->
-      @if (!showcase()) {
-        <!-- Always mounted: the order status live region must exist before its text changes, so
-             "Compra en proceso" and any ending other than a success are announced. With nothing to
-             show, the bar leaves the layout but stays readable by assistive technology. -->
-        <div class="order-tracking-bar" [class.tpi-sr-only]="!showsTrackedOrder()">
-          <app-order-status [event]="tracking.event()" />
-          @if (tracking.event(); as ev) {
-            <!-- Only inside a visible bar: a focusable cancel must never sit in the sr-only one. -->
-            @if (showsTrackedOrder() && (isCancellableOrderStatus(ev.status) || cancelNotice())) {
-              <app-cancel-order
-                [orderId]="ev.orderId"
-                [cancellable]="isCancellableOrderStatus(ev.status)"
-                [cancelling]="isCancellingOrder()"
-                [notice]="cancelNotice()"
-                (cancelConfirmed)="onCancelOrder($event)"
-              />
+      <ng-template #purchaseTracking>
+        @if (courseId()) {
+          <!-- Always mounted: the order status live region must exist before its text changes, so
+               "Compra en proceso" and any ending other than a success are announced. With nothing to
+               show, the bar leaves the layout but stays readable by assistive technology. -->
+          <div
+            class="order-tracking-bar"
+            [class.tpi-sr-only]="!showsTrackedOrder()"
+            [style.visibility]="isConfirmOpen() ? 'hidden' : null"
+          >
+            <app-order-status [event]="tracking.event()" />
+            @if (tracking.event(); as ev) {
+              <!-- Only inside a visible bar: a focusable cancel must never sit in the sr-only one. -->
+              @if (showsTrackedOrder() && (isCancellableOrderStatus(ev.status) || cancelNotice())) {
+                <app-cancel-order
+                  [orderId]="ev.orderId"
+                  [cancellable]="isCancellableOrderStatus(ev.status)"
+                  [cancelling]="isCancellingOrder()"
+                  [notice]="cancelNotice()"
+                  (cancelConfirmed)="onCancelOrder($event)"
+                />
+              }
             }
-          }
-        </div>
-        @if (tracking.interrupted()) {
-          <div role="status" aria-live="polite">
-            <p>{{ 'marketplace.purchases.trackingInterrupted' | t }}</p>
-            <generic-button variant="ghost" size="sm" (click)="tracking.retry()">
-              {{ 'marketplace.purchases.checkStatus' | t }}
-            </generic-button>
           </div>
+          @if (tracking.interrupted()) {
+            <div
+              role="status"
+              aria-live="polite"
+              [style.visibility]="isConfirmOpen() ? 'hidden' : null"
+            >
+              <p>{{ 'marketplace.purchases.trackingInterrupted' | t }}</p>
+              <generic-button variant="ghost" size="sm" (click)="tracking.retry()">
+                {{ 'marketplace.purchases.checkStatus' | t }}
+              </generic-button>
+            </div>
+          }
         }
-      }
+      </ng-template>
       @if (courseClosed()) {
         <app-course-closed-notice audience="student" />
       }
@@ -313,9 +326,21 @@ function forShopCard(shop: ShopOffer): ShopOffer {
           </a>
         </generic-empty-state>
       } @else {
-        <div class="store-body" [class.widget-body]="showcase()">
-          @if (!showcase()) {
-            <aside class="filters" [attr.aria-label]="'marketplace.catalog.store.filters' | t">
+        @if (!showcase()) {
+          <app-manage-market-frame
+            [filtersLabel]="'marketplace.professor.nav.filters' | t"
+            [resultsLabel]="'marketplace.professor.nav.results' | t"
+            [activeFilters]="(typeFilter() !== 'ALL' ? 1 : 0) + (affordableOnly() ? 1 : 0)"
+            (filtersCleared)="clearFilters()"
+          >
+            <generic-search-field
+              search
+              [label]="'marketplace.catalog.store.searchLabel' | t"
+              [placeholder]="'marketplace.catalog.searchPlaceholder' | t"
+              [clearLabel]="'marketplace.catalog.store.clearSearch' | t"
+              [(value)]="searchQuery"
+            />
+            <ng-container filters>
               <generic-radio-group
                 name="store-type"
                 [label]="'marketplace.catalog.store.typeLabel' | t"
@@ -323,205 +348,155 @@ function forShopCard(shop: ShopOffer): ShopOffer {
                 [value]="typeFilter()"
                 (valueChange)="typeFilter.set($event ?? 'ALL')"
               />
-              <fieldset class="checks">
-                <legend>{{ 'marketplace.catalog.store.priceLabel' | t }}</legend>
-                <generic-checkbox
-                  [label]="'marketplace.catalog.store.affordable' | t"
-                  [description]="affordableHint()"
-                  [checked]="affordableOnly()"
-                  (checkedChange)="affordableOnly.set($event)"
-                  [disabled]="balance() === null || balance() === undefined"
-                />
-                <!-- TODO: "En oferta" filter, once the backend has a discount field on the offer. -->
-              </fieldset>
-              <generic-button
-                variant="ghost"
-                size="sm"
-                [disabled]="!hasFilters()"
-                (click)="clearFilters()"
-              >
-                {{ 'marketplace.catalog.clear' | t }}
-              </generic-button>
-            </aside>
-          }
-          <section class="results">
-            @if (showcase()) {
+              <generic-checkbox
+                [label]="'marketplace.catalog.store.affordable' | t"
+                [description]="affordableHint()"
+                [checked]="affordableOnly()"
+                (checkedChange)="affordableOnly.set($event)"
+                [disabled]="balance() === null || balance() === undefined"
+              />
+            </ng-container>
+            <ng-container toolbar>
+              <p class="count" role="status">
+                @if (!firstLoading() && !catalog.error()) {
+                  {{ 'marketplace.catalog.store.results' | t: { n: total() } }}
+                }
+              </p>
+              <generic-dropdown
+                [label]="sortTrigger()"
+                [items]="sortOptions()"
+                align="right"
+                (itemSelect)="sort.set($event.id)"
+              />
+              <generic-view-toggle
+                class="view-switch"
+                size="control"
+                [groupLabel]="'marketplace.catalog.viewLabel' | t"
+                [cardsLabel]="'marketplace.catalog.store.viewCards' | t"
+                [cardsTitle]="'marketplace.catalog.store.viewCardsTitle' | t"
+                [listLabel]="'marketplace.catalog.store.viewList' | t"
+                [listTitle]="'marketplace.catalog.store.viewListTitle' | t"
+                [(mode)]="view"
+              />
+            </ng-container>
+            <ng-container [ngTemplateOutlet]="offerResults" />
+          </app-manage-market-frame>
+        } @else {
+          <div class="store-body widget-body">
+            <section class="results">
               <header class="showcase-heading">
                 <h2>{{ 'marketplace.catalog.shopTitle' | t }}</h2>
-                <!-- The order on one line of the heading, never a band of its own: the offers keep
-                     their rows while it runs. Always mounted, like the shop's bar, so its live
-                     region announces every change; with nothing to show it is visually hidden. -->
-                <div class="showcase-tracking" [class.tpi-sr-only]="!showsTrackedOrder()">
-                  <app-order-status [event]="tracking.event()" [inline]="true" />
-                  @if (tracking.event(); as ev) {
-                    @if (
-                      showsTrackedOrder() && (isCancellableOrderStatus(ev.status) || cancelNotice())
-                    ) {
-                      <app-cancel-order
-                        [orderId]="ev.orderId"
-                        [cancellable]="isCancellableOrderStatus(ev.status)"
-                        [cancelling]="isCancellingOrder()"
-                        [notice]="cancelNotice()"
-                        [inline]="true"
-                        (cancelConfirmed)="onCancelOrder($event)"
-                      />
-                    }
+              </header>
+              <ng-container [ngTemplateOutlet]="offerResults" />
+            </section>
+          </div>
+        }
+        <ng-template #offerResults>
+          <div
+            #offersArea
+            class="offers-area"
+            tabindex="-1"
+            [attr.aria-label]="'marketplace.catalog.store.resultsLabel' | t"
+          >
+            @if (firstLoading()) {
+              <div aria-busy="true">
+                <div class="offers" aria-hidden="true">
+                  @for (placeholder of loadingPlaceholders; track placeholder) {
+                    <generic-skeleton variant="card" />
                   }
                 </div>
-                @if (tracking.interrupted()) {
-                  <div class="showcase-interrupted" role="status" aria-live="polite">
-                    <p [title]="'marketplace.purchases.trackingInterrupted' | t">
-                      {{ 'marketplace.purchases.trackingInterrupted' | t }}
-                    </p>
-                    <generic-button variant="ghost" size="sm" (click)="tracking.retry()">
-                      {{ 'marketplace.purchases.checkStatus' | t }}
-                    </generic-button>
-                  </div>
-                }
-              </header>
-            } @else {
-              <generic-card class="toolbar-card" padding="sm">
-                <div class="toolbar">
-                  <generic-search-field
-                    class="search"
-                    size="lg"
-                    [label]="'marketplace.catalog.store.searchLabel' | t"
-                    [placeholder]="'marketplace.catalog.searchPlaceholder' | t"
-                    [clearLabel]="'marketplace.catalog.store.clearSearch' | t"
-                    [(value)]="searchQuery"
-                  />
-                  <p class="count" role="status">
-                    @if (!firstLoading() && !catalog.error()) {
-                      {{ 'marketplace.catalog.store.results' | t: { n: total() } }}
-                    }
-                  </p>
-                  <generic-dropdown
-                    [label]="sortTrigger()"
-                    [items]="sortOptions()"
-                    align="right"
-                    (itemSelect)="sort.set($event.id)"
-                  />
-                  <generic-view-toggle
-                    class="view-switch"
-                    [groupLabel]="'marketplace.catalog.viewLabel' | t"
-                    [cardsLabel]="'marketplace.catalog.store.viewCards' | t"
-                    [cardsTitle]="'marketplace.catalog.store.viewCardsTitle' | t"
-                    [listLabel]="'marketplace.catalog.store.viewList' | t"
-                    [listTitle]="'marketplace.catalog.store.viewListTitle' | t"
-                    [(mode)]="view"
-                  />
-                </div>
-              </generic-card>
-            }
-            <div
-              #offersArea
-              class="offers-area"
-              tabindex="-1"
-              [attr.aria-label]="'marketplace.catalog.store.resultsLabel' | t"
-            >
-              @if (firstLoading()) {
-                <div aria-busy="true">
-                  <div class="offers" aria-hidden="true">
-                    @for (placeholder of loadingPlaceholders; track placeholder) {
-                      <generic-skeleton variant="card" />
-                    }
-                  </div>
-                  <p class="tpi-sr-only" role="status">{{ 'marketplace.catalog.opening' | t }}</p>
-                </div>
-              } @else if (catalog.error()) {
-                @if (catalogEnrollmentNotice(); as notice) {
-                  <app-course-enrollment-notice
-                    [status]="notice.status"
-                    [title]="notice.title"
-                    [message]="notice.message"
-                    [detail]="notice.detail"
-                    (retry)="catalog.reload()"
-                  />
-                } @else {
-                  <generic-empty-state
-                    [title]="'marketplace.catalog.openFailedTitle' | t"
-                    [description]="errorMessage()"
-                  >
-                    <generic-button action variant="ghost" size="sm" (click)="catalog.reload()">
-                      {{ 'marketplace.catalog.retry' | t }}
-                    </generic-button>
-                  </generic-empty-state>
-                }
-              } @else if (catalogEmpty()) {
+                <p class="tpi-sr-only" role="status">{{ 'marketplace.catalog.opening' | t }}</p>
+              </div>
+            } @else if (catalog.error()) {
+              @if (catalogEnrollmentNotice(); as notice) {
+                <app-course-enrollment-notice
+                  [status]="notice.status"
+                  [title]="notice.title"
+                  [message]="notice.message"
+                  [detail]="notice.detail"
+                  (retry)="catalog.reload()"
+                />
+              } @else {
                 <generic-empty-state
-                  [title]="'marketplace.catalog.emptyTitle' | t: { name: displayName() }"
-                  [description]="'marketplace.catalog.emptyDescription' | t"
+                  [title]="'marketplace.catalog.openFailedTitle' | t"
+                  [description]="errorMessage()"
                 >
-                  <generic-item-icon icon kind="chest" [size]="56" />
+                  <generic-button action variant="ghost" size="sm" (click)="catalog.reload()">
+                    {{ 'marketplace.catalog.retry' | t }}
+                  </generic-button>
+                </generic-empty-state>
+              }
+            } @else if (catalogEmpty()) {
+              <generic-empty-state
+                [title]="'marketplace.catalog.emptyTitle' | t: { name: displayName() }"
+                [description]="'marketplace.catalog.emptyDescription' | t"
+              >
+                <generic-item-icon icon kind="chest" [size]="56" />
+              </generic-empty-state>
+            } @else {
+              @if (pageOffers().length === 0) {
+                <generic-empty-state [description]="'marketplace.catalog.noMatch' | t">
+                  <generic-icon icon name="search" [size]="28" />
+                  <generic-button action variant="ghost" size="sm" (click)="clearFilters()">
+                    {{ 'marketplace.catalog.clear' | t }}
+                  </generic-button>
                 </generic-empty-state>
               } @else {
-                @if (pageOffers().length === 0) {
-                  <generic-empty-state [description]="'marketplace.catalog.noMatch' | t">
-                    <generic-icon icon name="search" [size]="28" />
-                    <generic-button action variant="ghost" size="sm" (click)="clearFilters()">
-                      {{ 'marketplace.catalog.clear' | t }}
-                    </generic-button>
-                  </generic-empty-state>
-                } @else {
-                  <div
-                    class="offers"
-                    role="list"
-                    [attr.data-view]="showcase() ? 'cards' : view()"
-                    [style.--cols]="layout().cols"
-                    [style.--rows]="layout().rows"
-                    [style.--row-height.px]="view() === 'cards' ? cardHeight : rowHeight"
-                  >
-                    @for (shopOffer of pageOffers(); track shopOffer.view.id) {
-                      <app-shop-offer-card
-                        role="listitem"
-                        [offer]="shopOffer.view"
-                        [view]="showcase() ? 'cards' : view()"
-                        [compact]="true"
-                        [soldOut]="shopOffer.soldOut"
-                        [unavailable]="shopOffer.unavailable"
-                        [lack]="shopOffer.lack"
-                        [courseClosed]="courseClosed()"
-                        [maxLivesReached]="isMaxLivesOffer(shopOffer.offer)"
-                        [partialLives]="partialLivesOf(shopOffer.offer)"
-                        [detailLink]="[
-                          '/marketplace/course',
-                          shopOffer.offer.courseId,
-                          'offers',
-                          shopOffer.offer.id,
-                        ]"
-                        (buy)="openPurchaseDialog(shopOffer.offer)"
-                      />
-                    }
-                  </div>
-
-                  @if (showcase()) {
-                    <!-- A selection of the offers, no pager: the Tienda tab lists them all. -->
-                  } @else if (total() > pageSize()) {
-                    <generic-pagination
-                      appAnnouncePagination
-                      [noun]="'marketplace.catalog.noun' | t"
-                      [total]="total()"
-                      [pageSize]="pageSize()"
-                      [pageSizeOptions]="noPageSizeChoices"
-                      [page]="page()"
-                      [showingLabel]="'common.pagination.showing' | t"
-                      [ofLabel]="'common.pagination.of' | t"
-                      [pageSizeLabel]="'common.pagination.pageSize' | t"
-                      [navLabel]="'common.pagination.nav' | t"
-                      [previousLabel]="'common.pagination.previous' | t"
-                      [nextLabel]="'common.pagination.next' | t"
-                      [pageLabel]="'common.pagination.page' | t"
-                      (pageChange)="changePage($event)"
+                <div
+                  class="offers"
+                  role="list"
+                  [attr.data-view]="showcase() ? 'cards' : view()"
+                  [style.--cols]="layout().cols"
+                  [style.--rows]="layout().rows"
+                  [style.--row-height.px]="view() === 'cards' ? cardHeight : rowHeight"
+                >
+                  @for (shopOffer of pageOffers(); track shopOffer.view.id) {
+                    <app-shop-offer-card
+                      role="listitem"
+                      [offer]="shopOffer.view"
+                      [view]="showcase() ? 'cards' : view()"
+                      [compact]="true"
+                      [soldOut]="shopOffer.soldOut"
+                      [unavailable]="shopOffer.unavailable"
+                      [lack]="shopOffer.lack"
+                      [courseClosed]="courseClosed()"
+                      [maxLivesReached]="isMaxLivesOffer(shopOffer.offer)"
+                      [livesRoom]="livesRoomOf(shopOffer.offer)"
+                      [detailLink]="
+                        marketLink(shopOffer.offer.courseId, 'offers', '' + shopOffer.offer.id)
+                      "
+                      (buy)="openPurchaseDialog(shopOffer.offer)"
                     />
-                  } @else {
-                    <!-- Keeps the pager's room, so the cards keep their size when everything fits one page. -->
-                    <div class="pager-slot" aria-hidden="true"></div>
                   }
+                </div>
+
+                @if (showcase()) {
+                  <!-- A selection of the offers, no pager: the Tienda tab lists them all. -->
+                } @else if (total() > pageSize()) {
+                  <generic-pagination
+                    appAnnouncePagination
+                    [noun]="'marketplace.catalog.noun' | t"
+                    [total]="total()"
+                    [pageSize]="pageSize()"
+                    [pageSizeOptions]="noPageSizeChoices"
+                    [page]="page()"
+                    [showingLabel]="'common.pagination.showing' | t"
+                    [ofLabel]="'common.pagination.of' | t"
+                    [pageSizeLabel]="'common.pagination.pageSize' | t"
+                    [navLabel]="'common.pagination.nav' | t"
+                    [previousLabel]="'common.pagination.previous' | t"
+                    [nextLabel]="'common.pagination.next' | t"
+                    [pageLabel]="'common.pagination.page' | t"
+                    (pageChange)="changePage($event)"
+                  />
+                } @else {
+                  <!-- Keeps the pager's room, so the cards keep their size when everything fits one page. -->
+                  <div class="pager-slot" aria-hidden="true"></div>
                 }
               }
-            </div>
-          </section>
-        </div>
+            }
+          </div>
+        </ng-template>
       }
     </section>
 
@@ -530,7 +505,6 @@ function forShopCard(shop: ShopOffer): ShopOffer {
       [balance]="balance()"
       [failed]="!!selectedPurchase()?.view.errorMessage"
       [success]="purchaseSuccess()"
-      [partialLives]="selectedOffer() ? partialLivesOf(selectedOffer()!) : null"
       [processing]="!!selectedPurchase()?.view.processing"
       [(open)]="isConfirmOpen"
       (openChange)="onConfirmOpenChange($event)"
@@ -554,6 +528,9 @@ function forShopCard(shop: ShopOffer): ShopOffer {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CatalogPageComponent {
+  /** The owning page can place purchase feedback beside its market tabs. */
+  readonly purchaseTracking = viewChild<TemplateRef<unknown>>('purchaseTracking');
+  readonly marketLink = injectStudentMarketLink();
   private readonly i18n = inject(I18nPort);
   private readonly marketplace = inject(MarketplaceService);
   private readonly orders = inject(OrdersService);
@@ -573,6 +550,8 @@ export class CatalogPageComponent {
 
   /** Compact storefront widget; shares the complete purchase flow with the catalog. */
   readonly showcase = input(false);
+  /** The course shell already supplies its heading and navigation. */
+  readonly embedded = input(false);
   /** Lets the showcase refresh its independent account and inventory queries. */
   readonly resourcesChanged = output<void>();
 
@@ -762,9 +741,14 @@ export class CatalogPageComponent {
     return livesCapOf(offer, this.accountState()).maxReached;
   }
 
-  /** Lives actually credited when this LIFE offer would exceed the cap, else `null`. */
-  partialLivesOf(offer: MarketplaceOffer): number | null {
-    return livesCapOf(offer, this.accountState()).partial;
+  /** Lives left to the maximum when this LIFE offer grants more, else `null`. */
+  livesRoomOf(offer: MarketplaceOffer): number | null {
+    return livesCapOf(offer, this.accountState()).room;
+  }
+
+  /** Whether the lives cap blocks buying `offer`: Mercado would reject it (422). */
+  isLivesCapOffer(offer: MarketplaceOffer): boolean {
+    return isLivesCapBlocked(livesCapOf(offer, this.accountState()));
   }
 
   readonly selectedOffer = perCourseState<MarketplaceOffer | null>(this.courseId, null);
@@ -883,7 +867,7 @@ export class CatalogPageComponent {
   }
 
   openPurchaseDialog(offer: MarketplaceOffer): void {
-    if (this.isMaxLivesOffer(offer)) {
+    if (this.isLivesCapOffer(offer)) {
       return;
     }
     this.endPurchaseSuccess();
@@ -902,7 +886,7 @@ export class CatalogPageComponent {
       disabled:
         this.courseClosed() ||
         !isMarketplaceOfferAvailable(offer) ||
-        this.isMaxLivesOffer(offer) ||
+        this.isLivesCapOffer(offer) ||
         (running && !isThisOffer),
       errorMessage: state.status === 'failed' && isThisOffer ? state.message : null,
     };
@@ -914,7 +898,7 @@ export class CatalogPageComponent {
       this.isPurchaseRunning() ||
       this.courseClosed() ||
       !isMarketplaceOfferAvailable(offer) ||
-      this.isMaxLivesOffer(offer) ||
+      this.isLivesCapOffer(offer) ||
       offer.courseId !== this.courseId()
     ) {
       return;

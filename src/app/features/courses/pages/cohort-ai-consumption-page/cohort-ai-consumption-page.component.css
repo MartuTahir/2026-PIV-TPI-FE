@@ -53,8 +53,25 @@ h2 {
   min-width: 0;
 }
 
-.period-total {
-  margin-block: var(--space-5);
+.stat-help {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.stat-help > generic-stat {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.period-cost {
+  max-inline-size: 22rem;
+  margin-block: var(--space-3);
+}
+
+h3 {
+  margin-block: var(--space-4) var(--space-2);
 }
 
 .pagination {
@@ -78,10 +95,6 @@ dl {
 dd {
   margin: 0;
   font-variant-numeric: tabular-nums;
-}
-
-.provider-details {
-  margin-block-start: var(--space-5);
 }
 
 .student-toolbar {

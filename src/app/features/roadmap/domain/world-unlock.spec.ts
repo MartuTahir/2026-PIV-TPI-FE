@@ -188,16 +188,41 @@ describe('worldUnlockWithProgress (fog once the backend reported the nodes)', ()
 });
 
 describe('previously reached unlocks', () => {
-  it('preserves enabled and completed nodes when their rules change', () => {
-    const rows = new Map<string, NodeProgress>([
-      ['t1', { nodeId: 't1', status: 'enabled' }],
-      ['t2', { nodeId: 't2', status: 'completed' }],
-    ]);
-    const result = worldUnlockWithProgress(['t1', 't2'], rows, {
+  it('keeps a completed node open even when its rule is no longer met', () => {
+    const rows = new Map<string, NodeProgress>([['t2', { nodeId: 't2', status: 'completed' }]]);
+    const result = worldUnlockWithProgress(['t2'], rows, {
+      open: new Set<string>(),
+      frontier: 't2',
+    });
+    expect([...result.open]).toEqual(['t2']);
+  });
+
+  it('keeps a failed node open even when its rule is no longer met', () => {
+    const rows = new Map<string, NodeProgress>([['t1', { nodeId: 't1', status: 'failed' }]]);
+    const result = worldUnlockWithProgress(['t1'], rows, {
       open: new Set<string>(),
       frontier: 't1',
     });
-    expect([...result.open]).toEqual(['t1', 't2']);
+    expect([...result.open]).toEqual(['t1']);
+  });
+
+  it('keeps an enabled node open while its saved rule is met', () => {
+    const rows = new Map<string, NodeProgress>([['t1', { nodeId: 't1', status: 'enabled' }]]);
+    const result = worldUnlockWithProgress(['t1'], rows, {
+      open: new Set<string>(['t1']),
+      frontier: null,
+    });
+    expect([...result.open]).toEqual(['t1']);
+  });
+
+  it('fogs an enabled node whose saved rule is not met, like the General page does', () => {
+    const rows = new Map<string, NodeProgress>([['t1', { nodeId: 't1', status: 'enabled' }]]);
+    const result = worldUnlockWithProgress(['t1'], rows, {
+      open: new Set<string>(),
+      frontier: 't1',
+    });
+    expect(result.open.has('t1')).toBe(false);
+    expect(result.frontier).toBe('t1');
   });
 });
 

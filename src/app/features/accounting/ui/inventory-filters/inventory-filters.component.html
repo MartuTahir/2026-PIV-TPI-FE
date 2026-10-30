@@ -1,70 +1,30 @@
-<div class="toolbar">
-  <generic-search-field
-    class="search"
-    [label]="'accounting.inventory.filters.search' | t"
-    [placeholder]="'accounting.inventory.search' | t"
-    [clearLabel]="'accounting.movements.clearSearch' | t"
-    [value]="filters().query"
-    (valueChange)="filtersChange.emit({ query: $event })"
-  />
-  <generic-popover
-    [triggerLabel]="('accounting.inventory.filters.menu' | t) + ': ' + summary()"
-    [panelLabel]="'accounting.inventory.filters.menu' | t"
-    placement="bottom"
-    alignment="end"
-    [gap]="2"
-    [width]="288"
-  >
-    <span popoverTrigger class="filter-trigger">
-      <span class="filter-label">{{ 'accounting.inventory.filters.menu' | t }}</span>
-      <span class="filter-value">
-        <span>{{ summary() }}</span>
-        <generic-icon name="chevron" [size]="16" aria-hidden="true" />
-      </span>
-    </span>
-    <div class="filter-panel">
-      @for (menu of menus(); track menu.id) {
-        <fieldset class="filter-options">
-          <legend>{{ menu.label }}</legend>
-          <generic-checkbox
-            [label]="menu.anyLabel"
-            [checked]="filters()[menu.id].length === 0"
-            (checkedChange)="clearMenu(menu.id)"
-          />
-          @for (option of menu.options; track option.value) {
-            <generic-checkbox
-              [label]="option.label"
-              [checked]="isFiltered(menu.id, option.value)"
-              (checkedChange)="toggle(menu, option.value, $event)"
-            />
-          }
-          @if (menu.id === 'scopes') {
-            <generic-checkbox
-              [label]="'accounting.inventory.filters.fitsNow' | t"
-              [description]="'accounting.inventory.filters.fitsNowHint' | t"
-              [checked]="filters().fitsNow"
-              (checkedChange)="filtersChange.emit({ fitsNow: $event })"
-            />
-          }
-        </fieldset>
-      }
-      <generic-radio-group
-        class="filter-sort"
-        name="inventory-sort"
-        [label]="'accounting.inventory.filters.sortLabel' | t"
-        [options]="sortOptions()"
-        [value]="sort()"
-        (valueChange)="sortChange.emit($event)"
-      />
-      <generic-button
-        variant="ghost"
-        size="sm"
-        [block]="true"
-        [disabled]="!hasFilters()"
-        (click)="cleared.emit()"
-      >
-        {{ 'accounting.inventory.filters.clear' | t }}
-      </generic-button>
-    </div>
-  </generic-popover>
-</div>
+@if (!compact()) {
+  <app-list-filter-bar [label]="'accounting.inventory.filters.bar' | t" [total]="total()">
+    <generic-search-field
+      search
+      [label]="'accounting.inventory.filters.search' | t"
+      [placeholder]="'accounting.inventory.search' | t"
+      [clearLabel]="'accounting.movements.clearSearch' | t"
+      [value]="filters().query"
+      (valueChange)="filtersChange.emit({ query: $event })"
+    />
+    <generic-filter
+      filters
+      [label]="'accounting.inventory.filters.bar' | t"
+      [groups]="groups()"
+      [value]="selection()"
+      [clearLabel]="'common.filters.clearSelection' | t"
+      (valueChange)="select($event)"
+    />
+    <generic-select
+      end
+      class="sort"
+      [label]="'accounting.inventory.filters.sortLabel' | t"
+      [options]="sortOptions()"
+      [value]="sort()"
+      (valueChange)="sortChange.emit($event)"
+    />
+  </app-list-filter-bar>
+}
+
+<ng-content />

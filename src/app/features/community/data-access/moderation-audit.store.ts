@@ -9,8 +9,8 @@ import {
 } from './community.models';
 
 /**
- * State of the moderation audit log view (HU-C6.6): filters by action and moderator,
- * pagination, and the reactive query resource.
+ * State of the moderation audit log view (HU-C6.6): filters by action and moderator, a
+ * free-text search, pagination, and the reactive query resource.
  */
 @Injectable()
 export class ModerationAuditStore {
@@ -32,6 +32,9 @@ export class ModerationAuditStore {
   /** Moderator user ID filter; null when no filter is active. */
   readonly moderatorUserId = signal<string | null>(null);
 
+  /** Free-text term the backend matches against any field of an entry; empty when not searching. */
+  readonly search = signal('');
+
   /** Caller view of the cohort. */
   readonly me = this.communityStore.me;
 
@@ -43,13 +46,15 @@ export class ModerationAuditStore {
 
   private readonly auditQuery = computed<ModerationAuditQuery | undefined>(() => {
     const cohort = this.cohortId();
-    if (!cohort) return undefined;
+    // Whoever cannot read the audit never asks for it: the backend would answer 403.
+    if (!cohort || !this.canViewAudit()) return undefined;
     return {
       cohortId: cohort,
       page: this.page(),
       size: this.pageSize(),
       action: this.action() ?? undefined,
       moderatorUserId: this.moderatorUserId() ?? undefined,
+      search: this.search() || undefined,
     };
   });
 
@@ -117,11 +122,24 @@ export class ModerationAuditStore {
   }
 
   /**
-   * Clears all filters and resets pagination to page 0.
+   * Searches the audit with a free-text term and resets pagination to page 0.
+   *
+   * @param term Term to search; an empty one drops the search.
+   */
+  setSearch(term: string): void {
+    const next = term.trim();
+    if (this.search() === next) return;
+    this.search.set(next);
+    this.page.set(0);
+  }
+
+  /**
+   * Clears all filters, the search included, and resets pagination to page 0.
    */
   resetFilters(): void {
     this.action.set(null);
     this.moderatorUserId.set(null);
+    this.search.set('');
     this.page.set(0);
   }
 

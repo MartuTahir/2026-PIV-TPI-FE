@@ -1,0 +1,400 @@
+import { DatePipe } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
+import { RouterLink } from '@angular/router';
+
+import {
+  GenericButton,
+  GenericCallout,
+  GenericEmptyState,
+  GenericInput,
+  GenericPagination,
+  GenericSkeleton,
+  GenericTable,
+  GenericTableCell,
+  type GenericTableColumn,
+  type GenericTableRow,
+} from '@2026-p4-fe/ui';
+
+import { userErrorMessage } from '../../../../core/http/user-error-message';
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import type {
+  CourseCreditQuery,
+  ProfessorCreditSummary,
+} from '../../data-access/course-ai-credit.models';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import {
+  formatCreditDecimal,
+  hasCreditValue,
+} from '../../../../shared/ai-credits/data-access/ai-credit-format';
+import { CreditAmountComponent } from '../../../../shared/ai-credits/ui/credit-amount/credit-amount.component';
+import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
+import {
+  COURSE_CREDIT_TABLE_PAGE_SIZE,
+  canRetryCourseCredits,
+  searchableCreditName,
+  maintainCourseCreditPage,
+  compareCreditDecimal,
+  courseCreditStudentAlert,
+  createCourseCreditContext,
+  loadAllCourseCreditStudents,
+  refreshCourseCreditsAutomatically,
+  sameCreditQuery,
+} from '../../data-access/course-ai-credit-context';
+import { CourseAiCreditCursorStore } from '../../data-access/course-ai-credit-cursor.store';
+import { CourseAiCreditsService } from '../../data-access/course-ai-credits.service';
+import { CourseAiConsumptionService } from '../../data-access/course-ai-consumption.service';
+import { isParticipantActive } from '../../data-access/cohort-groups.models';
+import { getParticipantDisplayName } from '../../data-access/cohort-participant.models';
+import { CourseAiSectionNavComponent } from '../../ui/course-ai-section-nav/course-ai-section-nav.component';
+import { COURSES_HELP_TOPICS } from '../../help-topics';
+import { CourseCreditAdministrationComponent } from '../course-credit-administration/course-credit-administration.component';
+
+type CreditField = 'allocated' | 'consumed' | 'available';
+/** Sortable credit columns and the exact backend amount each one orders by. */
+const CREDIT_SORT_FIELDS: Readonly<Record<string, CreditField>> = {
+  allocatedRank: 'allocated',
+  consumedRank: 'consumed',
+  availableRank: 'available',
+};
+type CreditSortKey = 'name' | 'allocatedRank' | 'consumedRank' | 'availableRank';
+interface CreditStudent {
+  id: string;
+  name: string;
+  /** Exact amounts for ordering; null when the student has no credit records. */
+  values: Record<CreditField, string> | null;
+  allocated: string;
+  consumed: string;
+  available: string;
+  alert: string;
+}
+
+/** Course credit balances and administration; USD spending belongs to Consumption. */
+@Component({
+  selector: 'app-cohort-ai-credits-page',
+  imports: [
+    DatePipe,
+    RouterLink,
+    TPipe,
+    GenericButton,
+    GenericCallout,
+    GenericEmptyState,
+    GenericInput,
+    GenericPagination,
+    GenericSkeleton,
+    GenericTable,
+    GenericTableCell,
+    ErrorStateComponent,
+    CourseTabHeaderComponent,
+    CourseAiSectionNavComponent,
+    CreditAmountComponent,
+    HelpHintComponent,
+    CourseCreditAdministrationComponent,
+  ],
+  providers: [CourseAiCreditCursorStore],
+  templateUrl: './cohort-ai-credits-page.component.html',
+  styleUrl: './cohort-ai-credits-page.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class CohortAiCreditsPageComponent {
+  readonly i18n = inject(I18nPort);
+  /** Approved help beside the credit concepts. */
+  protected readonly help = COURSES_HELP_TOPICS;
+  readonly context = createCourseCreditContext();
+  readonly cursor = inject(CourseAiCreditCursorStore);
+  private readonly service = inject(CourseAiCreditsService);
+  readonly search = signal('');
+  private readonly table = viewChild<GenericTable>('creditsTable');
+  readonly roster = inject(CourseAiConsumptionService).studentsRosterResource(
+    () => this.context.query()?.cohortId,
+  );
+  /** Course roster with display names; empty when the Courses read failed. */
+  private readonly rosterStudents = computed(() => {
+    if (this.roster.error()) return [];
+    return (this.roster.value()?.students ?? [])
+      .map(student => ({ id: student.userId, name: getParticipantDisplayName(student) }))
+      .filter(student => student.name !== '—');
+  });
+  readonly allocationStudents = computed(() =>
+    this.roster.error()
+      ? []
+      : (this.roster.value()?.students ?? [])
+          .filter(isParticipantActive)
+          .map(student => ({ id: student.userId, name: getParticipantDisplayName(student) })),
+  );
+  readonly names = computed<Record<string, string>>(() =>
+    Object.fromEntries(this.rosterStudents().map(student => [student.id, student.name])),
+  );
+  readonly rosterIncomplete = computed(
+    () => !this.roster.error() && this.roster.value()?.complete !== true,
+  );
+  readonly errorMessage = (error: unknown): string => userErrorMessage(error, this.i18n);
+  readonly canRetry = canRetryCourseCredits;
+  /** Main indicators; reserved credits are secondary detail (held, not consumed). */
+  readonly balanceKeys = ['allocated', 'consumed', 'available'] as const;
+  readonly pool = this.service.poolResource(this.context.query);
+  readonly poolReady = computed(() => {
+    const pool = this.pool.value();
+    return (
+      !this.pool.error() &&
+      !this.pool.isLoading() &&
+      pool?.configured === true &&
+      pool.courseCohortId === this.context.query()?.cohortId &&
+      pool.unit === 'CREDITS' &&
+      pool.policyVersion === 'CREDITS_V1' &&
+      typeof pool.distributableCredits === 'string' &&
+      /^[0-9]+$/.test(pool.distributableCredits) &&
+      !!pool.total &&
+      /^-?[0-9]+$/.test(pool.total.credits)
+    );
+  });
+  readonly summary = this.service.summaryResource(this.context.query);
+  private readonly retained = signal<
+    { query: CourseCreditQuery; data: ProfessorCreditSummary } | undefined
+  >(undefined);
+  /** Last summary of this query: it stays during a refresh or a temporary failure, not a denial. */
+  readonly displayed = computed(() => {
+    const query = this.context.query();
+    if (!query || !canRetryCourseCredits(this.summary.error())) return undefined;
+    const retained = this.retained();
+    return retained && sameCreditQuery(retained.query, query) ? retained.data : undefined;
+  });
+  readonly hasDebt = computed(() => {
+    const balance = this.displayed()?.financial.balance;
+    return (
+      !!balance &&
+      (hasCreditValue(balance.debt.exactCredits) ||
+        hasCreditValue(balance.commitmentShortfall.exactCredits))
+    );
+  });
+  readonly studentsCurrent = computed(() => this.cursor.isStudentsQuery(this.context.query()));
+  /** Every page is read before the table is shown, so search, order and pages cover everyone. */
+  readonly allLoaded = computed(
+    () =>
+      this.studentsCurrent() &&
+      this.cursor.studentsAsOf() !== null &&
+      this.cursor.studentsNextCursor() === null,
+  );
+  private readonly loadedStudents = computed(() =>
+    this.studentsCurrent() ? this.cursor.studentItems() : [],
+  );
+  readonly pageSize = COURSE_CREDIT_TABLE_PAGE_SIZE;
+  readonly page = signal(0);
+  readonly sort = signal<{ key: CreditSortKey; direction: 'asc' | 'desc' }>({
+    key: 'name',
+    direction: 'asc',
+  });
+  /**
+   * Students with credit records, plus roster students without any (shown as "no records", never
+   * as zero). Rows are keyed by student id, so nobody is listed twice.
+   */
+  private readonly allRows = computed<CreditStudent[]>(() => {
+    const locale = this.i18n.locale();
+    const rows = this.loadedStudents().map((student): CreditStudent => ({
+      id: student.studentId,
+      name: this.names()[student.studentId] ?? this.i18n.t('courseAiCredits.students.unknownName'),
+      values: {
+        allocated: student.balance.allocated.exactCredits,
+        consumed: student.balance.consumed.exactCredits,
+        available: student.balance.available.exactCredits,
+      },
+      allocated: formatCreditDecimal(student.balance.allocated.credits, locale),
+      consumed: formatCreditDecimal(student.balance.consumed.credits, locale),
+      available: formatCreditDecimal(student.balance.available.credits, locale),
+      alert: courseCreditStudentAlert(student, this.i18n),
+    }));
+    const loaded = new Set(rows.map(row => row.id));
+    const empty = this.i18n.t('courseAiCredits.students.noRecordsValue');
+    for (const student of this.rosterStudents()) {
+      if (loaded.has(student.id)) continue;
+      rows.push({
+        id: student.id,
+        name: student.name,
+        values: null,
+        allocated: empty,
+        consumed: empty,
+        available: empty,
+        alert: this.noLimit() ? '' : this.i18n.t('courseAiCredits.students.noRecords'),
+      });
+    }
+    return rows;
+  });
+  readonly filtered = computed(() => {
+    const term = searchableCreditName(this.search());
+    const rows = this.allRows().filter(row => searchableCreditName(row.name).includes(term));
+    const { key, direction } = this.sort();
+    const factor = direction === 'asc' ? 1 : -1;
+    const locale = this.i18n.locale();
+    return rows.sort((a, b) => {
+      if (key === 'name') return a.name.localeCompare(b.name, locale) * factor;
+      const field = CREDIT_SORT_FIELDS[key];
+      // Students without records go last in both directions: no record is not zero.
+      if (!a.values) return b.values ? 1 : a.name.localeCompare(b.name, locale);
+      if (!b.values) return -1;
+      return compareCreditDecimal(a.values[field], b.values[field]) * factor;
+    });
+  });
+  /** One page reaches the kit; the rank keeps its own column sort equal to the page order. */
+  readonly rows = computed<GenericTableRow[]>(() => {
+    const start = this.page() * this.pageSize;
+    const desc = this.sort().direction === 'desc';
+    return this.filtered()
+      .slice(start, start + this.pageSize)
+      .map((row, index, page) => {
+        const rank = desc ? page.length - index : index;
+        return {
+          id: row.id,
+          name: row.name,
+          allocated: row.allocated,
+          consumed: row.consumed,
+          available: row.available,
+          alert: row.alert,
+          allocatedRank: rank,
+          consumedRank: rank,
+          availableRank: rank,
+        };
+      });
+  });
+  /** One course-level note instead of repeating "no limit" on every row. */
+  readonly noLimit = computed(() => {
+    const students = this.loadedStudents();
+    return (
+      students.length > 0 &&
+      students.every(student => student.availability.status === 'NOT_ENFORCED')
+    );
+  });
+  readonly studentColumns = computed<GenericTableColumn[]>(() => [
+    { key: 'name', header: this.i18n.t('courseAiCredits.students.name'), sortable: true },
+    ...(['allocated', 'consumed', 'available'] as const).map(key => ({
+      key: key + 'Rank',
+      header: this.i18n.t('courseAiCredits.students.' + key),
+      align: 'right' as const,
+      sortable: true,
+    })),
+    ...(this.allRows().some(row => row.alert)
+      ? [{ key: 'alert', header: this.i18n.t('courseAiCredits.students.alert') }]
+      : []),
+  ]);
+  /** Names start A to Z; credit columns start with the highest amount. */
+  onSort(event: { key: string; direction: 'asc' | 'desc' }): void {
+    if (event.key !== 'name' && !(event.key in CREDIT_SORT_FIELDS)) return;
+    const key = event.key as CreditSortKey;
+    const current = this.sort();
+    const first = key === 'name' ? 'asc' : 'desc';
+    const direction = current.key === key ? (current.direction === 'asc' ? 'desc' : 'asc') : first;
+    this.sort.set({ key, direction });
+    this.page.set(0);
+    this.table()?.sortKey.set(key);
+    this.table()?.sortDir.set(direction);
+  }
+  /** Relative to this page's route, so it does not repeat the course path. */
+  studentLink(studentId: string): string[] {
+    return ['students', studentId];
+  }
+  constructor() {
+    maintainCourseCreditPage(
+      this.search,
+      this.page,
+      computed(() => this.filtered().length),
+      this.pageSize,
+    );
+    effect(() => {
+      const query = this.context.query();
+      if (!query) {
+        this.retained.set(undefined);
+        return;
+      }
+      if (this.summary.status() === 'resolved' && this.summary.hasValue()) {
+        const data = this.summary.value();
+        if (data?.courseCohortId === query.cohortId) {
+          this.retained.set({ query, data });
+          this.refreshStudentsOnChange(query, data);
+        }
+      }
+    });
+    refreshCourseCreditsAutomatically(() => this.refreshSummary());
+    // Angular 22 idles an undefined request without aborting its previous load.
+    effect(() => {
+      if (!this.context.query()) {
+        this.summary.set(undefined);
+        this.roster.set(undefined);
+      }
+    });
+    effect(() => this.cursor.setStudentsQuery(this.context.query()));
+    loadAllCourseCreditStudents(this.cursor, () => this.studentsCurrent());
+    effect(() => {
+      const pending = this.pendingStudentRefresh();
+      if (!pending) return;
+      if (!sameCreditQuery(pending, this.context.query())) {
+        this.pendingStudentRefresh.set(undefined);
+        return;
+      }
+      if (
+        !this.studentsCurrent() ||
+        this.cursor.studentsAsOf() === null ||
+        this.cursor.studentsPage.isLoading() ||
+        this.cursor.studentsRefresh.isLoading() ||
+        this.cursor.studentsPage.error() ||
+        this.cursor.studentsRefresh.error()
+      )
+        return;
+      untracked(() => {
+        this.cursor.refreshStudentsInBackground();
+        this.pendingStudentRefresh.set(undefined);
+      });
+    });
+  }
+  /**
+   * Automatic refresh reads only the light course summary; the student scan follows only when
+   * the summary shows that something changed (see `refreshStudentsOnChange`).
+   */
+  refreshSummary(): void {
+    if (
+      this.context.query() &&
+      !this.summary.isLoading() &&
+      canRetryCourseCredits(this.summary.error())
+    )
+      this.summary.reload();
+  }
+  /** Retry only the roster, preserving the financial reads and the current draft. */
+  retryRoster(): void {
+    if (
+      this.context.query() &&
+      !this.roster.isLoading() &&
+      canRetryCourseCredits(this.roster.error())
+    )
+      this.roster.reload();
+  }
+  /** Balance last seen in this context, to tell a change from a repeated summary. */
+  private seenBalance: { query: CourseCreditQuery; balance: string } | undefined;
+  /** A balance change stays pending until the student cursor can accept its refresh. */
+  private readonly pendingStudentRefresh = signal<CourseCreditQuery | undefined>(undefined);
+  /**
+   * There is no push from llm-service: an allocation, a top-up or an AI use shows as a change of
+   * the course balance, and only then are the student pages read again, in the background.
+   */
+  private refreshStudentsOnChange(query: CourseCreditQuery, data: ProfessorCreditSummary): void {
+    const balance = JSON.stringify(data.financial.balance);
+    const seen = this.seenBalance;
+    this.seenBalance = { query, balance };
+    if (seen && sameCreditQuery(seen.query, query) && seen.balance !== balance)
+      this.pendingStudentRefresh.set(query);
+  }
+  /** Invalidate even an in-flight read that may have started before the write succeeded. */
+  refreshAfterWrite(): void {
+    this.pool.reload();
+    this.seenBalance = undefined;
+    this.pendingStudentRefresh.set(undefined);
+    this.summary.reload();
+    this.cursor.refreshStudents();
+  }
+}

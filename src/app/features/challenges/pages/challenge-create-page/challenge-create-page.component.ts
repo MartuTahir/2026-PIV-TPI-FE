@@ -36,6 +36,9 @@ import { HttpGenericService } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { CourseCohortDetail } from '../../../courses/data-access/cohort-detail.models';
+import { GRADING_PLAN_ENABLED } from '../../practical-challenges/data-access/grading-plan.flag';
+import { GradingPlanService } from '../../practical-challenges/data-access/grading-plan.service';
+import { challengeEndpoint } from '../../practical-challenges/data-access/practical-challenges.service';
 import { CourseAiPermission, courseAiPermission } from '../../utils/course-ai-permission';
 
 import {
@@ -61,6 +64,7 @@ import { watchChallengeResourceRetries } from '../../data-access/challenge-resou
 import { LeaveConfirmable } from '../../data-access/unsaved-changes.guard';
 import {
   ChallengeSettings,
+  CHALLENGE_ITEM_EFFECTS,
   CHALLENGE_SETTINGS_DEFAULTS,
   allowsSingleAttempt,
   changedSettings,
@@ -75,9 +79,13 @@ import {
   CreateChallengeRequest,
   UpdateChallengeRequest,
 } from '../../types/challenge-response';
-import { challengeMutationErrorKey } from '../../data-access/challenge-page-errors';
+import {
+  challengeGitAuthoringErrorKey,
+  challengeMutationErrorKey,
+} from '../../data-access/challenge-page-errors';
 import { ChallengeDefinitionCardComponent } from '../../ui/challenge-definition-card/challenge-definition-card.component';
 import { ChallengeRulesCardComponent } from '../../ui/challenge-rules-card/challenge-rules-card.component';
+import { CdkScrollable } from '@angular/cdk/scrolling';
 import { ChallengeImportExportDrawerComponent } from '../../ui/challenge-import-export-drawer/challenge-import-export-drawer.component';
 import { ChallengeCreateFormValues } from '../../utils/challenge-import-export.util';
 import { DESCRIPTION_HTML_MAX_LENGTH, normalizeDescription } from '../../utils/challenge-html.util';
@@ -90,8 +98,9 @@ import {
 } from '../../data-access/challenge-refusal';
 import { baseXpFor, settingsContext, xpRangeFor } from '../../utils/challenge-authoring.util';
 import {
-  type ChallengeAuthoringContext,
+  nodeHandBackState,
   readChallengeAuthoringContext,
+  type ChallengeAuthoringContext,
 } from '../../utils/challenge-authoring-context.util';
 
 /** Settings a new challenge starts with: the engine standard, but 50 coins for passing it. */
@@ -113,6 +122,7 @@ const isWorkspaceType = (value: string): boolean =>
     GenericButtonStyle,
     ChallengeDefinitionCardComponent,
     ChallengeRulesCardComponent,
+    CdkScrollable,
     ChallengeImportExportDrawerComponent,
     GenericButton,
     TPipe,
@@ -123,7 +133,13 @@ const isWorkspaceType = (value: string): boolean =>
     GenericSkeleton,
   ],
   templateUrl: './challenge-create-page.component.html',
-  styleUrl: './challenge-create-page.component.css',
+  // Split in cascade order so each sheet stays under the per-stylesheet budget.
+  styleUrls: [
+    './challenge-create-page.component.css',
+    './challenge-create-page.layout.css',
+    './challenge-create-page.cards.css',
+    './challenge-create-page.overrides.css',
+  ],
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -153,16 +169,22 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       .languages()
       .map(language => ({ value: language.code, label: language.name })),
   );
+  /** Capability of the selected language, as the server-driven catalog reports it. */
+  readonly languageDescriptor = computed(() =>
+    this.languageCatalog.descriptor(this.programmingLanguage()),
+  );
   /**
-   * Types offered for the chosen language: bug fixing, refactoring and the inline ones (bug
-   * hunting, code completion) need Java.
+   * Types offered for the chosen language: bug fixing and refactoring need Java; the inline ones
+   * (bug hunting, code completion) take any language, SQL included.
    */
   readonly practicalTypeOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    return creatablePracticalTypes(this.programmingLanguage()).map(type => ({
-      value: type,
-      label: this.i18n.t('contentPage.type.' + type),
-    }));
+    return creatablePracticalTypes(this.programmingLanguage(), this.languageDescriptor()).map(
+      type => ({
+        value: type,
+        label: this.i18n.t('contentPage.type.' + type),
+      }),
+    );
   });
   /** What the chosen type asks of the professor beyond the general flow; empty when nothing. */
   readonly practicalTypeHint = computed(() => {
@@ -205,7 +227,11 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       this.languageCatalog
         .languages()
         .some(language => language.code === this.programmingLanguage()) &&
-      isCreatablePracticalType(this.practicalType(), this.programmingLanguage()),
+      isCreatablePracticalType(
+        this.practicalType(),
+        this.programmingLanguage(),
+        this.languageDescriptor(),
+      ),
   );
   /** Controls visibility of the import/export drawer. */
   readonly importExportOpen = signal(false);
@@ -289,9 +315,30 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   readonly authoringContext = computed(() =>
     readChallengeAuthoringContext(this.queryParamMap() ?? null),
   );
-  readonly aiCohortId = computed(() =>
-    this.isEditing() ? null : (this.authoringContext().courseCohortId ?? null),
-  );
+  /**
+   * Course of a challenge being edited when the URL carries none: the practical-challenge service
+   * knows it. Without it an edit could not tell whether the course allows AI, and a challenge
+   * created without AI could never get it later.
+   */
+  private readonly editedPracticalChallenge = inject(HttpGenericService).resource<
+    Record<string, unknown>
+  >(() => {
+    const id = this.activeChallengeId();
+    if (!id) return undefined;
+    return {
+      url: challengeEndpoint(id),
+      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+    };
+  });
+  readonly aiCohortId = computed(() => {
+    const fromUrl = this.authoringContext().courseCohortId ?? null;
+    if (!this.isEditing() || fromUrl) return fromUrl;
+    const own = this.editedPracticalChallenge.hasValue()
+      ? this.editedPracticalChallenge.value()
+      : undefined;
+    const id = own?.['courseCohortId'] ?? own?.['course_cohort_id'];
+    return typeof id === 'string' && id ? id : null;
+  });
   /** Fresh read of the origin cohort on every visit: the cached teaching list is not trusted for AI. */
   readonly aiCohortResource = inject(HttpGenericService).resource<CourseCohortDetail>(() => {
     const id = this.aiCohortId();
@@ -312,7 +359,24 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     return courseAiPermission(requestedId, { loading, error, value });
   });
 
+  /** What the roadmap node said about AI; absent when the page was not opened from a node. */
+  readonly nodeUsesAi = computed(() => this.authoringContext().usesAi);
+  /**
+   * AI is not offered at all when the node was not configured with it or the course has none.
+   * Nothing is shown to choose, so nothing can be saved by mistake.
+   */
+  readonly aiHidden = computed(
+    () => this.nodeUsesAi() === false || ['none', 'denied'].includes(this.aiPermission()),
+  );
+
   readonly aiEvaluator = signal(false);
+
+  private readonly gradingPlanEnabled = inject(GRADING_PLAN_ENABLED);
+  /** The saved plan of a challenge being edited: its AI criteria say whether the Evaluator is in use. */
+  private readonly savedPlan = inject(GradingPlanService).state(() =>
+    this.gradingPlanEnabled && this.isEditing() ? this.activeChallengeId() : undefined,
+  );
+  private evaluatorSeeded = false;
 
   readonly evaluatorAvailable = computed(
     () =>
@@ -476,8 +540,30 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   readonly submitting = signal(false);
   readonly hasSubmitted = signal(false);
   readonly errorMessage = signal('');
+  /** Whether the failure is a Git-authoring prerequisite the professor can fix from the profile. */
+  readonly gitAuthoringError = signal(false);
   /** Values the engine refused on the last submit; each field shows it until it changes. */
   readonly refused = signal<RefusedValues>({});
+  /** Settings fields the engine refused, with the settings they were refused for. */
+  private readonly refusedSettings = signal<{
+    fields: string[];
+    settings: ChallengeSettings;
+  } | null>(null);
+  /** Settings fields the form marks as refused, until the settings change. */
+  readonly refusedSettingsFields = computed(() => {
+    const refused = this.refusedSettings();
+    return refused?.settings === this.settings() ? refused.fields : [];
+  });
+
+  /** The engine's item refusal stays next to the switch until the submitted settings change. */
+  readonly itemsRefusalMessage = computed(() => {
+    this.i18n.lang();
+    return this.refusedSettingsFields().some(
+      field => field === 'itemsAllowed' || field === 'allowedItemEffects',
+    )
+      ? this.i18n.t('challengeSettings.validation.effectsRefused')
+      : '';
+  });
 
   /** Score scale of the form: the threshold has to stay inside it. */
   readonly maximumThreshold = computed(() => this.settings().maxScore);
@@ -739,7 +825,12 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       onTimeLimit: values.onTimeLimit,
       gradingMode: values.gradingMode,
       itemsAllowed: values.itemsAllowed,
-      ...(values.itemsAllowed ? {} : { allowedItemEffects: [], maxItemsPerAttempt: null }),
+      // The file carries no effects; the engine refuses items without one, so they all stay on.
+      ...(values.itemsAllowed
+        ? current.allowedItemEffects.length
+          ? {}
+          : { allowedItemEffects: CHALLENGE_ITEM_EFFECTS.map(effect => effect.alias) }
+        : { allowedItemEffects: [], maxItemsPerAttempt: null }),
       scoreRounding: values.scoreRounding,
       coins: values.coins,
     }));
@@ -768,15 +859,19 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     effect(() => {
       if (this.needsPracticalPreparation()) this.teaching.load();
     });
-    // A language that does not offer the chosen type (an inline one outside Java, anything but a
+    // A language that does not offer the chosen type (bug fixing outside Java, anything but a
     // query for SQL) falls back to the first type it offers, so the form never prepares a pair its
     // selector does not show.
     effect(() => {
       const language = this.programmingLanguage();
+      const descriptor = this.languageDescriptor();
       untracked(() => {
-        if (!isCreatablePracticalType(this.practicalType(), language)) {
-          const offered = creatablePracticalTypes(language);
+        if (!isCreatablePracticalType(this.practicalType(), language, descriptor)) {
+          const offered = creatablePracticalTypes(language, descriptor);
           this.practicalType.set(offered[0] ?? PracticalChallengeType.AlgorithmsWithAutomaticTests);
+        }
+        if (this.practicalType() === String(PracticalChallengeType.Refactoring)) {
+          this.frontendKind.set('none');
         }
       });
     });
@@ -841,7 +936,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       const permission = this.aiPermission();
       const llmAllowed = this.settings().llmAllowed;
       const aiEvaluator = this.aiEvaluator();
-      if (permission !== 'allowed') {
+      if (permission !== 'allowed' || this.nodeUsesAi() === false) {
         untracked(() => {
           if (llmAllowed) {
             this.settings.update(s => ({ ...s, llmAllowed: false }));
@@ -862,6 +957,24 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
           }
         });
       }
+    });
+
+    // Editing starts the Evaluator from the saved plan, once: AI criteria already there mean it is on.
+    effect(() => {
+      if (this.evaluatorSeeded || !this.savedPlan.hasValue()) return;
+      this.evaluatorSeeded = true;
+      const plan = this.savedPlan.value();
+      const version = plan?.candidate ?? plan?.active;
+      const usesAi = version?.document.items.some(item => item.source === 'NON_DETERMINISTIC');
+      if (usesAi) untracked(() => this.aiEvaluator.set(true));
+    });
+
+    // An edit takes the kind of the challenge from the service that owns it: the Evaluator only
+    // applies to workspace challenges, never to an inline one.
+    effect(() => {
+      if (!this.isEditing() || !this.editedPracticalChallenge.hasValue()) return;
+      const kind = this.editedPracticalChallenge.value()?.['type'];
+      if (typeof kind === 'string' && kind) untracked(() => this.practicalType.set(kind));
     });
 
     // Warns before the tab is closed or reloaded with an unsaved draft.
@@ -909,7 +1022,9 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     }
     this.hasSubmitted.set(true);
     this.errorMessage.set('');
+    this.gitAuthoringError.set(false);
     this.refused.set({});
+    this.refusedSettings.set(null);
 
     if (!this.isFormValid()) {
       this.focusFirstInvalidField();
@@ -956,11 +1071,19 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
           this.submitting.set(false);
           const refusal = challengeRefusal(err);
           const keys = refusalMessageKeys(refusal);
+          const gitKey = challengeGitAuthoringErrorKey(err);
+          this.gitAuthoringError.set(gitKey === 'challengeForm.errors.gitNotConfigured');
           this.refused.set(refusedValues(refusal, sent));
+          this.refusedSettings.set({
+            fields: refusal?.settingsFields ?? [],
+            settings: this.settings(),
+          });
           this.errorMessage.set(
-            keys.length
-              ? keys.map(key => this.i18n.t(key)).join(' ')
-              : this.i18n.t(challengeMutationErrorKey(err, 'challengeForm.errors.create')),
+            gitKey
+              ? this.i18n.t(gitKey)
+              : keys.length
+                ? keys.map(key => this.i18n.t(key)).join(' ')
+                : this.i18n.t(challengeMutationErrorKey(err, 'challengeForm.errors.create')),
           );
           if (refusal?.fields.length) {
             this.focusFirstInvalidField();
@@ -1006,7 +1129,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
         ? ['/challenges', 'practical', practicalScreen, createdChallenge.id]
         : ['/challenges', 'theoretical', 'authoring', createdChallenge.id];
     const destination = this.practicalDestination();
-    const queryParams: Record<string, string> = {
+    const queryParams: Record<string, string | boolean> = {
       ...(this.createdContext ?? this.authoringContext()),
       ...(createdChallenge.type === 'PRACTICAL' && destination
         ? { courseCohortId: destination.cohortId }
@@ -1016,10 +1139,11 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       this.programmingLanguage() !== String(ProgrammingLanguage.Java)
         ? { language: this.programmingLanguage() }
         : {}),
+      // The choice is explicit both ways: an unchecked Evaluator must not leave AI criteria on offer.
       ...(createdChallenge.type === 'PRACTICAL' &&
-      this.aiEvaluator() &&
-      this.aiPermission() === 'allowed'
-        ? { aiEvaluator: 'LLM' }
+      this.aiPermission() === 'allowed' &&
+      !this.aiHidden()
+        ? { aiEvaluator: this.aiEvaluator() ? 'LLM' : 'INTERNAL' }
         : {}),
     };
     return Object.keys(queryParams).length > 0
@@ -1030,6 +1154,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   /** Retain the created id on failure: retry preparation/navigation, never the Motor POST. */
   private continueCreatedChallenge(created: Challenge): void {
     this.errorMessage.set('');
+    this.gitAuthoringError.set(false);
     this.submitting.set(true);
     if (created.type !== 'PRACTICAL') {
       void this.navigateToAuthoring(created);
@@ -1040,7 +1165,11 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     if (
       !destination ||
       !this.practicalConfigurationValid() ||
-      !isCreatablePracticalType(practicalType, this.programmingLanguage())
+      !isCreatablePracticalType(
+        practicalType,
+        this.programmingLanguage(),
+        this.languageDescriptor(),
+      )
     ) {
       this.submitting.set(false);
       this.errorMessage.set(this.i18n.t('challengeForm.practical.destinationRequired'));
@@ -1069,6 +1198,9 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
         error: (error: unknown) => {
           this.preparingPractical.set(false);
           this.submitting.set(false);
+          this.gitAuthoringError.set(
+            challengeGitAuthoringErrorKey(error) === 'challengeForm.errors.gitNotConfigured',
+          );
           this.errorMessage.set(
             this.i18n.t(
               error instanceof WriteHttpError
@@ -1103,9 +1235,59 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
    */
   private creationArguments(type: PracticalChallengeType): [] | [string] | [undefined, string] {
     const language = fixedLanguageOf(type) ?? this.programmingLanguage();
-    if (language !== String(ProgrammingLanguage.Java)) return [language];
+    if (
+      type === PracticalChallengeType.Refactoring ||
+      language !== String(ProgrammingLanguage.Java)
+    ) {
+      return [language];
+    }
     const frontendKind = this.frontendKind();
     return frontendKind === 'none' ? [] : [undefined, frontendKind];
+  }
+
+  /** The edit was opened from a roadmap node: it can continue to the content or go back to the node. */
+  readonly canContinueToContent = computed(
+    () => this.isEditing() && this.type() === 'PRACTICAL' && !!this.authoringContext().nodeUnitId,
+  );
+  /** Set by the "save and continue" action: the next save goes on to the content editor. */
+  private readonly continueToContent = signal(false);
+
+  /**
+   * Saves an edit and then goes on to the content editor (`true`) or back to where it came from.
+   * @param toContent whether to continue to the content of the challenge
+   */
+  submitEdit(toContent: boolean): void {
+    this.continueToContent.set(toContent);
+    this.onSubmit();
+  }
+
+  /**
+   * Where an edit goes once saved. Continuing, or choosing the AI Evaluator while editing, opens the
+   * content editor with the same course context (the plan keeps the AI criteria written there).
+   * From a node the edit goes back to it, handing the challenge back; otherwise to the list.
+   */
+  private afterEditNavigation(id: string): Promise<boolean> {
+    const context = this.authoringContext();
+    const practical = this.type() === 'PRACTICAL';
+    const aiOffered = practical && this.aiPermission() === 'allowed' && !this.aiHidden();
+    const toContent = this.continueToContent();
+    this.continueToContent.set(false);
+    if (practical && (toContent || (aiOffered && this.aiEvaluator()))) {
+      const cohortId = this.aiCohortId();
+      return this.router.navigate(['/challenges', 'practical', 'edit', id], {
+        queryParams: {
+          ...context,
+          ...(cohortId && !context.courseCohortId ? { courseCohortId: cohortId } : {}),
+          ...(aiOffered ? { aiEvaluator: this.aiEvaluator() ? 'LLM' : 'INTERNAL' } : {}),
+        },
+      });
+    }
+    if (context.returnUrl) {
+      return this.router.navigateByUrl(context.returnUrl, {
+        state: nodeHandBackState(context, id),
+      });
+    }
+    return this.router.navigate(['/challenges']);
   }
 
   private saveExistingChallenge(
@@ -1129,7 +1311,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       next: () => {
         this.submitting.set(false);
         this.leaveConfirmed = true;
-        void this.router.navigate(['/challenges']).finally(() => {
+        void this.afterEditNavigation(id).finally(() => {
           this.leaveConfirmed = false;
         });
       },
@@ -1138,6 +1320,10 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
         const refusal = challengeRefusal(err);
         const keys = refusalMessageKeys(refusal);
         this.refused.set(refusedValues(refusal, sent));
+        this.refusedSettings.set({
+          fields: refusal?.settingsFields ?? [],
+          settings: this.settings(),
+        });
         this.errorMessage.set(
           keys.length
             ? keys.map(key => this.i18n.t(key)).join(' ')
@@ -1255,6 +1441,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     this.hasSubmitted.set(false);
     this.errorMessage.set('');
     this.refused.set({});
+    this.refusedSettings.set(null);
     this.title.set('');
     this.description.set('');
     this.type.set(this.initialType());

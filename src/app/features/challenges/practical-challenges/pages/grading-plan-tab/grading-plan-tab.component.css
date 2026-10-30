@@ -106,9 +106,37 @@ generic-tabs.view-tabs {
 /* The starting point sits in the heading row, right-aligned next to the title. */
 .preset {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2, 0.5rem);
   margin-left: auto;
+}
+
+.template-note,
+.template-reason {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.template-list {
+  display: grid;
+  gap: var(--space-1, 0.25rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.template-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2, 0.5rem);
+}
+
+.template-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .conflict-actions {

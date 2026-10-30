@@ -90,6 +90,9 @@ const ERROR_KEYS: {
     VisibilitySelectorComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // The click on the header is a pointer shortcut: the keyboard keeps the chevron button, so the
+  // listener lives on the host instead of on a non-focusable div.
+  host: { '(click)': 'onHeaderClick($event)' },
   templateUrl: './test-card.component.html',
   styleUrl: './test-card.component.css',
 })
@@ -130,6 +133,17 @@ export class TestCardComponent {
   readonly toggleCollapsed = output<void>();
   /** What the student sees of the suite (HU-8.4-T3); the container stores it with `setVisibility`. */
   readonly visibilityChange = output<TestCardVisibility>();
+
+  /**
+   * A click anywhere on the header toggles the card. Controls inside it (the chevron button, the
+   * actions menu) keep their own behaviour, so they are left out.
+   */
+  protected onHeaderClick(event: MouseEvent): void {
+    const target = event.target as HTMLElement | null;
+    if (!target?.closest('.test-card-header')) return;
+    if (target.closest('button, a, input, select, textarea, [role="menu"]')) return;
+    this.toggleCollapsed.emit();
+  }
 
   readonly bodyId = computed(() => `test-card-${this.card().uid}-body`);
   readonly titleId = computed(() => `test-card-${this.card().uid}-title`);

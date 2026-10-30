@@ -58,7 +58,14 @@
 }
 
 .w-contrib {
-  width: 10rem;
+  width: 11rem;
+}
+
+.row-xp {
+  display: block;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  white-space: nowrap;
 }
 
 .table th {
@@ -127,6 +134,10 @@
 
 .row:hover {
   background: color-mix(in srgb, var(--tpi-text) 4%, transparent);
+}
+
+.row.is-linked {
+  background: color-mix(in srgb, var(--tpi-primary) 8%, transparent);
 }
 
 /* The outline of the row says how it did against its minimum: red under it, green over it. */

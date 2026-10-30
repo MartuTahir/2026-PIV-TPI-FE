@@ -1,7 +1,8 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, map, of, switchMap } from 'rxjs';
 
-import { HttpGenericService } from '../../../../core/http';
+import { HttpGenericService, RequestOptions, errorBody } from '../../../../core/http';
+import { ProblemFieldError } from '../../../../core/models/problem-details.model';
 
 import { TheoryTranslate } from './theory-translate';
 import { DraftQuestion, DraftQuestionBlank, DraftView } from './question-generator.models';
@@ -12,6 +13,7 @@ import {
   TheoryItemRequest,
   TheoryItemType,
   translateProblemCodes,
+  hasBackendProblem,
 } from './theory-bank.models';
 import { COHORT_PARAM } from './course-bank';
 import { ITEMS_PATH } from './theory-bank.service';
@@ -89,23 +91,39 @@ const toClozeBlank = (blank: DraftQuestionBlank): { payload: unknown; key: Cloze
   }
 };
 
+/** What {@link toImportedItem} needs besides the question; every field is optional. */
+export interface ImportedItemOptions {
+  /** The cohort the request belongs to (HU91). */
+  courseCohortId?: string;
+  /** HU110: the professor's categories for the question; none is the default. */
+  categoryIds?: readonly number[];
+  /** Where the shuffle of `MATCHING` and `ORDERING` draws from. */
+  random?: () => number;
+  /**
+   * HU123: whether an `OPEN_ANSWER` asks for the AI correction. Left out, the field is not sent and
+   * the backend applies its default (on for generated questions). Other types ignore it.
+   */
+  aiCorrection?: boolean;
+}
+
 /**
  * Converts a generated question into an item of the bank (contract with Tema
  * 07, section 9). The answer goes only in the `criterion`, which students never
  * see; the difficulty and the source fragment are not imported.
  * @param question an approved question of an approved draft
  * @param generationRequestId the request the draft belongs to
- * @param courseCohortId the cohort the request belongs to (HU91)
- * @param categoryIds HU110: the professor's categories for the question; none is the default
- * @param random where the shuffle of `MATCHING` and `ORDERING` draws from
+ * @param options the course, categories, shuffle and AI correction of the item
  * @returns the body of `POST /items`, or undefined for a type the bank cannot hold
  */
 export const toImportedItem = (
   question: DraftQuestion,
   generationRequestId: string,
-  courseCohortId?: string,
-  categoryIds: readonly number[] = [],
-  random: () => number = Math.random,
+  {
+    courseCohortId,
+    categoryIds = [],
+    random = Math.random,
+    aiCorrection,
+  }: ImportedItemOptions = {},
 ): ImportedItemRequest | undefined => {
   const origin: ItemOrigin = { generationRequestId, position: question.position, courseCohortId };
   const item = (
@@ -139,11 +157,14 @@ export const toImportedItem = (
     case 'OPEN_ANSWER':
       // OPEN_ANSWER needs a prompt: the generator only writes the statement, so it is also the
       // prompt, and the guide answer stays as the professor's rubric.
-      return item(
-        'OPEN_ANSWER',
-        { instructions: question.statement },
-        { rubric: question.expectedAnswer },
-      );
+      return {
+        ...item(
+          'OPEN_ANSWER',
+          { instructions: question.statement },
+          { rubric: question.expectedAnswer },
+        ),
+        ...(aiCorrection !== undefined ? { aiCorrection } : {}),
+      };
     case 'MATCHING': {
       // The right side goes shuffled: in order, each concept would sit next to its definition.
       const pairs = (question.pairs ?? []).map(pair => ({ ...pair }));
@@ -239,12 +260,36 @@ export const importFailureReason = (error: unknown, t: TheoryTranslate = key => 
     case 0:
       return t('theoretical.draftReview.importErrors.offline');
     case 400: {
-      if (message.includes('item.origin.course_mismatch')) {
+      if (hasBackendProblem(error, 'origin.course_cohort_id', 'item.origin.course_mismatch')) {
         return t('theoretical.draftReview.importErrors.courseMismatch');
       }
       // UUID-015: only cataloged rejection codes are shown, translated; an arbitrary
       // server string falls back to a generic localized copy instead of being interpolated.
-      const rejection = message !== '' ? translateProblemCodes(t, message) : null;
+      const errors = errorBody(error)?.['errors'];
+      const structured = Array.isArray(errors)
+        ? (errors as readonly Partial<ProblemFieldError>[]).flatMap(entry => {
+            const rule = entry?.params?.['rule'] ?? entry?.code;
+            const params =
+              entry?.params && typeof entry.params === 'object'
+                ? Object.fromEntries(
+                    Object.entries(entry.params).filter(
+                      (part): part is [string, string | number] =>
+                        typeof part[1] === 'string' || typeof part[1] === 'number',
+                    ),
+                  )
+                : {};
+            const translated =
+              typeof rule === 'string' ? translateProblemCodes(t, rule, params) : null;
+            return translated ? [translated] : [];
+          })
+        : [];
+      const rejection = structured.length
+        ? [...new Set(structured)].join('; ')
+        : Array.isArray(errors) && errors.length
+          ? null
+          : message !== ''
+            ? translateProblemCodes(t, message)
+            : null;
       return rejection !== null
         ? t('theoretical.draftReview.importErrors.rejected', { message: rejection })
         : t('theoretical.draftReview.importErrors.rejectedGeneric');
@@ -256,13 +301,18 @@ export const importFailureReason = (error: unknown, t: TheoryTranslate = key => 
       // The bank answers 404 to a category that is not the professor's, as to one removed.
       return t('theoretical.draftReview.importErrors.categoryMissing');
     case 422:
-      return message.includes('item.category.too_many')
+      return hasBackendProblem(error, 'category_ids', 'item.category.too_many')
         ? t('theoretical.draftReview.importErrors.tooManyCategories', {
             max: MAX_CATEGORIES_PER_ITEM,
           })
         : t('theoretical.draftReview.importErrors.failed');
     case 503:
-      return t('theoretical.draftReview.importErrors.coursesUnavailable');
+      return t(
+        errorBody(error)?.['params'] &&
+          (errorBody(error)?.['params'] as Record<string, unknown>)['dependency'] === 'courses'
+          ? 'theoretical.draftReview.importErrors.coursesUnavailable'
+          : 'theoretical.draftReview.importErrors.failed',
+      );
     default:
       return t('theoretical.draftReview.importErrors.failed');
   }
@@ -308,10 +358,15 @@ export class QuestionImportService {
    * @param cohortId HU111: the course of the generation request, where the question lands
    * @returns the item and whether it was created now
    */
-  importItem(request: ImportedItemRequest, cohortId: string): Observable<ImportedItem> {
+  importItem(
+    request: ImportedItemRequest,
+    cohortId: string,
+    options: RequestOptions = {},
+  ): Observable<ImportedItem> {
     return this.http
       .postResponse<ImportedTheoryItem>(ITEMS_PATH, request, {
         params: { [COHORT_PARAM]: cohortId },
+        ...options,
       })
       .pipe(
         switchMap(response => {

@@ -58,12 +58,6 @@
   padding: var(--space-2) var(--space-4) 0;
 }
 
-.upload-hint {
-  margin: 0;
-  font-size: var(--fs-micro);
-  color: var(--text-muted);
-}
-
 .identity {
   display: grid;
   grid-template-columns: auto 1fr;
@@ -108,6 +102,11 @@
   justify-content: space-between;
   gap: var(--space-3);
   flex-wrap: wrap;
+}
+
+/* Own profile: the "active account" badge is redundant, so only the warning states show. */
+.account-status-active {
+  display: none;
 }
 
 .name-row {

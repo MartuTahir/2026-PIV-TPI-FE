@@ -10,7 +10,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Observable, catchError, forkJoin, map, of, tap } from 'rxjs';
 
 import {
@@ -27,15 +27,24 @@ import {
   SystemSettings,
   SystemSettingsService,
 } from '../../../../../../core/config/system-settings';
-import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { I18nPort, TPipe, isSupportedLang } from '../../../../../../core/i18n';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ApiError, httpStatusOf } from '../../../../../../core/models/problem-details.model';
 import { parameterErrorMessage } from '../../../01-parameters-catalog/data-access/parameter-error-message';
+import { PARAMETER_CATALOG_HELP_TOPICS } from '../../../01-parameters-catalog/help-topics';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { ParameterCreateDrawerComponent } from '../../../01-parameters-catalog/ui/parameter-create-drawer/parameter-create-drawer.component';
 import { ParametersService } from '../../../01-parameters-catalog/data-access/parameters.service';
-import { ParameterDefinitionRequest } from '../../../01-parameters-catalog/data-access/parameter-definition-creation.models';
+import {
+  ParameterCapability,
+  ParameterDefinitionRequest,
+  ParameterRejection,
+} from '../../../01-parameters-catalog/data-access/parameter-definition-creation.models';
 
+import {
+  GlobalGitField,
+  GlobalGitIntegrationService,
+} from '../../data-access/global-git-integration.service';
 import { GitLinkSettingsService } from '../../data-access/git-link-settings.service';
 import {
   DATE_TIME_FORMATS,
@@ -161,10 +170,15 @@ function gitLinkErrorKey(error: unknown): string {
   styleUrl: './system-settings-page.component.css',
 })
 export class SystemSettingsPageComponent implements LeaveConfirmable {
+  protected readonly parameterHelp = PARAMETER_CATALOG_HELP_TOPICS;
   private readonly settingsService = inject(SystemSettingsService);
+  private readonly globalGitService = inject(GlobalGitIntegrationService);
+  private readonly route = inject(ActivatedRoute);
   private readonly gitLinkService = inject(GitLinkSettingsService);
   private readonly trustedDevicesService = inject(TrustedDevicesSettingsService);
   private readonly i18n = inject(I18nPort);
+  /** Dictionary loads are serialized so an older selection cannot finish last. */
+  private languageChange: Promise<void> = Promise.resolve();
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
@@ -173,16 +187,58 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   private readonly parametersService = inject(ParametersService);
 
   /** Parameter creation drawer controls */
-  protected readonly isReadOnly = computed(() => !this.permissions.can('editGlobalConfig'));
+  protected readonly isReadOnly = computed(() => !this.permissions.can('manageSystemSettings'));
   protected readonly isCreateDrawerOpen = signal(false);
   protected readonly isCreatingParameter = signal(false);
   protected readonly createParameterError = signal<string | null>(null);
+  protected readonly capabilityOwner = signal('T12_BACKOFFICE');
+  protected readonly capabilitiesResource = this.parametersService.capabilitiesResource(() =>
+    this.isCreateDrawerOpen() ? this.capabilityOwner() : undefined,
+  );
+  protected readonly capabilitiesFailed = computed(
+    () => this.capabilitiesResource.error() !== undefined,
+  );
+  protected readonly capabilitiesLoading = computed(() => {
+    if (this.capabilitiesFailed()) return false;
+    const response = this.capabilitiesResource.value();
+    return (
+      this.capabilitiesResource.isLoading() ||
+      this.capabilitiesResource.status() === 'idle' ||
+      (response !== undefined && response.owner_microservice !== this.capabilityOwner())
+    );
+  });
+  protected readonly capabilities = computed<ParameterCapability[]>(() => {
+    if (this.capabilitiesLoading() || this.capabilitiesFailed()) return [];
+    const response = this.capabilitiesResource.value();
+    return response?.owner_microservice === this.capabilityOwner()
+      ? response.parameters.filter(
+          capability => capability.status === 'OFFERED' && capability.parameter_type === 'SYSTEM',
+        )
+      : [];
+  });
+  protected readonly capabilityCatalogVersion = computed<number | null>(() => {
+    if (this.capabilitiesLoading() || this.capabilitiesFailed()) return null;
+    const response = this.capabilitiesResource.value();
+    return response?.owner_microservice === this.capabilityOwner()
+      ? (response.catalog_version ?? null)
+      : null;
+  });
+  protected readonly rejectedCapabilities = computed<ParameterRejection[]>(() => {
+    if (this.capabilitiesLoading() || this.capabilitiesFailed()) return [];
+    const response = this.capabilitiesResource.value();
+    return response?.owner_microservice === this.capabilityOwner() ? (response.rejected ?? []) : [];
+  });
+
+  protected retryCapabilities(): void {
+    this.capabilitiesResource.reload();
+  }
 
   protected openCreateDrawer(): void {
     if (this.isReadOnly()) {
       return;
     }
     this.createParameterError.set(null);
+    this.capabilityOwner.set('T12_BACKOFFICE');
     this.isCreateDrawerOpen.set(true);
   }
 
@@ -406,6 +462,85 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     () => this.pendingFields().length > 0 || this.gitLinkDirty() || this.trustedDevicesDirty(),
   );
 
+  private readonly globalGitResource = this.globalGitService.integrationResource();
+  private readonly globalGitLinking = signal(false);
+  private readonly globalGitError = signal('');
+  private readonly globalGitResult = signal('');
+
+  protected readonly globalGit = computed<GlobalGitField>(() => {
+    const resource = this.globalGitResource;
+    const config = resource.hasValue() ? resource.value() : undefined;
+    const failed = !!resource.error() && httpStatusOf(resource.error()) !== 404;
+    const state =
+      config?.status === 'ACTIVE' ? (config.enabled ? 'linked' : 'disabled') : 'attention';
+    return {
+      loading: resource.isLoading(),
+      failed,
+      organization: config?.organization?.trim() ?? '',
+      state,
+      linking: this.globalGitLinking(),
+      disabled:
+        this.isReadOnly() ||
+        this.dirty() ||
+        !!this.form()?.newDomain().trim() ||
+        this.saving() ||
+        this.globalGitLinking() ||
+        resource.isLoading() ||
+        failed,
+      message: this.globalGitError(),
+      // A callback query is feedback only; the GET remains the source of linked state.
+      result: this.globalGitResult(),
+    };
+  });
+
+  protected retryGlobalGit(): void {
+    this.globalGitResource.reload();
+  }
+
+  protected linkGlobalGit(): void {
+    if (this.globalGit().disabled) return;
+    this.globalGitLinking.set(true);
+    this.globalGitError.set('');
+    this.globalGitResult.set('');
+    this.globalGitService
+      .startInstallation()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: response => {
+          this.globalGitLinking.set(false);
+          // Settings can change while the POST is in flight; never navigate away from those edits.
+          if (this.dirty() || this.form()?.newDomain().trim() || this.saving() || this.isReadOnly())
+            return;
+          try {
+            const url = new URL(response.authorizationUrl);
+            if (
+              url.protocol !== 'https:' ||
+              !['github.com', 'www.github.com'].includes(url.hostname) ||
+              url.username ||
+              url.password
+            )
+              throw new Error('Invalid authorization URL');
+            this.redirectToGithub(url.href);
+          } catch {
+            this.globalGitError.set('admin.settings.globalGit.startError');
+          }
+        },
+        error: (error: unknown) => {
+          this.globalGitLinking.set(false);
+          this.globalGitError.set(
+            httpStatusOf(error) === 403
+              ? 'admin.settings.globalGit.forbidden'
+              : 'admin.settings.globalGit.startError',
+          );
+        },
+      });
+  }
+
+  /** Same-tab installation; Backoffice owns the callback and its configured return URL. */
+  redirectToGithub(url: string): void {
+    window.location.assign(url);
+  }
+
   /** "Sin guardar: Zona horaria oficial y Período de los reportes." */
   protected readonly pendingSummary = computed(() => {
     const names = this.pendingFields().map(field => this.i18n.t(FIELD_LABEL_KEYS[field]));
@@ -518,6 +653,25 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   });
 
   constructor() {
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      const result = params.get('result');
+      if (!result) return;
+      const key =
+        new Map([
+          ['installation_completed', 'completed'],
+          ['installation_cancelled', 'cancelled'],
+          ['invalid_or_expired_state', 'expired'],
+          ['installation_failed', 'failed'],
+        ]).get(result) ?? 'failed';
+      this.globalGitResult.set(`admin.settings.globalGit.results.${key}`);
+      this.globalGitResource.reload();
+      void this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { result: null },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      });
+    });
     // Warns before the tab is closed or reloaded with unsaved changes. In-app navigation is
     // covered by the leave guard; the browser shows its own text for this event.
     effect(onCleanup => {
@@ -561,6 +715,13 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
 
   protected onFieldChange({ field, value }: SettingFieldChange): void {
     this.draft.update(draft => ({ ...draft, [field]: value }));
+    if (field === 'language' && isSupportedLang(value)) {
+      this.languageChange = this.languageChange
+        .then(() => this.i18n.setLang(value))
+        .catch(() => {
+          this.toast.error(this.i18n.t('admin.settings.errors.languageChange'));
+        });
+    }
     this.clearSaveError(field);
   }
 

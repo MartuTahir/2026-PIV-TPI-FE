@@ -1,3 +1,6 @@
+import { NodeMenuDetailComponent } from '../../ui/unit-node-list/node-menu-detail.component';
+import { WorldSettingsComponent } from '../../ui/world-settings/world-settings.component';
+import { WorldUiSoundDirective } from '../../ui/world-ui-sound.directive';
 import {
   AfterViewInit,
   ChangeDetectionStrategy,
@@ -107,9 +110,11 @@ import {
   type NodeCountedAttempt,
 } from '../../data-access/challenge-attempt/node-feedback.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { StageMusicService } from '../../../../core/services/stage-music.service';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { pollEvery } from '../../../../core/utils/poll-every';
 
@@ -143,12 +148,15 @@ type TalkStep = number | { read: string } | 'going';
 import { MaterialAccessComponent } from '../../ui/material-access/material-access.component';
 import { NodeDetailComponent } from '../../ui/node-detail/node-detail.component';
 import { Icon3dComponent } from '../../ui/icon-3d/icon-3d.component';
-import { isDone, UnitNodeListComponent } from '../../ui/unit-node-list/unit-node-list.component';
+import {
+  isDone,
+  UnitNodeListComponent,
+  type NodeRow,
+} from '../../ui/unit-node-list/unit-node-list.component';
 import { UnlockBannerComponent } from '../../ui/unlock-banner/unlock-banner.component';
 import {
   isUnitLocked,
   loadUnitContent,
-  readingSummaryOf,
   unitNodeEntriesOf,
   visibleNodeNamesOf,
 } from '../../data-access/roadmap/unit-content';
@@ -157,11 +165,9 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
-  GenericDropdown,
   GenericEmptyState,
   GenericIcon,
   GenericIconButton,
-  type GenericMenuItem,
   GenericPopover,
   GenericSpinner,
   GenericSkeleton,
@@ -208,6 +214,7 @@ function isLookupFailure(err: unknown): boolean {
 
 @Component({
   selector: 'app-hex-world-page',
+  hostDirectives: [WorldUiSoundDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: true,
   host: {
@@ -223,7 +230,7 @@ function isLookupFailure(err: unknown): boolean {
     HexNpcPromptComponent,
     GenericButton,
     GenericButtonStyle,
-    GenericDropdown,
+    WorldSettingsComponent,
     GenericIconButton,
     GenericPopover,
     GenericSpinner,
@@ -238,6 +245,7 @@ function isLookupFailure(err: unknown): boolean {
     NodeDetailComponent,
     MaterialAccessComponent,
     UnitNodeListComponent,
+    NodeMenuDetailComponent,
     Icon3dComponent,
     UnlockBannerComponent,
   ],
@@ -246,6 +254,7 @@ function isLookupFailure(err: unknown): boolean {
   styleUrl: './hex-world-page.component.css',
 })
 export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
+  private readonly stageMusic = inject(StageMusicService);
   private readonly i18n = inject(I18nPort);
   private readonly logger = inject(LoggerService);
   private store = inject(RoadmapStore);
@@ -254,7 +263,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     this.store.refreshProgress();
   }
   private port = inject(RoadmapDataPort);
-  private visits = inject(VisitService);
+  private readonly visits = inject(VisitService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private syncChannel = inject(SyncChannelService);
@@ -276,6 +285,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
   private auth = inject(AuthService);
   private toastService = inject(ToastService);
+  private readonly permissions = inject(PermissionsService);
   private readonly document = inject(DOCUMENT);
   private readonly cv = viewChild.required<ElementRef<HTMLCanvasElement>>('cv');
 
@@ -518,6 +528,23 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     return challenge ? this.activityOf(challenge.moduleId) : undefined;
   });
 
+  protected readonly canPreviewChallenges = computed(() =>
+    this.permissions.can('previewChallenges'),
+  );
+
+  /** Opens the Motor preview with the challenge content; it never starts an attempt. */
+  protected openChallengePreview(activity: Activity): void {
+    if (!activity.challengeId) return;
+    void this.router.navigate(['/challenges', activity.challengeId, 'preview'], {
+      queryParams: {
+        origin: 'roadmap',
+        courseCohortId: this.aid(),
+        nodeId: activity.id,
+        returnUrl: this.router.url,
+      },
+    });
+  }
+
   /** Labels for the read-only challenge detail of the teacher preview. */
   protected readonly NODE_TYPE_LABEL = NODE_TYPE_LABEL;
   protected readonly DIFFICULTY_LABEL = DIFFICULTY_LABEL;
@@ -525,6 +552,16 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   protected readonly currentNodeDetail = computed((): NodeDetail | undefined =>
     this.nodeDetail.hasValue() ? this.nodeDetail.value() : undefined,
   );
+
+  /** Courses sections of this unit and its zones, where the node material is looked up. */
+  protected readonly unitCourseSectionIds = computed(() => {
+    const unit = this.store.sectionById(this.activeUnitId());
+    return unit
+      ? withSubsections([unit]).flatMap(section =>
+          section.courseSectionId ? [section.courseSectionId] : [],
+        )
+      : [];
+  });
 
   protected readonly unlockedNodeDetail = computed((): UnlockedNodeDetail | undefined => {
     const detail = this.currentNodeDetail();
@@ -638,7 +675,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     };
   });
   /** Whether the panel with the unit's content list is shown. */
-  readonly contentsOpen = signal(true);
+  readonly contentsOpen = signal(false);
+  protected readonly nodeMenuDetail = signal<NodeRow | null>(null);
 
   /**
    * HU-05 (T-05.4): content nodes of this unit with their status, each one through the node detail
@@ -846,16 +884,17 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     return next ? this.i18n.t(next.key, next.params) : null;
   });
 
-  protected readonly readingSummary = computed(() => readingSummaryOf(this.unitNodes()));
-
-  /** Mandatory reading of this unit (HU: reading progress), for the HUD pill. */
+  /**
+   * Mandatory reading of this unit (HU: reading progress), for the HUD pill. Only a student has
+   * one: Roadmap answers 403 to the staff preview of the same unit.
+   */
   protected readonly readingProgress = rxResource({
     // The endpoint answers 403 to anyone who is not a student, so a teacher preview must not
     // ask for it (the rest of the page already treats non-students as a preview).
     params: () => {
       if (!this.isStudentSession()) return undefined;
       const studentId = this.auth.currentUser()?.id;
-      return this.aid() && this.activeUnitId()
+      return this.isStudentSession() && this.aid() && this.activeUnitId()
         ? { courseCohortId: this.aid(), sectionId: this.activeUnitId(), studentId }
         : undefined;
     },
@@ -895,12 +934,42 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     counted?: NodeCountedAttempt;
     summary?: AttemptFeedbackSummary;
   } | null>(null);
-  private readonly countedAttempts = signal(new Map<string, NodeCountedAttempt>());
+  protected readonly countedAttempts = signal(new Map<string, NodeCountedAttempt>());
   private readonly countedAttemptReads = new Set<string>();
   private countedAttemptPollBusy = false;
   private readonly countedAttemptPrefetch = effect(() => {
     const tower = this.nearTower();
     if (tower) this.prefetchCountedAttempt(tower);
+  });
+  private readonly unitChallengeAttemptsPrefetch = effect(() => {
+    if (!this.isStudentSession()) return;
+    const entries = this.unitEntries();
+    const courseId = this.aid();
+    if (!courseId) return;
+    for (const entry of entries) {
+      if (
+        (entry.type === 'practical-challenge' || entry.type === 'theoretical-challenge') &&
+        entry.status !== 'locked'
+      ) {
+        const activity = this.activityOf(entry.id);
+        if (
+          activity?.challengeId &&
+          !this.countedAttempts().has(entry.id) &&
+          !this.countedAttemptReads.has(entry.id)
+        ) {
+          this.countedAttemptReads.add(entry.id);
+          firstValueFrom(
+            this.nodeFeedback.countedAttempt(courseId, entry.id, activity.challengeId, {
+              quiet: true,
+            }),
+          )
+            .then(attempt =>
+              this.countedAttempts.update(current => new Map(current).set(entry.id, attempt)),
+            )
+            .catch(() => this.countedAttemptReads.delete(entry.id));
+        }
+      }
+    }
   });
   readonly wrongMsg = signal('');
   readonly atCastle = signal(false);
@@ -935,41 +1004,23 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   readonly view = signal<View>(this.theme.cameraView());
 
   /** Settings that are set once and need no room in the bar: camera, effects, the character. */
-  protected readonly settingsItems = computed<GenericMenuItem[]>(() => {
-    this.i18n.lang();
-    const view = this.view();
-    const effects = this.i18n.t(this.theme.effects() ? 'hexWorld.fxOn' : 'hexWorld.fxOff');
-    const items: GenericMenuItem[] = [
-      {
-        id: 'camera:first',
-        label: `${view === 'first' ? '✓ ' : ''}${this.i18n.t('hexWorld.cam1Title')}`,
-      },
-      {
-        id: 'camera:third',
-        label: `${view === 'third' ? '✓ ' : ''}${this.i18n.t('hexWorld.cam2Title')}`,
-      },
-      {
-        id: 'camera:free',
-        label: `${view === 'free' ? '✓ ' : ''}${this.i18n.t('hexWorld.cam3Title')}`,
-      },
-      { id: 'effects', label: `✨ ${effects}` },
-    ];
-    if (this.avatarName()) {
-      items.push({
-        id: 'avatar',
-        label: this.i18n.t('hexWorld.settingsAvatar', { name: this.avatarName() }),
-        disabled: true,
-      });
-    }
-    return items;
-  });
+  protected readonly settingsOpen = signal(false);
+  // The node-model Roadmap has no id: retain the store's selected roadmap for ranking reads.
+  protected readonly menuRoadmapId = computed(() => this.store.roadmapId() ?? '');
+  protected readonly menuXpTotal = computed(() => this.store.progress()?.xpTotal ?? null);
+  protected readonly menuLevel = this.store.level;
 
-  protected onSetting(item: GenericMenuItem): void {
-    if (item.id.startsWith('camera:')) {
-      const view = item.id.slice('camera:'.length) as View;
-      this.setView(view);
-    }
-    if (item.id === 'effects') this.toggleEffects();
+  protected refreshMenuAvatar(): void {
+    void this.world3d.refreshAvatar();
+  }
+
+  protected openSettings(): void {
+    this.settingsOpen.set(true);
+  }
+
+  protected changeEffects(on: boolean): void {
+    this.theme.setEffects(on);
+    this.world3d.setEffectsEnabled(on);
   }
 
   /** The controls line shows for a few seconds on arrival, then only behind the HUD's "?". */
@@ -1018,6 +1069,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   };
 
   constructor() {
+    effect(() =>
+      this.world3d.setControlsBlocked(
+        this.settingsOpen() || this.contentsOpen() || this.nodeMenuDetail() !== null,
+      ),
+    );
     pollEvery(() => void this.refreshPendingCountedAttempts(), {
       intervalMs: 15_000,
       isBusy: () => this.countedAttemptPollBusy,
@@ -1096,7 +1152,13 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       if (!layout || !this.worldReady() || !progress || !unitId || !roadmapId) return;
       // Only a settled roadmap: while it reloads the nodes (and their lock state) are not final.
       if (this.store.roadmapStatus() !== 'ready') return;
-      const states = entries.map(entry => ({ id: entry.id, locked: entry.status === 'locked' }));
+      // Some content is never backend-locked at all: the fog is the only thing hiding it until the
+      // student reaches its stretch (worldUnlock/isOpenNode), so the fog has to count as locked too
+      // or that content would never celebrate.
+      const states = entries.map(entry => ({
+        id: entry.id,
+        locked: entry.status === 'locked' || !this.isOpenNode(entry.id),
+      }));
       untracked(() => {
         this.celebrations.update({ roadmapId, groupId, unitId }, states, id => {
           const entry = entries.find(candidate => candidate.id === id);
@@ -1178,12 +1240,17 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const found = await this.findSection(id, sectionId);
     if (!isCurrent()) return;
     // Leaving for the group picker is not a missing unit: no "unit not found" flash meanwhile.
-    if (found === 'group-picker') return;
+    if (found === 'group-picker') {
+      this.stageMusic.stop();
+      return;
+    }
     if (found === 'lookup-failed') {
+      this.stageMusic.stop();
       this.lookupFailed.set(true);
       return;
     }
     if (!found) {
+      this.stageMusic.stop();
       this.missing.set(true);
       return;
     }
@@ -1269,8 +1336,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         }
         this.loading.set(false);
         this.worldReady.set(true);
+        if (isCurrent()) this.stageMusic.select(this.currentBiome());
       },
       (e: unknown) => {
+        if (!isCurrent()) return;
+        this.stageMusic.stop();
         this.logger.error('Failed to load the 3D world', e);
         this.error.set(this.i18n.t('hexWorld.loadFailedHint'));
         this.loading.set(false);
@@ -1321,6 +1391,26 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   @HostListener('document:keydown', ['$event'])
   protected onKeyDown(e: KeyboardEvent): void {
+    if (this.nodeMenuDetail()) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        this.closeNodeMenuDetail();
+      }
+      return;
+    }
+    if (this.contentsOpen() && e.key === 'Escape') {
+      e.preventDefault();
+      this.closeContents();
+      return;
+    }
+    if (this.settingsOpen()) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        this.settingsOpen.set(false);
+      }
+      return;
+    }
+    if (e.defaultPrevented) return;
     const target = e.target as HTMLElement | null;
     const tag = target?.tagName;
     if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || target?.isContentEditable)
@@ -1338,17 +1428,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       return;
     }
     // Escape closes the topmost layer first: talk, then the shop interior (it covers every other
-    // layer and the HUD), then contents, challenge, reading. Guarded by state (not `return`
+    // layer and the HUD), then challenge and reading. Guarded by state (not `return`
     // unconditionally) so a closed layer falls through to the next one instead of swallowing
     // the key.
     if (e.key === 'Escape' && this.inShop()) {
       e.preventDefault();
       this.closeShop();
-      return;
-    }
-    if (e.key === 'Escape' && this.contentsOpen()) {
-      this.contentsOpen.set(false);
-      e.preventDefault();
       return;
     }
     if (e.key === 'Escape' && this.challenge()) {
@@ -1365,6 +1450,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         e.preventDefault();
         this.closeReading();
       }
+      return;
+    }
+    if (e.key === 'Escape' && !this.reading() && !document.querySelector('[aria-modal="true"]')) {
+      e.preventDefault();
+      this.openSettings();
       return;
     }
     // Enter at a zone's portal goes through it to the zone's small island (HU-58)
@@ -1713,8 +1803,32 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
    * walk short with the keyboard) and repeats the fog message.
    */
   protected pickNode(nodeId: string): void {
+    this.closeContents();
     this.world3d.setSelectedNode(nodeId);
+    this.world3d.focusNode(nodeId);
     if (nodeId === this.node() && !this.loading()) this.goToNode(nodeId);
+  }
+
+  /** Close the index before opening its detail; focus returns to a surviving trigger. */
+  protected showNodeMenuDetail(row: NodeRow): void {
+    this.closeContents();
+    this.focusContentsToggle();
+    this.nodeMenuDetail.set(row);
+  }
+
+  protected closeNodeMenuDetail(): void {
+    this.nodeMenuDetail.set(null);
+    this.focusContentsToggle();
+  }
+
+  /** Reuse the existing query-param navigation without bypassing access rules. */
+  protected navigateFromNodeMenu(nodeId: string): void {
+    this.closeNodeMenuDetail();
+    this.pickNode(nodeId);
+    void this.router.navigate(['/roadmap/play', this.aid(), this.activeUnitId()], {
+      queryParams: { node: nodeId },
+      queryParamsHandling: 'merge',
+    });
   }
 
   /** Walks to a node of the list, or says why it cannot (fog or no place in the map). */
@@ -1749,9 +1863,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
 
   /**
-   * Plays one unlock of the open unit: the engine takes the camera to the node and pulses the gold
-   * ring, and the sign shows when the camera arrives. A node with no place in this world (a
-   * milestone) has nothing to point at: the runner moves on.
+   * Plays one unlock of the open unit: the engine takes the camera to the node and pulses its ring.
+   * The sign shows once the camera trip lands on the node, not while it is still travelling, so it
+   * does not sit there with a stale anchor during the trip. If the target has no place in this
+   * world, a toast still names what unlocked.
    */
   private playCelebration(target: UnlockTarget, done: () => void): boolean {
     this.celebrationDone = done;
@@ -1768,8 +1883,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       onArrive: () => this.showCelebration(target),
       onDone: finish,
     });
-    if (started) return true;
+    if (started) {
+      return true;
+    }
     this.celebrationDone = null;
+    this.showToast(`${this.i18n.t('unlockCelebration.nodeTitle')}: ${target.name}`);
     return false;
   }
 
@@ -1893,6 +2011,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   openChallenge(t: ModulePlaced): void {
     this.audio.playClick();
+    if (this.isStudentSession()) {
+      this.visits.openChallenge(this.aid(), t.moduleId);
+    }
     // A teacher preview shows the challenge detail read-only, but never starts an attempt.
     if (!this.isStudentSession()) {
       this.challenge.set(t);
@@ -1994,6 +2115,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
 
   private prefetchCountedAttempt(tower: ModulePlaced): void {
+    if (this.isStudentSession()) {
+      this.visits.openChallenge(this.aid(), tower.moduleId);
+    }
     const activity = this.activityOf(tower.moduleId);
     if (
       !this.isStudentSession() ||
@@ -2377,6 +2501,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.stageMusic.stop();
     this.worldPageDestroyed = true;
     this.worldInitializationGeneration++;
     document.removeEventListener('visibilitychange', this.onVisibility);

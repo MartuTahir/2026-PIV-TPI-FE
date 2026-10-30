@@ -1,4 +1,5 @@
 import { Injectable, NgZone, inject } from '@angular/core';
+import { AudioService } from './audio.service';
 import * as THREE from 'three';
 import { findDesertDuelSite } from './desert-duel-site';
 import { AssetCacheService } from './asset-cache.service';
@@ -89,8 +90,18 @@ import type { TileRef } from '../domain/world-gen/hex-math';
 import { hexPath } from '../domain/world-gen/hex-path';
 import { insideAny, standSpot, type GroundPoint } from '../domain/world-gen/stand-spot';
 import { buildNeonOutlines } from './cyberpunk-neon';
+import {
+  buildCyberpunkArchitectureFx,
+  type CyberpunkArchitectureFx,
+  type CyberpunkArchitecturePlacement,
+} from './cyberpunk-architecture-fx';
 import { buildSkyline, driftClouds } from './cyberpunk-skyline';
-import { CYBER_NEON, cyberFitOf } from '../domain/world-gen/cyberpunk-kit';
+import {
+  buildCyberpunkTraffic,
+  type CyberpunkTraffic,
+  type CyberpunkTrafficBounds,
+} from './cyberpunk-traffic';
+import { CYBER, CYBER_NEON, cyberFitOf } from '../domain/world-gen/cyberpunk-kit';
 import { JAPAN_KIT, isJapanProp, japanFitOf } from '../domain/world-gen/japan-kit';
 import { colorizePanda } from './panda-color';
 import { buildIconObject, buildPlaceIconObject } from '../ui/icon-3d/icon-3d-geometries';
@@ -440,8 +451,8 @@ const MOON_DUST_LIFE = 0.9;
 const NPC_HIGHLIGHT_SECONDS = 8;
 /** How far from a character the node list leaves the student (characters have no collider). */
 const NPC_STAND_RING = 1.3;
-/** Radius of the green ring at the base of an unlocked node. */
-const UNLOCK_NODE_RING_RADIUS = 1.5;
+/** Radius of the magenta ring at the base of an unlocked node. */
+const UNLOCK_NODE_RING_RADIUS = 2.5;
 
 /**
  * What happened when the node list asked to go to a node: the character is walking there, the
@@ -568,6 +579,49 @@ export interface WorldCallbacks {
 
 @Injectable()
 export class World3dService {
+  private readonly worldAudio = inject(AudioService);
+  private avatarRefreshGeneration = 0;
+
+  /** Replaces the player's appearance without rebuilding the stage or moving the character. */
+  async refreshAvatar(): Promise<void> {
+    const controller = this.charController;
+    const config = this.avatarModular.read();
+    if (!controller?.char || !config || !this.renderer) return;
+    const generation = ++this.avatarRefreshGeneration;
+    try {
+      const avatar = await this.avatarModular.buildAvatar(config);
+      if (
+        generation !== this.avatarRefreshGeneration ||
+        controller !== this.charController ||
+        !this.renderer
+      ) {
+        avatar.detach();
+        return;
+      }
+      await controller.setAvatar(avatar, this.scene);
+      controller.setViewFirst(this.camController?.view === 'first');
+    } catch (error: unknown) {
+      this.logger.error('Could not refresh the player avatar', error);
+    }
+  }
+
+  // Persist overlay state across async initialization and unit reloads.
+  private controlsBlocked = false;
+
+  setControlsBlocked(blocked: boolean): void {
+    this.controlsBlocked = blocked;
+    this.charController?.setInputBlocked(blocked);
+  }
+
+  /** Every new controller inherits the current overlay lock before input is bound. */
+  private createCharacterController(): CharacterController {
+    const controller = new CharacterController(this.assets, this.sx, this.sz, running =>
+      this.worldAudio.playFootstep(running),
+    );
+    controller.setInputBlocked(this.controlsBlocked);
+    return controller;
+  }
+
   private readonly textures = new WorldTextures();
   private ngZone = inject(NgZone);
   private assets = inject(AssetCacheService);
@@ -633,6 +687,10 @@ export class World3dService {
   private neonGlow: THREE.MeshBasicMaterial[] = [];
   private neonObjs: THREE.Object3D[] = [];
   private skylineClouds: THREE.Sprite[] = [];
+  private cyberpunkArchitectureFx: CyberpunkArchitectureFx | null = null;
+  private cyberpunkArchitecturePlacements: readonly CyberpunkArchitecturePlacement[] = [];
+  private cyberpunkTraffic: CyberpunkTraffic | null = null;
+  private cyberpunkTrafficBounds: CyberpunkTrafficBounds | null = null;
   private tileTop = 0.5;
   private volcanoSmoke: { s: THREE.Sprite; seed: number; bx: number; by: number; bz: number }[] =
     [];
@@ -750,7 +808,7 @@ export class World3dService {
   private partyT = 0;
 
   /**
-   * Unlock animation playing now: camera trip to the node, green ring at its base and the sign the
+   * Unlock animation playing now: camera trip to the node, magenta ring at its base and the sign the
    * page draws when the camera arrives. Null when nothing is celebrating.
    */
   private unlockCelebration: {
@@ -841,7 +899,7 @@ export class World3dService {
   private neonTile(g: THREE.Group, q: number, r: number): void {
     const n = CYBER_NEON.tiles.length;
     const i = (((q + 2 * r) % n) + n) % n;
-    this.neon(g, CYBER_NEON.tiles[i], CYBER_NEON.tileGlow[i], 0.16);
+    this.neon(g, CYBER_NEON.tiles[i], CYBER_NEON.tileGlow[i], 0.32);
   }
 
   /** Cyberpunk kit pieces differ in size and origin: scale and lift them onto the tile. */
@@ -849,6 +907,7 @@ export class World3dService {
     if (this.biome !== 'cyberpunk') return;
     const f = cyberFitOf(model);
     g.scale.multiplyScalar(f.s);
+    g.scale.y *= f.height ?? 1;
     g.position.y += f.lift;
   }
 
@@ -1276,6 +1335,8 @@ export class World3dService {
     // Cyberpunk: neon halo and cloud sea (the outlines and skyline are scenery, they stay)
     for (const m of this.neonGlow) m.visible = on;
     for (const c of this.skylineClouds) c.visible = on;
+    this.syncCyberpunkArchitectureFx();
+    this.syncCyberpunkTraffic();
     for (const p of this.volcanoSmoke) p.s.visible = on;
     this.applyJapanVisibility();
     for (const v of this.volcanoes) v.light.visible = on;
@@ -1377,33 +1438,45 @@ export class World3dService {
       else this.scene.fog = new THREE.Fog(style.sky, 50, 130);
       this.hemiLight?.groundColor.setHex(style.hemiGround);
     } else if (this.biome === 'cyberpunk') {
+      const { cx, cz, radius: islandR } = this.islandBounds();
+      const fogNear = Math.max(65, islandR * 2);
+      const fogFar = Math.max(180, islandR * 4.5);
       const fog = this.scene.fog as THREE.Fog | null;
-      if (fog) fog.color.setHex(style.sky);
-      else this.scene.fog = new THREE.Fog(style.sky, 40, 110);
+      if (fog) {
+        fog.color.setHex(style.sky);
+        fog.near = fogNear;
+        fog.far = fogFar;
+      } else this.scene.fog = new THREE.Fog(style.sky, fogNear, fogFar);
       this.hemiLight?.groundColor.setHex(style.hemiGround);
-      // Dim, cool light: the kit pieces are near-white and burn out under the tabletop sun
+      // Compress white kit highlights while keeping dark meshes readable.
+      if (this.renderer) {
+        this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        this.renderer.toneMappingExposure = 1.15;
+      }
       if (this.hemiLight) {
-        this.hemiLight.color.setHex(0x8b7cff);
-        this.hemiLight.intensity = 0.5;
+        this.hemiLight.color.setHex(0xa594fd);
+        this.hemiLight.intensity = 1.1;
       }
       if (this.dirLight) {
-        this.dirLight.color.setHex(0x9aa8ff);
-        this.dirLight.intensity = 0.55;
+        this.dirLight.color.setHex(0xd5dcff);
+        this.dirLight.intensity = 1.4;
       }
       // Night city void instead of the wooden table and the store backdrop
       this.scene.background = new THREE.Color(style.sky);
       if (this.environmentGroup) this.environmentGroup.visible = false;
       // Magenta / cyan rim lights from opposite sides, like neon signage
       if (this.accentLight1) {
-        this.accentLight1.position.set(-15, 10, 8);
+        this.accentLight1.position.set(cx - 20, 14, cz + 10);
         this.accentLight1.color.setHex(0x00e5ff);
-        this.accentLight1.intensity = 1.5;
+        this.accentLight1.intensity = 4.5;
+        this.accentLight1.distance = 90;
         this.accentLight1.visible = true;
       }
       if (this.accentLight2) {
-        this.accentLight2.position.set(15, 10, 8);
+        this.accentLight2.position.set(cx + 20, 14, cz + 10);
         this.accentLight2.color.setHex(0xff2bd6);
-        this.accentLight2.intensity = 1.5;
+        this.accentLight2.intensity = 4.5;
+        this.accentLight2.distance = 90;
         this.accentLight2.visible = true;
       }
     }
@@ -1418,6 +1491,92 @@ export class World3dService {
     const cx = pts.reduce((n, [x]) => n + x, 0) / pts.length;
     const cz = pts.reduce((n, [, z]) => n + z, 0) / pts.length;
     return { cx, cz, radius: Math.max(...pts.map(([x, z]) => Math.hypot(x - cx, z - cz))) };
+  }
+
+  /** Match the skyline's center while reserving space for tile edges and tower footprints. */
+  private configureCyberpunkTraffic(layout: WorldLayout): void {
+    const skylineTiles = [...layout.tiles, ...layout.islets, ...layout.ridge];
+    if (!skylineTiles.length) return;
+    const points = skylineTiles.map(tile => this.ax(tile.q, tile.r));
+    const centerX = points.reduce((sum, point) => sum + point[0], 0) / points.length;
+    const centerZ = points.reduce((sum, point) => sum + point[1], 0) / points.length;
+    const skylineReach = Math.max(
+      ...points.map(point => Math.hypot(point[0] - centerX, point[1] - centerZ)),
+    );
+    const playableTiles = [...layout.tiles, ...layout.islets, ...layout.roads, ...layout.waters];
+    const playableReach = Math.max(
+      skylineReach,
+      ...playableTiles.map(tile => {
+        const [x, z] = this.ax(tile.q, tile.r);
+        return Math.hypot(x - centerX, z - centerZ);
+      }),
+    );
+    const playableRadius = playableReach + this.sz / 1.5;
+    // The first tower centers are at skylineReach + 10 and can be seven units wide.
+    const skylineInnerRadius = skylineReach + 8;
+    if (skylineInnerRadius - playableRadius < 6) return;
+    this.cyberpunkTrafficBounds = {
+      centerX,
+      centerZ,
+      playableRadius,
+      skylineInnerRadius,
+      altitude: 11,
+      seed: layout.tiles.length * 7919 + layout.roads.length,
+    };
+    this.syncCyberpunkTraffic();
+  }
+
+  /** Attach lazily on FX ON; detaching on OFF retains each car's paused lane phase. */
+  private syncCyberpunkTraffic(): void {
+    if (this.biome !== 'cyberpunk' || !this.cyberpunkTrafficBounds) return;
+    if (!this.effectsOn) {
+      this.cyberpunkTraffic?.group.removeFromParent();
+      return;
+    }
+    this.cyberpunkTraffic ??= buildCyberpunkTraffic(this.cyberpunkTrafficBounds);
+    if (this.cyberpunkTraffic.group.parent !== this.scene) {
+      this.scene.add(this.cyberpunkTraffic.group);
+    }
+  }
+
+  private advanceCyberpunkTraffic(dt: number): void {
+    if (this.effectsOn && !this.reducedMotion) this.cyberpunkTraffic?.advance(dt);
+  }
+
+  private disposeCyberpunkTraffic(): void {
+    this.cyberpunkTraffic?.dispose();
+    this.cyberpunkTraffic = null;
+    this.cyberpunkTrafficBounds = null;
+  }
+
+  private disposeCyberpunkArchitectureFx(): void {
+    this.cyberpunkArchitectureFx?.dispose();
+    this.cyberpunkArchitectureFx = null;
+    this.cyberpunkArchitecturePlacements = [];
+  }
+
+  private syncCyberpunkArchitectureFx(): void {
+    if (this.biome !== 'cyberpunk') return;
+    if (!this.effectsOn) {
+      this.cyberpunkArchitectureFx?.setEnabled(false);
+      return;
+    }
+    if (!this.cyberpunkArchitectureFx && this.cyberpunkArchitecturePlacements.length) {
+      this.cyberpunkArchitectureFx = buildCyberpunkArchitectureFx(
+        this.scene,
+        this.cyberpunkArchitecturePlacements,
+      );
+    }
+    this.cyberpunkArchitectureFx?.setEnabled(true);
+  }
+
+  private configureCyberpunkArchitectureFx(
+    placements: readonly CyberpunkArchitecturePlacement[],
+  ): void {
+    this.disposeCyberpunkArchitectureFx();
+    if (this.biome !== 'cyberpunk') return;
+    this.cyberpunkArchitecturePlacements = [...placements];
+    this.syncCyberpunkArchitectureFx();
   }
 
   /**
@@ -1997,6 +2156,8 @@ export class World3dService {
     this.isDestroyed = false;
     this.disposeDesertScenery();
     this.disposeDesertDuel();
+    this.disposeCyberpunkTraffic();
+    this.disposeCyberpunkArchitectureFx();
     this.resetJapanState();
     this.stopMeadowClouds();
     this.currentTheme = initialTheme;
@@ -2060,7 +2221,7 @@ export class World3dService {
     // Apply the initial theme (table, lighting and accessories)
     this.applyTheme(initialTheme);
 
-    this.charController = new CharacterController(this.assets, this.sx, this.sz);
+    this.charController = this.createCharacterController();
     this.charController.bindInput();
 
     // Click-to-move: right click or tap (dragging does not move)
@@ -2152,7 +2313,7 @@ export class World3dService {
       else if (this.biome === 'space') this.starryVoid(m);
       else if (zombie)
         this.sand(m, style.water, false); // real grass texture, darkened
-      else if (cyber) this.neon(m, style.water, CYBER_NEON.waterGlow, 0.18);
+      else if (cyber) this.neon(m, style.water, CYBER_NEON.waterGlow, 0.32);
       else if (tinted) this.sand(m, style.water, true);
       shadowed(m);
       this.scene.add(m);
@@ -2225,7 +2386,7 @@ export class World3dService {
       m.rotation.y = t.rotY;
       // Zombie: light trail over the dark ground (the trail is the darker part of the road tile).
       if (zombie) trailRoad(m, style.sand, style.road, true, true);
-      else if (tinted) trailRoad(m, style.sand, style.road);
+      else if (tinted) trailRoad(m, style.sand, style.road, false, false, cyber ? 0.4 : 0);
       shadowed(m);
       this.scene.add(m);
       this.groupAdd(this.groupKey(t.group ?? '__start'), m);
@@ -2251,6 +2412,7 @@ export class World3dService {
       this.neonObjs.push(...sky.objs);
       for (const m of this.neonGlow) m.visible = this.effectsOn;
       for (const c of this.skylineClouds) c.visible = this.effectsOn;
+      this.configureCyberpunkTraffic(layout);
     }
 
     // Street pieces laid over the field (zombie): the junk and barricades stand on them.
@@ -2263,6 +2425,7 @@ export class World3dService {
       this.scene.add(m);
     }
 
+    const architecturePlacements: CyberpunkArchitecturePlacement[] = [];
     const solid = async (
       q: number,
       r: number,
@@ -2272,7 +2435,7 @@ export class World3dService {
       rot: number,
       rad = this.sx * 0.42,
       scale = 1,
-    ): Promise<void> => {
+    ): Promise<THREE.Group> => {
       const [x, z] = this.ax(q, r, ox, oz);
       const m = await this.loadModel(model);
       m.position.set(x, 0, z);
@@ -2285,10 +2448,11 @@ export class World3dService {
       shadowed(m);
       this.scene.add(m);
       this.colliders.push({ x, z, r: rad });
+      return m;
     };
 
     const castleScale = layout.castle.s ?? 1.3;
-    await solid(
+    const castleObject = await solid(
       layout.castle.q,
       layout.castle.r,
       layout.castle.ox,
@@ -2298,6 +2462,7 @@ export class World3dService {
       this.sx * 1.1 * castleScale,
       castleScale,
     );
+    if (cyber) architecturePlacements.push({ model: layout.castle.model, object: castleObject });
     const [ccx, ccz] = this.ax(layout.castle.q, layout.castle.r);
     this.castleXZ = { x: ccx, z: ccz };
     tick();
@@ -2326,6 +2491,9 @@ export class World3dService {
       fitDesertBuilding(g, m.model);
       shadowed(g);
       this.scene.add(g);
+      if (cyber && m.model !== CYBER.market) {
+        architecturePlacements.push({ model: m.model, object: g });
+      }
       if (!m.moduleId.startsWith('__flag')) {
         this.colliders.push({ x, z, r: this.sx * 0.42 });
         // Market and Biblioteca live in the start stretch: never fogged
@@ -2354,6 +2522,8 @@ export class World3dService {
       }
       tick();
     }
+
+    if (cyber) this.configureCyberpunkArchitectureFx(architecturePlacements);
 
     for (const x of layout.attachments) {
       const [px, pz] = this.ax(x.q, x.r, x.ox, x.oz);
@@ -2808,6 +2978,14 @@ export class World3dService {
     return true;
   }
 
+  /** Locate any map node, including locked ones, without changing access or progress. */
+  focusNode(nodeId: string): boolean {
+    const point = this.nodeRingPoint(nodeId);
+    if (!point || this.isDestroyed || !this.camController) return false;
+    this.camController.focusOn(point, { duration: this.reducedMotion ? 0 : 0.45, hold: 2 });
+    return true;
+  }
+
   /** A steady marker independent of the temporary unlock ring and hover guide. */
   setSelectedNode(nodeId: string | null): void {
     if (nodeId === this.selectedNodeId && this.selectionRing) return;
@@ -2841,7 +3019,7 @@ export class World3dService {
 
   /**
    * Unlock animation of a node of the open unit (HU-14 / the node list): a camera trip to its
-   * chest or tower, then a green ring pulsing for a couple of seconds while the page shows the
+   * chest or tower, then a magenta ring pulsing for a couple of seconds while the page shows the
    * sign. It only plays for a node that has a place in this world; the page decides when, from the
    * progress diff and the screen context.
    *
@@ -2857,15 +3035,24 @@ export class World3dService {
     const point = this.nodeRingPoint(nodeId);
     if (!point) return false;
     this.cancelUnlockCelebration();
+    const ring = createUnlockRing(point, UNLOCK_NODE_RING_RADIUS);
     this.unlockCelebration = {
       point,
-      ring: null,
+      // Put the marker on the destination before the camera starts moving so the student can
+      // follow where it is headed. Its pulse timer starts only after the camera arrives.
+      ring,
       arrived: false,
       onArrive: callbacks.onArrive,
       onDone: callbacks.onDone,
     };
+    this.scene.add(ring.mesh);
+    // The navigation guide is deliberately drawn at the character's feet, so it would otherwise
+    // look like the unlock pulse is still attached to the character during the camera trip.
+    if (this.guideIndicator) this.guideIndicator.group.visible = false;
     const cam = this.camController;
-    if (this.reducedMotion || cam?.mode !== 'follow') {
+    // Progress can arrive during the short return after a reading closes. That return is no longer
+    // an active reading/dialogue, so the unlock trip may smoothly take over and reveal its node.
+    if (this.reducedMotion || (cam?.mode !== 'follow' && cam?.mode !== 'returning')) {
       this.arriveUnlockCelebration();
       return true;
     }
@@ -2897,7 +3084,7 @@ export class World3dService {
     this.finishUnlockCelebration();
   }
 
-  /** Where the green ring sits: the chest, the tower or the character that holds the node. */
+  /** Where the unlock ring sits: the chest, the tower or the character that holds the node. */
   private nodeRingPoint(nodeId: string): THREE.Vector3 | null {
     const layout = this.layout;
     if (!layout) return null;
@@ -2922,8 +3109,6 @@ export class World3dService {
     const state = this.unlockCelebration;
     if (!state || state.arrived) return;
     state.arrived = true;
-    state.ring = createUnlockRing(state.point, UNLOCK_NODE_RING_RADIUS);
-    this.scene.add(state.ring.mesh);
     const arrive = state.onArrive;
     state.onArrive = (): void => undefined;
     arrive();
@@ -2936,6 +3121,8 @@ export class World3dService {
     this.unlockCelebration = null;
     if (state.ring) disposeUnlockRing(state.ring);
     this.camController?.cancelFocus();
+    // Restore the live guide target; its position and pulse are updated by the normal render loop.
+    if (this.guideIndicator && this.guideTarget) this.guideIndicator.group.visible = true;
     const done = state.onDone;
     state.onArrive = (): void => undefined;
     state.onDone = (): void => undefined;
@@ -3647,6 +3834,7 @@ export class World3dService {
         for (const m of this.neonGlow) m.opacity = 0.14 + Math.sin(t * 2.4) * 0.05;
         driftClouds(this.skylineClouds, t);
       }
+      this.advanceCyberpunkTraffic(dt);
       if (this.effectsOn) {
         for (const p of this.volcanoSmoke) {
           const nearV = this.volcanoes.find(v => Math.hypot(v.x - p.bx, v.z - p.bz) < 1.2);
@@ -3894,7 +4082,7 @@ export class World3dService {
 
       // Character navigation compass / guide indicator
       if (this.guideIndicator) {
-        if (!this.guideTarget || !char) {
+        if (!this.guideTarget || !char || this.unlockCelebration) {
           this.guideIndicator.group.visible = false;
         } else {
           const spot = this.nodeSpot(this.guideTarget.nodeId);
@@ -3946,7 +4134,7 @@ export class World3dService {
         this.ngZone.run(() => this.callbacks?.onAtCastle(isAtCastle));
       }
 
-      // Unlock celebration ring (gold pulse over a just-unlocked node)
+      // Unlock celebration ring (magenta pulse over a just-unlocked node)
       this.updateUnlockCelebration(dt);
 
       this.renderer?.render(this.scene, cam);
@@ -4443,6 +4631,10 @@ export class World3dService {
   /** Shared room style for theme changes and immersive-biome FX resets. */
   private applyRoomLighting(theme: EnvironmentTheme): void {
     const arcade = theme === 'arcade';
+    if (this.renderer) {
+      this.renderer.toneMapping = THREE.NoToneMapping;
+      this.renderer.toneMappingExposure = 1;
+    }
     this.scene.background =
       (arcade ? this.arcadeBg : this.tabletopBg) ?? new THREE.Color(arcade ? 0x0f0b1a : 0x231610);
     this.scene.fog = new THREE.Fog(
@@ -6011,6 +6203,8 @@ export class World3dService {
     // Remove independently owned backdrop resources before traversing shared scene assets.
     this.disposeDesertScenery();
     this.disposeDesertDuel();
+    this.disposeCyberpunkTraffic();
+    this.disposeCyberpunkArchitectureFx();
 
     // Dispose of all the Three.js scene resources
     this.scene.traverse(obj => {

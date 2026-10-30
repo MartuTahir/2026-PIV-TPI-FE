@@ -658,582 +658,587 @@ const PREFETCH_THRESHOLD_ROWS = 10;
       </div>
     </div>
   `,
-  styles: `
-    :host {
-      /* The kit's own line color, kept before the inspector card borrows the token. */
-      --evidence-line: var(--border-subtle);
-      display: grid;
-      gap: var(--space-5);
-      min-width: 0;
-      container-type: inline-size;
-    }
-    /* The ruler: the whole attempt on one axis, sessions on top, the moments under it. */
-    .timeline__overview {
-      display: grid;
-      gap: var(--space-2);
-      min-width: 0;
-    }
-    /* One identity color per trail filter, from the screen palette; the kit tones stand in
+  // Two sheets so each stays under the per-stylesheet budget.
+  styles: [
+    `
+      :host {
+        /* The kit's own line color, kept before the inspector card borrows the token. */
+        --evidence-line: var(--border-subtle);
+        display: grid;
+        gap: var(--space-5);
+        min-width: 0;
+        container-type: inline-size;
+      }
+      /* The ruler: the whole attempt on one axis, sessions on top, the moments under it. */
+      .timeline__overview {
+        display: grid;
+        gap: var(--space-2);
+        min-width: 0;
+      }
+      /* One identity color per trail filter, from the screen palette; the kit tones stand in
        when the host does not provide it. Text never wears these colors, only marks do. */
-    [data-category='files'] {
-      --category: var(--evidence-sky, var(--tpi-primary));
-    }
-    [data-category='ai'] {
-      --category: var(--evidence-pink, var(--tpi-secondary));
-    }
-    [data-category='terminal'] {
-      --category: var(--evidence-lime, var(--tpi-success));
-    }
-    [data-category='other'] {
-      --category: var(--evidence-orange, var(--tpi-warning));
-    }
-    .timeline__legend {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--space-1) var(--space-4);
-      margin: 0;
-      padding: 0;
-      list-style: none;
-      color: var(--tpi-text-secondary);
-      font-size: var(--fs-small);
-    }
-    .timeline__legend li {
-      display: inline-flex;
-      align-items: center;
-      gap: var(--space-2);
-    }
-    .timeline__swatch {
-      width: 0.625rem;
-      height: 0.625rem;
-      border-radius: 50%;
-      background: var(--category);
-      box-shadow: 0 0 0 1px color-mix(in srgb, var(--category) 50%, var(--tpi-text));
-    }
-    .timeline__zoom {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: flex-end;
-      align-items: center;
-      gap: var(--space-1);
-    }
-    .timeline__zoom-icon {
-      width: 1rem;
-      height: 1rem;
-      fill: none;
-      stroke: currentColor;
-      stroke-width: 2;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-    }
-    .timeline__zoom-value {
-      min-width: 2.5rem;
-      text-align: center;
-      font-variant-numeric: tabular-nums;
-      font-size: var(--fs-small);
-      color: var(--tpi-text-secondary);
-    }
-    /* A long history slides side to side; the strip under the chart is kept for
+      [data-category='files'] {
+        --category: var(--evidence-sky, var(--tpi-primary));
+      }
+      [data-category='ai'] {
+        --category: var(--evidence-pink, var(--tpi-secondary));
+      }
+      [data-category='terminal'] {
+        --category: var(--evidence-lime, var(--tpi-success));
+      }
+      [data-category='other'] {
+        --category: var(--evidence-orange, var(--tpi-warning));
+      }
+      .timeline__legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-1) var(--space-4);
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        color: var(--tpi-text-secondary);
+        font-size: var(--fs-small);
+      }
+      .timeline__legend li {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-2);
+      }
+      .timeline__swatch {
+        width: 0.625rem;
+        height: 0.625rem;
+        border-radius: 50%;
+        background: var(--category);
+        box-shadow: 0 0 0 1px color-mix(in srgb, var(--category) 50%, var(--tpi-text));
+      }
+      .timeline__zoom {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        align-items: center;
+        gap: var(--space-1);
+      }
+      .timeline__zoom-icon {
+        width: 1rem;
+        height: 1rem;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .timeline__zoom-value {
+        min-width: 2.5rem;
+        text-align: center;
+        font-variant-numeric: tabular-nums;
+        font-size: var(--fs-small);
+        color: var(--tpi-text-secondary);
+      }
+      /* A long history slides side to side; the strip under the chart is kept for
        the scrollbar, so showing it never makes the card taller. */
-    .timeline__chart-scroll {
-      --timeline-chart-height: 6.5rem;
-      height: calc(var(--timeline-chart-height) + 0.75rem);
-      overflow-x: auto;
-      overflow-y: hidden;
-      overscroll-behavior-inline: contain;
-      scrollbar-width: thin;
-      scrollbar-color: var(--tpi-border) var(--tpi-surface);
-      cursor: grab;
-    }
-    .timeline__chart-scroll--dragging {
-      cursor: grabbing;
-      user-select: none;
-    }
-    .timeline__chart-scroll:focus-visible {
-      outline: 2px solid var(--tpi-primary);
-      outline-offset: 2px;
-    }
-    .timeline__chart {
-      position: relative;
-      width: calc(100% - 2rem);
-      height: var(--timeline-chart-height);
-      margin-inline: var(--space-4);
-    }
-    .timeline__tick {
-      position: absolute;
-      top: 2rem;
-      bottom: 1.25rem;
-      width: 1px;
-      background: color-mix(in srgb, var(--tpi-border) 45%, transparent);
-    }
-    .timeline__tick b {
-      position: absolute;
-      bottom: -1.25rem;
-      left: 0;
-      transform: translateX(-50%);
-      font-family: var(--font-mono);
-      font-size: var(--fs-micro);
-      font-weight: 400;
-      font-variant-numeric: tabular-nums;
-      color: var(--tpi-text-secondary);
-      white-space: nowrap;
-    }
-    .timeline__tick--start b {
-      transform: none;
-    }
-    .timeline__tick--end b {
-      transform: translateX(-100%);
-    }
-    .timeline__band {
-      position: absolute;
-      top: 0;
-      height: 1.5rem;
-      padding: 0 var(--space-2);
-      overflow: hidden;
-      border-radius: var(--radius-control);
-      background: color-mix(in srgb, var(--tpi-primary) 10%, var(--tpi-surface));
-      color: var(--tpi-text-secondary);
-      font-size: var(--fs-micro);
-      line-height: 1.5rem;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .timeline__axis {
-      position: absolute;
-      top: 3.375rem;
-      right: 0;
-      left: 0;
-      height: 3px;
-      border-radius: var(--radius-pill);
-      background: color-mix(in srgb, var(--tpi-primary) 25%, var(--tpi-border));
-    }
-    /* A break is information: dashed and blue. An unexplained silence is the one
-       to look at: solid amber. The label tells them apart too, never colour alone. */
-    .timeline__gap-band {
-      position: absolute;
-      top: 2.625rem;
-      height: 1.5rem;
-      padding: 0 var(--space-1);
-      overflow: hidden;
-      border: 1px dashed var(--tpi-primary);
-      border-radius: var(--radius-control);
-      background: color-mix(in srgb, var(--tpi-primary) 10%, var(--tpi-surface));
-      color: var(--accent-primary-text);
-      container-type: inline-size;
-      font-size: var(--fs-micro);
-      font-weight: 600;
-      line-height: 1.375rem;
-      text-align: center;
-      white-space: nowrap;
-      cursor: pointer;
-    }
-    .timeline__gap-band-label {
-      display: inline-block;
-      max-width: 100%;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .timeline__gap-band-label--short {
-      display: none;
-    }
-    @container (max-width: 9rem) {
-      .timeline__gap-band-label--short {
-        display: inline-block;
+      .timeline__chart-scroll {
+        --timeline-chart-height: 6.5rem;
+        height: calc(var(--timeline-chart-height) + 0.75rem);
+        overflow-x: auto;
+        overflow-y: hidden;
+        overscroll-behavior-inline: contain;
+        scrollbar-width: thin;
+        scrollbar-color: var(--tpi-border) var(--tpi-surface);
+        cursor: grab;
       }
-      .timeline__gap-band-label:not(.timeline__gap-band-label--short) {
-        display: none;
+      .timeline__chart-scroll--dragging {
+        cursor: grabbing;
+        user-select: none;
       }
-    }
-    .timeline__gap-band--unexplained {
-      border-style: solid;
-      border-color: var(--tpi-warning);
-      background: color-mix(in srgb, var(--tpi-warning) 16%, var(--tpi-surface));
-      color: var(--tpi-text);
-    }
-    .timeline__gap-band:focus-visible {
-      outline: 2px solid var(--tpi-primary);
-      outline-offset: 2px;
-    }
-    .timeline__gap-band[aria-current='true'] {
-      box-shadow:
-        0 0 0 2px var(--tpi-surface),
-        0 0 0 4px var(--tpi-warning);
-    }
-    /* Each moment is a dot on the axis; the hit target is larger than the mark. */
-    .timeline__dot {
-      position: absolute;
-      top: 2.375rem;
-      display: grid;
-      place-items: center;
-      width: 2rem;
-      height: 2.25rem;
-      margin-left: -1rem;
-      padding: 0;
-      border: 0;
-      background: transparent;
-      cursor: pointer;
-    }
-    .timeline__dot-mark {
-      display: grid;
-      place-items: center;
-      width: 0.875rem;
-      height: 0.875rem;
-      border: 2px solid var(--tpi-surface);
-      border-radius: 50%;
-      background: var(--category, var(--tpi-text-secondary));
-      box-shadow: 0 0 0 1px
-        color-mix(in srgb, var(--category, var(--tpi-text-secondary)) 50%, var(--tpi-text));
-      color: var(--tpi-text);
-      transition:
-        transform var(--duration-fast) var(--ease-out),
-        background-color var(--duration-fast) var(--ease-out);
-    }
-    .timeline__dot--cluster .timeline__dot-mark {
-      width: 1.125rem;
-      height: 1.125rem;
-      border-radius: var(--radius-control);
-    }
-    .timeline__dot-count {
-      position: absolute;
-      top: 2.25rem;
-      font-family: var(--font-mono);
-      font-size: var(--fs-micro);
-      font-style: normal;
-      color: var(--tpi-text-secondary);
-    }
-    .timeline__dot:hover .timeline__dot-mark {
-      transform: scale(1.2);
-    }
-    .timeline__dot--selected .timeline__dot-mark {
-      box-shadow:
-        0 0 0 2px var(--tpi-surface),
-        0 0 0 4px color-mix(in srgb, var(--category, var(--tpi-primary)) 60%, var(--tpi-text));
-      transform: scale(1.35);
-    }
-    .timeline__dot--highlighted .timeline__dot-mark {
-      outline: 2px dashed var(--tpi-warning);
-      outline-offset: 3px;
-    }
-    .timeline__dot:focus-visible {
-      outline: 2px solid var(--tpi-primary);
-      outline-offset: 2px;
-    }
-    .timeline__empty {
-      margin: 0;
-      color: var(--tpi-text-secondary);
-    }
-    /* Master-detail: the sequence on the left leads to the evidence on the right. */
-    .timeline__work {
-      display: grid;
-      grid-template-columns: minmax(18rem, 22rem) minmax(0, 1fr);
-      gap: var(--space-5);
-      align-items: start;
-    }
-    .timeline__list-col {
-      display: flex;
-      flex-direction: column;
-      min-width: 0;
-    }
-    .timeline__filters {
-      display: grid;
-      gap: var(--space-3);
-      padding: var(--space-4);
-      border-bottom: 1px solid var(--tpi-border);
-    }
-    .timeline__list-empty {
-      padding: var(--space-4);
-    }
-    .timeline__viewport {
-      height: min(60vh, 32rem, var(--timeline-content-height));
-      min-height: min(16rem, var(--timeline-content-height));
-      /* The list scrolls itself: reaching its end must never drag the page along. */
-      overscroll-behavior: contain;
-    }
-    .timeline__viewport[hidden] {
-      display: none;
-    }
-    .timeline__viewport:focus-visible {
-      outline: 2px solid var(--tpi-primary);
-      outline-offset: -2px;
-    }
-    .timeline__row {
-      height: var(--timeline-row-height, 68px);
-      box-sizing: border-box;
-      display: flex;
-      border-bottom: 1px solid color-mix(in srgb, var(--tpi-border) 40%, transparent);
-      background: var(--tpi-surface);
-      /* A guard: miscalculated content clips inside its row, never over the next one. */
-      overflow: hidden;
-    }
-    /* The whole row is the selection control: it opens the evidence beside the list. */
-    .timeline__row-hit {
-      display: flex;
-      flex: 1 1 auto;
-      align-items: center;
-      gap: var(--space-3);
-      min-width: 0;
-      padding: var(--space-3) var(--space-4);
-      border: 0;
-      background: transparent;
-      color: inherit;
-      font: inherit;
-      text-align: start;
-      cursor: pointer;
-      transition: background-color var(--duration-fast) var(--ease-out);
-    }
-    .timeline__row-hit:hover {
-      background: color-mix(in srgb, var(--tpi-primary) 6%, var(--tpi-surface));
-    }
-    .timeline__row-hit:focus-visible {
-      outline: 2px solid var(--tpi-primary);
-      outline-offset: -2px;
-    }
-    /* The picked row wears its kind's color, the same one that frames the evidence beside it. */
-    .timeline__row--selected .timeline__row-hit {
-      background: color-mix(in srgb, var(--category, var(--tpi-primary)) 16%, var(--tpi-surface));
-      box-shadow: inset 3px 0 0
-        color-mix(in srgb, var(--category, var(--tpi-primary)) 70%, var(--tpi-text));
-      cursor: default;
-    }
-    /* The inspector is framed in the color of the fact it shows, through the kit's line token;
-       inside, the kit components get their own line color back. */
-    .timeline__inspector-card[data-category] {
-      --border-subtle: color-mix(in srgb, var(--category) 70%, var(--tpi-text));
-    }
-    .timeline__inspector-card .timeline__detail-pane {
-      --border-subtle: var(--evidence-line);
-    }
-    .timeline__inspector-card[data-category] .timeline__detail-head {
-      background: color-mix(in srgb, var(--category) 10%, var(--tpi-surface));
-    }
-    /* Dashed frame: the shape, not only the warning colour, tells it apart from the selection. */
-    .timeline__row--highlighted,
-    .timeline__row--flagged {
-      outline: 2px dashed var(--tpi-warning);
-      outline-offset: -3px;
-    }
-    .timeline__symbol {
-      display: grid;
-      flex: none;
-      place-items: center;
-      width: 2rem;
-      height: 2rem;
-      border-radius: var(--radius-control);
-      /* A tint of the identity color, with the glyph mixed toward the text so it reads in both themes. */
-      background: color-mix(in srgb, var(--category, var(--tpi-border)) 22%, var(--tpi-surface));
-      color: color-mix(in srgb, var(--category, var(--tpi-text-secondary)) 50%, var(--tpi-text));
-    }
-    .timeline__symbol--small {
-      display: inline-grid;
-      width: 1.5rem;
-      height: 1.5rem;
-    }
-    .timeline__symbol--gap {
-      background: color-mix(in srgb, var(--tpi-warning) 16%, var(--tpi-surface));
-      color: var(--tpi-text);
-    }
-    .timeline__summary {
-      display: grid;
-      flex: 1 1 auto;
-      gap: var(--space-1);
-      min-width: 0;
-    }
-    .timeline__subject,
-    .timeline__qualifier-text {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .timeline__subject {
-      font-family: var(--font-ui);
-      font-size: var(--fs-ui);
-      font-weight: 600;
-      color: var(--tpi-text);
-    }
-    /* The signal chip shares the qualifier line, so a flagged row needs no third line: the text
-       gives way with an ellipsis and the chip keeps its whole label. */
-    .timeline__qualifier {
-      display: flex;
-      align-items: center;
-      gap: var(--space-2);
-      min-width: 0;
-      font-size: var(--fs-small);
-      color: var(--tpi-text-secondary);
-    }
-    .timeline__qualifier-text {
-      min-width: 0;
-    }
-    .timeline__kind::after {
-      content: ' · ';
-    }
-    .timeline__kind:last-child::after {
-      content: none;
-    }
-    .timeline__flag {
-      flex: none;
-      padding: 0 var(--space-2);
-      border: 1px dashed var(--tpi-warning);
-      border-radius: var(--radius-pill);
-      font-size: var(--fs-micro);
-      color: var(--tpi-text);
-    }
-    .timeline__time {
-      flex: none;
-      align-self: start;
-      padding-top: var(--space-1);
-      font-family: var(--font-mono);
-      font-size: var(--fs-micro);
-      font-variant-numeric: tabular-nums;
-      color: var(--tpi-text-secondary);
-      white-space: nowrap;
-    }
-    .timeline__list-foot {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      gap: var(--space-1) var(--space-3);
-      margin: 0;
-      padding: var(--space-3) var(--space-4);
-      border-top: 1px solid var(--tpi-border);
-      background: var(--bg-surface-alt);
-      font-size: var(--fs-micro);
-      color: var(--tpi-text-secondary);
-    }
-    .timeline__pager {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--space-2);
-      align-items: center;
-      justify-content: center;
-      padding: var(--space-3) var(--space-4);
-    }
-    /* The evidence stays in view while the reader walks the list. */
-    .timeline__inspector {
-      position: sticky;
-      top: calc(var(--shell-header-height, 0px) + var(--space-4));
-      display: grid;
-      gap: var(--space-3);
-      min-width: 0;
-    }
-    .timeline__detail-pane {
-      display: flex;
-      flex-direction: column;
-      min-width: 0;
-      max-height: calc(100dvh - var(--shell-header-height, 0px) - 6rem);
-    }
-    .timeline__detail-pane:focus-visible {
-      outline: 2px solid var(--tpi-primary);
-      outline-offset: -2px;
-    }
-    .timeline__detail-head {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: var(--space-3) var(--space-4);
-      padding: var(--space-5);
-      border-bottom: 1px solid var(--tpi-border);
-    }
-    .timeline__detail-heading {
-      display: grid;
-      gap: var(--space-2);
-      min-width: 0;
-    }
-    .timeline__detail-kind,
-    .timeline__detail-meta {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--space-1) var(--space-2);
-      margin: 0;
-      font-size: var(--fs-small);
-      color: var(--tpi-text-secondary);
-    }
-    .timeline__detail-kind time {
-      font-family: var(--font-mono);
-      font-variant-numeric: tabular-nums;
-    }
-    .timeline__detail-head h4 {
-      margin: 0;
-      font-family: var(--font-ui);
-      font-size: var(--fs-h2);
-      line-height: 1.3;
-      overflow-wrap: anywhere;
-      text-wrap: balance;
-    }
-    .timeline__detail-actions {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--space-2);
-    }
-    .timeline__detail-body {
-      flex: 1;
-      min-height: 0;
-      overflow: auto;
-      overscroll-behavior: contain;
-      scrollbar-color: var(--tpi-border) var(--tpi-surface);
-      padding: var(--space-5);
-    }
-    .timeline__detail-open {
-      display: grid;
-      justify-items: start;
-      gap: var(--space-3);
-    }
-    .timeline__detail-note {
-      max-width: 65ch;
-      margin: 0;
-      color: var(--tpi-text-secondary);
-    }
-    .timeline__detail-foot {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--space-3);
-      padding: var(--space-4) var(--space-5);
-      border-top: 1px solid var(--tpi-border);
-      background: var(--bg-surface-alt);
-    }
-    .timeline__detail-position {
-      font-size: var(--fs-small);
-      font-variant-numeric: tabular-nums;
-      color: var(--tpi-text-secondary);
-    }
-    .timeline__detail-nav {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--space-2);
-    }
-    .timeline__note {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      gap: var(--space-1) var(--space-4);
-      margin: 0;
-      font-size: var(--fs-micro);
-      color: var(--tpi-text-secondary);
-    }
-    @container (width <= 48rem) {
-      .timeline__work {
-        grid-template-columns: minmax(0, 1fr);
+      .timeline__chart-scroll:focus-visible {
+        outline: 2px solid var(--tpi-primary);
+        outline-offset: 2px;
       }
-      .timeline__inspector {
-        position: static;
+      .timeline__chart {
+        position: relative;
+        width: calc(100% - 2rem);
+        height: var(--timeline-chart-height);
+        margin-inline: var(--space-4);
       }
-      .timeline__detail-pane {
-        max-height: none;
+      .timeline__tick {
+        position: absolute;
+        top: 2rem;
+        bottom: 1.25rem;
+        width: 1px;
+        background: color-mix(in srgb, var(--tpi-border) 45%, transparent);
       }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .timeline__dot-mark,
-      .timeline__row-hit {
-        transition: none;
+      .timeline__tick b {
+        position: absolute;
+        bottom: -1.25rem;
+        left: 0;
+        transform: translateX(-50%);
+        font-family: var(--font-mono);
+        font-size: var(--fs-micro);
+        font-weight: 400;
+        font-variant-numeric: tabular-nums;
+        color: var(--tpi-text-secondary);
+        white-space: nowrap;
       }
-      .timeline__dot:hover .timeline__dot-mark {
+      .timeline__tick--start b {
         transform: none;
       }
-    }
-  `,
+      .timeline__tick--end b {
+        transform: translateX(-100%);
+      }
+      .timeline__band {
+        position: absolute;
+        top: 0;
+        height: 1.5rem;
+        padding: 0 var(--space-2);
+        overflow: hidden;
+        border-radius: var(--radius-control);
+        background: color-mix(in srgb, var(--tpi-primary) 10%, var(--tpi-surface));
+        color: var(--tpi-text-secondary);
+        font-size: var(--fs-micro);
+        line-height: 1.5rem;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .timeline__axis {
+        position: absolute;
+        top: 3.375rem;
+        right: 0;
+        left: 0;
+        height: 3px;
+        border-radius: var(--radius-pill);
+        background: color-mix(in srgb, var(--tpi-primary) 25%, var(--tpi-border));
+      }
+      /* A break is information: dashed and blue. An unexplained silence is the one
+       to look at: solid amber. The label tells them apart too, never colour alone. */
+      .timeline__gap-band {
+        position: absolute;
+        top: 2.625rem;
+        height: 1.5rem;
+        padding: 0 var(--space-1);
+        overflow: hidden;
+        border: 1px dashed var(--tpi-primary);
+        border-radius: var(--radius-control);
+        background: color-mix(in srgb, var(--tpi-primary) 10%, var(--tpi-surface));
+        color: var(--accent-primary-text);
+        container-type: inline-size;
+        font-size: var(--fs-micro);
+        font-weight: 600;
+        line-height: 1.375rem;
+        text-align: center;
+        white-space: nowrap;
+        cursor: pointer;
+      }
+      .timeline__gap-band-label {
+        display: inline-block;
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .timeline__gap-band-label--short {
+        display: none;
+      }
+      @container (max-width: 9rem) {
+        .timeline__gap-band-label--short {
+          display: inline-block;
+        }
+        .timeline__gap-band-label:not(.timeline__gap-band-label--short) {
+          display: none;
+        }
+      }
+      .timeline__gap-band--unexplained {
+        border-style: solid;
+        border-color: var(--tpi-warning);
+        background: color-mix(in srgb, var(--tpi-warning) 16%, var(--tpi-surface));
+        color: var(--tpi-text);
+      }
+      .timeline__gap-band:focus-visible {
+        outline: 2px solid var(--tpi-primary);
+        outline-offset: 2px;
+      }
+      .timeline__gap-band[aria-current='true'] {
+        box-shadow:
+          0 0 0 2px var(--tpi-surface),
+          0 0 0 4px var(--tpi-warning);
+      }
+      /* Each moment is a dot on the axis; the hit target is larger than the mark. */
+      .timeline__dot {
+        position: absolute;
+        top: 2.375rem;
+        display: grid;
+        place-items: center;
+        width: 2rem;
+        height: 2.25rem;
+        margin-left: -1rem;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        cursor: pointer;
+      }
+      .timeline__dot-mark {
+        display: grid;
+        place-items: center;
+        width: 0.875rem;
+        height: 0.875rem;
+        border: 2px solid var(--tpi-surface);
+        border-radius: 50%;
+        background: var(--category, var(--tpi-text-secondary));
+        box-shadow: 0 0 0 1px
+          color-mix(in srgb, var(--category, var(--tpi-text-secondary)) 50%, var(--tpi-text));
+        color: var(--tpi-text);
+        transition:
+          transform var(--duration-fast) var(--ease-out),
+          background-color var(--duration-fast) var(--ease-out);
+      }
+      .timeline__dot--cluster .timeline__dot-mark {
+        width: 1.125rem;
+        height: 1.125rem;
+        border-radius: var(--radius-control);
+      }
+      .timeline__dot-count {
+        position: absolute;
+        top: 2.25rem;
+        font-family: var(--font-mono);
+        font-size: var(--fs-micro);
+        font-style: normal;
+        color: var(--tpi-text-secondary);
+      }
+      .timeline__dot:hover .timeline__dot-mark {
+        transform: scale(1.2);
+      }
+      .timeline__dot--selected .timeline__dot-mark {
+        box-shadow:
+          0 0 0 2px var(--tpi-surface),
+          0 0 0 4px color-mix(in srgb, var(--category, var(--tpi-primary)) 60%, var(--tpi-text));
+        transform: scale(1.35);
+      }
+      .timeline__dot--highlighted .timeline__dot-mark {
+        outline: 2px dashed var(--tpi-warning);
+        outline-offset: 3px;
+      }
+      .timeline__dot:focus-visible {
+        outline: 2px solid var(--tpi-primary);
+        outline-offset: 2px;
+      }
+      .timeline__empty {
+        margin: 0;
+        color: var(--tpi-text-secondary);
+      }
+    `,
+    `
+      /* Master-detail: the sequence on the left leads to the evidence on the right. */
+      .timeline__work {
+        display: grid;
+        grid-template-columns: minmax(18rem, 22rem) minmax(0, 1fr);
+        gap: var(--space-5);
+        align-items: start;
+      }
+      .timeline__list-col {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+      }
+      .timeline__filters {
+        display: grid;
+        gap: var(--space-3);
+        padding: var(--space-4);
+        border-bottom: 1px solid var(--tpi-border);
+      }
+      .timeline__list-empty {
+        padding: var(--space-4);
+      }
+      .timeline__viewport {
+        height: min(60vh, 32rem, var(--timeline-content-height));
+        min-height: min(16rem, var(--timeline-content-height));
+        /* The list scrolls itself: reaching its end must never drag the page along. */
+        overscroll-behavior: contain;
+      }
+      .timeline__viewport[hidden] {
+        display: none;
+      }
+      .timeline__viewport:focus-visible {
+        outline: 2px solid var(--tpi-primary);
+        outline-offset: -2px;
+      }
+      .timeline__row {
+        height: var(--timeline-row-height, 68px);
+        box-sizing: border-box;
+        display: flex;
+        border-bottom: 1px solid color-mix(in srgb, var(--tpi-border) 40%, transparent);
+        background: var(--tpi-surface);
+        /* A guard: miscalculated content clips inside its row, never over the next one. */
+        overflow: hidden;
+      }
+      /* The whole row is the selection control: it opens the evidence beside the list. */
+      .timeline__row-hit {
+        display: flex;
+        flex: 1 1 auto;
+        align-items: center;
+        gap: var(--space-3);
+        min-width: 0;
+        padding: var(--space-3) var(--space-4);
+        border: 0;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        text-align: start;
+        cursor: pointer;
+        transition: background-color var(--duration-fast) var(--ease-out);
+      }
+      .timeline__row-hit:hover {
+        background: color-mix(in srgb, var(--tpi-primary) 6%, var(--tpi-surface));
+      }
+      .timeline__row-hit:focus-visible {
+        outline: 2px solid var(--tpi-primary);
+        outline-offset: -2px;
+      }
+      /* The picked row wears its kind's color, the same one that frames the evidence beside it. */
+      .timeline__row--selected .timeline__row-hit {
+        background: color-mix(in srgb, var(--category, var(--tpi-primary)) 16%, var(--tpi-surface));
+        box-shadow: inset 3px 0 0
+          color-mix(in srgb, var(--category, var(--tpi-primary)) 70%, var(--tpi-text));
+        cursor: default;
+      }
+      /* The inspector is framed in the color of the fact it shows, through the kit's line token;
+       inside, the kit components get their own line color back. */
+      .timeline__inspector-card[data-category] {
+        --border-subtle: color-mix(in srgb, var(--category) 70%, var(--tpi-text));
+      }
+      .timeline__inspector-card .timeline__detail-pane {
+        --border-subtle: var(--evidence-line);
+      }
+      .timeline__inspector-card[data-category] .timeline__detail-head {
+        background: color-mix(in srgb, var(--category) 10%, var(--tpi-surface));
+      }
+      /* Dashed frame: the shape, not only the warning colour, tells it apart from the selection. */
+      .timeline__row--highlighted,
+      .timeline__row--flagged {
+        outline: 2px dashed var(--tpi-warning);
+        outline-offset: -3px;
+      }
+      .timeline__symbol {
+        display: grid;
+        flex: none;
+        place-items: center;
+        width: 2rem;
+        height: 2rem;
+        border-radius: var(--radius-control);
+        /* A tint of the identity color, with the glyph mixed toward the text so it reads in both themes. */
+        background: color-mix(in srgb, var(--category, var(--tpi-border)) 22%, var(--tpi-surface));
+        color: color-mix(in srgb, var(--category, var(--tpi-text-secondary)) 50%, var(--tpi-text));
+      }
+      .timeline__symbol--small {
+        display: inline-grid;
+        width: 1.5rem;
+        height: 1.5rem;
+      }
+      .timeline__symbol--gap {
+        background: color-mix(in srgb, var(--tpi-warning) 16%, var(--tpi-surface));
+        color: var(--tpi-text);
+      }
+      .timeline__summary {
+        display: grid;
+        flex: 1 1 auto;
+        gap: var(--space-1);
+        min-width: 0;
+      }
+      .timeline__subject,
+      .timeline__qualifier-text {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .timeline__subject {
+        font-family: var(--font-ui);
+        font-size: var(--fs-ui);
+        font-weight: 600;
+        color: var(--tpi-text);
+      }
+      /* The signal chip shares the qualifier line, so a flagged row needs no third line: the text
+       gives way with an ellipsis and the chip keeps its whole label. */
+      .timeline__qualifier {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
+        min-width: 0;
+        font-size: var(--fs-small);
+        color: var(--tpi-text-secondary);
+      }
+      .timeline__qualifier-text {
+        min-width: 0;
+      }
+      .timeline__kind::after {
+        content: ' · ';
+      }
+      .timeline__kind:last-child::after {
+        content: none;
+      }
+      .timeline__flag {
+        flex: none;
+        padding: 0 var(--space-2);
+        border: 1px dashed var(--tpi-warning);
+        border-radius: var(--radius-pill);
+        font-size: var(--fs-micro);
+        color: var(--tpi-text);
+      }
+      .timeline__time {
+        flex: none;
+        align-self: start;
+        padding-top: var(--space-1);
+        font-family: var(--font-mono);
+        font-size: var(--fs-micro);
+        font-variant-numeric: tabular-nums;
+        color: var(--tpi-text-secondary);
+        white-space: nowrap;
+      }
+      .timeline__list-foot {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: var(--space-1) var(--space-3);
+        margin: 0;
+        padding: var(--space-3) var(--space-4);
+        border-top: 1px solid var(--tpi-border);
+        background: var(--bg-surface-alt);
+        font-size: var(--fs-micro);
+        color: var(--tpi-text-secondary);
+      }
+      .timeline__pager {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-2);
+        align-items: center;
+        justify-content: center;
+        padding: var(--space-3) var(--space-4);
+      }
+      /* The evidence stays in view while the reader walks the list. */
+      .timeline__inspector {
+        position: sticky;
+        top: calc(var(--shell-header-height, 0px) + var(--space-4));
+        display: grid;
+        gap: var(--space-3);
+        min-width: 0;
+      }
+      .timeline__detail-pane {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        max-height: calc(100dvh - var(--shell-header-height, 0px) - 6rem);
+      }
+      .timeline__detail-pane:focus-visible {
+        outline: 2px solid var(--tpi-primary);
+        outline-offset: -2px;
+      }
+      .timeline__detail-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: var(--space-3) var(--space-4);
+        padding: var(--space-5);
+        border-bottom: 1px solid var(--tpi-border);
+      }
+      .timeline__detail-heading {
+        display: grid;
+        gap: var(--space-2);
+        min-width: 0;
+      }
+      .timeline__detail-kind,
+      .timeline__detail-meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-1) var(--space-2);
+        margin: 0;
+        font-size: var(--fs-small);
+        color: var(--tpi-text-secondary);
+      }
+      .timeline__detail-kind time {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+      }
+      .timeline__detail-head h4 {
+        margin: 0;
+        font-family: var(--font-ui);
+        font-size: var(--fs-h2);
+        line-height: 1.3;
+        overflow-wrap: anywhere;
+        text-wrap: balance;
+      }
+      .timeline__detail-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-2);
+      }
+      .timeline__detail-body {
+        flex: 1;
+        min-height: 0;
+        overflow: auto;
+        overscroll-behavior: contain;
+        scrollbar-color: var(--tpi-border) var(--tpi-surface);
+        padding: var(--space-5);
+      }
+      .timeline__detail-open {
+        display: grid;
+        justify-items: start;
+        gap: var(--space-3);
+      }
+      .timeline__detail-note {
+        max-width: 65ch;
+        margin: 0;
+        color: var(--tpi-text-secondary);
+      }
+      .timeline__detail-foot {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-3);
+        padding: var(--space-4) var(--space-5);
+        border-top: 1px solid var(--tpi-border);
+        background: var(--bg-surface-alt);
+      }
+      .timeline__detail-position {
+        font-size: var(--fs-small);
+        font-variant-numeric: tabular-nums;
+        color: var(--tpi-text-secondary);
+      }
+      .timeline__detail-nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-2);
+      }
+      .timeline__note {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: var(--space-1) var(--space-4);
+        margin: 0;
+        font-size: var(--fs-micro);
+        color: var(--tpi-text-secondary);
+      }
+      @container (width <= 48rem) {
+        .timeline__work {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .timeline__inspector {
+          position: static;
+        }
+        .timeline__detail-pane {
+          max-height: none;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .timeline__dot-mark,
+        .timeline__row-hit {
+          transition: none;
+        }
+        .timeline__dot:hover .timeline__dot-mark {
+          transform: none;
+        }
+      }
+    `,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EvidenceTimelineComponent {

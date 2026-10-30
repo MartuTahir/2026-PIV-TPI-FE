@@ -257,6 +257,24 @@ describe('AuditChangeDrawerComponent (S3-15)', () => {
     });
   });
 
+  it('backendEnglishReason_isShownTranslated', () => {
+    // GIVEN a creation whose reason the backend wrote in English
+    const creation: AuditEntry = {
+      ...CHANGE,
+      eventType: 'PARAMETER_DEFINITION_CREATED',
+      oldValue: null,
+      newValue: { param_key: 'PAR-30' },
+      payload: { reason: 'Initial dynamic parameter definition creation' },
+    };
+
+    // WHEN
+    const page = render(creation);
+
+    // THEN
+    expect(page.textContent).toContain('Alta inicial del parámetro dinámico');
+    expect(page.textContent).not.toContain('Initial dynamic parameter definition creation');
+  });
+
   it('closingTheDrawer_emitsClosed', () => {
     // GIVEN
     const closed = vi.fn();

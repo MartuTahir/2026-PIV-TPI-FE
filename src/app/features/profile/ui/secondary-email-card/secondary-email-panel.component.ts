@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
 import { I18nPort } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
@@ -36,7 +36,7 @@ const ERROR_KEYS: Record<string, string> = {
       [verified]="state.secondaryVerified()"
       [busy]="busy()"
       [outcome]="outcome()"
-      [googleLinked]="state.googleLinked()"
+      [googleLinked]="googleAsBackup()"
       [googleEmail]="state.googleEmail()"
       [unlinkRequired]="unlinkRequired()"
       (opened)="outcome.set(null)"
@@ -54,6 +54,10 @@ export class SecondaryEmailPanelComponent {
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
 
+  /** Google is linked and its address is the backup address; not so when it is the main e-mail. */
+  protected readonly googleAsBackup = computed(
+    () => this.state.googleLinked() && !this.state.googleOnMainEmail(),
+  );
   protected readonly busy = signal(false);
   protected readonly unlinkRequired = signal(false);
   protected readonly outcome = signal<SecondaryEmailResult | null>(null);
@@ -140,7 +144,7 @@ export class SecondaryEmailPanelComponent {
   /** Google already proved this mailbox, so confirm stores it verified and sends no link. */
   private provedByGoogle(email: string): boolean {
     const google = this.state.googleEmail()?.trim().toLowerCase();
-    return this.state.googleLinked() && !!google && email.trim().toLowerCase() === google;
+    return this.googleAsBackup() && !!google && email.trim().toLowerCase() === google;
   }
 
   /** The link went out: say so in a toast, so the card keeps its size at every step. */

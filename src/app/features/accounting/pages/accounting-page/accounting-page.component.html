@@ -168,17 +168,28 @@
                 emptyKey: 'accounting.recent.auctionsEmpty',
               }"
             />
-            <a
-              genericButton
-              variant="link"
-              size="sm"
-              class="see-more"
-              routerLink="/accounting/movements"
-              [queryParams]="movementsParams('auctions')"
-              [attr.aria-label]="'accounting.recent.seeMoreAuctions' | t"
-            >
-              {{ 'accounting.recent.seeMore' | t }}
-            </a>
+            <div class="card-foot">
+              <a
+                genericButton
+                variant="link"
+                size="sm"
+                class="see-more"
+                routerLink="/accounting/movements"
+                [queryParams]="movementsParams('auctions')"
+                [attr.aria-label]="'accounting.recent.seeMoreAuctions' | t"
+              >
+                {{ 'accounting.recent.seeMore' | t }}
+              </a>
+              <a
+                genericButton
+                variant="primary"
+                size="sm"
+                class="auctions-action"
+                [routerLink]="['/marketplace/course', loaded.courseId, 'auctions']"
+              >
+                {{ 'accounting.recent.seeActiveAuctions' | t }}
+              </a>
+            </div>
           </generic-section-card>
           <app-wallet-inventory-panel
             [course]="loaded"

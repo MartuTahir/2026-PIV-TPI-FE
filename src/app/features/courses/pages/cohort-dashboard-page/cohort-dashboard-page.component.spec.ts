@@ -94,6 +94,12 @@ describe('CohortDashboardPageComponent', () => {
     fixture.detectChanges();
   }
 
+  /** Opens the weekly XP section from its title button: the chart is drawn once it is open. */
+  async function openXp(): Promise<void> {
+    el().querySelector<HTMLButtonElement>('app-cohort-xp-timeline button.toggle')?.click();
+    await settle();
+  }
+
   /** The three reads of a cohort, in the order the page makes them. */
   function reads(cohortId: string): {
     summary: TestRequest;
@@ -152,7 +158,22 @@ describe('CohortDashboardPageComponent', () => {
     expect(text()).toContain('Avance promedio');
     expect(text()).toContain('820,5');
     expect(text()).toContain('XP generada por semana');
+    expect(el().querySelector('app-dashboard-accessible-chart')).toBeNull();
+    await openXp();
     expect(el().querySelector('app-dashboard-accessible-chart')).not.toBeNull();
+  });
+
+  it('page_header_hasTheHelpOfTheSummaryBesideTheTitleAndNotInsideIt', () => {
+    // GIVEN / WHEN
+    fixture.detectChanges();
+    http.match(() => true);
+
+    // THEN: the button is named after the topic and sits next to the heading, never inside it
+    const labels = Array.from(
+      el().querySelectorAll('.tab-header-title-row app-help-hint button'),
+    ).map(button => button.getAttribute('aria-label'));
+    expect(labels).toEqual(['Ayuda: Resumen de la cohorte']);
+    expect(el().querySelector('h2 app-help-hint')).toBeNull();
   });
 
   it('page_roadmapReads_useTheCohortAsTheCourseAndAskTheTwelveWeeksInFull', () => {
@@ -261,6 +282,7 @@ describe('CohortDashboardPageComponent', () => {
     expect(text()).not.toContain('999,5');
     expect(text()).toContain('No pudimos cargar el avance');
     expect(text()).toContain('Inscripciones validadas');
+    await openXp();
     expect(el().querySelector('app-dashboard-accessible-chart')).not.toBeNull();
   });
 
@@ -276,6 +298,7 @@ describe('CohortDashboardPageComponent', () => {
     // THEN
     expect(text()).toContain('No tenés acceso a este resumen');
     expect(text()).toContain('820,5');
+    await openXp();
     expect(el().querySelector('app-dashboard-accessible-chart')).not.toBeNull();
   });
 
@@ -313,6 +336,7 @@ describe('CohortDashboardPageComponent', () => {
     http.expectOne(req => req.url === timelineUrl('cohort-a')).flush(wireTimeline('cohort-a'));
     await settle();
     expect(text()).not.toContain('No pudimos cargar la XP semanal');
+    await openXp();
     expect(el().querySelector('app-dashboard-accessible-chart')).not.toBeNull();
   });
 

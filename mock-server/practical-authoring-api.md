@@ -20,6 +20,12 @@ Log in at `http://localhost:4301` as `profesor@utn.edu.ar` / `profesor123` (2FA 
 
 ## Scenarios
 
+For inline authoring UX previews, open `/challenges/practical/setup/demo-bug-hunting` or
+`/challenges/practical/setup/demo-code-completion`. Both demos are ready immediately, with a
+Java source, statement and editable answer key. Template and statement saves stay in memory and
+reset when the mock restarts. The authoring mock also serves empty chat, notifications and system
+settings for the authenticated shell, plus a Java language catalog.
+
 | Open                                                     | What you see                                                                                                                                                              |
 | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/challenges/practical/setup/<any-id>?courseId=course-1` | `POST /challenges` (201, `PROVISIONING`), then the editor opens at once with the snapshot files and the banner; `READY` after ~4 s (`PRACTICAL_AUTHORING_MOCK_READY_MS`). |
@@ -27,10 +33,14 @@ Log in at `http://localhost:4301` as `profesor@utn.edu.ar` / `profesor123` (2FA 
 | `/challenges/practical/edit/demo-mismatch`               | `READY` with `baseline_matches=false`: the repository changed `Util.java`. Edit `Main.java` meanwhile: both are kept.                                                     |
 | `/challenges/practical/edit/demo-conflict`               | Same, but the repository changed `Main.java`. Edit `Main.java` meanwhile: the conflict notice lists it.                                                                   |
 | `/challenges/practical/edit/demo-ready`                  | Already `READY`, no banner.                                                                                                                                               |
+| `/challenges/practical/edit/demo-validating`             | Already `READY`; the first `template/sync` answers `202` with `operation_id`/`validation_id`, and the resend with that `operation_id` commits.                            |
 
 Behaviours reproduced: `template/files` is a bare array with `X-Template-Source: SNAPSHOT` and
-`X-Template-Snapshot-Id` while provisioning; `template/sync` answers `409 challenge-provisioning`
-with `Retry-After: 2` until `READY`; the statement `PATCH` works in every state; an unknown id
-answers `404` on `GET /challenges/:id` (demo ids are created on first touch).
+`X-Template-Snapshot-Id` while provisioning; `template/sync` requires a nonblank JSON
+`commit_message` (a `?message=` query never substitutes it; missing or blank answers `400`
+`VALIDATION_ERROR` with `errors[].field = commit_message`); `template/sync` answers
+`409 challenge-provisioning` with `Retry-After: 2` until `READY`; the statement `PATCH` works in
+every state and takes no commit message; an unknown id answers `404` on `GET /challenges/:id`
+(demo ids are created on first touch).
 
 `MOCK_AUTH_PORT` also overrides the port of the mock login server (default 8001).

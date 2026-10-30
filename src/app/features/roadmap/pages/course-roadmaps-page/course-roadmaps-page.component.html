@@ -1,9 +1,14 @@
 <section class="roadmaps" aria-labelledby="roadmaps-heading">
   <header class="roadmaps-head">
-    <h2 id="roadmaps-heading" #heading class="roadmaps-title" tabindex="-1">
-      {{ 'courseRoadmaps.title' | t }}
-    </h2>
-    <p class="roadmaps-lead">{{ 'courseRoadmaps.lead' | t }}</p>
+    <div class="roadmaps-heading">
+      <h2 id="roadmaps-heading" #heading class="roadmaps-title" tabindex="-1">
+        {{ 'courseRoadmaps.title' | t }}
+      </h2>
+      <p class="roadmaps-lead">{{ 'courseRoadmaps.lead' | t }}</p>
+    </div>
+  </header>
+
+  <div class="roadmaps-actions">
     <a
       genericButton
       variant="secondary"
@@ -11,7 +16,7 @@
     >
       {{ 'roadmapSetup.open' | t }}
     </a>
-  </header>
+  </div>
 
   @if (readOnly()) {
     <generic-callout class="read-only" tone="warning" [title]="'courseRoadmaps.readOnly.title' | t">
@@ -233,7 +238,8 @@
 <generic-drawer
   size="md"
   side="right"
-  [(open)]="cloneOpen"
+  [open]="cloneOpen()"
+  (openChange)="onCloneOpenChange($event)"
   [title]="'courseRoadmaps.clone.title' | t: { name: cloning()?.name ?? '' }"
   [closeLabel]="'courseRoadmaps.close' | t"
 >

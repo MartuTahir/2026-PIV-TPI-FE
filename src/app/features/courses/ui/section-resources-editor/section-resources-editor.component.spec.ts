@@ -16,6 +16,36 @@ describe('SectionResourcesEditorComponent', () => {
     fixture.detectChanges();
   });
 
+  it('hands a GitHub repository to the board that chooses what students see', () => {
+    let requested = 0;
+    const emitted: unknown[] = [];
+    fixture.componentInstance.repositoryRequested.subscribe(() => requested++);
+    fixture.componentInstance.externalSubmitted.subscribe(value => emitted.push(value));
+
+    fixture.componentInstance.setSelectedType('GITHUB_REPO');
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.textContent).toContain('repositorio de GitHub');
+    expect(host.querySelector('input[type="url"]')).toBeNull();
+    host.querySelector<HTMLButtonElement>('.publish-panel generic-button button')?.click();
+    fixture.componentInstance.submitExternal();
+
+    expect(requested).toBe(1);
+    expect(emitted).toEqual([]);
+  });
+
+  it('publishes a link with its title and address', () => {
+    const emitted: unknown[] = [];
+    fixture.componentInstance.externalSubmitted.subscribe(value => emitted.push(value));
+
+    fixture.componentInstance.setSelectedType('LINK');
+    fixture.componentInstance.title.set('Guía');
+    fixture.componentInstance.externalUrl.set('https://example.com');
+    fixture.componentInstance.submitExternal();
+
+    expect(emitted).toEqual([{ type: 'LINK', title: 'Guía', externalUrl: 'https://example.com' }]);
+  });
+
   it('opens the generic modal from the choose-file button', () => {
     const host = fixture.nativeElement as HTMLElement;
     const chooseFileButton = host.querySelector<HTMLButtonElement>(

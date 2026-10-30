@@ -54,3 +54,11 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
   gap: var(--space-4);
 }
+
+/* A candidate holding a slot, listed in the "no free slot" banner so it can be dropped. */
+.slot-holder {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}

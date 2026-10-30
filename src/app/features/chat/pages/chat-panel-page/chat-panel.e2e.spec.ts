@@ -121,6 +121,7 @@ class ChatServiceStub {
   ]);
   readonly conversations = {
     value: this.rows.asReadonly(),
+    hasValue: (): boolean => true,
     error: signal<Error | undefined>(undefined).asReadonly(),
     isLoading: signal(false).asReadonly(),
     reload: (): void => undefined,
@@ -258,7 +259,14 @@ describe('Chat panel (student, end to end)', () => {
         { provide: AuthService, useValue: { currentUser: signal({ id: 'me' }) } },
         {
           provide: TokenStoreService,
-          useValue: { userId: signal('me'), roles: actorRoles },
+          useValue: {
+            userId: signal('me'),
+            roles: actorRoles,
+            isAuthenticated: signal(true),
+            mustChangePassword: signal(false),
+            onboardingPending: signal(false),
+            termsReacceptanceRequired: signal(false),
+          },
         },
         {
           provide: ToastService,
@@ -368,9 +376,20 @@ describe('Chat panel (student, end to end)', () => {
     result?.click();
     await settle();
 
+    // The request needs its first line, so the form opens before anything is sent.
     expect(chat.openRequests).toHaveLength(0);
+    expect(chat.messageRequestCreates).toHaveLength(0);
+    expect(element.querySelector('app-chat-first-message')).not.toBeNull();
+
+    fixture.componentInstance.sendFirstMessage('Hola Bruno');
+    await settle();
+
     expect(chat.messageRequestCreates).toHaveLength(1);
-    expect(chat.messageRequestCreates[0]).toMatchObject({ peerId: 'bruno', courseId: 'c-1' });
+    expect(chat.messageRequestCreates[0]).toMatchObject({
+      peerId: 'bruno',
+      courseId: 'c-1',
+      preview: 'Hola Bruno',
+    });
     expect(state.target()).toBeNull();
   });
 

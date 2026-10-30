@@ -27,7 +27,7 @@ describe('DomainLatencyComponent', () => {
     ]);
     const rows = [...host.querySelectorAll('tbody tr')].map(row => row.textContent ?? '');
     expect(rows[0]).toContain('Tutor');
-    expect(rows[1]).toContain('Corrector de desafíos teóricos');
+    expect(rows[1]).toContain('Evaluador Teórico');
     expect(rows[1]).toContain('4.100');
   });
 });

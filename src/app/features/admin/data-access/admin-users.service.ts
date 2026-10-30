@@ -13,6 +13,7 @@ import {
   CreateWhitelistRequest,
   DeleteUserRequest,
   ReviewWhitelistRequest,
+  WhitelistListQuery,
   WhitelistPageResponse,
   WhitelistRequest,
   WhitelistRequestPageResponse,
@@ -67,16 +68,24 @@ export class AdminUsersService {
 
   /**
    * ADMIN/GESTOR whitelist page — GET /api/users/whitelist.
-   * @param email optional search: the backend keeps the entries whose email contains it, across
-   *   the whole whitelist, before counting and paging. Left out when blank, so a plain page
+   * @param query optional email search, roles and order, applied by the backend across the whole
+   *   whitelist before counting and paging. Blank or empty ones are left out, so a plain page
    *   request stays the legacy `page`/`size` call.
    * The page explains the failure itself, so there is no global toast.
    */
-  listWhitelist(page = 0, size = 10, email?: string): Observable<WhitelistPageResponse> {
-    const search = email?.trim();
-    const params: Record<string, string | number> = search
-      ? { page, size, email: search }
-      : { page, size };
+  listWhitelist(
+    page = 0,
+    size = 10,
+    query: WhitelistListQuery = {},
+  ): Observable<WhitelistPageResponse> {
+    const params: Record<string, string | number> = { page, size };
+    const email = query.email?.trim();
+    if (email) params['email'] = email;
+    if (query.roles?.length) params['role'] = query.roles.join(',');
+    if (query.sort) {
+      params['sort'] = query.sort;
+      params['direction'] = query.direction ?? 'asc';
+    }
     return this.http.get<WhitelistPageResponse>(API.whitelist, {
       params,
       context: skipErrorToast(),
@@ -93,9 +102,14 @@ export class AdminUsersService {
     return this.http.post<unknown, Record<string, never>>(API.staffInvitationResend(id), {});
   }
 
-  /** ADMIN/GESTOR review queue — GET /api/users/whitelist/requests (DEC-29). */
+  /**
+   * ADMIN/GESTOR review queue — GET /api/users/whitelist/requests (DEC-29).
+   * Skips the interceptor's toast: the whitelist page explains the failure in its own callout.
+   */
   listWhitelistRequests(): Observable<WhitelistRequest[]> {
-    return this.http.get<WhitelistRequest[]>(API.whitelistRequests);
+    return this.http.get<WhitelistRequest[]>(API.whitelistRequests, {
+      context: skipErrorToast(),
+    });
   }
 
   /**

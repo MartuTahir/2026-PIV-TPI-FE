@@ -129,6 +129,22 @@ interface RawProblem {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
 
+/** A problem body that arrived as text (a stream or another `responseType: 'text'` call). */
+function asBody(raw: unknown): Record<string, unknown> {
+  if (isRecord(raw)) {
+    return raw;
+  }
+  if (typeof raw !== 'string') {
+    return {};
+  }
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return isRecord(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
 const asString = (value: unknown): string | null =>
   typeof value === 'string' && value ? value : null;
 
@@ -144,7 +160,7 @@ export function toProviderProblem(failure: unknown): ProviderProblem {
     return { status: 0, error: null, detail: null, field: null, usages: [] };
   }
   const raw: unknown = failure instanceof ApiError ? failure.problem : failure.error;
-  const body: RawProblem = isRecord(raw) ? raw : {};
+  const body: RawProblem = asBody(raw);
   return {
     status: failure instanceof ApiError ? failure.problem.status : failure.status,
     error: asString(body.error) as ProviderErrorCode | null,

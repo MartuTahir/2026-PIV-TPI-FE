@@ -54,12 +54,20 @@ describe('StudentStaffRiskComponent', () => {
     expect(text).toContain('dashboard.studentProgress.staff.risk.trend.worsened');
   });
 
-  it('names a section with a heading the region points at', () => {
+  it('is a section the professor opens, named and summed up in one line while closed', () => {
     const root = render('ready', risk());
-    const section = root.querySelector('section');
-    const heading = root.querySelector(`#${section?.getAttribute('aria-labelledby')}`);
+    const disclosure = root.querySelector('generic-disclosure');
 
-    expect(heading?.textContent).toContain('dashboard.studentProgress.staff.risk.title');
+    expect(disclosure?.textContent).toContain('dashboard.studentProgress.staff.risk.title');
+    expect(disclosure?.textContent).toContain('dashboard.studentProgress.staff.risk.summary');
+  });
+
+  it('has no summary line while it loads', () => {
+    const root = render('loading', null);
+
+    expect(root.querySelector('generic-disclosure')?.textContent).not.toContain(
+      'dashboard.studentProgress.staff.risk.summary',
+    );
   });
 
   it.each([

@@ -58,11 +58,24 @@ describe('COURSES_ROUTES', () => {
       'parameters',
     ]) {
       const child = children.find(c => c.path === subroute);
+      if (subroute === 'attendance' || subroute === 'parameters') {
+        // The second guard is the cohortCapabilityGuard of the tab, built per route.
+        expect(child?.canActivate?.[0]).toBe(cohortProfessorGuard);
+        expect(child?.canActivate?.length).toBe(2);
+        continue;
+      }
       expect(child?.canActivate).toEqual(
         subroute === 'ai-consumption'
           ? [cohortProfessorGuard, cohortAiEnabledGuard]
           : [cohortProfessorGuard],
       );
+    }
+  });
+
+  it('guards the content tabs with the content permission instead of the membership alone', () => {
+    const children = routeAt(':cohortId').children ?? [];
+    for (const subroute of ['general', 'sections/:sectionId']) {
+      expect(children.find(c => c.path === subroute)?.canActivate?.length).toBe(1);
     }
   });
 
@@ -419,5 +432,12 @@ describe('COURSES_ROUTES', () => {
     }
 
     expect((await loadComponent()) as Type<unknown>).toBe(AccessDeniedPageComponent);
+  });
+  it('guards professor credit pages including the agreed student detail URL', async () => {
+    for (const path of ['ai-consumption/credits', 'ai-consumption/credits/students/:studentId']) {
+      const route = (routeAt(':cohortId').children ?? []).find(item => item.path === path);
+      expect(route?.canActivate).toEqual([cohortProfessorGuard, cohortAiEnabledGuard]);
+      expect(await route?.loadComponent?.()).toBeDefined();
+    }
   });
 });

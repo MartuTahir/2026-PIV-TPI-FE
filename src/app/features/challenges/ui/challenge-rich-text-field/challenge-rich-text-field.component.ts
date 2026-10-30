@@ -2,6 +2,7 @@ import {
   GenericButton,
   GenericIcon,
   GenericInput,
+  GenericPopover,
   GenericTextarea,
   GenericTooltip,
 } from '@2026-p4-fe/ui';
@@ -11,15 +12,18 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   ElementRef,
   effect,
   inject,
   input,
   model,
   signal,
+  viewChild,
   ViewEncapsulation,
 } from '@angular/core';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { FieldHelpComponent } from '../field-help/field-help.component';
 import {
   buildPreviewDocument,
   DESCRIPTION_HTML_MAX_LENGTH,
@@ -33,6 +37,11 @@ import {
 
 type FormatCommand = 'bold' | 'italic' | 'code' | 'link' | 'list';
 
+/** Preview popover width, and the kit popover's default gap and viewport margin around it. */
+const PREVIEW_WIDTH = 560;
+const PREVIEW_GAP = 8;
+const PREVIEW_VIEWPORT_MARGIN = 12;
+
 /** Tags inserted around the selection by the toolbar. */
 const WRAP_TAGS: Record<'bold' | 'italic' | 'code', [string, string]> = {
   bold: ['<strong>', '</strong>'],
@@ -45,10 +54,28 @@ const WRAP_TAGS: Record<'bold' | 'italic' | 'code', [string, string]> = {
  * GenericTextarea code box. The preview renders it as the challenges screens will show it. The
  * stored description is the sanitized HTML. Manual mode swaps the code box for plain text via GenericTextarea.
  */
+/** Nearest ancestor that scrolls, or null when only the page does. */
+function scrollParent(element: HTMLElement): HTMLElement | null {
+  for (let node = element.parentElement; node; node = node.parentElement) {
+    const overflowY = getComputedStyle(node).overflowY;
+    if (overflowY === 'auto' || overflowY === 'scroll') return node;
+  }
+  return null;
+}
+
 @Component({
   selector: 'app-challenge-rich-text-field',
   standalone: true,
-  imports: [GenericButton, GenericIcon, GenericInput, GenericTextarea, GenericTooltip, TPipe],
+  imports: [
+    FieldHelpComponent,
+    GenericButton,
+    GenericIcon,
+    GenericInput,
+    GenericPopover,
+    GenericTextarea,
+    GenericTooltip,
+    TPipe,
+  ],
   templateUrl: './challenge-rich-text-field.component.html',
   styleUrl: './challenge-rich-text-field.component.css',
   encapsulation: ViewEncapsulation.None,
@@ -65,6 +92,14 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
   readonly titleError = input('');
   readonly descriptionError = input('');
   readonly previewOpen = signal(false);
+  readonly previewWidth = PREVIEW_WIDTH;
+  /**
+   * Beside the eye when the panel fits to its right, else under it with no gap. The kit shifts a
+   * flipped panel by the gap after keeping it in the viewport, which left it partly off screen on
+   * narrow windows and at 200 % zoom; without the gap every fallback stays inside.
+   */
+  readonly previewPlacement = signal<'right' | 'bottom'>('right');
+  readonly previewGap = computed(() => (this.previewPlacement() === 'right' ? PREVIEW_GAP : 0));
   /** The page shown in the preview: title plus description, rendered in a sandboxed iframe. */
   readonly previewDoc = signal('');
   readonly descriptionMax = DESCRIPTION_HTML_MAX_LENGTH;
@@ -72,6 +107,7 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
 
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly i18n = inject(I18nPort);
+  private readonly destroyRef = inject(DestroyRef);
   private initialized = false;
   private ownOutput: [string, string] | null = null;
   private snapshot: { html: string; plain: string } | null = null;
@@ -99,10 +135,52 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
 
   // The iframe is set through the DOM: Angular's template binding would strip the page's styles.
   // The content is already sanitized and the iframe has no permissions (sandbox with no tokens).
+  // The popover floats over the page: when its button scrolls out of sight inside the form, the
+  // panel would stay pinned to the edge, away from the button that opened it. Close it instead.
+  private readonly closePreviewWhenButtonLeaves = effect(onCleanup => {
+    if (!this.previewOpen() || typeof IntersectionObserver === 'undefined') return;
+    const button = this.element.nativeElement.querySelector<HTMLElement>(
+      '.rt-preview-toggle button',
+    );
+    if (!button) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) this.previewOpen.set(false);
+      },
+      { root: scrollParent(button) },
+    );
+    observer.observe(button);
+    onCleanup(() => observer.disconnect());
+  });
+
+  // The kit's closeOnOutsideClick/closeOnFocusOut would close the preview while typing in the
+  // editor, which is what it follows live. Close it when a click or the focus lands outside both
+  // this field and the panel instead.
+  private readonly closePreviewOnOutsideInteraction = effect(onCleanup => {
+    if (!this.previewOpen()) return;
+    const host = this.element.nativeElement;
+    const document = host.ownerDocument;
+    const onOutside = (event: Event): void => {
+      const target = event.target;
+      if (!(target instanceof Node) || host.contains(target)) return;
+      const panel = this.previewPanel()?.nativeElement;
+      if (panel && (panel.closest('.tpi-popover-panel') ?? panel).contains(target)) return;
+      this.previewOpen.set(false);
+    };
+    document.addEventListener('pointerdown', onOutside, true);
+    document.addEventListener('focusin', onOutside, true);
+    onCleanup(() => {
+      document.removeEventListener('pointerdown', onOutside, true);
+      document.removeEventListener('focusin', onOutside, true);
+    });
+  });
+
+  private readonly previewPanel = viewChild<ElementRef<HTMLElement>>('previewPanel');
+  private readonly previewFrame = viewChild<ElementRef<HTMLIFrameElement>>('previewFrame');
   private readonly showPreview = afterRenderEffect(() => {
     const doc = this.previewDoc();
     if (!this.previewOpen()) return;
-    const frame = this.element.nativeElement.querySelector<HTMLIFrameElement>('.rt-preview-frame');
+    const frame = this.previewFrame()?.nativeElement;
     if (frame && frame.srcdoc !== doc) frame.srcdoc = doc;
   });
 
@@ -116,6 +194,11 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
     this.element.nativeElement
       .querySelector('#tdLbl')
       ?.addEventListener('click', () => this.source().focus());
+    this.placePreview();
+    const view = this.element.nativeElement.ownerDocument.defaultView;
+    const onResize = (): void => this.placePreview();
+    view?.addEventListener('resize', onResize);
+    this.destroyRef.onDestroy(() => view?.removeEventListener('resize', onResize));
   }
 
   setMode(mode: 'rich' | 'manual'): void {
@@ -295,8 +378,17 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
   closePreview(): void {
     this.previewOpen.set(false);
     this.element.nativeElement
-      .querySelector<HTMLButtonElement>('.rt-preview-toggle button, .rt-preview-toggle')
+      .querySelector<HTMLButtonElement>('.rt-preview-toggle > button')
       ?.focus();
+  }
+
+  /** Chooses the preview side from the room beside the eye; also run right before it opens. */
+  placePreview(): void {
+    const eye = this.element.nativeElement.querySelector<HTMLElement>('.rt-preview-toggle button');
+    if (!eye) return;
+    const room = eye.ownerDocument.documentElement.clientWidth - eye.getBoundingClientRect().right;
+    const fitsRight = room >= PREVIEW_GAP + PREVIEW_WIDTH + PREVIEW_VIEWPORT_MARGIN;
+    this.previewPlacement.set(fitsRight ? 'right' : 'bottom');
   }
 
   private setupElementIds(): void {

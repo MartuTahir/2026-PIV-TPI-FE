@@ -1,4 +1,3 @@
-<p class="scope">{{ 'practicalReview.aiEvaluation.scope' | t }}</p>
 <dl class="scores">
   <div>
     <dt>{{ 'practicalReview.aiEvaluation.originalScore' | t }}</dt>
@@ -14,24 +13,8 @@
 @if (evaluatedAt(); as date) {
   <p class="scope">{{ 'practicalReview.aiEvaluation.evaluatedAt' | t: { date } }}</p>
 }
-@if (evaluation().currentScore !== null && evaluation().currentScore !== undefined) {
-  <p class="scope">{{ 'practicalReview.aiEvaluation.originalCriteria' | t }}</p>
+@if (evaluation().dimensions.length === 0) {
+  <p class="scope">{{ 'practicalReview.aiEvaluation.noCriteria' | t }}</p>
+} @else {
+  <app-result-breakdown [breakdown]="breakdown()" variant="aiUse" />
 }
-<ul class="criteria">
-  @for (dimension of evaluation().dimensions; track $index) {
-    <li>
-      <div class="criterion-summary">
-        <strong>{{ dimension.label }}</strong>
-        <span>{{ dimension.score }} / 100</span>
-      </div>
-      <p class="scope">
-        {{ 'practicalReview.aiEvaluation.weight' | t: { weight: formatWeight(dimension.weight) } }}
-      </p>
-      <p class="explanation">
-        {{ dimension.justification || ('practicalReview.aiEvaluation.noJustification' | t) }}
-      </p>
-    </li>
-  } @empty {
-    <li>{{ 'practicalReview.aiEvaluation.noCriteria' | t }}</li>
-  }
-</ul>

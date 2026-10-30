@@ -16,6 +16,7 @@ import {
 } from 'rxjs';
 
 import { I18nPort } from '../../../../core/i18n';
+import { skipErrorToast } from '../../../../core/http';
 
 import {
   AiQuizError,
@@ -129,7 +130,9 @@ export class AiQuizService {
         const reviewed$: Observable<unknown> = steps.length
           ? from(steps).pipe(
               concatMap(({ question, status }) =>
-                this.generator.reviewQuestion(cohortId, requestId, question.id, status),
+                this.generator.reviewQuestion(cohortId, requestId, question.id, status, {
+                  context: skipErrorToast(),
+                }),
               ),
               tap(() => report({ stage: 'reviewing', done: ++done, total: steps.length })),
               last(),
@@ -145,7 +148,7 @@ export class AiQuizService {
           switchMap(() =>
             draft.status === 'IN_REVIEW'
               ? this.generator
-                  .approveDraft(cohortId, requestId)
+                  .approveDraft(cohortId, requestId, {}, { context: skipErrorToast() })
                   .pipe(catchError(failedAs('approval')))
               : of(draft),
           ),
@@ -170,9 +173,9 @@ export class AiQuizService {
     report({ stage: 'importing', done, total: questions.length });
     return from(questions).pipe(
       concatMap(question => {
-        const request = toImportedItem(question, requestId, cohortId);
+        const request = toImportedItem(question, requestId, { courseCohortId: cohortId });
         const outcome: Observable<{ result: ImportResult; item?: TheoryItem }> = request
-          ? this.importer.importItem(request, cohortId).pipe(
+          ? this.importer.importItem(request, cohortId, { context: skipErrorToast() }).pipe(
               map(({ item, created, outsideCourse }) => ({
                 item,
                 result: {

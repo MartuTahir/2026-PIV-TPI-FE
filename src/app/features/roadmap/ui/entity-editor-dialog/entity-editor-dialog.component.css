@@ -5,12 +5,6 @@
   font-weight: 600;
 }
 
-.field-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: var(--space-3);
-}
-
 /* Node panels: two columns when the drawer is wide enough, one on a narrow screen (320 px). */
 .form-grid {
   display: grid;
@@ -41,6 +35,17 @@
   overflow-wrap: anywhere;
 }
 
+/* Both bounds read the same: the kit field stacks its date and time in this narrow column. */
+.window-grid generic-date-time-field ::ng-deep .parts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.window-grid generic-date-time-field ::ng-deep .parts > * {
+  width: 100%;
+}
+
 .window-grid > generic-select,
 .window-grid > generic-input,
 .window-grid > generic-date-time-field {
@@ -60,9 +65,23 @@
   min-width: 0;
 }
 
-.rule-options {
-  display: grid;
-  gap: var(--space-1);
+/* The rule of the node: the candidates above, the picked rule below, both full width. */
+.rule-panel {
+  display: block;
+  margin-top: var(--space-3);
+}
+
+/* Opening, finishing and dropping the selection sit above the list, where the mode is read. */
+.rule-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-2) 0;
+}
+
+.rule-cancel {
+  justify-self: start;
 }
 
 .field-full {
@@ -70,19 +89,13 @@
   margin-top: var(--space-3);
 }
 
+/* Zoomed text wraps inside its column instead of pushing the field off the drawer. */
 .field-hint {
   margin: var(--space-1) 0 0;
   font-size: var(--fs-micro);
   font-weight: 400;
   opacity: 0.7;
-}
-
-.create-challenge {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-1);
-  margin-top: var(--space-3);
+  overflow-wrap: anywhere;
 }
 
 .icon-options {
@@ -143,10 +156,59 @@
 }
 
 .editor-section legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
   padding: 0 var(--space-1);
   font-size: var(--fs-small);
   font-weight: 700;
   color: var(--tpi-primary);
+}
+
+.rules-section > legend {
+  font-size: var(--fs-h3);
+  line-height: 1.3;
+}
+
+/* The search column: the title of the list sits right over the search, as its label. */
+.challenge-search-col {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.list-title {
+  margin: 0;
+  font-size: var(--fs-h3);
+  font-weight: 600;
+}
+
+/* The action to create a challenge with its (i): one line, no box around it. */
+.new-challenge {
+  display: flex;
+  align-items: center;
+  align-self: end;
+  gap: var(--space-2);
+}
+
+.help-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5rem;
+  min-height: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--tpi-text-secondary);
+  cursor: help;
+}
+
+.help-icon:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
 }
 
 .challenge-filters {
@@ -156,8 +218,9 @@
 }
 
 @media (width >= 40rem) {
+  /* The search takes what the create action leaves; the action sits level with the field. */
   .challenge-filters {
-    grid-template-columns: 2fr 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: end;
   }
 }
@@ -170,11 +233,49 @@
   border-radius: var(--radius-control);
 }
 
+/* The challenge just created, as a selected row of the list but larger. */
+.challenge-chosen {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'name change'
+    'tags change';
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-4);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  box-shadow: inset 3px 0 0 var(--accent-primary-fill);
+}
+
+.challenge-chosen-name {
+  grid-area: name;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--fs-body);
+}
+
+.challenge-chosen-tags {
+  display: flex;
+  grid-area: tags;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.challenge-chosen-actions {
+  display: flex;
+  grid-area: change;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  justify-content: flex-end;
+}
+
 /* Same columns as each option, so every title sits over its tags. */
 .challenge-columns,
 .challenge-option {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 6rem 6rem;
+  grid-template-columns: minmax(0, 1fr) 8rem 8rem;
   align-items: center;
   gap: var(--space-2);
 }
@@ -190,6 +291,9 @@
   text-transform: uppercase;
   background: var(--bg-surface);
   border-bottom: 1px solid var(--border-subtle);
+
+  /* The rows carry a transparent border on each side: the same here, so columns line up exactly. */
+  border-inline: 1px solid transparent;
 }
 
 .challenge-list {
@@ -222,16 +326,17 @@
 
 .challenge-option:hover,
 .challenge-option.selected {
-  background: color-mix(in srgb, var(--tpi-primary) 12%, transparent);
+  /* Neutral surface: the row is a list item, not an action painted in the accent colour. */
+  background: var(--bg-surface);
 }
 
 .challenge-option.selected {
-  border-color: var(--tpi-primary);
-  box-shadow: inset 3px 0 0 var(--tpi-primary);
+  border-color: var(--border-subtle);
+  box-shadow: inset 3px 0 0 var(--accent-primary-fill);
 }
 
 .challenge-option:focus-visible {
-  outline: 2px solid var(--tpi-primary);
+  outline: 2px solid var(--accent-primary-fill);
   outline-offset: -2px;
 }
 
@@ -251,21 +356,6 @@
   justify-content: flex-start;
 }
 
-.rules-field {
-  display: grid;
-  gap: var(--space-1);
-  margin: var(--space-3) 0 0;
-  padding: var(--space-3);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-card);
-}
-
-.rules-field legend {
-  padding: 0 var(--space-1);
-  font-size: var(--fs-small);
-  font-weight: 600;
-}
-
 .dialog-actions {
   display: flex;
   align-items: center;
@@ -281,28 +371,9 @@
   color: var(--tpi-danger);
 }
 
-@media (width >= 640px) {
-  .field-grid {
-    grid-template-columns: 1fr 1fr;
-  }
-}
-
 .archived-notice {
   display: block;
   margin-bottom: var(--tpi-space-3);
-}
-
-.linked-mark {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  margin: var(--space-1) 0 0;
-  font-size: var(--fs-micro);
-  color: var(--tpi-success);
-}
-
-.linked-mark:empty {
-  display: none;
 }
 
 /*
@@ -334,11 +405,13 @@
 }
 
 .material-source ::ng-deep .tpi-tpl-name,
-.material-source ::ng-deep .tpi-tpl-blurb {
+.material-source ::ng-deep .tpi-tpl-blurb,
+.material-source ::ng-deep .tpi-tpl-reason {
   grid-column: 2;
 }
 
-.material-source ::ng-deep .tpi-tpl-blurb {
+.material-source ::ng-deep .tpi-tpl-blurb,
+.material-source ::ng-deep .tpi-tpl-reason {
   margin: 0;
 }
 
@@ -541,4 +614,54 @@
     align-items: flex-start;
     flex-direction: column;
   }
+}
+
+/* The lives policy is a decision of its own: it takes the whole row, never half a column. */
+.lives-field {
+  display: block;
+  min-width: 0;
+}
+
+.lives-field > generic-segmented {
+  display: block;
+  width: 100%;
+}
+
+.lives-field ::ng-deep .tpi-seg {
+  width: 100%;
+}
+
+.lives-field ::ng-deep .tpi-seg button {
+  flex: 1 1 50%;
+  justify-content: center;
+}
+
+/* The type and difficulty filters are menus in the column titles of the list. */
+.column-filter {
+  display: block;
+  min-width: 0;
+  text-transform: none;
+
+  /*
+   * The title is a small kit button with a visible box. What the eye lines up is that box with the
+   * badges of the rows, so both start at the edge of the column (no offset): Tipo and Práctico,
+   * Dificultad and Media. Pulling its text over the text of the badges left the box poking out.
+   */
+  margin-inline-start: 0;
+}
+
+/*
+ * Shown on the title while that filter is on, so a filtered list is told at a glance. It sits in
+ * the left padding of the button, out of the flow: as one more item of the button it pushed the
+ * text to the right and the badges below no longer lined up with it.
+ */
+.filter-dot {
+  position: absolute;
+  inset-inline-start: 2px;
+  top: 50%;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--accent-primary-fill);
+  transform: translateY(-50%);
 }

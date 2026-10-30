@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { disclosureToggle, isDisclosureOpen } from '../../../../testing/disclosure.testing';
 import { RoadmapCohortProgress } from '../../data-access/cohort-progress.models';
 import { CohortProgressSummaryComponent } from './cohort-progress-summary.component';
 
@@ -47,16 +48,57 @@ describe('CohortProgressSummaryComponent', () => {
     fixture.detectChanges();
   }
 
+  /** The line under the title of the section while it is closed. */
+  const summaryLine = (): string =>
+    (
+      (fixture.nativeElement as HTMLElement).querySelector('.tpi-disc-sum')?.textContent ?? ''
+    ).trim();
+
   it('loading_keepsTheTitleShowsSkeletonsAndAnnouncesTheState', () => {
     // GIVEN / WHEN
     show({ state: 'loading' });
 
     // THEN
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.querySelector('h3')?.textContent).toContain('Avance y actividad');
+    expect(el.querySelector('h2 .title-text')?.textContent).toContain('Avance y actividad');
+    expect(summaryLine()).toBe('Cargando…');
     expect(el.querySelectorAll('generic-skeleton').length).toBe(3);
     expect(el.querySelector('[role="status"]')?.textContent).toContain('Cargando el avance');
     expect(el.querySelector('generic-stat')).toBeNull();
+  });
+
+  it('ready_startsClosedWithTheHeadlineNumbersInItsSummaryLine', () => {
+    // GIVEN / WHEN
+    show({ state: 'ready', progress: progress() });
+
+    // THEN
+    expect(isDisclosureOpen(fixture.nativeElement as HTMLElement)).toBe(false);
+    expect(summaryLine()).toBe('Avance promedio: 46,3% · Activos en 7 días: 29');
+  });
+
+  it('ready_opensFromItsTitleButton', async () => {
+    // GIVEN
+    show({ state: 'ready', progress: progress() });
+    const el = fixture.nativeElement as HTMLElement;
+
+    // WHEN
+    disclosureToggle(el)!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    // THEN
+    expect(isDisclosureOpen(el)).toBe(true);
+  });
+
+  it('ready_hiddenNumbers_neverWriteZeroInTheSummaryLine', () => {
+    // GIVEN
+    const noData = progress({ status: 'NO_DATA', activeLast7Days: null, xp: null, nodes: null });
+
+    // WHEN
+    show({ state: 'ready', progress: noData });
+
+    // THEN
+    expect(summaryLine()).toBe('Avance promedio: No disponible · Activos en 7 días: No disponible');
   });
 
   it('ready_available_showsEachNumberAsRoadmapSentIt', () => {
@@ -154,8 +196,9 @@ describe('CohortProgressSummaryComponent', () => {
       .querySelector<HTMLButtonElement>('app-error-state button')
       ?.click();
 
-    // THEN
+    // THEN: the error takes the place of the section, so it is not behind a closed one
     expect(text()).toContain('No pudimos cargar el avance');
+    expect((fixture.nativeElement as HTMLElement).querySelector('generic-disclosure')).toBeNull();
     expect(retries).toBe(1);
   });
 

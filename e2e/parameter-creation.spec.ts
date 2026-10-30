@@ -1,12 +1,13 @@
 import { expect, test } from '@playwright/test';
 
-// Contract fixtures checked against tpi-roadmap develop 0093605556 and tpi-course develop
-// 34076d7d0. Backoffice adds status/drift when exposing a received catalog snapshot.
+// Synthetic COURSE capabilities exercise the course-parameter catalog and supplied metadata.
+// The production T10 rules are SYSTEM capabilities, created from system settings instead.
+// This fixture checks the UI flow, not the published Roadmap parameter contract.
 const roadmapCapability = {
   param_key: 't10.rules.max_depth',
   name: 'Profundidad máxima de reglas',
   description: 'Máximo de grupos anidados al guardar una regla; no modifica reglas ya guardadas.',
-  parameter_type: 'SYSTEM',
+  parameter_type: 'COURSE',
   value_type: 'INTEGER',
   default_value: 5,
   validation_rules: { min: 1, max: 20 },
@@ -20,7 +21,7 @@ const roadmapBatchSizeCapability = {
   name: 'Tamaño del lote de disponibilidad',
   description:
     'Matrículas por página del recálculo; los cambios se aplican en la siguiente ejecución.',
-  parameter_type: 'SYSTEM',
+  parameter_type: 'COURSE',
   value_type: 'INTEGER',
   default_value: 200,
   validation_rules: { min: 1, max: 1000 },
@@ -88,19 +89,21 @@ test('creates a catalog-backed parameter and keeps its canonical metadata', asyn
     .first()
     .click();
 
-  await page.getByRole('combobox', { name: 'Módulo responsable' }).selectOption('T02_COURSES');
-  await expect(page.getByText('El catálogo se recibió, pero no ofrece capacidades')).toBeVisible();
+  await page.getByRole('combobox', { name: 'Área de la plataforma' }).selectOption('T02_COURSES');
+  await expect(page.getByText('Esta área no ofrece ajustes disponibles')).toBeVisible();
 
-  await page.getByRole('combobox', { name: 'Módulo responsable' }).selectOption('T10_ROADMAP');
-  const capabilityPicker = page.getByRole('combobox', { name: 'Capacidad del microservicio' });
+  await page.getByRole('combobox', { name: 'Área de la plataforma' }).selectOption('T10_ROADMAP');
+  const capabilityPicker = page.getByRole('combobox', { name: 'Ajuste disponible' });
   await capabilityPicker.fill('Profundidad máxima');
   await expect(page.getByRole('option', { name: /Profundidad máxima de reglas/ })).toBeVisible();
   await capabilityPicker.press('ArrowDown');
   await capabilityPicker.press('Enter');
 
+  await page.getByRole('button', { name: 'Siguiente' }).click();
   await expect(page.getByText('t10.rules.max_depth')).toBeVisible();
   await expect(page.locator('generic-data-list')).toBeVisible();
   await expect(page.locator('.rules-fieldset')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Siguiente' }).click();
   await page.screenshot({ path: 'test-results/parameter-create-drawer-desktop.png' });
   await page.setViewportSize({ width: 320, height: 700 });
   await expect(page.getByRole('spinbutton', { name: 'Valor inicial por defecto' })).toBeVisible();

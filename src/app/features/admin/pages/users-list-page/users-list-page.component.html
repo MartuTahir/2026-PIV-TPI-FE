@@ -93,7 +93,6 @@
   } @else if (users.value().length === 0) {
     <div class="users-layout">
       <generic-empty-state class="layout-main" [title]="'admin.usersList.empty' | t" />
-      <ng-container [ngTemplateOutlet]="sidePanel" />
     </div>
   } @else if (filtered().length === 0) {
     <div class="users-layout">
@@ -106,7 +105,6 @@
           {{ 'common.actions.clearFilters' | t }}
         </generic-button>
       </generic-empty-state>
-      <ng-container [ngTemplateOutlet]="sidePanel" />
     </div>
   } @else {
     <div class="results">
@@ -175,7 +173,7 @@
             <tbody>
               @for (user of pageRows(); track user.id) {
                 @let meta = statusMeta(user.accountStatus);
-                <tr [class.is-editing]="user.id === roleUser()?.id">
+                <tr [attr.data-user-id]="user.id" [class.is-editing]="user.id === roleUser()?.id">
                   <td>
                     <app-user-mini-profile
                       class="user-cell"
@@ -188,12 +186,13 @@
                         size="xs"
                         ring="none"
                         aria-hidden="true"
+                        [src]="avatarSrc(user)"
                         [name]="user.firstNames + ' ' + user.lastNames"
                       />
                       <a
                         miniProfileLink
                         class="user-link"
-                        [routerLink]="['/profile/public', user.publicRef ?? user.id]"
+                        [routerLink]="profilePath(user.publicRef ?? user.id)"
                       >
                         <span class="user-name">{{ user.firstNames }} {{ user.lastNames }}</span>
                       </a>
@@ -228,8 +227,6 @@
             </tbody>
           </table>
         </div>
-
-        <ng-container [ngTemplateOutlet]="sidePanel" />
       </div>
 
       @if (showPager()) {
@@ -251,29 +248,23 @@
   }
 </div>
 
-<!-- One panel slot beside the table (or the empty state): new admin or role change. -->
-<ng-template #sidePanel>
-  @if (creating()) {
-    <aside class="side-panel-area" [attr.aria-label]="'admin.usersList.createPanel' | t">
-      <app-user-create-page
-        [embedded]="true"
-        (created)="onUserCreated()"
-        (cancelled)="creating.set(false)"
-      />
-    </aside>
-  } @else if (roleUser(); as user) {
-    <aside class="side-panel-area" [attr.aria-label]="'admin.usersList.rolePanel' | t">
-      <app-user-role-page
-        [embedded]="true"
-        [id]="user.id"
-        [currentRole]="user.role"
-        [userName]="user.firstNames + ' ' + user.lastNames"
-        (saved)="onRoleSaved()"
-        (cancelled)="roleUser.set(null)"
-      />
-    </aside>
-  }
-</ng-template>
+<!-- New admin or role change: one drawer over the table, so the table keeps its full width. -->
+@if (creating()) {
+  <app-user-create-page
+    [embedded]="true"
+    (created)="onUserCreated()"
+    (cancelled)="creating.set(false)"
+  />
+} @else if (roleUser(); as user) {
+  <app-user-role-page
+    [embedded]="true"
+    [id]="user.id"
+    [currentRole]="user.role"
+    [userName]="user.firstNames + ' ' + user.lastNames"
+    (saved)="onRoleSaved()"
+    (cancelled)="closeRole()"
+  />
+}
 
 @if (deleteTarget(); as target) {
   <app-user-delete-dialog

@@ -109,14 +109,6 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     return of(structuredClone(roadmap));
   }
 
-  initFromTemplate(courseCohortId: string): Observable<void> {
-    // The mock has no template: it only creates the empty roadmap, idempotent like the backend.
-    if (!this.load(courseCohortId)) {
-      this.save(this.create(courseCohortId));
-    }
-    return of(void 0);
-  }
-
   syncSections(courseCohortId: string): Observable<Roadmap> {
     // The mock has no Courses to reconcile with: the units are left as they are.
     return this.getRoadmap(courseCohortId);
@@ -311,7 +303,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     const section = roadmap && this.section(roadmap, sectionId);
     if (roadmap && section) {
       section.activities = section.activities.filter(a => a.id !== activityId);
-      // Logical removal of the node â†’ also the connections touching it (mirrors DELETE /nodos/{id}).
+      // Logical removal of the node → also the connections touching it (mirrors DELETE /nodos/{id}).
       roadmap.connections = roadmap.connections.filter(
         c => c.nodeOriginId !== activityId && c.nodeDestinationId !== activityId,
       );
@@ -690,7 +682,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
 
   /**
    * Mirrors the backend's `GraphService.updateRules`: validates every prerequisite first (same
-   * roadmap â†’ 400 `node.prerequisite-invalid`; no cycle â†’ 409 `node.prerequisite-cycle`) and only
+   * roadmap → 400 `node.prerequisite-invalid`; no cycle → 409 `node.prerequisite-cycle`) and only
    * then saves the mode and leaves exactly the requested prerequisites. Kept edges keep their id.
    */
   updateRules(
@@ -1199,7 +1191,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
   }
 
   /**
-   * Can `toId` be reached from `fromId` following `connections` (DFS)? Connecting originâ†’destination
+   * Can `toId` be reached from `fromId` following `connections` (DFS)? Connecting origin→destination
    * closes a cycle exactly when destination already reaches origin — preventive feedback in the
    * front before the backend's rejection (`DetectorCiclos`), see the graphic editor prompt.
    */
@@ -1252,7 +1244,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
   /**
    * Compatibility with roadmaps saved before this editor: without `connections` and with
    * nodes without `positionX`/`positionY`. Assigns them the default grid and persists, so the
-   * migration runs only once (checklist: "old nodes â†’ non-overlapping default position").
+   * migration runs only once (checklist: "old nodes → non-overlapping default position").
    */
   private migrate(rm: Roadmap): Roadmap {
     rm.connections ??= [];

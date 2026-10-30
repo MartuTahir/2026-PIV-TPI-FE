@@ -20,6 +20,7 @@
         [selected]="activeKey()"
         [groupLabel]="'rubricAuthoring.plan.groupSystem' | t"
         [extraGroupLabel]="'rubricAuthoring.plan.groupAi' | t"
+        [showEmptyExtra]="aiOffered()"
         [readOnly]="activeView() === 'simulate'"
         [(collapsed)]="navCollapsed"
         (selectItem)="selectItem($event)"
@@ -98,6 +99,7 @@
             <generic-select
               [label]="'rubricAuthoring.preset.label' | t"
               [options]="presetOptions()"
+              [groups]="presetGroups()"
               [value]="presetKey()"
               [disabled]="saving()"
               [inline]="true"
@@ -110,8 +112,70 @@
                 'rubricAuthoring.gradingPlan.preset.replaces' | t,
               ]"
             />
+            <generic-button
+              variant="secondary"
+              size="sm"
+              [disabled]="templateSaveDisabled()"
+              [ariaDescribedBy]="planValid() ? null : 'plan-template-reason'"
+              (click)="openTemplateDialog()"
+            >
+              {{ 'rubricAuthoring.gradingPlan.templates.save' | t }}
+            </generic-button>
           </div>
         </header>
+
+        @if (selectedTemplate(); as picked) {
+          <p class="template-note">
+            {{ 'rubricAuthoring.gradingPlan.templates.applied' | t: { name: picked.name } }}
+          </p>
+        }
+
+        @if (!planValid()) {
+          <p id="plan-template-reason" class="template-reason">
+            {{ 'rubricAuthoring.gradingPlan.templates.invalidReason' | t }}
+          </p>
+        }
+
+        @if (templates.loadFailed()) {
+          <generic-callout
+            tone="warning"
+            density="compact"
+            [live]="false"
+            [title]="'rubricAuthoring.gradingPlan.templates.loadError' | t"
+          >
+            <generic-button action variant="ghost" size="sm" (click)="templates.reload()">
+              {{ 'common.actions.retry' | t }}
+            </generic-button>
+          </generic-callout>
+        }
+
+        @if (templates.templates().length > 0) {
+          <generic-disclosure
+            [title]="'rubricAuthoring.gradingPlan.templates.manage.title' | t"
+            [count]="templates.templates().length"
+          >
+            <ul class="template-list">
+              @for (template of templates.templates(); track template.templateId) {
+                <li class="template-row">
+                  <span class="template-name">{{ template.name }}</span>
+                  <generic-button
+                    variant="ghost"
+                    size="sm"
+                    destructive
+                    [ariaLabel]="
+                      'rubricAuthoring.gradingPlan.templates.manage.delete'
+                        | t: { name: template.name }
+                    "
+                    [disabled]="templates.removingId() !== null"
+                    (click)="askDeleteTemplate(template)"
+                  >
+                    {{ 'common.actions.delete' | t }}
+                  </generic-button>
+                </li>
+              }
+            </ul>
+          </generic-disclosure>
+        }
 
         <generic-tabs
           class="view-tabs"
@@ -210,27 +274,23 @@
               (paramChange)="changeParam(index, $event)"
               (remove)="removeItem(index)"
               (styleChange)="applyStyleChecks($event)"
-            >
-              @if (showPrompt(item)) {
-                <app-grading-plan-prompt
-                  itemPrompt
-                  [entry]="promptOf(item.itemId)"
-                  [loading]="promptsLoading()"
-                  [failed]="promptsFailed()"
-                  [approving]="approving() === item.itemId"
-                  (approve)="approvePrompt($event)"
-                  (retry)="retryPrompts()"
-                />
-              }
-            </app-grading-plan-item-panel>
+            ></app-grading-plan-item-panel>
           }
-          <app-grading-plan-instructions
-            [hidden]="activeKey() !== 'instructions'"
-            [sections]="doc.instructionSections"
-            [issues]="sectionIssues()"
-            [disabled]="saving()"
-            (sectionsChange)="changeSections($event)"
-          />
+          @if (showPromptPanel()) {
+            <!-- One panel for the saved prompt and for its draft: editing never loses its place. -->
+            <app-grading-plan-prompt
+              [entries]="showReview() ? reviewEntries() : draftPrompts()"
+              [weights]="reviewWeights()"
+              [loading]="showReview() ? promptsLoading() : draftLoading()"
+              [failed]="showReview() ? promptsFailed() : draftFailed()"
+              [approving]="approving() !== null"
+              [draft]="!showReview()"
+              [instructions]="doc.promptInstructions ?? null"
+              (instructionsChange)="changePromptInstructions($event)"
+              (approve)="approvePrompts($event)"
+              (retry)="showReview() ? retryPrompts() : refreshDraftPrompts()"
+            />
+          }
         } @else {
           <app-grading-plan-simulation
             [document]="doc"
@@ -249,12 +309,40 @@
       [open]="addOpen()"
       [dimensions]="dimensionChoices()"
       [catalog]="catalogChoices()"
-      [aiEnabled]="aiEnabled() === true"
+      [aiEnabled]="aiOffered()"
       [full]="full()"
       (addDimension)="addDimension($event)"
       (addCriterion)="addCriterion($event)"
       (addAi)="addAi($event)"
       (closed)="addOpen.set(false)"
+    />
+
+    <app-grading-plan-template-dialog
+      [open]="templateDialogOpen()"
+      [busy]="templates.saving()"
+      [overwriting]="overwritingTemplate()"
+      [clashLanguage]="nameClashLanguage()"
+      [capReached]="templateCapReached()"
+      [failure]="templates.saveFailure()"
+      [(name)]="templateName"
+      (save)="saveTemplate($event)"
+      (closed)="closeTemplateDialog()"
+    />
+
+    <generic-confirm-modal
+      destructive
+      [open]="deleteTarget() !== null"
+      [title]="deleteTitle()"
+      [message]="'rubricAuthoring.gradingPlan.templates.manage.deleteMessage' | t"
+      [confirmLabel]="
+        (templates.removingId() !== null ? 'common.actions.deleting' : 'common.actions.delete') | t
+      "
+      [cancelLabel]="'common.actions.cancel' | t"
+      [closeOnConfirm]="false"
+      [confirmDisabled]="templates.removingId() !== null"
+      [cancelDisabled]="templates.removingId() !== null"
+      (confirmed)="confirmDeleteTemplate()"
+      (cancelled)="cancelDeleteTemplate()"
     />
   }
 </section>

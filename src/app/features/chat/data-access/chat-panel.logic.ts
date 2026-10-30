@@ -364,11 +364,19 @@ export function listPanelPeople(
     .sort((a, b) => compareText(a.name, b.name, args.locale) || a.userId.localeCompare(b.userId));
 }
 
+/**
+ * A room for many people: the course group or a friend group. Neither is the 1:1 with one of
+ * its members, so the lookups of a direct room skip both.
+ */
+function isGroupRoom(conversation: Conversation): boolean {
+  return conversation.kind === 'GROUP' || conversation.kind === 'FRIEND_GROUP';
+}
+
 /** Counterparts that already share a direct room with the actor. */
 function existingPeerIds(args: SearchPeopleArgs): ReadonlySet<string> {
   const peers = new Set<string>();
   for (const conversation of args.conversations) {
-    if (conversation.kind === 'GROUP') continue;
+    if (isGroupRoom(conversation)) continue;
     if (!sameCourse(args, conversation)) continue;
     for (const memberId of conversation.memberIds) {
       if (memberId !== args.actor.id) peers.add(memberId);
@@ -384,7 +392,8 @@ function queryMatches(name: string, legajo: string | null, needle: string): bool
 
 /**
  * Direct room of one course with a person, or null when there is none yet.
- * Only a non-group conversation of that course whose members include the person counts.
+ * Only a direct conversation of that course whose members include the person counts: a friend
+ * group they share with the caller is not their 1:1.
  */
 function existingConversationId(
   conversations: readonly Conversation[],
@@ -394,7 +403,7 @@ function existingConversationId(
   const found = conversations.find(
     conversation =>
       (courseId === null || conversation.courseId === courseId || conversation.courseId === null) &&
-      conversation.kind !== 'GROUP' &&
+      !isGroupRoom(conversation) &&
       conversation.memberIds.includes(personId),
   );
   return found?.id ?? null;
@@ -423,7 +432,7 @@ function roomsOutsideRoster(
   const known = new Set(listed.map(person => person.userId));
   const extras: CourseChatPerson[] = [];
   for (const conversation of args.conversations) {
-    if (conversation.kind === 'GROUP') continue;
+    if (isGroupRoom(conversation)) continue;
     if (args.actor.role !== 'ADMIN' && conversation.courseId !== args.courseId) continue;
     const peerId = conversation.memberIds.find(memberId => memberId !== args.actor.id);
     if (!peerId || known.has(peerId)) continue;
