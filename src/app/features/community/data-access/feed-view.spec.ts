@@ -18,7 +18,7 @@ const params = (values: Record<string, string>): { get(name: string): string | n
   get: (name: string): string | null => values[name] ?? null,
 });
 
-const DEFAULTS: FeedQuery = { tab: 'recent', q: '', tag: '', page: 0, size: 20 };
+const DEFAULTS: FeedQuery = { tab: 'recent', q: '', tag: '', page: 0, size: 12 };
 
 const post = (overrides: Partial<FeedPost> = {}): FeedPost => ({
   id: 'p1',
