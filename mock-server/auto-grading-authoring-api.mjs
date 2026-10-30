@@ -13,6 +13,39 @@ const TARGETS = [
 ];
 const DEFAULT_TARGET_ID = 1;
 
+const PROFILES = [
+  {
+    id: 'java21-junit',
+    display_name: 'Java 21 + JUnit 5',
+    image: 'sandbox/java21-junit',
+    desktop_toolchain_image: null,
+    card_types: [
+      {
+        id: 'class',
+        label: 'Whole test class',
+        selectors: [
+          { field: 'classes', label: 'Test class', format: 'java-binary-name', min: 1, max: 1 },
+        ],
+      },
+      {
+        id: 'methods',
+        label: 'Specific methods of a class',
+        selectors: [
+          { field: 'classes', label: 'Test class', format: 'java-binary-name', min: 1, max: 1 },
+        ],
+      },
+    ],
+    limits: {
+      default_timeout_sec: 20,
+      max_timeout_sec: 120,
+      timeout_options_sec: [10, 20, 30, 60],
+      default_memory_mb: 512,
+      max_memory_mb: 2048,
+      memory_options_mb: [256, 512, 1024],
+    },
+  },
+];
+
 /** Private test classes of the `demo-auto-grading` challenge: the tree the cards are built from. */
 export const AUTO_GRADING_FILES = [
   {
@@ -73,6 +106,10 @@ export function registerAutoGradingAuthoringMock(app, { requireSession }) {
       lock_reason: null,
     };
   };
+
+  app.get(`${BASE}/profiles`, (req, res) => {
+    if (requireSession(req, res)) res.json({ profiles: PROFILES });
+  });
 
   app.get(`${BASE}/targets/assignment`, (req, res) => {
     if (!requireSession(req, res)) return;

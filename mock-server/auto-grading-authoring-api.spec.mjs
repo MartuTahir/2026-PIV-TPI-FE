@@ -67,3 +67,14 @@ test('grading config validation accepts a text and rejects an empty body', () =>
     );
     assert.equal((await fetch(url, json('POST', {}))).status, 400);
   }));
+
+test('the profiles list carries card types and execution limits', () =>
+  withMock(async api => {
+    const { profiles } = await (await fetch(`${api}/sandbox/grading/profiles`)).json();
+    assert.equal(profiles[0].id, 'java21-junit');
+    assert.deepEqual(
+      profiles[0].card_types.map(type => type.id),
+      ['class', 'methods'],
+    );
+    assert.equal(profiles[0].limits.default_timeout_sec, 20);
+  }));
