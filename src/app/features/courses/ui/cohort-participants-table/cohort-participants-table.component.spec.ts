@@ -223,6 +223,19 @@ describe('CohortParticipantsTableComponent', () => {
     expect(groupTriggerStudent).not.toBeNull();
   });
 
+  it('does not enable edit mode merely because a row is selected', () => {
+    fixture.componentRef.setInput('canEdit', true);
+    fixture.componentRef.setInput('selectedIds', [mockParticipants[1].id]);
+    fixture.detectChanges();
+
+    expect(component.isRowEditing(mockParticipants[1])).toBe(false);
+    expect(component.isRowEditing(mockParticipants[0])).toBe(false);
+
+    const rows = element.querySelectorAll<HTMLTableRowElement>('.participant-row');
+    expect(rows[1].classList.contains('editing-row')).toBe(false);
+    expect(rows[0].classList.contains('editing-row')).toBe(false);
+  });
+
   it('opens role dropdown upon clicking role and emits changeRole when selecting an option', () => {
     fixture.componentRef.setInput('participants', mockParticipants);
     fixture.componentRef.setInput('canEdit', true);
@@ -457,16 +470,12 @@ describe('CohortParticipantsTableComponent', () => {
     component.sortChange.subscribe(e => sortEvents.push(e));
 
     // Clicking name again should toggle to desc
-    const nameBtn = element.querySelector<HTMLButtonElement>(
-      'th:first-child button.tpi-th-content',
-    );
+    const nameBtn = element.querySelector<HTMLButtonElement>('th.name-col button.tpi-th-content');
     nameBtn?.click();
     expect(sortEvents).toEqual([{ key: 'name', dir: 'desc' }]);
 
     // Clicking role should switch to role asc
-    const roleBtn = element.querySelector<HTMLButtonElement>(
-      'th:nth-child(2) button.tpi-th-content',
-    );
+    const roleBtn = element.querySelector<HTMLButtonElement>('th.role-col button.tpi-th-content');
     roleBtn?.click();
     expect(sortEvents[1]).toEqual({ key: 'role', dir: 'asc' });
   });

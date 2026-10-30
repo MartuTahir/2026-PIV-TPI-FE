@@ -31,11 +31,12 @@ import { ItemType } from '../../data-access/catalog-manage.models';
 import { publicationState } from '../../data-access/offer-publication';
 import { isMarketForbidden, marketErrorMessage } from '../../data-access/market-api-error';
 import { normalizeSearch, offerDisplayName } from '../../data-access/sales-summary.format';
-import { SalesPeriod } from '../../data-access/sales-summary.models';
+import { SalesHistorySort, SalesPeriod } from '../../data-access/sales-summary.models';
 import { SalesSummaryService } from '../../data-access/sales-summary.service';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 import { ManageMarketNavComponent } from '../manage-market-nav/manage-market-nav.component';
 import { SalesFailuresTableComponent } from '../../ui/sales-failures-table/sales-failures-table.component';
+import { SalesHistoryPanelComponent } from '../../ui/sales-history-panel/sales-history-panel.component';
 import { SalesOffersTableComponent } from '../../ui/sales-offers-table/sales-offers-table.component';
 import { SalesSummaryStatsComponent } from '../../ui/sales-summary-stats/sales-summary-stats.component';
 
@@ -89,6 +90,7 @@ function isoDay(date: Date): string {
     ManageForbiddenStateComponent,
     ManageMarketNavComponent,
     SalesFailuresTableComponent,
+    SalesHistoryPanelComponent,
     SalesOffersTableComponent,
     SalesSummaryStatsComponent,
   ],
@@ -261,6 +263,25 @@ function isoDay(date: Date): string {
             </div>
           }
         </section>
+
+        @if (!periodInvalid()) {
+          <app-sales-history-panel
+            [history]="history.error() ? undefined : history.value()"
+            [loading]="history.isLoading()"
+            [failed]="!!history.error()"
+            [studentId]="historyStudent()"
+            (studentIdChange)="historyStudent.set($event)"
+            [item]="historyItem()"
+            (itemChange)="historyItem.set($event)"
+            [sort]="historySort()"
+            (sortChange)="historySort.set($event)"
+            [page]="historyPage()"
+            [pageSize]="historyPageSize"
+            (pageChange)="historyPage.set($event)"
+            (clearFilters)="historyStudent.set(''); historyItem.set('')"
+            (retry)="history.reload()"
+          />
+        }
       </section>
     }
   `,
@@ -329,6 +350,36 @@ export class SalesSummaryPageComponent {
   readonly summary = this.salesService.salesSummaryResource(
     () => (this.canView() && !this.periodInvalid() ? this.courseId() : undefined),
     this.applied,
+  );
+
+  /** Filters of the purchase history: a person, an item (`offer:<id>`/`chest:<id>`) and the order. */
+  readonly historyStudent = signal('');
+  readonly historyItem = signal('');
+  readonly historySort = signal<SalesHistorySort>('purchased_at,desc');
+  readonly historyPageSize = 10;
+
+  /** Zero-based page of the history; back to the first one when the period or a filter changes. */
+  readonly historyPage = linkedSignal<unknown, number>({
+    source: () => ({
+      period: this.applied(),
+      student: this.historyStudent(),
+      item: this.historyItem(),
+      sort: this.historySort(),
+    }),
+    computation: () => 0,
+  });
+
+  /** Who bought what in the applied period; idle like the summary. */
+  readonly history = this.salesService.salesHistoryResource(
+    () => (this.canView() && !this.periodInvalid() ? this.courseId() : undefined),
+    () => ({
+      ...this.applied(),
+      studentId: this.historyStudent(),
+      item: this.historyItem(),
+      sort: this.historySort(),
+      page: this.historyPage(),
+      size: this.historyPageSize,
+    }),
   );
 
   /** The catalog of today, for the Catálogo stats and the item type of each sold offer. */
