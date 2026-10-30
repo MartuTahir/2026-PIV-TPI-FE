@@ -163,6 +163,17 @@ export class GithubLinkPageComponent {
     }
   }
 
+  /** One step back: from the provider list to the last tour step, or to the previous tour step. */
+  back(): void {
+    this.errorMessage.set(null);
+    if (this.phase() === 'link') {
+      this.phase.set('tour');
+      this.stepIndex.set(this.steps.length - 1);
+    } else if (this.stepIndex() > 0) {
+      this.stepIndex.update(i => i - 1);
+    }
+  }
+
   /** Records the tour. Alone it never clears first_login while a provider is on. */
   private submitTour(): void {
     if (this.loading()) return;

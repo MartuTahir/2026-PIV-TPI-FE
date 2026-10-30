@@ -1,6 +1,13 @@
 /** HU117: the longest message the professor can send to the student, the same cap as the back. */
 export const INTEGRITY_CONTACT_MAX_LENGTH = 500;
 
+/** Local query state, independent of whether a contact mutation succeeded. */
+export interface IntegrityContactHistoryState {
+  readonly status: 'idle' | 'loading' | 'loaded' | 'error';
+  readonly items: readonly IntegrityContactHistoryItem[];
+  readonly hasSnapshot: boolean;
+}
+
 /** The states an integrity alert can be in (HU113, HU117). */
 export type IntegrityContactFlagStatus = 'OPEN' | 'CONTACTED' | 'DISMISSED' | 'CONFIRMED';
 

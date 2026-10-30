@@ -140,6 +140,28 @@ describe('AttemptPreparingPageComponent', () => {
     expect(retry).toHaveBeenCalledTimes(1);
   });
 
+  it('sends a student without a linked Git account to link it, and keeps the retry', () => {
+    const retry = vi.fn();
+    handoff.begin('chal-1', { retry, leave: vi.fn() });
+    handoff.fail('Debés configurar tu cuenta de GitHub primero.', true);
+    render();
+
+    query('[data-testid="preparing-link-git"] button')?.click();
+    expect(navigate).toHaveBeenCalledWith(['/profile'], { queryParams: { tab: 'account' } });
+    expect(query('[data-testid="preparing-retry"]')).not.toBeNull();
+  });
+
+  it('offers no Git link for any other refusal, nor after a retry', () => {
+    handoff.begin('chal-1', { retry: vi.fn(), leave: vi.fn() });
+    handoff.fail('Ya usaste todos tus intentos');
+    render();
+    expect(query('[data-testid="preparing-link-git"]')).toBeNull();
+
+    handoff.fail('Debés configurar tu cuenta de GitHub primero.', true);
+    handoff.resume();
+    expect(handoff.progress()?.gitLinkRequired).toBe(false);
+  });
+
   it('leads back to the unit and to the courses through the trail', () => {
     handoff.begin('chal-1', { retry: vi.fn(), leave: vi.fn() });
     render();

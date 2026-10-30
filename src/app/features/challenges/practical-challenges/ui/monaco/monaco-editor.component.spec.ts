@@ -1,10 +1,16 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { expect, vi } from 'vitest';
+import { beforeEach, expect, vi } from 'vitest';
+
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
 import { MonacoEditorComponent } from './monaco-editor.component';
 
 import monaco from './monaco-setup';
+
+beforeEach(() => {
+  TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+});
 
 const mocked = { updateOptions: vi.fn(), setModelLanguage: vi.fn() };
 
@@ -27,6 +33,8 @@ describe('MonacoEditorComponent reactive options', () => {
       updateOptions: mocked.updateOptions,
       dispose: vi.fn(),
       ...layoutEvents(),
+      onDidContentSizeChange: vi.fn(() => ({ dispose: vi.fn() })),
+      layout: vi.fn(),
     } as unknown as ReturnType<typeof monaco.editor.create>;
     vi.spyOn(monaco.editor, 'createModel').mockReturnValue(model);
     vi.spyOn(monaco.editor, 'create').mockReturnValue(editor);
@@ -109,6 +117,8 @@ describe('MonacoEditorComponent selection action', () => {
     pushUndoStop: vi.fn(),
     addAction: vi.fn(() => ({ dispose: vi.fn() })),
     createDecorationsCollection: vi.fn(),
+    onDidContentSizeChange: vi.fn(() => ({ dispose: vi.fn() })),
+    layout: vi.fn(),
     onDidChangeCursorSelection: vi.fn((listener: () => void) => {
       onSelection = listener;
       return { dispose: vi.fn() };
@@ -277,6 +287,8 @@ describe('MonacoEditorComponent line marks', () => {
       onMouseLeave = listener;
       return { dispose: vi.fn() };
     }),
+    onDidContentSizeChange: vi.fn(() => ({ dispose: vi.fn() })),
+    layout: vi.fn(),
     focus: vi.fn(),
   };
 

@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -30,10 +31,11 @@ import {
   GenericIcon,
   GenericPagination,
   GenericSectionCard,
+  GenericText,
 } from '@2026-p4-fe/ui';
-import type { GenericRadioOption, ItemSlotState } from '@2026-p4-fe/ui';
+import type { GenericSelectOption, ItemSlotState } from '@2026-p4-fe/ui';
 
-import { ITEM_SCOPE_SECTIONS } from '../../data-access/accounting.models';
+import { sectionOfScope } from '../../data-access/accounting.models';
 import type {
   AccountingItem,
   CourseAccounting,
@@ -48,7 +50,6 @@ import {
   canEquipIn,
   firstFreeSlot,
   freeSlotFrom,
-  isEquippable,
   layoutPreferences,
   layoutSelection,
   placeUnit,
@@ -58,11 +59,12 @@ import {
 } from '../../data-access/equip-layout';
 import type { BagLayout, BagRow, BagSlot } from '../../data-access/equip-layout';
 import {
+  ALWAYS_LISTED_KINDS,
   FILTER_KINDS,
+  FILTER_SCOPES,
   INVENTORY_SORTS,
   NO_INVENTORY_FILTERS,
-  UNFILTERED_SCOPES,
-  countFreeBy,
+  facetCounts,
   filterInventory,
   hasInventoryFilters,
   kindOf,
@@ -109,7 +111,7 @@ const TILE_HEIGHT = 65;
 const NO_PAGE_SIZE_CHOICES: number[] = [];
 
 /** Types with a text of what they do, for items Accounting sends without a description. */
-const DESCRIBED_KINDS: readonly string[] = ['SHIELD', 'LIFE', 'BOOST_XP', 'BOOST_COINS'];
+const DESCRIBED_KINDS: readonly string[] = ['SHIELD', 'BOOST_XP', 'BOOST_COINS'];
 
 /** One item of the stock: its units and how many of them are not in the backpack. */
 interface StockEntry {
@@ -135,6 +137,8 @@ type Picked = { from: 'pool'; itemId: string } | { from: 'slot'; instanceId: str
 @Component({
   selector: 'app-economy-inventory',
   imports: [
+    NgTemplateOutlet,
+    GenericText,
     AnnouncePaginationDirective,
     TPipe,
     CdkConnectedOverlay,
@@ -160,6 +164,8 @@ type Picked = { from: 'pool'; itemId: string } | { from: 'slot'; instanceId: str
 })
 export class EconomyInventoryComponent {
   readonly course = input.required<CourseAccounting>();
+  /** Menu projection: suitcase above a compact catalog of the available units. */
+  readonly menuLayout = input(false);
   /** True while the page is saving the last selection. */
   readonly saving = input(false);
   /** Key of the message about the last save, when it did not go through. */
@@ -369,7 +375,7 @@ export class EconomyInventoryComponent {
     const items = this.unitItems();
     return BAG_ROWS.map(row => ({
       row,
-      section: this.sectionOfScope(row),
+      section: sectionOfScope(row),
       filled: layout[row].some(id => id !== null),
       cells: layout[row].map((id, index) => {
         const item = id === null ? null : (items.get(id) ?? null);
@@ -393,30 +399,19 @@ export class EconomyInventoryComponent {
     return target ? this.i18n.t('accounting.inventory.targetHint', { scope: target.scope }) : null;
   });
 
-  /** Every scope with a group; the unknown one only when some item has it. */
-  protected readonly sections = computed(() =>
-    ITEM_SCOPE_SECTIONS.filter(
-      section =>
-        section.scope !== 'OTHER' ||
-        [...this.stock().values()].some(entry => entry.item.scope === 'OTHER'),
-    ),
-  );
-
   /** Items with units outside the backpack, the ones the list can show. */
   private readonly available = computed(() =>
     [...this.stock().values()].filter(entry => entry.free.length > 0),
   );
 
   /** Available items left by the filters, in the order the student picked. */
-  protected readonly shown = computed(() => {
-    const layout = this.layout();
-    const fits = (scope: ItemScope): boolean => firstFreeSlot(layout, scope) !== null;
-    return sortInventory(
-      filterInventory(this.available(), this.filters(), fits),
+  protected readonly shown = computed(() =>
+    sortInventory(
+      filterInventory(this.available(), this.filters()),
       this.sort(),
       this.i18n.locale(),
-    );
-  });
+    ),
+  );
 
   /**
    * True when a slot is chosen and an item of `scope` cannot go in its row, so the list fades it
@@ -493,84 +488,42 @@ export class EconomyInventoryComponent {
   protected readonly hasFilters = computed(() => hasInventoryFilters(this.filters()));
 
   /**
-   * The scope and type filters, each a group of checkboxes of the filters menu. Every option can be
-   * checked along with the others, even one with no free units, so a picked scope never locks the
-   * rest out.
+   * The scope and type filters, each a group of chips. Every option says how many items it would
+   * list with the search and the other group applied, and can be picked even with none, so a
+   * picked option never locks the rest out.
    */
   protected readonly filterMenus = computed((): FilterMenu[] => {
     this.i18n.lang();
     const filters = this.filters();
-    const scopeCounts = countFreeBy(this.available(), item => item.scope);
-    const kindCounts = countFreeBy(this.available(), kindOf);
-    const scopes = this.sections()
-      .filter(section => !UNFILTERED_SCOPES.includes(section.scope))
-      .map(section => ({
-        value: section.scope,
-        label: this.optionLabel(this.i18n.t(section.labelKey), scopeCounts.get(section.scope)),
-      }));
+    const available = this.available();
+    const scopeCounts = facetCounts(available, filters, 'scopes');
+    const kindCounts = facetCounts(available, filters, 'kinds');
+    const owned = new Set(available.map(entry => kindOf(entry.item)));
+    const scopes = FILTER_SCOPES.map(scope => ({
+      value: scope,
+      label: this.i18n.t(sectionOfScope(scope).labelKey),
+      count: scopeCounts.get(scope) ?? 0,
+    }));
     const kinds = FILTER_KINDS.filter(
-      kind => kindCounts.has(kind) || filters.kinds.includes(kind),
+      kind => ALWAYS_LISTED_KINDS.includes(kind) || owned.has(kind) || filters.kinds.includes(kind),
     ).map(kind => ({
       value: kind,
-      label: this.optionLabel(
-        this.i18n.t(`accounting.inventory.kinds.${kind}`),
-        kindCounts.get(kind),
-      ),
+      label: this.i18n.t(`accounting.inventory.kinds.${kind}`),
+      count: kindCounts.get(kind) ?? 0,
     }));
-    const menus: FilterMenu[] = [
-      {
-        id: 'scopes',
-        label: this.i18n.t('accounting.inventory.filters.scopes'),
-        anyLabel: this.i18n.t('accounting.inventory.filters.anyScope'),
-        options: scopes,
-      },
+    return [
+      { id: 'scopes', label: this.i18n.t('accounting.inventory.filters.scopes'), options: scopes },
+      { id: 'kinds', label: this.i18n.t('accounting.inventory.filters.kinds'), options: kinds },
     ];
-    if (kinds.length > 0) {
-      menus.push({
-        id: 'kinds',
-        label: this.i18n.t('accounting.inventory.filters.kinds'),
-        anyLabel: this.i18n.t('accounting.inventory.filters.anyKind'),
-        options: kinds,
-      });
-    }
-    return menus;
   });
 
-  /** One order at a time, so the menu lists them as radios. */
-  protected readonly sortOptions = computed((): GenericRadioOption[] => {
+  /** One order at a time, so the bar lists them in a select. */
+  protected readonly sortOptions = computed((): GenericSelectOption[] => {
     this.i18n.lang();
     return INVENTORY_SORTS.map(id => ({
       value: id,
       label: this.i18n.t(`accounting.inventory.filters.sort.${id}`),
     }));
-  });
-
-  /** Filters of the menu in use: each checked scope or type and "only what fits now". The search
-   * is beside the menu, so it is not counted. */
-  protected readonly activeFilters = computed(() => {
-    const { scopes, kinds, fitsNow } = this.filters();
-    return scopes.length + kinds.length + (fitsNow ? 1 : 0);
-  });
-
-  /** What the trigger of the menu says: how many filters are on and the order in use. */
-  protected readonly filtersSummary = computed(() => {
-    this.i18n.lang();
-    const count = this.activeFilters();
-    return this.i18n.t('accounting.inventory.filters.summary', {
-      filters:
-        count === 0
-          ? this.i18n.t('accounting.inventory.filters.none')
-          : this.i18n.t('accounting.inventory.filters.active', { count }),
-      sort: this.i18n.t(`accounting.inventory.filters.sort.${this.sort()}`),
-    });
-  });
-
-  protected readonly resultsLabel = computed(() => {
-    this.i18n.lang();
-    return this.i18n.t('accounting.inventory.filters.results', {
-      count: this.shown().length,
-      total: this.available().length,
-    });
   });
 
   /** The picked item with what can be done with it, while it is still there. */
@@ -606,7 +559,7 @@ export class EconomyInventoryComponent {
     this.i18n.lang();
     return {
       ...target,
-      scope: this.i18n.t(this.sectionOfScope(target.row).labelKey),
+      scope: this.i18n.t(sectionOfScope(target.row).labelKey),
     };
   });
 
@@ -668,11 +621,7 @@ export class EconomyInventoryComponent {
         scope: target.scope,
       });
     }
-    return this.i18n.t(
-      isEquippable(item.scope)
-        ? 'accounting.inventory.noFreeSlot'
-        : 'accounting.inventory.notEquippable',
-    );
+    return this.i18n.t('accounting.inventory.noFreeSlot');
   }
 
   protected isPicked(target: Picked): boolean {
@@ -817,18 +766,14 @@ export class EconomyInventoryComponent {
       : null;
   }
 
-  protected isEquippable(scope: ItemScope): boolean {
-    return isEquippable(scope);
-  }
-
-  /** How the scope of an item is named; an unknown scope reads as the last, "other" one. */
+  /** How the scope of an item is named and drawn. */
   protected sectionOf(item: AccountingItem): ItemScopeSection {
-    return this.sectionOfScope(item.scope);
+    return sectionOfScope(item.scope);
   }
 
   protected slotLabel(row: BagRow, item: AccountingItem | null, index = -1): string {
     this.i18n.lang();
-    const scope = this.i18n.t(this.sectionOfScope(row).labelKey);
+    const scope = this.i18n.t(sectionOfScope(row).labelKey);
     if (item) return this.i18n.t('accounting.inventory.slotWith', { item: item.name, scope });
     return this.i18n.t(
       this.isTarget(row, index)
@@ -872,18 +817,6 @@ export class EconomyInventoryComponent {
     const target = this.targetInfo();
     if (!target) return firstFreeSlot(this.layout(), scope);
     return canEquipIn(scope, target.row) ? freeSlotFrom(this.layout(), target) : null;
-  }
-
-  /** Option of a filter menu with the free units it matches, e.g. "Prácticos (3)". */
-  private optionLabel(label: string, count = 0): string {
-    return this.i18n.t('accounting.inventory.filters.option', { label, count });
-  }
-
-  private sectionOfScope(scope: ItemScope): ItemScopeSection {
-    return (
-      ITEM_SCOPE_SECTIONS.find(section => section.scope === scope) ??
-      ITEM_SCOPE_SECTIONS[ITEM_SCOPE_SECTIONS.length - 1]
-    );
   }
 
   private equipInto(itemId: string, slot: BagSlot): void {

@@ -1,5 +1,6 @@
 /* The suitcase stretches its card to the height the inventory gives it. */
 :host {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
 }
@@ -24,13 +25,20 @@
   gap: var(--space-2);
 }
 
-/* The slots in use and their meter on one short line under the backpack. */
+/* Under the backpack: the title, the meter of the slots and, last, how many are in use. */
 .pack-meta {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: var(--space-1) var(--space-3);
+  gap: var(--space-1);
+}
+
+/* Same title as the list of available items, a bit smaller. */
+.pack-title {
+  margin: 0;
+  color: var(--text-primary);
+  font-family: var(--font-display);
+  font-size: var(--fs-body);
 }
 
 /* The 3D showcase of the backpack, as large as the suitcase allows. */
@@ -107,12 +115,15 @@
   display: inline-flex;
 }
 
-/* Drop targets keep their own look while an item is dragged over them. */
+/* The ghost of an item dragged out of its slot stays in that slot, faded. */
 .drop .cdk-drag-placeholder {
   opacity: 0.35;
 }
 
-.drop:not(:has(.tpi-filled)) .cdk-drag-placeholder {
+/* The CDK puts a placeholder straight into the slot an item is dragged over, which is not the slot
+   it comes from. For a tile of a slot it is a copy of this component's own element, so this hides
+   it; the placeholder of a tile of the list is hidden by the styles of the inventory. */
+.drop > .cdk-drag-placeholder {
   display: none;
 }
 
@@ -141,7 +152,7 @@
 }
 
 .meta {
-  margin: 0;
+  margin: 0 0 var(--space-2);
   color: var(--text-muted);
   font-size: var(--fs-micro);
 }
@@ -150,12 +161,12 @@
    screen instead of scrolling a little; it never goes below a readable size. */
 @media (width >= 900px) {
   .pack-art {
-    width: clamp(10rem, calc(100dvh - 42.5rem), 20rem);
+    width: clamp(10rem, calc(100dvh - 46rem), 20rem);
   }
 }
 
-/* Short windows (e.g. 1360x760): the backpack shrinks, with the one line of slots in use under
-   it, and the card and its compartments tighten their padding so the three rows fit the screen. */
+/* Short windows (e.g. 1360x760): the backpack shrinks, with the slots in use and their meter
+   under it, and the card and its compartments tighten their padding so the three rows fit the screen. */
 @media (width >= 900px) and (height < 840px) {
   .suitcase-body {
     gap: var(--space-2);
@@ -167,7 +178,7 @@
   }
 
   .pack-art {
-    width: clamp(10rem, calc(100dvh - 34rem), 12rem);
+    width: clamp(10rem, calc(100dvh - 37.5rem), 12rem);
   }
 
   .compartment {
@@ -190,4 +201,43 @@
   .slots {
     justify-content: flex-start;
   }
+}
+
+/* Use the menu width, rather than the viewport: the sidebar also occupies space. */
+@container (min-width: 28rem) {
+  .suitcase-body.horizontal {
+    display: grid;
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+    align-items: center;
+    padding: var(--space-3);
+  }
+
+  .horizontal .pack-head {
+    min-width: 0;
+  }
+
+  .horizontal .compartments {
+    min-width: 0;
+  }
+
+  .horizontal .compartment {
+    padding: var(--space-2);
+    gap: var(--space-2);
+  }
+
+  .horizontal .target {
+    grid-column: 1 / -1;
+  }
+
+  .horizontal .target:empty {
+    display: none;
+  }
+}
+
+/* The menu already provides the surface; avoid a second card around its contents. */
+.suitcase-body.horizontal {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
 }

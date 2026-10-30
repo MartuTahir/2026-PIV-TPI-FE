@@ -457,6 +457,7 @@ export function trailRoad(
   darkHex: number,
   linear = false,
   byHue = false,
+  emissiveIntensity = 0,
 ): void {
   // The shader writes linear values: `linear` converts the sRGB hexes so a dark biome stays dark.
   // `byHue` tells the trail (tan: red above green) from the hex body (green) instead of by
@@ -489,6 +490,7 @@ export function trailRoad(
             float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
             ${kExpr}
             diffuseColor.rgb = mix(darkC, baseC, k);
+            ${emissiveIntensity > 0 ? `totalEmissiveRadiance += darkC * (1.0 - k) * ${emissiveIntensity.toFixed(2)};` : ''}
           }`,
       );
     };

@@ -416,3 +416,66 @@
 .worlds-route-compact .worlds-route {
   padding-block: var(--space-2);
 }
+
+.worlds-sections {
+  position: absolute;
+  z-index: 15;
+  top: 5.5rem;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  max-width: calc(100% - var(--space-4));
+  padding: var(--space-2) var(--space-3);
+  background: var(--tpi-bg);
+  border-radius: var(--radius-card);
+}
+
+.worlds-sections [role='status'] {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.worlds-passage {
+  position: absolute;
+  z-index: 25;
+  bottom: 6rem;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - var(--space-4));
+}
+
+@media (width <= 640px) {
+  .worlds-sections {
+    top: 8rem;
+    gap: var(--space-1);
+    width: max-content;
+    flex-wrap: wrap;
+  }
+}
+
+.worlds-stage-fallback {
+  padding-block-start: 11rem;
+}
+
+.worlds-zone-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-3);
+}
+
+.worlds-zone-controls-3d {
+  position: absolute;
+  inset: auto var(--space-3) 12rem;
+  z-index: 35;
+  clip-path: inset(50%);
+}
+
+.worlds-route-compact:focus-within,
+.worlds-zone-controls-3d:focus-within {
+  clip-path: none;
+  background: var(--tpi-bg);
+}
