@@ -49,11 +49,6 @@
   color: var(--tpi-primary);
 }
 
-.integration-icon-discord {
-  background: color-mix(in srgb, var(--accent-secondary) 14%, transparent);
-  color: var(--accent-secondary);
-}
-
 .integration-icon-sound {
   background: color-mix(in srgb, var(--tpi-primary) 14%, transparent);
   color: var(--tpi-primary);
