@@ -1,10 +1,23 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { GenericBadge, GenericButtonStyle, GenericCard, GenericIcon, Tone } from '@2026-p4-fe/ui';
+import {
+  CurrentButtonVariant,
+  GenericBadge,
+  GenericButton,
+  GenericButtonStyle,
+  GenericCard,
+  GenericIcon,
+  Tone,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { chestPrizeCountText } from '../../data-access/chest-count.text';
+import {
+  ChestAction,
+  ChestCommand,
+  chestActionItems,
+} from '../../data-access/chest-manage-display';
 import { ChestResponse, ChestStatus } from '../../data-access/chest.models';
 import { chestWarningCountText } from '../../data-access/chest-warning.text';
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
@@ -15,13 +28,30 @@ const STATUS_TONES: Readonly<Record<ChestStatus, Tone>> = {
   DEACTIVATED: 'danger',
 };
 
+const CARD_VARIANTS: Readonly<Record<ChestAction, CurrentButtonVariant>> = {
+  viewDetail: 'secondary',
+  publish: 'primary',
+  edit: 'ghost',
+  discardDraft: 'danger',
+  deactivate: 'danger',
+  reactivate: 'primary',
+};
+
 /**
  * Presentational card representing a single course chest in the professor listing (US-12002).
  */
 @Component({
   selector: 'app-chest-manage-card',
   standalone: true,
-  imports: [RouterLink, GenericBadge, GenericButtonStyle, GenericCard, GenericIcon, TPipe],
+  imports: [
+    RouterLink,
+    GenericBadge,
+    GenericButton,
+    GenericButtonStyle,
+    GenericCard,
+    GenericIcon,
+    TPipe,
+  ],
   template: `
     <generic-card [attr.data-status]="chest().status">
       <article class="chest-card">
@@ -74,9 +104,31 @@ const STATUS_TONES: Readonly<Record<ChestStatus, Tone>> = {
             <span>{{ limitText() }}</span>
           </p>
 
-          <a genericButton variant="secondary" size="sm" [routerLink]="detailLink()">
-            {{ 'marketplace.chests.manage.detail.titleFallback' | t }}
-          </a>
+          <div class="card-actions">
+            @for (item of actions(); track item.action) {
+              @if (item.command; as command) {
+                <generic-button
+                  size="sm"
+                  [variant]="variants[item.action]"
+                  [disabled]="busy()"
+                  [ariaLabel]="item.ariaLabel"
+                  (click)="request(command)"
+                >
+                  {{ item.text }}
+                </generic-button>
+              } @else {
+                <a
+                  genericButton
+                  size="sm"
+                  [variant]="variants[item.action]"
+                  [attr.aria-label]="item.ariaLabel"
+                  [routerLink]="item.action === 'edit' ? editLink() : detailLink()"
+                >
+                  {{ item.text }}
+                </a>
+              }
+            }
+          </div>
         </footer>
       </article>
     </generic-card>
@@ -88,12 +140,42 @@ export class ChestManageCardComponent {
   private readonly i18n = inject(I18nPort);
   private readonly link = injectManageMarketLink();
 
+  /** The variants of `goal-card`; the two state changes Metas lacks follow publish and cancel. */
+  protected readonly variants = CARD_VARIANTS;
+
   readonly courseId = input.required<string>();
   readonly chest = input.required<ChestResponse>();
   readonly readOnly = input(false);
+  /** A change is in flight somewhere in the list: the commands wait for it. */
+  readonly busy = input(false);
+  /** The command in flight on this chest, whose button shows its busy text. */
+  readonly running = input<ChestCommand | null>(null);
+
+  readonly publish = output<ChestResponse>();
+  readonly discard = output<ChestResponse>();
+  readonly deactivate = output<ChestResponse>();
+  readonly reactivate = output<ChestResponse>();
+
+  protected readonly actions = computed(() => {
+    this.i18n.lang();
+    return chestActionItems(this.i18n, this.chest(), this.readOnly(), this.running());
+  });
+
+  protected request(command: ChestCommand): void {
+    if (this.busy()) return;
+    const chest = this.chest();
+    if (command === 'publish') this.publish.emit(chest);
+    else if (command === 'discardDraft') this.discard.emit(chest);
+    else if (command === 'deactivate') this.deactivate.emit(chest);
+    else this.reactivate.emit(chest);
+  }
 
   protected readonly detailLink = computed(() =>
     this.link(this.courseId(), 'chests', this.chest().chestId),
+  );
+
+  protected readonly editLink = computed(() =>
+    this.link(this.courseId(), 'chests', this.chest().chestId, 'edit'),
   );
 
   protected readonly statusTone = computed<Tone>(

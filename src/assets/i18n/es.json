@@ -6980,7 +6980,43 @@
           "viewToggleCards": "Tarjetas",
           "viewToggleList": "Lista",
           "viewToggleCardsTitle": "Ver como tarjetas",
-          "viewToggleListTitle": "Ver como lista"
+          "viewToggleListTitle": "Ver como lista",
+          "actions": {
+            "viewDetail": "Ver detalle",
+            "publish": "Publicar",
+            "publishing": "Publicando…",
+            "edit": "Editar",
+            "discardDraft": "Descartar borrador",
+            "discarding": "Descartando…",
+            "deactivate": "Desactivar",
+            "deactivating": "Desactivando…",
+            "reactivate": "Reactivar",
+            "reactivating": "Reactivando…",
+            "rowLabel": "{{ action }}: {{ name }}"
+          },
+          "modals": {
+            "publishTitle": "¿Publicar el cofre?",
+            "publishBody": "«{{ name }}» va a estar a la venta en el mercado del curso. Después, sus premios y pesos quedan fijos.",
+            "publishConfirm": "Publicar",
+            "publishKeep": "Todavía no",
+            "discardTitle": "¿Descartar el borrador?",
+            "discardBody": "«{{ name }}» y sus premios se borran y no se pueden recuperar.",
+            "discardConfirm": "Descartar borrador",
+            "keepDraft": "Conservar borrador"
+          },
+          "toasts": {
+            "published": "Publicaste «{{ name }}».",
+            "reactivated": "Reactivaste «{{ name }}»: vuelve a estar a la venta.",
+            "deactivated": "Desactivaste «{{ name }}»: ya no se puede comprar.",
+            "discarded": "Descartaste el borrador «{{ name }}».",
+            "notDrawable": "No se puede publicar: el cofre necesita al menos un premio y una rareza con peso y premios. Editalo y probá de nuevo.",
+            "failed": {
+              "publish": "No se pudo publicar el cofre. Probá de nuevo en unos segundos.",
+              "reactivate": "No se pudo reactivar el cofre. Probá de nuevo en unos segundos.",
+              "deactivate": "No se pudo desactivar el cofre. Probá de nuevo en unos segundos.",
+              "discardDraft": "No se pudo descartar el borrador. Probá de nuevo en unos segundos."
+            }
+          }
         },
         "warningTexts": {
           "PRIZE_WORTH_MORE_THAN_CHEST": {

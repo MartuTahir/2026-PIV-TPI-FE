@@ -6979,7 +6979,43 @@
           "viewToggleCards": "Cartões",
           "viewToggleList": "Lista",
           "viewToggleCardsTitle": "Ver como cartões",
-          "viewToggleListTitle": "Ver como lista"
+          "viewToggleListTitle": "Ver como lista",
+          "actions": {
+            "viewDetail": "Ver detalhes",
+            "publish": "Publicar",
+            "publishing": "Publicando…",
+            "edit": "Editar",
+            "discardDraft": "Descartar rascunho",
+            "discarding": "Descartando…",
+            "deactivate": "Desativar",
+            "deactivating": "Desativando…",
+            "reactivate": "Reativar",
+            "reactivating": "Reativando…",
+            "rowLabel": "{{ action }}: {{ name }}"
+          },
+          "modals": {
+            "publishTitle": "Publicar o baú?",
+            "publishBody": "“{{ name }}” ficará à venda no mercado do curso. Depois disso, seus prêmios e pesos ficam fixos.",
+            "publishConfirm": "Publicar",
+            "publishKeep": "Ainda não",
+            "discardTitle": "Descartar o rascunho?",
+            "discardBody": "“{{ name }}” e seus prêmios são apagados e não podem ser recuperados.",
+            "discardConfirm": "Descartar rascunho",
+            "keepDraft": "Manter rascunho"
+          },
+          "toasts": {
+            "published": "Você publicou “{{ name }}”.",
+            "reactivated": "Você reativou “{{ name }}”: está à venda de novo.",
+            "deactivated": "Você desativou “{{ name }}”: não pode mais ser comprado.",
+            "discarded": "Você descartou o rascunho “{{ name }}”.",
+            "notDrawable": "Não é possível publicar: o baú precisa de pelo menos um prêmio e uma raridade com peso e prêmios. Edite-o e tente de novo.",
+            "failed": {
+              "publish": "Não foi possível publicar o baú. Tente de novo em alguns segundos.",
+              "reactivate": "Não foi possível reativar o baú. Tente de novo em alguns segundos.",
+              "deactivate": "Não foi possível desativar o baú. Tente de novo em alguns segundos.",
+              "discardDraft": "Não foi possível descartar o rascunho. Tente de novo em alguns segundos."
+            }
+          }
         },
         "warningTexts": {
           "PRIZE_WORTH_MORE_THAN_CHEST": {
