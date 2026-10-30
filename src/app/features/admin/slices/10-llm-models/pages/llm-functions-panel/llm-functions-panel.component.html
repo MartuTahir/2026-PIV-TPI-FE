@@ -32,6 +32,15 @@
         </div>
       </generic-popover>
     </div>
+    <generic-view-toggle
+      [mode]="view()"
+      (modeChange)="setView($event)"
+      [groupLabel]="'admin.llm.functions.view.label' | t"
+      [cardsLabel]="'admin.llm.functions.view.cards' | t"
+      [cardsTitle]="'admin.llm.functions.view.cards' | t"
+      [listLabel]="'admin.llm.functions.view.list' | t"
+      [listTitle]="'admin.llm.functions.view.list' | t"
+    />
   </div>
 
   @if (loading()) {
@@ -72,11 +81,53 @@
         }
       </generic-callout>
     }
-    <div class="grid">
-      @for (fn of functions(); track fn.key) {
-        <!-- the chat moderator goes right before the practical grader, side by side -->
-        @if (fn.key === chatModerationBefore() && !isCourse()) {
+    <div
+      class="grid"
+      [class.is-list]="view() === 'list'"
+      cdkDropList
+      [cdkDropListOrientation]="view() === 'list' ? 'vertical' : 'mixed'"
+      (cdkDropListDropped)="drop($event)"
+    >
+      @for (item of items(); track item.id; let index = $index) {
+        @if (item.spec; as fn) {
+          <app-llm-function-card
+            cdkDrag
+            cdkDragPreviewContainer="parent"
+            [attr.data-item]="item.id"
+            [layout]="view() === 'list' ? 'row' : 'card'"
+            [sortable]="true"
+            [spec]="fn"
+            [scopeKind]="scope().kind"
+            [choices]="choices()"
+            [fullProviders]="fullProviders()"
+            [saved]="savedDrafts()[fn.key]"
+            [busy]="busy()[fn.key] ?? false"
+            [tests]="tests()"
+            [overrides]="overridesOf(fn.key)"
+            [evaluator]="fn.key === 'EVALUATOR' && !isCourse() ? evaluatorState() : null"
+            [course]="courseState(fn.key)"
+            [editable]="editable(fn.key)"
+            [inheritsFrom]="fn.key === 'AGENT' && !isCourse() ? agentInheritedFrom() : null"
+            [inheritedLabel]="fn.key === 'AGENT' ? agentInheritedLabel() : ''"
+            [canInherit]="fn.key === 'AGENT' && !isCourse() && agentHasOwnModel()"
+            [chat]="chatStates()[fn.key] ?? null"
+            (moveRequested)="moveCard(index, $event)"
+            (saveRequested)="save(fn.key, $event)"
+            (testRequested)="test($event)"
+            (chatRequested)="openChat(fn.key, $event)"
+            (chatSent)="sendChat($event)"
+            (chatClosed)="closeChat(fn.key)"
+            (resetRequested)="reset(fn.key)"
+            (dropCandidate)="dropCandidate($event)"
+            (goToCalibration)="goToCalibration.emit()"
+          />
+        } @else {
           <app-chat-moderation-card
+            cdkDrag
+            cdkDragPreviewContainer="parent"
+            [attr.data-item]="item.id"
+            [layout]="view() === 'list' ? 'row' : 'card'"
+            [sortable]="true"
             [loading]="chatModerationChain.isLoading()"
             [failed]="chatModerationFailed()"
             [choices]="choices()"
@@ -84,36 +135,12 @@
             [saved]="chatModerationSaved()"
             [busy]="chatModerationBusy()"
             [tests]="tests()"
+            (moveRequested)="moveCard(index, $event)"
             (saveRequested)="saveChatModeration($event)"
             (testRequested)="test($event)"
             (retry)="chatModerationChain.reload()"
           />
         }
-        <app-llm-function-card
-          [spec]="fn"
-          [scopeKind]="scope().kind"
-          [choices]="choices()"
-          [fullProviders]="fullProviders()"
-          [saved]="savedDrafts()[fn.key]"
-          [busy]="busy()[fn.key] ?? false"
-          [tests]="tests()"
-          [overrides]="overridesOf(fn.key)"
-          [evaluator]="fn.key === 'EVALUATOR' && !isCourse() ? evaluatorState() : null"
-          [course]="courseState(fn.key)"
-          [editable]="editable(fn.key)"
-          [inheritsFrom]="fn.key === 'AGENT' && !isCourse() ? agentInheritedFrom() : null"
-          [inheritedLabel]="fn.key === 'AGENT' ? agentInheritedLabel() : ''"
-          [canInherit]="fn.key === 'AGENT' && !isCourse() && agentHasOwnModel()"
-          [chat]="chatStates()[fn.key] ?? null"
-          (saveRequested)="save(fn.key, $event)"
-          (testRequested)="test($event)"
-          (chatRequested)="openChat(fn.key, $event)"
-          (chatSent)="sendChat($event)"
-          (chatClosed)="closeChat(fn.key)"
-          (resetRequested)="reset(fn.key)"
-          (dropCandidate)="dropCandidate($event)"
-          (goToCalibration)="goToCalibration.emit()"
-        />
       }
     </div>
   }

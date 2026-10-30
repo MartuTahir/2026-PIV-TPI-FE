@@ -1,4 +1,9 @@
-<generic-card class="function" [class.dirty]="dirty()" padding="none">
+<generic-card
+  class="function"
+  [class.dirty]="dirty()"
+  [class.is-row]="layout() === 'row'"
+  padding="none"
+>
   <section [attr.aria-labelledby]="'function-' + key()">
     <div class="head">
       <div class="title-row">
@@ -118,6 +123,26 @@
           {{ 'admin.llm.functions.keyAction' | t }}
         </generic-button>
       </div>
+    }
+
+    @if (sortable()) {
+      <!-- Six dots in the top right corner, shown on hover or focus; arrow keys move the card. -->
+      <button
+        genericButton
+        variant="quiet"
+        size="sm"
+        iconOnly
+        type="button"
+        class="card-handle"
+        cdkDragHandle
+        [attr.aria-label]="'admin.llm.functions.moveCard' | t: { name: name() }"
+        (keydown.arrowup)="onMoveKey($event, -1)"
+        (keydown.arrowleft)="onMoveKey($event, -1)"
+        (keydown.arrowdown)="onMoveKey($event, 1)"
+        (keydown.arrowright)="onMoveKey($event, 1)"
+      >
+        <span class="grip" aria-hidden="true"></span>
+      </button>
     }
   </section>
 </generic-card>

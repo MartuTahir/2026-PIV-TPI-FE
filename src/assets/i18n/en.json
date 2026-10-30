@@ -11724,6 +11724,12 @@
         "test": "Test",
         "testSlot": "Test {{ slot }}",
         "removeBackup": "Remove backup {{ n }}",
+        "moveCard": "Move {{ name }}. Drag it or use the arrow keys to change the order.",
+        "view": {
+          "label": "Models view",
+          "cards": "Cards",
+          "list": "List"
+        },
         "moveSlot": "Move {{ slot }}. Drag it or use the up and down arrows to change the order.",
         "remove": "Remove",
         "pipelineTitle": "Execution chain",

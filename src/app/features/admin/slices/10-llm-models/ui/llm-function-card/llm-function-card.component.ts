@@ -159,6 +159,13 @@ export class LlmFunctionCardComponent {
   /** The open administrator chat of this function, or null when it is closed. */
   readonly chat = input<FunctionChatState | null>(null);
 
+  /** Cards or list: in a list the card is one row. */
+  readonly layout = input<'card' | 'row'>('card');
+  /** Whether the card shows its drag handle (the panel lets the person reorder the cards). */
+  readonly sortable = input(false);
+  /** The handle was used with the keyboard: the panel moves the card one place. */
+  readonly moveRequested = output<-1 | 1>();
+
   readonly saveRequested = output<FunctionDraft>();
   readonly testRequested = output<string>();
   /** "Probar en chat" of a saved or picked model. */
@@ -486,6 +493,17 @@ export class LlmFunctionCardComponent {
     this.draft.update(draft =>
       draft.backups.length >= MAX_BACKUPS ? draft : { ...draft, backups: [...draft.backups, null] },
     );
+  }
+
+  /**
+   * Keyboard alternative to dragging a card.
+   *
+   * @param event the arrow key
+   * @param offset -1 to move the card earlier, 1 later
+   */
+  onMoveKey(event: Event, offset: -1 | 1): void {
+    event.preventDefault();
+    this.moveRequested.emit(offset);
   }
 
   /** @param index backup number (1 or 2) */

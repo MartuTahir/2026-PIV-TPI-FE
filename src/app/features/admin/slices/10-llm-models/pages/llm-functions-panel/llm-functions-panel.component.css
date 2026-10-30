@@ -9,9 +9,12 @@
   gap: var(--space-5);
 }
 
+/* The title and the Cards / List switch share the first row. */
 .intro {
   display: flex;
+  gap: var(--space-3);
   align-items: center;
+  justify-content: space-between;
 }
 
 .title-row {
@@ -56,4 +59,28 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
+}
+
+/* List: one card per row, so the order reads from top to bottom. */
+.grid.is-list {
+  grid-template-columns: 1fr;
+  gap: var(--space-2);
+}
+
+.cdk-drag-preview {
+  box-shadow: var(--shadow-card);
+}
+
+.cdk-drag-placeholder {
+  opacity: 0.35;
+}
+
+.cdk-drop-list-dragging .cdk-drag:not(.cdk-drag-placeholder) {
+  transition: transform 200ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cdk-drop-list-dragging .cdk-drag:not(.cdk-drag-placeholder) {
+    transition: none;
+  }
 }

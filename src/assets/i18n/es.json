@@ -11724,6 +11724,12 @@
         "test": "Probar",
         "testSlot": "Probar {{ slot }}",
         "removeBackup": "Quitar respaldo {{ n }}",
+        "moveCard": "Mover {{ name }}. Arrastralo o usá las flechas para cambiar el orden.",
+        "view": {
+          "label": "Vista de modelos",
+          "cards": "Tarjetas",
+          "list": "Lista"
+        },
         "moveSlot": "Mover {{ slot }}. Arrastralo o usá las flechas arriba y abajo para cambiar el orden.",
         "remove": "Quitar",
         "pipelineTitle": "Cadena de ejecución",
