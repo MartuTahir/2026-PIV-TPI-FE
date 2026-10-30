@@ -1187,6 +1187,7 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
               [challengeId]="challengeId()"
               [aiEnabled]="rubricAiEnabled()"
               [language]="language().code"
+              [challengeType]="challengeType()"
               [evaluatorIntention]="evaluatorIntention()"
             />
           </section>
@@ -1295,6 +1296,10 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     ),
   );
   readonly templatePaths = computed(() => authoringTemplatePaths(this.language()));
+  readonly challengeType = computed(() => {
+    const challenge = this.service.challenge.hasValue() ? this.service.challenge.value() : null;
+    return challenge?.type ? String(challenge.type) : undefined;
+  });
   readonly challengeId = input.required<string>();
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
@@ -2164,6 +2169,14 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     ) {
       return false;
     }
+    const draftHash = this.draftRefactoringSourceHash();
+    if (baseline.sourceHash && draftHash) {
+      const testsCommit = this.templateTestsSha();
+      return (
+        baseline.sourceHash !== draftHash ||
+        (!!testsCommit && !!baseline.testsCommitSha && baseline.testsCommitSha !== testsCommit)
+      );
+    }
     return !refactoringBaselineMatchesCommits(
       baseline,
       this.templateMainSha(),
@@ -2235,6 +2248,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   private readonly expectedRefactoringTemplateCommit = signal<string | undefined>(undefined);
   /** Source hash of the saved template, computed from the same files the backend identities. */
   private readonly expectedRefactoringSourceHash = signal<string | null>(null);
+  /** Identity hash of the draft, kept current so a reused baseline can be recognized before saving. */
+  private readonly draftRefactoringSourceHash = signal<string | null>(null);
+  private draftRefactoringHashToken = 0;
 
   /** The heading never shows the challenge id: a localized text stands in until there is a title. */
   readonly challengeTitle = computed(() => {
@@ -2645,6 +2661,19 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
           .filter(file => !file.path.endsWith('/.gitkeep'))
           .sort((a, b) => a.path.localeCompare(b.path))[0];
       if (first) this.selectFile(first.path);
+    });
+    effect(() => {
+      const files = this.draftFiles();
+      const language = this.language();
+      const refactoring = this.isRefactoring();
+      const token = ++this.draftRefactoringHashToken;
+      if (!refactoring || files.length === 0) {
+        this.draftRefactoringSourceHash.set(null);
+        return;
+      }
+      void refactoringSourceHash(files, language).then(hash => {
+        if (token === this.draftRefactoringHashToken) this.draftRefactoringSourceHash.set(hash);
+      });
     });
     effect(() => {
       const id = this.challengeId();
@@ -4256,9 +4285,10 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    */
   retryStoredRefactoringBaseline(): void {
     if (!this.canPreviewRefactoring()) return;
+    const status = this.refactoringBaseline()?.status;
     if (
       this.rerunningRefactoringBaseline() ||
-      (this.refactoringBaseline()?.status !== 'FAILED' && !this.refactoringBaselineSlow())
+      (status !== 'FAILED' && status !== 'INVALID' && !this.refactoringBaselineSlow())
     ) {
       return;
     }

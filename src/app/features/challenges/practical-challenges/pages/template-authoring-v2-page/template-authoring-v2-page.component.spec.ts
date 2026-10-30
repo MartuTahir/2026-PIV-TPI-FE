@@ -42,6 +42,8 @@ import { ScaffoldPreviewWire } from '../../data-access/component-add.wire';
 import { PracticalAuthoringPoller } from '../../data-access/practical-authoring.poller';
 import { ChallengeProvisioningPoller } from '../../data-access/challenge-provisioning.poller';
 import { sha256Hex } from '../../data-access/sha256-hex';
+import { languageDefinition } from '../../data-access/language-registry';
+import { refactoringSourceHash } from '../../data-access/refactoring-source-hash';
 import {
   BUG_FIX_BASELINE_POLL_MS,
   BUG_FIX_BASELINE_TIMEOUT_MS,
@@ -2697,6 +2699,30 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(previewButton()?.disabled).toBe(true);
     });
 
+    it('keeps a reused baseline current after a documentation-only save', async () => {
+      const sourceHash = await refactoringSourceHash(
+        [{ path: 'Main.java', content: 'class Main {}' }],
+        languageDefinition('JAVA'),
+      );
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenBaseline({
+        status: 'READY',
+        templateCommitSha: 'old-sha',
+        sourceHash,
+      });
+      api.templateResourceRefs.mockReturnValue([
+        { ref: 'refs/heads/main', sha: 'doc-only-sha' },
+        { ref: 'refs/heads/tests', sha: 'tests-sha' },
+      ]);
+      renderRefactoring();
+
+      await vi.waitFor(() =>
+        expect(fixture.componentInstance.refactoringBaselineStale()).toBe(false),
+      );
+      expect(text('[data-testid="refactoring-run-status"]')).toBe('Validación guardada: Válida');
+      fixture.destroy();
+    });
+
     it('tells about the refactoring policy when the save is refused as incomplete', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       givenBaseline({ status: 'READY' });
@@ -2779,6 +2805,16 @@ describe('TemplateAuthoringV2PageComponent', () => {
     it('retries a failed starter validation', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       givenBaseline({ status: 'FAILED' });
+      renderRefactoring();
+
+      fixture.componentInstance.retryStoredRefactoringBaseline();
+
+      expect(api.retryStoredRefactoringBaseline).toHaveBeenCalledTimes(1);
+    });
+
+    it('retries an invalid starter validation', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenBaseline({ status: 'INVALID' });
       renderRefactoring();
 
       fixture.componentInstance.retryStoredRefactoringBaseline();
