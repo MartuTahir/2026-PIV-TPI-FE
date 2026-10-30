@@ -24,7 +24,11 @@
 
   @if (sessionsResource.isLoading() && !sessionsResource.hasValue()) {
     <div class="loading" aria-busy="true">
-      <generic-spinner size="md" [label]="'profile.sessions.loading' | t" />
+      <span class="tpi-sr-only" role="status">{{ 'profile.sessions.loading' | t }}</span>
+      <generic-skeleton variant="card" />
+      @for (row of skeletonRows; track row) {
+        <generic-skeleton variant="text" [lines]="1" />
+      }
     </div>
   } @else if (sessionsResource.error()) {
     <generic-callout tone="danger" [title]="'profile.sessions.loadErrorTitle' | t">
@@ -90,8 +94,9 @@
           </ng-template>
           <ng-template genericTableCell="action" let-row>
             <generic-button
-              variant="danger"
+              variant="ghost"
               size="sm"
+              [destructive]="true"
               [disabled]="closing()"
               (click)="requestCloseById(row.id)"
             >
