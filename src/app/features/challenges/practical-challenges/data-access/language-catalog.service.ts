@@ -60,6 +60,28 @@ function invalid(detail: string): never {
   throw new Error(`Invalid technology catalog: ${detail}`);
 }
 
+function parseEvaluation(value: unknown): LanguageDescriptor['refactoring'] {
+  if (
+    !isRecord(value) ||
+    !isStringArray(value['applicableDimensions']) ||
+    !isStringArray(value['availableStyleChecks']) ||
+    !isStringArray(value['defaultStyleChecks'])
+  ) {
+    return undefined;
+  }
+  return {
+    applicableDimensions: value[
+      'applicableDimensions'
+    ] as unknown as LanguageDescriptor['applicableDimensions'],
+    availableStyleChecks: value[
+      'availableStyleChecks'
+    ] as unknown as LanguageDescriptor['availableStyleChecks'],
+    defaultStyleChecks: value[
+      'defaultStyleChecks'
+    ] as unknown as LanguageDescriptor['defaultStyleChecks'],
+  };
+}
+
 function parseAvailableLanguage(
   record: Record<string, unknown>,
   code: string,
@@ -91,6 +113,7 @@ function parseAvailableLanguage(
       'defaultStyleChecks'
     ] as unknown as LanguageDescriptor['defaultStyleChecks'],
     availableFrontendKinds: normalizeFrontendKinds(record['availableFrontendKinds']),
+    refactoring: parseEvaluation(evaluation['refactoring']),
   };
 }
 

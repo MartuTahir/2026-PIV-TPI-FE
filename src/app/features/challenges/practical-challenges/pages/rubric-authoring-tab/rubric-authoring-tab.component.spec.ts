@@ -43,6 +43,7 @@ import {
 import { RubricDocument } from '../../data-access/rubric-document.models';
 import { RubricEditorComponent } from '../../ui/rubric-editor/rubric-editor.component';
 import { RubricLibraryPanelComponent } from '../rubric-library-panel/rubric-library-panel.component';
+import { GradingPlanTabComponent } from '../grading-plan-tab/grading-plan-tab.component';
 import { LlmGradingRubricTabComponent } from '../llm-grading-rubric-tab/llm-grading-rubric-tab.component';
 import { LlmPromptApprovalModalComponent } from '../llm-prompt-approval-modal/llm-prompt-approval-modal.component';
 import { RubricAuthoringTabComponent } from './rubric-authoring-tab.component';
@@ -1464,6 +1465,16 @@ describe('RubricAuthoringTabComponent with the grading plan flag on', () => {
     expect(legacy.select.mock.calls.every(([id]) => id === undefined)).toBe(true);
     const evaluatorIds = llm.evaluator.mock.calls as unknown as (() => unknown)[][];
     expect(evaluatorIds.every(([id]) => id() === undefined)).toBe(true);
+  });
+
+  it('passes the challenge type to the grading plan', () => {
+    fixture.componentRef.setInput('challengeType', 'REFACTORING');
+    fixture.detectChanges();
+
+    const planTab = fixture.debugElement.query(By.directive(GradingPlanTabComponent))
+      .componentInstance as GradingPlanTabComponent;
+
+    expect(planTab.challengeType()).toBe('REFACTORING');
   });
 
   it('keeps the public API the page header uses, answered by the plan', () => {

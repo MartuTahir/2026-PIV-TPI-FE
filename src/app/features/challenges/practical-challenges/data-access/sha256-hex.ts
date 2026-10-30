@@ -33,7 +33,7 @@ const toHex = (bytes: Uint8Array): string => {
  * @param bytes UTF-8 bytes to hash
  * @returns the 64 lowercase hex characters of the digest
  */
-function sha256HexOfBytes(bytes: Uint8Array): string {
+export function sha256HexOfBytes(bytes: Uint8Array): string {
   const bitLength = bytes.length * 8;
   const paddedLength = Math.ceil((bytes.length + 9) / 64) * 64;
   const padded = new Uint8Array(paddedLength);
