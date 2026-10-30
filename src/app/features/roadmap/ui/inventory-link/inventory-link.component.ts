@@ -4,6 +4,11 @@ import { RouterLink } from '@angular/router';
 import { GenericButtonStyle, GenericIcon } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { injectCurrentUrl } from '../../../../core/layout/navigation/navigation';
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+} from '../../../../core/organization/organization-route.util';
 
 /** Absolute path of the student's inventory and equip screen (`roadmap.routes.ts`). */
 export const STUDENT_INVENTORY_PATH = '/roadmap/student/inventory';
@@ -25,7 +30,7 @@ export const STUDENT_INVENTORY_PATH = '/roadmap/student/inventory';
         variant="secondary"
         size="sm"
         class="inventory-link"
-        [routerLink]="inventoryPath"
+        [routerLink]="inventoryPath()"
         [queryParams]="inventoryQuery()"
       >
         <generic-icon name="bag" [size]="18" />
@@ -49,5 +54,8 @@ export class InventoryLinkComponent {
       ...(context?.group ? { group: context.group } : {}),
     };
   });
-  protected readonly inventoryPath = STUDENT_INVENTORY_PATH;
+  private readonly currentUrl = injectCurrentUrl();
+  protected readonly inventoryPath = computed(() =>
+    scopeOrganizationPath(organizationPathPrefix(this.currentUrl()), STUDENT_INVENTORY_PATH),
+  );
 }

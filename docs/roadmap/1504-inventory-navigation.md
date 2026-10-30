@@ -2,11 +2,16 @@
 
 ## Entrada y regreso
 
-La entrada desde los mundos del curso ya fue implementada por la PR #1543.
-Este cambio no vuelve a crear ese enlace: conserva la selección explícita de
-roadmap/comisión al entrar al inventario y al volver a `/roadmap/play/:courseId`.
+La entrada desde los mundos del curso fue implementada por la PR #1543.
+Develop la reemplazó por el inventario integrado en el menú del mundo: se conserva
+ese menú y no se vuelve a agregar el enlace a la cabecera. La pantalla independiente
+conserva la selección explícita de roadmap/comisión al volver a `/roadmap/play/:courseId`.
 Solo se trasladan `course`, `roadmap` y `group`; no se aceptan destinos arbitrarios.
 Sin curso o fuera de una sesión de alumno, el regreso lleva a `/courses`.
+Los enlaces de entrada y regreso conservan el prefijo `/o/:slug` cuando la ruta
+actual pertenece a una organización; las rutas antiguas sin prefijo siguen funcionando.
+Al cambiar de comisión, la navegación usa la selección vigente del store, no el
+grupo de la URL inicial. El inventario embebido conserva el curso recibido por input.
 
 ## Equipamiento y máximo de vidas
 

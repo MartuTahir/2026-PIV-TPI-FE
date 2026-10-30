@@ -3,9 +3,9 @@ import { DebugElement, type ResourceRef } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { BehaviorSubject, defer, Observable, of, Subject, throwError } from 'rxjs';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
@@ -213,6 +213,25 @@ describe('MyInventoryPageComponent', () => {
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('.bar a')?.getAttribute('href'),
     ).toBe('/roadmap/play/cohort-next');
+  });
+
+  it('returns to the same organization without losing roadmap or group selection', async () => {
+    const url = vi
+      .spyOn(TestBed.inject(Router), 'url', 'get')
+      .mockReturnValue('/o/tup/roadmap/student/inventory');
+    try {
+      const fixture = await render();
+      queryParams.next(
+        convertToParamMap({ course: ROUTED_COURSE_ID, roadmap: 'r-2', group: 'g-2' }),
+      );
+      await settle(fixture);
+
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('.bar a')?.getAttribute('href'),
+      ).toBe(`/o/tup/roadmap/play/${ROUTED_COURSE_ID}?roadmap=r-2&group=g-2`);
+    } finally {
+      url.mockRestore();
+    }
   });
 
   it.each(['no-course', 'not-student'] as const)(
