@@ -53,6 +53,9 @@
               [canFeature]="canFeature()"
               (vote)="vote.emit({ postId: card.id, value: $event })"
               (featureRequested)="featureRequested.emit(card)"
+              [viewer]="viewer()"
+              (editRequested)="editRequested.emit($event)"
+              (deleteRequested)="deleteRequested.emit($event)"
               [cohortId]="cohortId()"
               [accentColor]="accentColor()"
               (tagSelected)="tagSelected.emit($event)"
@@ -65,37 +68,61 @@
 </ng-template>
 
 <div class="discovery">
-  <generic-section-card
-    [title]="'community.discovery.trending.title' | t"
-    [headingLevel]="2"
-    icon="fire"
-  >
-    <div class="trending">
-      <p class="hint">{{ 'community.discovery.trending.description' | t }}</p>
-      @if (trendingLoading() && trending().length === 0) {
-        <p class="visually-hidden" role="status">{{ 'community.discovery.loading' | t }}</p>
-        <generic-skeleton [lines]="2" />
-      } @else if (trendingFailed()) {
-        <generic-callout tone="danger" [title]="'community.discovery.trending.error' | t" />
-      } @else if (trending().length === 0) {
-        <p class="hint">{{ 'community.discovery.trending.empty' | t }}</p>
-      } @else {
-        <app-community-tag-explorer
-          [tags]="trending()"
-          [heading]="'community.discovery.trending.title' | t"
-          [ranked]="true"
-          (tagSelected)="tagSelected.emit($event)"
-        />
-      }
-    </div>
-  </generic-section-card>
+  @if (showTrending()) {
+    <generic-section-card
+      [title]="'community.discovery.trending.title' | t"
+      [headingLevel]="2"
+      icon="fire"
+    >
+      <div class="trending">
+        <p class="hint">{{ 'community.discovery.trending.description' | t }}</p>
+        @if (trendingLoading() && trending().length === 0) {
+          <p class="visually-hidden" role="status">{{ 'community.discovery.loading' | t }}</p>
+          <generic-skeleton [lines]="2" />
+        } @else if (trendingFailed()) {
+          <generic-callout tone="danger" [title]="'community.discovery.trending.error' | t" />
+        } @else if (trending().length === 0) {
+          <p class="hint">{{ 'community.discovery.trending.empty' | t }}</p>
+        } @else {
+          <app-community-tag-explorer
+            [tags]="trending()"
+            [heading]="'community.discovery.trending.title' | t"
+            [ranked]="true"
+            (tagSelected)="tagSelected.emit($event)"
+          />
+        }
+      </div>
+    </generic-section-card>
+  }
 
-  <ng-container
-    [ngTemplateOutlet]="postSection"
-    [ngTemplateOutletContext]="{ $implicit: 'news', section: news() }"
-  />
-  <ng-container
-    [ngTemplateOutlet]="postSection"
-    [ngTemplateOutletContext]="{ $implicit: 'mostRated', section: mostRated() }"
-  />
+  @if (isForumEmpty()) {
+    <generic-empty-state
+      [title]="'community.feed.empty.title' | t"
+      [description]="'community.feed.empty.description' | t"
+    >
+      @if (canAskQuestion()) {
+        <button
+          genericButton
+          action
+          variant="primary"
+          size="md"
+          type="button"
+          (click)="askQuestion.emit()"
+        >
+          {{ 'community.askQuestion' | t }}
+        </button>
+      }
+    </generic-empty-state>
+  } @else {
+    <ng-container
+      [ngTemplateOutlet]="postSection"
+      [ngTemplateOutletContext]="{ $implicit: 'news', section: news() }"
+    />
+    @if (showMostRated()) {
+      <ng-container
+        [ngTemplateOutlet]="postSection"
+        [ngTemplateOutletContext]="{ $implicit: 'mostRated', section: mostRated() }"
+      />
+    }
+  }
 </div>

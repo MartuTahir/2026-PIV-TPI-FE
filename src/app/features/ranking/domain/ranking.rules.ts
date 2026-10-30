@@ -8,6 +8,7 @@ import {
   RankingOrder,
   RankingRow,
   TiebreakCriterion,
+  Zone,
 } from '../data-access/ranking.models';
 import { compareText } from '../../../core/format';
 
@@ -272,4 +273,33 @@ export function rankGroups(
     return second || compareText(a.name, b.name, locale, { sensitivity: 'base' });
   });
   return built.map((group, i) => ({ ...group, position: i + 1 }));
+}
+
+/** Consecutive course places define the same zones in full and compact rankings. */
+export function coursePlacement(place: number, total: number): { zone: Zone; percentile: number } {
+  const decile = Math.max(1, Math.floor(total / 10));
+  const zone: Zone = !activeCutoffs(total)
+    ? 'none'
+    : place <= decile
+      ? 'p90'
+      : place >= total - decile + 1
+        ? 'p10'
+        : 'none';
+  return { zone, percentile: total > 0 ? Math.round(((total - place + 1) * 100) / total) : 0 };
+}
+
+/** Shared state classification after course zones have been resolved. */
+export function standingOf(row: PromotionData): 'promo' | 'risk' | 'regular' {
+  return isCandidatePromotion(row) ? 'promo' : inRiskRegularity(row) ? 'risk' : 'regular';
+}
+
+/** Stable source order breaks identical backend positions without losing the row identity. */
+export function consecutiveCourseRows<T extends { position: number }>(
+  rows: readonly T[],
+  total: number,
+): { row: T; sourceIndex: number; place: number; zone: Zone; percentile: number }[] {
+  return rows
+    .map((row, sourceIndex) => ({ row, sourceIndex }))
+    .sort((a, b) => a.row.position - b.row.position)
+    .map((entry, index) => ({ ...entry, place: index + 1, ...coursePlacement(index + 1, total) }));
 }

@@ -45,7 +45,7 @@ import {
 } from './community.models';
 import { toModerationAuditPage } from './moderation-audit';
 // Two `FeedPage` models exist; the feed one carries `forumId`, which the side column needs.
-import { FeedPage as FeedPostsPage, FeedTab, FeedTag } from './feed.models';
+import { FeedAuthorScope, FeedPage as FeedPostsPage, FeedTab, FeedTag } from './feed.models';
 
 const COMMUNITY_BASE = '/community';
 
@@ -178,6 +178,7 @@ export class CommunityService {
         if (current.moderatorUserId) {
           params = params.set('moderator_user_id', current.moderatorUserId);
         }
+        if (current.search) params = params.set('search', current.search);
         return {
           url: `${COMMUNITY_BASE}/cohorts/${current.cohortId}/moderation-audit`,
           params,
@@ -229,11 +230,20 @@ export class CommunityService {
    * A few posts of the whole community (no forum) for one tab, for the side column. It hides the
    * block when it fails, so there is no global toast.
    *
-   * @param query Signal with the cohort, tab and size, or `undefined` to keep it idle.
+   * @param query Signal with the cohort, tab and size, or `undefined` to keep it idle. It may add
+   *   a forum and an `authorScope` of `'students'`, which drops the posts written by staff.
    * @returns Resource with the first page of that tab.
    */
   postsPreview(
-    query: () => { cohortId: string; tab: FeedTab; size: number; forumId?: string } | undefined,
+    query: () =>
+      | {
+          cohortId: string;
+          tab: FeedTab;
+          size: number;
+          forumId?: string;
+          authorScope?: FeedAuthorScope;
+        }
+      | undefined,
   ): HttpResourceRef<FeedPostsPage | undefined> {
     return this.http.resource<FeedPostsPage>(() => {
       const current = query();
@@ -241,6 +251,7 @@ export class CommunityService {
       // Without a forum the preview covers the whole community (side column).
       let params = new HttpParams().set('tab', current.tab).set('size', current.size);
       if (current.forumId) params = params.set('forum_id', current.forumId);
+      if (current.authorScope) params = params.set('author_scope', current.authorScope);
       return {
         url: `${COMMUNITY_BASE}/cohorts/${current.cohortId}/posts`,
         params,
@@ -278,9 +289,11 @@ export class CommunityService {
     body: ModerationActionRequest,
   ): Observable<ModerationActionResponse> {
     const segment = TARGET_SEGMENT[targetType];
+    // An empty reason is left out: the backend records «Sin motivo» for a reversible action.
+    const reason = body.reason?.trim();
     return this.http.post<ModerationActionResponse>(
       `${COMMUNITY_BASE}/${segment}/${targetId}/moderation`,
-      body,
+      reason ? { ...body, reason } : { ...body, reason: undefined },
       INLINE_FAILURE,
     );
   }
@@ -595,6 +608,122 @@ export class CommunityService {
   /**
    * Partially updates a community post (title, tags, markdown content, and optional reason).
    */
+  /**
+   * Requests a one-minute Garage URL for an answer attachment.
+   */
+  requestAnswerAttachmentUploadUrl(
+    answerId: string,
+    request: AttachmentUploadUrlRequest,
+  ): Observable<AttachmentUploadUrl> {
+    return this.http.post<AttachmentUploadUrl, AttachmentUploadUrlRequest>(
+      `${COMMUNITY_BASE}/answers/${answerId}/attachments/upload-url`,
+      request,
+      INLINE_FAILURE,
+    );
+  }
+
+  /**
+   * Confirms that Garage accepted the bytes and registers the object as an answer attachment.
+   */
+  confirmAnswerAttachmentUpload(
+    answerId: string,
+    request: ConfirmAttachmentUploadRequest,
+  ): Observable<PostAttachment> {
+    return this.http.post<PostAttachment, ConfirmAttachmentUploadRequest>(
+      `${COMMUNITY_BASE}/answers/${answerId}/attachments`,
+      request,
+      INLINE_FAILURE,
+    );
+  }
+
+  /**
+   * Requests, transfers, and confirms one answer attachment while reporting byte progress.
+   */
+  uploadAnswerAttachment(
+    answerId: string,
+    file: File,
+    request: AttachmentUploadUrlRequest,
+    onProgress: (progress: AttachmentUploadProgress) => void,
+  ): Observable<PostAttachment> {
+    return this.requestAnswerAttachmentUploadUrl(answerId, request).pipe(
+      switchMap(upload => {
+        const headers: Record<string, string> = {
+          'Content-Type': upload.contentType,
+          ...(upload.requiredHeaders ?? {}),
+        };
+        return this.uploadAttachmentBytes(upload.uploadUrl, file, headers, percent =>
+          onProgress({ phase: 'uploading', percent }),
+        ).pipe(
+          tap(() => onProgress({ phase: 'confirming', percent: 100 })),
+          switchMap(() =>
+            this.confirmAnswerAttachmentUpload(answerId, {
+              uploadId: upload.uploadId,
+              filename: file.name,
+            }),
+          ),
+        );
+      }),
+    );
+  }
+
+  /**
+   * Requests a one-minute Garage URL for a comment attachment.
+   */
+  requestCommentAttachmentUploadUrl(
+    commentId: string,
+    request: AttachmentUploadUrlRequest,
+  ): Observable<AttachmentUploadUrl> {
+    return this.http.post<AttachmentUploadUrl, AttachmentUploadUrlRequest>(
+      `${COMMUNITY_BASE}/comments/${commentId}/attachments/upload-url`,
+      request,
+      INLINE_FAILURE,
+    );
+  }
+
+  /**
+   * Confirms that Garage accepted the bytes and registers the object as a comment attachment.
+   */
+  confirmCommentAttachmentUpload(
+    commentId: string,
+    request: ConfirmAttachmentUploadRequest,
+  ): Observable<PostAttachment> {
+    return this.http.post<PostAttachment, ConfirmAttachmentUploadRequest>(
+      `${COMMUNITY_BASE}/comments/${commentId}/attachments`,
+      request,
+      INLINE_FAILURE,
+    );
+  }
+
+  /**
+   * Requests, transfers, and confirms one comment attachment while reporting byte progress.
+   */
+  uploadCommentAttachment(
+    commentId: string,
+    file: File,
+    request: AttachmentUploadUrlRequest,
+    onProgress: (progress: AttachmentUploadProgress) => void,
+  ): Observable<PostAttachment> {
+    return this.requestCommentAttachmentUploadUrl(commentId, request).pipe(
+      switchMap(upload => {
+        const headers: Record<string, string> = {
+          'Content-Type': upload.contentType,
+          ...(upload.requiredHeaders ?? {}),
+        };
+        return this.uploadAttachmentBytes(upload.uploadUrl, file, headers, percent =>
+          onProgress({ phase: 'uploading', percent }),
+        ).pipe(
+          tap(() => onProgress({ phase: 'confirming', percent: 100 })),
+          switchMap(() =>
+            this.confirmCommentAttachmentUpload(commentId, {
+              uploadId: upload.uploadId,
+              filename: file.name,
+            }),
+          ),
+        );
+      }),
+    );
+  }
+
   updatePost(postId: string, request: UpdatePostRequest): Observable<PostDetail> {
     return this.http.patch<PostDetail, UpdatePostRequest>(
       `${COMMUNITY_BASE}/posts/${postId}`,

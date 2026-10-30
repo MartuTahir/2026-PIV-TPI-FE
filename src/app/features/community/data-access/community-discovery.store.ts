@@ -46,6 +46,14 @@ export class CommunityDiscoveryStore {
     this.mostRatedResource.update(apply);
   }
 
+  /** Drops a post (just deleted) from both sections. */
+  removePost(postId: string): void {
+    const apply = (page: FeedPage | undefined): FeedPage | undefined =>
+      page ? { ...page, items: page.items.filter(p => p.id !== postId) } : page;
+    this.newsResource.update(apply);
+    this.mostRatedResource.update(apply);
+  }
+
   reloadAll(): void {
     this.newsResource.reload();
     this.mostRatedResource.reload();

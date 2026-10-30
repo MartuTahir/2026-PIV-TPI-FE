@@ -1,4 +1,9 @@
-import type { ConversationKind, ParticipantRole, RoomAccess } from './chat.models';
+import type {
+  ConversationKind,
+  MessageRequestStatus,
+  ParticipantRole,
+  RoomAccess,
+} from './chat.models';
 
 /**
  * Tab of the floating chat panel. `requests` holds what waits for an answer: message requests and
@@ -51,6 +56,8 @@ export interface PanelSearchResult extends PanelDirectoryPerson {
   readonly access: RoomAccess;
   /** Direct room of this course with the person, or null when there is none yet. */
   readonly existingConversationId: string | null;
+  /** State of the request the caller sent this person; absent when the caller sent none. */
+  readonly requestStatus?: MessageRequestStatus | null;
 }
 
 /** One person the panel lists so the caller can open or continue a direct chat. */

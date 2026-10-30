@@ -1,5 +1,5 @@
 import { signal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 import { afterEach, describe, expect, it, vi, type MockInstance } from 'vitest';
@@ -27,7 +27,9 @@ function mount(): {
   params: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
   query: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
   saveRules: ReturnType<typeof vi.fn>;
+  open: ReturnType<typeof vi.fn>;
   navigate: MockInstance<Router['navigateByUrl']>;
+  fixture: ComponentFixture<RequirementsPickerPageComponent>;
 } {
   const sections: Section[] = [
     {
@@ -46,8 +48,11 @@ function mount(): {
     },
   ];
   const params = new BehaviorSubject(convertToParamMap({ id: 'course-1' }));
-  const query = new BehaviorSubject(convertToParamMap({ owner: 'node', id: 'b' }));
+  const query = new BehaviorSubject(
+    convertToParamMap({ owner: 'node', id: 'b', roadmap: 'roadmap-secondary' }),
+  );
   const saveRules = vi.fn();
+  const open = vi.fn();
   TestBed.configureTestingModule({
     imports: [RequirementsPickerPageComponent],
     providers: [
@@ -71,7 +76,7 @@ function mount(): {
             { id: 'dc', nodeOriginId: 'd', nodeDestinationId: 'c' },
           ]),
           roadmapStatus: signal('ready'),
-          ensureOpen: vi.fn(),
+          open,
           saveRules,
           saveUnitRules: vi.fn(),
         },
@@ -79,8 +84,9 @@ function mount(): {
     ],
   });
   const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
-  const page = TestBed.createComponent(RequirementsPickerPageComponent).componentInstance;
-  return { page, params, query, saveRules, navigate };
+  const fixture = TestBed.createComponent(RequirementsPickerPageComponent);
+  const page = fixture.componentInstance;
+  return { page, params, query, saveRules, open, navigate, fixture };
 }
 
 describe('RequirementsPickerPageComponent route reuse', () => {
@@ -105,6 +111,24 @@ describe('RequirementsPickerPageComponent route reuse', () => {
       expect.any(Function),
       expect.any(Function),
     );
+  });
+
+  it('opens the roadmap selected in the URL, including after a fresh page load', () => {
+    const { open, fixture } = mount();
+    fixture.detectChanges();
+
+    expect(open).toHaveBeenCalledWith('course-1', 'roadmap-secondary');
+  });
+
+  it('restores the unsaved-change guard when the route advances to another dependent', () => {
+    const { page, query } = mount();
+    page.leave(true);
+
+    query.next(convertToParamMap({ owner: 'node', id: 'c' }));
+    page.setXp('123');
+
+    expect(page.canLeave()).toBeInstanceOf(Promise);
+    expect(page.confirmLeave()).toBe(true);
   });
 
   it('clears edits when the course changes even if its node has the same id', () => {

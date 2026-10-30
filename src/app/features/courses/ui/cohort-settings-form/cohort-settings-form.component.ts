@@ -60,15 +60,7 @@ import {
 
 /** Collapsible sections of the settings screen, in display order. */
 export type CohortSettingsSection =
-  | 'general'
-  | 'appearance'
-  | 'schedule'
-  | 'enrollment'
-  | 'links'
-  | 'integrations'
-  | 'ai'
-  | 'advanced'
-  | 'danger';
+  'general' | 'appearance' | 'schedule' | 'enrollment' | 'links' | 'integrations' | 'ai' | 'danger';
 
 /** Icon shown next to the title of each section. */
 const SECTION_ICONS: Readonly<Record<CohortSettingsSection, GenericIconName>> = {
@@ -79,7 +71,6 @@ const SECTION_ICONS: Readonly<Record<CohortSettingsSection, GenericIconName>> = 
   links: 'chat',
   integrations: 'link',
   ai: 'bot',
-  advanced: 'sliders',
   danger: 'alert',
 };
 
@@ -106,7 +97,7 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
   enrollmentDeadline: 'enrollment',
   maxStudents: 'enrollment',
   invitationLinkTtlHours: 'enrollment',
-  registrationAlertDays: 'advanced',
+  registrationAlertDays: 'enrollment',
   aiEnabled: 'ai',
   authoringEnabled: 'ai',
 };
@@ -370,6 +361,25 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
                 [(value)]="invitationLinkTtlHours"
               />
             </div>
+
+            <div class="two-columns">
+              <generic-input
+                [label]="'cohort.settings.invitations.alertDays' | t"
+                type="number"
+                [hint]="
+                  'courses.settings.sections.advanced.alertDaysHint'
+                    | t
+                      : {
+                          min: minRegistrationAlertDays,
+                          max: maxRegistrationAlertDays,
+                          default: defaultRegistrationAlertDays,
+                        }
+                "
+                [error]="registrationAlertDaysError()"
+                [disabled]="locked()"
+                [(value)]="registrationAlertDays"
+              />
+            </div>
           </div>
         </app-cohort-settings-section>
 
@@ -430,39 +440,6 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
               [(checked)]="authoringSwitch"
             />
             <ng-content select="[settingsAi]" />
-          </div>
-        </app-cohort-settings-section>
-
-        <app-cohort-settings-section
-          data-section="advanced"
-          [state]="sectionState('advanced')"
-          [icon]="icons.advanced"
-          [title]="'courses.settings.sections.advanced.title' | t"
-          [summary]="summaries().advanced"
-          [open]="openSection() === 'advanced'"
-          (openChange)="toggleSection('advanced', $event)"
-        >
-          <div class="group">
-            <div class="two-columns">
-              <generic-input
-                [label]="'cohort.settings.invitations.alertDays' | t"
-                type="number"
-                [error]="registrationAlertDaysError()"
-                [disabled]="locked()"
-                [(value)]="registrationAlertDays"
-              />
-            </div>
-            <p class="hint">
-              {{
-                'courses.settings.sections.advanced.alertDaysHint'
-                  | t
-                    : {
-                        min: minRegistrationAlertDays,
-                        max: maxRegistrationAlertDays,
-                        default: defaultRegistrationAlertDays,
-                      }
-              }}
-            </p>
           </div>
         </app-cohort-settings-section>
 
@@ -760,10 +737,14 @@ export class CohortSettingsFormComponent {
     const invalid = new Set<CohortSettingsSection>();
     if (this.displayNameError()) invalid.add('general');
     if (this.classroomError() || this.datesError() || this.timesError()) invalid.add('schedule');
-    if (this.enrollmentDatesError() || this.maxStudentsError() || this.invitationLinkTtlError()) {
+    if (
+      this.enrollmentDatesError() ||
+      this.maxStudentsError() ||
+      this.invitationLinkTtlError() ||
+      this.registrationAlertDaysError()
+    ) {
       invalid.add('enrollment');
     }
-    if (this.registrationAlertDaysError()) invalid.add('advanced');
     return invalid;
   });
 
@@ -925,11 +906,6 @@ export class CohortSettingsFormComponent {
               : 'courses.settings.sections.ai.authoringNeedsAi'
             : 'courses.settings.sections.ai.authoringOff',
         ),
-      ]),
-      advanced: withPending('advanced', [
-        this.i18n.t('courses.settings.sections.advanced.summary', {
-          days: this.parsedRegistrationAlertDays() ?? DEFAULT_REGISTRATION_ALERT_DAYS,
-        }),
       ]),
     };
   });
