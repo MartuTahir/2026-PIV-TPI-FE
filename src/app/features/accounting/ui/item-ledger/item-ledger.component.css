@@ -91,7 +91,14 @@
 
   /* TODO(ui-kit#179): drop these ::ng-deep rules once GenericSectionCard can fill its cell.
      ui-review: UI-004; the kit card draws its box in an inner div, pending ui-kit#179. */
-  .ledger ::ng-deep generic-card,
+  .ledger ::ng-deep generic-card {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  /* ui-review: UI-004; the list takes the height left in the kit card, pending ui-kit#179. */
   .ledger ::ng-deep .tpi-card {
     flex: 1;
     display: flex;
