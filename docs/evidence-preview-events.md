@@ -24,8 +24,9 @@ keeps its existing entry in the `quality` group and its per-host flag.
 
 The entries live in `EVIDENCE_EVENT_CATALOG` (`evidence-catalog.ts`) with their texts under
 `evidencePanel.catalog.events.*` in `es.json`, `en.json` and `pt.json`. A type the catalog does not know still
-renders with the safe unknown name and, in the detail, the generic field view, so the panel never depends on
-the order in which the repositories ship.
+renders with the safe unknown name, and its detail shows only the generic "content not classified" note (the
+detail does not list the payload fields of an unclassified type, such as the console counts), so the panel never
+breaks and never depends on the order in which the repositories ship.
 
 ## What the texts must not say
 
