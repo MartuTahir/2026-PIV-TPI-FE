@@ -55,12 +55,6 @@ export const COURSES_ROUTES: Routes = [
       ),
   },
   {
-    // A full page of its own, not a tab inside the cohort layout.
-    path: ':cohortId/community',
-    canActivate: [cohortMembershipGuard, pendingSurveyGuard],
-    loadChildren: () => import('../community/community.routes').then(m => m.COMMUNITY_ROUTES),
-  },
-  {
     path: ':cohortId/chat',
     canActivate: [redirectChatGuard, pendingSurveyGuard],
     children: [],
@@ -168,6 +162,8 @@ export const COURSES_ROUTES: Routes = [
       {
         path: 'general',
         title: titleOf('courses.nav.general'),
+        // The course crumb already names this tab: Mis cursos › <course>, no «› Curso».
+        data: { breadcrumb: false },
         // A member without content permission (an ADMIN) lands on the participants instead.
         canActivate: [cohortCapabilityGuard('readCourseContent', 'participants')],
         component: CohortGeneralPageComponent,
@@ -451,6 +447,11 @@ export const COURSES_ROUTES: Routes = [
               ),
           },
         ],
+      },
+      {
+        // A course tab like the ranking: the community pages keep the course header and tabs.
+        path: 'community',
+        loadChildren: () => import('../community/community.routes').then(m => m.COMMUNITY_ROUTES),
       },
       {
         // The course's own ranking, inside the layout. `/ranking/:courseId` redirects here.

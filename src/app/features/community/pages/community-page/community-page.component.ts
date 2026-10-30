@@ -42,9 +42,6 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
-import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
-import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
-import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import { CommunityDiscoveryStore } from '../../data-access/community-discovery.store';
 import { CommunityFeedStore } from '../../data-access/community-feed.store';
 import { CommunitySideStore } from '../../data-access/community-side.store';
@@ -209,19 +206,6 @@ export class CommunityPageComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   constructor() {
-    // A page of its own, outside the course layout: the course crumb is still the way back to it.
-    const course = inject(CohortContextFacade);
-    effect(() => {
-      const id = this.cohortId();
-      if (id) course.loadCohort(id);
-    });
-    inject(BreadcrumbService).bindParentCrumb(() => {
-      const cohort = course.cohort();
-      return cohort?.id === this.cohortId()
-        ? { label: cohortDisplayName(cohort), path: `/courses/${cohort.id}/general` }
-        : null;
-    });
-
     afterNextRender(() => {
       // jsdom and old browsers: keep the wide layout.
       if (typeof ResizeObserver === 'undefined') return;

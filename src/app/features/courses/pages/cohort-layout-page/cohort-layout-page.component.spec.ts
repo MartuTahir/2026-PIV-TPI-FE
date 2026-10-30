@@ -223,6 +223,25 @@ describe('CohortLayoutPageComponent', () => {
     expect(lastNavigated).toEqual(['/courses', 'cohort-300', 'question-bank']);
   });
 
+  it('keeps the organization when the menu opens the course store under /o/:slug', () => {
+    let lastNavigated: unknown[] = [];
+    router.navigate = (commands: readonly unknown[]): Promise<boolean> => {
+      lastNavigated = [...commands];
+      return Promise.resolve(true);
+    };
+    vi.spyOn(router, 'url', 'get').mockReturnValue('/o/tup/courses/cohort-300/general');
+    facade.isLoading.set(false);
+    facade.error.set(null);
+    facade.setCohort(mockCohort);
+    fixture.detectChanges();
+
+    const header = fixture.debugElement.query(By.directive(CohortProfessorHeaderComponent))
+      .componentInstance as CohortProfessorHeaderComponent;
+    header.openSection.emit('market');
+
+    expect(lastNavigated).toEqual(['/o/tup/courses', 'cohort-300', 'market']);
+  });
+
   it('opens Adventure Mode (the 3D roadmap) of the cohort without going back to the list', () => {
     let lastNavigated: unknown[] = [];
     router.navigate = (commands: readonly unknown[]): Promise<boolean> => {

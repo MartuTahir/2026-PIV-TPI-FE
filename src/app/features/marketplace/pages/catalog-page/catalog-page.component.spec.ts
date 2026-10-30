@@ -341,21 +341,11 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       expect(element().querySelector('a.wallet')).toBeNull();
     });
 
-    it('lists the market sections of the course', () => {
+    it('draws no market section tabs: the store is one page', () => {
       mockValue.set([OFFER]);
       fixture.detectChanges();
 
-      const links = Array.from(
-        element().querySelectorAll<HTMLAnchorElement>('app-course-market-header nav.tpi-tabs a'),
-      );
-      expect(links.map(a => a.getAttribute('href'))).toEqual([
-        '/courses/COURSE_PROG4_2026/market',
-        '/courses/COURSE_PROG4_2026/market/catalog',
-        '/courses/COURSE_PROG4_2026/market/auctions',
-        '/courses/COURSE_PROG4_2026/market/goals',
-        '/courses/COURSE_PROG4_2026/market/chests',
-        '/courses/COURSE_PROG4_2026/market/inventory',
-      ]);
+      expect(element().querySelector('app-course-market-header nav')).toBeNull();
     });
   });
 

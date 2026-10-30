@@ -20,7 +20,8 @@ describe('CohortProfessorNavComponent', () => {
         provideRouter([
           { path: 'courses/:cohortId/general', component: DummyRouteComponent },
           { path: 'courses/:cohortId/ranking', component: DummyRouteComponent },
-          { path: 'courses/:cohortId/dashboard', component: DummyRouteComponent },
+          { path: 'courses/:cohortId/grades', component: DummyRouteComponent },
+          { path: 'courses/:cohortId/attendance', component: DummyRouteComponent },
           { path: 'courses/:cohortId/participants', component: DummyRouteComponent },
           { path: 'courses/:cohortId/community', component: DummyRouteComponent },
           { path: 'courses/:cohortId/settings', component: DummyRouteComponent },
@@ -36,51 +37,23 @@ describe('CohortProfessorNavComponent', () => {
     fixture.detectChanges();
   });
 
-  it('renders the main navigation with the administration screens removed from tabs', () => {
+  it('gives the professor Curso, Calificaciones, Asistencias, Ranking and Comunidad', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const links = compiled.querySelectorAll('a.nav-link');
     const hrefs = Array.from(links).map(link => link.getAttribute('href'));
 
-    // NAV-24: the student's tabs, in the same order; the rest is in "Administrar curso".
     expect(hrefs).toEqual([
       '/courses/test-cohort-123/general',
+      '/courses/test-cohort-123/grades',
+      '/courses/test-cohort-123/attendance',
       '/courses/test-cohort-123/ranking',
-      '/courses/test-cohort-123/market',
       '/courses/test-cohort-123/community',
     ]);
-    // NAV-20: the AI consumption lives in the configuration now.
-    expect(hrefs).not.toContain('/courses/test-cohort-123/ai-consumption');
-    expect(hrefs).not.toContain('/courses/test-cohort-123/settings');
-    expect(hrefs).not.toContain('/courses/test-cohort-123/groups');
-    expect(hrefs).not.toContain('/courses/test-cohort-123/parameters');
-    // The bank moved to the "Administrar curso" menu of the header.
-    expect(hrefs).not.toContain('/courses/test-cohort-123/question-bank');
-
-    expect(compiled.textContent).not.toContain('Asistencias');
-    expect(compiled.textContent).not.toContain('Calificaciones');
-    expect(compiled.textContent).toContain('Comunidad');
-    expect(compiled.textContent).not.toContain('Banco de preguntas');
-    expect(compiled.textContent).not.toContain('IA');
-    expect(compiled.textContent).not.toContain('Chat');
-    expect(compiled.textContent).not.toContain('Invitaciones');
-    expect(compiled.textContent).not.toContain('Padrón de Alumnos');
-  });
-
-  it('links the Market tab to the course market and hides it when read-only or archived', () => {
-    const el = fixture.nativeElement as HTMLElement;
-    const hrefs = (): (string | null)[] =>
-      Array.from(el.querySelectorAll('a.nav-link')).map(link => link.getAttribute('href'));
-
-    expect(hrefs()).toContain('/courses/test-cohort-123/market');
-
-    fixture.componentRef.setInput('canWrite', false);
-    fixture.detectChanges();
-    expect(hrefs()).not.toContain('/courses/test-cohort-123/market');
-
-    fixture.componentRef.setInput('canWrite', true);
-    fixture.componentRef.setInput('isArchived', true);
-    fixture.detectChanges();
-    expect(hrefs()).not.toContain('/courses/test-cohort-123/market');
+    // The summary is gone; the store, participants, bank and settings are in "Administrar curso".
+    for (const path of ['dashboard', 'market', 'participants', 'question-bank', 'settings']) {
+      expect(hrefs).not.toContain(`/courses/test-cohort-123/${path}`);
+    }
+    expect(compiled.textContent).not.toContain('Resumen');
   });
 
   it('shows the course name and separator only in sticky mode', () => {
@@ -155,62 +128,25 @@ describe('CohortProfessorNavComponent', () => {
     expect(activeLinks[0].textContent).toContain('Ranking');
   });
 
-  it('marks General as the only active tab on the general page', async () => {
+  it('marks Curso as the only active tab on the course content page', async () => {
     await router.navigateByUrl('/courses/test-cohort-123/general');
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;
     const activeLinks = compiled.querySelectorAll('a.nav-link.active');
     expect(activeLinks.length).toBe(1);
-    expect(activeLinks[0].textContent).toContain('General');
+    expect(activeLinks[0].textContent).toContain('Curso');
   });
 
-  it('offers the Summary tab only to whoever can read it, right after General', () => {
-    const el = fixture.nativeElement as HTMLElement;
-    const hrefs = (): (string | null)[] =>
-      Array.from(el.querySelectorAll('a.nav-link')).map(link => link.getAttribute('href'));
-
-    // Off until the layout knows the membership.
-    expect(hrefs()).not.toContain('/courses/test-cohort-123/dashboard');
-
-    fixture.componentRef.setInput('canViewDashboard', true);
-    fixture.detectChanges();
-    expect(hrefs().slice(0, 2)).toEqual([
-      '/courses/test-cohort-123/general',
-      '/courses/test-cohort-123/dashboard',
-    ]);
-    expect(el.textContent).toContain('Resumen');
-
-    fixture.componentRef.setInput('canViewDashboard', false);
-    fixture.detectChanges();
-    expect(hrefs()).not.toContain('/courses/test-cohort-123/dashboard');
-  });
-
-  it('keeps General first and leaves the Summary tab out of the student navigation', () => {
-    fixture.componentRef.setInput('canViewDashboard', true);
-    fixture.componentRef.setInput('isStudent', true);
-    fixture.detectChanges();
-
-    const hrefs = Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>('a.nav-link'),
-    ).map(link => link.getAttribute('href'));
-
-    expect(hrefs[0]).toBe('/courses/test-cohort-123/general');
-    expect(hrefs).not.toContain('/courses/test-cohort-123/dashboard');
-  });
-
-  it('marks Summary as the only active tab on the summary page', async () => {
-    // The tab has to be on screen before the navigation, as for every other tab.
-    fixture.componentRef.setInput('canViewDashboard', true);
-    fixture.detectChanges();
-    await router.navigateByUrl('/courses/test-cohort-123/dashboard');
+  it('marks Calificaciones as the only active tab on a page under the grades', async () => {
+    await router.navigateByUrl('/courses/test-cohort-123/grades');
     fixture.detectChanges();
 
     const activeLinks = (fixture.nativeElement as HTMLElement).querySelectorAll(
       'a.nav-link.active',
     );
     expect(activeLinks.length).toBe(1);
-    expect(activeLinks[0].textContent).toContain('Resumen');
+    expect(activeLinks[0].textContent).toContain('Calificaciones');
   });
 
   it('marks Community as the only active tab on the community page', async () => {

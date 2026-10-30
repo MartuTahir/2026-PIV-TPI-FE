@@ -5751,6 +5751,18 @@
       },
       "coins": "{{ n }} coins"
     },
+    "store": {
+      "shopTitle": "Store",
+      "shopSubtitle": "What you buy goes to your Backpack.",
+      "liveAuction": "Live auction: {{ name }}",
+      "liveAuctionUnnamed": "There is a live auction",
+      "liveAuctionHint": "Bid before it closes.",
+      "bid": "Bid",
+      "goalTitle": "Course goal",
+      "backpackTitle": "Backpack",
+      "backpackFree": "Free",
+      "backpackArrange": "Arrange backpack"
+    },
     "dashboard": {
       "teasers": {
         "auction": "Closing auction",
@@ -14653,7 +14665,7 @@
       "corrections": "Corrections",
       "summary": "Summary",
       "myAttempts": "My attempts",
-      "general": "General",
+      "general": "Course",
       "dashboard": "Summary",
       "chat": "Chat",
       "participants": "Participants",
@@ -14664,7 +14676,7 @@
       "groups": "Groups",
       "settings": "Settings",
       "aiConsumption": "AI",
-      "market": "Market",
+      "market": "Store",
       "parameters": "Parameters",
       "community": "Community"
     },

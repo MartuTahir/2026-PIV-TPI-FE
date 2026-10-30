@@ -2,8 +2,12 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { GenericIcon, GenericItemIcon, GenericTooltip } from '@2026-p4-fe/ui';
-import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+  stripOrganizationRoutePrefix,
+} from '../../../../core/organization/organization-route.util';
 import { CourseSwitcherComponent } from '../../../../shared/ui/course-switcher/course-switcher.component';
 import { filter, map } from 'rxjs';
 
@@ -76,17 +80,6 @@ export const COURSE_MARKET_SECTIONS: readonly CourseMarketSection[] = [
       </div>
     </header>
     <h1 class="tpi-sr-only">{{ heading() }}</h1>
-    <nav class="tpi-tabs" [attr.aria-label]="'marketplace.misc.header.sectionsAria' | t">
-      @for (section of visibleSections(); track section.path) {
-        <a
-          class="tpi-tab"
-          [routerLink]="links()[section.path]"
-          [attr.aria-current]="currentSection() === section.path ? 'page' : null"
-        >
-          {{ section.label | t }}
-        </a>
-      }
-    </nav>
   `,
   styleUrl: './course-market-header.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -110,13 +103,6 @@ export class CourseMarketHeaderComponent {
     ),
     { initialValue: this.router.url },
   );
-  readonly visibleSections = computed(() =>
-    // "Mi inventario" (NAV-12) is the student's own Economía: only shown with showInventory.
-    this.sections.filter(
-      section =>
-        section.path !== 'orders' && (section.path !== 'inventory' || this.showInventory()),
-    ),
-  );
   readonly displayName = computed(() => {
     this.i18n.lang();
     const given = this.courseName();
@@ -126,25 +112,6 @@ export class CourseMarketHeaderComponent {
       this.i18n.t('marketplace.misc.header.course')
     );
   });
-  // ponytail: a presentational header reaching the breadcrumb service, because every course market page renders it.
-  // Replaces the shell section with Courses > course > Market > section, followed by any
-  // route title for an offer or goal detail.
-  constructor() {
-    inject(BreadcrumbService).bindPageCrumbs(() => {
-      this.i18n.lang();
-      const course = '/courses/' + encodeURIComponent(this.courseId()) + '/market';
-      const section = this.sections.find(candidate => candidate.path === this.currentSection());
-      return [
-        { label: this.i18n.t('navbar.items.courses'), path: '/courses' },
-        { label: this.displayName(), path: '/courses/' + encodeURIComponent(this.courseId()) },
-        { label: this.i18n.t('navbar.items.marketplace'), path: course },
-        {
-          label: this.i18n.t(section?.label ?? 'marketplace.misc.header.section.showcase'),
-          path: section?.path ? `${course}/${section.path}` : course,
-        },
-      ];
-    }, 'section');
-  }
   /** The wallet chip is hidden while the balance is unknown or unavailable. */
   protected readonly hasWallet = computed(() => typeof this.balance() === 'number');
   protected readonly coins = computed(() => this.format(this.balance() ?? 0));
@@ -156,23 +123,22 @@ export class CourseMarketHeaderComponent {
     const label = this.i18n.t(section?.label ?? 'marketplace.misc.header.section.showcase');
     return `${label} · ${this.displayName()}`;
   });
-  readonly links = computed(() => {
-    const base = ['/courses', this.courseId(), 'market'];
-    return Object.fromEntries(
-      this.sections.map(section => [section.path, section.path ? [...base, section.path] : base]),
-    ) as Record<CourseMarketSection['path'], string[]>;
-  });
+  /** `/courses` inside the active organization, like the course tabs, so no link leaves /o/:slug. */
+  private readonly coursesPath = computed(() =>
+    scopeOrganizationPath(organizationPathPrefix(this.currentUrl()), '/courses'),
+  );
   private format(amount: number): string {
     return new Intl.NumberFormat(this.i18n.locale()).format(amount);
   }
   protected currentSection(): CourseMarketSection['path'] {
-    const path = this.currentUrl().split('?')[0].split('/')[4] ?? '';
+    // `/courses/:courseId/market/<section>` once the /o/:slug prefix is off.
+    const path = stripOrganizationRoutePrefix(this.currentUrl()).split('/')[4] ?? '';
     if (path === 'offers') return 'catalog';
     return this.sections.find(section => section.path === path)?.path ?? '';
   }
   protected changeCourse(id: string): void {
     const section = this.currentSection();
-    void this.router.navigate(['/courses', id, 'market', ...(section ? [section] : [])]);
+    void this.router.navigate([this.coursesPath(), id, 'market', ...(section ? [section] : [])]);
   }
   protected go(href: string | undefined): void {
     if (href) void this.router.navigateByUrl(href);

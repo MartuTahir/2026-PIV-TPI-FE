@@ -201,14 +201,13 @@ describe('CohortProfessorHeaderComponent', () => {
   });
 
   describe('admin menu', () => {
-    it('groups the write actions for a professor who can write', () => {
-      expect(component.adminItems().map(item => item.id)).toEqual([
-        'edit',
-        'participants',
-        'attendance',
-        'grades',
-        'settings',
-        'question-bank',
+    it('groups the write actions for a professor who can write, in the order of the mock', () => {
+      expect(component.adminItems().map(item => item.label)).toEqual([
+        'Habilitar edición',
+        'Participantes',
+        'Tienda',
+        'Banco de preguntas',
+        'Configuración',
       ]);
       expect(compiled().textContent).toContain('Administrar curso');
     });
@@ -231,34 +230,40 @@ describe('CohortProfessorHeaderComponent', () => {
       fixture.detectChanges();
 
       expect(component.adminItems().map(item => item.id)).toEqual([
-        'assign-professors',
         'edit',
         'participants',
-        'attendance',
-        'grades',
-        'settings',
+        'market',
         'question-bank',
+        'settings',
+        'assign-professors',
       ]);
     });
 
-    it('leaves out the sections the member pack cannot open, as the tabs do', () => {
-      fixture.componentRef.setInput('hiddenTabs', ['attendance']);
+    it('leaves the store out of an archived course', () => {
+      fixture.componentRef.setInput('isArchived', true);
       fixture.detectChanges();
 
-      expect(component.adminItems().map(item => item.id)).not.toContain('attendance');
-      expect(component.adminItems().map(item => item.id)).toContain('grades');
+      expect(component.adminItems().map(item => item.id)).not.toContain('market');
+    });
+
+    it('opens the course store as a menu section', () => {
+      const opened: string[] = [];
+      component.openSection.subscribe(section => opened.push(section));
+
+      component.onAdminAction({ id: 'market', label: '' });
+
+      expect(opened).toEqual(['market']);
     });
 
     it('keeps course navigation available to a read-only professor', () => {
       fixture.componentRef.setInput('canWrite', false);
       fixture.detectChanges();
 
+      // No editing and no store: a read-only professor changes neither.
       expect(component.adminItems().map(item => item.id)).toEqual([
         'participants',
-        'attendance',
-        'grades',
-        'settings',
         'question-bank',
+        'settings',
       ]);
       expect(compiled().textContent).toContain('Administrar curso');
     });

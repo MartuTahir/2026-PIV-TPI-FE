@@ -194,6 +194,11 @@
   grid-auto-rows: 1fr;
 }
 
+/* A block of the store page scrolls with it: rows as tall as their cards, none held empty. */
+.is-embedded .offers {
+  grid-template-rows: none;
+}
+
 @container (width >= 44.75rem) {
   .is-showcase .offers {
     grid-template-columns: repeat(2, minmax(0, 1fr));

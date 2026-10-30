@@ -570,6 +570,7 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['correctAttempts', 'engine-challenge.attempt.grade'],
     ['readChallengePool', 'roadmap.challenge.read'],
     ['viewOwnInventory', 'accounting.inventory.read'],
+    ['viewOwnInventory', 'accounting.inventory-self.read'],
     ['viewOwnWallet', 'course.enrollment.self'],
     ['respondSurveys', 'course.surveys.respond'],
     ['viewOwnAttempts', 'engine-challenge.my-attempt.read'],
@@ -700,6 +701,7 @@ describe('PermissionsService · role-bound cohort and inventory screens', () => 
     ['listOwnCohorts', 'course.cohort.read'],
     ['readCohortById', 'course.cohort.read'],
     ['viewOwnInventory', 'accounting.inventory.read'],
+    ['viewOwnInventory', 'accounting.inventory-self.read'],
   ] as const) {
     it(`keeps ${capability} closed to an ADMIN that holds ${code}`, () => {
       expect(permissionsFor('ADMIN', 'ready', [code]).can(capability)).toBe(false);

@@ -5751,6 +5751,18 @@
       },
       "coins": "{{ n }} monedas"
     },
+    "store": {
+      "shopTitle": "Tienda",
+      "shopSubtitle": "Lo que comprás va a tu Mochila.",
+      "liveAuction": "Subasta en vivo: {{ name }}",
+      "liveAuctionUnnamed": "Hay una subasta en vivo",
+      "liveAuctionHint": "Ofertá antes de que cierre.",
+      "bid": "Ofertar",
+      "goalTitle": "Meta del curso",
+      "backpackTitle": "Mochila",
+      "backpackFree": "Libre",
+      "backpackArrange": "Ordenar Mochila"
+    },
     "dashboard": {
       "teasers": {
         "auction": "Subasta por cerrar",
@@ -14653,7 +14665,7 @@
       "corrections": "Correcciones",
       "summary": "Resumen",
       "myAttempts": "Mis intentos",
-      "general": "General",
+      "general": "Curso",
       "dashboard": "Resumen",
       "chat": "Chat",
       "participants": "Participantes",
@@ -14664,7 +14676,7 @@
       "groups": "Grupos",
       "settings": "Configuración",
       "aiConsumption": "IA",
-      "market": "Mercado",
+      "market": "Tienda",
       "parameters": "Parámetros",
       "community": "Comunidad"
     },

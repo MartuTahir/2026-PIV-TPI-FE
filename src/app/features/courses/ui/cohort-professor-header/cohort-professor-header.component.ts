@@ -66,7 +66,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
  * header stays a compact identity block.
  */
 /** The professor sections reached from the "Administrar curso" menu instead of a tab (NAV-24). */
-const MENU_SECTIONS = ['participants', 'attendance', 'grades'] as const;
+const MENU_SECTIONS = ['participants', 'market'] as const;
 export type CourseMenuSection = (typeof MENU_SECTIONS)[number];
 
 @Component({
@@ -188,20 +188,24 @@ export class CohortProfessorHeaderComponent {
   readonly adminItems = computed<GenericMenuItem[]>(() => {
     this.i18n.lang();
     const items: GenericMenuItem[] = [];
-    if (this.isGestor() && !this.isArchived()) {
-      items.push({ id: 'assign-professors', label: this.i18n.t('courses.header.assign') });
-    }
     if (this.canWrite()) {
       const label = this.editing() ? 'courses.header.editOff' : 'courses.header.editOn';
       items.push({ id: 'edit', label: this.i18n.t(label) });
     }
     if (!this.isStudent()) {
-      for (const id of MENU_SECTIONS.filter(id => !this.hiddenTabs().includes(id))) {
-        items.push({ id, label: this.i18n.t(`courses.nav.${id}`) });
+      if (!this.hiddenTabs().includes('participants')) {
+        items.push({ id: 'participants', label: this.i18n.t('courses.nav.participants') });
       }
-      items.push({ id: 'settings', label: this.i18n.t('courses.nav.settings') });
+      // The course store: only whoever can change it, and never in an archived course.
+      if (this.canWrite() && !this.isArchived()) {
+        items.push({ id: 'market', label: this.i18n.t('courses.nav.market') });
+      }
       // The bank is a tool of the course, not content: it lives in this menu, not in the tabs.
       items.push({ id: 'question-bank', label: this.i18n.t('courses.nav.questionBank') });
+      items.push({ id: 'settings', label: this.i18n.t('courses.nav.settings') });
+    }
+    if (this.isGestor() && !this.isArchived()) {
+      items.push({ id: 'assign-professors', label: this.i18n.t('courses.header.assign') });
     }
     return items;
   });

@@ -67,7 +67,7 @@ const ITEM_TYPE_KINDS: Record<ItemType, ItemKind> = {
  */
 @Component({
   selector: 'app-course-chests-student-page',
-  host: { 'data-market-viewport': '' },
+  host: { '[attr.data-market-viewport]': "embedded() ? null : ''" },
   imports: [
     ChestCardComponent,
     ChestPrizeCardComponent,
@@ -85,11 +85,13 @@ const ITEM_TYPE_KINDS: Record<ItemType, ItemKind> = {
     TPipe,
   ],
   template: `
-    <app-market-header
-      [courseId]="courseId()"
-      [courseName]="courseName()"
-      [showInventory]="showInventory()"
-    />
+    @if (!embedded()) {
+      <app-market-header
+        [courseId]="courseId()"
+        [courseName]="courseName()"
+        [showInventory]="showInventory()"
+      />
+    }
 
     <section class="chests-page" [attr.aria-label]="'marketplace.chests.student.title' | t">
       <header class="page-head">
@@ -287,6 +289,8 @@ export class CourseChestsStudentPageComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly courseId = input.required<string>();
+  /** A block of the course store page, which has no market header. */
+  readonly embedded = input(false);
 
   protected readonly courseName = this.context.courseName(() => this.courseId());
   protected readonly showInventory = this.context.canSeeOwnInventory;

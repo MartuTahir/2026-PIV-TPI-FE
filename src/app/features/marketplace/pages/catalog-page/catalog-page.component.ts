@@ -218,7 +218,7 @@ function forShopCard(shop: ShopOffer): ShopOffer {
  */
 @Component({
   selector: 'app-catalog-page',
-  host: { '[attr.data-market-viewport]': "showcase() ? null : ''" },
+  host: { '[attr.data-market-viewport]': "showcase() || embedded() ? null : ''" },
   standalone: true,
   imports: [
     AnnouncePaginationDirective,
@@ -248,8 +248,8 @@ function forShopCard(shop: ShopOffer): ShopOffer {
   ],
   providers: [OrderTrackingService],
   template: `
-    <section class="shop" [class.is-showcase]="showcase()">
-      @if (!showcase() && courseId()) {
+    <section class="shop" [class.is-showcase]="showcase()" [class.is-embedded]="embedded()">
+      @if (!showcase() && !embedded() && courseId()) {
         @let id = courseId()!;
         <app-market-header
           [courseId]="id"
@@ -575,6 +575,11 @@ export class CatalogPageComponent {
   readonly showcase = input(false);
   /** Lets the showcase refresh its independent account and inventory queries. */
   readonly resourcesChanged = output<void>();
+  /**
+   * A block of the course store page: no market header and no fixed viewport, so the page scrolls
+   * past it to the other blocks, with the standard page size (12 cards, 10 rows).
+   */
+  readonly embedded = input(false);
 
   private readonly context = inject(CourseMarketContextService);
 
@@ -630,6 +635,8 @@ export class CatalogPageComponent {
   protected readonly rowHeight = ROW_MIN_HEIGHT;
 
   protected readonly layout = computed(() => {
+    if (this.embedded())
+      return this.view() === 'list' ? { cols: 1, rows: 10 } : { cols: 3, rows: 4 };
     const { width, height: areaHeight } = this.area();
     if (width <= 0 || areaHeight <= 0) return FIRST_PAGE_LAYOUT;
     // Phones scroll, so the showcase keeps its six offers there.

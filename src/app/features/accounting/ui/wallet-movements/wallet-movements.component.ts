@@ -49,11 +49,8 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
 /** Resources the list can be narrowed to; labels are `accounting.movements.resources.*`. */
 const RESOURCES = ['all', 'coins', 'lives'] as const;
 
-/** Movements shown per page of the list until the student picks another size. */
-export const MOVEMENTS_PER_PAGE = 20;
-
-/** Page sizes the student can pick. */
-const PAGE_SIZES = [10, 20, 50];
+/** Movements per page: the list standard, with no page size to pick. */
+export const MOVEMENTS_PER_PAGE = 10;
 
 /** A day of the list with the net change of each resource in it. */
 interface DayView extends MovementDayGroup {
@@ -122,8 +119,7 @@ export class WalletMovementsComponent {
   private readonly i18n = inject(I18nPort);
 
   protected readonly query = signal('');
-  protected readonly pageSize = signal(MOVEMENTS_PER_PAGE);
-  protected readonly pageSizes = PAGE_SIZES;
+  protected readonly pageSize = MOVEMENTS_PER_PAGE;
   protected readonly resourceOptions = computed<GenericSelectOption[]>(() =>
     RESOURCES.map(value => ({
       value,
@@ -183,8 +179,8 @@ export class WalletMovementsComponent {
     computation: () => null,
   });
   private readonly pageMovements = computed(() => {
-    const start = this.page() * this.pageSize();
-    return this.filtered().slice(start, start + this.pageSize());
+    const start = this.page() * this.pageSize;
+    return this.filtered().slice(start, start + this.pageSize);
   });
   /** The whole period, whatever the filters: the label says "En este período". */
   protected readonly totals = computed(() => summarizeMovements(this.movements()));

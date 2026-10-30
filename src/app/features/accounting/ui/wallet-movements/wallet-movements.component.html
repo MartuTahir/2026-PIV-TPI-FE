@@ -214,24 +214,22 @@
           }
         </ul>
       }
-      @if (filtered().length > pageSizes[0]) {
+      @if (filtered().length > pageSize) {
         <generic-pagination
           appAnnouncePagination
           class="pager"
           [noun]="'accounting.movements.pagination.noun' | t"
           [showingLabel]="'accounting.movements.pagination.showing' | t"
           [ofLabel]="'accounting.movements.pagination.of' | t"
-          [pageSizeLabel]="'accounting.movements.pagination.pageSize' | t"
           [navLabel]="'accounting.movements.pagination.nav' | t"
           [previousLabel]="'accounting.movements.pagination.previous' | t"
           [nextLabel]="'accounting.movements.pagination.next' | t"
           [pageLabel]="'accounting.movements.pagination.page' | t"
           [page]="page()"
-          [pageSize]="pageSize()"
-          [pageSizeOptions]="pageSizes"
+          [pageSize]="pageSize"
+          [pageSizeOptions]="[]"
           [total]="filtered().length"
           (pageChange)="page.set($event)"
-          (pageSizeChange)="pageSize.set($event)"
         />
       }
     }

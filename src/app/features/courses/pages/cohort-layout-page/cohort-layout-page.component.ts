@@ -18,6 +18,10 @@ import { GenericButton, GenericCallout, GenericPageLoading } from '@2026-p4-fe/u
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+} from '../../../../core/organization/organization-route.util';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
@@ -114,12 +118,9 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
           [cohortId]="currentCohort.id"
           [courseName]="courseDisplayName()"
           [isSticky]="isNavSticky()"
-          [canWrite]="canWrite()"
           [isStudent]="isStudent()"
           [aiEnabled]="currentCohort.aiEnabled === true"
           [hiddenTabs]="hiddenTabs()"
-          [isArchived]="isArchived()"
-          [canViewDashboard]="canViewDashboard()"
         />
 
         <main class="cohort-main-body" id="cohort-main-content" tabindex="-1">
@@ -233,7 +234,6 @@ export class CohortLayoutPageComponent {
   readonly isLoading = this.facade.isLoading;
   readonly error = this.facade.error;
   readonly canWrite = this.facade.canWrite;
-  readonly canViewDashboard = this.facade.canViewDashboard;
   readonly isStudent = this.facade.isStudent;
   readonly isReadOnly = this.facade.isReadOnly;
   readonly isArchived = this.facade.isArchived;
@@ -341,6 +341,11 @@ export class CohortLayoutPageComponent {
     this.facade.reload();
   }
 
+  /** `/courses` inside the active organization, so the menu never leaves /o/:slug. */
+  private coursesPath(): string {
+    return scopeOrganizationPath(organizationPathPrefix(this.router.url), '/courses');
+  }
+
   goBack(): void {
     void this.router.navigate(['/courses']);
   }
@@ -350,7 +355,7 @@ export class CohortLayoutPageComponent {
     section: 'settings' | 'groups' | 'parameters' | 'question-bank' | CourseMenuSection,
   ): void {
     if (!cohortId) return;
-    void this.router.navigate(['/courses', cohortId, section]);
+    void this.router.navigate([this.coursesPath(), cohortId, section]);
   }
 
   /** Opens the course in Adventure Mode (the 3D roadmap) without going back to the list. */

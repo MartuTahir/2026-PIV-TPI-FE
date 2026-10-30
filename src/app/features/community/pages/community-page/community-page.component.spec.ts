@@ -16,9 +16,6 @@ try {
 import { GenericSearchField, ToastService } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
-import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
-import { CourseCohortDetail } from '../../../courses/data-access/cohort-detail.models';
-import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { MyAttemptsService } from '../../../challenges/data-access/my-attempts.service';
@@ -220,29 +217,13 @@ describe('CommunityPageComponent', () => {
     fixture.detectChanges();
   });
 
-  it('renders community name and help-hint component', () => {
+  it('names the page Comunidad, not the course the header already shows, with its help hint', () => {
     const root = fixture.nativeElement as HTMLElement;
     const title = root.querySelector('generic-title');
-    expect(title?.textContent).toContain('Comunidad Programación IV');
+    expect(title?.textContent?.replace(/\s+/g, ' ').trim()).toBe('community.title - General');
 
     const helpHint = root.querySelector('app-help-hint');
     expect(helpHint).toBeTruthy();
-  });
-
-  it('names the course in the breadcrumb, as the way back to it', () => {
-    const bind = vi.spyOn(TestBed.inject(BreadcrumbService), 'bindParentCrumb');
-    TestBed.inject(CohortContextFacade).cohort.set({
-      id: mockCohortId,
-      courseBaseName: 'Programación IV',
-    } as CourseCohortDetail);
-
-    TestBed.createComponent(CommunityPageComponent);
-
-    const [parent] = bind.mock.calls.at(-1)!;
-    expect(parent()).toEqual({
-      label: 'Programación IV',
-      path: `/courses/${mockCohortId}/general`,
-    });
   });
 
   it('hands the cohort color to the feed, for the outline of its cards', () => {
@@ -441,11 +422,11 @@ describe('CommunityPageComponent', () => {
       );
     });
 
-    it('puts «course - forum» in the page heading, and the forum title as h2 with its description in the hero', () => {
+    it('puts «Comunidad - forum» in the page heading, and the forum title as h2 with its description in the hero', () => {
       expect(hero()?.querySelector('.hero-label')).toBeNull();
       expect(
         root().querySelector('#community-page-title')?.textContent?.replace(/s+/g, ' ').trim(),
-      ).toBe('Comunidad Programación IV - General');
+      ).toBe('community.title - General');
       expect(hero()?.querySelector('h2#selected-forum-title')?.textContent?.trim()).toBe('General');
       expect(hero()?.querySelector('.hero-description')?.textContent?.trim()).toBe(
         'Consultas generales del curso',

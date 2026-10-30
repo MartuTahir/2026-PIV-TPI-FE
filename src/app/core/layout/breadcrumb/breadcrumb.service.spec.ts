@@ -409,6 +409,57 @@ describe('BreadcrumbService', () => {
     await vi.waitFor(() => expect(router.url).toBe('/o/acme/admin/users'));
   });
 
+  it('adds no crumb for a titled route marked breadcrumb: false, so the crumb before it ends the trail', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          {
+            path: 'courses/:id/general',
+            component: PageStub,
+            title: 'Curso',
+            data: { breadcrumb: false },
+          },
+        ]),
+        provideFakeI18n({ 'navbar.items.courses': 'Cursos' }),
+      ],
+    });
+    const service = TestBed.inject(BreadcrumbService);
+    await TestBed.inject(Router).navigateByUrl('/courses/7/general');
+    TestBed.runInInjectionContext(() =>
+      service.bindPageCrumbs(
+        () => [{ label: 'Programación IV', path: '/courses/7/general' }],
+        'before',
+      ),
+    );
+
+    expect(service.items().map(item => item.label)).toEqual(['Cursos', 'Programación IV']);
+  });
+
+  it('keeps the feature paths of page crumbs inside the organization under /o/:slug', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          {
+            path: 'o/:slug/courses/:id/community/posts/:postId',
+            component: PageStub,
+          },
+        ]),
+        provideFakeI18n({}),
+      ],
+    });
+    const service = TestBed.inject(BreadcrumbService);
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/o/tup/courses/7/community/posts/9');
+    TestBed.runInInjectionContext(() =>
+      service.bindPageCrumbs(() => [
+        { label: 'Comunidad', path: '/courses/7/community' },
+        { label: 'Una pregunta' },
+      ]),
+    );
+
+    expect(service.parent()?.path).toBe('/o/tup/courses/7/community');
+  });
+
   it('uses platform navigation rather than the global-role menu under /platform', async () => {
     TestBed.configureTestingModule({
       providers: [

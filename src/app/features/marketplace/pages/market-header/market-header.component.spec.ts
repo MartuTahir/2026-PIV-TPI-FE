@@ -78,19 +78,6 @@ describe('shared market header', () => {
       expect(element.querySelector('a.wallet')?.getAttribute('href')).toBe(
         '/accounting?course=c-1',
       );
-      expect(
-        Array.from(element.querySelectorAll('nav.tpi-tabs a')).map(link =>
-          link.getAttribute('href'),
-        ),
-      ).toEqual([
-        '/courses/c-1/market',
-        '/courses/c-1/market/catalog',
-        '/courses/c-1/market/auctions',
-        '/courses/c-1/market/goals',
-        '/courses/c-1/market/chests',
-        '/courses/c-1/market/inventory',
-      ]);
-
       // The shop reloads this very account after a final order status: the header follows.
       TestBed.inject(MarketHeaderDataService).reloadAccount();
       TestBed.tick();

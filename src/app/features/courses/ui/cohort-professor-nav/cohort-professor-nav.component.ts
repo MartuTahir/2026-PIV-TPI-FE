@@ -196,14 +196,10 @@ export class CohortProfessorNavComponent {
   );
   readonly courseName = input<string>('');
   readonly isSticky = input<boolean>(false);
-  readonly canWrite = input<boolean>(true);
   readonly isStudent = input<boolean>(false);
   readonly aiEnabled = input<boolean>(false);
   /** Tabs the member's pack cannot open (their endpoints would answer 403). */
   readonly hiddenTabs = input<readonly string[]>([]);
-  readonly isArchived = input<boolean>(false);
-  /** Whether the user can read the summary tab; off until the layout knows the membership. */
-  readonly canViewDashboard = input<boolean>(false);
 
   /** The course content: the first tab of both the professor and the student navigation. */
   private readonly generalTab: NavTab = {
@@ -215,14 +211,15 @@ export class CohortProfessorNavComponent {
   };
 
   /**
-   * NAV-24: the professor shares the student's tabs, in the same order; what only the professor
-   * does (participants, attendance, grades) lives in the "Administrar curso" menu.
+   * The professor's tabs: the course, what they run every week (grades, attendance), the ranking
+   * and the community. The summary is gone (it repeated these tabs); the market, participants,
+   * question bank and settings live in the "Administrar curso" menu.
    */
   private readonly allNavTabs: NavTab[] = [
     this.generalTab,
-    { id: 'dashboard', label: 'courses.nav.dashboard', path: 'dashboard', icon: 'eye' },
+    { id: 'grades', label: 'courses.nav.grades', path: 'grades', icon: 'check' },
+    { id: 'attendance', label: 'courses.nav.attendance', path: 'attendance', icon: 'calendar' },
     { id: 'ranking', label: 'courses.nav.ranking', path: 'ranking', icon: 'star' },
-    { id: 'market', label: 'courses.nav.market', path: 'market', icon: 'bag' },
     { id: 'community', label: 'courses.nav.community', path: 'community', icon: 'chat' },
   ];
 
@@ -255,11 +252,6 @@ export class CohortProfessorNavComponent {
     if (this.isStudent()) {
       return this.studentNavTabs.filter(tab => !hidden.includes(tab.id));
     }
-    return this.allNavTabs.filter(
-      tab =>
-        !hidden.includes(tab.id) &&
-        (tab.id !== 'dashboard' || this.canViewDashboard()) &&
-        (tab.id !== 'market' || (this.canWrite() && !this.isArchived())),
-    );
+    return this.allNavTabs.filter(tab => !hidden.includes(tab.id));
   });
 }

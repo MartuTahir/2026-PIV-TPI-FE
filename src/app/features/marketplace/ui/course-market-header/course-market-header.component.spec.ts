@@ -21,14 +21,6 @@ describe('CourseMarketHeaderComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  function nav(): HTMLElement | null {
-    return element().querySelector('nav[aria-label="Secciones del mercado del curso"]');
-  }
-
-  function tabs(): HTMLAnchorElement[] {
-    return Array.from(nav()?.querySelectorAll<HTMLAnchorElement>('a') ?? []);
-  }
-
   function walletText(): string | undefined {
     return element().querySelector('a.wallet')?.textContent?.replace(/\s+/g, ' ').trim();
   }
@@ -53,60 +45,15 @@ describe('CourseMarketHeaderComponent', () => {
     fixture.detectChanges();
   }
 
-  it('puts the course and its section before the title of the screen that hangs from them', async () => {
-    await render('Programación IV', {}, '/courses/c-1/market/goals/g-1', [
-      {
-        path: 'courses/:courseId/market/goals/:goalId',
-        title: 'Meta',
-        component: BlankPageComponent,
-      },
-    ]);
-
-    const labels = TestBed.inject(BreadcrumbService)
-      .items()
-      .map(item => item.label);
-
-    expect(labels).toEqual([
-      'Mis cursos',
-      'Programación IV',
-      'Mercado',
-      'Metas colaborativas',
-      'Meta',
-    ]);
-  });
-
-  it('shows the course hierarchy in every market section', async () => {
-    await render('Curso uno');
-    const breadcrumb = TestBed.inject(BreadcrumbService);
-    expect(breadcrumb.items().map(item => item.label)).toEqual([
-      'Mis cursos',
-      'Curso uno',
-      'Mercado',
-      'Vitrina',
-    ]);
-
-    for (const section of fixture.componentInstance.sections) {
-      await TestBed.inject(Router).navigateByUrl(`/courses/c-1/market/${section.path}`);
-      expect(
-        breadcrumb
-          .items()
-          .slice(0, 3)
-          .map(item => item.label),
-      ).toEqual(['Mis cursos', 'Curso uno', 'Mercado']);
-    }
-  });
-
-  it('links ancestors to the course list, course and market showcase', async () => {
+  it('adds no crumbs: the course layout routes already name the course and the market', async () => {
     await render('Curso uno', {}, '/courses/c-1/market/catalog');
-    const breadcrumb = TestBed.inject(BreadcrumbService);
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
-    const items = breadcrumb.items();
-    items.forEach(item => breadcrumb.go(item));
-    expect(navigate.mock.calls.map(call => call[0])).toEqual([
-      '/courses',
-      '/courses/c-1',
-      '/courses/c-1/market',
-    ]);
+
+    // Only the shell section of the URL is left; this test router has no course layout.
+    expect(
+      TestBed.inject(BreadcrumbService)
+        .items()
+        .map(item => item.label),
+    ).toEqual(['Mis cursos']);
   });
 
   it('uses the course selector with the real course name', async () => {
@@ -139,7 +86,6 @@ describe('CourseMarketHeaderComponent', () => {
     fixture.detectChanges();
 
     expect(element().querySelector('h1')?.textContent).toContain('Tienda · Curso uno');
-    expect(tabs()[1]?.getAttribute('aria-current')).toBe('page');
   });
 
   it('names the current course on the trigger and lists only the other courses', async () => {
@@ -224,77 +170,24 @@ describe('CourseMarketHeaderComponent', () => {
     });
   });
 
-  describe('section tabs', () => {
-    it('links every market section of the course inside a labelled nav', async () => {
-      await render('Programación IV');
+  it('draws no section tabs: the store is one page', async () => {
+    await render('Programación IV');
 
-      expect(tabs().map(a => a.textContent?.trim())).toEqual([
-        'Vitrina',
-        'Tienda',
-        'Subastas',
-        'Metas colaborativas',
-        'Cofres',
-        'Mi inventario',
-      ]);
-      expect(tabs().map(a => a.getAttribute('href'))).toEqual([
-        '/courses/c-1/market',
-        '/courses/c-1/market/catalog',
-        '/courses/c-1/market/auctions',
-        '/courses/c-1/market/goals',
-        '/courses/c-1/market/chests',
-        '/courses/c-1/market/inventory',
-      ]);
-      expect(tabs().every(a => a.classList.contains('tpi-tab'))).toBe(true);
-      expect(nav()?.classList.contains('tpi-tabs')).toBe(true);
-    });
+    expect(element().querySelector('nav')).toBeNull();
+  });
 
-    it('marks only the current section with aria-current', async () => {
-      await render('Programación IV', {}, '/courses/c-1/market/auctions');
-
-      expect(tabs().map(a => a.getAttribute('aria-current'))).toEqual([
-        null,
-        null,
-        'page',
-        null,
-        null,
-        null,
-      ]);
-    });
-
-    it('marks the vitrina as current at the course root, not in every section', async () => {
-      await render('Programación IV');
-
-      expect(tabs().map(a => a.getAttribute('aria-current'))).toEqual([
-        'page',
-        null,
-        null,
-        null,
-        null,
-        null,
-      ]);
-    });
-
-    it('draws no icons on the tabs', async () => {
-      await render('Programación IV');
-
-      expect(tabs().every(a => a.querySelector('svg') === null)).toBe(true);
-    });
-
-    it.each([
-      [true, 6],
-      [false, 5],
-    ])(
-      'never renders the orders tab, and "Mi inventario" only with showInventory=%s',
-      async (showInventory, count) => {
-        await render('Programación IV');
-        fixture.componentRef.setInput('showInventory', showInventory);
-        fixture.detectChanges();
-
-        const hrefs = tabs().map(a => a.getAttribute('href') ?? '');
-        expect(hrefs.length).toBe(count);
-        expect(hrefs.filter(href => href.endsWith('/orders'))).toEqual([]);
-        expect(hrefs.some(href => href.endsWith('/inventory'))).toBe(showInventory);
-      },
+  it('keeps the organization when switching courses under /o/:slug', async () => {
+    await render(
+      'Curso uno',
+      { courses: [{ id: 'c-2', name: 'Curso dos' }] },
+      '/o/tup/courses/c-1/market/auctions',
     );
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const dropdown = fixture.debugElement
+      .query(By.directive(GenericDropdown))
+      .injector.get(GenericDropdown);
+    dropdown.itemSelect.emit({ id: 'c-2', label: 'Curso dos' });
+
+    expect(navigate).toHaveBeenCalledWith(['/o/tup/courses', 'c-2', 'market', 'auctions']);
   });
 });

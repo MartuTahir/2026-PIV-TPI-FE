@@ -378,13 +378,14 @@ describe('MARKETPLACE_ROUTES · student course market (NAV-11)', () => {
 
   it.each([
     ['/marketplace/course/c-1', '/courses/c-1/market', ''],
-    ['/marketplace/course/c-1/catalog', '/courses/c-1/market/catalog', 'catalog'],
+    // The shop and the chests are blocks of the one-page store now.
+    ['/marketplace/course/c-1/catalog', '/courses/c-1/market', ''],
     ['/marketplace/course/c-1/offers/7', '/courses/c-1/market/offers/7', 'offers/:offerId'],
     ['/marketplace/course/c-1/orders', '/courses/c-1/market/orders', 'orders'],
     ['/marketplace/course/c-1/auctions', '/courses/c-1/market/auctions', 'auctions'],
     ['/marketplace/course/c-1/goals', '/courses/c-1/market/goals', 'goals'],
     ['/marketplace/course/c-1/goals/42', '/courses/c-1/market/goals/42', 'goals/:goalId'],
-    ['/marketplace/course/c-1/chests', '/courses/c-1/market/chests', 'chests'],
+    ['/marketplace/course/c-1/chests', '/courses/c-1/market', ''],
   ])('redirects %s to %s, the student market', async (from, to, path) => {
     const router = setup(['STUDENT'], student);
     const harness = await RouterTestingHarness.create();
@@ -468,36 +469,33 @@ describe('MARKETPLACE_ROUTES · breadcrumb of the management screens', () => {
   });
 
   it.each([
-    ['/marketplace/manage/c-1', ['Mis cursos', 'Mercado']],
-    ['/marketplace/manage/c-1/publish', ['Mis cursos', 'Mercado', 'Publicar ítem']],
-    ['/marketplace/manage/c-1/goals', ['Mis cursos', 'Mercado', 'Metas colectivas']],
+    ['/marketplace/manage/c-1', ['Mis cursos', 'Tienda']],
+    ['/marketplace/manage/c-1/publish', ['Mis cursos', 'Tienda', 'Publicar ítem']],
+    ['/marketplace/manage/c-1/goals', ['Mis cursos', 'Tienda', 'Metas colectivas']],
     [
       '/marketplace/manage/c-1/goals/g-1',
-      ['Mis cursos', 'Mercado', 'Metas colectivas', 'Detalle de la meta'],
+      ['Mis cursos', 'Tienda', 'Metas colectivas', 'Detalle de la meta'],
     ],
     [
       '/marketplace/manage/c-1/goals/g-1/edit',
-      ['Mis cursos', 'Mercado', 'Metas colectivas', 'Detalle de la meta', 'Editar meta colectiva'],
+      ['Mis cursos', 'Tienda', 'Metas colectivas', 'Detalle de la meta', 'Editar meta colectiva'],
     ],
-    ['/marketplace/manage/c-1/sales', ['Mis cursos', 'Mercado', 'Análisis']],
-    ['/marketplace/manage/c-1/auctions', ['Mis cursos', 'Mercado', 'Subastas']],
-    [
-      '/marketplace/manage/c-1/auctions/new',
-      ['Mis cursos', 'Mercado', 'Subastas', 'Nueva subasta'],
-    ],
+    ['/marketplace/manage/c-1/sales', ['Mis cursos', 'Tienda', 'Análisis']],
+    ['/marketplace/manage/c-1/auctions', ['Mis cursos', 'Tienda', 'Subastas']],
+    ['/marketplace/manage/c-1/auctions/new', ['Mis cursos', 'Tienda', 'Subastas', 'Nueva subasta']],
     [
       '/marketplace/manage/c-1/auctions/a-1/edit',
-      ['Mis cursos', 'Mercado', 'Subastas', 'Detalle de subasta', 'Editar subasta'],
+      ['Mis cursos', 'Tienda', 'Subastas', 'Detalle de subasta', 'Editar subasta'],
     ],
-    ['/marketplace/manage/c-1/chests', ['Mis cursos', 'Mercado', 'Cofres']],
-    ['/marketplace/manage/c-1/chests/publish', ['Mis cursos', 'Mercado', 'Cofres', 'Crear cofre']],
+    ['/marketplace/manage/c-1/chests', ['Mis cursos', 'Tienda', 'Cofres']],
+    ['/marketplace/manage/c-1/chests/publish', ['Mis cursos', 'Tienda', 'Cofres', 'Crear cofre']],
     [
       '/marketplace/manage/c-1/chests/ch-1',
-      ['Mis cursos', 'Mercado', 'Cofres', 'Detalle del cofre'],
+      ['Mis cursos', 'Tienda', 'Cofres', 'Detalle del cofre'],
     ],
     [
       '/marketplace/manage/c-1/chests/ch-1/edit',
-      ['Mis cursos', 'Mercado', 'Cofres', 'Detalle del cofre', 'Editar cofre'],
+      ['Mis cursos', 'Tienda', 'Cofres', 'Detalle del cofre', 'Editar cofre'],
     ],
   ])('shows every level it hangs from after redirecting %s', async (url, expected) => {
     expect(await trailAt(url)).toEqual(expected);

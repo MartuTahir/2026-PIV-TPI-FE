@@ -366,10 +366,6 @@ export class SectionSettingsPageComponent {
       const sectionId = this.sectionId();
       return [
         {
-          label: this.i18n.t('courses.nav.general'),
-          path: cohortId ? `/courses/${cohortId}/general` : '/courses',
-        },
-        {
           label: this.section()?.title ?? this.i18n.t('courses.sectionDetail.breadcrumbSection'),
           path: cohortId && sectionId ? `/courses/${cohortId}/sections/${sectionId}` : undefined,
         },

@@ -136,7 +136,13 @@ export class BreadcrumbService {
     trail.push(...sources.filter(s => !s.leading).flatMap(s => s.crumbs()));
 
     // A crumb titled like the one before it (a route named like its section) would repeat it.
-    return trail.filter((crumb, index) => crumb.label !== trail[index - 1]?.label);
+    // Pages name feature paths (`/courses/...`): under /o/:slug they stay in the organization.
+    const prefix = organizationPathPrefix(url);
+    return trail
+      .filter((crumb, index) => crumb.label !== trail[index - 1]?.label)
+      .map(crumb =>
+        crumb.path ? { ...crumb, path: scopeOrganizationPath(prefix, crumb.path) } : crumb,
+      );
   });
 
   /** Items for `generic-breadcrumb`; empty on the section's own home page and on unknown routes. */
@@ -217,7 +223,9 @@ export class BreadcrumbService {
     // A grouping route (`path: ''`) has no URL of its own: `data.breadcrumbPath` says where its crumb goes.
     const breadcrumbPath = node.routeConfig?.data?.['breadcrumbPath'] as BreadcrumbPath | undefined;
     const target = typeof breadcrumbPath === 'function' ? breadcrumbPath(node) : breadcrumbPath;
-    const title = this.titleOf(node);
+    // `data: { breadcrumb: false }`: the route keeps its title (the browser tab) but the crumb
+    // before it already names the page (the course tab, named by the course crumb).
+    const title = node.routeConfig?.data?.['breadcrumb'] === false ? undefined : this.titleOf(node);
     const own = title ? [{ label: title, path: target ?? `/${path}` }] : [];
     return node.firstChild ? [...own, ...this.routeCrumbs(node.firstChild, path)] : own;
   }

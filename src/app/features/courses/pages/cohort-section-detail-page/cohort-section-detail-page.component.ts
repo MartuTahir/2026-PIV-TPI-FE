@@ -382,14 +382,10 @@ export class CohortSectionDetailPageComponent {
   readonly expandedSubsections = signal<ReadonlySet<string>>(new Set());
 
   constructor() {
+    // The course crumb of the layout already leads back to the course content.
     inject(BreadcrumbService).bindPageCrumbs(() => {
       this.i18n.lang();
-      const cohortId = this.facade.cohort()?.id ?? this.section()?.courseCohortId;
       return [
-        {
-          label: this.i18n.t('courses.nav.general'),
-          path: cohortId ? `/courses/${cohortId}/general` : '/courses',
-        },
         { label: this.section()?.title ?? this.i18n.t('courses.sectionDetail.breadcrumbSection') },
       ];
     });

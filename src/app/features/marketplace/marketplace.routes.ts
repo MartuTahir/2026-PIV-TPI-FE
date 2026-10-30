@@ -14,11 +14,9 @@ import { permissionGuard } from '../../core/guards/permission.guard';
 import { PermissionsService } from '../../core/services/permissions.service';
 import { toLastCourse } from '../courses/data-access/course-access.guard';
 
-import { MarketDashboardPageComponent } from './pages/market-dashboard-page/market-dashboard-page.component';
+import { CourseStorePageComponent } from './pages/course-store-page/course-store-page.component';
 import { StudentOrdersPageComponent } from './pages/student-orders-page/student-orders-page.component';
 import { CourseInventoryPageComponent } from './pages/course-inventory-page/course-inventory-page.component';
-import { CatalogPageComponent } from './pages/catalog-page/catalog-page.component';
-import { CourseChestsStudentPageComponent } from './pages/course-chests-student-page/course-chests-student-page.component';
 import { OfferDetailPageComponent } from './pages/offer-detail-page/offer-detail-page.component';
 import {
   CatalogManageListPageComponent,
@@ -193,8 +191,10 @@ export const courseInventoryMatcher: UrlMatcher = (segments: UrlSegment[]) => {
 
 /** The student routes of one course's market, embedded at `/courses/:cohortId/market`. */
 export const STUDENT_COURSE_ROUTES: Routes = [
-  { path: '', pathMatch: 'full', component: MarketDashboardPageComponent },
-  { path: 'catalog', component: CatalogPageComponent },
+  // The store is one page (shop, chests, live auction, course goal); the old tabs land on it.
+  { path: '', pathMatch: 'full', component: CourseStorePageComponent },
+  { path: 'catalog', redirectTo: '', pathMatch: 'full' },
+  { path: 'chests', redirectTo: '', pathMatch: 'full' },
   {
     path: 'offers/:offerId',
     title: () => inject(I18nPort).t('breadcrumb.offer'),
@@ -207,16 +207,15 @@ export const STUDENT_COURSE_ROUTES: Routes = [
     title: () => inject(I18nPort).t('marketplace.studentAuctions.title'),
     component: CourseAuctionsStudentPageComponent,
   },
-  { path: 'goals', component: CourseGoalsStudentPageComponent },
+  {
+    path: 'goals',
+    title: () => inject(I18nPort).t('marketplace.goals.student.title'),
+    component: CourseGoalsStudentPageComponent,
+  },
   {
     path: 'goals/:goalId',
     title: () => inject(I18nPort).t('breadcrumb.goal'),
     component: GoalDetailStudentPageComponent,
-  },
-  {
-    path: 'chests',
-    title: () => inject(I18nPort).t('marketplace.chests.student.title'),
-    component: CourseChestsStudentPageComponent,
   },
   // A management path (publish, sales...) opened by a student lands on their market.
   { path: '**', redirectTo: '' },

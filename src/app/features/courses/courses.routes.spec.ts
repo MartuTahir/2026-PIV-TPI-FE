@@ -86,16 +86,15 @@ describe('COURSES_ROUTES', () => {
     }
   });
 
-  it('mounts the community as its own full page, outside the cohort layout', async () => {
-    const childPaths = (routeAt(':cohortId').children ?? []).map(child => child.path);
-    const community = routeAt(':cohortId/community');
+  it('mounts the community as a tab inside the cohort layout', async () => {
+    const community = (routeAt(':cohortId').children ?? []).find(
+      child => child.path === 'community',
+    );
     const paths = COURSES_ROUTES.map(route => route.path);
 
-    expect(childPaths).not.toContain('community');
-    expect(community.component).toBeUndefined();
-    expect(community.canActivate).toEqual([cohortMembershipGuard, pendingSurveyGuard]);
-    expect(paths.indexOf(':cohortId/community')).toBeLessThan(paths.indexOf(':cohortId'));
-    expect(await community.loadChildren?.()).toBe(COMMUNITY_ROUTES);
+    expect(paths).not.toContain(':cohortId/community');
+    expect(community?.component).toBeUndefined();
+    expect(await community?.loadChildren?.()).toBe(COMMUNITY_ROUTES);
   });
 
   it('lazy loads AI consumption inside the configuration (NAV-20)', async () => {

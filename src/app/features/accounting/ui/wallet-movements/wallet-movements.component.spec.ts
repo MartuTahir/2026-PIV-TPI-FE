@@ -139,13 +139,13 @@ describe('WalletMovementsComponent', () => {
       fixture.detectChanges();
     };
 
-    it('shows one page of 20 and pages the rest', () => {
+    it('shows one page of 10 and pages the rest', () => {
       show(many(25));
 
-      expect(rows()).toBe(20);
+      expect(rows()).toBe(10);
       expect(pager()?.total()).toBe(25);
 
-      goTo(1);
+      goTo(2);
 
       expect(rows()).toBe(5);
     });
@@ -171,16 +171,16 @@ describe('WalletMovementsComponent', () => {
       emit(GenericSearchField, 0, 'desafio');
 
       expect(pager()?.page()).toBe(0);
-      expect(rows()).toBe(20);
+      expect(rows()).toBe(10);
     });
 
     it('keeps the page when the same movements arrive again, as after a reload', () => {
       show(many(45));
-      goTo(2);
+      goTo(4);
 
       show(many(45));
 
-      expect(pager()?.page()).toBe(2);
+      expect(pager()?.page()).toBe(4);
       expect(rows()).toBe(5);
     });
 
@@ -193,22 +193,13 @@ describe('WalletMovementsComponent', () => {
       expect(pager()?.page()).toBe(0);
     });
 
-    it('says which movements it shows and lets the student pick the page size', () => {
+    it('says which movements it shows, ten per page, with no page size to pick', () => {
       show(many(25));
       const pagerHost = host.querySelector('generic-pagination')!;
 
       expect(pagerHost.textContent).toContain('Mostrando');
       expect(pagerHost.textContent).toContain('25');
-      expect(pagerHost.querySelector('select')).not.toBeNull();
-    });
-
-    it('pages with the size the student picked', () => {
-      show(many(25));
-      fixture.debugElement
-        .query(By.directive(GenericPagination))
-        .triggerEventHandler('pageSizeChange', 10);
-      fixture.detectChanges();
-
+      expect(pagerHost.querySelector('select')).toBeNull();
       expect(rows()).toBe(10);
     });
   });
