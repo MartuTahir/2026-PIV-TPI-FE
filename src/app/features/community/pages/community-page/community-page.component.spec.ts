@@ -1412,7 +1412,8 @@ describe('CommunityPageComponent', () => {
       fixture.debugElement
         .queryAll(By.directive(GenericConfirmModal))
         .map(debug => debug.componentInstance as GenericConfirmModal)
-        .find(modal => modal.destructive());
+        // The forum draft discard modal is destructive too: pick the post delete one by its title.
+        .find(modal => modal.title() === 'community.thread.deleteConfirm.postTitle');
 
     const failure = (status: number, type = 'about:blank'): ApiError =>
       new ApiError(
