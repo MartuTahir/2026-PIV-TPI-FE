@@ -656,6 +656,50 @@ describe('CourseChannelPageComponent', () => {
       );
     });
 
+    it('quotes an answered line the server sent as unavailable from the loaded history', () => {
+      const QUESTION_ID = '4f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a31';
+      channelState.messages.set([
+        line({ id: QUESTION_ID, authorId: 'student-1', text: '@agente que es Java?' }),
+        line({
+          agent: true,
+          authorId: 'llm-service',
+          text: 'Java es un lenguaje orientado a objetos.',
+          replyTo: {
+            messageId: QUESTION_ID,
+            type: 'QUOTE',
+            authorId: null,
+            content: null,
+            available: false,
+          },
+        }),
+      ]);
+      fixture.detectChanges();
+
+      const quote = element().querySelector('.message__quote');
+      expect(quote?.textContent).toContain('@agente que es Java?');
+      expect(quote?.textContent).not.toContain('Mensaje no disponible');
+    });
+
+    it('draws no quote on an agent answer whose question is not loaded', () => {
+      channelState.messages.set([
+        line({
+          agent: true,
+          authorId: 'llm-service',
+          text: 'Hola, ¿de qué tema querés hablar hoy?',
+          replyTo: {
+            messageId: '4f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a31',
+            type: 'QUOTE',
+            authorId: null,
+            content: null,
+            available: false,
+          },
+        }),
+      ]);
+      fixture.detectChanges();
+
+      expect(element().querySelector('.message__quote')).toBeNull();
+    });
+
     it('starts the reply of the message the person picked in its menu', () => {
       channelState.messages.set([line()]);
       fixture.detectChanges();

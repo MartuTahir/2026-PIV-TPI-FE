@@ -67,7 +67,7 @@ export interface CourseChannelMessage {
   readonly highlighted?: boolean;
   /** The message this one answers, already with the author named (HU3/22). */
   readonly replyTo?: ReplyQuote;
-  /** Written by the course @agente: it gets its badge and its sources. */
+  /** Written by the course @agente: it gets its badge, its own bubble and its sources. */
   readonly agent?: boolean;
   /** Sources of an answer of the agent. */
   readonly citations?: readonly AgentCitation[];
@@ -123,6 +123,7 @@ export interface CourseChannelMessage {
       class="message"
       tabindex="-1"
       [class.message--me]="message().from === 'me'"
+      [class.message--agent]="message().agent"
       [class.message--professor]="isTeacher()"
       [class.message--role-admin]="message().authorRole === 'ADMIN'"
       [class.message--role-student]="message().authorRole === 'STUDENT'"
@@ -340,6 +341,8 @@ export interface CourseChannelMessage {
       position: relative;
       display: grid;
       box-sizing: border-box;
+      /* minmax(0, 1fr): a long unbroken word or file name wraps instead of widening the bubble. */
+      grid-template-columns: minmax(0, 1fr);
       gap: 0.35rem;
       max-width: min(36rem, 100%);
       padding: 0.8rem 1rem;

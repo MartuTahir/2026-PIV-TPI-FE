@@ -611,18 +611,20 @@ describe('ChannelMessageItemComponent', () => {
       citations: [{ documentName: 'apunte.pdf', pageNumber: 3, excerpt: 'LIFO' }],
     };
 
-    it('shows the badge and the sources, without a profile card', () => {
+    it('shows the badge and the sources in its own bubble, without a profile card', () => {
       const element = render(answer);
 
       expect(element.textContent).toContain('IA del curso');
+      expect(element.querySelector('.message')?.classList).toContain('message--agent');
       expect(element.querySelector('app-agent-sources')?.textContent).toContain('apunte.pdf');
       expect(element.querySelector('app-user-mini-profile')).toBeNull();
     });
 
-    it('draws no sources for a person', () => {
+    it('keeps a person out of the agent bubble and draws no sources for them', () => {
       const element = render({ ...answer, agent: false, authorRole: 'STUDENT' });
 
       expect(element.textContent).not.toContain('IA del curso');
+      expect(element.querySelector('.message')?.classList).not.toContain('message--agent');
       expect(element.querySelector('app-agent-sources')).toBeNull();
     });
   });
