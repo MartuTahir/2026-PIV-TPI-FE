@@ -262,18 +262,6 @@ function deleteCohortErrorKey(status: number): string {
         </generic-callout>
       }
 
-      @if (archiveSuccess()) {
-        <generic-callout tone="green" [title]="'courses.settings.archivedTitle' | t">
-          <p>{{ 'courses.settings.archivedBody' | t }}</p>
-        </generic-callout>
-      }
-
-      @if (archiveError()) {
-        <generic-callout tone="danger" [title]="'courses.settings.archiveErrorTitle' | t">
-          <p>{{ archiveError() }}</p>
-        </generic-callout>
-      }
-
       @if (deleteError()) {
         <generic-callout tone="danger" [title]="'courses.settings.deleteErrorTitle' | t">
           <p>{{ deleteError() }}</p>
