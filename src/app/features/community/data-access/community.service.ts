@@ -45,7 +45,7 @@ import {
 } from './community.models';
 import { toModerationAuditPage } from './moderation-audit';
 // Two `FeedPage` models exist; the feed one carries `forumId`, which the side column needs.
-import { FeedPage as FeedPostsPage, FeedTab, FeedTag } from './feed.models';
+import { FeedAuthorScope, FeedPage as FeedPostsPage, FeedTab, FeedTag } from './feed.models';
 
 const COMMUNITY_BASE = '/community';
 
@@ -241,7 +241,7 @@ export class CommunityService {
           tab: FeedTab;
           size: number;
           forumId?: string;
-          authorScope?: 'students';
+          authorScope?: FeedAuthorScope;
         }
       | undefined,
   ): HttpResourceRef<FeedPostsPage | undefined> {

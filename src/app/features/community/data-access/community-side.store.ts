@@ -4,7 +4,7 @@ import { Injectable, computed, inject } from '@angular/core';
 import { I18nPort } from '../../../core/i18n';
 import { CommunityService } from './community.service';
 import { CommunityStore } from './community.store';
-import { FeedPage, FeedTab, FeedTag } from './feed.models';
+import { FeedAuthorScope, FeedPage, FeedTab, FeedTag } from './feed.models';
 import { relativeTime } from './feed-view';
 
 /** A post of the side column: a link to its thread with a second line (forum · how long ago). */
@@ -89,8 +89,8 @@ export class CommunitySideStore {
 
   private preview(
     tab: FeedTab,
-    authorScope?: 'students',
-  ): { cohortId: string; tab: FeedTab; size: number; authorScope?: 'students' } | undefined {
+    authorScope?: FeedAuthorScope,
+  ): { cohortId: string; tab: FeedTab; size: number; authorScope?: FeedAuthorScope } | undefined {
     const cohortId = this.cohortId();
     if (!cohortId) return undefined;
     return authorScope
