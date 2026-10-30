@@ -38,6 +38,7 @@ import {
 } from '../../ui/quiz-composer/quiz-composer.models';
 import { TheoryItemFormComponent } from '../../ui/theory-item-form/theory-item-form.component';
 import { provideOpenAnswerRubricStub } from '../../ui/open-answer-criterion/open-answer-criterion.testing';
+import { AiQuizResult } from '../../data-access/ai-quiz.rules';
 import { BANK_SEARCH_DEBOUNCE_MS, ComposeQuizPageComponent } from './compose-quiz-page.component';
 
 const challengeId = '11111111-1111-4111-8111-111111111111';
@@ -105,6 +106,10 @@ describe('ComposeQuizPageComponent', () => {
   /** HU51: the authoring link of the page; a test swaps its snapshot to reuse the page elsewhere. */
   const route = {
     snapshot: { queryParamMap: convertToParamMap({}) },
+    // The page reads the query params reactively: they follow the snapshot each spec sets up.
+    get queryParamMap() {
+      return of(this.snapshot.queryParamMap);
+    },
     // The criterion field of an open question reads the course from the route (it has none here).
     pathFromRoot: [{ paramMap: of(convertToParamMap({})) }],
   };
@@ -207,6 +212,13 @@ describe('ComposeQuizPageComponent', () => {
     return requests;
   }
 
+  /** The page reads the course it composes for once, to offer the AI quiz only where the course allows AI. */
+  function answerPageCourse(): void {
+    for (const request of courseRequests()) {
+      request.flush({ id: courseCohortId, ai_enabled: courseAiEnabled });
+    }
+  }
+
   function flushBank(items: TheoryItemSummary[], page = 0, total = items.length): void {
     const request = http.expectOne(candidate => candidate.url === bankEndpoint);
     expect(request.request.params.get('page')).toBe(String(page));
@@ -229,6 +241,7 @@ describe('ComposeQuizPageComponent', () => {
     fixture.detectChanges();
     TestBed.tick();
     flushBank(items);
+    answerPageCourse();
     await fixture.whenStable();
     fixture.detectChanges();
   }
@@ -261,6 +274,7 @@ describe('ComposeQuizPageComponent', () => {
       fixture.componentRef.setInput('challengeId', challengeId);
       fixture.detectChanges();
       TestBed.tick();
+      answerPageCourse();
       await fixture.whenStable();
       fixture.detectChanges();
 
@@ -427,6 +441,7 @@ describe('ComposeQuizPageComponent', () => {
       http
         .expectOne(request => request.url === bankEndpoint)
         .flush('unavailable', { status: 500, statusText: 'Server Error' });
+      answerPageCourse();
       await fixture.whenStable();
       fixture.detectChanges();
 
@@ -443,6 +458,7 @@ describe('ComposeQuizPageComponent', () => {
       fixture.detectChanges();
       TestBed.tick();
       flushBank([firstQuestion], 0, 100);
+      answerPageCourse();
       await fixture.whenStable();
       // The panel has measured its list already: the rows it fits are the starting size.
       const rows = page.bankPageSize();
@@ -2107,6 +2123,123 @@ describe('ComposeQuizPageComponent', () => {
 
       expect(page.editLoad()).toBe('failed');
       expect(page.selected()).toEqual([]);
+    });
+  });
+  describe('create with AI', () => {
+    const aiItems: TheoryItem[] = [firstQuestion, secondQuestion, thirdQuestion].map(item => ({
+      ...item,
+      payload: {},
+      criterion: {},
+    }));
+    const aiResult = (overrides: Partial<AiQuizResult> = {}): AiQuizResult => ({
+      requestId: 'req-1',
+      items: aiItems,
+      imports: aiItems.map((_item, index) => ({
+        position: index + 1,
+        outcome: 'created' as const,
+      })),
+      skipped: 0,
+      ...overrides,
+    });
+    const aiButton = (): HTMLElement | undefined =>
+      [...element.querySelectorAll<HTMLElement>('.head-buttons generic-button')].find(button =>
+        button.textContent?.includes('Crear con IA'),
+      );
+
+    beforeEach(() => {
+      courseAiEnabled = true;
+    });
+
+    it('offers "Crear con IA" when the quiz is composed for a course', async () => {
+      await start();
+      expect(aiButton()).toBeDefined();
+      expect(page.aiQuizCohortId()).toBe(courseCohortId);
+    });
+
+    it('hides "Crear con IA" when the course does not allow AI', async () => {
+      courseAiEnabled = false;
+      await start();
+      expect(page.canCreateAiQuiz()).toBe(false);
+      expect(aiButton()).toBeUndefined();
+    });
+
+    it('opens the dialog from its button, and it reads the material of that course', async () => {
+      await start();
+      expect(element.querySelector('app-ai-quiz-dialog')).toBeNull();
+
+      aiButton()?.querySelector('button')?.click();
+      fixture.detectChanges();
+      TestBed.tick();
+
+      expect(page.aiQuizOpen()).toBe(true);
+      expect(element.querySelector('app-ai-quiz-dialog')).not.toBeNull();
+      http
+        .expectOne(
+          candidate =>
+            candidate.url === `/api/llm/v1/courses/${courseCohortId}/generation-material/documents`,
+        )
+        .flush({ items: [] });
+    });
+
+    it('does not offer it without a course: the questions would have nowhere to land', async () => {
+      route.snapshot = { queryParamMap: convertToParamMap({}) };
+      // The page reads its query params when it is created: it is created again without the course.
+      fixture.destroy();
+      fixture = TestBed.createComponent(ComposeQuizPageComponent);
+      page = fixture.componentInstance;
+      element = fixture.nativeElement as HTMLElement;
+      await start();
+      expect(aiButton()).toBeUndefined();
+      expect(page.aiQuizCohortId()).toBeUndefined();
+    });
+
+    it('brings the AI questions in, splits the points to 100,00 and opens the review (CA2, CA7)', async () => {
+      await start();
+      page.onAiQuizCompleted(aiResult());
+      fixture.detectChanges();
+
+      expect(page.step()).toBe('review');
+      expect(page.selected().map(selection => selection.kind)).toEqual(['bank', 'bank', 'bank']);
+      // The cents that do not divide go to the first ones, as the composer always does.
+      expect(points()).toEqual(['33,34', '33,33', '33,33']);
+      expect(element.querySelector('.review-facts')?.textContent).toContain('100,00 / 100,00');
+      expect(element.textContent).toContain('Se agregaron 3 preguntas generadas con IA');
+      // Nothing is saved until the professor says so (CA3).
+      expect(compose).not.toHaveBeenCalled();
+    });
+
+    it('says how many questions did not get in, when some were left out or rejected (CA6)', async () => {
+      await start();
+      page.onAiQuizCompleted(
+        aiResult({
+          items: aiItems.slice(0, 2),
+          imports: [
+            { position: 1, outcome: 'created' },
+            { position: 2, outcome: 'existing' },
+            { position: 3, outcome: 'failed', reason: 'rechazada' },
+          ],
+          skipped: 1,
+        }),
+      );
+      fixture.detectChanges();
+      expect(points()).toEqual(['50,00', '50,00']);
+      expect(element.textContent).toContain(
+        'Se agregaron 2 preguntas generadas con IA. 2 no entraron',
+      );
+    });
+
+    it('goes to the review of the draft when the flow leaves it to be reviewed by hand', async () => {
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      await start();
+      page.aiQuizOpen.set(true);
+      page.onAiQuizReviewDraft('req-9');
+      expect(page.aiQuizOpen()).toBe(false);
+      expect(navigate).toHaveBeenCalledWith([
+        '/challenges/theoretical/generator',
+        courseCohortId,
+        'requests',
+        'req-9',
+      ]);
     });
   });
 });

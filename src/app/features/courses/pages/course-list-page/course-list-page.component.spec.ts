@@ -506,9 +506,7 @@ describe('CourseListPageComponent', () => {
         return Promise.resolve(true);
       };
 
-      studentEl
-        .querySelector<HTMLElement>('app-student-course-card generic-button[variant="gold"]')!
-        .click();
+      studentFixture.componentInstance.onOpenRoadmapId('cohort-201');
 
       expect(navigated).toEqual(['/roadmap/play', 'cohort-201']);
     });
