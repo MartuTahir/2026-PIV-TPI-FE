@@ -12,6 +12,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { AgentAvailabilityService } from '../../../../shared/agent/agent-availability.service';
 import { MyAttemptsPage } from '../../../challenges/data-access/my-attempts.models';
 import { MyAttemptsService } from '../../../challenges/data-access/my-attempts.service';
 import { CohortChallengesService } from '../../data-access/cohort-challenges.service';
@@ -26,7 +27,6 @@ import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
 import { PostEditorComponent, SubmitPostEvent } from '../../ui/post-editor/post-editor.component';
 import { PostEditorPageComponent } from './post-editor-page.component';
-import { AgentAvailabilityService } from '../../../../shared/agent/agent-availability.service';
 
 describe('PostEditorPageComponent', () => {
   let fixture: ComponentFixture<PostEditorPageComponent>;
@@ -41,6 +41,8 @@ describe('PostEditorPageComponent', () => {
   let store: InstanceType<typeof CommunityStore>;
   let routerMock: { navigate: ReturnType<typeof vi.fn> };
   let toastMock: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
+  const agentAvailable = signal(true);
+  let agentCourse: (() => string | undefined) | undefined;
   let activatedRouteMock: {
     snapshot: {
       paramMap: { get: ReturnType<typeof vi.fn> };
@@ -225,6 +227,8 @@ describe('PostEditorPageComponent', () => {
   };
 
   beforeEach(async () => {
+    agentAvailable.set(true);
+    agentCourse = undefined;
     communityServiceMock = {
       createPost: vi.fn().mockReturnValue(of(mockPostResponse)),
       uploadAttachment: vi.fn().mockReturnValue(
@@ -277,7 +281,12 @@ describe('PostEditorPageComponent', () => {
         provideHttpClientTesting(),
         {
           provide: AgentAvailabilityService,
-          useValue: { availability: (): Signal<boolean> => signal(true) },
+          useValue: {
+            availability: (courseId: () => string | undefined): Signal<boolean> => {
+              agentCourse = courseId;
+              return agentAvailable.asReadonly();
+            },
+          },
         },
         CommunityStore,
         { provide: CommunityService, useValue: communityServiceMock },
@@ -308,6 +317,18 @@ describe('PostEditorPageComponent', () => {
     fixture = TestBed.createComponent(PostEditorPageComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
+  });
+
+  it('asks for the agent of its cohort and tells the editor when it is turned off', () => {
+    const editor = fixture.debugElement.query(By.directive(PostEditorComponent))
+      .componentInstance as PostEditorComponent;
+    expect(agentCourse?.()).toBe('cohort-100');
+    expect(editor.agentAvailable()).toBe(true);
+
+    agentAvailable.set(false);
+    fixture.detectChanges();
+
+    expect(editor.agentAvailable()).toBe(false);
   });
 
   it('initializes forums from store and resolves cohortId from parent route', () => {

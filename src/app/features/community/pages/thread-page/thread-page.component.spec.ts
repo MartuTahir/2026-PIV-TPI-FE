@@ -1,5 +1,5 @@
-import { signal, Signal } from '@angular/core';
 import '@angular/compiler';
+import { signal, Signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
@@ -25,6 +25,7 @@ import { ApiError } from '../../../../core/models/problem-details.model';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { AgentAvailabilityService } from '../../../../shared/agent/agent-availability.service';
 import {
   AgentNote,
   FeedItem,
@@ -39,7 +40,6 @@ import { CommunityStore } from '../../data-access/community.store';
 import { ChallengeResolutionLinkComponent } from '../../ui/challenge-resolution-link/challenge-resolution-link.component';
 import { ReportButtonComponent } from '../../ui/report-button/report-button.component';
 import { AGENT_MAX_CHECKS, ThreadPageComponent } from './thread-page.component';
-import { AgentAvailabilityService } from '../../../../shared/agent/agent-availability.service';
 
 describe('ThreadPageComponent', () => {
   const agentAvailable = signal(true);
