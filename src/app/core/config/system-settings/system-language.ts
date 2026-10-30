@@ -13,7 +13,8 @@ import { SystemSettingsService } from './system-settings.service';
 /**
  * Makes the system language (SYS-01) the language of the app for whoever has not picked one.
  *
- * Precedence: the person's pick (`tpi.lang`, saved by the navbar switcher) > SYS-01 > `es`.
+ * Precedence: the person's pick (`tpi.lang`, saved by the navbar switcher, or still loading in
+ * `I18nPort.pendingLang`) > SYS-01 > `es`. A pick that fails to load is forgotten, so SYS-01 applies again.
  * The settings only load once signed in, so before that the app keeps the default. SYS-01 is
  * applied with `setLang()`, which does not remember it: the person keeps following the system
  * until they pick a language themselves. It runs again only when the system language changes,
@@ -31,7 +32,9 @@ export function provideSystemLanguage(): EnvironmentProviders {
 
     effect(() => {
       const language = systemLanguage();
-      if (language === null) return;
+      // Tracked: a pick still downloading hides SYS-01, and when it fails this runs again.
+      const picking = i18n.pendingLang();
+      if (language === null || picking !== null) return;
       // Untracked: a later language change (the person's pick, the settings preview) must not
       // run this again and bring SYS-01 back over it.
       untracked(() => {

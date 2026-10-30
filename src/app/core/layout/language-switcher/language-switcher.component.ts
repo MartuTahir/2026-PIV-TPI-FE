@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { GenericSelect, GenericSelectOption } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe, isSupportedLang } from '../../i18n';
+import { LoggerService } from '../../logger/logger.service';
 
 /** Language switcher shown in the navbar `[account]` slot. */
 @Component({
@@ -30,6 +31,7 @@ import { I18nPort, TPipe, isSupportedLang } from '../../i18n';
 })
 export class LanguageSwitcherComponent {
   protected readonly i18n = inject(I18nPort);
+  private readonly logger = inject(LoggerService);
 
   /** Each language's full name, in the active language ("Español" / "Spanish"). */
   private readonly names = this.i18n.availableLangs.map(lang => ({
@@ -43,7 +45,10 @@ export class LanguageSwitcherComponent {
 
   protected onChange(value: string): void {
     if (isSupportedLang(value)) {
-      void this.i18n.selectLang(value);
+      // A dictionary that fails to load keeps the current language, which still works.
+      this.i18n
+        .selectLang(value)
+        .catch((error: unknown) => this.logger.error('Could not switch the language', error));
     }
   }
 }

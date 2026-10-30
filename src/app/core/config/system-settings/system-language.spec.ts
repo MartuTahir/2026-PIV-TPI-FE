@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { I18nPort, LangCode } from '../../i18n';
 import { provideFakeI18n } from '../../i18n/i18n-testing';
+import { DeferredI18n, provideDeferredI18n } from '../../i18n/i18n-deferred-testing';
 import { SystemLanguage } from './system-settings.models';
 import { SystemSettingsService } from './system-settings.service';
 import { SystemSettingsStub, createSystemSettingsStub } from './system-settings.testing';
@@ -181,5 +182,130 @@ describe('provideSystemLanguage', () => {
     // THEN
     expect(change).toHaveBeenCalledTimes(1);
     expect(change).toHaveBeenCalledWith('en');
+  });
+});
+
+describe('provideSystemLanguage against a human pick still loading', () => {
+  let dictionaries: DeferredI18n;
+
+  /** Boots the real i18n layer (Spanish) with the `en` and `pt` downloads held until released. */
+  async function bootReal(language: SystemLanguage): Promise<Setup> {
+    dictionaries = provideDeferredI18n(
+      { es: { hi: 'Hola' }, en: { hi: 'Hello' }, pt: { hi: 'Ola' } },
+      ['en', 'pt'],
+    );
+    const settings = createSystemSettingsStub({ language });
+    settings.isLoaded.set(false);
+    TestBed.configureTestingModule({
+      providers: [
+        ...dictionaries.providers,
+        { provide: SystemSettingsService, useValue: settings },
+        provideSystemLanguage(),
+      ],
+    });
+    await TestBed.inject(ApplicationInitStatus).donePromise;
+    TestBed.tick();
+    return { i18n: TestBed.inject(I18nPort), settings };
+  }
+
+  const finish = (lang: LangCode): void => dictionaries.finish(lang);
+
+  afterEach(() => {
+    localStorage.clear();
+    TestBed.resetTestingModule();
+  });
+
+  it('keeps the human pick when SYS-01 arrives while its dictionary downloads and it finishes last', async () => {
+    // GIVEN: the person picked Portuguese, which is still downloading
+    const { i18n, settings } = await bootReal('en');
+    const pick = i18n.selectLang('pt');
+    const apply = vi.spyOn(i18n, 'setLang');
+
+    // WHEN: the settings load with SYS-01 = en, then the dictionaries arrive
+    settings.isLoaded.set(true);
+    TestBed.tick();
+    finish('en');
+    finish('pt');
+    await pick;
+    TestBed.tick();
+
+    // THEN: SYS-01 stood down and the pick is the active and remembered language
+    expect(apply).not.toHaveBeenCalled();
+    expect(i18n.lang()).toBe('pt');
+    expect(localStorage.getItem('tpi.lang')).toBe('pt');
+  });
+
+  it('keeps the human pick when its dictionary finishes before SYS-01 would have', async () => {
+    // GIVEN
+    const { i18n, settings } = await bootReal('en');
+    const pick = i18n.selectLang('pt');
+
+    // WHEN
+    settings.isLoaded.set(true);
+    TestBed.tick();
+    finish('pt');
+    await pick;
+    finish('en');
+    TestBed.tick();
+
+    // THEN
+    expect(i18n.lang()).toBe('pt');
+    expect(localStorage.getItem('tpi.lang')).toBe('pt');
+  });
+
+  it('keeps the human pick over a SYS-01 that was already downloading when the person picked', async () => {
+    // GIVEN: SYS-01 = en started first and is still downloading
+    const { i18n, settings } = await bootReal('en');
+    settings.isLoaded.set(true);
+    TestBed.tick();
+
+    // WHEN: the person picks Portuguese and English finishes after it
+    const pick = i18n.selectLang('pt');
+    finish('pt');
+    await pick;
+    finish('en');
+    TestBed.tick();
+
+    // THEN
+    expect(i18n.lang()).toBe('pt');
+    expect(localStorage.getItem('tpi.lang')).toBe('pt');
+  });
+
+  it('does not remember a failed pick and lets SYS-01 apply afterwards', async () => {
+    // GIVEN: the person picked Portuguese while the settings were not loaded yet
+    const { i18n, settings } = await bootReal('en');
+    const pick = i18n.selectLang('pt');
+    settings.isLoaded.set(true);
+    TestBed.tick();
+
+    // WHEN: the Portuguese dictionary fails to download
+    dictionaries.fail('pt');
+    await pick.catch(() => undefined);
+    TestBed.tick();
+    finish('en');
+    await Promise.resolve();
+    await Promise.resolve();
+    TestBed.tick();
+
+    // THEN: nothing was remembered and SYS-01 took over
+    expect(localStorage.getItem('tpi.lang')).toBeNull();
+    expect(i18n.lang()).toBe('en');
+  });
+
+  it('applies SYS-01 when there is no stored preference and no pick', async () => {
+    // GIVEN
+    const { i18n, settings } = await bootReal('en');
+
+    // WHEN
+    settings.isLoaded.set(true);
+    TestBed.tick();
+    finish('en');
+    await Promise.resolve();
+    await Promise.resolve();
+    TestBed.tick();
+
+    // THEN
+    expect(i18n.lang()).toBe('en');
+    expect(localStorage.getItem('tpi.lang')).toBeNull();
   });
 });
