@@ -8397,7 +8397,7 @@
     },
     "unavailableWithReason": "Not available: {{ reason }}",
     "notOffered": "Not offered for this challenge type",
-    "notStandalone": "a challenge of this type is written in one language, without a frontend or a persistence",
+    "unavailable": "Not available",
     "dropped": "{{ names }} was removed: a challenge of this type is written in one language.",
     "role": {
       "BACKEND": "Runs as backend",

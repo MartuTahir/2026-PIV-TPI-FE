@@ -196,6 +196,8 @@ export class TechnologySelectorComponent {
   readonly disabled = input(false);
   /** One technology at most: the entries become a radio group and picking one replaces the pick. */
   readonly single = input(false);
+  /** Ids that cannot be ticked and only say "not available", with no detail (a framework in `single`). */
+  readonly unavailable = input<readonly string[]>([]);
   readonly toggled = output<TechnologyToggle>();
 
   private readonly i18n = inject(I18nPort);
@@ -242,13 +244,20 @@ export class TechnologySelectorComponent {
 
   /** A ticked entry can always be unticked, so an answer that turns it unavailable never traps the pick. */
   protected isBlocked(option: TechnologyOption): boolean {
-    return this.reasons()[option.id] != null && !this.selection().includes(option.id);
+    return (
+      (this.reasons()[option.id] != null || this.unavailable().includes(option.id)) &&
+      !this.selection().includes(option.id)
+    );
   }
 
   protected reasonText(option: TechnologyOption): string {
     const reason = this.reasons()[option.id];
-    if (reason == null) return '';
     this.i18n.lang();
+    if (reason == null) {
+      return this.unavailable().includes(option.id)
+        ? this.i18n.t('technologySelector.unavailable')
+        : '';
+    }
     return reason
       ? this.i18n.t('technologySelector.unavailableWithReason', { reason })
       : this.i18n.t('technologySelector.notOffered');

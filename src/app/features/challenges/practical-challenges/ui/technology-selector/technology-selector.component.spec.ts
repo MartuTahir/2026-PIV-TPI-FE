@@ -118,6 +118,16 @@ describe('TechnologySelectorComponent', () => {
       expect(toggles).toEqual([{ id: 'javascript', checked: true }]);
     });
 
+    it('blocks an entry listed as unavailable and only says "No disponible"', () => {
+      fixture.componentRef.setInput('unavailable', ['angular']);
+      fixture.detectChanges();
+      expect(radios()[2]?.disabled).toBe(true);
+      expect(items()[2]?.querySelector('.tpi-check-desc')?.textContent?.trim()).toBe(
+        'No disponible',
+      );
+      expect(radios()[0]?.disabled).toBe(false);
+    });
+
     it('disables an entry that cannot be picked and says why', () => {
       fixture.componentRef.setInput('reasons', { angular: 'solo un lenguaje' });
       fixture.detectChanges();

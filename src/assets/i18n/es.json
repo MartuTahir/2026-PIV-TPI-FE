@@ -8397,7 +8397,7 @@
     },
     "unavailableWithReason": "No disponible: {{ reason }}",
     "notOffered": "No se ofrece para este tipo de desafío",
-    "notStandalone": "un desafío de este tipo se escribe en un solo lenguaje, sin frontend ni persistencia",
+    "unavailable": "No disponible",
     "dropped": "Se quitó {{ names }}: un desafío de este tipo se escribe en un solo lenguaje.",
     "role": {
       "BACKEND": "Se ejecuta como backend",

@@ -372,6 +372,7 @@ const writeEditorHeight = (key: string, height: number): void => {
               [options]="selection.options()"
               [selection]="selection.selection()"
               [reasons]="technologyReasons()"
+              [unavailable]="notStandaloneTechnologies()"
               [disabled]="ensuring()"
               [single]="selection.singleTechnology()"
               (toggled)="selection.toggle($event.id, $event.checked)"
@@ -1979,20 +1980,18 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       this.selection.resolved() &&
       this.selection.challengeType() === this.selectedType(),
   );
-  readonly technologyReasons = computed(() => {
-    this.i18n.lang();
-    return Object.fromEntries(
-      this.selection
-        .options()
-        .map(option => [
-          option.id,
-          this.selection.disabledReason(option) ??
-            (this.selection.notStandaloneForType(option)
-              ? this.i18n.t('technologySelector.notStandalone')
-              : null),
-        ]),
-    );
-  });
+  readonly technologyReasons = computed(() =>
+    Object.fromEntries(
+      this.selection.options().map(option => [option.id, this.selection.disabledReason(option)]),
+    ),
+  );
+  /** Frameworks and persistence under a single-language type: shown as just "not available". */
+  readonly notStandaloneTechnologies = computed(() =>
+    this.selection
+      .options()
+      .filter(option => this.selection.notStandaloneForType(option))
+      .map(option => option.id),
+  );
   /** Names of the technologies taken out when the type became one that takes a single language. */
   readonly droppedTechnologies = computed(() =>
     this.selection
