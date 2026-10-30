@@ -29,7 +29,6 @@ class CoursesServiceStub {
     hasValue: () => this.rosterResource.value() !== undefined,
     isLoading: this.rosterLoading,
     error: this.rosterError,
-    hasValue: () => this.rosterError() === undefined,
     reload: vi.fn<() => void>(),
   } as unknown as HttpResourceRef<CourseCohortProfessorPageResponse | undefined>;
 
