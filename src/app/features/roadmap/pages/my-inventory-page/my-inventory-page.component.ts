@@ -4,6 +4,7 @@ import {
   computed,
   DestroyRef,
   inject,
+  input,
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
@@ -73,6 +74,8 @@ import { InventoryHudComponent } from '../../ui/inventory-hud/inventory-hud.comp
   styleUrl: './my-inventory-page.component.css',
 })
 export class MyInventoryPageComponent {
+  /** A menu can supply its course without changing the current route. */
+  readonly embeddedCourseId = input('');
   private readonly data = inject(InventoryDataPort);
   private readonly route = inject(ActivatedRoute);
   private readonly auth = inject(AuthService);
@@ -88,7 +91,10 @@ export class MyInventoryPageComponent {
   private readonly queryParams = this.route.queryParamMap
     ? toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap })
     : signal(this.route.snapshot.queryParamMap);
-  private readonly courseId = computed(() => this.queryParams().get('course') ?? '');
+  private readonly courseId = computed(() => {
+    const embedded = this.embeddedCourseId();
+    return embedded ? embedded : (this.queryParams().get('course') ?? '');
+  });
   protected readonly blocked = computed(() =>
     !this.isStudentSession() ? 'not-student' : !this.courseId() ? 'no-course' : undefined,
   );

@@ -29,7 +29,6 @@ import {
   GenericDisclosure,
   GenericPageLoading,
   GenericInput,
-  GenericText,
   GenericMenuItem,
   GenericConfirmModal,
   GenericPopover,
@@ -86,6 +85,7 @@ import { DRAFT_STORAGE } from '../../data-access/workspace-draft.store';
 import {
   CHALLENGE_PROVISIONING_PROBLEM,
   ChallengeProvisioningStatus,
+  BugFixPreview,
   TEMPLATE_REPOSITORY_CONFLICT_CODE,
   TEMPLATE_REPOSITORY_CONFLICT_PROBLEM,
   TemplateBaselineRead,
@@ -132,6 +132,7 @@ import {
   bugFixPreviewStatus,
   bugFixRunStatus,
   bugFixSaveRequestProblem,
+  bugFixAuthoringRequestProblem,
 } from '../../data-access/bug-fix-baseline-notice';
 import { bugFixTestMarks } from '../../data-access/bug-fix-test-marks';
 import {
@@ -142,6 +143,7 @@ import {
   RefactoringBaselineNotice,
   refactoringBaselineMatchesCommits,
   refactoringBaselineNotice,
+  isRefactoringTestFile,
   refactoringPreviewNotice,
   refactoringPreviewProblem,
   refactoringPreviewRequestProblem,
@@ -150,6 +152,10 @@ import {
   refactoringRunStatus,
   refactoringSaveRequestProblem,
 } from '../../data-access/refactoring-baseline-notice';
+import {
+  isRefactoringDocumentation,
+  refactoringSourceHash,
+} from '../../data-access/refactoring-source-hash';
 import {
   nodeHandBackState,
   readChallengeAuthoringContext,
@@ -248,7 +254,6 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
     GenericDisclosure,
     GenericPageLoading,
     GenericSpinner,
-    GenericText,
     GenericTitle,
     GenericTooltip,
     GenericStatusIcon,
@@ -359,7 +364,9 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                     <generic-button
                       variant="ghost"
                       size="md"
-                      [disabled]="rerunningBaseline() || bugFixPreviewPending()"
+                      [disabled]="
+                        !canPreviewBugFix() || rerunningBaseline() || bugFixPreviewPending()
+                      "
                       (click)="retryStoredBugFixBaseline()"
                     >
                       {{ 'practicalAuthoringV2.bugFixBaseline.retryStored' | t }}
@@ -448,7 +455,11 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                     <generic-button
                       variant="ghost"
                       size="md"
-                      [disabled]="refactoringBaselineLoading() || refactoringPreviewPending()"
+                      [disabled]="
+                        !permissions.can('readRefactoringBaseline') ||
+                        refactoringBaselineLoading() ||
+                        refactoringPreviewPending()
+                      "
                       (click)="retryRefactoringBaselineRead()"
                       data-testid="refactoring-retry-read"
                     >
@@ -459,7 +470,11 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                     <generic-button
                       variant="ghost"
                       size="md"
-                      [disabled]="rerunningRefactoringBaseline() || refactoringPreviewPending()"
+                      [disabled]="
+                        !canPreviewRefactoring() ||
+                        rerunningRefactoringBaseline() ||
+                        refactoringPreviewPending()
+                      "
                       (click)="retryStoredRefactoringBaseline()"
                       data-testid="refactoring-retry-run"
                     >
@@ -604,6 +619,37 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
             (tabChange)="selectTab($event.id)"
           />
         </header>
+        @if (saveError(); as error) {
+          <generic-callout
+            role="alert"
+            tone="danger"
+            [title]="'practicalAuthoringV2.saveErrorTitle' | t"
+          >
+            <p>{{ error }}</p>
+            @if (gitAuthoringError()) {
+              <a
+                genericButton
+                variant="secondary"
+                size="sm"
+                href="/profile"
+                target="_blank"
+                rel="noopener"
+              >
+                {{ 'practicalAuthoringV2.linkGit' | t }}
+              </a>
+            }
+          </generic-callout>
+        }
+        @if (isBugFixing() && bugFixPreviewFeedback(); as feedback) {
+          <generic-callout
+            role="alert"
+            [tone]="feedback.tone"
+            [title]="'practicalAuthoringV2.bugFixBaseline.previewFailedTitle' | t"
+            data-testid="bug-fix-preview-error"
+          >
+            <p>{{ feedback.key | t }}</p>
+          </generic-callout>
+        }
         @if (previewTabEnabled()) {
           <section
             class="tab-panel statement-preview"
@@ -646,23 +692,6 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
             (keepMine)="keepConflictingChanges()"
             (useRepository)="useRepositoryVersions()"
           />
-          @if (saveError(); as error) {
-            <generic-callout tone="danger" [title]="'practicalAuthoringV2.saveErrorTitle' | t">
-              <p>{{ error }}</p>
-              @if (gitAuthoringError()) {
-                <a
-                  genericButton
-                  variant="secondary"
-                  size="sm"
-                  href="/profile"
-                  target="_blank"
-                  rel="noopener"
-                >
-                  {{ 'practicalAuthoringV2.linkGit' | t }}
-                </a>
-              }
-            </generic-callout>
-          }
           @if (emptyFrontendWarning(); as warning) {
             <generic-callout
               class="empty-frontend-callout"
@@ -1827,6 +1856,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly saving = signal(false);
   readonly saveMessage = signal('');
   readonly saveError = signal('');
+  private readonly feedbackAction = signal<'preview' | 'save'>('preview');
   /** The header save prompt: the professor types the commit message for this save. */
   readonly savePromptOpen = signal(false);
   readonly commitMessage = signal('');
@@ -1866,7 +1896,13 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.service.challenge.hasValue() &&
       this.service.challenge.value()?.type === ChallengeType.BugFixing,
   );
-  readonly canPreviewBugFix = computed(() => this.isBugFixing() && this.language().code === 'JAVA');
+  readonly canPreviewBugFix = computed(
+    () =>
+      this.isBugFixing() &&
+      this.language().code === 'JAVA' &&
+      this.permissions.can('readBugFixBaseline') &&
+      this.permissions.can('runBugFixBaseline'),
+  );
   /** Last run against the original code, read only when the resource holds one. */
   readonly bugFixBaseline = computed(() =>
     !this.baselineTimedOut() &&
@@ -1889,9 +1925,19 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         httpStatus(this.service.bugFixBaseline.error()) !== 404),
   );
   readonly rerunningBaseline = signal(false);
-  readonly bugFixPreview = computed(() =>
-    this.service.bugFixPreview.hasValue() ? this.service.bugFixPreview.value() : null,
+  private readonly previewTimedOut = signal(false);
+  private readonly previewRequestError = signal<string | null>(null);
+  private readonly previewIdentity = computed(() =>
+    this.service.bugFixPreview.hasValue() ? this.service.bugFixPreview.value()?.previewId : null,
   );
+  readonly bugFixPreview = computed<BugFixPreview | null>(() => {
+    const preview = this.service.bugFixPreview.hasValue()
+      ? this.service.bugFixPreview.value()
+      : null;
+    return preview?.status === 'PENDING' && this.previewTimedOut()
+      ? { ...preview, status: 'FAILED', errorCode: 'PRACTICAL_BUG_FIX_PREVIEW_TIMEOUT' }
+      : (preview ?? null);
+  });
   readonly bugFixPreviewPending = computed(() => this.bugFixPreview()?.status === 'PENDING');
   /** Reading the draft preview failed, so its polling stopped. */
   readonly bugFixPreviewLoadFailed = computed(() => !!this.service.bugFixPreview.error());
@@ -1914,6 +1960,30 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.bugFixPreview() !== null &&
       requested !== bugFixSnapshotKey(this.draftFiles())
     );
+  });
+  readonly bugFixPreviewFeedback = computed(() => {
+    if (this.feedbackAction() !== 'preview') return null;
+    const requestError = this.previewRequestError();
+    const readError = this.service.bugFixPreview.error();
+    if (requestError || readError) {
+      return {
+        tone: 'danger' as const,
+        key:
+          requestError ??
+          bugFixAuthoringRequestProblem(
+            readError,
+            'practicalAuthoringV2.bugFixBaseline.previewLoadFailed',
+          ),
+      };
+    }
+    if (this.bugFixPreviewOutdated()) return null;
+    const notice = bugFixPreviewNotice(this.bugFixPreview());
+    return notice && notice.kind !== 'success'
+      ? {
+          tone: notice.kind === 'warning' ? ('warning' as const) : ('danger' as const),
+          key: notice.detailKey,
+        }
+      : null;
   });
   /** Badge of the last draft preview, apart from the saved validation; null when none was run. */
   readonly bugFixPreviewStatus = computed(() =>
@@ -1983,7 +2053,10 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.service.challenge.value()?.type === ChallengeType.Refactoring,
   );
   readonly canPreviewRefactoring = computed(
-    () => this.isRefactoring() && this.language().code === 'JAVA',
+    () =>
+      this.isRefactoring() &&
+      this.permissions.can('readRefactoringBaseline') &&
+      this.permissions.can('runRefactoringBaseline'),
   );
   /** The saved run is still being read: its status is unknown, so the preview must wait. */
   readonly refactoringBaselineLoading = computed(() =>
@@ -2050,11 +2123,13 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.awaitingRefactoringBaseline(),
       this.refactoringBaselineDelayed(),
       this.refactoringBaselineStale(),
+      this.refactoringBaselineForbidden(),
     ),
   );
   readonly refactoringCanRetryRun = computed(
     () =>
       this.refactoringBaseline()?.status === 'FAILED' ||
+      this.refactoringBaseline()?.status === 'INVALID' ||
       (this.refactoringBaselineSlow() && this.refactoringBaselinePending()),
   );
   readonly refactoringCanRetryRead = computed(
@@ -2075,8 +2150,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   /** Whether the shown preview was computed from a draft the editor no longer holds. */
   readonly refactoringPreviewStale = computed(() => {
     const preview = this.refactoringPreview();
+    if (!preview) return false;
     const signature = this.service.refactoringPreviewSignature();
-    return !!preview && signature !== null && signature !== this.refactoringDraftSignature();
+    return signature !== null && signature !== this.refactoringDraftSignature();
   });
   /** Reading the refactoring draft preview failed, so its polling stopped. */
   readonly refactoringPreviewLoadFailed = computed(() => !!this.service.refactoringPreview.error());
@@ -2101,6 +2177,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly awaitingRefactoringBaseline = signal(false);
   private previousRefactoringBaselineId: string | null = null;
   private readonly expectedRefactoringTemplateCommit = signal<string | undefined>(undefined);
+  /** Source hash of the saved template, computed from the same files the backend identities. */
+  private readonly expectedRefactoringSourceHash = signal<string | null>(null);
 
   /** The heading never shows the challenge id: a localized text stands in until there is a title. */
   readonly challengeTitle = computed(() => {
@@ -2326,6 +2404,17 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         path: this.authoringContext().returnUrl ?? `/courses/${courseId}/general`,
       };
     });
+
+    effect(onCleanup => {
+      const id = this.previewIdentity();
+      this.previewTimedOut.set(false);
+      if (!id) return;
+      const timer = setTimeout(() => {
+        if (this.bugFixPreviewPending()) this.previewTimedOut.set(true);
+      }, BUG_FIX_BASELINE_TIMEOUT_MS);
+      onCleanup(() => clearTimeout(timer));
+    });
+
     // Follows the statement working copy: the first value of a file shows at once, later edits
     // wait for a short pause in typing so a Mermaid diagram is not redrawn on every keystroke.
     effect(onCleanup => {
@@ -2368,7 +2457,14 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       if (!error || error === this.reportedPreviewError) return;
       this.reportedPreviewError = error;
       untracked(() =>
-        this.toast.error(this.i18n.t('practicalAuthoringV2.bugFixBaseline.previewLoadFailed')),
+        this.toast.error(
+          this.i18n.t(
+            bugFixAuthoringRequestProblem(
+              error,
+              'practicalAuthoringV2.bugFixBaseline.previewLoadFailed',
+            ),
+          ),
+        ),
       );
     });
     effect(() => {
@@ -2423,8 +2519,10 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         this.watchedBaseline = null;
         this.awaitingBaseline.set(false);
         this.baselineTimedOut.set(false);
+        this.previewRequestError.set(null);
+        this.saveError.set('');
+        this.feedbackAction.set('preview');
         this.previousBaselineId = null;
-        this.expectedTemplateCommit.set(undefined);
         this.expectedTemplateCommit.set(undefined);
         this.watchedRefactoringBaseline = null;
         this.awaitingRefactoringBaseline.set(false);
@@ -2523,7 +2621,11 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         return;
       }
       this.reportedFilesError = error;
-      untracked(() => this.toast.error(this.i18n.t('practicalAuthoringV2.loadError')));
+      untracked(() =>
+        this.toast.error(
+          this.i18n.t(bugFixAuthoringRequestProblem(error, 'practicalAuthoringV2.loadError')),
+        ),
+      );
     });
     effect(onCleanup => {
       // A new save restarts the deadline; repeated reads of an old run do not.
@@ -2573,6 +2675,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     });
     effect(() => {
       const preview = this.refactoringPreview();
+      if (!preview || preview.status === 'PENDING') return;
+      if (this.refactoringPreviewStale()) return;
       const notice = refactoringPreviewNotice(preview);
       if (!notice || notice.key === this.announcedRefactoringPreview) return;
       this.announcedRefactoringPreview = notice.key;
@@ -3792,20 +3896,30 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * the new run so the panel follows it until it ends.
    */
   retryStoredBugFixBaseline(): void {
+    if (!this.canPreviewBugFix()) return;
     if (
       this.rerunningBaseline() ||
       (this.bugFixBaseline()?.status !== 'FAILED' && !this.bugFixBaselineLoadFailed())
     )
       return;
+    this.feedbackAction.set('preview');
+    this.saveError.set('');
+    this.saveMessage.set('');
+    this.previewRequestError.set(null);
     this.rerunningBaseline.set(true);
     this.service.retryStoredBugFixBaseline().subscribe({
       next: () => {
         this.awaitNewBaseline();
         this.rerunningBaseline.set(false);
       },
-      error: () => {
+      error: (failure: unknown) => {
         this.rerunningBaseline.set(false);
-        this.toast.error(this.i18n.t('practicalAuthoringV2.bugFixBaseline.rerunFailed'));
+        const key = bugFixAuthoringRequestProblem(
+          failure,
+          'practicalAuthoringV2.bugFixBaseline.rerunFailed',
+        );
+        this.previewRequestError.set(key);
+        this.toast.error(this.i18n.t(key));
       },
     });
   }
@@ -3818,10 +3932,16 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * soon as the editor differs from them.
    */
   rerunBugFixBaseline(): void {
+    if (!this.canPreviewBugFix()) return;
     if (this.rerunningBaseline()) return;
+    this.feedbackAction.set('preview');
+    this.saveError.set('');
+    this.saveMessage.set('');
+    this.previewRequestError.set(null);
     const files = this.draftFiles().map(file => ({ path: file.path, content: file.content }));
     const problem = bugFixPreviewProblem(files);
     if (problem) {
+      this.previewRequestError.set(problem);
       this.toast.error(this.i18n.t(problem));
       return;
     }
@@ -3834,7 +3954,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       error: (failure: unknown) => {
         this.previewedSnapshot.set(null);
         this.rerunningBaseline.set(false);
-        this.toast.error(this.i18n.t(bugFixPreviewRequestProblem(failure)));
+        const key = bugFixPreviewRequestProblem(failure);
+        this.previewRequestError.set(key);
+        this.toast.error(this.i18n.t(key));
       },
     });
   }
@@ -3843,6 +3965,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * transient read failure; a new run would add load to the sandbox for nothing.
    */
   retryRefactoringBaselineRead(): void {
+    if (!this.permissions.can('readRefactoringBaseline')) return;
     if (!this.refactoringCanRetryRead()) return;
     this.announcedRefactoringBaseline = null;
     this.service.refactoringBaseline.reload();
@@ -3853,6 +3976,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * reads the new run so the panel follows it until it ends. This is the way out of a FAILED run.
    */
   retryStoredRefactoringBaseline(): void {
+    if (!this.canPreviewRefactoring()) return;
     if (
       this.rerunningRefactoringBaseline() ||
       (this.refactoringBaseline()?.status !== 'FAILED' && !this.refactoringBaselineSlow())
@@ -3883,10 +4007,11 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * saved or not. It never changes the saved baseline, so it does not open the attempts.
    */
   rerunRefactoringBaseline(): void {
+    if (!this.canPreviewRefactoring()) return;
     if (this.rerunningRefactoringBaseline()) return;
     const files = this.refactoringPreviewFiles();
-    const signature = draftFilesSignature(files);
-    const problem = refactoringPreviewProblem(files);
+    const signature = draftFilesSignature(this.refactoringPreviewSignatureFiles());
+    const problem = refactoringPreviewProblem(files, this.language());
     if (problem) {
       this.toast.error(this.i18n.t(problem.key, problem.params));
       return;
@@ -3911,15 +4036,17 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
 
   /** Files the draft preview evaluates: the editor code, without the hidden or visible tests. */
   private refactoringPreviewFiles(): readonly WorkspaceFileDto[] {
-    return this.draftFiles().filter(file => {
-      const path = file.path.replaceAll('\\', '/').toLowerCase();
-      return !path.startsWith('tests/') && !/(^|\/)src\/test\//.test(path);
-    });
+    return this.draftFiles().filter(file => !isRefactoringTestFile(file.path, this.language()));
+  }
+
+  /** Files that identify the preview: documentation never changes what the analyzer measures. */
+  private refactoringPreviewSignatureFiles(): readonly WorkspaceFileDto[] {
+    return this.refactoringPreviewFiles().filter(file => !isRefactoringDocumentation(file.path));
   }
 
   /** Signature of the files the preview would evaluate now, used to detect a stale result. */
   private refactoringDraftSignature(): string {
-    return draftFilesSignature(this.refactoringPreviewFiles());
+    return draftFilesSignature(this.refactoringPreviewSignatureFiles());
   }
 
   /**
@@ -4608,6 +4735,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    */
   private saveWithMessage(commitMessage: string, onSettled?: (saved: boolean) => void): void {
     if (!this.canSave()) return;
+    this.feedbackAction.set('save');
     const request: SaveRequest = {
       commitMessage,
       challengeId: this.challengeId(),
@@ -4929,10 +5057,16 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       ? (this.service.refactoringBaseline.value()?.baselineId ?? null)
       : null;
     this.expectedRefactoringTemplateCommit.set(templateCommit);
+    this.expectedRefactoringSourceHash.set(null);
     this.refactoringBaselineDelayed.set(false);
     this.refactoringBaselineSlow.set(false);
     this.announcedRefactoringBaseline = null;
     this.awaitingRefactoringBaseline.set(true);
+    void refactoringSourceHash(this.draftFiles(), this.language()).then(hash => {
+      if (!this.awaitingRefactoringBaseline()) return;
+      if (this.expectedRefactoringTemplateCommit() !== templateCommit) return;
+      this.expectedRefactoringSourceHash.set(hash);
+    });
   }
 
   private showRefactoringNotice(notice: RefactoringBaselineNotice): void {
@@ -4964,12 +5098,24 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   private matchesRequestedRefactoringBaseline(): boolean {
     if (!this.awaitingRefactoringBaseline()) return true;
     const baseline = this.service.refactoringBaseline.value();
-    return (
-      !!baseline &&
-      baseline.baselineId !== this.previousRefactoringBaselineId &&
-      (!this.expectedRefactoringTemplateCommit() ||
-        baseline.templateCommitSha === this.expectedRefactoringTemplateCommit())
-    );
+    if (!baseline) return false;
+    const expectedHash = this.expectedRefactoringSourceHash();
+    if (expectedHash && baseline.sourceHash) {
+      const testsCommit = this.templateTestsSha();
+      const headerCaughtUp = !this.expectedRefactoringTemplateCommit();
+      return (
+        baseline.sourceHash === expectedHash &&
+        (!headerCaughtUp ||
+          !testsCommit ||
+          !baseline.testsCommitSha ||
+          baseline.testsCommitSha === testsCommit)
+      );
+    }
+    // Without the identity hash, the run is current only when it is a new run of the saved
+    // template; an old run with the same id can still belong to the previous save.
+    if (baseline.baselineId === this.previousRefactoringBaselineId) return false;
+    const expectedCommit = this.expectedRefactoringTemplateCommit();
+    return !expectedCommit || baseline.templateCommitSha === expectedCommit;
   }
 
   private isProvisioningRefusal(error: unknown): error is ChallengeAuthoringWriteError {

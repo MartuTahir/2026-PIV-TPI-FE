@@ -43,6 +43,8 @@ export class CharacterController {
   private fxTick: ((t: number, dt: number) => void) | null = null;
   private groundPet: THREE.Object3D | null = null;
   private avatarBuild: AvatarBuild | null = null;
+  private stepElapsed = 0;
+  private inputBlocked = false;
   /** Body without pet (what is hidden in first person). */
   private body: THREE.Object3D | null = null;
 
@@ -50,11 +52,28 @@ export class CharacterController {
     private assets: AssetCacheService,
     private sx: number,
     private sz: number,
+    private readonly onFootstep?: (running: boolean) => void,
   ) {}
 
   bindInput(): void {
     const kd = (e: KeyboardEvent): void => {
+      if (
+        this.inputBlocked ||
+        e.defaultPrevented ||
+        (e.target instanceof Element &&
+          e.target.closest(
+            'input, textarea, select, [role="dialog"], [contenteditable]:not([contenteditable="false"])',
+          ))
+      )
+        return;
       const k = e.key.toLowerCase();
+      // Space belongs to the focused HUD control; WASD/arrows may still steer after a click.
+      if (
+        k === ' ' &&
+        e.target instanceof Element &&
+        e.target.closest('button, [role="button"], a[href], summary')
+      )
+        return;
       if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
         this.clearTarget(); // the keyboard takes control (also of a route)
@@ -72,6 +91,14 @@ export class CharacterController {
       window.removeEventListener('keydown', kd);
       window.removeEventListener('keyup', ku);
     });
+  }
+
+  setInputBlocked(blocked: boolean): void {
+    this.inputBlocked = blocked;
+    this.keys.clear();
+    // Opening an overlay stops movement; releasing it must preserve a newly requested node trip.
+    if (blocked) this.clearTarget();
+    this.stepElapsed = 0;
   }
 
   /** Click-to-move destination (left click / tap). */
@@ -216,6 +243,7 @@ export class CharacterController {
   ): void {
     const char = this.char;
     if (!char) return;
+    isLocked ||= this.inputBlocked;
 
     const f = new THREE.Vector2(-Math.sin(camYaw), -Math.cos(camYaw));
     const r = new THREE.Vector2(-f.y, f.x);
@@ -335,6 +363,16 @@ export class CharacterController {
       this.stuckFrames = 0;
     }
 
+    const advanced = Math.hypot(char.position.x - px0, char.position.z - pz0) > 0.0005;
+    if (moving && advanced && !isLocked) {
+      this.stepElapsed += dt;
+      if (this.stepElapsed >= (running ? 0.26 : 0.43)) {
+        this.stepElapsed = 0;
+        this.onFootstep?.(running);
+      }
+    } else {
+      this.stepElapsed = 0;
+    }
     this.mixer?.update(dt);
   }
 

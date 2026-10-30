@@ -94,7 +94,7 @@ export class TopbarComponent {
 
   readonly user = input<TopbarUser | null>(null);
   readonly homePath = input('/dashboard');
-  readonly brandName = input('TUP');
+  readonly brandName = input('');
   readonly brandLogoUrl = input<string | null>(null);
   readonly routePrefix = input('');
   readonly isPlatform = input(false);

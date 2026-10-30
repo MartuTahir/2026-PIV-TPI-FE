@@ -16,8 +16,8 @@ describe('HudCategoryRailComponent', () => {
 
     fixture = TestBed.createComponent(HudCategoryRailComponent);
     fixture.componentRef.setInput('categories', [
-      { id: 'head', icon: 'H', labelKey: 'head', hintKey: 'headHint' },
-      { id: 'body', icon: 'B', labelKey: 'body', hintKey: 'bodyHint' },
+      { id: 'head', labelKey: 'head', hintKey: 'headHint' },
+      { id: 'body', labelKey: 'body', hintKey: 'bodyHint' },
     ]);
     fixture.componentRef.setInput('current', 'head');
     fixture.componentRef.setInput('ariaLabel', 'Sections');
@@ -32,6 +32,7 @@ describe('HudCategoryRailComponent', () => {
     expect(tabs.length).toBe(2);
     expect(tabs[0].getAttribute('aria-pressed')).toBe('true');
     expect(tabs[1].getAttribute('aria-pressed')).toBe('false');
+    expect(tabs[0].querySelector('.hud-tab-icon')).toBeNull();
   });
 
   it('emits selected with the category id on click', () => {

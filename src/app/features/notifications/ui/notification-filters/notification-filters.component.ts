@@ -10,7 +10,6 @@ import {
 } from '@angular/core';
 
 import {
-  GenericButton,
   GenericButtonStyle,
   GenericCheckbox,
   GenericInput,
@@ -49,14 +48,7 @@ export const FILTER_TABS = NOTIFICATION_FILTER_TABS;
  */
 @Component({
   selector: 'app-notification-filters',
-  imports: [
-    GenericButton,
-    GenericButtonStyle,
-    GenericCheckbox,
-    GenericInput,
-    GenericSearchField,
-    TPipe,
-  ],
+  imports: [GenericButtonStyle, GenericCheckbox, GenericInput, GenericSearchField, TPipe],
   templateUrl: './notification-filters.component.html',
   styleUrl: './notification-filters.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
