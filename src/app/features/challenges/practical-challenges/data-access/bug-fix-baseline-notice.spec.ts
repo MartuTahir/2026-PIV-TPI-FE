@@ -13,6 +13,7 @@ import {
   bugFixPreviewStatus,
   bugFixRunStatus,
   bugFixSaveRequestProblem,
+  bugFixAuthoringReadProblem,
   bugFixAuthoringRequestProblem,
   bugFixSnapshotKey,
 } from './bug-fix-baseline-notice';
@@ -103,6 +104,31 @@ describe('bug-fixing save validation', () => {
     expect(key).toBe(`practicalAuthoringV2.bugFixBaseline.errors.${expected}`);
     expectTranslation(key);
   });
+});
+
+describe('bugFixAuthoringReadProblem', () => {
+  it.each([
+    [401, 'sessionExpired'],
+    [403, 'forbidden'],
+  ])('keeps the text that fits a read for HTTP %s', (status, expected) => {
+    const key = bugFixAuthoringReadProblem(
+      new WriteHttpError(status, 'Internal diagnostics'),
+      'fallback',
+    );
+    expect(key).toBe(`practicalAuthoringV2.bugFixBaseline.errors.${expected}`);
+    expectTranslation(key);
+  });
+
+  it.each([0, 404, 409, 413, 429, 500, 503])(
+    'keeps the plain load error for HTTP %s, whose save texts do not fit a read',
+    status => {
+      const key = bugFixAuthoringReadProblem(
+        new WriteHttpError(status, 'Internal diagnostics'),
+        'fallback',
+      );
+      expect(key).toBe('fallback');
+    },
+  );
 });
 
 function expectTranslation(key: string): void {
