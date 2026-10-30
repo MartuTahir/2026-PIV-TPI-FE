@@ -47,7 +47,8 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
-import { userErrorMessage } from '../../../../../core/http/user-error-message';
+import { errorCodeMessage, userErrorMessage } from '../../../../../core/http/user-error-message';
+import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { challengeErrorStatus } from '../../../data-access/challenge-error-message';
 import { isQuestionAnswered, unansweredCount } from '../../data-access/answer-completeness';
@@ -59,7 +60,11 @@ import {
   loadDevAttempts,
   loadedDevAttempts,
 } from '../../data-access/dev-attempts';
-import { FORWARD_ONLY_KEY, hasBackendProblem } from '../../data-access/theory-bank.models';
+import {
+  FORWARD_ONLY_KEY,
+  hasBackendProblem,
+  parseBackendError,
+} from '../../data-access/theory-bank.models';
 import {
   AttemptResult,
   DraftSaved,
@@ -1586,26 +1591,41 @@ export class AttemptPageComponent {
 
   /**
    * The text of a failed call. The 409 of `FORWARD_ONLY` (HU74) and the one of the deadline
-   * (HU102) are translated by their key; any other error shows the text of its `code`, the agreed
-   * text of its type, or the screen's own text, never the backend `detail`.
+   * (HU102) are translated by their key; other errors prefer their known code, then the
+   * operation's permission, availability, conflict or failure text, never backend diagnostics.
    * @param error the failed call
-   * @param fallback the screen's own text
+   * @param operation the write being attempted
    * @returns the message
    */
-  private errorText(error: unknown, fallback: string): string {
+  private errorText(error: unknown, operation: 'save' | 'submit'): string {
     if (hasBackendProblem(error, 'answers', FORWARD_ONLY_KEY)) {
       return this.i18n.t('theoretical.attempt.errors.forwardOnly');
     }
     // The backend's text for the deadline is for logs ("el plazo del intento ya paso"): the
     // student reads ours, which also says what counts (HU102).
-    return isDeadlinePassed(error)
-      ? this.i18n.t('theoretical.attempt.errors.deadlinePassed')
-      : userErrorMessage(error, this.i18n, fallback);
+    if (isDeadlinePassed(error)) return this.i18n.t('theoretical.attempt.errors.deadlinePassed');
+    const known = errorCodeMessage(error, this.i18n);
+    if (known) return known;
+    const status = httpStatusOf(error);
+    const key =
+      status === 0
+        ? operation
+        : status === 403
+          ? 'writeForbidden'
+          : status === 404
+            ? 'writeNotAvailable'
+            : status === 409
+              ? 'writeConflict'
+              : `${operation}Failed`;
+    const message = this.i18n.t(`theoretical.attempt.errors.${key}`);
+    if (status !== 400 && status !== 422) return message;
+    const fields = Object.values(parseBackendError(this.i18n, error).fieldErrors);
+    return [message, ...new Set(fields)].join(' ');
   }
 
   private failSave(error: unknown): void {
     this.saveState.set('error');
-    this.saveError.set(this.errorText(error, this.i18n.t('theoretical.attempt.errors.save')));
+    this.saveError.set(this.errorText(error, 'save'));
   }
 
   /**
@@ -1811,9 +1831,7 @@ export class AttemptPageComponent {
           if (this.saveState() === 'saving') {
             this.saveState.set('error');
           }
-          this.submitError.set(
-            this.errorText(error, this.i18n.t('theoretical.attempt.errors.submit')),
-          );
+          this.submitError.set(this.errorText(error, 'submit'));
         },
       });
   }
@@ -1938,15 +1956,16 @@ export class AttemptPageComponent {
         error: (error: unknown) => {
           this.loading.set(false);
           this.loadError.set(
-            challengeErrorStatus(error) === 404
-              ? this.i18n.t('theoretical.attempt.errors.notFound')
-              : challengeErrorStatus(error) === 403
-                ? this.i18n.t('theoretical.attempt.errors.forbidden')
-                : userErrorMessage(
-                    error,
-                    this.i18n,
-                    this.i18n.t('theoretical.attempt.errors.generic'),
-                  ),
+            errorCodeMessage(error, this.i18n) ??
+              (challengeErrorStatus(error) === 404
+                ? this.i18n.t('theoretical.attempt.errors.notFound')
+                : challengeErrorStatus(error) === 403
+                  ? this.i18n.t('theoretical.attempt.errors.forbidden')
+                  : userErrorMessage(
+                      error,
+                      this.i18n,
+                      this.i18n.t('theoretical.attempt.errors.generic'),
+                    )),
           );
         },
       });

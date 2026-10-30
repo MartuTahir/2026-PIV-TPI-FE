@@ -42,7 +42,10 @@ describe('correction deadline (HU82)', () => {
     it('recognizes the 409 the back answers when the correction deadline passed', () => {
       expect(
         isCorrectionExpired(
-          new HttpErrorResponse({ status: 409, error: { message: CORRECTION_EXPIRED_MESSAGE } }),
+          new HttpErrorResponse({
+            status: 409,
+            error: { code: 'THEORY_CORRECTION_DEADLINE_PASSED', message: 'Changed wording' },
+          }),
         ),
       ).toBe(true);
     });
@@ -69,6 +72,8 @@ describe('correction deadline (HU82)', () => {
         title: 'Conflict',
         status,
         detail,
+        code:
+          detail === CORRECTION_EXPIRED_MESSAGE ? 'THEORY_CORRECTION_DEADLINE_PASSED' : undefined,
         instance: '/theoretical-challenge/corrections/c-1',
         requestId: 'r1',
       });

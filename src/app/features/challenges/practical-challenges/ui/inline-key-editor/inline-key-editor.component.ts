@@ -107,7 +107,7 @@ import {
               <app-monaco-editor
                 [value]="source()"
                 (valueChange)="sourceChange.emit($event)"
-                language="java"
+                [language]="language()"
                 [theme]="theme()"
                 [selectionActionLabel]="
                   (isBugHunting() ? 'inlineAuthoring.markBug' : 'inlineAuthoring.markBlank') | t
@@ -363,6 +363,8 @@ export class InlineKeyEditorComponent {
   readonly showBugList = input(true);
   /** Monaco theme. */
   readonly theme = input('vs');
+  /** Monaco language identifier of the code. */
+  readonly language = input('java');
   /** Emits the edited code. */
   readonly sourceChange = output<string>();
   /** Emits the edited answer key. */

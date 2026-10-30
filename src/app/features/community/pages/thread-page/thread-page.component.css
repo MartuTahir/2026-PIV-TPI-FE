@@ -96,16 +96,6 @@
   flex-wrap: wrap;
 }
 
-.thread-title {
-  margin: 0;
-  overflow-wrap: anywhere;
-  font-family: var(--font-display, inherit);
-  font-size: var(--fs-h2);
-  font-weight: 700;
-  line-height: 1.25;
-  color: var(--tpi-text);
-}
-
 .thread-meta-row {
   display: flex;
   align-items: center;
@@ -431,4 +421,8 @@
   .thread-header {
     flex-wrap: wrap;
   }
+}
+
+.resolution-challenge {
+  margin-block-end: var(--space-3);
 }

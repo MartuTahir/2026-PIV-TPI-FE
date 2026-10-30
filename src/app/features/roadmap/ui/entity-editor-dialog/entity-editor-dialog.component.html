@@ -481,7 +481,12 @@
                   </generic-badge>
                 </span>
                 <span class="challenge-chosen-actions">
-                  @if (canAuthorChallenge()) {
+                  @if (chosenQuizEdit(); as availability) {
+                    <app-quiz-edit-action
+                      [availability]="availability"
+                      (edit)="requestEditChallenge()"
+                    />
+                  } @else if (canAuthorChallenge() && !chosenChallengeLocked()) {
                     <generic-button
                       variant="secondary"
                       size="sm"
