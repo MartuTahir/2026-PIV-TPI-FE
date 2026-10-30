@@ -67,6 +67,7 @@ import {
   GENERATION_STATUS_LABELS,
   GenerationRequestListComponent,
 } from '../../ui/generation-request-list/generation-request-list.component';
+import { GeneratorStepsComponent } from '../../ui/generator-steps/generator-steps.component';
 import { bankUrl } from '../../data-access/course-bank';
 
 /** The tabs of the page: the form of a new request, and the professor's requests. */
@@ -134,6 +135,7 @@ export const followedStatusMessage = (
     TPipe,
     GenerationRequestFormComponent,
     GenerationRequestListComponent,
+    GeneratorStepsComponent,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
@@ -157,6 +159,7 @@ export const followedStatusMessage = (
         </generic-title>
         <generic-subtitle>{{ 'theoretical.generator.subtitle' | t }}</generic-subtitle>
       </header>
+      <app-generator-steps [current]="0" />
 
       <!-- Always in the DOM: a live region created together with its text may not be announced. -->
       <p id="followed-status" class="visually-hidden" aria-live="polite">{{ followedMessage() }}</p>

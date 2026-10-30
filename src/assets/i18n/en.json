@@ -8509,6 +8509,12 @@
       }
     },
     "generator": {
+      "steps": {
+        "label": "Generator steps",
+        "request": "Request",
+        "review": "Review",
+        "addToBank": "Add to bank"
+      },
       "validation": {
         "documentRequired": "Choose at least one document from the course material.",
         "documentLimit": "Choose up to {{ max }} documents per request.",

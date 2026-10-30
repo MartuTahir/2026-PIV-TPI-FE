@@ -64,6 +64,7 @@ import {
   DraftQuestionCardComponent,
 } from '../../ui/draft-question-card/draft-question-card.component';
 import { THEORY_HELP_TOPICS } from '../../help-topics';
+import { GeneratorStepsComponent } from '../../ui/generator-steps/generator-steps.component';
 
 /** Filter of the question list. */
 export type DraftFilter = 'ALL' | DraftQuestionReviewStatus;
@@ -126,6 +127,7 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
     GenericSubtitle,
     GenericTabs,
     GenericTitle,
+    GeneratorStepsComponent,
     HelpHintComponent,
     MascotComponent,
   ],
@@ -138,6 +140,9 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
           <generic-subtitle>{{ 'theoretical.draftReview.subtitle' | t }}</generic-subtitle>
         }
       </header>
+      @if (draft(); as current) {
+        <app-generator-steps [current]="current.status === 'APPROVED' ? 2 : 1" />
+      }
 
       <p class="visually-hidden" aria-live="polite">{{ announcement() }}</p>
 

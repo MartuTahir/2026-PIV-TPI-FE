@@ -8508,6 +8508,12 @@
       }
     },
     "generator": {
+      "steps": {
+        "label": "Etapas do gerador",
+        "request": "Pedir",
+        "review": "Revisar",
+        "addToBank": "Adicionar ao banco"
+      },
       "validation": {
         "documentRequired": "Escolha pelo menos um documento do material do curso.",
         "documentLimit": "Você pode escolher até {{ max }} documentos por pedido.",
