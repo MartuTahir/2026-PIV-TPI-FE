@@ -52,13 +52,28 @@ describe('AgentAvailabilityService', () => {
     expect(available()).toBe(false);
   });
 
-  it('offers the agent as before when the read fails', async () => {
+  for (const [status, statusText] of [
+    [503, 'Unavailable'],
+    [403, 'Forbidden'],
+    [404, 'Not Found'],
+  ] as const) {
+    it(`does not offer the agent when the read fails with ${status}`, async () => {
+      const available = availability(() => 'c-1');
+
+      http.expectOne(URL).flush(null, { status, statusText });
+      await settle();
+
+      expect(available()).toBe(false);
+    });
+  }
+
+  it('does not offer the agent when the answer has no availability', async () => {
     const available = availability(() => 'c-1');
 
-    http.expectOne(URL).flush(null, { status: 503, statusText: 'Unavailable' });
+    http.expectOne(URL).flush({});
     await settle();
 
-    expect(available()).toBe(true);
+    expect(available()).toBe(false);
   });
 
   it('reads nothing without a course and reads again when the course changes', async () => {

@@ -18,8 +18,10 @@ export class AgentAvailabilityService {
   private readonly http = inject(HttpGenericService);
 
   /**
-   * Whether the agent of a course answers its mentions. False while it reads, so a turned off
-   * agent never shows up for a moment; true when the read fails, as it was before the switch.
+   * Whether the agent of a course answers its mentions. Only a confirmed `available: true` offers
+   * it: while it reads, and when the read fails, the agent is not offered, so a teacher's switch
+   * holds even when llm-service cannot answer. llm-service also discards a mention of a turned off
+   * agent typed by hand.
    *
    * @param courseId the course (cohort), or `undefined` when there is none
    */
@@ -33,11 +35,6 @@ export class AgentAvailabilityService {
           }
         : undefined;
     });
-    return computed(() => {
-      if (resource.error()) {
-        return true;
-      }
-      return resource.hasValue() ? (resource.value()?.available ?? true) : false;
-    });
+    return computed(() => resource.hasValue() && resource.value()?.available === true);
   }
 }
