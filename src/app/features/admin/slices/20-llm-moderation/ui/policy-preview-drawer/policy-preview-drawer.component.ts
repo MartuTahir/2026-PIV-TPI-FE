@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
 import {
   GenericBadge,
@@ -42,6 +43,7 @@ export const EXAM_TARGET_PERCENT = 90;
     GenericSkeleton,
     GenericTable,
     OverlayFocusDirective,
+    RouterLink,
     TPipe,
   ],
   templateUrl: './policy-preview-drawer.component.html',

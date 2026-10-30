@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
@@ -43,7 +44,7 @@ describe('PolicyPreviewDrawerComponent', () => {
   function render(inputs: Record<string, unknown>): HTMLElement {
     TestBed.configureTestingModule({
       imports: [PolicyPreviewDrawerComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), provideRouter([])],
     });
     fixture = TestBed.createComponent(PolicyPreviewDrawerComponent);
     drawer = fixture.componentInstance;
@@ -64,6 +65,16 @@ describe('PolicyPreviewDrawerComponent', () => {
     // 93 % is above the 90 % target, but one false positive fails it.
     expect(deciding.passes).toBe(false);
     expect(backup.decides).toBe(false);
+  });
+
+  it('failedCases_linkToTheCaseInTheCorpus', () => {
+    const host = render({ preview: FAILING, activeVersion: 2 });
+
+    const links = [...host.querySelectorAll<HTMLAnchorElement>('a.ref-link')].map(link =>
+      link.getAttribute('href'),
+    );
+    expect(links).toContain('/admin/llm/moderation/corpus?dataset=GOLDEN&ref=g-003');
+    expect(links).toContain('/admin/llm/moderation/corpus?dataset=GOLDEN&ref=g-040');
   });
 
   it('anOlderVersion_isARollback', () => {

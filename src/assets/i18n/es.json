@@ -13547,7 +13547,8 @@
           "title": "Guardar una versión nueva",
           "note": "Partí de la última versión guardada (o de la configuración base) y ajustá umbrales y mapa de categorías. Guardar no la activa.",
           "noteCalibrated": "Los umbrales vienen de la calibración que acabás de correr. Revisá el mapa de categorías y guardá: guardar no la activa.",
-          "open": "Nueva versión"
+          "open": "Nueva versión",
+          "needsCalibration": "Primero calibrá (paso 2): la primera versión necesita saber cómo decide cada IA para armar su mapa de categorías."
         },
         "versions": {
           "title": "Versiones: examinar, activar o volver atrás",
@@ -13559,7 +13560,7 @@
           "examine": "Examinar",
           "active": "Vigente",
           "empty": "Todavía no hay versiones guardadas",
-          "emptyHint": "Guardá la primera en el paso 3; podés partir de la configuración base sin calibrar."
+          "emptyHint": "Calibrá en el paso 2 y guardá la primera versión en el paso 3."
         },
         "log": {
           "title": "Registro de activaciones",
@@ -13580,12 +13581,13 @@
         "activate": {
           "title": "¿Activar la versión {{ version }}?",
           "rollbackTitle": "¿Volver a la versión {{ version }}?",
-          "message": "La versión {{ version }} pasa a decidir qué mensajes del chat se bloquean (hoy rige: {{ active }}). Toma efecto en hasta 30 segundos en todas las instancias.",
+          "message": "La versión {{ version }} pasa a decidir qué mensajes del chat se bloquean en lugar de la versión {{ active }}. Toma efecto en hasta 30 segundos en todas las instancias.",
           "rollbackMessage": "El moderador vuelve a decidir con la versión {{ version }} en lugar de la {{ active }}. Toma efecto en hasta 30 segundos en todas las instancias.",
           "confirm": "Activar versión {{ version }}",
           "rollbackConfirm": "Volver a la versión {{ version }}",
           "reasonHint": "Por qué cambia la política (queda en el registro de activaciones).",
-          "exceptionHint": "Esta versión no aprueba el examen (bloquear al menos el 90 % de lo que debe bloquearse, sin falsos positivos). Solo puede regir con una excepción justificada."
+          "exceptionHint": "Esta versión no aprueba el examen (bloquear al menos el 90 % de lo que debe bloquearse, sin falsos positivos). Solo puede regir con una excepción justificada.",
+          "messageFromBase": "La versión {{ version }} pasa a decidir qué mensajes del chat se bloquean en lugar de la configuración base. Toma efecto en hasta 30 segundos en todas las instancias."
         },
         "newVersion": {
           "title": "Nueva versión de la política",
@@ -13674,7 +13676,8 @@
             "CORPUS_CATEGORY": "Categoría del corpus"
           }
         },
-        "subtitleFailed": "No se pudo examinar"
+        "subtitleFailed": "No se pudo examinar",
+        "openCase": "Abrir el caso {{ ref }} en el corpus"
       },
       "golden": {
         "title": "Golden: el examen del moderador",

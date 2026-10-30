@@ -113,11 +113,41 @@
                     <p class="refs-title">
                       {{ 'admin.moderation.preview.falsePositivesList' | t }}
                     </p>
-                    <p class="refs mono">{{ exam.falsePositives.join(', ') }}</p>
+                    <ul class="refs" role="list">
+                      @for (ref of exam.falsePositives; track ref) {
+                        <li>
+                          <a
+                            class="ref-link"
+                            routerLink="/admin/llm/moderation/corpus"
+                            [queryParams]="{ dataset: 'GOLDEN', ref: ref }"
+                            [attr.aria-label]="
+                              'admin.moderation.preview.openCase' | t: { ref: ref }
+                            "
+                          >
+                            {{ ref }}
+                          </a>
+                        </li>
+                      }
+                    </ul>
                   }
                   @if (exam.missedBlocks.length) {
                     <p class="refs-title">{{ 'admin.moderation.preview.missedBlocksList' | t }}</p>
-                    <p class="refs mono">{{ exam.missedBlocks.join(', ') }}</p>
+                    <ul class="refs" role="list">
+                      @for (ref of exam.missedBlocks; track ref) {
+                        <li>
+                          <a
+                            class="ref-link"
+                            routerLink="/admin/llm/moderation/corpus"
+                            [queryParams]="{ dataset: 'GOLDEN', ref: ref }"
+                            [attr.aria-label]="
+                              'admin.moderation.preview.openCase' | t: { ref: ref }
+                            "
+                          >
+                            {{ ref }}
+                          </a>
+                        </li>
+                      }
+                    </ul>
                   }
                 </generic-disclosure>
               }

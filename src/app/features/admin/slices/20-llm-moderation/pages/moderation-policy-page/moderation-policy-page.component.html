@@ -223,7 +223,9 @@
           {{
             (calibration()
               ? 'admin.moderation.policy.save.noteCalibrated'
-              : 'admin.moderation.policy.save.note'
+              : canStartVersion()
+                ? 'admin.moderation.policy.save.note'
+                : 'admin.moderation.policy.save.needsCalibration'
             ) | t
           }}
         </p>
@@ -231,7 +233,7 @@
       @if (canEdit()) {
         <generic-button
           [variant]="calibration() ? 'primary' : 'secondary'"
-          [disabled]="!categories.value().length"
+          [disabled]="!categories.value().length || !canStartVersion()"
           (click)="openVersionDrawer()"
         >
           <generic-icon name="plus" [size]="16" />

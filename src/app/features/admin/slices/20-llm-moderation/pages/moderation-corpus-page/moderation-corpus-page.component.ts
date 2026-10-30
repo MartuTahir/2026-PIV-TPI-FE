@@ -123,10 +123,9 @@ export class ModerationCorpusPageComponent {
   readonly canEdit = computed(() => this.permissions.can('manageAiModeration'));
 
   readonly mode = signal<ViewMode>(readView());
+  private readonly query0 = inject(ActivatedRoute).snapshot.queryParamMap;
   /** `?dataset=GOLDEN` opens the list on that set (the Golden tab links here). */
-  readonly dataset = signal<'' | CorpusDataset>(
-    datasetParam(inject(ActivatedRoute).snapshot.queryParamMap.get('dataset')),
-  );
+  readonly dataset = signal<'' | CorpusDataset>(datasetParam(this.query0.get('dataset')));
   readonly category = signal('');
   readonly severity = signal<'' | Severity>('');
   readonly page = signal(0);
@@ -215,6 +214,21 @@ export class ModerationCorpusPageComponent {
   constructor() {
     inject(DestroyRef).onDestroy(() => {
       if (this.searchTimer) clearTimeout(this.searchTimer);
+    });
+    // `?ref=g-032`: the exam of a policy version links each failed case here.
+    const ref = this.query0.get('ref');
+    const dataset = this.dataset();
+    if (ref && dataset) this.openRef(dataset, ref);
+  }
+
+  private openRef(dataset: CorpusDataset, ref: string): void {
+    this.api.findCaseByRef(dataset, ref).subscribe({
+      next: found => {
+        if (found) this.openCase(found);
+        else this.toast.warning(this.i18n.t(`${L}.toast.caseGone`, { ref }));
+      },
+      error: (error: unknown) =>
+        this.toast.error(this.i18n.t(`${L}.toast.openFailed`), errorText(this.i18n, error)),
     });
   }
 

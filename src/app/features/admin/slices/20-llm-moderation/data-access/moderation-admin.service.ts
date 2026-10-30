@@ -1,6 +1,6 @@
 import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { map, Observable } from 'rxjs';
+import { map, Observable, of, switchMap } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
@@ -60,6 +60,9 @@ import {
 
 /** Moderation administration of llm-service, through the Gateway (`/api/llm/admin/moderation`). */
 export const MODERATION_BASE = '/llm/admin/moderation';
+
+/** Largest page the corpus API serves. */
+const MAX_PAGE = 100;
 
 /**
  * Keys of these bodies are data (provider ids, corpus categories), so the global case converter is
@@ -149,6 +152,33 @@ export class ModerationAdminService {
   }
 
   /**
+   * Finds a case by its reference (`g-032`), reading the set page by page: the exam names failed
+   * cases only by reference.
+   *
+   * @param dataset set the case belongs to
+   * @param ref human reference of the case
+   * @returns the case, or `null` when no page holds it
+   */
+  findCaseByRef(dataset: CorpusDataset, ref: string): Observable<CorpusCase | null> {
+    const filter: CorpusFilter = { dataset, category: null, severity: null };
+    const pageOf = (page: number): Observable<CorpusCase | null> =>
+      this.http
+        .get<WireCorpusPage>(`${MODERATION_BASE}/corpus/cases`, {
+          params: corpusParams(filter, page, MAX_PAGE),
+          context: wire(),
+        })
+        .pipe(
+          switchMap(raw => {
+            const read = toCorpusPage(raw);
+            const found = read.items.find(item => item.caseRef === ref) ?? null;
+            const more = (page + 1) * MAX_PAGE < read.total;
+            return found || !more ? of(found) : pageOf(page + 1);
+          }),
+        );
+    return pageOf(0);
+  }
+
+  /**
    * There is no read by id: a category holds a few dozen cases at most, so its whole page is
    * fetched and the case picked from it.
    *
@@ -161,7 +191,7 @@ export class ModerationAdminService {
         params: corpusParams(
           { dataset: suggestion.dataset, category: suggestion.category, severity: null },
           0,
-          100,
+          MAX_PAGE,
         ),
         context: wire(),
       })

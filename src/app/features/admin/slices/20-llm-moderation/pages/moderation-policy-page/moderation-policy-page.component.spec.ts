@@ -120,6 +120,17 @@ describe('ModerationPolicyPageComponent', () => {
     await TestBed.inject(ApplicationRef).whenStable();
   }
 
+  it('newVersion_isOfferedOnceThereIsAVersionToCopyOrACalibration', () => {
+    // Versions 1 and 2 exist: a new one can start from the latest.
+    expect(page.canStartVersion()).toBe(true);
+  });
+
+  it('activating_fromAnOlderRulingVersion_saysWhichOneItReplaces', async () => {
+    await examineVersion2(true);
+    page.askActivation();
+    expect(page.activationMessage(page.activation()!)).toContain('en lugar de la versión 1');
+  });
+
   it('activating_asksForTheExceptionUpFront_whenTheExamFails', async () => {
     await examineVersion2(false);
 

@@ -260,6 +260,12 @@ export class ModerationPolicyPageComponent {
     })),
   );
 
+  /**
+   * The calibration says which providers decide by category; without it and without a saved
+   * version to copy from, a first version would leave their category maps out.
+   */
+  readonly canStartVersion = computed(() => !!this.latestVersion() || !!this.calibration());
+
   /** Values the new-version form starts from. */
   readonly draftStart = computed(() => {
     const latest = this.latestVersion();
@@ -445,13 +451,12 @@ export class ModerationPolicyPageComponent {
 
   activationMessage(state: ActivationState): string {
     const active = this.activeVersion();
-    return this.i18n.t(
-      this.isRollback(state.version) ? `${L}.activate.rollbackMessage` : `${L}.activate.message`,
-      {
-        version: state.version.version,
-        active: active ?? '—',
-      },
-    );
+    const key = this.isRollback(state.version)
+      ? `${L}.activate.rollbackMessage`
+      : active === null
+        ? `${L}.activate.messageFromBase`
+        : `${L}.activate.message`;
+    return this.i18n.t(key, { version: state.version.version, active: active ?? '' });
   }
 
   isRollback(version: PolicyVersion): boolean {

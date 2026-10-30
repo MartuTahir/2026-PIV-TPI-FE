@@ -13547,7 +13547,8 @@
           "title": "Save a new version",
           "note": "Start from the last saved version (or the base configuration) and adjust thresholds and the category map. Saving does not activate it.",
           "noteCalibrated": "The thresholds come from the calibration you just ran. Check the category map and save: saving does not activate it.",
-          "open": "New version"
+          "open": "New version",
+          "needsCalibration": "Calibrate first (step 2): the first version needs to know how each AI decides to build its category map."
         },
         "versions": {
           "title": "Versions: examine, activate or roll back",
@@ -13559,7 +13560,7 @@
           "examine": "Examine",
           "active": "Ruling",
           "empty": "No versions saved yet",
-          "emptyHint": "Save the first one in step 3; you can start from the base configuration without calibrating."
+          "emptyHint": "Calibrate in step 2 and save the first version in step 3."
         },
         "log": {
           "title": "Activation log",
@@ -13580,12 +13581,13 @@
         "activate": {
           "title": "Activate version {{ version }}?",
           "rollbackTitle": "Go back to version {{ version }}?",
-          "message": "Version {{ version }} starts deciding which chat messages are blocked (ruling today: {{ active }}). It takes effect in every instance within 30 seconds.",
+          "message": "Version {{ version }} starts deciding which chat messages are blocked instead of version {{ active }}. It takes effect in every instance within 30 seconds.",
           "rollbackMessage": "The moderator goes back to deciding with version {{ version }} instead of {{ active }}. It takes effect in every instance within 30 seconds.",
           "confirm": "Activate version {{ version }}",
           "rollbackConfirm": "Go back to version {{ version }}",
           "reasonHint": "Why the policy changes (kept in the activation log).",
-          "exceptionHint": "This version fails the exam (block at least 90 % of what must be blocked, with no false positives). It can only rule with a justified exception."
+          "exceptionHint": "This version fails the exam (block at least 90 % of what must be blocked, with no false positives). It can only rule with a justified exception.",
+          "messageFromBase": "Version {{ version }} starts deciding which chat messages are blocked instead of the base configuration. It takes effect in every instance within 30 seconds."
         },
         "newVersion": {
           "title": "New policy version",
@@ -13674,7 +13676,8 @@
             "CORPUS_CATEGORY": "Corpus category"
           }
         },
-        "subtitleFailed": "Could not be examined"
+        "subtitleFailed": "Could not be examined",
+        "openCase": "Open case {{ ref }} in the corpus"
       },
       "golden": {
         "title": "Golden: the moderator's exam",

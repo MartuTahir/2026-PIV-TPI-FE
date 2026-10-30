@@ -149,6 +149,33 @@ describe('ModerationAdminService', () => {
     request.flush({ case: WIRE_CASE, corpus_version: 7 });
   });
 
+  it('findCaseByRef_readsPageByPageUntilItFindsTheReference', () => {
+    let found: unknown = 'pending';
+    service.findCaseByRef('GOLDEN', 'g-150').subscribe(result => (found = result));
+
+    http
+      .expectOne(`${BASE}/corpus/cases?page=0&size=100&dataset=GOLDEN`)
+      .flush({ items: [WIRE_CASE], page: 0, size: 100, total: 150, corpus_version: 4 });
+    http.expectOne(`${BASE}/corpus/cases?page=1&size=100&dataset=GOLDEN`).flush({
+      items: [{ ...WIRE_CASE, case_ref: 'g-150', dataset: 'GOLDEN' }],
+      page: 1,
+      size: 100,
+      total: 150,
+      corpus_version: 4,
+    });
+
+    expect((found as { caseRef: string }).caseRef).toBe('g-150');
+  });
+
+  it('findCaseByRef_isNullWhenNoPageHoldsIt', () => {
+    let found: unknown = 'pending';
+    service.findCaseByRef('GOLDEN', 'g-999').subscribe(result => (found = result));
+    http
+      .expectOne(`${BASE}/corpus/cases?page=0&size=100&dataset=GOLDEN`)
+      .flush({ items: [WIRE_CASE], page: 0, size: 100, total: 1, corpus_version: 4 });
+    expect(found).toBeNull();
+  });
+
   it('completeResponses_confirmsTheExactNumberOfCalls', () => {
     service.completeResponses('llama-guard', 106).subscribe();
     const request = http.expectOne(`${BASE}/policy/responses/completions`);
