@@ -1860,6 +1860,42 @@ describe('EntityEditorDialogComponent — node type hidden when the challenge se
   });
 });
 
+describe('EntityEditorDialogComponent — configuration of a resource node', () => {
+  let fixture: ComponentFixture<EntityEditorDialogComponent>;
+
+  async function openResource(): Promise<HTMLElement> {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('initialTitle', 'Lectura 1');
+    fixture.componentRef.setInput('initialNodeType', 'theory');
+    await fixture.whenStable();
+    fixture.componentInstance.activeTab.set('availability');
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [provideSpanishI18n()],
+    });
+  });
+
+  it('only offers the availability window: a reading has no attempt to configure', async () => {
+    const root = await openResource();
+
+    // The tab and the group speak of availability, and the dates are there.
+    expect(root.textContent).toContain(es.entityEditor.tabs.availabilityResource);
+    expect(root.textContent).toContain(es.entityEditor.availableFrom);
+    expect(root.textContent).toContain(es.entityEditor.availableUntil);
+
+    // Nothing of a challenge: no profiles, no time limit and no attempts.
+    expect(root.textContent).not.toContain(es.entityEditor.profiles.heading);
+    expect(root.textContent).not.toContain(es.entityEditor.overrides.groups.timeLimit);
+    expect(root.textContent).not.toContain(es.entityEditor.allowedRetries);
+  });
+});
+
 describe('EntityEditorDialogComponent — lives, AI and retries of a challenge node', () => {
   let fixture: ComponentFixture<EntityEditorDialogComponent>;
   let component: EntityEditorDialogComponent;

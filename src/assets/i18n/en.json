@@ -20674,11 +20674,16 @@
         "difficulty": "Difficulty and experience",
         "lives": "Lives",
         "ai": "Artificial intelligence",
-        "items": "Items allowed in the challenge"
+        "items": "Items allowed in the challenge",
+        "window": "Availability"
       },
       "replacesHere": "Replaced on this node only",
       "reset": "Reset",
-      "resetAll": "Reset everything"
+      "resetAll": "Reset everything",
+      "windowAlways": "Always available",
+      "windowBetween": "{{ from }} → {{ until }}",
+      "windowFrom": "From {{ from }}",
+      "windowUntil": "Until {{ until }}"
     },
     "ai": {
       "rolesLabel": "Assistants this node may use",
@@ -20902,7 +20907,8 @@
       "identity": "Information",
       "availability": "Settings",
       "rules": "Prerequisites",
-      "appearance": "Appearance"
+      "appearance": "Appearance",
+      "availabilityResource": "Availability"
     },
     "availableFrom": "Available from",
     "availableUntil": "Available until",
@@ -20988,7 +20994,8 @@
       "difficulty": "Difficulty of the challenge and the XP it grants.",
       "lives": "Consumes a life per attempt, or recovers them.",
       "ai": "Whether the node uses the course AI, and which assistants it may ask for.",
-      "items": "Market items the student may use in this challenge."
+      "items": "Market items the student may use in this challenge.",
+      "window": "The window when the node is open. Outside it the student sees the node but cannot open it."
     },
     "editResourceAria": "Edit {{ name }}",
     "replaceResourceAria": "Replace {{ name }}",

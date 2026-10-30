@@ -1041,7 +1041,12 @@ export class EntityEditorDialogComponent implements OnInit {
       },
       {
         id: 'availability',
-        label: this.i18n.t('entityEditor.tabs.availability'),
+        // A resource node only configures when it opens: the rest is the challenge's business.
+        label: this.i18n.t(
+          this.supportsChallengeConfig()
+            ? 'entityEditor.tabs.availability'
+            : 'entityEditor.tabs.availabilityResource',
+        ),
         icon: 'sliders',
       },
     ];
@@ -1095,6 +1100,11 @@ export class EntityEditorDialogComponent implements OnInit {
     if (this.isFirstStep()) return;
     const previous = this.tabs()[this.stepIndex() - 1];
     if (previous) this.activeTab.set(previous.id as NodeEditorTab);
+  }
+
+  /** Label of a tab by id, so a panel heading reads exactly like the tab that opened it. */
+  tabLabel(id: NodeEditorTab): string {
+    return this.tabs().find(tab => tab.id === id)?.label ?? '';
   }
 
   /** `id` of the panel a tab controls; `GenericTabs` derives the tab's own id the same way. */
@@ -2158,6 +2168,48 @@ export class EntityEditorDialogComponent implements OnInit {
       group => !own.has(group),
     );
   });
+
+  /**
+   * Title of the group that holds the window. A challenge reads it together with the attempts it
+   * allows; a resource node has nothing else to configure there.
+   */
+  readonly windowGroupTitle = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(
+      this.supportsChallengeConfig()
+        ? 'entityEditor.overrides.groups.retries'
+        : 'entityEditor.overrides.groups.window',
+    );
+  });
+
+  /** One line of the window group while it is closed: the window for a resource, attempts for a challenge. */
+  readonly windowGroupSummary = computed(() =>
+    this.supportsChallengeConfig() ? this.summaryOf('retries') : this.windowSummary(),
+  );
+
+  /** Help of the window group, in the terms of the node that shows it. */
+  readonly windowGroupHelp = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(
+      this.supportsChallengeConfig()
+        ? 'entityEditor.groupHelp.retries'
+        : 'entityEditor.groupHelp.window',
+    );
+  });
+
+  /**
+   * The window of a node that does not carry a challenge, said in one line: it is the only thing
+   * the configuration of a resource has.
+   */
+  private windowSummary(): string {
+    const from = this.availableFromField().trim();
+    const until = this.availableUntilField().trim();
+    if (!from && !until) return this.i18n.t('entityEditor.overrides.windowAlways');
+    if (from && until) return this.i18n.t('entityEditor.overrides.windowBetween', { from, until });
+    return from
+      ? this.i18n.t('entityEditor.overrides.windowFrom', { from })
+      : this.i18n.t('entityEditor.overrides.windowUntil', { until });
+  }
 
   /** Human label of a group, for its chip and its summary line. */
   groupLabel(group: OverrideGroup): string {

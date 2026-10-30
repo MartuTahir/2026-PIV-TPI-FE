@@ -20674,11 +20674,16 @@
         "difficulty": "Dificultad y experiencia",
         "lives": "Vidas",
         "ai": "Inteligencia artificial",
-        "items": "Ítems permitidos en el desafío"
+        "items": "Ítems permitidos en el desafío",
+        "window": "Disponibilidad"
       },
       "replacesHere": "Se sustituye solo en este nodo",
       "reset": "Restablecer",
-      "resetAll": "Restablecer todo"
+      "resetAll": "Restablecer todo",
+      "windowAlways": "Siempre disponible",
+      "windowBetween": "{{ from }} → {{ until }}",
+      "windowFrom": "Desde {{ from }}",
+      "windowUntil": "Hasta {{ until }}"
     },
     "ai": {
       "rolesLabel": "Asistentes que puede usar el nodo",
@@ -20902,7 +20907,8 @@
       "identity": "Información",
       "availability": "Configuración",
       "rules": "Prerrequisitos",
-      "appearance": "Apariencia"
+      "appearance": "Apariencia",
+      "availabilityResource": "Disponibilidad"
     },
     "availableFrom": "Disponible desde",
     "availableUntil": "Disponible hasta",
@@ -20988,7 +20994,8 @@
       "difficulty": "Dificultad del desafío y el XP que otorga.",
       "lives": "Consume una vida por intento, o las recupera.",
       "ai": "Si el nodo usa la IA del curso, y qué asistentes puede pedir.",
-      "items": "Ítems del mercado que el alumno puede usar en este desafío."
+      "items": "Ítems del mercado que el alumno puede usar en este desafío.",
+      "window": "Ventana en la que el nodo está abierto. Fuera de ella el alumno lo ve, pero no puede abrirlo."
     },
     "editResourceAria": "Editar {{ name }}",
     "replaceResourceAria": "Reemplazar {{ name }}",

@@ -20661,11 +20661,16 @@
         "difficulty": "Dificuldade e experiência",
         "lives": "Vidas",
         "ai": "Inteligência artificial",
-        "items": "Itens permitidos no desafio"
+        "items": "Itens permitidos no desafio",
+        "window": "Disponibilidade"
       },
       "replacesHere": "Substituído apenas neste nó",
       "reset": "Redefinir",
-      "resetAll": "Redefinir tudo"
+      "resetAll": "Redefinir tudo",
+      "windowAlways": "Sempre disponível",
+      "windowBetween": "{{ from }} → {{ until }}",
+      "windowFrom": "De {{ from }}",
+      "windowUntil": "Até {{ until }}"
     },
     "ai": {
       "rolesLabel": "Assistentes que este nó pode usar",
@@ -20890,7 +20895,8 @@
       "identity": "Informações",
       "availability": "Configurações",
       "rules": "Pré-requisitos",
-      "appearance": "Aparência"
+      "appearance": "Aparência",
+      "availabilityResource": "Disponibilidade"
     },
     "availableFrom": "Disponível em",
     "availableUntil": "Disponível até",
@@ -20986,7 +20992,8 @@
       "difficulty": "Dificuldade do desafio e o XP que concede.",
       "lives": "Consome uma vida por tentativa, ou as recupera.",
       "ai": "Se o nó usa a IA do curso e quais assistentes pode pedir.",
-      "items": "Itens do mercado que o aluno pode usar neste desafio."
+      "items": "Itens do mercado que o aluno pode usar neste desafio.",
+      "window": "Janela em que o nó está aberto. Fora dela o aluno vê o nó, mas não pode abri-lo."
     },
     "editResourceAria": "Editar {{ name }}",
     "replaceResourceAria": "Substituir {{ name }}",

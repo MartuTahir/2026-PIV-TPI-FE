@@ -757,141 +757,146 @@
         [attr.aria-labelledby]="tabTabId('availability')"
       >
         <header class="config-head">
-          <h2>{{ 'entityEditor.tabs.availability' | t }}</h2>
-          <generic-badge tone="neutral" appearance="soft" size="md">
-            {{
-              (ownGroups().length === 0
-                ? 'entityEditor.overrides.ownCountNone'
-                : ownGroups().length === 1
-                  ? 'entityEditor.overrides.ownCountOne'
-                  : 'entityEditor.overrides.ownCountMany'
-              ) | t: { count: ownGroups().length }
-            }}
-          </generic-badge>
-          <generic-tooltip [text]="'entityEditor.challengeLimitsHint' | t">
-            <generic-button
-              variant="quiet"
-              size="sm"
-              [iconOnly]="true"
-              [ariaLabel]="
-                'entityEditor.helpAbout' | t: { topic: ('entityEditor.tabs.availability' | t) }
-              "
-            >
-              <generic-status-icon tone="info" [size]="16" />
-            </generic-button>
-          </generic-tooltip>
+          <h2>{{ tabLabel('availability') }}</h2>
+          @if (supportsChallengeConfig()) {
+            <generic-badge tone="neutral" appearance="soft" size="md">
+              {{
+                (ownGroups().length === 0
+                  ? 'entityEditor.overrides.ownCountNone'
+                  : ownGroups().length === 1
+                    ? 'entityEditor.overrides.ownCountOne'
+                    : 'entityEditor.overrides.ownCountMany'
+                ) | t: { count: ownGroups().length }
+              }}
+            </generic-badge>
+            <generic-tooltip [text]="'entityEditor.challengeLimitsHint' | t">
+              <generic-button
+                variant="quiet"
+                size="sm"
+                [iconOnly]="true"
+                [ariaLabel]="
+                  'entityEditor.helpAbout' | t: { topic: ('entityEditor.tabs.availability' | t) }
+                "
+              >
+                <generic-status-icon tone="info" [size]="16" />
+              </generic-button>
+            </generic-tooltip>
+          }
         </header>
 
-        <!-- Perfiles de desafío: primero, porque cambia el resto de la configuración. -->
-        <generic-disclosure
-          [title]="'entityEditor.profiles.heading' | t"
-          [summary]="'entityEditor.profiles.' + challengeProfile() | t"
-          [open]="isGroupOpen('lives')"
-          (openChange)="setGroupOpen('lives', $event)"
-        >
-          <div disclosureActions>
-            <generic-tooltip [text]="'entityEditor.profiles.examHint' | t">
-              <generic-button
-                variant="quiet"
-                size="sm"
-                [iconOnly]="true"
-                [ariaLabel]="
-                  'entityEditor.helpAbout' | t: { topic: ('entityEditor.profiles.heading' | t) }
-                "
-              >
-                <generic-status-icon tone="info" [size]="16" />
-              </generic-button>
-            </generic-tooltip>
-          </div>
-          <div class="group-body single">
-            <div class="group-field">
-              <generic-segmented
-                [label]="'entityEditor.profiles.heading' | t"
-                [options]="challengeProfileOptions()"
-                [value]="challengeProfile()"
-                (valueChange)="setChallengeProfile($event)"
-              />
-              @if (challengeProfile() === 'exam') {
-                <p class="field-hint">{{ 'entityEditor.profiles.examHint' | t }}</p>
-              }
-            </div>
-          </div>
-        </generic-disclosure>
-
-        <!-- §1 Tiempo para resolver -->
-        <generic-disclosure
-          [title]="groupLabel('timeLimit')"
-          [summary]="summaryOf('timeLimit')"
-          [open]="isGroupOpen('timeLimit')"
-          (openChange)="setGroupOpen('timeLimit', $event)"
-        >
-          <div disclosureActions>
-            <generic-tooltip [text]="'entityEditor.groupHelp.timeLimit' | t">
-              <generic-button
-                variant="quiet"
-                size="sm"
-                [iconOnly]="true"
-                [ariaLabel]="
-                  'entityEditor.helpAbout' | t: { topic: ('entityEditor.groupHelp.timeLimit' | t) }
-                "
-              >
-                <generic-status-icon tone="info" [size]="16" />
-              </generic-button>
-            </generic-tooltip>
-          </div>
-          <div class="group-body">
-            <div class="group-field">
-              <generic-input
-                type="number"
-                inputmode="numeric"
-                [label]="'entityEditor.timeLimit' | t"
-                [error]="timeLimitError()"
-                [(value)]="timeLimitField"
-                (valueChange)="markOwn('timeLimit')"
-              />
-            </div>
-            <div class="inherited-block">
-              <span class="inherited-label">
-                {{ 'entityEditor.overrides.inheritedValue' | t }}
-              </span>
-              <span class="inherited-value">
-                {{
-                  (inherited().timeLimitMinutes === null
-                    ? 'entityEditor.overrides.inheritedNone'
-                    : 'entityEditor.overrides.inheritedMinutes'
-                  ) | t: { minutes: inherited().timeLimitMinutes ?? 0 }
-                }}
-              </span>
-              @if (isGroupOwn('timeLimit')) {
-                <generic-badge tone="primary" appearance="soft" size="sm">
-                  {{ 'entityEditor.overrides.replacesHere' | t }}
-                </generic-badge>
-              }
-              @if (isGroupOwn('timeLimit')) {
-                <generic-button variant="ghost" size="sm" (click)="resetGroup('timeLimit')">
-                  {{ 'entityEditor.overrides.reset' | t }}
+        @if (supportsChallengeConfig()) {
+          <!-- Perfiles de desafío: primero, porque cambia el resto de la configuración. -->
+          <generic-disclosure
+            [title]="'entityEditor.profiles.heading' | t"
+            [summary]="'entityEditor.profiles.' + challengeProfile() | t"
+            [open]="isGroupOpen('lives')"
+            (openChange)="setGroupOpen('lives', $event)"
+          >
+            <div disclosureActions>
+              <generic-tooltip [text]="'entityEditor.profiles.examHint' | t">
+                <generic-button
+                  variant="quiet"
+                  size="sm"
+                  [iconOnly]="true"
+                  [ariaLabel]="
+                    'entityEditor.helpAbout' | t: { topic: ('entityEditor.profiles.heading' | t) }
+                  "
+                >
+                  <generic-status-icon tone="info" [size]="16" />
                 </generic-button>
-              }
+              </generic-tooltip>
             </div>
-          </div>
-        </generic-disclosure>
+            <div class="group-body single">
+              <div class="group-field">
+                <generic-segmented
+                  [label]="'entityEditor.profiles.heading' | t"
+                  [options]="challengeProfileOptions()"
+                  [value]="challengeProfile()"
+                  (valueChange)="setChallengeProfile($event)"
+                />
+                @if (challengeProfile() === 'exam') {
+                  <p class="field-hint">{{ 'entityEditor.profiles.examHint' | t }}</p>
+                }
+              </div>
+            </div>
+          </generic-disclosure>
+        }
 
-        <!-- §2 Disponibilidad y reintentos -->
+        @if (supportsChallengeConfig()) {
+          <!-- §1 Tiempo para resolver -->
+          <generic-disclosure
+            [title]="groupLabel('timeLimit')"
+            [summary]="summaryOf('timeLimit')"
+            [open]="isGroupOpen('timeLimit')"
+            (openChange)="setGroupOpen('timeLimit', $event)"
+          >
+            <div disclosureActions>
+              <generic-tooltip [text]="'entityEditor.groupHelp.timeLimit' | t">
+                <generic-button
+                  variant="quiet"
+                  size="sm"
+                  [iconOnly]="true"
+                  [ariaLabel]="
+                    'entityEditor.helpAbout'
+                      | t: { topic: ('entityEditor.groupHelp.timeLimit' | t) }
+                  "
+                >
+                  <generic-status-icon tone="info" [size]="16" />
+                </generic-button>
+              </generic-tooltip>
+            </div>
+            <div class="group-body">
+              <div class="group-field">
+                <generic-input
+                  type="number"
+                  inputmode="numeric"
+                  [label]="'entityEditor.timeLimit' | t"
+                  [error]="timeLimitError()"
+                  [(value)]="timeLimitField"
+                  (valueChange)="markOwn('timeLimit')"
+                />
+              </div>
+              <div class="inherited-block">
+                <span class="inherited-label">
+                  {{ 'entityEditor.overrides.inheritedValue' | t }}
+                </span>
+                <span class="inherited-value">
+                  {{
+                    (inherited().timeLimitMinutes === null
+                      ? 'entityEditor.overrides.inheritedNone'
+                      : 'entityEditor.overrides.inheritedMinutes'
+                    ) | t: { minutes: inherited().timeLimitMinutes ?? 0 }
+                  }}
+                </span>
+                @if (isGroupOwn('timeLimit')) {
+                  <generic-badge tone="primary" appearance="soft" size="sm">
+                    {{ 'entityEditor.overrides.replacesHere' | t }}
+                  </generic-badge>
+                }
+                @if (isGroupOwn('timeLimit')) {
+                  <generic-button variant="ghost" size="sm" (click)="resetGroup('timeLimit')">
+                    {{ 'entityEditor.overrides.reset' | t }}
+                  </generic-button>
+                }
+              </div>
+            </div>
+          </generic-disclosure>
+        }
+
+        <!-- §2 Disponibilidad: la ventana siempre, los intentos sólo en un desafío. -->
         <generic-disclosure
-          [title]="groupLabel('retries')"
-          [summary]="summaryOf('retries')"
+          [title]="windowGroupTitle()"
+          [summary]="windowGroupSummary()"
           [open]="isGroupOpen('retries')"
           (openChange)="setGroupOpen('retries', $event)"
         >
           <div disclosureActions>
-            <generic-tooltip [text]="'entityEditor.groupHelp.retries' | t">
+            <generic-tooltip [text]="windowGroupHelp()">
               <generic-button
                 variant="quiet"
                 size="sm"
                 [iconOnly]="true"
-                [ariaLabel]="
-                  'entityEditor.helpAbout' | t: { topic: ('entityEditor.groupHelp.retries' | t) }
-                "
+                [ariaLabel]="'entityEditor.helpAbout' | t: { topic: windowGroupHelp() }"
               >
                 <generic-status-icon tone="info" [size]="16" />
               </generic-button>
@@ -914,41 +919,43 @@
                 [(value)]="availableUntilField"
               />
             </div>
-            <div class="group-body">
-              <div class="group-field">
-                <generic-input
-                  type="number"
-                  inputmode="numeric"
-                  [label]="'entityEditor.allowedRetries' | t"
-                  [error]="retriesError()"
-                  [(value)]="allowedRetriesField"
-                  (valueChange)="markOwn('retries')"
-                />
+            @if (supportsChallengeConfig()) {
+              <div class="group-body">
+                <div class="group-field">
+                  <generic-input
+                    type="number"
+                    inputmode="numeric"
+                    [label]="'entityEditor.allowedRetries' | t"
+                    [error]="retriesError()"
+                    [(value)]="allowedRetriesField"
+                    (valueChange)="markOwn('retries')"
+                  />
+                </div>
+                <div class="inherited-block">
+                  <span class="inherited-label">
+                    {{ 'entityEditor.overrides.inheritedValue' | t }}
+                  </span>
+                  <span class="inherited-value">
+                    {{
+                      (inherited().retries === null
+                        ? 'entityEditor.overrides.inheritedNone'
+                        : 'entityEditor.overrides.inheritedRetries'
+                      ) | t: { retries: inherited().retries ?? 0 }
+                    }}
+                  </span>
+                  @if (isGroupOwn('retries')) {
+                    <generic-badge tone="primary" appearance="soft" size="sm">
+                      {{ 'entityEditor.overrides.replacesHere' | t }}
+                    </generic-badge>
+                  }
+                  @if (isGroupOwn('retries')) {
+                    <generic-button variant="ghost" size="sm" (click)="resetGroup('retries')">
+                      {{ 'entityEditor.overrides.reset' | t }}
+                    </generic-button>
+                  }
+                </div>
               </div>
-              <div class="inherited-block">
-                <span class="inherited-label">
-                  {{ 'entityEditor.overrides.inheritedValue' | t }}
-                </span>
-                <span class="inherited-value">
-                  {{
-                    (inherited().retries === null
-                      ? 'entityEditor.overrides.inheritedNone'
-                      : 'entityEditor.overrides.inheritedRetries'
-                    ) | t: { retries: inherited().retries ?? 0 }
-                  }}
-                </span>
-                @if (isGroupOwn('retries')) {
-                  <generic-badge tone="primary" appearance="soft" size="sm">
-                    {{ 'entityEditor.overrides.replacesHere' | t }}
-                  </generic-badge>
-                }
-                @if (isGroupOwn('retries')) {
-                  <generic-button variant="ghost" size="sm" (click)="resetGroup('retries')">
-                    {{ 'entityEditor.overrides.reset' | t }}
-                  </generic-button>
-                }
-              </div>
-            </div>
+            }
           </div>
         </generic-disclosure>
 
