@@ -99,7 +99,17 @@ describe('ChallengePoolStore', () => {
     http.expectOne(poolUrl('c-1', 'THEORETICAL')).flush(envelope([]));
   });
 
+  it('reads the pool as soon as the course is open, without waiting for the roadmap', async () => {
+    openStore();
+    await settle();
+
+    // The pool does not depend on the roadmap read: the course id is enough.
+    http.expectOne(poolUrl('c-1', 'PRACTICAL')).flush(envelope([]));
+    http.expectOne(poolUrl('c-1', 'THEORETICAL')).flush(envelope([]));
+  });
+
   it('reports the pool as unreadable, not empty, when the course never loaded', async () => {
+    courseCohortId.set('');
     openStore();
     await settle();
     http.expectNone(() => true);
@@ -110,6 +120,7 @@ describe('ChallengePoolStore', () => {
   });
 
   it('reads the roadmap again on reload when the course never loaded', async () => {
+    courseCohortId.set('');
     reloadRoadmap.mockClear();
     openStore();
     await settle();
@@ -120,12 +131,12 @@ describe('ChallengePoolStore', () => {
     http.expectNone(() => true);
   });
 
-  it('does not read anything until the roadmap of the course is open', async () => {
+  it('does not read anything until a course is open', async () => {
+    courseCohortId.set('');
     openStore();
     await settle();
     http.expectNone(() => true);
-    // «No request» is not a pending answer: reporting it as loading spun the selector for ever,
-    // and reporting it as empty hid that the course is what failed to load.
+    // With no course, «empty» would hide that the course is what failed to load.
     expect(store().catalog().PRACTICAL.status).toBe('error');
   });
 

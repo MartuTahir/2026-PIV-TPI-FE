@@ -52,11 +52,13 @@ export class ChallengePoolStore {
    * Course to read, once its roadmap is open: nothing is fetched for the seed course id. The pool
    * is staff-only (the backend answers a student 403), so a student never asks for it.
    */
-  private readonly courseCohortId = computed(() =>
-    this.enabled() && this.roadmapStore.roadmap() && this.permissions.can('readChallengePool')
-      ? this.roadmapStore.courseCohortId()
-      : '',
-  );
+  private readonly courseCohortId = computed(() => {
+    if (!this.enabled() || !this.permissions.can('readChallengePool')) return '';
+    // The course of the screen, which `open()` sets before loading the roadmap: waiting for the
+    // roadmap made the pool depend on a read it does not need (and left it empty when that read
+    // was failing).
+    return this.roadmapStore.courseCohortId() ?? '';
+  });
 
   private readonly practical = this.poolOf('PRACTICAL');
   private readonly theoretical = this.poolOf('THEORETICAL');
@@ -69,9 +71,9 @@ export class ChallengePoolStore {
 
   /** Reads both modalities again: after a failure, or to pick up challenges created in the Motor. */
   reload(): void {
-    // Without an open roadmap there is nothing to ask: the read depends on it, so retrying means
-    // reading the roadmap again (a failed course load is what left the pool idle).
-    if (!this.roadmapStore.roadmap()) {
+    // With no course there is nothing to ask: retrying means reading the roadmap again, which is
+    // what failed and left the pool idle.
+    if (!this.courseCohortId()) {
       this.roadmapStore.reload();
       return;
     }
