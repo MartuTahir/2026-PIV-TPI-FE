@@ -132,7 +132,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'viewAiConsumption',
     'viewAiCalibration',
     'viewInstitutionalGoldenSet',
-    'manageInstitutionalGoldenSet',
+    // `manageInstitutionalGoldenSet` has no role fallback: see 'institutional GoldenSet permissions'.
     'viewAiRubricTemplates',
     'manageAiProviders',
     'manageAiModels',
