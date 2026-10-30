@@ -429,7 +429,6 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly title = signal('');
   private lastInitialTitle = '';
   private lastHandledChallengeId = '';
-  private lastHandledChallengeTitle = '';
   readonly description = signal('');
   readonly color = signal('#6366f1');
   readonly biome = signal<Biome>('meadow');
@@ -1011,11 +1010,8 @@ export class EntityEditorDialogComponent implements OnInit {
     this.url.set(this.initialUrl());
     this.nodeType.set(this.initialNodeType());
     this.challengeId.set(this.initialChallengeId());
-    this.lastHandledChallengeId = this.initialChallengeId();
-    this.lastHandledChallengeTitle =
-      this.initialChallengeTitle()?.trim().slice(0, NAME_MAX_LENGTH) ||
-      this.selectedChallengeTitle()?.trim().slice(0, NAME_MAX_LENGTH) ||
-      '';
+    this.lastHandledChallengeId =
+      this.isNew() && !this.selectedChallengeTitle().trim() ? '' : this.initialChallengeId();
     this.isMandatory.set(this.initialIsMandatory());
     // The editor never shows nor saves the LLM policy: a node saved with it falls back to
     // consuming a life, which is the explicit choice the teacher sees here.
@@ -1068,28 +1064,14 @@ export class EntityEditorDialogComponent implements OnInit {
       const id = this.challengeId().trim();
       if (!id) {
         this.lastHandledChallengeId = '';
-        this.lastHandledChallengeTitle = '';
         return;
       }
       const selectedTitle = this.selectedChallengeTitle();
       const normalizedTitle = selectedTitle ? selectedTitle.trim().slice(0, NAME_MAX_LENGTH) : '';
 
-      if (
-        id !== this.lastHandledChallengeId ||
-        normalizedTitle !== this.lastHandledChallengeTitle
-      ) {
-        const isSavedInitialChallenge =
-          !this.isNew() &&
-          id === this.initialChallengeId() &&
-          this.lastHandledChallengeTitle === '';
-
-        if (normalizedTitle && !isSavedInitialChallenge) {
-          untracked(() => {
-            this.title.set(normalizedTitle);
-          });
-        }
+      if (id !== this.lastHandledChallengeId && normalizedTitle) {
+        untracked(() => this.title.set(normalizedTitle));
         this.lastHandledChallengeId = id;
-        this.lastHandledChallengeTitle = normalizedTitle;
       }
     });
     // The parent can change the title while the dialog stays open after challenge authoring.
@@ -1533,7 +1515,6 @@ export class EntityEditorDialogComponent implements OnInit {
       const slicedTitle = match.title ? match.title.trim().slice(0, NAME_MAX_LENGTH) : '';
       if (slicedTitle) this.title.set(slicedTitle);
       this.lastHandledChallengeId = challenge.challengeId;
-      this.lastHandledChallengeTitle = slicedTitle;
     }
     // Its own attempts are what an empty field inherits: the host reads them from the Motor.
     this.challengeSelected.emit(challenge.challengeId);

@@ -364,6 +364,41 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     expect(fixture.componentInstance.name()).toBe('Nombre restaurado personalizado');
   });
 
+  it('preserves a restored draft node name when the challenge catalog arrives after restoration', async () => {
+    const fixture = await create(UNITS, 'u1', {
+      ...POOL,
+      THEORETICAL: { status: 'loading', challenges: [] },
+    });
+    fixture.componentRef.setInput('initialDraft', {
+      sectionId: 'u1',
+      nodeType: 'theoretical-challenge',
+      position: '__end',
+      name: 'Nombre restaurado personalizado',
+      description: '',
+      contentId: '',
+      challengeId: '22222222-2222-2222-2222-222222222222',
+      difficulty: 'BASIC',
+      isMandatory: true,
+      livesPolicy: 'STANDARD',
+      usesAi: false,
+      available: true,
+      availableFromField: '',
+      availableUntilField: '',
+      allowedRetriesField: '',
+      timeLimitField: '',
+      ruleIds: [],
+      ruleMode: 'AND',
+    });
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(fixture.componentInstance.name()).toBe('Nombre restaurado personalizado');
+    fixture.componentRef.setInput('challengePool', POOL);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.name()).toBe('Nombre restaurado personalizado');
+  });
+
   it('drops the chosen challenge when the modality changes', async () => {
     const fixture = await create();
     const component = fixture.componentInstance;

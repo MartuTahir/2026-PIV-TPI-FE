@@ -828,6 +828,24 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
     expect(component.title()).toBe('Nombre guardado personalizado');
   });
 
+  it('preserves a customized node name when its challenge title changes in the catalog', async () => {
+    await openChallenge(CHALLENGE_POOL);
+    component.selectChallenge(CHALLENGE_POOL.THEORETICAL.challenges[0]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    component.title.set('Mi nombre editado');
+    fixture.componentRef.setInput('challengePool', {
+      ...CHALLENGE_POOL,
+      THEORETICAL: {
+        ...CHALLENGE_POOL.THEORETICAL,
+        challenges: [{ ...CHALLENGE_POOL.THEORETICAL.challenges[0], title: 'Título actualizado' }],
+      },
+    });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(component.title()).toBe('Mi nombre editado');
+  });
+
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],

@@ -821,7 +821,6 @@ export class NodeCreationWizardComponent implements OnInit {
   }
 
   private lastHandledChallengeId = '';
-  private lastHandledChallengeTitle = '';
 
   constructor() {
     effect(() => {
@@ -833,26 +832,14 @@ export class NodeCreationWizardComponent implements OnInit {
       const id = this.challengeId().trim();
       if (!id) {
         this.lastHandledChallengeId = '';
-        this.lastHandledChallengeTitle = '';
         return;
       }
       const selectedTitle = this.selectedChallengeTitle();
       const normalizedTitle = selectedTitle ? selectedTitle.trim().slice(0, NAME_MAX) : '';
 
-      if (
-        id !== this.lastHandledChallengeId ||
-        normalizedTitle !== this.lastHandledChallengeTitle
-      ) {
-        const isRestoredInitialChallenge =
-          id === this.lastHandledChallengeId && this.lastHandledChallengeTitle === '';
-
-        if (normalizedTitle && !isRestoredInitialChallenge) {
-          untracked(() => {
-            this.name.set(normalizedTitle);
-          });
-        }
+      if (id !== this.lastHandledChallengeId && normalizedTitle) {
+        untracked(() => this.name.set(normalizedTitle));
         this.lastHandledChallengeId = id;
-        this.lastHandledChallengeTitle = normalizedTitle;
       }
     });
   }
@@ -899,7 +886,6 @@ export class NodeCreationWizardComponent implements OnInit {
     this.contentId.set(draft.contentId);
     this.challengeId.set(draft.challengeId);
     this.lastHandledChallengeId = draft.challengeId;
-    this.lastHandledChallengeTitle = this.selectedChallengeTitle()?.trim().slice(0, NAME_MAX) || '';
     this.difficulty.set(draft.difficulty);
     this.isMandatory.set(draft.isMandatory);
     this.livesPolicy.set(draft.livesPolicy);

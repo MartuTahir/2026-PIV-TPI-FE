@@ -598,14 +598,20 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     }));
   });
 
+  /** Normalize the catalog only when its contents or the edited challenge change. */
+  private readonly otherChallengeTitles = computed(() => {
+    const currentId = this.activeChallengeId() ?? this.createdChallenge()?.id;
+    return new Set(
+      (this.ownChallengesResource.value()?.content ?? [])
+        .filter(challenge => challenge.id !== currentId)
+        .map(challenge => challenge.title.trim().toLowerCase()),
+    );
+  });
+
   /** Whether the typed title collides with another challenge of the teacher. */
   readonly isTitleDuplicate = computed(() => {
-    const raw = this.title().trim();
-    if (!raw) return false;
-    const lower = raw.toLowerCase();
-    const currentId = this.activeChallengeId() ?? this.createdChallenge()?.id;
-    const ownChallenges = this.ownChallengesResource.value()?.content ?? [];
-    return ownChallenges.some(c => c.id !== currentId && c.title.trim().toLowerCase() === lower);
+    const title = this.title().trim().toLowerCase();
+    return !!title && this.otherChallengeTitles().has(title);
   });
 
   /**
