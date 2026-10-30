@@ -78,6 +78,7 @@ import { rankingRoadmapSelection } from '../../../roadmap/data-access/course-roa
 import { RoadmapCourseStatusComponent } from '../../../roadmap/embeds';
 import { ChallengePoolStore } from '../../../roadmap/data-access/challenge-pool/challenge-pool.store';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
+import { prerequisiteOptionsOf } from '../../../roadmap/domain/prerequisite-options';
 import type { PrerequisiteSection } from '../../../roadmap/domain/prerequisite-options';
 import type {
   MaterialChoices,
@@ -835,24 +836,15 @@ export class CohortGeneralPageComponent {
   readonly sectionPrerequisitesPending = signal(false);
 
   /**
-   * Units the new section can require, as the picker lists them. Only top-level units: a rule
-   * that asks for a node or a subsection of another unit is the roadmap editor's job.
+   * What the new section can require, as the picker lists it: units, their subsections and the
+   * nodes inside each one. Built with the same rules the node editor uses — boundaries and optional
+   * nodes are not candidates — and with an empty owner, since the section does not exist yet and
+   * cannot close a cycle.
    */
-  readonly sectionPrerequisiteOptions = computed<readonly PrerequisiteSection[]>(() =>
-    this.roadmapStore
-      .sections()
-      .filter(section => !section.parentSectionId)
-      .map(section => ({
-        element: {
-          id: section.id,
-          kind: 'section',
-          name: section.name,
-          path: '',
-          blocked: false,
-        },
-        nodes: [],
-        sections: [],
-      })),
+  readonly sectionPrerequisiteOptions = computed<readonly PrerequisiteSection[]>(
+    () =>
+      prerequisiteOptionsOf(this.roadmapStore.sections(), this.roadmapStore.connections(), '')
+        .sections,
   );
   readonly isCreateSectionOpen = signal(false);
   readonly isCreatingSection = signal(false);

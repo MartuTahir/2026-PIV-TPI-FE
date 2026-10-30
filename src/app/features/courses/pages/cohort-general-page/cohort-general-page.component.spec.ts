@@ -1262,6 +1262,46 @@ describe('CohortGeneralPageComponent', () => {
       expect(syncSpy).toHaveBeenCalledWith({ quiet: true }, expect.any(Function));
     });
 
+    it('offers the nodes inside each unit as prerequisites of the new section', () => {
+      const roadmapStore = TestBed.inject(RoadmapStore);
+      vi.spyOn(roadmapStore, 'sections').mockReturnValue([
+        {
+          id: 'unit-1',
+          name: 'Unidad 1',
+          xpThreshold: 0,
+          order: 1,
+          activities: [
+            {
+              id: 'node-1',
+              name: 'Lectura',
+              type: 'theory',
+              isMandatory: true,
+              positionX: 0,
+              positionY: 0,
+            },
+            {
+              id: 'node-optional',
+              name: 'Opcional',
+              type: 'theory',
+              isMandatory: false,
+              positionX: 0,
+              positionY: 0,
+            },
+          ],
+          subsections: [
+            { id: 'sub-1', name: 'Subsección', xpThreshold: 0, order: 1, activities: [] },
+          ],
+        },
+      ] as never);
+
+      const [unit] = fixture.componentInstance.sectionPrerequisiteOptions();
+
+      // The tree is not a list of empty units: it carries the nodes of each one.
+      expect(unit.element.kind).toBe('section');
+      expect(unit.nodes.map(node => node.id)).toEqual(['node-1']);
+      expect(unit.sections.map(child => child.element.id)).toEqual(['sub-1']);
+    });
+
     it('attaches the picked prerequisites once the roadmap holds the new section', () => {
       const roadmapStore = TestBed.inject(RoadmapStore);
       const syncSpy = vi
