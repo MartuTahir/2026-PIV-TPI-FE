@@ -29,8 +29,12 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   MAX_MODERATION_REASON_LENGTH,
   type FeedItem,
-  type PostModerationAction,
+  type ModerationSubmission,
+  type PostModerationPanelAction,
 } from '../../data-access/community.models';
+import { reasonIsOptional } from '../../data-access/community.view';
+
+export type { ModerationSubmission, PostModerationPanelAction };
 
 /** Milliseconds the moderator stops typing before the search runs. */
 export const DUPLICATE_SEARCH_DEBOUNCE_MS = 300;
@@ -39,23 +43,10 @@ export const DUPLICATE_SEARCH_DEBOUNCE_MS = 300;
 export const DUPLICATE_SEARCH_MIN_LENGTH = 2;
 
 /**
- * Action the panel can ask a reason for. Featuring is one backend action (`FEATURE` toggles
- * it), but the panel words turning it on and off differently; `DUPLICATE` also asks which
- * question is the original.
- */
-export type PostModerationPanelAction =
-  PostModerationAction | 'FEATURE' | 'UNFEATURE' | 'DUPLICATE';
-
-/** What the moderator wrote: the reason and, for a duplicate, the original question. */
-export interface ModerationSubmission {
-  readonly reason: string;
-  readonly canonicalPostId?: string;
-}
-
-/**
  * Inline panel of a moderation action on a question (close, reopen, lock, unlock, feature,
- * unfeature, mark as duplicate). The backend requires a reason for every action and records
- * it in the audit log, so the moderator writes one before the action runs. Marking a
+ * unfeature, mark as duplicate). The backend records the reason in the audit log: closing,
+ * locking and marking a duplicate need one, while reopening, unlocking and featuring may go
+ * without it («Sin motivo»). Marking a
  * duplicate adds a search over the questions of the cohort to pick the original. The panel
  * moves the focus to its first field when it opens and asks the host to close on Esc or
  * Cancel; the host runs the search and the action and decides where the focus goes next.
@@ -126,8 +117,13 @@ export interface ModerationSubmission {
 
         <generic-textarea
           [label]="'community.postModeration.reasonLabel' | t"
-          [hint]="'community.postModeration.reasonHint' | t"
-          [required]="true"
+          [hint]="
+            (reasonOptional()
+              ? 'community.postModeration.reasonOptionalHint'
+              : 'community.postModeration.reasonHint'
+            ) | t
+          "
+          [required]="!reasonOptional()"
           [maxLength]="maxReasonLength"
           [showCount]="true"
           [rows]="3"
@@ -241,8 +237,11 @@ export class PostModerationPanelComponent {
       : '',
   );
 
+  /** Reopening, unlocking and featuring go without a reason; closing, locking and duplicates need one. */
+  protected readonly reasonOptional = computed(() => reasonIsOptional(this.action()));
+
   protected readonly reasonError = computed(() =>
-    this.attempted() && !this.reason().trim()
+    this.attempted() && !this.reasonOptional() && !this.reason().trim()
       ? this.message('community.postModeration.reasonRequired')
       : '',
   );

@@ -3,7 +3,10 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
-import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import {
+  SKIP_ERROR_TOAST,
+  SKIP_SERVICE_UNAVAILABLE_RETRY,
+} from '../../../../core/interceptors/auth.interceptor';
 import {
   IntegrityContactHistoryItem,
   IntegrityContactRequest,
@@ -72,7 +75,11 @@ export class IntegrityContactService {
     return this.httpService.post<IntegrityContactResponse, IntegrityContactRequest>(
       integrityContactEndpoint(evaluationId, flagId),
       body,
-      { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
+      {
+        context: new HttpContext()
+          .set(SKIP_ERROR_TOAST, true)
+          .set(SKIP_SERVICE_UNAVAILABLE_RETRY, true),
+      },
     );
   }
 }

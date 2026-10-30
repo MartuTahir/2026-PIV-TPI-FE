@@ -43,8 +43,9 @@ import {
   TagResponse,
   VoteValue,
 } from './community.models';
+import { toModerationAuditPage } from './moderation-audit';
 // Two `FeedPage` models exist; the feed one carries `forumId`, which the side column needs.
-import { FeedPage as FeedPostsPage, FeedTab, FeedTag } from './feed.models';
+import { FeedAuthorScope, FeedPage as FeedPostsPage, FeedTab, FeedTag } from './feed.models';
 
 const COMMUNITY_BASE = '/community';
 
@@ -168,20 +169,24 @@ export class CommunityService {
   moderationAuditPage(
     query: () => ModerationAuditQuery | undefined,
   ): HttpResourceRef<ModerationAuditPage | undefined> {
-    return this.http.resource<ModerationAuditPage>(() => {
-      const current = query();
-      if (!current) return undefined;
-      let params = new HttpParams().set('page', current.page).set('size', current.size);
-      if (current.action) params = params.set('action', current.action);
-      if (current.moderatorUserId) {
-        params = params.set('moderator_user_id', current.moderatorUserId);
-      }
-      return {
-        url: `${COMMUNITY_BASE}/cohorts/${current.cohortId}/moderation-audit`,
-        params,
-        context: INLINE_FAILURE.context,
-      };
-    });
+    return this.http.resource<ModerationAuditPage>(
+      () => {
+        const current = query();
+        if (!current) return undefined;
+        let params = new HttpParams().set('page', current.page).set('size', current.size);
+        if (current.action) params = params.set('action', current.action);
+        if (current.moderatorUserId) {
+          params = params.set('moderator_user_id', current.moderatorUserId);
+        }
+        if (current.search) params = params.set('search', current.search);
+        return {
+          url: `${COMMUNITY_BASE}/cohorts/${current.cohortId}/moderation-audit`,
+          params,
+          context: INLINE_FAILURE.context,
+        };
+      },
+      { parse: toModerationAuditPage },
+    );
   }
 
   /**
@@ -225,11 +230,20 @@ export class CommunityService {
    * A few posts of the whole community (no forum) for one tab, for the side column. It hides the
    * block when it fails, so there is no global toast.
    *
-   * @param query Signal with the cohort, tab and size, or `undefined` to keep it idle.
+   * @param query Signal with the cohort, tab and size, or `undefined` to keep it idle. It may add
+   *   a forum and an `authorScope` of `'students'`, which drops the posts written by staff.
    * @returns Resource with the first page of that tab.
    */
   postsPreview(
-    query: () => { cohortId: string; tab: FeedTab; size: number; forumId?: string } | undefined,
+    query: () =>
+      | {
+          cohortId: string;
+          tab: FeedTab;
+          size: number;
+          forumId?: string;
+          authorScope?: FeedAuthorScope;
+        }
+      | undefined,
   ): HttpResourceRef<FeedPostsPage | undefined> {
     return this.http.resource<FeedPostsPage>(() => {
       const current = query();
@@ -237,6 +251,7 @@ export class CommunityService {
       // Without a forum the preview covers the whole community (side column).
       let params = new HttpParams().set('tab', current.tab).set('size', current.size);
       if (current.forumId) params = params.set('forum_id', current.forumId);
+      if (current.authorScope) params = params.set('author_scope', current.authorScope);
       return {
         url: `${COMMUNITY_BASE}/cohorts/${current.cohortId}/posts`,
         params,
@@ -274,9 +289,11 @@ export class CommunityService {
     body: ModerationActionRequest,
   ): Observable<ModerationActionResponse> {
     const segment = TARGET_SEGMENT[targetType];
+    // An empty reason is left out: the backend records «Sin motivo» for a reversible action.
+    const reason = body.reason?.trim();
     return this.http.post<ModerationActionResponse>(
       `${COMMUNITY_BASE}/${segment}/${targetId}/moderation`,
-      body,
+      reason ? { ...body, reason } : { ...body, reason: undefined },
       INLINE_FAILURE,
     );
   }

@@ -19,7 +19,7 @@ import type { AvatarOption } from '../../data-access/avatar-options';
   imports: [GenericButtonStyle, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="hud-carousel">
+    <div class="hud-carousel" [class.compact]="compact()">
       <button
         genericButton
         variant="quiet"
@@ -44,7 +44,6 @@ import type { AvatarOption } from '../../data-access/avatar-options';
               [attr.aria-pressed]="selectedValue() === opt.value"
               (click)="optionSelected.emit(opt.value)"
             >
-              <span class="hud-item-icon" aria-hidden="true">{{ iconOf()(opt.value) }}</span>
               <span class="hud-item-label">{{ opt.key | t }}</span>
             </button>
           }
@@ -71,14 +70,12 @@ import type { AvatarOption } from '../../data-access/avatar-options';
   styleUrl: './hud-option-carousel.component.css',
 })
 export class HudOptionCarouselComponent {
+  readonly compact = input(false);
   /** Option cards to render. */
   readonly options = input.required<readonly AvatarOption[]>();
 
   /** Value of the selected option. */
   readonly selectedValue = input.required<string>();
-
-  /** Resolves an icon for an option value. */
-  readonly iconOf = input.required<(value: string) => string>();
 
   /** Announcement key for screen readers, after a pick. */
   readonly announcement = input<string | null>(null);

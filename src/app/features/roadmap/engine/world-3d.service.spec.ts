@@ -7,6 +7,7 @@ import { AvatarModularService } from './avatar-modular.service';
 import { buildProcedural } from './world-3d.procedural';
 import { buildFire, seededRand } from './zombie-props';
 import { ZOMBIE_CAMPFIRE, ZOMBIE_WRECK } from '../domain/world-gen/zombie-assets';
+import { CharacterController } from './character-controller';
 import { World3dService } from './world-3d.service';
 
 interface Disposable {
@@ -50,6 +51,45 @@ describe('World3dService zombie biome teardown', () => {
   const assets = { load: vi.fn(), loadClips: vi.fn(), dispose: vi.fn() };
   let world: World3dService;
   let internals: ZombieInternals;
+
+  it('retains the input block for controllers created during initial load and reload', () => {
+    const state = world as unknown as {
+      createCharacterController(): CharacterController;
+      charController: CharacterController | null;
+    };
+    const setBlocked = vi.spyOn(CharacterController.prototype, 'setInputBlocked');
+    world.setControlsBlocked(true);
+    const initial = state.createCharacterController();
+    expect(setBlocked).toHaveBeenLastCalledWith(true);
+    const initialBlock = vi.spyOn(initial, 'setInputBlocked');
+    state.charController = initial;
+    world.setControlsBlocked(false);
+    expect(initialBlock).toHaveBeenCalledWith(false);
+    world.setControlsBlocked(true);
+    state.charController = null;
+    state.createCharacterController();
+    expect(setBlocked).toHaveBeenLastCalledWith(true);
+    setBlocked.mockRestore();
+  });
+
+  it('focuses a node location without unlocking it or starting a challenge', () => {
+    const point = new THREE.Vector3(3, 0, 8);
+    const camera = { focusOn: vi.fn() };
+    const target = world as unknown as {
+      nodeRingPoint: (id: string) => THREE.Vector3 | null;
+      camController: typeof camera;
+      reducedMotion: boolean;
+      isDestroyed: boolean;
+      focusNode: (id: string) => boolean;
+    };
+    target.nodeRingPoint = vi.fn().mockReturnValue(point);
+    target.camController = camera;
+    target.isDestroyed = false;
+    target.reducedMotion = true;
+    expect(target.focusNode('locked')).toBe(true);
+    expect(camera.focusOn).toHaveBeenCalledWith(point, { duration: 0, hold: 2 });
+    expect(target.nodeRingPoint).toHaveBeenCalledWith('locked');
+  });
 
   beforeEach(() => {
     vi.clearAllMocks();

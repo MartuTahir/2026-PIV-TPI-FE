@@ -4,13 +4,15 @@ import { provideRouter, Route, Router, UrlTree } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { authGuard } from '../../core/auth/auth.guard';
 import { AuthService } from '../../core/auth/auth.service';
+import { SessionNoticeService } from '../../core/auth/session-notice.service';
 import { provideFakeI18n } from '../../core/i18n/i18n-testing';
+import { OrganizationContextService } from '../../core/organization/organization-context.service';
 import { TokenStoreService } from '../../core/services/token-store.service';
 
 import { AUTH_ROUTES, PLATFORM_AUTH_ROUTES } from './auth.routes';
 import { InvitationPageComponent } from './pages/invitation-page/invitation-page.component';
-import { AuthStage } from './ui/auth-stage/auth-stage';
 import { rootAuthNamespaceGuard } from '../../core/auth/auth.guard';
 
 afterEach(() => TestBed.resetTestingModule());
@@ -45,7 +47,7 @@ describe('AUTH_ROUTES', () => {
     expect(routeAt('reset').canActivate).toBeUndefined();
   });
 
-  it('routes a root login into the default organization while preserving its destination', () => {
+  it('routes an unscoped root login to the platform while preserving its destination', () => {
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
     const router = TestBed.inject(Router);
     const result = TestBed.runInInjectionContext(() =>
@@ -61,8 +63,7 @@ describe('AUTH_ROUTES', () => {
     if (!(result instanceof UrlTree)) throw new Error('The root login should redirect');
     const parsed = router.parseUrl(router.serializeUrl(result));
     expect(parsed.root.children['primary']?.segments.map(segment => segment.path)).toEqual([
-      'o',
-      'tup',
+      'platform',
       'login',
     ]);
     expect(parsed.queryParams['campaign']).toBe('mail');
@@ -110,10 +111,10 @@ describe('AUTH_ROUTES', () => {
     expect(parsed.fragment).toBe('continue');
   });
 
-  it('routes root recovery screens into the default or returnUrl organization namespace', () => {
+  it('routes root recovery screens into the platform or returnUrl organization namespace', () => {
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
     const router = TestBed.inject(Router);
-    const defaultResult = TestBed.runInInjectionContext(() =>
+    const platformResult = TestBed.runInInjectionContext(() =>
       rootAuthNamespaceGuard({} as never, { url: '/forgot-password?source=login' } as never),
     );
     const organizationResult = TestBed.runInInjectionContext(() =>
@@ -125,14 +126,14 @@ describe('AUTH_ROUTES', () => {
       ),
     );
 
-    if (!(defaultResult instanceof UrlTree) || !(organizationResult instanceof UrlTree)) {
+    if (!(platformResult instanceof UrlTree) || !(organizationResult instanceof UrlTree)) {
       throw new Error('Root recovery screens should redirect to an auth namespace');
     }
     expect(
       router
-        .parseUrl(router.serializeUrl(defaultResult))
+        .parseUrl(router.serializeUrl(platformResult))
         .root.children['primary']?.segments.map(segment => segment.path),
-    ).toEqual(['o', 'tup', 'forgot-password']);
+    ).toEqual(['platform', 'forgot-password']);
     expect(
       router
         .parseUrl(router.serializeUrl(organizationResult))
@@ -151,6 +152,7 @@ describe('AUTH_ROUTES', () => {
           ]),
           provideFakeI18n(),
           { provide: AuthService, useValue: {} },
+          { provide: OrganizationContextService, useValue: { organization: () => null } },
           {
             provide: TokenStoreService,
             useValue: { isAuthenticated: (): boolean => authenticated },
@@ -159,12 +161,33 @@ describe('AUTH_ROUTES', () => {
       });
       const harness = await RouterTestingHarness.create();
 
-      // The page renders inside the shared stage, which is the routed component.
-      await harness.navigateByUrl('/forgot-password', AuthStage);
+      await harness.navigateByUrl('/forgot-password');
 
-      // The root path lands in the default organization (rootAuthNamespaceGuard), not on the dashboard.
-      expect(TestBed.inject(Router).url).toBe('/o/tup/forgot-password');
+      expect(TestBed.inject(Router).url).toBe('/platform/forgot-password');
       expect(harness.routeNativeElement?.querySelector('form')).not.toBeNull();
     });
   }
+
+  it('routes an anonymous unscoped shell URL to the platform login', () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        {
+          provide: TokenStoreService,
+          useValue: { isAuthenticated: (): boolean => false, organizationSlug: (): null => null },
+        },
+        { provide: SessionNoticeService, useValue: { lossReason: (): null => null } },
+      ],
+    });
+    const router = TestBed.inject(Router);
+    const result = TestBed.runInInjectionContext(() =>
+      authGuard({ pathFromRoot: [] } as never, { url: '/dashboard' } as never),
+    );
+
+    expect(result).toBeInstanceOf(UrlTree);
+    if (!(result instanceof UrlTree)) throw new Error('The anonymous route should redirect');
+    expect(router.serializeUrl(result)).toBe(
+      '/platform/login?reason=not-authenticated&returnUrl=%2Fdashboard',
+    );
+  });
 });

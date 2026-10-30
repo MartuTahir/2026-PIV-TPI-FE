@@ -34,6 +34,16 @@
             </generic-badge>
           }
           <generic-badge [tone]="statusTone()" size="sm">{{ statusKey() | t }}</generic-badge>
+          @if (lifecycleStatus()) {
+            <generic-badge
+              class="lifecycle-status"
+              [tone]="lifecycleTone()"
+              size="sm"
+              [explanation]="lifecycleExplanationKey() | t"
+            >
+              {{ lifecycleKey() | t }}
+            </generic-badge>
+          }
           @if (card().isFeatured) {
             <generic-badge class="featured" tone="gold" size="sm">
               {{ 'community.feed.card.featured' | t }}
@@ -77,12 +87,27 @@
           >
             <generic-icon name="link" [size]="16" />
           </button>
+          @if (menuItems().length > 0) {
+            <generic-dropdown
+              [iconOnly]="true"
+              align="right"
+              [label]="'community.thread.actions.postLabel' | t"
+              [items]="menuItems()"
+              (itemSelect)="onMenuSelect($event)"
+            />
+          }
         </span>
       </div>
 
       <div class="head">
         <h3 class="title" [id]="titleId()">
-          <a class="title-link" [routerLink]="threadLink()" [attr.title]="card().title">
+          <!-- The feed query rides along, so the thread can return to the same forum, filters and page. -->
+          <a
+            class="title-link"
+            [routerLink]="threadLink()"
+            queryParamsHandling="preserve"
+            [attr.title]="card().title"
+          >
             {{ card().title }}
           </a>
         </h3>
