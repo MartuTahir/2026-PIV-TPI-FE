@@ -116,19 +116,21 @@
     </p>
   }
 
+  <!-- The wrapper is the only live region here: each callout ships with `live=true`,
+       which would announce the same feedback twice to screen readers. -->
   <div class="sharing-feedback" role="status" aria-live="polite">
     @if (sharingFeedback(); as feedback) {
-      <generic-callout [tone]="feedback.tone">
+      <generic-callout [tone]="feedback.tone" [live]="false">
         {{ feedback.key | t: { title: feedback.title } }}
       </generic-callout>
     }
     @if (publishFeedback(); as feedback) {
-      <generic-callout [tone]="feedback.tone">
+      <generic-callout [tone]="feedback.tone" [live]="false">
         {{ feedback.message }}
       </generic-callout>
     }
     @if (archiveFeedback(); as feedback) {
-      <generic-callout [tone]="feedback.tone">
+      <generic-callout [tone]="feedback.tone" [live]="false">
         {{ feedback.message }}
       </generic-callout>
     }
@@ -217,7 +219,7 @@
               [canViewTracking]="canViewTracking()"
               [sharingBusyId]="sharingBusyId()"
               [publishingChallengeId]="publishingChallengeId()"
-              (selectChallenge)="openDetail($event)"
+              (selectChallenge)="openDrawerDetails($event)"
               (openHistory)="openDrawerHistory($event)"
               (tracking)="openDrawerTracking($event)"
               (edit)="openPanelEdit($event)"
@@ -256,13 +258,9 @@
             <app-challenge-side-panel
               [challenge]="item"
               [drawerMode]="true"
-              [readOnlyView]="true"
               [xpByDifficulty]="xpByDifficulty()"
               [activeTab]="activeDrawerTab()"
               (activeTabChange)="setDrawerTab($event)"
-              [currentUserId]="currentUserId()"
-              [isAdmin]="isAdmin()"
-              [publishing]="publishingChallengeId() === item.id"
               [versions]="versionsList()"
               [versionsLoading]="versionsResource.isLoading()"
               [versionsError]="versionsResource.error() ? ('challengeHistory.error' | t) : null"
@@ -281,12 +279,8 @@
               (save)="saveFromPanel($event)"
               (closed)="closeDrawer(true)"
               (retryVersions)="versionsResource.reload()"
-              (publish)="requestPublish($event)"
-              (content)="openContent($event)"
               [quizEdit]="selectedQuizEdit()"
               (editQuestions)="openQuestionsEditor($event)"
-              (openFull)="openDetail($event)"
-              (remove)="openDelete($event)"
             />
           </aside>
         </generic-drawer>

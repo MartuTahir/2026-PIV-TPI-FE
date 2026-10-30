@@ -41,6 +41,7 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
 import { AuthService } from '../../../../core/auth/auth.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { ToastService } from '../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 
 import { ChallengesService } from '../../data-access/challenges.service';
@@ -152,6 +153,8 @@ export class ChallengeListPageComponent {
   private readonly tokenStore = inject(TokenStoreService);
   private readonly permissionsService = inject(PermissionsService);
   private readonly authoringParameters = inject(AuthoringParametersService);
+  /** Success is announced here; the callouts above the catalog are for persistent errors. */
+  private readonly toast = inject(ToastService);
   /** Backoffice experience by difficulty, for the settings shown in the side panel. */
   protected readonly xpByDifficulty = computed(
     () => this.authoringParameters.parameters()?.xpByDifficulty ?? null,
@@ -772,6 +775,8 @@ export class ChallengeListPageComponent {
   openQuestionsEditor(challenge: Challenge): void {
     void this.router.navigate(['/challenges/theoretical/authoring', challenge.id], {
       queryParams: { edit: 1, returnUrl: '/challenges' },
+      // The composer names the challenge with the title the professor already wrote.
+      state: { challenge },
     });
   }
 
@@ -843,15 +848,14 @@ export class ChallengeListPageComponent {
                 }
               : page,
           );
-          this.publishFeedback.set({
-            tone: 'success',
-            message: this.i18n.t('teacherCatalog.publication.success', { title: challenge.title }),
-          });
+          // Success travels as a toast; the callout above the catalog is for persistent errors.
+          this.toast.success(
+            this.i18n.t('teacherCatalog.publication.success', { title: challenge.title }),
+          );
           this.publishingChallengeId.set(null);
           if (selectionLeavesResults) {
             // The published draft leaves the DRAFT tab and unmounts its panel:
-            // clear the dangling selection and move focus to the list top,
-            // while the success callout announces the outcome.
+            // clear the dangling selection and move focus to the list top.
             this.selectedChallengeId.set(null);
             this.historyTargetId.set(null);
             this.focusCatalogTop();
@@ -866,10 +870,6 @@ export class ChallengeListPageComponent {
           this.publishingChallengeId.set(null);
         },
       });
-  }
-
-  openDetail(challenge: Challenge): void {
-    void this.router.navigate(['/challenges', challenge.id, 'view'], { state: { challenge } });
   }
 
   openContent(challenge: Challenge): void {
@@ -1024,7 +1024,8 @@ export class ChallengeListPageComponent {
       .pipe(finalize(() => this.sharingBusyId.set(null)))
       .subscribe({
         next: () => {
-          this.sharingFeedback.set({ tone: 'success', key: successKey, title: item.title });
+          // Success travels as a toast; the callout above the catalog is for persistent errors.
+          this.toast.success(this.i18n.t(successKey, { title: item.title }));
           this.itemsResource.reload();
         },
         error: (failure: unknown) =>
@@ -1049,10 +1050,8 @@ export class ChallengeListPageComponent {
   onChallengeDeleted(): void {
     const archived = this.selectedDeleteChallenge();
     if (archived) {
-      this.archiveFeedback.set({
-        tone: 'success',
-        message: this.i18n.t('challengeForm.delete.success', { title: archived.title }),
-      });
+      // Success travels as a toast; the callout above the catalog is for persistent errors.
+      this.toast.success(this.i18n.t('challengeForm.delete.success', { title: archived.title }));
     }
     this.archivingChallengeId.set(null);
     if (this.selectedChallenge()?.id === archived?.id) {

@@ -15,7 +15,6 @@ import {
 import {
   GenericBadge,
   GenericButton,
-  GenericButtonStyle,
   GenericCallout,
   GenericDisclosure,
   GenericEmptyState,
@@ -41,11 +40,8 @@ import { ChallengeSettingsFormComponent } from '../challenge-settings-form/chall
 import { QuizEditActionComponent } from '../quiz-edit-action/quiz-edit-action.component';
 import {
   CHALLENGE_DESCRIPTION_MAX,
-  canManageChallenge,
-  challengeStatusTone,
   dueDateProblem,
   dueDateToSend,
-  formatChallengeDate,
   toDateTimeLocal,
   baseXpFor,
   settingsContext,
@@ -67,7 +63,6 @@ import { QuizEditAvailability } from '../../utils/quiz-edit-availability.util';
     LocalDateTimePipe,
     GenericBadge,
     GenericButton,
-    GenericButtonStyle,
     GenericCallout,
     ChallengeSettingsFormComponent,
     GenericDisclosure,
@@ -92,11 +87,7 @@ export class ChallengeSidePanelComponent {
 
   readonly challenge = input.required<Challenge>();
   readonly drawerMode = input(false);
-  readonly readOnlyView = input(false);
   readonly activeTab = model<'details' | 'history'>('details');
-  readonly currentUserId = input<string | null>(null);
-  readonly isAdmin = input(false);
-  readonly publishing = input(false);
 
   /** Whether the attempt tracking entry is offered; the page owns the capability check. */
   readonly canViewTracking = input(false);
@@ -116,10 +107,6 @@ export class ChallengeSidePanelComponent {
 
   readonly closed = output<void>();
   readonly retryVersions = output<void>();
-  readonly publish = output<Challenge>();
-  readonly content = output<Challenge>();
-  readonly openFull = output<Challenge>();
-  readonly remove = output<Challenge>();
 
   /**
    * State of the "Editar preguntas" action of a theoretical challenge, computed by the page; `null`
@@ -290,8 +277,6 @@ export class ChallengeSidePanelComponent {
     });
   }
 
-  readonly statusTone = computed(() => challengeStatusTone(this.challenge().status));
-
   readonly sortedVersions = computed<readonly ChallengeVersion[]>(() => {
     const list = this.versions();
     if (!list) return [];
@@ -311,10 +296,6 @@ export class ChallengeSidePanelComponent {
       return;
     }
     this.closed.emit();
-  }
-
-  canManage(item: Challenge): boolean {
-    return canManageChallenge(item, this.currentUserId(), this.isAdmin());
   }
 
   /** Label of the chosen cohort; the confirmation names what will be opened. */
@@ -364,15 +345,6 @@ export class ChallengeSidePanelComponent {
     }
     return this.i18n.t(
       version.versionNumber === 1 ? 'challengeHistory.initial' : 'challengeHistory.noChanges',
-    );
-  }
-
-  formatDate(value: string | null | undefined): string {
-    return formatChallengeDate(
-      value,
-      this.i18n.t('teacherCatalog.unavailableDate'),
-      this.i18n.t('teacherCatalog.unavailableDate'),
-      this.i18n.lang(),
     );
   }
 }

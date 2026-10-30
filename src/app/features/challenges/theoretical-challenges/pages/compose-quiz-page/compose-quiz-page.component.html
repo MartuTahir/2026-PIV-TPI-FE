@@ -15,7 +15,7 @@
       }
       <!-- The page keeps its heading; past step 1 the back button names where it goes instead. -->
       <generic-title [level]="1" [class.sr-only]="stepIndex() > 0">
-        {{ (isEditing() ? 'myQuiz.edit.title' : 'myQuiz.title') | t }}
+        {{ headingTitle() }}
       </generic-title>
     </div>
 
@@ -168,6 +168,7 @@
         (randomOrderChange)="onRandomOrderChange($event)"
         (review)="goToStep(1)"
         (jump)="jumpToQuestion($event)"
+        (exit)="leaveEdit()"
       />
     } @else {
       <!-- Step 2: everything the student gets, at a glance, and the only save. -->

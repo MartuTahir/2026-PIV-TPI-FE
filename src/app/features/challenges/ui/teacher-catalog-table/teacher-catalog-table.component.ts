@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 
 import {
   GenericBadge,
+  GenericButton,
   GenericButtonStyle,
   GenericCard,
   GenericDropdown,
@@ -39,6 +40,7 @@ export const CATALOG_PANEL_ID = 'challenge-side-panel';
   imports: [
     NgTemplateOutlet,
     GenericBadge,
+    GenericButton,
     GenericButtonStyle,
     GenericCard,
     GenericDropdown,
@@ -67,11 +69,13 @@ export class TeacherCatalogTableComponent {
   /** Whether the viewer can open the attempt tracking of a challenge (professors with own cohorts). */
   readonly canViewTracking = input(false);
 
+  /** Reveals the challenge in the catalog's detail drawer. */
   readonly selectChallenge = output<Challenge>();
   readonly preview = output<Challenge>();
   readonly openHistory = output<Challenge>();
   /** Opens the attempt tracking entry of the chosen challenge. */
   readonly tracking = output<Challenge>();
+  /** Opens the authoring form to edit the challenge. */
   readonly edit = output<Challenge>();
   /** Opens the composer of the challenge's quiz to edit its questions. */
   readonly editQuestions = output<Challenge>();
@@ -123,6 +127,11 @@ export class TeacherCatalogTableComponent {
     return canManageChallenge(item, this.currentUserId(), this.isAdmin());
   }
 
+  /** Edit opens the authoring form; an archived challenge keeps its definition closed. */
+  canEdit(item: Challenge): boolean {
+    return this.canManage(item) && item.status !== 'ARCHIVED';
+  }
+
   /** A draft has no attempts yet, so tracking is offered once the challenge is published. */
   canTrack(item: Challenge): boolean {
     return this.canViewTracking() && item.status !== 'DRAFT';
@@ -131,14 +140,17 @@ export class TeacherCatalogTableComponent {
   rowActionsFor(item: Challenge): GenericMenuItem[] {
     // Look, prepare, publish, consult; the destructive action always goes last.
     const manage = this.canManage(item);
-    const editable = manage && item.status !== 'ARCHIVED';
+    const editable = this.canEdit(item);
     const actions: GenericMenuItem[] = [
-      { id: 'details', label: this.i18n.t('teacherCatalog.viewDetails') },
       { id: 'preview', label: this.i18n.t('teacherCatalog.preview') },
-      { id: 'studentAttempts', label: this.i18n.t('teacherCatalog.studentAttempts') },
+      // A single attempts entry for both views: the cohort tracking drawer when the
+      // viewer can open it, the student attempts page otherwise.
+      {
+        id: this.canTrack(item) ? 'tracking' : 'studentAttempts',
+        label: this.i18n.t('teacherCatalog.viewAttempts'),
+      },
     ];
     if (editable) {
-      actions.push({ id: 'edit', label: this.i18n.t('teacherCatalog.edit') });
       if (offersQuizEdit(item, manage)) {
         // Only an archived challenge closes its questions, and an archived one never gets here.
         actions.push({ id: 'editQuestions', label: this.i18n.t('teacherCatalog.editQuestions') });
@@ -165,9 +177,6 @@ export class TeacherCatalogTableComponent {
     if (this.canViewHistory()) {
       actions.push({ id: 'history', label: this.i18n.t('teacherCatalog.history') });
     }
-    if (this.canTrack(item)) {
-      actions.push({ id: 'tracking', label: this.i18n.t('teacherCatalog.viewAttempts') });
-    }
     if (editable) {
       actions.push({ id: 'remove', label: this.i18n.t('teacherCatalog.remove'), danger: true });
     }
@@ -179,9 +188,6 @@ export class TeacherCatalogTableComponent {
     switch (actionId) {
       case 'studentAttempts':
         this.viewStudentAttempts.emit(item);
-        break;
-      case 'details':
-        this.selectChallenge.emit(item);
         break;
       case 'preview':
         this.preview.emit(item);
@@ -203,9 +209,6 @@ export class TeacherCatalogTableComponent {
         break;
       case 'unshare':
         this.unshare.emit(item);
-        break;
-      case 'edit':
-        this.edit.emit(item);
         break;
       case 'editQuestions':
         this.editQuestions.emit(item);

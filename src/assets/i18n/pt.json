@@ -2868,6 +2868,7 @@
     "title": "Catálogo de Desafios",
     "subtitle": "Gerencie seus desafios, consulte suas regras e revise seu status.",
     "preview": "Visualização",
+    "actionsOf": "Ações de {{ title }}",
     "view": {
       "label": "Visualização do catálogo",
       "cards": "Grade",
@@ -2889,7 +2890,6 @@
     "detailsTab": "Detalhes",
     "sidePanelSection": "Seção do painel",
     "sidePanelAria": "Detalhes do desafio",
-    "viewDetails": "Ver detalhes",
     "detailsNamed": "Ver informações de {{ title }}",
     "openChallenge": "Abrir desafio",
     "loadContentNamed": "Carregar conteúdo de {{ title }}",
@@ -3018,7 +3018,6 @@
     "advanced": "Mais filtros",
     "allDifficulties": "Todas as dificuldades",
     "mandatoryOnly": "Somente obrigatórios",
-    "editFullPage": "Ampliar",
     "noun": "desafios",
     "rangeSummary": "Mostrando {{ from }}–{{ to }} de {{ total }} desafios",
     "openFull": "Abrir completamente",
@@ -3030,7 +3029,6 @@
     "showing": "Mostrando",
     "of": "de",
     "minutesValue": "{{ count }} min",
-    "studentAttempts": "Ver tentativas por aluno",
     "saveError": "Não foi possível salvar as alterações do desafio. Revise os dados inseridos e tente novamente.",
     "restoreWarning": "Não foi possível atualizar o local do desafio no catálogo. Atualize a página para encontrá-lo.",
     "errors": {
@@ -4751,6 +4749,7 @@
       },
       "editorProblems": "Antes de continuar, falta:",
       "cancelEdit": "Cancelar",
+      "exit": "Sair",
       "discardEdit": {
         "title": "Descartar as alterações da pergunta?",
         "message": "O que você escreveu nesta pergunta se perde. O restante do questionário não muda.",

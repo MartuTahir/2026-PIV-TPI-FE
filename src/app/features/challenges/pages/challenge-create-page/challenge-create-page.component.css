@@ -404,40 +404,6 @@
   color: var(--tpi-text-muted);
 }
 
-.create-page .btn {
-  border: 1px solid var(--tpi-border-strong);
-  background: var(--tpi-surface-2);
-  padding: 9px var(--space-4);
-  border-radius: 8px;
-  cursor: pointer;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.create-page .btn:hover {
-  background: var(--tpi-surface-3);
-}
-
-.create-page .btn-primary {
-  background: var(--tpi-primary);
-  border-color: var(--tpi-primary);
-  color: var(--on-accent-primary);
-}
-
-.create-page .btn-primary:hover {
-  filter: brightness(1.08);
-  background: var(--tpi-primary);
-}
-
-.create-page .btn-link {
-  background: none;
-  border: 0;
-  color: var(--tpi-primary);
-  cursor: pointer;
-  padding: 0;
-  font-weight: 500;
-}
-
 .create-page .actions {
   position: fixed;
   left: 62px;

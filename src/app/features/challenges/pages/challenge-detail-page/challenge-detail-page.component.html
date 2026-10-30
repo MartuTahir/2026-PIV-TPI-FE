@@ -56,21 +56,6 @@
           <p>{{ errorMessage() }}</p>
         </generic-callout>
       }
-      @if (publishSuccessMessage()) {
-        <generic-callout
-          tone="success"
-          [title]="'challengeForm.published' | t"
-          role="status"
-          tabindex="-1"
-        >
-          <p>{{ publishSuccessMessage() }}</p>
-        </generic-callout>
-      }
-      @if (successMessage()) {
-        <generic-callout tone="success" [title]="'challengeForm.saved' | t" role="status">
-          <p>{{ successMessage() }}</p>
-        </generic-callout>
-      }
 
       <section class="form-section" data-form-view="basic" aria-labelledby="challenge-basic-title">
         <generic-title [level]="2" id="challenge-basic-title">

@@ -47,6 +47,7 @@
 .navigation-field,
 .random-order-field,
 .split-tool,
+.exit-button,
 .save-button {
   flex: none;
 }
