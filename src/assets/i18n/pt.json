@@ -10657,7 +10657,17 @@
             "confirm": "Sair sem salvar",
             "cancel": "Continuar editando"
           },
-          "submit": "Salvar alteração"
+          "submit": "Salvar alteração",
+          "keyLabel": "Chave do parâmetro",
+          "nameLabel": "Nome do parâmetro",
+          "namePlaceholder": "Nome descritivo do parâmetro",
+          "nameRequired": "O nome não pode estar vazio.",
+          "nameTooLong": "O nome não pode exceder 100 caracteres.",
+          "descriptionLabel": "Descrição funcional",
+          "descriptionPlaceholder": "Explica para que serve o parâmetro",
+          "affectedServices": "Serviços afetados",
+          "affectedHint": "Microsserviços que lêem ou consomem este parâmetro:",
+          "noAffected": "Nenhum microsserviço consumidor registrado."
         },
         "history": {
           "title": "Histórico de {{ key }}",
@@ -10703,7 +10713,8 @@
           "dynamicBadge": "Dinâmico",
           "noMicroBadge": "Ainda sem conexão",
           "plannedBadge": "Aguardando {{ micro }}",
-          "driftBadge": "Difere do que declarou"
+          "driftBadge": "Difere do que declarou",
+          "deprecatedBadge": "Em desuso"
         },
         "create": {
           "button": "Criar parâmetro",
@@ -10876,6 +10887,20 @@
             "step2": "Se uma nova dá menos XP que alguma das básicas, será pedido que você confirme antes de salvar.",
             "step3": "A curva de níveis (PAR-09) pode ter de 1 a 10 níveis. O nível 1 sempre começa em 0 XP e não pode ser excluído nem alterado; o XP dos demais é definido por você, e ao excluir um nível os seguintes são renumerados."
           }
+        },
+        "delete": {
+          "actionLabel": "Excluir",
+          "modalTitle": "Excluir parâmetro {{ key }}",
+          "modalMessage": "Tem certeza de que deseja excluir (descontinuar) este parâmetro?",
+          "affectedWarningTitle": "Impacto nos serviços consumidores",
+          "affectedWarningBody": "Os seguintes serviços da plataforma dependem diretamente deste parâmetro:",
+          "affectedWarningNotice": "Ao desativar este parâmetro, os serviços consumidores passam para o comportamento acordado para sua ausência ou valor padrão.",
+          "noConsumersNotice": "Nenhum microsserviço consumidor dependente registrado para este parâmetro.",
+          "confirmButton": "Excluir parâmetro",
+          "cancelButton": "Cancelar",
+          "successToast": "O parâmetro {{ key }} foi excluído com sucesso.",
+          "requestErrorTitle": "Não foi possível excluir o parâmetro",
+          "forbidden": "Você não tem permissão para excluir parâmetros."
         }
       },
       "home": {

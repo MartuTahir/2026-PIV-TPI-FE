@@ -10658,7 +10658,17 @@
             "confirm": "Salir sin guardar",
             "cancel": "Seguir editando"
           },
-          "submit": "Guardar cambio"
+          "submit": "Guardar cambio",
+          "keyLabel": "Clave del parámetro",
+          "nameLabel": "Nombre del parámetro",
+          "namePlaceholder": "Nombre descriptivo del parámetro",
+          "nameRequired": "El nombre no puede estar vacío.",
+          "nameTooLong": "El nombre no puede superar los 100 caracteres.",
+          "descriptionLabel": "Descripción funcional",
+          "descriptionPlaceholder": "Explica para qué sirve el parámetro y su alcance",
+          "affectedServices": "Servicios afectados",
+          "affectedHint": "Microservicios que leen o consumen este parámetro:",
+          "noAffected": "Ningún microservicio consumidor registrado."
         },
         "history": {
           "title": "Historial de {{ key }}",
@@ -10704,7 +10714,8 @@
           "dynamicBadge": "Dinámico",
           "noMicroBadge": "Aún sin conexión",
           "plannedBadge": "Esperando a {{ micro }}",
-          "driftBadge": "Difiere de lo que declaró"
+          "driftBadge": "Difiere de lo que declaró",
+          "deprecatedBadge": "En desuso"
         },
         "create": {
           "button": "Crear parámetro",
@@ -10877,6 +10888,20 @@
             "step2": "Si una nueva da menos XP que alguna de base, se te pide confirmarlo antes de guardar.",
             "step3": "La curva de niveles (PAR-09) puede tener de 1 a 10 niveles. El nivel 1 arranca siempre en 0 XP y no se puede eliminar ni cambiar; el XP de los demás lo definís vos, y al eliminar un nivel los siguientes se renumeran."
           }
+        },
+        "delete": {
+          "actionLabel": "Eliminar",
+          "modalTitle": "Eliminar parámetro {{ key }}",
+          "modalMessage": "¿Estás seguro de que deseas eliminar (deprecar) este parámetro?",
+          "affectedWarningTitle": "Impacto en servicios consumidores",
+          "affectedWarningBody": "Los siguientes servicios de la plataforma dependen directamente de este parámetro:",
+          "affectedWarningNotice": "Al dar de baja este parámetro, los servicios consumidores pasan al comportamiento acordado para su ausencia o valor predeterminado.",
+          "noConsumersNotice": "No se registraron microservicios consumidores dependientes de este parámetro.",
+          "confirmButton": "Eliminar parámetro",
+          "cancelButton": "Cancelar",
+          "successToast": "El parámetro {{ key }} fue eliminado exitosamente.",
+          "requestErrorTitle": "No se pudo eliminar el parámetro",
+          "forbidden": "No tenés permisos para eliminar parámetros."
         }
       },
       "home": {
