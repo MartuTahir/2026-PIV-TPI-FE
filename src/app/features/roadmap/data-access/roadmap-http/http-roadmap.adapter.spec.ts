@@ -463,15 +463,6 @@ describe('HttpRoadmapAdapter', () => {
     expect(failure).toBeInstanceOf(RoadmapApiError);
   });
 
-  it('builds the roadmap from the template through POST /init-mvp', () => {
-    let done = false;
-    adapter.initFromTemplate('c-1').subscribe(() => (done = true));
-
-    expect(httpService.lastEndpoint).toBe('/roadmap/courses/c-1/init-mvp');
-    expect(httpService.lastBody).toEqual({});
-    expect(done).toBe(true);
-  });
-
   it('syncs the units through POST /sections/sync and maps the roadmap it answers (T-37.2)', () => {
     httpService.postResult = ROADMAP;
     let names: string[] = [];
@@ -827,8 +818,9 @@ describe('HttpRoadmapAdapter', () => {
 
     const body = httpService.lastBody as Record<string, unknown>;
     expect(httpService.lastEndpoint).toBe('/roadmap/nodes/n-2');
-    // A partial update carries only what changed: the window and the limits are not patchable.
-    expect(body).toEqual({ name: 'Final v2', livesPolicy: 'RECOVERY' });
+    // A partial update carries only what changed: the window and the limits are not patchable,
+    // and an exam has no lives policy (T-41.3), so the one the caller passed never travels.
+    expect(body).toEqual({ name: 'Final v2' });
     expect(body['lifeRecovery']).toBeUndefined();
     expect(httpService.writeEndpoints).toEqual(['/roadmap/nodes/n-2']);
     expect(activityId).toBe('n-2');

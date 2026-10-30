@@ -6,6 +6,7 @@ import { GENERATOR_ENABLED } from './generator-flag';
 import { Role } from '../../../core/models/auth.model';
 import { TokenStoreService } from '../../../core/services/token-store.service';
 
+import { cohortProfessorGuard } from '../../courses/data-access/cohort-professor.guard';
 import { unsavedChangesGuard } from '../data-access/unsaved-changes.guard';
 import { COHORT_PARAM, GENERATOR_COURSE_PARAM, generatorUrl } from './data-access/course-bank';
 
@@ -53,7 +54,8 @@ export const GENERATOR_ROUTES: Routes = [
       // HU86/HU87: revisar el borrador de un pedido y pasar las aprobadas al banco.
       {
         path: 'generator/:cohortId/requests/:requestId',
-        canActivate: [localRoleGuard('PROFESSOR')],
+        // HU123: only a professor of that course, and the guard puts the course in context.
+        canActivate: [localRoleGuard('PROFESSOR'), cohortProfessorGuard],
         title: () => inject(I18nPort).t('theoretical.draftReview.title'),
         loadComponent: () =>
           import('./pages/draft-review-page/draft-review-page.component').then(

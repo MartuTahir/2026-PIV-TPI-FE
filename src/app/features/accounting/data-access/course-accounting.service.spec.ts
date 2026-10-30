@@ -2,8 +2,10 @@ import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 
 import { AuthService } from '../../../core/auth/auth.service';
+import { LoggerService } from '../../../core/logger/logger.service';
 import { User } from '../../auth/data-access/auth.models';
 import {
   BackendAccountState,
@@ -69,6 +71,7 @@ const NOT_FOUND = {
 describe('CourseAccountingService', () => {
   let http: HttpTestingController;
   const currentUser = signal<User | null>(null);
+  const logger = { warn: vi.fn<(message: string, data?: unknown) => void>() };
 
   const settle = async (): Promise<void> => {
     TestBed.tick();
@@ -92,11 +95,13 @@ describe('CourseAccountingService', () => {
 
   beforeEach(() => {
     currentUser.set(null);
+    logger.warn.mockClear();
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: AuthService, useValue: { currentUser } },
+        { provide: LoggerService, useValue: logger },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -137,6 +142,80 @@ describe('CourseAccountingService', () => {
   });
 
   describe('courseAccounting', () => {
+    it('reports the enrollment lookup as loading while it resolves the active course', async () => {
+      currentUser.set(STUDENT);
+      service();
+      const course = openCourse('c-1');
+      await settle();
+
+      const loadingDuringEnrollmentLookup = course.isLoading();
+      const errorDuringEnrollmentLookup = course.error();
+      http.expectOne(ENROLLMENTS_URL).flush([enrollment('c-1', 'MSI')]);
+      await settle();
+      const loadingDuringAccountingReads = course.isLoading();
+      http.expectOne(ACCOUNT_URL).flush(ACCOUNT);
+      http.expectOne(ITEMS_URL).flush(INVENTORY);
+      http.expectOne(XP_URL).flush(XP);
+      await settle();
+      expect(loadingDuringEnrollmentLookup).toBe(true);
+      expect(errorDuringEnrollmentLookup).toBeUndefined();
+      expect(loadingDuringAccountingReads).toBe(true);
+      expect(course.isLoading()).toBe(false);
+    });
+
+    it('exposes and retries a failed enrollment lookup for the active course', async () => {
+      currentUser.set(STUDENT);
+      service();
+      const course = openCourse('c-1');
+      await settle();
+
+      http.expectOne(ENROLLMENTS_URL).flush(null, { status: 503, statusText: 'Unavailable' });
+      await settle();
+      const surfacedError = course.error() instanceof HttpErrorResponse;
+      const stoppedLoading = !course.isLoading();
+
+      course.reload();
+      await settle();
+      const retry = http.match(ENROLLMENTS_URL);
+      expect(retry.length).toBe(1);
+      retry[0].flush([enrollment('c-1', 'MSI')]);
+      await settle();
+      const account = http.match(ACCOUNT_URL);
+      const items = http.match(ITEMS_URL);
+      const xp = http.match(XP_URL);
+      account.forEach(request => request.flush(ACCOUNT));
+      items.forEach(request => request.flush(INVENTORY));
+      xp.forEach(request => request.flush(XP));
+      await settle();
+      expect(surfacedError).toBe(true);
+      expect(stoppedLoading).toBe(true);
+      expect(course.value()?.courseName).toBe('MSI');
+    });
+
+    it('reports when the active course is absent from the resolved enrollment list', async () => {
+      await enrolled([]);
+      const course = openCourse('c-1');
+      await settle();
+
+      expect(course.noCourse()).toBe(true);
+      expect(course.value()).toBeUndefined();
+      expect(course.error()).toBeUndefined();
+      expect(course.isLoading()).toBe(false);
+      http.expectNone(() => true);
+    });
+
+    it('keeps enrollment failures separate from course accounting failures', async () => {
+      currentUser.set(STUDENT);
+      service();
+      const course = openCourse('c-1');
+      await settle();
+      http.expectOne(ENROLLMENTS_URL).flush(null, { status: 503, statusText: 'Unavailable' });
+      await settle();
+
+      expect(course.error()).toBeInstanceOf(HttpErrorResponse);
+      expect(course.accountingError()).toBeUndefined();
+    });
+
     it('builds the course from Accounting and Roadmap', async () => {
       await enrolled([enrollment('c-1', 'MSI')]);
       const course = openCourse('c-1');
@@ -154,6 +233,25 @@ describe('CourseAccountingService', () => {
       expect(course.value()?.lives).toBe(2);
       expect(course.value()?.totalXp).toBe(1250);
       expect(course.value()?.unlockedItems.map(i => i.name)).toEqual(['Escudo']);
+      expect(logger.warn).not.toHaveBeenCalled();
+    });
+
+    it('leaves out an item with an unknown scope and warns which scope, nothing personal', async () => {
+      await enrolled([enrollment('c-1', 'MSI')]);
+      const course = openCourse('c-1');
+      await settle();
+      const odd = { ...INVENTORY.items[0], itemInstanceId: 'i-2', itemName: 'Raro' };
+
+      http.expectOne(ACCOUNT_URL).flush(ACCOUNT);
+      http
+        .expectOne(ITEMS_URL)
+        .flush({ items: [...INVENTORY.items, { ...odd, applicableChallengeScope: 'EXAMS_ONLY' }] });
+      http.expectOne(XP_URL).flush(XP);
+      await settle();
+
+      expect(course.value()?.unlockedItems.map(i => i.name)).toEqual(['Escudo']);
+      expect(logger.warn).toHaveBeenCalledTimes(1);
+      expect(logger.warn.mock.calls[0][1]).toEqual({ scopes: ['EXAMS_ONLY'] });
     });
 
     it('exposes the Accounting error and no course when the account is missing', async () => {

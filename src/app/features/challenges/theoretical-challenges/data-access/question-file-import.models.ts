@@ -1,6 +1,5 @@
-import { HttpErrorResponse } from '@angular/common/http';
-
-import { ApiError } from '../../../../core/models/problem-details.model';
+import { httpStatusOf, ProblemFieldError } from '../../../../core/models/problem-details.model';
+import { errorBody } from '../../../../core/http';
 
 /**
  * HU108: importing questions into the bank of a course from a file. HU109 adds the Moodle exports
@@ -22,6 +21,7 @@ export const MOODLE_IMPORT_EXTENSIONS: readonly string[] = ['.xml', '.gift', '.t
 export const QUESTION_IMPORT_EXTENSIONS: readonly string[] = [
   '.xlsx',
   '.csv',
+  '.json',
   ...MOODLE_IMPORT_EXTENSIONS,
 ];
 
@@ -30,6 +30,7 @@ export const QUESTION_IMPORT_ACCEPT = [
   ...QUESTION_IMPORT_EXTENSIONS,
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   'text/csv',
+  'application/json',
   'application/xml',
   'text/xml',
   'text/plain',
@@ -252,7 +253,7 @@ export const formatMegabytes = (bytes: number): string =>
  */
 const maxSizeOf = (maxBytes: string): string => {
   const bytes = Number(maxBytes);
-  return formatMegabytes(Number.isFinite(bytes) && bytes > 0 ? bytes : QUESTION_IMPORT_MAX_BYTES);
+  return bytes % (1024 * 1024) === 0 ? formatMegabytes(bytes) : `${bytes} B`;
 };
 
 /**
@@ -282,34 +283,68 @@ function parseRuleMessage(
  * Explains why the backend rejected the whole file.
  *
  * The 413 comes from the edge nginx, not from the service: its body is HTML, so it never
- * becomes an {@link ApiError}. The backend rules travel in the problem `detail` (the same text
- * as `message`), shaped `file: item_import.<rule>; max: 200`.
+ * becomes an ApiError. Structured rules and parameters take precedence; the legacy
+ * `file: item_import.<rule>; max: 200` notation remains a compatibility fallback.
  * @param error what the upload failed with
  * @returns the text key and its parameters
  */
 export function importFailureOf(error: unknown): ImportFailure {
-  const status =
-    error instanceof ApiError
-      ? error.problem.status
-      : error instanceof HttpErrorResponse
-        ? error.status
-        : undefined;
+  const status = httpStatusOf(error);
   if (status === 413) {
-    return failure('tooLarge', { max: formatMegabytes(QUESTION_IMPORT_MAX_BYTES) });
+    return failure('tooLargeUnknown');
   }
   if (status === 0) {
     return failure('network');
   }
   if (status === 503) {
-    return failure('coursesUnavailable');
+    const params = errorBody(error)?.['params'];
+    return failure(
+      params &&
+        typeof params === 'object' &&
+        (params as Record<string, unknown>)['dependency'] === 'courses'
+        ? 'coursesUnavailable'
+        : 'unexpected',
+    );
   }
-  const detail = error instanceof ApiError ? error.problem.detail : undefined;
+  const errors = errorBody(error)?.['errors'];
+  if (Array.isArray(errors) && errors.length) {
+    const entry = (errors as readonly Partial<ProblemFieldError>[]).find(
+      value => value?.field === 'file' && typeof value?.params?.['rule'] === 'string',
+    );
+    const params: Record<string, unknown> = entry?.params ?? {};
+    const rule = typeof params['rule'] === 'string' ? params['rule'] : '';
+    const key = FAILURE_KEY_OF_RULE[rule];
+    if (!key) return failure(status === 403 ? 'notTeacher' : 'unexpected');
+    const maxBytes = params['maxBytes'];
+    const validMaxBytes =
+      typeof maxBytes === 'number' && Number.isSafeInteger(maxBytes) && maxBytes > 0;
+    if (key === 'tooLarge' && !validMaxBytes) return failure('tooLargeUnknown');
+    const textOf = (value: unknown): string =>
+      typeof value === 'string' || typeof value === 'number'
+        ? String(value)
+        : Array.isArray(value)
+          ? value.filter(item => typeof item === 'string').join(', ')
+          : '';
+    return failure(key, {
+      max: validMaxBytes ? maxSizeOf(String(maxBytes)) : textOf(params['max']),
+      columns: textOf(params['columns']),
+      allowed: textOf(params['allowed']),
+    });
+  }
+  const body = errorBody(error);
+  const detail = body?.['detail'] ?? body?.['message'];
   const parsed = typeof detail === 'string' ? parseRuleMessage(detail) : undefined;
   const key = parsed ? FAILURE_KEY_OF_RULE[parsed.rule] : undefined;
   if (!parsed || !key) {
     return failure(status === 403 ? 'notTeacher' : 'unexpected');
   }
   const { details } = parsed;
+  if (
+    key === 'tooLarge' &&
+    !(Number.isFinite(Number(details['max_bytes'])) && Number(details['max_bytes']) > 0)
+  ) {
+    return failure('tooLargeUnknown');
+  }
   return failure(key, {
     max: details['max_bytes'] ? maxSizeOf(details['max_bytes']) : (details['max'] ?? ''),
     columns: details['columns'] ?? '',

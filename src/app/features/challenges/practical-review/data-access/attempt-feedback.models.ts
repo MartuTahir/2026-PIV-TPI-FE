@@ -295,9 +295,11 @@ export interface MotorAttemptResult {
   nodeId?: string | null;
   /** Experience the engine awarded; null while the correction is pending or the score is hidden. */
   experience?: number | null;
+  /** Exact XP credited to each result row, plus the modifiers Motor applied. */
+  experienceBreakdown?: MotorExperienceBreakdown | null;
   /** Coins the engine awarded; null while the correction is pending or the score is hidden. */
   coins?: number | string | null;
-  /** Most experience the challenge awards; backends that do not send it yet leave it absent. */
+  /** Base XP maximum before post-calculation XP item multipliers; optional on older backends. */
   maxExperience?: number | null;
   /** Score that passes, on the `maxScore` scale; absent on backends that do not send it yet. */
   approvalThreshold?: number | string | null;
@@ -311,6 +313,21 @@ export interface MotorAttemptResult {
   /** Revision of a rectified result; null when it was never rectified. */
   rectification?: MotorRectification | null;
 }
+
+/** Authoritative XP award ledger returned by Motor with a completed attempt review. */
+export interface MotorExperienceBreakdown {
+  /** Final XP awarded; must match `MotorAttemptResult.experience`. */
+  totalAwarded: number;
+  /** Base XP credited to each rubric criterion before reward modifiers are applied. */
+  rows: readonly { rowId: string; xpAwarded: number }[];
+  /** Adjustments applied after rubric XP is split into rows. */
+  modifiers: readonly ExperienceModifier[];
+}
+
+export type ExperienceModifier =
+  | { type: 'AI_ADJUSTMENT'; aiUsageScore: number; bonusXp: number }
+  | { type: 'CAP'; bonusXp: number }
+  | { type: 'ITEM_XP_BOOST'; effect: string; multiplier: number; bonusXp: number };
 
 /** One criterion of the correction that set a practical result, as Motor keeps it. */
 export interface MotorAttemptCriterion {
@@ -418,6 +435,8 @@ export interface CountedAttemptRef {
   courseId: string;
   nodeId: string;
   challengeId: string;
+  /** The reviewed student, for a teacher review; absent reads the caller's own (`students/me`). */
+  studentId?: string;
 }
 
 /** One attempt of the challenge, taken from the student's own attempt list. */

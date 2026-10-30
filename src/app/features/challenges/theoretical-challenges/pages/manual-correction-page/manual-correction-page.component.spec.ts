@@ -67,11 +67,12 @@ describe('ManualCorrectionPageComponent', () => {
   const pendingLoading = signal(false);
   const pendingError = signal<Error | undefined>(undefined);
   const countValue = signal<PendingByContent[] | undefined>(undefined);
+  const countError = signal<Error | undefined>(undefined);
   const challenges = signal(new Map<string, Challenge>());
 
   const service = {
     pending: { value: pendingValue, isLoading: pendingLoading, error: pendingError },
-    pendingByContent: { value: countValue },
+    pendingByContent: { value: countValue, error: countError },
     challengesById: challenges,
     settle: vi.fn(),
     acceptSuggestion: vi.fn(),
@@ -120,8 +121,11 @@ describe('ManualCorrectionPageComponent', () => {
   };
 
   const click = (fixture: ComponentFixture<ManualCorrectionPageComponent>, label: string): void => {
-    const button = [...host(fixture).querySelectorAll('generic-button')].find(element =>
-      element.textContent?.includes(label),
+    // Icon buttons (the arrows) carry their name in the accessible label, not in the text.
+    const button = [...host(fixture).querySelectorAll('generic-button')].find(
+      element =>
+        element.textContent?.includes(label) ||
+        element.querySelector('button')?.getAttribute('aria-label')?.includes(label),
     ) as HTMLElement | undefined;
     button?.dispatchEvent(new Event('click'));
     fixture.detectChanges();
@@ -142,8 +146,11 @@ describe('ManualCorrectionPageComponent', () => {
     fixture: ComponentFixture<ManualCorrectionPageComponent>,
     label: string,
   ): boolean => {
-    const button = [...host(fixture).querySelectorAll('.focus-bar generic-button')].find(element =>
-      element.textContent?.includes(label),
+    // The arrows are icon buttons: their name is the accessible label, not the text.
+    const button = [...host(fixture).querySelectorAll('.focus-bar generic-button')].find(
+      element =>
+        element.textContent?.includes(label) ||
+        element.querySelector('button')?.getAttribute('aria-label')?.includes(label),
     );
     return !!button?.querySelector('button')?.disabled;
   };
@@ -158,6 +165,7 @@ describe('ManualCorrectionPageComponent', () => {
     pendingLoading.set(false);
     pendingError.set(undefined);
     countValue.set(undefined);
+    countError.set(undefined);
     challenges.set(new Map());
     service.settle.mockReset();
     service.acceptSuggestion.mockReset();
@@ -208,7 +216,7 @@ describe('ManualCorrectionPageComponent', () => {
         expect(cards[0]?.textContent).toContain('Parcial 1');
         expect(cards[0]?.textContent).toContain('1 por corregir');
         expect(cards[0]?.textContent).toContain('Se tomó del 8/10 al 9/10');
-        expect(cards[0]?.textContent).toContain('Vence la corrección en 5 h');
+        expect(cards[0]?.textContent).toContain('La corrección cierra en 5 h');
         expect(cards[1]?.textContent).toContain('Trabajo práctico 2');
         expect(cards[1]?.textContent).not.toContain('Se tomó');
         expect(text(fixture)).toContain('2 respuestas en 2 cuestionarios');
@@ -223,7 +231,9 @@ describe('ManualCorrectionPageComponent', () => {
 
       const fixture = render();
 
-      expect(host(fixture).querySelector('.challenge-cards')?.textContent).toContain('Desafío 1');
+      expect(host(fixture).querySelector('.challenge-cards')?.textContent).toContain(
+        'Desafío sin nombre (1)',
+      );
     });
 
     it('keeps the course header until a challenge is open', () => {
@@ -327,6 +337,23 @@ describe('ManualCorrectionPageComponent', () => {
     expect(document.activeElement).toBe(done);
   });
 
+  it('still says the challenge is done when its last answer empties the whole queue', async () => {
+    pendingValue.set([answer()]);
+    service.settle.mockReturnValue(
+      of({ correctionId: 'corr-1', pointsObtained: 10, challengeGraded: true }),
+    );
+    // The service answers the reload with nothing left to grade anywhere.
+    service.reload.mockImplementationOnce(() => pendingValue.set([]));
+
+    const fixture = render('content-1');
+    typeGrade(fixture, '10');
+    click(fixture, 'Asentar nota');
+    await fixture.whenStable();
+
+    expect(text(fixture)).toContain('Corregiste todas las respuestas');
+    expect(text(fixture)).not.toContain('No tenés respuestas para corregir');
+  });
+
   it('HU123: sends the feedback the professor wrote along with the grade', () => {
     pendingValue.set([answer()]);
     service.settle.mockReturnValue(
@@ -397,9 +424,9 @@ describe('ManualCorrectionPageComponent', () => {
     typeGrade(fixture, '10');
     click(fixture, 'Asentar nota');
 
-    expect(text(fixture)).toContain('Esa respuesta ya no está en tu cola');
+    expect(text(fixture)).toContain('No tenés permiso para corregir esta respuesta.');
     expect(text(fixture)).not.toContain('la correccion es de un contenido ajeno');
-    expect(service.reload).toHaveBeenCalled();
+    expect(service.reload).toHaveBeenCalledTimes(1);
   });
 
   it('shows the stale callout for a 409 the interceptor wrapped in an ApiError, never its detail', () => {
@@ -418,10 +445,12 @@ describe('ManualCorrectionPageComponent', () => {
     typeGrade(fixture, '10');
     click(fixture, 'Asentar nota');
 
-    expect(text(fixture)).toContain('Esa respuesta ya no está en tu cola');
-    expect(text(fixture)).not.toContain('No se pudo asentar la nota.');
+    expect(text(fixture)).toContain('estado actual de la respuesta');
+    expect(text(fixture)).not.toContain(
+      'No pudimos confirmar que la nota se haya guardado. Actualizá el estado de las respuestas antes de volver a intentar.',
+    );
     expect(text(fixture)).not.toContain('la correccion ya fue asentada');
-    expect(service.reload).toHaveBeenCalled();
+    expect(service.reload).toHaveBeenCalledTimes(1);
   });
 
   it('shows the settle failure for a generic ApiError, never its detail', () => {
@@ -440,7 +469,7 @@ describe('ManualCorrectionPageComponent', () => {
     typeGrade(fixture, '10');
     click(fixture, 'Asentar nota');
 
-    expect(text(fixture)).toContain('No se pudo asentar la nota.');
+    expect(text(fixture)).toContain('No se pudo completar la solicitud de corrección.');
     expect(text(fixture)).not.toContain('NullPointerException');
   });
 
@@ -452,6 +481,293 @@ describe('ManualCorrectionPageComponent', () => {
     );
   });
 
+  describe('the professor deadline and the handoff to the AI (HU96)', () => {
+    const counts = (teacherDueAt: string): PendingByContent[] => [
+      {
+        contentId: 'content-1',
+        pending: 1,
+        nextDueAt: '2026-10-13T11:00:00Z',
+        nextTeacherDueAt: teacherDueAt,
+        nextEditableUntil: '2026-10-13T10:50:00Z',
+      },
+    ];
+
+    const atNoon = (check: () => void): void => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-10-11T12:00:00Z'));
+      try {
+        check();
+      } finally {
+        vi.useRealTimers();
+      }
+    };
+
+    it('shows the professor deadline and the real cutoff, not the HU82 deadline', () => {
+      atNoon(() => {
+        pendingValue.set([answer()]);
+        countValue.set(counts('2026-10-11T17:00:00Z'));
+
+        const card = host(render()).querySelector('.challenge-cards > li')?.textContent ?? '';
+        expect(card).toContain('Tu plazo vence en 5 h');
+        expect(card).toContain('La corrección cierra en 46 h');
+
+        const focus = text(render('content-1'));
+        expect(focus).toContain('Tu plazo vence en 5 h; después, las respuestas pasan a la IA');
+        expect(focus).toContain('La corrección cierra en 46 h');
+      });
+    });
+
+    it('leaves only the cutoff once the professor deadline passed', () => {
+      atNoon(() => {
+        pendingValue.set([answer({ handedToAi: true })]);
+        countValue.set(counts('2026-10-11T11:00:00Z'));
+
+        const focus = text(render('content-1'));
+        expect(focus).not.toContain('Tu plazo vence');
+        expect(focus).toContain('La corrección cierra en 46 h');
+      });
+    });
+
+    it('marks a handed answer with text, over "Vence pronto"', () => {
+      pendingValue.set([answer({ handedToAi: true, dueSoon: true })]);
+
+      const card = host(render('content-1')).querySelector('[data-correction]')?.textContent ?? '';
+      expect(card).toContain('En manos de la IA');
+      expect(card).not.toContain('Vence pronto');
+    });
+
+    it('asks to confirm the AI grade of a handed answer the system will not settle', () => {
+      pendingValue.set([answer({ handedToAi: true, suggestion: suggestion() })]);
+
+      const card = host(render('content-1')).querySelector('[data-correction]')?.textContent ?? '';
+      expect(card).toContain('Venció tu plazo');
+      expect(card).toContain('La IA sugiere una nota, pero necesita que la confirmes');
+      expect(card).toContain('la entrega vence sin nota');
+      expect(card).not.toContain('No tiene nota sugerida');
+      expect(card).not.toContain('Pasó a la IA');
+    });
+
+    it('says a grade suggested by key terms is not settled on its own', () => {
+      pendingValue.set([
+        answer({
+          handedToAi: true,
+          suggestion: suggestion({
+            correctionPath: 'NO_AI',
+            aiOutcome: 'NOT_APPLIED',
+            reviewReason: 'PARTIAL_COVERAGE',
+            justification: null,
+          }),
+        }),
+      ]);
+
+      const card = host(render('content-1')).querySelector('[data-correction]')?.textContent ?? '';
+      expect(card).toContain('Hay una nota sugerida por términos clave');
+      expect(card).not.toContain('Aceptar sugerencia');
+    });
+
+    it('says a handed answer without a suggestion has none', () => {
+      pendingValue.set([
+        answer({ handedToAi: true, suggestion: suggestion({ status: 'NO_ORIGIN' }) }),
+      ]);
+
+      const card = host(render('content-1')).querySelector('[data-correction]')?.textContent ?? '';
+      expect(card).toContain('No tiene nota sugerida');
+      expect(card).not.toContain('La IA sugiere una nota');
+    });
+
+    it('puts the AI suggestion and its actions in their own card, under the answer and the rubric', () => {
+      pendingValue.set([answer({ suggestion: suggestion() })]);
+
+      const card = host(render('content-1')).querySelector('[data-correction]')!;
+      const columns = card.querySelector('.columns')!;
+      const ai = card.querySelector('.ai-block')!;
+
+      expect(columns.textContent).toContain('Menciona polimorfismo');
+      expect(columns.querySelector('app-correction-suggestion')).toBeNull();
+      expect(ai.querySelector('app-correction-suggestion')).not.toBeNull();
+      expect(ai.textContent).toContain('Aceptar sugerencia');
+      expect(ai.textContent).toContain('Usar la justificación de la IA como base');
+      expect(card.querySelector('.grade-row')?.textContent).not.toContain('Aceptar sugerencia');
+      expect(columns.compareDocumentPosition(ai) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('leaves the answer alone when there is no rubric nor anything of the AI', () => {
+      pendingValue.set([answer({ rubric: null })]);
+
+      const card = host(render('content-1')).querySelector('[data-correction]')!;
+      expect(card.querySelector('.columns.single')).not.toBeNull();
+      expect(card.querySelector('.ai-block')).toBeNull();
+    });
+
+    it('never promises the settling of a settleable suggestion', () => {
+      pendingValue.set([
+        answer({ handedToAi: true, suggestionSettleable: true, suggestion: suggestion() }),
+      ]);
+
+      const card = host(render('content-1')).querySelector('[data-correction]')?.textContent ?? '';
+      expect(card).toContain('Pasó a la IA');
+      expect(card).toContain('solo si todas las respuestas pendientes de su entrega');
+      expect(card).not.toContain('Venció tu plazo');
+    });
+
+    it('shows nothing of the handoff before it happens', () => {
+      pendingValue.set([answer({ suggestion: suggestion(), suggestionSettleable: false })]);
+
+      const card = host(render('content-1')).querySelector('[data-correction]')?.textContent ?? '';
+      expect(card).not.toContain('En manos de la IA');
+      expect(card).not.toContain('Venció tu plazo');
+      expect(card).not.toContain('Pasó a la IA');
+    });
+
+    it('recognizes the cutoff 409 as the service sends it: a problem the interceptor wraps', () => {
+      pendingValue.set([answer({ handedToAi: true })]);
+      const body: ProblemDetails = {
+        type: 'about:blank',
+        title: 'Conflict',
+        status: 409,
+        detail: CORRECTION_EXPIRED_MESSAGE,
+        code: 'THEORY_CORRECTION_DEADLINE_PASSED',
+        instance: '/theoretical-challenge/corrections/corr-1',
+        requestId: 'r1',
+      };
+      service.settle.mockReturnValue(throwError(() => new ApiError(body, problemTypeSlug(body))));
+
+      const fixture = render('content-1');
+      typeGrade(fixture, '10');
+      click(fixture, 'Asentar nota');
+
+      expect(text(fixture)).toContain('Venció el plazo de corrección');
+      expect(text(fixture)).toContain('Terminó el plazo para guardar notas');
+      expect(text(fixture)).not.toContain('Esa respuesta ya no está en tu cola');
+      expect(service.reload).toHaveBeenCalled();
+    });
+
+    it('moves its clock and reads the queue again when the professor deadline passes', () => {
+      vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+      vi.setSystemTime(new Date('2026-10-11T16:59:30Z'));
+      try {
+        pendingValue.set([answer()]);
+        countValue.set(counts('2026-10-11T17:00:00Z'));
+
+        const fixture = render('content-1');
+        expect(text(fixture)).toContain('Tu plazo vence en menos de 1 h');
+
+        vi.advanceTimersByTime(60_000);
+        fixture.detectChanges();
+        expect(service.reload).toHaveBeenCalledTimes(1);
+        expect(text(fixture)).not.toContain('Tu plazo vence');
+
+        // Once more after the service's sweep surely marked the handoff.
+        vi.advanceTimersByTime(120_000);
+        expect(service.reload).toHaveBeenCalledTimes(2);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('reads the queue again now and then while an answer waits, since the count keeps the closest deadline', () => {
+      vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+      vi.setSystemTime(new Date('2026-10-11T17:10:00Z'));
+      try {
+        // Two submissions of one content: the first was handed at 17:00 and keeps the minimum.
+        pendingValue.set([
+          answer({ handedToAi: true }),
+          answer({ correctionId: 'corr-2', handedToAi: false }),
+        ]);
+        countValue.set(counts('2026-10-11T17:00:00Z'));
+        render('content-1');
+
+        vi.advanceTimersByTime(240_000);
+        expect(service.reload).not.toHaveBeenCalled();
+        vi.advanceTimersByTime(60_000);
+        expect(service.reload).toHaveBeenCalledTimes(1);
+
+        // Handed answers still wait for the cutoff: reading again goes on.
+        pendingValue.set([answer({ handedToAi: true })]);
+        vi.advanceTimersByTime(300_000);
+        expect(service.reload).toHaveBeenCalledTimes(2);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('reads the queue again when the real cutoff passes, with every answer already handed', () => {
+      vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+      vi.setSystemTime(new Date('2026-10-13T10:49:30Z'));
+      try {
+        pendingValue.set([answer({ handedToAi: true })]);
+        countValue.set(counts('2026-10-11T17:00:00Z'));
+        render('content-1');
+
+        vi.advanceTimersByTime(60_000);
+        expect(service.reload).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('stops reading again once nothing is pending', () => {
+      vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+      vi.setSystemTime(new Date('2026-10-11T17:10:00Z'));
+      try {
+        pendingValue.set([answer()]);
+        countValue.set(counts('2026-10-11T17:00:00Z'));
+        const fixture = render('content-1');
+        service.settle.mockReturnValue(
+          of({ correctionId: 'corr-1', pointsObtained: 10, challengeGraded: true }),
+        );
+        typeGrade(fixture, '10');
+        click(fixture, 'Asentar nota');
+        service.reload.mockClear();
+
+        vi.advanceTimersByTime(900_000);
+        expect(service.reload).not.toHaveBeenCalled();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('keeps retrying, without reading the groups, when the counts failed', () => {
+      vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+      vi.setSystemTime(new Date('2026-10-11T17:10:00Z'));
+      try {
+        pendingValue.set([answer({ handedToAi: true })]);
+        render('content-1');
+        countError.set(new Error('counts failed'));
+
+        expect(() => vi.advanceTimersByTime(300_000)).not.toThrow();
+        expect(service.reload).toHaveBeenCalledTimes(1);
+        vi.advanceTimersByTime(300_000);
+        expect(service.reload).toHaveBeenCalledTimes(2);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('explains the 409 of the cutoff without saying the attempt closed', () => {
+      pendingValue.set([answer({ handedToAi: true })]);
+      service.settle.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 409,
+              error: {
+                code: 'THEORY_CORRECTION_DEADLINE_PASSED',
+                message: CORRECTION_EXPIRED_MESSAGE,
+              },
+            }),
+        ),
+      );
+
+      const fixture = render('content-1');
+      typeGrade(fixture, '10');
+      click(fixture, 'Asentar nota');
+
+      expect(text(fixture)).toContain('Terminó el plazo para guardar notas');
+      expect(text(fixture)).not.toContain('El intento ya se cerró');
+    });
+  });
+
   it('HU82 CA7: a grade sent after the deadline is explained as an alert and the queue reloads', () => {
     pendingValue.set([answer()]);
     service.settle.mockReturnValue(
@@ -459,7 +775,10 @@ describe('ManualCorrectionPageComponent', () => {
         () =>
           new HttpErrorResponse({
             status: 409,
-            error: { message: CORRECTION_EXPIRED_MESSAGE },
+            error: {
+              code: 'THEORY_CORRECTION_DEADLINE_PASSED',
+              message: CORRECTION_EXPIRED_MESSAGE,
+            },
           }),
       ),
     );
@@ -489,10 +808,23 @@ describe('ManualCorrectionPageComponent', () => {
     typeGrade(fixture, '10');
     click(fixture, 'Asentar nota');
 
-    expect(text(fixture)).toContain('No se pudo asentar la nota.');
+    expect(text(fixture)).toContain('No se pudo completar la solicitud de corrección.');
     expect(text(fixture)).not.toContain('la nota tiene que estar entre 0 y 25.00');
     expect(service.reload).not.toHaveBeenCalled();
   });
+
+  it.each([0, 403, 404, 409])(
+    'refreshes the queue after refused or uncertain writes (%s)',
+    status => {
+      pendingValue.set([answer()]);
+      service.settle.mockReturnValue(throwError(() => new HttpErrorResponse({ status })));
+      const fixture = render('content-1');
+      typeGrade(fixture, '10');
+      click(fixture, 'Asentar nota');
+      expect(service.reload).toHaveBeenCalledTimes(1);
+      expect(text(fixture)).not.toContain('Venció el plazo de corrección');
+    },
+  );
 
   describe('moving between answers (HU123)', () => {
     const three = (): PendingCorrection[] => [
@@ -551,14 +883,35 @@ describe('ManualCorrectionPageComponent', () => {
     it('says the challenge is done once every answer is graded', () => {
       pendingValue.set([answer({ currentScore: 20 })]);
 
-      expect(text(render('content-1'))).toContain(
-        '¡Listo! Corregiste todas las respuestas de este desafío',
+      const fixture = render('content-1');
+      expect(text(fixture)).toContain('¡Listo! Corregiste todas las respuestas de este desafío');
+      expect(text(fixture)).not.toContain('Seguir con');
+    });
+
+    it('offers the next challenge with answers waiting once this one is done', () => {
+      pendingValue.set([
+        answer({ currentScore: 20 }),
+        answer({ correctionId: 'corr-2', contentId: 'content-2' }),
+      ]);
+
+      const fixture = render('content-1');
+      const next = [...host(fixture).querySelectorAll('generic-empty-state a')].find(link =>
+        link.textContent?.includes('Seguir con'),
       );
+      expect(next?.getAttribute('href')).toContain('content=content-2');
+      // Both ways out share one spaced row, so they do not render glued together.
+      expect(next?.closest('.done-actions')?.querySelectorAll('a').length).toBe(2);
     });
   });
 
   describe('the AI suggestion (HU123)', () => {
-    it('accepts the suggestion with the feedback the professor wrote', () => {
+    const confirmModal = (
+      fixture: ComponentFixture<ManualCorrectionPageComponent>,
+    ): GenericConfirmModal | undefined =>
+      fixture.debugElement.query(By.directive(GenericConfirmModal))?.componentInstance as
+        GenericConfirmModal | undefined;
+
+    it('HU96: asks before accepting, then settles the suggestion with the feedback written', () => {
       pendingValue.set([answer({ suggestion: suggestion() })]);
       service.acceptSuggestion.mockReturnValue(
         of({ correctionId: 'corr-1', pointsObtained: 25, challengeGraded: false }),
@@ -568,8 +921,28 @@ describe('ManualCorrectionPageComponent', () => {
       typeFeedback(fixture, 'Muy bien.');
       click(fixture, 'Aceptar sugerencia');
 
+      expect(service.acceptSuggestion).not.toHaveBeenCalled();
+      expect(text(fixture)).toContain('¿Asentar la nota que sugiere la IA?');
+      expect(text(fixture)).toContain('Se asienta 25,00 / 100');
+
+      confirmModal(fixture)?.confirmed.emit();
+      fixture.detectChanges();
+
       expect(service.acceptSuggestion).toHaveBeenCalledWith('corr-1', 'Muy bien.');
       expect(service.reload).toHaveBeenCalled();
+      expect(confirmModal(fixture)).toBeUndefined();
+    });
+
+    it('HU96: sends nothing when the acceptance is cancelled', () => {
+      pendingValue.set([answer({ suggestion: suggestion() })]);
+
+      const fixture = render('content-1');
+      click(fixture, 'Aceptar sugerencia');
+      confirmModal(fixture)?.cancelled.emit();
+      fixture.detectChanges();
+
+      expect(service.acceptSuggestion).not.toHaveBeenCalled();
+      expect(confirmModal(fixture)).toBeUndefined();
     });
 
     it('offers no acceptance for a suggestion by key terms, but still shows what it found', () => {
@@ -689,7 +1062,14 @@ describe('ManualCorrectionPageComponent', () => {
     const fixture = render('content-1');
     click(fixture, 'Historial');
 
-    expect(text(fixture)).toContain('No se pudo cargar el historial de esta corrección.');
+    expect(text(fixture)).toContain(
+      'No pudimos cargar el historial de esta corrección. Volvé a intentar la consulta.',
+    );
+    expect(text(fixture)).toContain('No pudimos cargar el historial');
+    service.history.mockReturnValue(of([]));
+    click(fixture, 'Reintentar');
+    expect(service.history).toHaveBeenCalledTimes(2);
+    expect(text(fixture)).toContain('Sin historial registrado');
   });
 
   it('HU34 (Task #4802): closes drawer when close button is clicked', () => {

@@ -1,5 +1,9 @@
 import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  TestRequest,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -15,6 +19,7 @@ import { expect, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../../core/models/problem-details.model';
+import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 import { EditableContent, TeacherContent } from '../../data-access/content-catalog.models';
 import { ContentCatalogService } from '../../data-access/content-catalog.service';
@@ -111,6 +116,8 @@ describe('ComposeQuizPageComponent', () => {
     affectedContents: [],
   };
   let fetchAll: ReturnType<typeof vi.fn>;
+  /** HU123: whether the course the composer writes for has AI; off unless a test says otherwise. */
+  let courseAiEnabled: boolean;
 
   beforeEach(async () => {
     compose = vi
@@ -126,6 +133,7 @@ describe('ComposeQuizPageComponent', () => {
     updateItem = vi.fn().mockReturnValue(of({ ...firstDetail, itemVersionId: 11 }));
     previewImpact = vi.fn().mockReturnValue(of(erratum));
     fetchAll = vi.fn().mockReturnValue(of([firstQuestion, secondQuestion]));
+    courseAiEnabled = false;
     await TestBed.configureTestingModule({
       imports: [ComposeQuizPageComponent],
       providers: [
@@ -162,12 +170,42 @@ describe('ComposeQuizPageComponent', () => {
   afterEach(() => {
     vi.useRealTimers();
     try {
+      // HU123: every opening of the editor reads its course. The specs about that read answer it
+      // with answerCourse() and check when it happens; the rest open the editor for other reasons,
+      // so their pending read is answered here instead of in each one of them.
+      for (const request of courseRequests()) {
+        request.flush({ id: courseCohortId, ai_enabled: courseAiEnabled });
+      }
       http.verify();
     } finally {
       fixture?.destroy();
       TestBed.resetTestingModule();
     }
   });
+
+  /** HU123: the reads of the course the editor makes each time it opens. */
+  function courseRequests(): TestRequest[] {
+    return http.match(candidate =>
+      candidate.url.endsWith(`/course/course-cohorts/${courseCohortId}`),
+    );
+  }
+
+  /**
+   * HU123: answers the pending reads of the course.
+   * @returns the requests it answered
+   */
+  async function answerCourse(aiEnabled = courseAiEnabled): Promise<TestRequest[]> {
+    TestBed.tick();
+    const requests = courseRequests();
+    for (const request of requests) {
+      request.flush({ id: courseCohortId, ai_enabled: aiEnabled });
+    }
+    // The resource settles after the response, on the next turn.
+    await fixture.whenStable();
+    TestBed.tick();
+    fixture.detectChanges();
+    return requests;
+  }
 
   function flushBank(items: TheoryItemSummary[], page = 0, total = items.length): void {
     const request = http.expectOne(candidate => candidate.url === bankEndpoint);
@@ -205,9 +243,10 @@ describe('ComposeQuizPageComponent', () => {
   }
 
   /** Writes a new open answer question through the editor drawer. */
-  function createOpenAnswer(statement: string): void {
+  async function createOpenAnswer(statement: string): Promise<void> {
     page.openNewQuestion();
     page.chooseNewType('OPEN_ANSWER');
+    await answerCourse();
     const form = editorForm();
     form.statement.set(statement);
     form.openInstructions.set('Justificá tu respuesta.');
@@ -607,7 +646,7 @@ describe('ComposeQuizPageComponent', () => {
     it('creates a new question in the drawer and keeps it in the quiz until saving', async () => {
       await start();
 
-      createOpenAnswer('HTTP no guarda estado.');
+      await createOpenAnswer('HTTP no guarda estado.');
 
       expect(page.editor()).toBeNull();
       expect(page.selected().map(selection => selection.kind)).toEqual(['draft']);
@@ -637,6 +676,11 @@ describe('ComposeQuizPageComponent', () => {
       expect(trigger).toBeTruthy();
       const settle = async (): Promise<void> => {
         fixture.detectChanges();
+        // HU123: the editor reads its course; a pending read would keep the page from settling.
+        TestBed.tick();
+        for (const request of courseRequests()) {
+          request.flush({ id: courseCohortId, ai_enabled: false });
+        }
         await fixture.whenStable();
         await new Promise<void>(resolve => setTimeout(resolve));
         fixture.detectChanges();
@@ -778,10 +822,67 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.editor()?.visited).toEqual([]);
     });
 
+    it('offers the AI correction of a new open question in a course with AI, on by default (HU123)', async () => {
+      courseAiEnabled = true;
+      await start();
+
+      await createOpenAnswer('HTTP no guarda estado.');
+
+      const [draft] = page.selected();
+      expect(draft.kind === 'draft' && draft.request?.aiCorrection).toBe(true);
+    });
+
+    it('reads the course once per opening, in one silent request (HU123)', async () => {
+      await start();
+      page.openNewQuestion();
+      fixture.detectChanges();
+
+      const [first] = await answerCourse();
+      expect(first.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+      page.closeEditor();
+
+      page.openNewQuestion();
+      fixture.detectChanges();
+
+      expect(await answerCourse(true)).toHaveLength(1);
+      expect(page.courseHasAi()).toBe(true);
+    });
+
+    it('holds an open question while the course is read (HU123)', async () => {
+      await start();
+      page.openNewQuestion();
+      page.chooseNewType('OPEN_ANSWER');
+      const form = editorForm();
+      form.statement.set('HTTP no guarda estado.');
+      form.openInstructions.set('Justificá tu respuesta.');
+
+      page.confirmEditor();
+
+      expect(page.editorCourseLoading()).toBe(true);
+      expect(page.selected()).toEqual([]);
+
+      await answerCourse(true);
+      page.confirmEditor();
+
+      const [draft] = page.selected();
+      expect(draft.kind === 'draft' && draft.request?.aiCorrection).toBe(true);
+    });
+
+    it('offers no AI correction in a course without AI and sends nothing about it (HU123)', async () => {
+      await start();
+
+      await createOpenAnswer('HTTP no guarda estado.');
+
+      const [draft] = page.selected();
+      expect(draft.kind === 'draft' && draft.request).toBeTruthy();
+      expect(draft.kind === 'draft' && 'aiCorrection' in draft.request).toBe(false);
+    });
+
     it('lists what is missing instead of adding an incomplete question', async () => {
       await start();
       page.openNewQuestion();
       page.chooseNewType('OPEN_ANSWER');
+      await answerCourse();
       editorForm();
 
       page.confirmEditor();
@@ -939,7 +1040,7 @@ describe('ComposeQuizPageComponent', () => {
 
     it('reopens a new question with what the professor wrote', async () => {
       await start();
-      createOpenAnswer('HTTP no guarda estado.');
+      await createOpenAnswer('HTTP no guarda estado.');
 
       page.editQuestion(page.selected()[0].key);
 
@@ -1168,7 +1269,7 @@ describe('ComposeQuizPageComponent', () => {
       previewImpact.mockReturnValue(of(recalculation));
       await start();
       editBankQuestion(firstQuestion, '¿Complejidad de la búsqueda binaria?');
-      createOpenAnswer('HTTP no guarda estado.');
+      await createOpenAnswer('HTTP no guarda estado.');
 
       page.save();
       fixture.detectChanges();
@@ -1210,7 +1311,7 @@ describe('ComposeQuizPageComponent', () => {
     it('with no bank edit there is nothing to preview and the composition is saved as before', async () => {
       await start();
       page.addItem(firstQuestion);
-      createOpenAnswer('HTTP no guarda estado.');
+      await createOpenAnswer('HTTP no guarda estado.');
 
       page.save();
 
@@ -1445,7 +1546,7 @@ describe('ComposeQuizPageComponent', () => {
     it('creates a new question in the bank before composing the quiz', async () => {
       await start();
       page.addItem(firstQuestion);
-      createOpenAnswer('HTTP no guarda estado.');
+      await createOpenAnswer('HTTP no guarda estado.');
 
       page.save();
 
@@ -1475,7 +1576,7 @@ describe('ComposeQuizPageComponent', () => {
       page = fixture.componentInstance;
       await start();
       page.addItem(firstQuestion);
-      createOpenAnswer('HTTP no guarda estado.');
+      await createOpenAnswer('HTTP no guarda estado.');
 
       page.save();
 
@@ -1491,8 +1592,8 @@ describe('ComposeQuizPageComponent', () => {
           throwError(() => ({ error: { message: 'statement: El enunciado ya existe' } })),
         );
       await start();
-      createOpenAnswer('HTTP no guarda estado.');
-      createOpenAnswer('TCP no tiene conexión.');
+      await createOpenAnswer('HTTP no guarda estado.');
+      await createOpenAnswer('TCP no tiene conexión.');
       const rejectedKey = page.selected()[1].key;
 
       page.save();
@@ -1538,9 +1639,7 @@ describe('ComposeQuizPageComponent', () => {
 
       page.save();
 
-      expect(page.submitError()).toBe(
-        'Ocurrió un error inesperado. Volvé a intentarlo en unos segundos.',
-      );
+      expect(page.submitError()).toBe('No pudimos guardar el cuestionario. Volvé a intentar.');
     });
 
     it('explains a backend total mismatch', async () => {
@@ -1568,7 +1667,7 @@ describe('ComposeQuizPageComponent', () => {
 
       page.save();
 
-      expect(page.submitError()).toContain('mago no se puede componer en modo arcade');
+      expect(page.submitError()).toContain('mago requiere el modo clásico');
     });
 
     it('blocks save for invalid route ids and empty quizzes', async () => {
@@ -1578,7 +1677,7 @@ describe('ComposeQuizPageComponent', () => {
       page.addItem(firstQuestion);
       fixture.componentRef.setInput('challengeId', 'invalid');
       fixture.detectChanges();
-      expect(page.problem()?.text).toContain('identificador del desafío');
+      expect(page.problem()?.text).toContain('identificar el desafío');
 
       page.save();
       expect(compose).not.toHaveBeenCalled();
@@ -1940,7 +2039,7 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.submitError()).toBeNull();
     });
 
-    it('does not overwrite a quiz another save replaced after it was loaded', async () => {
+    it('keeps the edit after a conflict and describes its state without assuming another writer', async () => {
       loadForEdit.mockReturnValue(loaded());
       update.mockReturnValue(
         throwError(
@@ -1957,7 +2056,9 @@ describe('ComposeQuizPageComponent', () => {
       page.save();
 
       expect(update).toHaveBeenCalledTimes(1);
-      expect(page.submitError()).toContain('Otro guardado cambió este cuestionario');
+      expect(page.submitError()).toContain(
+        'No pudimos guardar el cuestionario con su estado actual',
+      );
       expect(navigateByUrl).not.toHaveBeenCalled();
     });
 

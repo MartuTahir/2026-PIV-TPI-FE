@@ -8,6 +8,7 @@ import { HttpGenericService } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import {
   AuctionCancelRequest,
+  AuctionCloseRequest,
   AuctionDetail,
   AuctionDraftSort,
   AuctionDraftStatus,
@@ -170,6 +171,19 @@ export class AuctionManageService {
   ): Observable<AuctionResponse> {
     return this.http.post<AuctionResponse, AuctionCancelRequest>(
       API.marketAuctionCancel(courseId, auctionId),
+      body,
+      { context: quiet() },
+    );
+  }
+
+  /** `POST /auctions/{id}/close`: closes an open auction now; the highest bid wins. */
+  close(
+    courseId: string,
+    auctionId: string,
+    body: AuctionCloseRequest,
+  ): Observable<AuctionResponse> {
+    return this.http.post<AuctionResponse, AuctionCloseRequest>(
+      API.marketAuctionClose(courseId, auctionId),
       body,
       { context: quiet() },
     );

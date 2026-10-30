@@ -7,7 +7,7 @@ import {
   withInterceptors,
 } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { Router } from '@angular/router';
+import { Router, UrlTree } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   CONNECTION_NOTICE_WINDOW_MS,
@@ -33,10 +33,16 @@ describe('authInterceptor', () => {
   let routerSpy: {
     navigate: ReturnType<typeof vi.fn>;
     navigateByUrl: ReturnType<typeof vi.fn>;
+    parseUrl: ReturnType<typeof vi.fn>;
+    createUrlTree: ReturnType<typeof vi.fn>;
     url: string;
   };
   let toastSpy: { error: ReturnType<typeof vi.fn> };
-  let tokenStoreSpy: { patchClaims: ReturnType<typeof vi.fn> };
+  let tokenStoreSpy: {
+    patchClaims: ReturnType<typeof vi.fn>;
+    organizationSlug: ReturnType<typeof vi.fn>;
+    rememberedOrganizationSlug: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(() => {
     authServiceSpy = {
@@ -45,6 +51,19 @@ describe('authInterceptor', () => {
     routerSpy = {
       navigate: vi.fn().mockResolvedValue(true),
       navigateByUrl: vi.fn().mockResolvedValue(true),
+      parseUrl: vi.fn((url: string) => {
+        const [urlWithoutFragment, fragment] = url.split('#');
+        const [path, query = ''] = (urlWithoutFragment ?? '').split('?');
+        return {
+          root: { children: { primary: { segments: path?.split('/').filter(Boolean) ?? [] } } },
+          queryParams: Object.fromEntries(new URLSearchParams(query)),
+          fragment: fragment ?? null,
+        } as unknown as UrlTree;
+      }),
+      createUrlTree: vi.fn(
+        (commands: string[], extras: Record<string, unknown> | undefined) =>
+          ({ commands, extras }) as unknown as UrlTree,
+      ),
       url: '/some-page',
     };
     toastSpy = {
@@ -52,6 +71,8 @@ describe('authInterceptor', () => {
     };
     tokenStoreSpy = {
       patchClaims: vi.fn(),
+      organizationSlug: vi.fn(() => null),
+      rememberedOrganizationSlug: vi.fn(() => null),
     };
 
     TestBed.configureTestingModule({
@@ -71,7 +92,7 @@ describe('authInterceptor', () => {
   });
 
   afterEach(() => {
-    window.history.pushState({}, '', '/');
+    window.history.replaceState({}, '', '/');
     httpTestingController.verify();
     TestBed.resetTestingModule();
     vi.restoreAllMocks();
@@ -106,7 +127,35 @@ describe('authInterceptor', () => {
       expect((errorResponse as ApiError).slug).toBe('not-authenticated');
     });
 
-    it('clears local session and navigates to /login when request does NOT have SILENT_AUTH_CHECK', () => {
+    it.each(['/verify-code', '/forgot-password', '/reset?token=abc', '/invitation/register'])(
+      'keeps the sign-in flow on %s: no session clearing and no redirect to /login',
+      flowUrl => {
+        routerSpy.url = flowUrl;
+        let errorResponse: unknown;
+
+        httpClient.get('/api/notifications/chat/unread').subscribe({
+          next: () => fail('should have failed'),
+          error: err => {
+            errorResponse = err;
+          },
+        });
+
+        httpTestingController.expectOne('/api/notifications/chat/unread').flush(
+          {
+            type: 'https://api.example.com/errors/not-authenticated',
+            status: 401,
+            title: 'Not Authenticated',
+          },
+          { status: 401, statusText: 'Unauthorized' },
+        );
+
+        expect(authServiceSpy.clearLocalSession).not.toHaveBeenCalled();
+        expect(routerSpy.navigate).not.toHaveBeenCalled();
+        expect((errorResponse as ApiError).slug).toBe('not-authenticated');
+      },
+    );
+
+    it('clears local session and sends an unscoped request to platform login', () => {
       let errorResponse: unknown;
 
       httpClient.get('/api/users/profile/123').subscribe({
@@ -128,10 +177,61 @@ describe('authInterceptor', () => {
       );
 
       expect(authServiceSpy.clearLocalSession).toHaveBeenCalledTimes(1);
-      expect(routerSpy.navigate).toHaveBeenCalledWith(['/login'], {
-        queryParams: { reason: 'not-authenticated' },
+      expect(routerSpy.createUrlTree).toHaveBeenCalledWith(['/platform', 'login'], {
+        queryParams: { reason: 'not-authenticated', returnUrl: '/some-page' },
+        fragment: undefined,
       });
+      expect(routerSpy.navigateByUrl).toHaveBeenCalledOnce();
       expect(errorResponse).toBeInstanceOf(ApiError);
+    });
+
+    it('sends a second 401 on an unscoped page to the organization login after the session was cleared', () => {
+      // The first 401 already cleared the claims: only the remembered slug is left.
+      tokenStoreSpy.organizationSlug = vi.fn(() => null);
+      tokenStoreSpy.rememberedOrganizationSlug = vi.fn(() => 'tup');
+      routerSpy.url = '/profile';
+
+      httpClient.get('/api/users/profile/123').subscribe({ error: () => undefined });
+      httpTestingController.expectOne('/api/users/profile/123').flush(
+        {
+          type: 'https://api.example.com/errors/not-authenticated',
+          status: 401,
+          title: 'Not Authenticated',
+        },
+        { status: 401, statusText: 'Unauthorized' },
+      );
+
+      expect(routerSpy.createUrlTree).toHaveBeenCalledWith(['/o', 'tup', 'login'], {
+        queryParams: { reason: 'not-authenticated', returnUrl: '/profile' },
+        fragment: undefined,
+      });
+    });
+
+    it('keeps the incoming organization when router startup has not left root and claims are stale', () => {
+      history.replaceState({}, '', '/o/tup/dashboard?tab=grades#top');
+      routerSpy.url = '/';
+      tokenStoreSpy.organizationSlug = vi.fn(() => 'old');
+
+      httpClient.get('/api/users/me').subscribe({ error: () => undefined });
+      httpTestingController.expectOne('/api/users/me').flush(
+        {
+          type: 'https://api.example.com/errors/not-authenticated',
+          status: 401,
+          title: 'Not Authenticated',
+        },
+        { status: 401, statusText: 'Unauthorized' },
+      );
+
+      expect(authServiceSpy.clearLocalSession).toHaveBeenCalledOnce();
+      expect(routerSpy.createUrlTree).toHaveBeenCalledWith(['/o', 'tup', 'login'], {
+        queryParams: {
+          tab: 'grades',
+          reason: 'not-authenticated',
+          returnUrl: '/o/tup/dashboard?tab=grades#top',
+        },
+        fragment: 'top',
+      });
+      expect(routerSpy.navigateByUrl).toHaveBeenCalledOnce();
     });
 
     it('reads a problem body that arrived as text, as a stream does', () => {
@@ -157,9 +257,11 @@ describe('authInterceptor', () => {
       );
 
       expect(authServiceSpy.clearLocalSession).toHaveBeenCalledTimes(1);
-      expect(routerSpy.navigate).toHaveBeenCalledWith(['/login'], {
-        queryParams: { reason: 'not-authenticated' },
+      expect(routerSpy.createUrlTree).toHaveBeenCalledWith(['/platform', 'login'], {
+        queryParams: { reason: 'not-authenticated', returnUrl: '/some-page' },
+        fragment: undefined,
       });
+      expect(routerSpy.navigateByUrl).toHaveBeenCalledOnce();
       expect(errorResponse).toBeInstanceOf(ApiError);
       expect((errorResponse as ApiError).slug).toBe('not-authenticated');
     });
@@ -221,6 +323,31 @@ describe('authInterceptor', () => {
       expect(routerSpy.navigateByUrl).not.toHaveBeenCalled();
       expect(routerSpy.navigate).not.toHaveBeenCalled();
       expect(errorResponse).toBeInstanceOf(ApiError);
+      expect((errorResponse as ApiError).slug).toBe('onboarding-pending');
+    });
+
+    it('does not leave /accept-terms for /onboarding: the terms come first', () => {
+      routerSpy.url = '/accept-terms';
+      let errorResponse: unknown;
+
+      httpClient.get('/api/notifications/unread-count').subscribe({
+        next: () => fail('should have failed'),
+        error: err => {
+          errorResponse = err;
+        },
+      });
+
+      httpTestingController.expectOne('/api/notifications/unread-count').flush(
+        {
+          type: 'https://api.example.com/errors/onboarding-pending',
+          status: 403,
+          title: 'Onboarding Pending',
+        },
+        { status: 403, statusText: 'Forbidden' },
+      );
+
+      expect(routerSpy.navigateByUrl).not.toHaveBeenCalled();
+      expect(routerSpy.navigate).not.toHaveBeenCalled();
       expect((errorResponse as ApiError).slug).toBe('onboarding-pending');
     });
 
@@ -530,9 +657,11 @@ describe('authInterceptor', () => {
       );
 
       expect(authServiceSpy.clearLocalSession).toHaveBeenCalledTimes(1);
-      expect(routerSpy.navigate).toHaveBeenCalledWith(['/login'], {
-        queryParams: { reason: 'not-authenticated' },
+      expect(routerSpy.createUrlTree).toHaveBeenCalledWith(['/platform', 'login'], {
+        queryParams: { reason: 'not-authenticated', returnUrl: '/some-page' },
+        fragment: undefined,
       });
+      expect(routerSpy.navigateByUrl).toHaveBeenCalledOnce();
       expect(error).toBeInstanceOf(ApiError);
       expect((error as ApiError).code).toBe('UNAUTHENTICATED');
     });
@@ -863,6 +992,33 @@ describe('authInterceptor', () => {
       httpTestingController.expectNone('/api/data');
     });
 
+    it('never resends a write on a 503: it may have been applied behind the timeout', async () => {
+      let errorResponse: unknown;
+
+      httpClient.patch('/api/course/course-cohorts/c-1/activate', {}).subscribe({
+        next: () => fail('should have failed'),
+        error: err => {
+          errorResponse = err;
+        },
+      });
+
+      httpTestingController.expectOne('/api/course/course-cohorts/c-1/activate').flush(
+        {
+          type: 'https://api.example.com/errors/service-unavailable',
+          status: 503,
+          title: 'Service Unavailable',
+        },
+        { status: 503, statusText: 'Service Unavailable', headers: { 'Retry-After': '0' } },
+      );
+
+      await new Promise(resolve => setTimeout(resolve, 10));
+
+      httpTestingController.expectNone('/api/course/course-cohorts/c-1/activate');
+      expect(errorResponse).toBeInstanceOf(ApiError);
+      expect((errorResponse as ApiError).slug).toBe('service-unavailable');
+      expect(toastSpy.error).toHaveBeenCalledWith(ERROR_MESSAGES['service-unavailable']);
+    });
+
     it('routes failed 503 retry returning 401 through handleHttpError', async () => {
       let errorResponse: unknown;
 
@@ -896,9 +1052,11 @@ describe('authInterceptor', () => {
       );
 
       expect(authServiceSpy.clearLocalSession).toHaveBeenCalledTimes(1);
-      expect(routerSpy.navigate).toHaveBeenCalledWith(['/login'], {
-        queryParams: { reason: 'not-authenticated' },
+      expect(routerSpy.createUrlTree).toHaveBeenCalledWith(['/platform', 'login'], {
+        queryParams: { reason: 'not-authenticated', returnUrl: '/some-page' },
+        fragment: undefined,
       });
+      expect(routerSpy.navigateByUrl).toHaveBeenCalledOnce();
       expect(errorResponse).toBeInstanceOf(ApiError);
     });
 
@@ -1104,7 +1262,14 @@ describe('authInterceptor gate notices', () => {
         provideHttpClientTesting(),
         { provide: AuthService, useValue: { clearLocalSession: vi.fn() } },
         { provide: Router, useValue: router },
-        { provide: TokenStoreService, useValue: { patchClaims: vi.fn() } },
+        {
+          provide: TokenStoreService,
+          useValue: {
+            patchClaims: vi.fn(),
+            organizationSlug: vi.fn(() => null),
+            rememberedOrganizationSlug: vi.fn(() => null),
+          },
+        },
         provideFakeI18n(Object.fromEntries(gates.map(([, , key]) => [key, `notice ${key}`]))),
       ],
     });
@@ -1162,7 +1327,14 @@ describe('authInterceptor with the case converter', () => {
         { provide: AuthService, useValue: { clearLocalSession: vi.fn() } },
         { provide: Router, useValue: { navigate: vi.fn(), navigateByUrl: vi.fn(), url: '/x' } },
         { provide: ToastService, useValue: toast },
-        { provide: TokenStoreService, useValue: { patchClaims: vi.fn() } },
+        {
+          provide: TokenStoreService,
+          useValue: {
+            patchClaims: vi.fn(),
+            organizationSlug: vi.fn(() => null),
+            rememberedOrganizationSlug: vi.fn(() => null),
+          },
+        },
         provideFakeI18n(),
       ],
     });

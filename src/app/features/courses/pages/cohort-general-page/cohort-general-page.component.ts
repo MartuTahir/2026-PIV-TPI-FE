@@ -15,6 +15,7 @@ import {
   inject,
   Injector,
   signal,
+  viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -24,6 +25,7 @@ import { Observable, catchError, finalize, forkJoin, map, of } from 'rxjs';
 import {
   GenericButton,
   GenericCallout,
+  GenericDrawer,
   GenericEmptyState,
   GenericIcon,
   GenericMenuItem,
@@ -32,6 +34,7 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { LoggerService } from '../../../../core/logger/logger.service';
@@ -58,6 +61,7 @@ import {
 } from '../../data-access/section.models';
 import { SectionRestrictionsService } from '../../data-access/section-restrictions.service';
 import { SectionsService } from '../../data-access/sections.service';
+import { RepositorySelectionPageComponent } from '../repository-selection-page/repository-selection-page.component';
 import { SectionEditorDrawerComponent } from './section-editor-drawer.component';
 import { SectionDeleteConfirmModalComponent } from '../../ui/section-delete-confirm-modal/section-delete-confirm-modal.component';
 import {
@@ -114,15 +118,18 @@ function errorCode(error: unknown): string | undefined {
   selector: 'app-cohort-general-page',
   standalone: true,
   imports: [
+    OverlayFocusDirective,
     CdkDropList,
     CdkDrag,
     CdkDragPlaceholder,
     GenericButton,
     GenericCallout,
+    GenericDrawer,
     GenericEmptyState,
     GenericIcon,
     GenericSelect,
     GenericSpinner,
+    RepositorySelectionPageComponent,
     CourseTabHeaderComponent,
     SectionDeleteConfirmModalComponent,
     SectionEditorDrawerComponent,
@@ -229,8 +236,8 @@ function errorCode(error: unknown): string | undefined {
 
       @if (hasNoVisibleRoadmaps()) {
         <generic-empty-state
-          [title]="'courses.general.noRoadmapTitle' | t"
-          [description]="'courses.general.noRoadmapDescription' | t"
+          [title]="'courseEditor.noRoadmapTitle' | t"
+          [description]="'courseEditor.noRoadmapDescription' | t"
         />
       } @else if (isContentLoading()) {
         <div class="loading-state">
@@ -327,6 +334,23 @@ function errorCode(error: unknown): string | undefined {
         (confirmed)="confirmSectionDelete()"
         (cancelled)="cancelSectionDelete()"
       />
+    }
+    @if (repositorySection(); as target) {
+      <!-- «Repositorio de GitHub» opens as a panel like the other buttons of the menu. -->
+      <generic-drawer
+        [open]="true"
+        size="xl"
+        [title]="'courses.repositorySelection.title' | t"
+        [closeLabel]="'common.actions.close' | t"
+        [confirmClose]="true"
+        (closeRequested)="closeRepositoryPanel()"
+      >
+        <app-repository-selection-page
+          [embedded]="true"
+          [sectionId]="target.linkedCourseSectionId ?? target.id"
+          (finished)="onRepositoryFinished()"
+        />
+      </generic-drawer>
     }
     @if (drawerSection(); as section) {
       <app-section-editor-drawer
@@ -657,6 +681,7 @@ export class CohortGeneralPageComponent {
         description: '',
         orderIndex,
         ...(section.parentSectionId ? { parentSectionId: section.parentSectionId } : {}),
+        ...(section.courseSectionId ? { linkedCourseSectionId: section.courseSectionId } : {}),
         isVisible: section.visible !== false,
         isActive: true,
         activeActivityCount: section.activities.length,
@@ -959,6 +984,13 @@ export class CohortGeneralPageComponent {
     this.subsectionsByParent().get(sectionId) ?? [];
 
   reloadContent(): void {
+    if (this.isStudent()) {
+      this.sectionsResource.reload();
+      if (this.roadmapsResource.error()) {
+        this.roadmapsResource.reload();
+      }
+      return;
+    }
     if (this.roadmapsResource.error()) {
       this.roadmapsResource.reload();
     } else if (this.isNonPrimaryRoadmap()) {
@@ -1310,12 +1342,30 @@ export class CohortGeneralPageComponent {
 
   /** «Repositorio de GitHub»: chooses what students see of a repository, then back here. */
   openRepositoryBoard(section: SectionResponse): void {
-    const cohortId = this.cohortId();
-    if (!cohortId) return;
-    void this.router.navigate(
-      ['/courses', cohortId, 'general', 'sections', section.id, 'repository'],
-      { queryParams: { returnUrl: this.router.url } },
-    );
+    if (!this.cohortId()) return;
+    this.repositorySection.set(section);
+  }
+
+  /** Section whose repository panel is open; null when it is closed. */
+  readonly repositorySection = signal<SectionResponse | null>(null);
+  private readonly repositoryPanel = viewChild(RepositorySelectionPageComponent);
+
+  /**
+   * The drawer was asked to close (X, Escape, backdrop): the panel decides, since it may hold unsaved
+   * choices. The drawer stays open (`confirmClose`) until the panel says it is `finished`.
+   */
+  closeRepositoryPanel(): void {
+    const panel = this.repositoryPanel();
+    if (panel) panel.requestClose();
+    else this.repositorySection.set(null);
+  }
+
+  /** The panel published, saved or was discarded: close it and show what changed. */
+  onRepositoryFinished(): void {
+    this.repositorySection.set(null);
+    this.sectionsResource.reload();
+    this.roadmapStore.reload();
+    this.roadmapStore.loadMaterials();
   }
 
   toggleSectionVisibility(section: SectionResponse): void {

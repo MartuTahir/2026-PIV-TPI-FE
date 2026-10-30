@@ -29,11 +29,14 @@ import type {
   ConversationOffer,
   CourseChannel,
   CreateMessageRequest,
+  GlobalDirectoryPage,
+  GlobalDirectoryPerson,
   GroupInvitation,
   MessageRequestOutcome,
   OpenConversationRequest,
 } from '../../data-access/chat.models';
 import { ChatService } from '../../data-access/chat.service';
+import { DIRECTORY_SEARCH_DEBOUNCE_MS } from '../../data-access/chat-directory-search.service';
 import { ChatMuteService } from '../../data-access/chat-mute.service';
 import { ChatPanelStateService } from '../../data-access/chat-panel-state.service';
 import { ChatUnreadPollingService } from '../../data-access/chat-unread-polling.service';
@@ -109,6 +112,23 @@ class HttpGenericServiceStub {
   }
 }
 
+function directoryPerson(
+  userId: string,
+  firstNames: string,
+  conversationId: string | null,
+): GlobalDirectoryPerson {
+  return {
+    userId,
+    firstNames,
+    lastNames: 'Gómez',
+    fullName: `${firstNames} Gómez`,
+    role: 'STUDENT',
+    sharesCourse: true,
+    conversationId,
+    requestStatus: null,
+  };
+}
+
 class ChatServiceStub {
   unread: ChatUnreadBreakdown = { total: 3, channels: [{ channelId: 'conv-1', count: 3 }] };
   readonly markReadCalls: string[] = [];
@@ -121,6 +141,7 @@ class ChatServiceStub {
   ]);
   readonly conversations = {
     value: this.rows.asReadonly(),
+    hasValue: (): boolean => true,
     error: signal<Error | undefined>(undefined).asReadonly(),
     isLoading: signal(false).asReadonly(),
     reload: (): void => undefined,
@@ -168,6 +189,18 @@ class ChatServiceStub {
     this.markReadCalls.push(channelId);
     this.unread = { total: 0, channels: [] };
     return of({});
+  }
+
+  /** Everyone on the platform: `ana` already has a room with the caller, `bruno` does not. */
+  searchDirectory(query: string): Observable<GlobalDirectoryPage> {
+    const people: GlobalDirectoryPerson[] = [
+      directoryPerson('ana', 'Ana', 'conv-1'),
+      directoryPerson('bruno', 'Bruno', null),
+    ];
+    const content = people.filter(person =>
+      (person.firstNames ?? '').toLowerCase().includes(query.toLowerCase()),
+    );
+    return of({ content, totalElements: content.length });
   }
 
   directory(): Observable<ConversationOffer[]> {
@@ -222,6 +255,14 @@ describe('Chat panel (student, end to end)', () => {
     fixture.detectChanges();
   };
 
+  /** Types a query and waits for the debounced search of the whole platform to answer. */
+  const searchFor = async (query: string): Promise<void> => {
+    state.setQuery(query);
+    await settle();
+    await new Promise(resolve => setTimeout(resolve, DIRECTORY_SEARCH_DEBOUNCE_MS + 50));
+    await settle();
+  };
+
   /** Opens the panel and lets the cohorts arrive, as the backend would. */
   const openAndLoad = async (): Promise<void> => {
     state.open();
@@ -258,7 +299,14 @@ describe('Chat panel (student, end to end)', () => {
         { provide: AuthService, useValue: { currentUser: signal({ id: 'me' }) } },
         {
           provide: TokenStoreService,
-          useValue: { userId: signal('me'), roles: actorRoles },
+          useValue: {
+            userId: signal('me'),
+            roles: actorRoles,
+            isAuthenticated: signal(true),
+            mustChangePassword: signal(false),
+            onboardingPending: signal(false),
+            termsReacceptanceRequired: signal(false),
+          },
         },
         {
           provide: ToastService,
@@ -360,25 +408,34 @@ describe('Chat panel (student, end to end)', () => {
   it('finds a classmate with no chat yet and sends them a message request', async () => {
     await openAndLoad();
 
-    state.setQuery('bruno');
-    await settle();
+    await searchFor('bruno');
     const result = element.querySelector<HTMLButtonElement>('.search-item');
     expect(result?.textContent).toContain('Bruno');
 
     result?.click();
     await settle();
 
+    // The request needs its first line, so the form opens before anything is sent.
     expect(chat.openRequests).toHaveLength(0);
+    expect(chat.messageRequestCreates).toHaveLength(0);
+    expect(element.querySelector('app-chat-first-message')).not.toBeNull();
+
+    fixture.componentInstance.sendFirstMessage('Hola Bruno');
+    await settle();
+
     expect(chat.messageRequestCreates).toHaveLength(1);
-    expect(chat.messageRequestCreates[0]).toMatchObject({ peerId: 'bruno', courseId: 'c-1' });
+    expect(chat.messageRequestCreates[0]).toMatchObject({
+      peerId: 'bruno',
+      courseId: 'c-1',
+      preview: 'Hola Bruno',
+    });
     expect(state.target()).toBeNull();
   });
 
   it('opens the existing conversation instead of creating another one', async () => {
     await openAndLoad();
 
-    state.setQuery('ana');
-    await settle();
+    await searchFor('ana');
     element.querySelector<HTMLButtonElement>('.search-item')?.click();
     await settle();
 
@@ -581,8 +638,7 @@ describe('Chat panel (student, end to end)', () => {
 
     it('gives every control of the search view an accessible name', async () => {
       await openAndLoad();
-      state.setQuery('a');
-      await settle();
+      await searchFor('a');
 
       expect(element.querySelectorAll('.search-item').length).toBeGreaterThan(0);
       expect(unnamedControls()).toEqual([]);
@@ -632,8 +688,7 @@ describe('Chat panel (student, end to end)', () => {
 
     it('announces how many people the search found', async () => {
       await openAndLoad();
-      state.setQuery('bruno');
-      await settle();
+      await searchFor('bruno');
 
       const live = element.querySelector('.search-count[aria-live="polite"]');
       expect(live?.textContent).toContain('Resultados: 1');

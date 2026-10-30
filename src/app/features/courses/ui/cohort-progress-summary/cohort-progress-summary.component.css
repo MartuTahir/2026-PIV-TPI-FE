@@ -2,16 +2,6 @@
   display: block;
 }
 
-.block {
-  min-width: 0;
-}
-
-/* The tab header owns the level 2, so the cards name themselves with a level 3. */
-h3 {
-  font-size: var(--fs-h3);
-  margin-block: var(--space-3);
-}
-
 .stats {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 9em), 1fr));

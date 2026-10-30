@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../../core/services/toast.service';
+import { tooltipOf } from '../../../../../testing/tooltip.testing';
 
 import {
   AUTHORING_DRAFT_VERSION,
@@ -102,6 +103,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     readTemplateBaseline: vi.fn(),
     adoptBaselineRefs: vi.fn(),
     templateResourceRefs: vi.fn((): TemplateRefExpectation[] => []),
+    holdsRepositoryRefs: vi.fn((): boolean => true),
     syncTemplate: vi.fn(),
   };
   /** A template read: the files and the refs they were served at. */
@@ -128,6 +130,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     proposal: resource(),
     pendingProposal,
     operation: resource(),
+    snapshot: resource(),
     selectProposal: vi.fn(),
     clearProposal: vi.fn(),
     reloadProposal: vi.fn(),
@@ -137,6 +140,9 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     selectOperation: vi.fn(),
     clearOperation: vi.fn(),
     reloadOperation: vi.fn(),
+    selectSnapshot: vi.fn(),
+    clearSnapshot: vi.fn(),
+    reloadSnapshot: vi.fn(),
     createOperation: vi.fn(),
     decideProposal: vi.fn(),
   };
@@ -198,6 +204,14 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     fixture.detectChanges();
   };
 
+  const saveWithPrompt = (message = 'test: commit message'): void => {
+    fixture.componentInstance.saveHeader();
+    fixture.detectChanges();
+    fixture.componentInstance.commitMessage.set(message);
+    fixture.componentInstance.confirmSave();
+    fixture.detectChanges();
+  };
+
   beforeEach(() => {
     vi.useFakeTimers();
     toast.info.mockClear();
@@ -213,6 +227,8 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     api.adoptBaselineRefs.mockReset();
     api.templateResourceRefs.mockReset();
     api.templateResourceRefs.mockReturnValue([]);
+    api.holdsRepositoryRefs.mockReset();
+    api.holdsRepositoryRefs.mockReturnValue(true);
     api.syncTemplate.mockReset();
     storage = new MemoryDraftStorage();
     originalScrollIntoView = Object.getOwnPropertyDescriptor(
@@ -305,7 +321,10 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     fixture.detectChanges();
 
     expect(saveDisabled()).toBe(true);
-    expect(host().querySelector('#save-hint')?.textContent).toContain('verificando');
+    expect(host().querySelector('#save-hint')).toBeNull();
+    saveControl().focus();
+    fixture.detectChanges();
+    expect(tooltipOf(saveControl())?.textContent).toContain('verificando');
   });
 
   it('shows the banner and gates Save while PROVISIONING, keeping the draft local', () => {
@@ -322,7 +341,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     expect(host().querySelector('#save-hint')).toBeNull();
     saveControl().focus();
     fixture.detectChanges();
-    const tooltip = host().querySelector<HTMLElement>('.action-group-save [role="tooltip"]');
+    const tooltip = tooltipOf(saveControl());
     expect(tooltip).not.toBeNull();
     expect(tooltip?.textContent).toContain('cuando termine de crearse');
     expect(saveControl().getAttribute('aria-describedby')).toBe(tooltip!.id);
@@ -421,7 +440,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
         { path: UTIL, content: 'class Util { /* from repo */ }' },
       ]),
     );
-    fixture.componentInstance.save();
+    saveWithPrompt();
     fixture.detectChanges();
 
     expect(host().querySelector('#baseline-notice')).toBeNull();
@@ -511,7 +530,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     fixture.componentInstance.editContent('class Main { int a; }', MAIN);
     fixture.detectChanges();
 
-    fixture.componentInstance.save();
+    saveWithPrompt();
     fixture.detectChanges();
 
     expect(banner()?.textContent).toContain('Creando el repositorio en GitHub…');
@@ -914,9 +933,9 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     it('announces a creation failure that arrives while another tab is open', () => {
       api.provisioningStatus.mockReturnValue(of(reply('FAILED', { errorCode: 'GITHUB_DOWN' })));
       render({ status: 'PROVISIONING' });
-      fixture.componentInstance.selectTab('calibration');
+      fixture.componentInstance.activeTab.set('preview');
       fixture.detectChanges();
-      expect(fixture.componentInstance.activeTab()).toBe('calibration');
+      expect(fixture.componentInstance.activeTab()).toBe('preview');
       expect(
         host()
           .querySelector<HTMLElement>('.provisioning-banners')
@@ -934,7 +953,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     it('announces a missing challenge when provisioning fails while another tab is open', () => {
       api.provisioningStatus.mockReturnValue(throwError(() => ({ status: 404 })));
       render({ status: 'PROVISIONING' });
-      fixture.componentInstance.selectTab('calibration');
+      fixture.componentInstance.activeTab.set('preview');
       fixture.detectChanges();
 
       vi.advanceTimersByTime(1000);
@@ -946,7 +965,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     it('announces denied access when provisioning fails while another tab is open', () => {
       api.provisioningStatus.mockReturnValue(throwError(() => ({ status: 403 })));
       render({ status: 'PROVISIONING' });
-      fixture.componentInstance.selectTab('calibration');
+      fixture.componentInstance.activeTab.set('preview');
       fixture.detectChanges();
 
       vi.advanceTimersByTime(1000);
@@ -994,7 +1013,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
       expect(saveControl().getAttribute('aria-disabled')).toBe('true');
       saveControl().focus();
       fixture.detectChanges();
-      let tooltip = host().querySelector<HTMLElement>('.action-group-save [role="tooltip"]');
+      let tooltip = tooltipOf(saveControl());
       expect(tooltip).not.toBeNull();
       expect(tooltip?.textContent).toContain('cuando termine de crearse');
       expect(saveControl().getAttribute('aria-describedby')).toBe(tooltip!.id);
@@ -1002,7 +1021,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
       fixture.componentInstance.editContent('class Main { int a; }', MAIN);
       fixture.detectChanges();
 
-      tooltip = host().querySelector<HTMLElement>('.action-group-save [role="tooltip"]');
+      tooltip = tooltipOf(saveControl());
       expect(tooltip).not.toBeNull();
       expect(tooltip?.textContent).toContain('cuando termine de crearse');
       expect(saveControl().getAttribute('aria-describedby')).toBe(tooltip!.id);
@@ -1015,7 +1034,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
       expect(saveControl().getAttribute('aria-disabled')).toBe('true');
       saveControl().focus();
       fixture.detectChanges();
-      const tooltip = host().querySelector<HTMLElement>('.action-group-save [role="tooltip"]');
+      const tooltip = tooltipOf(saveControl());
       expect(tooltip).not.toBeNull();
       expect(tooltip?.textContent).toContain('Reintentá la creación del repositorio');
       expect(saveControl().getAttribute('aria-describedby')).toBe(tooltip!.id);
@@ -1079,10 +1098,175 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
       api.adoptBaselineRefs.mockImplementation((refs: readonly TemplateRefExpectation[]) => {
         adopted = refs;
       });
+      api.holdsRepositoryRefs.mockImplementation(
+        () => !!adopted?.some(ref => ref.ref === 'refs/heads/main' && ref.sha),
+      );
       api.syncTemplate.mockImplementation((files: readonly WorkspaceFileDto[]) => {
         sent.push({ files, refs: adopted });
         return of({ commitSha: 'sha-1', branch: 'main', timestamp: '' });
       });
+    });
+
+    /** Makes the next syncs fail with the given errors, recording what they carried. */
+    const failSyncs = (...errors: unknown[]): void => {
+      api.syncTemplate.mockImplementation((files: readonly WorkspaceFileDto[]) => {
+        sent.push({ files, refs: adopted });
+        const error = errors.shift();
+        return error
+          ? throwError(() => error)
+          : of({ commitSha: 'sha-1', branch: 'main', timestamp: '' });
+      });
+    };
+    const saveConfirmed = (): void => {
+      fixture.componentInstance.save();
+      fixture.componentInstance.commitMessage.set('fix: save template');
+      fixture.componentInstance.confirmSave();
+    };
+    const staleRefs = (): ChallengeAuthoringWriteError =>
+      new ChallengeAuthoringWriteError(409, 'The editor did not read the current refs/heads/main', {
+        code: 'PRACTICAL_REPOSITORY_CONFLICT',
+        type: undefined,
+        title: undefined,
+        detail: undefined,
+        retryAfter: undefined,
+      });
+    const edited: WorkspaceFileDto[] = [
+      { path: MAIN, content: 'class Main { int a; }' },
+      { path: UTIL, content: 'class Util {}' },
+    ];
+
+    it('reads the current refs before saving a READY template seeded without them', () => {
+      api.templateResourceRefs.mockReturnValue(refsAt(null));
+      api.readTemplateBaseline.mockReturnValue(readOf(snapshot, 'main-sha-2'));
+      render({});
+      fixture.componentInstance.editContent('class Main { int a; }', MAIN);
+
+      saveConfirmed();
+
+      expect(sent.length).toBe(1);
+      expect(mainShaOf(0)).toBe('main-sha-2');
+    });
+
+    it('never saves with null refs when the template read still carries none', () => {
+      api.templateResourceRefs.mockReturnValue(refsAt(null));
+      api.readTemplateBaseline.mockReturnValue(readOf(snapshot, null));
+      render({});
+      fixture.componentInstance.editContent('class Main { int a; }', MAIN);
+
+      saveConfirmed();
+
+      expect(sent.length).toBe(0);
+      expect(fixture.componentInstance.saveError()).toContain(
+        'No pudimos leer la versión actual de la plantilla',
+      );
+      expect(fixture.componentInstance.saving()).toBe(false);
+      expect(fixture.componentInstance.isDirty()).toBe(true);
+    });
+
+    it('lets the professor review a template that changed before the first save', () => {
+      api.templateResourceRefs.mockReturnValue(refsAt(null));
+      api.readTemplateBaseline.mockReturnValue(
+        readOf([snapshot[0], { path: UTIL, content: 'class Util { int b; }' }], 'main-sha-2'),
+      );
+      render({});
+      fixture.componentInstance.editContent('class Main { int a; }', MAIN);
+
+      saveConfirmed();
+
+      expect(sent.length).toBe(0);
+      expect(fixture.componentInstance.draftFiles()).toEqual([
+        { path: MAIN, content: 'class Main { int a; }' },
+        { path: UTIL, content: 'class Util { int b; }' },
+      ]);
+      expect(fixture.componentInstance.baselineNotice()).toBe(true);
+    });
+
+    it('adopts the current refs and resends once after a stale-refs 409 on an unchanged template', () => {
+      api.templateResourceRefs.mockReturnValue(refsAt('main-sha-0'));
+      api.readTemplateBaseline.mockReturnValue(readOf(snapshot, 'main-sha-1'));
+      failSyncs(staleRefs());
+      render({});
+      fixture.componentInstance.editContent('class Main { int a; }', MAIN);
+
+      saveConfirmed();
+
+      expect(sent.length).toBe(2);
+      expect(mainShaOf(0)).toBe('main-sha-0');
+      expect(mainShaOf(1)).toBe('main-sha-1');
+      expect(fixture.componentInstance.isDirty()).toBe(false);
+      expect(fixture.componentInstance.saveError()).toBe('');
+    });
+
+    it('does not loop when the resent save is rejected as stale again', () => {
+      api.templateResourceRefs.mockReturnValue(refsAt('main-sha-0'));
+      api.readTemplateBaseline.mockReturnValue(readOf(snapshot, 'main-sha-1'));
+      failSyncs(staleRefs(), staleRefs());
+      render({});
+      fixture.componentInstance.editContent('class Main { int a; }', MAIN);
+
+      saveConfirmed();
+
+      expect(sent.length).toBe(2);
+      expect(fixture.componentInstance.saveError()).toContain(
+        'La plantilla cambió en el repositorio',
+      );
+      expect(fixture.componentInstance.isDirty()).toBe(true);
+    });
+
+    it('keeps both versions in review when a 409 comes from another writer on the same file', () => {
+      api.templateResourceRefs.mockReturnValue(refsAt('main-sha-0'));
+      api.readTemplateBaseline.mockReturnValue(
+        readOf([{ path: MAIN, content: 'class Main { /* other */ }' }, snapshot[1]], 'main-sha-1'),
+      );
+      failSyncs(staleRefs());
+      render({});
+      fixture.componentInstance.editContent('class Main { int a; }', MAIN);
+
+      saveConfirmed();
+
+      expect(sent.length).toBe(1);
+      expect(fixture.componentInstance.conflictPaths()).toEqual([MAIN]);
+      expect(fixture.componentInstance.draftFiles().find(f => f.path === MAIN)?.content).toBe(
+        'class Main { int a; }',
+      );
+      expect(fixture.componentInstance.saveError()).toContain(
+        'La plantilla cambió en el repositorio',
+      );
+      expect(readAuthoringDraft(storage, 'challenge-1')?.conflictPaths).toEqual([MAIN]);
+    });
+
+    it('treats a save the gateway answered 503 as saved when the repository holds the working copy', () => {
+      api.templateResourceRefs.mockReturnValue(refsAt('main-sha-0'));
+      api.readTemplateBaseline
+        .mockReturnValueOnce(readOf(edited, 'main-sha-1'))
+        .mockReturnValue(
+          readOf([{ path: MAIN, content: 'class Main { int b; }' }, snapshot[1]], 'main-sha-2'),
+        );
+      failSyncs(new ChallengeAuthoringWriteError(503, 'Service Unavailable'));
+      render({});
+      fixture.componentInstance.editContent('class Main { int a; }', MAIN);
+
+      saveConfirmed();
+      fixture.componentInstance.editContent('class Main { int b; }', MAIN);
+      saveConfirmed();
+
+      expect(sent.length).toBe(2);
+      expect(mainShaOf(1)).toBe('main-sha-1');
+      expect(readAuthoringDraft(storage, 'challenge-1')).toBeNull();
+    });
+
+    it('keeps the draft and adopts the unchanged refs when a 503 save did not land', () => {
+      api.templateResourceRefs.mockReturnValue(refsAt('main-sha-0'));
+      api.readTemplateBaseline.mockReturnValue(readOf(snapshot, 'main-sha-0'));
+      failSyncs(new ChallengeAuthoringWriteError(503, 'Service Unavailable'));
+      render({});
+      fixture.componentInstance.editContent('class Main { int a; }', MAIN);
+
+      saveConfirmed();
+
+      expect(sent.length).toBe(1);
+      expect(fixture.componentInstance.isDirty()).toBe(true);
+      expect(fixture.componentInstance.saveError()).toBe('No se pudieron guardar los cambios');
     });
 
     it('saves against the refs of the repository read after a SNAPSHOT turns READY', () => {
@@ -1094,7 +1278,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
       vi.advanceTimersByTime(1000);
       fixture.detectChanges();
 
-      fixture.componentInstance.save();
+      saveWithPrompt();
 
       expect(sent.length).toBe(1);
       expect(mainShaOf(0)).toBe('main-sha-ready');
@@ -1115,14 +1299,14 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
         ),
       );
 
-      fixture.componentInstance.save();
+      saveWithPrompt();
 
       expect(mainShaOf(0)).toBe('main-sha-0');
       expect(fixture.componentInstance.draftFiles().find(f => f.path === UTIL)?.content).toBe(
         'class Util { /* other writer */ }',
       );
       fixture.componentInstance.editContent('class Main { int b; }', MAIN);
-      fixture.componentInstance.save();
+      saveWithPrompt();
 
       expect(sent.length).toBe(2);
       expect(mainShaOf(1)).toBe('main-sha-1');
@@ -1137,9 +1321,9 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
       fixture.componentInstance.editContent('class Main { int a; }', MAIN);
       api.readTemplateBaseline.mockReturnValue(throwError(() => ({ status: 503 })));
 
-      fixture.componentInstance.save();
+      saveWithPrompt();
       fixture.componentInstance.editContent('class Main { int b; }', MAIN);
-      fixture.componentInstance.save();
+      saveWithPrompt();
 
       expect(sent.length).toBe(2);
       expect(mainShaOf(1)).toBe('main-sha-0');

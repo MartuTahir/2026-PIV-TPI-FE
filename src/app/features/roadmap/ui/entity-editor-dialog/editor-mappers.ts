@@ -152,7 +152,7 @@ function trimmedOrUndefined(value: string | undefined): string | undefined {
 }
 
 /** Types whose "mandatory" the dialog edits: a reading (HU-11) and a challenge. */
-function hasMandatoryChoice(type: NodeType): boolean {
+export function hasMandatoryChoice(type: NodeType): boolean {
   return type === 'theory' || isChallengeType(type);
 }
 
@@ -264,4 +264,34 @@ export function editedNodeFromEditor(r: EditorResult, current: EditableActivity)
     ...limitsOf(nodeType, r, true),
     replaceBoundaries: nodeEditNeedsFullReplace(r, current),
   };
+}
+
+/**
+ * Edited node with only its name and mandatory flag changed: the rest of the node is sent as it
+ * is saved, seeded the same way the entity editor seeds itself, so the full PUT clears nothing.
+ */
+export function editedNodeWith(
+  current: EditableActivity,
+  change: { readonly name: string; readonly isMandatory: boolean },
+): NewActivity {
+  return editedNodeFromEditor(
+    {
+      title: change.name,
+      description: current.description ?? '',
+      nodeType: current.type,
+      url: current.resourceUrl ?? '',
+      challengeId: current.challengeId,
+      iconKey: current.iconKey,
+      contentId: current.contentId,
+      isMandatory: change.isMandatory,
+      difficulty: current.difficulty,
+      availableFrom: current.availableFrom,
+      availableUntil: current.availableUntil,
+      allowedRetries: current.allowedRetries,
+      timeLimitMinutes: current.timeLimitMinutes,
+      livesPolicy: current.livesPolicy,
+      available: current.available,
+    },
+    current,
+  );
 }

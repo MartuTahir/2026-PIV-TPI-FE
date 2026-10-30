@@ -238,7 +238,7 @@
                 text-anchor="middle"
                 class="group-title"
               >
-                {{ g.parentId ? 'ðŸ—º' : 'ðŸŒ' }} {{ unitTitle(g.name) }}
+                {{ unitTitle(g.name) }}
                 @if (g.hidden) {
                   <tspan class="group-title-hidden">· {{ 'courseMap.hiddenEdge' | t }}</tspan>
                 }
@@ -474,7 +474,7 @@
                     >
                       <circle r="10" class="node-badge-bg" />
                       <text y="4" text-anchor="middle" class="node-badge-glyph" aria-hidden="true">
-                        ðŸ”’
+                        🔒
                       </text>
                       <title>{{ 'courseMap.statusLocked' | t }}</title>
                     </g>
@@ -920,6 +920,17 @@
               <generic-button variant="ghost" size="sm" (click)="rulesNodeId.set(s.id)">
                 {{ 'courseMap.editRules' | t }}
               </generic-button>
+              <a
+                genericButton
+                variant="secondary"
+                size="sm"
+                data-testid="open-graph-editor"
+                [routerLink]="graphEditorLink()"
+                [queryParams]="{ node: s.id }"
+                [attr.aria-label]="'courseMap.openGraphEditorAria' | t: { name: s.label }"
+              >
+                {{ 'courseMap.openGraphEditor' | t }}
+              </a>
             </div>
           </generic-disclosure>
 
@@ -1184,6 +1195,7 @@
       (saveResult)="onSave($event)"
     />
   }
+
   @if (shortcutsModalOpen()) {
     <generic-modal
       [open]="true"

@@ -7,6 +7,9 @@
 <div class="breakdown">
   <div class="panel-head">
     <p class="hint" id="result-breakdown-hint">{{ textKey() + '.hint' | t }}</p>
+    @if (experienceRows() !== null && variant() === 'result') {
+      <p class="hint">{{ 'practicalReview.resultBreakdown.xpExact' | t }}</p>
+    }
   </div>
 
   <div class="table-fill">
@@ -39,9 +42,14 @@
       <tbody>
         @for (item of views(); track item.id) {
           <tr
+            #criterionRow
             class="row"
             [class.is-open]="isOpen(item.id)"
+            [class.is-linked]="activeRowId() === item.id"
+            [attr.data-row-id]="item.id"
             [attr.data-tone]="item.tone"
+            (mouseenter)="rowHovered.emit(item.id)"
+            (mouseleave)="rowHovered.emit(null)"
             (click)="onRowClick($event, item.id)"
           >
             <td class="cell-name">
@@ -106,6 +114,11 @@
                       item.contributionText ??
                         ('practicalReview.resultBreakdown.state.unavailable' | t)
                     }}
+                  </span>
+                }
+                @if (item.experienceText; as xp) {
+                  <span class="row-xp num">
+                    {{ 'practicalReview.resultSummary.xpRow' | t: { value: xp } }}
                   </span>
                 }
               </td>

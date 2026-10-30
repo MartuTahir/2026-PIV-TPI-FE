@@ -108,13 +108,23 @@ import { AuctionActionsComponent } from '../auction-actions/auction-actions.comp
             }
           </div>
           <div class="figure">
-            <dt>{{ 'marketplace.professor.auctions.form.steps.rules' | t }}</dt>
-            <dd class="rules">
-              <span>{{ auction().baseText }}</span>
-              @if (auction().incrementText) {
-                <span>{{ auction().incrementText }}</span>
-              }
-            </dd>
+            <dt>{{ 'marketplace.professor.auctions.rules' | t }}</dt>
+            @if (auction().baseAmount !== null) {
+              <dd class="bid-value rules-value">
+                <span class="tpi-sr-only">
+                  {{ 'marketplace.professor.auctions.baseLabel' | t }}:
+                </span>
+                <generic-item-icon kind="coin" [size]="18" />
+                <b class="tpi-num">{{ coins(auction().baseAmount!) }}</b>
+              </dd>
+            } @else {
+              <dd class="muted">{{ auction().baseText }}</dd>
+            }
+            @if (auction().incrementText) {
+              <dd class="rules-increment">
+                {{ auction().incrementText }}
+              </dd>
+            }
           </div>
         </dl>
 

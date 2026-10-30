@@ -85,6 +85,7 @@ export interface ChatPollDraft {
                 type="button"
                 [disabled]="busy()"
                 [attr.aria-label]="'chat.poll.removeOption' | t: { number: index + 1 }"
+                [attr.title]="'chat.poll.removeOption' | t: { number: index + 1 }"
                 (click)="removeOption(index)"
               >
                 <generic-icon name="close" [size]="14" />
@@ -134,16 +135,20 @@ export interface ChatPollDraft {
   `,
   styles: `
     :host {
-      display: block;
+      display: flex;
+      flex-direction: column;
     }
 
     .poll-form {
       display: grid;
+      flex: 1 1 auto;
+      align-content: start;
       gap: var(--space-2);
       padding: var(--space-2) var(--space-3);
       border: 1px solid var(--tpi-border);
       border-radius: var(--radius-control, 0.375rem);
       background: var(--tpi-surface);
+      overflow-y: auto;
     }
 
     .poll-form__title {

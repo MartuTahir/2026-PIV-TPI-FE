@@ -6,6 +6,7 @@ import { spanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 
 import {
+  compositionFailureKey,
   WriteHttpError,
   WriteHttpErrorDetails,
   WriteHttpResponseError,
@@ -221,48 +222,76 @@ describe('describeWriteHttpError', () => {
     expect(describeWriteHttpError(i18n, new Error('boom'), 'Guardar')).toBeUndefined();
   });
 
-  it('never renders the backend title or detail, only action and status (UUID-012)', () => {
+  it('never renders the backend title or detail (UUID-012)', () => {
     const withBackendText = describeWriteHttpError(
       i18n,
       new WriteHttpError(400, 'msg', details({ title: 'Titulo', detail: 'Detalle' })),
-      'Guardar',
+      'No se pudo guardar',
     );
     const withoutBackendText = describeWriteHttpError(
       i18n,
       new WriteHttpError(400, 'msg', details()),
-      'Guardar',
+      'No se pudo guardar',
     );
 
-    expect(withBackendText).toContain('Guardar falló (HTTP 400).');
     expect(withBackendText).not.toContain('Titulo');
     expect(withBackendText).not.toContain('Detalle');
     // The copy does not depend on what the backend chose to write.
     expect(withBackendText).toBe(withoutBackendText);
   });
 
-  it('states a server failure from the status alone', () => {
+  it.each([
+    [0, 'No se pudo entregar. Revisá tu conexión e intentá de nuevo.'],
+    [
+      400,
+      'No se pudo entregar: el servidor rechazó los datos. Revisá lo que cargaste e intentá de nuevo.',
+    ],
+    [
+      403,
+      'No se pudo entregar: no tenés permiso para hacerlo. Si creés que es un error, avisale a tu profesor.',
+    ],
+    [404, 'No se pudo entregar: ya no existe lo que querías cambiar. Recargá la página.'],
+    [
+      409,
+      'No se pudo entregar: hubo otro cambio al mismo tiempo. Recargá la página e intentá de nuevo.',
+    ],
+    [500, 'No se pudo entregar: el servidor tuvo un problema. Intentá de nuevo en unos minutos.'],
+    [503, 'No se pudo entregar: el servidor tuvo un problema. Intentá de nuevo en unos minutos.'],
+    [418, 'No se pudo entregar. Intentá de nuevo en unos minutos.'],
+  ])('explains a %i by what the student can do, without HTTP details (ERR-038)', (status, text) => {
     const message = describeWriteHttpError(
       i18n,
-      new WriteHttpError(500, 'msg', details()),
-      'Guardar',
+      new WriteHttpError(status, 'msg', details({ type: 'https://tpi.utn.frc/errors/x' })),
+      'No se pudo entregar',
     );
 
-    expect(message).toContain('Guardar falló (HTTP 500).');
+    expect(message).toBe(text);
+    expect(message).not.toMatch(/HTTP|\d{3}|https?:/);
   });
 
-  it('appends the problem type and the retry wait when present', () => {
-    const message = describeWriteHttpError(
-      i18n,
-      new WriteHttpError(
-        429,
-        'msg',
-        details({ type: 'https://tpi.utn.frc/errors/rate-limited', retryAfter: '60' }),
-      ),
-      'Pedir un codigo',
-    );
+  it('says how long to wait after too many attempts, never the header or the problem type', () => {
+    const rateLimited = (retryAfter?: string): string | undefined =>
+      describeWriteHttpError(
+        i18n,
+        new WriteHttpError(
+          429,
+          'msg',
+          details({ type: 'https://tpi.utn.frc/errors/rate-limited', retryAfter }),
+        ),
+        'No se pudo pedir el código',
+      );
 
-    expect(message).toContain('https://tpi.utn.frc/errors/rate-limited');
-    expect(message).toContain('60');
+    expect(rateLimited('60')).toBe(
+      'No se pudo pedir el código: hiciste muchos intentos seguidos. Esperá 60 segundos y volvé a intentar.',
+    );
+    // An HTTP date or no header at all: no number to give.
+    for (const message of [rateLimited('Wed, 21 Oct 2026 07:28:00 GMT'), rateLimited()]) {
+      expect(message).toBe(
+        'No se pudo pedir el código: hiciste muchos intentos seguidos. Esperá un momento y volvé a intentar.',
+      );
+    }
+    expect(rateLimited('60')).not.toContain('Retry-After');
+    expect(rateLimited('60')).not.toContain('https://');
   });
 });
 
@@ -293,5 +322,24 @@ describe('describeWriteHttpResponseError', () => {
     );
 
     expect(message).toContain('crear el desafio');
+  });
+});
+
+describe('compositionFailureKey', () => {
+  it.each([
+    ['technology-selection-unresolved', 'unresolved'],
+    ['TECHNOLOGY_SELECTION_INCONSISTENT', 'inconsistent'],
+    ['https://errors.example/composition-conflict', 'conflict'],
+    ['composition-version-unsupported', 'versionUnsupported'],
+    ['execution-function-required', 'functionRequired'],
+  ])('maps %s to its own text', (code, slug) => {
+    const key = compositionFailureKey(code);
+    expect(key).toBe(`technologySelector.failure.${slug}`);
+    expect(spanishI18n().has(key ?? '')).toBe(true);
+  });
+
+  it('leaves every other failure to the caller', () => {
+    expect(compositionFailureKey(undefined)).toBeUndefined();
+    expect(compositionFailureKey('practical-language-unsupported')).toBeUndefined();
   });
 });

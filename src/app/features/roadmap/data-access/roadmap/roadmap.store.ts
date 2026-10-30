@@ -15,6 +15,7 @@ import { RoadmapDataPort, type RelationPatch } from './roadmap-data.port';
 import { roadmapErrorMessage, roadmapPartialErrorMessage } from './roadmap-error-message';
 import {
   Activity,
+  activitiesOf,
   CONTENT_LINK_FAILED,
   type CatalogRelationType,
   CourseOverview,
@@ -40,7 +41,7 @@ import {
   withSubsections,
   zonesOf,
 } from './roadmap.models';
-import { combinedRuleOf, replaceElement, ruleLeaves } from '../../domain/rule-tree';
+import { combinedRuleOf, needsRuleTree, replaceElement, ruleLeaves } from '../../domain/rule-tree';
 import { prerequisitesOf } from '../../domain/unlock-rules';
 import { SaveFeedbackService } from '../feedback/save-feedback.service';
 import { SyncChannelService } from './sync-channel.service';
@@ -222,6 +223,29 @@ function isAiEndpointUnavailable(err: unknown): boolean {
   );
 }
 
+/**
+ * Whether two values read from the port say the same: equal primitives, or arrays and objects
+ * with the same entries at any depth, whatever their key order. A key holding `undefined` counts
+ * as absent, as it does on the wire.
+ */
+function sameData(left: unknown, right: unknown): boolean {
+  if (left === right) return true;
+  if (typeof left !== 'object' || typeof right !== 'object' || left === null || right === null) {
+    return false;
+  }
+  if (Array.isArray(left) !== Array.isArray(right)) return false;
+  const definedEntries = (value: object): [string, unknown][] =>
+    Object.entries(value).filter(([, entry]) => entry !== undefined);
+  const leftEntries = definedEntries(left);
+  const rightEntries = new Map(definedEntries(right));
+  return (
+    leftEntries.length === rightEntries.size &&
+    leftEntries.every(
+      ([key, entry]) => rightEntries.has(key) && sameData(entry, rightEntries.get(key)),
+    )
+  );
+}
+
 @Injectable({ providedIn: 'root' })
 export class RoadmapStore {
   private reloadAfterReorder = false;
@@ -322,7 +346,8 @@ export class RoadmapStore {
   private readonly progressQuery = computed(() => ({
     courseCohortId: this._courseCohortId(),
     // Tracked so switching accounts refetches instead of keeping the previous student's XP/level.
-    studentId: this.studentId,
+    // Only a student has a progress: Roadmap answers it to the STUDENT role, a teacher gets 403.
+    studentId: this.studentReading ? this.studentId : undefined,
     tick: this._progressTick(),
     opened: this._hasOpened(),
     // The same group the roadmap is read with (the chosen one or the backend's).
@@ -382,7 +407,8 @@ export class RoadmapStore {
   private readonly levelRetry = signal(0);
   private readonly levelQuery = computed(() => ({
     retry: this.levelRetry(),
-    courseCohortId: this._courseCohortId(),
+    // `LevelController.myLevel` is `hasRole('STUDENT')`: a teacher opening the map does not ask.
+    courseCohortId: this.studentReading ? this._courseCohortId() : null,
     tick: this._progressTick(),
     opened: this._hasOpened(),
   }));
@@ -709,20 +735,6 @@ export class RoadmapStore {
     this.reload();
   }
 
-  /** Builds the open course's roadmap from the standard template (init-mvp) and reloads it. */
-  initFromTemplate(): void {
-    const courseCohortId = this.courseCohortId();
-    if (!courseCohortId) return;
-    this.port.initFromTemplate(courseCohortId).subscribe({
-      next: () => {
-        this.reload();
-        this.feedback.ok(this.i18n.t('roadmapStore.templateOk'));
-      },
-      error: err =>
-        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.templateFailed'))),
-    });
-  }
-
   /**
    * `onOk` closes the form that triggered the mutation — only when the save was
    * confirmed. That way an error leaves the form open with what the teacher typed, instead
@@ -947,6 +959,11 @@ export class RoadmapStore {
    * teacher sets other rules. The node is appended first and then moved to its index. If a rule
    * cannot be saved the node stays (it is shown and the form closes) and the teacher is told, so
    * saving again does not duplicate it.
+   *
+   * `rule` is the unlock rule the creation wizard built for the new node («Prerrequisitos»). The
+   * node has no id until the backend answers, so the rule is saved right after the create, in the
+   * same chain, instead of the default «requires the node before it». The node that follows is
+   * re-chained either way.
    */
   addActivityAt(
     sectionId: string,
@@ -954,6 +971,7 @@ export class RoadmapStore {
     position: string,
     onOk: () => void = noop,
     onError: () => void = noop,
+    rule?: RuleGroup,
   ): void {
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) {
@@ -998,7 +1016,18 @@ export class RoadmapStore {
       .pipe(
         switchMap(created => {
           const rules: Observable<unknown>[] = [];
-          if (previousId) {
+          if (rule) {
+            // The teacher's own rule replaces the unit-order default. A tree (groups or a minimum
+            // XP) goes through the tree endpoint, so it is never flattened; an empty one sends
+            // nothing, since a new node starts without rules.
+            if (needsRuleTree(rule)) {
+              rules.push(this.port.updateRuleTree(courseCohortId, created.id, rule));
+            } else if (rule.operands.length > 0) {
+              rules.push(
+                this.port.updateRules(courseCohortId, created.id, rule.op, ruleLeaves(rule)),
+              );
+            }
+          } else if (previousId) {
             rules.push(this.port.updateRules(courseCohortId, created.id, 'AND', [previousId]));
           }
           const nextCombined = nextActivity && combinedRuleOf(nextActivity);
@@ -1023,7 +1052,9 @@ export class RoadmapStore {
               this.port.updateRules(courseCohortId, nextId, nextMode, [...new Set(nextPrereqs)]),
             );
           }
-          if (dto.allowedItemEffects?.length) {
+          // An empty list is sent too: it means "no item", while leaving the field out means no
+          // override, which the Motor reads as every item allowed.
+          if (dto.allowedItemEffects !== undefined) {
             rules.push(
               this.port.updateItemEffects(courseCohortId, created.id, dto.allowedItemEffects).pipe(
                 catchError((err: unknown) => {
@@ -1091,11 +1122,19 @@ export class RoadmapStore {
     activityId: string,
     dto: NewActivity,
     onOk: () => void = noop,
+    onError: () => void = noop,
   ): void {
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) return;
+    const before = activitiesOf(this.sections()).find(activity => activity.id === activityId);
     this.port.updateActivity(courseCohortId, sectionId, activityId, dto).subscribe({
-      next: () => {
+      next: saved => {
+        // An edit with nothing to write comes back as the node already on screen: it was not
+        // saved, so there is nothing to re-read nor to confirm. The caller still closes its save.
+        if (before && sameData(saved, before)) {
+          onOk();
+          return;
+        }
         this.reload();
         this.feedback.ok(this.i18n.t('roadmapStore.nodeSaved'));
         onOk();
@@ -1105,9 +1144,11 @@ export class RoadmapStore {
           // The rest of the edit is stored: show it. The form stays open to pick the material again.
           this.reload();
           this.feedback.error(this.partialMessage(err, 'roadmapStore.linkFailedOnEdit'));
+          onError();
           return;
         }
         this.feedback.error(this.message(err, this.i18n.t('roadmapStore.nodeSaveFailed')));
+        onError();
       },
     });
   }
@@ -1258,10 +1299,11 @@ export class RoadmapStore {
   }
 
   /**
-   * Drops a node on a sibling: they exchange their place. Each node keeps its own prerequisites;
-   * order no longer changes what a rule can require.
+   * Drops a node on a sibling: both exchange their display order and nothing else. Rules and
+   * connections stay with their nodes (R05), so no rule is saved and nothing is unlinked; the
+   * roadmap is read once at the end.
    */
-  swapSiblings(
+  swapSiblingOrder(
     sectionId: string,
     firstActivityId: string,
     secondActivityId: string,

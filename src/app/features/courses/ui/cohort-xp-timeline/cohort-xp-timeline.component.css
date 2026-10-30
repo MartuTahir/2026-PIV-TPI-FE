@@ -2,16 +2,6 @@
   display: block;
 }
 
-.block {
-  min-width: 0;
-}
-
-/* The tab header owns the level 2, so the blocks name themselves with a level 3. */
-h3 {
-  font-size: var(--fs-h3);
-  margin-block: var(--space-3);
-}
-
 .note {
   color: var(--tpi-text-secondary);
   font-size: var(--fs-body);

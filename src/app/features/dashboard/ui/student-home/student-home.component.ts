@@ -17,7 +17,6 @@ import { CourseStudentStatsService } from '../../../courses/data-access/course-s
 import { MyAttemptsService } from '../../../challenges/data-access/my-attempts.service';
 import { MyAttempt, myAttemptAction } from '../../../challenges/data-access/my-attempts.models';
 import { CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
-import { loadOpensAdventure } from '../../../courses/data-access/card-mode-preference';
 import { toStudentCourse } from '../../../courses/data-access/student-courses.models';
 import { StudentCourseCardComponent } from '../../../courses/ui/student-course-card/student-course-card.component';
 import { HomeAttendanceRowComponent } from '../home-attendance-row/home-attendance-row.component';
@@ -57,7 +56,6 @@ import { HomeAttendanceRowComponent } from '../home-attendance-row/home-attendan
               [course]="course"
               view="summary"
               [enterLabel]="'courses.list.student.enterFormal' | t"
-              [opensAdventure]="opensAdventure"
               (opened)="openCourse($event)"
               (openRoadmap)="openRoadmap($event)"
             />
@@ -158,7 +156,6 @@ export class StudentHomeComponent {
   private readonly stats = inject(CourseStudentStatsService).statsByCourse;
   readonly cohorts = input.required<readonly CourseCohortItem[]>();
   protected readonly visibleCourses = computed(() => this.cohorts().slice(0, 3));
-  protected readonly opensAdventure = loadOpensAdventure();
   protected readonly courseCards = computed(() =>
     this.cohorts().map(cohort => toStudentCourse(cohort, this.stats().get(cohort.id))),
   );

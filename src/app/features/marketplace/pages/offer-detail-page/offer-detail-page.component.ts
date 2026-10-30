@@ -1,3 +1,4 @@
+import { injectStudentMarketLink } from '../../data-access/student-market-link';
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
@@ -93,7 +94,7 @@ type OfferFailure = 'unavailable' | 'forbidden' | 'failed';
           <app-offer-detail
             [offer]="current"
             [maxLivesReached]="maxLivesReached()"
-            [partialLives]="partialLives()"
+            [livesRoom]="livesRoom()"
           />
         } @else if (offerResource.isLoading()) {
           <div>
@@ -110,6 +111,7 @@ type OfferFailure = 'unavailable' | 'forbidden' | 'failed';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class OfferDetailPageComponent {
+  readonly marketLink = injectStudentMarketLink();
   private readonly service = inject(OfferDetailService);
   private readonly header = inject(MarketHeaderDataService);
 
@@ -134,7 +136,7 @@ export class OfferDetailPageComponent {
 
   protected readonly storefrontLink = computed(() => {
     const courseId = this.courseId();
-    return courseId ? ['/marketplace', 'course', courseId] : ['/marketplace'];
+    return courseId ? this.marketLink(courseId, 'catalog') : ['/marketplace'];
   });
 
   /**
@@ -170,7 +172,7 @@ export class OfferDetailPageComponent {
     livesCapOf(this.offer(), this.header.accountOf(this.courseId())),
   );
   protected readonly maxLivesReached = computed(() => this.livesCap().maxReached);
-  protected readonly partialLives = computed(() => this.livesCap().partial);
+  protected readonly livesRoom = computed(() => this.livesCap().room);
 
   protected retry(): void {
     this.offerResource.reload();

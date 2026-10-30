@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
 import { spanishI18n } from '../i18n/i18n-testing';
-import { SKIP_ERROR_TOAST, skipErrorToast } from '../interceptors/auth.interceptor';
+import { SKIP_ERROR_TOAST, skipErrorToast } from './http-context-tokens';
 import { ApiError, ProblemDetails, problemSlug } from '../models/problem-details.model';
 import { errorCode, errorCodeMessage, errorStatus, userErrorMessage } from './user-error-message';
 
@@ -82,6 +82,17 @@ describe('userErrorMessage', () => {
 
   it('shows the agreed text of a known error type', () => {
     const message = userErrorMessage(interceptedProblem(FORBIDDEN), i18n, 'fallback');
+
+    expect(message).toBe('No tenés permisos para realizar esta acción.');
+    expect(message).not.toContain('7aa28d82');
+  });
+
+  it('shows the agreed text of a known error type even when arriving as an HttpErrorResponse problem+json', () => {
+    const rawProblem = new HttpErrorResponse({
+      status: 403,
+      error: FORBIDDEN,
+    });
+    const message = userErrorMessage(rawProblem, i18n, 'fallback');
 
     expect(message).toBe('No tenés permisos para realizar esta acción.');
     expect(message).not.toContain('7aa28d82');

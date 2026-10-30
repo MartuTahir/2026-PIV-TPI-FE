@@ -778,6 +778,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
 
       expect(handoff.progress()?.phase).toBe('failed');
       expect(handoff.progress()?.failure).toBe('Debés configurar tu cuenta de GitHub primero.');
+      expect(handoff.progress()?.gitLinkRequired).toBe(true);
       expect(toastError).not.toHaveBeenCalled();
     });
 
@@ -797,6 +798,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       expect(handoff.progress()?.failure).toBe(
         'No pudimos preparar el intento con estos datos. Volvé al nodo del curso e intentá abrirlo desde ahí.',
       );
+      expect(handoff.progress()?.gitLinkRequired).toBe(false);
       expect(handoff.progress()?.failure).not.toContain('GitHub');
       expect(handoff.progress()?.failure).not.toContain('configurar tu cuenta');
     });

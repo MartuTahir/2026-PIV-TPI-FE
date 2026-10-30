@@ -232,6 +232,10 @@ export interface AuctionCardView {
   /** A blind auction that has not finished: its bid is kept from the screen. */
   readonly bidHidden: boolean;
   readonly bidText: string;
+  /** Starting price of the auction; null if no base was set. */
+  readonly baseAmount: number | null;
+  /** Minimum raise per bid in visible auctions; null in blind or when not set. */
+  readonly minIncrement: number | null;
   readonly baseText: string;
   readonly incrementText: string;
   /** Close of an open auction, for the countdown. */
@@ -243,6 +247,7 @@ export interface AuctionCardView {
   readonly canEdit: boolean;
   readonly canDiscard: boolean;
   readonly canCancel: boolean;
+  readonly canClose: boolean;
   readonly version: number | undefined;
 }
 
@@ -299,6 +304,8 @@ export function toAuctionCardView(i18n: I18nPort, auction: AuctionListItem): Auc
     bidAmount: bidShown ? (auction.bestBid ?? null) : null,
     bidHidden,
     bidText,
+    baseAmount: auction.baseAmount ?? null,
+    minIncrement: auction.mode === 'VISIBLE' && auction.minIncrement ? auction.minIncrement : null,
     baseText:
       auction.baseAmount != null
         ? t('base', { amount: number.format(auction.baseAmount) })
@@ -314,6 +321,7 @@ export function toAuctionCardView(i18n: I18nPort, auction: AuctionListItem): Auc
     canEdit: auction.status === 'DRAFT' || auction.status === 'SCHEDULED',
     canDiscard: auction.status === 'DRAFT',
     canCancel: auction.status === 'SCHEDULED' || auction.status === 'OPEN',
+    canClose: auction.status === 'OPEN',
     version: auction.version,
   };
 }

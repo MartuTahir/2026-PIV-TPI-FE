@@ -30,6 +30,7 @@ import {
   ManualAlertRequest,
 } from './alerts.models';
 import { AlertsService } from './alerts.service';
+import { SKIP_ADMIN_ERROR_NOTIFICATION } from '../../08-resilience-error-api';
 
 interface CapturedCall {
   method: 'POST' | 'PUT' | 'DELETE';
@@ -87,6 +88,15 @@ describe('AlertsService', () => {
     expect(service).toBeTruthy();
   });
 
+  it('deletes only the selected alert and leaves error feedback to the page', () => {
+    service.deleteAlert('alert/one').subscribe();
+    const call = httpStub.capturedCalls[0];
+    expect(call.method).toBe('DELETE');
+    expect(call.endpoint).toBe(`${ALERTS_ENDPOINT}/alert%2Fone`);
+    expect(call.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(call.options?.context?.get(SKIP_ADMIN_ERROR_NOTIFICATION)).toBe(true);
+  });
+
   describe('thresholdsResource', () => {
     it('configures resource URL without courseId filter', () => {
       service.thresholdsResource();
@@ -101,6 +111,12 @@ describe('AlertsService', () => {
       expect(httpStub.capturedResourceFns.length).toBe(1);
       const urlFn = httpStub.capturedResourceFns[0];
       expect(urlFn()).toBe(`${ALERT_THRESHOLDS_ENDPOINT}?courseId=CURS-2W2`);
+    });
+
+    it('requests nothing when the account cannot read the thresholds', () => {
+      service.thresholdsResource(undefined, false);
+      expect(httpStub.capturedResourceFns.length).toBe(1);
+      expect(httpStub.capturedResourceFns[0]()).toBeUndefined();
     });
   });
 

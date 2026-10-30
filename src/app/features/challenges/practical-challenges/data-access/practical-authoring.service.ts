@@ -13,10 +13,12 @@ import { generateUuidV4 } from '../../../../core/utils/secure-random-uuid';
 
 import {
   PracticalAuthoringDecision,
+  PracticalAuthoringDraftFile,
   PracticalAuthoringOperation,
   PracticalAuthoringProposal,
   PracticalAuthoringStartRequest,
 } from './practical-authoring.models';
+import { PracticalAuthoringSnapshot } from './practical-authoring-snapshot';
 import { WriteHttpError, WriteHttpErrorDetails, toWriteHttpError } from './write-http-error';
 import { challengeEndpoint } from './practical-challenges.service';
 
@@ -28,10 +30,10 @@ export const PRACTICAL_AUTHORING_INSTRUCTION_MAX_CHARS = 4_000;
 
 /**
  * Repository layout rules prepended to every copilot instruction. They follow
- * the challenge language's existing layout: private/hidden tests stay in the
- * root tests/ wrapper, Java hidden and visible tests have their explicit roots,
- * and valid public/visible tests or other language roots are preserved rather
- * than moved.
+ * the challenge language's existing layout: private/hidden tests and the
+ * grading configuration stay in the root tests/ wrapper, Java hidden and
+ * visible tests have their explicit roots, and valid public/visible tests or
+ * other language roots are preserved rather than moved.
  */
 export const PRACTICAL_AUTHORING_LAYOUT_RULES = [
   'Repository layout rules (authoritative):',
@@ -40,6 +42,8 @@ export const PRACTICAL_AUTHORING_LAYOUT_RULES = [
   '- For a Java challenge, private or hidden tests go at tests/src/test/java/ar/edu/utn/hidden/<Name>Test.java; never at src/test/java/ar/edu/utn/hidden/.',
   '- For a Java challenge, public or visible tests go at src/test/java/ar/edu/utn/visible/<Name>Test.java; never at src/test/java/ar/edu/utn/public/.',
   '- Never create a private or hidden test under src/test/ or test/, and never duplicate a tests/ file in the student source tree.',
+  '- The grading configuration always goes at tests/grading.yml; never create a root grading.yml or grading.yaml.',
+  '- Treat every path already present in the snapshot as existing: use MODIFY (or DELETE) for it, never CREATE. Use CREATE only for a path that does not exist yet, and do not duplicate or rename an existing file.',
   '- Preserve valid public or visible tests and every other language-specific test location; do not move them into the hidden wrapper.',
   '- Keep student or source files in their existing project layout; the Java main source remains under src/main/, but do not apply the Java layout to other languages.',
   '- In the summary, name each file by its basename only; never write directory paths.',
@@ -119,6 +123,17 @@ export const practicalAuthoringOperationEndpoint = (
   `${practicalAuthoringOperationsEndpoint(challengeId)}/${encodeURIComponent(operationId)}`;
 
 /**
+ * Frozen effective snapshot of one operation, used to prove the generation base.
+ * @param challengeId challenge identifier
+ * @param operationId operation identifier
+ * @returns the snapshot endpoint
+ */
+export const practicalAuthoringSnapshotEndpoint = (
+  challengeId: string,
+  operationId: string,
+): string => `${practicalAuthoringOperationEndpoint(challengeId, operationId)}/snapshot`;
+
+/**
  * Current pending proposal of the professor and challenge. It never takes an
  * identifier, so the static `pending` segment cannot be confused with a
  * proposal id.
@@ -166,6 +181,11 @@ export interface PracticalAuthoringStartInput {
   readonly instruction: string;
   readonly baseRevision: string;
   readonly idempotencyKey: string;
+  /**
+   * Complete editor draft frozen for this intent. Omitted keeps the legacy
+   * saved-template snapshot; an explicit empty list is the complete empty draft.
+   */
+  readonly draftFiles?: readonly PracticalAuthoringDraftFile[];
   /**
    * Interface language frozen by the retry owner for this intent. Retries pass
    * the first value so the body does not change after a language switch; a new
@@ -231,6 +251,8 @@ export class PracticalAuthoringService {
   private readonly operationChallengeId = signal<string | undefined>(undefined);
   private readonly operationId = signal<string | undefined>(undefined);
   private readonly pendingChallengeId = signal<string | undefined>(undefined);
+  private readonly snapshotChallengeId = signal<string | undefined>(undefined);
+  private readonly snapshotOperationId = signal<string | undefined>(undefined);
 
   /**
    * One operation read by id. It is the fallback for an in-flight generation
@@ -267,6 +289,47 @@ export class PracticalAuthoringService {
           }
         : undefined;
     });
+
+  /**
+   * Exact snapshot the backend froze for one operation. It proves the
+   * generation base before a proposal is shown or accepted; a missing route or
+   * a mismatch must block review instead of falling back to the saved template.
+   */
+  readonly snapshot: HttpResourceRef<PracticalAuthoringSnapshot | undefined> =
+    this.httpService.resource<PracticalAuthoringSnapshot>(() => {
+      const challengeId = this.snapshotChallengeId();
+      const operationId = this.snapshotOperationId();
+      return challengeId && operationId
+        ? {
+            url: practicalAuthoringSnapshotEndpoint(challengeId, operationId),
+            context: silentContext().set(SKIP_SERVICE_UNAVAILABLE_RETRY, true),
+          }
+        : undefined;
+    });
+
+  /**
+   * Selects the operation whose frozen snapshot is read.
+   * @param challengeId challenge identifier
+   * @param operationId operation identifier
+   */
+  selectSnapshot(challengeId: string, operationId: string): void {
+    this.snapshotChallengeId.set(challengeId);
+    this.snapshotOperationId.set(operationId);
+  }
+
+  /**
+   * Clears the snapshot read, disabling it.
+   */
+  clearSnapshot(): void {
+    this.snapshotOperationId.set(undefined);
+  }
+
+  /**
+   * Reloads the selected snapshot after a transient failure.
+   */
+  reloadSnapshot(): void {
+    this.snapshot.reload();
+  }
 
   /**
    * Selects the challenge whose current pending proposal is discovered.
@@ -374,8 +437,12 @@ export class PracticalAuthoringService {
         input.language ?? this.i18n.lang(),
       ),
       baseRevision: input.baseRevision,
+      ...(input.draftFiles === undefined ? {} : { draftFiles: input.draftFiles }),
     };
-    if (body.instruction.length > PRACTICAL_AUTHORING_INSTRUCTION_MAX_CHARS) {
+    if (
+      input.instruction.length > PRACTICAL_AUTHORING_USER_INSTRUCTION_MAX_CHARS ||
+      body.instruction.length > PRACTICAL_AUTHORING_INSTRUCTION_MAX_CHARS
+    ) {
       return throwError(
         () =>
           new PracticalAuthoringError(400, 'The instruction exceeds the enriched request limit', {

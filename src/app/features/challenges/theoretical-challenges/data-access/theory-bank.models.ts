@@ -1,9 +1,11 @@
-import { I18nPort } from '../../../../core/i18n';
+import { I18nParams, I18nPort } from '../../../../core/i18n';
+import { errorBody, errorCode } from '../../../../core/http';
 import { RubricRef } from './open-answer-rubric.models';
 import {
   ApiError,
   errorCodeMessageKey,
   errorStatusMessageKey,
+  fieldErrorMessageKey,
   ProblemDetails,
   resolveErrorMessage,
 } from '../../../../core/models/problem-details.model';
@@ -91,6 +93,12 @@ export interface TheoryItemSummary extends TheoryItemBase {
 export interface TheoryItem extends TheoryItemBase {
   payload: unknown;
   criterion: unknown;
+  /**
+   * Open answers only: the AI proposes a score and feedback for each answer. The backend always
+   * sends it since HU123; absent only comes from an older backend, and then the form shows it off
+   * but does not send that `false` back unless the professor changes it, so the saved value stays.
+   */
+  aiCorrection?: boolean;
 }
 
 /** Questions per page of the bank in the composer: five fit the drawer without scrolling (1 to 50). */
@@ -533,6 +541,11 @@ export interface TheoryItemRequest {
    * the categories of an existing question change through their own endpoint, without a version.
    */
   categoryIds?: number[];
+  /**
+   * Open answers of a course with AI: ask for the AI correction suggestion on the answers. Absent
+   * means false on a creation and "keep the saved value" on an update; other types ignore it.
+   */
+  aiCorrection?: boolean;
 }
 
 /** HU48: how the backend classified an edit. Only the backend decides it (CI-17). */
@@ -791,11 +804,17 @@ const ERROR_CODE_SET: ReadonlySet<string> = new Set(ERROR_CODES);
  * screen. With no translation port the message comes back untouched, so the detection channel
  * (`hasBackendProblem`, `backendProblemValue`) can compare it.
  */
-const translateFieldProblem = (i18n: I18nPort | null, message: string): string => {
+const translateFieldProblem = (
+  i18n: I18nPort | null,
+  message: string,
+  params: I18nParams = {},
+): string => {
   if (!i18n) return message;
-  if (ERROR_CODE_SET.has(message)) return i18n.t(`theoryBank.errors.${message}`);
+  if (ERROR_CODE_SET.has(message)) return i18n.t(`theoryBank.errors.${message}`, params);
+  const validationKey = fieldErrorMessageKey(message);
+  if (i18n.has(validationKey)) return i18n.t(validationKey, params);
   const centralKey = errorCodeMessageKey(message);
-  return i18n.has(centralKey) ? i18n.t(centralKey) : i18n.t('theoryBank.invalidField');
+  return i18n.has(centralKey) ? i18n.t(centralKey, params) : i18n.t('theoryBank.invalidField');
 };
 
 /** Text of an HTTP status, resolved by the shared catalog (`errors.byStatus`, `errors.unexpected`). */
@@ -841,13 +860,17 @@ const translateGeneralProblem = (
  * @param message the raw `message` the backend answered with
  * @returns the translated reasons joined with `; `, or null when no part names a known code
  */
-export function translateProblemCodes(t: TheoryTranslate, message: string): string | null {
+export function translateProblemCodes(
+  t: TheoryTranslate,
+  message: string,
+  params: I18nParams = {},
+): string | null {
   const translated: string[] = [];
   for (const part of message.split(';')) {
     const colonIndex = part.indexOf(':');
     const code = (colonIndex > 0 ? part.slice(colonIndex + 1) : part).trim();
     if (code !== '' && ERROR_CODE_SET.has(code)) {
-      translated.push(t(`theoryBank.errors.${code}`));
+      translated.push(t(`theoryBank.errors.${code}`, params));
     }
   }
   return translated.length > 0 ? translated.join('; ') : null;
@@ -897,6 +920,31 @@ export interface ParsedBackendError {
 interface RawFieldError {
   field?: unknown;
   code?: unknown;
+  params?: unknown;
+}
+
+/** Only scalar interpolation data is sent to the translation port; rule stays available. */
+function problemParams(value: unknown): I18nParams {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  return Object.fromEntries(
+    Object.entries(value).filter(
+      (entry): entry is [string, string | number] =>
+        typeof entry[1] === 'string' || typeof entry[1] === 'number',
+    ),
+  );
+}
+
+/** Keep distinct problems of the same field, in server order, under its one accessible message. */
+function appendFieldProblem(
+  fields: FieldErrors,
+  parts: Map<string, Set<string>>,
+  field: string,
+  message: string,
+): void {
+  const messages = parts.get(field) ?? new Set<string>();
+  messages.add(message);
+  parts.set(field, messages);
+  fields[field] = [...messages].join('; ');
 }
 
 /**
@@ -918,6 +966,7 @@ function parsedWith(
 /** Parses the problems of an error; without a translation port the known keys stay as they came. */
 function parseProblems(i18n: I18nPort | null, error: unknown): ParsedBackendError {
   const fieldErrors: FieldErrors = {};
+  const fieldParts = new Map<string, Set<string>>();
   if (!error || typeof error !== 'object') {
     return { fieldErrors, generalError: statusText(i18n, undefined) };
   }
@@ -927,6 +976,8 @@ function parseProblems(i18n: I18nPort | null, error: unknown): ParsedBackendErro
     errors?: readonly RawFieldError[];
     message?: string;
     status?: number;
+    code?: string;
+    params?: unknown;
   };
   const status =
     error instanceof ApiError
@@ -937,17 +988,41 @@ function parseProblems(i18n: I18nPort | null, error: unknown): ParsedBackendErro
 
   const body =
     typeof errObj.error === 'object' && errObj.error !== null
-      ? (errObj.error as { errors?: readonly RawFieldError[]; message?: unknown })
+      ? (errObj.error as {
+          errors?: readonly RawFieldError[];
+          message?: unknown;
+          code?: string;
+          params?: unknown;
+        })
       : null;
+  const top = error instanceof ApiError ? error.problem : (body ?? errObj);
+  const topCode = typeof top.code === 'string' ? top.code : '';
+  const topMessage =
+    i18n && topCode.startsWith('THEORY_') && i18n.has(errorCodeMessageKey(topCode))
+      ? i18n.t(errorCodeMessageKey(topCode), problemParams(top.params))
+      : undefined;
   const structured = error instanceof ApiError ? error.errors : (body?.errors ?? errObj.errors);
-  if (structured?.length) {
-    const generalParts: string[] = [];
-    for (const entry of structured) {
-      const code = typeof entry.code === 'string' ? entry.code : '';
+  if (Array.isArray(structured) && structured.length) {
+    const generalParts: string[] = topMessage ? [topMessage] : [];
+    for (const entry of structured as readonly RawFieldError[]) {
+      if (!entry || typeof entry !== 'object') continue;
+      const params = problemParams(entry.params);
+      const rule = typeof params['rule'] === 'string' ? params['rule'] : '';
+      const code =
+        rule && (!i18n || ERROR_CODE_SET.has(rule))
+          ? rule
+          : typeof entry.code === 'string'
+            ? entry.code
+            : '';
       if (!code) continue;
       const field = typeof entry.field === 'string' ? entry.field.trim() : '';
       if (field) {
-        fieldErrors[field] = translateFieldProblem(i18n, code);
+        appendFieldProblem(
+          fieldErrors,
+          fieldParts,
+          field,
+          translateFieldProblem(i18n, code, params),
+        );
         continue;
       }
       // A code the bank catalog and the shared one do not know would only add a generic status
@@ -962,7 +1037,7 @@ function parseProblems(i18n: I18nPort | null, error: unknown): ParsedBackendErro
     // No entry named a field: fall through and read the top-level message.
   }
 
-  let rawMessage = '';
+  let rawMessage: unknown = '';
   if (error instanceof ApiError) {
     // The interceptor wraps problem responses: the backend text is the problem detail.
     const problem = error.problem as { detail?: unknown; message?: unknown };
@@ -980,23 +1055,23 @@ function parseProblems(i18n: I18nPort | null, error: unknown): ParsedBackendErro
     rawMessage = errObj.message;
   }
 
-  if (!rawMessage) {
-    return parsedWith(fieldErrors, [], statusText(i18n, status));
+  if (typeof rawMessage !== 'string' || !rawMessage) {
+    return parsedWith(fieldErrors, topMessage ? [topMessage] : [], statusText(i18n, status));
   }
 
   const parts = rawMessage
     .split(';')
     .map(p => p.trim())
     .filter(Boolean);
-  const generalParts: string[] = [];
+  const generalParts: string[] = topMessage ? [topMessage] : [];
 
   for (const part of parts) {
     const colonIndex = part.indexOf(':');
     const field = colonIndex > 0 ? part.substring(0, colonIndex).trim() : '';
     if (FIELD_PATH.test(field)) {
       const message = part.substring(colonIndex + 1).trim();
-      fieldErrors[field] = translateFieldProblem(i18n, message);
-    } else {
+      appendFieldProblem(fieldErrors, fieldParts, field, translateFieldProblem(i18n, message));
+    } else if (!topMessage) {
       generalParts.push(translateGeneralProblem(i18n, part, status));
     }
   }
@@ -1012,7 +1087,14 @@ function parseProblems(i18n: I18nPort | null, error: unknown): ParsedBackendErro
  * @returns true when that problem is among the ones the backend sent
  */
 export function hasBackendProblem(error: unknown, field: string, key: string): boolean {
-  return parseProblems(null, error).fieldErrors[field] === key;
+  const domainCodes: Readonly<Record<string, string>> = {
+    [`answers:${FORWARD_ONLY_KEY}`]: 'THEORY_ATTEMPT_FORWARD_ONLY',
+    [`presentation_mode:${WIZARD_ARCADE_KEY}`]: 'THEORY_CONTENT_WIZARD_ARCADE_NOT_ALLOWED',
+    'points:content.points.total_mismatch': 'THEORY_CONTENT_POINTS_TOTAL_MISMATCH',
+  };
+  const expected = domainCodes[`${field}:${key}`];
+  if (expected && errorCode(error) === expected) return true;
+  return (parseProblems(null, error).fieldErrors[field]?.split('; ') ?? []).includes(key);
 }
 
 /**
@@ -1026,5 +1108,10 @@ export function hasBackendProblem(error: unknown, field: string, key: string): b
  * @returns the raw value, or undefined when the backend did not name that field
  */
 export function backendProblemValue(error: unknown, field: string): string | undefined {
-  return parseProblems(null, error).fieldErrors[field];
+  if (field === 'sum' && errorCode(error) === 'THEORY_CONTENT_POINTS_TOTAL_MISMATCH') {
+    // This contract names the received sum `total`, not the required full score.
+    const total = problemParams(errorBody(error)?.['params'])['total'];
+    if (typeof total === 'string' || typeof total === 'number') return String(total);
+  }
+  return parseProblems(null, error).fieldErrors[field]?.split('; ')[0];
 }

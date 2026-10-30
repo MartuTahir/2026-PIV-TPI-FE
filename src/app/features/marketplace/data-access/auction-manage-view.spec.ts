@@ -308,10 +308,14 @@ describe('auction-manage-view', () => {
         i18n,
         auction({ mode: 'VISIBLE', baseAmount: 1200, minIncrement: 50 }),
       );
+      expect(visible.baseAmount).toBe(1200);
+      expect(visible.minIncrement).toBe(50);
       expect(visible.baseText).toBe('Base: 1.200');
       expect(visible.incrementText).toBe('+50 por puja');
 
       const blind = toAuctionCardView(i18n, auction({ mode: 'BLIND', minIncrement: 50 }));
+      expect(blind.baseAmount).toBeNull();
+      expect(blind.minIncrement).toBeNull();
       expect(blind.baseText).toBe('Sin base');
       expect(blind.incrementText).toBe('');
     });

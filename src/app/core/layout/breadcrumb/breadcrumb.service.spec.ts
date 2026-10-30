@@ -12,6 +12,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { I18nPort } from '../../i18n';
 import { provideFakeI18n } from '../../i18n/i18n-testing';
 import { Role } from '../../models/auth.model';
+import { PermissionsService } from '../../services/permissions.service';
 import { TokenStoreService } from '../../services/token-store.service';
 import { BreadcrumbService } from './breadcrumb.service';
 
@@ -414,6 +415,8 @@ describe('BreadcrumbService', () => {
           useValue: {
             roles: (): Role[] => [role],
             hasAnyRole: (allowed: readonly Role[]): boolean => allowed.includes(role),
+            // An organization session: platform sessions (null) get the platform menu instead.
+            organizationId: (): string | null => 'org-1',
           },
         },
       ],
@@ -422,5 +425,54 @@ describe('BreadcrumbService', () => {
     await TestBed.inject(Router).navigateByUrl('/admin/ia-governance/alerts');
 
     expect(service.items().map(item => item.label)).toEqual(expected);
+  });
+
+  it('keeps organization Backoffice breadcrumb destinations inside the slug route', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          {
+            path: 'o/:slug/admin/users',
+            children: [
+              { path: '', component: PageStub, title: 'Usuarios' },
+              { path: 'new', component: PageStub, title: 'Nuevo usuario' },
+            ],
+          },
+        ]),
+        provideFakeI18n({}),
+        { provide: TokenStoreService, useValue: { roles: (): Role[] => ['ADMIN'] } },
+        { provide: PermissionsService, useValue: { can: (): boolean => true } },
+      ],
+    });
+    const service = TestBed.inject(BreadcrumbService);
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/o/acme/admin/users/new');
+
+    expect(service.items().map(item => item.label)).toEqual([
+      'admin.backoffice.groups.accounts',
+      'Nuevo usuario',
+    ]);
+
+    service.go(service.items()[0]);
+    await vi.waitFor(() => expect(router.url).toBe('/o/acme/admin/users'));
+  });
+
+  it('uses platform navigation rather than the global-role menu under /platform', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          { path: 'platform/accounts', component: PageStub, title: 'Cuentas de plataforma' },
+        ]),
+        provideFakeI18n({
+          'organization.platform.navigation.accounts': 'Cuentas',
+        }),
+        { provide: TokenStoreService, useValue: { roles: (): Role[] => [] } },
+        { provide: PermissionsService, useValue: { can: (): boolean => true } },
+      ],
+    });
+    const service = TestBed.inject(BreadcrumbService);
+    await TestBed.inject(Router).navigateByUrl('/platform/accounts');
+
+    expect(service.items().map(item => item.label)).toEqual(['Cuentas', 'Cuentas de plataforma']);
   });
 });

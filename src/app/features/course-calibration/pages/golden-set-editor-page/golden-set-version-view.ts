@@ -2,6 +2,7 @@ import { computed, Directive, inject, Signal } from '@angular/core';
 
 import { I18nPort } from '../../../../core/i18n';
 import {
+  caseDimensionKeys,
   GoldenSetCase,
   GoldenSetDetail,
   MAX_CASES,
@@ -34,10 +35,10 @@ export abstract class GoldenSetVersionView {
   /** Unknown (null) while loading or after a failed load: nothing is editable until it is known. */
   readonly state = computed(() => this.detail.value()?.state ?? null);
   readonly cases = computed(() => this.detail.value()?.cases ?? []);
+  /** The dimensions every case needs a score for: a derived Golden Set uses its pack's keys. */
+  readonly dimensionKeys = computed(() => caseDimensionKeys(this.detail.value()));
   readonly canAdd = computed(() => this.editable() && this.cases().length < MAX_CASES);
-  readonly incomplete = computed(
-    () => this.cases().filter(item => !scoresComplete(item.reference_scores)).length,
-  );
+  readonly incomplete = computed(() => this.cases().filter(item => !this.isComplete(item)).length);
   readonly countOk = computed(
     () => this.cases().length >= MIN_CASES && this.cases().length <= MAX_CASES,
   );
@@ -53,7 +54,7 @@ export abstract class GoldenSetVersionView {
   }
 
   isComplete(item: GoldenSetCase): boolean {
-    return scoresComplete(item.reference_scores);
+    return scoresComplete(item.reference_scores, this.dimensionKeys());
   }
 
   reload(): void {

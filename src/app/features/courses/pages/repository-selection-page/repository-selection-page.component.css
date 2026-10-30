@@ -179,6 +179,16 @@
   background: var(--tpi-bg);
 }
 
+/*
+ * In a drawer the bar sticks inside the scrolling body, which has its own padding at the bottom:
+ * the bar would stop short of the edge and the list would show through below it. It takes the
+ * colour of the panel, and its shadow, which adds no scroll, paints over that strip.
+ */
+:host(.embedded) .actions {
+  background: var(--bg-surface);
+  box-shadow: 0 var(--space-5) 0 0 var(--bg-surface);
+}
+
 .actions-note {
   margin: 0;
   font-size: var(--fs-small);
@@ -207,4 +217,20 @@
   .board {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* Inside a drawer: the context line and the help button sit above the board, no page header. */
+.embedded-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.embedded-context {
+  margin: 0;
+  min-width: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
 }

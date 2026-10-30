@@ -19,11 +19,10 @@ import { GenericSelectOption } from '@2026-p4-fe/ui';
 import { I18nPort } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
+  caseDimensionKeys,
   ChallengeContext,
-  Dimension,
   DimensionNotes,
   DimensionScores,
-  DIMENSIONS,
   failureAnswer,
   GoldenSetCase,
   GoldenSetCaseInput,
@@ -51,7 +50,8 @@ const CONFLICT_ERROR = 'courses.calibration.caseEditor.errors.conflict';
 /**
  * The form of a Golden Set case, shared by the course editor and the institutional one: the
  * conversation, the challenge context and the reference score of every dimension, with a
- * justification. The PATCH replaces the whole case, so every field that came from the server
+ * justification; the dimensions are the institutional five, or the pack's keys when the version was
+ * derived for a rubric pack. The PATCH replaces the whole case, so every field that came from the server
  * (including metadata the screen does not show) goes back as it was. Each page says where the
  * version comes from, who may edit it, where to go back and how a case is sent.
  */
@@ -74,7 +74,10 @@ export abstract class GoldenSetCaseEditor {
   /** The version's editor, where a save goes back to. */
   abstract readonly goldenSetHref: Signal<string>;
 
-  readonly dimensions = DIMENSIONS;
+  /** Labels of the pack's dimensions by key; a page that knows the pack fills them in. */
+  readonly dimensionLabels: Signal<Readonly<Record<string, string>>> = signal({});
+
+  readonly dimensions = computed(() => caseDimensionKeys(this.detail.value()));
   readonly isNew = computed(() => this.caseId() === NEW_CASE);
   readonly loaded = computed<GoldenSetCase | undefined>(() =>
     this.detail.value()?.cases.find(item => item.id === this.caseId()),
@@ -88,10 +91,12 @@ export abstract class GoldenSetCaseEditor {
   readonly scores = signal<Readonly<Record<string, string>>>({});
   readonly notes = signal<Readonly<Record<string, string>>>({});
   /** Fields kept from the server as they were, so the PATCH does not drop them. */
-  private kept: { metadata: Record<string, unknown> | null; context: ChallengeContext | null } = {
-    metadata: null,
-    context: null,
-  };
+  private kept: {
+    metadata: Record<string, unknown> | null;
+    context: ChallengeContext | null;
+    scores: DimensionScores;
+    notes: DimensionNotes;
+  } = { metadata: null, context: null, scores: {}, notes: {} };
   readonly open = signal<Readonly<Record<Section, boolean>>>({
     conversation: true,
     context: false,
@@ -141,24 +146,31 @@ export abstract class GoldenSetCaseEditor {
     return this.errors()[field] ?? '';
   }
 
-  dimensionLabel(key: Dimension): string {
-    return this.i18n.t(`courses.calibration.rubricEditor.dimensions.${key}`);
+  /** @returns the pack's label of the dimension, else its institutional name, else its key */
+  dimensionLabel(key: string): string {
+    const label = this.dimensionLabels()[key]?.trim();
+    if (label) {
+      return label;
+    }
+    return isDimension(key)
+      ? this.i18n.t(`courses.calibration.rubricEditor.dimensions.${key}`)
+      : key;
   }
 
-  scoreOf(key: Dimension): string {
+  scoreOf(key: string): string {
     return this.scores()[key] ?? '';
   }
 
-  noteOf(key: Dimension): string {
+  noteOf(key: string): string {
     return this.notes()[key] ?? '';
   }
 
-  setScore(key: Dimension, value: string): void {
+  setScore(key: string, value: string): void {
     this.scores.update(current => ({ ...current, [key]: value }));
     this.clearError(`score.${key}`);
   }
 
-  setNote(key: Dimension, value: string): void {
+  setNote(key: string, value: string): void {
     this.notes.update(current => ({ ...current, [key]: value }));
   }
 
@@ -231,8 +243,12 @@ export abstract class GoldenSetCaseEditor {
         this.saving.set(false);
         const answer = failureAnswer(failure);
         const field = answer?.body?.['field'];
-        // Only a dimension key points to a score input; any other field is a generic failure.
-        if (answer?.status === 400 && isDimension(field)) {
+        // Only a dimension on screen points to a score input; any other field is a generic failure.
+        if (
+          answer?.status === 400 &&
+          typeof field === 'string' &&
+          this.dimensions().includes(field)
+        ) {
           this.errors.set({
             [`score.${field}`]: this.i18n.t('courses.calibration.caseEditor.errors.score'),
           });
@@ -247,12 +263,12 @@ export abstract class GoldenSetCaseEditor {
 
   /**
    * The body of the case: positions follow the order on screen, and fields the screen does not
-   * edit go back as the server sent them.
+   * edit go back as the server sent them, scores of dimensions not on screen included.
    */
   payload(): GoldenSetCaseInput {
-    const scores: DimensionScores = {};
-    const notes: DimensionNotes = {};
-    for (const key of DIMENSIONS) {
+    const scores: DimensionScores = { ...this.kept.scores };
+    const notes: DimensionNotes = { ...this.kept.notes };
+    for (const key of this.dimensions()) {
       scores[key] = Number(this.scores()[key]);
       const note = this.notes()[key]?.trim();
       if (note) {
@@ -293,19 +309,31 @@ export abstract class GoldenSetCaseEditor {
         ? ordered.map(entry => this.message(entry.role, entry.content))
         : [this.message('STUDENT', '')],
     );
-    this.kept = { metadata: item?.metadata ?? null, context: item?.challengeContext ?? null };
+    const shown = this.dimensions();
+    const hidden = <T>(values: Partial<Record<string, T>> | null | undefined): Record<string, T> =>
+      Object.fromEntries(
+        Object.entries(values ?? {}).filter(
+          (entry): entry is [string, T] => !shown.includes(entry[0]) && entry[1] !== undefined,
+        ),
+      );
+    this.kept = {
+      metadata: item?.metadata ?? null,
+      context: item?.challengeContext ?? null,
+      scores: hidden(item?.reference_scores),
+      notes: hidden(item?.score_justifications),
+    };
     this.externalChallengeId.set(item?.challengeContext?.externalChallengeId ?? '');
     this.statement.set(item?.challengeContext?.statement ?? '');
     this.scores.set(
       Object.fromEntries(
-        DIMENSIONS.map(key => {
+        shown.map(key => {
           const value = item?.reference_scores[key];
           return [key, value === undefined ? '' : String(value)];
         }),
       ),
     );
     this.notes.set(
-      Object.fromEntries(DIMENSIONS.map(key => [key, item?.score_justifications?.[key] ?? ''])),
+      Object.fromEntries(shown.map(key => [key, item?.score_justifications?.[key] ?? ''])),
     );
     this.errors.set({});
     this.saveError.set(false);
@@ -354,7 +382,7 @@ export abstract class GoldenSetCaseEditor {
         );
       }
     });
-    for (const key of DIMENSIONS) {
+    for (const key of this.dimensions()) {
       const raw = this.scores()[key]?.trim() ?? '';
       const value = Number(raw);
       if (raw === '' || !Number.isInteger(value) || value < 0 || value > 100) {

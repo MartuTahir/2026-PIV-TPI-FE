@@ -67,6 +67,7 @@ import { parameterErrorMessage } from '../../data-access/parameter-error-message
 import { ParameterCreateDrawerComponent } from '../../ui/parameter-create-drawer/parameter-create-drawer.component';
 import { ParameterValueComponent } from '../../ui/parameter-value/parameter-value.component';
 import {
+  OWNER_MICROSERVICE_KEYS,
   ParameterCapability,
   ParameterDefinitionRequest,
   ParameterRejection,
@@ -284,7 +285,7 @@ export class ParameterCatalogPageComponent {
   /** One Idempotency-Key per edit session, so a retry of the same change is a replay. */
   private idempotencyKey = '';
 
-  readonly isReadOnly = computed(() => !this.permissions.can('editGlobalConfig'));
+  readonly isReadOnly = computed(() => !this.permissions.can('manageParameters'));
 
   readonly errorMessage = computed(() => {
     this.i18n.lang();
@@ -320,8 +321,19 @@ export class ParameterCatalogPageComponent {
       readiness: param.readiness ?? null,
       drift: param.drift ?? false,
       ownerMicroservice: param.ownerMicroservice ?? null,
+      plannedLabel: this.plannedLabel(param.ownerMicroservice),
     })),
   );
+
+  /** Names a pending area without exposing internal codes or leaving an empty badge. */
+  private plannedLabel(owner: string | null | undefined): string {
+    const area = OWNER_MICROSERVICE_KEYS.find(option => option.value === owner);
+    return area
+      ? this.i18n.t('admin.backoffice.parameters.catalog.plannedBadge', {
+          micro: this.i18n.t(area.labelKey),
+        })
+      : this.i18n.t('admin.backoffice.parameters.create.plannedSuffix');
+  }
 
   /** Current value of a parameter, looked up by key: table rows only carry simple values. */
   valueOf(key: unknown): unknown {

@@ -10,6 +10,7 @@ import type {
   CohortParticipant,
   CohortParticipantPageResponse,
 } from '../../courses/data-access/cohort-groups.models';
+import { cohortDisplayName } from '../../courses/data-access/cohort-settings.models';
 import type { MyCohortSummary } from '../../courses/data-access/course-cohort.models';
 import { CoursesService } from '../../courses/data-access/courses.service';
 import { ChatMuteService } from './chat-mute.service';
@@ -44,9 +45,8 @@ import type {
 } from './chat.models';
 import { normalizeCourseChannel } from './chat.models';
 import { ChatService } from './chat.service';
-import type { DirectoryUser } from './admin-support.models';
 import type { RosterPerson } from './course-people.logic';
-import { PlatformDirectoryService } from './platform-directory.service';
+import { PlatformDirectoryService, directoryRows } from './platform-directory.service';
 import {
   chatPhase,
   chatRole,
@@ -54,6 +54,20 @@ import {
   directoryRequest,
   rosterPerson,
 } from './course-people.logic';
+
+/** One person returned by `GET /api/notifications/chat/directory`. */
+interface ChatDirectoryPerson {
+  readonly userId: string;
+  readonly firstNames: string | null;
+  readonly lastNames: string | null;
+  readonly fullName: string | null;
+  readonly role: string;
+}
+
+/** Paginated response from `GET /api/notifications/chat/directory`. */
+interface ChatDirectoryPage {
+  readonly content: readonly ChatDirectoryPerson[];
+}
 
 /** Loading lifecycle of the floating chat panel data. */
 export type ChatPanelDataStatus = 'idle' | 'loading' | 'ready' | 'error';
@@ -134,8 +148,8 @@ export class ChatPanelDataService {
   /** Lifecycle of the last load. */
   readonly status = this.statusState.asReadonly();
   /** Every conversation the caller belongs to. */
-  readonly conversations = computed<readonly Conversation[]>(
-    () => this.chat.conversations.value() ?? [],
+  readonly conversations = computed<readonly Conversation[]>(() =>
+    this.chat.conversations.hasValue() ? (this.chat.conversations.value() ?? []) : [],
   );
   /**
    * Whether the conversations resource failed.
@@ -410,8 +424,8 @@ export class ChatPanelDataService {
       conversations: this.conversations(),
       unread: this.unreadState(),
       muted: this.mute.muted(),
-      nameOf: (userId: string) => this.directory.nameOf(userId),
-      roleOf: (userId: string) => this.directory.roleOf(userId),
+      nameOf: (userId: string): string | null => this.directory.nameOf(userId),
+      roleOf: (userId: string): string | null => this.directory.roleOf(userId),
       locale: this.i18n.locale(),
     };
     const courseRows = this.courses().flatMap(course =>
@@ -518,27 +532,38 @@ export class ChatPanelDataService {
     return [...course, ...admins];
   }
 
-  /** Admins and professors from the platform directory. A forbidden call stays empty. */
+  /**
+   * Professors the signed-in professor may see in the floating panel, loaded from
+   * `GET /api/notifications/chat/directory?scope=all` (tpi-notifications, paginates up
+   * to 50 per request, cached server-side with Redis).
+   *
+   * Only PROFESSOR needs to load this on init: professors see admins to contact them.
+   * ADMINs do not use this method — their directory search is driven by
+   * AdminSupportService reactively when they type a query.
+   * A forbidden or failed call stays empty silently.
+   */
   private loadStaff(): void {
     const role = this.actorRole();
-    if (role !== 'ADMIN' && role !== 'PROFESSOR') return;
-    this.platformDirectory
-      .users()
+    if (role !== 'PROFESSOR') return;
+    this.http
+      .get<ChatDirectoryPage>('/notifications/chat/directory?scope=all&page=0&size=50')
       .pipe(
-        catchError(() => of<readonly DirectoryUser[]>([])),
+        catchError(() => of<ChatDirectoryPage>({ content: [] })),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe(users => {
-        const people = users.flatMap(user => {
-          const staffRole = chatRole(user.role);
+      .subscribe(page => {
+        const people = (page.content ?? []).flatMap(person => {
+          const staffRole = chatRole(person.role);
           if (staffRole !== 'ADMIN' && staffRole !== 'PROFESSOR') return [];
-          const name = `${user.firstNames ?? ''} ${user.lastNames ?? ''}`.trim();
-          if (!user.id || !name) return [];
+          const name =
+            person.fullName?.trim() ??
+            `${person.firstNames ?? ''} ${person.lastNames ?? ''}`.trim();
+          if (!person.userId || !name) return [];
           return [
             {
-              userId: user.id,
+              userId: person.userId,
               name,
-              legajo: user.legajo ?? null,
+              legajo: null,
               role: staffRole,
             },
           ];
@@ -565,7 +590,10 @@ export class ChatPanelDataService {
    * only once all of them have settled.
    */
   private hydrate(cohorts: readonly MyCohortSummary[]): void {
-    this.coursesBase.set(cohorts.map(cohort => ({ id: cohort.id, name: cohort.courseBaseName })));
+    // The cohort's own name: a student in several cohorts of one subject must tell them apart.
+    this.coursesBase.set(
+      cohorts.map(cohort => ({ id: cohort.id, name: cohortDisplayName(cohort) })),
+    );
     this.coursePhasesState.set(
       new Map(cohorts.map(cohort => [cohort.id, chatPhase(cohort.status)])),
     );

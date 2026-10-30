@@ -297,8 +297,19 @@ editor de lista redirigen ahí.
   `GET /roadmaps/{id}` y crea unidades con `POST /roadmaps/{id}/sections`. Ese roadmap no se sincroniza con
   Cursos (la sincronización es del principal). Sin el parámetro, todo sigue igual (`GET /courses/{id}`).
 
+- **Pendiente — id de la sección**: sección y unidad se emparejan por nombre. Cuando `Section` traiga
+  `course_section_id` (HU-36) el emparejamiento debe ser por id.
 - **Pendiente — plantilla**: `RoadmapStore.initFromTemplate` llama a `init-mvp`, que el back ya no tiene; no se
   usa desde la UI y se puede borrar.
+
+## Requerimiento del editor de grafo unificado
+
+La especificación del editor docente está documentada en dos archivos complementarios:
+
+- [Requerimiento de integración](../../../../docs/roadmap/graph-editor-requirements.md): alcance, diferencias con la implementación actual, reglas vigentes y criterios de aceptación específicos del repositorio.
+- [Handoff completo de implementación](../../../../docs/roadmap/graph-editor-handoff.md): composición visual, interacciones, casos extremos, modelos propuestos, fixture, pruebas y código de referencia de la visualización.
+
+El requerimiento de integración prevalece sobre las suposiciones históricas del prototipo. Documentar esta pantalla no significa que ya esté implementada ni que su contrato completo esté desplegado en el backend.
 
 ## Pendiente para integrarlo en el monolito
 
@@ -309,3 +320,7 @@ editor de lista redirigen ahí.
   en TPI), sobre todo en funciones auxiliares de `engine/`.
 - **Componentes conectados**: algunos componentes de `ui/` inyectan servicios (`ranking-panel`, `ranking-detail`)
   y deberían pasar a recibir datos por `input()` desde su página.
+
+## Menú y experiencia del mapa
+
+La documentación funcional y técnica está en [Menú del mapa](../../../../docs/roadmap/world-menu.md), [Música y efectos](../../../../docs/roadmap/stage-audio.md), [Índice flotante de nodos](../../../../docs/roadmap/floating-node-menu.md) y [Validación](../../../../docs/roadmap/world-menu-validation.md).

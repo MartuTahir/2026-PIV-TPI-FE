@@ -47,7 +47,7 @@ import {
   prerequisiteModeOf,
   withSubsections,
 } from '../../data-access/roadmap/roadmap.models';
-import type { ItemEffect } from '../../data-access/roadmap/roadmap.models';
+import { ITEM_EFFECTS, type ItemEffect } from '../../data-access/roadmap/roadmap.models';
 import {
   CatalogManageService,
   mapOffer,
@@ -55,6 +55,12 @@ import {
 import type { CourseCatalogManageOffer } from '../../../marketplace/data-access/catalog-manage.models';
 import { roadmapsVisibleToGroup } from '../../data-access/course-roadmaps/course-roadmaps.models';
 import { CourseRoadmapsService } from '../../data-access/course-roadmaps/course-roadmaps.service';
+import {
+  describePrerequisiteRejection,
+  prerequisitePolicy,
+  type PrerequisiteVerdict,
+} from '../../domain/prerequisite-policy';
+import { nodeMoveViolations } from '../../domain/semantic-move';
 import { combinedRuleOf, flatRule, needsRuleTree, ruleLeaves } from '../../domain/rule-tree';
 import {
   dissolveDraftGroup,
@@ -1891,7 +1897,7 @@ export class CourseMapPageComponent {
     this.persistRelocated();
   }
 
-  /** Drops a node on a sibling: they exchange their place and keep their own rules. */
+  /** Drops a node on a sibling: they exchange their display order only; rules stay put (R05). */
   private swapWithSibling(node: N, targetNodeId: string): void {
     const sectionId = node.sectionId;
     if (!sectionId) return;
@@ -1899,7 +1905,7 @@ export class CourseMapPageComponent {
     const first = activities.find(activity => activity.id === node.id);
     const second = activities.find(activity => activity.id === targetNodeId);
     if (!first || !second) return;
-    this.store.swapSiblings(
+    this.store.swapSiblingOrder(
       sectionId,
       first.id,
       second.id,
@@ -1908,9 +1914,29 @@ export class CourseMapPageComponent {
     );
   }
 
-  /** Drops a node inside another unit: it moves there, with its rules untouched. */
+  /**
+   * Drops a node inside another unit: an explicit membership change. It is checked first against
+   * every saved rule; a move that would break one is rejected as a whole, nothing is unlinked and
+   * the node bounces back. Otherwise it moves there with its rules untouched.
+   */
   private moveNodeToUnit(node: N, targetSectionId: string): void {
     if (!node.sectionId || node.sectionId === targetSectionId || node.boundary) return;
+    const violations = nodeMoveViolations(
+      this.store.sections(),
+      this.store.connections(),
+      node.id,
+      targetSectionId,
+    );
+    if (violations === null || violations.length > 0) {
+      this.liveAnnouncement.set(
+        this.i18n.t('courseMap.moveRejected', {
+          reason: describePrerequisiteRejection(violations?.[0]?.reasons ?? ['missing'], (key, p) =>
+            this.i18n.t(key, p),
+          ),
+        }),
+      );
+      return;
+    }
     this.store.moveActivityToSection(
       node.id,
       targetSectionId,
@@ -2812,7 +2838,9 @@ export class CourseMapPageComponent {
       ...this.allActivities().map(activity => activity.id),
       ...this.sections().map(section => section.id),
     ]);
-    const { draft, dropped } = draftFromRule(saved, known);
+    // The shared draft model keeps unknown leaves (to show them); this editor drops them instead.
+    const { draft: read, invalid: dropped } = draftFromRule(saved, known);
+    const draft = dropped.reduce((current, id) => removeDraftLeaf(current, id), read);
     this.multiOwnerId.set(owner.id);
     this.multiMarked.set([]);
     this.multiDraft.set(this.flattenSingleGroups(draft));
@@ -3087,6 +3115,11 @@ export class CourseMapPageComponent {
     return this.router.createUrlTree(['/roadmap/teacher/course', course, 'requirements'], {
       queryParams: { owner, id, returnUrl: this.router.url },
     });
+  }
+
+  /** The learning map of this course; the node to open travels as the `node` query param. */
+  graphEditorLink(): string {
+    return `/roadmap/teacher/course/${this.store.courseCohortId() ?? ''}/graph`;
   }
 
   /**
@@ -3380,6 +3413,7 @@ export class CourseMapPageComponent {
       result.position,
       () => this.closeAssistant(),
       () => this.assistantSaving.set(false),
+      result.rule,
     );
   }
 
@@ -3447,7 +3481,11 @@ export class CourseMapPageComponent {
     const close = (): void => this.dlg.set(null);
     const availabilityChanged =
       r.available !== undefined && r.available !== (current.available ?? true);
-    const effectsChanged = sameEffects(r.allowedItemEffects, current.allowedItemEffects) === false;
+    // A node without an override allows every item, so only a different list is a change; an
+    // empty one is not the same as no override.
+    const effectsChanged =
+      r.allowedItemEffects !== undefined &&
+      !sameEffects(r.allowedItemEffects, current.allowedItemEffects ?? ITEM_EFFECTS);
     const usesAiChanged = (r.usesAi ?? false) !== (current.usesAi ?? false);
     this.store.editActivity(d.sectionId, nodeId, editedNodeFromEditor(r, current), () => {
       // The AI flag travels on its own endpoint, last: a backend without it yet says so without
@@ -3565,7 +3603,21 @@ export class CourseMapPageComponent {
     if (!src || !dst || src.kind !== 'node' || dst.kind !== 'node') return false;
     // A start/end boundary is wired by the system: it is never the source or the target of a link.
     if (src.boundary || dst.boundary) return false;
+    // `requires` edits the target's rule, so it passes the same policy as the picker and wizard.
+    if (relationType === 'REQUIRES' && !this.requiresVerdict(sourceId, targetId).allowed) {
+      return false;
+    }
     return validateGraphConnection(sourceId, targetId, all, this.relationLinks(), relationType);
+  }
+
+  /** Shared prerequisite policy, rebuilt only when the rules or the hierarchy change. */
+  private readonly prerequisiteCheck = computed(() =>
+    prerequisitePolicy(withSubsections(this.sections()), this.store.connections()),
+  );
+
+  /** Whether `sourceId` may become a prerequisite of `targetId`, with every reason when not. */
+  private requiresVerdict(sourceId: string, targetId: string): PrerequisiteVerdict {
+    return this.prerequisiteCheck()({ kind: 'node', id: targetId }, { kind: 'node', id: sourceId });
   }
 
   startConnectMode(): void {
@@ -3615,10 +3667,18 @@ export class CourseMapPageComponent {
     if (!srcId) return;
     const relationType = this.connectRelationType();
     if (!this.canConnect(srcId, targetId, relationType)) {
+      const verdict =
+        relationType === 'REQUIRES' ? this.requiresVerdict(srcId, targetId) : undefined;
       const cycle =
         relationType === 'REQUIRES' && closesRequiresCycle(srcId, targetId, this.relationLinks());
       this.liveAnnouncement.set(
-        this.i18n.t(cycle ? 'courseMap.cycleError' : 'courseMap.cannotConnect'),
+        verdict && !verdict.allowed
+          ? this.i18n.t('courseMap.cannotConnectReason', {
+              reason: describePrerequisiteRejection(verdict.reasons, (key, params) =>
+                this.i18n.t(key, params),
+              ),
+            })
+          : this.i18n.t(cycle ? 'courseMap.cycleError' : 'courseMap.cannotConnect'),
       );
       this.connectSourceId.set(null);
       this.restoreCollapseAfterConnect();
@@ -3965,12 +4025,9 @@ function nodeDetail(i18n: I18nPort, a: Activity): string {
   return parts.join(' — ');
 }
 
-/** Whether both lists allow the same item effects; absent and empty both mean no listed effects. */
-function sameEffects(
-  next: readonly ItemEffect[] | undefined,
-  current: readonly ItemEffect[] | undefined,
-): boolean {
-  const nextSet = new Set(next ?? []);
-  const currentSet = new Set(current ?? []);
+/** Whether both lists allow the same item effects, in any order. */
+function sameEffects(next: readonly ItemEffect[], current: readonly ItemEffect[]): boolean {
+  const nextSet = new Set(next);
+  const currentSet = new Set(current);
   return nextSet.size === currentSet.size && [...nextSet].every(effect => currentSet.has(effect));
 }

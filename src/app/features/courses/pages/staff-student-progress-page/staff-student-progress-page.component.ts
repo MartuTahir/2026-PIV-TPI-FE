@@ -9,6 +9,7 @@ import { GenericCallout, GenericEmptyState, GenericSelect } from '@2026-p4-fe/ui
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 
 import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
 import { TeacherPanelService } from '../../../admin/slices/16-teacher-panel/data-access/teacher-panel.service';
@@ -33,6 +34,7 @@ import {
   staffRankingProgress,
   staffStudentProgressView,
 } from '../../data-access/student-progress.view';
+import { COURSES_HELP_TOPICS } from '../../help-topics';
 import { StudentProgressViewComponent } from '../../ui/student-progress-view/student-progress-view.component';
 import { StudentStaffAttendanceComponent } from '../../ui/student-staff-attendance/student-staff-attendance.component';
 import { StudentStaffPracticalComponent } from '../../ui/student-staff-practical/student-staff-practical.component';
@@ -68,6 +70,7 @@ function valueOf<T>(resource: Resource<T>): Exclude<T, undefined> | undefined {
     GenericCallout,
     GenericEmptyState,
     GenericSelect,
+    HelpHintComponent,
     PageComponent,
     StudentProgressViewComponent,
     StudentStaffAttendanceComponent,
@@ -92,6 +95,9 @@ export class StaffStudentProgressPageComponent {
   private readonly teacherPanel = inject(TeacherPanelService);
   private readonly permissions = inject(PermissionsService);
   private readonly i18n = inject(I18nPort);
+
+  /** Help of the screen, beside its title. */
+  protected readonly help = COURSES_HELP_TOPICS;
 
   /**
    * Whether the caller may open the delivery and the evidence of an attempt. The practical backend

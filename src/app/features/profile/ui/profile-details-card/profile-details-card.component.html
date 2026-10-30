@@ -33,13 +33,13 @@
             (focusout)="touchSelectOnLeave('country', $event)"
           />
 
-          @if (cities(); as cityList) {
+          @if (regions(); as regionList) {
             <generic-select
               class="kit-select"
               variant="listbox"
-              [label]="'profile.details.city' | t"
-              [placeholder]="'profile.details.cityPlaceholder' | t"
-              [options]="cityList"
+              [label]="'profile.details.province' | t"
+              [placeholder]="'profile.details.provincePlaceholder' | t"
+              [options]="regionList"
               [value]="selectValue('city')"
               [disabled]="saving()"
               (valueChange)="setSelect('city', $event)"
@@ -169,55 +169,6 @@
       </div>
     </form>
   } @else {
-    <div class="details-grid">
-      <dl class="details-rows">
-        @for (row of rows(); track row.key) {
-          <div class="detail-item" [class.wide]="row.wide">
-            <dt>{{ row.label | t }}</dt>
-            <dd>
-              @if (row.value === null) {
-                {{ 'profile.details.notSet' | t }}
-              } @else {
-                {{ row.value }}
-              }
-            </dd>
-          </div>
-        }
-      </dl>
-
-      <div class="socials">
-        <p class="socials-label">{{ 'profile.details.socials' | t }}</p>
-        <div class="social-list">
-          @for (link of socialRows(); track link.network) {
-            @if (link.href) {
-              <a class="social-link" [href]="link.href" target="_blank" rel="noopener noreferrer">
-                <span class="visually-hidden">{{ 'profile.details.opensInNewTab' | t }}</span>
-                <span class="social-mark">
-                  <app-social-network-icon [network]="link.network" />
-                </span>
-                <span class="social-text">
-                  <span class="social-name">
-                    {{ 'profile.details.networks.' + link.network | t }}
-                  </span>
-                  <span class="social-visible">{{ link.visible }}</span>
-                </span>
-              </a>
-            } @else {
-              <div class="social-link social-link-empty">
-                <span class="social-mark">
-                  <app-social-network-icon [network]="link.network" />
-                </span>
-                <span class="social-text">
-                  <span class="social-name">
-                    {{ 'profile.details.networks.' + link.network | t }}
-                  </span>
-                  <span class="social-visible">{{ 'profile.details.notSet' | t }}</span>
-                </span>
-              </div>
-            }
-          }
-        </div>
-      </div>
-    </div>
+    <app-profile-details-view [details]="details()" />
   }
 </generic-card>

@@ -5,6 +5,7 @@ import {
   CdkDropList,
   moveItemInArray,
 } from '@angular/cdk/drag-drop';
+import { HttpContext } from '@angular/common/http';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -56,8 +57,12 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
-import { HttpGenericService } from '../../../../../core/http';
+import { errorCodeMessage, HttpGenericService } from '../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
+
+import { CourseCohortDetail } from '../../../../courses/data-access/cohort-detail.models';
+import { courseAiPermission } from '../../../utils/course-ai-permission';
 import {
   ComposeContentRequest,
   ComposeQuestionRequest,
@@ -95,7 +100,6 @@ import {
   hasBackendProblem,
   needsConfirmation,
   parseBackendError,
-  requestLevelErrors,
   summarizeImpacts,
 } from '../../data-access/theory-bank.models';
 import { TheoryBankService, bankPageRequest } from '../../data-access/theory-bank.service';
@@ -380,6 +384,36 @@ export class ComposeQuizPageComponent {
   readonly editorDiscardPending = signal(false);
   /** Whether the editor drawer is on screen: it hides while its discard question is asked. */
   readonly editorOpen = computed(() => this.editor() !== null && !this.editorDiscardPending());
+  /**
+   * HU123: the course the editor writes for, read again each time it opens (the page is outside the
+   * course layout, and its AI may change meanwhile). One plain GET, like the challenge creation: a
+   * failure only hides the switch, so it raises no toast.
+   */
+  private readonly editorCourseId = signal<string | undefined>(undefined);
+  private readonly editorCourse = this.httpService.resource<CourseCohortDetail>(() => {
+    const id = this.editorCourseId();
+    if (!id) return undefined;
+    return {
+      url: `/course/course-cohorts/${encodeURIComponent(id)}`,
+      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+    };
+  });
+  private readonly editorCourseAi = computed(() =>
+    courseAiPermission(this.editorCourseId(), {
+      loading: this.editorCourse.isLoading(),
+      error: this.editorCourse.error(),
+      value: this.editorCourse.hasValue() ? this.editorCourse.value() : undefined,
+    }),
+  );
+  /** HU123: whether an open question may ask the AI correction: only in a course with AI. */
+  readonly courseHasAi = computed(() => this.editorCourseAi() === 'allowed');
+  /**
+   * HU123: whether an open question waits for its course: it is not added without the switch the
+   * professor would have seen. The other types do not depend on it.
+   */
+  readonly editorCourseLoading = computed(
+    () => this.editor()?.type === 'OPEN_ANSWER' && this.editorCourseAi() === 'checking',
+  );
   /** What still blocks the question in the editor, shown once the professor tried to confirm it. */
   readonly editorProblems = signal<string[]>([]);
   /** How the quiz list shows: one line per question, or compact cards in a grid. */
@@ -1088,6 +1122,7 @@ export class ComposeQuizPageComponent {
 
   /** Keeps the question in the quiz; it reaches the bank when the quiz is saved. */
   confirmEditor(): void {
+    if (this.editorCourseLoading()) return;
     const state = this.editor();
     const form = this.editorForm();
     if (!state?.type || !form) return;
@@ -1469,8 +1504,11 @@ export class ComposeQuizPageComponent {
     this.submitError.set(
       this.totalMismatchMessage(error) ??
         this.wizardArcadeMessage(error) ??
-        this.replacedMeanwhileMessage(error) ??
-        parsed.generalError ??
+        errorCodeMessage(error, this.i18n) ??
+        this.editStateConflict(error) ??
+        (Object.keys(parsed.fieldErrors).length
+          ? Object.values(parsed.fieldErrors).join('; ')
+          : null) ??
         this.i18n.t('myQuiz.save.genericError'),
     );
   }
@@ -1505,6 +1543,15 @@ export class ComposeQuizPageComponent {
 
   private openEditor(state: Omit<EditorState, 'session'>): void {
     this.editorProblems.set([]);
+    const courseId =
+      readChallengeAuthoringContext(this.route?.snapshot.queryParamMap ?? null).courseCohortId ??
+      undefined;
+    if (courseId && courseId === this.editorCourseId()) {
+      // Same course as the last opening: read it again, its AI may have changed meanwhile.
+      this.editorCourse.reload();
+    } else {
+      this.editorCourseId.set(courseId);
+    }
     this.editor.set({ ...state, session: ++this.editorSession });
   }
 
@@ -1677,10 +1724,10 @@ export class ComposeQuizPageComponent {
    * @param error the error of the composition
    * @returns the message, or null when the error is another one
    */
-  /** Another save replaced the quiz being edited after it was loaded: the backend kept the newer one. */
-  private replacedMeanwhileMessage(error: unknown): string | null {
+  /** A conflict identifies the current state, without proving which other operation changed it. */
+  private editStateConflict(error: unknown): string | null {
     return this.editSeed && challengeErrorStatus(error) === 409
-      ? this.i18n.t('myQuiz.save.replacedMeanwhile')
+      ? this.i18n.t('myQuiz.save.conflict')
       : null;
   }
 
@@ -1757,24 +1804,15 @@ export class ComposeQuizPageComponent {
     const parsed = parseBackendError(this.i18n, error);
     const position = this.selected().findIndex(selection => selection.key === draftKey) + 1;
     this.draftErrors.set({ [draftKey]: parsed.fieldErrors });
-    // A 409/428 names a field the question form has no place for (`payload.option_ids`, `quiz_mode`...);
-    // with the global toast off (HU51) its text must reach the general message. Every code outside
-    // the catalog translates to the same generic sentence, so the copies are told once.
-    const status = challengeErrorStatus(error);
-    const rejection =
-      status === 409 || status === 428
-        ? [...new Set(Object.values(parsed.fieldErrors).filter(Boolean))].join('; ') || null
-        : null;
+    // The form cannot present every server field. Summarize all distinct reasons as well as
+    // marking the known inputs, including when a top-level code accompanies field problems.
+    const reasons = [
+      ...new Set([parsed.generalError, ...Object.values(parsed.fieldErrors)].filter(Boolean)),
+    ];
     this.submitError.set(
       this.i18n.t('myQuiz.inline.saveError', {
         position,
-        reason:
-          parsed.generalError ??
-          rejection ??
-          // HU51: a field the question form has no input for (the reason of the confirmation, the course).
-          (requestLevelErrors(parsed.fieldErrors).join('; ') || null) ??
-          parsed.fieldErrors['type'] ??
-          this.i18n.t('myQuiz.inline.reviewFields'),
+        reason: (reasons.join('; ') || null) ?? this.i18n.t('myQuiz.inline.reviewFields'),
       }),
     );
     this.editQuestion(draftKey);

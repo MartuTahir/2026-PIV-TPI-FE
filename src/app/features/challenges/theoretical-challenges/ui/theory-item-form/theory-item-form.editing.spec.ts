@@ -1,4 +1,4 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { EMPTY, of } from 'rxjs';
 
@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { OpenAnswerRubricService } from '../../data-access/open-answer-rubric.service';
-import { TheoryItemType } from '../../data-access/theory-bank.models';
+import { TheoryItem, TheoryItemType } from '../../data-access/theory-bank.models';
 import { provideOpenAnswerRubricStub } from '../open-answer-criterion/open-answer-criterion.testing';
 import { TheoryItemFormComponent } from './theory-item-form.component';
 
@@ -610,5 +610,133 @@ describe('TheoryItemFormComponent authoring operations', () => {
 
       expect(form.dirty()).toBe(true);
     });
+  });
+});
+
+describe('AI correction switch of an open answer', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideSpanishI18n(), provideRouter([]), ...provideOpenAnswerRubricStub()],
+    });
+  });
+
+  const savedOpen = (aiCorrection?: boolean): TheoryItem => ({
+    itemId: 1,
+    itemVersionId: 10,
+    versionNumber: 1,
+    totalVersions: 1,
+    statement: 'Explain dependency inversion',
+    type: 'OPEN_ANSWER',
+    authorId: 'prof-1',
+    createdAt: '2026-09-01T10:00:00Z',
+    payload: { instructions: 'Use an example' },
+    criterion: { rubric: 'Look at the example' },
+    ...(aiCorrection === undefined ? {} : { aiCorrection }),
+  });
+
+  const open = (
+    options: { type?: TheoryItemType; item?: TheoryItem | null; courseHasAi?: boolean } = {},
+  ): ComponentFixture<TheoryItemFormComponent> => {
+    const fixture = TestBed.createComponent(TheoryItemFormComponent);
+    fixture.componentRef.setInput('type', options.type ?? 'OPEN_ANSWER');
+    fixture.componentRef.setInput('item', options.item ?? null);
+    fixture.componentRef.setInput('courseHasAi', options.courseHasAi ?? false);
+    fixture.detectChanges();
+    return fixture;
+  };
+
+  const switchOf = (fixture: ComponentFixture<TheoryItemFormComponent>): HTMLElement | null =>
+    (fixture.nativeElement as HTMLElement).querySelector('generic-switch');
+
+  it('shows the switch on an open answer of a course with AI', () => {
+    expect(switchOf(open({ courseHasAi: true }))).not.toBeNull();
+  });
+
+  it('hides the switch in a course without AI', () => {
+    expect(switchOf(open({ courseHasAi: false }))).toBeNull();
+  });
+
+  it('hides the switch on the other types', () => {
+    expect(switchOf(open({ type: 'TRUE_FALSE', courseHasAi: true }))).toBeNull();
+  });
+
+  it('starts on for a new question and that alone is not an edit', () => {
+    const form = open({ courseHasAi: true }).componentInstance;
+
+    expect(form.aiCorrection()).toBe(true);
+    expect(form.dirty()).toBe(false);
+  });
+
+  it('opens a saved question with the value it was saved with', () => {
+    expect(
+      open({ item: savedOpen(false), courseHasAi: true }).componentInstance.aiCorrection(),
+    ).toBe(false);
+    expect(
+      open({ item: savedOpen(true), courseHasAi: true }).componentInstance.aiCorrection(),
+    ).toBe(true);
+  });
+
+  it('opens a saved question that never said as off', () => {
+    expect(open({ item: savedOpen(), courseHasAi: true }).componentInstance.aiCorrection()).toBe(
+      false,
+    );
+  });
+
+  it('counts a toggle as an unsaved edit', () => {
+    const form = open({ item: savedOpen(true), courseHasAi: true }).componentInstance;
+    form.aiCorrection.set(false);
+
+    expect(form.dirty()).toBe(true);
+
+    form.aiCorrection.set(true);
+
+    expect(form.dirty()).toBe(false);
+  });
+
+  it('sends the choice for an open answer of a course with AI', () => {
+    const form = open({ courseHasAi: true }).componentInstance;
+    form.statement.set('Explain');
+    form.openInstructions.set('Use an example');
+
+    expect(form.buildRequest().aiCorrection).toBe(true);
+
+    form.aiCorrection.set(false);
+
+    expect(form.buildRequest().aiCorrection).toBe(false);
+  });
+
+  it('omits the field without AI, so an edit keeps the saved value', () => {
+    const form = open({ item: savedOpen(true), courseHasAi: false }).componentInstance;
+    form.statement.set('Explain');
+
+    expect(form.buildRequest()).not.toHaveProperty('aiCorrection');
+  });
+
+  it('leaves out a value it never read, so an edit does not overwrite it', () => {
+    const form = open({ item: savedOpen(), courseHasAi: true }).componentInstance;
+    form.statement.set('Explain again');
+
+    expect(form.buildRequest()).not.toHaveProperty('aiCorrection');
+  });
+
+  it('sends a value it never read once the professor changes it', () => {
+    const form = open({ item: savedOpen(), courseHasAi: true }).componentInstance;
+    form.aiCorrection.set(true);
+
+    expect(form.buildRequest().aiCorrection).toBe(true);
+  });
+
+  it('sends the saved value it read on an edit', () => {
+    const form = open({ item: savedOpen(false), courseHasAi: true }).componentInstance;
+    form.statement.set('Explain again');
+
+    expect(form.buildRequest().aiCorrection).toBe(false);
+  });
+
+  it('never sends it for another type', () => {
+    const form = open({ type: 'TRUE_FALSE', courseHasAi: true }).componentInstance;
+    form.statement.set('Is it?');
+
+    expect(form.buildRequest()).not.toHaveProperty('aiCorrection');
   });
 });

@@ -251,7 +251,7 @@ describe('ParametersService wire contract', () => {
         version: 1,
         status: 'CONFIRMED',
         owner_microservice: 'T10_ROADMAP',
-        origin: 'MICROSERVICE',
+        origin: 'DECLARED',
         readiness: 'READY',
         drift: false,
       },
@@ -262,7 +262,7 @@ describe('ParametersService wire contract', () => {
     expect(param?.key).toBe('t10.unit.characters_limit');
     expect(param?.dynamic).toBe(true);
     expect(param?.ownerMicroservice).toBe('T10_ROADMAP');
-    expect(param?.origin).toBe('MICROSERVICE');
+    expect(param?.origin).toBe('DECLARED');
     expect(param?.readiness).toBe('READY');
     expect(param?.drift).toBe(false);
   });

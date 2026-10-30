@@ -35,6 +35,17 @@ p {
   margin-block: var(--space-2);
 }
 
+/* The help sits beside the table title, never inside the heading. */
+.title-help {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.title-help > h2 {
+  margin: 0;
+}
+
 .section-head {
   display: flex;
   flex-wrap: wrap;
@@ -63,13 +74,6 @@ p {
 .stat-help > app-credit-amount {
   flex: 1 1 auto;
   min-width: 0;
-}
-
-.reserved-detail {
-  display: grid;
-  gap: var(--space-2);
-  max-inline-size: 40rem;
-  padding-block: var(--space-3);
 }
 
 .search {

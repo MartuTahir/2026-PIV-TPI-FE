@@ -1,4 +1,5 @@
 <app-page [title]="title()" [subtitle]="subtitle()" [backLink]="backLink()">
+  <app-help-hint actions [topic]="help.studentProgressStaff" />
   <div class="staff-student-progress">
     @if (notInCourse()) {
       <generic-empty-state

@@ -101,6 +101,15 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
+  min-height: 0;
+}
+
+.count {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-ui);
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 .loading-grid {
@@ -123,11 +132,22 @@
 }
 
 .empty {
+  grid-column: 1 / -1;
+  width: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   padding: var(--space-6) 0;
+  box-sizing: border-box;
+}
+
+.cards:has(.empty),
+.list-rows:has(.empty) {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
 }
 
 .pagination-wrapper {
@@ -136,8 +156,65 @@
 }
 
 @media (width > 900px) and (height > 600px) {
+  :host {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden auto;
+  }
+
+  .auctions-page {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    padding-bottom: 0;
+  }
+
+  .body,
+  .results {
+    flex: 1;
+  }
+
+  .body {
+    min-height: 0;
+    align-items: stretch;
+  }
+
+  .filters {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    max-height: 100%;
+    overflow-y: auto;
+  }
+
+  .results {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .cards,
+  .list-rows {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
   .cards {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-rows: auto;
+    align-content: start;
+  }
+
+  .loading-grid,
+  .empty {
+    flex: 1;
+    min-height: 0;
+  }
+
+  .pagination-wrapper {
+    margin-top: auto;
+    padding-top: var(--space-2);
   }
 }
 

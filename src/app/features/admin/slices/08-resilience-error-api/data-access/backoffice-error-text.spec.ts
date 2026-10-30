@@ -177,10 +177,10 @@ describe('backofficeErrorText', () => {
     });
 
     expect(backofficeErrorText(error, es).message).toBe(
-      'La definición no coincide con lo que declaró el microservicio dueño del parámetro. Usá el mismo tipo de valor y las mismas reglas de validación.',
+      'La definición no coincide con el tipo de valor o las reglas de validación del ajuste seleccionado. Revisá esos datos e intentá de nuevo.',
     );
     expect(backofficeErrorText(error, englishI18n()).message).toBe(
-      'The definition does not match what the owning microservice declared for this parameter. Use the same value type and the same validation rules.',
+      "This definition does not match the selected setting's value type or validation rules. Review those details and try again.",
     );
   });
 

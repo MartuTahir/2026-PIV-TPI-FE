@@ -1,3 +1,4 @@
+import { ManageMarketFrameComponent } from '../../ui/manage-market-frame/manage-market-frame.component';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -9,11 +10,11 @@ import {
   signal,
 } from '@angular/core';
 import {
+  GenericItemIcon,
   GenericButton,
-  GenericCallout,
   GenericEmptyState,
   GenericIcon,
-  GenericInput,
+  GenericSearchField,
   GenericPagination,
   GenericRadioGroup,
   GenericRadioOption,
@@ -33,6 +34,7 @@ import {
 } from '../../data-access/course-auctions-student.models';
 import { CourseAuctionsStudentService } from '../../data-access/course-auctions-student.service';
 import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
+import { FitToWindowDirective } from '../../ui/fit-to-window/fit-to-window.directive';
 import { StudentAuctionCardComponent } from '../../ui/student-auction-card/student-auction-card.component';
 import { MarketHeaderComponent } from '../market-header/market-header.component';
 
@@ -87,14 +89,17 @@ function writeViewPref(view: ViewMode): void {
  */
 @Component({
   selector: 'app-course-auctions-student-page',
+  host: { 'data-market-viewport': '' },
   imports: [
+    GenericItemIcon,
     AnnouncePaginationDirective,
+    ManageMarketFrameComponent,
     ErrorStateComponent,
+    FitToWindowDirective,
     GenericButton,
-    GenericCallout,
     GenericEmptyState,
     GenericIcon,
-    GenericInput,
+    GenericSearchField,
     GenericPagination,
     GenericRadioGroup,
     GenericSkeleton,
@@ -110,7 +115,12 @@ function writeViewPref(view: ViewMode): void {
       [showInventory]="showInventory()"
     />
 
-    <section class="auctions-page" [attr.aria-label]="'marketplace.studentAuctions.title' | t">
+    <section
+      class="auctions-page"
+      [appFitToWindow]="fitContent()"
+      fitFill
+      [attr.aria-label]="'marketplace.studentAuctions.title' | t"
+    >
       <div class="page-head">
         <div class="head-text">
           <h2 class="page-title">{{ 'marketplace.studentAuctions.title' | t }}</h2>
@@ -120,7 +130,7 @@ function writeViewPref(view: ViewMode): void {
         <div class="head-actions">
           <div class="head-stats">
             <div class="stat-chip" [class.active]="myBidsCount() > 0">
-              <generic-icon name="coin" [size]="14" />
+              <generic-item-icon kind="coin" [size]="14" aria-hidden="true" />
               <span>
                 {{ 'marketplace.studentAuctions.stats.myBids' | t: { count: myBidsCount() } }}
               </span>
@@ -134,35 +144,24 @@ function writeViewPref(view: ViewMode): void {
               </span>
             </div>
           </div>
-
-          <div class="head-search">
-            <generic-input
-              name="auction-search"
-              type="search"
-              [label]="'marketplace.studentAuctions.searchLabel' | t"
-              [labelHidden]="true"
-              [ariaLabel]="'marketplace.studentAuctions.searchLabel' | t"
-              [placeholder]="'marketplace.studentAuctions.searchPlaceholder' | t"
-              [value]="search()"
-              (valueChange)="setSearch($event)"
-            />
-          </div>
-
-          <generic-view-toggle
-            size="control"
-            [mode]="viewMode()"
-            [groupLabel]="'marketplace.studentAuctions.viewToggle.group' | t"
-            [cardsLabel]="'marketplace.studentAuctions.viewToggle.cards' | t"
-            [cardsTitle]="'marketplace.studentAuctions.viewToggle.cardsTitle' | t"
-            [listLabel]="'marketplace.studentAuctions.viewToggle.list' | t"
-            [listTitle]="'marketplace.studentAuctions.viewToggle.listTitle' | t"
-            (modeChange)="setViewMode($event)"
-          />
         </div>
       </div>
 
-      <div class="body">
-        <aside class="filters" [attr.aria-label]="'marketplace.studentAuctions.filtersAria' | t">
+      <app-manage-market-frame
+        [filtersLabel]="'marketplace.studentAuctions.filtersAria' | t"
+        [resultsLabel]="'marketplace.studentAuctions.title' | t"
+        [activeFilters]="(scope() !== 'ALL' ? 1 : 0) + (mode() !== 'ALL' ? 1 : 0)"
+        (filtersCleared)="clearFilters()"
+      >
+        <generic-search-field
+          search
+          [label]="'marketplace.studentAuctions.searchLabel' | t"
+          [placeholder]="'marketplace.studentAuctions.searchPlaceholder' | t"
+          [clearLabel]="'marketplace.catalog.store.clearSearch' | t"
+          [value]="search()"
+          (valueChange)="setSearch($event)"
+        />
+        <ng-container filters>
           <generic-radio-group
             name="auction-scope"
             [label]="'marketplace.studentAuctions.scopeLabel' | t"
@@ -178,21 +177,22 @@ function writeViewPref(view: ViewMode): void {
             [value]="mode()"
             (valueChange)="setMode($event)"
           />
-
-          <generic-callout tone="info" [title]="'marketplace.studentAuctions.reservedTitle' | t">
-            {{ 'marketplace.studentAuctions.reservedNote' | t }}
-          </generic-callout>
-
-          <generic-button
-            variant="ghost"
-            size="sm"
-            [disabled]="scope() === 'ALL' && mode() === 'ALL'"
-            (click)="clearFilters()"
-          >
-            {{ 'marketplace.studentAuctions.clearFilters' | t }}
-          </generic-button>
-        </aside>
-
+        </ng-container>
+        <ng-container toolbar>
+          <p class="count" role="status">
+            {{ 'marketplace.studentAuctions.results' | t: { n: shown().length } }}
+          </p>
+          <generic-view-toggle
+            size="control"
+            [mode]="viewMode()"
+            [groupLabel]="'marketplace.studentAuctions.viewToggle.group' | t"
+            [cardsLabel]="'marketplace.studentAuctions.viewToggle.cards' | t"
+            [cardsTitle]="'marketplace.studentAuctions.viewToggle.cardsTitle' | t"
+            [listLabel]="'marketplace.studentAuctions.viewToggle.list' | t"
+            [listTitle]="'marketplace.studentAuctions.viewToggle.listTitle' | t"
+            (modeChange)="setViewMode($event)"
+          />
+        </ng-container>
         <section class="results" aria-labelledby="auctions-count">
           <p id="auctions-count" class="tpi-sr-only" role="status">
             {{ 'marketplace.studentAuctions.results' | t: { n: shown().length } }}
@@ -279,7 +279,7 @@ function writeViewPref(view: ViewMode): void {
             }
           }
         </section>
-      </div>
+      </app-manage-market-frame>
     </section>
   `,
   styleUrl: './course-auctions-student-page.component.css',
@@ -305,6 +305,24 @@ export class CourseAuctionsStudentPageComponent {
   protected readonly search = signal('');
   protected readonly page = signal(0);
   protected readonly viewMode = signal<ViewMode>(readViewPref());
+
+  readonly fitContent = computed(() =>
+    [
+      this.scope(),
+      this.mode(),
+      this.search(),
+      this.page(),
+      this.pageSize(),
+      this.viewMode(),
+      this.pageAuctions().length,
+      this.shown().length,
+      this.auctionsResource.isLoading(),
+      !!this.auctionsResource.error(),
+      this.i18n.lang(),
+    ]
+      .map(String)
+      .join('|'),
+  );
 
   protected readonly submittingId = signal<string | null>(null);
   protected readonly ownBids = signal<Record<string, number | undefined>>({});
@@ -433,6 +451,13 @@ export class CourseAuctionsStudentPageComponent {
   });
 
   constructor() {
+    this.toast.show(
+      'info',
+      this.i18n.t('marketplace.studentAuctions.reservedTitle'),
+      this.i18n.t('marketplace.studentAuctions.reservedNote'),
+      10_000,
+    );
+
     const timer = setInterval(() => this.now.set(Date.now()), 5000);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
 

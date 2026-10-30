@@ -243,6 +243,39 @@ describe('UnlockCelebrationRunner', () => {
     expect(runner.isBusy).toBe(false);
   });
 
+  it('enqueueDirect shares the queue, so update() cannot start a second celebration over it', () => {
+    // Regression: guideChangedObjective (hex-world-page) used to call `play` straight away,
+    // bypassing the queue. The ordinary diff still believed the runner was idle and could start a
+    // second celebration for another node, whose camera trip cancelled the first one mid-flight.
+    const { runner, played, finishCurrent } = harness();
+    const started = runner.enqueueDirect(target('guided'));
+    expect(started).toBe(true);
+    expect(played.map(item => item.id)).toEqual(['guided']);
+    expect(runner.isBusy).toBe(true);
+
+    // A concurrent diff finds a different node unlocked: it must queue behind, not play over it.
+    runner.update(CONTEXT, [{ id: 'a', locked: true }], target);
+    runner.update(CONTEXT, [{ id: 'a', locked: false }], target);
+    expect(played.map(item => item.id)).toEqual(['guided']);
+
+    finishCurrent();
+    expect(played.map(item => item.id)).toEqual(['guided', 'a']);
+  });
+
+  it('enqueueDirect queues behind a celebration already playing instead of racing it', () => {
+    const { runner, played, finishCurrent } = harness();
+    runner.update(CONTEXT, [{ id: 'a', locked: true }], target);
+    runner.update(CONTEXT, [{ id: 'a', locked: false }], target);
+    expect(played.map(item => item.id)).toEqual(['a']);
+
+    const started = runner.enqueueDirect(target('guided'));
+    expect(started).toBe(false);
+    expect(played.map(item => item.id)).toEqual(['a']);
+
+    finishCurrent();
+    expect(played.map(item => item.id)).toEqual(['a', 'guided']);
+  });
+
   it('moves on when a target cannot be played', () => {
     const played: string[] = [];
     const runner = new UnlockCelebrationRunner<UnlockTarget>({

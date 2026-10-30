@@ -74,4 +74,25 @@ describe('AuctionCardComponent', () => {
     fixture.detectChanges();
     expect(root.querySelector('.auction-card')?.classList).not.toContain('is-inactive');
   });
+
+  it('renders the rules figure with base amount formatted with coin icon and increment chip', async () => {
+    const root = await render({ baseAmount: 250, minIncrement: 25 });
+    const figures = root.querySelectorAll('.figures .figure');
+    expect(figures.length).toBe(2);
+
+    const rulesFigure = figures[1];
+    expect(rulesFigure.querySelector('dt')?.textContent?.trim()).toBe('Reglas');
+    expect(rulesFigure.querySelector('.rules-value .tpi-num')?.textContent?.trim()).toBe('250');
+    expect(rulesFigure.querySelector('.rules-value generic-item-icon')).not.toBeNull();
+    expect(rulesFigure.querySelector('.rules-increment')?.textContent?.trim()).toBe('+25 por puja');
+  });
+
+  it('renders muted text when auction has no base amount and omits increment when not applicable', async () => {
+    const root = await render({ baseAmount: null, mode: 'BLIND' });
+    const figures = root.querySelectorAll('.figures .figure');
+    const rulesFigure = figures[1];
+
+    expect(rulesFigure.querySelector('.muted')?.textContent?.trim()).toBe('Sin base');
+    expect(rulesFigure.querySelector('.rules-increment')).toBeNull();
+  });
 });

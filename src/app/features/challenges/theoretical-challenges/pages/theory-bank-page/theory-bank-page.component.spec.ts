@@ -210,7 +210,14 @@ describe('TheoryBankPageComponent', () => {
         { provide: ToastService, useValue: toastStub },
         // HU111: the bank is opened from the tab of a course.
         { provide: ActivatedRoute, useValue: courseRoute('course-1') },
-        { provide: CohortContextFacade, useValue: { cohort: courseCohort } },
+        {
+          provide: CohortContextFacade,
+          useValue: {
+            cohort: courseCohort,
+            isLoading: (): boolean => false,
+            error: (): null => null,
+          },
+        },
       ],
     });
   });
@@ -542,7 +549,7 @@ describe('TheoryBankPageComponent', () => {
       expect.anything(),
     );
     expect(toastStub.error).toHaveBeenCalledWith(
-      'Abrí el banco desde un curso para duplicar la pregunta.',
+      'Abrí el banco desde un curso para duplicar esta pregunta.',
     );
   });
 
@@ -555,7 +562,7 @@ describe('TheoryBankPageComponent', () => {
   it('HU108 - inside a course it offers importing questions from a file into that bank', () => {
     const page = render();
 
-    expect(pageText()).toContain('Importar desde archivo');
+    expect(pageText()).toContain('Importar/Exportar');
     expect(page.importQuestionsLink()).toEqual(['/courses', 'course-1', 'question-bank', 'import']);
   });
 
@@ -1059,9 +1066,7 @@ describe('TheoryBankPageComponent', () => {
 
       page.deleteCategory();
 
-      expect(page.categoryStatus()).toBe(
-        'No se pudo eliminar la categoría. Verificá que no esté siendo utilizada o probá de nuevo.',
-      );
+      expect(page.categoryStatus()).toBe('No pudimos eliminar la categoría. Volvé a intentar.');
       expect(page.categoryStatus()).not.toContain('item.category.still_in_use');
     });
 
@@ -1122,9 +1127,7 @@ describe('TheoryBankPageComponent', () => {
 
       page.createCategory('signals');
 
-      expect(page.createError()).toBe(
-        'El nombre ingresado no es válido o ya existe en este curso.',
-      );
+      expect(page.createError()).toBe('No pudimos guardar la categoría. Volvé a intentar.');
     });
   });
 });

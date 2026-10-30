@@ -20,6 +20,7 @@ let nextInstanceId = 0;
 /**
  * Presentational «Foros» navigation: one list item per forum of the community, archived ones
  * included and marked with text. Activating one emits its id; the page turns it into `?foro=`.
+ * Activating the selected one again emits `''`, back to «All forums».
  * Forum management controls are projected next to the heading with the `actions` attribute.
  */
 @Component({

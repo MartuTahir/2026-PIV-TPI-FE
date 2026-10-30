@@ -1,0 +1,589 @@
+import { signal } from '@angular/core';
+import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { BehaviorSubject } from 'rxjs';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import type {
+  Activity,
+  Connection,
+  Roadmap,
+  RoadmapRelation,
+  Section,
+} from '../../data-access/roadmap/roadmap.models';
+import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
+import { GraphEditorPageComponent } from './graph-editor-page.component';
+
+/** The six-node scene of docs/roadmap/graph-editor-handoff.md, with fixture ids A–F. */
+function fixture(): {
+  sections: Section[];
+  connections: Connection[];
+  relations: RoadmapRelation[];
+} {
+  const node = (id: string, name: string, extra: Partial<Activity> = {}): Activity => ({
+    id,
+    name,
+    type: 'theoretical-challenge',
+    isMandatory: true,
+    positionX: 0,
+    positionY: 0,
+    ...extra,
+  });
+  const sections: Section[] = [
+    {
+      id: 'u1',
+      name: 'Fundamentos',
+      order: 0,
+      xpThreshold: 0,
+      activities: [
+        node('A', 'Introducción'),
+        node('D', 'Lectura extra', { type: 'theory', isMandatory: false }),
+      ],
+    },
+    {
+      id: 'u2',
+      name: 'Práctica',
+      order: 1,
+      xpThreshold: 0,
+      activities: [
+        node('B', 'Práctica guiada', { type: 'practical-challenge' }),
+        node('C', 'Cuestionario'),
+      ],
+    },
+    {
+      id: 'u3',
+      name: 'Proyecto',
+      order: 2,
+      xpThreshold: 0,
+      activities: [
+        node('E', 'Entrega final', {
+          type: 'practical-challenge',
+          rule: {
+            op: 'AND',
+            minXp: 200,
+            operands: [
+              { elementId: 'A' },
+              { op: 'OR', minXp: 0, operands: [{ elementId: 'B' }, { elementId: 'C' }] },
+            ],
+          },
+        }),
+        node('F', 'Validación final'),
+      ],
+    },
+  ];
+  const connections: Connection[] = [
+    { id: 'ae', nodeOriginId: 'A', nodeDestinationId: 'E' },
+    { id: 'be', nodeOriginId: 'B', nodeDestinationId: 'E' },
+    { id: 'ce', nodeOriginId: 'C', nodeDestinationId: 'E' },
+    { id: 'ef', nodeOriginId: 'E', nodeDestinationId: 'F' },
+  ];
+  const relations: RoadmapRelation[] = [
+    {
+      id: 'r1',
+      sourceId: 'A',
+      targetId: 'B',
+      relationType: 'RECOMMENDS',
+      visible: true,
+      affectsUnlock: false,
+    },
+    {
+      id: 'r2',
+      sourceId: 'D',
+      targetId: 'C',
+      relationType: 'RELATED_TO',
+      label: 'Lectura de apoyo',
+      visible: false,
+      affectsUnlock: false,
+    },
+  ];
+  return { sections, connections, relations };
+}
+
+interface Mounted {
+  page: GraphEditorPageComponent;
+  view: ComponentFixture<GraphEditorPageComponent>;
+  saveRules: ReturnType<typeof vi.fn>;
+  addRelation: ReturnType<typeof vi.fn>;
+  editActivity: ReturnType<typeof vi.fn>;
+  updateRelation: ReturnType<typeof vi.fn>;
+  removeRelation: ReturnType<typeof vi.fn>;
+  sectionsSignal: ReturnType<typeof signal<Section[]>>;
+}
+
+function mount(query: Record<string, string> = {}): Mounted {
+  const { sections, connections, relations } = fixture();
+  const roadmap: Roadmap = {
+    courseCohortId: 'course-1',
+    name: 'Programación',
+    sections,
+    connections,
+    relations,
+  };
+  const params = new BehaviorSubject(convertToParamMap({ id: 'course-1' }));
+  const queryParams = new BehaviorSubject(convertToParamMap(query));
+  const saveRules = vi.fn();
+  const addRelation = vi.fn();
+  const editActivity = vi.fn();
+  const updateRelation = vi.fn();
+  const removeRelation = vi.fn();
+  const sectionsSignal = signal(sections);
+  TestBed.configureTestingModule({
+    imports: [GraphEditorPageComponent],
+    providers: [
+      provideRouter([]),
+      provideSpanishI18n(),
+      {
+        provide: ActivatedRoute,
+        useValue: {
+          paramMap: params,
+          queryParamMap: queryParams,
+          snapshot: { paramMap: params.value, queryParamMap: queryParams.value },
+          parent: { paramMap: params, snapshot: { paramMap: params.value } },
+        },
+      },
+      {
+        provide: RoadmapStore,
+        useValue: {
+          roadmap: signal(roadmap),
+          roadmapStatus: signal('ready'),
+          sections: sectionsSignal,
+          connections: signal(connections),
+          courseCohortId: signal('course-1'),
+          ensureOpen: vi.fn(),
+          reload: vi.fn(),
+          saveRules,
+          addRelation,
+          editActivity,
+          updateRelation,
+          removeRelation,
+        },
+      },
+    ],
+  });
+  const view = TestBed.createComponent(GraphEditorPageComponent);
+  view.detectChanges();
+  return {
+    page: view.componentInstance,
+    view,
+    saveRules,
+    addRelation,
+    editActivity,
+    updateRelation,
+    removeRelation,
+    sectionsSignal,
+  };
+}
+
+/** The relation of the list that goes from `source` to `target`. */
+function relationOf(
+  page: GraphEditorPageComponent,
+  source: string,
+  target: string,
+): ReturnType<GraphEditorPageComponent['relations']>[number] {
+  const relation = page
+    .relations()
+    .find(item => item.sourceId === source && item.targetId === target);
+  if (!relation) throw new Error(`No relation ${source} → ${target}`);
+  return relation;
+}
+
+const INITIAL = 'Introducción y (Práctica guiada o Cuestionario) · ≥ 200 XP';
+
+describe('GraphEditorPageComponent (six-node fixture)', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('opens on the node an entry point asks for, and ignores an unknown one', () => {
+    expect(mount({ node: 'F' }).page.selectedId()).toBe('F');
+    TestBed.resetTestingModule();
+    expect(mount({ node: 'ghost' }).page.selectedId()).toBe('E');
+  });
+
+  it('opens on E with its nested rule and draws every relation of the scene', () => {
+    const { page, view } = mount();
+
+    expect(page.selectedId()).toBe('E');
+    expect(page.summary()).toBe(INITIAL);
+    expect(page.groupViews().map(group => [group.id, group.op, group.minXpText])).toEqual([
+      [0, 'AND', '200'],
+      [1, 'OR', '0'],
+    ]);
+    expect(page.graphEdges()).toEqual([
+      { from: 'A', to: 'E' },
+      { from: 'B', to: 'E' },
+      { from: 'C', to: 'E' },
+      { from: 'E', to: 'F' },
+      { from: 'A', to: 'B' },
+      { from: 'D', to: 'C' },
+    ]);
+    const texts = page.relationRows().map(row => row.text);
+    expect(texts).toContain('«Entrega final» requiere «Introducción»');
+    expect(texts).toContain('«Lectura extra» y «Cuestionario»: Lectura de apoyo (oculta)');
+    // The inspector shows the node with its two tabs; the unlock tab is the default one.
+    expect((view.nativeElement as HTMLElement).textContent).toContain('Desbloqueo');
+  });
+
+  it('changes OR to AND in the draft without touching the confirmed arrows, and discards it', () => {
+    const { page } = mount();
+
+    page.setOp(1, 'AND');
+
+    expect(page.summary()).toBe('Introducción y (Práctica guiada y Cuestionario) · ≥ 200 XP');
+    expect(page.dirty()).toBe(true);
+    expect(page.graphEdges().filter(edge => edge.to === 'E')).toHaveLength(3);
+    page.discard();
+    expect(page.summary()).toBe(INITIAL);
+    expect(page.dirty()).toBe(false);
+  });
+
+  it('keeps each owner draft while the selection moves', () => {
+    const { page } = mount();
+    page.setOp(1, 'AND');
+
+    page.onSelectNode({ id: 'F' });
+    expect(page.dirty()).toBe(false);
+    page.onSelectNode({ id: 'E' });
+
+    expect(page.dirty()).toBe(true);
+    expect(page.summary()).toContain('Práctica guiada y Cuestionario');
+  });
+
+  it('refuses D because it is optional and F because it closes a cycle', () => {
+    const { page } = mount();
+    // The canvas of E carries the shared policy's verdict for every node of the course.
+    const items = page.canvas()?.units.flatMap(unit => unit.items) ?? [];
+
+    expect(items.find(item => item.id === 'D')?.reasons).toEqual(['optional']);
+    expect(items.find(item => item.id === 'F')?.reasons).toEqual(['cycle']);
+    expect(items.find(item => item.id === 'E')?.self).toBe(true);
+  });
+
+  it('rejects F → E as a prerequisite in the bar and adds nothing', () => {
+    const { page } = mount();
+
+    page.onConnect({ from: 'F', to: 'E' });
+    // The drop preselects the first type that is allowed; the teacher insists on «Requiere».
+    page.setPendingType('REQUIRES');
+    page.confirmPending();
+
+    expect(page.pending()).not.toBeNull();
+    expect(page.pendingError()).toContain('ciclo');
+    expect(page.dirty()).toBe(false);
+  });
+
+  it('drafts a valid REQUIRES connection on the target and saves only on «Guardar regla»', () => {
+    const { page, saveRules } = mount();
+
+    page.onConnect({ from: 'A', to: 'F' });
+    page.confirmPending();
+
+    expect(page.pending()).toBeNull();
+    expect(page.selectedId()).toBe('F');
+    expect(page.leafIds()).toEqual(['E', 'A']);
+    expect(saveRules).not.toHaveBeenCalled();
+
+    page.save();
+    expect(saveRules).toHaveBeenCalledWith(
+      'F',
+      { mode: 'AND', prerequisiteIds: ['A', 'E'] },
+      expect.any(Function),
+      expect.any(Function),
+    );
+    const onOk = saveRules.mock.calls[0][2] as () => void;
+    onOk();
+    expect(page.dirty()).toBe(false);
+    expect(page.saveState()).toBe('saved');
+  });
+
+  it('keeps the draft when the save fails', () => {
+    const { page, saveRules } = mount();
+    page.setOp(1, 'AND');
+
+    page.save();
+    expect(saveRules.mock.calls[0][1]).toMatchObject({
+      prerequisiteIds: ['A', 'B', 'C'],
+      rule: {
+        op: 'AND',
+        minXp: 200,
+        operands: [{ elementId: 'A' }, { op: 'AND', minXp: 0 }],
+      },
+    });
+    const onError = saveRules.mock.calls[0][3] as () => void;
+    onError();
+
+    expect(page.dirty()).toBe(true);
+    expect(page.saveState()).toBe('error');
+  });
+
+  it('applies a batch to a new subgroup and filters relations without editing them', () => {
+    const { page } = mount();
+    page.addSubgroup();
+    expect(page.activeGroup()).toBe(2);
+
+    page.setFilter('info');
+    expect(page.graphEdges()).toHaveLength(2);
+    page.showHidden.set(false);
+    expect(page.graphEdges()).toEqual([{ from: 'A', to: 'B' }]);
+    expect(page.relations()).toHaveLength(6);
+  });
+
+  it('saves an informational relation with its own command', () => {
+    const { page, addRelation } = mount();
+
+    page.onConnect({ from: 'B', to: 'F' });
+    page.setPendingType('RECOMMENDS');
+    page.confirmPending();
+
+    expect(addRelation).toHaveBeenCalledWith(
+      'B',
+      'F',
+      'RECOMMENDS',
+      expect.any(Function),
+      expect.any(Function),
+    );
+    expect(page.dirty()).toBe(false);
+  });
+});
+
+describe('GraphEditorPageComponent «Datos» tab', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('refuses a name shorter than three characters after trimming, with an inline error', () => {
+    const { page, view, editActivity } = mount();
+    page.setTab('data');
+    page.dataName.set('  ab  ');
+
+    page.saveData();
+    view.detectChanges();
+
+    expect(editActivity).not.toHaveBeenCalled();
+    expect(page.nameError()).toBe('El nombre necesita al menos 3 caracteres.');
+    expect((view.nativeElement as HTMLElement).textContent).toContain(
+      'El nombre necesita al menos 3 caracteres.',
+    );
+  });
+
+  it('saves the trimmed name and mandatory flag through the node edit, keeping the rest', () => {
+    const { page, editActivity } = mount();
+    page.setTab('data');
+    page.dataName.set('  Entrega integradora ');
+    page.dataMandatory.set(false);
+
+    page.saveData();
+
+    expect(page.dataSaving()).toBe(true);
+    expect(editActivity).toHaveBeenCalledWith(
+      'u3',
+      'E',
+      expect.objectContaining({
+        name: 'Entrega integradora',
+        type: 'practical-challenge',
+        isMandatory: false,
+      }),
+      expect.any(Function),
+      expect.any(Function),
+    );
+    page.saveData();
+    expect(editActivity).toHaveBeenCalledTimes(1);
+
+    const onOk = editActivity.mock.calls[0][3] as () => void;
+    onOk();
+    expect(page.dataSaving()).toBe(false);
+    expect(page.liveStatus()).toBe('Datos de «Entrega integradora» guardados.');
+  });
+
+  it('keeps the typed values and shows a danger callout when the save fails', () => {
+    const { page, view, editActivity } = mount();
+    page.setTab('data');
+    page.dataName.set('Entrega integradora');
+
+    page.saveData();
+    const onError = editActivity.mock.calls[0][4] as () => void;
+    onError();
+    view.detectChanges();
+
+    expect(page.dataSaving()).toBe(false);
+    expect(page.dataName()).toBe('Entrega integradora');
+    expect(page.dataError()).toContain('Los datos no se guardaron');
+    // The error is a short line in the tab, read out by the alert region.
+    expect(
+      (view.nativeElement as HTMLElement).querySelector('.tab-body .is-error')?.textContent,
+    ).toContain('Los datos no se guardaron');
+  });
+
+  it('rederives prerequisite eligibility from the reloaded store when D becomes mandatory', () => {
+    const { page, sectionsSignal } = mount();
+    const reasonsOfD = (): readonly string[] | undefined =>
+      page
+        .canvas()
+        ?.units.flatMap(unit => unit.items)
+        .find(item => item.id === 'D')?.reasons;
+    expect(reasonsOfD()).toEqual(['optional']);
+
+    sectionsSignal.set(
+      sectionsSignal().map(section => ({
+        ...section,
+        activities: section.activities.map(activity =>
+          activity.id === 'D' ? { ...activity, isMandatory: true } : activity,
+        ),
+      })),
+    );
+
+    expect(reasonsOfD()).toEqual([]);
+  });
+});
+
+describe('GraphEditorPageComponent edge editor', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('renders every connection of the node as a pressed-state button', () => {
+    const { page, view } = mount();
+    // «Conexiones» is folded by default; the rows exist once it is open.
+    page.connectionsOpen.set(true);
+    view.detectChanges();
+    const rows = (view.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+      'button[data-relation-key]',
+    );
+    expect(rows).toHaveLength(page.ownerRelationRows().length);
+    expect(rows[0].getAttribute('aria-pressed')).toBe('false');
+
+    const key = rows[0].getAttribute('data-relation-key');
+    rows[0].click();
+    view.detectChanges();
+
+    // Pressing a row opens that relation in the panel, in place of the node view.
+    expect(page.selectedRelation()?.key).toBe(key);
+    expect((view.nativeElement as HTMLElement).querySelector('.edge-editor')).not.toBeNull();
+  });
+
+  it('saves the label and visibility of an informational relation by its id', () => {
+    const { page, updateRelation } = mount();
+    page.selectRelation(relationOf(page, 'A', 'B'));
+    page.edgeLabel.set('  Conviene antes ');
+    page.edgeVisible.set(false);
+
+    page.saveRelation();
+
+    expect(updateRelation).toHaveBeenCalledWith(
+      'r1',
+      { label: 'Conviene antes', visible: false },
+      expect.any(Function),
+      expect.any(Function),
+    );
+    const onError = updateRelation.mock.calls[0][3] as () => void;
+    onError();
+    expect(page.edgeLabel()).toBe('  Conviene antes ');
+    expect(page.edgeError()).toContain('La relación no se guardó');
+  });
+
+  it('removes an informational relation only after the destructive confirmation', () => {
+    const { page, view, removeRelation } = mount();
+    page.selectRelation(relationOf(page, 'D', 'C'));
+
+    page.requestRemoveRelation();
+    view.detectChanges();
+    expect(page.confirmRemoveRelation()).toBe(true);
+    expect(removeRelation).not.toHaveBeenCalled();
+
+    page.removeRelation();
+    expect(removeRelation).toHaveBeenCalledWith('r2', expect.any(Function), expect.any(Function));
+    const onOk = removeRelation.mock.calls[0][1] as () => void;
+    onOk();
+    expect(page.selectedRelation()).toBeNull();
+  });
+
+  it('marks a REQUIRES relation as pending removal without saving, and undoes it exactly', () => {
+    const { page, saveRules, updateRelation } = mount();
+    page.onSelectNode({ id: 'F' });
+    page.selectRelation(relationOf(page, 'A', 'E'));
+    expect(page.requiresInDraft()).toBe(true);
+
+    // «Eliminar relación»: the leaf leaves E's draft; the view stays on the relation.
+    page.removeRequiresFromDraft();
+
+    expect(page.selectedRelation()?.key).toBe(relationOf(page, 'A', 'E').key);
+    expect(page.requiresInDraft()).toBe(false);
+    expect(page.drafts().has('E')).toBe(true);
+    expect(saveRules).not.toHaveBeenCalled();
+    expect(updateRelation).not.toHaveBeenCalled();
+    // The saved arrow stays until E's rule is saved.
+    expect(page.graphEdges()).toContainEqual({ from: 'A', to: 'E' });
+
+    // «Deshacer» restores the exact draft, which equals the saved rule, so nothing is pending.
+    page.undoRemoveRequires();
+
+    expect(page.requiresInDraft()).toBe(true);
+    expect(page.drafts().has('E')).toBe(false);
+  });
+
+  it('opens the full rule of the target from a REQUIRES relation', () => {
+    const { page } = mount();
+    page.onSelectNode({ id: 'F' });
+    page.setTab('data');
+    page.selectRelation(relationOf(page, 'E', 'F'));
+
+    page.editRequiresRule();
+
+    expect(page.selectedId()).toBe('F');
+    expect(page.tab()).toBe('rule');
+    expect(page.selectedRelation()).toBeNull();
+  });
+
+  it('closes when a node is selected', () => {
+    const { page } = mount();
+    page.selectRelation(relationOf(page, 'A', 'B'));
+
+    page.onSelectNode({ id: 'C' });
+
+    expect(page.selectedRelation()).toBeNull();
+    expect(page.selectedId()).toBe('C');
+  });
+
+  it('returns focus to the row on Escape', async () => {
+    const { page, view } = mount();
+    const host = view.nativeElement as HTMLElement;
+    // The rows live in the folded «Conexiones» of the selected node (E).
+    page.connectionsOpen.set(true);
+    view.detectChanges();
+    const key = relationOf(page, 'A', 'E').key;
+    const row = host.querySelector<HTMLButtonElement>(`[data-relation-key="${CSS.escape(key)}"]`);
+    row?.click();
+    view.detectChanges();
+
+    const editor = host.querySelector('.edge-editor');
+    expect(editor).not.toBeNull();
+    editor?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    view.detectChanges();
+    await view.whenStable();
+
+    expect(page.selectedRelation()).toBeNull();
+    expect(host.querySelector('.edge-editor')).toBeNull();
+    expect(document.activeElement?.getAttribute('data-relation-key')).toBe(key);
+  });
+});
+
+describe('GraphEditorPageComponent leaving with drafts', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('lets the teacher leave right away without drafts', () => {
+    const { page } = mount();
+    expect(page.canLeave()).toBe(true);
+  });
+
+  it('asks before leaving with drafts: stay keeps them, discard lets the navigation go', async () => {
+    const { page } = mount();
+    page.setOp(1, 'AND');
+
+    const stay = page.canLeave();
+    expect(page.confirmLeave()).toBe(true);
+    expect(page.leaveMessage()).toContain('Entrega final');
+    page.resolveLeave(false);
+    await expect(stay).resolves.toBe(false);
+    expect(page.dirty()).toBe(true);
+
+    const leave = page.canLeave();
+    page.resolveLeave(true);
+    await expect(leave).resolves.toBe(true);
+    expect(page.drafts().size).toBe(0);
+  });
+});

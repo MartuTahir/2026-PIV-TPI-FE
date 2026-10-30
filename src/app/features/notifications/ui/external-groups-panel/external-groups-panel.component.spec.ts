@@ -37,6 +37,7 @@ describe('ExternalGroupsPanelComponent', () => {
   let fixture: ComponentFixture<ExternalGroupsPanelComponent>;
   let component: ExternalGroupsPanelComponent;
   const view = signal<ExternalGroupView | undefined>(readyView);
+  let readFailure: unknown = undefined;
   const bind: TelegramBindCodeResponse = {
     deep_link: 'https://t.me/tpi_bot?start=abc',
     expires_at: '2026-10-08T12:00:00Z',
@@ -69,6 +70,7 @@ describe('ExternalGroupsPanelComponent', () => {
 
   beforeEach(async () => {
     view.set(readyView);
+    readFailure = undefined;
     reloadSpy = vi.fn();
     closeCampaignSpy = vi.fn().mockReturnValue(of(closedView));
     reopenCampaignSpy = vi.fn().mockReturnValue(of(readyView));
@@ -95,14 +97,20 @@ describe('ExternalGroupsPanelComponent', () => {
           provide: ExternalGroupsService,
           useValue: {
             watch: (): {
-              value: typeof view;
+              value: () => ExternalGroupView | undefined;
+              hasValue: () => boolean;
               isLoading: () => boolean;
-              error: () => undefined;
+              error: () => unknown;
               reload: () => void;
             } => ({
-              value: view,
+              // Like an Angular resource: reading the value of one that failed throws.
+              value: (): ExternalGroupView | undefined => {
+                if (readFailure) throw new Error('The resource is in error');
+                return view();
+              },
+              hasValue: (): boolean => !readFailure && view() !== undefined,
               isLoading: (): boolean => false,
-              error: (): undefined => undefined,
+              error: (): unknown => readFailure,
               reload: (): void => {
                 reloadSpy();
               },
@@ -119,6 +127,19 @@ describe('ExternalGroupsPanelComponent', () => {
         },
       ],
     }).compileComponents();
+  });
+
+  it('shows the load error, and does not break, when reading the groups is forbidden', async () => {
+    readFailure = { status: 403 };
+
+    await create(true);
+
+    expect(host().textContent).toContain('No se pudieron cargar los grupos del curso');
+    expect(component.groupStatus()).toBe('ACTIVE');
+    expect(component.isCampaignClosed()).toBe(false);
+    expect(component.hasActiveChannels()).toBe(false);
+    expect(component.telegramJoinUrl()).toBeNull();
+    expect(component.discordJoinUrl()).toBeNull();
   });
 
   it('shows only the ready join links to a student', async () => {
@@ -158,7 +179,7 @@ describe('ExternalGroupsPanelComponent', () => {
     expect(host().textContent).toContain('Actualizar estado');
 
     const bindButton = [...host().querySelectorAll('button, generic-button')].find(element =>
-      element.textContent?.includes('Generar bind-code'),
+      element.textContent?.includes('Generar código de vinculación'),
     );
     bindButton?.dispatchEvent(new Event('click'));
     fixture.detectChanges();
@@ -316,12 +337,15 @@ describe('ExternalGroupsPanelComponent', () => {
     expect(open).toHaveBeenCalled();
     expect(component.discordReturnOpen()).toBe(true);
 
-    component.confirmDiscordReturn('https://app.example/cb?state=s1&guild_id=123456789012345678');
+    component.confirmDiscordReturn(
+      'https://app.example/cb?state=s1&code=c1&guild_id=123456789012345678',
+    );
     fixture.detectChanges();
     await fixture.whenStable();
 
     expect(confirmDiscordInviteSpy).toHaveBeenCalledWith('course-1', {
       state: 's1',
+      code: 'c1',
       guild_id: '123456789012345678',
     });
     expect(component.discordReturnOpen()).toBe(false);

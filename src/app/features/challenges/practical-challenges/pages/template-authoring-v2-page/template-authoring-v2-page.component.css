@@ -58,6 +58,9 @@
   align-items: center;
   gap: var(--space-2) var(--space-4);
   min-width: 0;
+
+  /* Air above and at the sides, so the title and the actions do not touch the edges. */
+  padding: var(--space-3) var(--space-4) 0;
 }
 
 /* One row: back button and title on the left, the status and the actions on the right. */
@@ -76,6 +79,15 @@
   font-size: var(--fs-h3);
 }
 
+/* The save status sits right after the title and wraps under it when the title is long. */
+.title-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  min-width: 0;
+}
+
 .header-tabs {
   min-width: 0;
 }
@@ -90,12 +102,14 @@
   margin-inline-start: auto;
 }
 
+/* Exit and save sit at the right edge of the header row. */
 .save-block {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-end;
   gap: var(--space-1);
   min-width: 0;
+  margin-inline-start: auto;
 }
 
 .action-group {
@@ -103,6 +117,42 @@
   align-items: center;
   gap: var(--space-2);
   flex-shrink: 0;
+}
+
+/* Visual content of the kit popover trigger: the kit owns the button and its focus/overlay. */
+.save-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: 38px;
+  padding: 0 var(--space-4);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-control);
+  color: var(--on-accent-primary);
+  background: var(--accent-primary-fill);
+  font: inherit;
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.save-trigger:hover {
+  filter: brightness(1.08);
+}
+
+.save-prompt {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4);
+}
+
+.save-prompt-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
 }
 
 .action-group-tests {
@@ -148,8 +198,7 @@
 }
 
 .action-group-status {
-  justify-content: center;
-  min-height: 1rem;
+  justify-content: flex-start;
 }
 
 .status {
@@ -519,16 +568,6 @@
 app-authoring-worktree {
   flex: 1;
   min-height: 0;
-}
-
-.calibration-panel {
-  padding: var(--space-4);
-  overflow-y: auto;
-}
-
-.calibration-no-course {
-  margin: 0;
-  color: var(--tpi-text-secondary);
 }
 
 .statement-preview {

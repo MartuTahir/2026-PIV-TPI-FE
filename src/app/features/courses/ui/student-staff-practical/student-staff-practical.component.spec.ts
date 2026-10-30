@@ -74,12 +74,12 @@ describe('StudentStaffPracticalComponent', () => {
     fixture.componentRef.setInput('studentName', 'Ana Lopez');
   });
 
-  it('names the section with a heading the region points at', () => {
-    const root = render('ready', [challenge()]);
-    const section = root.querySelector('section');
-    const heading = root.querySelector(`#${section?.getAttribute('aria-labelledby')}`);
+  it('is a section the professor opens, named and summed up in one line while closed', () => {
+    const root = render('ready', [challenge(), challenge({ challengeId: 'p2' })]);
+    const disclosure = root.querySelector('generic-disclosure');
 
-    expect(heading?.textContent).toContain('Entregas prácticas');
+    expect(disclosure?.textContent).toContain('Entregas prácticas');
+    expect(disclosure?.textContent).toContain('Desafíos: 2 · Intentos: 2');
   });
 
   it('groups the attempts under the title of their challenge', () => {

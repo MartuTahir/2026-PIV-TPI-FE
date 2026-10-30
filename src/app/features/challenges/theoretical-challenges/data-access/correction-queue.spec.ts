@@ -42,6 +42,26 @@ describe('correction queue (HU123)', () => {
       expect(groups[0]?.answers.map(answer => answer.item.correctionId)).toEqual(['a', 'c']);
     });
 
+    it('puts the answers to the same question together, in the order each question first showed up', () => {
+      const asked = (id: string, statement: string): PendingCorrection => ({
+        ...item(id),
+        statement,
+      });
+      const [group] = groupQueue(
+        [
+          asked('a', 'Polimorfismo'),
+          asked('b', 'Herencia'),
+          asked('c', 'Polimorfismo'),
+          asked('d', 'Herencia'),
+        ],
+        [],
+        [],
+        ['a', 'b', 'c', 'd'],
+      );
+
+      expect(group?.answers.map(answer => answer.item.correctionId)).toEqual(['a', 'c', 'b', 'd']);
+    });
+
     it('keeps a graded answer in its place instead of moving it to the end', () => {
       const b = item('b');
       const groups = groupQueue([item('a'), item('c')], [], [graded(b)], ['a', 'b', 'c']);
@@ -65,6 +85,27 @@ describe('correction queue (HU123)', () => {
 
       expect(groups.map(group => group.challengeId)).toEqual(['ch-1', 'ch-2']);
       expect(groups.map(group => group.dueAt)).toEqual(['2026-10-12T17:00:00Z', null]);
+      expect(groups.map(group => group.teacherDueAt)).toEqual([null, null]);
+    });
+
+    it('HU96: takes the real cutoff and the professor deadline, before the HU82 deadline', () => {
+      const [group] = groupQueue(
+        [item('a')],
+        [
+          {
+            contentId: 'content-1',
+            pending: 1,
+            nextDueAt: '2026-10-12T17:00:00Z',
+            nextTeacherDueAt: '2026-10-11T18:00:00Z',
+            nextEditableUntil: '2026-10-12T16:50:00Z',
+          },
+        ],
+        [],
+        ['a'],
+      );
+
+      expect(group?.dueAt).toBe('2026-10-12T16:50:00Z');
+      expect(group?.teacherDueAt).toBe('2026-10-11T18:00:00Z');
     });
   });
 

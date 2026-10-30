@@ -1,11 +1,16 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { SystemSettingsService } from '../../../../core/config/system-settings';
+import {
+  SystemSettingsStub,
+  provideSystemSettingsTesting,
+} from '../../../../core/config/system-settings/system-settings.testing';
+import { provideEnglishI18n, provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import {
   CohortSettings,
   UpdateCohortConfigurationRequest,
   readCohortSettings,
 } from '../../data-access/cohort-settings.models';
-import { provideEnglishI18n, provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CohortSettingsFormComponent } from './cohort-settings-form.component';
 
 describe('CohortSettingsFormComponent', () => {
@@ -74,7 +79,7 @@ describe('CohortSettingsFormComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [CohortSettingsFormComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), provideSystemSettingsTesting()],
     }).compileComponents();
     fixture = TestBed.createComponent(CohortSettingsFormComponent);
     component = fixture.componentInstance;
@@ -476,7 +481,7 @@ describe('CohortSettingsFormComponent', () => {
     );
     expect(component.summaries().appearance).toBe('Color: Personalizado (#3A86FF)');
     expect(component.summaries().schedule).toBe(
-      'Modalidad: Presencial · Fechas: 01/04/26–31/07/26 · Horario: 18:30–22:30',
+      'Modalidad: Presencial · Fechas: 01/04/2026–31/07/2026 · Horario: 18:30–22:30',
     );
     expect(component.summaries().enrollment).toContain('Cupo: 40');
     expect(component.summaries().links).toBe('Sin enlaces configurados');
@@ -1014,7 +1019,20 @@ describe('CohortSettingsFormComponent', () => {
     it('leaves out the schedule parts that are not loaded', () => {
       render({ settings: { ...savedSettings, modality: '', startTime: '', endTime: '' } });
 
-      expect(component.summaries().schedule).toBe('Fechas: 01/04/26–31/07/26');
+      expect(component.summaries().schedule).toBe('Fechas: 01/04/2026–31/07/2026');
+    });
+
+    it('follows the date pattern the admin configures, without shifting the day by zone', () => {
+      render({ settings: { ...savedSettings, modality: '', startTime: '', endTime: '' } });
+      const settings = TestBed.inject(SystemSettingsService) as unknown as SystemSettingsStub;
+
+      settings.settings.update(current => ({
+        ...current,
+        dateTimeFormat: 'yyyy-MM-dd HH:mm',
+        timeZone: 'Pacific/Kiritimati',
+      }));
+
+      expect(component.summaries().schedule).toBe('Fechas: 2026-04-01–2026-07-31');
     });
 
     it('labels the enrollment status and the capacity', () => {
@@ -1062,7 +1080,7 @@ describe('CohortSettingsFormComponent in English', () => {
   it('labels the summaries and the save bar in English', async () => {
     await TestBed.configureTestingModule({
       imports: [CohortSettingsFormComponent],
-      providers: [provideEnglishI18n()],
+      providers: [provideEnglishI18n(), provideSystemSettingsTesting()],
     }).compileComponents();
     const fixture = TestBed.createComponent(CohortSettingsFormComponent);
     const component = fixture.componentInstance;

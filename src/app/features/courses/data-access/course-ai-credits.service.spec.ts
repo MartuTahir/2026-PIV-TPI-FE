@@ -31,6 +31,28 @@ describe('CourseAiCreditsService', () => {
   function tick(): void {
     TestBed.inject(ApplicationRef).tick();
   }
+  it('reads the authoritative credit pool without dates or fabricated identity', async () => {
+    const query = signal<CourseCreditQuery>({
+      subjectId: 'teacher',
+      cohortId: 'cohort',
+      granularity: 'day',
+    });
+    const pool = TestBed.runInInjectionContext(() => service.poolResource(query));
+    tick();
+    const req = http.expectOne('/api/llm/courses/cohort/ai-budget/credits');
+    expect(req.request.params.keys()).toEqual([]);
+    expect(req.request.headers.has('X-User-Id')).toBe(false);
+    req.flush({
+      configured: false,
+      distributable_credits: '0',
+      available: { credits: '-10', exact_credits: '-10' },
+    });
+    await Promise.resolve();
+    tick();
+    expect(pool.value()?.configured).toBe(false);
+    expect(pool.value()?.distributableCredits).toBe('0');
+    expect(pool.value()?.available.credits).toBe('-10');
+  });
   it('queries only the four professor endpoints, translates wire keys and never sends a fabricated identity', async () => {
     const query = signal<CourseCreditQuery>({
       subjectId: 'session-only',

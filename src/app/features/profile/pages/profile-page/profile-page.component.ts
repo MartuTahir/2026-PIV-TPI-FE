@@ -17,7 +17,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
-import { Observable, catchError, of, switchMap } from 'rxjs';
+import { Observable, catchError, of, skip, switchMap } from 'rxjs';
 
 import {
   AppearanceName,
@@ -42,6 +42,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AccentService } from '../../../../core/accent/accent.service';
+import { signOutLoginPath } from '../../../../core/auth/auth-navigation.util';
 import { LocalDayPipe } from '../../../../core/format';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -65,15 +66,13 @@ import {
   BANNER_CONTENT_TYPES,
   BANNER_MAX_BYTES,
   ProfileService,
-  StudentEnrollment,
 } from '../../data-access/profile.service';
 import { AccentPickerComponent } from '../../ui/accent-picker/accent-picker.component';
 import { GoogleAccountPanelComponent } from '../../ui/google-account-card/google-account-panel.component';
 import { LinkedProvidersPanelComponent } from '../linked-providers-panel/linked-providers-panel.component';
-import { BannerCropDialogComponent } from '../../ui/banner-crop-dialog/banner-crop-dialog.component';
+import { ImageCropDialogComponent } from '../../ui/image-crop-dialog/image-crop-dialog.component';
 import { ProfileBioComponent } from '../../ui/profile-bio/profile-bio.component';
 import { AccessHistoryPanelComponent } from '../access-history-panel/access-history-panel.component';
-import { ProfileCoursesPanelComponent } from '../../ui/profile-courses-panel/profile-courses-panel.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { PROFILE_HELP_TOPICS } from '../../help-topics';
 import { ProfileActivityCardComponent } from '../../ui/profile-activity-card/profile-activity-card.component';
@@ -92,6 +91,9 @@ import { MyTermsHistoryComponent } from '../../../auth/ui/my-terms-history/my-te
 import { TermsHistoryComponent } from '../../../auth/ui/terms-history/terms-history.component';
 import { TermsSectionChangeComponent } from '../../../auth/ui/terms-section-change/terms-section-change.component';
 import { ChangePasswordFormComponent } from '../../../auth/ui/change-password-form/change-password-form.component';
+
+/** Tabs the `?tab=` query can select. */
+const PROFILE_TAB_IDS = ['account', 'appearance', 'security'];
 
 /** i18n keys of the photo errors the backend can explain. */
 const PHOTO_ERROR_KEYS: Record<string, string> = {
@@ -146,7 +148,6 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
     TotpPanelComponent,
     TrustedDevicesPanelComponent,
     ProfileBioComponent,
-    ProfileCoursesPanelComponent,
     AccessHistoryPanelComponent,
     ProfileDetailsCardComponent,
     ProfileActivityCardComponent,
@@ -156,7 +157,7 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
     TermsSectionChangeComponent,
     MyTermsHistoryComponent,
     NoticeDotComponent,
-    BannerCropDialogComponent,
+    ImageCropDialogComponent,
     ChangePasswordFormComponent,
     WhitelistRequestDrawerComponent,
   ],
@@ -191,9 +192,6 @@ export class ProfilePageComponent {
   /** Coming back from /profile/sessions: land on the card the user left from, not the top. */
   private returnToSessions = false;
 
-  /** Student enrollments: `undefined` until loaded, `null` if the request failed. */
-  protected readonly enrollments = signal<StudentEnrollment[] | null | undefined>(undefined);
-  protected readonly enrollmentsLoading = signal(false);
   /**
    * Per-status counts of the whitelist review queue, read only by whoever may manage it.
    * Asking for the counts keeps the page from downloading the whole queue just to count it.
@@ -224,7 +222,9 @@ export class ProfilePageComponent {
 
   protected readonly photoAccept = AVATAR_CONTENT_TYPES.join(',');
   protected readonly photoBusy = signal(false);
-  protected readonly photoError = signal<string | null>(null);
+  protected readonly photoUploadError = signal<string | null>(null);
+  /** Image picked for the profile photo, waiting for the user to choose which part to show. */
+  protected readonly photoDraft = signal<File | null>(null);
   protected readonly bannerAccept = BANNER_CONTENT_TYPES.join(',');
   protected readonly bannerBusy = signal(false);
   protected readonly bannerError = signal<string | null>(null);
@@ -364,11 +364,8 @@ export class ProfilePageComponent {
 
   protected readonly tabs = computed<GenericTabItem[]>(() => {
     this.i18n.lang();
-    // The courses panel is a student thing, so other roles get a plain "My account".
-    const accountKey =
-      this.me()?.role === 'STUDENT' ? 'profile.tabs.account' : 'profile.tabs.accountStaff';
     return [
-      { id: 'account', label: this.i18n.t(accountKey) },
+      { id: 'account', label: this.i18n.t('profile.tabs.account') },
       { id: 'appearance', label: this.i18n.t('profile.tabs.appearance') },
       { id: 'security', label: this.i18n.t('profile.tabs.security') },
     ];
@@ -391,12 +388,31 @@ export class ProfilePageComponent {
   });
 
   constructor() {
-    const query = inject(ActivatedRoute).snapshot.queryParamMap;
+    const route = inject(ActivatedRoute);
+    const query = route.snapshot.queryParamMap;
     const requestedTab = query.get('tab');
     this.returnToSessions = requestedTab === 'security' && query.get('section') === 'sessions';
-    if (requestedTab && ['account', 'appearance', 'security'].includes(requestedTab)) {
+    if (requestedTab && PROFILE_TAB_IDS.includes(requestedTab)) {
       this.activeTab.set(requestedTab);
     }
+    // Already on the profile, a link such as the account menu's palette shortcut only changes the
+    // query: the page is reused, so it has to follow the tab it asks for.
+    route.queryParamMap.pipe(skip(1), takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      const tab = params.get('tab');
+      if (tab && PROFILE_TAB_IDS.includes(tab)) this.activeTab.set(tab);
+    });
+    // Keep the URL on the visible tab, or the same link would be a no-op the second time.
+    effect(() => {
+      const tab = this.activeTab();
+      if (route.snapshot.queryParamMap.get('tab') === tab) return;
+      untracked(() => {
+        void this.router.navigate([], {
+          queryParams: { tab },
+          queryParamsHandling: 'merge',
+          replaceUrl: true,
+        });
+      });
+    });
 
     // The dot on the security tab is drawn by CSS, which a screen reader does not announce: the
     // tab points to a visually hidden sentence for as long as there is news.
@@ -473,47 +489,42 @@ export class ProfilePageComponent {
     this.showAccentToast('info', this.i18n.t('profile.appearance.resetDone'));
   }
 
-  protected loadEnrollments(): void {
-    this.enrollmentsLoading.set(true);
-    this.profileService
-      .myEnrollments()
-      .pipe(
-        catchError(() => of(null)),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe(enrollments => {
-        this.enrollments.set(enrollments);
-        this.enrollmentsLoading.set(false);
-      });
-  }
-
-  /** Teaching roles manage the course under `/courses`; students open its worlds hub in the roadmap. */
-  protected openCourse(cohortId: string): void {
-    const current = this.me()?.role;
-    const teaching = !!current && current !== 'STUDENT';
-    void this.router.navigate(teaching ? ['/courses', cohortId] : ['/roadmap/play', cohortId]);
-  }
-
   /** Client-side checks are UX only, so the user gets the reason right away; users-service is the authority. */
   protected changePhoto(file: File): void {
     if (this.photoBusy()) return;
     if (!AVATAR_CONTENT_TYPES.includes(file.type)) {
-      this.photoError.set(this.i18n.t('profile.photo.errors.type'));
+      this.toast.error(this.i18n.t('profile.photo.errors.type'));
       return;
     }
     if (file.size > AVATAR_MAX_BYTES) {
-      this.photoError.set(this.i18n.t('profile.photo.errors.size'));
+      this.toast.error(this.i18n.t('profile.photo.errors.size'));
       return;
     }
+    this.photoUploadError.set(null);
+    this.photoDraft.set(file);
+  }
+
+  /** Uploads the photo the user adjusted in the crop dialog. */
+  protected applyPhoto(file: File): void {
+    if (this.photoBusy()) return;
     this.runPhoto(
       this.profileService.uploadAvatar(file),
       'profile.photo.updated',
       'profile.photo.errors.failed',
+      this.photoUploadError,
     );
+  }
+
+  protected cancelPhotoAdjust(): void {
+    this.photoDraft.set(null);
+    this.photoUploadError.set(null);
   }
 
   protected removePhoto(): void {
     if (this.photoBusy()) return;
+    // A pending crop must not upload later and bring the removed photo back.
+    this.photoDraft.set(null);
+    this.photoUploadError.set(null);
     this.runPhoto(
       this.profileService.deleteAvatar().pipe(switchMap(() => this.profileService.me())),
       'profile.photo.removed',
@@ -584,19 +595,28 @@ export class ProfilePageComponent {
     });
   }
 
-  private runPhoto(request: Observable<MeResponse>, doneKey: string, fallbackKey: string): void {
+  /** A failure is shown in `errorTarget` (the crop dialog on upload) or, without one, as a toast. */
+  private runPhoto(
+    request: Observable<MeResponse>,
+    doneKey: string,
+    fallbackKey: string,
+    errorTarget?: WritableSignal<string | null>,
+  ): void {
     this.photoBusy.set(true);
-    this.photoError.set(null);
+    errorTarget?.set(null);
     request.subscribe({
       next: me => {
         this.photoBusy.set(false);
+        this.photoDraft.set(null);
         this.me.set(me);
         this.authService.setAvatarUrl(me.avatarUrl ?? null);
         this.toast.success(this.i18n.t(doneKey));
       },
       error: (error: unknown) => {
         this.photoBusy.set(false);
-        this.photoError.set(this.errorMessage(error, PHOTO_ERROR_KEYS, fallbackKey));
+        const message = this.errorMessage(error, PHOTO_ERROR_KEYS, fallbackKey);
+        if (errorTarget) errorTarget.set(message);
+        else this.toast.error(message);
       },
     });
   }
@@ -881,7 +901,6 @@ export class ProfilePageComponent {
       .subscribe(me => {
         this.me.set(me);
         if (me) this.accountLinks.seed(me);
-        if (me?.role === 'STUDENT') this.loadEnrollments();
         if (me && this.returnToSessions) {
           // Only on arrival: a later refresh of `me` must not yank the page back to the card.
           this.returnToSessions = false;
@@ -932,11 +951,12 @@ export class ProfilePageComponent {
   protected confirmRevoke(): void {
     if (this.revoking()) return;
     this.revoking.set(true);
+    const loginPath = signOutLoginPath(this.router, this.tokenStore);
     this.termsService.revokeTerms().subscribe({
       next: () => {
         this.revoking.set(false);
         this.authService.clearLocalSession();
-        void this.router.navigateByUrl('/login');
+        void this.router.navigateByUrl(loginPath);
       },
       error: () => {
         this.revoking.set(false);
@@ -959,9 +979,10 @@ export class ProfilePageComponent {
   /** Closes the confirm dialog and ends the session. */
   protected confirmLogout(): void {
     this.logoutConfirmOpen.set(false);
+    const loginPath = signOutLoginPath(this.router, this.tokenStore);
     this.authService.logout().subscribe({
-      next: () => void this.router.navigateByUrl('/login'),
-      error: () => void this.router.navigateByUrl('/login'),
+      next: () => void this.router.navigateByUrl(loginPath),
+      error: () => void this.router.navigateByUrl(loginPath),
     });
   }
 }

@@ -54,17 +54,23 @@ function progress(completed: string[]): Progress {
 }
 
 describe('unitRuleCandidates with zones (T-58.3)', () => {
-  it('offers a zone the units and zones before it, but never its own unit', () => {
-    const offered = unitRuleCandidates(roadmap(), 'z3').map(c => c.id);
+  it('offers eligible units at any position while keeping containment disabled', () => {
+    const offered = unitRuleCandidates(roadmap(), 'z3')
+      .filter(c => !c.blocked)
+      .map(c => c.id);
 
-    expect(offered).toEqual(['u1', 'z1', 'z2']);
+    expect(offered).toEqual(['u1', 'z1', 'z2', 'u3']);
   });
 
   it('offers a unit the zones of earlier units, but never its own zones', () => {
     const offered = unitRuleCandidates(roadmap(), 'u3').map(c => c.id);
 
     expect(offered).toEqual(['u1', 'z1', 'u2', 'z2', 'z3']);
-    expect(unitRuleCandidates(roadmap(), 'u2').map(c => c.id)).toEqual(['u1', 'z1']);
+    expect(
+      unitRuleCandidates(roadmap(), 'u2')
+        .filter(c => !c.blocked)
+        .map(c => c.id),
+    ).toEqual(['u1', 'z1', 'u3']);
   });
 
   it('names a zone with its unit, so two zones with the same name are told apart', () => {
@@ -84,8 +90,12 @@ describe('unitRuleCandidates with zones (T-58.3)', () => {
     ];
 
     const offered = unitRuleCandidates(sections, 'z2a');
-    expect(offered.map(c => c.id)).toEqual(['u1', 'z1']);
-    expect(unitRuleCandidates(sections, 'z2').map(c => c.id)).toEqual(['u1', 'z1']);
+    expect(offered.filter(c => !c.blocked).map(c => c.id)).toEqual(['u1', 'z1', 'z3', 'u3']);
+    expect(
+      unitRuleCandidates(sections, 'z2')
+        .filter(c => !c.blocked)
+        .map(c => c.id),
+    ).toEqual(['u1', 'z1', 'u3']);
     expect(unitRuleCandidates(sections, 'z3').find(c => c.id === 'z2b')?.name).toBe(
       'U2 › Z2 › Z2A › Z2B',
     );

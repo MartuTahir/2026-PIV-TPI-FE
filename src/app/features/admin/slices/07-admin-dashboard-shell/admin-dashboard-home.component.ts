@@ -8,7 +8,9 @@ import {
   linkedSignal,
   signal,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { Router, RouterLink } from '@angular/router';
+import { catchError, map, of, startWith, type Observable } from 'rxjs';
 
 import {
   GenericButton,
@@ -28,11 +30,16 @@ import {
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+} from '../../../../core/organization/organization-route.util';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { BlockState, blockStateOf } from '../../../../core/utils/block-state';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { DEFAULT_POLL_MS, pollEvery } from '../../../../core/utils/poll-every';
 
+import { AdminCourseCatalogService } from '../../data-access/admin-course-catalog.service';
 import { CourseLookupService } from '../../data-access/course-lookup.service';
 import { RiskLevel } from '../../data-access/reports.models';
 import { teamName } from '../../data-access/team-names';
@@ -40,6 +47,11 @@ import { AdminAuditService } from '../11-admin-audit/data-access/admin-audit.ser
 import { AuditEntry } from '../11-admin-audit/data-access/admin-audit.models';
 import { MISSING_VALUE, isUuid, resourceOf } from '../11-admin-audit/data-access/audit-entry.view';
 import { eventLabelKey } from '../11-admin-audit/data-access/audit-event-types';
+import { AdminDashboardsService } from '../15-admin-dashboards/data-access/admin-dashboards.service';
+import type {
+  CourseMetricsData,
+  UserMetricsData,
+} from '../15-admin-dashboards/data-access/admin-dashboards.models';
 import { CsatKpi, csatKpiStatus } from '../15-kpi-dashboard/data-access/csat-kpi.models';
 import { KpiDashboardService } from '../15-kpi-dashboard/data-access/kpi-dashboard.service';
 import {
@@ -63,6 +75,25 @@ const MAX_RECENT_CHANGES = 3;
 
 /** How often an ADMIN's overview reads every block again while it stays open, silently. */
 export const HOME_REFRESH_MS = DEFAULT_POLL_MS;
+
+type DashboardPreview<T> =
+  | { readonly status: 'loading' }
+  | { readonly status: 'error' }
+  | { readonly status: 'ready'; readonly value: T };
+
+const DASHBOARD_PREVIEW_LOADING = { status: 'loading' } as const;
+
+function dashboardPreviewOf<T>(source: Observable<T> | undefined): Observable<DashboardPreview<T>> {
+  if (!source) {
+    return of<DashboardPreview<T>>({ status: 'error' });
+  }
+
+  return source.pipe(
+    map((value): DashboardPreview<T> => ({ status: 'ready', value })),
+    catchError(() => of<DashboardPreview<T>>({ status: 'error' })),
+    startWith(DASHBOARD_PREVIEW_LOADING),
+  );
+}
 
 /** One bar of a block: what it measures, how much, and the color of its tone. */
 interface MeterRow {
@@ -196,6 +227,8 @@ export class AdminDashboardHomeComponent {
   protected readonly help = ADMIN_DASHBOARD_HELP_TOPICS;
 
   private readonly permissions = inject(PermissionsService);
+  private readonly router = inject(Router);
+  private readonly courseCatalog = inject(AdminCourseCatalogService);
   private readonly courses = inject(CourseLookupService);
   private readonly i18n = inject(I18nPort);
   private readonly auth = inject(AuthService);
@@ -203,31 +236,121 @@ export class AdminDashboardHomeComponent {
 
   /** Whether the health blocks apply: their endpoints answer 403 to anyone but an ADMIN. */
   readonly isAdmin = this.permissions.can('editGlobalConfig');
+  /** Administrative audit is available only on the platform, without organization context. */
+  readonly canReadPlatformAudit = this.permissions.can('readPlatformAccess');
   readonly canManageUsers = this.permissions.can('manageUsers');
   readonly canManageWhitelist = this.permissions.can('manageWhitelist');
 
   private readonly kpiService = this.isAdmin ? inject(KpiDashboardService) : undefined;
   private readonly satisfaction = this.kpiService?.platformKpis;
+  private readonly dashboardsService = this.isAdmin ? inject(AdminDashboardsService) : undefined;
+
+  /** User preview distinguishes a pending request from missing or failed data. */
+  private readonly dashboardUserPreview = toSignal(
+    dashboardPreviewOf<UserMetricsData>(this.dashboardsService?.getUserMetrics()),
+    { initialValue: DASHBOARD_PREVIEW_LOADING },
+  );
+  readonly dashboardUserPreviewState = computed(() => this.dashboardUserPreview().status);
+
+  /** Course metrics can emit an empty initial catalog while its source is still loading. */
+  private readonly dashboardCoursePreview = toSignal(
+    dashboardPreviewOf<CourseMetricsData>(this.dashboardsService?.getCourseMetrics()),
+    { initialValue: DASHBOARD_PREVIEW_LOADING },
+  );
+  readonly dashboardCoursePreviewState = computed(() => {
+    const catalogState = this.dashboardsService?.courseCatalogState() ?? 'idle';
+    const previewState = this.dashboardCoursePreview().status;
+
+    if (catalogState === 'idle' || catalogState === 'loading' || previewState === 'loading') {
+      return 'loading';
+    }
+    return catalogState === 'error' || previewState === 'error' ? 'error' : 'ready';
+  });
+
+  readonly dashboardUserPoints = computed<GenericChartPoint[]>(() => {
+    this.i18n.lang();
+    const preview = this.dashboardUserPreview();
+    if (preview.status !== 'ready') {
+      return [];
+    }
+
+    return preview.value.statusDistribution.map(({ label, value }) => ({
+      label: this.translatePreviewStatus('userStatuses', label),
+      value,
+    }));
+  });
+  readonly dashboardCoursePoints = computed<GenericChartPoint[]>(() => {
+    this.i18n.lang();
+    const preview = this.dashboardCoursePreview();
+    if (
+      this.dashboardCoursePreviewState() !== 'ready' ||
+      preview.status !== 'ready' ||
+      preview.value.totalCourses === 0
+    ) {
+      return [];
+    }
+
+    return preview.value.statusDistribution.map(({ label, value }) => ({
+      label: this.translatePreviewStatus('courseStatuses', label),
+      value,
+    }));
+  });
+
+  private translatePreviewStatus(kind: 'userStatuses' | 'courseStatuses', status: string): string {
+    const normalizedStatus = status.trim().toUpperCase();
+    const key = `admin.dashboards.${kind}.${normalizedStatus}`;
+    const translated = this.i18n.t(key);
+    if (translated !== key) {
+      return translated;
+    }
+
+    const unknownKey = `admin.dashboards.${kind}.UNKNOWN`;
+    const unknownTranslation = this.i18n.t(unknownKey);
+    return unknownTranslation !== unknownKey ? unknownTranslation : status;
+  }
 
   private readonly lastSatisfaction = lastLoaded(this.satisfaction);
   private readonly kpiList = computed<CsatKpi[]>(() => this.lastSatisfaction() ?? []);
+  private readonly catalogCourseIds = computed(
+    () => new Set(this.courseCatalog.entries().map(course => course.id)),
+  );
 
-  /** Courses the admin can look at: the ones that already show up in the surveys or in the alerts. */
+  /** Organization admins can only select cohorts that T02 lists for their organization. */
+  private isCourseAvailable(courseId: string): boolean {
+    return (
+      this.canReadPlatformAudit ||
+      (this.courseCatalog.state() === 'ready' && this.catalogCourseIds().has(courseId))
+    );
+  }
+
+  /** Courses with data, limited to the organization catalog for an organization admin. */
   private readonly courseChoice = computed(() => {
     const alertsPerCourse = new Map<string, number>();
     for (const alert of this.status.alerts()) {
-      if (alert.courseId && alert.courseId !== PLATFORM_COURSE) {
+      if (
+        alert.courseId &&
+        alert.courseId !== PLATFORM_COURSE &&
+        this.isCourseAvailable(alert.courseId)
+      ) {
         alertsPerCourse.set(alert.courseId, (alertsPerCourse.get(alert.courseId) ?? 0) + 1);
       }
     }
     const ids = new Set<string>(alertsPerCourse.keys());
     for (const kpi of this.kpiList()) {
-      if (kpi.courseId && kpi.courseId !== PLATFORM_COURSE) {
+      if (
+        kpi.courseId &&
+        kpi.courseId !== PLATFORM_COURSE &&
+        this.isCourseAvailable(kpi.courseId)
+      ) {
         ids.add(kpi.courseId);
       }
     }
     const busiest = [...alertsPerCourse].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
-    return { ids: [...ids].sort(), busiest };
+    const catalogDefault =
+      !this.canReadPlatformAudit && this.courseCatalog.state() === 'ready'
+        ? (this.courseCatalog.entries()[0]?.id ?? null)
+        : null;
+    return { ids: [...ids].sort(), busiest, catalogDefault };
   });
 
   /** Ids of the courses that already show up in the surveys or in the alerts. */
@@ -238,8 +361,8 @@ export class AdminDashboardHomeComponent {
 
   /** Course whose risk is shown: the one the admin picked or, until then, the one with most alerts. */
   readonly selectedCourse = computed<string | null>(() => {
-    const { ids, busiest } = this.courseChoice();
-    return this.pickedCourse() ?? busiest ?? ids[0] ?? null;
+    const { ids, busiest, catalogDefault } = this.courseChoice();
+    return this.pickedCourse() ?? busiest ?? ids[0] ?? catalogDefault;
   });
 
   /** Name of the course on screen ("unnamed course" if T02 (Cursos) gives none), for the risk hint. */
@@ -252,7 +375,7 @@ export class AdminDashboardHomeComponent {
     ? inject(TeacherPanelService).panelResource(() => this.selectedCourse() ?? undefined)
     : undefined;
 
-  private readonly audit = this.isAdmin
+  private readonly audit = this.canReadPlatformAudit
     ? inject(AdminAuditService).auditResource(() => ({ filters: EMPTY_AUDIT_FILTERS, offset: 0 }))
     : undefined;
 
@@ -293,14 +416,8 @@ export class AdminDashboardHomeComponent {
       (this.lastAudit() !== undefined && Boolean(this.audit?.error())),
   );
 
-  /** The queue mixes alerts and sources: it waits for both and fails if either does. */
-  readonly attentionState = computed<BlockState>(() => {
-    const states = [this.alertsState(), this.sourcesState()];
-    if (states.includes('error')) {
-      return 'error';
-    }
-    return states.includes('loading') ? 'loading' : 'ready';
-  });
+  /** Freshness has its own block; it cannot hide usable alert data from the attention queue. */
+  readonly attentionState = computed<BlockState>(() => this.alertsState());
 
   // ── Status band ───────────────────────────────────────────────────────────────────────────────
   readonly activeAlertCount = this.status.activeAlertCount;
@@ -328,9 +445,15 @@ export class AdminDashboardHomeComponent {
 
   /** Where the risk link goes: the panel of the course on screen, or the course picker without one. */
   readonly riskRoute = computed(() => {
+    const path = this.scopePath('/admin/reports/teacher');
     const course = this.selectedCourse();
-    return course ? ['/admin/reports/teacher', course] : ['/admin/reports/teacher'];
+    return course ? [path, course] : [path];
   });
+
+  /** Keeps cross-feature links within the active organization URL namespace. */
+  protected scopePath(path: string): string {
+    return scopeOrganizationPath(organizationPathPrefix(this.router.url), path);
+  }
 
   /** Consolidated satisfaction of the platform: the entry the backend marks as such, or the first. */
   private readonly consolidated = computed(
@@ -548,6 +671,7 @@ export class AdminDashboardHomeComponent {
         kpi =>
           kpi.courseId !== null &&
           kpi.courseId !== PLATFORM_COURSE &&
+          this.isCourseAvailable(kpi.courseId) &&
           csatKpiStatus(kpi) === 'AVAILABLE' &&
           kpi.satisfiedPct !== null,
       )
@@ -576,6 +700,9 @@ export class AdminDashboardHomeComponent {
     });
   });
 
+  /** Ingestion freshness is available only on the platform, without organization context. */
+  readonly canReadSourcesFreshness = this.permissions.can('followSourcesFreshness');
+
   /** Latest audit changes, each named as the audit screen names it (the code when it has no name). */
   readonly recentChanges = computed<RecentChange[]>(() => {
     this.i18n.lang();
@@ -602,7 +729,11 @@ export class AdminDashboardHomeComponent {
     effect(() => {
       const ids = new Set(this.courseChoice().ids);
       for (const kpi of this.kpiList()) {
-        if (kpi.courseId && kpi.courseId !== PLATFORM_COURSE) {
+        if (
+          kpi.courseId &&
+          kpi.courseId !== PLATFORM_COURSE &&
+          this.isCourseAvailable(kpi.courseId)
+        ) {
           ids.add(kpi.courseId);
         }
       }
@@ -658,8 +789,8 @@ export class AdminDashboardHomeComponent {
 
   // Arrow functions: the shared error block of the template receives them as plain callbacks.
 
-  /** Reads again the requests behind the attention queue and the freshness block. */
-  readonly reloadAttention = (): void => this.status.reload();
+  /** Reads the alerts behind the attention queue without retrying the separate freshness block. */
+  readonly reloadAttention = (): void => this.status.reloadAlerts();
 
   readonly reloadSatisfaction = (): void => {
     this.satisfaction?.reload();

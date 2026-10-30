@@ -40,6 +40,14 @@ export interface ProfileDetails {
 }
 
 /**
+ * The extended profile of another account, as users-service scopes it to the caller's role:
+ * `email` and the access dates arrive `null` when the role may not see them.
+ */
+export interface OtherProfileDetails extends ProfileDetails {
+  email: string | null;
+}
+
+/**
  * Partial update for PATCH /api/users/me/profile-details: a field left out
  * keeps its current value. `city` and `description` are cleared by sending a blank
  * string; `country` and `timeZone` cannot be cleared, only changed. `socialLinks`

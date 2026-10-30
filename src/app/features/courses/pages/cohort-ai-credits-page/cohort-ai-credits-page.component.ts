@@ -6,6 +6,7 @@ import {
   effect,
   inject,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -13,7 +14,6 @@ import { RouterLink } from '@angular/router';
 import {
   GenericButton,
   GenericCallout,
-  GenericSectionCard,
   GenericEmptyState,
   GenericInput,
   GenericPagination,
@@ -87,7 +87,6 @@ interface CreditStudent {
     TPipe,
     GenericButton,
     GenericCallout,
-    GenericSectionCard,
     GenericEmptyState,
     GenericInput,
     GenericPagination,
@@ -142,6 +141,22 @@ export class CohortAiCreditsPageComponent {
   readonly canRetry = canRetryCourseCredits;
   /** Main indicators; reserved credits are secondary detail (held, not consumed). */
   readonly balanceKeys = ['allocated', 'consumed', 'available'] as const;
+  readonly pool = this.service.poolResource(this.context.query);
+  readonly poolReady = computed(() => {
+    const pool = this.pool.value();
+    return (
+      !this.pool.error() &&
+      !this.pool.isLoading() &&
+      pool?.configured === true &&
+      pool.courseCohortId === this.context.query()?.cohortId &&
+      pool.unit === 'CREDITS' &&
+      pool.policyVersion === 'CREDITS_V1' &&
+      typeof pool.distributableCredits === 'string' &&
+      /^[0-9]+$/.test(pool.distributableCredits) &&
+      !!pool.total &&
+      /^-?[0-9]+$/.test(pool.total.credits)
+    );
+  });
   readonly summary = this.service.summaryResource(this.context.query);
   private readonly retained = signal<
     { query: CourseCreditQuery; data: ProfessorCreditSummary } | undefined
@@ -208,7 +223,7 @@ export class CohortAiCreditsPageComponent {
         allocated: empty,
         consumed: empty,
         available: empty,
-        alert: this.i18n.t('courseAiCredits.students.noRecords'),
+        alert: this.noLimit() ? '' : this.i18n.t('courseAiCredits.students.noRecords'),
       });
     }
     return rows;
@@ -300,7 +315,10 @@ export class CohortAiCreditsPageComponent {
       }
       if (this.summary.status() === 'resolved' && this.summary.hasValue()) {
         const data = this.summary.value();
-        if (data?.courseCohortId === query.cohortId) this.retained.set({ query, data });
+        if (data?.courseCohortId === query.cohortId) {
+          this.retained.set({ query, data });
+          this.refreshStudentsOnChange(query, data);
+        }
       }
     });
     refreshCourseCreditsAutomatically(() => this.refreshSummary());
@@ -313,8 +331,32 @@ export class CohortAiCreditsPageComponent {
     });
     effect(() => this.cursor.setStudentsQuery(this.context.query()));
     loadAllCourseCreditStudents(this.cursor, () => this.studentsCurrent());
+    effect(() => {
+      const pending = this.pendingStudentRefresh();
+      if (!pending) return;
+      if (!sameCreditQuery(pending, this.context.query())) {
+        this.pendingStudentRefresh.set(undefined);
+        return;
+      }
+      if (
+        !this.studentsCurrent() ||
+        this.cursor.studentsAsOf() === null ||
+        this.cursor.studentsPage.isLoading() ||
+        this.cursor.studentsRefresh.isLoading() ||
+        this.cursor.studentsPage.error() ||
+        this.cursor.studentsRefresh.error()
+      )
+        return;
+      untracked(() => {
+        this.cursor.refreshStudentsInBackground();
+        this.pendingStudentRefresh.set(undefined);
+      });
+    });
   }
-  /** Automatic refresh deliberately excludes roster and student scans. */
+  /**
+   * Automatic refresh reads only the light course summary; the student scan follows only when
+   * the summary shows that something changed (see `refreshStudentsOnChange`).
+   */
   refreshSummary(): void {
     if (
       this.context.query() &&
@@ -323,20 +365,35 @@ export class CohortAiCreditsPageComponent {
     )
       this.summary.reload();
   }
-  refresh(): void {
+  /** Retry only the roster, preserving the financial reads and the current draft. */
+  retryRoster(): void {
     if (
-      !this.context.query() ||
-      this.summary.isLoading() ||
-      !canRetryCourseCredits(this.summary.error())
+      this.context.query() &&
+      !this.roster.isLoading() &&
+      canRetryCourseCredits(this.roster.error())
     )
-      return;
-    this.summary.reload();
-    this.cursor.refreshStudentsInBackground();
-    if (!this.roster.isLoading() && canRetryCourseCredits(this.roster.error()))
       this.roster.reload();
+  }
+  /** Balance last seen in this context, to tell a change from a repeated summary. */
+  private seenBalance: { query: CourseCreditQuery; balance: string } | undefined;
+  /** A balance change stays pending until the student cursor can accept its refresh. */
+  private readonly pendingStudentRefresh = signal<CourseCreditQuery | undefined>(undefined);
+  /**
+   * There is no push from llm-service: an allocation, a top-up or an AI use shows as a change of
+   * the course balance, and only then are the student pages read again, in the background.
+   */
+  private refreshStudentsOnChange(query: CourseCreditQuery, data: ProfessorCreditSummary): void {
+    const balance = JSON.stringify(data.financial.balance);
+    const seen = this.seenBalance;
+    this.seenBalance = { query, balance };
+    if (seen && sameCreditQuery(seen.query, query) && seen.balance !== balance)
+      this.pendingStudentRefresh.set(query);
   }
   /** Invalidate even an in-flight read that may have started before the write succeeded. */
   refreshAfterWrite(): void {
+    this.pool.reload();
+    this.seenBalance = undefined;
+    this.pendingStudentRefresh.set(undefined);
     this.summary.reload();
     this.cursor.refreshStudents();
   }

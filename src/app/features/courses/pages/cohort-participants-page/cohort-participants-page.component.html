@@ -241,7 +241,14 @@
             />
 
             <generic-callout tone="danger" [title]="'courses.participants.irreversibleTitle' | t">
-              <p>{{ 'courses.participants.irreversibleBody' | t }}</p>
+              <p>
+                {{
+                  (isStudentParticipant(statusModalParticipant()!)
+                    ? 'courses.participants.irreversibleBody'
+                    : 'courses.participants.irreversibleBodyStaff'
+                  ) | t
+                }}
+              </p>
             </generic-callout>
 
             @if (statusModalError()) {
@@ -332,7 +339,14 @@
             />
 
             <generic-callout tone="info" [title]="'courses.participants.reactivateTitle' | t">
-              <p>{{ 'courses.participants.reactivateConfirmText' | t }}</p>
+              <p>
+                {{
+                  (isStudentParticipant(reactivateModalParticipant()!)
+                    ? 'courses.participants.reactivateConfirmText'
+                    : 'courses.participants.reactivateConfirmTextStaff'
+                  ) | t
+                }}
+              </p>
             </generic-callout>
           </div>
         </generic-confirm-modal>
@@ -355,19 +369,20 @@
 
   @if (isImportModalOpen()) {
     <app-roster-upload-modal
-      [cohortId]="effectiveCohortId()"
-      (completed)="onUploadCompleted($event)"
+      [readOnly]="!canWrite()"
+      [manualSubmitting]="upload.isManualSubmitting()"
+      [manualError]="upload.manualError()"
+      [manualSuccess]="upload.manualSuccess()"
+      [manualResult]="upload.manualResult()"
+      [csvSubmitting]="upload.isCsvSubmitting()"
+      [csvError]="upload.csvError()"
+      [csvSuccess]="upload.csvSuccess()"
+      [csvSummary]="upload.csvSummary()"
+      (manualSubmitted)="submitManual($event)"
+      (csvSubmitted)="submitCsv($event)"
+      (summaryDismissed)="upload.clearCsvSummary()"
+      (fileChanged)="upload.clearCsvMessages()"
       (cancelled)="closeImportModal()"
-    />
-  }
-
-  <!-- Resumen de Importación CSV -->
-  @if (importResult(); as result) {
-    <app-csv-import-summary
-      [result]="result"
-      [open]="isSummaryOpen()"
-      (openChange)="isSummaryOpen.set($event)"
-      (closed)="closeSummary()"
     />
   }
 
