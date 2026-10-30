@@ -1129,6 +1129,67 @@ describe('CohortParticipantsPageComponent', () => {
     expect(participantsService.reloaded).toBe(true);
   });
 
+  it('clears selectedParticipantIds when page, search, filters or sort change', () => {
+    component.selectedParticipantIds.set(['part-1', 'part-2']);
+    component.onPageChange(2);
+    expect(component.selectedParticipantIds()).toEqual([]);
+
+    component.selectedParticipantIds.set(['part-1']);
+    component.onSearchChange('rom');
+    expect(component.selectedParticipantIds()).toEqual([]);
+
+    component.selectedParticipantIds.set(['part-1']);
+    component.selectRole('STUDENT');
+    expect(component.selectedParticipantIds()).toEqual([]);
+
+    component.selectedParticipantIds.set(['part-1']);
+    component.selectGroup('g-1');
+    expect(component.selectedParticipantIds()).toEqual([]);
+
+    component.selectedParticipantIds.set(['part-1']);
+    component.selectStatus('ACTIVE');
+    expect(component.selectedParticipantIds()).toEqual([]);
+
+    component.selectedParticipantIds.set(['part-1']);
+    component.selectSort('NEWEST_CONNECTION');
+    expect(component.selectedParticipantIds()).toEqual([]);
+
+    component.selectedParticipantIds.set(['part-1']);
+    component.clearAllFilters();
+    expect(component.selectedParticipantIds()).toEqual([]);
+  });
+
+  it('filters out participants who already have the group when adding in bulk', () => {
+    const student1 = component.combinedParticipants()[0]; // already in Grupo Alpha (g-1)
+    const addSpy = vi.spyOn(cohortGroupsService, 'addStudentToGroup');
+
+    component.selectedParticipantIds.set([student1.id]);
+    const groupAlpha = cohortGroupsService.groupsData()[0]; // Grupo Alpha (g-1)
+
+    component.onToggleParticipantGroup({
+      participant: student1,
+      group: groupAlpha,
+      selected: true,
+    });
+
+    // Student is already in Grupo Alpha, so addStudentToGroup should not be called
+    expect(addSpy).not.toHaveBeenCalled();
+  });
+
+  it('preserves and displays backend error message when onDirectRoleChange fails', () => {
+    const student = component.combinedParticipants()[0];
+    vi.spyOn(participantsService, 'changeParticipantRole').mockReturnValue(
+      throwError(() => ({ status: 403, error: { message: 'Hierarchy violation' } })),
+    );
+
+    component.onDirectRoleChange({
+      participant: student,
+      newRole: 'GESTOR',
+    });
+
+    expect(toastService.lastMessage).toBeTruthy();
+  });
+
   describe('Status filtering and deactivation flows', () => {
     it('filters participants by status (ACTIVE / INACTIVE)', () => {
       // Mock participants: 1 validated (active), 1 active

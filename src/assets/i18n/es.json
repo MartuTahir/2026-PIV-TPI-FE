@@ -16782,21 +16782,8 @@
       "activeAndPendingFilter": "Activos y pendientes",
       "pendingFilter": "Pendientes",
       "bulkSelected": "{{ count }} seleccionados",
-      "bulkChangeGroup": "Cambiar grupo",
       "bulkClear": "Desmarcar todos",
-      "bulkAria": "Acciones por lote de participantes",
-      "bulkGroupSuccess": "Se asignó el grupo a {{ count }} participantes.",
-      "bulkGroupRemovedSuccess": "Se quitó el grupo a {{ count }} participantes.",
-      "bulkGroupError": "No se pudo actualizar el grupo de algunos participantes.",
-      "bulkGroupModal": {
-        "title": "Cambiar grupo de participantes",
-        "subtitle": "Seleccioná el grupo al que querés mover los {{ count }} participantes seleccionados.",
-        "selectGroup": "Grupo",
-        "noGroupOption": "Sin grupo (quitar de grupos)",
-        "confirm": "Asignar grupo",
-        "cancel": "Cancelar",
-        "applying": "Asignando..."
-      }
+      "bulkAria": "Acciones por lote de participantes"
     },
     "participantsTable": {
       "paginationNoun": "participantes",

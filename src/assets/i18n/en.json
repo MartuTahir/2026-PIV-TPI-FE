@@ -16782,21 +16782,8 @@
       "activeAndPendingFilter": "Active and pending",
       "pendingFilter": "Pending",
       "bulkSelected": "{{ count }} selected",
-      "bulkChangeGroup": "Change group",
       "bulkClear": "Deselect all",
-      "bulkAria": "Bulk participant actions",
-      "bulkGroupSuccess": "Assigned group to {{ count }} participants.",
-      "bulkGroupRemovedSuccess": "Removed group from {{ count }} participants.",
-      "bulkGroupError": "Could not update group for some participants.",
-      "bulkGroupModal": {
-        "title": "Change participant group",
-        "subtitle": "Select the group you want to move the {{ count }} selected participants to.",
-        "selectGroup": "Group",
-        "noGroupOption": "No group (remove from groups)",
-        "confirm": "Assign group",
-        "cancel": "Cancel",
-        "applying": "Assigning..."
-      }
+      "bulkAria": "Bulk participant actions"
     },
     "participantsTable": {
       "paginationNoun": "participants",
