@@ -1,6 +1,16 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  computed,
+  effect,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 
-import { GenericButton, GenericButtonStyle } from '@2026-p4-fe/ui';
+import { GenericButtonStyle } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import { ChatAudioAttachment } from '../../data-access/chat.models';
@@ -23,92 +33,78 @@ const PLAYER_BAR_COUNT = 28;
 @Component({
   selector: 'app-chat-audio-message',
   standalone: true,
-  imports: [GenericButton, GenericButtonStyle, TPipe],
+  imports: [GenericButtonStyle, TPipe],
   template: `
     <div class="voice">
-      @switch (source()?.status) {
-        @case ('ready') {
-          <audio
-            #player
-            class="voice__audio"
-            [src]="readyUrl()"
-            autoplay
-            (ended)="onEnded()"
-            (timeupdate)="onTimeUpdate($event)"
-            (loadedmetadata)="onMeta($event)"
-            [attr.aria-label]="'chat.audio.playerLabel' | t: { time: duration() }"
-          >
-            {{ 'chat.audio.noPlayer' | t }}
-          </audio>
-          <div class="voice__player">
-            <button
-              genericButton
-              variant="quiet"
-              class="voice__play-btn"
-              type="button"
-              (click)="togglePlay(player)"
-              [attr.aria-label]="(playing() ? 'chat.audio.pause' : 'chat.audio.play') | t"
+      @if (source()?.status === 'ready') {
+        <audio
+          #player
+          class="voice__audio"
+          [src]="readyUrl()"
+          (canplay)="onCanPlay(player)"
+          (ended)="onEnded()"
+          (timeupdate)="onTimeUpdate($event)"
+          (loadedmetadata)="onMeta($event)"
+          [attr.aria-label]="'chat.audio.playerLabel' | t: { time: duration() }"
+        >
+          {{ 'chat.audio.noPlayer' | t }}
+        </audio>
+      }
+      <div class="voice__player">
+        <button
+          genericButton
+          variant="quiet"
+          class="voice__play-btn"
+          type="button"
+          [disabled]="source()?.status === 'loading'"
+          (click)="onPlayClick()"
+          [attr.aria-label]="(playing() ? 'chat.audio.pause' : 'chat.audio.play') | t"
+        >
+          @if (source()?.status === 'loading') {
+            <svg
+              width="10"
+              height="10"
+              viewBox="0 0 10 10"
+              fill="currentColor"
+              aria-hidden="true"
+              class="voice__loading-dot"
             >
-              @if (playing()) {
-                <svg
-                  width="10"
-                  height="12"
-                  viewBox="0 0 10 12"
-                  fill="currentColor"
-                  aria-hidden="true"
-                >
-                  <rect x="0" y="0" width="3" height="12" rx="1" />
-                  <rect x="7" y="0" width="3" height="12" rx="1" />
-                </svg>
-              } @else {
-                <svg
-                  width="10"
-                  height="12"
-                  viewBox="0 0 10 12"
-                  fill="currentColor"
-                  aria-hidden="true"
-                >
-                  <path d="M0.5 0.5l9 5.5-9 5.5V0.5z" />
-                </svg>
-              }
-            </button>
-            <div class="voice__body">
-              <div class="voice__wave" aria-hidden="true">
-                @for (h of barHeights; track $index) {
-                  <span
-                    class="voice__bar"
-                    [class.voice__bar--played]="progress() * PLAYER_BAR_COUNT > $index"
-                    [style.--bar-h.px]="h"
-                  ></span>
-                }
-              </div>
-              <div class="voice__progress">
-                <div class="voice__progress-fill" [style.width.%]="progress() * 100"></div>
-              </div>
-              <div class="voice__times" aria-hidden="true">
-                <span class="voice__time">{{ currentTimeText() }}</span>
-                <span class="voice__time">{{ duration() }}</span>
-              </div>
-            </div>
-          </div>
-        }
-        @case ('loading') {
-          <p class="voice__status" role="status">{{ 'chat.audio.loading' | t }}</p>
-        }
-        @case ('missing') {
-          <p class="voice__status" role="alert">{{ 'chat.audio.missing' | t }}</p>
-        }
-        @default {
-          <generic-button variant="secondary" size="sm" type="button" (click)="requestLoad.emit()">
-            {{
-              (durationMs() ? 'chat.audio.listenWithTime' : 'chat.audio.listen')
-                | t: { time: duration() }
-            }}
-          </generic-button>
-          @if (source()?.status === 'failed') {
-            <p class="voice__status" role="alert">{{ 'chat.audio.loadFailed' | t }}</p>
+              <circle cx="5" cy="5" r="4" />
+            </svg>
+          } @else if (playing()) {
+            <svg width="10" height="12" viewBox="0 0 10 12" fill="currentColor" aria-hidden="true">
+              <rect x="0" y="0" width="3" height="12" rx="1" />
+              <rect x="7" y="0" width="3" height="12" rx="1" />
+            </svg>
+          } @else {
+            <svg width="10" height="12" viewBox="0 0 10 12" fill="currentColor" aria-hidden="true">
+              <path d="M0.5 0.5l9 5.5-9 5.5V0.5z" />
+            </svg>
           }
-        }
+        </button>
+        <div class="voice__body">
+          <div class="voice__wave" aria-hidden="true">
+            @for (h of barHeights; track $index) {
+              <span
+                class="voice__bar"
+                [class.voice__bar--played]="progress() * PLAYER_BAR_COUNT > $index"
+                [style.--bar-h.px]="h"
+              ></span>
+            }
+          </div>
+          <div class="voice__progress">
+            <div class="voice__progress-fill" [style.width.%]="progress() * 100"></div>
+          </div>
+          <div class="voice__times" aria-hidden="true">
+            <span class="voice__time">{{ currentTimeText() }}</span>
+            <span class="voice__time">{{ duration() }}</span>
+          </div>
+        </div>
+      </div>
+      @if (source()?.status === 'missing') {
+        <p class="voice__status" role="alert">{{ 'chat.audio.missing' | t }}</p>
+      } @else if (source()?.status === 'failed') {
+        <p class="voice__status" role="alert">{{ 'chat.audio.loadFailed' | t }}</p>
       }
     </div>
   `,
@@ -216,6 +212,21 @@ const PLAYER_BAR_COUNT = 28;
       color: var(--tpi-text-secondary);
       font-size: var(--fs-small);
     }
+
+    /* ── Loading indicator inside play button ── */
+    @keyframes voice-pulse {
+      0%,
+      100% {
+        opacity: 1;
+      }
+      50% {
+        opacity: 0.3;
+      }
+    }
+
+    .voice__loading-dot {
+      animation: voice-pulse 1s ease-in-out infinite;
+    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -230,6 +241,21 @@ export class ChatAudioMessageComponent {
   readonly playing = signal(false);
   readonly currentTimeMs = signal(0);
   private readonly durationMs2 = signal(0);
+  /** Set to true when the user clicked play before the audio was ready. */
+  private readonly pendingPlay = signal(false);
+
+  private readonly playerEl = viewChild<ElementRef<HTMLAudioElement>>('player');
+
+  constructor() {
+    effect(() => {
+      const status = this.source()?.status;
+      // BUG-1: clear playing when source leaves 'ready' (e.g. parent reloads)
+      if (status !== 'ready') this.playing.set(false);
+      // Only clear pendingPlay on terminal failures — NOT on 'loading', which is the
+      // normal in-flight state the user's click must survive.
+      if (status === 'failed' || status === 'missing') this.pendingPlay.set(false);
+    });
+  }
 
   readonly progress = computed(() =>
     this.durationMs2() > 0 ? this.currentTimeMs() / this.durationMs2() : 0,
@@ -253,13 +279,31 @@ export class ChatAudioMessageComponent {
     return source?.status === 'ready' ? source.url : null;
   });
 
-  togglePlay(audio: HTMLAudioElement): void {
-    if (audio.paused) {
-      void audio.play();
+  /** Called from the play button — unified: loads if not ready, plays/pauses if ready. */
+  onPlayClick(): void {
+    const src = this.source();
+    if (src?.status !== 'ready') {
+      if (this.pendingPlay()) return; // BUG-2: avoid firing two simultaneous downloads
+      this.pendingPlay.set(true);
+      this.requestLoad.emit();
+      return;
+    }
+    const el = this.playerEl()?.nativeElement;
+    if (el?.paused) {
       this.playing.set(true);
-    } else {
-      audio.pause();
+      void el.play().catch(() => this.playing.set(false)); // BUG-3: handle autoplay block
+    } else if (el) {
+      el.pause();
       this.playing.set(false);
+    }
+  }
+
+  /** Fires when the audio element can play — auto-plays if the user already clicked. */
+  onCanPlay(audio: HTMLAudioElement): void {
+    if (this.pendingPlay()) {
+      this.pendingPlay.set(false);
+      this.playing.set(true);
+      void audio.play().catch(() => this.playing.set(false)); // BUG-3: handle autoplay block
     }
   }
 

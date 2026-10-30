@@ -477,8 +477,8 @@ export class ChatAudioRecorderComponent {
 
   togglePreview(audio: HTMLAudioElement): void {
     if (audio.paused) {
-      void audio.play();
       this.previewPlaying.set(true);
+      void audio.play().catch(() => this.previewPlaying.set(false)); // BUG-5: handle autoplay block
     } else {
       audio.pause();
       this.previewPlaying.set(false);
