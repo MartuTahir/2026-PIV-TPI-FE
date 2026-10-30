@@ -36,6 +36,19 @@ describe('badge text', () => {
   });
 
   describe('the description of a badge of the teacher', () => {
+    it('translates the rule of an elite zone badge saved with the older description', () => {
+      const zone: BadgeTextSource = {
+        code: 'generic_star',
+        name: 'Elite',
+        type: 'CROSS_CUTTING',
+        criterion: 'ZONE_P90',
+        valueCriterion: 20,
+        description: 'Entrada a zona P90: 20',
+      };
+
+      expect(badgeDescription(i18n, zone)).toBe('T(badges.rule.ZONE_P90|{"value":20,"node":""})');
+    });
+
     const base: BadgeTextSource = {
       code: 'generic_star',
       name: 'Constante',

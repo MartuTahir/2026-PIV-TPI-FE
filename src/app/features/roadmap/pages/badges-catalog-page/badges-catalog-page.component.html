@@ -202,8 +202,8 @@
 
                   @if (repeatedRuleText(); as repeated) {
                     <generic-callout
-                      role="status"
-                      tone="warning"
+                      role="alert"
+                      tone="danger"
                       [title]="'badges.editor.repeatedRuleTitle' | t"
                     >
                       <p>{{ repeated }}</p>

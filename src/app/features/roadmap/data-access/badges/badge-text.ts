@@ -1,5 +1,5 @@
 import type { I18nPort } from '../../../../core/i18n';
-import { type BadgeCriterion, type BadgeType, describeBadge } from './badges.models';
+import { type BadgeCriterion, type BadgeType, isBuiltDescription } from './badges.models';
 
 /** What the texts of a badge are built from; a catalog badge and a student's badge both fit. */
 export interface BadgeTextSource {
@@ -65,7 +65,7 @@ export function badgeDescription(i18n: I18nPort, badge: BadgeTextSource): string
   const key = systemKey(badge, 'description');
   if (key && i18n.has(key)) return i18n.t(key);
   const stored = badge.description ?? '';
-  if (stored === '' || stored !== describeBadge(badge)) return stored;
+  if (stored === '' || !isBuiltDescription(stored, badge)) return stored;
   return ruleText(i18n, badge) || stored;
 }
 

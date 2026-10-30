@@ -951,7 +951,7 @@ describe('BadgesCatalogPageComponent', () => {
       expect(comp.rewardKind()).toBe('NODE');
     });
 
-    it('warns, without blocking, when the rule typed already exists in the catalog', async () => {
+    it('blocks saving when the rule typed already exists in the catalog', async () => {
       const comp = await open([SAMPLE_BADGE]);
 
       comp.changeReward('MIN_XP');
@@ -961,6 +961,21 @@ describe('BadgesCatalogPageComponent', () => {
       expect(comp.repeatedRuleText()).toContain('«Pionero»');
       comp.name.set('Otra');
       comp.iconSel.set('generic_star');
+      expect(comp.formValid()).toBe(false);
+
+      comp.valueCriterion.set(101);
+      expect(comp.repeatedRule()).toBeNull();
+      expect(comp.formValid()).toBe(true);
+    });
+
+    it('lets an older badge that repeats another be edited while its rule stays', async () => {
+      const twin = { ...SAMPLE_BADGE, badgeId: 'b-twin', name: 'Gemelo' };
+      const comp = await open([SAMPLE_BADGE, twin]);
+
+      comp.startEdit(twin);
+      comp.name.set('Gemelo editado');
+
+      expect(comp.repeatedRule()).toBeNull();
       expect(comp.formValid()).toBe(true);
     });
 

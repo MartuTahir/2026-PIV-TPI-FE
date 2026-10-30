@@ -593,18 +593,19 @@ describe('HttpBadgesAdapter', () => {
   describe('getLevelCount', () => {
     const URL = `/api/roadmap/courses/${COURSE_ID}/effective-parameters`;
 
+    // The interceptor of the app turns every response into camelCase before the adapter reads it.
     it('counts the levels of the course curve, bare or inside the envelope', () => {
       const counts: (number | null)[] = [];
       const curve = [
-        { level: 1, xp_required: 0 },
-        { level: 2, xp_required: 500 },
-        { level: 3, xp_required: 1200 },
+        { level: 1, xpRequired: 0 },
+        { level: 2, xpRequired: 500 },
+        { level: 3, xpRequired: 1200 },
       ];
 
       adapter.getLevelCount(COURSE_ID).subscribe(n => counts.push(n));
-      httpTesting.expectOne(URL).flush({ level_curve: curve });
+      httpTesting.expectOne(URL).flush({ levelCurve: curve });
       adapter.getLevelCount(COURSE_ID).subscribe(n => counts.push(n));
-      httpTesting.expectOne(URL).flush({ data: { level_curve: curve }, success: true });
+      httpTesting.expectOne(URL).flush({ data: { levelCurve: curve }, success: true });
 
       expect(counts).toEqual([3, 3]);
     });
@@ -613,7 +614,7 @@ describe('HttpBadgesAdapter', () => {
       let count: number | null | undefined;
 
       adapter.getLevelCount(COURSE_ID).subscribe(n => (count = n));
-      httpTesting.expectOne(URL).flush({ level_curve: [] });
+      httpTesting.expectOne(URL).flush({ levelCurve: [] });
 
       expect(count).toBeNull();
     });

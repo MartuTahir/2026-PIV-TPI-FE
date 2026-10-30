@@ -45,8 +45,9 @@ describe('Feature: Badges Catalog (BDD)', (): void => {
     type: 'CROSS_CUTTING',
     name: 'Insignia Inicial',
     description: 'Insignia inicial del curso',
-    criterion: 'FIRST_ON_NODE',
-    criterionValue: null,
+    // Its rule is not the one the scenarios create: a repeated rule cannot be saved (the backend says 409).
+    criterion: 'MIN_XP',
+    criterionValue: 100,
     nodeId: null,
     iconCode: 'GENERIC_STAR',
   };

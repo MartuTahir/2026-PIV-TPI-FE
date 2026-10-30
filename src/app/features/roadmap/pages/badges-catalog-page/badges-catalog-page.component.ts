@@ -166,10 +166,10 @@ const SUGGESTED_BADGES: {
   { key: 'streak90', icon: 'badge_streak_flame', criterion: 'MAX_STREAK', value: 90 },
 ];
 /**
- * The backend stores the value as a 32-bit integer and answers 400 beyond it, which the form could
- * only show as «invalid criterion, value or icon». Neither XP nor a streak has a limit there, so
- * these are sensible ones for a course: the default curve ends at 17,000 XP (this is about 60 times
- * that), and a course runs a term, so a year of streak is more than it can reach.
+ * The backend answers 400 `badge.value-out-of-range` beyond these caps (XP up to 1,000,000 and a
+ * streak up to 365 days), which the form could only show as «invalid criterion, value or icon». The
+ * front replicates them to say it before sending: if one side changes, change the other. The default
+ * curve ends at 17,000 XP, so the XP cap is about 60 times that.
  */
 const XP_MAX = 1_000_000;
 const STREAK_MAX = 365;
@@ -762,11 +762,13 @@ export class BadgesCatalogPageComponent {
 
   /**
    * A badge of the catalog, from any origin, that already has the rule being typed: same criterion
-   * and value, or the same node. The backend only rejects a repeated name, so a repeated rule would
-   * give the student two badges for one deed. It is a warning, not a block: the teacher may want it.
+   * and value, or the same node with the same criterion. The backend answers 409
+   * `badge.duplicate-rule` for it (a repeated rule would give the student two badges for one deed),
+   * so the form does not let it be saved. A badge edited without touching its rule is not blocked,
+   * as the backend lets an older badge that already repeats another keep being edited.
    */
   protected readonly repeatedRule = computed<BadgeCatalog | null>(() => {
-    if (this.ruleLocked()) return null;
+    if (this.ruleLocked() || this.ruleUnchanged()) return null;
     const self = this.editing()?.badgeId;
     const nodeId = this.nodeId();
     if (this.type() === 'PER_NODE') {
@@ -776,7 +778,7 @@ export class BadgesCatalogPageComponent {
           b =>
             b.badgeId !== self &&
             b.nodeId === nodeId &&
-            (b.type === 'PER_NODE' || b.criterion === CRITERION_SPECIFIC_NODE),
+            (b.criterion ?? CRITERION_SPECIFIC_NODE) === CRITERION_SPECIFIC_NODE,
         ) ?? null
       );
     }
@@ -794,6 +796,18 @@ export class BadgesCatalogPageComponent {
       ) ?? null
     );
   });
+
+  /** Editing a badge and leaving its rule as it was saved. */
+  private ruleUnchanged(): boolean {
+    const baseline = this.editBaseline;
+    if (!this.editing() || !baseline) return false;
+    return (
+      this.type() === baseline.type &&
+      this.criterion() === baseline.criterion &&
+      this.valueCriterion() === baseline.value &&
+      this.nodeId() === baseline.nodeId
+    );
+  }
 
   protected readonly repeatedRuleText = computed(() => {
     this.i18n.lang();
@@ -854,6 +868,8 @@ export class BadgesCatalogPageComponent {
 
   protected readonly formValid = computed(() => {
     if (!this.name().trim() || !this.iconSel()) return false;
+    // The backend refuses a rule another badge already has (409), so it is not sent.
+    if (this.repeatedRule()) return false;
     // A badge whose rule is locked only changes its name, description and icon.
     if (this.ruleLocked()) return true;
     if (this.type() === 'CROSS_CUTTING') {

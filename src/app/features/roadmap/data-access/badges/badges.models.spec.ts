@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { CRITERIA_WITH_VALUE, CRITERION_LABEL, badgeCategory } from './badges.models';
+import {
+  CRITERIA_WITH_VALUE,
+  CRITERION_LABEL,
+  badgeCategory,
+  describeBadge,
+  isBuiltDescription,
+} from './badges.models';
 
 describe('badge criteria', () => {
   it('labels the streak criterion (HU-73, T-73.6)', () => {
@@ -9,6 +15,20 @@ describe('badge criteria', () => {
 
   it('requires a value for the streak criterion, as for XP and level', () => {
     expect(CRITERIA_WITH_VALUE.has('MAX_STREAK')).toBe(true);
+  });
+});
+
+describe('the description built from the rule', () => {
+  const zone = { type: 'CROSS_CUTTING', criterion: 'ZONE_P90', valueCriterion: 20 } as const;
+
+  it('says the percent of the ranking for the elite zone, not «zona P90»', () => {
+    expect(describeBadge(zone)).toBe('Top 20 % del ranking');
+  });
+
+  it('still takes the older elite zone description as the one the system built', () => {
+    expect(isBuiltDescription('Top 20 % del ranking', zone)).toBe(true);
+    expect(isBuiltDescription('Entrada a zona P90: 20', zone)).toBe(true);
+    expect(isBuiltDescription('Lo que escribí yo', zone)).toBe(false);
   });
 });
 

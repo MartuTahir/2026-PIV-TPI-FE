@@ -80,9 +80,12 @@ function toBadgesApiError(operation: string, error: unknown): BadgesApiError {
   return new BadgesApiError(operation, status, code, message);
 }
 
-/** The part of `GET /courses/{id}/effective-parameters` this adapter reads. */
+/**
+ * The part of `GET /courses/{id}/effective-parameters` this adapter reads. The wire is snake_case
+ * (`level_curve`) but `caseConverterInterceptor` hands it over in camelCase, like every other body.
+ */
 interface EffectiveParametersBody {
-  level_curve?: { level: number; xp_required: number }[];
+  levelCurve?: { level: number; xpRequired: number }[];
 }
 
 /**
@@ -180,7 +183,7 @@ export class HttpBadgesAdapter extends BadgesDataPort {
       );
   }
 
-  /** The course's effective parameters carry its level curve (`level_curve`, one item per level). */
+  /** The course's effective parameters carry its level curve (`levelCurve`, one item per level). */
   override getLevelCount(courseCohortId: string): Observable<number | null> {
     return this.http
       .get<EffectiveParametersBody | ApiResponse<EffectiveParametersBody>>(
@@ -190,7 +193,7 @@ export class HttpBadgesAdapter extends BadgesDataPort {
         map(response => {
           // The route may answer the bare object or the `{ data }` envelope of the other routes.
           const wrapped = (response as Partial<ApiResponse<EffectiveParametersBody>>).data;
-          const curve = (wrapped ?? (response as EffectiveParametersBody)).level_curve;
+          const curve = (wrapped ?? (response as EffectiveParametersBody)).levelCurve;
           return Array.isArray(curve) && curve.length > 0 ? curve.length : null;
         }),
         this.fail('getLevelCount'),

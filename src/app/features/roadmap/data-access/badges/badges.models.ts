@@ -177,8 +177,29 @@ export function describeBadge(
   if (dto.criterion === CRITERION_SPECIFIC_NODE) {
     return CRITERION_LABEL[dto.criterion];
   }
+  if (dto.criterion === 'ZONE_P90' && dto.valueCriterion != null) {
+    return `Top ${dto.valueCriterion} % del ranking`;
+  }
   if (CRITERIA_WITH_VALUE.has(dto.criterion) && dto.valueCriterion != null) {
     return `${CRITERION_LABEL[dto.criterion]}: ${dto.valueCriterion}`;
   }
   return CRITERION_LABEL[dto.criterion];
+}
+
+/**
+ * Whether a stored description is the one the system built from the rule (and not text the teacher
+ * wrote), so it can be shown in the language of the user. A badge of the elite zone saved before
+ * its description said «Top X % del ranking» has the older «Entrada a zona P90: X».
+ */
+export function isBuiltDescription(
+  stored: string,
+  badge: Pick<NewBadge, 'type' | 'criterion' | 'valueCriterion'>,
+): boolean {
+  if (stored === describeBadge(badge)) return true;
+  return (
+    badge.type !== 'PER_NODE' &&
+    badge.criterion === 'ZONE_P90' &&
+    badge.valueCriterion != null &&
+    stored === `${CRITERION_LABEL.ZONE_P90}: ${badge.valueCriterion}`
+  );
 }
