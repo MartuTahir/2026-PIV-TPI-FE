@@ -7267,11 +7267,13 @@
         "clear": "Limpar pesquisa",
         "existing": "Você já tem um chat",
         "new": "Iniciar bate-papo",
+        "pending": "Pendente",
+        "declined": "Recusada",
         "count": "Resultados: {{ count }}",
         "readOnly": "Somente leitura",
         "empty": {
           "title": "Nenhuma correspondência",
-          "description": "Tente com outro nome ou matrícula."
+          "description": "Tente com outro nome."
         }
       },
       "mutedIndicator": "Silenciado",
@@ -7373,7 +7375,8 @@
       "write": "Escrever",
       "createGroup": "Criar grupo",
       "sent": "Você enviou uma solicitação para {{ name }}",
-      "empty": "Não há participantes com esse nome."
+      "empty": "Não há participantes com esse nome.",
+      "searching": "Pesquisando pessoas…"
     },
     "firstMessage": {
       "title": "Escreva para {{ name }}",

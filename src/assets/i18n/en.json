@@ -7268,11 +7268,13 @@
         "clear": "Clear search",
         "existing": "You already have a chat",
         "new": "Start a chat",
+        "pending": "Pending",
+        "declined": "Declined",
         "count": "Results: {{ count }}",
         "readOnly": "Read only",
         "empty": {
           "title": "No matches",
-          "description": "Try another name or student ID."
+          "description": "Try another name."
         }
       },
       "mutedIndicator": "Muted",
@@ -7374,7 +7376,8 @@
       "write": "Write",
       "createGroup": "Create group",
       "sent": "You sent a request to {{ name }}",
-      "empty": "No participants match that name."
+      "empty": "No participants match that name.",
+      "searching": "Searching people…"
     },
     "firstMessage": {
       "title": "Write to {{ name }}",
