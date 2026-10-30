@@ -453,6 +453,35 @@ describe('TechnologySelectionStore', () => {
       http.match(URL);
     });
 
+    it('forgets what it dropped once the type takes several technologies again', async () => {
+      store.challengeType.set('ALGORITHMS_WITH_AUTOMATIC_TESTS');
+      store.toggle('java', true);
+      store.toggle('angular', true);
+      store.challengeType.set('BUG_HUNTING');
+      await settle();
+      expect(store.dropped()).toEqual(['angular']);
+
+      store.challengeType.set('ALGORITHMS_WITH_AUTOMATIC_TESTS');
+      await settle();
+
+      expect(store.dropped()).toEqual([]);
+      http.match(URL);
+    });
+
+    it('forgets what it dropped when the pick is replaced for another challenge', async () => {
+      store.challengeType.set('ALGORITHMS_WITH_AUTOMATIC_TESTS');
+      store.toggle('java', true);
+      store.toggle('angular', true);
+      store.challengeType.set('CODE_COMPLETION');
+      await settle();
+      expect(store.dropped()).toEqual(['angular']);
+
+      store.replace([]);
+
+      expect(store.dropped()).toEqual([]);
+      http.match(URL);
+    });
+
     it('marks a framework or a persistence as not standalone only for that type', () => {
       const [java, , angular, h2] = LANGUAGES;
       expect(store.notStandaloneForType(angular)).toBe(false);

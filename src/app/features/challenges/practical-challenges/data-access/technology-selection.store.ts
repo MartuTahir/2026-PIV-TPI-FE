@@ -74,9 +74,13 @@ export class TechnologySelectionStore {
   readonly dropped = this.droppedIds.asReadonly();
 
   constructor() {
-    // Moving to a single-language type keeps the first standalone language of the pick.
+    // Moving to a single-language type keeps the first standalone language of the pick; leaving it
+    // drops the notice of what was removed, which only speaks of that type.
     effect(() => {
-      if (!this.singleTechnology()) return;
+      if (!this.singleTechnology()) {
+        this.droppedIds.set([]);
+        return;
+      }
       untracked(() => {
         const current = this.selection();
         const kept = current.find(id => {
@@ -222,6 +226,7 @@ export class TechnologySelectionStore {
   /** Replaces the pick, for a challenge that was already saved with technologies. */
   replace(ids: readonly string[]): void {
     this.picked.set(new Set(ids));
+    this.droppedIds.set([]);
     this.answer.set(null);
   }
 
