@@ -8398,6 +8398,17 @@
       "bankNoDifficulty": "O banco não guarda a dificuldade que você pediu: cada pergunta é adicionada com seu tipo, enunciado e opções.",
       "importedCount": "{{ count }} perguntas já estão no banco",
       "newRequest": "Fazer outra solicitação",
+      "addTitleOne": "{{ count }} pergunta será adicionada ao banco do curso",
+      "addTitleNamedOne": "{{ count }} pergunta será adicionada ao banco de {{ course }}",
+      "importedCountOne": "{{ count }} pergunta já está no banco",
+      "importButtonOne": "Adicionar {{ count }} pergunta ao banco",
+      "countPendingOne": "{{ count }} pendente",
+      "countApprovedOne": "{{ count }} aprovada",
+      "countDiscardedOne": "{{ count }} descartada",
+      "createdCountOne": "{{ count }} criada no seu banco.",
+      "existingCountOne": "{{ count }} já estava no banco. Para alterá-la, edite-a lá.",
+      "outsideCourseCountOne": "{{ count }} foi importada antes do banco por curso: não aparece no banco deste curso.",
+      "selectedCountOne": "{{ count }} selecionada",
       "approveSetHint": "Quando não restar nenhuma pendente, aprove o conjunto: a versão é fechada e você pode adicionar as perguntas aprovadas ao banco.",
       "openVersion": "Abrir uma nova versão",
       "actionError": "A ação não pôde ser concluída",
@@ -8418,10 +8429,13 @@
         "reviewed": "Pergunta {{ position }}: {{ status }}.",
         "saved": "Pergunta {{ position }} salva.",
         "regenerated": "Pergunta {{ position }} regenerada.",
+        "approvedCountOne": "{{ count }} pergunta foi aprovada.",
+        "discardedCountOne": "{{ count }} pergunta foi descartada.",
+        "restoredCountOne": "{{ count }} pergunta voltou a ficar pendente.",
         "approvedCount": "{{ count }} perguntas foram aprovadas.",
         "approvedSet": "O conjunto foi aprovado. Você já pode adicioná-lo ao banco.",
         "version": "A versão {{ version }} foi aberta.",
-        "imported": "Terminamos de adicionar: {{ created }} criadas, {{ existing }} já estavam, {{ failed }} não puderam ser adicionadas.",
+        "imported": "Terminamos de adicionar. Criadas: {{ created }}. Já estavam: {{ existing }}. Não adicionadas: {{ failed }}.",
         "discardedCount": "{{ count }} perguntas foram descartadas.",
         "restoredCount": "{{ count }} perguntas voltaram a ficar pendentes."
       },
@@ -8440,26 +8454,29 @@
       "confirm": {
         "cancel": "Cancelar",
         "approvePending": {
+          "titleOne": "Aprovar {{ count }} pergunta pendente?",
           "title": "Aprovar {{ count }} perguntas pendentes?",
           "message": "Todas as pendentes que podem ser aprovadas passam a aprovadas. Depois você pode voltar cada uma a pendente.",
           "confirm": "Aprovar {{ count }}"
         },
         "approveSet": {
           "title": "Aprovar versão {{ version }}?",
-          "message": "Ficam {{ approved }} aprovadas e {{ discarded }} descartadas. A versão não pode ser alterada depois: para corrigi-la será preciso abrir uma nova.",
+          "message": "Ficam {{ approved }} e {{ discarded }}. A versão não pode ser alterada depois: para corrigi-la será preciso abrir uma nova.",
           "confirm": "Aprovar versão"
         },
         "forceApprove": {
           "title": "Aprovar com material removido?",
-          "message": "Algumas perguntas vêm de material que já foi retirado do curso. A versão é aprovada mesmo assim, com {{ approved }} aprovadas, e não pode ser alterada depois.",
+          "message": "Algumas perguntas vêm de material que já foi retirado do curso. A versão é aprovada mesmo assim, com {{ approved }}, e não pode ser alterada depois.",
           "confirm": "Aprovar igual"
         },
         "import": {
+          "titleOne": "Adicionar {{ count }} pergunta ao banco?",
           "title": "Adicionar {{ count }} perguntas ao banco?",
           "message": "As perguntas aprovadas são adicionadas ao banco do curso. As que já estavam não são duplicadas.",
           "confirm": "Adicionar {{ count }}"
         },
         "discardSelected": {
+          "titleOne": "Descartar {{ count }} pergunta?",
           "title": "Descartar {{ count }} perguntas?",
           "message": "As perguntas ficam descartadas e não passam ao banco. Depois você pode colocá-las de volta como pendentes.",
           "confirm": "Descartar"
@@ -8644,6 +8661,8 @@
       },
       "form": {
         "material": "Material",
+        "totalOne": "Total: {{ count }} pergunta",
+        "assignedOne": "Você distribuiu {{ count }} de {{ total }} pergunta.",
         "typeSplitHint": "A IA gera estes {{ count }} tipos de pergunta. Os demais tipos do banco (as calculadas, as de arrastar e o emparelhamento aleatório) não são gerados: você os cria à mão a partir do banco de perguntas.",
         "difficultyTotal": "Total por dificuldade",
         "topicAndInstructions": "Tema e instruções",

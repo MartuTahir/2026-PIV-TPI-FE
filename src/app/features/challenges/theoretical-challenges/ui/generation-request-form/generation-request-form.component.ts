@@ -127,7 +127,12 @@ const FIELD_GROUPS: readonly {
       <generic-section-card
         [title]="'2. ' + ('theoretical.generator.form.quantityTypeDifficulty' | t)"
         [headingLevel]="2"
-        [status]="'theoretical.generator.form.total' | t: { count: total() }"
+        [status]="
+          (total() === 1
+            ? 'theoretical.generator.form.totalOne'
+            : 'theoretical.generator.form.total'
+          ) | t: { count: total() }
+        "
       >
         <fieldset
           class="group"
@@ -146,7 +151,12 @@ const FIELD_GROUPS: readonly {
             (countsChange)="setTypeCount($event)"
           />
           <p id="type-sum" class="sum" aria-live="polite">
-            {{ 'theoretical.generator.form.total' | t: { count: total() } }}
+            {{
+              (total() === 1
+                ? 'theoretical.generator.form.totalOne'
+                : 'theoretical.generator.form.total'
+              ) | t: { count: total() }
+            }}
             ·
             {{
               'theoretical.generator.form.quantityHint'
@@ -203,7 +213,12 @@ const FIELD_GROUPS: readonly {
             [showValue]="true"
           />
           <p id="difficulty-sum" class="sum" aria-live="polite">
-            {{ 'theoretical.generator.form.assigned' | t: { count: assigned(), total: total() } }}
+            {{
+              (total() === 1
+                ? 'theoretical.generator.form.assignedOne'
+                : 'theoretical.generator.form.assigned'
+              ) | t: { count: assigned(), total: total() }
+            }}
           </p>
           @if (errors().difficultyCount) {
             <p id="difficulty-error" class="field-error">

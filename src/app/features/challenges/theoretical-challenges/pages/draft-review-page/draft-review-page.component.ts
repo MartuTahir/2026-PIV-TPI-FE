@@ -250,17 +250,14 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
               >
                 <ul class="summary">
                   <li>
-                    {{ 'theoretical.draftReview.createdCount' | t: { count: summary.created } }}
+                    {{ countText('createdCount', summary.created) }}
                   </li>
                   <li>
-                    {{ 'theoretical.draftReview.existingCount' | t: { count: summary.existing } }}
+                    {{ countText('existingCount', summary.existing) }}
                   </li>
                   @if (summary.outsideCourse > 0) {
                     <li>
-                      {{
-                        'theoretical.draftReview.outsideCourseCount'
-                          | t: { count: summary.outsideCourse }
-                      }}
+                      {{ countText('outsideCourseCount', summary.outsideCourse) }}
                     </li>
                   }
                   @for (failure of summary.failed; track failure.position) {
@@ -329,8 +326,7 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
                     {{
                       importing()
                         ? ('theoretical.draftReview.importing' | t)
-                        : ('theoretical.draftReview.importButton'
-                          | t: { count: importable().length })
+                        : countText('importButton', importable().length)
                     }}
                   </generic-button>
                   <app-help-hint [topic]="help.draftImport" />
@@ -403,7 +399,7 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
                     }}
                   </generic-button>
                   <span class="selection-count" aria-live="polite">
-                    {{ 'theoretical.draftReview.selectedCount' | t: { count: selected().length } }}
+                    {{ countText('selectedCount', selected().length) }}
                   </span>
                   <generic-button
                     variant="secondary"
@@ -705,6 +701,16 @@ export class DraftReviewPageComponent {
     return this.i18n.t(key, params);
   };
 
+  /** The key of a text of this page that says a count: one thing has a singular of its own. */
+  private countKey(key: string, count: number): string {
+    return `theoretical.draftReview.${key}${count === 1 ? 'One' : ''}`;
+  }
+
+  /** A text of this page that says a count, in singular or plural. */
+  protected countText(key: string, count: number): string {
+    return this.t(this.countKey(key, count), { count });
+  }
+
   private readonly generator = inject(QuestionGeneratorService);
   private readonly importer = inject(QuestionImportService);
   private readonly course = inject(CohortContextFacade);
@@ -789,15 +795,15 @@ export class DraftReviewPageComponent {
     return counts
       ? [
           {
-            label: this.t('theoretical.draftReview.countPending', { count: counts.pending }),
+            label: this.countText('countPending', counts.pending),
             view: statusView('attention'),
           },
           {
-            label: this.t('theoretical.draftReview.countApproved', { count: counts.approved }),
+            label: this.countText('countApproved', counts.approved),
             view: statusView('done'),
           },
           {
-            label: this.t('theoretical.draftReview.countDiscarded', { count: counts.discarded }),
+            label: this.countText('countDiscarded', counts.discarded),
             view: statusView('failed'),
           },
         ]
@@ -959,8 +965,8 @@ export class DraftReviewPageComponent {
     const name = cohort?.id === this.cohortId() ? cohort.courseBaseName : undefined;
     const count = this.importable().length;
     return name
-      ? this.t('theoretical.draftReview.addTitleNamed', { count, course: name })
-      : this.t('theoretical.draftReview.addTitle', { count });
+      ? this.t(this.countKey('addTitleNamed', count), { count, course: name })
+      : this.countText('addTitle', count);
   });
 
   protected readonly importing = signal(false);
@@ -977,9 +983,7 @@ export class DraftReviewPageComponent {
   protected readonly importTitle = computed(() => {
     const summary = this.importSummary();
     return summary?.failed.length === 0
-      ? this.t('theoretical.draftReview.importedCount', {
-          count: summary.created + summary.existing,
-        })
+      ? this.countText('importedCount', summary.created + summary.existing)
       : this.t('theoretical.draftReview.importDone');
   });
 
@@ -1004,12 +1008,13 @@ export class DraftReviewPageComponent {
               ? this.selectedToDiscard().length
               : current.counts.approved,
       version: current.version,
-      approved: current.counts.approved,
-      discarded: current.counts.discarded,
+      approved: this.countText('countApproved', current.counts.approved),
+      discarded: this.countText('countDiscarded', current.counts.discarded),
     };
+    const counted = kind === 'approvePending' || kind === 'import' || kind === 'discardSelected';
     return {
       kind,
-      title: this.t(prefix + '.title', params),
+      title: this.t(prefix + (counted && params.count === 1 ? '.titleOne' : '.title'), params),
       message: this.t(prefix + '.message', params),
       confirmLabel: this.t(prefix + '.confirm', params),
       destructive: kind === 'forceApprove',
@@ -1172,9 +1177,7 @@ export class DraftReviewPageComponent {
           this.working.set(false);
           done();
           this.announcement.set(
-            this.t(`theoretical.draftReview.announcements.${REVIEWED_COUNT_KEY[status]}`, {
-              count: questions.length,
-            }),
+            this.countText(`announcements.${REVIEWED_COUNT_KEY[status]}`, questions.length),
           );
         },
       });

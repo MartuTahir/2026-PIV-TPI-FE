@@ -8399,6 +8399,17 @@
       "bankNoDifficulty": "The bank does not keep the difficulty you requested: each question is added with its type, statement and options.",
       "importedCount": "{{ count }} questions are now in the bank",
       "newRequest": "Make another request",
+      "addTitleOne": "{{ count }} question will be added to the course bank",
+      "addTitleNamedOne": "{{ count }} question will be added to the bank of {{ course }}",
+      "importedCountOne": "{{ count }} question is now in the bank",
+      "importButtonOne": "Add {{ count }} question to the bank",
+      "countPendingOne": "{{ count }} pending",
+      "countApprovedOne": "{{ count }} approved",
+      "countDiscardedOne": "{{ count }} discarded",
+      "createdCountOne": "{{ count }} created in your bank.",
+      "existingCountOne": "{{ count }} was already in the bank. Edit it there to make changes.",
+      "outsideCourseCountOne": "{{ count }} was imported before the bank was per course: it does not show in this course bank.",
+      "selectedCountOne": "{{ count }} selected",
       "approveSetHint": "When no question is left pending, approve the set: the version closes and you can add the approved questions to the bank.",
       "openVersion": "Open a new version",
       "actionError": "The action could not be completed",
@@ -8419,10 +8430,13 @@
         "reviewed": "Question {{ position }}: {{ status }}.",
         "saved": "Question {{ position }} saved.",
         "regenerated": "Question {{ position }} regenerated.",
+        "approvedCountOne": "{{ count }} question approved.",
+        "discardedCountOne": "{{ count }} question was discarded.",
+        "restoredCountOne": "{{ count }} question went back to pending.",
         "approvedCount": "{{ count }} questions approved.",
         "approvedSet": "The set is approved. You can add it to the bank.",
         "version": "Version {{ version }} opened.",
-        "imported": "Finished adding: {{ created }} created, {{ existing }} already there, {{ failed }} could not be added.",
+        "imported": "Finished adding. Created: {{ created }}. Already there: {{ existing }}. Not added: {{ failed }}.",
         "discardedCount": "{{ count }} questions were discarded.",
         "restoredCount": "{{ count }} questions went back to pending."
       },
@@ -8441,26 +8455,29 @@
       "confirm": {
         "cancel": "Cancel",
         "approvePending": {
+          "titleOne": "Approve {{ count }} pending question?",
           "title": "Approve {{ count }} pending questions?",
           "message": "Every pending question that can be approved becomes approved. You can send each one back to pending later.",
           "confirm": "Approve {{ count }}"
         },
         "approveSet": {
           "title": "Approve version {{ version }}?",
-          "message": "{{ approved }} approved and {{ discarded }} discarded questions remain. The version cannot be changed afterwards: to fix it you will have to open a new one.",
+          "message": "Remaining: {{ approved }} and {{ discarded }}. The version cannot be changed afterwards: to fix it you will have to open a new one.",
           "confirm": "Approve the version"
         },
         "forceApprove": {
           "title": "Approve with retired material?",
-          "message": "Some questions come from material already retired from the course. The version is approved anyway, with {{ approved }} approved questions, and cannot be changed afterwards.",
+          "message": "Some questions come from material already retired from the course. The version is approved anyway, with {{ approved }}, and cannot be changed afterwards.",
           "confirm": "Approve anyway"
         },
         "import": {
+          "titleOne": "Add {{ count }} question to the bank?",
           "title": "Add {{ count }} questions to the bank?",
           "message": "The approved questions are added to the course bank. Questions already there are not duplicated.",
           "confirm": "Add {{ count }}"
         },
         "discardSelected": {
+          "titleOne": "Discard {{ count }} question?",
           "title": "Discard {{ count }} questions?",
           "message": "The questions are discarded and do not reach the bank. You can put them back to pending later.",
           "confirm": "Discard"
@@ -8645,6 +8662,8 @@
       },
       "form": {
         "material": "Material",
+        "totalOne": "Total: {{ count }} question",
+        "assignedOne": "You spread {{ count }} of {{ total }} question.",
         "typeSplitHint": "The AI generates these {{ count }} question types. The other bank types (calculated, drag-and-drop and random matching) are not generated: you create them by hand in the question bank.",
         "difficultyTotal": "Total by difficulty",
         "topicAndInstructions": "Topic and instructions",

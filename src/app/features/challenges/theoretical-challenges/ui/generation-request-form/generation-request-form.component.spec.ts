@@ -125,6 +125,15 @@ describe('GenerationRequestFormComponent (HU85, HU120)', () => {
     expect(section(quantity).status()).toBe('Total: 12 preguntas');
   });
 
+  it('says one question in singular', () => {
+    typeCounts().counts.set({ ...EMPTY_TYPE_PERCENT, multipleChoice: 1 });
+    fixture.detectChanges();
+
+    expect(section('2. Cantidad, tipo y dificultad').status()).toBe('Total: 1 pregunta');
+    expect(text()).toContain('de 1 pregunta.');
+    expect(text()).not.toContain('1 preguntas');
+  });
+
   it('a new total spreads among the difficulties with their proportions', () => {
     typeCounts().counts.set({ ...EMPTY_TYPE_PERCENT, multipleChoice: 20 });
     fixture.detectChanges();

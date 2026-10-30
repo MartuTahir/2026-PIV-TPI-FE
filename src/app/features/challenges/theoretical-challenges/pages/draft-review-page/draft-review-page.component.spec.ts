@@ -191,7 +191,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
     );
 
     expect(cards(fixture)).toHaveLength(2);
-    expect(countBadges(fixture)).toEqual(['1 pendientes', '0 aprobadas', '1 descartadas']);
+    expect(countBadges(fixture)).toEqual(['1 pendiente', '0 aprobadas', '1 descartada']);
   });
 
   describe('the review progress', () => {
@@ -339,6 +339,19 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
     });
   });
 
+  it('HU92 - says one question in singular on the card and on its confirmation', () => {
+    const fixture = render(
+      draftOf([question({ reviewStatus: 'APPROVED' })], { status: 'APPROVED' }),
+    );
+
+    expect(text(fixture)).toContain('Se añadirá 1 pregunta al banco del curso');
+    expect(text(fixture)).toContain('1 aprobada');
+
+    click(fixture, 'Añadir 1 pregunta al banco');
+
+    expect(dialog(fixture)?.textContent).toContain('¿Añadir 1 pregunta al banco?');
+  });
+
   it('HU92 - closes the review after the questions, saying what approving the set does', () => {
     const fixture = render(draftOf([question({ reviewStatus: 'APPROVED' })]));
     const host = fixture.nativeElement as HTMLElement;
@@ -384,7 +397,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
       statement: 'Una pila sigue LIFO, ¿verdadero?',
       correctAnswer: true,
     });
-    expect(countBadges(fixture)).toEqual(['1 pendientes', '0 aprobadas', '0 descartadas']);
+    expect(countBadges(fixture)).toEqual(['1 pendiente', '0 aprobadas', '0 descartadas']);
   });
 
   it('CA3 - reports regeneration_limit_reached without changing the question', () => {
@@ -489,7 +502,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
     answer(fixture, 'Aprobar 2');
 
     expect(generator['reviewQuestion']).toHaveBeenCalledTimes(2);
-    expect(countBadges(fixture)).toEqual(['1 pendientes', '2 aprobadas', '0 descartadas']);
+    expect(countBadges(fixture)).toEqual(['1 pendiente', '2 aprobadas', '0 descartadas']);
   });
 
   it('CA6 - an approved version is read-only and offers a new version', () => {
@@ -510,7 +523,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
   it('HU87 CA5 - a draft in review cannot be imported', () => {
     const fixture = render(draftOf([question({ reviewStatus: 'APPROVED' })]));
 
-    expect(text(fixture)).not.toContain('preguntas al banco');
+    expect(text(fixture)).not.toMatch(/preguntas? al banco/);
   });
 
   it('HU87 CA1, CA4, CA6 - imports only the approved questions and summarizes the result', () => {
@@ -555,8 +568,8 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
       'cohort-1',
       'cohort-1',
     ]);
-    expect(text(fixture)).toContain('1 creadas en tu banco.');
-    expect(text(fixture)).toContain('1 ya estaban en el banco.');
+    expect(text(fixture)).toContain('1 creada en tu banco.');
+    expect(text(fixture)).toContain('1 ya estaba en el banco.');
     expect(text(fixture)).toContain(
       'Pregunta 3: El banco rechazó la pregunta y no pudimos identificar el motivo. Revisá su contenido e intentá de nuevo.',
     );
@@ -569,7 +582,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
     );
     click(fixture, 'Añadir');
     answer(fixture, 'Añadir 1');
-    expect(text(fixture)).toContain('1 creadas en tu banco.');
+    expect(text(fixture)).toContain('1 creada en tu banco.');
 
     const close = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
       'button[aria-label="Cerrar el resumen"]',
@@ -577,7 +590,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
     close?.click();
     fixture.detectChanges();
 
-    expect(text(fixture)).not.toContain('1 creadas en tu banco.');
+    expect(text(fixture)).not.toContain('1 creada en tu banco.');
     expect(document.activeElement).toBe(
       (fixture.nativeElement as HTMLElement).querySelector('header.header'),
     );
@@ -600,8 +613,8 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
     click(fixture, 'Añadir');
     answer(fixture, 'Añadir 2');
 
-    expect(text(fixture)).toContain('1 creadas en tu banco.');
-    expect(text(fixture)).toContain('1 ya estaban en el banco.');
+    expect(text(fixture)).toContain('1 creada en tu banco.');
+    expect(text(fixture)).toContain('1 ya estaba en el banco.');
   });
 
   describe('AI correction of the open questions on import', () => {
@@ -791,7 +804,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
       importAll(fixture);
 
       expect(text(fixture)).toContain(
-        '1 se importaron antes de que el banco fuera por curso: no aparecen en el banco de este curso.',
+        '1 se importó antes de que el banco fuera por curso: no aparece en el banco de este curso.',
       );
     });
 
@@ -983,7 +996,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
       );
 
       const help = helpButton(fixture, 'Añadir al banco');
-      expect(help?.closest('.button-with-help')?.textContent).toContain('preguntas al banco');
+      expect(help?.closest('.button-with-help')?.textContent).toMatch(/preguntas? al banco/);
     });
   });
 
@@ -1043,14 +1056,14 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
     ];
     generator['approveDraft'].mockReturnValue(of(draftOf(reviewed, { status: 'APPROVED' })));
     const fixture = render(draftOf(reviewed));
-    expect(text(fixture)).not.toContain('preguntas al banco');
+    expect(text(fixture)).not.toMatch(/preguntas? al banco/);
 
     click(fixture, 'Aprobar el conjunto');
     answer(fixture, 'Aprobar la versión');
 
     expect(generator['approveDraft']).toHaveBeenCalledTimes(1);
     expect(generator['approveDraft']).toHaveBeenCalledWith('cohort-1', 'req-1', {});
-    expect(text(fixture)).toContain('preguntas al banco');
+    expect(text(fixture)).toMatch(/preguntas? al banco/);
     expect(text(fixture)).not.toContain('Aprobar el conjunto');
     expect(text(fixture)).toContain('Abrir una versión nueva');
     expect(cards(fixture).every(card => !card.editable())).toBe(true);
@@ -1100,7 +1113,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
       click(fixture, 'Aprobar el conjunto');
 
       expect(dialog(fixture)?.textContent).toContain('¿Aprobar la versión 1?');
-      expect(dialog(fixture)?.textContent).toContain('1 aprobadas y 1 descartadas');
+      expect(dialog(fixture)?.textContent).toContain('1 aprobada y 1 descartada');
       expect(generator['approveDraft']).not.toHaveBeenCalled();
       answer(fixture, 'Cancelar');
       expect(generator['approveDraft']).not.toHaveBeenCalled();
