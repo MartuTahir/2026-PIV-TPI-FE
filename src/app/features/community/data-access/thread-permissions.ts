@@ -129,13 +129,6 @@ export function buildPostMenuItems(
       label: translate('community.thread.actions.edit'),
     });
   }
-  if (canDeletePost(post, viewer)) {
-    items.push({
-      id: 'delete',
-      label: translate('community.thread.actions.delete'),
-      danger: true,
-    });
-  }
   for (const action of getStatusActions(post, viewer)) {
     items.push({
       id: `${MODERATION_ITEM_PREFIX}${action}`,
@@ -152,6 +145,13 @@ export function buildPostMenuItems(
     items.push({
       id: DUPLICATE_ITEM_ID,
       label: translate('community.thread.actions.duplicate'),
+    });
+  }
+  if (canDeletePost(post, viewer)) {
+    items.push({
+      id: 'delete',
+      label: translate('community.thread.actions.delete'),
+      danger: true,
     });
   }
   return items;

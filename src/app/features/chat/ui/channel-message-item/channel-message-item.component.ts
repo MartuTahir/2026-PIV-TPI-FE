@@ -132,12 +132,14 @@ export interface CourseChannelMessage {
       [class.message--pending]="isPending()"
       [class.message--with-menu]="hasMenu()"
       [class.message--poll]="message().kind === 'POLL'"
-      [class.message--agent]="message().agent"
       [style.--course-accent]="message().courseAccent || '#f59e0b' | visionColor"
     >
       <div class="message__meta">
         @if (miniProfileUserId(); as userId) {
-          <app-user-mini-profile [userId]="userId" [name]="heading() || userId">
+          <app-user-mini-profile
+            [userId]="userId"
+            [name]="heading() || ('chat.panel.unknownPerson' | t)"
+          >
             @if (heading(); as name) {
               <span class="message__name">{{ name }}</span>
             } @else {

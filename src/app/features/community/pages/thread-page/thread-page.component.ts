@@ -1,4 +1,5 @@
 import { DOCUMENT } from '@angular/common';
+import { Title } from '@angular/platform-browser';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -13,6 +14,7 @@ import {
   untracked,
 } from '@angular/core';
 import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import type { Subscription } from 'rxjs';
 
@@ -163,6 +165,7 @@ export class ThreadPageComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly document = inject(DOCUMENT);
+  private readonly titleService = inject(Title);
   private readonly injector = inject(Injector);
   private readonly logger = inject(LoggerService);
 
@@ -204,6 +207,9 @@ export class ThreadPageComponent implements OnInit {
 
   /** Ordered list of answers for the thread. */
   readonly answers = signal<ThreadAnswer[]>([]);
+
+  /** Visible answers that have not been deleted. */
+  readonly visibleAnswers = computed(() => this.answers().filter(a => !a.isDeleted));
 
   /** Map of preview URLs for attachments, keeping view-state out of the domain model. */
   /** Kit tone of a tag, the same one the feed cards give it. */
@@ -528,10 +534,21 @@ export class ThreadPageComponent implements OnInit {
   /** Comments of the question that are still visible. */
   readonly postCommentCount = computed(() => this.countVisibleComments(this.post()?.comments));
 
+  /** Total count of non-deleted answers. */
+  readonly totalAnswersCount = computed(() => {
+    const p = this.post();
+    const visibleCount = this.visibleAnswers().length;
+    if (!p) return visibleCount;
+    const deletedCount = this.answers().filter(a => a.isDeleted).length;
+    const serverTotal = p.totalAnswers ?? p.answersCount ?? visibleCount;
+    if (visibleCount === 0 && (p.totalPages ?? 1) <= 1) {
+      return 0;
+    }
+    return Math.max(visibleCount, serverTotal - deletedCount);
+  });
+
   /** Size of the conversation: the answers plus the visible comments of the post itself. */
-  readonly conversationSize = computed(
-    () => (this.post()?.totalAnswers ?? 0) + this.postCommentCount(),
-  );
+  readonly conversationSize = computed(() => this.totalAnswersCount() + this.postCommentCount());
 
   /**
    * Whether the viewer can comment the question. Only a locked thread or a read-only community
@@ -777,10 +794,15 @@ export class ThreadPageComponent implements OnInit {
             this.isDeleting.set(false);
             this.isDeleteConfirmOpen.set(false);
             this.deleteTarget.set(null);
-            this.answers.update(list =>
-              list.map(a =>
-                a.id === target.id ? { ...a, isDeleted: true, contentMarkdown: null } : a,
-              ),
+            this.answers.update(list => list.filter(a => a.id !== target.id));
+            this.post.update(p =>
+              p
+                ? {
+                    ...p,
+                    answersCount: Math.max(0, (p.answersCount ?? 1) - 1),
+                    totalAnswers: Math.max(0, (p.totalAnswers ?? 1) - 1),
+                  }
+                : null,
             );
             this.showPageToast(
               'success',
@@ -1012,11 +1034,13 @@ export class ThreadPageComponent implements OnInit {
   }
 
   private markCommentDeleted(commentId: string): void {
-    const mark = (comment: PostComment): PostComment =>
-      comment.id === commentId ? { ...comment, isDeleted: true, contentText: null } : comment;
-    this.post.update(p => (p ? { ...p, comments: (p.comments ?? []).map(mark) } : p));
+    this.post.update(p =>
+      p ? { ...p, comments: (p.comments ?? []).filter(c => c.id !== commentId) } : p,
+    );
     this.answers.update(list =>
-      list.map(a => (a.comments ? { ...a, comments: a.comments.map(mark) } : a)),
+      list.map(a =>
+        a.comments ? { ...a, comments: a.comments.filter(c => c.id !== commentId) } : a,
+      ),
     );
   }
 
@@ -1157,6 +1181,12 @@ export class ThreadPageComponent implements OnInit {
       const title = this.post()?.title;
       return title ? [community, { label: title }] : [community];
     });
+    effect(() => {
+      this.i18n.lang();
+      const postTitle = this.post()?.title;
+      const communityLabel = this.i18n.t('community.title');
+      this.titleService.setTitle(postTitle ? `${postTitle} · ${communityLabel}` : communityLabel);
+    });
     this.destroyRef.onDestroy(() => {
       for (const id of this.pageToastIds) this.toastService.dismiss(id);
       this.pageToastIds.clear();
@@ -1225,10 +1255,7 @@ export class ThreadPageComponent implements OnInit {
   });
 
   /** Whether there are more answers to paginate. */
-  readonly hasMoreAnswers = computed(() => {
-    const p = this.post();
-    return p ? this.answers().length < p.totalAnswers : false;
-  });
+  readonly hasMoreAnswers = computed(() => this.visibleAnswers().length < this.totalAnswersCount());
 
   /** True while a note of the agent may still arrive; the timer only runs meanwhile. */
   private readonly waitingForAgent = computed(() => this.agentChecksLeft() > 0);
@@ -1327,6 +1354,23 @@ export class ThreadPageComponent implements OnInit {
 
   private threadLoadSub?: Subscription;
 
+  private normalizeThreadData(data: PostDetail): { post: PostDetail; answers: ThreadAnswer[] } {
+    const rawAnswers = data.answers ?? [];
+    const visibleCount = rawAnswers.filter(a => !a.isDeleted).length;
+    const deletedCount = rawAnswers.filter(a => a.isDeleted).length;
+    const serverTotal = data.totalAnswers ?? data.answersCount ?? visibleCount;
+    const adjustedTotal =
+      visibleCount === 0 && (data.totalPages ?? 1) <= 1
+        ? 0
+        : Math.max(visibleCount, serverTotal - deletedCount);
+    const post: PostDetail = {
+      ...data,
+      answersCount: adjustedTotal,
+      totalAnswers: adjustedTotal,
+    };
+    return { post, answers: rawAnswers };
+  }
+
   /**
    * Loads the thread data and its answers from the backend, cancelling any in-flight request
    * to eliminate response races.
@@ -1350,8 +1394,9 @@ export class ThreadPageComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: data => {
-          this.post.set(data);
-          this.answers.set(data.answers ?? []);
+          const normalized = this.normalizeThreadData(data);
+          this.post.set(normalized.post);
+          this.answers.set(normalized.answers);
           this.isLoading.set(false);
           if ((data.agentNotes ?? []).some(note => note.status === 'PENDING')) {
             this.waitForAgent();
@@ -1422,8 +1467,8 @@ export class ThreadPageComponent implements OnInit {
             p
               ? {
                   ...p,
-                  answersCount: p.answersCount + 1,
-                  totalAnswers: p.totalAnswers + 1,
+                  answersCount: (p.answersCount ?? 0) + 1,
+                  totalAnswers: (p.totalAnswers ?? 0) + 1,
                 }
               : null,
           );
@@ -1457,8 +1502,9 @@ export class ThreadPageComponent implements OnInit {
       .subscribe({
         next: updatedThread => {
           this.isAcceptingAnswer.set(false);
-          this.post.set(updatedThread);
-          this.answers.set(updatedThread.answers ?? []);
+          const normalized = this.normalizeThreadData(updatedThread);
+          this.post.set(normalized.post);
+          this.answers.set(normalized.answers);
         },
         error: err => {
           this.isAcceptingAnswer.set(false);
