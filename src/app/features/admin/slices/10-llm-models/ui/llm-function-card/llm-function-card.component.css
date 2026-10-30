@@ -407,7 +407,7 @@ generic-select {
 
 /* The box leaves room on top for the handle, so it never covers the selector. */
 .tier-card.is-sortable {
-  padding-top: var(--space-6);
+  padding-top: calc(var(--space-6) + var(--space-2));
 }
 
 .tier-title {
@@ -425,8 +425,6 @@ generic-select {
   top: var(--space-1);
   right: var(--space-1);
   color: var(--tpi-text-secondary);
-  font-size: var(--fs-body);
-  line-height: 1;
   cursor: grab;
   opacity: 0;
   transition: opacity 0.15s ease;
@@ -435,6 +433,14 @@ generic-select {
 
 .drag-handle:active {
   cursor: grabbing;
+}
+
+/* Six small dots (2 x 3) drawn in CSS, so their size does not depend on a font. */
+.grip {
+  display: block;
+  width: 10px;
+  height: 15px;
+  background: radial-gradient(circle, currentcolor 1px, transparent 1.4px) 0 0 / 5px 5px;
 }
 
 .drag-handle:focus-visible,
