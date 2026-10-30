@@ -215,7 +215,8 @@ describe('ComposeQuizPageComponent', () => {
 
   it('names the page with the challenge title handed over, or the screen name without one', async () => {
     fixture.componentRef.setInput('challengeId', 'handover-1');
-    await fixture.whenStable();
+    // The page reads its course when it opens (HU123): unanswered, the app never settles.
+    await answerCourse();
 
     // No hand-over (direct visit or refresh): the screen keeps its own name.
     expect(page.headingTitle()).toBe('Mi cuestionario');
