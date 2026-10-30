@@ -1388,6 +1388,7 @@
       "preparing": "Preparando contenido…",
       "retry": "Continuar al contenido",
       "destinationRequired": "No encontramos ninguna comisión disponible a la que asociar el desafío práctico. Si ya tenés una comisión asignada, reintentá la consulta.",
+      "modalityUnavailable": "El lenguaje elegido no ofrece la modalidad seleccionada. Elegí otra modalidad o cambiá las tecnologías.",
       "bugFixingHint": "El código inicial tiene que traer el bug: al guardar el contenido, la plataforma corre los tests ocultos contra ese código y los que fallan son los que el alumno tiene que arreglar.",
       "refactoringHint": "El código inicial tiene que funcionar: al guardar el contenido, la plataforma corre los tests ocultos contra ese código, congela sus métricas y el alumno debe mejorar la mantenibilidad sin cambiar el comportamiento.",
       "sqlHint": "Se resuelve en el navegador: el servidor corre y corrige el script del alumno contra los datos que cargues. Los cargás en la pantalla siguiente.",
@@ -8316,6 +8317,92 @@
       "pairTitle": "Par {{ number }}",
       "sourceLine": "Fuente: {{ name }}, pág. {{ page }}",
       "select": "Seleccionar la pregunta {{ number }}"
+    }
+  },
+  "languageCatalog": {
+    "loading": "Cargando los lenguajes disponibles…",
+    "failed": "No se pudieron cargar los lenguajes disponibles",
+    "failedHint": "No se cambió nada. Volvé a intentar antes de elegir un lenguaje o guardar.",
+    "notReady": "Esperá a que carguen los lenguajes disponibles, o reintentá, antes de crear el desafío.",
+    "retry": "Reintentar",
+    "empty": "No hay ningún lenguaje habilitado por ahora",
+    "emptyHint": "Probá de nuevo más tarde o consultá al equipo de la plataforma.",
+    "unavailableTitle": "No disponibles por ahora",
+    "unavailable": "{{ name }}: no disponible",
+    "unavailableWithReason": "{{ name }}: no disponible ({{ reason }})",
+    "metadataMissingTitle": "Las opciones de evaluación de {{ name }} no están disponibles ahora",
+    "metadataMissingBody": "Los pesos y los criterios de estilo guardados se conservan tal cual. No se pueden editar ni guardar hasta que el lenguaje vuelva a estar disponible.",
+    "savedWeights": "Pesos guardados",
+    "savedStyleChecks": "Criterios de estilo"
+  },
+  "technologySelector": {
+    "legend": "Tecnologías",
+    "hint": "Marcá todas las tecnologías que usa el desafío. La plataforma verifica la combinación por vos.",
+    "group": {
+      "languages": "Lenguajes y frameworks",
+      "query": "Consulta SQL y persistencia",
+      "queryHint": "SQL es un desafío de consulta independiente: se elige solo. La persistencia H2 es otra cosa: la base de datos de una aplicación Java, y aparece solo si la plataforma la ofrece. Si marcar una opción cambia la modalidad, se te pide confirmación antes y no se pierde nada."
+    },
+    "kind": {
+      "frontend": "Frontend",
+      "backend": "Backend",
+      "dual": "Frontend o backend",
+      "neutral": "Consulta",
+      "persistence": "Persistencia"
+    },
+    "unavailableWithReason": "No disponible: {{ reason }}",
+    "notOffered": "No se ofrece para este tipo de desafío",
+    "role": {
+      "BACKEND": "Se ejecuta como backend",
+      "FRONTEND": "Se ejecuta como frontend"
+    },
+    "function": {
+      "label": "¿Como qué se ejecuta el desafío de JavaScript?",
+      "BACKEND": "Backend (código del servidor)",
+      "FRONTEND": "Frontend (código del navegador)"
+    },
+    "question": {
+      "execution_function": "JavaScript solo puede ejecutarse como backend o como frontend. Elegí una opción para continuar.",
+      "backend": "Este frontend necesita un backend. Marcá el backend que lo acompaña.",
+      "add": "Agregar {{ name }}"
+    },
+    "unsupported": {
+      "generic": "Esta combinación no se puede crear.",
+      "csharp_standalone_only": "C# se usa solo; no se combina con otra tecnología.",
+      "sql_query_is_distinct": "Un desafío de consulta SQL se elige solo, aparte de la persistencia de una aplicación.",
+      "single_frontend_only": "Un desafío tiene un frontend como máximo.",
+      "js_backend_with_frontend_not_supported": "JavaScript con un frontend implica un backend en JavaScript, que todavía no está disponible.",
+      "execution_function_not_applicable": "La función de ejecución solo aplica a un desafío de JavaScript solo.",
+      "technology_unavailable": "Una de las tecnologías elegidas no está disponible por ahora.",
+      "combination_unavailable": "Esta combinación no está disponible por ahora para el tipo de desafío elegido."
+    },
+    "summary": {
+      "title": "Composición de tecnologías",
+      "idle": "Elegí al menos una tecnología para ver cómo se ejecutará el desafío.",
+      "loading": "Verificando la combinación…",
+      "resolved": "Así se ejecutará el desafío:",
+      "needsTitle": "Falta una elección",
+      "unsupportedTitle": "Esta combinación no se puede crear",
+      "failed": "No se pudo verificar la combinación",
+      "failedHint": "No se cambió nada. Reintentá antes de crear el desafío.",
+      "retry": "Reintentar"
+    },
+    "notResolved": "Elegí las tecnologías y esperá a que se confirme la combinación antes de crear el desafío.",
+    "typeReplace": {
+      "title": "Hay que cambiar la modalidad",
+      "body": "Las tecnologías elegidas no ofrecen la modalidad actual. Todavía no se cambió nada: pasá a {{ type }} o cambiá las tecnologías.",
+      "confirm": "Pasar a {{ type }}"
+    },
+    "failure": {
+      "unresolved": "El backend no aceptó esta combinación de tecnologías. Verificala de nuevo.",
+      "inconsistent": "El lenguaje o el frontend ya no coincide con las tecnologías elegidas. Verificá la selección de nuevo.",
+      "invalid": "Elegí al menos una tecnología.",
+      "unknown": "Una de las tecnologías elegidas ya no está en el catálogo. Recargá el catálogo y probá de nuevo.",
+      "conflict": "Este desafío ya está publicado con otra composición, que no se puede reemplazar.",
+      "versionUnsupported": "Esta pantalla quedó desactualizada respecto de la plataforma. Recargá la página y probá de nuevo.",
+      "versionRequired": "Esta pantalla quedó desactualizada respecto de la plataforma. Recargá la página y probá de nuevo.",
+      "functionRequired": "Indicá si el desafío de JavaScript se ejecuta como backend o como frontend.",
+      "functionNotApplicable": "La función de ejecución solo aplica a un desafío de JavaScript solo."
     }
   },
   "teachingDestination": {
@@ -17610,7 +17697,6 @@
         "modelNotSelected": "Todavía no hay un modelo para el Evaluador. Elegilo en IA del curso o pedíselo a un administrador.",
         "goldenSetIncomplete": "El Golden Set necesita al menos 3 casos con nota del docente en todas las dimensiones de la rúbrica.",
         "previewInvalid": "El estado de la calibración cambió. Revisá la nueva lista y confirmá de nuevo.",
-        "previewInvalidVisibleOnly": "Solo fallan tests visibles, así que ningún test privado detecta el bug en el borrador: agregá o corregí un test privado.",
         "activationConflict": "Otra persona activó una calibración recién. Revisá la nueva lista y confirmá de nuevo.",
         "runNotPassed": "Esta calibración no está aprobada, así que no se puede activar.",
         "recalibrationRequired": "Cambió la configuración del curso desde que se calibró. Iniciá una calibración nueva."
@@ -23224,6 +23310,65 @@
     "diagramError": "No se pudo mostrar el diagrama."
   },
   "practicalAuthoringV2": {
+    "componentAdd": {
+      "title": "Agregar componente",
+      "description": "Elegí qué función cumple el componente y con qué tecnología se escribe. Ese pedido se agrega al borrador; no se guarda nada hasta que guardes el desafío.",
+      "function": {
+        "label": "Función",
+        "BACKEND": "Backend",
+        "BACKENDHint": "Servicio que corre en el servidor.",
+        "FRONTEND": "Frontend",
+        "FRONTENDHint": "Interfaz que corre en el navegador.",
+        "none": "No hay tecnologías disponibles para esta función."
+      },
+      "technology": {
+        "label": "Tecnología",
+        "unavailable": "{{ name }} (no disponible)",
+        "reason": "{{ name }}: {{ reason }}",
+        "noReason": "no está disponible por ahora."
+      },
+      "name": {
+        "label": "Identificador",
+        "hint": "Minúsculas, números y guiones. No puede repetir el de otro componente."
+      },
+      "rootPath": {
+        "label": "Carpeta raíz",
+        "hint": "Carpeta relativa, sin “..”. No puede coincidir con la de otro componente ni quedar dentro de ella."
+      },
+      "noTechnology": "Por ahora no se pueden agregar componentes: no hay tecnologías disponibles.",
+      "add": "Agregar",
+      "adding": "Agregando…",
+      "errors": {
+        "required": "Completá este campo.",
+        "invalidName": "Usá solo minúsculas, números y guiones, por ejemplo “java-backend”.",
+        "invalidRoot": "Usá una carpeta relativa de letras, números, puntos, guiones y barras, sin “..”.",
+        "nameTaken": "Ya existe un componente con este identificador. Elegí otro.",
+        "rootTaken": "Otro componente ya usa esta carpeta o una contenida en ella. Elegí otra.",
+        "functionUnsupported": "La tecnología elegida no admite esta función. Elegí otra combinación.",
+        "generic": "No se pudo agregar el componente con estos datos. Revisalos e intentá de nuevo."
+      },
+      "open": "Agregar componente",
+      "unavailable": {
+        "loading": "Leyendo las tecnologías y la composición de este desafío…",
+        "loadFailed": "No se pudo leer la composición. Cerrá este diálogo y abrilo de nuevo para reintentar; tu borrador no se modificó.",
+        "legacy": "Este desafío todavía no tiene composición de componentes (usa el proyecto único original). No se pueden agregar componentes y nada de tu borrador se convierte.",
+        "invalid": "El archivo de composición de este desafío es inválido. Corregilo en el editor y guardá antes de agregar componentes.",
+        "limit": "Este desafío ya tiene el máximo de componentes.",
+        "provisioning": "El repositorio todavía se está creando. Podrás agregar componentes cuando esté listo."
+      },
+      "notice": {
+        "title": "Agregar componente",
+        "added": "Se agregó el componente “{{ name }}” a tu borrador. Revisá sus archivos y guardá para aplicarlo.",
+        "stale": "El repositorio cambió mientras editabas. Se conservó y actualizó tu borrador; revisalo y volvé a agregar el componente.",
+        "unavailable": "Esta tecnología no se puede generar ahora. Probá con otra o volvé más tarde.",
+        "legacy": "Este desafío usa el diseño original y todavía no admite componentes. Tu borrador no cambió.",
+        "notRepresentable": "El stack de este desafío (por ejemplo SQL o TypeScript independiente) todavía no se puede describir como componentes. Tu borrador no cambió.",
+        "initialPathExists": "La primera composición reemplazaría archivos que tu borrador ya tiene con otro contenido. No se cambió nada: renombrá o quitá esos archivos y probá de nuevo.",
+        "draftChanged": "Tu borrador cambió mientras se preparaba el componente, así que se descartó la propuesta. No se cambió nada: agregá el componente de nuevo.",
+        "generic": "No se pudo agregar el componente. Tu borrador no cambió; revisá los valores y probá de nuevo.",
+        "requestFailed": "La solicitud falló. Se conservaron tu borrador y los valores ingresados; probá de nuevo."
+      }
+    },
     "validatingSave": "Validando y guardando…",
     "commitMessageLabel": "Mensaje del commit (obligatorio)",
     "commitMessageRequired": "Escribí un mensaje para el commit.",
@@ -23238,8 +23383,32 @@
         "failed": "No se guardó el desafío porque su validación no pudo completarse. Revisá los errores de compilación o ejecución y volvé a guardar; si fue un problema del servicio, reintentá el guardado.",
         "stale": "No se guardó el desafío porque el contenido cambió durante la validación. Revisá los archivos y volvé a guardar para validarlos nuevamente.",
         "misplaced": "No se guardó el desafío porque hay tests fuera de las carpetas admitidas. Ubicá los públicos en src/test/java y los privados en tests/src/test/java, y volvé a guardar.",
+        "compilationFailed": "No se guardó el desafío porque el código o los tests no compilan. Corregilos y volvé a guardar.",
         "incomplete": "No se guardó el desafío porque falta contenido obligatorio. Revisá el proyecto, los tests privados y tests/grading.yml antes de volver a guardar."
       },
+      "errors": {
+        "noTests": "La ejecución no devolvió ningún test. Revisá las suites y los selectores de tests/grading.yml y volvé a validar.",
+        "executionIncomplete": "La ejecución no completó todos los tests o alguna suite. Revisá los límites de tiempo y los resultados antes de volver a validar.",
+        "timeout": "Se agotó el tiempo de espera de la validación. Tus cambios siguen en el editor. Consultá el estado antes de reintentar; la ejecución podría seguir en curso.",
+        "executionUnavailable": "Sandbox no pudo iniciar la ejecución. Tus cambios siguen en el editor. Reintentá cuando el servicio esté disponible.",
+        "tooLarge": "La solicitud supera el tamaño permitido. Probar borrador admite hasta 100 archivos y 512 KiB; los guardados también están sujetos al límite del servidor. Reducí el contenido y reintentá.",
+        "languageUnsupported": "La validación de arreglar el bug admite Java. Revisá el lenguaje configurado para este desafío.",
+        "invalidPath": "Hay una ruta de archivo inválida. Usá rutas relativas del proyecto, sin segmentos .. ni unidades de disco, y volvé a intentar.",
+        "invalidDraft": "El contenido enviado no cumple el formato esperado. Revisá los archivos, sus rutas y el contenido obligatorio. Tus cambios siguen en el editor.",
+        "versionConflict": "El repositorio cambió desde que lo abriste. Actualizá su estado y revisá los conflictos antes de volver a guardar; conservamos tu borrador.",
+        "partialSave": "El guardado quedó incompleto: parte del contenido podría haberse guardado. Conservá tu borrador, actualizá el estado del repositorio y revisá las diferencias antes de reintentar.",
+        "repositoryUnavailable": "No se puede acceder al repositorio del desafío. Revisá su configuración y los permisos de Git. Conservamos tu borrador.",
+        "notSaved": "La validación guardada todavía no existe. Guardá primero el contenido del desafío.",
+        "wrongChallengeType": "Este desafío ya no es de arreglar el bug. Actualizá la página después de conservar tu borrador.",
+        "unconfirmed": "No pudimos confirmar el resultado porque la respuesta del servidor no es válida. Conservá tu borrador y consultá el estado antes de volver a guardar.",
+        "connection": "No pudimos comunicarnos con el servidor. Conservamos tu borrador; revisá la conexión y consultá el estado antes de reintentar el guardado.",
+        "sessionExpired": "Tu sesión venció. Conservá tu borrador e iniciá sesión nuevamente para continuar.",
+        "forbidden": "No tenés permisos para realizar esta operación en el desafío. Verificá la cuenta y los permisos; tus cambios siguen en el editor.",
+        "notFound": "No encontramos el desafío o la validación solicitada. Conservá tu borrador y actualizá el estado antes de volver a intentar.",
+        "rateLimited": "El servidor recibió demasiadas solicitudes. Esperá unos instantes y volvé a intentar; tus cambios siguen en el editor.",
+        "serviceUnavailable": "El servicio no pudo completar la solicitud. Conservamos tu borrador. Consultá el estado antes de volver a intentar el guardado."
+      },
+      "previewFailedTitle": "No se pudo completar la validación",
       "retryStored": "Reintentar validación guardada",
       "status": {
         "NOT_RUN": "Sin ejecutar",
@@ -23268,8 +23437,9 @@
       "previewGradingInvalid": "La configuración de evaluación no es válida. Revisá tests/grading.yml en la pestaña de evaluación automática: corregí los errores y asegurate de que los puntos sumen 100. No se guardó nada.",
       "previewGradingUnavailable": "No se pudo validar tests/grading.yml porque el servicio de evaluación no está disponible. Volvé a probar cuando se restablezca. No se guardó nada.",
       "previewLocalUnsupported": "La ejecución local no admite borradores completos con tests/grading.yml. Usá un entorno conectado a Sandbox para probarlos. No se guardó nada.",
-      "previewCompilationFailed": "El código o los tests del borrador no compilan. Revisalos y volvé a probar. No se guardó nada.",
-      "previewNoPrivateTests": "No se ejecutó ningún test privado. Revisá su selección en tests/grading.yml y volvé a probar. No se guardó nada.",
+      "previewCompilationFailed": "El código o los tests del desafío no compilan. Corregilos y volvé a probar el borrador.",
+      "previewMisplaced": "No se pudo probar el borrador porque hay tests fuera de las carpetas admitidas. Ubicá los públicos en src/test/java y los privados en tests/src/test/java, y volvé a probar el borrador.",
+      "previewNoPrivateTests": "No se ejecutó ningún test privado. Revisá su selección en tests/grading.yml y volvé a validar.",
       "previewFailed": "No se pudo ejecutar la vista previa de los tests.",
       "markFailing": "✗ Detecta el bug",
       "markPassing": "✓ Ya pasa con el código original",
@@ -23278,8 +23448,9 @@
       "preview": "Probar el borrador",
       "previewRunning": "Probando el borrador…",
       "previewHint": "Probar el borrador corre los tests del borrador completo del editor (código, tests visibles, tests privados y configuración de calificación) sin guardarlo. No habilita los intentos ni cambia la validación guardada: solo la habilita la validación guardada.",
-      "previewInvalidTitle": "Ningún test detecta el bug en el borrador",
-      "previewInvalid": "Todos los tests pasan con el código del editor: revisá que tenga el bug o agregá un test que lo detecte.",
+      "previewInvalidTitle": "Ningún test privado detecta el bug en el borrador",
+      "previewInvalidVisibleOnly": "Solo fallan tests públicos: ningún test privado detecta el bug en el borrador. Agregá o corregí un test privado y volvé a validar.",
+      "previewInvalid": "Ningún test privado detecta el bug con el código del editor. Revisá que tenga el bug o corregí los tests privados. Los públicos pueden pasar o fallar.",
       "previewLoadFailed": "No se pudo leer el resultado de la prueba del borrador. Volvé a probarlo.",
       "previewLimits": {
         "files": "El borrador debe tener entre 1 y 100 archivos para probarlo.",
@@ -24602,7 +24773,7 @@
       "setupLead": "Los avisos del grupo los publica el bot de la facultad. Los alumnos entran con el enlace; el bot se agrega desde esta pantalla. La guía interactiva, arriba a la derecha, detalla cada paso.",
       "setupStep1": "Creá el grupo de Telegram y el servidor de Discord del curso.",
       "setupStep2": "Pegá, en cada uno, el enlace para que entren los alumnos.",
-      "setupStep3": "En Telegram, tocá Generar bind-code, abrí ese enlace dentro del grupo y presioná Iniciar.",
+      "setupStep3": "En Telegram, tocá Generar código de vinculación, abrí ese enlace dentro del grupo y presioná Iniciar.",
       "setupStep4": "En Discord, tocá Invitar bot a Discord, confirmá el ingreso y elegí el canal de avisos.",
       "setupStep5": "Tocá Guardar grupos. Después, Actualizar estado para ver si quedaron listos.",
       "telegramSection": "Bot de Telegram",
@@ -24648,10 +24819,10 @@
       "saving": "Guardando...",
       "savedSuccess": "Grupos guardados correctamente.",
       "saveError": "No se pudieron guardar los grupos.",
-      "generateBindCode": "Generar bind-code",
-      "generatingBindCode": "Generando bind-code...",
-      "bindCodeGenerated": "Bind-code generado con éxito.",
-      "bindCodeError": "No se pudo generar el bind-code.",
+      "generateBindCode": "Generar código de vinculación",
+      "generatingBindCode": "Generando código de vinculación...",
+      "bindCodeGenerated": "Código de vinculación generado con éxito.",
+      "bindCodeError": "No se pudo generar el código de vinculación.",
       "linkTelegramBot": "Vincular bot de Telegram",
       "expiresAt": "Vence: {{ date }}",
       "loadError": "No se pudieron cargar los grupos del curso.",
@@ -24710,7 +24881,7 @@
         "step2Title": "2. Agregá el bot de la facultad",
         "step2Desc": "Sumá el bot al grupo y hacelo administrador, así puede escribir los avisos.",
         "step3Title": "3. Vinculalo desde acá",
-        "step3Desc": "Tocá Generar bind-code, abrí el enlace dentro del grupo y presioná Iniciar. El bot queda asociado a este curso.",
+        "step3Desc": "Tocá Generar código de vinculación, abrí el enlace dentro del grupo y presioná Iniciar. El bot queda asociado a este curso.",
         "step4Title": "4. Pasales el enlace a los alumnos",
         "step4Desc": "Pegá el enlace de invitación del grupo en Enlace para que entren los alumnos y tocá Guardar grupos. Si el grupo tiene temas, completá Tema de avisos con el último número del enlace de un mensaje de ese tema. Si lo dejás vacío, el bot publica en General."
       },
@@ -25554,6 +25725,11 @@
     "readOnlyTitle": "Comunidad archivada",
     "readOnlyBody": "Podés consultar preguntas y debates anteriores, pero no se permiten nuevas publicaciones ni respuestas.",
     "feedPlaceholder": "Las publicaciones de este foro estarán disponibles próximamente.",
+    "feedLifecycleExplanation": {
+      "DUPLICATE": "Esta publicación fue marcada como duplicada de otra pregunta.",
+      "LOCKED": "Esta publicación está bloqueada: no admite respuestas ni votos.",
+      "CLOSED": "Esta publicación está cerrada: no admite nuevas respuestas."
+    },
     "feed": {
       "tabs": {
         "all": "Todas",
@@ -26641,7 +26817,7 @@
           "resolutions": "Resoluciones"
         },
         "suggestions": {
-          "tags": "Etiquetas más usadas",
+          "tags": "Etiquetas populares",
           "tagAria": "Filtrar por la etiqueta {{ tag }}",
           "recent": "Búsquedas recientes",
           "recentAria": "Buscar de nuevo {{ term }}",
@@ -26668,7 +26844,7 @@
         "retry": "Reintentar"
       },
       "trending": {
-        "title": "Temas en tendencia",
+        "title": "Etiquetas populares",
         "description": "Etiquetas ordenadas por la cantidad total de veces que se usaron.",
         "usage": "{{ count }} usos",
         "tagAria": "Filtrar por la etiqueta {{ tag }}, usada {{ count }} veces",
