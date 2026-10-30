@@ -674,6 +674,23 @@ describe('StaffInvitationComponent', () => {
     expect(text).not.toContain('Las contraseñas no coinciden.');
   });
 
+  it('hides the progress strip for an invitation to an account that already exists', () => {
+    create();
+    api.peek.mockReturnValue(
+      of({
+        role: 'GESTOR',
+        nextStep: 'sign_in',
+        expiresAt: '2026-10-16T00:00:00Z',
+        email: 'staff@example.edu',
+      }),
+    );
+
+    continueFromLink();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-auth-steps')).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Ya tenés una cuenta');
+  });
+
   it('moves from the details to the photo without registering', () => {
     create();
     continueFromLink();

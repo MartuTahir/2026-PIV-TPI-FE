@@ -176,8 +176,10 @@ export class StaffInvitationComponent {
       case 'otp':
         return 'verification';
       case 'login':
-      case 'signIn':
         return 'done';
+      case 'signIn':
+        // An invitation for an account that already exists never went through the earlier steps.
+        return this.registered() ? 'done' : null;
       default:
         return null;
     }
