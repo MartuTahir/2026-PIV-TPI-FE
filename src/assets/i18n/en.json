@@ -25951,13 +25951,11 @@
       },
       "join": {
         "step1Title": "1. Check your invitations",
-        "step1Desc": "On the Invitations tab you will see the Telegram group and the Discord server of each course you are in.",
+        "step1Desc": "On the Invitations tab you will see the Telegram group of each course you are in.",
         "step2Title": "2. Join Telegram",
         "step2Desc": "Accept opens Telegram and sends your request to join. Your teacher approves it in the group.",
-        "step3Title": "3. Join Discord",
-        "step3Desc": "Accept opens Discord and you enter the course server.",
-        "step4Title": "4. Your grades do not go to the group",
-        "step4Desc": "Joining the group does not send your grades or private messages there. To receive them yourself, link your chat in Channel settings."
+        "step3Title": "3. Your grades do not go to the group",
+        "step3Desc": "Joining the group does not send your grades or private messages there. To receive them yourself, link your chat in Channel settings."
       },
       "telegram": {
         "step1Title": "1. Create the course group",
