@@ -26459,7 +26459,7 @@
         "okButtonEmpty": "Criar",
         "cancel": "Cancelar"
       },
-      "importDialog": {
+      "importDrawer": {
         "title": "Importar testes de um arquivo",
         "help": "Carregue muitos testes de uma vez com um arquivo .json ou .csv. Cada linha define nome, {{ classLabel }}, {{ methodsLabel }}, pontos, pontuação e visibilidade. Não é preciso um ID: o sistema atribui um. Se você colocar uma ref e esse teste já existir, ele é atualizado em vez de duplicado, assim você pode importar o mesmo arquivo de novo sem criar cópias.",
         "downloadJson": "Baixar modelo JSON",

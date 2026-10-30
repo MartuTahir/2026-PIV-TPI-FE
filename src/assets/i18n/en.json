@@ -26328,7 +26328,7 @@
         "okButtonEmpty": "Create",
         "cancel": "Cancel"
       },
-      "importDialog": {
+      "importDrawer": {
         "title": "Import tests from file",
         "help": "Load many tests at once using a .json or .csv file. Each row defines name, {{ classLabel }}, {{ methodsLabel }}, points, scoring, and visibility. No ID required: the system assigns it. If you provide a ref and that test already exists, it updates instead of duplicating so you can re-import the file safely.",
         "downloadJson": "Download JSON template",
