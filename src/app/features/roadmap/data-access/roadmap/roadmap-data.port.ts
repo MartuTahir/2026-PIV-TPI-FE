@@ -1,3 +1,7 @@
+import type {
+  RoadmapLayoutDocument,
+  VersionedRoadmapLayout,
+} from '../../domain/roadmap-layout.models';
 import { Observable } from 'rxjs';
 import {
   Activity,
@@ -63,6 +67,17 @@ export interface RoadmapReadOptions {
 }
 
 export abstract class RoadmapDataPort {
+  /** Loads the shared layout, or null when none exists. */
+  abstract loadLayout(roadmapId: string): Observable<VersionedRoadmapLayout | null>;
+  /** Atomically replaces the document using its current strong ETag. */
+  abstract saveLayout(
+    roadmapId: string,
+    document: RoadmapLayoutDocument,
+    etag: string,
+  ): Observable<VersionedRoadmapLayout>;
+  /** Restores the automatic layout if the ETag is current. */
+  abstract resetLayout(roadmapId: string, etag: string): Observable<void>;
+
   /** `groupId`: group the student chose, when the backend asks for one (HU-44, T-33.1). */
   abstract getRoadmap(
     courseCohortId: string,

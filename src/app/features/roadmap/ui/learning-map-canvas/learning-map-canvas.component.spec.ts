@@ -143,6 +143,14 @@ const clickButton = (button: HTMLElement): void => {
   button.click();
   fixture.detectChanges();
 };
+const summarise = (id: string): void => {
+  clickButton(region(id).querySelector<HTMLButtonElement>('.region-name')!);
+  const button = Array.from(host().querySelectorAll<HTMLButtonElement>('.map-popover button')).find(
+    item => text(item) === 'Resumir',
+  );
+  clickButton(button!);
+};
+
 // The layout is a protected signal; reading it gives the world coordinates the canvas painted.
 const layout = (): LayoutResult =>
   (fixture.componentInstance as unknown as { layout: () => LayoutResult }).layout();
@@ -170,7 +178,7 @@ describe('LearningMapCanvasComponent', () => {
 
     expect(host().querySelectorAll('section.region')).toHaveLength(3);
     expect(content).toContain('Vacía');
-    expect(content).toContain('+ Agregar primer nodo');
+    expect(region('u4').querySelector('.region-add')).not.toBeNull();
     expect(cards().map(item => item.dataset['node'])).toEqual(['A', 'D', 'E']);
     expect(content).toContain('sin guardar');
     expect(content).toContain('opcional');
@@ -194,6 +202,9 @@ describe('LearningMapCanvasComponent', () => {
     const selected = collect(fixture.componentInstance.selectNode);
 
     cards()[2].click();
+    fixture.detectChanges();
+    expect(text(host().querySelector('[data-map-popover]'))).toContain('Entrega final');
+    expect(host().querySelector('[data-map-popover] button')).not.toBeNull();
     setInput('selectedId', 'E');
 
     expect(selected).toEqual(['E']);
@@ -222,52 +233,29 @@ describe('LearningMapCanvasComponent', () => {
     );
   });
 
-  // Rule: collapsed regions keep only their header and say so to assistive tech
-  // (learning-map-editor.md › What the map shows: three views).
-  // Given «Fundamentos» open,
-  // When the teacher presses its collapse toggle,
-  // Then the toggle reports aria-expanded="false" and only the other region's card remains.
-  it('collapses a region and says so with aria-expanded', () => {
-    const toggle = host().querySelector<HTMLButtonElement>('section.region .region-toggle')!;
-
-    toggle.click();
-    fixture.detectChanges();
-    expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    expect(cards().map(item => item.dataset['node'])).toEqual(['E']);
+  it('keeps sections expanded even with a stored collapse state', () => {
+    setInput('initiallyCollapsed', ['u1']);
+    expect(region('u1').getAttribute('data-view')).toBe('expanded');
+    expect(regionCardIds('u1')).toEqual(['A', 'D']);
+    expect(region('u1').querySelector('.region-toggle')).toBeNull();
   });
 
-  // Rule: every region shows its biome, level, node count and accessible collapse control.
-  // Given «Fundamentos» with two nodes and «Vacía» with none,
-  // When the canvas renders,
-  // Then each header shows its icon, name, count and collapse state.
-  it('labels each region with icon, accent, name and count', () => {
-    const fundamentos = region('u1');
-    const empty = region('u4');
-
-    expect(fundamentos.getAttribute('data-accent')).toBe('success');
-    expect(fundamentos.getAttribute('data-view')).toBe('expanded');
-    expect(text(fundamentos.querySelector('.region-icon'))).toBe('🌲');
-    expect(text(fundamentos.querySelector('.region-name'))).toBe('Fundamentos');
-    expect(text(fundamentos.querySelector('.region-count'))).toBe('2 nodos');
-    expect(fundamentos.querySelector('.region-toggle')).not.toBeNull();
-    expect(empty.classList.contains('is-empty')).toBe(true);
-    expect(text(empty.querySelector('.region-count'))).toBe('0 nodos');
-    expect(empty.querySelector('.region-toggle')?.getAttribute('aria-expanded')).toBe('true');
-    expect(empty.querySelector('ul.cards')).toBeNull();
+  it('shows region identity and count in its popover', () => {
+    expect(region('u1').getAttribute('data-accent')).toBe('success');
+    expect(text(region('u1').querySelector('.region-icon'))).toBe('🌲');
+    clickButton(region('u1').querySelector<HTMLButtonElement>('.region-name')!);
+    expect(text(host().querySelector('.map-popover'))).toContain('Fundamentos');
+    expect(text(host().querySelector('.map-popover'))).toContain('2 nodos');
+    expect(region('u4').classList.contains('is-empty')).toBe(true);
   });
 
-  // Rule: a card shows glyph, name and type, plus «opcional» and «sin guardar»; the lock glyph
-  // appears only when the node has an unlock rule (learning-map-editor.md › What the map shows).
-  // Given an optional node without rule and a drafted node with a rule,
-  // When the canvas renders,
-  // Then the meta line and the lock glyph follow those flags.
   it('shows type, optional and draft marks, and the lock only when there is a rule', () => {
     expect(text(card('D').querySelector('.card-glyph'))).toBe('🧠');
     expect(text(card('D').querySelector('.card-name'))).toBe('Lectura extra');
-    expect(text(card('D').querySelector('.card-meta'))).toBe('Desafío teórico · opcional');
+    expect(text(card('D').querySelector('.card-meta'))).toBe('Desafío teórico');
     expect(card('D').classList.contains('is-optional')).toBe(true);
     expect(card('D').querySelector('.card-lock')).toBeNull();
-    expect(text(card('E').querySelector('.card-meta'))).toBe('Desafío teórico · sin guardar');
+    expect(text(card('E').querySelector('.card-meta'))).toBe('Desafío teórico');
     expect(card('E').querySelector('.card-lock')).not.toBeNull();
   });
 
@@ -328,57 +316,25 @@ describe('LearningMapCanvasComponent', () => {
     ]);
   });
 
-  // Rule: an empty region offers «+ Agregar primer nodo», which the page turns into the course
-  // map where node creation lives (learning-map-editor.md › What the map shows).
-  // Given the empty region «Vacía»,
-  // When the teacher presses its call to action,
-  // Then `addNode` carries the region's id.
   it('asks for a first node from an empty region', () => {
-    const added = collect(fixture.componentInstance.addNode);
+    const added = collect(fixture.componentInstance.createRequested);
 
-    clickButton(region('u4').querySelector<HTMLButtonElement>('.region-empty button')!);
+    clickButton(region('u4').querySelector<HTMLButtonElement>('.region-add')!);
 
-    expect(added).toEqual(['u4']);
+    expect(added).toEqual([{ sectionId: 'u4' }]);
   });
 
-  // Rule: the collapse toggle names its action and the region, and reopening restores the
-  // region's default view (component: toggleCollapsed).
-  // Given «Fundamentos» open,
-  // When the teacher collapses and reopens it,
-  // Then the label and glyph switch, both changes are announced, and its cards come back.
-  it('switches the toggle label, glyph and announcement both ways', () => {
-    const toggle = region('u1').querySelector<HTMLButtonElement>('.region-toggle')!;
-    expect(toggle.getAttribute('aria-label')).toBe('Colapsar «Fundamentos»');
-    expect(text(toggle)).toBe('▾');
-
-    clickButton(toggle);
-    expect(region('u1').getAttribute('data-view')).toBe('collapsed');
-    expect(toggle.getAttribute('aria-label')).toBe('Expandir «Fundamentos»');
-    expect(text(toggle)).toBe('▸');
-    expect(announcement()).toBe('«Fundamentos» colapsada.');
-
-    clickButton(toggle);
-    expect(toggle.getAttribute('aria-expanded')).toBe('true');
-    expect(regionCardIds('u1')).toEqual(['A', 'D']);
-    expect(announcement()).toBe('«Fundamentos» expandida: se ven todos sus nodos.');
+  it('opens the section information and actions on selection', () => {
+    clickButton(region('u1').querySelector<HTMLButtonElement>('.region-name')!);
+    expect(host().querySelector('[data-map-popover]')).not.toBeNull();
+    expect(text(host().querySelector('[data-map-popover]'))).toContain('Fundamentos');
   });
 
-  // Rule: a relation whose end is hidden by its region's view is still drawn, from the region,
-  // and choosing it expands the region instead of selecting (learning-map-layout.md › Casos borde).
-  // Given «Fundamentos» collapsed, hiding the source of «Entrega final requiere Introducción»,
-  // When the teacher clicks that line,
-  // Then no relation is selected, the region opens again and the change is announced.
-  it('keeps a relation into a collapsed region and reopens the region when it is chosen', () => {
-    const chosen = collect(fixture.componentInstance.selectRelation);
-    clickButton(region('u1').querySelector<HTMLButtonElement>('.region-toggle')!);
-    expect(host().querySelectorAll('path.edge')).toHaveLength(1);
-
-    clickSvg(hitArea('«Entrega final» requiere «Introducción»'));
-
-    expect(chosen).toEqual([]);
+  it('keeps a relation visible when an initial collapse is ignored', () => {
+    setInput('initiallyCollapsed', ['u1']);
     expect(region('u1').getAttribute('data-view')).toBe('expanded');
-    expect(cardIds()).toEqual(['A', 'D', 'E']);
-    expect(announcement()).toBe('Se expandieron las regiones para ver cada relación.');
+    expect(host().querySelectorAll('path.edge')).toHaveLength(1);
+    expect(regionCardIds('u1')).toEqual(['A', 'D']);
   });
 
   // Rule: in «Relacionar» a click picks, it never selects; the source is marked visually, by
@@ -552,9 +508,7 @@ describe('LearningMapCanvasComponent', () => {
   it('keeps section origin kind in keyboard creation requests', () => {
     const requests = collect(fixture.componentInstance.createRequested);
     clickButton(region('u1').querySelector<HTMLButtonElement>('.region-handle')!);
-    const create = Array.from(region('u4').querySelectorAll<HTMLButtonElement>('button')).find(
-      button => text(button) === 'Crear acá',
-    )!;
+    const create = region('u4').querySelector<HTMLButtonElement>('.region-add')!;
     clickButton(create);
     expect(requests).toEqual([
       { sectionId: 'u4', prerequisiteId: 'u1', prerequisiteKind: 'section' },
@@ -564,9 +518,7 @@ describe('LearningMapCanvasComponent', () => {
   it('requests creation inside a section with a selected prerequisite', () => {
     const requests = collect(fixture.componentInstance.createRequested);
     clickButton(card('A').parentElement!.querySelector<HTMLButtonElement>('.node-handle')!);
-    const create = Array.from(region('u4').querySelectorAll<HTMLButtonElement>('button')).find(
-      button => text(button) === 'Crear acá',
-    )!;
+    const create = region('u4').querySelector<HTMLButtonElement>('.region-add')!;
     clickButton(create);
     expect(requests).toEqual([{ sectionId: 'u4', prerequisiteId: 'A' }]);
   });
@@ -638,19 +590,11 @@ describe('LearningMapCanvasComponent region views', () => {
 
   afterEach(() => TestBed.resetTestingModule());
 
-  const moreButton = (): HTMLButtonElement | null =>
-    region('lab').querySelector<HTMLButtonElement>('.region-more');
-
-  // Rule: regions with more than eight nodes open summarised: four cards and «+N más»
-  // (learning-map-editor.md › What the map shows; SUMMARY_THRESHOLD = 8, SUMMARY_SIZE = 4).
-  // Given a ten-node unit,
-  // When the canvas renders,
-  // Then the region is in summary view with four cards and «+6 más», and still counts ten nodes.
-  it('opens a large region summarised with «+N más»', () => {
-    expect(region('lab').getAttribute('data-view')).toBe('summary');
-    expect(cards()).toHaveLength(4);
-    expect(text(moreButton())).toBe('+6 más');
-    expect(text(region('lab').querySelector('.region-count'))).toBe('10 nodos');
+  it('opens a large region expanded and offers a summary in its popover', () => {
+    expect(region('lab').getAttribute('data-view')).toBe('expanded');
+    expect(cards()).toHaveLength(10);
+    clickButton(region('lab').querySelector<HTMLButtonElement>('.region-name')!);
+    expect(text(host().querySelector('.map-popover'))).toContain('Resumir');
   });
 
   // Rule: the summary keeps entry points (no prerequisite) and landmarks first, then fills the
@@ -659,6 +603,7 @@ describe('LearningMapCanvasComponent region views', () => {
   // When the region is summarised,
   // Then those three are shown, plus L1 as the first filler, in display order.
   it('summarises with entry points and landmarks first, in display order', () => {
+    summarise('lab');
     expect(cardIds()).toEqual(['L1', 'L5', 'L9', 'L10']);
   });
 
@@ -668,45 +613,28 @@ describe('LearningMapCanvasComponent region views', () => {
   // When the page selects L7, which the summary would otherwise hide,
   // Then L7 is shown and the filler L1 gives up its slot.
   it('always keeps the selected node in the summary', () => {
+    summarise('lab');
     setInput('selectedId', 'L7');
 
     expect(cardIds()).toEqual(['L5', 'L7', 'L9', 'L10']);
   });
 
-  // Rule: «+N más» expands the region and «Resumir» brings the summary back; both are announced
-  // (template: region-more buttons; i18n graphEditor.canvas.view.*).
-  // Given the summarised region,
-  // When the teacher presses «+6 más» and then «Resumir»,
-  // Then all ten cards appear with a «Resumir» button, and then the same four return.
-  it('expands with «+N más» and summarises again with «Resumir»', () => {
-    clickButton(moreButton()!);
-    expect(region('lab').getAttribute('data-view')).toBe('expanded');
-    expect(cards()).toHaveLength(10);
-    expect(text(moreButton())).toBe('Resumir');
-    expect(announcement()).toBe('«Laboratorio» expandida: se ven todos sus nodos.');
-
-    clickButton(moreButton()!);
-    expect(region('lab').getAttribute('data-view')).toBe('summary');
-    expect(cardIds()).toEqual(['L1', 'L5', 'L9', 'L10']);
-    expect(announcement()).toBe('«Laboratorio» resumida: se ven los nodos de entrada y los hitos.');
-  });
-
-  // Rule: reopening a collapsed region goes back to its default view, not to the last one the
-  // teacher chose (component: toggleCollapsed «collapsed ↔ the region's default open view»).
-  // Given the region expanded by hand,
-  // When the teacher collapses it and opens it again,
-  // Then it shows the four-card summary.
-  it('reopens a collapsed large region in its default summary view', () => {
-    clickButton(moreButton()!);
-    const toggle = region('lab').querySelector<HTMLButtonElement>('.region-toggle')!;
-
-    clickButton(toggle);
-    expect(cards()).toHaveLength(0);
-    expect(moreButton()).toBeNull();
-    clickButton(toggle);
-
+  it('summarises and expands through the section popover', () => {
+    summarise('lab');
     expect(region('lab').getAttribute('data-view')).toBe('summary');
     expect(cards()).toHaveLength(4);
+    const showMore = Array.from(
+      host().querySelectorAll<HTMLButtonElement>('.map-popover button'),
+    ).find(item => text(item) === '+6 más');
+    clickButton(showMore!);
+    expect(region('lab').getAttribute('data-view')).toBe('expanded');
+    expect(cards()).toHaveLength(10);
+  });
+
+  it('ignores a stored collapsed view for large regions', () => {
+    setInput('initiallyCollapsed', ['lab']);
+    expect(region('lab').getAttribute('data-view')).toBe('expanded');
+    expect(cards()).toHaveLength(10);
   });
 
   // Rule: the threshold is «more than eight»: a unit of exactly eight opens expanded, with no
@@ -992,6 +920,7 @@ describe('LearningMapCanvasComponent grouped relations', () => {
 
   beforeEach(() => {
     fixture = mount([LAB, EXAM], RELATIONS);
+    summarise('lab');
   });
 
   afterEach(() => TestBed.resetTestingModule());
@@ -1059,44 +988,21 @@ describe('nested frame presentation', () => {
 
   afterEach(() => TestBed.resetTestingModule());
 
-  it('hides descendants when an ancestor is collapsed and restores them on expansion', () => {
-    fixture = mount(nested, [relation('r', 'b1', 'c1')]);
-    const toggle = region('root').querySelector<HTMLButtonElement>('.region-toggle')!;
-    const changes = collect(fixture.componentInstance.collapseChanged);
-    toggle.focus();
-    clickButton(toggle);
-    expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    expect(document.activeElement).toBe(toggle);
-    expect(host().querySelector('[aria-labelledby="lm-region-child"]')).toBeNull();
-    expect(changes.at(-1)).toContain('root');
-    expect(announcement()).toContain('Root');
-    clickButton(toggle);
-    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+  it('keeps descendants visible when an ancestor was initially collapsed', () => {
+    fixture = mount(nested, [relation('r', 'b1', 'c1')], { initiallyCollapsed: ['root'] });
+    expect(region('root').getAttribute('data-view')).toBe('expanded');
     expect(host().querySelector('[aria-labelledby="lm-region-child"]')).not.toBeNull();
+    expect(region('root').querySelector('.region-toggle')).toBeNull();
   });
 
-  it('projects an edge to the collapsed ancestor without changing its real endpoint', () => {
-    fixture = mount(nested, [relation('r', 'b1', 'c1')]);
+  it('keeps relation endpoints on visible descendants after an ignored collapse', () => {
+    fixture = mount(nested, [relation('r', 'b1', 'c1')], { initiallyCollapsed: ['root'] });
     const read = fixture.componentInstance as unknown as {
-      drawn: () => {
-        relation: LearningMapRelation;
-        route: { points: readonly { x: number; y: number }[] };
-      }[];
+      drawn: () => { relation: LearningMapRelation }[];
     };
-    clickButton(region('root').querySelector<HTMLButtonElement>('.region-toggle')!);
-    const projected = read.drawn()[0];
-    expect(projected.relation.sourceId).toBe('b1');
-    expect(projected.relation.targetId).toBe('c1');
-    const box = layout().regions.get('root')!;
-    const point = projected.route.points[0];
-    expect(
-      point.x === box.x ||
-        point.x === box.x + box.width ||
-        point.y === box.y ||
-        point.y === box.y + box.height,
-    ).toBe(true);
-    clickButton(region('root').querySelector<HTMLButtonElement>('.region-toggle')!);
     expect(read.drawn()[0].relation.sourceId).toBe('b1');
+    expect(read.drawn()[0].relation.targetId).toBe('c1');
+    expect(card('b1')).not.toBeNull();
   });
 
   it('uses the deepest frame as the section target, including collapsed frames', () => {
@@ -1165,7 +1071,7 @@ describe('manual relation routing', () => {
       drawn: () => { route: { points: readonly { x: number; y: number }[] } }[];
     };
     const before = read.drawn()[0].route.points[0];
-    const handle = region('u1').querySelector<HTMLButtonElement>('.region-move')!;
+    const handle = region('u1').querySelector<HTMLButtonElement>('.region-name')!;
     handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     fixture.detectChanges();
     const moved = layout().nodes.get('A')!;

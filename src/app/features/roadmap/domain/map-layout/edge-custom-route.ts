@@ -1,43 +1,51 @@
-import { ARROW_GAP, type BoundedEdgeInput, type Point, type RoutedEdge } from './edge-router';
+import {
+  ARROW_GAP,
+  simplify,
+  type BoundedEdgeInput,
+  type Point,
+  type RoutedEdge,
+} from './edge-router';
 import type { MapRect } from './map-layout';
 
 /** A side of an endpoint rectangle. */
 export type EdgeSide = 'left' | 'right' | 'top' | 'bottom';
 
-/** A user-defined orthogonal route, in world coordinates. */
+/** A relative position on an endpoint rectangle. */
+export interface EdgeAnchor {
+  readonly side: EdgeSide;
+  readonly t: number;
+}
+
+/** A user-defined route whose waypoints stay in world coordinates. */
 export interface EdgeCustomRoute {
-  readonly geometry?: string;
-  readonly sourceSide: EdgeSide;
-  readonly targetSide: EdgeSide;
+  readonly sourceAnchor: EdgeAnchor;
+  readonly targetAnchor: EdgeAnchor;
   readonly waypoints: readonly Point[];
-  /** Exact endpoints kept from the automatic route; the side centre when absent. */
-  readonly start?: Point;
-  readonly end?: Point;
 }
 
-/** Stable snapshot of every rectangle that determines a custom route. */
-export function edgeGeometry(edge: BoundedEdgeInput): string {
-  const rect = (box: MapRect): string => [box.x, box.y, box.width, box.height].join(',');
-  return JSON.stringify([
-    rect(edge.source),
-    rect(edge.target),
-    rect(edge.frame),
-    edge.obstacles.map(rect).sort(),
-  ]);
-}
-
-/** Centre of a side, optionally offset outward to leave room for the arrowhead. */
-export function edgeAnchor(rect: MapRect, side: EdgeSide, gap = 0): Point {
+/** Position on a side, optionally offset outward for the arrowhead. */
+export function edgeAnchor(rect: MapRect, side: EdgeSide, gap = 0, t = 0.5): Point {
+  const fraction = Math.max(0, Math.min(1, t));
   switch (side) {
     case 'left':
-      return { x: rect.x - gap, y: rect.y + rect.height / 2 };
+      return { x: rect.x - gap, y: rect.y + rect.height * fraction };
     case 'right':
-      return { x: rect.x + rect.width + gap, y: rect.y + rect.height / 2 };
+      return { x: rect.x + rect.width + gap, y: rect.y + rect.height * fraction };
     case 'top':
-      return { x: rect.x + rect.width / 2, y: rect.y - gap };
+      return { x: rect.x + rect.width * fraction, y: rect.y - gap };
     case 'bottom':
-      return { x: rect.x + rect.width / 2, y: rect.y + rect.height + gap };
+      return { x: rect.x + rect.width * fraction, y: rect.y + rect.height + gap };
   }
+}
+
+/** Snap a dragged point to its nearest side and retain its relative position. */
+export function nearestEdgeAnchor(rect: MapRect, point: Point): EdgeAnchor {
+  const side = nearestEdgeSide(rect, point);
+  const t =
+    side === 'left' || side === 'right'
+      ? (point.y - rect.y) / (rect.height || 1)
+      : (point.x - rect.x) / (rect.width || 1);
+  return { side, t: Math.max(0.1, Math.min(0.9, t)) };
 }
 
 /** Closest side of an endpoint rectangle to a point in world coordinates. */
@@ -56,68 +64,49 @@ export function nearestEdgeSide(rect: MapRect, point: Point): EdgeSide {
   );
 }
 
-/** Build a custom route or return null if it is no longer safe for the current layout. */
+/** Reconnect current endpoint anchors to the unchanged, free world-space waypoints. */
 export function buildCustomEdgeRoute(
   edge: BoundedEdgeInput,
   automatic: RoutedEdge,
   custom: EdgeCustomRoute,
-): RoutedEdge | null {
-  if (
-    custom.geometry !== edgeGeometry(edge) ||
-    custom.sourceSide !== 'right' ||
-    custom.targetSide !== 'left'
-  )
-    return null;
-  const points = [
-    custom.start ?? edgeAnchor(edge.source, custom.sourceSide),
+): RoutedEdge {
+  const source = edgeAnchor(edge.source, custom.sourceAnchor.side, 0, custom.sourceAnchor.t);
+  const target = edgeAnchor(
+    edge.target,
+    custom.targetAnchor.side,
+    ARROW_GAP,
+    custom.targetAnchor.t,
+  );
+  const stub = (p: Point, side: EdgeSide): Point => ({
+    x: p.x + (side === 'left' ? -20 : side === 'right' ? 20 : 0),
+    y: p.y + (side === 'top' ? -20 : side === 'bottom' ? 20 : 0),
+  });
+  const vertices = [
+    source,
+    stub(source, custom.sourceAnchor.side),
     ...custom.waypoints,
-    custom.end ?? edgeAnchor(edge.target, custom.targetSide, ARROW_GAP),
+    stub(target, custom.targetAnchor.side),
+    target,
   ];
-  const boxes = [...edge.obstacles, edge.source, edge.target];
-  for (let i = 0; i < points.length; i++) {
-    const p = points[i];
-    if (
-      !p ||
-      !Number.isFinite(p.x) ||
-      !Number.isFinite(p.y) ||
-      p.x < edge.frame.x ||
-      p.x > edge.frame.x + edge.frame.width ||
-      p.y < edge.frame.y ||
-      p.y > edge.frame.y + edge.frame.height
-    )
-      return null;
-    if (i === 0) continue;
-    const a = points[i - 1];
-    if ((a.x !== p.x && a.y !== p.y) || (a.x === p.x && a.y === p.y)) return null;
-    if (
-      boxes.some(box =>
-        a.y === p.y
-          ? a.y > box.y &&
-            a.y < box.y + box.height &&
-            Math.min(a.x, p.x) < box.x + box.width &&
-            Math.max(a.x, p.x) > box.x
-          : a.x > box.x &&
-            a.x < box.x + box.width &&
-            Math.min(a.y, p.y) < box.y + box.height &&
-            Math.max(a.y, p.y) > box.y,
-      )
-    )
-      return null;
+  const raw: Point[] = [vertices[0]];
+  for (let i = 1; i < vertices.length; i++) {
+    const prev = raw[raw.length - 1];
+    const curr = vertices[i];
+    if (prev.x === curr.x || prev.y === curr.y) {
+      raw.push(curr);
+    } else {
+      const before = raw[raw.length - 2];
+      const prevWasHorizontal = before
+        ? before.y === prev.y
+        : custom.sourceAnchor.side === 'left' || custom.sourceAnchor.side === 'right';
+      if (prevWasHorizontal) {
+        raw.push({ x: prev.x, y: curr.y }, curr);
+      } else {
+        raw.push({ x: curr.x, y: prev.y }, curr);
+      }
+    }
   }
-  const first = points[1];
-  const last = points[points.length - 2];
-  const source = points[0];
-  const target = points[points.length - 1];
-  const outward = (a: Point, b: Point, side: EdgeSide): boolean =>
-    side === 'left'
-      ? b.x < a.x && b.y === a.y
-      : side === 'right'
-        ? b.x > a.x && b.y === a.y
-        : side === 'top'
-          ? b.y < a.y && b.x === a.x
-          : b.y > a.y && b.x === a.x;
-  if (!outward(source, first, custom.sourceSide) || !outward(target, last, custom.targetSide))
-    return null;
+  const points = simplify(raw);
   const horizontal = points
     .slice(1)
     .map((p, i) => ({ a: points[i], b: p }))

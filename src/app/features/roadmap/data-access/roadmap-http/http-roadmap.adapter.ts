@@ -1,3 +1,7 @@
+import type {
+  RoadmapLayoutDocument,
+  VersionedRoadmapLayout,
+} from '../../domain/roadmap-layout.models';
 import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
@@ -291,6 +295,61 @@ function fieldErrorsOf(raw: unknown): RoadmapFieldError[] {
  */
 @Injectable()
 export class HttpRoadmapAdapter extends RoadmapDataPort {
+  loadLayout(id: string): Observable<VersionedRoadmapLayout | null> {
+    return this.http
+      .getResponse<RoadmapLayoutDocument>(
+        `${ROADMAP_API_PREFIX}/roadmaps/${encodeURIComponent(id)}/layout`,
+        {
+          context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+        },
+      )
+      .pipe(
+        map(response => {
+          const etag = response.headers.get('ETag');
+          if (!response.body || !etag) throw new Error('Layout response lacks body or ETag');
+          return { document: response.body, etag };
+        }),
+        catchError((error: unknown) =>
+          error && typeof error === 'object' && 'status' in error && error.status === 404
+            ? of(null)
+            : throwError(() => error),
+        ),
+      );
+  }
+
+  saveLayout(
+    id: string,
+    document: RoadmapLayoutDocument,
+    etag: string,
+  ): Observable<VersionedRoadmapLayout> {
+    return this.http
+      .putResponse<RoadmapLayoutDocument>(
+        `${ROADMAP_API_PREFIX}/roadmaps/${encodeURIComponent(id)}/layout`,
+        document,
+        {
+          headers: { 'If-Match': etag },
+          context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+        },
+      )
+      .pipe(
+        map(response => {
+          const next = response.headers.get('ETag');
+          if (!response.body || !next) throw new Error('Layout response lacks body or ETag');
+          return { document: response.body, etag: next };
+        }),
+      );
+  }
+
+  resetLayout(id: string, etag: string): Observable<void> {
+    return this.http.delete<void>(
+      `${ROADMAP_API_PREFIX}/roadmaps/${encodeURIComponent(id)}/layout`,
+      {
+        headers: { 'If-Match': etag },
+        context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+      },
+    );
+  }
+
   private readonly http = inject(HttpGenericService);
   private readonly selection = inject(RoadmapSelection, { optional: true });
 

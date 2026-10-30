@@ -365,6 +365,7 @@
         <app-learning-map-canvas
           [manualEditing]="canCreateSections()"
           [manualLayoutKey]="manualLayoutKey()"
+          [roadmapId]="activeRoadmapId() || store.roadmapId() || ''"
           [nodeShape]="nodeShape()"
           (nodeShapeChange)="setNodeShape($event)"
           [batchSelectedKeys]="batchActive() ? batchSelectedKeys() : []"

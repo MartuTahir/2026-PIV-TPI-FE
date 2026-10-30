@@ -1,3 +1,7 @@
+import type {
+  RoadmapLayoutDocument,
+  VersionedRoadmapLayout,
+} from '../../domain/roadmap-layout.models';
 import { Injectable } from '@angular/core';
 import { BehaviorSubject, Observable, map, of, throwError } from 'rxjs';
 import { RoadmapDataPort, type NewTypedRelation, type RelationPatch } from './roadmap-data.port';
@@ -94,6 +98,43 @@ class RoadmapApiError extends Error {
  */
 @Injectable()
 export class InMemoryRoadmapAdapter extends RoadmapDataPort {
+  private readonly layouts = new Map<
+    string,
+    { document: RoadmapLayoutDocument | null; version: number }
+  >();
+
+  loadLayout(id: string): Observable<VersionedRoadmapLayout | null> {
+    const entry = this.layouts.get(id);
+    return of(
+      entry?.document
+        ? { document: structuredClone(entry.document), etag: `"${entry.version}"` }
+        : null,
+    );
+  }
+
+  saveLayout(
+    id: string,
+    document: RoadmapLayoutDocument,
+    etag: string,
+  ): Observable<VersionedRoadmapLayout> {
+    const current = this.layouts.get(id);
+    if (!etag) return throwError(() => new RoadmapApiError('If-Match required', 428));
+    if (current ? etag !== `"${current.version}"` : etag !== '*')
+      return throwError(() => new RoadmapApiError('Stale layout', 412));
+    const entry = { document: structuredClone(document), version: (current?.version ?? 0) + 1 };
+    this.layouts.set(id, entry);
+    return of({ document: structuredClone(entry.document), etag: `"${entry.version}"` });
+  }
+
+  resetLayout(id: string, etag: string): Observable<void> {
+    const current = this.layouts.get(id);
+    if (!etag) return throwError(() => new RoadmapApiError('If-Match required', 428));
+    if (!current || etag !== `"${current.version}"`)
+      return throwError(() => new RoadmapApiError('Stale layout', 412));
+    this.layouts.set(id, { document: null, version: current.version + 1 });
+    return of(undefined);
+  }
+
   private readonly roadmaps = new Map<string, Roadmap>([
     [COURSE_SEED_ID, this.load(COURSE_SEED_ID)!],
   ]);

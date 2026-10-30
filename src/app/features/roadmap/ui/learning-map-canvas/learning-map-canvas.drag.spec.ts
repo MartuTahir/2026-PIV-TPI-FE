@@ -568,7 +568,7 @@ describe('manual region placement', () => {
   it('moves the region and its node by pointer and saves a local visual preference', () => {
     const beforeRegion = layout().regions.get('u1')!;
     const beforeNode = layout().nodes.get('A')!;
-    const move = host().querySelector<HTMLElement>('.region-move')!;
+    const move = host().querySelector<HTMLElement>('.region-name')!;
     pointer(move, 'pointerdown', 100, 100);
     pointer(move, 'pointermove', 150, 130);
     pointer(move, 'pointerup', 150, 130);
@@ -584,7 +584,7 @@ describe('manual region placement', () => {
 
   it('moves with arrow keys and restores the automatic map on reset', () => {
     const before = layout().regions.get('u1')!;
-    const move = host().querySelector<HTMLElement>('.region-move')!;
+    const move = host().querySelector<HTMLElement>('.region-name')!;
     move.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     fixture.detectChanges();
     expect(layout().regions.get('u1')!.x).toBe(before.x + 10);
@@ -598,15 +598,19 @@ describe('manual region placement', () => {
     expect(localStorage.getItem('roadmap.visual-layout.test')).toBeNull();
   });
 
-  it('does not offer placement controls in read-only mode', () => {
+  it('does not move a region with the keyboard in read-only mode', () => {
     fixture.componentRef.setInput('manualEditing', false);
     fixture.detectChanges();
-    expect(host().querySelector('.region-move')).toBeNull();
+    const before = layout().regions.get('u1')!;
+    const name = host().querySelector<HTMLElement>('.region-name')!;
+    name.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    fixture.detectChanges();
+    expect(layout().regions.get('u1')!.x).toBe(before.x);
   });
 
   it('restores offsets for the same layout key without leaking to another map', () => {
     const before = layout().regions.get('u1')!;
-    const move = host().querySelector<HTMLElement>('.region-move')!;
+    const move = host().querySelector<HTMLElement>('.region-name')!;
     move.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     fixture.detectChanges();
     fixture.componentRef.setInput('manualLayoutKey', 'roadmap.visual-layout.other');

@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
 import { TPipe } from '../../../../core/i18n';
-import { edgeAnchor, nearestEdgeSide } from '../../domain/map-layout/edge-custom-route';
 import type { Point } from '../../domain/map-layout/edge-router';
 import type { MapRect } from '../../domain/map-layout/map-layout';
 import type { DrawnRelation } from './learning-map-canvas.component';
@@ -21,9 +20,12 @@ export class LearningMapEdgesComponent {
   readonly handleUp = output<PointerEvent>();
   readonly handleKeydown = output<{ event: KeyboardEvent; item: DrawnRelation; index: number }>();
   protected portPoint(item: DrawnRelation, source: boolean): Point {
-    const rect = source ? item.routeInput.source : item.routeInput.target;
-    const point = source ? item.route.points[0] : item.route.points[item.route.points.length - 1];
-    return edgeAnchor(rect, nearestEdgeSide(rect, point));
+    return (
+      (source ? item.route.points[0] : item.route.points[item.route.points.length - 1]) ?? {
+        x: 0,
+        y: 0,
+      }
+    );
   }
   readonly ports = input.required<readonly MapRect[]>();
   readonly width = input.required<number>();

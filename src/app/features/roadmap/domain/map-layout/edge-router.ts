@@ -1130,7 +1130,7 @@ class StateHeap {
  * Drops repeated points and merges collinear runs, so corners are only real turns. Only exact
  * horizontal or vertical runs merge, which is all an orthogonal route has.
  */
-function simplify(points: readonly Point[]): Point[] {
+export function simplify(points: readonly Point[]): Point[] {
   const result: Point[] = [];
   for (const point of points) {
     const last = result[result.length - 1];
@@ -1327,9 +1327,10 @@ function boundedPath(
     x: target.x,
     y: target.y + target.height / 2,
   };
-  const start = { x: sourcePort.x + 16, y: sourcePort.y };
+  const CLEARANCE_PX = 20;
+  const start = { x: sourcePort.x + CLEARANCE_PX, y: sourcePort.y };
   const tip = { x: targetPort.x - ARROW_GAP, y: targetPort.y };
-  const end = { x: tip.x - 16 - arrival * ENTRY_STEP, y: targetPort.y };
+  const end = { x: tip.x - CLEARANCE_PX - arrival * ENTRY_STEP, y: targetPort.y };
   const boxes = [...edge.obstacles, source, target];
   const inside = (p: Point): boolean =>
     p.x >= frame.x &&
@@ -1339,14 +1340,14 @@ function boundedPath(
   const blocked = (a: Point, b: Point, box: MapRect): boolean => {
     if (a.y === b.y)
       return (
-        a.y > box.y &&
-        a.y < box.y + box.height &&
+        a.y >= box.y &&
+        a.y <= box.y + box.height &&
         Math.min(a.x, b.x) < box.x + box.width &&
         Math.max(a.x, b.x) > box.x
       );
     return (
-      a.x > box.x &&
-      a.x < box.x + box.width &&
+      a.x >= box.x &&
+      a.x <= box.x + box.width &&
       Math.min(a.y, b.y) < box.y + box.height &&
       Math.max(a.y, b.y) > box.y
     );
@@ -1358,13 +1359,44 @@ function boundedPath(
     blocked(end, tip, source)
   )
     return null;
+
+  const corridorXs: number[] = [];
+  const sortedX = [...boxes].sort((a, b) => a.x - b.x);
+  for (let i = 0; i < sortedX.length - 1; i++) {
+    const r = sortedX[i].x + sortedX[i].width;
+    const l = sortedX[i + 1].x;
+    if (l > r + 10) corridorXs.push((r + l) / 2);
+  }
+  const corridorYs: number[] = [];
+  const sortedY = [...boxes].sort((a, b) => a.y - b.y);
+  for (let i = 0; i < sortedY.length - 1; i++) {
+    const b = sortedY[i].y + sortedY[i].height;
+    const t = sortedY[i + 1].y;
+    if (t > b + 10) corridorYs.push((b + t) / 2);
+  }
+  if (sortedX.length > 0) {
+    if (sortedX[0].x > frame.x + 10) corridorXs.push((frame.x + sortedX[0].x) / 2);
+    const lastX = sortedX[sortedX.length - 1];
+    if (frame.x + frame.width > lastX.x + lastX.width + 10) {
+      corridorXs.push((lastX.x + lastX.width + frame.x + frame.width) / 2);
+    }
+  }
+  if (sortedY.length > 0) {
+    if (sortedY[0].y > frame.y + 10) corridorYs.push((frame.y + sortedY[0].y) / 2);
+    const lastY = sortedY[sortedY.length - 1];
+    if (frame.y + frame.height > lastY.y + lastY.height + 10) {
+      corridorYs.push((lastY.y + lastY.height + frame.y + frame.height) / 2);
+    }
+  }
+
   const xs = [
     ...new Set([
       frame.x,
       frame.x + frame.width,
       start.x,
       end.x,
-      ...boxes.flatMap(box => [box.x - 8, box.x + box.width + 8]),
+      ...boxes.flatMap(box => [box.x - CLEARANCE_PX, box.x + box.width + CLEARANCE_PX]),
+      ...corridorXs,
       ...occupied.flatMap(line => [line.a.x - 7, line.a.x + 7, line.b.x - 7, line.b.x + 7]),
     ]),
   ]
@@ -1376,7 +1408,8 @@ function boundedPath(
       frame.y + frame.height,
       start.y,
       end.y,
-      ...boxes.flatMap(box => [box.y - 8, box.y + box.height + 8]),
+      ...boxes.flatMap(box => [box.y - CLEARANCE_PX, box.y + box.height + CLEARANCE_PX]),
+      ...corridorYs,
       ...occupied.flatMap(line => [line.a.y - 7, line.a.y + 7, line.b.y - 7, line.b.y + 7]),
     ]),
   ]
@@ -1429,8 +1462,25 @@ function boundedPath(
             Math.max(a.y, b.y) > Math.min(line.a.y, line.b.y)),
       );
       const next = (y * cols + x) * 4 + direction;
+      const nearBox = boxes.some(
+        box =>
+          (a.y === b.y &&
+            (Math.abs(a.y - box.y) < CLEARANCE_PX ||
+              Math.abs(a.y - (box.y + box.height)) < CLEARANCE_PX) &&
+            Math.min(a.x, b.x) < box.x + box.width &&
+            Math.max(a.x, b.x) > box.x) ||
+          (a.x === b.x &&
+            (Math.abs(a.x - box.x) < CLEARANCE_PX ||
+              Math.abs(a.x - (box.x + box.width)) < CLEARANCE_PX) &&
+            Math.min(a.y, b.y) < box.y + box.height &&
+            Math.max(a.y, b.y) > box.y),
+      );
       const nextCost =
-        cost + length + (direction === heading ? 0 : 25) + (overlap ? length * 4 : 0);
+        cost +
+        length +
+        (direction === heading ? 0 : 25) +
+        (overlap ? length * 4 : 0) +
+        (nearBox ? length * 2 : 0);
       if (nextCost < costs[next]) {
         costs[next] = nextCost;
         prev[next] = state;

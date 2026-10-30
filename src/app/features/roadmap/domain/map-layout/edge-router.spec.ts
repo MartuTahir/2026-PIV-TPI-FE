@@ -617,7 +617,7 @@ describe('routeEdges between regions', () => {
     },
     {
       id: 'R2',
-      x: 40 + 504 + M.regionGapX,
+      x: 40 + 2 * M.cardWidth + M.columnGap + 2 * M.regionPadding + M.regionGapX,
       y: 40,
       cells: [
         { id: 'y', column: 0, row: 0 },
@@ -627,7 +627,14 @@ describe('routeEdges between regions', () => {
     {
       id: 'R3',
       x: 40,
-      y: 40 + 168 + M.regionGapY,
+      y:
+        40 +
+        M.regionHeader +
+        M.topLane +
+        M.cardHeight +
+        M.bandLane +
+        M.regionPadding / 2 +
+        M.regionGapY,
       cells: [
         { id: 'p', column: 0, row: 0 },
         { id: 'q', column: 1, row: 0 },
@@ -807,8 +814,9 @@ describe('routeEdges between regions', () => {
       { id: `${prefix}0`, column: 0, row: 0 },
       { id: `${prefix}1`, column: 1, row: 0 },
     ];
-    const stepY = 168 + M.regionGapY;
-    const stepX = 504 + M.regionGapX;
+    const stepY =
+      M.regionHeader + M.topLane + M.cardHeight + M.bandLane + M.regionPadding / 2 + M.regionGapY;
+    const stepX = 2 * M.cardWidth + M.columnGap + 2 * M.regionPadding + M.regionGapX;
     const stacked = layoutOf([
       { id: 'T', x: 40, y: 40, cells: cells('t') },
       { id: 'M', x: 40, y: 40 + stepY, cells: cells('m') },
@@ -1448,5 +1456,36 @@ describe('routeBoundedEdges', () => {
     ]);
     expect(routes).toHaveLength(1);
     expect(routes[0].points[0].x).toBe(collapsed.x + collapsed.width);
+  });
+
+  it('maintains visible clearance (>= 16 px) and breathes through corridor channels instead of hugging borders', () => {
+    const clearObstacle = { x: 180, y: 70, width: 100, height: 140 };
+    const [route] = routeBoundedEdges([
+      { id: 'clearance', source, target, frame, obstacles: [clearObstacle] },
+    ]);
+    expect(route).toBeDefined();
+    for (let i = 1; i < route.points.length - 1; i++) {
+      const a = route.points[i - 1];
+      const b = route.points[i];
+      if (a.y === b.y) {
+        if (
+          Math.min(a.x, b.x) < clearObstacle.x + clearObstacle.width &&
+          Math.max(a.x, b.x) > clearObstacle.x
+        ) {
+          const distTop = Math.abs(a.y - clearObstacle.y);
+          const distBottom = Math.abs(a.y - (clearObstacle.y + clearObstacle.height));
+          expect(Math.min(distTop, distBottom)).toBeGreaterThanOrEqual(16);
+        }
+      } else if (a.x === b.x) {
+        if (
+          Math.min(a.y, b.y) < clearObstacle.y + clearObstacle.height &&
+          Math.max(a.y, b.y) > clearObstacle.y
+        ) {
+          const distLeft = Math.abs(a.x - clearObstacle.x);
+          const distRight = Math.abs(a.x - (clearObstacle.x + clearObstacle.width));
+          expect(Math.min(distLeft, distRight)).toBeGreaterThanOrEqual(16);
+        }
+      }
+    }
   });
 });

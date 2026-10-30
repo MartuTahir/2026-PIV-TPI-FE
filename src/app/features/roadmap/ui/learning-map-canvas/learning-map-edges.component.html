@@ -92,6 +92,25 @@
             />
           }
         }
+        @for (index of [-1, -2]; track index) {
+          <circle
+            class="port-dot"
+            role="button"
+            tabindex="0"
+            r="6"
+            [attr.cx]="portPoint(item, index === -1).x"
+            [attr.cy]="portPoint(item, index === -1).y"
+            [attr.aria-label]="
+              (index === -1 ? 'graphEditor.canvas.routeSource' : 'graphEditor.canvas.routeTarget')
+                | t
+            "
+            (pointerdown)="handleDown.emit({ event: $event, item, index })"
+            (pointermove)="handleMove.emit($event)"
+            (pointerup)="handleUp.emit($event)"
+            (pointercancel)="handleUp.emit($event)"
+            (keydown)="handleKeydown.emit({ event: $event, item, index })"
+          />
+        }
       }
     </g>
   }

@@ -367,31 +367,27 @@ describe('LearningMapCanvasComponent pan', () => {
     expect(camera()).toEqual({ x: 30, y: 20, zoom: 1 });
   });
 
-  // Rule: a region's body is empty space too (component: onPointerDown «the background or a
-  // region's body»).
-  // Given a region,
-  // When the teacher drags from inside its body,
-  // Then the camera pans.
-  it('pans from the body of a region', () => {
+  // A region body starts a region drag, not a camera pan.
+  it('does not pan from the body of a region', () => {
     const region = host().querySelector('section.region')!;
 
     pointer(region, 'pointerdown', 50, 50);
     pointer(viewport(), 'pointermove', 40, 70);
     pointer(viewport(), 'pointerup', 40, 70);
 
-    expect(camera()).toEqual({ x: -10, y: 20, zoom: 1 });
+    expect(camera()).toEqual({ x: 0, y: 0, zoom: 1 });
   });
 
   // Rule: the pan never starts on a card, a relation, a button or a control (NO_PAN,
   // learning-map-editor.md › Camera and navigation).
-  // Given a card, a region name button, a collapse toggle and a relation hit area,
+  // Given a card, a region name button, an add control and a relation hit area,
   // When the teacher presses on each and moves the pointer,
   // Then the camera stays put and the viewport never enters the dragging state.
   it('never pans from cards, buttons or relation hit areas', () => {
     const targets = [
       cards()[0],
       host().querySelector('.region-name')!,
-      host().querySelector('.region-toggle')!,
+      host().querySelector('.region-add')!,
       host().querySelector('path.edge-hit')!,
     ];
 
@@ -531,14 +527,14 @@ describe('LearningMapCanvasComponent fit', () => {
   // Rule: the initial framing happens once; later layout changes and resizes keep the teacher's
   // view (component: «frame the whole map once; later changes keep the view»).
   // Given the map framed and then zoomed to 115 %,
-  // When a region collapses and the viewport is resized,
+  // When the layout changes and the viewport is resized,
   // Then the zoom is still 115 %.
   it('frames only once and then keeps the teacher’s zoom', () => {
     resize(4000, 3000);
     click('Acercar');
     expect(zoomLabel()).toBe('115%');
 
-    host().querySelector<HTMLButtonElement>('.region-toggle')!.click();
+    fixture.componentRef.setInput('units', [...UNITS].reverse());
     fixture.detectChanges();
     resize(4200, 3100);
 
@@ -820,16 +816,16 @@ describe('touch gestures', () => {
     touch(viewport(), 'pointerup', 1, 140, 130);
   });
 
-  it('starts node dragging only after a long press', () => {
-    vi.useFakeTimers();
+  it('starts a touch drag only after movement exceeds the threshold', () => {
     const card = cards()[0];
     touch(card, 'pointerdown', 3, 100, 100);
-    const state = fixture.componentInstance as unknown as { nodeMove: () => unknown };
-    expect(state.nodeMove()).toBeNull();
-    vi.advanceTimersByTime(500);
-    expect(state.nodeMove()).not.toBeNull();
-    touch(card, 'pointercancel', 3, 100, 100);
-    vi.useRealTimers();
+    const state = fixture.componentInstance as unknown as {
+      nodeMove: () => { moved: boolean } | null;
+    };
+    expect(state.nodeMove()?.moved).toBe(false);
+    touch(viewport(), 'pointermove', 3, 105, 100);
+    expect(state.nodeMove()?.moved).toBe(true);
+    touch(viewport(), 'pointercancel', 3, 105, 100);
   });
 
   it('selects a destination by touch and confirms an externally started connection', () => {
