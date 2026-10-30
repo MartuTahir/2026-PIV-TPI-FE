@@ -1534,13 +1534,21 @@ export class CourseCohortFormModalComponent {
   readonly visibility = signal<'PUBLIC' | 'PRIVATE'>('PRIVATE');
   readonly gitOrganization = signal('');
 
+  readonly todayIso = ((): string => {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  })();
+
   // Paso 1: Período y Modalidad
   readonly startDate = signal('');
   readonly endDate = signal('');
   /** What the date fields show (dd/mm/yyyy); follows the ISO dates and keeps partial typing. */
   readonly startDateText = linkedSignal(() => formatDisplayDate(this.startDate()));
   readonly endDateText = linkedSignal(() => formatDisplayDate(this.endDate()));
-  /** True while the end date is the start + 6 months suggestion, so a new start moves it too. */
+  /** True while the end date is the start + 4 months suggestion, so a new start moves it too. */
   private endDateSuggested = false;
   readonly modality = signal<CohortModality>('VIRTUAL');
   readonly startTime = signal('');
@@ -1584,13 +1592,6 @@ export class CourseCohortFormModalComponent {
   });
 
   readonly hasSubmitted = signal(false);
-  readonly todayIso = ((): string => {
-    const now = new Date();
-    const y = now.getFullYear();
-    const m = String(now.getMonth() + 1).padStart(2, '0');
-    const d = String(now.getDate()).padStart(2, '0');
-    return `${y}-${m}-${d}`;
-  })();
 
   readonly filteredCourseBases = computed(() => {
     const query = this.courseBaseSearch().toLowerCase().trim();
@@ -2157,7 +2158,7 @@ export class CourseCohortFormModalComponent {
     this.visibility.set(visible ? 'PUBLIC' : 'PRIVATE');
   }
 
-  private isStep0Valid(): boolean {
+  isStep0Valid(): boolean {
     if (this.creationMode() === 'CLONE') {
       return Boolean(this.selectedOriginCohortId() && this.cohortName().trim());
     }
@@ -2170,7 +2171,7 @@ export class CourseCohortFormModalComponent {
     return this.hasSubmitted() || text.trim().length >= 10;
   }
 
-  private isStep1Valid(): boolean {
+  isStep1Valid(): boolean {
     if (parseDisplayDate(this.startDateText()) === null) return false;
     if (parseDisplayDate(this.endDateText()) === null) return false;
     const start = this.startDate().trim();

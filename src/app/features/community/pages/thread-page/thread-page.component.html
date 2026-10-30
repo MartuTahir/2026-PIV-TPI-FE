@@ -526,6 +526,17 @@
                           <div class="edit-actions-row">
                             <button
                               genericButton
+                              variant="ghost"
+                              size="sm"
+                              type="button"
+                              [disabled]="isUpdatingAnswer()"
+                              (click)="cancelEditAnswer()"
+                            >
+                              <span>{{ 'community.thread.edit.cancel' | t }}</span>
+                            </button>
+
+                            <button
+                              genericButton
                               variant="primary"
                               size="sm"
                               type="button"
@@ -538,17 +549,6 @@
                               } @else {
                                 <span>{{ 'community.thread.edit.save' | t }}</span>
                               }
-                            </button>
-
-                            <button
-                              genericButton
-                              variant="secondary"
-                              size="sm"
-                              type="button"
-                              [disabled]="isUpdatingAnswer()"
-                              (click)="cancelEditAnswer()"
-                            >
-                              <span>{{ 'community.thread.edit.cancel' | t }}</span>
                             </button>
                           </div>
                         </div>

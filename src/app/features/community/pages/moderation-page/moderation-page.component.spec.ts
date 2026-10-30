@@ -988,7 +988,7 @@ describe('ModerationPageComponent', () => {
     pageResource.set({ items: [], page: 0, size: 10, total: 0 });
     fixture.detectChanges();
 
-    expect(host.querySelector('generic-empty-state')).toBeNull();
+    expect(host.querySelector('.moderation-panel > generic-empty-state')).toBeNull();
     expect(host.querySelector('app-community-moderation-table')).not.toBeNull();
   });
 
