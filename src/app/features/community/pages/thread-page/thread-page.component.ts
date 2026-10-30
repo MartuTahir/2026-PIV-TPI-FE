@@ -39,7 +39,7 @@ import { PermissionsService } from '../../../../core/services/permissions.servic
 import { ToastService } from '../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { pollEvery } from '../../../../core/utils/poll-every';
-import { mentionsAgent } from '../../../../shared/agent/agent.models';
+import { addedAgentMention, mentionsAgent } from '../../../../shared/agent/agent.models';
 import { ThreadAttachmentsCoordinator } from '../../data-access/thread-attachments';
 import { CohortChallengesService } from '../../data-access/cohort-challenges.service';
 import { communityFailureCause } from '../../data-access/community.errors';
@@ -627,6 +627,7 @@ export class ThreadPageComponent implements OnInit {
     const answerId = this.editingAnswerId();
     if (!answerId) return;
 
+    const previousText = this.answers().find(a => a.id === answerId)?.contentMarkdown ?? '';
     this.moderation.submitEditAnswer(
       answerId,
       this.isAnswerReasonRequired(),
@@ -634,6 +635,12 @@ export class ThreadPageComponent implements OnInit {
         this.answers.update(list => list.map(a => (a.id === answerId ? { ...a, ...updated } : a)));
         this.showPageToast('success', this.i18n.t('community.thread.edit.successAnswer'));
         this.restoreAnswerFocus(answerId);
+        if (
+          this.canMentionAgent() &&
+          addedAgentMention(previousText, updated.contentMarkdown ?? '')
+        ) {
+          this.waitForAgent(answerId);
+        }
       },
       msg => {
         this.showPageToast('error', msg);
