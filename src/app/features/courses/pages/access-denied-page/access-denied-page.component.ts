@@ -33,7 +33,7 @@ import { TPipe } from '../../../../core/i18n';
       <p>{{ 'courses.accessDenied.body' | t }}</p>
 
       <div class="actions">
-        <generic-button variant="cyan" size="md" (click)="goToCourses()">
+        <generic-button variant="primary" size="md" (click)="goToCourses()">
           {{ 'courses.accessDenied.back' | t }}
         </generic-button>
       </div>

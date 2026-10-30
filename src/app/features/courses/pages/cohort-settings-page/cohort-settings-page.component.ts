@@ -719,9 +719,9 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
     if (status === 'ARCHIVED') return 'courses.settings.status.ARCHIVED';
     return 'courses.settings.status.DRAFT';
   });
-  readonly statusTone = computed<'gold' | 'green' | 'neutral'>(() => {
+  readonly statusTone = computed<'gold' | 'success' | 'neutral'>(() => {
     const status = this.cohort()?.status;
-    if (status === 'ACTIVE') return 'green';
+    if (status === 'ACTIVE') return 'success';
     if (status === 'ARCHIVED') return 'neutral';
     return 'gold';
   });
