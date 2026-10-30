@@ -103,6 +103,23 @@ describe('TechnologyCompositionSummaryComponent', () => {
     expect(host().querySelector('generic-radio-group')).toBeNull();
   });
 
+  it('says an inline challenge is solved in the browser instead of how it runs', () => {
+    fixture.componentRef.setInput('state', 'answered');
+    fixture.componentRef.setInput('inline', true);
+    fixture.componentRef.setInput(
+      'result',
+      answer({
+        selection: ['java'],
+        components: [{ technology: 'java', role: 'BACKEND', runtime: 'java' }],
+      }),
+    );
+    fixture.detectChanges();
+    const rows = Array.from(host().querySelectorAll('li')).map(row =>
+      row.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+    expect(rows).toEqual(['Java Se resuelve en el navegador java']);
+  });
+
   it('asks the function of a standalone JavaScript pick with the options the backend returned', () => {
     fixture.componentRef.setInput('state', 'answered');
     fixture.componentRef.setInput('asksFunction', true);

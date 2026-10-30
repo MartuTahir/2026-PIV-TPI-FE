@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, map, of } from 'rxjs';
 
+import { skipErrorToast } from '../../../core/http/http-context-tokens';
 import { HttpGenericService } from '../../../core/http/http-generic.service';
 import { ApiResponse } from '../../../core/models/api-response.model';
 import { LoggerService } from '../../../core/logger/logger.service';
@@ -48,9 +49,13 @@ export class CourseRoadmapProgressService {
   private readonly http = inject(HttpGenericService);
   private readonly logger = inject(LoggerService);
 
+  /**
+   * Level of the student in one cohort, or `null` when it cannot be read: the screens then leave
+   * the XP blank. It runs once per cohort, so a failure must not toast once per course.
+   */
   getCourseXp(courseCohortId: string): Observable<CourseStudentXpMetrics | null> {
     const url = `/roadmap/courses/${encodeURIComponent(courseCohortId)}/students/me/level`;
-    return this.http.get<ApiResponse<BackendStudentLevel>>(url).pipe(
+    return this.http.get<ApiResponse<BackendStudentLevel>>(url, { context: skipErrorToast() }).pipe(
       map(res => backendLevelToMetrics(res.data)),
       catchError(error => {
         this.logger.warn(`Could not load level for cohort ${courseCohortId}`, error);

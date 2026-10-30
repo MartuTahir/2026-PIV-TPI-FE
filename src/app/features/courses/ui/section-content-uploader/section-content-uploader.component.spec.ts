@@ -105,7 +105,8 @@ describe('SectionContentUploaderComponent (HU-69, #582)', () => {
 
     component.onTypeChange('LINK');
     component.submitExternal();
-    expect(component.requestError()).toContain('título');
+    // A field error under the title, not a form error.
+    expect(component.titleError()).toContain('título');
 
     component.title.set('Documentación Oficial');
     component.externalUrl.set('https://angular.dev');

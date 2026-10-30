@@ -369,6 +369,143 @@ describe('TechnologySelectionStore', () => {
     expect(store.resolved()).toBe(false);
   });
 
+  describe('under a type that shows one file', () => {
+    const LANGUAGES = [
+      option('java', { language: 'JAVA' }),
+      option('javascript', { language: 'JAVASCRIPT', kind: 'dual' }),
+      option('angular', { language: 'TYPESCRIPT', framework: 'angular', kind: 'frontend' }),
+      option('h2', { kind: 'persistence' }),
+      // The catalog publishes SQL as a SQL query language only, as the preview mock does.
+      option('sql-query', {
+        language: 'SQL',
+        kind: 'neutral',
+        combinations: [pair('SQL_QUERY', true), pair('BUG_HUNTING', false, 'No template')],
+      }),
+    ];
+
+    beforeEach(() => fakeLanguageCatalog().options.set(LANGUAGES));
+
+    it('keeps the inline type when SQL is picked: SQL is the language of the file', async () => {
+      store.challengeType.set('CODE_COMPLETION');
+      store.toggle('sql-query', true);
+      await settle();
+
+      expect(store.challengeType()).toBe('CODE_COMPLETION');
+      expect(store.selection()).toEqual(['sql-query']);
+      const request = http.expectOne(URL);
+      expect(request.request.body).toEqual({
+        technologies: ['sql-query'],
+        challenge_type: 'CODE_COMPLETION',
+      });
+    });
+
+    it('never sends how JavaScript executes once the type shows one file', async () => {
+      store.challengeType.set('ALGORITHMS_WITH_AUTOMATIC_TESTS');
+      store.toggle('javascript', true);
+      store.chooseFunction('BACKEND');
+      await settle();
+      http.match(URL);
+
+      store.challengeType.set('BUG_HUNTING');
+      await settle();
+
+      const request = http.expectOne(URL);
+      expect(request.request.body).toEqual({
+        technologies: ['javascript'],
+        challenge_type: 'BUG_HUNTING',
+      });
+    });
+
+    it('still moves another type to SQL_QUERY when SQL is picked', async () => {
+      store.challengeType.set('ALGORITHMS_WITH_AUTOMATIC_TESTS');
+      store.toggle('sql-query', true);
+      await settle();
+
+      expect(store.challengeType()).toBe('SQL_QUERY');
+      http.match(URL);
+    });
+
+    it('replaces the pick instead of adding to it', async () => {
+      store.challengeType.set('BUG_HUNTING');
+      store.toggle('java', true);
+      store.toggle('javascript', true);
+      await settle();
+
+      expect(store.singleTechnology()).toBe(true);
+      expect(store.selection()).toEqual(['javascript']);
+      http.match(URL);
+    });
+
+    it('keeps the first standalone language when the type changes and says what it dropped', async () => {
+      store.challengeType.set('ALGORITHMS_WITH_AUTOMATIC_TESTS');
+      store.toggle('java', true);
+      store.toggle('angular', true);
+      await settle();
+      expect(store.selection()).toEqual(['java', 'angular']);
+
+      store.challengeType.set('CODE_COMPLETION');
+      await settle();
+
+      expect(store.selection()).toEqual(['java']);
+      expect(store.dropped()).toEqual(['angular']);
+      store.toggle('javascript', true);
+      expect(store.dropped()).toEqual([]);
+      http.match(URL);
+    });
+
+    it('forgets what it dropped once the type takes several technologies again', async () => {
+      store.challengeType.set('ALGORITHMS_WITH_AUTOMATIC_TESTS');
+      store.toggle('java', true);
+      store.toggle('angular', true);
+      store.challengeType.set('BUG_HUNTING');
+      await settle();
+      expect(store.dropped()).toEqual(['angular']);
+
+      store.challengeType.set('ALGORITHMS_WITH_AUTOMATIC_TESTS');
+      await settle();
+
+      expect(store.dropped()).toEqual([]);
+      http.match(URL);
+    });
+
+    it('forgets what it dropped when the pick is replaced for another challenge', async () => {
+      store.challengeType.set('ALGORITHMS_WITH_AUTOMATIC_TESTS');
+      store.toggle('java', true);
+      store.toggle('angular', true);
+      store.challengeType.set('CODE_COMPLETION');
+      await settle();
+      expect(store.dropped()).toEqual(['angular']);
+
+      store.replace([]);
+
+      expect(store.dropped()).toEqual([]);
+      http.match(URL);
+    });
+
+    it('marks a framework or a persistence as not standalone only for that type', () => {
+      const [java, , angular, h2] = LANGUAGES;
+      expect(store.notStandaloneForType(angular)).toBe(false);
+
+      store.challengeType.set('BUG_HUNTING');
+
+      expect(store.notStandaloneForType(angular)).toBe(true);
+      expect(store.notStandaloneForType(h2)).toBe(true);
+      expect(store.notStandaloneForType(java)).toBe(false);
+    });
+
+    it('leaves the other types combinable', async () => {
+      store.challengeType.set('ALGORITHMS_WITH_AUTOMATIC_TESTS');
+      store.toggle('java', true);
+      store.toggle('angular', true);
+      await settle();
+
+      expect(store.singleTechnology()).toBe(false);
+      expect(store.selection()).toEqual(['java', 'angular']);
+      expect(store.dropped()).toEqual([]);
+      http.match(URL);
+    });
+  });
+
   it('blocks a previous resolution when the catalog fails or removes availability', async () => {
     store.toggle('java', true);
     await settle();

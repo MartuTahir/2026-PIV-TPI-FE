@@ -208,6 +208,9 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
 }
 
 describe('AccountingPageComponent', () => {
+  // The page remembers its course in the tab: each test starts without one.
+  beforeEach(() => sessionStorage.clear());
+
   describe('picked course', () => {
     const [first, second, third] = COURSES_FIXTURE;
     const crumb = (_host: HTMLElement): string =>
@@ -240,6 +243,22 @@ describe('AccountingPageComponent', () => {
       const { host } = await open('/accounting?course=nope');
 
       expect(crumb(host)).toContain(first.courseName);
+    });
+
+    it('reopens the course last seen in the tab when the URL names none', async () => {
+      const { harness } = await open(`/accounting?course=${third.courseId}`);
+      await harness.navigateByUrl('/accounting');
+      harness.detectChanges();
+
+      expect(crumb(harness.routeNativeElement!)).toContain(third.courseName);
+    });
+
+    it('lets the URL win over the course last seen in the tab', async () => {
+      const { harness } = await open(`/accounting?course=${third.courseId}`);
+      await harness.navigateByUrl(`/accounting?course=${second.courseId}`);
+      harness.detectChanges();
+
+      expect(crumb(harness.routeNativeElement!)).toContain(second.courseName);
     });
 
     it('writes the course to the URL when the student picks another course', async () => {

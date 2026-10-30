@@ -71,12 +71,12 @@ export class CourseAgentPanelComponent {
             ),
           );
         },
+        // The request is not quiet: the interceptor already shows the failure in a toast.
         error: () => {
           this.saving.set(false);
           if (this.courseId() === courseId) {
             this.setting.set(previous);
           }
-          this.toast.error(this.i18n.t('courses.aiSettings.agent.saveError'));
         },
       });
   }
