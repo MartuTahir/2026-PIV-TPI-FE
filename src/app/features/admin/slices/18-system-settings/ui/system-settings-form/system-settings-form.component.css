@@ -27,13 +27,32 @@
 @container (inline-size >= 60rem) {
   .settings-form {
     grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem);
+    grid-template-areas:
+      'groups summary'
+      'wide wide';
     align-items: start;
-    gap: var(--space-7);
+    gap: var(--space-6) var(--space-7);
+  }
+
+  .groups {
+    grid-area: groups;
+  }
+
+  .groups-wide {
+    grid-area: wide;
+  }
+
+  /* Formats and report period have short fields: with the full width, they sit side by side. */
+  .groups-wide .fields,
+  .groups-wide .fields-days {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    max-width: none;
   }
 
   /* Never taller than the screen left under the top bar: on a very short screen the panel scrolls
      inside instead of hiding its buttons. The confirmation opens in a drawer, never in here. */
   .summary {
+    grid-area: summary;
     position: sticky;
     top: calc(var(--space-7) + var(--space-6));
     max-height: calc(100dvh - var(--space-7) - var(--space-6) - var(--space-5));
@@ -74,16 +93,125 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The groups are separated by a rule, not boxed: they are parts of one form, not cards. */
+/* Each group is a card inside its fieldset, which only names the group for assistive technology. */
 .group {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.group-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-3);
-  margin: 0;
-  padding: var(--space-5) 0 0;
-  border: 0;
-  border-top: 1px solid var(--tpi-border);
+  gap: var(--space-4);
   min-width: 0;
+}
+
+/* Icon, heading with its help, and what the group is for. */
+.group-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.group-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  color: var(--tpi-primary);
+  background: var(--tpi-bg);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-control);
+}
+
+.group-heading {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.group-description {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+/* The saved identity: the logo with the platform name, and the browser tab with the favicon. */
+.preview-brand {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  background: var(--tpi-bg);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-control);
+}
+
+.preview-brand-id {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.preview-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 120px;
+  height: 40px;
+}
+
+.preview-logo img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.preview-brand-name {
+  font-weight: 600;
+  color: var(--tpi-text);
+  overflow-wrap: anywhere;
+}
+
+.preview-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  justify-self: start;
+  max-width: 100%;
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+  background: var(--tpi-surface);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-control);
+}
+
+.preview-favicon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 1rem;
+  height: 1rem;
+}
+
+.preview-favicon img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.preview-tab-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* A heading and its help, side by side: the button is beside the heading, never inside it. */
@@ -95,12 +223,23 @@
   min-width: 0;
 }
 
+/* Logo and favicon side by side while the card is wide enough, stacked when it is not. */
+.logo-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-6);
+}
+
 .logo-field {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
   gap: var(--space-4);
   max-width: 40rem;
+}
+
+.logo-fields .logo-field {
+  flex: 1 1 18rem;
 }
 
 /* Same box as the rail's brand: 120x40, the logo contained, never cropped. */

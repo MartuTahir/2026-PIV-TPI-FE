@@ -12767,7 +12767,16 @@
         "formats": "Formats",
         "reports": "Report period",
         "gitLink": "Repository linking",
-        "trustedDevices": "Trusted devices"
+        "trustedDevices": "Trusted devices",
+        "descriptions": {
+          "organization": "Customize your institution's visual identity and the allowed domains.",
+          "globalGit": "Connect your GitHub organization to sync repositories.",
+          "gitLink": "Let repository providers be linked from the student's profile.",
+          "trustedDevices": "Define how many devices each user can have.",
+          "region": "Set the platform's default language and time zone.",
+          "formats": "Define how dates, times and numbers are shown in reports, audit and dashboards.",
+          "reports": "Set the range of days shown by default in reports."
+        }
       },
       "fields": {
         "organizationLogo": {
@@ -12881,7 +12890,10 @@
         "trustedDevicesOff": "Turned off",
         "globalGit": "GitHub connection",
         "globalGitLinked": "Linked",
-        "globalGitUnlinked": "Not linked"
+        "globalGitUnlinked": "Not linked",
+        "brandCaption": "Educational platform",
+        "faviconTab": "Browser tab",
+        "description": "This is how the settings will look on the platform."
       },
       "actions": {
         "save": "Save changes",
