@@ -15,6 +15,7 @@ try {
 
 import { HttpGenericService } from '../../../../../core/http/http-generic.service';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
+import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../../core/services/token-store.service';
 
 import { CsatKpi } from './csat-kpi.models';
@@ -85,21 +86,29 @@ class HttpGenericServiceStub {
 describe('KpiDashboardService', () => {
   let httpService: HttpGenericServiceStub;
   let service: KpiDashboardService;
-  let authenticated: ReturnType<typeof signal<boolean>>;
+  let canViewKpis: ReturnType<typeof signal<boolean>>;
   let scopeRevision: ReturnType<typeof signal<number>>;
+  let askedCapabilities: string[];
 
   beforeEach(() => {
     httpService = new HttpGenericServiceStub();
-    authenticated = signal(true);
+    canViewKpis = signal(true);
     scopeRevision = signal(0);
+    askedCapabilities = [];
     TestBed.configureTestingModule({
       providers: [
         { provide: HttpGenericService, useValue: httpService },
         {
           provide: TokenStoreService,
+          useValue: { scopeRevision: scopeRevision.asReadonly() },
+        },
+        {
+          provide: PermissionsService,
           useValue: {
-            isAuthenticated: authenticated.asReadonly(),
-            scopeRevision: scopeRevision.asReadonly(),
+            can: (capability: string): boolean => {
+              askedCapabilities.push(capability);
+              return canViewKpis();
+            },
           },
         },
       ],
@@ -122,10 +131,11 @@ describe('KpiDashboardService', () => {
     expect(KPI_ENDPOINT).toBe('/backoffice/reports/platform');
   });
 
-  it('asks nothing while nobody is signed in', () => {
-    authenticated.set(false);
+  it('asks nothing unless the person can see the platform KPIs', () => {
+    canViewKpis.set(false);
 
     expect(httpService.capturedRequestFn?.()).toBeUndefined();
+    expect(askedCapabilities).toEqual(['viewPlatformKpis']);
   });
 
   it('asks again when the session scope changes, so the next account never sees old KPIs', () => {
@@ -133,8 +143,10 @@ describe('KpiDashboardService', () => {
     const first = request();
 
     scopeRevision.update(revision => revision + 1);
+    const second = request();
 
-    expect(request()).not.toBe(first);
+    expect(second).not.toBe(first);
+    expect(second).toEqual(expect.objectContaining({ url: KPI_ENDPOINT }));
   });
 
   it('exposes no KPI while the platform view is empty', () => {

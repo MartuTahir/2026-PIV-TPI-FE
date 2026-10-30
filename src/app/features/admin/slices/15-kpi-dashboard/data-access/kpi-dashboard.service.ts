@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
+import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../../core/services/token-store.service';
 import { ReportExportFormat } from '../../07-admin-dashboard-shell/services/report-export.models';
 
@@ -70,20 +71,23 @@ export function kpiExportFileName(
 export class KpiDashboardService {
   private readonly httpService = inject(HttpGenericService);
   private readonly session = inject(TokenStoreService);
+  private readonly permissions = inject(PermissionsService);
 
   /**
    * Platform KPIs: consolidated first, then one entry per course. Both screens that read them (the
    * KPI dashboard and the overview) tell a failure themselves, so no global toast repeats it.
    *
    * The service is a root singleton that outlives a sign-out, so the request follows the session:
-   * nothing is asked while nobody is signed in, and a new account or organization (a new scope
-   * revision) starts over instead of showing the previous person's KPIs.
+   * nothing is asked unless the person can see the board (the same `viewPlatformKpis` capability
+   * that gates the route), and a new account or organization (a new scope revision) starts over
+   * instead of showing the previous person's KPIs. The capability also keeps a re-login quiet
+   * until `/me` fills the roles, so a non-ADMIN account never spends a request on a 403.
    */
   readonly platformKpis: HttpResourceRef<CsatKpi[] | undefined> = this.httpService.resource<
     CsatKpi[]
   >(() => {
     this.session.scopeRevision();
-    if (!this.session.isAuthenticated()) {
+    if (!this.permissions.can('viewPlatformKpis')) {
       return undefined;
     }
     return { url: KPI_ENDPOINT, context: new HttpContext().set(SKIP_ERROR_TOAST, true) };

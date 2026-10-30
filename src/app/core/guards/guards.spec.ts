@@ -30,6 +30,7 @@ interface GatesState {
   mustChangePassword?: boolean;
   onboardingPending?: boolean;
   termsReacceptanceRequired?: boolean;
+  organizationSlug?: string | null;
 }
 
 /** Only the slice of TokenStoreService the guards and PermissionsService read. */
@@ -57,7 +58,7 @@ function stubStore(
     roles: rolesSignal.asReadonly(),
     isAdmin: signal(roles.includes('ADMIN')).asReadonly(),
     organizationId: signal<string | null>('org-1').asReadonly(),
-    organizationSlug: signal<string | null>(null).asReadonly(),
+    organizationSlug: signal<string | null>(gates.organizationSlug ?? null).asReadonly(),
     hasAnyRole: (allowed: Role[]) => roles.some(role => allowed.includes(role)),
     accountStatus: signal(gates.accountStatus ?? 'ACTIVE').asReadonly(),
     mustChangePassword: signal(gates.mustChangePassword ?? false).asReadonly(),
@@ -69,6 +70,11 @@ function stubStore(
 /** A route with no ancestors, so no `:slug` param is on the way to the guarded page. */
 function routeStub(): never {
   return { pathFromRoot: [] } as never;
+}
+
+/** A route under `/o/:slug`, so the guarded page sits inside an organization named by the URL. */
+function routeStubInOrganization(slug: string): never {
+  return { pathFromRoot: [{ paramMap: { get: () => slug } }] } as never;
 }
 
 function setup(authenticated: boolean, roles: Role[] = [], gates: GatesState = {}): Router {
@@ -138,6 +144,26 @@ describe('authGuard', () => {
     );
     expect(tree.toString().startsWith('/platform/login')).toBe(true);
     expect(tree.toString()).not.toContain('/o/');
+  });
+
+  it('sends an anonymous visitor of an organization route to the login of that organization', () => {
+    setup(false);
+    const tree = asUrlTree(
+      TestBed.runInInjectionContext(() =>
+        authGuard(routeStubInOrganization('tup'), { url: '/o/tup/perfil' } as never),
+      ),
+    );
+    expect(tree.toString().startsWith('/o/tup/login')).toBe(true);
+    expect(tree.queryParams['returnUrl']).toBe('/o/tup/perfil');
+  });
+
+  it('keeps the organization of the lost session when the link names none', () => {
+    setup(false, [], { organizationSlug: 'utn' });
+    const tree = asUrlTree(
+      TestBed.runInInjectionContext(() => authGuard(routeStub(), { url: '/perfil' } as never)),
+    );
+    expect(tree.toString().startsWith('/o/utn/login')).toBe(true);
+    expect(tree.queryParams['returnUrl']).toBe('/perfil');
   });
 
   it('keeps an anonymous visitor of a platform page on the platform login', () => {
