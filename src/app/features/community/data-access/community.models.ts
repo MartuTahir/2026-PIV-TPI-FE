@@ -392,6 +392,18 @@ export type ModerationAction = 'HIDE' | 'RESTORE' | 'DUPLICATE' | 'FEATURE' | Po
 /** Moderation actions that change the state of a question rather than its visibility. */
 export type PostModerationAction = 'CLOSE' | 'REOPEN' | 'LOCK' | 'UNLOCK';
 
+/**
+ * Action shown in the inline moderation panel of a question.
+ */
+export type PostModerationPanelAction =
+  PostModerationAction | 'FEATURE' | 'UNFEATURE' | 'DUPLICATE';
+
+/** What the moderator wrote: the reason and, for a duplicate, the original question. */
+export interface ModerationSubmission {
+  readonly reason: string;
+  readonly canonicalPostId?: string;
+}
+
 /** One statement a report can be resolved with. */
 export type ReportResolution = Exclude<ReportStatus, 'PENDING'>;
 
