@@ -62,7 +62,8 @@
 
 .chevron:hover,
 .chevron.open {
-  background: var(--tpi-border);
+  background: var(--bg-surface-alt);
+  color: var(--tpi-text);
 }
 
 .course-menu {

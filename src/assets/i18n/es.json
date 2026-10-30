@@ -3560,7 +3560,7 @@
     "allCourses": "Ver todos mis cursos",
     "quickSearch": {
       "label": "Ir a un curso o pantalla",
-      "placeholder": "Ir a un curso o pantalla…",
+      "placeholder": "Buscar",
       "clear": "Limpiar búsqueda",
       "results": "Resultados",
       "recent": "Recientes",

@@ -13,6 +13,7 @@
     [placeholder]="'navbar.quickSearch.placeholder' | t"
     [label]="'navbar.quickSearch.label' | t"
     [clearLabel]="'navbar.quickSearch.clear' | t"
+    (click)="openPanel()"
   />
 
   @if (open()) {

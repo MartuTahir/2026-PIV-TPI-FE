@@ -24,7 +24,7 @@ describe('QuickSearchComponent', () => {
   let fixture: ComponentFixture<QuickSearchComponent>;
 
   async function render(url = '/o/tup/dashboard'): Promise<HttpTestingController> {
-    localStorage.removeItem('quick-search-recent');
+    localStorage.removeItem('quick-search-recent:');
     TestBed.configureTestingModule({
       imports: [QuickSearchComponent],
       providers: [
@@ -120,6 +120,6 @@ describe('QuickSearchComponent', () => {
     await fixture.whenStable();
 
     expect(TestBed.inject(Router).url).toBe('/o/tup/courses/b');
-    expect(localStorage.getItem('quick-search-recent')).toContain('/o/tup/courses/b');
+    expect(localStorage.getItem('quick-search-recent:')).toContain('/o/tup/courses/b');
   });
 });

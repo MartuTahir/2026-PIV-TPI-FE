@@ -23,6 +23,7 @@ import {
   scopeOrganizationPath,
   stripOrganizationRoutePrefix,
 } from '../../organization/organization-route.util';
+import { TokenStoreService } from '../../services/token-store.service';
 import { injectCurrentUrl, NavItem } from '../navigation/navigation';
 
 interface QuickSearchEntry {
@@ -32,13 +33,13 @@ interface QuickSearchEntry {
   readonly icon: GenericIconName;
 }
 
-const RECENT_KEY = 'quick-search-recent';
+const RECENT_KEY_PREFIX = 'quick-search-recent:';
 const MAX_RECENT = 3;
 const MAX_RESULTS = 6;
 
-function readRecents(): QuickSearchEntry[] {
+function readRecents(key: string): QuickSearchEntry[] {
   try {
-    const stored = JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]') as unknown;
+    const stored = JSON.parse(localStorage.getItem(key) ?? '[]') as unknown;
     return Array.isArray(stored) ? (stored as QuickSearchEntry[]).slice(0, MAX_RECENT) : [];
   } catch {
     return [];
@@ -80,7 +81,9 @@ export class QuickSearchComponent {
 
   protected readonly open = signal(false);
   protected readonly query = signal('');
-  protected readonly recents = signal(readRecents());
+  /** Per person: a shared browser must not show one account the picks of another. */
+  private readonly recentKey = RECENT_KEY_PREFIX + (inject(TokenStoreService).userId() ?? '');
+  protected readonly recents = signal(readRecents(this.recentKey));
 
   /** Stays true after the first opening, so the list is not asked for again. */
   private readonly opened = signal(false);
@@ -169,7 +172,7 @@ export class QuickSearchComponent {
   protected picked(entry: QuickSearchEntry): void {
     const recents = [entry, ...this.recents().filter(({ path }) => path !== entry.path)];
     this.recents.set(recents.slice(0, MAX_RECENT));
-    localStorage.setItem(RECENT_KEY, JSON.stringify(this.recents()));
+    localStorage.setItem(this.recentKey, JSON.stringify(this.recents()));
     this.query.set('');
     this.open.set(false);
   }
