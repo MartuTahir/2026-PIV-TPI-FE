@@ -35,9 +35,6 @@
               <span class="status-dot" aria-hidden="true"></span>
               @if (isTelegramLinked()) {
                 {{ 'notifications.personalPreferences.telegram.linked' | t }}
-                @if (telegramChatIdMasked(); as chatId) {
-                  <span class="integration-detail">· {{ chatId }}</span>
-                }
               } @else {
                 {{ 'notifications.personalPreferences.telegram.unlinked' | t }}
               }

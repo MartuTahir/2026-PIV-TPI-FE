@@ -63,7 +63,7 @@ import { EvidenceTelemetryRange } from '../../data-access/evidence-telemetry.mod
 import { EvidenceGroup, evidenceEventGroup } from '../../evidence-catalog';
 import { I18nPort } from '../../../../../../core/i18n';
 import { evidenceEventText, evidenceValueText } from '../../evidence-catalog';
-import { evidenceReviewSignals } from '../../data-access/evidence-review-signals';
+import { evidenceSignalSections } from '../../data-access/evidence-review-signals';
 import { EvidenceReviewSignalsComponent } from '../../ui/evidence-review-signals/evidence-review-signals.component';
 import { EvidenceChallengeInfoComponent } from '../evidence-challenge-info/evidence-challenge-info.component';
 import { EvidenceAttemptInfoService } from '../../data-access/evidence-attempt-info.service';
@@ -541,7 +541,8 @@ export class EvidencePanelPageComponent {
       ...(id === 'marks' ? { count: this.markCount() } : {}),
     }));
   });
-  readonly signals = computed(() => evidenceReviewSignals(this.summary()?.flags ?? []));
+  /** Only the signals worth a review: integrity and technical notes explain the evidence, they do not set priority. */
+  readonly signals = computed(() => evidenceSignalSections(this.summary()?.flags ?? []).review);
   readonly captureCount = computed(() => {
     const counts = this.summary()?.confidenceCounts;
     return counts ? Object.values(counts).reduce((total, count) => total + count, 0) : 0;
@@ -609,7 +610,9 @@ export class EvidencePanelPageComponent {
       this.i18n.t(`evidencePanel.process.stats.signals.${key}`, params);
     const value = (prefix: string, total: number): string =>
       total === 1 ? t(`${prefix}One`) : t(`${prefix}Many`, { count: total });
-    const flag = this.summary()?.flags.find(item => item.evidenceEventIds.length > 0);
+    const flag = this.signals()
+      .groups.flatMap(group => group.flags)
+      .find(item => item.evidenceEventIds.length > 0);
     if (count > 0 && flag) {
       return { kind: 'flag', flag, value: value('flags', count), action: t('goToEvent') };
     }

@@ -1,11 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
-import {
-  GenericButton,
-  GenericButtonStyle,
-  GenericCallout,
-  GenericCheckbox,
-  GenericInput,
-} from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericCheckbox, GenericInput } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import { FRIEND_GROUP_TITLE_MAX_LENGTH } from '../../data-access/chat.models';
@@ -26,14 +20,7 @@ function fold(text: string): string {
 @Component({
   selector: 'app-chat-compose-list',
   standalone: true,
-  imports: [
-    GenericButton,
-    GenericButtonStyle,
-    GenericCallout,
-    GenericCheckbox,
-    GenericInput,
-    TPipe,
-  ],
+  imports: [GenericButton, GenericCallout, GenericCheckbox, GenericInput, TPipe],
   template: `
     <div class="compose">
       <div class="compose-create">
