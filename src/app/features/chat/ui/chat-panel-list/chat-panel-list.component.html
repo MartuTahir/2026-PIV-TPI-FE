@@ -45,7 +45,7 @@
                 <span class="conv-avatar">
                   <generic-avatar
                     size="md"
-                    [name]="person.name || person.userId"
+                    [name]="person.name || ('chat.panel.unknownPerson' | t)"
                     aria-hidden="true"
                   />
                   <app-presence-dot

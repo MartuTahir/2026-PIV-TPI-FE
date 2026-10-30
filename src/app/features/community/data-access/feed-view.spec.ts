@@ -112,6 +112,16 @@ describe('toFeedCard', () => {
     expect(toFeedCard(post(overrides), now, 'es-AR').status).toBe(status);
   });
 
+  it.each([
+    ['OPEN', null],
+    ['HIDDEN', null],
+    ['DUPLICATE', 'DUPLICATE'],
+    ['LOCKED', 'LOCKED'],
+    ['CLOSED', 'CLOSED'],
+  ] as const)('maps post status %s to lifecycleStatus %s', (status, expected) => {
+    expect(toFeedCard(post({ status }), now, 'es-AR').lifecycleStatus).toBe(expected);
+  });
+
   it('shows at most two tags and counts the rest', () => {
     const card = toFeedCard(
       post({ tags: ['java', 'spring', 'jpa', 'sql'].map(tag) }),
