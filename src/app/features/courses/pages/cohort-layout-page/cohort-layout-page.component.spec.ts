@@ -1,5 +1,5 @@
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, NavigationExtras, Router } from '@angular/router';
@@ -22,9 +22,11 @@ class CoursesServiceStub {
   readonly rosterValue = signal<CourseCohortProfessorPageResponse | undefined>(undefined);
   readonly rosterLoading = signal(false);
   readonly rosterError = signal<unknown>(undefined);
+  readonly rosterHasValue = computed(() => !this.rosterError() && this.rosterValue() !== undefined);
 
   readonly rosterResource = {
     value: this.rosterValue,
+    hasValue: this.rosterHasValue,
     isLoading: this.rosterLoading,
     error: this.rosterError,
     reload: vi.fn<() => void>(),
@@ -344,8 +346,8 @@ describe('CohortLayoutPageComponent', () => {
         return throwError(
           () =>
             new HttpErrorResponse({
-              status: 409,
-              error: { code: 'CONFLICT' },
+              status: 400,
+              error: { code: 'BAD_REQUEST' },
             }),
         );
       });

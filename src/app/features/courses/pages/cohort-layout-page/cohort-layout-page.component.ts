@@ -56,6 +56,18 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
  * Container layout page acting as the shell wrapper for a course cohort (professor view).
  * Integrates persistent header metadata, internal navigation, and the router outlet.
  */
+
+function safeResourceValue<T>(resource: { value?: () => T } | undefined): T | undefined {
+  if (!resource || typeof resource.value !== 'function') {
+    return undefined;
+  }
+  try {
+    return resource.value();
+  } catch {
+    return undefined;
+  }
+}
+
 @Component({
   selector: 'app-cohort-layout-page',
   standalone: true,
@@ -122,11 +134,11 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
         <main class="cohort-main-body" id="cohort-main-content" tabindex="-1">
           <div class="cohort-inner-content">
             @if (isArchived()) {
-              <generic-callout tone="neutral" [title]="'courses.layout.archivedTitle' | t">
+              <generic-callout tone="info" [title]="'courses.layout.archivedTitle' | t">
                 <p>{{ 'courses.layout.archivedBody' | t }}</p>
               </generic-callout>
             } @else if (isReadOnly() && !isStudent()) {
-              <generic-callout tone="neutral" [title]="'courses.layout.readOnlyTitle' | t">
+              <generic-callout tone="info" [title]="'courses.layout.readOnlyTitle' | t">
                 <p>{{ 'courses.layout.readOnlyBody' | t }}</p>
               </generic-callout>
             }
@@ -260,9 +272,7 @@ export class CohortLayoutPageComponent {
 
   // `value()` throws while the resource is in error: no assigned ids are known then.
   readonly assignedIds = computed(() =>
-    toCourseCohortProfessorsPaginatedResponse(
-      this.rosterResource.hasValue() ? this.rosterResource.value() : undefined,
-    )
+    toCourseCohortProfessorsPaginatedResponse(safeResourceValue(this.rosterResource))
       .data.filter(professor => professor.activo !== false)
       .map(professor => professor.professorId),
   );
@@ -401,7 +411,7 @@ export class CohortLayoutPageComponent {
     this.assignmentError.set('');
 
     const existingProfessors = toCourseCohortProfessorsPaginatedResponse(
-      this.rosterResource.hasValue() ? this.rosterResource.value() : undefined,
+      safeResourceValue(this.rosterResource),
     ).data;
 
     const requests = payload.professorIds.map(id => {
