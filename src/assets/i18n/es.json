@@ -28826,6 +28826,8 @@
       "allowedDomainsDescription": "Limitá las nuevas cuentas e invitaciones de la organización a estos dominios exactos. Dejalo vacío para aceptar cualquier dominio.",
       "emailInvalid": "Ingresá un email válido.",
       "listErrorDescription": "Revisá tu conexión e intentá de nuevo.",
+      "incompleteTitle": "Lista incompleta",
+      "incompleteDescription": "Se muestran {{ shown }} de {{ total }} registros: la búsqueda no incluye el resto.",
       "courseVocabulary": "En la plataforma, Curso es el grupo concreto de cursada y Materia es la unidad académica base.",
       "createNotFound": "No encontramos el servicio de alta. Volvé a la lista e intentá de nuevo.",
       "forbiddenDescription": "Tu cuenta no tiene el permiso necesario. Pedile acceso a una persona administradora de plataforma.",

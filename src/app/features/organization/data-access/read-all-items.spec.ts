@@ -1,7 +1,7 @@
 import { firstValueFrom, of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
-import { ItemsPage, readAllItems } from './read-all-items';
+import { ItemsPage, isIncomplete, readAllItems } from './read-all-items';
 
 interface Row {
   readonly id: string;
@@ -43,5 +43,25 @@ describe('readAllItems', () => {
     const all = await firstValueFrom(readAllItems<Row>(index => of(pages[index])));
 
     expect(all.items.map(item => item.id)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('marks the answer as incomplete when the directory has more than 50 pages', async () => {
+    const fetchPage = vi.fn((index: number) => of(page(index, [`row-${index}`], 60)));
+
+    const all = await firstValueFrom(readAllItems<Row>(fetchPage));
+
+    expect(fetchPage).toHaveBeenCalledTimes(50);
+    expect(all.items).toHaveLength(50);
+    expect(all.totalPages).toBe(60);
+    expect(isIncomplete(all)).toBe(true);
+  });
+
+  it('does not mark a complete answer as incomplete', async () => {
+    const pages = [page(0, ['a'], 2), page(1, ['b'], 2)];
+
+    const all = await firstValueFrom(readAllItems<Row>(index => of(pages[index])));
+
+    expect(isIncomplete(all)).toBe(false);
+    expect(isIncomplete(undefined)).toBe(false);
   });
 });

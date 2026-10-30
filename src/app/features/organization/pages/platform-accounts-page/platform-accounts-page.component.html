@@ -20,6 +20,11 @@
       <generic-skeleton variant="text" aria-hidden="true" />
     </div>
   } @else {
+    @if (incomplete()) {
+      <generic-callout tone="warning" [title]="'organization.platform.incompleteTitle' | t">
+        {{ incompleteDescription() }}
+      </generic-callout>
+    }
     <div class="toolbar" role="search">
       <generic-search-field
         class="toolbar-search"

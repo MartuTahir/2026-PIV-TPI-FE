@@ -32,6 +32,7 @@ import { PermissionsService } from '../../../../core/services/permissions.servic
 import { ToastService } from '../../../../core/services/toast.service';
 import { latched } from '../../data-access/latched-permission';
 import { CreatedPlatformAccount, PlatformAccount } from '../../data-access/access-admin.models';
+import { isIncomplete } from '../../data-access/read-all-items';
 import { PlatformAccountsService } from '../../data-access/platform-accounts.service';
 
 /** Rows the table shows per page; every page of the directory is read, so search and sort cover all rows. */
@@ -132,6 +133,14 @@ export class PlatformAccountsPageComponent {
   );
   protected readonly page = this.accountsService.all(() => this.canRead());
   protected readonly items = computed(() => this.page.value()?.items ?? []);
+  /** More rows exist than the screen could read: it says so instead of showing a partial list as whole. */
+  protected readonly incomplete = computed(() => isIncomplete(this.page.value()));
+  protected readonly incompleteDescription = computed(() =>
+    this.i18n.t('organization.platform.incompleteDescription', {
+      shown: this.items().length,
+      total: this.page.value()?.totalElements ?? 0,
+    }),
+  );
   protected readonly query = signal('');
   protected readonly statusFilter = signal<string[]>([]);
   protected readonly statusOptions = computed<GenericFilterChipOption[]>(() => [

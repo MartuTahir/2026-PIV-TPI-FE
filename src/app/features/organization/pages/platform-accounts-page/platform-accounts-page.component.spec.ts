@@ -128,6 +128,17 @@ describe('PlatformAccountsPageComponent', () => {
     expect(root().querySelector('generic-dropdown')).not.toBeNull();
   });
 
+  it('warns when the directory has more accounts than were read', () => {
+    resource.value.set({ ...samplePage, totalPages: 60, totalElements: 6000 });
+    fixture.detectChanges();
+
+    expect(root().textContent).toContain('Lista incompleta');
+  });
+
+  it('does not warn when every account was read', () => {
+    expect(root().textContent).not.toContain('Lista incompleta');
+  });
+
   it('does not expose account creation controls without the account write permission', () => {
     expect(root().querySelector('.toolbar-new')).toBeNull();
     expect(root().textContent).not.toContain('Crear cuenta');

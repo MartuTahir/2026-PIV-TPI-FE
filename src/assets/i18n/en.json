@@ -28826,6 +28826,8 @@
       "allowedDomainsDescription": "Restrict new organization accounts and invitations to these exact email domains. Leave blank to allow any domain.",
       "emailInvalid": "Enter a valid email address.",
       "listErrorDescription": "Check your connection and try again.",
+      "incompleteTitle": "Incomplete list",
+      "incompleteDescription": "Showing {{ shown }} of {{ total }} records: the search does not include the rest.",
       "courseVocabulary": "Here, Course is a specific teaching group and Subject is the academic unit shared by courses.",
       "createNotFound": "We could not find the create service. Return to the list and try again.",
       "forbiddenDescription": "Your account does not have the required permission. Ask a platform administrator for access.",

@@ -30,8 +30,8 @@ const samplePage: PlatformOrganizationPage = {
   ],
   page: 0,
   size: 20,
-  totalElements: 21,
-  totalPages: 2,
+  totalElements: 1,
+  totalPages: 1,
 };
 
 describe('PlatformHomePageComponent', () => {
@@ -112,6 +112,21 @@ describe('PlatformHomePageComponent', () => {
     expect(root.textContent).toContain('No tenés permiso para consultar organizaciones');
     expect(root.textContent).not.toContain('Engineering');
     expect(root.querySelector('generic-table')).toBeNull();
+  });
+
+  it('warns when the directory has more organizations than were read', () => {
+    resource.value.set({ ...samplePage, totalPages: 60, totalElements: 6000 });
+    const fixture = TestBed.createComponent(PlatformHomePageComponent);
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Lista incompleta');
+  });
+
+  it('does not warn when every organization was read', () => {
+    const fixture = TestBed.createComponent(PlatformHomePageComponent);
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Lista incompleta');
   });
 
   it('offers organization creation to those who can create', () => {
