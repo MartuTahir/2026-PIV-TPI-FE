@@ -22,12 +22,13 @@ import {
   untracked,
   viewChildren,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { Title } from '@angular/platform-browser';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import {
   catchError,
   concatMap,
+  EMPTY,
   forkJoin,
   from,
   map,
@@ -57,7 +58,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
-import { HttpGenericService } from '../../../../../core/http';
+import { errorCodeMessage, HttpGenericService } from '../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 
@@ -100,12 +101,14 @@ import {
   hasBackendProblem,
   needsConfirmation,
   parseBackendError,
-  requestLevelErrors,
   summarizeImpacts,
 } from '../../data-access/theory-bank.models';
 import { TheoryBankService, bankPageRequest } from '../../data-access/theory-bank.service';
 import { ALL_CATEGORIES, UNCATEGORIZED } from '../../data-access/item-category.models';
 import { ItemCategoryService } from '../../data-access/item-category.service';
+import { AiQuizResult } from '../../data-access/ai-quiz.rules';
+import { GENERATOR_ENABLED } from '../../generator-flag';
+import { AiQuizDialogComponent } from '../../ui/ai-quiz-dialog/ai-quiz-dialog.component';
 import { QuizBankPanelComponent } from '../../ui/quiz-composer/quiz-bank-panel.component';
 import {
   DraftSelection,
@@ -269,6 +272,7 @@ const itemFromRequest = (request: TheoryItemRequest, base?: TheoryItemBase): The
 @Component({
   selector: 'app-compose-quiz-page',
   imports: [
+    AiQuizDialogComponent,
     OverlayFocusDirective,
     CdkDrag,
     CdkDragHandle,
@@ -346,6 +350,29 @@ export class ComposeQuizPageComponent {
   private editSeed: QuizEditSeed | null = null;
   private editSubscription: Subscription | undefined;
   readonly selected = signal<QuizSelection[]>([]);
+
+  /** Whether the "Crear con IA" dialog is open. */
+  readonly aiQuizOpen = signal(false);
+  private readonly queryParamMap = toSignal(this.route?.queryParamMap ?? EMPTY, {
+    initialValue: this.route?.snapshot.queryParamMap ?? convertToParamMap({}),
+  });
+
+  /** What the last AI quiz added, to tell the professor to review it. */
+  readonly aiNotice = signal<{ count: number; missing: number } | null>(null);
+
+  /**
+   * The course the AI questions land in, taken from the authoring link like the one the quiz is
+   * published in (HU51). Without a course there is nowhere to put them, so the button is not offered.
+   */
+  readonly aiQuizCohortId = computed(() => {
+    this.challengeId();
+    return GENERATOR_ENABLED && !this.isEditing()
+      ? readChallengeAuthoringContext(this.queryParamMap()).courseCohortId
+      : undefined;
+  });
+  readonly canCreateAiQuiz = computed(
+    () => this.aiQuizCohortId() !== undefined && this.authoringCourseAi() === 'allowed',
+  );
   readonly draftErrors = signal<Readonly<Record<string, FieldErrors>>>({});
   readonly pendingNavigation = signal<PendingNavigation>(null);
   /** The bank drawer; the bank is fetched only while it is open. */
@@ -391,6 +418,23 @@ export class ComposeQuizPageComponent {
    * failure only hides the switch, so it raises no toast.
    */
   private readonly editorCourseId = signal<string | undefined>(undefined);
+  private readonly authoringCourseId = computed(() => this.aiQuizCohortId());
+  private readonly authoringCourse = this.httpService.resource<CourseCohortDetail>(() => {
+    const id = this.authoringCourseId();
+    return id
+      ? {
+          url: `/course/course-cohorts/${encodeURIComponent(id)}`,
+          context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+        }
+      : undefined;
+  });
+  private readonly authoringCourseAi = computed(() =>
+    courseAiPermission(this.authoringCourseId(), {
+      loading: this.authoringCourse.isLoading(),
+      error: this.authoringCourse.error(),
+      value: this.authoringCourse.hasValue() ? this.authoringCourse.value() : undefined,
+    }),
+  );
   private readonly editorCourse = this.httpService.resource<CourseCohortDetail>(() => {
     const id = this.editorCourseId();
     if (!id) return undefined;
@@ -996,6 +1040,39 @@ export class ComposeQuizPageComponent {
     return this.previewItems().get(itemVersionId);
   }
 
+  // ── AI quiz ─────────────────────────────────────────────────────────
+
+  /**
+   * The AI flow left its questions in the bank: they join the quiz with the points split evenly
+   * (the cents left over go to the first ones) and the professor lands on the review, where the
+   * quiz is saved.
+   */
+  onAiQuizCompleted(result: AiQuizResult): void {
+    this.addItems(result.items.map(item => ({ ...item, usedInContents: 0 })));
+    const failedImports = result.imports.filter(
+      line => line.outcome !== 'created' && line.outcome !== 'existing',
+    );
+    this.aiNotice.set({
+      count: result.items.length,
+      missing: result.skipped + failedImports.length,
+    });
+    this.goToStep(COMPOSE_STEPS.indexOf('review'));
+  }
+
+  /** The AI draft was left to review by hand: the professor goes to its review page. */
+  onAiQuizReviewDraft(requestId: string): void {
+    const cohortId = this.aiQuizCohortId();
+    this.aiQuizOpen.set(false);
+    if (cohortId) {
+      void this.router.navigate([
+        '/challenges/theoretical/generator',
+        cohortId,
+        'requests',
+        requestId,
+      ]);
+    }
+  }
+
   // ── Quiz list and points ────────────────────────────────────────────
 
   removeSelection(key: string): void {
@@ -1505,8 +1582,11 @@ export class ComposeQuizPageComponent {
     this.submitError.set(
       this.totalMismatchMessage(error) ??
         this.wizardArcadeMessage(error) ??
-        this.replacedMeanwhileMessage(error) ??
-        parsed.generalError ??
+        errorCodeMessage(error, this.i18n) ??
+        this.editStateConflict(error) ??
+        (Object.keys(parsed.fieldErrors).length
+          ? Object.values(parsed.fieldErrors).join('; ')
+          : null) ??
         this.i18n.t('myQuiz.save.genericError'),
     );
   }
@@ -1722,10 +1802,10 @@ export class ComposeQuizPageComponent {
    * @param error the error of the composition
    * @returns the message, or null when the error is another one
    */
-  /** Another save replaced the quiz being edited after it was loaded: the backend kept the newer one. */
-  private replacedMeanwhileMessage(error: unknown): string | null {
+  /** A conflict identifies the current state, without proving which other operation changed it. */
+  private editStateConflict(error: unknown): string | null {
     return this.editSeed && challengeErrorStatus(error) === 409
-      ? this.i18n.t('myQuiz.save.replacedMeanwhile')
+      ? this.i18n.t('myQuiz.save.conflict')
       : null;
   }
 
@@ -1802,24 +1882,15 @@ export class ComposeQuizPageComponent {
     const parsed = parseBackendError(this.i18n, error);
     const position = this.selected().findIndex(selection => selection.key === draftKey) + 1;
     this.draftErrors.set({ [draftKey]: parsed.fieldErrors });
-    // A 409/428 names a field the question form has no place for (`payload.option_ids`, `quiz_mode`...);
-    // with the global toast off (HU51) its text must reach the general message. Every code outside
-    // the catalog translates to the same generic sentence, so the copies are told once.
-    const status = challengeErrorStatus(error);
-    const rejection =
-      status === 409 || status === 428
-        ? [...new Set(Object.values(parsed.fieldErrors).filter(Boolean))].join('; ') || null
-        : null;
+    // The form cannot present every server field. Summarize all distinct reasons as well as
+    // marking the known inputs, including when a top-level code accompanies field problems.
+    const reasons = [
+      ...new Set([parsed.generalError, ...Object.values(parsed.fieldErrors)].filter(Boolean)),
+    ];
     this.submitError.set(
       this.i18n.t('myQuiz.inline.saveError', {
         position,
-        reason:
-          parsed.generalError ??
-          rejection ??
-          // HU51: a field the question form has no input for (the reason of the confirmation, the course).
-          (requestLevelErrors(parsed.fieldErrors).join('; ') || null) ??
-          parsed.fieldErrors['type'] ??
-          this.i18n.t('myQuiz.inline.reviewFields'),
+        reason: (reasons.join('; ') || null) ?? this.i18n.t('myQuiz.inline.reviewFields'),
       }),
     );
     this.editQuestion(draftKey);

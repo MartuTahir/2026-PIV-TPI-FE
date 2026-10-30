@@ -2,6 +2,12 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { DEFAULT_SYSTEM_SETTINGS } from '../../../../../core/config/system-settings';
+import { SystemSettingsService } from '../../../../../core/config/system-settings/system-settings.service';
+import {
+  SystemSettingsStub,
+  createSystemSettingsStub,
+} from '../../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { elementOf, textOf } from '../../../../../testing/dom.testing';
 import {
@@ -63,11 +69,13 @@ const preview = (overrides: Partial<RefactoringPreview> = {}): RefactoringPrevie
 
 describe('RefactoringBaselinePanelComponent', () => {
   let fixture: ComponentFixture<RefactoringBaselinePanelComponent>;
+  let settings: SystemSettingsStub;
 
   beforeEach(() => {
+    settings = createSystemSettingsStub();
     TestBed.configureTestingModule({
       imports: [RefactoringBaselinePanelComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), { provide: SystemSettingsService, useValue: settings }],
     });
     fixture = TestBed.createComponent(RefactoringBaselinePanelComponent);
   });
@@ -95,6 +103,38 @@ describe('RefactoringBaselinePanelComponent', () => {
     expect(deltaColumn?.textContent).toContain('mínimo 10 %');
     expect(deltaColumn?.textContent).toContain('cumple');
     expect(deltaColumn?.textContent).toContain('máximo 0 %');
+  });
+
+  it('uses the regional number format of the system settings', () => {
+    settings.settings.set({ ...DEFAULT_SYSTEM_SETTINGS, numberLocale: 'en-US' });
+    fixture.componentRef.setInput('baseline', baseline());
+    fixture.componentRef.setInput('preview', preview());
+    render();
+
+    const draftColumn = elementOf(fixture).querySelector(
+      '[data-testid="refactoring-draft-metrics"]',
+    );
+    const deltaColumn = elementOf(fixture).querySelector(
+      '[data-testid="refactoring-delta-metrics"]',
+    );
+
+    expect(draftColumn?.textContent).toContain('52.5');
+    expect(deltaColumn?.textContent).toContain('16.67 %');
+  });
+
+  it('does not present the saved baseline when the preview has no comparable one', () => {
+    fixture.componentRef.setInput('baseline', baseline());
+    fixture.componentRef.setInput('preview', preview({ baselineMetrics: null }));
+    render();
+
+    const baselineColumn = elementOf(fixture).querySelector(
+      '[data-testid="refactoring-baseline-metrics"]',
+    );
+
+    expect(baselineColumn?.textContent).not.toContain('45');
+    expect(
+      elementOf(fixture).querySelector('[data-testid="refactoring-no-baseline"]'),
+    ).not.toBeNull();
   });
 
   it('lists the tests that fail and pass in the saved validation and the draft', () => {

@@ -79,7 +79,7 @@ export const bankPageRequest = ({
   if (sort) {
     params['sort'] = `${sort.field},${sort.direction}`;
   }
-  return { url: ITEMS_PATH, params };
+  return { url: ITEMS_PATH, params, context: inlineErrors() };
 };
 
 /**
@@ -264,7 +264,9 @@ export class TheoryBankService {
    * @returns observable with the question details
    */
   getItem(itemId: number): Observable<TheoryItem> {
-    return this.httpService.get<TheoryItem>(`${THEORETICAL_CHALLENGE_API_PATH}/items/${itemId}`);
+    return this.httpService.get<TheoryItem>(`${THEORETICAL_CHALLENGE_API_PATH}/items/${itemId}`, {
+      context: inlineErrors(),
+    });
   }
 
   /**
@@ -278,6 +280,7 @@ export class TheoryBankService {
     return this.httpService
       .post<TheoryItem>(`${THEORETICAL_CHALLENGE_API_PATH}/items`, request, {
         params: { [COHORT_PARAM]: cohortId },
+        context: inlineErrors(),
       })
       .pipe(tap(() => this.reload()));
   }

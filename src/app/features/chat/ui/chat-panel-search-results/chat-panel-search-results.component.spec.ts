@@ -112,6 +112,34 @@ describe('ChatPanelSearchResultsComponent', () => {
     expect(hints()[1].textContent).toContain('Ya tenés un chat');
   });
 
+  it('says a request is pending, ahead of the existing chat', () => {
+    fixture.componentRef.setInput('results', [
+      { ...RESULTS[1], requestStatus: 'PENDING' as const },
+    ]);
+    fixture.detectChanges();
+
+    expect(hints()[0].textContent).toContain('Pendiente');
+    expect(hints()[0].textContent).not.toContain('Ya tenés un chat');
+  });
+
+  it('says a request was declined', () => {
+    fixture.componentRef.setInput('results', [
+      { ...RESULTS[1], requestStatus: 'DECLINED' as const },
+    ]);
+    fixture.detectChanges();
+
+    expect(hints()[0].textContent).toContain('Rechazada');
+  });
+
+  it('keeps the existing chat hint once a request was accepted', () => {
+    fixture.componentRef.setInput('results', [
+      { ...RESULTS[1], requestStatus: 'ACCEPTED' as const },
+    ]);
+    fixture.detectChanges();
+
+    expect(hints()[0].textContent).toContain('Ya tenés un chat');
+  });
+
   it('marks a closed room as read-only, ahead of the existing chat', () => {
     fixture.componentRef.setInput('results', [{ ...RESULTS[1], access: 'CLOSED' as const }]);
     fixture.detectChanges();
