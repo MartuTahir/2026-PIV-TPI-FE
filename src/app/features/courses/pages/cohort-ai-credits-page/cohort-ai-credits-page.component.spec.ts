@@ -23,12 +23,14 @@ describe('CohortAiCreditsPageComponent', () => {
   const cohort = signal({ id: summary.course_cohort_id, aiEnabled: true });
   const subject = signal<string | null>('teacher');
   const canWrite = signal(false);
+  let poolConfigured = true;
   let params: Subject<ParamMap>;
   let roster: ReturnType<typeof fakeResource<CourseAiRoster | undefined>>;
   beforeEach(async () => {
     cohort.set({ id: summary.course_cohort_id, aiEnabled: true });
     subject.set('teacher');
     canWrite.set(false);
+    poolConfigured = true;
     params = new Subject<ParamMap>();
     const part = {
       paramMap: params.asObservable(),
@@ -88,7 +90,7 @@ describe('CohortAiCreditsPageComponent', () => {
         course_cohort_id: cohort().id,
         unit: 'CREDITS',
         policy_version: 'CREDITS_V1',
-        configured: true,
+        configured: poolConfigured,
         version: 1,
         as_of: '2026-10-26T00:00:00Z',
         total: { credits: '1000', exact_credits: '1000' },
@@ -272,6 +274,16 @@ describe('CohortAiCreditsPageComponent', () => {
     ]);
     expect(host.querySelectorAll('main')).toHaveLength(0);
     http.expectNone(req => req.method !== 'GET');
+  });
+  it('tells the professor why credits cannot be distributed in a course without budget', async () => {
+    canWrite.set(true);
+    poolConfigured = false;
+    await load();
+    expect(text()).toContain('Todavía no podés distribuir créditos');
+    poolConfigured = true;
+    fixture.componentInstance.pool.reload();
+    await settle();
+    expect(text()).not.toContain('Todavía no podés distribuir créditos');
   });
   it('lists every course student once all pages are loaded, telling apart states without zeros', async () => {
     tick();
