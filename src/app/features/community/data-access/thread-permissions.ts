@@ -24,7 +24,10 @@ export interface ThreadViewerContext {
 }
 
 /** Whether the viewer can edit the post. */
-export function canEditPost(post: PostDetail, viewer: ThreadViewerContext): boolean {
+export function canEditPost(
+  post: Pick<PostDetail, 'isDeleted' | 'authorUserId' | 'status'>,
+  viewer: ThreadViewerContext,
+): boolean {
   if (post.isDeleted || viewer.isReadOnly) return false;
   const isPostAuthor = Boolean(viewer.userId && post.authorUserId === viewer.userId);
   if (isPostAuthor) {
@@ -40,7 +43,10 @@ export function canEditPost(post: PostDetail, viewer: ThreadViewerContext): bool
 }
 
 /** Whether the viewer can delete the post. */
-export function canDeletePost(post: PostDetail, viewer: ThreadViewerContext): boolean {
+export function canDeletePost(
+  post: Pick<PostDetail, 'isDeleted' | 'authorUserId'>,
+  viewer: ThreadViewerContext,
+): boolean {
   if (post.isDeleted || viewer.isReadOnly) return false;
   const isPostAuthor = Boolean(viewer.userId && post.authorUserId === viewer.userId);
   return isPostAuthor || viewer.isStaff;
@@ -123,13 +129,6 @@ export function buildPostMenuItems(
       label: translate('community.thread.actions.edit'),
     });
   }
-  if (canDeletePost(post, viewer)) {
-    items.push({
-      id: 'delete',
-      label: translate('community.thread.actions.delete'),
-      danger: true,
-    });
-  }
   for (const action of getStatusActions(post, viewer)) {
     items.push({
       id: `${MODERATION_ITEM_PREFIX}${action}`,
@@ -146,6 +145,13 @@ export function buildPostMenuItems(
     items.push({
       id: DUPLICATE_ITEM_ID,
       label: translate('community.thread.actions.duplicate'),
+    });
+  }
+  if (canDeletePost(post, viewer)) {
+    items.push({
+      id: 'delete',
+      label: translate('community.thread.actions.delete'),
+      danger: true,
     });
   }
   return items;

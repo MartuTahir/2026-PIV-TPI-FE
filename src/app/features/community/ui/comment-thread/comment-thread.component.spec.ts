@@ -181,13 +181,11 @@ describe('CommentThreadComponent', () => {
       expect(textarea()).toBeNull();
     });
 
-    it('shows «Comentario eliminado» instead of the text of a deleted comment', () => {
+    it('does not render a deleted comment', () => {
       fixture.componentRef.setInput('comments', [deletedComment]);
       fixture.detectChanges();
 
-      const item = root().querySelector<HTMLElement>('li.comment')!;
-      expect(item.textContent).toContain('Comentario eliminado');
-      expect(item.querySelector('button')).toBeNull();
+      expect(root().querySelector('li.comment')).toBeNull();
     });
 
     it('shows a notice for a comment moderation hid from this viewer', () => {
@@ -218,11 +216,11 @@ describe('CommentThreadComponent', () => {
       expect(root().querySelector('li.comment .comment-note')).toBeNull();
     });
 
-    it('offers delete only on the viewer’s own live comments', () => {
+    it('offers delete with GenericIconButton only on the viewer’s own live comments', () => {
       const items = root().querySelectorAll('li.comment');
-      expect(items[0].querySelector('button')?.getAttribute('aria-label')).toBe(
-        'Eliminar comentario',
-      );
+      const btn = items[0].querySelector('button[genericIconButton]');
+      expect(btn).not.toBeNull();
+      expect(btn?.getAttribute('aria-label')).toBe('Eliminar comentario');
       expect(items[1].querySelector('button')).toBeNull();
     });
 
@@ -243,30 +241,25 @@ describe('CommentThreadComponent', () => {
     });
   });
 
-  describe('inline delete confirmation', () => {
-    const confirmation = (): HTMLElement | null => root().querySelector('.comment-confirm');
+  describe('delete confirmation modal', () => {
+    const dialog = (): HTMLElement | null =>
+      root().querySelector('generic-confirm-modal [role="alertdialog"]');
     const open = (): void => {
       fixture.componentRef.setInput('confirmingCommentId', 'c-1');
       fixture.detectChanges();
     };
 
-    it('shows no confirmation until the host opens one', () => {
-      expect(confirmation()).toBeNull();
-      expect(root().querySelector('generic-modal, generic-confirm-modal')).toBeNull();
+    it('shows no confirmation dialog until the host opens one', () => {
+      expect(dialog()).toBeNull();
     });
 
-    it('swaps the delete icon for a short question with Cancel and Delete in that comment', () => {
+    it('opens GenericConfirmModal with the question, Cancel and Delete', () => {
       open();
 
-      const item = root().querySelector('#comment-c-1')!;
-      expect(item.querySelector('.comment-delete')).toBeNull();
-      expect(item.querySelector('.comment-confirm')?.textContent).toContain(
-        '¿Eliminar este comentario?',
-      );
-      expect(item.querySelector('.comment-confirm')?.getAttribute('role')).toBe('group');
+      expect(dialog()).not.toBeNull();
+      expect(dialog()?.textContent).toContain('¿Eliminar este comentario?');
       expect(buttonByText('Cancelar borrado')).toBeDefined();
       expect(buttonByText('Eliminar')).toBeDefined();
-      expect(root().querySelectorAll('.comment-confirm').length).toBe(1);
     });
 
     it('moves the focus to Cancel, the safe action, when it opens', async () => {
@@ -298,7 +291,7 @@ describe('CommentThreadComponent', () => {
       fixture.detectChanges();
       await fixture.whenStable();
 
-      expect(confirmation()).toBeNull();
+      expect(dialog()).toBeNull();
       expect(document.activeElement).toBe(root().querySelector('#comment-c-1 .comment-delete'));
     });
 
@@ -307,9 +300,7 @@ describe('CommentThreadComponent', () => {
       component.deleteCancelled.subscribe(cancelled);
       open();
 
-      buttonByText('Cancelar borrado')?.dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
-      );
+      dialog()?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 
       expect(cancelled).toHaveBeenCalledWith(baseComment);
     });
@@ -324,13 +315,11 @@ describe('CommentThreadComponent', () => {
       expect(buttonByText('Eliminando...')?.disabled).toBe(true);
       expect(buttonByText('Cancelar borrado')?.disabled).toBe(true);
 
-      buttonByText('Eliminando...')?.dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
-      );
+      dialog()?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       expect(cancelled).not.toHaveBeenCalled();
     });
 
-    it('shows a backend failure inline in that comment and keeps the confirmation open', () => {
+    it('shows a backend failure inside the confirm modal and keeps it open', () => {
       open();
       fixture.componentRef.setInput('deleteFailure', {
         commentId: 'c-1',
@@ -338,9 +327,9 @@ describe('CommentThreadComponent', () => {
       });
       fixture.detectChanges();
 
-      const alert = root().querySelector('#comment-c-1 .comment-confirm [role="alert"]');
+      const alert = root().querySelector('generic-confirm-modal [role="alert"]');
       expect(alert?.textContent).toContain('La comunidad se encuentra en modo solo lectura.');
-      expect(confirmation()).not.toBeNull();
+      expect(dialog()).not.toBeNull();
     });
 
     it('does not show a failure that belongs to another comment', () => {
@@ -356,7 +345,7 @@ describe('CommentThreadComponent', () => {
       fixture.detectChanges();
       await fixture.whenStable();
 
-      expect(confirmation()).toBeNull();
+      expect(dialog()).toBeNull();
     });
   });
 

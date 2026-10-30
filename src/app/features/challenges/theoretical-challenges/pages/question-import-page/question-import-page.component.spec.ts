@@ -495,7 +495,7 @@ describe('QuestionImportPageComponent (HU108)', () => {
         row: 7,
         name: 'Pila LIFO',
         reason:
-          'Tiene más de una respuesta correcta: en el banco una opción múltiple tiene una sola',
+          'Esta importación admite una sola respuesta correcta por pregunta. Ajustá la pregunta en Moodle y volvé a exportarla.',
       },
       {
         key: '9-1',

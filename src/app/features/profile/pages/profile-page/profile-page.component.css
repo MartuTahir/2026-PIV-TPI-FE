@@ -54,6 +54,9 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
+
+  /* Lets the card rows adapt to the page width, which the side menu narrows, not the window's. */
+  container: profile-pane / inline-size;
 }
 
 .row {
@@ -151,6 +154,26 @@ app-accent-picker {
   gap: var(--space-3);
 
   --profile-action-width: 13.5rem;
+}
+
+/*
+ * The four account cards share one row wherever their buttons still fit. Narrower they pair up two
+ * by two, then stack, so no card is ever left alone on a row.
+ */
+.security-row.compact {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@container profile-pane (width >= 68rem) {
+  .security-row.compact {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@container profile-pane (width <= 34rem) {
+  .security-row.compact {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* Activity is a short card: it takes less width so the three providers fit in one row. */
