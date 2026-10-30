@@ -21968,7 +21968,7 @@
     "spentNote": "They are reserved for this attempt and spent by its result.",
     "pendingNote": "The attempt is still being settled: the items are still reserved.",
     "settledNote": "With the result, each item says whether it was used or went back to your backpack.",
-    "notTakenNote": "Items marked «Not used in this challenge» stay equipped and are not spent.",
+    "notTakenNote": "Items marked «Not used yet» stay equipped and are not spent.",
     "hide": "Hide the attempt items",
     "hideConfirm": {
       "title": "Hide the attempt items?",
@@ -21978,7 +21978,7 @@
     },
     "outcome": {
       "reserved": "Reserved",
-      "notTaken": "Not used in this challenge",
+      "notTaken": "Not used yet",
       "consumed": "Used",
       "returned": "Back in your backpack",
       "pending": "Settling"

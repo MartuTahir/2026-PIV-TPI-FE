@@ -108,12 +108,12 @@ describe('AttemptItemsComponent', () => {
     ]);
 
     expect(text()).toContain('Entraste con estos ítems');
-    expect(rowsText()).toEqual(['Escudo', 'Poción No se usa en este desafío']);
+    expect(rowsText()).toEqual(['Escudo', 'Poción No se usó todavía']);
     // The explanations live in the "?", not under the list.
     expect(text()).not.toContain('se gastan según el resultado');
     expect(helpText()).toBe(
       'Quedan reservados para este intento y se gastan según el resultado. ' +
-        'Los ítems marcados «No se usa en este desafío» siguen equipados y no se gastan.',
+        'Los ítems marcados «No se usó todavía» siguen equipados y no se gastan.',
     );
     expect(toggle()?.getAttribute('aria-expanded')).toBe('false');
   });
@@ -123,7 +123,7 @@ describe('AttemptItemsComponent', () => {
     render();
     await answer([unit('a', 'Escudo', 'EQUIPPED')]);
 
-    expect(rowsText()).toEqual(['Escudo No se usa en este desafío']);
+    expect(rowsText()).toEqual(['Escudo No se usó todavía']);
     expect(text()).not.toContain('Actualizar');
   });
 

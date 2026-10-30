@@ -21966,7 +21966,7 @@
     "spentNote": "Ficam reservados para esta tentativa e são gastos conforme o resultado.",
     "pendingNote": "A tentativa ainda está sendo liquidada: os itens continuam reservados.",
     "settledNote": "Com o resultado, cada item diz se foi usado ou voltou para a sua mochila.",
-    "notTakenNote": "Os itens marcados «Não é usado neste desafio» continuam equipados e não são gastos.",
+    "notTakenNote": "Os itens marcados «Ainda não usado» continuam equipados e não são gastos.",
     "hide": "Ocultar os itens da tentativa",
     "hideConfirm": {
       "title": "Ocultar os itens da tentativa?",
@@ -21976,7 +21976,7 @@
     },
     "outcome": {
       "reserved": "Reservado",
-      "notTaken": "Não é usado neste desafio",
+      "notTaken": "Ainda não usado",
       "consumed": "Usado",
       "returned": "Voltou para a sua mochila",
       "pending": "Liquidando"
