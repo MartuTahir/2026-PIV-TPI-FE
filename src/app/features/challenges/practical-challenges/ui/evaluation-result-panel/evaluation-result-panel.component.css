@@ -1,0 +1,29 @@
+:host {
+  display: block;
+}
+
+.result-panel {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-4) 0;
+}
+
+.result-panel-evaluating {
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.result-panel-status {
+  margin: 0;
+}
+
+.result-panel-grade {
+  margin: 0 0 var(--space-1);
+  font-weight: 600;
+}
+
+.result-panel-feedback {
+  margin: var(--space-2) 0 0;
+  padding-left: var(--space-4);
+}

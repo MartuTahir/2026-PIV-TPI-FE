@@ -189,7 +189,7 @@ describe('AttemptWorkspacePageComponent', () => {
       expect(
         (fixture.nativeElement as HTMLElement)
           .querySelector('app-attempt-tutor-panel')
-          ?.classList.contains('workspace__tutor-panel--hidden'),
+          ?.classList.contains('workspace-tutor-panel-hidden'),
       ).toBe(true);
       expect(nativeText()).toContain('Abrir tutor IA');
     });
