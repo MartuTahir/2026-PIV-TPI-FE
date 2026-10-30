@@ -18,8 +18,8 @@ function lookup(dictionary: unknown, key: string): unknown {
 describe('BADGES_CATALOG_HELP_TOPICS', () => {
   const topics = Object.values(BADGES_CATALOG_HELP_TOPICS);
 
-  it('explains only editable teacher badges', () => {
-    expect(Object.keys(BADGES_CATALOG_HELP_TOPICS)).toEqual(['teacherBadge']);
+  it('explains the editable teacher badges and what the badges are for', () => {
+    expect(Object.keys(BADGES_CATALOG_HELP_TOPICS)).toEqual(['teacherBadge', 'studentBadges']);
   });
 
   for (const topic of topics) {
@@ -28,7 +28,7 @@ describe('BADGES_CATALOG_HELP_TOPICS', () => {
       for (const dictionary of [es, en]) {
         expect(keys.every(key => typeof lookup(dictionary, key) === 'string')).toBe(true);
       }
-      expect(topic.stepKeys.length).toBe(1);
+      expect(topic.stepKeys.length).toBeGreaterThan(0);
       expect(
         BADGES_CATALOG_HELP_SOURCES[topic.id as keyof typeof BADGES_CATALOG_HELP_SOURCES].length,
       ).toBeGreaterThan(0);

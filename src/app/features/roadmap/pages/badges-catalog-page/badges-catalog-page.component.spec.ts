@@ -194,6 +194,20 @@ describe('BadgesCatalogPageComponent', () => {
       expect(page.textContent).not.toContain('Pionero');
     });
 
+    it('has an info button beside the title that says what the badges are for', async () => {
+      await setup([SAMPLE_BADGE], 'STUDENT');
+      await harness.navigateByUrl(`/roadmap/badges/${COURSE_ID}`);
+      harness.detectChanges();
+
+      const title = harness.routeNativeElement!.querySelector('.title-line');
+      const hint = title?.querySelector('app-help-hint');
+
+      expect(hint).not.toBeNull();
+      expect(hint?.querySelector('button')?.getAttribute('aria-label')).toContain(
+        'Para qué sirven las insignias',
+      );
+    });
+
     it('has a link back to the course, which the teacher does not need', async () => {
       await setup([SAMPLE_BADGE], 'STUDENT');
       await harness.navigateByUrl(`/roadmap/badges/${COURSE_ID}`);

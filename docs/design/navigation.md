@@ -41,6 +41,8 @@ The back link is **automatic**: with no `backLink` input it goes to the parent c
 </app-page>
 ```
 
+A help button (`app-help-hint`) that explains the screen goes beside the title: mark it `besideTitle` inside `<app-page>`.
+
 Pass `backLink` (+ `backQueryParams`) only when the way back needs state the crumb drops (class S: a tab, filters, origin). The destination name still comes from the parent crumb, so `backLabel` is only needed when the destination is not the parent.
 
 `<app-back-link>` (`shared/ui/back-link`) is used exclusively inside `<app-page>`: do not use `<app-back-link>` directly in screens (`scripts/check-back-links.mjs` enforces this). Do not write a back link by hand (a button, `generic-back-link`, or an arrow drawn in SVG): `scripts/check-back-links.mjs` rejects the kit `<generic-back-link>` and hand-drawn arrows.

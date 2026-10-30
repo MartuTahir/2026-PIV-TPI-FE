@@ -4,7 +4,9 @@
     [title]="'badges.mine.title' | t"
     [backLink]="courseLink()"
     [backLabel]="'badges.mine.backLabel' | t"
-  />
+  >
+    <app-help-hint besideTitle [topic]="help.studentBadges" />
+  </app-page>
 } @else {
   <header class="catalog-header">
     <div class="catalog-heading">

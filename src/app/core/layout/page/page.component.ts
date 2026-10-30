@@ -23,7 +23,8 @@ let nextInstanceId = 0;
  * Root of a screen (T-06): the back link, the `h1` and the actions in one header that stays in view
  * under the top bar while the page scrolls, then the content. The back link goes to the parent
  * crumb by default, so every screen gets one in the same place; pass `backLink` only when the way
- * back needs something the crumb drops (a tab, filters). See `docs/design/navigation.md`.
+ * back needs something the crumb drops (a tab, filters). An element marked `besideTitle` (an
+ * `app-help-hint`) sits right after the title. See `docs/design/navigation.md`.
  *
  * TODO(ui-kit#251): replace with GenericPageHeader once the kit ships it.
  */
@@ -43,9 +44,12 @@ let nextInstanceId = 0;
         }
         <div class="title-row">
           <div class="titles">
-            <generic-title #pageTitle tabindex="-1" [attr.id]="titleId" [level]="1">
-              {{ title() }}
-            </generic-title>
+            <div class="title-line">
+              <generic-title #pageTitle tabindex="-1" [attr.id]="titleId" [level]="1">
+                {{ title() }}
+              </generic-title>
+              <ng-content select="[besideTitle]" />
+            </div>
             @if (subtitle()) {
               <generic-subtitle>{{ subtitle() }}</generic-subtitle>
             }

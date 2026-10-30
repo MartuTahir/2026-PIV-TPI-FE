@@ -3557,6 +3557,11 @@
     },
     "mine": {
       "backLabel": "Course",
+      "help": {
+        "title": "What badges are for",
+        "step1": "Badges recognise what you achieve in the course: making progress, playing well or completing certain nodes.",
+        "step2": "They break ties in the ranking: if two students have the same XP, the one with more badges ranks higher; after that, whoever lost fewer lives."
+      },
       "earned": "Earned badges",
       "loading": "Loading your badges...",
       "pending": "Pending badges",

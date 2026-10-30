@@ -3557,6 +3557,11 @@
     },
     "mine": {
       "backLabel": "Curso",
+      "help": {
+        "title": "Para qué sirven las insignias",
+        "step1": "Las insignias reconocen lo que lográs en el curso: avanzar, jugar bien o completar ciertos nodos.",
+        "step2": "Sirven para desempatar en el ranking: si dos alumnos tienen el mismo XP, queda arriba quien tiene más insignias; después se mira quién perdió menos vidas."
+      },
       "earned": "Insignias obtenidas",
       "loading": "Cargando tus insignias...",
       "pending": "Insignias pendientes",
