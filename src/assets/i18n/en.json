@@ -1388,6 +1388,7 @@
       "preparing": "Preparing content…",
       "retry": "Continue to content",
       "destinationRequired": "We couldn't find a cohort to attach the practical challenge to. If you already have one assigned, retry the lookup.",
+      "modalityUnavailable": "The resolved language does not offer the selected modality. Pick another modality or change the technologies.",
       "bugFixingHint": "The starter code must carry the bug: when you save the content, the platform runs the hidden tests against that code, and the ones that fail are what the student must fix.",
       "refactoringHint": "The starter code must work: when you save the content, the platform runs the hidden tests against that code, freezes its metrics and the student must improve maintainability without changing behavior.",
       "sqlHint": "It is solved in the browser: the server runs and grades the student script against the data you load. You load it on the next screen.",
@@ -4075,25 +4076,9 @@
       "DEACTIVATED": "Deactivated account"
     },
     "tabs": {
-      "account": "My account and courses",
-      "accountStaff": "My account",
+      "account": "My account",
       "appearance": "Appearance and color",
       "security": "Security and session"
-    },
-    "student": {
-      "title": "My active courses",
-      "retry": "Retry",
-      "lead": "Your active courses this term. Open any of them to see your units and challenges.",
-      "loading": "Loading your courses…",
-      "empty": "You are not enrolled in any active course yet.",
-      "errorTitle": "We couldn't load your courses",
-      "errorDescription": "Check your connection and tap Retry.",
-      "enter": "Open",
-      "enterCourse": "Open {{ course }}",
-      "columns": {
-        "course": "Course",
-        "period": "Term"
-      }
     },
     "professor": {
       "title": "Access for your team",
@@ -4449,7 +4434,8 @@
       "edit": "Edit details",
       "country": "Country",
       "countryPlaceholder": "Choose a country",
-      "cityPlaceholder": "Choose a city",
+      "province": "Province",
+      "provincePlaceholder": "Choose a province",
       "city": "City",
       "timeZone": "Time zone",
       "timeZonePlaceholder": "Choose a time zone",
@@ -4579,7 +4565,7 @@
       "codesLeft": "Recovery codes available: {{ count }}.",
       "enable": "Turn on",
       "disable": "Turn off",
-      "regenerate": "New codes",
+      "regenerate": "Regenerate",
       "lowBadge": "Few codes left",
       "drawerTitle": "Authenticator app",
       "close": "Close",
@@ -7282,11 +7268,13 @@
         "clear": "Clear search",
         "existing": "You already have a chat",
         "new": "Start a chat",
+        "pending": "Pending",
+        "declined": "Declined",
         "count": "Results: {{ count }}",
         "readOnly": "Read only",
         "empty": {
           "title": "No matches",
-          "description": "Try another name or student ID."
+          "description": "Try another name."
         }
       },
       "mutedIndicator": "Muted",
@@ -7388,7 +7376,8 @@
       "write": "Write",
       "createGroup": "Create group",
       "sent": "You sent a request to {{ name }}",
-      "empty": "No participants match that name."
+      "empty": "No participants match that name.",
+      "searching": "Searching people…"
     },
     "firstMessage": {
       "title": "Write to {{ name }}",
@@ -8316,6 +8305,92 @@
       "pairTitle": "Pair {{ number }}",
       "sourceLine": "Source: {{ name }}, p. {{ page }}",
       "select": "Select question {{ number }}"
+    }
+  },
+  "languageCatalog": {
+    "loading": "Loading the available languages…",
+    "failed": "The available languages could not be loaded",
+    "failedHint": "Nothing was changed. Try again before choosing a language or saving.",
+    "notReady": "Wait for the available languages to load, or try again, before creating the challenge.",
+    "retry": "Try again",
+    "empty": "No language is enabled right now",
+    "emptyHint": "Try again later or contact the platform team.",
+    "unavailableTitle": "Not available right now",
+    "unavailable": "{{ name }}: unavailable",
+    "unavailableWithReason": "{{ name }}: unavailable ({{ reason }})",
+    "metadataMissingTitle": "Grading options for {{ name }} are not available right now",
+    "metadataMissingBody": "The saved weights and style checks are kept exactly as they are. They cannot be edited or saved until the language is available again.",
+    "savedWeights": "Saved weights",
+    "savedStyleChecks": "Style checks"
+  },
+  "technologySelector": {
+    "legend": "Technologies",
+    "hint": "Tick every technology the challenge uses. The platform checks the combination for you.",
+    "group": {
+      "languages": "Languages and frameworks",
+      "query": "SQL query and persistence",
+      "queryHint": "SQL is a standalone query challenge: it is picked on its own. H2 persistence is different: the database of a Java application, and it shows up only when the platform offers it. If ticking an option changes the modality, you are asked to confirm first and nothing is lost."
+    },
+    "kind": {
+      "frontend": "Frontend",
+      "backend": "Backend",
+      "dual": "Frontend or backend",
+      "neutral": "Query",
+      "persistence": "Persistence"
+    },
+    "unavailableWithReason": "Not available: {{ reason }}",
+    "notOffered": "Not offered for this challenge type",
+    "role": {
+      "BACKEND": "Runs as backend",
+      "FRONTEND": "Runs as frontend"
+    },
+    "function": {
+      "label": "What does the JavaScript challenge run as?",
+      "BACKEND": "Backend (server-side code)",
+      "FRONTEND": "Frontend (browser code)"
+    },
+    "question": {
+      "execution_function": "Standalone JavaScript can run as backend or frontend. Choose one to continue.",
+      "backend": "This frontend needs a backend. Tick the backend that goes with it.",
+      "add": "Add {{ name }}"
+    },
+    "unsupported": {
+      "generic": "This combination cannot be created.",
+      "csharp_standalone_only": "C# is used on its own; it cannot be combined with another technology.",
+      "sql_query_is_distinct": "A SQL query challenge is chosen on its own, apart from application persistence.",
+      "single_frontend_only": "A challenge has one frontend at most.",
+      "js_backend_with_frontend_not_supported": "JavaScript with a frontend means a JavaScript backend, which is not available yet.",
+      "execution_function_not_applicable": "The execution function only applies to a standalone JavaScript challenge.",
+      "technology_unavailable": "One of the selected technologies is not available right now.",
+      "combination_unavailable": "This combination is not available for the chosen challenge type right now."
+    },
+    "summary": {
+      "title": "Technology composition",
+      "idle": "Pick at least one technology to see how the challenge will run.",
+      "loading": "Checking the combination…",
+      "resolved": "This is how the challenge will run:",
+      "needsTitle": "One more choice",
+      "unsupportedTitle": "This combination cannot be created",
+      "failed": "The combination could not be checked",
+      "failedHint": "Nothing was changed. Try again before creating the challenge.",
+      "retry": "Try again"
+    },
+    "notResolved": "Pick the technologies and wait for the combination to be confirmed before creating the challenge.",
+    "typeReplace": {
+      "title": "The modality has to change",
+      "body": "The technologies you picked do not offer the current modality. Nothing was changed yet: switch to {{ type }} or change the technologies.",
+      "confirm": "Switch to {{ type }}"
+    },
+    "failure": {
+      "unresolved": "The backend did not accept this combination of technologies. Check it again.",
+      "inconsistent": "The language or frontend no longer matches the selected technologies. Check the selection again.",
+      "invalid": "Pick at least one technology.",
+      "unknown": "One of the selected technologies is not in the catalog any more. Reload the catalog and try again.",
+      "conflict": "This challenge is already published with another composition, which cannot be replaced.",
+      "versionUnsupported": "This screen is out of date with the platform. Reload the page and try again.",
+      "versionRequired": "This screen is out of date with the platform. Reload the page and try again.",
+      "functionRequired": "Say whether the JavaScript challenge runs as backend or frontend.",
+      "functionNotApplicable": "The execution function only applies to a standalone JavaScript challenge."
     }
   },
   "teachingDestination": {
@@ -23223,6 +23298,65 @@
     "diagramError": "The diagram could not be displayed."
   },
   "practicalAuthoringV2": {
+    "componentAdd": {
+      "title": "Add component",
+      "description": "Choose the function of the component and the technology it is written in. The request is added to the draft; nothing is saved until you save the challenge.",
+      "function": {
+        "label": "Function",
+        "BACKEND": "Backend",
+        "BACKENDHint": "A service that runs on the server.",
+        "FRONTEND": "Frontend",
+        "FRONTENDHint": "An interface that runs in the browser.",
+        "none": "No technologies are available for this function."
+      },
+      "technology": {
+        "label": "Technology",
+        "unavailable": "{{ name }} (unavailable)",
+        "reason": "{{ name }}: {{ reason }}",
+        "noReason": "it is not available right now."
+      },
+      "name": {
+        "label": "Identifier",
+        "hint": "Lowercase letters, numbers and hyphens. It cannot repeat the identifier of another component."
+      },
+      "rootPath": {
+        "label": "Root folder",
+        "hint": "A relative folder without “..”. It cannot match the folder of another component or sit inside it."
+      },
+      "noTechnology": "Components cannot be added right now: no technologies are available.",
+      "add": "Add",
+      "adding": "Adding…",
+      "errors": {
+        "required": "Fill in this field.",
+        "invalidName": "Use only lowercase letters, numbers and hyphens, for example “java-backend”.",
+        "invalidRoot": "Use a relative folder of letters, numbers, dots, hyphens and slashes, without “..”.",
+        "nameTaken": "A component with this identifier already exists. Choose another one.",
+        "rootTaken": "Another component already uses this folder or one inside it. Choose another one.",
+        "functionUnsupported": "The chosen technology does not support this function. Choose another combination.",
+        "generic": "The component could not be added with these values. Check them and try again."
+      },
+      "open": "Add component",
+      "unavailable": {
+        "loading": "Reading the technologies and the composition of this challenge…",
+        "loadFailed": "The composition could not be read. Close this dialog and open it again to retry; your draft is untouched.",
+        "legacy": "This challenge has no component composition yet (it uses the original single-project layout). Adding components to it is not available, and nothing in your draft is converted.",
+        "invalid": "The composition file of this challenge is invalid. Fix it in the editor and save before adding components.",
+        "limit": "This challenge already has the maximum number of components.",
+        "provisioning": "The repository is still being created. Components can be added once it is ready."
+      },
+      "notice": {
+        "title": "Add component",
+        "added": "Component “{{ name }}” was added to your draft. Review its files and save to apply it.",
+        "stale": "The repository changed while you were editing. Your draft was kept and refreshed; review it and add the component again.",
+        "unavailable": "This technology cannot be scaffolded right now. Try another one or come back later.",
+        "legacy": "This challenge uses the original layout and cannot receive components yet. Your draft was not changed.",
+        "notRepresentable": "This challenge stack (for example SQL or standalone TypeScript) cannot be described as components yet. Your draft was not changed.",
+        "initialPathExists": "The first composition would replace files your draft already has with other content. Nothing was changed: rename or remove those files and try again.",
+        "draftChanged": "Your draft changed while the component was being prepared, so the proposal was discarded. Nothing was changed; add the component again.",
+        "generic": "The component could not be added. Your draft was not changed; check the values and try again.",
+        "requestFailed": "The request failed. Your draft and the values you entered were kept; try again."
+      }
+    },
     "validatingSave": "Validating and saving…",
     "commitMessageLabel": "Commit message (required)",
     "commitMessageRequired": "Write a message for the commit.",
@@ -24627,7 +24761,7 @@
       "setupLead": "Course-group notices are posted by the faculty bot. Students join with the link; you add the bot from this screen. The interactive guide, at the top right, walks through each step.",
       "setupStep1": "Create the course Telegram group and Discord server.",
       "setupStep2": "Paste, in each one, the link students use to join.",
-      "setupStep3": "On Telegram, tap Generate bind-code, open that link inside the group and press Start.",
+      "setupStep3": "On Telegram, tap Generate link code, open that link inside the group and press Start.",
       "setupStep4": "On Discord, tap Invite Discord bot, confirm it joined and pick the announcement channel.",
       "setupStep5": "Tap Save groups. Then Refresh status to see whether they are ready.",
       "telegramSection": "Telegram bot",
@@ -24673,10 +24807,10 @@
       "saving": "Saving...",
       "savedSuccess": "Groups saved successfully.",
       "saveError": "Could not save groups.",
-      "generateBindCode": "Generate bind-code",
-      "generatingBindCode": "Generating bind-code...",
-      "bindCodeGenerated": "Bind-code generated successfully.",
-      "bindCodeError": "Could not generate bind-code.",
+      "generateBindCode": "Generate link code",
+      "generatingBindCode": "Generating link code...",
+      "bindCodeGenerated": "Link code generated successfully.",
+      "bindCodeError": "Could not generate link code.",
       "linkTelegramBot": "Link Telegram bot",
       "expiresAt": "Expires: {{ date }}",
       "loadError": "Could not load course groups.",
@@ -24735,7 +24869,7 @@
         "step2Title": "2. Add the faculty bot",
         "step2Desc": "Add the bot to the group and make it an administrator, so it can post the notices.",
         "step3Title": "3. Link it from here",
-        "step3Desc": "Tap Generate bind-code, open the link inside the group and press Start. The bot is then tied to this course.",
+        "step3Desc": "Tap Generate link code, open the link inside the group and press Start. The bot is then tied to this course.",
         "step4Title": "4. Give students the link",
         "step4Desc": "Paste the group invite into Link for students to join and tap Save groups. If the group has topics, fill Announcement topic with the last number in the link of a message from that topic. Leave it empty and the bot posts in General."
       },
@@ -25579,6 +25713,11 @@
     "readOnlyTitle": "Archived community",
     "readOnlyBody": "You can browse past questions and discussions, but new posts and replies are not allowed.",
     "feedPlaceholder": "Posts for this forum will be available soon.",
+    "feedLifecycleExplanation": {
+      "DUPLICATE": "This post was marked as a duplicate of another question.",
+      "LOCKED": "This post is locked: it does not accept answers or votes.",
+      "CLOSED": "This post is closed: it does not accept new answers."
+    },
     "feed": {
       "tabs": {
         "all": "All",
@@ -26666,7 +26805,7 @@
           "resolutions": "Resolutions"
         },
         "suggestions": {
-          "tags": "Most used tags",
+          "tags": "Popular tags",
           "tagAria": "Filter by the tag {{ tag }}",
           "recent": "Recent searches",
           "recentAria": "Search again for {{ term }}",
@@ -26693,7 +26832,7 @@
         "retry": "Retry"
       },
       "trending": {
-        "title": "Trending topics",
+        "title": "Popular tags",
         "description": "Tags ordered by the total number of times they were used.",
         "usage": "{{ count }} uses",
         "tagAria": "Filter by the tag {{ tag }}, used {{ count }} times",

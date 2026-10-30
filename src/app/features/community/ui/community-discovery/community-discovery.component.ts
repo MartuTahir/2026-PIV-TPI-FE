@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 
 import {
@@ -67,6 +67,8 @@ export class CommunityDiscoveryComponent {
   readonly votingIds = input<ReadonlySet<string>>(new Set());
   /** Whether the person may feature questions (permission and not read only). */
   readonly canFeature = input(false);
+  /** Whether the viewer can publish a new question in the current forum/community. */
+  readonly canAskQuestion = input(false);
 
   readonly viewer = input<ThreadViewerContext | null>(null);
   readonly editRequested = output<string>();
@@ -84,6 +86,33 @@ export class CommunityDiscoveryComponent {
   readonly retryMostRated = output<void>();
 
   protected readonly skeletons = SKELETON_CARDS;
+  readonly askQuestion = output<void>();
+
+  protected readonly showTrending = computed(
+    () => this.trending().length > 0 || this.trendingLoading() || this.trendingFailed(),
+  );
+
+  protected readonly isForumEmpty = computed(() => {
+    const news = this.news();
+    const mostRated = this.mostRated();
+    return (
+      !news.isLoading &&
+      !news.hasError &&
+      news.cards.length === 0 &&
+      !mostRated.isLoading &&
+      !mostRated.hasError &&
+      mostRated.cards.length === 0
+    );
+  });
+
+  protected readonly showMostRated = computed(() => {
+    const mostRated = this.mostRated();
+    if (mostRated.isLoading || mostRated.hasError) return true;
+    if (mostRated.cards.length === 0) return false;
+    if (mostRated.cards.every(card => card.score <= 0)) return false;
+    const newsIds = new Set(this.news().cards.map(card => card.id));
+    return mostRated.cards.some(card => !newsIds.has(card.id));
+  });
 
   protected tabOf(key: DiscoveryKey): FeedTab {
     return key === 'news' ? 'recent' : 'popular';
