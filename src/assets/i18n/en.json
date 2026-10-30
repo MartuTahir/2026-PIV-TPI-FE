@@ -1427,6 +1427,7 @@
     "basicInformation": "Basic information",
     "optionalDetails": "Description and deadline",
     "backToCourse": "Back to course",
+    "courseCrumb": "Course",
     "backToList": "Back to list",
     "close": "Close",
     "cancel": "Cancel",
@@ -15764,6 +15765,23 @@
     "attempts": {
       "description": "Review your attempts in this course and open the feedback for each graded challenge.",
       "count": "{{ count }} challenges with attempts",
+      "cards": {
+        "ariaLabel": "Attempts by challenge",
+        "bestScore": "Best score",
+        "viewAttempts": "Attempt history"
+      },
+      "table": {
+        "challenge": "Challenge",
+        "status": "Status",
+        "score": "Score",
+        "attempts": "Attempts",
+        "lastSubmission": "Last submission",
+        "actions": "Actions",
+        "caption": "Course challenges with their status, grade and attempts",
+        "ariaLabel": "Attempts by challenge table",
+        "noSubmission": "No submissions",
+        "viewAttempts": "View attempt history for {{ challenge }}"
+      },
       "actionNamed": "{{ action }}: {{ title }}, {{ attempt }}",
       "noun": "challenges",
       "emptyBody": "You have not made any attempts in this course yet. They will appear here after you start a challenge."
@@ -30574,7 +30592,7 @@
   "challengePreview": {
     "title": "Challenge preview",
     "subtitle": "Read-only content. It does not start attempts or consume lives, coins or items.",
-    "back": "Back to Challenges",
+    "back": "Back to Courses",
     "loading": "Loading the preview…",
     "errorTitle": "We could not load the preview",
     "errorDescription": "Check your connection and try again.",

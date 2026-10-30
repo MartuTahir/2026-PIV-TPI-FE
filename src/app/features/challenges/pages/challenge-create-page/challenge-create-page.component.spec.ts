@@ -1923,7 +1923,7 @@ describe('ChallengeCreatePageComponent', () => {
       ]);
     });
 
-    it('falls back to the generic courses label when loading the cohort fails', async () => {
+    it('names the course crumb "Curso", not "Cursos" twice, when loading the cohort fails', async () => {
       let parentFactory: (() => ParentCrumb) | undefined;
       vi.spyOn(BreadcrumbService.prototype, 'bindParentCrumb').mockImplementation(factory => {
         parentFactory = factory;
@@ -1982,7 +1982,7 @@ describe('ChallengeCreatePageComponent', () => {
 
       expect(parentFactory?.()).toEqual([
         { label: 'Cursos', path: '/courses' },
-        { label: 'Cursos', path: COURSE_RETURN_URL },
+        { label: 'Curso', path: COURSE_RETURN_URL },
       ]);
     });
 

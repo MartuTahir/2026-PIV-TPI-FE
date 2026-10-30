@@ -3,7 +3,6 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { Observable, of } from 'rxjs';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -12,7 +11,6 @@ import {
   BreadcrumbService,
   ParentCrumb,
 } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
-import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { authInterceptor } from '../../../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 import { ToastService } from '../../../../../core/services/toast.service';
@@ -94,6 +92,11 @@ describe('PracticalAttemptPageComponent', () => {
   afterEach(() => {
     fixture.destroy();
     vi.useRealTimers();
+    // The page reads the course only to name its breadcrumb; most tests never look at it.
+    http
+      .match(req => req.url.includes('/course-cohorts/'))
+      .filter(req => !req.cancelled)
+      .forEach(req => req.flush({}));
     http.verify();
   });
 
@@ -863,18 +866,14 @@ describe('PracticalAttemptPageComponent', () => {
         bound = factory;
       });
 
-      TestBed.overrideProvider(CoursesService, {
-        useValue: {
-          getCohortById: (): Observable<{ id: string; courseBaseName: string }> =>
-            of({ id: 'c1', courseBaseName: 'Prog IV' }),
-        },
-      });
-
       const compFixture = TestBed.createComponent(PracticalAttemptPageComponent);
       compFixture.componentRef.setInput('attemptId', ATTEMPT);
       compFixture.detectChanges();
 
       expect(bound).toBeDefined();
+      // This second page asked for its own attempt; nothing here answers it.
+      compFixture.destroy();
+      http.match(() => true);
     });
   });
 });

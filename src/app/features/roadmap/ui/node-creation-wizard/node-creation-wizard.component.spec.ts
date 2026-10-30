@@ -897,6 +897,7 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     fixture.componentRef.setInput('initialDraft', {
       sectionId: 'u1',
       nodeType: 'theoretical-challenge',
+      position: '',
       name: 'Desafío Nuevo',
       description: '',
       contentId: '',

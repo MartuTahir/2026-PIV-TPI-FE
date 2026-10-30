@@ -1447,7 +1447,7 @@ export class ManualCorrectionPageComponent {
    * Where the list goes back to. Inside a course the queue is reached from the gradebook, and its
    * route is the single segment `grades/corrections`, so the parent crumb would skip it. Under
    * `/challenges` the parent crumb (the theory challenges) redirects back to this list, so it goes
-   * one level up, to the challenge catalogue.
+   * one level up, to the courses.
    * @returns the destination and its name
    */
   protected listBack(): { readonly link: string; readonly labelKey: string } {
@@ -1455,7 +1455,7 @@ export class ManualCorrectionPageComponent {
     const suffix = '/grades/corrections';
     return path.startsWith('/courses/') && path.endsWith(suffix)
       ? { link: path.slice(0, -'/corrections'.length), labelKey: 'courses.routes.grades.title' }
-      : { link: '/challenges', labelKey: 'navbar.items.challenges' };
+      : { link: '/courses', labelKey: 'navbar.items.courses' };
   }
 
   protected backLink(): string {

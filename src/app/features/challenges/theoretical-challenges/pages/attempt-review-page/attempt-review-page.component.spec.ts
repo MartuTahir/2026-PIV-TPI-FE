@@ -667,6 +667,12 @@ describe('AttemptReviewPageComponent feedback and appeals (HU121, HU122)', () =>
         bound = factory;
       });
 
+      service.load.mockReturnValue(of({ view, result: graded, feedback: { questions: [] } }));
+      TestBed.overrideProvider(CoursesService, {
+        useValue: {
+          getCohortById: () => of({ id: 'cohort-1', courseBaseName: 'Programación IV' }),
+        },
+      });
       fixture = TestBed.createComponent(AttemptReviewPageComponent);
       fixture.componentRef.setInput('attemptId', ATTEMPT);
       fixture.componentRef.setInput('courseId', 'cohort-1');

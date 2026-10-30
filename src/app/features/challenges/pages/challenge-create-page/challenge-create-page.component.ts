@@ -924,7 +924,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
             path: '/courses',
           },
           {
-            label: this.i18n.t('navbar.items.courses'),
+            label: this.i18n.t('challengeForm.courseCrumb'),
             path: returnPath,
           },
         ];

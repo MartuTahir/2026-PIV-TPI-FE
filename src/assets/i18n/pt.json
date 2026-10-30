@@ -1427,6 +1427,7 @@
     "basicInformation": "Dados básicos",
     "optionalDetails": "Descrição e prazo",
     "backToCourse": "Voltar ao curso",
+    "courseCrumb": "Curso",
     "backToList": "Voltar à lista",
     "close": "Fechar",
     "cancel": "Cancelar",
@@ -15762,6 +15763,23 @@
     "attempts": {
       "description": "Revise suas tentativas deste curso e abra o retorno para cada desafio corrigido.",
       "count": "{{ count }} desafios com tentativas",
+      "cards": {
+        "ariaLabel": "Tentativas por desafio",
+        "bestScore": "Melhor nota",
+        "viewAttempts": "Histórico de tentativas"
+      },
+      "table": {
+        "challenge": "Desafio",
+        "status": "Status",
+        "score": "Nota",
+        "attempts": "Tentativas",
+        "lastSubmission": "Última entrega",
+        "actions": "Ações",
+        "caption": "Desafios do curso com status, nota e tentativas",
+        "ariaLabel": "Tabela de tentativas por desafio",
+        "noSubmission": "Sem entregas",
+        "viewAttempts": "Ver histórico de tentativas de {{ challenge }}"
+      },
       "actionNamed": "{{ action }}: {{ title }}, {{ attempt }}",
       "noun": "desafios",
       "emptyBody": "Você ainda não fez tentativas neste curso. Você as encontrará aqui depois de iniciar um desafio."
@@ -30061,7 +30079,7 @@
   "challengePreview": {
     "title": "Prévia do desafio",
     "subtitle": "Conteúdo somente leitura. Não inicia tentativas nem consome vidas, moedas ou itens.",
-    "back": "Voltar aos Desafios",
+    "back": "Voltar aos Cursos",
     "loading": "Carregando a prévia…",
     "errorTitle": "Não foi possível carregar a prévia",
     "errorDescription": "Verifique sua conexão e tente novamente.",

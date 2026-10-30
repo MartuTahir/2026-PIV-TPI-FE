@@ -5,9 +5,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 
-import { BehaviorSubject, of } from 'rxjs';
+import { BehaviorSubject, Observable, of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { provideFakeI18n, spanishSubset } from '../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 
@@ -186,12 +187,18 @@ describe('PracticalReviewPageComponent', () => {
             'core.helpHint',
             'practicalReview.gradingFeedback',
             'practicalReview.refactoring',
-            'practicalReview.teacher',
             'navbar.items',
             'courses.routes.grades',
             'myAttempts',
           ),
         ),
+        {
+          provide: CoursesService,
+          useValue: {
+            getCohortById: (): Observable<{ id: string; courseBaseName: string }> =>
+              of({ id: 'cohort-1', courseBaseName: 'Programación IV' }),
+          },
+        },
         provideRouter([]),
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
@@ -3035,9 +3042,6 @@ describe('PracticalReviewPageComponent', () => {
       await answerSummary();
       await answerName([{ userId: 'student-1', fullName: 'Ana Gómez' }]);
 
-      http
-        .match(req => req.url.includes('/course-cohorts/cohort-1'))
-        .forEach(req => req.flush({ id: 'cohort-1', courseBaseName: 'Programación IV' }));
       await tick();
 
       expect(boundParentFactory).toBeDefined();
@@ -3056,18 +3060,17 @@ describe('PracticalReviewPageComponent', () => {
       await answerTeacherReads();
       await answerDelivery();
       await answerSummary();
-
-      http
-        .match(req => req.url.includes('/course-cohorts/cohort-1'))
-        .forEach(req => req.flush({ id: 'cohort-1', courseBaseName: 'Programación IV' }));
-      await tick();
+      await answerName();
 
       expect(boundParentFactory).toBeDefined();
       const crumbs = boundParentFactory?.();
       expect(crumbs).toEqual([
         { label: 'Cursos', path: '/courses' },
         { label: 'Programación IV', path: '/courses/cohort-1/general' },
-        { label: 'Seguimiento', path: '/challenges/c1/tracking?cohortId=cohort-1' },
+        {
+          label: 'practicalReview.teacher.crumbTracking',
+          path: '/challenges/c1/tracking?cohortId=cohort-1',
+        },
       ]);
       expect(JSON.stringify(crumbs)).not.toContain('"/challenges"');
     });
@@ -3076,11 +3079,7 @@ describe('PracticalReviewPageComponent', () => {
       await open({ courseId: 'cohort-1' });
       http.expectOne(REVIEW('a1')).flush(review({ course_id: 'cohort-1' }));
       await answerList();
-
-      http
-        .match(req => req.url.includes('/course-cohorts/cohort-1'))
-        .forEach(req => req.flush({ id: 'cohort-1', courseBaseName: 'Programación IV' }));
-      await tick();
+      await answerDelivery();
 
       expect(boundParentFactory).toBeDefined();
       const crumbs = boundParentFactory?.();
@@ -3095,6 +3094,7 @@ describe('PracticalReviewPageComponent', () => {
       await open();
       http.expectOne(REVIEW('a1')).flush(review({ course_id: null }));
       await answerList();
+      await answerDelivery();
 
       expect(boundParentFactory).toBeDefined();
       expect(boundParentFactory?.()).toBeNull();
@@ -3103,8 +3103,12 @@ describe('PracticalReviewPageComponent', () => {
     it('provides Cursos crumb as fallback when no cohort is known, never referencing catalog', async () => {
       await open({}, { reviewMode: 'teacher' });
       http.expectOne(REVIEW('a1')).flush(review({ course_id: null }));
-      await answerTeacherReads();
-      await answerSummary();
+      await tick();
+      await answerDelivery();
+      http
+        .expectOne(req => req.url.endsWith('/evidence/summary'))
+        .flush({ ...summaryBody(), courseCohortId: null });
+      await tick();
 
       expect(boundParentFactory).toBeDefined();
       const crumbs = boundParentFactory?.();

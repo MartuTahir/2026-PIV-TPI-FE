@@ -1427,6 +1427,7 @@
     "basicInformation": "Datos básicos",
     "optionalDetails": "Descripción y fecha límite",
     "backToCourse": "Volver al curso",
+    "courseCrumb": "Curso",
     "backToList": "Volver a la lista",
     "close": "Cerrar",
     "cancel": "Cancelar",
@@ -15764,6 +15765,23 @@
     "attempts": {
       "description": "Revisá tus intentos de este curso y abrí la devolución de cada desafío corregido.",
       "count": "{{ count }} desafíos con intentos",
+      "cards": {
+        "ariaLabel": "Intentos por desafío",
+        "bestScore": "Mejor nota",
+        "viewAttempts": "Historial de intentos"
+      },
+      "table": {
+        "challenge": "Desafío",
+        "status": "Estado",
+        "score": "Nota",
+        "attempts": "Intentos",
+        "lastSubmission": "Última entrega",
+        "actions": "Acciones",
+        "caption": "Desafíos del curso con su estado, calificación e intentos",
+        "ariaLabel": "Tabla de intentos por desafío",
+        "noSubmission": "Sin entregas",
+        "viewAttempts": "Ver historial de intentos de {{ challenge }}"
+      },
       "actionNamed": "{{ action }}: {{ title }}, {{ attempt }}",
       "noun": "desafíos",
       "emptyBody": "Todavía no realizaste intentos en este curso. Los vas a encontrar acá después de comenzar un desafío."
@@ -30574,7 +30592,7 @@
   "challengePreview": {
     "title": "Vista previa del desafío",
     "subtitle": "Contenido de solo lectura. No inicia intentos ni consume vidas, monedas ni ítems.",
-    "back": "Volver a Desafíos",
+    "back": "Volver a Cursos",
     "loading": "Cargando la vista previa…",
     "errorTitle": "No pudimos cargar la vista previa",
     "errorDescription": "Revisá tu conexión o volvé a intentarlo.",

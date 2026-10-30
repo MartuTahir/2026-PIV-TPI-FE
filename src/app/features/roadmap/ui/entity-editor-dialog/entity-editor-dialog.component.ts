@@ -473,6 +473,8 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly challengeTypeFilter = signal<ChallengeTypeFilter>('ALL');
   readonly challengeDifficultyFilter = signal<'ALL' | Difficulty>('ALL');
   readonly challengeCreatedNotice = signal(false);
+  /** The handed-back challenge whose "created" notice was already raised. */
+  private noticedChallengeId: string | null = null;
 
   /** New readings wait for the teacher to explicitly choose their content source. */
   readonly materialSource = signal<MaterialSource | undefined>(undefined);
@@ -1057,7 +1059,10 @@ export class EntityEditorDialogComponent implements OnInit {
       const challengeCreatedNotice = this.initialChallengeCreatedNotice();
       if (!this.initialized()) return;
       untracked(() => {
-        if (challengeCreatedNotice && !this.challengeCreatedNotice()) {
+        // Once per challenge handed back: a later change of any other input must not bring the
+        // notice back after the user picked another challenge or dismissed it.
+        if (challengeCreatedNotice && challengeId !== this.noticedChallengeId) {
+          this.noticedChallengeId = challengeId;
           this.challengeCreatedNotice.set(true);
         }
         if (this.challengeId() !== challengeId) this.challengeId.set(challengeId);
