@@ -68,6 +68,7 @@ describe('WorldsComponent (island map)', () => {
     localStorage.clear();
     sessionStorage.clear();
     routeRoadmapId = null;
+    routeGroupId = null;
     vi.clearAllMocks();
   });
   afterEach(() => {
@@ -79,6 +80,7 @@ describe('WorldsComponent (island map)', () => {
   // Course id in the simulated route; a test can change it before the page is created.
   let routeCourseId = COURSE_SEED_ID;
   let routeRoadmapId: string | null = null;
+  let routeGroupId: string | null = null;
 
   interface CreateOptions {
     /** Whether the browser supports WebGL (the test environment has none by itself). */
@@ -126,7 +128,8 @@ describe('WorldsComponent (island map)', () => {
                 get: (k: string): string | null => (k === 'id' ? routeCourseId : null),
               },
               queryParamMap: {
-                get: (k: string): string | null => (k === 'roadmap' ? routeRoadmapId : null),
+                get: (k: string): string | null =>
+                  k === 'roadmap' ? routeRoadmapId : k === 'group' ? routeGroupId : null,
               },
             },
           },
@@ -782,6 +785,32 @@ describe('WorldsComponent (island map)', () => {
 
       expect(groupSelect(fixture)).toBeNull();
     });
+
+    it.each([null, 'g-1'])(
+      'enters the selected group after changing it, instead of the initial route group %s',
+      async initialGroup => {
+        routeGroupId = initialGroup;
+        routeRoadmapId = 'r-practice';
+        const fixture = await create({ port: groupedAdapter(GROUPS) });
+        await fixture.whenStable();
+        fixture.detectChanges();
+        const select = groupSelect(fixture)!;
+        select.value = 'g-2';
+        select.dispatchEvent(new Event('change'));
+        await fixture.whenStable();
+        fixture.detectChanges();
+        const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+        const comp = fixture.componentInstance as unknown as WorldsInternals;
+        const [open] = comp.store.sections();
+        const callbacks = mock3d.init.mock.calls[0][2] as EngineCallbacks;
+        callbacks.onSelect(open.id);
+        comp.enter();
+
+        expect(navigate).toHaveBeenLastCalledWith(['/roadmap/play', COURSE_SEED_ID, open.id], {
+          queryParams: { roadmap: 'r-practice', group: 'g-2' },
+        });
+      },
+    );
 
     it('asks to pick a group first when the backend needs one, instead of a load error', async () => {
       const fixture = await create({ port: groupedAdapter(GROUPS, true) });
