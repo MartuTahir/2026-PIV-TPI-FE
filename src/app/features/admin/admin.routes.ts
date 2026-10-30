@@ -347,7 +347,6 @@ export const ADMIN_ROUTES: Routes = [
       },
       {
         path: 'users/:id/access',
-        title: () => inject(I18nPort).t('organization.permissions.accountTitle'),
         canMatch: [permissionGuard('readOrganizationAccess')],
         loadComponent: () =>
           import('../organization/pages/account-access-page/account-access-page.component').then(

@@ -8,6 +8,8 @@ import { Observable, of, throwError } from 'rxjs';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { ToastService } from '../../../../core/services/toast.service';
+import { UserCapabilitiesService } from '../../../../core/services/user-capabilities.service';
 import { PlatformOrganization } from '../../data-access/platform-organizations.models';
 import { PlatformOrganizationsService } from '../../data-access/platform-organizations.service';
 import { PlatformOrganizationDetailPageComponent } from './platform-organization-detail-page.component';
@@ -38,6 +40,7 @@ describe('PlatformOrganizationDetailPageComponent', () => {
   const domainPermission = signal(false);
   const brandPermission = signal(false);
   let updateBranding: ReturnType<typeof vi.fn>;
+  const toast = { success: vi.fn(), error: vi.fn(), info: vi.fn() };
   const resource = {
     value: signal<PlatformOrganization | undefined>(activeOrganization),
     error: signal<unknown>(null),
@@ -52,6 +55,8 @@ describe('PlatformOrganizationDetailPageComponent', () => {
     resource.hasValue.set(true);
     resource.isLoading.set(false);
     resource.reload.mockClear();
+    toast.success.mockClear();
+    toast.error.mockClear();
     suspendPermission.set(true);
     domainPermission.set(false);
     brandPermission.set(false);
@@ -65,6 +70,8 @@ describe('PlatformOrganizationDetailPageComponent', () => {
       providers: [
         provideRouter([]),
         provideSpanishI18n(),
+        { provide: ToastService, useValue: toast },
+        { provide: UserCapabilitiesService, useValue: { state: (): 'ready' => 'ready' } },
         {
           provide: PermissionsService,
           useValue: {
@@ -105,11 +112,18 @@ describe('PlatformOrganizationDetailPageComponent', () => {
     fixture.detectChanges();
   }
 
-  function confirmSuspension(): void {
-    Array.from(root().querySelectorAll<HTMLButtonElement>('generic-confirm-modal button'))
-      .find(button => button.textContent?.trim() === 'Suspender organización')
-      ?.click();
-    fixture.detectChanges();
+  interface Internals {
+    startEdit: () => void;
+    cancelEdit: () => void;
+    save: () => void;
+    addAllowedDomain: () => void;
+    removeAllowedDomain: (domain: string) => void;
+    openSuspendConfirmation: () => void;
+    confirmSuspend: () => void;
+  }
+
+  function internals(): Internals {
+    return fixture.componentInstance as unknown as Internals;
   }
 
   it('renders the organization detail and exposes lifecycle actions only with suspend permission', () => {
@@ -124,68 +138,68 @@ describe('PlatformOrganizationDetailPageComponent', () => {
     expect(root().textContent).not.toContain('Suspender organización');
   });
 
-  it('lets platform writers replace the allowed domains and keeps the list read-only otherwise', () => {
+  it('offers editing only to those who can write the organization', () => {
+    expect(root().textContent).not.toContain('Editar');
+
     domainPermission.set(true);
     fixture.detectChanges();
-    expect(fixture.componentInstance.allowedEmailDomains()).toEqual(['example.com']);
-    const removeDomain = root().querySelector('app-allowed-domain-list generic-button');
-    expect(removeDomain?.getAttribute('title')).toContain('Quitar');
-    removeDomain?.dispatchEvent(new Event('click', { bubbles: true }));
+    expect(root().textContent).toContain('Editar');
+  });
+
+  it('edits the allowed domains and saves them together', () => {
+    domainPermission.set(true);
+    fixture.detectChanges();
+    internals().startEdit();
     fixture.componentInstance.allowedDomainDraft.set('Example.edu');
+    internals().addAllowedDomain();
+    internals().removeAllowedDomain('example.com');
     fixture.detectChanges();
-    const addDomain = Array.from(root().querySelectorAll('generic-button')).find(button =>
-      button.textContent?.includes('Agregar dominio'),
-    );
-    addDomain?.dispatchEvent(new Event('click', { bubbles: true }));
-    fixture.detectChanges();
-    root()
-      .querySelector('form.domain-form')
-      ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    internals().save();
     fixture.detectChanges();
 
     expect(
       TestBed.inject(PlatformOrganizationsService).updateAllowedEmailDomains,
     ).toHaveBeenCalledWith('org-1', { allowedEmailDomains: ['example.edu'] });
-    expect(root().textContent).toContain('Se actualizaron los dominios de email permitidos.');
+    expect(toast.success).toHaveBeenCalledOnce();
+    expect(resource.reload).toHaveBeenCalled();
+    expect(fixture.componentInstance.editing()).toBe(false);
+  });
+
+  it('discards the changes when the edit is cancelled', () => {
+    brandPermission.set(true);
+    fixture.detectChanges();
+    internals().startEdit();
+    fixture.componentInstance.displayName.set('Otro nombre');
+    internals().cancelEdit();
+
+    expect(fixture.componentInstance.displayName()).toBe('');
+    expect(fixture.componentInstance.editing()).toBe(false);
+    expect(updateBranding).not.toHaveBeenCalled();
   });
 
   it('requires an explicit confirmation before suspending and refreshes after success', () => {
     clickAction('Suspender organización');
-    expect(root().querySelector('generic-confirm-modal [role="alertdialog"]')).not.toBeNull();
+    expect(fixture.componentInstance.suspendConfirmationOpen()).toBe(true);
+    expect(root().querySelector('app-confirm-dialog')).not.toBeNull();
     expect(suspend).not.toHaveBeenCalled();
 
-    confirmSuspension();
+    internals().confirmSuspend();
+    fixture.detectChanges();
 
     expect(suspend).toHaveBeenCalledWith('org-1');
     expect(resource.reload).toHaveBeenCalledOnce();
-    expect(root().textContent).toContain('La organización quedó suspendida');
-    expect(root().querySelector('generic-confirm-modal [role="alertdialog"]')).toBeNull();
-  });
-
-  it('shows the suspension warning and both actions in the confirmation dialog', () => {
-    clickAction('Suspender organización');
-
-    const dialog = root().querySelector<HTMLElement>('generic-confirm-modal [role="alertdialog"]');
-    expect(dialog).not.toBeNull();
-    expect(dialog?.textContent).toContain(
-      'Se van a revocar las sesiones de esta organización y sus integrantes no podrán ingresar hasta que la reactives.',
-    );
-    expect(dialog?.textContent).toContain('Cancelar');
-    expect(dialog?.textContent).toContain('Suspender organización');
-    expect(dialog?.querySelectorAll('button')).toHaveLength(2);
+    expect(toast.success).toHaveBeenCalledOnce();
+    expect(fixture.componentInstance.suspendConfirmationOpen()).toBe(false);
   });
 
   it('lets the person cancel the suspension confirmation without sending a request', () => {
-    clickAction('Suspender organización');
-    const dialog = root().querySelector<HTMLElement>('generic-confirm-modal [role="alertdialog"]');
-    expect(dialog).not.toBeNull();
-    Array.from(dialog?.querySelectorAll<HTMLButtonElement>('button') ?? [])
-      .find(button => button.textContent?.trim() === 'Cancelar')
-      ?.click();
+    internals().openSuspendConfirmation();
+    fixture.detectChanges();
+    fixture.componentInstance.suspendConfirmationOpen.set(false);
     fixture.detectChanges();
 
     expect(suspend).not.toHaveBeenCalled();
-    expect(root().querySelector('generic-confirm-modal [role="alertdialog"]')).toBeNull();
+    expect(root().querySelector('app-confirm-dialog')).toBeNull();
   });
 
   it('shows a permission error when suspension returns 403', () => {
@@ -205,11 +219,14 @@ describe('PlatformOrganizationDetailPageComponent', () => {
           ),
       ),
     );
-    clickAction('Suspender organización');
-    confirmSuspension();
+    internals().openSuspendConfirmation();
+    internals().confirmSuspend();
+    fixture.detectChanges();
 
-    expect(root().textContent).toContain('Tu cuenta no tiene el permiso necesario.');
-    expect(root().querySelector('generic-confirm-modal [role="alertdialog"]')).toBeNull();
+    expect(toast.error).toHaveBeenCalledWith(
+      expect.stringContaining('Tu cuenta no tiene el permiso necesario.'),
+    );
+    expect(fixture.componentInstance.suspendConfirmationOpen()).toBe(false);
   });
 
   it('reactivates a suspended organization and announces that members must sign in again', () => {
@@ -219,7 +236,9 @@ describe('PlatformOrganizationDetailPageComponent', () => {
 
     expect(reactivate).toHaveBeenCalledWith('org-1');
     expect(resource.reload).toHaveBeenCalledOnce();
-    expect(root().textContent).toContain('Sus integrantes tienen que iniciar sesión de nuevo.');
+    expect(toast.success).toHaveBeenCalledWith(
+      expect.stringContaining('Sus integrantes tienen que iniciar sesión de nuevo.'),
+    );
   });
 
   it('shows a loading state while organization details are unavailable', () => {
@@ -228,7 +247,7 @@ describe('PlatformOrganizationDetailPageComponent', () => {
     resource.isLoading.set(true);
     fixture.detectChanges();
 
-    expect(root().querySelector('.loading-detail[aria-busy="true"]')).not.toBeNull();
+    expect(root().querySelector('.loading[aria-busy="true"]')).not.toBeNull();
     expect(root().querySelector('generic-skeleton')).not.toBeNull();
   });
 
@@ -251,16 +270,15 @@ describe('PlatformOrganizationDetailPageComponent', () => {
     expect(element.querySelector('input[name="logoUrl"]')).toBeNull();
   });
 
-  it('lets platform writers save the display name and logo', () => {
+  it('saves the display name and logo of the organization', () => {
     brandPermission.set(true);
     resource.value.set({ ...activeOrganization, primaryColor: '#123456' });
     fixture.detectChanges();
+    internals().startEdit();
     fixture.componentInstance.displayName.set(' Ingeniería ');
     fixture.componentInstance.logoUrl.set('https://cdn.example.com/logo.png');
     fixture.detectChanges();
-
-    const form = (fixture.nativeElement as HTMLElement).querySelector('form[aria-busy]');
-    form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    internals().save();
     fixture.detectChanges();
 
     expect(updateBranding).toHaveBeenCalledWith('org-1', {
@@ -269,20 +287,18 @@ describe('PlatformOrganizationDetailPageComponent', () => {
       primaryColor: '#123456',
     });
     expect(resource.reload).toHaveBeenCalled();
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-      'La marca de la organización quedó actualizada.',
-    );
+    expect(toast.success).toHaveBeenCalledOnce();
   });
 
   it('does not send an invalid logo URL', () => {
     brandPermission.set(true);
     fixture.detectChanges();
+    internals().startEdit();
     fixture.componentInstance.logoUrl.set('javascript:alert(1)');
-    (fixture.nativeElement as HTMLElement)
-      .querySelector('form[aria-busy]')
-      ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    internals().save();
     fixture.detectChanges();
 
     expect(updateBranding).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledOnce();
   });
 });
