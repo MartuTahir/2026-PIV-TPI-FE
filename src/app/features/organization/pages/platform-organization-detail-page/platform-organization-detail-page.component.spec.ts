@@ -180,7 +180,7 @@ describe('PlatformOrganizationDetailPageComponent', () => {
   it('requires an explicit confirmation before suspending and refreshes after success', () => {
     clickAction('Suspender organización');
     expect(fixture.componentInstance.suspendConfirmationOpen()).toBe(true);
-    expect(root().querySelector('app-confirm-dialog')).not.toBeNull();
+    expect(root().querySelector('generic-confirm-modal')).not.toBeNull();
     expect(suspend).not.toHaveBeenCalled();
 
     internals().confirmSuspend();
@@ -199,7 +199,7 @@ describe('PlatformOrganizationDetailPageComponent', () => {
     fixture.detectChanges();
 
     expect(suspend).not.toHaveBeenCalled();
-    expect(root().querySelector('app-confirm-dialog')).toBeNull();
+    expect(root().querySelector('generic-confirm-modal')).toBeNull();
   });
 
   it('shows a permission error when suspension returns 403', () => {
@@ -288,6 +288,47 @@ describe('PlatformOrganizationDetailPageComponent', () => {
     });
     expect(resource.reload).toHaveBeenCalled();
     expect(toast.success).toHaveBeenCalledOnce();
+  });
+
+  it('keeps what was typed when a save fails and the organization is read again', () => {
+    brandPermission.set(true);
+    fixture.detectChanges();
+    updateBranding.mockReturnValueOnce(throwError(() => new Error('boom')));
+    internals().startEdit();
+    fixture.componentInstance.displayName.set('Ingeniería');
+    internals().save();
+    resource.value.set({ ...activeOrganization });
+    fixture.detectChanges();
+
+    expect(toast.error).toHaveBeenCalledOnce();
+    expect(fixture.componentInstance.editing()).toBe(true);
+    expect(fixture.componentInstance.displayName()).toBe('Ingeniería');
+  });
+
+  it('keeps only the part that failed when the other part of a save worked', () => {
+    brandPermission.set(true);
+    domainPermission.set(true);
+    fixture.detectChanges();
+    const service = TestBed.inject(PlatformOrganizationsService) as unknown as {
+      updateAllowedEmailDomains: ReturnType<typeof vi.fn>;
+    };
+    service.updateAllowedEmailDomains.mockReturnValueOnce(throwError(() => new Error('boom')));
+    internals().startEdit();
+    fixture.componentInstance.displayName.set('Ingeniería');
+    fixture.componentInstance.allowedDomainDraft.set('example.edu');
+    internals().addAllowedDomain();
+    internals().save();
+    resource.value.set({ ...activeOrganization, displayName: 'Ingeniería' });
+    fixture.detectChanges();
+
+    expect(updateBranding).toHaveBeenCalledOnce();
+    expect(fixture.componentInstance.editing()).toBe(true);
+    expect(fixture.componentInstance.allowedEmailDomains()).toEqual(['example.com', 'example.edu']);
+
+    internals().save();
+
+    expect(updateBranding).toHaveBeenCalledOnce();
+    expect(service.updateAllowedEmailDomains).toHaveBeenCalledTimes(2);
   });
 
   it('does not send an invalid logo URL', () => {

@@ -7,6 +7,7 @@ import { of, throwError } from 'rxjs';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { UserCapabilitiesService } from '../../../../core/services/user-capabilities.service';
 import { OrganizationDomainsService } from '../../data-access/organization-domains.service';
 import { OrganizationDomainsPageComponent } from './organization-domains-page.component';
 
@@ -51,6 +52,7 @@ describe('OrganizationDomainsPageComponent', () => {
           },
         },
         { provide: ToastService, useValue: toast },
+        { provide: UserCapabilitiesService, useValue: { state: (): 'ready' => 'ready' } },
         {
           provide: OrganizationDomainsService,
           useValue: {

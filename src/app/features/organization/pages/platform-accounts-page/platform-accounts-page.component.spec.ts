@@ -102,7 +102,7 @@ describe('PlatformAccountsPageComponent', () => {
         {
           provide: PlatformAccountsService,
           useValue: {
-            page: vi.fn(() => resource),
+            all: vi.fn(() => resource),
             create,
             suspend,
             reactivate: vi.fn((): Observable<void> => of(undefined)),

@@ -6,6 +6,7 @@ import {
   input,
   linkedSignal,
   signal,
+  WritableSignal,
 } from '@angular/core';
 
 import { concat, Observable, toArray } from 'rxjs';
@@ -15,6 +16,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericCard,
+  GenericConfirmModal,
   GenericEmptyState,
   GenericInput,
   GenericSkeleton,
@@ -29,7 +31,6 @@ import { PageComponent } from '../../../../core/layout/page/page.component';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { latched } from '../../data-access/latched-permission';
-import { ConfirmDialogComponent } from '../../ui/confirm-dialog/confirm-dialog.component';
 import { OrganizationBrandPreviewComponent } from '../../ui/organization-brand-preview/organization-brand-preview.component';
 import { AllowedDomainListComponent } from '../../ui/allowed-domain-list/allowed-domain-list.component';
 import {
@@ -44,7 +45,10 @@ import {
   normalizeAllowedEmailDomain,
   parseAllowedEmailDomains,
 } from '../../data-access/organization-domains.models';
-import { PlatformOrganizationStatus } from '../../data-access/platform-organizations.models';
+import {
+  PlatformOrganization,
+  PlatformOrganizationStatus,
+} from '../../data-access/platform-organizations.models';
 import { PlatformOrganizationsService } from '../../data-access/platform-organizations.service';
 
 /** Users accepts at most 100 allowed domains. */
@@ -62,7 +66,7 @@ const DOMAINS_MAX_COUNT = 100;
     GenericCard,
     GenericEmptyState,
     GenericInput,
-    ConfirmDialogComponent,
+    GenericConfirmModal,
     GenericSkeleton,
     HelpHintBesideTitleDirective,
     HelpHintComponent,
@@ -92,11 +96,28 @@ export class PlatformOrganizationDetailPageComponent {
   readonly allowedDomainDraftError = signal<string | null>(null);
   readonly brandServerFields = signal<readonly string[]>([]);
   protected readonly organization = this.organizations.organization(() => this.organizationId());
-  readonly displayName = linkedSignal(() => this.organization.value()?.displayName ?? '');
-  readonly logoUrl = linkedSignal(() => this.organization.value()?.logoUrl ?? '');
-  readonly allowedEmailDomains = linkedSignal(() => [
-    ...(this.organization.value()?.allowedEmailDomains ?? []),
+  readonly displayName = this.draftOf(organization => organization?.displayName ?? '');
+  readonly logoUrl = this.draftOf(organization => organization?.logoUrl ?? '');
+  readonly allowedEmailDomains = this.draftOf(organization => [
+    ...(organization?.allowedEmailDomains ?? []),
   ]);
+
+  /**
+   * A form field that follows the saved organization. While the person is editing it keeps what
+   * they typed when the organization is read again, so a save that failed (or only half worked)
+   * does not wipe the draft; it follows the server again once the edit ends.
+   */
+  private draftOf<T>(
+    pick: (organization: PlatformOrganization | undefined) => T,
+  ): WritableSignal<T> {
+    return linkedSignal<PlatformOrganization | undefined, T>({
+      source: () => this.organization.value(),
+      computation: (organization, previous) =>
+        previous && previous.source?.id === organization?.id && this.editing()
+          ? previous.value
+          : pick(organization),
+    });
+  }
 
   protected readonly canSuspend = latched(() =>
     this.permissions.can('suspendPlatformOrganization'),

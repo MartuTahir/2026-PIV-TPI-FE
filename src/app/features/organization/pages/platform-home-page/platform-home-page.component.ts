@@ -6,10 +6,11 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericConfirmModal,
   GenericDropdown,
   GenericEmptyState,
-  GenericSearchField,
   GenericFilterChips,
+  GenericSearchField,
   GenericSkeleton,
   GenericTable,
   GenericTableCell,
@@ -27,7 +28,6 @@ import { PageComponent } from '../../../../core/layout/page/page.component';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { latched } from '../../data-access/latched-permission';
-import { ConfirmDialogComponent } from '../../ui/confirm-dialog/confirm-dialog.component';
 import { platformOrganizationErrorKind } from '../../data-access/platform-organizations.errors';
 import {
   PlatformOrganization,
@@ -35,9 +35,8 @@ import {
 } from '../../data-access/platform-organizations.models';
 import { PlatformOrganizationsService } from '../../data-access/platform-organizations.service';
 
-/** Rows the table shows per page; the API is asked for its maximum (100) so search and sort cover all of them. */
+/** Rows the table shows per page; every page of the directory is read, so search and sort cover all rows. */
 const PAGE_SIZE = 10;
-const LOAD_SIZE = 100;
 
 /** Platform organization directory: a sortable table with a row menu and server-side paging. */
 @Component({
@@ -48,7 +47,7 @@ const LOAD_SIZE = 100;
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
-    ConfirmDialogComponent,
+    GenericConfirmModal,
     GenericDropdown,
     GenericEmptyState,
     GenericSearchField,
@@ -84,9 +83,7 @@ export class PlatformHomePageComponent {
   );
   /** Editing branding is written with the same permission as creation. */
   protected readonly canEdit = this.canCreate;
-  protected readonly page = this.organizations.page(() =>
-    this.canRead() ? { page: 0, size: LOAD_SIZE } : undefined,
-  );
+  protected readonly page = this.organizations.all(() => this.canRead());
   protected readonly items = computed(() => this.page.value()?.items ?? []);
   protected readonly query = signal('');
   protected readonly statusFilter = signal<string[]>([]);
@@ -94,7 +91,7 @@ export class PlatformHomePageComponent {
     { value: 'ACTIVE', label: this.i18n.t('organization.platform.filters.active') },
     { value: 'SUSPENDED', label: this.i18n.t('organization.platform.filters.suspended') },
   ]);
-  /** Search and status filter apply to the page on screen: the API filters nothing. */
+  /** Search and status filter run here, over every row read: the API filters nothing. */
   private readonly visibleItems = computed(() => {
     const text = this.query().trim().toLowerCase();
     const status = this.statusFilter();

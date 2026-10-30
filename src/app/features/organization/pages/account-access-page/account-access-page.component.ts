@@ -9,9 +9,10 @@ import {
   GenericButton,
   GenericCallout,
   GenericCheckbox,
+  GenericConfirmModal,
+  GenericDropdown,
   GenericEmptyState,
   GenericIcon,
-  GenericDropdown,
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
@@ -34,7 +35,6 @@ import type {
 } from '../../data-access/access-admin.models';
 import { SaveBarComponent } from '../../ui/save-bar/save-bar.component';
 import { latched } from '../../data-access/latched-permission';
-import { ConfirmDialogComponent } from '../../ui/confirm-dialog/confirm-dialog.component';
 import { AccessAdminService } from '../../data-access/access-admin.service';
 import { PlatformAccountsService } from '../../data-access/platform-accounts.service';
 import { ORGANIZATION_HELP_TOPICS } from '../../help-topics';
@@ -82,7 +82,7 @@ function toCamel(value: string): string {
     GenericButton,
     GenericCallout,
     GenericCheckbox,
-    ConfirmDialogComponent,
+    GenericConfirmModal,
     GenericEmptyState,
     GenericIcon,
     GenericDropdown,
@@ -141,15 +141,36 @@ export class AccountAccessPageComponent {
   );
   protected readonly catalogue = this.service.catalogue(() => this.scope);
   protected readonly packs = this.service.packs(() => this.scope);
+  /** Role whose base pack the account gets, when that role belongs to this scope. */
+  private readonly baseRole = computed(() => {
+    const role = this.access.value()?.account?.role;
+    return role && this.roleBelongsToScope(role) ? role : undefined;
+  });
   protected readonly rolePack = this.service.rolePack(
     () => this.scope,
-    () => {
-      const role = this.access.value()?.account?.role;
-      return role && this.roleBelongsToScope(role) ? role : undefined;
-    },
+    () => this.baseRole(),
   );
-  private readonly platformAccountsPage = this.platformAccounts.page(() =>
-    this.scope === 'platform' && this.canReadAccounts() ? { page: 0, size: 100 } : undefined,
+  /**
+   * The editor needs the effective permissions and the base pack as much as the account itself: a
+   * missing one would read as an empty list and show or save wrong checkboxes. Until all of them
+   * arrive the screen waits, and when one fails it says so instead of editing.
+   */
+  protected readonly loading = computed(
+    () =>
+      !this.access.hasValue() ||
+      !this.catalogue.hasValue() ||
+      !this.effective.hasValue() ||
+      (!!this.baseRole() && !this.rolePack.hasValue()),
+  );
+  protected readonly loadFailed = computed(
+    () =>
+      !!this.access.error() ||
+      !!this.catalogue.error() ||
+      !!this.effective.error() ||
+      (!!this.baseRole() && !!this.rolePack.error()),
+  );
+  private readonly platformAccountsPage = this.platformAccounts.all(
+    () => this.scope === 'platform' && this.canReadAccounts(),
   );
 
   protected readonly scopedCatalogue = computed(() =>

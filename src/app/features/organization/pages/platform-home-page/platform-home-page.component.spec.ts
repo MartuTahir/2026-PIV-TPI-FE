@@ -83,7 +83,7 @@ describe('PlatformHomePageComponent', () => {
         },
         {
           provide: PlatformOrganizationsService,
-          useValue: { page: vi.fn(() => resource), suspend },
+          useValue: { all: vi.fn(() => resource), suspend },
         },
         { provide: ToastService, useValue: toast },
         { provide: UserCapabilitiesService, useValue: { state: (): 'ready' => 'ready' } },

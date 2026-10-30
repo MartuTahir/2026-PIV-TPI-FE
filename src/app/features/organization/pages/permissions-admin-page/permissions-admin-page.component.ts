@@ -3,20 +3,21 @@ import { NgTemplateOutlet } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
-import { concatMap, Observable, of } from 'rxjs';
+import { concatMap, Observable, of, tap } from 'rxjs';
 
 import {
   GenericBadge,
-  GenericCard,
   GenericButton,
   GenericButtonStyle,
+  GenericCard,
+  GenericConfirmModal,
   GenericDisclosure,
   GenericDrawer,
   GenericDropdown,
   GenericEmptyState,
+  GenericFilterChips,
   GenericInput,
   GenericModal,
-  GenericFilterChips,
   GenericSearchField,
   GenericSelect,
   GenericSelectOption,
@@ -52,7 +53,6 @@ import {
 } from '../../data-access/access-admin.models';
 import { SaveBarComponent } from '../../ui/save-bar/save-bar.component';
 import { latched } from '../../data-access/latched-permission';
-import { ConfirmDialogComponent } from '../../ui/confirm-dialog/confirm-dialog.component';
 import { AccessAdminService } from '../../data-access/access-admin.service';
 import { ORGANIZATION_HELP_TOPICS } from '../../help-topics';
 import {
@@ -108,7 +108,7 @@ function toCamel(value: string): string {
     GenericCard,
     GenericButton,
     GenericButtonStyle,
-    ConfirmDialogComponent,
+    GenericConfirmModal,
     GenericDisclosure,
     GenericDrawer,
     GenericDropdown,
@@ -589,7 +589,8 @@ export class PermissionsAdminPageComponent {
 
   protected togglePermission(change: PermissionToggle): void {
     if (!this.scopedCodes().has(change.code)) return;
-    if (change.checked && !this.capabilities.has(change.code)) return;
+    // A permission the signed-in account does not hold is shown locked: it can be neither added nor removed.
+    if (!this.capabilities.has(change.code)) return;
     this.selectedCodes.update(current => {
       const next = new Set(current);
       if (change.checked) next.add(change.code);
@@ -602,7 +603,7 @@ export class PermissionsAdminPageComponent {
     this.selectedCodes.update(current => {
       const next = new Set(current);
       for (const code of change.codes) {
-        if (change.checked && !this.capabilities.has(code)) continue;
+        if (!this.capabilities.has(code)) continue;
         if (change.checked) next.add(code);
         else next.delete(code);
       }
@@ -636,6 +637,7 @@ export class PermissionsAdminPageComponent {
     }
 
     this.savingPack.set(true);
+    let createdId: string | null = null;
     const operation: Observable<unknown> = editingId
       ? this.scope === 'platform'
         ? this.service
@@ -646,7 +648,9 @@ export class PermissionsAdminPageComponent {
               ),
             )
         : this.service.updatePackPermissions(this.scope, editingId, permissions)
-      : this.service.createPack(this.scope, { key, name, description, permissions });
+      : this.service
+          .createPack(this.scope, { key, name, description, permissions })
+          .pipe(tap(pack => (createdId = pack.id)));
     const editing = this.editingPack();
     const wanted = (this.defaultRole() || null) as PermissionRole | null;
     const current = editing ? (this.packDefaultRole(editing) ?? null) : null;
@@ -672,7 +676,14 @@ export class PermissionsAdminPageComponent {
         this.leaveEditor();
         this.packs.reload();
       },
-      error: (error: unknown) => this.fail(error, () => this.savingPack.set(false)),
+      error: (error: unknown) => {
+        // The pack exists but its default failed: go on editing it, so a retry never creates it twice.
+        if (createdId) {
+          this.editingPackId.set(createdId);
+          this.packs.reload();
+        }
+        this.fail(error, () => this.savingPack.set(false));
+      },
     });
   }
 

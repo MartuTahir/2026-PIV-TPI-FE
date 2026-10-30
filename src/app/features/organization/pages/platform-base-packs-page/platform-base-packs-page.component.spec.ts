@@ -7,6 +7,7 @@ import { Mock, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { UserCapabilitiesService } from '../../../../core/services/user-capabilities.service';
 import {
   BasePackHistoryEntry,
   PermissionCatalogueItem,
@@ -99,6 +100,7 @@ describe('PlatformBasePacksPageComponent', () => {
       providers: [
         provideRouter([]),
         provideSpanishI18n(),
+        { provide: UserCapabilitiesService, useValue: { state: (): 'ready' => 'ready' } },
         {
           provide: PermissionsService,
           useValue: {

@@ -218,7 +218,7 @@
     </div>
 
     @if (suspendConfirmationOpen()) {
-      <app-confirm-dialog
+      <generic-confirm-modal
         [(open)]="suspendConfirmationOpen"
         [title]="'organization.platform.suspendConfirmTitle' | t: { name: organizationValue.name }"
         [message]="'organization.platform.suspendConfirmDescription' | t"
@@ -230,6 +230,7 @@
         "
         [cancelLabel]="'common.actions.cancel' | t"
         [destructive]="true"
+        [closeOnConfirm]="false"
         (confirmed)="confirmSuspend()"
       />
     }

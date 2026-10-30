@@ -44,7 +44,7 @@
       [title]="'organization.permissions.deniedTitle' | t"
       [description]="'organization.permissions.deniedDescription' | t"
     />
-  } @else if (access.error() || catalogue.error()) {
+  } @else if (loadFailed()) {
     <generic-empty-state
       [title]="'organization.permissions.loadErrorTitle' | t"
       [description]="'organization.permissions.loadErrorDescription' | t"
@@ -53,7 +53,7 @@
         {{ 'common.actions.retry' | t }}
       </generic-button>
     </generic-empty-state>
-  } @else if (!access.hasValue() || !catalogue.hasValue()) {
+  } @else if (loading()) {
     <div class="loading" role="status" aria-busy="true">
       <span class="visually-hidden">{{ 'organization.permissions.loading' | t }}</span>
       <generic-skeleton variant="text" />
@@ -101,13 +101,14 @@
   }
 
   @if (removeConfirmationOpen()) {
-    <app-confirm-dialog
+    <generic-confirm-modal
       [(open)]="removeConfirmationOpen"
       [title]="removeTitle()"
       [message]="'organization.permissions.account.removePackDescription' | t"
       [confirmLabel]="'organization.permissions.account.removePack' | t"
       [cancelLabel]="'common.actions.cancel' | t"
       [destructive]="true"
+      [closeOnConfirm]="false"
       (confirmed)="confirmRemovePack()"
     />
   }

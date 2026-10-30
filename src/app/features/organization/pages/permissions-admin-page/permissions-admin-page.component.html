@@ -341,7 +341,7 @@
   }
 
   @if (deleteConfirmationOpen()) {
-    <app-confirm-dialog
+    <generic-confirm-modal
       [(open)]="deleteConfirmationOpen"
       [title]="deleteTitle()"
       [message]="'organization.permissions.deletePackDescription' | t"
@@ -353,6 +353,7 @@
       "
       [cancelLabel]="'common.actions.cancel' | t"
       [destructive]="true"
+      [closeOnConfirm]="false"
       (confirmed)="confirmDelete()"
     />
   }

@@ -5,12 +5,13 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericConfirmModal,
   GenericDrawer,
   GenericDropdown,
   GenericEmptyState,
-  GenericSearchField,
   GenericFilterChips,
   GenericInput,
+  GenericSearchField,
   GenericSkeleton,
   GenericTable,
   GenericTableCell,
@@ -30,13 +31,11 @@ import { ApiError } from '../../../../core/models/problem-details.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { latched } from '../../data-access/latched-permission';
-import { ConfirmDialogComponent } from '../../ui/confirm-dialog/confirm-dialog.component';
 import { CreatedPlatformAccount, PlatformAccount } from '../../data-access/access-admin.models';
 import { PlatformAccountsService } from '../../data-access/platform-accounts.service';
 
-/** Rows the table shows per page; the API is asked for its maximum (100) so search and sort cover all of them. */
+/** Rows the table shows per page; every page of the directory is read, so search and sort cover all rows. */
 const PAGE_SIZE = 10;
-const LOAD_SIZE = 100;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** Same limits as `PlatformAccountCreateRequest` in Users. */
 const NAME_MAX_LENGTH = 100;
@@ -74,7 +73,7 @@ function lifecycleErrorKey(error: unknown): string {
     GenericBadge,
     GenericButton,
     GenericCallout,
-    ConfirmDialogComponent,
+    GenericConfirmModal,
     GenericDrawer,
     GenericDropdown,
     GenericEmptyState,
@@ -131,9 +130,7 @@ export class PlatformAccountsPageComponent {
   protected readonly lastNameError = computed(() =>
     this.nameProblem(this.lastNames(), 'organization.platformAccounts.lastNamesRequired'),
   );
-  protected readonly page = this.accountsService.page(() =>
-    this.canRead() ? { page: 0, size: LOAD_SIZE } : undefined,
-  );
+  protected readonly page = this.accountsService.all(() => this.canRead());
   protected readonly items = computed(() => this.page.value()?.items ?? []);
   protected readonly query = signal('');
   protected readonly statusFilter = signal<string[]>([]);
@@ -141,7 +138,7 @@ export class PlatformAccountsPageComponent {
     { value: 'ACTIVE', label: this.i18n.t('organization.platform.filters.active') },
     { value: 'SUSPENDED', label: this.i18n.t('organization.platform.filters.suspended') },
   ]);
-  /** Search and status filter apply to the page on screen: the API filters nothing. */
+  /** Search and status filter run here, over every row read: the API filters nothing. */
   private readonly visibleItems = computed(() => {
     const text = this.query().trim().toLowerCase();
     const status = this.statusFilter();

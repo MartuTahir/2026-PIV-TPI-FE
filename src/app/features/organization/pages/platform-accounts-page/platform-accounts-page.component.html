@@ -170,13 +170,14 @@
   }
 
   @if (suspendConfirmationOpen()) {
-    <app-confirm-dialog
+    <generic-confirm-modal
       [(open)]="suspendConfirmationOpen"
       [title]="suspendTitle()"
       [message]="'organization.platformAccounts.suspendConfirmDescription' | t"
       [confirmLabel]="'organization.platformAccounts.confirmSuspend' | t"
       [cancelLabel]="'common.actions.cancel' | t"
       [destructive]="true"
+      [closeOnConfirm]="false"
       (confirmed)="confirmSuspend()"
     />
   }
