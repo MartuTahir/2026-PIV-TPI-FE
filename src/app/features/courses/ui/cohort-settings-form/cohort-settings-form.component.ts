@@ -15,6 +15,7 @@ import {
 
 import {
   GenericButton,
+  GenericCallout,
   GenericIconName,
   GenericInput,
   GenericRadioGroup,
@@ -117,6 +118,7 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
   standalone: true,
   imports: [
     GenericButton,
+    GenericCallout,
     GenericInput,
     GenericRadioGroup,
     GenericSelect,
@@ -457,38 +459,48 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
       </div>
 
       @if (!readOnly()) {
-        <div class="save-bar" role="region" [attr.aria-label]="'courses.settings.saveBar.aria' | t">
-          <p class="save-status" [class.is-error]="!!saveError()" aria-live="polite">
-            @if (saveError()) {
-              {{ saveError() }}
-            } @else if (submitHint()) {
-              {{ submitHint() }}
-            } @else if (hasChanges()) {
-              <span class="dot" aria-hidden="true"></span>
-              {{ changeCountLabel() }}
-            } @else if (saveSuccess()) {
-              {{ 'courses.settings.saveBar.saved' | t }}
-            } @else {
-              {{ 'courses.settings.saveBar.none' | t }}
-            }
-          </p>
-          <div class="actions">
-            <generic-button
-              variant="ghost"
-              [disabled]="locked() || !hasChanges()"
-              (click)="discard()"
-            >
-              {{ 'courses.settingsForm.discard' | t }}
-            </generic-button>
-            <generic-button
-              variant="primary"
-              [disabled]="locked() || !hasChanges()"
-              (click)="submit()"
-            >
-              {{
-                (submitting() ? 'courses.common.saving' : 'courses.settingsForm.saveChanges') | t
-              }}
-            </generic-button>
+        <!-- The callout sticks with the bar: a failed save stays in view next to the buttons. -->
+        <div class="save-dock">
+          @if (saveError()) {
+            <generic-callout tone="danger" [title]="'courses.settings.saveBar.errorTitle' | t">
+              <p>{{ saveError() }}</p>
+            </generic-callout>
+          }
+          <div
+            class="save-bar"
+            role="region"
+            [attr.aria-label]="'courses.settings.saveBar.aria' | t"
+          >
+            <p class="save-status" aria-live="polite">
+              @if (submitHint()) {
+                {{ submitHint() }}
+              } @else if (hasChanges()) {
+                <span class="dot" aria-hidden="true"></span>
+                {{ changeCountLabel() }}
+              } @else if (saveSuccess()) {
+                {{ 'courses.settings.saveBar.saved' | t }}
+              } @else {
+                {{ 'courses.settings.saveBar.none' | t }}
+              }
+            </p>
+            <div class="actions">
+              <generic-button
+                variant="ghost"
+                [disabled]="locked() || !hasChanges()"
+                (click)="discard()"
+              >
+                {{ 'courses.settingsForm.discard' | t }}
+              </generic-button>
+              <generic-button
+                variant="primary"
+                [disabled]="locked() || !hasChanges()"
+                (click)="submit()"
+              >
+                {{
+                  (submitting() ? 'courses.common.saving' : 'courses.settingsForm.saveChanges') | t
+                }}
+              </generic-button>
+            </div>
           </div>
         </div>
       }

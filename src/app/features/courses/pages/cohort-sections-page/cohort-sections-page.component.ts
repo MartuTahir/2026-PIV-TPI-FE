@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -19,7 +18,14 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ToastService } from '../../../../core/services/toast.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import {
+  actionErrorMessage,
+  courseCodeMessage,
+  errorStatus,
+  userErrorMessage,
+} from '../../data-access/http-error.utils';
 import {
   CreateSectionRequest,
   SECTIONS_PAGE_SIZE,
@@ -49,13 +55,17 @@ const SECTION_ERROR_KEYS: Readonly<Record<number, string>> = {
   428: 'courses.sectionErrors.missingVersion',
 };
 
-/** Picks a translated message by status; never reads the server's response body. */
-function sectionErrorMessage(
-  error: HttpErrorResponse,
-  i18n: I18nPort,
-  fallbackKey: string,
-): string {
-  return i18n.t(SECTION_ERROR_KEYS[error.status] ?? fallbackKey);
+/**
+ * The text of the backend `code`, else a translated message by status, else the action's own
+ * fallback. The interceptor rethrows the answer as an `ApiError`, so the status is read with
+ * `errorStatus`, never from `error.status`; the server's text is never shown.
+ */
+function sectionErrorMessage(error: unknown, i18n: I18nPort, fallbackKey: string): string {
+  const key = SECTION_ERROR_KEYS[errorStatus(error)];
+  return (
+    courseCodeMessage(error, i18n) ??
+    (key ? i18n.t(key) : userErrorMessage(error, i18n, i18n.t(fallbackKey)))
+  );
 }
 
 /**
@@ -112,23 +122,12 @@ function sectionErrorMessage(
         }
       </header>
 
-      @if (actionError()) {
-        <generic-callout tone="danger" [title]="'courses.general.actionErrorTitle' | t">
-          <p>{{ actionError() }}</p>
-        </generic-callout>
-      }
-
       <p class="sr-only" role="status" aria-live="polite">{{ statusMessage() }}</p>
 
       <main class="sections-body" aria-live="polite">
         @if (isReorderMode()) {
           <div class="reorder-panel">
             <p class="reorder-hint">{{ 'courses.sectionsPage.reorderHint' | t }}</p>
-            @if (reorderError()) {
-              <generic-callout tone="danger" [title]="'courses.general.reorderErrorTitle' | t">
-                <p>{{ reorderError() }}</p>
-              </generic-callout>
-            }
             @if (isLoadingOrder()) {
               <div
                 class="state-container"
@@ -348,6 +347,7 @@ export class CohortSectionsPageComponent {
   private readonly service = inject(SectionsService);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
+  private readonly toast = inject(ToastService);
 
   /** Active cohort identifier resolved from the layout context. */
   readonly cohortId = computed<string | undefined>(() => this.facade.cohort()?.id);
@@ -368,7 +368,6 @@ export class CohortSectionsPageComponent {
 
   /** Show/hide (visibility) and baja state. */
   readonly mutatingId = signal<string | null>(null);
-  readonly actionError = signal('');
   readonly statusMessage = signal('');
   readonly deleteTarget = signal<SectionResponse | null>(null);
   readonly isDeleting = signal(false);
@@ -381,7 +380,6 @@ export class CohortSectionsPageComponent {
   readonly orderLoadError = signal('');
   readonly orderedSections = signal<SectionResponse[]>([]);
   readonly isReordering = signal(false);
-  readonly reorderError = signal('');
 
   private readonly resource = this.service.listCohortSections(
     () => this.cohortId(),
@@ -389,7 +387,10 @@ export class CohortSectionsPageComponent {
     () => this.pageSize,
   );
 
-  private readonly paginated = computed(() => toSectionPaginatedResponse(this.resource.value()));
+  // `value()` throws while the resource is in error; the page shows the error callout instead.
+  private readonly paginated = computed(() =>
+    toSectionPaginatedResponse(this.resource.hasValue() ? this.resource.value() : undefined),
+  );
 
   readonly sections = computed<SectionResponse[]>(() => this.paginated().data);
   readonly totalPages = computed<number>(() => this.paginated().pagination.totalPages);
@@ -473,7 +474,7 @@ export class CohortSectionsPageComponent {
         this.editingSection.set(null);
         this.resource.reload();
       },
-      error: (error: HttpErrorResponse) => {
+      error: (error: unknown) => {
         this.requestError.set(
           sectionErrorMessage(error, this.i18n, 'courses.sectionsPage.saveError'),
         );
@@ -507,7 +508,6 @@ export class CohortSectionsPageComponent {
 
     const nextVisible = !section.isVisible;
     this.mutatingId.set(section.id);
-    this.actionError.set('');
 
     const payload: UpdateSectionRequest = {
       title: section.title,
@@ -530,11 +530,8 @@ export class CohortSectionsPageComponent {
           );
           this.resource.reload();
         },
-        error: (error: HttpErrorResponse) => {
-          this.actionError.set(
-            sectionErrorMessage(error, this.i18n, 'courses.general.visibilityError'),
-          );
-        },
+        // A one-off action: one toast of the page.
+        error: (error: unknown) => this.toast.error(actionErrorMessage(error, this.i18n)),
       });
   }
 
@@ -577,7 +574,7 @@ export class CohortSectionsPageComponent {
             this.resource.reload();
           }
         },
-        error: (error: HttpErrorResponse) => {
+        error: (error: unknown) => {
           this.deleteError.set(
             sectionErrorMessage(error, this.i18n, 'courses.sectionsPage.deleteError'),
           );
@@ -591,7 +588,6 @@ export class CohortSectionsPageComponent {
     if (!cohortId) return;
 
     this.isReorderMode.set(true);
-    this.reorderError.set('');
     this.orderLoadError.set('');
     this.isLoadingOrder.set(true);
 
@@ -600,7 +596,7 @@ export class CohortSectionsPageComponent {
       .pipe(finalize(() => this.isLoadingOrder.set(false)))
       .subscribe({
         next: sections => this.orderedSections.set(sections),
-        error: (error: HttpErrorResponse) => {
+        error: (error: unknown) => {
           this.orderLoadError.set(
             sectionErrorMessage(error, this.i18n, 'courses.general.loadOrderError'),
           );
@@ -613,7 +609,6 @@ export class CohortSectionsPageComponent {
     if (this.isReordering()) return;
     this.isReorderMode.set(false);
     this.orderedSections.set([]);
-    this.reorderError.set('');
     this.orderLoadError.set('');
     this.resource.reload();
   }
@@ -626,7 +621,6 @@ export class CohortSectionsPageComponent {
     const previous = this.orderedSections();
     this.orderedSections.set(this.applyOrder(event.orderedIds, previous));
     this.isReordering.set(true);
-    this.reorderError.set('');
 
     this.service
       .reorderSections(cohortId, event.orderedIds)
@@ -639,12 +633,11 @@ export class CohortSectionsPageComponent {
           // (that would break the next move, which requires all active IDs).
           this.statusMessage.set(event.message);
         },
-        error: (error: HttpErrorResponse) => {
-          // Revert to the previous (server-consistent) order; no partial writes.
+        error: (error: unknown) => {
+          // Revert to the previous (server-consistent) order; no partial writes. A one-off
+          // action: one toast of the page.
           this.orderedSections.set(previous);
-          this.reorderError.set(
-            sectionErrorMessage(error, this.i18n, 'courses.sectionsPage.saveOrderError'),
-          );
+          this.toast.error(actionErrorMessage(error, this.i18n));
         },
       });
   }
