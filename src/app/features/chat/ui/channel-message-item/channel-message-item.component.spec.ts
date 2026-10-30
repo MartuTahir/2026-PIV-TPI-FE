@@ -683,9 +683,7 @@ describe('ChannelMessageItemComponent', () => {
         citations: [{ documentName: 'Apunte Unidad 3', excerpt: 'LIFO' }],
       });
 
-      expect(element.querySelector('.message__text')?.textContent?.trim()).toBe(
-        'Una pila es LIFO',
-      );
+      expect(element.querySelector('.message__text')?.textContent?.trim()).toBe('Una pila es LIFO');
     });
 
     it('draws no sources control when the agent message has no citations', () => {

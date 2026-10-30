@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { expect, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { tooltipOf } from '../../../testing/tooltip.testing';
@@ -100,9 +101,7 @@ describe('AgentSourcesComponent', () => {
   });
 
   it('does not open on hover where the device cannot hover, only on click', () => {
-    const matchMediaSpy = vi
-      .spyOn(window, 'matchMedia')
-      .mockReturnValue({ matches: false } as MediaQueryList);
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
     const host = render(sampleCitations);
     const container = host.querySelector<HTMLElement>('.agent-sources')!;
 
@@ -111,7 +110,7 @@ describe('AgentSourcesComponent', () => {
 
     host.querySelector<HTMLButtonElement>('.agent-sources-toggle')!.click();
     expect(component.isOpen()).toBe(true);
-    matchMediaSpy.mockRestore();
+    vi.unstubAllGlobals();
   });
 
   it('pins the sources open on click so they stay open after mouseleave, and closes on next click', () => {

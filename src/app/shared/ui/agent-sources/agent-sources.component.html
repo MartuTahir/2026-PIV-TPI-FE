@@ -28,10 +28,7 @@
     </div>
 
     @if (isOpen()) {
-      <div
-        [id]="contentId"
-        class="agent-sources-content"
-      >
+      <div [id]="contentId" class="agent-sources-content">
         <ol class="sources">
           @for (citation of citations(); track $index) {
             <li class="source">
