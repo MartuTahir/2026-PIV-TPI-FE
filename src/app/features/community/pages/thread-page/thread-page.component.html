@@ -285,6 +285,22 @@
         />
       }
 
+      @if (agentNoteMissing()) {
+        <generic-callout class="thread-agent-note" tone="warning" density="compact" [live]="false">
+          {{ 'community.agentNote.timeout.message' | t }}
+          <button
+            action
+            genericButton
+            variant="ghost"
+            size="sm"
+            type="button"
+            (click)="keepWaitingForAgent()"
+          >
+            {{ 'community.agentNote.timeout.keepWaiting' | t }}
+          </button>
+        </generic-callout>
+      }
+
       @if (p.status === 'LOCKED') {
         <div class="thread-notice">
           <generic-callout tone="warning" role="status">

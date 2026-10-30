@@ -2036,6 +2036,33 @@ describe('ThreadPageComponent', () => {
         expect(component.agentAnnouncement()).toBe('community.agentNote.announce.ready');
       });
 
+      it('says the agent is late, and offers to keep waiting, when its note never appeared', async () => {
+        const host = await load({ ...mockPost, comments: [] });
+        communityService.commentPost.mockReturnValue(of(comment('comment-9')));
+        component.submitComment('post', '@agente ¿y el caso base?');
+        communityService.getPostThread.mockReturnValue(of({ ...mockPost, agentNotes: [] }));
+
+        for (let check = 0; check < AGENT_MAX_CHECKS; check++) {
+          component.refreshAgentNotes();
+        }
+        fixture.detectChanges();
+
+        expect(component.agentAnnouncement()).toBe('community.agentNote.timeout.message');
+        const keepWaiting = host.querySelector<HTMLElement>(
+          'generic-callout button[genericButton]',
+        );
+        expect(keepWaiting).not.toBeNull();
+
+        communityService.getPostThread.mockClear();
+        keepWaiting?.click();
+        fixture.detectChanges();
+
+        expect(component.agentAnnouncement()).toBe('community.agentNote.status.PENDING');
+        expect(host.querySelector('generic-callout button[genericButton]')).toBeNull();
+        component.refreshAgentNotes();
+        expect(communityService.getPostThread).toHaveBeenCalledTimes(1);
+      });
+
       it('waits for the note of a comment on an answer', async () => {
         await load(mockPost);
         communityService.commentAnswer.mockReturnValue(of(comment('comment-10', 'answer-1')));

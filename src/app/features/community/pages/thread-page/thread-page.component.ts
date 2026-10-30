@@ -268,6 +268,12 @@ export class ThreadPageComponent implements OnInit {
    */
   readonly agentTimedOut = this.agent.agentTimedOut;
 
+  /**
+   * The reads ran out and the note of a mention never showed up, so there is no note to hang the
+   * "keep waiting" action on: the page offers it by itself.
+   */
+  readonly agentNoteMissing = this.agent.agentNoteMissing;
+
   /** True while the notes are being read again. */
   private readonly refreshingAgent = this.agent.refreshingAgent;
   /** True while a note of the agent may still arrive; the timer only runs meanwhile. */

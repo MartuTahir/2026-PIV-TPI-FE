@@ -203,6 +203,29 @@ describe('ThreadAgentCoordinator', () => {
       expect(coordinator.agentAnnouncement()).toBe('community.agentNote.announce.ready');
     });
 
+    it('flags a mention whose note never appeared so the page can offer to keep waiting', () => {
+      mockCommunityService.getPostThread.mockReturnValue(of({ agentNotes: [] }));
+      coordinator.waitForAgent('trigger-1');
+      for (let check = 0; check < AGENT_MAX_CHECKS; check++) {
+        coordinator.refreshAgentNotes('post-1', [], vi.fn());
+      }
+
+      expect(coordinator.agentTimedOut()).toBe(true);
+      expect(coordinator.agentNoteMissing()).toBe(true);
+      expect(coordinator.agentAnnouncement()).toBe('community.agentNote.timeout.message');
+
+      coordinator.keepWaiting();
+
+      expect(coordinator.agentNoteMissing()).toBe(false);
+      expect(coordinator.agentTimedOut()).toBe(false);
+    });
+
+    it('does not flag a missing note when one is still pending', () => {
+      runOutOfChecks();
+
+      expect(coordinator.agentNoteMissing()).toBe(false);
+    });
+
     it('waits again from the same trigger when asked to keep waiting', () => {
       runOutOfChecks();
 

@@ -35,6 +35,12 @@ export class ThreadAgentCoordinator {
    */
   readonly agentTimedOut = signal(false);
 
+  /**
+   * The reads ran out and the note of a mention never showed up, so there is no note to hang the
+   * "keep waiting" action on: the page offers it by itself.
+   */
+  readonly agentNoteMissing = signal(false);
+
   /** True while the notes are being read again. */
   readonly refreshingAgent = signal(false);
 
@@ -57,6 +63,7 @@ export class ThreadAgentCoordinator {
     this.agentAnnouncement.set('');
     this._agentChecksLeft.set(0);
     this.agentTimedOut.set(false);
+    this.agentNoteMissing.set(false);
     this.refreshingAgent.set(false);
     this._expectedAgentTrigger = null;
   }
@@ -90,6 +97,7 @@ export class ThreadAgentCoordinator {
   waitForAgent(triggerId: string | null = null): void {
     this._expectedAgentTrigger = triggerId;
     this.agentTimedOut.set(false);
+    this.agentNoteMissing.set(false);
     this._agentChecksLeft.set(AGENT_MAX_CHECKS);
     this.agentAnnouncement.set(this.i18n.t('community.agentNote.status.PENDING'));
   }
@@ -99,13 +107,20 @@ export class ThreadAgentCoordinator {
     this.waitForAgent(this.expectedAgentTrigger);
   }
 
-  /** After the last read, a note still pending says the agent is late, on screen and out loud. */
+  /**
+   * After the last read, a note still pending, or the note of a mention that never appeared, says
+   * the agent is late, on screen and out loud.
+   */
   private sayIfAgentIsLate(notes: readonly AgentNote[]): void {
-    if (
-      this.agentChecksLeft() === 0 &&
-      this.filterVisibleNotes(notes).some(note => note.status === 'PENDING')
-    ) {
+    if (this.agentChecksLeft() !== 0) {
+      return;
+    }
+    const expected = this.expectedAgentTrigger;
+    const hasPending = this.filterVisibleNotes(notes).some(note => note.status === 'PENDING');
+    const missing = !!expected && !notes.some(note => note.triggerId === expected);
+    if (hasPending || missing) {
       this.agentTimedOut.set(true);
+      this.agentNoteMissing.set(missing && !hasPending);
       this.agentAnnouncement.set(this.i18n.t('community.agentNote.timeout.message'));
     }
   }
