@@ -1,4 +1,4 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { Signal, WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -72,6 +72,7 @@ class MockCohortGroupsService {
   listGroups(_cohortId: () => string | undefined): HttpResourceRef<CohortGroup[] | undefined> {
     return {
       value: this.groupsData,
+      hasValue: () => this.groupsData() !== undefined,
       isLoading: signal(false),
       error: signal(null),
       status: () => 'resolved',
@@ -130,6 +131,7 @@ class MockCoursesService {
   getCohortEnrollmentsResource(): HttpResourceRef<EnrollmentPageResponse | undefined> {
     return {
       value: this.enrollmentsData,
+      hasValue: () => this.enrollmentsData() !== undefined,
       isLoading: this.enrollmentsLoading,
       error: this.enrollmentsError,
       status: () =>
@@ -303,6 +305,7 @@ class MockCohortParticipantsService {
   getCohortParticipantsResource(): HttpResourceRef<CohortParticipantPageResponse | undefined> {
     return {
       value: this.mockData,
+      hasValue: () => this.mockData() !== undefined,
       isLoading: this.loading,
       error: this.error,
       status: () => (this.loading() ? 'loading' : this.error() ? 'error' : 'resolved'),
@@ -1027,24 +1030,24 @@ describe('CohortParticipantsPageComponent', () => {
       totalElements: 0,
       totalPages: 0,
     });
-    participantsService.error.set({ status: 401, message: 'Unauthorized' });
+    participantsService.error.set(new HttpErrorResponse({ status: 401 }));
     fixture.detectChanges();
 
     expect(component.hasError()).toBe(true);
     expect(component.errorTitle()).toBe('Acceso no autorizado');
     expect(component.errorMessage()).toContain('Tu sesión expiró o no estás autenticado');
 
-    let emptyState = fixture.debugElement.query(By.directive(GenericEmptyState));
-    expect(emptyState).not.toBeNull();
-    const errorEl = emptyState.nativeElement as HTMLElement;
-    expect(errorEl.textContent).toContain('Acceso no autorizado');
+    // A failed load is an error state with a retry, not an empty state.
+    const errorState = fixture.debugElement.query(By.css('app-error-state'));
+    expect(errorState).not.toBeNull();
+    expect((errorState.nativeElement as HTMLElement).textContent).toContain('Acceso no autorizado');
 
     // 2. Clear error -> legitimate empty cohort response (200 with 0 elements)
     participantsService.error.set(null);
     fixture.detectChanges();
 
     expect(component.hasError()).toBe(false);
-    emptyState = fixture.debugElement.query(By.directive(GenericEmptyState));
+    const emptyState = fixture.debugElement.query(By.directive(GenericEmptyState));
     expect(emptyState).not.toBeNull();
     const emptyEl = emptyState.nativeElement as HTMLElement;
     expect(emptyEl.textContent).toContain('No hay participantes');
@@ -1093,7 +1096,7 @@ describe('CohortParticipantsPageComponent', () => {
       participantId: student.id,
       cohortGroupId: group.id,
     });
-    expect(toastService.lastMessage).toContain('Agregado a Grupo Beta');
+    expect(toastService.lastMessage).toContain('Se agregó al grupo Grupo Beta');
 
     // 2. Remove student from group Alpha
     const groupAlpha = cohortGroupsService.groupsData()[0];
@@ -1108,7 +1111,7 @@ describe('CohortParticipantsPageComponent', () => {
       participantId: student.id,
       cohortGroupId: groupAlpha.id,
     });
-    expect(toastService.lastMessage).toContain('Removido de Grupo Alpha');
+    expect(toastService.lastMessage).toContain('Se quitó del grupo Grupo Alpha');
   });
 
   it('updates roles and groups in bulk for all selected participants when multiple are selected', () => {
@@ -1286,7 +1289,9 @@ describe('CohortParticipantsPageComponent', () => {
 
       component.confirmStatusChange();
 
-      expect(component.statusModalError()).toContain('No se pudo dar de baja');
+      // One channel: the modal explains it, no toast on top.
+      expect(component.statusModalError()).toContain('Sigue en el curso');
+      expect(toastService.lastMessage).toBe('');
       expect(component.statusModalParticipant()).not.toBeNull();
     });
 
@@ -1314,7 +1319,7 @@ describe('CohortParticipantsPageComponent', () => {
       expect(participantsService.reloaded).toBe(true);
     });
 
-    it('performs rollback on reactivation failure and displays action error', () => {
+    it('performs rollback on reactivation failure and toasts the reason once', () => {
       coursesService.failReactivate = true;
       const student = participantsService.mockData().content[0];
       component.openReactivateModal(student);
@@ -1323,8 +1328,7 @@ describe('CohortParticipantsPageComponent', () => {
 
       expect(component.isSubmittingReactivation()).toBe(false);
       expect(component.localStatusOverrides().has(student.id)).toBe(false);
-      expect(component.actionError()).toContain('No se pudo volver a activar');
-      expect(toastService.lastMessage).toContain('No se pudo volver a activar');
+      expect(toastService.lastMessage).not.toBe('');
     });
 
     it('displays non-blocking reload error warning with retry button when reloading fails with existing data', () => {

@@ -15,12 +15,12 @@ import { finalize, firstValueFrom } from 'rxjs';
 import {
   GenericButton,
   GenericButtonStyle,
-  GenericCallout,
   GenericPageLoading,
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
@@ -56,7 +56,6 @@ type FileAction = 'open' | 'download';
     BackLinkComponent,
     GenericButton,
     GenericButtonStyle,
-    GenericCallout,
     GenericPageLoading,
     GenericSkeleton,
     TPipe,
@@ -122,12 +121,6 @@ type FileAction = 'open' | 'download';
           </div>
         </header>
 
-        @if (actionError()) {
-          <generic-callout tone="danger" [title]="'courses.resources.openErrorTitle' | t">
-            <p>{{ actionError() }}</p>
-          </generic-callout>
-        }
-
         @if (preview.error()) {
           <app-error-state
             [title]="'courses.preview.previewErrorTitle' | t"
@@ -165,6 +158,7 @@ export class ContentPreviewPageComponent {
   private readonly contentService = inject(CourseContentService);
   private readonly facade = inject(CohortContextFacade);
   private readonly i18n = inject(I18nPort);
+  private readonly toast = inject(ToastService);
   private readonly loadPreview = inject(CONTENT_PREVIEW_LOADER);
 
   /** Content identifier bound from the route parameter `:contentId`. */
@@ -187,6 +181,7 @@ export class ContentPreviewPageComponent {
     () => this.cohortId(),
     () => this.sectionId(),
     () => !this.sectionId(),
+    { quiet: true },
   );
 
   /** The file to show once it is uploaded, or the YouTube or Vimeo video; links have no viewer. */
@@ -246,13 +241,14 @@ export class ContentPreviewPageComponent {
       if (params.kind === 'video' && params.embedUrl) {
         return { kind: 'video', embedUrl: params.embedUrl };
       }
-      const download = await firstValueFrom(this.contentService.getDownloadUrl(params.id, true));
+      const download = await firstValueFrom(
+        this.contentService.getDownloadUrl(params.id, true, { quiet: true }),
+      );
       return this.keepObjectUrl(await this.loadPreview(params.kind, download.url, abortSignal));
     },
   });
 
   readonly pendingAction = signal<FileAction | null>(null);
-  readonly actionError = signal('');
 
   /** The local copy of the PDF on screen, released when replaced or when the page goes away. */
   private objectUrl: string | undefined;
@@ -263,42 +259,39 @@ export class ContentPreviewPageComponent {
 
   /**
    * Opens the file in a new tab. The tab is opened at once, inside the click, so the browser does
-   * not block it, and then pointed at the signed URL when it arrives.
+   * not block it, and then pointed at the signed URL when it arrives. Opening and downloading
+   * are one-off actions: a failure is the global toast.
    */
   openInNewTab(content: CourseContent): void {
     if (this.pendingAction()) return;
     const popup = this.document.defaultView?.open('', '_blank');
     if (!popup) {
-      this.actionError.set(this.i18n.t('courses.resources.popupBlocked'));
+      this.toast.error(this.i18n.t('courses.resources.popupBlocked'));
       return;
     }
     popup.opener = null;
     popup.document.title = this.i18n.t('courses.resources.opening');
-    this.actionError.set('');
     this.pendingAction.set('open');
     this.contentService
       .getDownloadUrl(content.id, true)
       .pipe(finalize(() => this.pendingAction.set(null)))
       .subscribe({
         next: download => popup.location.replace(download.url),
-        error: () => {
-          popup.close();
-          this.actionError.set(this.i18n.t('courses.resources.accessError'));
-        },
+        error: () => popup.close(),
       });
   }
 
   /** Downloads the file: the URL is signed `attachment`, so the browser saves it and stays here. */
   download(content: CourseContent): void {
     if (this.pendingAction()) return;
-    this.actionError.set('');
     this.pendingAction.set('download');
     this.contentService
       .getDownloadUrl(content.id, false)
       .pipe(finalize(() => this.pendingAction.set(null)))
       .subscribe({
         next: download => this.document.defaultView?.location.assign(download.url),
-        error: () => this.actionError.set(this.i18n.t('courses.resources.accessError')),
+        // Handled: the global toast already told why.
+        error: () => undefined,
       });
   }
 

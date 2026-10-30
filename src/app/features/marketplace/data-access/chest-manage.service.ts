@@ -5,6 +5,7 @@ import { Observable, of, switchMap, throwError } from 'rxjs';
 import { API } from '../../../core/config/api.config';
 import { HttpGenericService } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+import { withQuery } from './catalog-paging';
 import { ChestPageResponse, ChestRequest, ChestResponse, ChestStatus } from './chest.models';
 
 /** Paging and filtering of a professor chest list; every part is optional and read reactively. */
@@ -12,6 +13,8 @@ export interface ChestPageQuery {
   readonly page?: () => number;
   readonly size?: () => number;
   readonly status?: () => ChestStatus | undefined;
+  /** Name search (Taiga #14157); blank means no filter, so it is left out of the request. */
+  readonly search?: () => string;
 }
 
 /** The screens show their own error or toast for every call, so the interceptor stays quiet. */
@@ -49,8 +52,10 @@ export class ChestManageService {
     return this.http.resource<ChestPageResponse>(() => {
       const id = courseId();
       if (!id) return undefined;
+      // The term goes in the URL through URLSearchParams: HttpParams leaves a `+` unencoded and
+      // Tomcat reads it as a space, so "C++" would reach the server as "C  ".
       return {
-        url: API.marketChests(id),
+        url: withQuery(API.marketChests(id), { search: query.search?.().trim() }),
         params: pageParams(query),
         context: quiet(),
       };

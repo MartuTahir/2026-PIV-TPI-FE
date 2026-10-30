@@ -60,6 +60,7 @@ class SectionsServiceStub {
   getSectionById(): HttpResourceRef<SectionResponse | undefined> {
     return {
       value: this.value,
+      hasValue: () => this.value() !== undefined,
       isLoading: this.loading,
       error: this.error,
       reload: () => true,
@@ -69,6 +70,7 @@ class SectionsServiceStub {
   listCohortSections(): HttpResourceRef<{ content: SectionResponse[] }> {
     return {
       value: signal({ content: [SECTION] }),
+      hasValue: () => signal({ content: [SECTION] })() !== undefined,
       isLoading: signal(false),
       error: signal<unknown>(undefined),
       reload: () => true,

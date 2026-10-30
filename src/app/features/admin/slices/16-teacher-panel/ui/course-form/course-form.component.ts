@@ -19,6 +19,7 @@ import { CoursePickerComponent } from '../../../../ui/course-picker/course-picke
     <app-course-picker
       [label]="'admin.teacherPanel.courseForm.course' | t"
       [allowEmptyOptions]="true"
+      [allowAll]="allowPlatform()"
       [extraIds]="extraCourseIds()"
       [hint]="'admin.teacherPanel.courseForm.pickedHint' | t"
       [value]="courseId() ?? ''"
@@ -38,14 +39,19 @@ export class TeacherPanelCourseFormComponent {
   /** Emits the id of the course the user asked for. */
   readonly courseSelected = output<string>();
 
+  /** Offers the whole platform first; it is picked with an empty value. */
+  readonly allowPlatform = input(false);
+
   /**
-   * Opens the panel of the course picked. The course already on screen is not asked for again.
+   * Opens the panel of the course picked, or of the whole platform (an empty value, only when it is
+   * offered). The choice already on screen is not asked for again.
    *
-   * @param course id of the course the user picked.
+   * @param course id of the course the user picked, or empty for the whole platform.
    */
   pick(course: string): void {
-    if (course !== '' && course !== this.courseId()) {
-      this.courseSelected.emit(course);
+    if (course === (this.courseId() ?? '') || (course === '' && !this.allowPlatform())) {
+      return;
     }
+    this.courseSelected.emit(course);
   }
 }

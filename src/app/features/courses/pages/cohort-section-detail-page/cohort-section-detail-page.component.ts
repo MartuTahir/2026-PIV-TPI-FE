@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -27,7 +26,7 @@ import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
-import { userErrorMessage } from '../../data-access/http-error.utils';
+import { errorStatus, userErrorMessage } from '../../data-access/http-error.utils';
 import {
   CreateSectionRequest,
   SectionResponse,
@@ -134,9 +133,8 @@ import {
                 <app-rich-content
                   class="section-description"
                   [html]="
-                    sectionContent() ||
-                    current.settings.content.html ||
                     current.description ||
+                    current.settings.content.html ||
                     ('courses.sectionCard.noDescription' | t)
                   "
                 />
@@ -324,39 +322,18 @@ export class CohortSectionDetailPageComponent {
     () => 0,
     () => 50,
   );
-  readonly settingsResource = this.service.getSectionSettings(() => this.sectionId());
 
   readonly section = computed(() => {
     if (this.resource.error()) return undefined;
-    const base = this.facade.canWrite()
-      ? this.resource.value()
-      : (this.sectionsResource.value()?.content ?? []).find(item => item.id === this.sectionId());
-    if (!base) return undefined;
-    const settings = this.settingsResource.value();
-    if (!settings) return base;
-    return {
-      ...base,
-      settings: {
-        ...base.settings,
-        ...settings,
-        content: settings.content ?? base.settings?.content,
-        presentation: settings.presentation ?? base.settings?.presentation,
-        navigation: settings.navigation ?? base.settings?.navigation,
-        studentExperience: settings.studentExperience ?? base.settings?.studentExperience,
-      },
-    };
+    if (this.facade.canWrite()) return this.resource.value();
+    // `value()` throws while the resource is in error; the page shows the error callout instead.
+    const page = this.sectionsResource.hasValue() ? this.sectionsResource.value() : undefined;
+    return (page?.content ?? []).find(item => item.id === this.sectionId());
   });
   /** The `h1` of the page: the section title, or a generic name while it loads or fails. */
   readonly pageTitle = computed(() => {
     this.i18n.lang();
     return this.section()?.title ?? this.i18n.t('courses.sectionDetail.breadcrumbSection');
-  });
-  readonly sectionContent = computed(() => {
-    const current = this.section();
-    const settings = this.settingsResource.value();
-    return (
-      settings?.content?.html ?? current?.settings?.content?.html ?? current?.description ?? ''
-    );
   });
   /**
    * The section text when it is shown from `settings.content` and was written in Markdown, so it is
@@ -365,10 +342,9 @@ export class CohortSectionDetailPageComponent {
    */
   readonly markdownBody = computed(() => {
     const current = this.section();
-    if (!current) return '';
-    const { format } = current.settings.content;
-    const content = this.sectionContent();
-    return format?.toUpperCase() === 'MARKDOWN' ? content : '';
+    if (!current || current.description) return '';
+    const { format, html } = current.settings.content;
+    return format?.toUpperCase() === 'MARKDOWN' ? html : '';
   });
   readonly isLoading = computed(() =>
     this.facade.canWrite() ? this.resource.isLoading() : this.sectionsResource.isLoading(),
@@ -389,7 +365,9 @@ export class CohortSectionDetailPageComponent {
     if (!s) return 1;
     let depth = 1;
     let current: SectionResponse | undefined = s;
-    const all = this.sectionsResource.value()?.content ?? [];
+    const all = this.sectionsResource.hasValue()
+      ? (this.sectionsResource.value()?.content ?? [])
+      : [];
     const byId = new Map(all.map(item => [item.id, item]));
     while (current?.parentSectionId) {
       depth++;
@@ -417,8 +395,9 @@ export class CohortSectionDetailPageComponent {
     });
 
     effect(() => {
-      const error = this.resource.error();
-      if (error instanceof HttpErrorResponse && (error.status === 403 || error.status === 404)) {
+      // The interceptor rethrows the answer as an `ApiError`: read the status with `errorStatus`.
+      const status = errorStatus(this.resource.error());
+      if (status === 403 || status === 404) {
         this.sectionsResource.reload();
       }
     });
@@ -523,8 +502,10 @@ export class CohortSectionDetailPageComponent {
     }
   }
 
+  /** Reloads whatever failed: staff read the section itself, students the list it comes from. */
   reload(): void {
-    this.resource.reload();
+    if (this.facade.canWrite()) this.resource.reload();
+    else this.sectionsResource.reload();
   }
 
   goToCourses(): void {

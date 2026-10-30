@@ -12,7 +12,7 @@ import { TestBed } from '@angular/core/testing';
 import { catchError, throwError } from 'rxjs';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import { SKIP_ERROR_TOAST, skipErrorToast } from '../../../../core/interceptors/auth.interceptor';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 import { AdminErrorNotificationService } from './data-access/admin-error-notification.service';
 import { ERROR_API_FIXTURES } from './data-access/error-api.fixtures';
@@ -384,6 +384,19 @@ describe('adminErrorInterceptor and the global toast', () => {
 
     expect(skipsToast('GET', '/api/backoffice/parameters')).toBe(false);
     expect(skipsToast('PUT', '/api/courses/institution')).toBe(false);
+    detach();
+  });
+
+  it('keeps the banner out of a mutation whose screen shows its own error', () => {
+    const detach = notificationService.attachOutlet();
+    const url = '/api/backoffice/parameters/PAR-01';
+
+    httpClient.put(url, {}, { context: skipErrorToast() }).subscribe({ error: () => undefined });
+    httpTestingController
+      .expectOne(url)
+      .flush(ERROR_API_FIXTURES.conflict, { status: 409, statusText: 'Conflict' });
+
+    expect(notificationService.notifications()).toEqual([]);
     detach();
   });
 });

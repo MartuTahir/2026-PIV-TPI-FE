@@ -48,9 +48,6 @@ export class CohortContextFacade {
   /** Whether a code regeneration request is in flight. */
   readonly isRegeneratingCode = signal<boolean>(false);
 
-  /** Error message if the last code regeneration request failed. */
-  readonly regenerateCodeError = signal<string>('');
-
   /** Whether a custom invitation code is being saved. */
   readonly isSavingCode = signal<boolean>(false);
 
@@ -168,7 +165,7 @@ export class CohortContextFacade {
     this.error.set(null);
 
     this.loadSubscription = this.coursesService
-      .getCohortById(cohortId)
+      .getCohortById(cohortId, { quiet: true })
       .pipe(
         tap(detail => {
           this.cohort.set(detail);
@@ -243,6 +240,7 @@ export class CohortContextFacade {
   /**
    * Replaces the invitation code of the active cohort. The previous code
    * stops working immediately; students already enrolled are unaffected.
+   * A one-off action: its failure is the interceptor's toast, nothing else.
    */
   regenerateInvitationCode(): void {
     const cohortId = this.cohort()?.id;
@@ -251,16 +249,12 @@ export class CohortContextFacade {
     }
 
     this.isRegeneratingCode.set(true);
-    this.regenerateCodeError.set('');
 
     this.coursesService
       .regenerateInvitationCode(cohortId)
       .pipe(
         tap(updated => this.applyInvitationCode(cohortId, updated)),
-        catchError((err: unknown) => {
-          this.regenerateCodeError.set(this.errorMessage(err, 'courses.layout.regenerateError'));
-          return of(null);
-        }),
+        catchError(() => of(null)),
         finalize(() => {
           this.isRegeneratingCode.set(false);
         }),

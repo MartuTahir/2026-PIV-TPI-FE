@@ -62,7 +62,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
           [placeholder]="'courses.baseForm.shortNamePlaceholder' | t"
           [hint]="shortNameHint()"
           [maxlength]="shortNameMaxLength"
-          [error]="shortNameError()"
+          [error]="shortNameError() || shortNameTakenError()"
           [disabled]="submitting()"
           [(value)]="shortName"
         />
@@ -73,7 +73,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
           [hint]="nameHint()"
           [maxlength]="nameMaxLength"
           [required]="true"
-          [error]="nameError()"
+          [error]="nameError() || nameTakenError()"
           [disabled]="submitting()"
           [(value)]="name"
         />
@@ -145,6 +145,10 @@ export class CourseBaseFormModalComponent {
   readonly institutionId = input.required<string>();
   readonly submitting = input(false);
   readonly requestError = input('');
+  /** The server refused the name as taken: shown under its field, not above the form. */
+  readonly nameTakenError = input('');
+  /** The server refused the short name as taken: shown under its field. */
+  readonly shortNameTakenError = input('');
   readonly submitted = output<CreateCourseBaseRequest>();
   readonly cancelled = output<void>();
 

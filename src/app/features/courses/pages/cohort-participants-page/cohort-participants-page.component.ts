@@ -11,13 +11,12 @@ import {
 import { toSignal, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 
-import { Observable, catchError, finalize, forkJoin, map, of } from 'rxjs';
+import { Observable, catchError, forkJoin, map, of } from 'rxjs';
 
 import {
   GenericBadge,
   GenericButton,
   GenericCallout,
-  GenericEmptyState,
   GenericIcon,
   GenericConfirmModal,
   GenericDropdown,
@@ -28,23 +27,25 @@ import {
   GenericSelect,
   GenericSelectOption,
   GenericSkeleton,
-  GenericSpinner,
   type GenericTabItem,
   GenericTabs,
   GenericTextarea,
-  ToastService,
 } from '@2026-p4-fe/ui';
 import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { httpStatusOf } from '../../../../core/models/problem-details.model';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { ToastService } from '../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { ExportService } from '../../../../core/services/export.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroup } from '../../data-access/cohort-groups.models';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
 import {
+  canManageParticipantHierarchically,
   CohortParticipant,
   CohortParticipantRole,
   getParticipantDisplayName,
@@ -64,7 +65,7 @@ import { ParticipantsExportModalComponent } from '../../ui/participants-export-m
 import { CohortParticipantsService } from '../../data-access/cohort-participants.service';
 import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import { CoursesService } from '../../data-access/courses.service';
-import { userErrorMessage } from '../../data-access/http-error.utils';
+import { actionErrorMessage, userErrorMessage } from '../../data-access/http-error.utils';
 import { RosterUploadFacade } from '../../data-access/roster-upload.facade';
 import { RosterUploadOutcome } from '../../data-access/roster-upload.models';
 import { CohortInvitationsPageComponent } from '../cohort-invitations-page/cohort-invitations-page.component';
@@ -139,9 +140,9 @@ interface BulkMutationResult {
     GenericBadge,
     GenericButton,
     GenericCallout,
-    GenericEmptyState,
     GenericIcon,
     GenericTabs,
+    ErrorStateComponent,
     CourseTabHeaderComponent,
     GenericConfirmModal,
     GenericDropdown,
@@ -150,7 +151,7 @@ interface BulkMutationResult {
     GenericSearchField,
     GenericSelect,
     GenericSkeleton,
-    GenericSpinner,
+
     GenericTextarea,
     OverlayFocusDirective,
     CohortParticipantsTableComponent,
@@ -263,14 +264,6 @@ export class CohortParticipantsPageComponent {
     ['DEFAULT', 'NEWEST_CONNECTION', 'OLDEST_CONNECTION'] as const
   ).map(value => ({ value, label: `courses.participants.sort.${value}` }));
 
-  /** Options for changing a participant's role. */
-  readonly roleSelectOptions: GenericSelectOption[] = [
-    { value: 'STUDENT', label: 'Estudiante' },
-    { value: 'PROFESSOR', label: 'Profesor Titular/Adjunto' },
-    { value: 'PROFESSOR_READ_ONLY', label: 'Profesor Observador (Solo Lectura)' },
-    { value: 'GESTOR', label: 'Gestor' },
-  ];
-
   /** Options of the sort select, translated. */
   readonly sortSelectOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
@@ -327,9 +320,6 @@ export class CohortParticipantsPageComponent {
   /** In-flight indicator for reactivation mutation. */
   readonly isSubmittingReactivation = signal<boolean>(false);
 
-  /** Action error banner text. */
-  readonly actionError = signal<string>('');
-
   /** Whether the user has write/edit permissions. */
   readonly canWrite = this.contextFacade.canWrite;
 
@@ -346,9 +336,6 @@ export class CohortParticipantsPageComponent {
 
   /** In-flight indicator while the invitation code is being regenerated. */
   readonly isRegeneratingCode = this.contextFacade.isRegeneratingCode;
-
-  /** Error text when regenerating the invitation code fails. */
-  readonly regenerateCodeError = this.contextFacade.regenerateCodeError;
 
   /** In-flight indicator while a custom invitation code is being saved. */
   readonly isSavingCode = this.contextFacade.isSavingCode;
@@ -384,16 +371,48 @@ export class CohortParticipantsPageComponent {
    * Declarative query resource using Angular 22 httpResource for cohort groups.
    * Loads groups directly from GET /course/course-cohorts/{cohortId}/groups.
    */
-  readonly cohortGroupsResource = this.cohortGroupsService.listGroups(() =>
-    this.effectiveCohortId(),
+  readonly cohortGroupsResource = this.cohortGroupsService.listGroups(
+    () => this.effectiveCohortId(),
+    { quiet: true },
   );
 
   /**
-   * Available groups in the cohort, loaded from the cohort groups endpoint.
+   * Available groups in the cohort, loaded from the cohort groups endpoint. A failed load leaves
+   * the group filter without groups: `value()` throws while the resource is in error.
    */
-  readonly availableGroups = computed<CohortGroup[]>(() => {
-    return this.cohortGroupsResource.value() ?? [];
+  readonly availableGroups = computed<CohortGroup[]>(() =>
+    this.cohortGroupsResource.hasValue() ? (this.cohortGroupsResource.value() ?? []) : [],
+  );
+
+  /** Options of the group filter: every group, the unassigned students, or all of them. */
+  readonly groupFilterOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: '', label: this.i18n.t('courses.participants.allGroups') },
+      { value: 'UNASSIGNED', label: this.i18n.t('courses.participants.unassigned') },
+      ...this.availableGroups().map(group => ({ value: group.name, label: group.name })),
+    ];
   });
+
+  /** Selected participant IDs for bulk actions. */
+  readonly selectedParticipantIds = signal<string[]>([]);
+
+  /**
+   * Declarative query resource using Angular 22 httpResource for cohort groups.
+   * Loads groups directly from GET /course/course-cohorts/{cohortId}/groups.
+   */
+  readonly cohortGroupsResource = this.cohortGroupsService.listGroups(
+    () => this.effectiveCohortId(),
+    { quiet: true },
+  );
+
+  /**
+   * Available groups in the cohort, loaded from the cohort groups endpoint. A failed load leaves
+   * the group filter without groups: `value()` throws while the resource is in error.
+   */
+  readonly availableGroups = computed<CohortGroup[]>(() =>
+    this.cohortGroupsResource.hasValue() ? (this.cohortGroupsResource.value() ?? []) : [],
+  );
 
   /** Options of the group filter: every group, the unassigned students, or all of them. */
   readonly groupFilterOptions = computed<GenericSelectOption[]>(() => {
@@ -433,10 +452,17 @@ export class CohortParticipantsPageComponent {
    * Declarative query resource using Angular 22 httpResource for cohort participants.
    * Loads participants directly from GET /course/course-cohorts/{cohortId}/participants.
    */
-  readonly participantsResource = this.participantsService.getCohortParticipantsResource(() => {
-    this.contextFacade.participantsRefreshTrigger();
-    return this.effectiveCohortId();
-  });
+  readonly participantsResource = this.participantsService.getCohortParticipantsResource(
+    () => {
+      this.contextFacade.participantsRefreshTrigger();
+      return this.effectiveCohortId();
+    },
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    { quiet: true },
+  );
 
   /**
    * Participants list from the official participants endpoint, with optimistic local overrides applied.
@@ -719,18 +745,20 @@ export class CohortParticipantsPageComponent {
     return (status === 'error' || !!error) && this.combinedParticipants().length === 0;
   });
 
+  /** HTTP status of the failed participants load; the interceptor rethrows it as an `ApiError`. */
+  private readonly loadErrorStatus = computed(() =>
+    httpStatusOf(this.participantsResource.error()),
+  );
+
   /** Differentiated user-facing error title. */
   readonly errorTitle = computed<string>(() => {
     this.i18n.lang();
-    const err = this.participantsResource.error();
-    if (err && typeof err === 'object') {
-      const status = (err as { status?: number }).status;
-      if (status === 401 || status === 403) {
-        return this.i18n.t('courses.participants.errors.unauthorizedTitle');
-      }
-      if (status === 404) {
-        return this.i18n.t('courses.participants.errors.notFoundTitle');
-      }
+    const status = this.loadErrorStatus();
+    if (status === 401 || status === 403) {
+      return this.i18n.t('courses.participants.errors.unauthorizedTitle');
+    }
+    if (status === 404) {
+      return this.i18n.t('courses.participants.errors.notFoundTitle');
     }
     return this.i18n.t('courses.participants.errors.loadTitle');
   });
@@ -738,20 +766,26 @@ export class CohortParticipantsPageComponent {
   /** Differentiated user-facing error message. */
   readonly errorMessage = computed<string>(() => {
     this.i18n.lang();
-    const err = this.participantsResource.error();
-    if (err && typeof err === 'object') {
-      const status = (err as { status?: number }).status;
-      if (status === 401) {
+    switch (this.loadErrorStatus()) {
+      case 401:
         return this.i18n.t('courses.participants.errors.sessionExpired');
-      }
-      if (status === 403) {
+      case 403:
         return this.i18n.t('courses.participants.errors.forbidden');
-      }
-      if (status === 404) {
+      case 404:
         return this.i18n.t('courses.participants.errors.notFound');
-      }
+      default:
+        return userErrorMessage(
+          this.participantsResource.error(),
+          this.i18n,
+          this.i18n.t('courses.participants.errors.generic'),
+        );
     }
-    return userErrorMessage(err, this.i18n, this.i18n.t('courses.participants.errors.generic'));
+  });
+
+  /** Retrying only helps when the failure was not a refusal or a missing cohort. */
+  readonly canRetryLoad = computed(() => {
+    const status = this.loadErrorStatus();
+    return status !== 401 && status !== 403 && status !== 404;
   });
 
   onSearchChange(term: string): void {
@@ -828,7 +862,6 @@ export class CohortParticipantsPageComponent {
     this.statusWithdrawReason.set('');
     this.statusReasonTouched.set(false);
     this.statusModalError.set('');
-    this.actionError.set('');
   }
 
   closeStatusModal(): void {
@@ -865,7 +898,6 @@ export class CohortParticipantsPageComponent {
 
     this.isSubmittingStatus.set(true);
     this.statusModalError.set('');
-    this.actionError.set('');
 
     // Apply optimistic override to INACTIVE
     this.localStatusOverrides.update(map => {
@@ -899,8 +931,8 @@ export class CohortParticipantsPageComponent {
           return next;
         });
         this.participantsResource.reload();
-        this.contextFacade?.notifyParticipantsChanged();
-        this.toast.show(this.i18n.t('courses.participants.toasts.withdrawn'), { tone: 'green' });
+        this.contextFacade.notifyParticipantsChanged();
+        this.toast.success(this.i18n.t('courses.participants.toasts.withdrawn'));
       },
       error: (err: unknown) => {
         this.isSubmittingStatus.set(false);
@@ -913,21 +945,16 @@ export class CohortParticipantsPageComponent {
           }
           return next;
         });
-        const message = userErrorMessage(
-          err,
-          this.i18n,
-          this.i18n.t('courses.participants.errors.withdraw'),
+        // A form with a reason: the modal explains the failure; both requests skip the toast.
+        this.statusModalError.set(
+          userErrorMessage(err, this.i18n, this.i18n.t('courses.participants.errors.withdraw')),
         );
-        this.statusModalError.set(message);
-        this.actionError.set(message);
-        this.toast.show(message, { tone: 'danger' });
       },
     });
   }
 
   openReactivateModal(participant: CohortParticipant): void {
     this.reactivateModalParticipant.set(participant);
-    this.actionError.set('');
   }
 
   closeReactivateModal(): void {
@@ -948,7 +975,6 @@ export class CohortParticipantsPageComponent {
     const userKey = participant.userId;
 
     this.isSubmittingReactivation.set(true);
-    this.actionError.set('');
 
     // Apply optimistic override to ACTIVE
     this.localStatusOverrides.update(map => {
@@ -977,10 +1003,10 @@ export class CohortParticipantsPageComponent {
           return next;
         });
         this.participantsResource.reload();
-        this.contextFacade?.notifyParticipantsChanged();
-        this.toast.show(this.i18n.t('courses.participants.toasts.reactivated'), { tone: 'green' });
+        this.contextFacade.notifyParticipantsChanged();
+        this.toast.success(this.i18n.t('courses.participants.toasts.reactivated'));
       },
-      error: (err: unknown) => {
+      error: (error: unknown) => {
         this.isSubmittingReactivation.set(false);
         this.localStatusOverrides.update(map => {
           const next = new Map(map);
@@ -990,13 +1016,8 @@ export class CohortParticipantsPageComponent {
           }
           return next;
         });
-        const message = userErrorMessage(
-          err,
-          this.i18n,
-          this.i18n.t('courses.participants.errors.reactivate'),
-        );
-        this.actionError.set(message);
-        this.toast.show(message, { tone: 'danger' });
+        // A one-off action: one toast of the page.
+        this.toast.error(actionErrorMessage(error, this.i18n));
       },
     });
   }
@@ -1015,17 +1036,27 @@ export class CohortParticipantsPageComponent {
       return;
     }
 
+    const canManage = (p: CohortParticipant): boolean =>
+      canManageParticipantHierarchically(this.currentUserRole(), this.currentUserId(), p);
+
     const isBulk =
       this.selectedParticipantIds().includes(participant.id) &&
       this.selectedParticipantIds().length > 1;
     const all = this.combinedParticipants();
     const targets: CohortParticipant[] = isBulk
       ? all.filter(
-          p => this.selectedParticipantIds().includes(p.id) && !isParticipantInactive(p.status),
+          p =>
+            this.selectedParticipantIds().includes(p.id) &&
+            !isParticipantInactive(p.status) &&
+            canManage(p),
         )
-      : [participant];
+      : canManage(participant)
+        ? [participant]
+        : [];
 
-    this.actionError.set('');
+    if (targets.length === 0) {
+      return;
+    }
 
     this.localRoleOverrides.update(map => {
       const next = new Map(map);
@@ -1077,11 +1108,13 @@ export class CohortParticipantsPageComponent {
         }
         this.participantsResource.reload();
         if (failed.length === 0) {
-          this.toast.show(this.i18n.t('courses.participants.toasts.roleUpdated'), {
-            tone: 'green',
-          });
+          this.toast.success(this.i18n.t('courses.participants.toasts.roleUpdated'));
         } else {
-          this.toast.show(this.i18n.t('courses.participants.errors.role'), { tone: 'red' });
+          const fallback = this.i18n.t('courses.participants.errors.role');
+          const message = failed[0]?.error
+            ? userErrorMessage(failed[0].error, this.i18n, fallback)
+            : fallback;
+          this.toast.error(message);
         }
       },
     });
@@ -1102,7 +1135,7 @@ export class CohortParticipantsPageComponent {
       this.selectedParticipantIds().includes(participant.id) &&
       this.selectedParticipantIds().length > 1;
     const all = this.combinedParticipants();
-    const targets: CohortParticipant[] = isBulk
+    const candidateTargets: CohortParticipant[] = isBulk
       ? all.filter(
           p =>
             this.selectedParticipantIds().includes(p.id) &&
@@ -1111,7 +1144,24 @@ export class CohortParticipantsPageComponent {
         )
       : [participant];
 
-    this.actionError.set('');
+    const targets = candidateTargets.filter(p => {
+      const isInGroup = (p.groups ?? []).some(g => g.id === group.id);
+      return selected ? !isInGroup : isInGroup;
+    });
+
+    if (targets.length === 0) {
+      if (isBulk) {
+        this.toast.success(
+          this.i18n.t(
+            selected
+              ? 'courses.participants.toasts.groupAdded'
+              : 'courses.participants.toasts.groupRemoved',
+            { group: group.name },
+          ),
+        );
+      }
+      return;
+    }
 
     const previousGroupsMap = new Map<string, CohortGroup[]>();
     for (const t of targets) {
@@ -1163,19 +1213,23 @@ export class CohortParticipantsPageComponent {
         }
         this.participantsResource.reload();
         if (failed.length === 0) {
-          const actionLabel = selected ? `Agregado a ${group.name}` : `Removido de ${group.name}`;
-          this.toast.show(actionLabel, { tone: 'green' });
+          this.toast.success(
+            this.i18n.t(
+              selected
+                ? 'courses.participants.toasts.groupAdded'
+                : 'courses.participants.toasts.groupRemoved',
+              { group: group.name },
+            ),
+          );
         } else {
-          const message = this.i18n.t('courses.participants.errors.group');
-          this.actionError.set(message);
-          this.toast.show(message, { tone: 'danger' });
+          const fallback = this.i18n.t('courses.participants.errors.group');
+          const message = failed[0]?.error
+            ? userErrorMessage(failed[0].error, this.i18n, fallback)
+            : fallback;
+          this.toast.error(message);
         }
       },
     });
-  }
-
-  dismissActionError(): void {
-    this.actionError.set('');
   }
 
   getDisplayName(participant: CohortParticipant): string {
@@ -1258,6 +1312,11 @@ export class CohortParticipantsPageComponent {
     this.contextFacade.regenerateInvitationCode();
   }
 
+  /** The browser could not copy the invitation code: a one-off action, one toast. */
+  onCodeCopyFailed(): void {
+    this.toast.error(this.i18n.t('courses.card.copyFailed'));
+  }
+
   openCodeModal(): void {
     this.contextFacade.clearSaveCodeError();
     this.isCodeModalOpen.set(true);
@@ -1328,7 +1387,7 @@ export class CohortParticipantsPageComponent {
       this.exportFileName(),
     );
     this.isExportModalOpen.set(false);
-    this.toast.show(this.i18n.t('courses.participants.toasts.exported'), { tone: 'green' });
+    this.toast.success(this.i18n.t('courses.participants.toasts.exported'));
   }
 
   openImportModal(): void {
@@ -1363,25 +1422,13 @@ export class CohortParticipantsPageComponent {
     this.isImportModalOpen.set(false);
   }
 
+  /**
+   * The modal stays open and shows the result itself (the CSV summary or the added email), so the
+   * page only refreshes the list: a toast on top would repeat it.
+   */
   onUploadCompleted(outcome: RosterUploadOutcome): void {
-    if (outcome.channel === 'CSV') {
+    if (outcome.channel === 'CSV' || outcome.result.addedCount > 0) {
       this.participantsResource.reload();
-      this.toast.show(this.i18n.t('courses.participants.toasts.csvProcessed'), { tone: 'green' });
-    } else {
-      if (outcome.result.addedCount > 0) {
-        this.participantsResource.reload();
-        this.toast.show(
-          this.i18n.t('courses.participants.toasts.added', { email: outcome.email }),
-          {
-            tone: 'green',
-          },
-        );
-      } else if (outcome.result.duplicateCount > 0) {
-        this.toast.show(
-          this.i18n.t('courses.participants.toasts.duplicate', { email: outcome.email }),
-          { tone: 'gold' },
-        );
-      }
     }
   }
 
@@ -1391,101 +1438,5 @@ export class CohortParticipantsPageComponent {
 
   clearSelection(): void {
     this.selectedParticipantIds.set([]);
-  }
-
-  openBulkGroupModal(): void {
-    this.bulkGroupError.set('');
-    this.selectedTargetGroupId.set('');
-    this.bulkGroupModalOpen.set(true);
-  }
-
-  closeBulkGroupModal(): void {
-    if (this.isMutatingBulk()) return;
-    this.bulkGroupModalOpen.set(false);
-    this.bulkGroupError.set('');
-  }
-
-  applyBulkGroupAssignment(): void {
-    const cohortId = this.effectiveCohortId();
-    if (!cohortId) return;
-
-    const selectedSet = new Set(this.selectedParticipantIds());
-    const eligibleStudents = this.combinedParticipants().filter(
-      p => selectedSet.has(p.id) && p.role === 'STUDENT' && !isParticipantInactive(p.status),
-    );
-
-    if (eligibleStudents.length === 0) {
-      this.closeBulkGroupModal();
-      return;
-    }
-
-    const targetGroupId = this.selectedTargetGroupId();
-    const requests: Observable<boolean>[] = [];
-
-    if (targetGroupId) {
-      for (const student of eligibleStudents) {
-        const studentGroups = student.groups ?? [];
-        if (studentGroups.some(g => g.id === targetGroupId)) {
-          continue;
-        }
-        const req$ =
-          studentGroups.length > 0
-            ? this.cohortGroupsService.moveStudentToGroup(cohortId, student.id, targetGroupId)
-            : this.cohortGroupsService.addStudentToGroup(cohortId, student.id, targetGroupId);
-        requests.push(
-          req$.pipe(
-            map(() => true),
-            catchError(() => of(false)),
-          ),
-        );
-      }
-    } else {
-      for (const student of eligibleStudents) {
-        const studentGroups = student.groups ?? [];
-        for (const g of studentGroups) {
-          requests.push(
-            this.cohortGroupsService.removeStudentFromGroup(cohortId, student.id, g.id).pipe(
-              map(() => true),
-              catchError(() => of(false)),
-            ),
-          );
-        }
-      }
-    }
-
-    if (requests.length === 0) {
-      this.closeBulkGroupModal();
-      this.selectedParticipantIds.set([]);
-      return;
-    }
-
-    this.isMutatingBulk.set(true);
-    this.bulkGroupError.set('');
-
-    forkJoin(requests)
-      .pipe(finalize(() => this.isMutatingBulk.set(false)))
-      .subscribe(results => {
-        const successCount = results.filter(Boolean).length;
-        const failureCount = results.filter(r => !r).length;
-
-        if (successCount > 0) {
-          this.participantsResource.reload();
-          this.selectedParticipantIds.set([]);
-          this.closeBulkGroupModal();
-          const message = targetGroupId
-            ? this.i18n.t('courses.participants.bulkGroupSuccess', {
-                count: eligibleStudents.length,
-              })
-            : this.i18n.t('courses.participants.bulkGroupRemovedSuccess', {
-                count: eligibleStudents.length,
-              });
-          this.toast.show(message, { tone: 'green' });
-        }
-
-        if (failureCount > 0) {
-          this.bulkGroupError.set(this.i18n.t('courses.participants.bulkGroupError'));
-          this.toast.show(this.i18n.t('courses.participants.bulkGroupError'), { tone: 'red' });
-        }
-      });
   }
 }

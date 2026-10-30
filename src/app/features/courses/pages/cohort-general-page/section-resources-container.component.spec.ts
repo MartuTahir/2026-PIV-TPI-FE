@@ -258,6 +258,7 @@ describe('SectionResourcesContainerComponent', () => {
       fixture.componentInstance.removeResource(FILE_CONTENT.id);
       fixture.detectChanges();
 
+      // A one-off action: a failure is the global toast.
       expect(service.deleteContent).toHaveBeenCalledWith(FILE_CONTENT.id);
       expect(service.contentsResource.reload).toHaveBeenCalled();
     });

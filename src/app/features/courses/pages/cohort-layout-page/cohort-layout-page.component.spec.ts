@@ -144,14 +144,14 @@ describe('CohortLayoutPageComponent', () => {
     expect(pageLoading?.querySelector('[role="heading"]')).toBeNull();
   });
 
-  it('renders error callout when error occurs', () => {
+  it('renders an error state when the course cannot be loaded', () => {
     facade.isLoading.set(false);
     facade.cohort.set(null);
     facade.error.set('No se pudo conectar con el servidor');
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('generic-callout')).toBeTruthy();
+    expect(compiled.querySelector('app-error-state')).toBeTruthy();
     expect(compiled.textContent).toContain('No se pudo conectar con el servidor');
   });
 
