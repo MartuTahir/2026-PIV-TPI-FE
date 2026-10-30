@@ -1,9 +1,11 @@
 import * as THREE from 'three';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildSnowScenery } from './snow-scenery';
 import { findSnowPonds, SNOW_POND_CLEARANCE } from './snow-wildlife-placement';
+import { SnowResources } from './snow-resources';
 
 describe('restored snow valley', () => {
+  afterEach(() => vi.restoreAllMocks());
   it('reserves complete rinks outside real structure footprints', () => {
     const original = findSnowPonds(0, 0, 20, []);
     const p = original[0];
@@ -23,6 +25,61 @@ describe('restored snow valley', () => {
         new THREE.Box3(new THREE.Vector3(-200, -10, -200), new THREE.Vector3(200, 100, 200)),
       ]),
     ).toEqual([]);
+  });
+  it.each([14, 90, 250])('keeps complete rinks separate at island radius %s', radius => {
+    const ponds = findSnowPonds(120, -75, radius, []);
+    expect(ponds).toHaveLength(3);
+    for (let i = 0; i < ponds.length; i++) {
+      expect(Math.hypot(ponds[i].x - 120, ponds[i].y + 75)).toBeGreaterThan(
+        radius + SNOW_POND_CLEARANCE,
+      );
+      for (let j = i + 1; j < ponds.length; j++)
+        expect(ponds[i].distanceTo(ponds[j])).toBeGreaterThanOrEqual(SNOW_POND_CLEARANCE * 2);
+    }
+  });
+
+  it('does not draw uninitialized animals at the origin when every rink is blocked', () => {
+    const blocked = new THREE.Box3(
+      new THREE.Vector3(-300, -10, -300),
+      new THREE.Vector3(300, 100, 300),
+    );
+    const scenery = buildSnowScenery(0, 0, 20, [blocked]);
+    const wildlife = scenery.group.getObjectByName('snow-wildlife')!;
+    wildlife.traverse(object => {
+      if (object instanceof THREE.InstancedMesh) expect(object.count).toBe(0);
+    });
+    scenery.dispose();
+  });
+
+  it('releases partially allocated scenery when construction fails', () => {
+    const geometry = vi.spyOn(THREE.BufferGeometry.prototype, 'dispose');
+    const material = vi.spyOn(THREE.Material.prototype, 'dispose');
+    vi.spyOn(SnowResources.prototype, 'batch').mockImplementation(() => {
+      throw new Error('allocation failed');
+    });
+    expect(() => buildSnowScenery(0, 0, 20)).toThrow('allocation failed');
+    expect(geometry.mock.calls.length).toBeGreaterThanOrEqual(3);
+    expect(material.mock.calls.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('keeps flipper motion independent of body travel and stops updating after disposal', () => {
+    const scenery = buildSnowScenery(0, 0, 20);
+    const body = scenery.group.getObjectByName('penguins') as THREE.InstancedMesh;
+    const wings = scenery.group.getObjectByName('penguin-flippers') as THREE.InstancedMesh;
+    const relative = (): number[] => {
+      const a = new THREE.Matrix4();
+      const b = new THREE.Matrix4();
+      body.getMatrixAt(0, a);
+      wings.getMatrixAt(0, b);
+      return a.invert().multiply(b).toArray();
+    };
+    const before = relative();
+    for (let i = 0; i < 30; i++) scenery.update(0.1, false);
+    expect(relative()).not.toEqual(before);
+    const frozen = Array.from(wings.instanceMatrix.array);
+    scenery.dispose();
+    scenery.update(1, false);
+    expect(Array.from(wings.instanceMatrix.array)).toEqual(frozen);
   });
 
   it('animates wildlife and aurora, pauses for reduced motion, and batches the scene', () => {

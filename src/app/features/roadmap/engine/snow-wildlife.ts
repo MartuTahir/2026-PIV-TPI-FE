@@ -130,6 +130,7 @@ export function buildSnowWildlife(
   const turn = new THREE.Euler();
   let elapsed = 0;
   const update = (dt: number, reducedMotion: boolean): void => {
+    // Freeze the complete pose for reduced motion; clamp tab-resume deltas to avoid a sudden jump.
     if (!reducedMotion) elapsed += Math.min(Math.max(dt, 0), 0.1);
     for (const actor of actors) {
       const t = elapsed * (actor.bear ? 0.23 : 0.48) + actor.phase;
@@ -139,6 +140,7 @@ export function buildSnowWildlife(
       const spin = actor.bear
         ? 0
         : THREE.MathUtils.smoothstep((elapsed + actor.phase * 2) % 14, 9, 11);
+      // A complete turn ends at the same orientation, making the periodic reset continuous.
       const jump = Math.sin(spin * Math.PI) * 0.35;
       root.position.set(
         actor.pond.x + Math.cos(t) * rx,
@@ -155,6 +157,7 @@ export function buildSnowWildlife(
       pivot.set(0, actor.bear ? 1.55 : 1, actor.bear ? 0.8 : 0);
       turn.set(Math.sin(beat * 0.6) * 0.08, Math.sin(elapsed * 0.8 + actor.phase) * 0.25, 0);
       for (const p of actor.parts) {
+        // Rebuild each joint from its rest pose: animation never accumulates transforms or drift.
         local.position.copy(p.position);
         local.scale.copy(p.scale);
         local.rotation.set(0, 0, 0);

@@ -17,3 +17,45 @@ The table records the initial integration. Snow-only preparation now detaches is
 Skating rinks reserve the complete animated footprint and a safety margin. Placement uses the real world bounds of structures after model loading, and procedural trees, crystals and lanterns stay outside that reserved space. A rink is omitted when no safe location exists. Each procedural fir has a brown low-poly trunk anchored into the snow terrain, with foliage overlapping its top. Hidden trees next to rinks also hide their trunks.
 
 Tests cover the building catalogue, preserved coordinates, idempotent fitting, restored room on FX OFF, animated wildlife, reduced motion, rink separation and resource disposal. Runtime verification must also check the JavaScript and GLBs actually served: the development server can retain a stale compilation after a failed hot rebuild.
+
+## Architecture and ownership
+
+- `snow-kit.ts` selects the three shipped models only for the snow biome. Layout IDs, prerequisites, roads and model positions stay under the existing generator.
+- `AssetCacheService` clones the original GLTF, strips external scenery from that clone and then batches compatible static meshes. The raw source still owns removed geometries; world teardown releases both original and merged resources exactly once.
+- `snow-buildings.ts` fits an internal wrapper. Repeated fitting and FX toggles do not accumulate scale or move the layout root. Source Y = 0.075 is an architectural datum, not the model's lowest vertex.
+- `World3dService` initializes the valley after the real structures have loaded and been fitted. A delayed room texture cannot overwrite the winter sky. Before initialization, or after a decorative allocation failure, the room stays visible and the board remains playable.
+- `SnowResources` owns only procedural resources, including instance buffers. `dispose()` also handles partial construction and repeated teardown. It never disposes the shared GLB cache.
+- `findSnowPonds` projects full structure bounds onto X/Z, reserves the rink and the complete animal motion envelope, and searches deterministic positions. It returns fewer rinks when the map has no safe room; unused animal instances have count zero.
+- `snow-wildlife.ts` reconstructs every joint from its rest pose each frame. Reduced motion freezes the whole pose, and resume deltas are clamped. The scene uses instancing instead of a light or draw call for every animal part.
+
+## Automated verification
+
+Run from the frontend repository, with one worker on memory-constrained machines:
+
+```sh
+npx vitest run src/app/features/roadmap/engine/snow-scenery.spec.ts src/app/features/roadmap/engine/world-3d.snow-effects.spec.ts src/app/features/roadmap/engine/snow-buildings.spec.ts src/app/features/roadmap/engine/asset-cache.service.spec.ts --environment jsdom --maxWorkers=1
+npx vitest run scripts/tests/snow-assets.spec.mjs --environment node --maxWorkers=1
+npm test
+npm run verify
+npm run ui:review:pr
+```
+
+The real-asset suite checks the committed GLBs rather than substitute boxes: source preservation, removal of islands/bridges/cranes, retained triangle counts after batching, a bounded number of draw calls, the enlarged footprint, the architectural ground datum and idempotent fitting. The Angular suites also exercise delayed textures, both room themes, repeated FX toggles, large-map rink placement, the original mountain overlap, blocked rinks, construction rollback, independent flipper motion, trunk alignment and frozen animation after teardown.
+
+The repository forbids local `ng build`; production compilation is performed by the PR workflow. Local unit-test compilation and static verification are separate evidence from that production build.
+
+The integration review also corrected an existing roadmap deletion test: saving a node reloads cloned sections, so the test must read the current store before and after confirmation rather than assert against its initial section snapshot. It still checks that the node survives until confirmation and that the attached resource is removed once confirmed.
+
+The full repository run exposed unrelated baseline failures in notification expectations and Portuguese dictionary key parity. Their code and translations are kept identical to `develop`; they must be reported separately from roadmap regressions. Do not disable tests or change these areas as part of this graphics feature.
+
+## Manual runtime checklist
+
+1. Open a snow section through the application's current organization scope. Verify the custom annex, challenge tower and end fortress load without missing assets, bridges or floating islands.
+2. With FX ON, verify the winter sky, aurora, terrain, trees with trunks and skating wildlife. Walk near the rinks and inspect their full footprint against existing structures.
+3. Toggle FX repeatedly in tabletop and arcade themes. The selected room returns on FX OFF and the valley returns on FX ON without duplicate scenery.
+4. Check reduced motion, then leave and reopen the section. Wildlife must freeze appropriately and obsolete scene resources must be released.
+5. If edits appear absent, verify the served game module includes `buildSnowScenery`, `stripSnowBuildingScenery` and `snow-tree-trunks`. Check the GLB HTTP responses against the committed hashes before attributing the issue to Git or geometry.
+
+## Integration boundary
+
+This feature introduces no backend calls, permission gates, organization defaults, Kafka events, database migrations or cross-team deployment ordering. Existing APIs and route authorization remain unchanged. The organization-scoped gateway allow/deny matrix is therefore outside this graphics change; the runtime checklist above validates the frontend experience, not a platform-wide deployment.

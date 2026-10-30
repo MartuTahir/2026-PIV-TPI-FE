@@ -6404,6 +6404,8 @@ export class World3dService {
     if (this.biome !== 'snow') return;
     const { cx, cz, radius } = this.islandBounds();
     const obstacles: THREE.Box3[] = [];
+    // Read bounds after model fitting: custom ice buildings and ridge islands can exceed a tile.
+    // Exclude the store and high clouds so they do not invalidate every candidate skating area.
     for (const object of this.scene.children) {
       if (!(object instanceof THREE.Group) || object === this.environmentGroup) continue;
       const bounds = new THREE.Box3().setFromObject(object);
@@ -6422,6 +6424,7 @@ export class World3dService {
 
   private applySnowEffectsState(on: boolean): void {
     if (this.biome !== 'snow') return;
+    // Keep the room as a fallback before initialization and after a cosmetic construction failure.
     const active = on && this.snowScenery !== null;
     if (this.environmentGroup) this.environmentGroup.visible = !active;
     if (this.snowScenery) this.snowScenery.group.visible = active;

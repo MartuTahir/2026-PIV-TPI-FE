@@ -60,6 +60,8 @@ export class SnowResources {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    // Instanced meshes own GPU instance buffers; shared shapes/materials are released only once.
+    // The same path also rolls back a partially built valley after a cosmetic allocation failure.
     this.batches.forEach(mesh => mesh.dispose());
     this.geometries.forEach(shape => shape.dispose());
     this.materials.forEach(material => material.dispose());

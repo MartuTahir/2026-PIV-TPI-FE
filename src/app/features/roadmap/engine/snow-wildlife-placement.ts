@@ -10,6 +10,7 @@ export function findSnowPonds(
   obstacles: readonly THREE.Box3[],
 ): THREE.Vector2[] {
   const ponds: THREE.Vector2[] = [];
+  // Project the entire structure footprint; a safe center alone can still put the rink under a wall.
   const footprints = obstacles
     .filter(b => !b.isEmpty())
     .map(
@@ -17,6 +18,8 @@ export function findSnowPonds(
     );
   for (let slot = 0; slot < 3; slot++) {
     let found = false;
+    // Search deterministically so repeated FX toggles and reloads do not move the animals.
+    // The outermost rink plus its margin stays inside the procedural mountain ring (radius + 33).
     for (const offset of [10, 17, 24]) {
       for (let step = 0; step < 96; step++) {
         const angle = (slot * Math.PI * 2) / 3 + 0.4 + (step * Math.PI * 2) / 96;
@@ -33,5 +36,6 @@ export function findSnowPonds(
       if (found) break;
     }
   }
+  // Fewer than three results is valid: callers must hide unused instances instead of drawing at 0,0.
   return ponds;
 }

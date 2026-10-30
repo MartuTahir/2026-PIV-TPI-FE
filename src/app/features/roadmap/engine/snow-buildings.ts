@@ -28,7 +28,7 @@ export function stripSnowBuildingScenery(group: THREE.Group, model: string): voi
 const ISLAND_SURFACE_Y = 0.075;
 const SURFACE_SINK = 0.02;
 
-/** Seat the island surface below the hex face, preserving the building's map transform. */
+/** Seat the architectural ground below the hex face, preserving the building's map transform. */
 export function fitSnowBuilding(group: THREE.Group, model: string, surfaceHeight?: number): void {
   const footprint = FOOTPRINTS.get(model);
   if (!footprint) return;
@@ -48,7 +48,7 @@ export function fitSnowBuilding(group: THREE.Group, model: string, surfaceHeight
   if (box.isEmpty()) return;
   const spot = group.getWorldPosition(new THREE.Vector3());
   const center = box.getCenter(new THREE.Vector3());
-  // Static batching merges the island meshes, so use their measured source surface instead of names.
+  // Scenery stripping removes the island, so retain its measured ground datum after batching.
   const islandSurface = fitted.localToWorld(new THREE.Vector3(0, ISLAND_SURFACE_Y, 0));
   const correction = new THREE.Vector3(
     spot.x - center.x,

@@ -87,6 +87,8 @@ export function buildSnowScenery(
         size = nearPond(x, z, originalSize * 1.5) ? 0 : originalSize;
       const groundY = groundHeight(x - cx, z - cz);
       const trunkHeight = size * 1.25;
+      // Match the terrain height, bury the trunk slightly, and overlap its tip with the lowest crown.
+      // A zero-size tree near a reserved rink also gets a zero-size trunk.
       owner.put(trunks, i, x, groundY + trunkHeight / 2 - 0.08, z, size, trunkHeight, size);
       for (let tier = 0; tier < 3; tier++) {
         const width = size * (1.5 - tier * 0.3),
@@ -208,6 +210,7 @@ export function buildSnowScenery(
       },
     };
   } catch (error) {
+    // A failed decorative build must not leak resources or prevent the playable board from loading.
     dispose();
     throw error;
   }
