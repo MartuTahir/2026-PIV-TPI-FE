@@ -22,6 +22,7 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { CohortParticipantsService } from '../../data-access/cohort-participants.service';
 import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import { CoursesService } from '../../data-access/courses.service';
 import { courseCodeMessage, errorCode, errorStatus } from '../../data-access/http-error.utils';
@@ -211,6 +212,7 @@ export class CohortLayoutPageComponent {
   private readonly auth = inject(AuthService);
   private readonly accounting = inject(AccountingService);
   private readonly coursesService = inject(CoursesService);
+  private readonly participantsService = inject(CohortParticipantsService);
   readonly facade = inject(CohortContextFacade);
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
@@ -418,9 +420,11 @@ export class CohortLayoutPageComponent {
           const successful = results.filter(r => r.success);
           const failed = results.filter(r => !r.success);
 
-          // If at least one assignment succeeded, reload the roster so assignedIds updates immediately
+          // If at least one assignment succeeded, reload the roster so assignedIds updates immediately,
+          // and the participants table of the child route, which loads its own list.
           if (successful.length > 0) {
             this.rosterResource.reload();
+            this.participantsService.participantsChanged();
           }
 
           if (failed.length === 0) {

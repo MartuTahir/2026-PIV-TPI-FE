@@ -1,5 +1,5 @@
 import { HttpResourceRef } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { Observable, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
@@ -25,10 +25,18 @@ import {
 @Injectable({ providedIn: 'root' })
 export class CohortParticipantsService {
   private readonly httpService = inject(HttpGenericService);
+  /** Bumped when another screen changes the participants, so every open list reads them again. */
+  private readonly revision = signal(0);
+
+  /** Tells the open participant lists that the participants changed elsewhere, e.g. staff added. */
+  participantsChanged(): void {
+    this.revision.update(value => value + 1);
+  }
 
   /**
    * Declarative query resource to fetch the unified participants of a cohort.
-   * Dynamically tracks signal reads for cohort ID, search term, role filter, page, and size.
+   * Dynamically tracks signal reads for cohort ID, search term, role filter, page, and size,
+   * and loads again after {@link participantsChanged}.
    * `quiet` skips the global toast for a screen that shows the load error itself.
    */
   getCohortParticipantsResource(
@@ -40,6 +48,8 @@ export class CohortParticipantsService {
     options: { quiet?: boolean } = {},
   ): HttpResourceRef<CohortParticipantPageResponse | undefined> {
     return this.httpService.resource<CohortParticipantPageResponse>(() => {
+      // Each read builds a new request, so a bump reloads with the same filters.
+      this.revision();
       const id = cohortId();
       if (!id) {
         return '';

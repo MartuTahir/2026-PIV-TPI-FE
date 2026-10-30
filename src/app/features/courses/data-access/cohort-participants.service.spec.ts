@@ -1,4 +1,5 @@
 import { HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
+import { computed } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 
@@ -12,10 +13,12 @@ class HttpGenericServiceStub {
   putEndpoint = '';
   putBody: unknown;
   resourceEndpoint = '';
+  requestFn: () => string | HttpResourceRequest | undefined = () => undefined;
 
   resource<T>(
     urlOrRequestFn: () => string | HttpResourceRequest | undefined,
   ): HttpResourceRef<T | undefined> {
+    this.requestFn = urlOrRequestFn;
     const res = urlOrRequestFn();
     this.resourceEndpoint = typeof res === 'string' ? res : (res?.url ?? '');
     return {} as HttpResourceRef<T | undefined>;
@@ -89,6 +92,25 @@ describe('CohortParticipantsService', () => {
       );
 
       expect(httpStub.resourceEndpoint).toBe('');
+    });
+
+    it('builds a new request, with the same filters, after the participants changed elsewhere', () => {
+      service.getCohortParticipantsResource(
+        () => 'cohort-123',
+        () => '',
+        () => 'GESTOR',
+      );
+      // httpResource tracks the request like a computed: a new value is what makes it load again.
+      const request = computed(() => httpStub.requestFn());
+      const before = request();
+
+      expect(request()).toBe(before);
+
+      service.participantsChanged();
+      const after = request();
+
+      expect(after).not.toBe(before);
+      expect(after).toEqual(before);
     });
   });
 

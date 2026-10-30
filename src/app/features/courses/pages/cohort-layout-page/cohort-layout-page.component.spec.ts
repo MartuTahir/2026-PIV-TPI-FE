@@ -4,13 +4,14 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, NavigationExtras, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
-import { vi } from 'vitest';
+import { type MockInstance, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { CohortParticipantsService } from '../../data-access/cohort-participants.service';
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
 import { CohortProfessorHeaderComponent } from '../../ui/cohort-professor-header/cohort-professor-header.component';
 import { CoursesService } from '../../data-access/courses.service';
@@ -258,9 +259,14 @@ describe('CohortLayoutPageComponent', () => {
 
   describe('assignProfessor', () => {
     let coursesService: CoursesService;
+    let participantsChanged: MockInstance<() => void>;
 
     beforeEach(() => {
       coursesService = TestBed.inject(CoursesService);
+      participantsChanged = vi.spyOn(
+        TestBed.inject(CohortParticipantsService),
+        'participantsChanged',
+      );
       facade.setCohort({ ...mockCohort, professorRole: 'GESTOR' });
       fixture.detectChanges();
     });
@@ -286,6 +292,8 @@ describe('CohortLayoutPageComponent', () => {
 
       expect(inviteSpy).toHaveBeenCalledTimes(2);
       expect(reloadSpy).toHaveBeenCalled();
+      // The participants table of the child route reads the new staff too.
+      expect(participantsChanged).toHaveBeenCalledTimes(1);
       expect(fixture.componentInstance.isAssignModalOpen()).toBe(false);
       expect(fixture.componentInstance.selectedCandidateIds()).toEqual([]);
       expect(fixture.componentInstance.assignmentError()).toBe('');
@@ -327,6 +335,7 @@ describe('CohortLayoutPageComponent', () => {
 
       // Partial success must still reload roster to update assignedIds
       expect(reloadSpy).toHaveBeenCalled();
+      expect(participantsChanged).toHaveBeenCalledTimes(1);
       // Modal remains open so user can see and retry
       expect(fixture.componentInstance.isAssignModalOpen()).toBe(true);
       // Only the failed ID remains selected for retry
@@ -356,6 +365,7 @@ describe('CohortLayoutPageComponent', () => {
       });
 
       expect(reloadSpy).not.toHaveBeenCalled();
+      expect(participantsChanged).not.toHaveBeenCalled();
       expect(fixture.componentInstance.isAssignModalOpen()).toBe(true);
       expect(fixture.componentInstance.selectedCandidateIds()).toEqual(['prof-1']);
       expect(fixture.componentInstance.assignmentError()).toContain('No tenés permisos');
