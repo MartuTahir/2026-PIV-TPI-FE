@@ -105,6 +105,15 @@ describe('CommunitySideStore', () => {
     }
   });
 
+  it('asks for student-written posts only in the unanswered preview, not in the featured one', () => {
+    http.expectOne(TAGS_URL);
+    const unanswered = postsRequest('unanswered');
+    const featured = postsRequest('featured');
+
+    expect(unanswered.request.params.get('author_scope')).toBe('students');
+    expect(featured.request.params.has('author_scope')).toBe(false);
+  });
+
   it('shows 0 for posts and unanswered questions when the back returns null (no data yet)', async () => {
     http.expectOne(TAGS_URL).flush([]);
     postsRequest('unanswered').flush(page([]));
