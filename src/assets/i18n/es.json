@@ -11425,11 +11425,8 @@
           "submit": "Guardar cambio",
           "keyLabel": "Clave del parámetro",
           "nameLabel": "Nombre del parámetro",
-          "namePlaceholder": "Nombre descriptivo del parámetro",
-          "nameRequired": "El nombre no puede estar vacío.",
-          "nameTooLong": "El nombre no puede superar los 100 caracteres.",
           "descriptionLabel": "Descripción funcional",
-          "descriptionPlaceholder": "Explica para qué sirve el parámetro y su alcance",
+          "metadataReadOnlyHint": "El nombre y la descripción se definen al crear el parámetro: hoy solo se puede cambiar el valor.",
           "affectedServices": "Servicios afectados",
           "affectedHint": "Microservicios que leen o consumen este parámetro:",
           "noAffected": "Ningún microservicio consumidor registrado."
@@ -11653,19 +11650,20 @@
             "step3": "La curva de niveles (PAR-09) puede tener de 1 a 10 niveles. El nivel 1 arranca siempre en 0 XP y no se puede eliminar ni cambiar; el XP de los demás lo definís vos, y al eliminar un nivel los siguientes se renumeran."
           }
         },
-        "delete": {
-          "actionLabel": "Eliminar",
-          "modalTitle": "Eliminar parámetro {{ key }}",
-          "modalMessage": "¿Estás seguro de que deseas eliminar (deprecar) este parámetro?",
+        "restore": {
+          "actionLabel": "Restaurar valor compartido",
+          "modalTitle": "Restaurar el valor compartido de {{ key }}",
+          "modalMessage": "Se quita el valor propio de tu organización y vuelve a aplicarse el valor compartido. El parámetro no se elimina.",
           "affectedWarningTitle": "Impacto en servicios consumidores",
           "affectedWarningBody": "Los siguientes servicios de la plataforma dependen directamente de este parámetro:",
-          "affectedWarningNotice": "Al dar de baja este parámetro, los servicios consumidores pasan al comportamiento acordado para su ausencia o valor predeterminado.",
+          "affectedWarningNotice": "Al restaurar el valor compartido, estos servicios dejan de usar el valor de tu organización y pasan a usar el compartido.",
           "noConsumersNotice": "No se registraron microservicios consumidores dependientes de este parámetro.",
-          "confirmButton": "Eliminar parámetro",
+          "confirmButton": "Restaurar valor compartido",
           "cancelButton": "Cancelar",
-          "successToast": "El parámetro {{ key }} fue eliminado exitosamente.",
-          "requestErrorTitle": "No se pudo eliminar el parámetro",
-          "forbidden": "No tenés permisos para eliminar parámetros."
+          "successToast": "Se restauró el valor compartido de {{ key }}.",
+          "requestErrorTitle": "No se pudo restaurar el valor compartido",
+          "forbidden": "No tenés permisos para restaurar el valor compartido de los parámetros.",
+          "noOverride": "Este parámetro ya usa el valor compartido: no hay un valor propio de la organización para restaurar."
         }
       },
       "home": {

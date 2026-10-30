@@ -23,8 +23,8 @@ export interface CourseParameterView {
   /** Version of the global value. */
   readonly globalVersion: number;
   readonly mode: CourseParameterMode;
-  /** Lifecycle status of the parameter (e.g. ACTIVE, DEPRECATED). */
-  readonly status?: string;
+  /** Lifecycle of the parameter (`ACTIVE`, `DEPRECATED`); `ACTIVE` when the source did not say. */
+  readonly lifecycleStatus?: string;
   /** Value the course applies: the override when `mode` is `OVERRIDDEN`, else the default. */
   readonly value: unknown;
   /** Global version the override was based on; only for an override. */

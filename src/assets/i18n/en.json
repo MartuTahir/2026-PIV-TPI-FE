@@ -11425,11 +11425,8 @@
           "submit": "Save change",
           "keyLabel": "Parameter key",
           "nameLabel": "Parameter name",
-          "namePlaceholder": "Descriptive parameter name",
-          "nameRequired": "Name cannot be empty.",
-          "nameTooLong": "Name cannot exceed 100 characters.",
           "descriptionLabel": "Functional description",
-          "descriptionPlaceholder": "Explains what the parameter controls",
+          "metadataReadOnlyHint": "The name and description are set when the parameter is created: today only the value can be changed.",
           "affectedServices": "Affected services",
           "affectedHint": "Microservices that read or consume this parameter:",
           "noAffected": "No registered consumer microservices."
@@ -11653,19 +11650,20 @@
             "step3": "The level curve (PAR-09) can have 1 to 10 levels. Level 1 always starts at 0 XP and cannot be deleted or changed; you set the XP of the others, and deleting a level renumbers the ones after it."
           }
         },
-        "delete": {
-          "actionLabel": "Delete",
-          "modalTitle": "Delete parameter {{ key }}",
-          "modalMessage": "Are you sure you want to delete (deprecate) this parameter?",
+        "restore": {
+          "actionLabel": "Restore shared value",
+          "modalTitle": "Restore the shared value of {{ key }}",
+          "modalMessage": "Your organization's own value is removed and the shared value applies again. The parameter is not deleted.",
           "affectedWarningTitle": "Impact on consumer services",
           "affectedWarningBody": "The following platform services directly depend on this parameter:",
-          "affectedWarningNotice": "When deprecating this parameter, consuming services transition to the agreed behavior for its absence or fallback default.",
+          "affectedWarningNotice": "When the shared value is restored, these services stop using your organization's value and use the shared one.",
           "noConsumersNotice": "No registered consumer microservices depend on this parameter.",
-          "confirmButton": "Delete parameter",
+          "confirmButton": "Restore shared value",
           "cancelButton": "Cancel",
-          "successToast": "Parameter {{ key }} was successfully deleted.",
-          "requestErrorTitle": "Could not delete parameter",
-          "forbidden": "You do not have permission to delete parameters."
+          "successToast": "The shared value of {{ key }} was restored.",
+          "requestErrorTitle": "Could not restore the shared value",
+          "forbidden": "You do not have permission to restore the shared value of parameters.",
+          "noOverride": "This parameter already uses the shared value: there is no organization value to restore."
         }
       },
       "home": {

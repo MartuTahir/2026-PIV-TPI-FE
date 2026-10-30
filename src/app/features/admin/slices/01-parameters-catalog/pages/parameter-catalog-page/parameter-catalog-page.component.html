@@ -155,44 +155,44 @@
 
   <generic-confirm-modal
     destructive
-    [open]="paramToDelete() !== null"
+    [open]="paramToRestore() !== null"
     [closeOnConfirm]="false"
-    [confirmDisabled]="isDeleting()"
-    [cancelDisabled]="isDeleting()"
-    [title]="deleteModalTitle()"
-    [message]="'admin.backoffice.parameters.delete.modalMessage' | t"
-    [confirmLabel]="'admin.backoffice.parameters.delete.confirmButton' | t"
-    [cancelLabel]="'admin.backoffice.parameters.delete.cancelButton' | t"
-    (confirmed)="confirmDelete()"
-    (cancelled)="cancelDelete()"
+    [confirmDisabled]="isRestoring()"
+    [cancelDisabled]="isRestoring()"
+    [title]="restoreModalTitle()"
+    [message]="'admin.backoffice.parameters.restore.modalMessage' | t"
+    [confirmLabel]="'admin.backoffice.parameters.restore.confirmButton' | t"
+    [cancelLabel]="'admin.backoffice.parameters.restore.cancelButton' | t"
+    (confirmed)="confirmRestore()"
+    (cancelled)="cancelRestore()"
   >
-    @if (deleteError(); as err) {
+    @if (restoreError(); as err) {
       <generic-callout tone="danger">
         <p>{{ err }}</p>
       </generic-callout>
     }
 
     <div class="delete-impact-details">
-      @if (affectedMicroservicesForDelete().length > 0) {
+      @if (affectedMicroservicesForRestore().length > 0) {
         <generic-callout
           tone="warning"
-          [title]="'admin.backoffice.parameters.delete.affectedWarningTitle' | t"
+          [title]="'admin.backoffice.parameters.restore.affectedWarningTitle' | t"
         >
-          <p>{{ 'admin.backoffice.parameters.delete.affectedWarningBody' | t }}</p>
+          <p>{{ 'admin.backoffice.parameters.restore.affectedWarningBody' | t }}</p>
           <div class="affected-chips">
-            @for (consumer of affectedMicroservicesForDelete(); track consumer) {
+            @for (consumer of affectedMicroservicesForRestore(); track consumer) {
               <generic-badge tone="secondary" size="sm">
                 {{ consumer }}
               </generic-badge>
             }
           </div>
           <p class="warning-note">
-            {{ 'admin.backoffice.parameters.delete.affectedWarningNotice' | t }}
+            {{ 'admin.backoffice.parameters.restore.affectedWarningNotice' | t }}
           </p>
         </generic-callout>
       } @else {
         <p class="no-consumers-notice">
-          {{ 'admin.backoffice.parameters.delete.noConsumersNotice' | t }}
+          {{ 'admin.backoffice.parameters.restore.noConsumersNotice' | t }}
         </p>
       }
     </div>

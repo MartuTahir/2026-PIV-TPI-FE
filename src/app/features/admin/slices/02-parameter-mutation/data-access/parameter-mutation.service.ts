@@ -7,7 +7,7 @@ import { generateIdempotencyKey } from './idempotency-key';
 import { ParameterToEdit, UpdateParameterPayload } from './parameter-mutation.models';
 
 /**
- * Sends parameter changes or deletions to the backend (HU01 / HU18).
+ * Sends parameter changes, or the restore of the shared value, to the backend (HU01 / HU18).
  *
  * `PUT /api/backoffice/parameters/{key}`
  * `DELETE /api/backoffice/parameters/{key}`
@@ -26,7 +26,7 @@ export class ParameterMutationService {
    * words, so they need no mapping.
    *
    * @param key parameter identifier, e.g. "PAR-01"
-   * @param payload new value, optional name/description, and reason for the change
+   * @param payload new value and reason for the change (the backend ignores name and description)
    * @param idempotencyKey deduplication key for the request (CA2). Defaults
    *   to a fresh UUIDv4 per call; a caller retrying the exact same attempt
    *   (e.g. after a network timeout) should pass the same key back in so the
@@ -49,12 +49,15 @@ export class ParameterMutationService {
   }
 
   /**
-   * Logically deletes (deprecates) a parameter.
+   * Removes the override of the active organization and restores the shared value.
+   *
+   * It does not deprecate the parameter: the backend (`GlobalParameterServiceImpl.deleteByKey`)
+   * answers 409 when the organization has no override of its own to remove.
    *
    * @param key parameter identifier, e.g. "PAR-01"
-   * @returns the deprecated parameter response
+   * @returns the parameter with the shared value now in force
    */
-  deleteParameter(key: string): Observable<ParameterToEdit> {
+  restoreSharedValue(key: string): Observable<ParameterToEdit> {
     return this.httpService.delete<ParameterToEdit>(
       `/backoffice/parameters/${encodeURIComponent(key)}`,
     );

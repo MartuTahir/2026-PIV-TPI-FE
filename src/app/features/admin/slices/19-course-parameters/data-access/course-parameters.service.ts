@@ -23,7 +23,10 @@ interface WireCourseDefault {
   value: unknown;
   version: number;
   value_type?: string;
+  /** Registry state of the global row (`CONFIRMED` / `CANDIDATE`); it is not the lifecycle. */
   status?: string;
+  /** Lifecycle of the parameter (`ACTIVE` / `DEPRECATED`). */
+  lifecycle_status?: string;
   consumers?: string[];
   constraints?: Record<string, unknown>;
 }
@@ -42,7 +45,7 @@ export function toDefaultView(wire: WireCourseDefault): CourseParameterView {
     name: wire.name ?? wire.key,
     description: wire.description ?? '',
     valueType: wire.value_type ?? '',
-    status: wire.status ?? 'ACTIVE',
+    lifecycleStatus: wire.lifecycle_status ?? 'ACTIVE',
     consumers: wire.consumers ?? [],
     constraints: wire.constraints ?? {},
     globalValue: wire.value,

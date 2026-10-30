@@ -354,7 +354,7 @@ export class CourseParametersEditorComponent {
 
     return this.parameters().filter(parameter => {
       // 1. Filter by status
-      const paramStatus = (parameter.status ?? 'ACTIVE').toUpperCase();
+      const paramStatus = (parameter.lifecycleStatus ?? 'ACTIVE').toUpperCase();
       const matchesStatus =
         filter === 'ALL' ||
         (filter === 'ACTIVE' && paramStatus === 'ACTIVE') ||
@@ -438,7 +438,7 @@ export class CourseParametersEditorComponent {
   }
 
   protected isInactive(parameter: CourseParameterView): boolean {
-    const status = (parameter.status ?? 'ACTIVE').toUpperCase();
+    const status = (parameter.lifecycleStatus ?? 'ACTIVE').toUpperCase();
     return status === 'INACTIVE' || status === 'DEPRECATED';
   }
 
