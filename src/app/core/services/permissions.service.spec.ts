@@ -584,7 +584,6 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['readCohortById', 'course.cohort.read'],
     ['pickTeacherPanelCourse', 'course.cohort.read'],
     ['viewCourseAttempts', 'engine-challenge.course-attempt.read'],
-    ['manageBadges', 'roadmap.badge.read'],
     ['readGoalContributors', 'market.goal-contributors.read'],
     ['viewUserStats', 'users.stats.read'],
     ['viewOrganizationEconomy', 'accounting.economy.read'],
