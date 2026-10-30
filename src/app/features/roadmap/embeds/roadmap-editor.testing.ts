@@ -23,7 +23,11 @@ export function provideRoadmapEditorTesting(): Provider[] {
     RoadmapStore,
     {
       provide: ChallengePoolStore,
-      useValue: { catalog: signal(emptyChallengePoolCatalog()), reload: (): void => undefined },
+      useValue: {
+        catalog: signal(emptyChallengePoolCatalog()),
+        reload: (): void => undefined,
+        enable: (): void => undefined,
+      },
     },
     {
       provide: CourseParametersStore,

@@ -15,6 +15,7 @@ import {
   inject,
   Injector,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -617,6 +618,13 @@ export class CohortGeneralPageComponent {
   readonly materialsOf = (sectionId: string): MaterialChoices =>
     this.roadmapStore.materialChoicesOf(sectionId);
   protected readonly challengePoolStore = inject(ChallengePoolStore);
+  /**
+   * The pool is only read when the assistant that offers challenges opens. Mounting the page (or
+   * landing here as an admin without a course) must not ask the Motor for its catalogues.
+   */
+  private readonly enableChallengePool = effect(() => {
+    if (this.assistantOpen()) untracked(() => this.challengePoolStore.enable());
+  });
   /** Node assistant, opened from the sections workspace (outside the units). */
   readonly assistantOpen = signal(false);
   /** A node is being created from the assistant: a second click must not create it again. */

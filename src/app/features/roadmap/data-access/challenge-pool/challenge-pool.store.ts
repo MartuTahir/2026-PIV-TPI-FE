@@ -1,8 +1,9 @@
-import type { HttpResourceRef } from '@angular/common/http';
-import { computed, inject, Injectable } from '@angular/core';
+import { HttpContext, type HttpResourceRef } from '@angular/common/http';
+import { computed, inject, Injectable, signal } from '@angular/core';
 
 import { HttpGenericService } from '../../../../core/http/http-generic.service';
 import type { ApiResponse } from '../../../../core/models/api-response.model';
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { RoadmapStore } from '../roadmap/roadmap.store';
 import type { BackendChallengePoolItem } from './backend-challenge-pool.dto';
@@ -30,11 +31,29 @@ export class ChallengePoolStore {
   private readonly permissions = inject(PermissionsService);
 
   /**
+   * Whether a screen that actually offers challenges asked for the pool. Every screen of the course
+   * injects this store, but only the node dialog and the wizard use it: without this flag, opening a
+   * unit, the map or the admin settings asked for both modalities of a course nobody was editing.
+   */
+  private readonly enabled = signal(false);
+
+  /**
+   * Allows the read and starts it. Called when the screen that offers challenges opens; calling it
+   * again is harmless.
+   */
+  enable(): void {
+    // A student has no business reading the pool (the backend answers 403): the screen may call
+    // this on mount, so the role is checked here and never becomes a failed request.
+    if (!this.permissions.can('readChallengePool')) return;
+    this.enabled.set(true);
+  }
+
+  /**
    * Course to read, once its roadmap is open: nothing is fetched for the seed course id. The pool
    * is staff-only (the backend answers a student 403), so a student never asks for it.
    */
   private readonly courseCohortId = computed(() =>
-    this.roadmapStore.roadmap() && this.permissions.can('readChallengePool')
+    this.enabled() && this.roadmapStore.roadmap() && this.permissions.can('readChallengePool')
       ? this.roadmapStore.courseCohortId()
       : '',
   );
@@ -59,7 +78,13 @@ export class ChallengePoolStore {
       () => {
         const id = this.courseCohortId();
         return id
-          ? { url: `/roadmap/courses/${encodeURIComponent(id)}/challenge-pool`, params: { type } }
+          ? {
+              url: `/roadmap/courses/${encodeURIComponent(id)}/challenge-pool`,
+              params: { type },
+              // The picker shows its own failure with a retry: a toast on top would say it twice,
+              // and a 403 (a role without the pool) is not something the person can act on.
+              context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+            }
           : undefined;
       },
       {

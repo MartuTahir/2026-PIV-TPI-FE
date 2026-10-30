@@ -477,6 +477,11 @@ export class RoadmapSectionNodesComponent {
       const open = this.dialogOpen();
       untracked(() => this.attachDialogs(open));
     });
+    // The pool is only read when a dialog that offers challenges opens: mounting the unit must not
+    // ask the Motor for the catalogues of a course nobody is editing.
+    effect(() => {
+      if (this.dialogOpen()) untracked(() => this.challengePoolStore.enable());
+    });
     // Back from uploading a resource or authoring the challenge of this unit: the dialog opens
     // again with the state it had, and a created challenge arrives selected.
     effect(() => {
