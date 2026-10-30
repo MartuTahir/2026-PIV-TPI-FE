@@ -11,32 +11,66 @@ import {
 
 import { GenericIcon, GenericIconButton, GenericInput } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../../core/i18n';
+
 import { parseNumberField } from '../../data-access/question-generator.rules';
 
 /** Digits a count may have: no count of a request goes past two. */
 const MAX_DIGITS = 2;
 
+let nextId = 0;
+
 /**
- * One count of a request (HU120): a number field, an optional note beside it (its share of
- * the request) and an optional ✕ to drop it. The count never goes past `max`, typed or
- * spun, so a request cannot exceed its limit. Presentational: a cleared field emits NaN.
+ * One count of a request (HU120, HU92): its name and a hint at the left and, at the right, a
+ * stepper, an optional note (its share of the request) and an optional ✕ to drop it. The count
+ * never goes past `max`, typed or stepped, so a request cannot exceed its limit.
+ * Presentational: a cleared field emits NaN.
  */
 @Component({
   selector: 'app-count-field',
-  imports: [GenericIcon, GenericIconButton, GenericInput],
+  imports: [GenericIcon, GenericIconButton, GenericInput, TPipe],
   template: `
     <div class="row">
-      <generic-input
-        class="field"
-        type="number"
-        inputmode="numeric"
-        [min]="0"
-        [max]="max()"
-        [label]="label()"
-        [disabled]="disabled()"
-        [value]="text()"
-        (valueChange)="change($event)"
-      />
+      <div class="text">
+        <span class="name" aria-hidden="true">{{ label() }}</span>
+        @if (hint()) {
+          <span class="hint" [id]="hintId">{{ hint() }}</span>
+        }
+      </div>
+      <div class="stepper">
+        <!-- TODO(ui-kit#K6): the kit has no minus icon. -->
+        <button
+          genericIconButton
+          type="button"
+          size="sm"
+          [attr.aria-label]="'theoretical.generator.form.decrease' | t: { label: label() }"
+          [disabled]="disabled() || !(value() > 0)"
+          (click)="step(-1)"
+        >
+          −
+        </button>
+        <generic-input
+          class="field"
+          inputmode="numeric"
+          labelHidden
+          [chars]="2"
+          [label]="label()"
+          [ariaDescribedBy]="hint() ? hintId : ''"
+          [disabled]="disabled()"
+          [value]="text()"
+          (valueChange)="change($event)"
+        />
+        <button
+          genericIconButton
+          type="button"
+          size="sm"
+          [attr.aria-label]="'theoretical.generator.form.increase' | t: { label: label() }"
+          [disabled]="disabled() || value() >= max()"
+          (click)="step(1)"
+        >
+          <generic-icon name="plus" />
+        </button>
+      </div>
       @if (note()) {
         <span class="note">{{ note() }}</span>
       }
@@ -52,15 +86,14 @@ const MAX_DIGITS = 2;
           <generic-icon name="close" />
         </button>
       }
-      @if (hint()) {
-        <p class="hint">{{ hint() }}</p>
-      }
     </div>
   `,
   styleUrl: './count-field.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CountFieldComponent {
+  protected readonly hintId = `count-field-hint-${nextId++}`;
+
   readonly label = input.required<string>();
   /** A short line under the row, about what is counted. */
   readonly hint = input('');
@@ -86,8 +119,7 @@ export class CountFieldComponent {
 
   /**
    * Keeps the count to two digits (a request has at most 30 questions) and within the room left.
-   * A `type="number"` field ignores `maxlength`, so the typed text is cut here, and the native
-   * input is written by hand: GenericInput binds `[value]`, which Angular only writes again when
+   * The typed text is cut here, and the native input is written by hand: GenericInput binds `[value]`, which Angular only writes again when
    * it changes, so going back to the value already shown ("12" after typing "123") would leave
    * the extra digit on screen.
    */
@@ -96,7 +128,7 @@ export class CountFieldComponent {
     if (this.correcting) {
       return;
     }
-    const digits = text.trim().slice(0, MAX_DIGITS);
+    const digits = text.replace(/\D/g, '').slice(0, MAX_DIGITS);
     const count = Math.min(parseNumberField(digits) ?? Number.NaN, this.max());
     const shown = Number.isNaN(count) ? digits : String(count);
     if (shown !== text) {
@@ -109,6 +141,12 @@ export class CountFieldComponent {
       }
     }
     this.valueChange.emit(count);
+  }
+
+  /** One more or one less, between 0 and the room left; a cleared field counts as 0. */
+  protected step(delta: number): void {
+    const own = Number.isNaN(this.value()) ? 0 : this.value();
+    this.valueChange.emit(Math.min(Math.max(own + delta, 0), this.max()));
   }
 
   /** Whether the field is being written back with the corrected text. */

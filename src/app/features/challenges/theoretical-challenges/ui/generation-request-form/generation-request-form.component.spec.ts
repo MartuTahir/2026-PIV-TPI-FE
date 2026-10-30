@@ -6,7 +6,7 @@ import en from '../../../../../../assets/i18n/en.json';
 import { I18nPort } from '../../../../../core/i18n';
 import { FakeI18nPort, provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
-import { GenericButton, GenericInput, GenericSectionCard, GenericTextarea } from '@2026-p4-fe/ui';
+import { GenericButton, GenericInput, GenericTextarea } from '@2026-p4-fe/ui';
 
 import {
   DEFAULT_GENERATION_FORM,
@@ -14,6 +14,7 @@ import {
   GenerationFormValue,
 } from '../../data-access/question-generator.rules';
 import { CountFieldComponent } from '../count-field/count-field.component';
+import { GeneratorSectionComponent } from '../generator-section/generator-section.component';
 import { QuestionTypeCountsComponent } from '../question-type-counts/question-type-counts.component';
 import { GenerationRequestFormComponent } from './generation-request-form.component';
 
@@ -37,11 +38,11 @@ describe('GenerationRequestFormComponent (HU85, HU120)', () => {
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const text = (): string => host().textContent ?? '';
   const value = (): GenerationFormValue => fixture.componentInstance.value();
-  const sections = (): GenericSectionCard[] =>
+  const sections = (): GeneratorSectionComponent[] =>
     fixture.debugElement
-      .queryAll(By.directive(GenericSectionCard))
-      .map(element => element.componentInstance as GenericSectionCard);
-  const section = (title: string): GenericSectionCard =>
+      .queryAll(By.directive(GeneratorSectionComponent))
+      .map(element => element.componentInstance as GeneratorSectionComponent);
+  const section = (title: string): GeneratorSectionComponent =>
     sections().find(candidate => candidate.title() === title)!;
   const countField = (label: string): CountFieldComponent =>
     fixture.debugElement
@@ -60,10 +61,10 @@ describe('GenerationRequestFormComponent (HU85, HU120)', () => {
   };
 
   it('shows three numbered sections, all open, with a badge each', () => {
-    expect(sections().map(card => [card.title(), card.status()])).toEqual([
-      ['1. Material', 'Elegidos: 0 de 5'],
-      ['2. Cantidad, tipo y dificultad', 'Total: 10 preguntas'],
-      ['3. Tema e indicaciones', 'Opcional'],
+    expect(sections().map(card => [card.number(), card.title(), card.badge()])).toEqual([
+      [1, 'Material', '0 documentos'],
+      [2, 'Cantidad, tipo y dificultad', '10 preguntas'],
+      [3, 'Tema e indicaciones', 'Opcional'],
     ]);
     expect(host().querySelector('generic-disclosure')).toBeNull();
     expect(host().querySelector('[data-group="documents"]')).not.toBeNull();
@@ -71,8 +72,8 @@ describe('GenerationRequestFormComponent (HU85, HU120)', () => {
 
   it('keeps the difficulties in the section of the quantity, under their total', () => {
     const quantity = fixture.debugElement
-      .queryAll(By.directive(GenericSectionCard))
-      .find(card => (card.componentInstance as GenericSectionCard).title().startsWith('2.'))!
+      .queryAll(By.directive(GeneratorSectionComponent))
+      .find(card => (card.componentInstance as GeneratorSectionComponent).number() === 2)!
       .nativeElement as HTMLElement;
 
     expect(quantity.querySelector('[data-group="difficulty"] legend')?.textContent).toContain(
@@ -86,6 +87,28 @@ describe('GenerationRequestFormComponent (HU85, HU120)', () => {
 
     expect(topic.querySelector('generic-input')).not.toBeNull();
     expect(topic.querySelector('generic-textarea')).not.toBeNull();
+  });
+
+  it('HU92 - draws a segment of the bar for each level, as long as its questions', () => {
+    fixture.componentRef.setInput('value', {
+      ...DEFAULT_GENERATION_FORM,
+      difficultyCount: { easy: 4, medium: 3, hard: 2 },
+    });
+    fixture.detectChanges();
+
+    const grow = [...host().querySelectorAll<HTMLElement>('.stack .segment')].map(
+      segment => segment.style.flexGrow,
+    );
+    expect(grow).toEqual(['4', '3', '2', '1']);
+  });
+
+  it('HU92 - the button says how many questions it asks for', () => {
+    expect(text()).toContain('Generar 10 preguntas');
+
+    typeCounts().counts.set(EMPTY_TYPE_PERCENT);
+    fixture.detectChanges();
+
+    expect(text()).toContain('Generar preguntas');
   });
 
   it('sends with one full-width button', () => {
@@ -104,7 +127,8 @@ describe('GenerationRequestFormComponent (HU85, HU120)', () => {
     });
     fixture.detectChanges();
 
-    expect(section('1. Material').status()).toBe('Elegidos: 1 de 5');
+    expect(section('Material').badge()).toBe('1 documento');
+    expect(section('Material').tone()).toBe('success');
   });
 
   it('shows the error of the material in its section', () => {
@@ -115,21 +139,22 @@ describe('GenerationRequestFormComponent (HU85, HU120)', () => {
   });
 
   it('the total is the sum of the questions by type', () => {
-    const quantity = '2. Cantidad, tipo y dificultad';
-    expect(section(quantity).status()).toBe('Total: 10 preguntas');
+    const quantity = 'Cantidad, tipo y dificultad';
+    expect(section(quantity).badge()).toBe('10 preguntas');
 
     typeCounts().counts.set({ ...DEFAULT_GENERATION_FORM.typeCount, cloze: 2 });
     fixture.detectChanges();
 
     expect(value().typeCount.cloze).toBe(2);
-    expect(section(quantity).status()).toBe('Total: 12 preguntas');
+    expect(section(quantity).badge()).toBe('12 preguntas');
   });
 
   it('says one question in singular', () => {
     typeCounts().counts.set({ ...EMPTY_TYPE_PERCENT, multipleChoice: 1 });
     fixture.detectChanges();
 
-    expect(section('2. Cantidad, tipo y dificultad').status()).toBe('Total: 1 pregunta');
+    expect(section('Cantidad, tipo y dificultad').badge()).toBe('1 pregunta');
+    expect(text()).toContain('Generar 1 pregunta');
     expect(text()).toContain('de 1 pregunta.');
     expect(text()).not.toContain('1 preguntas');
   });
@@ -244,7 +269,7 @@ describe('GenerationRequestFormComponent in English (HU92)', () => {
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('#type-hint')?.textContent?.trim(),
     ).toBe(
-      'The AI generates these 9 question types. The other bank types (calculated, drag-and-drop and random matching) are not generated: you create them by hand in the question bank.',
+      'You can ask for up to 30 questions per request. Calculated and drag-and-drop types are created by hand in the bank.',
     );
   });
 });

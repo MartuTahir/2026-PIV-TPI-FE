@@ -24,7 +24,6 @@ import {
   GenericIconButton,
   GenericProgress,
   GenericSkeleton,
-  GenericSubtitle,
   GenericTabItem,
   GenericTabs,
   GenericTitle,
@@ -144,7 +143,6 @@ export const followedStatusMessage = (
     GenericIconButton,
     GenericProgress,
     GenericSkeleton,
-    GenericSubtitle,
     GenericTabs,
     GenericTitle,
     MascotComponent,
@@ -157,7 +155,6 @@ export const followedStatusMessage = (
         <generic-title [level]="1">
           {{ cohort()?.label ?? ('theoretical.generator.title' | t) }}
         </generic-title>
-        <generic-subtitle>{{ 'theoretical.generator.subtitle' | t }}</generic-subtitle>
       </header>
       <app-generator-steps [current]="0" />
 
@@ -292,6 +289,7 @@ export const followedStatusMessage = (
 
         <generic-tabs
           [idPrefix]="tabsId"
+          align="start"
           [tabs]="tabs()"
           [activeId]="activeTab()"
           (activeIdChange)="selectTab($event)"
@@ -486,7 +484,11 @@ export class QuestionGeneratorPageComponent {
   );
   protected readonly tabs = computed<GenericTabItem[]>(() => [
     { id: 'new', label: this.t('theoretical.generator.newRequest') },
-    { id: 'history', label: this.t('theoretical.generator.history') },
+    {
+      id: 'history',
+      label: this.t('theoretical.generator.history'),
+      count: this.requestList().length || undefined,
+    },
   ]);
 
   /** Documents the generator can read for the selected cohort (E10). */

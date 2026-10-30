@@ -8664,7 +8664,7 @@
         "material": "Material",
         "totalOne": "Total: {{ count }} pregunta",
         "assignedOne": "Repartiste {{ count }} de {{ total }} pregunta.",
-        "typeSplitHint": "La IA genera estos {{ count }} tipos de pregunta. Los demás tipos del banco (las calculadas, las de arrastrar y el emparejamiento aleatorio) no se generan: los creás a mano desde el banco de preguntas.",
+        "typeSplitHint": "Podés pedir hasta {{ max }} preguntas por solicitud. Los tipos calculados y de arrastrar y soltar se crean a mano en el banco.",
         "difficultyTotal": "Total por dificultad",
         "topicAndInstructions": "Tema e indicaciones",
         "focus": "Tema de foco",
@@ -8697,7 +8697,17 @@
         "totalOf": "{{ count }} de {{ max }}",
         "assignedLabel": "Preguntas repartidas por dificultad",
         "assigned": "Repartiste {{ count }} de {{ total }} preguntas.",
-        "spreadEvenly": "Repartir en partes iguales"
+        "spreadEvenly": "Repartir en partes iguales",
+        "documentsBadge": "{{ count }} documentos",
+        "documentsBadgeOne": "{{ count }} documento",
+        "questionsBadge": "{{ count }} preguntas",
+        "questionsBadgeOne": "{{ count }} pregunta",
+        "generateCount": "Generar {{ count }} preguntas",
+        "generateCountOne": "Generar {{ count }} pregunta",
+        "pagesRange": "Páginas",
+        "pagesRangeTo": "a",
+        "decrease": "Una menos: {{ label }}",
+        "increase": "Una más: {{ label }}"
       },
       "types": {
         "MULTIPLE_CHOICE": "Opción múltiple",

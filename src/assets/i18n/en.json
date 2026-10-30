@@ -8664,7 +8664,7 @@
         "material": "Material",
         "totalOne": "Total: {{ count }} question",
         "assignedOne": "You spread {{ count }} of {{ total }} question.",
-        "typeSplitHint": "The AI generates these {{ count }} question types. The other bank types (calculated, drag-and-drop and random matching) are not generated: you create them by hand in the question bank.",
+        "typeSplitHint": "You can ask for up to {{ max }} questions per request. Calculated and drag-and-drop types are created by hand in the bank.",
         "difficultyTotal": "Total by difficulty",
         "topicAndInstructions": "Topic and instructions",
         "focus": "Focus topic",
@@ -8697,7 +8697,17 @@
         "totalOf": "{{ count }} of {{ max }}",
         "assignedLabel": "Questions spread by difficulty",
         "assigned": "You spread {{ count }} of {{ total }} questions.",
-        "spreadEvenly": "Split evenly"
+        "spreadEvenly": "Split evenly",
+        "documentsBadge": "{{ count }} documents",
+        "documentsBadgeOne": "{{ count }} document",
+        "questionsBadge": "{{ count }} questions",
+        "questionsBadgeOne": "{{ count }} question",
+        "generateCount": "Generate {{ count }} questions",
+        "generateCountOne": "Generate {{ count }} question",
+        "pagesRange": "Pages",
+        "pagesRangeTo": "to",
+        "decrease": "One less: {{ label }}",
+        "increase": "One more: {{ label }}"
       },
       "types": {
         "MULTIPLE_CHOICE": "Multiple choice",

@@ -22,7 +22,6 @@
 }
 
 .actions {
-  margin-block-start: var(--space-3);
   display: flex;
   flex-wrap: wrap;
   align-items: center;

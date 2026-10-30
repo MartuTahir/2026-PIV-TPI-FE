@@ -55,6 +55,24 @@ const TYPE_HINTS: Record<GeneratedQuestionType, string> = {
   selector: 'app-question-type-counts',
   imports: [CountFieldComponent, GenericButton, GenericDropdown, TPipe],
   template: `
+    <div class="actions">
+      @if (addable().length > 0) {
+        <generic-dropdown
+          [label]="'theoretical.generator.form.addType' | t"
+          [items]="addable()"
+          (itemSelect)="add($event)"
+        />
+      }
+      <generic-button
+        variant="secondary"
+        size="sm"
+        [disabled]="disabled() || shown().length < 2 || total() === 0"
+        (click)="spreadEvenly()"
+      >
+        {{ 'theoretical.generator.form.spreadEvenly' | t }}
+      </generic-button>
+    </div>
+
     @if (shown().length === 0) {
       <p class="hint">{{ 'theoretical.generator.form.typesEmpty' | t }}</p>
     } @else {
@@ -78,24 +96,6 @@ const TYPE_HINTS: Record<GeneratedQuestionType, string> = {
         }
       </ul>
     }
-
-    <div class="actions">
-      @if (addable().length > 0) {
-        <generic-dropdown
-          [label]="'theoretical.generator.form.addType' | t"
-          [items]="addable()"
-          (itemSelect)="add($event)"
-        />
-      }
-      <generic-button
-        variant="secondary"
-        size="sm"
-        [disabled]="disabled() || shown().length < 2 || total() === 0"
-        (click)="spreadEvenly()"
-      >
-        {{ 'theoretical.generator.form.spreadEvenly' | t }}
-      </generic-button>
-    </div>
   `,
   styleUrl: './question-type-counts.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

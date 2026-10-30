@@ -302,7 +302,7 @@ describe('Question generator, from the request to the bank (HU92)', () => {
     await typeInto('Verdadero o falso', '0');
     await typeInto('Respuesta corta', '0');
     await typeInto('Respuesta abierta', '0');
-    buttonByText('Generar preguntas').click();
+    buttonByText('Generar ').click();
     await settle();
 
     // E1: one POST, with the idempotency key and the snake_case body of the contract.
@@ -411,7 +411,7 @@ describe('Question generator, from the request to the bank (HU92)', () => {
     // The professor adds the second document and sends: E1 again, as a new request.
     page().querySelectorAll<HTMLInputElement>('generic-checkbox input')[1]?.click();
     await settle();
-    buttonByText('Generar preguntas').click();
+    buttonByText('Generar ').click();
     await settle();
     const [create] = http.match(
       request => request.method === 'POST' && request.url === GENERATION_REQUESTS,
