@@ -143,6 +143,8 @@ export interface SceneTerrain {
  */
 export interface SceneFinale {
   image: string;
+  /** The same picture lit, shown once the quiz is handed in (a mailbox whose slot glows). */
+  imageLit?: string;
   /** Width and height of `image` on screen, in cqh (it is square). */
   size: number;
   /** How far the image goes below the floor line, in cqh (a hull sits in the water). */
@@ -156,8 +158,23 @@ export interface SceneFinale {
   water?: boolean;
   /** Drawn where the player submits (the ship's helm), and shown in the exit dialog. */
   helm?: string;
+  /** The envelope the player posts into the finale's slot, instead of walking through it. */
+  envelope?: SceneEnvelope;
   /** One seal per question over the finale, lit when answered; dots without it. */
   seal?: string;
+}
+
+/**
+ * The envelope of a delivery to a mailbox: it leaves the player, arcs into the slot and is gone,
+ * and then the finale lights up (`SceneFinale.imageLit`).
+ */
+export interface SceneEnvelope {
+  image: string;
+  /** Width of the picture on screen, in cqh. */
+  width: number;
+  /** Where the slot is, as a share of the finale picture: from its left and from its bottom. */
+  slotX: number;
+  slotY: number;
 }
 
 /**

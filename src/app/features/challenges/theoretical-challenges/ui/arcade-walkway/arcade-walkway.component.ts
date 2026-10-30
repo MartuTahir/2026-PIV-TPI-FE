@@ -227,6 +227,16 @@ const ANSWER_PAUSE_MS = 500;
 const DOOR_ENTER_PX = 90;
 const DOOR_FADE_MS = 700;
 
+/**
+ * The closing scene of a delivery to a mailbox: how long the envelope takes to reach the slot (the
+ * same time as the `envelope-fly` animation), and how long the lit slot stays before the result.
+ */
+const ENVELOPE_MS = 900;
+const SLOT_LIT_HOLD_MS = 600;
+
+/** How high over the floor the envelope leaves the player's hands, in cqh. */
+const ENVELOPE_HAND_CQH = 14;
+
 /** The localStorage key of the speed the student picked. */
 const SPEED_KEY = 'arcade-walkway-speed';
 
@@ -2439,6 +2449,30 @@ export class ArcadeWalkwayComponent {
   /** Whether the closing scene of the delivery is playing: the result waits for it. */
   readonly closing = signal(false);
 
+  /** Where the envelope starts, for the template. */
+  protected readonly handHeight = ENVELOPE_HAND_CQH;
+
+  /** Whether the envelope is on its way to the slot of the finale. */
+  readonly posting = signal(false);
+
+  /** Whether the envelope already went in, so the finale is lit. */
+  private readonly landed = signal(false);
+
+  /**
+   * Whether the finale shows its lit picture: after the envelope went in, or once the quiz is handed
+   * in. A finale without an envelope lights as soon as the delivery starts, as the door opens.
+   */
+  readonly finaleLit = computed(() => {
+    const finale = this.art().finale;
+    if (!finale?.imageLit) {
+      return false;
+    }
+    if (finale.envelope) {
+      return this.landed() || (this.submitted() && !this.posting() && !this.closing());
+    }
+    return this.submitted() || this.closing();
+  });
+
   /** Whether the player already went into the door. */
   private readonly entering = signal(false);
 
@@ -2454,6 +2488,10 @@ export class ArcadeWalkwayComponent {
     this.exit.emit();
     if (this.autopilot()) {
       this.closing.set(true);
+      if (this.art().finale?.envelope) {
+        this.postEnvelope();
+        return;
+      }
       this.autoWalkTo(
         this.doorX() + DOOR_ENTER_PX,
         () => {
@@ -2465,6 +2503,20 @@ export class ArcadeWalkwayComponent {
       return;
     }
     this.scene()?.nativeElement.focus();
+  }
+
+  /**
+   * The delivery to a mailbox: the player stays where it is and posts the envelope, the slot lights
+   * when it goes in, and the result waits a moment for the lit slot to be seen.
+   */
+  private postEnvelope(): void {
+    this.landed.set(false);
+    this.posting.set(true);
+    this.enactTimer = setTimeout(() => {
+      this.landed.set(true);
+      this.posting.set(false);
+      this.enactTimer = setTimeout(() => this.closing.set(false), SLOT_LIT_HOLD_MS);
+    }, ENVELOPE_MS);
   }
 
   /** "Seguir jugando" or Esc: back to the walkway, in front of the door. */

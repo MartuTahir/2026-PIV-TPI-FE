@@ -311,7 +311,7 @@
     @if (finaleView(); as view) {
       <img
         class="finale"
-        [src]="view.finale.image"
+        [src]="finaleLit() && view.finale.imageLit ? view.finale.imageLit : view.finale.image"
         alt=""
         aria-hidden="true"
         [style.left.px]="view.left"
@@ -319,6 +319,21 @@
         [style.height]="view.finale.size + 'cqh'"
         [style.bottom]="'calc(var(--floor) - ' + view.finale.sink + 'cqh)'"
       />
+      @if (posting() && view.finale.envelope; as envelope) {
+        <!-- The envelope: it leaves the player's hands, arcs into the slot and is gone. -->
+        <img
+          class="envelope"
+          [src]="envelope.image"
+          alt=""
+          aria-hidden="true"
+          [style.left.px]="view.left + envelope.slotX * finalePx()"
+          [style.bottom]="'calc(var(--floor) + ' + envelope.slotY * view.finale.size + 'cqh)'"
+          [style.width]="envelope.width + 'cqh'"
+          [style.margin-left]="-envelope.width / 2 + 'cqh'"
+          [style.--from-x.px]="doorX() - (view.left + envelope.slotX * finalePx())"
+          [style.--from-y]="envelope.slotY * view.finale.size - handHeight + 'cqh'"
+        />
+      }
       @if (view.finale.helm; as helm) {
         <!-- The helm: the player hands in the answers here, instead of at a door. -->
         <img

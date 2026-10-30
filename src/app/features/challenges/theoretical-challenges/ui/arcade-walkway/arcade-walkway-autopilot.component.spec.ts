@@ -73,12 +73,13 @@ describe('ArcadeWalkwayComponent with the autopilot', () => {
     navigation: 'FREE' | 'FORWARD_ONLY' = 'FREE',
     answers: Record<number, unknown> = {},
     asked: StudentQuestion[] = questions,
+    scene: SceneArt = FLAT_SCENE,
   ): void => {
     fixture = TestBed.createComponent(ArcadeWalkwayComponent);
     fixture.componentRef.setInput('questions', asked);
     fixture.componentRef.setInput('answers', answers);
     fixture.componentRef.setInput('navigation', navigation);
-    fixture.componentRef.setInput('sceneOverride', FLAT_SCENE);
+    fixture.componentRef.setInput('sceneOverride', scene);
     fixture.componentRef.setInput('autopilot', true);
     fixture.detectChanges();
     walkway = fixture.componentInstance;
@@ -305,6 +306,40 @@ describe('ArcadeWalkwayComponent with the autopilot', () => {
 
       expect(walkway.closing()).toBe(false);
       expect(walkway.playerX()).toBeGreaterThan(walkway.doorX());
+    });
+  });
+
+  describe('the delivery to a mailbox', () => {
+    const MAILBOX_SCENE: SceneArt = { ...FLAT_SCENE, finale: sceneArt('MEADOW').finale };
+
+    it('posts the envelope and lights the slot while the player stays, then lets the result show', () => {
+      render(
+        'FREE',
+        { 1: { value: true }, 2: { value: true }, 3: { value: true } },
+        questions,
+        MAILBOX_SCENE,
+      );
+      for (const index of [0, 1, 2]) {
+        runUntil(() => walkway.openIndex() === index);
+        walkway.closeDialog();
+      }
+      runUntil(() => walkway.confirmingExit());
+      const doorX = walkway.doorX();
+      const playerX = walkway.playerX();
+
+      walkway.confirmExit();
+
+      // The envelope is on its way: the slot is still dark and the player has not moved.
+      expect(walkway.closing()).toBe(true);
+      expect(walkway.posting()).toBe(true);
+      expect(walkway.finaleLit()).toBe(false);
+
+      runUntil(() => !walkway.closing(), 6);
+
+      expect(walkway.posting()).toBe(false);
+      expect(walkway.finaleLit()).toBe(true);
+      expect(walkway.playerX()).toBe(playerX);
+      expect(walkway.playerX()).toBeLessThanOrEqual(doorX);
     });
   });
 

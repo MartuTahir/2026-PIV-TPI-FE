@@ -186,6 +186,50 @@
 
 .helm {
   transform: translateX(-50%);
+}
+
+/*
+ * The envelope of a delivery to a mailbox: it goes sideways at a steady pace and up and down in an
+ * arc, so it flies from the player's hands to the slot, and it shrinks into it.
+ */
+.envelope {
+  position: absolute;
+  z-index: 2;
+  max-width: none;
+  image-rendering: pixelated;
+  animation:
+    envelope-x 900ms linear both,
+    envelope-y 900ms ease-in-out both;
+}
+
+@keyframes envelope-x {
+  from {
+    translate: var(--from-x) 0;
+  }
+
+  to {
+    translate: 0 0;
+  }
+}
+
+@keyframes envelope-y {
+  0% {
+    transform: translateY(var(--from-y)) scale(1);
+  }
+
+  45% {
+    transform: translateY(calc(var(--from-y) - 9cqh)) scale(1);
+  }
+
+  85% {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+
+  100% {
+    transform: translateY(0) scale(0.35);
+    opacity: 0;
+  }
 } /* * RPG dialog box over the trees, so the characters on the path stay in * sight: the portrait on the left, the question and its options on the right. */
 .dialog {
   position: absolute;
