@@ -6,6 +6,7 @@ import {
   computed,
   effect,
   inject,
+  linkedSignal,
   signal,
   viewChild,
 } from '@angular/core';
@@ -142,10 +143,19 @@ export class AlertsPageComponent {
   /** Filter by alert status (null = all). */
   readonly statusFilter = signal<AlertStatus | null>(null);
 
+  /**
+   * The thresholds are read the first time their tab opens and stay read: turning the resource off
+   * again would leave it idle, drop its value and show 0 in the tab count.
+   */
+  private readonly thresholdsOpened = linkedSignal<boolean, boolean>({
+    source: () => this.activeTab() === 'thresholds',
+    computation: (isOpen, previous) => isOpen || (previous?.value ?? false),
+  });
+
   /** Reactive resources. The course filter of the alerts tab narrows the list on the client. */
   readonly thresholdsResource = this.alertsService.thresholdsResource(
     undefined,
-    computed(() => this.canManageThresholds && this.activeTab() === 'thresholds'),
+    computed(() => this.canManageThresholds && this.thresholdsOpened()),
   );
   readonly alertQuery = signal<AlertPageQuery>(
     { page: 0, size: 6 },
