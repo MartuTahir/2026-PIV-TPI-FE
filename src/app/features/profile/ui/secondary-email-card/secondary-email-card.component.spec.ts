@@ -72,6 +72,98 @@ describe('SecondaryEmailCardComponent', () => {
     expect(host.textContent).not.toContain('Código');
   });
 
+  describe('telling the person why Confirm did nothing', () => {
+    const CODE_ERROR = 'El código tiene 6 dígitos.';
+    const EMAIL_ERROR = 'Ingresá un correo.';
+
+    function type(value: string): void {
+      const input = host.querySelector<HTMLInputElement>('generic-input input');
+      input!.value = value;
+      input!.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    }
+
+    function openCodeStep(): { codes: string[] } {
+      create();
+      const sent = { codes: [] as string[] };
+      fixture.componentInstance.codeSubmit.subscribe((code: string) => sent.codes.push(code));
+      clickLabel('Agregar correo');
+      fixture.componentRef.setInput('outcome', 'code_required');
+      fixture.detectChanges();
+      return sent;
+    }
+
+    it.each(['', '123', '1234567'])('flags a code that is not 6 characters (%j)', value => {
+      const sent = openCodeStep();
+      type(value);
+
+      clickLabel('Confirmar');
+
+      expect(sent.codes).toEqual([]);
+      expect(host.textContent).toContain(CODE_ERROR);
+      expect(host.querySelector('generic-input input[aria-invalid="true"]')).not.toBeNull();
+    });
+
+    it('clears the code error as soon as the person types again, and sends a valid code', () => {
+      const sent = openCodeStep();
+      type('123');
+      clickLabel('Confirmar');
+      expect(host.textContent).toContain(CODE_ERROR);
+
+      type('1234');
+      expect(host.textContent).not.toContain(CODE_ERROR);
+
+      type('123456');
+      clickLabel('Confirmar');
+
+      expect(sent.codes).toEqual(['123456']);
+      expect(host.textContent).not.toContain(CODE_ERROR);
+    });
+
+    it.each(['', '   '])('flags an empty email (%j)', value => {
+      create();
+      const sent: string[] = [];
+      fixture.componentInstance.emailSubmit.subscribe((email: string) => sent.push(email));
+      clickLabel('Agregar correo');
+      type(value);
+
+      clickLabel('Confirmar');
+
+      expect(sent).toEqual([]);
+      expect(host.textContent).toContain(EMAIL_ERROR);
+      expect(host.querySelector('generic-input input[aria-invalid="true"]')).not.toBeNull();
+    });
+
+    it('clears the email error when typing and when the drawer is opened again', () => {
+      create();
+      const sent: string[] = [];
+      fixture.componentInstance.emailSubmit.subscribe((email: string) => sent.push(email));
+      clickLabel('Agregar correo');
+      clickLabel('Confirmar');
+      expect(host.textContent).toContain(EMAIL_ERROR);
+
+      type('ada@gmail.com');
+      expect(host.textContent).not.toContain(EMAIL_ERROR);
+      clickLabel('Confirmar');
+      expect(sent).toEqual(['ada@gmail.com']);
+
+      clickLabel('Cancelar');
+      clickLabel('Agregar correo');
+      expect(host.textContent).not.toContain(EMAIL_ERROR);
+    });
+
+    it('does not flag anything while busy: the request is already on its way', () => {
+      create();
+      clickLabel('Agregar correo');
+      fixture.componentRef.setInput('busy', true);
+      fixture.detectChanges();
+
+      clickLabel('Confirmar');
+
+      expect(host.textContent).not.toContain(EMAIL_ERROR);
+    });
+  });
+
   describe('closing the drawer when the request is done', () => {
     it.each(['verification_resent', 'confirmed'] as const)(
       'closes the drawer when the parent reports %s',

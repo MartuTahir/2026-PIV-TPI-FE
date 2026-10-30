@@ -4679,6 +4679,8 @@
         "notFound": "Não há e-mail secundário",
         "mismatch": "O e-mail não coincide com o que você pediu",
         "invalidCode": "O código é inválido",
+        "codeLength": "O código tem 6 dígitos.",
+        "emailRequired": "Informe um e-mail.",
         "tooManyAttempts": "Aguarde alguns segundos e tente novamente",
         "unknown": "Não foi possível processar o pedido do seu e-mail secundário. Verifique sua conexão ou tente novamente mais tarde."
       },

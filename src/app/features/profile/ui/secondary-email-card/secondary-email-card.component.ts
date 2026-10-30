@@ -75,6 +75,10 @@ export class SecondaryEmailCardComponent {
   protected readonly draft = signal('');
   protected readonly code = signal('');
   protected readonly unlinkNoticeOpen = signal(false);
+  /** "Confirm" was pressed with no address: the field says so instead of the button doing nothing. */
+  protected readonly emailMissing = signal(false);
+  /** "Confirm" was pressed with a code that is not 6 characters long. */
+  protected readonly codeInvalid = signal(false);
   private pendingEmail = '';
 
   constructor() {
@@ -92,13 +96,19 @@ export class SecondaryEmailCardComponent {
   protected openForm(): void {
     this.draft.set('');
     this.code.set('');
+    this.emailMissing.set(false);
+    this.codeInvalid.set(false);
     this.formOpen.set(true);
     this.opened.emit();
   }
 
   protected submitEmail(): void {
+    if (this.busy()) return;
     const email = this.draft().trim();
-    if (!email || this.busy()) return;
+    if (!email) {
+      this.emailMissing.set(true);
+      return;
+    }
     // The notice comes after the address is known, and before anything is sent.
     if (this.googleLinked() && email.toLowerCase() !== this.googleEmail()?.toLowerCase()) {
       this.openUnlinkNotice(email);
@@ -126,7 +136,11 @@ export class SecondaryEmailCardComponent {
   }
 
   protected submitCode(): void {
-    if (this.code().trim().length !== 6 || this.busy()) return;
+    if (this.busy()) return;
+    if (this.code().trim().length !== 6) {
+      this.codeInvalid.set(true);
+      return;
+    }
     this.codeSubmit.emit(this.code().trim());
   }
 

@@ -4679,6 +4679,8 @@
         "notFound": "No hay un correo secundario",
         "mismatch": "El correo no coincide con el que pediste",
         "invalidCode": "El código no es válido",
+        "codeLength": "El código tiene 6 dígitos.",
+        "emailRequired": "Ingresá un correo.",
         "tooManyAttempts": "Esperá unos segundos y volvé a intentar",
         "unknown": "No pudimos procesar el pedido para tu correo secundario. Revisá tu conexión o probá más tarde."
       },

@@ -4679,6 +4679,8 @@
         "notFound": "There is no backup email",
         "mismatch": "The email does not match the one you requested",
         "invalidCode": "The code is not valid",
+        "codeLength": "The code has 6 digits.",
+        "emailRequired": "Enter an email.",
         "tooManyAttempts": "Wait a few seconds and try again",
         "unknown": "We couldn't process the request for your backup email. Check your connection or try again later."
       },
