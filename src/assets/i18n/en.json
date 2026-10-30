@@ -424,7 +424,36 @@
       "COURSE_REPOSITORY_TOKEN_REQUIRED": "This repository is private: updating it needs a GitHub token.",
       "COURSE_REPOSITORY_PRIVATE_FILE_UNAVAILABLE": "This file of the private repository is not available. Ask your teacher to update the repository.",
       "COURSE_REPOSITORY_SELECTION_INVALID": "One of the chosen folders or files is not a valid path of the repository. Read the repository again and choose again.",
-      "COURSE_REPOSITORY_SELECTION_EMPTY": "What you chose leaves no file to publish. Choose at least one."
+      "COURSE_REPOSITORY_SELECTION_EMPTY": "What you chose leaves no file to publish. Choose at least one.",
+      "THEORY_CORRECTION_DEADLINE_PASSED": "The correction deadline has passed. This answer no longer accepts grade changes.",
+      "THEORY_CORRECTION_BULK_TOO_LARGE": "The request exceeds the maximum of {{ max }} answers per batch.",
+      "THEORY_INTEGRITY_FLAG_RESOLVED": "This alert has already been dismissed or confirmed and no longer accepts this action.",
+      "THEORY_ATTEMPT_ANSWER_LOCKED": "This answer is locked and cannot be changed.",
+      "THEORY_ATTEMPT_SEQUENTIAL_ONLY": "This attempt requires progressing through questions in order.",
+      "THEORY_ATTEMPT_FORWARD_ONLY": "You cannot change answers to questions you have already passed.",
+      "THEORY_ATTEMPT_DEADLINE_PASSED": "The attempt deadline passed. Open it from the challenge again to check its status.",
+      "THEORY_CONTENT_GRADE_SCALE_INVALID": "Choose a valid grading scale for the quiz.",
+      "THEORY_CONTENT_QUIZ_MODE_INVALID": "Choose a valid quiz mode.",
+      "THEORY_CONTENT_WIZARD_ARCADE_NOT_ALLOWED": "The wizard quiz requires classic mode. Select that mode to continue.",
+      "THEORY_CONTENT_WIZARD_MULTIPLE_CHOICE_ONLY": "The wizard quiz supports only multiple-choice questions.",
+      "THEORY_CONTENT_WIZARD_MIN_OPTIONS": "Each wizard question needs at least {{ min }} options.",
+      "THEORY_CONTENT_WIZARD_SINGLE_CORRECT": "Each wizard question needs exactly one correct option.",
+      "THEORY_CONTENT_WIZARD_PENALTY_NOT_ALLOWED": "The wizard quiz does not support penalties. Review the questions.",
+      "THEORY_CONTENT_WIZARD_ATTEMPTS_IN_PROGRESS": "You cannot change this setting while attempts are in progress.",
+      "THEORY_CONTENT_POINTS_HAS_ATTEMPTS": "You cannot change the points while the quiz has open attempts.",
+      "THEORY_CONTENT_POINTS_QUESTIONS_MISMATCH": "The points do not match the quiz questions. Review the selection.",
+      "THEORY_CONTENT_POINTS_TOTAL_MISMATCH": "The points do not add up to the quiz total. Review the points.",
+      "THEORY_RECALCULATION_MANUAL_REVIEW_REQUIRED": "This change requires reviewing manual grades for the affected questions.",
+      "THEORY_QUIZ_ITEMS_INVALID": "Review the selected questions before saving the quiz.",
+      "THEORY_ITEM_OPTION_ID_REUSED": "This change reuses an option with a different meaning. Create a new question for that content.",
+      "THEORY_ITEM_TEACHER_REVIEW_IN_IMMEDIATE_CONTENT": "This question requires teacher grading and cannot be used in an immediately graded quiz.",
+      "THEORY_ITEM_TYPE_DEFERRED": "This question type is not available for this operation.",
+      "THEORY_ITEM_CATEGORY_NAME_TAKEN": "A category with that name already exists. Choose another name.",
+      "THEORY_ITEM_CATEGORY_LIMIT_EXCEEDED": "The limit of {{ max }} categories for this operation was reached.",
+      "THEORY_ITEM_RECALCULATION_NOT_CONFIRMED": "Review and confirm the recalculation impact before saving.",
+      "THEORY_ITEM_COURSE_ARCHIVED": "This course is archived and its questions cannot be changed.",
+      "THEORY_CONTENT_COURSE_COHORT_NOT_MEMBER": "You do not have permission to complete this action in the course.",
+      "THEORY_CONTENT_COURSE_COHORT_MISMATCH": "The quiz and challenge do not belong to the same course. Open the editor from the challenge again."
     },
     "byStatus": {
       "400": "We couldn't process what you sent. Check the data and try again.",
@@ -481,6 +510,7 @@
       "practical-content-not-ready": "The challenge content is not confirmed yet.",
       "theoretical-content-not-ready": "The challenge content is not confirmed yet.",
       "refactoring-baseline-not-ready": "The teacher has not finished validating this challenge yet. Try again later.",
+      "refactoring-metrics-unavailable": "The solution could not be analyzed, so it was not scored as zero. Ask the teacher to review the submission.",
       "bug-fix-baseline-not-ready": "The teacher has not finished validating this challenge yet. Try again later.",
       "terms-pending": "You have to accept the current terms and conditions before continuing.",
       "resource-not-found": "We could not find what you were looking for.",
@@ -1348,7 +1378,8 @@
         "atLeast": "To pass: {{ value }} or more"
       },
       "gateFlag": "{{ name }} below the minimum",
-      "barTotal": "Total {{ value }} of 100"
+      "barTotal": "Total {{ value }} of 100",
+      "xpBoostMarketLink": "Get more in the marketplace"
     }
   },
   "challengeForm": {
@@ -3021,14 +3052,14 @@
     "navigation": "Breadcrumb",
     "cohort": "Cohort",
     "missingContextTitle": "Course context is missing",
-    "missingContext": "Open tracking from a challenge with its cohort. A cohort will not be selected automatically.",
+    "missingContext": "Open tracking from the challenge in the course you want to view.",
     "loading": "Loading submissions and students…",
     "errorTitle": "The operation could not be completed",
     "loadErrorTitle": "We could not load the submission tracking",
     "loadError": "We could not load the tracking data. Try again.",
     "partialTitle": "Incomplete tracking",
-    "partialRoster": "We could not load the cohort roster: names are unavailable.",
-    "forbidden": "You do not have permission to access some tracking data. Check your cohort assignment.",
+    "partialRoster": "We could not load the course student list. You can view attempts, but student names are unavailable.",
+    "forbidden": "You do not have permission to complete this tracking action. Check your course permissions.",
     "retry": "Try again",
     "summary": "Submission summary",
     "total": "Students",
@@ -3054,15 +3085,15 @@
     "annulFor": "Cancel attempt of {{ name }}",
     "close": "Close",
     "annulConfirmTitle": "Cancel the attempt of {{ name }}?",
-    "annulExplanation": "The attempt will be closed as cancelled and this cannot be undone. The challenge engine will record your reason.",
+    "annulExplanation": "The attempt will close as annulled and the reason will be recorded. This action cannot be undone.",
     "reason": "Reason (required)",
     "reasonRequired": "Enter the reason for cancelling this attempt.",
     "cancel": "Go back",
     "saving": "Cancelling…",
     "confirmAnnul": "Cancel attempt",
     "annulled": "Attempt cancelled successfully.",
-    "closedError": "This attempt is already closed. Close this dialog and refresh the page to see its status.",
-    "annulError": "The attempt could not be cancelled. The change was not confirmed. Your reason has been kept so you can retry.",
+    "closedError": "The attempt could not be annulled in its current state. Close this dialog and refresh the page to check its status.",
+    "annulError": "The annulment request could not be completed. Your reason is kept. Check the attempt’s status before sending it again.",
     "rawScore": "Raw: {{ score }}",
     "late": "Late submission",
     "columns": {
@@ -3552,7 +3583,7 @@
     "mainNav": "Main navigation",
     "more": "More",
     "secondaryNav": "More sections",
-    "home": "TUP, go home",
+    "home": "Platform, go home",
     "breadcrumb": "Breadcrumb",
     "breadcrumbHome": "Home",
     "skipToContent": "Skip to content",
@@ -4885,7 +4916,9 @@
       "subtitle": "How the student will see it: without any marked answer.",
       "loading": "Loading quiz...",
       "errorTitle": "Could not load quiz",
-      "errorDescription": "The quiz does not exist or does not belong to you."
+      "errorDescription": "We could not load the preview. Try again.",
+      "forbidden": "You do not have permission to preview this quiz.",
+      "notAvailable": "This quiz is not available to preview from this account."
     },
     "score": {
       "title": "Total score",
@@ -4957,23 +4990,24 @@
       "notPositive": "Greater than 0"
     },
     "validation": {
-      "missingChallenge": "The challenge identifier assigned by the engine is missing.",
+      "missingChallenge": "We could not identify the challenge. Open the editor from the challenge again.",
       "noQuestions": "Add at least one question to compose the quiz.",
       "missingPoints": "Questions {{positions}} are missing their scores.",
-      "invalidPoints": "Questions {{positions}} have invalid scores. Use up to 3 whole digits and 2 decimals.",
+      "invalidPoints": "The points for questions {{ positions }} are invalid. Use up to 3 integer digits and 2 decimal places.",
       "positivePoints": "Questions {{positions}} must have a score greater than 0.",
       "pointsMissing": "{{amount}} points are missing to reach {{total}}.",
       "pointsOver": "The score exceeds the total by {{amount}} points; it must be exactly {{total}}."
     },
     "save": {
       "errorTitle": "Couldn't save",
-      "genericError": "The quiz couldn't be saved.",
+      "genericError": "We could not save the quiz. Try again.",
       "needsCourse": "New questions are created in the bank of a course: open the challenge from its course to save them.",
       "totalMismatch": "Scores must add up to exactly {{total}}.",
       "backendMissing": "Scores add up to {{sum}} of {{total}}: {{amount}} are missing.",
-      "wizardArcade": "A wizard quiz cannot be composed in arcade mode: the wizard is played on its own screens. Choose the classic mode.",
+      "wizardArcade": "The wizard quiz requires classic mode. Select that mode to continue.",
       "backendOver": "Scores add up to {{sum}} of {{total}}: {{amount}} are over.",
-      "replacedMeanwhile": "Another save changed this quiz while you were editing it, so we did not overwrite it. Open it again to see the current version."
+      "replacedMeanwhile": "Another save changed this quiz while you were editing it, so we did not overwrite it. Open it again to see the current version.",
+      "conflict": "We could not save the quiz in its current state. Open it from the challenge again to check its status."
     },
     "mode": {
       "navigation": "Navigation",
@@ -5659,6 +5693,7 @@
         "market": "Market",
         "subtitle": "What you buy here is only used in this course.",
         "walletTitle": "See movements in the Bank",
+        "zonesAria": "Unit zones",
         "sectionsAria": "Sections of the course market",
         "course": "Course",
         "coinOne": "coin",
@@ -6313,6 +6348,10 @@
           "actions": "Actions"
         },
         "card": {
+          "compactProgress": "{{ confirmed }} / {{ target }} coins",
+          "remainingCoins": "{{ amount }} coins remaining",
+          "rewardLabel": "Reward",
+          "rewardFallback": "Goal reward",
           "myContribution": "Your contribution: {{ amount }} coins",
           "myContributionPending": "Your contribution: {{ amount }} coins ({{ pending }} in progress)",
           "viewDetail": "View goal",
@@ -6796,6 +6835,31 @@
       }
     },
     "chests": {
+      "prizeOffers": {
+        "groups": {
+          "available": "Can be picked",
+          "blocked": "Cannot be picked"
+        },
+        "state": {
+          "INACTIVE": "paused",
+          "EXPIRED": "expired"
+        },
+        "soldOut": "sold out",
+        "optionWithNotes": "{{ option }} · {{ notes }}",
+        "blockedOption": "{{ option }} — unavailable: {{ reason }}",
+        "keptOption": "{{ name }} — the saved copy is kept",
+        "blocked": {
+          "TTL_BOOST": "boost by duration",
+          "INCOMPLETE": "incomplete configuration"
+        },
+        "rowError": {
+          "blocked": "This offer cannot be a prize ({{ reason }}). Pick another one.",
+          "rejected": "The market did not accept this offer as a prize. Pick another one."
+        },
+        "noEligible": "No course offer can be a prize: chests give shields, lives and per-exam boosts, not boosts by duration.",
+        "createOffer": "Create an offer",
+        "loadFailedTitle": "The course offers could not be loaded"
+      },
       "errors": {
         "limitReached": "You have reached the purchase limit for this chest in this period.",
         "versionConflict": "The chest was modified by another user. Reload the page to view the changes.",
@@ -7594,17 +7658,17 @@
         "noStatement": "Write the statement so the assistant can propose a criterion."
       },
       "errors": {
-        "unexpected": "Something went wrong. Try again.",
+        "unexpected": "We could not get a proposed grading criterion. Try again or write it yourself.",
         "offline": "There is no connection to the assistant. Check your connection and try again.",
         "validation": "The assistant rejected the request. Check the marked texts.",
         "session": "Your session expired. Sign in again to use the assistant.",
-        "forbidden": "You are not a professor of this course, so you cannot ask the assistant for a proposal.",
+        "forbidden": "You do not have permission to request a proposal in this course. Check your permissions with its administrator.",
         "notFound": "The request does not exist.",
         "reused": "This request was already used with other data. Try again.",
         "aiDisabled": "The assistant is not available: the course does not use AI or the corrector AI is off. Write the criterion or pick a predefined rubric.",
         "budget": "The assistant has no budget available now. Try later.",
-        "limit": "You reached today's limit of requests in this course.",
-        "limitWait": "You reached today's limit of requests in this course. You can ask again in {{ wait }}.",
+        "limit": "You reached the assistant request limit. Try again later.",
+        "limitWait": "You reached the assistant request limit. You can try again in {{ wait }}.",
         "unavailable": "The assistant is not available now. Try again or write the criterion.",
         "timeout": "The assistant took too long to answer. Try again or write the criterion.",
         "generic": "The assistant could not answer. Try again in a few minutes."
@@ -7669,12 +7733,17 @@
       },
       "errors": {
         "forwardOnly": "This quiz is forward only: an answer that is already fixed cannot be changed or cleared.",
-        "save": "We could not save your answers. Check your connection and try again.",
-        "submit": "We could not submit the attempt. Check your connection and try again; what you already saved is kept.",
-        "notFound": "This attempt does not exist. Open it again from the challenge.",
-        "forbidden": "This attempt does not belong to you.",
-        "generic": "The theoretical challenges service did not respond.",
-        "deadlinePassed": "The time of the attempt is over: what you saved before the deadline counts."
+        "save": "We could not confirm whether your latest answers were saved. Try saving them again.",
+        "submit": "We could not confirm the submission. Open the attempt from the challenge again to check its status before submitting again.",
+        "notFound": "We could not find an attempt available to you. Open it from the challenge again.",
+        "forbidden": "You do not have permission to open this attempt. Return to the challenge.",
+        "generic": "We could not open the attempt. Try again.",
+        "deadlinePassed": "The time of the attempt is over: what you saved before the deadline counts.",
+        "saveFailed": "We could not save the answers. Try again.",
+        "submitFailed": "We could not complete the submission. Try again.",
+        "writeForbidden": "You do not have permission to save or submit this attempt. Return to the challenge.",
+        "writeNotAvailable": "This attempt is not available to save or submit. Return to the challenge.",
+        "writeConflict": "We could not complete the action in the current attempt state. Open it from the challenge again to check its status."
       },
       "header": {
         "title": "Theoretical challenge",
@@ -7723,8 +7792,8 @@
         "back": "Back to the attempt",
         "loading": "Loading your answers...",
         "loadErrorTitle": "We could not open your answers",
-        "notFound": "This attempt does not exist. Come back in from the challenge.",
-        "forbidden": "This attempt is not yours, so you cannot see its answers.",
+        "notFound": "We could not find an attempt available for review. Open it from the challenge again.",
+        "forbidden": "You do not have permission to view these answers. Return to the challenge.",
         "generic": "The theoretical challenges service did not respond. Try again in a while.",
         "notSubmittedTitle": "You have not submitted this attempt yet",
         "notSubmittedText": "You can review your answers once the attempt is submitted.",
@@ -7761,7 +7830,7 @@
         "noAnswersTitle": "Submitted without answers",
         "noAnswersText": "The attempt closed with no answers, so there is nothing to correct.",
         "expiredTitle": "The correction period ended",
-        "expiredText": "The professor did not correct this challenge in time, so the attempt closed without a grade.",
+        "expiredText": "The grading deadline passed and the attempt closed without a grade.",
         "viewAnswers": "See my answers",
         "showDetail": "Show details on this screen",
         "closedTitle": "The attempt was closed",
@@ -7869,21 +7938,21 @@
         "versionInReviewExists": "A version is already under review. Opening that version."
       },
       "errors": {
-        "changed": "The draft changed while you were reviewing it. Reload it.",
+        "changed": "We could not complete the action in the current draft state. Reload it.",
         "notFound": "The request or draft does not exist, or belongs to another course."
       },
       "importErrors": {
-        "unexpected": "Unexpected error.",
+        "unexpected": "We could not import this question. Try again.",
         "rejected": "The bank rejected it: {{ message }}",
         "rejectedGeneric": "The bank rejected the question and we could not identify why. Review it and try again.",
-        "offline": "No connection to the bank.",
+        "offline": "We could not connect to import the question. Check your connection and try again.",
         "forbidden": "To import you have to be a teacher of this course with write access.",
         "courseMismatch": "This question was generated for another course, so it cannot go into this bank.",
         "categoryMissing": "One of the chosen categories no longer exists. Choose them again.",
         "tooManyCategories": "A question can be in {{ max }} categories at most.",
         "coursesUnavailable": "We could not confirm the course because the courses service is not answering. Import again in a few minutes.",
         "failed": "The bank could not save it. Import again to retry.",
-        "unsupported": "Question type not supported by the bank."
+        "unsupported": "This question type cannot be imported into the bank."
       },
       "title": "Review generated questions",
       "subtitle": "Review each question: edit, regenerate or discard it. Only approved questions can be imported into your bank.",
@@ -8006,18 +8075,18 @@
         "hoursMinutes": "{{ hours }} h {{ minutes }} min"
       },
       "errors": {
-        "unexpected": "Something went wrong. Try again.",
+        "unexpected": "We could not generate the questions. Try again.",
         "offline": "No connection to the generator. Check your connection and try again.",
         "validation": "The generator rejected the request. Check the highlighted fields.",
         "session": "Your session expired. Sign in again to use the generator.",
-        "forbidden": "You are not a professor of this course and cannot generate its questions.",
+        "forbidden": "You do not have permission to generate questions in this course. Check your permissions with its administrator.",
         "notFound": "The request does not exist or does not belong to you.",
         "reused": "This submission was used with different data. Submit the form again.",
         "aiDisabled": "This course does not use AI, or we could not confirm that it does, so the generator cannot write questions. Check the AI settings of the course.",
         "retryRejected": "This request cannot be repeated as it is: its material or instructions are no longer valid. Create a new one from the form.",
         "budget": "The generator has no available budget. Try again later.",
-        "limit": "You reached today's request limit for this course.",
-        "limitWait": "You reached today's request limit for this course. You can request again in {{ wait }}.",
+        "limit": "You reached the request limit. Try again later.",
+        "limitWait": "You reached the request limit. You can try again in {{ wait }}.",
         "unavailable": "The generator is unavailable. Try again in a few minutes.",
         "timeout": "The generator took too long to respond. Check your requests before retrying.",
         "generic": "The generator could not respond. Try again in a few minutes."
@@ -8158,7 +8227,8 @@
         "NUMERIC": "Answer with a number, within a margin.",
         "CLOZE": "Fill in a text with several gaps."
       },
-      "dismiss": "Close the notice"
+      "dismiss": "Close the notice",
+      "materialLoadFailed": "The course material could not be loaded. Reload the list to continue."
     },
     "draftQuestion": {
       "generationError": "This question could not be generated",
@@ -12981,7 +13051,7 @@
       "regular": "Regular",
       "noZones": "No zones yet",
       "earned": "Earned",
-      "locked": "The system completes the criteria with what you wrote in each one. How the data is sent to the AI and how it answers is added by the system on its own and is not shown.",
+      "locked": "Locked",
       "badge": "Badge",
       "open": "See the detail of {{ name }}",
       "coins": "Coins",
@@ -16487,6 +16557,7 @@
       "hud": {
         "title": "Customize",
         "liveView": "3D Harbor · Live view",
+        "customColor": "Choose a custom color",
         "ready": "Done",
         "readyAria": "Save changes and return to the harbor",
         "closeAria": "Close the editor and return to the harbor",
@@ -18979,13 +19050,13 @@
       "missingStatement": "The statement is missing.",
       "needTwoOptions": "It needs at least 2 options.",
       "needTwoItems": "It needs at least 2 items.",
-      "saNeedAnswer": "Enter at least one valid answer.",
-      "numExpected": "Enter a valid expected numeric value.",
-      "numToleranceInvalid": "Enter a valid tolerance.",
+      "saNeedAnswer": "Enter at least one accepted answer.",
+      "numExpected": "Enter a number as the expected value.",
+      "numToleranceInvalid": "Enter a number greater than or equal to 0 as the tolerance.",
       "numToleranceNegative": "The tolerance cannot be negative.",
       "mwMissingText": "The text with gaps is missing.",
       "mwNoMarker": "The text must contain at least one «_» marker.",
-      "mwNoGaps": "You must set up at least one gap.",
+      "mwNoGaps": "Configure at least one blank.",
       "mwMismatch": "The number of «_» markers ({{ markers }}) does not match the configured gaps ({{ gaps }}).",
       "mwGapMinOptions": "Gap {{ n }} needs at least 2 options.",
       "mwGapBlank": "In gap {{ n }}, some options are not filled in.",
@@ -19302,6 +19373,8 @@
     }
   },
   "manualCorrection": {
+    "rubric": "Rubric:",
+    "answer": "Answer",
     "help": {
       "title": "Open answer grading",
       "step1": "Here are the open answers of your quizzes, grouped by challenge. Who wrote them is not shown, so the grading stays fair.",
@@ -19331,8 +19404,8 @@
     "settle": "Settle grade",
     "historyTitle": "Audited grading history",
     "historyLoading": "Loading history...",
-    "errorTitle": "Error",
-    "historyLoadError": "The history of this grading could not be loaded.",
+    "errorTitle": "We could not complete grading",
+    "historyLoadError": "We could not load the history for this grading. Retry the query.",
     "historyEmptyTitle": "No history recorded",
     "historyEmptyDescription": "This grading has no previous grade changes.",
     "firstCorrection": "First grading",
@@ -19342,7 +19415,7 @@
     "answersOne": "1 answer",
     "answersMany": "{{ count }} answers",
     "inContents": "{{ answers }} in {{ contents }} quizzes",
-    "settleFailed": "The grade could not be settled.",
+    "settleFailed": "We could not confirm whether the grade was saved. Refresh answer status before trying again.",
     "lastOpen": "That was the last open answer of the submission: the challenge grade has been calculated.",
     "moreOpen": "Other open answers of that submission remain; the challenge grade is calculated with the last one.",
     "timeLeft": {
@@ -19352,7 +19425,7 @@
       "days": "in {{ days }} days"
     },
     "group": {
-      "untitled": "Challenge {{ position }}",
+      "untitled": "Untitled challenge ({{ position }})",
       "teacherDue": "Your deadline ends {{ timeLeft }}; after that, the answers go to the AI",
       "teacherDueWithDate": "Your deadline ends {{ timeLeft }} ({{ when }})",
       "closes": "Grading closes {{ timeLeft }}",
@@ -19367,7 +19440,9 @@
       "since": "Open since {{ from }}",
       "done": "All graded",
       "start": "Grade",
-      "review": "See graded"
+      "review": "See graded",
+      "urgent": "Due {{ timeLeft }}",
+      "actionOn": "{{ action }}: {{ subject }}"
     },
     "focus": {
       "back": "Back",
@@ -19384,7 +19459,7 @@
       "stateCurrent": "the one you are viewing",
       "gradedBadge": "Graded",
       "doneTitle": "Done! You graded every answer of this challenge",
-      "doneDescription": "The grades are settled. Tap a number to see how you graded each one."
+      "nextChallenge": "Continue with {{ title }}"
     },
     "row": {
       "suspect": "Suspicious",
@@ -19444,7 +19519,41 @@
       "gradeRequired": "Write the grade.",
       "gradeRange": "The grade must be between 0 and {{ max }}.",
       "gradeDecimals": "Use up to 2 decimals."
-    }
+    },
+    "gradeHint": "Enter settles the grade and moves to the next answer.",
+    "presets": {
+      "label": "Grade shortcuts",
+      "zero": "0",
+      "half": "Half",
+      "max": "Maximum",
+      "set": "Set the grade to {{ value }}"
+    },
+    "view": {
+      "label": "View of the challenges to grade",
+      "cards": "Cards",
+      "cardsTitle": "Show the challenges as cards",
+      "list": "List",
+      "listTitle": "Show the challenges in a table"
+    },
+    "table": {
+      "challenge": "Challenge",
+      "pending": "Status",
+      "progress": "Graded",
+      "teacherDue": "Your deadline",
+      "closes": "Grading closes",
+      "action": "Action"
+    },
+    "listNoun": "challenges",
+    "listPagination": "Pages of challenges to grade",
+    "errors": {
+      "forbidden": "You do not have permission to grade this answer.",
+      "notAvailable": "This answer is not available for grading from this account.",
+      "conflict": "The correction could not be applied in the answer’s current state. Check its status before sending it again.",
+      "operationFailed": "The grading request could not be completed. Your input is kept; check the answer’s status before sending it again."
+    },
+    "historyErrorTitle": "We could not load the history",
+    "refreshState": "Refresh answer status",
+    "refreshingState": "Checking status…"
   },
   "roscoCreator": {
     "title": "El Rosco designer",
@@ -19798,7 +19907,7 @@
     "myClasses": "← My courses",
     "backToWorlds": "◀ Worlds",
     "progressTitle": "Visited nodes: {{ visited }} of {{ total }} · Mandatory readings: {{ reading }}",
-    "settings": "⚙️ Settings",
+    "settings": "Options",
     "settingsAvatar": "Character: {{ name }}",
     "controlsHelp": "World controls",
     "worlds": "Worlds",
@@ -19832,7 +19941,6 @@
     "tryAgainSoon": "We could not load this content. Check your connection and try again.",
     "lockedTitle": "This unit is locked",
     "lockedBody": "Its contents exist, but you will be able to see them once it unlocks.",
-    "readSummary": "You read {{ read }} of {{ available }}. Tap one to go to it on the map.",
     "noNodes": "This unit has no nodes yet.",
     "completed": "Unit completed!",
     "chests": "{{ title }} · {{ visited }}/{{ total }} chests",
@@ -20973,7 +21081,7 @@
     "stars": "⭐ {{ visited }}/{{ total }} stars",
     "enterTitle": "Enter the challenges of this island [Enter]",
     "docking": "⛵ DOCKING AT THE PORT...",
-    "hoverCta": "⛵ Click to sail and dock",
+    "hoverCta": "Click to sail toward the island",
     "towers": "{{ n }} {{ word }}",
     "contents": "{{ n }} {{ word }}",
     "contentOne": "content",
@@ -20994,7 +21102,13 @@
     "backTitle": "Back to My courses",
     "title": "{{ name }} Archipelago",
     "titleUnknown": "Subject archipelago",
-    "hint": "⛵ Click or drag on the water to sail · Click on an island to dock",
+    "hint": "Click or drag on the water to sail · Approach an island to select it",
+    "sectionsAria": "Archipelago sections",
+    "sectionPosition": "Section {{ current }} of {{ total }}",
+    "nextSection": "Next",
+    "previousSection": "Previous",
+    "confirmNextSection": "Go to the next section",
+    "confirmPreviousSection": "Return to the previous section",
     "no3d": "Your browser cannot show the 3D archipelago map.",
     "routeStart": "Start",
     "routeGoal": "Goal",
@@ -21663,7 +21777,7 @@
           "required": "The content setup is required",
           "inconsistent": "The content does not match the question type",
           "multiple_choice": {
-            "options_min_size": "You must enter at least 2 options",
+            "options_min_size": "Enter at least 2 options.",
             "options_must_be_text": "All the options must be text",
             "options_duplicated": "Some options are repeated"
           },
@@ -21672,13 +21786,13 @@
           },
           "matching": {
             "elements_must_be_text": "All the elements must be text",
-            "left_required": "You must enter at least one element on the left",
-            "right_required": "You must enter at least one element on the right",
+            "left_required": "Add at least one item to the left column.",
+            "right_required": "Add at least one item to the right column.",
             "duplicate_left_elements": "There are duplicated elements in the left column",
             "duplicate_right_elements": "There are duplicated elements in the right column"
           },
           "ordering": {
-            "items_min_size": "You must enter at least 2 items to order",
+            "items_min_size": "Add at least 2 items to order.",
             "items_must_be_text": "All the items must be text",
             "items_duplicated": "Some items are repeated"
           },
@@ -21694,7 +21808,7 @@
           "missing_word": {
             "interaction_invalid": "The interaction type is not valid",
             "text_required": "The text with gap markers is required",
-            "gaps_min_size": "You must set up at least one gap",
+            "gaps_min_size": "Configure at least one blank.",
             "gaps_marker_mismatch": "The number of ___ markers does not match the configured gaps",
             "options_min_size": "Each gap must have at least 2 options"
           },
@@ -21717,7 +21831,7 @@
           "calculated": {
             "must_be_object": "The calculated question setup is not valid",
             "formula_must_be_in_criterion": "The formula goes in the grading criterion, not in the content",
-            "variables_required": "You must declare at least one variable",
+            "variables_required": "Declare at least one variable.",
             "too_many_variables": "It can have at most 10 variables",
             "variable_duplicated": "Two variables have the same name",
             "variable_must_be_object": "Each variable must have a name, minimum, maximum and type",
@@ -21738,7 +21852,7 @@
         "criterion": {
           "required": "The grading criterion is required",
           "multiple_choice": {
-            "correct_index_required": "You must mark the correct option",
+            "correct_index_required": "Select the correct option.",
             "correct_index_out_of_range": "The selected correct option is not valid",
             "scoring_mode_invalid": "The grading mode is not valid",
             "weights_must_be_array": "The option weights are not valid",
@@ -21753,17 +21867,17 @@
             "floor_invalid": "The penalty must be 0 or -100 %"
           },
           "true_false": {
-            "correct_value_required": "You must choose whether the statement is true or false"
+            "correct_value_required": "Indicate whether the statement is true or false."
           },
           "matching": {
-            "pairs_required": "You must define the matching pairs",
+            "pairs_required": "Define the matching pairs.",
             "duplicate_left": "A left element cannot be matched to two right ones",
             "unknown_left_element": "The pair contains a left element that does not exist",
             "unknown_right_element": "The pair contains a right element that does not exist",
             "unpaired_left_element": "All the left elements must be matched"
           },
           "ordering": {
-            "order_required": "You must define the correct order",
+            "order_required": "Define the correct order.",
             "unknown_element": "The order contains an item that does not exist",
             "duplicate_element": "The order repeats an item",
             "missing_element": "The order is missing an item"
@@ -21773,13 +21887,13 @@
             "rubric_must_be_text": "The rubric must be text"
           },
           "short_answer": {
-            "answers_min_size": "You must enter at least one valid answer",
+            "answers_min_size": "Enter at least one accepted answer.",
             "answers_must_be_text": "All the answers must be text",
             "answers_must_not_be_blank": "The answers cannot be blank"
           },
           "numeric": {
-            "expected_value_required": "You must enter an expected numeric value",
-            "tolerance_required": "You must enter a tolerance margin",
+            "expected_value_required": "Enter a number as the expected value.",
+            "tolerance_required": "Enter a number greater than or equal to 0 as the tolerance.",
             "tolerance_negative": "The tolerance cannot be negative"
           },
           "missing_word": {
@@ -21871,9 +21985,9 @@
           "error": "The cell has an Excel error (#N/A, #DIV/0!, #REF!…): fix it or type the value"
         },
         "moodle": {
-          "multiple_correct": "It has more than one correct answer: a multiple choice question of the bank has only one",
-          "multiple_answer_mode": "It is set to allow several answers: in the bank the student picks only one. In Moodle, change it to \"One answer only\"",
-          "partial_credit": "An answer is worth part of the score or takes points away: the bank only grades answers that are worth all or nothing",
+          "multiple_correct": "This import supports one correct answer per question. Adjust the question in Moodle and export it again.",
+          "multiple_answer_mode": "This import does not support selecting multiple answers. In Moodle, choose “One answer only” and export again.",
+          "partial_credit": "This import does not support partial credit or per-option penalties. Adjust the scores in Moodle before exporting.",
           "multiple_numeric": "It has more than one numeric answer that gives points: the bank takes only one, with its tolerance",
           "embedded_file": "It has an image, a video or a Moodle file: the bank does not import them yet",
           "case_sensitive": "It tells upper case from lower case: the bank grades without telling them apart, so the question would grade differently",
@@ -21908,21 +22022,32 @@
   },
   "integrityContactUi": {
     "title": "Contact the student",
-    "help": "Write to the student about this alert. They get a notification if notices are on.",
+    "help": "The message is recorded in the alert history. The student notice depends on notifications being enabled.",
     "messageLabel": "Message for the student",
     "messageHint": "What you want to clarify with the student. Leave out anything they should not see.",
     "send": "Send message",
     "cancel": "Cancel",
-    "sentTitle": "Notification sent",
-    "sent": "The student received the notification with your message.",
+    "sentTitle": "Contact recorded",
+    "sent": "The contact was recorded and a student notice was requested.",
     "recordedTitle": "Contact recorded",
-    "recorded": "The contact was saved, but the notification did not go out. The student did not receive it.",
+    "recorded": "The contact was recorded without requesting a student notice.",
     "resolvedTitle": "Alert closed",
     "resolved": "This alert was already dismissed or confirmed, so it takes no more contacts.",
     "failedTitle": "The student could not be contacted",
     "failed": "Check your connection and try again. Your message is still written.",
     "historyTitle": "Contacts saved for this alert",
-    "invalid": "The message is not valid. Write between 1 and 500 characters."
+    "invalid": "The message is not valid. Write between 1 and 500 characters.",
+    "forbidden": "You do not have permission to record a contact for this alert.",
+    "notAvailable": "This alert is not available for recording a contact from this account.",
+    "conflict": "The alert does not accept contact in its current state. Check its status before sending again.",
+    "operationFailed": "The contact request could not be completed. Your message is kept.",
+    "uncertain": "We could not confirm whether the contact was recorded. Refresh the history before sending again. Your message is kept.",
+    "historyRefresh": "Refresh history",
+    "historyLoading": "Loading history…",
+    "historyEmpty": "The history you loaded contains no contacts.",
+    "historyErrorTitle": "We could not load the history",
+    "historyError": "We could not load the contacts for this alert. Use Refresh history to try loading them again.",
+    "historyStale": "The previous snapshot is waiting to be refreshed."
   },
   "integrityResolution": {
     "actionsLabel": "Resolve the integrity alert",
@@ -21950,13 +22075,14 @@
       "invalid": "The reason is not valid. Check it and try again.",
       "conflict": "The alert cannot be resolved in its current state. Refresh the page and check whether the question has already been graded.",
       "forbidden": "You are not allowed to resolve this alert.",
-      "notFound": "We could not find the alert. It may no longer exist.",
-      "generic": "The alert could not be resolved. Try again."
+      "notFound": "This alert is not available for resolution from this account.",
+      "generic": "We could not confirm the alert resolution. Refresh alert status before trying again.",
+      "operationFailed": "The request to resolve the alert could not be completed."
     }
   },
   "theoryBankUi": {
     "searchTooShort": "Type at least {{ n }} letters to search.",
-    "duplicateNoCourse": "Open the bank from a course to duplicate the question.",
+    "duplicateNoCourse": "Open the bank from a course to duplicate this question.",
     "help": {
       "types": {
         "MULTIPLE_CHOICE": {
@@ -22027,10 +22153,10 @@
     "sortLabel": "Sort by",
     "searching": "Looking for your questions...",
     "loadFailedTitle": "We could not load the bank",
-    "loadFailedBody": "The theoretical challenges service did not respond. Try again in a few seconds.",
+    "loadFailedBody": "We could not load the questions. Try again.",
     "retry": "Retry",
     "refreshFailedTitle": "We could not update the questions",
-    "refreshFailedBody": "The service did not respond while filtering. Try again in a few seconds.",
+    "refreshFailedBody": "We could not refresh the questions. Try again.",
     "allTypes": "All types",
     "emptySearch": "No question matches «{{ search }}»",
     "emptyType": "You have no {{ type }} questions",
@@ -22077,7 +22203,7 @@
       },
       "discarding": "Retiring...",
       "notFound": "The question does not exist or is not yours.",
-      "loadFailed": "We could not load the question data. Check the identifier or try again.",
+      "loadFailed": "We could not load the question. Open it from the bank again or retry.",
       "updated": "Question saved as v{{ number }}",
       "discardFailed": "The question could not be retired",
       "copyOf": "Copy of an existing question: change what you need before creating it.",
@@ -22087,7 +22213,9 @@
       "close": "Close the editor",
       "typesNoun": "types",
       "backToBank": "Back to the bank",
-      "recalculationLost": "This change requires recalculating the scores of previous attempts. Confirm the action to continue."
+      "recalculationLost": "This change requires recalculating the scores of previous attempts. Confirm the action to continue.",
+      "forbidden": "You do not have permission to open this question. Return to the bank.",
+      "notAvailable": "This question is not available to open. Return to the bank."
     },
     "impact": {
       "title": "Confirm the recalculation",
@@ -22140,8 +22268,8 @@
       "created": "The category {{ name }} was created",
       "renamed": "The category is now called {{ name }}",
       "deleted": "The category {{ name }} was deleted. Its questions stay in the bank.",
-      "deleteFailed": "The category could not be deleted. Check that it is not in use or try again.",
-      "saveFailed": "The name you entered is not valid or it already exists in this course.",
+      "deleteFailed": "We could not delete the category. Try again.",
+      "saveFailed": "We could not save the category. Try again.",
       "deleteConfirm": {
         "title": "Delete the category {{ name }}?",
         "message": "Its questions are neither deleted nor changed: the ones only in this category become “Uncategorized”. This cannot be undone.",
@@ -22233,14 +22361,15 @@
         "format": "That format cannot be imported. Supported formats: {{ allowed }}.",
         "tooLarge": "The file is larger than {{ max }}.",
         "encoding": "The file is not in UTF-8. If it is a CSV, save it in Excel as \"CSV UTF-8 (Comma delimited)\"; if it is a GIFT, save it with the UTF-8 encoding. Then upload it again.",
-        "malformed": "The file cannot be read. For JSON, use a bank export (schema_version: 1); for Excel or CSV, follow the template; for Moodle, use XML or GIFT.",
+        "malformed": "We could not read the file. For JSON, use a bank export; for Excel or CSV, follow the template; for Moodle, use XML or GIFT.",
         "headerMissing": "Required columns are missing: {{ columns }}.",
         "headerUnknown": "The file has columns we do not recognize: {{ columns }}. Use the names of the template.",
         "tooManyRows": "The file has more than {{ max }} questions. Split it into several files.",
         "notTeacher": "Only a teacher who can edit this course can import questions into its bank.",
         "coursesUnavailable": "We could not check the course. Try again in a few minutes.",
         "network": "There is no connection to the server. Check your connection and try again.",
-        "unexpected": "Something unexpected went wrong while importing. Try again."
+        "unexpected": "We could not complete the import. Check the bank before uploading the file again.",
+        "tooLargeUnknown": "The file exceeds the size allowed for this import. Choose a smaller file."
       },
       "result": {
         "title": "Result",
@@ -22300,8 +22429,8 @@
     "true": "True",
     "false": "False",
     "points": "{{ points }} pts",
-    "unsupportedTitle": "Question type with no answer in this front end",
-    "unsupportedBody": "A question of type {{ type }} cannot be answered from here yet.",
+    "unsupportedTitle": "This question type is not available",
+    "unsupportedBody": "You cannot answer this question type on this screen. Contact your teacher to continue.",
     "answerShort": "Your answer",
     "answerOpen": "Write your answer",
     "answerNumeric": "Your numeric answer",
@@ -22312,10 +22441,11 @@
     "moveUp": "Move up",
     "moveDown": "Move down",
     "gap": "Gap {{ n }}",
-    "gapUnavailable": "Gap not available in this front end",
+    "gapUnavailable": "This blank cannot be answered on this screen.",
     "viewShort": "Short answer",
     "viewNumeric": "Numeric answer",
-    "viewOpen": "Open answer"
+    "viewOpen": "Open answer",
+    "unsupportedType": "Unavailable question type"
   },
   "attemptResult": {
     "outcome": {
@@ -22340,7 +22470,7 @@
       },
       "CORRECTION_EXPIRED": {
         "title": "The grading deadline passed",
-        "message": "The teacher did not grade this challenge in time, so the attempt was closed without a grade."
+        "message": "The grading deadline passed and the attempt closed without a grade."
       },
       "DEADLINE_PASSED_SUBMIT": {
         "title": "Submitting",
@@ -22896,8 +23026,6 @@
         "noMinimum": "No minimum",
         "advanced": "Exact weight and priority",
         "advancedSummary": "Weight {{ weight }} % · priority {{ priority }}",
-        "weightExact": "Exact weight",
-        "weightHint": "Up to two decimals. All weights add up to 100 %.",
         "priority": "Priority",
         "priorityHint": "Whole number from 1. Higher ones are graded first.",
         "noParams": "This evaluation has no parameters to configure.",
@@ -23177,6 +23305,7 @@
       "status": {
         "NOT_RUN": "Not run",
         "UNAVAILABLE": "Status unavailable",
+        "FORBIDDEN": "No permission",
         "PENDING": "Running",
         "PENDING_DELAYED": "Running (delayed)",
         "STALE": "Outdated",
@@ -23233,7 +23362,7 @@
       "previewLimits": {
         "files": "The draft must have between 1 and 100 files (tests excluded) to be tested.",
         "size": "The draft code exceeds the 512 KB the test accepts.",
-        "java": "The draft needs at least one .java file to be tested."
+        "source": "The draft needs at least one source file of the challenge language to be tested."
       },
       "missingTitle": "Required files are missing",
       "missingBody": "The challenge is not complete yet. Add or fix these files before saving:",
@@ -23641,6 +23770,7 @@
     "retry": "Retry",
     "errorForbidden": "Only the professor in charge of the course can change the guide character.",
     "previewAria": "Preview of {{ name }}",
+    "rotateHint": "Drag to rotate the character. You can also use the left and right arrow keys.",
     "noPreview": "Your browser cannot show the 3D preview."
   },
   "codeLines": {
@@ -25314,6 +25444,7 @@
         "actions": "Actions",
         "actionsFor": "Actions for {{ name }}",
         "revoke": "Revoke",
+        "reassign": "Reassign",
         "unknownStudent": "Student name unavailable",
         "noExpiry": "No expiry",
         "revocationReasonLabel": "Revocation reason:",
@@ -25325,6 +25456,7 @@
       },
       "assign": {
         "title": "Assign moderator",
+        "reassignTitle": "Reassign moderator",
         "subtitle": "The student will be able to moderate this cohort's community.",
         "closeLabel": "Close assign moderator panel",
         "requiredText": "Fields marked as required must be completed.",
@@ -25361,28 +25493,27 @@
         }
       },
       "page": {
-        "title": "Moderators",
         "subtitle": "Assign students as moderators of the cohort and review the assignment history.",
         "assignButton": "Assign moderator",
-        "loading": "Loading the moderators of the cohort",
         "loadError": {
           "title": "We could not load the moderators",
           "description": "We could not load the moderators. Try again in a moment."
         },
         "retry": "Try again",
-        "denied": {
-          "title": "You cannot manage moderators",
-          "description": "Only the teaching team of the cohort can assign and revoke moderators."
-        },
-        "permissionsError": {
-          "title": "We could not load your permissions in this cohort",
-          "description": "Without your permissions we cannot tell whether you can manage moderators. Try again in a few seconds."
-        },
         "toast": {
           "assigned": "Moderator assigned.",
           "revoked": "Assignment revoked."
-        },
-        "entryLink": "Manage moderators"
+        }
+      },
+      "filters": {
+        "searchLabel": "Search moderators",
+        "searchPlaceholder": "Student, who assigned, reason or date…",
+        "statusLabel": "Status",
+        "all": "All",
+        "results": "Moderators found: {{ count }}.",
+        "noResultsTitle": "No moderator matches the filters",
+        "noResultsDescription": "Try another search or change the status.",
+        "reset": "Clear filters"
       }
     },
     "markdown": {
@@ -25584,6 +25715,18 @@
         "title": "How to answer",
         "step1": "Write your answer clearly and respectfully.",
         "step2": "You can include detailed explanations and code snippets to help your peers."
+      },
+      "reports": {
+        "title": "Reports",
+        "step1": "Each report points at a question, answer or comment someone in the cohort finds inappropriate, with its reason.",
+        "step2": "The arrow on the left of each row expands the detail: the whole content, the description of the report, its status, the author and, once decided, who reviewed it, when and why.",
+        "step3": "From the ⋮ menu you can open the thread, hide the content, restore it or reject the report; hiding and restoring are recorded in Audit."
+      },
+      "audit": {
+        "title": "Audit",
+        "step1": "Every moderation action on content (hide, restore, close, lock, feature or edit) is recorded and cannot be deleted.",
+        "step2": "It shows who did it, with which role, whether they acted as a student moderator and the reason they wrote.",
+        "step3": "Teachers, managers and administrators see it; student moderators do not."
       }
     },
     "moderation": {
@@ -25593,10 +25736,15 @@
       "loading": "Loading the reports of the cohort",
       "readOnlyDescription": "The community is archived: you can read the reports, but you cannot resolve them.",
       "tabs": {
+        "reports": "Reports",
+        "audit": "Audit",
+        "moderators": "Moderators"
+      },
+      "statusFilter": {
+        "label": "Status",
         "pending": "Pending",
         "resolved": "Resolved",
-        "dismissed": "Dismissed",
-        "audit": "Audit"
+        "dismissed": "Rejected"
       },
       "audit": {
         "title": "Moderation Audit",
@@ -25609,7 +25757,12 @@
         "filterModeratorAll": "All moderators",
         "filterReset": "Clear filters",
         "filteredEmptyTitle": "No results for selected filters",
-        "filteredEmptyDescription": "Try changing the action or moderator filters.",
+        "filteredEmptyDescription": "Try another search or change the action or moderator filters.",
+        "search": {
+          "label": "Search the audit",
+          "placeholder": "Moderator, action, content or reason…",
+          "results": "Entries found: {{ count }}."
+        },
         "table": {
           "caption": "Moderation audit history",
           "date": "Date",
@@ -25625,22 +25778,26 @@
           "no": "No"
         },
         "actions": {
+          "EDIT_TAGS": "Edit tags",
+          "EDIT_TITLE": "Edit title",
+          "EDIT_BODY": "Edit content",
           "HIDE_CONTENT": "Hide content",
           "RESTORE_CONTENT": "Restore content",
-          "CLOSE_QUESTION": "Close question",
-          "REOPEN": "Reopen question",
-          "LOCK": "Lock",
-          "UNLOCK": "Unlock",
-          "DUPLICATE": "Mark as duplicate",
-          "FEATURE": "Feature",
-          "DISMISS_REPORT": "Dismiss report"
+          "MARK_DUPLICATE": "Mark as duplicate",
+          "FEATURE_POST": "Feature post",
+          "CLOSE_POST": "Close post",
+          "REOPEN_POST": "Reopen post",
+          "LOCK_POST": "Lock post",
+          "UNLOCK_POST": "Unlock post",
+          "unknown": "Unknown action"
         },
         "roles": {
           "STUDENT": "Student",
           "PROFESSOR": "Professor",
           "PROFESSOR_READ_ONLY": "Professor (read-only)",
           "GESTOR": "Manager",
-          "ADMIN": "Administrator"
+          "ADMIN": "Administrator",
+          "unknown": "Unknown"
         },
         "target": {
           "viewPost": "View question",
@@ -25681,13 +25838,13 @@
       "status": {
         "pending": "Pending",
         "resolved": "Resolved",
-        "dismissed": "Dismissed"
+        "dismissed": "Rejected"
       },
       "actions": {
         "menu": "Report actions",
         "viewThread": "View thread",
         "hide": "Hide",
-        "dismiss": "Dismiss",
+        "dismiss": "Reject",
         "restore": "Restore"
       },
       "table": {
@@ -25716,8 +25873,8 @@
           "description": "The reports you resolve will be listed here."
         },
         "dismissed": {
-          "title": "No dismissed reports",
-          "description": "The reports you dismiss will be listed here."
+          "title": "No rejected reports",
+          "description": "The reports you reject will be listed here."
         }
       },
       "pagination": {
@@ -25745,7 +25902,7 @@
         "results": "Reports found: {{ count }}.",
         "clear": "Clear search",
         "noResultsTitle": "The search found no reports",
-        "noResultsDescription": "No report in this tab matches “{{ term }}”. Try another word or clear the search."
+        "noResultsDescription": "No report with this status matches “{{ term }}”. Try another word or clear the search."
       },
       "permissionsError": {
         "title": "We could not load your permissions in this cohort",
@@ -25761,6 +25918,10 @@
         "visible": "Visible",
         "restored": "Restored",
         "gone": "No longer exists"
+      },
+      "intro": {
+        "reports": "Review what the community reported and decide what to do with each piece of content.",
+        "audit": "History of the moderation actions of the cohort: who did what and why."
       }
     },
     "postModeration": {
@@ -25807,7 +25968,8 @@
         "notFound": "That question no longer exists.",
         "invalid": "We could not apply the action with that data. Check the reason and try again.",
         "generic": "We could not apply the action. Try again in a moment."
-      }
+      },
+      "reasonOptionalHint": "Optional. If you leave it empty, the audit records «Sin motivo» (no reason)."
     },
     "duplicate": {
       "title": "Mark as duplicate",
@@ -25863,30 +26025,31 @@
       "title": {
         "hide": "Hide content",
         "restore": "Restore content",
-        "dismiss": "Dismiss report"
+        "dismiss": "Reject report"
       },
       "subtitle": "By {{ author }} · reported by {{ reporter }}",
       "subtitleAuthorOnly": "By {{ author }}",
       "subtitleReporterOnly": "Reported by {{ reporter }}",
       "body": {
         "hide": "The content is hidden from the cohort and every pending report about it is resolved with this reason.",
-        "restore": "The content becomes visible to the whole cohort again. Pending reports about it are dismissed with this reason.",
-        "dismiss": "The content stays visible and every pending report about it is dismissed."
+        "restore": "The content becomes visible to the whole cohort again. Pending reports about it are rejected with this reason.",
+        "dismiss": "The content stays visible and every pending report about it is rejected."
       },
       "reasonLabel": "Reason for the decision",
       "reasonHint": "It is logged in the history and the author sees it.",
       "reasonPlaceholder": {
         "hide": "Explain why you hide this content…",
         "restore": "Explain why you restore this content…",
-        "dismiss": "Explain why you dismiss this report…"
+        "dismiss": "Explain why you reject this report…"
       },
       "reasonRequired": "The reason is required",
       "confirm": {
         "hide": "Hide content",
         "restore": "Restore content",
-        "dismiss": "Dismiss report"
+        "dismiss": "Reject report"
       },
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "reasonOptionalHint": "Optional. If you leave it empty, the audit records «Sin motivo» (no reason)."
     },
     "hidden": {
       "badge": "Hidden",
@@ -25899,7 +26062,7 @@
     },
     "toast": {
       "hidden": "Content hidden. The author can see the reason.",
-      "dismissed": "Report dismissed.",
+      "dismissed": "Report rejected.",
       "restored": "Content restored."
     },
     "errors": {
@@ -25933,18 +26096,18 @@
         "unexpected": "Something unexpected stopped hiding the content. Reload the page and try again; if it keeps happening, tell the team."
       },
       "dismiss": {
-        "offline": "We could not dismiss the report: there is no connection to the server. Check your internet and try again.",
-        "session": "Your session ended before dismissing the report. Sign in again to keep moderating.",
+        "offline": "We could not reject the report: there is no connection to the server. Check your internet and try again.",
+        "session": "Your session ended before rejecting the report. Sign in again to keep moderating.",
         "forbidden": "You can no longer resolve reports of this cohort; your moderator assignment may have expired.",
         "notFound": "That report no longer exists. Refresh the tray.",
         "conflict": "Another moderator already resolved this report. Refresh the tray to see the outcome.",
         "readOnly": "The community is archived: reports cannot be resolved.",
-        "invalid": "We could not dismiss the report with that data. Check the reason and try again.",
-        "tooMany": "You took many actions in a row. Wait a few seconds and dismiss it again.",
+        "invalid": "We could not reject the report with that data. Check the reason and try again.",
+        "tooMany": "You took many actions in a row. Wait a few seconds and reject it again.",
         "unavailable": "The community service is not available right now and the report is still pending. Try again in a few minutes.",
         "server": "The server had a problem and the report is still pending. Try again in a while.",
         "contract": "This version of the app cannot resolve reports on the server. Reload the page; if it keeps happening, tell the team.",
-        "unexpected": "Something unexpected stopped dismissing the report. Reload the page and try again; if it keeps happening, tell the team."
+        "unexpected": "Something unexpected stopped rejecting the report. Reload the page and try again; if it keeps happening, tell the team."
       },
       "restore": {
         "offline": "We could not restore the content: there is no connection to the server. Check your internet and try again.",
@@ -26147,6 +26310,8 @@
       "selectLabel": "Forum"
     },
     "thread": {
+      "resolutionOfLabel": "Resolution of:",
+      "resolutionUntitled": "Untitled challenge",
       "answersCount": "Answers ({{ count }})",
       "viewsCount": "{{ count }} views",
       "answersTitle": "Answers",
@@ -26244,10 +26409,6 @@
       "edit": {
         "title": "Edit post",
         "answerTitle": "Edit answer",
-        "titleLabel": "Title",
-        "titleHint": "Between 10 and 255 characters.",
-        "tagsLabel": "Tags",
-        "tagsHint": "Between 1 and 5, comma-separated.",
         "contentLabel": "Content",
         "reasonLabel": "Edit reason",
         "reasonHint": "Mandatory when editing someone else's content.",
@@ -26255,9 +26416,6 @@
         "saving": "Saving...",
         "cancel": "Cancel",
         "errors": {
-          "titleRequired": "Title cannot be empty.",
-          "titleLength": "Title must be between 10 and 255 characters.",
-          "tagsCount": "Must include between 1 and 5 tags.",
           "contentRequired": "Content cannot be empty.",
           "contentLength": "Content cannot exceed 30,000 characters.",
           "reasonRequired": "Reason is required when editing third-party content.",
@@ -26318,7 +26476,8 @@
         }
       },
       "filterByTag": "See questions tagged {{ tag }}",
-      "forumArchivedNotice": "This forum is archived: it is read only. You cannot answer, comment, vote or edit."
+      "forumArchivedNotice": "This forum is archived: it is read only. You cannot answer, comment, vote or edit.",
+      "pageTitle": "Question"
     },
     "votes": {
       "upvote": "Upvote",
@@ -26343,9 +26502,6 @@
       "typeLabel": "Post type",
       "typeQuestion": "Question",
       "typeResolution": "Challenge Resolution",
-      "challengeLabel": "Challenge",
-      "challengePlaceholder": "Enter challenge ID (e.g. 123e4567-e89b-12d3-a456-426614174000)",
-      "challengeHint": "Unique identifier of the challenge being resolved.",
       "forumLabel": "Target forum",
       "forumPlaceholder": "Select a forum",
       "titleInputLabel": "Title",
@@ -26356,11 +26512,23 @@
       "tabWrite": "Write",
       "tabPreview": "Preview",
       "tabsAriaLabel": "Content editor",
+      "backToThread": "Back to the post",
+      "editNotAllowed": "You cannot edit this post. It may be closed or deleted, or belong to someone else.",
+      "lockedHint": "The type and the forum of a post cannot be changed while editing it.",
+      "bodyLockedHint": "Only the author or the teaching staff can change the text. You can edit the title and the tags.",
+      "toolbar": {
+        "label": "Text formatting",
+        "bold": "Bold (Ctrl+B)",
+        "italic": "Italic (Ctrl+I)",
+        "code": "Code",
+        "link": "Link (Ctrl+K)",
+        "list": "List",
+        "heading": "Heading",
+        "quote": "Quote"
+      },
       "previewEmpty": "No content to preview.",
       "challengeSelectLabel": "Select challenge",
       "challengeSelectPlaceholder": "Choose the corresponding challenge",
-      "challengeManualToggle": "Enter ID manually",
-      "challengeListToggle": "Choose from my challenges",
       "tagsLabel": "Tags",
       "tagsPlaceholder": "java, spring, algorithms",
       "tagsHint": "Between 1 and 5, separated by commas.",
@@ -26374,8 +26542,11 @@
       "successToastTitle": "Post published",
       "successQuestionBody": "Your question was successfully published.",
       "successResolutionBody": "Your resolution was successfully published.",
-      "challengesLoading": "Loading completed challenges…",
-      "challengesFailure": "Completed challenges could not be loaded. Retry or enter the challenge identifier.",
+      "challengesLoading": "Loading challenges…",
+      "challengesFailure": "We couldn't load the challenges. Try again in a moment.",
+      "challengeUntitled": "Untitled challenge",
+      "challengesEmptyTitle": "There are no challenges to pick yet",
+      "challengesEmptyDescription": "To publish a resolution, a student must have completed the challenge of this cohort first.",
       "titleCount": "{{ count }}/{{ max }} characters",
       "removeTag": "Remove tag {{ tag }}",
       "maxTagsReached": "Maximum of 5 tags reached",
@@ -26525,7 +26696,7 @@
     "management": {
       "title": "Management",
       "moderation": "Moderation",
-      "moderators": "Moderators"
+      "pendingAria": "{{ count }} pending reports"
     },
     "tagExplorer": {
       "viewAll": "View all ({{ count }})",
@@ -26906,7 +27077,10 @@
       "pause": "Pause",
       "progress": "Answer playback progress",
       "purged": "The text snapshots are no longer kept: they were cleared on {{ date }}, after the attempt's integrity was resolved."
-    }
+    },
+    "flagsExplanation": "Open integrity alerts on this answer, such as text pasted from outside or leaving the exam. They do not change the grade: review them in Integrity review.",
+    "refreshState": "Refresh alert status",
+    "refreshingState": "Checking status…"
   },
   "npcDialogue": {
     "talkWith": "Talk with {{ name }}",
@@ -28226,17 +28400,24 @@
       "errors": {
         "EXPIRED": "Correction deadline expired",
         "NOT_FOUND": "Answer not found",
-        "INVALID_POINTS": "Invalid points for question",
-        "RECALCULATION_PENDING": "Recalculation pending",
-        "unknown": "Error processing answer"
+        "INVALID_POINTS": "Check the grade value and format for this question.",
+        "RECALCULATION_PENDING": "This grade requires teacher review of the pending grading criterion before it can be changed.",
+        "unknown": "We could not process this answer. Check its status before trying again.",
+        "THEORY_CORRECTION_STATE_CONFLICT": "The answer does not accept rectification in its current state.",
+        "THEORY_CORRECTION_INVALID_REQUEST": "The request for this answer was rejected. Review its data before sending it again."
       },
       "retryRemaining": "Retry remaining answers ({{ count }})",
-      "batchErrorTooLarge": "Request exceeds the maximum limit of 100 answers allowed by the server.",
-      "batchNetworkError": "Server communication error while processing batch.",
-      "batchErrorRejected": "The server rejected the request. Check the grade and the reason and try again.",
+      "batchErrorTooLarge": "You can change up to {{ max }} answers per request. Adjust the filters to reduce the group.",
+      "batchNetworkError": "We could not complete this group of grade changes. Check the results before retrying.",
+      "batchErrorRejected": "We could not process the grade changes. Check the grade and reason, then try again.",
       "confirmTitle": "Revise the answers?",
       "confirmMessage": "The grade of {{ count }} answers will change and your reason will be saved. Undoing it means revising them one by one.",
-      "partialApplied": "{{ count }} answers applied before failure."
+      "partialApplied": "{{ count }} answers applied before failure.",
+      "batchLimitUnknown": "The request exceeds the allowed batch size. Select fewer answers.",
+      "forbidden": "You do not have permission to rectify these answers.",
+      "notAvailable": "The requested answers are not available for this rectification.",
+      "conflict": "The batch could not be applied in the answers’ current state. Check their statuses before sending it again.",
+      "operationFailed": "The rectification request could not be completed. Review the available results and pending answers before continuing."
     }
   },
   "llmPromptApproval": {
@@ -29492,6 +29673,88 @@
       "saving": "Saving…",
       "discard": "Discard",
       "save": "Save"
+    }
+  },
+  "worldSettings": {
+    "title": "Options",
+    "subtitle": "Make the experience yours",
+    "sections": "Settings sections",
+    "sound": "Sound",
+    "camera": "Cameras",
+    "effects": "Effects",
+    "soundHint": "Adjust the world volume to your liking.",
+    "music": "Music",
+    "musicHint": "The soundtrack of each world",
+    "soundEffects": "Sound effects",
+    "soundEffectsHint": "Footsteps, buttons, rewards and game sounds",
+    "cameraHint": "Choose how you explore the world.",
+    "effectsHint": "Customize the visual effects of the world.",
+    "visualEffects": "Visual effects",
+    "visualEffectsHint": "Particles, lighting and ambient animations. Does not change sound.",
+    "instant": "Changes apply immediately",
+    "overviewCameraHint": "The archipelago camera is fixed. This preference applies inside stages.",
+    "overviewEffectsHint": "This visual effects preference applies inside stages."
+  },
+  "nodeMenu": {
+    "toggle": "Nodes · {{ count }}",
+    "go": "Go to node",
+    "goNamed": "Go to {{ name }}",
+    "details": "More details",
+    "detailsNamed": "More details about {{ name }}",
+    "goPrerequisite": "Go to prerequisite"
+  },
+  "worldMenu": {
+    "sections": "Menu sections",
+    "title": "Menu",
+    "wellbeing": "Wellbeing",
+    "ranking": "Ranking",
+    "profile": "Profile",
+    "inventory": "Inventory",
+    "equipment": "Equipment",
+    "loading": "Loading…",
+    "noCourse": "No course selected.",
+    "notEnrolled": "You are not enrolled in this course.",
+    "loadError": "We could not load this section.",
+    "retry": "Retry",
+    "noWellbeing": "There is not enough wellbeing data yet.",
+    "noRanking": "No ranking positions are available yet.",
+    "you": "You",
+    "points": "points",
+    "xp": "XP",
+    "coins": "Coins",
+    "lives": "Lives",
+    "balanceUnavailable": "Coins and lives are unavailable.",
+    "character": "Character",
+    "cape": "Cape",
+    "helmet": "Helmet",
+    "saveAvatar": "Save",
+    "avatarApplied": "Avatar updated.",
+    "avatarLocalOnly": "The avatar is saved on this device. We will retry syncing it.",
+    "characters": {
+      "Knight": "Knight",
+      "Barbarian": "Barbarian",
+      "Mage": "Mage",
+      "Ranger": "Ranger",
+      "Rogue": "Rogue",
+      "Skeleton_Warrior": "Skeleton warrior",
+      "Skeleton_Mage": "Skeleton mage",
+      "Skeleton_Rogue": "Skeleton rogue",
+      "Skeleton_Minion": "Skeleton",
+      "Mannequin": "Mannequin"
+    },
+    "experience": "Experience",
+    "level": "Level {{ level }}",
+    "levelProgressAria": "Level {{ level }} progress",
+    "noPet": "No pet equipped.",
+    "petPreview": "3D preview of your equipped pet",
+    "wellbeingTabs": {
+      "score": "Overall score",
+      "evolution": "Trend",
+      "pillars": "Pillars",
+      "improvement": "Improvement",
+      "previous": "Previous recommendation",
+      "next": "Next recommendation",
+      "page": "Recommendation {{page}}"
     }
   }
 }

@@ -1,7 +1,6 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 
-import { environment } from '../../../environments/environment';
 import { I18nPort } from '../i18n';
 import { organizationSlugFromUrl } from '../organization/organization-slug.util';
 import { isPlatformRoute, organizationLoginTree } from '../organization/organization-route.util';
@@ -20,15 +19,13 @@ export const authGuard: CanActivateFn = (route, state) => {
   // `reason` makes the login page explain why the visitor lands there (see REASON_KEYS). A session
   // lost at boot has its own reason, so the banner says what happened.
   const reason = inject(SessionNoticeService).lossReason() ?? 'not-authenticated';
-  // An old link with no organization (`/dashboard`) opens the default one; `/platform/**` routes
-  // keep the platform login.
-  const fallbackSlug = isPlatformRoute(state.url) ? null : environment.defaultOrganizationSlug;
-  return organizationLoginTree(router, state.url, slug ?? sessionSlug ?? fallbackSlug, reason);
+  // Keep the organization named by the route or session; unscoped links go to the platform login.
+  return organizationLoginTree(router, state.url, slug ?? sessionSlug, reason);
 };
 
 /**
  * Routes root auth entry points into the matching namespace: the organization the URL names, the
- * platform when it returns there, or else the default organization (`defaultOrganizationSlug`).
+ * platform when it returns there, or the neutral platform entry when no organization is named.
  */
 export const rootAuthNamespaceGuard: CanActivateFn = (_route, state) => {
   const router = inject(Router);
@@ -38,10 +35,8 @@ export const rootAuthNamespaceGuard: CanActivateFn = (_route, state) => {
 
   const returnUrl: unknown = parsed.queryParams['returnUrl'];
   const returnsToPlatform = typeof returnUrl === 'string' && isPlatformRoute(returnUrl);
-  // A URL that names no organization opens the default one; the platform login is explicit.
-  const organizationSlug = returnsToPlatform
-    ? null
-    : (organizationSlugFromUrl(state.url) ?? environment.defaultOrganizationSlug);
+  // A URL that names no organization stays in the neutral platform namespace.
+  const organizationSlug = returnsToPlatform ? null : organizationSlugFromUrl(state.url);
 
   return router.createUrlTree(
     organizationSlug ? ['/o', organizationSlug, ...segments] : ['/platform', ...segments],

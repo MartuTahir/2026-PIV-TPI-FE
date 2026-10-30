@@ -133,6 +133,7 @@ import { CatalogOfferView, lackWords } from '../catalog-offer/catalog-offer-view
             }
             @if (missing() > 0) {
               <p class="info lack-short">
+                <generic-item-icon kind="coin" [size]="16" aria-hidden="true" />
                 {{ lackText().verb }}
                 <b class="tpi-num">{{ missingText() }}</b>
                 {{ lackText().unit }}
@@ -173,6 +174,7 @@ import { CatalogOfferView, lackWords } from '../catalog-offer/catalog-offer-view
             }
             @if (missing() > 0) {
               <generic-badge class="row-lack" size="sm" appearance="soft" tone="danger">
+                <generic-item-icon kind="coin" [size]="16" aria-hidden="true" />
                 {{ lackText().verb }} {{ missingText() }} {{ lackText().unit }}
               </generic-badge>
             }
@@ -185,7 +187,10 @@ import { CatalogOfferView, lackWords } from '../catalog-offer/catalog-offer-view
               <div>
                 <dt class="tpi-sr-only">{{ 'marketplace.shop.dealWasTerm' | t }}</dt>
                 <dd>
-                  <del class="was tpi-num">{{ wasText() }}</del>
+                  <del class="was tpi-num">
+                    <generic-item-icon kind="coin" [size]="16" aria-hidden="true" />
+                    {{ wasText() }}
+                  </del>
                 </dd>
               </div>
             }
@@ -203,6 +208,7 @@ import { CatalogOfferView, lackWords } from '../catalog-offer/catalog-offer-view
           @if (!isCompact() && view() !== 'list') {
             <p class="info lack">
               @if (missing() > 0) {
+                <generic-item-icon kind="coin" [size]="16" aria-hidden="true" />
                 {{ lackText().verb }}
                 <b class="tpi-num">{{ missingText() }}</b>
                 {{ lackText().unit }}
@@ -243,6 +249,7 @@ import { CatalogOfferView, lackWords } from '../catalog-offer/catalog-offer-view
               }
               @if (isCompact() && missing() > 0) {
                 <p class="info lack-short">
+                  <generic-item-icon kind="coin" [size]="16" aria-hidden="true" />
                   {{ lackText().verb }}
                   <b class="tpi-num">{{ missingText() }}</b>
                   {{ lackText().unit }}
@@ -291,6 +298,7 @@ export class ShopOfferCardComponent {
   readonly unavailable = input(false);
   /** The course is archived, so nothing can be bought. */
   readonly courseClosed = input(false);
+
   /** Student already reached maximum lives in this course (for LIFE offers). */
   readonly maxLivesReached = input(false);
   /**

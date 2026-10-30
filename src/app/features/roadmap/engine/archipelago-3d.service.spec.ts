@@ -150,4 +150,89 @@ describe('Archipelago3dService asset loading', () => {
     expect(loadAsync).not.toHaveBeenCalled();
     expect(archipelago.scene.children).toHaveLength(3);
   });
+  it.each<Biome>([
+    'meadow',
+    'snow',
+    'lava',
+    'japan',
+    'space',
+    'pirate',
+    'cemetery',
+    'cyberpunk',
+    'zombie',
+    'desert',
+  ])('sails to a %s coast and selects it without opening a unit', biome => {
+    const service = TestBed.inject(Archipelago3dService);
+    const engine = service as unknown as {
+      scene: THREE.Scene;
+      camera: THREE.PerspectiveCamera;
+      boatGroup: THREE.Group;
+      boatPos: THREE.Vector3;
+      targetMarker: THREE.Group;
+      autoPilotDestination: THREE.Vector3;
+      autoPilotElapsed: number;
+      islandColliders: { x: number; z: number; r: number }[];
+      callbacks: { onSelect: ReturnType<typeof vi.fn>; onNearby: ReturnType<typeof vi.fn> };
+      islands: { id: string; x: number; z: number; selectionGroup: THREE.Group }[];
+      buildHexClusterIslands(sections: ArchipelagoSection[]): void;
+      updateBoatNavigation(time: number, delta: number): void;
+    };
+    engine.camera = new THREE.PerspectiveCamera();
+    engine.boatGroup = new THREE.Group();
+    engine.targetMarker = new THREE.Group();
+    engine.boatPos.set(-20, 0.44, 0);
+    engine.callbacks = { onSelect: vi.fn(), onNearby: vi.fn() };
+    engine.buildHexClusterIslands([
+      { id: 'u', title: 'Unit', biome, attachments: 0, visited: 0, complete: false },
+    ]);
+    service.sailToward('u');
+    const destination = engine.autoPilotDestination?.clone();
+    for (let frame = 0; frame < 1500; frame++) engine.updateBoatNavigation(frame / 60, 1 / 60);
+    expect(
+      engine.callbacks.onNearby,
+      JSON.stringify({
+        boat: engine.boatPos,
+        destination,
+        elapsed: engine.autoPilotElapsed,
+        gap: Math.min(
+          ...engine.islandColliders.map(
+            c => Math.hypot(c.x - engine.boatPos.x, c.z - engine.boatPos.z) - c.r,
+          ),
+        ),
+        islands: engine.islands.map(i => ({ x: i.x, z: i.z })),
+      }),
+    ).toHaveBeenCalledWith('u');
+    expect(engine.callbacks.onSelect).not.toHaveBeenCalled();
+    expect(engine.islands[0].selectionGroup.visible).toBe(true);
+    expect(
+      Math.hypot(engine.boatPos.x - engine.islands[0].x, engine.boatPos.z - engine.islands[0].z),
+    ).toBeGreaterThan(5);
+  });
+
+  it('offers a passage at proximity and places arrivals outside its activation range', () => {
+    const service = TestBed.inject(Archipelago3dService);
+    const engine = service as unknown as {
+      camera: THREE.PerspectiveCamera;
+      boatGroup: THREE.Group;
+      boatPos: THREE.Vector3;
+      callbacks: { onNearby: ReturnType<typeof vi.fn>; onPassage: ReturnType<typeof vi.fn> };
+      passageGroup: THREE.Group;
+      updateBoatNavigation(time: number, delta: number): void;
+    };
+    engine.camera = new THREE.PerspectiveCamera();
+    engine.boatGroup = new THREE.Group();
+    engine.callbacks = { onNearby: vi.fn(), onPassage: vi.fn() };
+    service.setPassages(false, true);
+    expect(engine.passageGroup.children).toHaveLength(1);
+    engine.boatPos.set(0, 0.44, -27);
+    engine.updateBoatNavigation(0, 1 / 60);
+    expect(engine.callbacks.onPassage).toHaveBeenCalledWith('next');
+    service.placeAtPassage('previous');
+    expect(engine.boatPos.z).toBe(20);
+    engine.callbacks.onPassage.mockClear();
+    engine.updateBoatNavigation(1, 1 / 60);
+    expect(engine.callbacks.onPassage).not.toHaveBeenCalled();
+    service.setPassages(true, false);
+    expect(engine.passageGroup.children).toHaveLength(1);
+  });
 });

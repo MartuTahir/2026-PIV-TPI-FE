@@ -153,7 +153,7 @@ describe('HU108 - question file import rules', () => {
     ['file: item_import.format.unsupported; allowed: csv', 'format', { allowed: 'csv' }],
     ['file: item_import.file.too_large; max_bytes: 1048576', 'tooLarge', { max: '1 MB' }],
     ['file: item_import.file.too_large; max_bytes: 3145728', 'tooLarge', { max: '3 MB' }],
-    ['file: item_import.file.too_large; max_bytes: mucho', 'tooLarge', { max: '1 MB' }],
+    ['file: item_import.file.too_large; max_bytes: mucho', 'tooLargeUnknown', {}],
     ['file: item_import.file.encoding', 'encoding', {}],
     ['file: item_import.file.malformed', 'malformed', {}],
     [
@@ -189,8 +189,8 @@ describe('HU108 - question file import rules', () => {
     const nginx = new HttpErrorResponse({ status: 413, error: '<html>413</html>' });
 
     expect(importFailureOf(nginx)).toEqual({
-      key: 'theoryBankUi.import.failure.tooLarge',
-      params: { max: '1 MB' },
+      key: 'theoryBankUi.import.failure.tooLargeUnknown',
+      params: {},
     });
   });
 
@@ -198,8 +198,13 @@ describe('HU108 - question file import rules', () => {
     expect(importFailureOf(new HttpErrorResponse({ status: 0 })).key).toBe(
       'theoryBankUi.import.failure.network',
     );
+    expect(
+      importFailureOf(
+        new HttpErrorResponse({ status: 503, error: { params: { dependency: 'courses' } } }),
+      ).key,
+    ).toBe('theoryBankUi.import.failure.coursesUnavailable');
     expect(importFailureOf(problem(503, 'Cursos no responde')).key).toBe(
-      'theoryBankUi.import.failure.coursesUnavailable',
+      'theoryBankUi.import.failure.unexpected',
     );
     expect(importFailureOf(problem(403, 'sin permiso')).key).toBe(
       'theoryBankUi.import.failure.notTeacher',

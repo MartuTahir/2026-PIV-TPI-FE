@@ -42,3 +42,31 @@ export function activeFilters(query: FeedQuery): ActiveFilter[] {
 export function isDiscoveryState(query: FeedQuery, browse: boolean): boolean {
   return !browse && activeFilters(query).length === 0;
 }
+
+/** Query keys that hold where the person was in the feed: forum, filters, page and «Ver todo». */
+const FEED_CONTEXT_PARAMS = [
+  'foro',
+  'tab',
+  'q',
+  'tag',
+  'page',
+  'size',
+  BROWSE_QUERY_PARAM,
+] as const;
+
+/**
+ * The feed context a thread was opened with. The feed cards keep the query of the feed on their
+ * link, so the back link of the thread returns to the same forum, filters and page.
+ * @param params the query parameters of the thread route
+ * @returns the feed parameters it carries, without the empty ones
+ */
+export function feedContextParams(params: {
+  get(name: string): string | null;
+}): Record<string, string> {
+  const context: Record<string, string> = {};
+  for (const key of FEED_CONTEXT_PARAMS) {
+    const value = params.get(key);
+    if (value) context[key] = value;
+  }
+  return context;
+}
