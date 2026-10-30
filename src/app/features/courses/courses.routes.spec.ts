@@ -368,10 +368,7 @@ describe('COURSES_ROUTES', () => {
   });
 
   it('embeds the course market under a professor guard, handing it the cohort id as courseId', () => {
-    // The student market is declared first; this assertion covers the lazy professor branch.
-    const market = (routeAt(':cohortId').children ?? []).find(
-      child => child.path === 'market' && child.loadChildren !== undefined,
-    );
+    const market = (routeAt(':cohortId').children ?? []).find(child => child.path === 'market');
     const resolveCourseId = market?.resolve?.['courseId'] as (
       route: ActivatedRouteSnapshot,
     ) => string;

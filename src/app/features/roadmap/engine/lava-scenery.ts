@@ -25,6 +25,8 @@ interface LavaLandscapeOptions {
 
 export interface LavaScenery {
   group: THREE.Group;
+  /** Scene-level light: FX toggles intensity without changing the renderer's light count. */
+  glow: THREE.PointLight;
   sky: THREE.Color;
   surface: THREE.ShaderMaterial;
   /** Far plane needed to see the sky even from the outermost playable tile. */
@@ -41,6 +43,8 @@ export function buildLavaScenery(options: LavaLandscapeOptions): LavaScenery {
   const group = new THREE.Group();
   group.name = 'lava-scenery';
   group.position.set(cx, 0, cz);
+  const glow = new THREE.PointLight(0xff6d21, 0, radius * 3, 1.6);
+  glow.position.set(cx, -3, cz);
   const geometries = new Set<THREE.BufferGeometry>();
   const materials = new Set<THREE.Material>();
   let disposed = false;
@@ -49,9 +53,10 @@ export function buildLavaScenery(options: LavaLandscapeOptions): LavaScenery {
     if (disposed) return;
     disposed = true;
     group.removeFromParent();
+    glow.removeFromParent();
+    glow.dispose();
     group.traverse(object => {
       if (object instanceof THREE.InstancedMesh) object.dispose();
-      if (object instanceof THREE.PointLight) object.dispose();
     });
     geometries.forEach(value => value.dispose());
     materials.forEach(value => value.dispose());
@@ -245,6 +250,9 @@ export function buildLavaScenery(options: LavaLandscapeOptions): LavaScenery {
       const vertices: number[] = [];
       const colors: number[] = [];
       const jitter = Array.from({ length: segments }, () => 0.84 + random() * 0.26);
+      // Interpolate from the submerged base, not zero: negative summits must still rise.
+      const base = lakeY - 2;
+      const ledge = (fraction: number): number => THREE.MathUtils.lerp(base, height, fraction);
       const rings = crater
         ? [
             [1.2, lakeY - 2],
@@ -256,12 +264,12 @@ export function buildLavaScenery(options: LavaLandscapeOptions): LavaScenery {
           ]
         : [
             [1.1, lakeY - 2],
-            [1.06, height * 0.15 - 4],
-            [0.99, height * 0.15 - 4],
-            [0.98, height * 0.56],
-            [0.91, height * 0.56],
+            [1.06, ledge(0.35)],
+            [0.99, ledge(0.35)],
+            [0.98, ledge(0.7)],
+            [0.91, ledge(0.7)],
             [0.9, height],
-            [0, height - 0.15],
+            [0, height],
           ];
       const point = (ring: number, i: number): number[] => {
         const angle = ((i % segments) / segments) * Math.PI * 2;
@@ -269,7 +277,8 @@ export function buildLavaScenery(options: LavaLandscapeOptions): LavaScenery {
         const r = width * scale * jitter[i % segments];
         return [
           Math.cos(angle) * r,
-          y + (ring === 0 ? 0 : Math.sin(angle * 5) * 0.28),
+          // The terrace cap is planar, with one shared center instead of a vertical fan.
+          y + (ring === 0 || (!crater && ring >= 5) ? 0 : Math.sin(angle * 5) * 0.28),
           Math.sin(angle) * r,
         ];
       };
@@ -564,8 +573,46 @@ export function buildLavaScenery(options: LavaLandscapeOptions): LavaScenery {
     smoke.name = 'lava-fumaroles';
     smoke.frustumCulled = false;
     smoke.raycast = (): void => undefined;
+    const emitterData: number[] = [];
+    const puffData: number[] = [];
+    // Identity transforms and emitter attributes are uploaded once; uTime drives the GPU motion.
+    const identity = new THREE.Matrix4();
+    mistEmitters.forEach((emitter, i) => {
+      for (let p = 0; p < 9; p++) {
+        smoke.setMatrixAt(i * 9 + p, identity);
+        emitterData.push(emitter.x, emitter.y, emitter.z, emitter.size);
+        puffData.push(p, i);
+      }
+    });
+    const smokeGeometry = ownGeometry(sphere.clone());
+    smoke.geometry = smokeGeometry;
+    smokeGeometry.setAttribute(
+      'aEmitter',
+      new THREE.InstancedBufferAttribute(new Float32Array(emitterData), 4),
+    );
+    smokeGeometry.setAttribute(
+      'aPuff',
+      new THREE.InstancedBufferAttribute(new Float32Array(puffData), 2),
+    );
+    smokeMaterial.onBeforeCompile = (shader): void => {
+      shader.uniforms['uTime'] = surface.uniforms['uTime'];
+      shader.vertexShader =
+        'uniform float uTime; attribute vec4 aEmitter; attribute vec2 aPuff;\n' +
+        shader.vertexShader;
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `
+        float progress = fract(aPuff.x / 9.0 + uTime * 0.035);
+        vec3 offset = aEmitter.xyz + vec3(
+          progress * aEmitter.w * 0.8 + sin(aPuff.x * 7.0 + aPuff.y) * aEmitter.w * 0.2,
+          progress * aEmitter.w * 3.0,
+          cos(aPuff.x * 3.0 + aPuff.y) * aEmitter.w * progress * 0.45);
+        vec3 transformed = position * aEmitter.w * (0.12 + progress * 0.5) + offset;
+      `,
+      );
+    };
+    smokeMaterial.customProgramCacheKey = (): string => 'lava-smoke-gpu-v1';
     group.add(smoke);
-    const emberPositions = new Float32Array(850 * 3);
     const emberOrigins = new Float32Array(850 * 3);
     for (let i = 0; i < 850; i++) {
       emberOrigins[i * 3] = (random() - 0.5) * (radius * 2 + 115);
@@ -573,7 +620,14 @@ export function buildLavaScenery(options: LavaLandscapeOptions): LavaScenery {
       emberOrigins[i * 3 + 2] = (random() - 0.5) * (radius * 2 + 115);
     }
     const emberGeometry = ownGeometry(new THREE.BufferGeometry());
-    emberGeometry.setAttribute('position', new THREE.BufferAttribute(emberPositions, 3));
+    emberGeometry.setAttribute('position', new THREE.BufferAttribute(emberOrigins, 3));
+    emberGeometry.setAttribute(
+      'aEmber',
+      new THREE.Float32BufferAttribute(
+        Array.from({ length: 850 }, (_, i) => i),
+        1,
+      ),
+    );
     const emberMaterial = ownMaterial(
       new THREE.PointsMaterial({
         color: 0xffb359,
@@ -584,15 +638,26 @@ export function buildLavaScenery(options: LavaLandscapeOptions): LavaScenery {
         blending: THREE.AdditiveBlending,
       }),
     );
+    emberMaterial.onBeforeCompile = (shader): void => {
+      shader.uniforms['uTime'] = surface.uniforms['uTime'];
+      shader.vertexShader = 'uniform float uTime; attribute float aEmber;\n' + shader.vertexShader;
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `
+        vec3 transformed = vec3(
+          position.x + sin(uTime * 0.12 + aEmber) * 1.4,
+          mod(position.y + uTime * (0.4 + mod(aEmber, 9.0) * 0.08), 30.0) - 5.0,
+          position.z + cos(uTime * 0.09 + aEmber) * 0.7);
+      `,
+      );
+    };
+    emberMaterial.customProgramCacheKey = (): string => 'lava-embers-gpu-v1';
     const embers = new THREE.Points(emberGeometry, emberMaterial);
     embers.name = 'lava-ash-and-embers';
     embers.raycast = (): void => undefined;
     embers.frustumCulled = false;
     group.add(embers);
 
-    const glow = new THREE.PointLight(0xff6d21, 35, radius * 3, 1.6);
-    glow.position.set(0, -3, 0);
-    group.add(glow);
     // Rock floor below the lava prevents the caldera from looking like a thin board edge.
     mesh(group, cube, strata, 0, lakeY - 3, 0, span, 4, span);
 
@@ -640,32 +705,11 @@ export function buildLavaScenery(options: LavaLandscapeOptions): LavaScenery {
         root.position.y = y + Math.sin(time * 1.5 + phase) * 0.1;
         root.rotation.z = Math.sin(time * 0.7 + phase) * 0.05;
       });
-      mistEmitters.forEach((emitter, i) => {
-        for (let p = 0; p < 9; p++) {
-          const progress = (p / 9 + time * 0.035) % 1;
-          dummy.position.set(
-            emitter.x + progress * emitter.size * 0.8 + Math.sin(p * 7 + i) * emitter.size * 0.2,
-            emitter.y + progress * emitter.size * 3,
-            emitter.z + Math.cos(p * 3 + i) * emitter.size * progress * 0.45,
-          );
-          dummy.rotation.set(p * 0.6, i, time * 0.03);
-          dummy.scale.setScalar(emitter.size * (0.12 + progress * 0.5));
-          dummy.updateMatrix();
-          smoke.setMatrixAt(i * 9 + p, dummy.matrix);
-        }
-      });
-      smoke.instanceMatrix.needsUpdate = true;
-      for (let i = 0; i < 850; i++) {
-        emberPositions[i * 3] = emberOrigins[i * 3] + Math.sin(time * 0.12 + i) * 1.4;
-        emberPositions[i * 3 + 1] =
-          ((emberOrigins[i * 3 + 1] + time * (0.4 + (i % 9) * 0.08)) % 30) - 5;
-        emberPositions[i * 3 + 2] = emberOrigins[i * 3 + 2] + Math.cos(time * 0.09 + i) * 0.7;
-      }
-      emberGeometry.getAttribute('position').needsUpdate = true;
     };
     update(0, true);
     return {
       group,
+      glow,
       sky: new THREE.Color(LAVA_ATMOSPHERE.sky),
       surface,
       cameraFar: Math.max(300, skyRadius + radius + 60),

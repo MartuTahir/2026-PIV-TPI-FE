@@ -895,7 +895,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
       api.templateFiles.error = (): unknown => ({ status: 500 });
       render({});
 
-      expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('Conservamos tu borrador'));
+      expect(toast.error).toHaveBeenCalledWith('No se pudieron cargar los archivos');
       expect(host().textContent).toContain('Ocurrió un problema temporal');
       host().querySelector<HTMLButtonElement>('.state button')?.click();
       expect(api.reload).toHaveBeenCalled();

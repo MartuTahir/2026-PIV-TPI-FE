@@ -7,6 +7,70 @@ const footprint = Array.from({ length: 21 }, (_, i) => ({ x: i * 2 - 20, z: 0 })
 describe('volcanic landscape', () => {
   afterEach(() => vi.restoreAllMocks());
 
+  it('keeps every terrace wall ascending even when its summit is below zero', () => {
+    const scenery = buildLavaScenery({
+      cx: 0,
+      cz: 0,
+      radius: 24,
+      tileSize: 2,
+      footprint,
+      land: footprint,
+    });
+    let negativeSummits = 0;
+    for (const terrace of scenery.group.getObjectByName('lava-terraces')!.children) {
+      const positions = (terrace as THREE.Mesh).geometry.getAttribute('position');
+      // Six vertices per segment join consecutive rings, including the planar summit cap.
+      const segments = 32;
+      if (positions.getY(5 * segments * 6) < 0) negativeSummits++;
+      for (let band = 0; band < 6; band++) {
+        for (let segment = 0; segment < segments; segment++) {
+          const start = (band * segments + segment) * 6;
+          expect(positions.getY(start + 2)).toBeGreaterThanOrEqual(positions.getY(start));
+        }
+      }
+    }
+    expect(negativeSummits).toBeGreaterThan(0);
+    scenery.dispose();
+  });
+
+  it('animates particles without rewriting static vertex or instance buffers', () => {
+    const scenery = buildLavaScenery({
+      cx: 0,
+      cz: 0,
+      radius: 24,
+      tileSize: 2,
+      footprint,
+      land: footprint,
+    });
+    const smoke = scenery.group.getObjectByName('lava-fumaroles') as THREE.InstancedMesh;
+    const embers = scenery.group.getObjectByName('lava-ash-and-embers') as THREE.Points;
+    const positions = embers.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const before = positions.array.slice();
+    const emberVersion = positions.version;
+    const smokeVersion = smoke.instanceMatrix.version;
+    scenery.update(1, false);
+    scenery.update(2, false);
+    expect(positions.version).toBe(emberVersion);
+    expect(positions.array).toEqual(before);
+    expect(smoke.instanceMatrix.version).toBe(smokeVersion);
+    expect(scenery.surface.uniforms['uTime'].value).toBe(3);
+    for (const material of [smoke.material, embers.material] as THREE.Material[]) {
+      const shader = {
+        uniforms: {},
+        vertexShader: '#include <begin_vertex>',
+        fragmentShader: '',
+      } as Parameters<THREE.Material['onBeforeCompile']>[0];
+      material.onBeforeCompile(shader, {} as THREE.WebGLRenderer);
+      expect(shader.uniforms['uTime']).toBe(scenery.surface.uniforms['uTime']);
+      expect(shader.vertexShader).toContain('vec3 transformed');
+      expect(shader.vertexShader).toContain('uTime *');
+      expect(shader.vertexShader).not.toContain('#include <begin_vertex>');
+    }
+    expect(smoke.geometry.getAttribute('aEmitter').count).toBe(smoke.count);
+    expect(embers.geometry.getAttribute('aEmber').count).toBe(positions.count);
+    scenery.dispose();
+  });
+
   it.each([8, 45, 90])(
     'keeps cliffs clear of translated, branching terrain at radius %s',
     radius => {
@@ -93,7 +157,9 @@ describe('volcanic landscape', () => {
       footprint,
       land: footprint,
     });
-    const resources = new Set<THREE.BufferGeometry | THREE.Material | THREE.InstancedMesh>();
+    const resources = new Set<
+      THREE.BufferGeometry | THREE.Material | THREE.InstancedMesh | THREE.PointLight
+    >([scenery.glow]);
     scenery.group.traverse(object => {
       if (object instanceof THREE.Mesh || object instanceof THREE.Points) {
         resources.add(object.geometry as THREE.BufferGeometry);

@@ -130,26 +130,17 @@ describe('CohortCardComponent', () => {
   });
 
   describe('Role-based Actions & Permissions (CA3)', () => {
-    const expectCardNavigation = (expected: CourseCohortItem): void => {
-      const viewed: CourseCohortItem[] = [];
-      const roadmap: CourseCohortItem[] = [];
-      component.viewCohort.subscribe(value => viewed.push(value));
-      component.openRoadmap.subscribe(value => roadmap.push(value));
-      compiled.querySelector<HTMLElement>('.course-name')!.click();
-      expect(viewed).toEqual([expected]);
-      expect(roadmap).toEqual([]);
-      expect(compiled.querySelector('.actions generic-button')).toBeNull();
-    };
-
-    it('opens the active cohort from the card for a WRITE role', () => {
+    it('shows only "Ver curso" action for active cohort with WRITE role', () => {
       fixture.componentRef.setInput('cohort', mockCohortActive);
       fixture.detectChanges();
 
-      expectCardNavigation(mockCohortActive);
+      const buttons = Array.from(compiled.querySelectorAll('.actions generic-button'));
+      const buttonLabels = buttons.map(b => b.textContent?.trim());
+      expect(buttonLabels).toEqual(['Ver curso']);
       expect(compiled.querySelector('.read-only-indicator')).toBeFalsy();
     });
 
-    it('opens a writable draft cohort from the card', () => {
+    it('shows only "Ver curso" button for draft cohort', () => {
       const mockDraftWritable: CourseCohortItem = {
         ...mockCohortDraft,
         professorRole: 'PROFESSOR',
@@ -157,10 +148,12 @@ describe('CohortCardComponent', () => {
       fixture.componentRef.setInput('cohort', mockDraftWritable);
       fixture.detectChanges();
 
-      expectCardNavigation(mockDraftWritable);
+      const buttons = Array.from(compiled.querySelectorAll('.actions generic-button'));
+      const buttonLabels = buttons.map(b => b.textContent?.trim());
+      expect(buttonLabels).toEqual(['Ver curso']);
     });
 
-    it('opens the cohort from the card for GESTOR', () => {
+    it('shows only "Ver curso" action for GESTOR role', () => {
       const mockCohortGestor: CourseCohortItem = {
         ...mockCohortActive,
         id: 'c-gestor-1',
@@ -169,7 +162,9 @@ describe('CohortCardComponent', () => {
       fixture.componentRef.setInput('cohort', mockCohortGestor);
       fixture.detectChanges();
 
-      expectCardNavigation(mockCohortGestor);
+      const buttons = Array.from(compiled.querySelectorAll('.actions generic-button'));
+      const buttonLabels = buttons.map(b => b.textContent?.trim());
+      expect(buttonLabels).toEqual(['Ver curso']);
       expect(compiled.querySelector('.read-only-indicator')).toBeFalsy();
     });
 
@@ -179,7 +174,9 @@ describe('CohortCardComponent', () => {
 
       expect(component.canMutate()).toBe(false);
 
-      expectCardNavigation(mockCohortDraft);
+      const buttons = Array.from(compiled.querySelectorAll('.actions generic-button'));
+      const buttonLabels = buttons.map(b => b.textContent?.trim());
+      expect(buttonLabels).toEqual(['Ver curso']);
 
       const readOnlyIndicator = compiled.querySelector('.read-only-indicator');
       expect(readOnlyIndicator).toBeTruthy();
@@ -197,7 +194,7 @@ describe('CohortCardComponent', () => {
       expect(shortDesc?.textContent).toContain('Cursada cuatrimestral intensiva de frontend');
     });
 
-    it('emits viewCohort through the explicit view handler', () => {
+    it('emits viewCohort output when clicking "Ver curso" button', () => {
       fixture.componentRef.setInput('cohort', mockCohortActive);
       fixture.detectChanges();
 
@@ -208,13 +205,18 @@ describe('CohortCardComponent', () => {
       expect(emittedCohort).toEqual(mockCohortActive);
     });
 
-    it('keeps the adventure card focusable without duplicating its navigation in the footer', () => {
+    it('offers "Modo Aventura" instead of "Ver curso", next to the ranking link, when opensAdventure is on', () => {
       fixture.componentRef.setInput('cohort', mockCohortActive);
       fixture.componentRef.setInput('opensAdventure', true);
       fixture.detectChanges();
 
-      expect(compiled.querySelector('.actions generic-button')).toBeNull();
-      expect(compiled.querySelector('.cohort-card')?.getAttribute('tabindex')).toBe('0');
+      const buttonLabels = Array.from(compiled.querySelectorAll('.actions generic-button')).map(b =>
+        b.textContent?.trim(),
+      );
+      expect(buttonLabels).toEqual(['Modo Aventura']);
+      // Both actions are children of the same grid, so they share a row
+      const actions = compiled.querySelector('.actions')!;
+      expect(actions.querySelector(':scope > generic-button')).not.toBeNull();
     });
 
     it('opens the chosen mode when the card itself is clicked, but not from its own controls', () => {
@@ -247,7 +249,7 @@ describe('CohortCardComponent', () => {
       expect(viewed).toEqual([mockCohortActive]);
     });
 
-    it('emits openRoadmap when pressing Enter on the adventure card', () => {
+    it('emits openRoadmap when clicking the "Modo Aventura" button', () => {
       fixture.componentRef.setInput('cohort', mockCohortActive);
       fixture.componentRef.setInput('opensAdventure', true);
       fixture.detectChanges();
@@ -255,8 +257,10 @@ describe('CohortCardComponent', () => {
       let emittedCohort: CourseCohortItem | undefined;
       component.openRoadmap.subscribe(c => (emittedCohort = c));
 
-      const card = compiled.querySelector<HTMLElement>('.cohort-card')!;
-      card.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      const buttons = Array.from(compiled.querySelectorAll<HTMLElement>('generic-button'));
+      const roadmapButton = buttons.find(btn => btn.textContent?.includes('Modo Aventura'));
+      expect(roadmapButton).toBeTruthy();
+      roadmapButton?.click();
 
       expect(emittedCohort).toEqual(mockCohortActive);
     });

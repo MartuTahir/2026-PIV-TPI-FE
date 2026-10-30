@@ -30,6 +30,7 @@ interface LavaInternals {
   loadBackground(theme: 'tabletop'): void;
   setEffectsEnabled(on: boolean): void;
   islandBounds(): { cx: number; cz: number; radius: number };
+  ax(q: number, r: number): [number, number];
 }
 
 function createWorld(): LavaInternals {
@@ -68,6 +69,60 @@ function createWorld(): LavaInternals {
 
 describe('lava immersive FX', () => {
   afterEach(() => vi.restoreAllMocks());
+
+  it('never spills through a neighboring ridge', () => {
+    const world = createWorld();
+    const water = { ...world.layout.waters[0], q: 0, r: 0 };
+    world.layout.tiles = [];
+    world.layout.roads = [];
+    world.layout.islets = [];
+    world.layout.waters = [water];
+    world.layout.ridge = [
+      [1, 0],
+      [0, 1],
+      [-1, 1],
+      [-1, 0],
+      [0, -1],
+      [1, -1],
+    ].map(([q, r]) => ({ q, r, model: 'rock', ox: 0, oz: 0, rotY: 0 }));
+    world.initLavaScenery();
+    const falls = world.lavaScenery!.group.getObjectByName('lava-falls')!;
+    falls.updateWorldMatrix(true, true);
+    const [x, z] = world.ax(0, 0);
+    for (const ridge of world.layout.ridge) {
+      const [nx, nz] = world.ax(ridge.q, ridge.r);
+      for (const fall of falls.children) {
+        const point = fall.getWorldPosition(new THREE.Vector3());
+        expect(Math.hypot(point.x - (x + nx) / 2, point.z - (z + nz) / 2)).toBeGreaterThan(0.01);
+      }
+    }
+    world.disposeLavaScenery();
+    world.tabletopBg.dispose();
+  });
+
+  it('keeps the same visible point lights in the scene when FX is toggled', () => {
+    const world = createWorld();
+    world.initLavaScenery();
+    const visibleLights = (): THREE.PointLight[] => {
+      const lights: THREE.PointLight[] = [];
+      world.scene.traverseVisible(object => {
+        if (object instanceof THREE.PointLight) lights.push(object);
+      });
+      return lights;
+    };
+    world.setEffectsEnabled(true);
+    const lights = visibleLights();
+    expect(lights.length).toBeGreaterThan(0);
+    world.setEffectsEnabled(false);
+    expect(visibleLights()).toEqual(lights);
+    expect(lights.every(light => light.intensity === 0)).toBe(true);
+    world.setEffectsEnabled(true);
+    expect(visibleLights()).toEqual(lights);
+    expect(lights.some(light => light.intensity > 0)).toBe(true);
+    world.disposeLavaScenery();
+    expect(visibleLights()).toEqual([]);
+    world.tabletopBg.dispose();
+  });
 
   it.each(['tabletop', 'arcade'] as const)(
     'restores %s lighting and background after repeated toggles',

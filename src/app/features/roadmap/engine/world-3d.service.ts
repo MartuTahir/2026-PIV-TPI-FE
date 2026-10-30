@@ -28,6 +28,7 @@ import { CharacterController, type Collider } from './character-controller';
 import { NpcController, type NpcReaction } from './npc-controller';
 import { fitSpaceAnnex } from './space-annex-fit';
 import { fitDesertBuilding, isDesertBuilding } from './desert-buildings';
+import { fitLavaBuilding, isLavaBuilding } from './lava-buildings';
 import type { AvatarBuild } from './avatar-modular.service';
 import { yawMovement, type View } from './camera-controller';
 import { TabletopBuilder, ArcadeBuilder } from './tabletop-props';
@@ -1069,6 +1070,7 @@ export class World3dService {
   private async loadModel(model: string): Promise<THREE.Group> {
     if (model === ZOMBIE_CONTAINER_STACK) return this.buildContainerStack();
     if (isDesertBuilding(model)) return this.assets.loadDesertBuilding(model);
+    if (isLavaBuilding(model)) return this.assets.loadStaticBuilding(model);
     const g = await this.assets.load(model);
     const fit = zombieFitOf(model);
     return fit ? this.fitToHex(g, model, fit) : g;
@@ -2454,6 +2456,7 @@ export class World3dService {
       m.rotation.y = rot;
       if (scale !== 1) m.scale.setScalar(scale);
       fitDesertBuilding(m, model);
+      fitLavaBuilding(m, model);
       if (isSpaceProp(model)) this.normalizeSpaceProp(m, model);
       this.fitCyber(m, model);
       if (isJapanProp(model)) this.normalizeJapanProp(m, model);
@@ -2501,6 +2504,7 @@ export class World3dService {
       this.fitCyber(g, m.model);
       this.fitCemetery(g, m.model);
       fitDesertBuilding(g, m.model);
+      fitLavaBuilding(g, m.model);
       shadowed(g);
       this.scene.add(g);
       if (cyber && m.model !== CYBER.market) {
@@ -2560,6 +2564,7 @@ export class World3dService {
       this.fitCyber(g, x.model);
       this.fitCemetery(g, x.model);
       fitDesertBuilding(g, x.model);
+      fitLavaBuilding(g, x.model);
       // Space kit: its models are not the hexagon pack's size and may be off-centre
       if (isSpaceProp(x.model)) {
         fitSpaceAnnex(g, (SPACE_SCALE[x.model] ?? 0.2) * SPACE_ANNEX_BOOST);
@@ -2580,9 +2585,10 @@ export class World3dService {
         }),
       );
       spr.scale.set(0.55, 0.55, 1);
-      const iconY = isDesertBuilding(x.model)
-        ? Math.max(1.6, new THREE.Box3().setFromObject(g).max.y + 0.35)
-        : 1.6;
+      const iconY =
+        isDesertBuilding(x.model) || isLavaBuilding(x.model)
+          ? Math.max(1.6, new THREE.Box3().setFromObject(g).max.y + 0.35)
+          : 1.6;
       spr.position.set(px, iconY, pz);
       this.scene.add(spr);
       this.groupAdd(x.moduleId, spr);
@@ -6405,7 +6411,7 @@ export class World3dService {
       ...layout.waters,
     ]);
     const occupied = new Set(
-      [...layout.tiles, ...layout.roads, ...layout.islets, ...layout.waters].map(
+      [...layout.tiles, ...layout.roads, ...layout.islets, ...layout.ridge, ...layout.waters].map(
         t => `${t.q},${t.r}`,
       ),
     );
@@ -6443,7 +6449,7 @@ export class World3dService {
         spills,
         footprint: land,
       });
-      this.scene.add(this.lavaScenery.group);
+      this.scene.add(this.lavaScenery.group, this.lavaScenery.glow);
     } catch (error) {
       // Scenery is cosmetic: an allocation failure must not prevent the playable world loading.
       this.disposeLavaScenery();
@@ -6457,7 +6463,11 @@ export class World3dService {
     // The table remains available before scenery is ready, or after a failed cosmetic build.
     const active = on && this.lavaScenery !== null;
     if (this.environmentGroup) this.environmentGroup.visible = !active;
-    if (this.lavaScenery) this.lavaScenery.group.visible = active;
+    if (this.lavaScenery) {
+      this.lavaScenery.group.visible = active;
+      // Keep the light outside the hidden scenery subtree to avoid shader variants on every toggle.
+      this.lavaScenery.glow.intensity = active ? 35 : 0;
+    }
     this.setLavaCameraRange(active);
     for (const entry of this.lavaSurfaces) {
       entry.mesh.material = active && this.lavaScenery ? this.lavaScenery.surface : entry.material;
