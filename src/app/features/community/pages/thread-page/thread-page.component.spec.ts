@@ -2314,10 +2314,9 @@ describe('ThreadPageComponent', () => {
       compiled.remove();
     });
 
-    it('sends the action with its reason, refreshes the status and confirms with a toast', async () => {
+    it('sends the action with its reason and confirms with a toast', async () => {
       asModerator({ canCloseQuestions: true, canLockPosts: true });
       await load(mockPost);
-      communityService.getPostThread.mockReturnValue(of({ ...mockPost, status: 'CLOSED' }));
 
       component.onPostMenuSelect({ id: 'moderate:CLOSE', label: 'Cerrar' });
       component.confirmModeration({ reason: 'Ya está resuelta en clase' });
@@ -2327,13 +2326,49 @@ describe('ThreadPageComponent', () => {
         reason: 'Ya está resuelta en clase',
         reportId: null,
       });
-      expect(communityService.getPostThread).toHaveBeenLastCalledWith('post-1', 0, 1);
       expect(component.post()?.status).toBe('CLOSED');
       expect(component.moderationAction()).toBeNull();
       expect(toastService.success).toHaveBeenCalledWith('community.postModeration.toast.CLOSE');
     });
 
-    it('keeps the answers it already loaded when it refreshes the status', async () => {
+    it('closes locally without requesting the thread again', async () => {
+      asModerator({ canCloseQuestions: true, canLockPosts: true });
+      await load(mockPost);
+      const calls = communityService.getPostThread.mock.calls.length;
+
+      component.onPostMenuSelect({ id: 'moderate:CLOSE', label: 'Cerrar' });
+      component.confirmModeration({ reason: 'Ya está resuelta en clase' });
+
+      expect(communityService.getPostThread.mock.calls.length).toBe(calls);
+      expect(component.post()?.status).toBe('CLOSED');
+      expect(toastService.success).toHaveBeenCalledWith('community.postModeration.toast.CLOSE');
+    });
+
+    it('reopens locally', async () => {
+      asModerator({ canCloseQuestions: true, canLockPosts: true });
+      await load({ ...mockPost, status: 'CLOSED' });
+      const calls = communityService.getPostThread.mock.calls.length;
+
+      component.onPostMenuSelect({ id: 'moderate:REOPEN', label: 'Reabrir' });
+      component.confirmModeration({ reason: 'Falta una aclaración' });
+
+      expect(communityService.getPostThread.mock.calls.length).toBe(calls);
+      expect(component.post()?.status).toBe('OPEN');
+    });
+
+    it('still refreshes the status after UNLOCK', async () => {
+      asModerator({ canCloseQuestions: true, canLockPosts: true });
+      await load({ ...mockPost, status: 'LOCKED' });
+      communityService.getPostThread.mockReturnValue(of({ ...mockPost, status: 'OPEN' }));
+
+      component.onPostMenuSelect({ id: 'moderate:UNLOCK', label: 'Desbloquear' });
+      component.confirmModeration({ reason: 'Ya se calmó la discusión' });
+
+      expect(communityService.getPostThread).toHaveBeenLastCalledWith('post-1', 0, 1);
+      expect(component.post()?.status).toBe('OPEN');
+    });
+
+    it('keeps the answers it already loaded when it applies the status', async () => {
       asModerator({ canCloseQuestions: true, canLockPosts: true });
       await load(mockPost);
       communityService.getPostThread.mockReturnValue(
@@ -2367,6 +2402,7 @@ describe('ThreadPageComponent', () => {
         ),
       );
       communityService.getPostThread.mockClear();
+      communityService.getPostThread.mockReturnValue(of({ ...mockPost, status: 'CLOSED' }));
 
       component.onPostMenuSelect({ id: 'moderate:CLOSE', label: 'Cerrar' });
       component.confirmModeration({ reason: 'motivo' });
@@ -2374,6 +2410,7 @@ describe('ThreadPageComponent', () => {
       expect(component.moderationErrorKey()).toBe('community.postModeration.errors.conflict');
       expect(component.moderationAction()).toBe('CLOSE');
       expect(communityService.getPostThread).toHaveBeenCalledWith('post-1', 0, 1);
+      expect(component.post()?.status).toBe('CLOSED');
       expect(toastService.success).not.toHaveBeenCalled();
     });
 

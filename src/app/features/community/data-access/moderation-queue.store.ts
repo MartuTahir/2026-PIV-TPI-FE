@@ -127,6 +127,60 @@ export class ModerationQueueStore {
     this.pageQuery.reload();
   }
 
+  /**
+   * Applies a decision to the loaded page instead of fetching it again.
+   *
+   * A report that stays in the current tab only gets the new hidden flag, on every report
+   * of the same content. One that leaves it is removed; on the pending tab its siblings go
+   * too, because the backend closes the other pending reports of the same content. The page
+   * is read again only when that empties it while reports remain on a page that still exists;
+   * past the last page the page effect of the constructor already moves back and reads it.
+   *
+   * @param decided Report the moderator decided.
+   * @param reportStatus Status the backend left the report in.
+   * @param targetHidden Whether moderation hides the reported content after the decision.
+   */
+  applyDecision(
+    decided: ReportItem,
+    reportStatus: ReportStatus,
+    targetHidden: boolean | null,
+  ): void {
+    if (!this.pageQuery.hasValue()) return;
+    const sameTarget = (item: ReportItem): boolean =>
+      item.targetType === decided.targetType && item.targetId === decided.targetId;
+
+    if (reportStatus === this.status()) {
+      this.pageQuery.update(current =>
+        current
+          ? {
+              ...current,
+              items: current.items.map(item =>
+                sameTarget(item) ? { ...item, targetHidden } : item,
+              ),
+            }
+          : current,
+      );
+      return;
+    }
+
+    const drops = (item: ReportItem): boolean =>
+      item.id === decided.id || (this.status() === 'PENDING' && sameTarget(item));
+    this.pageQuery.update(current => {
+      if (!current) return current;
+      const items = current.items.filter(item => !drops(item));
+      return {
+        ...current,
+        items,
+        total: Math.max(0, current.total - (current.items.length - items.length)),
+      };
+    });
+
+    const answered = this.pageQuery.value();
+    if (!answered || answered.items.length > 0 || answered.total === 0) return;
+    const lastPage = Math.max(0, Math.ceil(answered.total / this.pageSize()) - 1);
+    if (this.page() <= lastPage) this.reload();
+  }
+
   /** Query of the tray, or `undefined` while the caller may not read it. */
   private trayQuery(): ReportPageQuery | undefined {
     const cohortId = this.cohortId();

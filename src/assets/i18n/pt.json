@@ -26028,13 +26028,11 @@
       },
       "join": {
         "step1Title": "1. Veja seus convites",
-        "step1Desc": "Na aba Convites você verá o grupo do Telegram e o servidor do Discord de cada curso em que você está.",
+        "step1Desc": "Na aba Convites você verá o grupo do Telegram de cada curso em que você está.",
         "step2Title": "2. Entre no Telegram",
         "step2Desc": "Aceite, abra o Telegram e envie seu pedido de entrada. Seu professor aprova no grupo.",
-        "step3Title": "3. Entre no Discord",
-        "step3Desc": "Aceite, abra o Discord e entre no servidor do curso.",
-        "step4Title": "4. Suas anotações não vão para o grupo",
-        "step4Desc": "Entrar no grupo não envia para lá as notas nem as mensagens privadas. Para recebê-las, vincule seu chat em Configuração de canais."
+        "step3Title": "3. Suas anotações não vão para o grupo",
+        "step3Desc": "Entrar no grupo não envia para lá as notas nem as mensagens privadas. Para recebê-las, vincule seu chat em Configuração de canais."
       },
       "telegram": {
         "step1Title": "1. Crie o grupo do curso",

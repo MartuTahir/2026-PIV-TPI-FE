@@ -25957,13 +25957,11 @@
       },
       "join": {
         "step1Title": "1. Mirá tus invitaciones",
-        "step1Desc": "En la pestaña Invitaciones vas a ver el grupo de Telegram y el servidor de Discord de cada curso en el que estás.",
+        "step1Desc": "En la pestaña Invitaciones vas a ver el grupo de Telegram de cada curso en el que estás.",
         "step2Title": "2. Entrá a Telegram",
         "step2Desc": "Aceptar abre Telegram y envía tu pedido de ingreso. Tu docente lo aprueba en el grupo.",
-        "step3Title": "3. Entrá a Discord",
-        "step3Desc": "Aceptar abre Discord y entrás al servidor del curso.",
-        "step4Title": "4. Tus notas no van al grupo",
-        "step4Desc": "Entrar al grupo no te manda las notas ni los mensajes privados ahí. Para recibirlos vos, vinculá tu chat en Configuración de canales."
+        "step3Title": "3. Tus notas no van al grupo",
+        "step3Desc": "Entrar al grupo no te manda las notas ni los mensajes privados ahí. Para recibirlos vos, vinculá tu chat en Configuración de canales."
       },
       "telegram": {
         "step1Title": "1. Creá el grupo del curso",

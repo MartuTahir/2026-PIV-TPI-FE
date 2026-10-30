@@ -47,6 +47,8 @@ describe('NotificationGuideDrawerComponent', () => {
     expect(host().textContent).toContain('Guía de invitaciones');
     expect(component.tabs().map(tab => tab.id)).toEqual(['join']);
     expect(host().textContent).toContain('Mirá tus invitaciones');
+    expect(component.steps().length).toBe(3);
+    expect(host().textContent).not.toContain('Discord');
     expect(host().textContent).not.toContain('Agregá el bot de la facultad');
 
     fixture.componentRef.setInput('forProfessor', true);
@@ -65,21 +67,9 @@ describe('NotificationGuideDrawerComponent', () => {
     await fixture.whenStable();
 
     expect(host().textContent).toContain('Estás viendo lo que te toca como docente');
-    expect(component.tabs().map(tab => tab.id)).toEqual([
-      'telegram',
-      'discord',
-      'personal',
-      'alerts',
-    ]);
+    expect(component.tabs().map(tab => tab.id)).toEqual(['telegram', 'personal', 'alerts']);
     expect(component.activeTab()).toBe('telegram');
     expect(host().textContent).toContain('Agregá el bot de la facultad');
-
-    component.onTabChange('discord');
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    expect(component.activeTab()).toBe('discord');
-    expect(host().textContent).toContain('Invitá el bot');
 
     component.onTabChange('alerts');
     fixture.detectChanges();
