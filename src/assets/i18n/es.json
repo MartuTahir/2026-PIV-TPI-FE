@@ -20995,6 +20995,13 @@
     "wizard": {
       "previous": "Atrás",
       "next": "Siguiente"
+    },
+    "profiles": {
+      "heading": "Perfiles de desafío",
+      "consume": "Consume vida",
+      "recovery": "Recuperación de vida",
+      "exam": "Tipo examen",
+      "examHint": "Deja el nodo listo para rendirse: 90 minutos, ventana de 3 horas desde ahora, sin reintentos, dificultad alta, sin IA y sin ítems. Después podés cambiar cada valor."
     }
   },
   "courseEditor": {

@@ -12,6 +12,7 @@ import type {
   MotorChallengeDefaults,
 } from '../../data-access/challenge-pool/challenge-pool.models';
 import type { MaterialChoices } from '../../data-access/roadmap/roadmap.models';
+import { dateTimeFieldValue } from './editor-mappers';
 import {
   EntityEditorDialogComponent,
   type EditChallengeRequest,
@@ -1955,6 +1956,40 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
     component.setLivesPolicy('RECOVERY');
 
     expect(saved().livesPolicy).toBe('RECOVERY');
+  });
+
+  it('leaves the node ready to be taken when the exam profile is chosen', async () => {
+    await openChallenge({ aiEnabled: true });
+    component.setChallengeProfile('exam');
+
+    expect(component.nodeType()).toBe('boss');
+    expect(component.challengeProfile()).toBe('exam');
+    // The preset: 90 minutes, a 3-hour window from now, no attempts, the highest difficulty,
+    // no AI and no items. Everything stays editable.
+    expect(component.timeLimitField()).toBe('90');
+    expect(component.timeLimitOrigin()).toBe('own');
+    expect(component.availableFromField()).toBe(dateTimeFieldValue(new Date()));
+    expect(component.allowedRetriesField()).toBe('0');
+    expect(component.retriesOrigin()).toBe('own');
+    expect(component.difficulty()).toBe('hard');
+    expect(component.difficultyOrigin()).toBe('own');
+    expect(component.usesAi()).toBe(false);
+    expect(component.aiRoles()).toEqual([]);
+    expect(component.itemEffects()).toEqual([]);
+  });
+
+  it('keeps what the teacher changed when leaving the exam profile', async () => {
+    await openChallenge({ aiEnabled: true });
+    component.setChallengeProfile('exam');
+    component.timeLimitField.set('45');
+
+    component.setChallengeProfile('consume');
+
+    expect(component.nodeType()).toBe('practical-challenge');
+    expect(component.livesPolicy()).toBe('STANDARD');
+    // Going back does not undo the edits: only the profile itself changes.
+    expect(component.timeLimitField()).toBe('45');
+    expect(component.allowedRetriesField()).toBe('0');
   });
 
   it('turns the AI off and locks the switch when the course has it disabled', async () => {

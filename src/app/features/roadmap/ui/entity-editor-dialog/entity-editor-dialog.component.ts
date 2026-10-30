@@ -204,6 +204,13 @@ export type OverrideGroup = 'timeLimit' | 'retries' | 'difficulty' | 'lives' | '
  * Prefix of the tab and panel ids the dialog renders. It must match what `GenericTabs`
  * generates from `idPrefix` (`<prefix>-tab-<id>` and `<prefix>-panel-<id>`).
  */
+/** The profile a challenge node takes: consuming a life, recovering one, or an exam. */
+export type ChallengeProfile = 'consume' | 'recovery' | 'exam';
+
+/** Minutes and hours the exam profile preloads; the teacher can change both. */
+const EXAM_PROFILE_MINUTES = 90;
+const EXAM_PROFILE_WINDOW_HOURS = 3;
+
 const TAB_PREFIX = 'node-editor';
 
 /** One glyph per icon of the catalogue, for the compact picker of the editor. */
@@ -2473,6 +2480,63 @@ export class EntityEditorDialogComponent implements OnInit {
     this.usesAi(),
     this.itemEffectsInherited() ? null : this.itemEffects().slice().sort().join(','),
   ]);
+
+  /**
+   * The profile of the node, chosen in one place: consuming a life, recovering one, or an exam.
+   * The exam is a profile and not a separate switch, so picking it also leaves the node ready to be
+   * taken (its preset below).
+   */
+  readonly challengeProfile = computed<ChallengeProfile>(() =>
+    this.isExam() ? 'exam' : this.livesPolicy() === 'RECOVERY' ? 'recovery' : 'consume',
+  );
+
+  readonly challengeProfileOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'consume', label: this.i18n.t('entityEditor.profiles.consume') },
+      { value: 'recovery', label: this.i18n.t('entityEditor.profiles.recovery') },
+      { value: 'exam', label: this.i18n.t('entityEditor.profiles.exam') },
+    ];
+  });
+
+  /** Switches the profile. The exam one also applies its preset; the other two change only the lives. */
+  setChallengeProfile(value: string): void {
+    if (value === 'exam') {
+      this.applyExamProfile();
+      return;
+    }
+    this.setExam(false);
+    this.livesPolicy.set(value === 'recovery' ? 'RECOVERY' : 'STANDARD');
+  }
+
+  /**
+   * Preset of the exam profile: 90 minutes, a window from now to three hours later, no attempts,
+   * the highest difficulty, no AI and no items. Every value stays editable afterwards, and going
+   * back to another profile never undoes what the teacher changed.
+   */
+  private applyExamProfile(): void {
+    this.setExam(true);
+    const now = new Date();
+    this.timeLimitField.set(String(EXAM_PROFILE_MINUTES));
+    this.timeLimitOrigin.set('own');
+    this.availableFromField.set(dateTimeFieldValue(now));
+    this.availableUntilField.set(dateTimeFieldValue(now, EXAM_PROFILE_WINDOW_HOURS));
+    this.allowedRetriesField.set('0');
+    this.retriesOrigin.set('own');
+    this.difficultyOrigin.set('own');
+    this.difficulty.set(this.highestDifficulty());
+    this.aiOrigin.set('own');
+    this.usesAi.set(false);
+    this.aiRoles.set([]);
+    this.itemEffects.set([]);
+  }
+
+  /** The hardest difficulty of the cohort: `hard` when PAR-01 has it, otherwise its last key. */
+  private highestDifficulty(): Difficulty {
+    const keys = this.difficultyOptionsInput().map(option => toNodeDifficulty(option.key));
+    if (keys.includes('hard')) return 'hard';
+    return keys[keys.length - 1] ?? 'hard';
+  }
 
   /** Lives of a challenge node: consuming one per attempt, or recovering one. Never the LLM. */
   readonly livesOptions = computed<GenericSegmentedOption[]>(() => {

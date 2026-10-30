@@ -20995,6 +20995,13 @@
     "wizard": {
       "previous": "Back",
       "next": "Next"
+    },
+    "profiles": {
+      "heading": "Challenge profiles",
+      "consume": "Consumes a life",
+      "recovery": "Life recovery",
+      "exam": "Exam",
+      "examHint": "Leaves the node ready to be taken: 90 minutes, a 3-hour window from now, no attempts, highest difficulty, no AI and no items. You can change every value afterwards."
     }
   },
   "courseEditor": {

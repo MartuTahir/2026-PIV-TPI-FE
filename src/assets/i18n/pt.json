@@ -20993,6 +20993,13 @@
     "wizard": {
       "previous": "Voltar",
       "next": "Avançar"
+    },
+    "profiles": {
+      "heading": "Perfis de desafio",
+      "consume": "Consome vida",
+      "recovery": "Recuperação de vida",
+      "exam": "Tipo exame",
+      "examHint": "Deixa o nó pronto para ser realizado: 90 minutos, janela de 3 horas a partir de agora, sem tentativas, dificuldade alta, sem IA e sem itens. Depois você pode alterar cada valor."
     }
   },
   "courseEditor": {

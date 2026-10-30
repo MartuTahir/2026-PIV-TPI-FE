@@ -724,14 +724,6 @@
             (openChange)="nodeOptionsOpen.set($event)"
           >
             <div class="node-options">
-              @if (showsExamOption()) {
-                <generic-checkbox
-                  [label]="'entityEditor.nodeOptions.examLabel' | t"
-                  [description]="'entityEditor.nodeOptions.examHint' | t"
-                  [checked]="isExamChosen()"
-                  (checkedChange)="setExam($event)"
-                />
-              }
               @if (supportsChallengeConfig()) {
                 <generic-checkbox
                   [label]="'entityEditor.challengeMandatory' | t"
@@ -797,6 +789,42 @@
             </generic-button>
           </generic-tooltip>
         </header>
+
+        <!-- Perfiles de desafío: primero, porque cambia el resto de la configuración. -->
+        <generic-disclosure
+          [title]="'entityEditor.profiles.heading' | t"
+          [summary]="'entityEditor.profiles.' + challengeProfile() | t"
+          [open]="isGroupOpen('lives')"
+          (openChange)="setGroupOpen('lives', $event)"
+        >
+          <div disclosureActions>
+            <generic-tooltip [text]="'entityEditor.profiles.examHint' | t">
+              <generic-button
+                variant="quiet"
+                size="sm"
+                [iconOnly]="true"
+                [ariaLabel]="
+                  'entityEditor.helpAbout' | t: { topic: ('entityEditor.profiles.heading' | t) }
+                "
+              >
+                <generic-status-icon tone="info" [size]="16" />
+              </generic-button>
+            </generic-tooltip>
+          </div>
+          <div class="group-body single">
+            <div class="group-field">
+              <generic-segmented
+                [label]="'entityEditor.profiles.heading' | t"
+                [options]="challengeProfileOptions()"
+                [value]="challengeProfile()"
+                (valueChange)="setChallengeProfile($event)"
+              />
+              @if (challengeProfile() === 'exam') {
+                <p class="field-hint">{{ 'entityEditor.profiles.examHint' | t }}</p>
+              }
+            </div>
+          </div>
+        </generic-disclosure>
 
         <!-- §1 Tiempo para resolver -->
         <generic-disclosure
@@ -993,41 +1021,6 @@
               </div>
             </div>
           </generic-disclosure>
-
-          <!-- §4 Vidas: siempre del nodo, no hay de dónde heredarla. -->
-          @if (isChallengeType()) {
-            <generic-disclosure
-              [title]="groupLabel('lives')"
-              [summary]="summaryOf('lives')"
-              [open]="isGroupOpen('lives')"
-              (openChange)="setGroupOpen('lives', $event)"
-            >
-              <div disclosureActions>
-                <generic-tooltip [text]="'entityEditor.groupHelp.lives' | t">
-                  <generic-button
-                    variant="quiet"
-                    size="sm"
-                    [iconOnly]="true"
-                    [ariaLabel]="
-                      'entityEditor.helpAbout' | t: { topic: ('entityEditor.groupHelp.lives' | t) }
-                    "
-                  >
-                    <generic-status-icon tone="info" [size]="16" />
-                  </generic-button>
-                </generic-tooltip>
-              </div>
-              <div class="group-body single">
-                <div class="group-field">
-                  <generic-segmented
-                    [label]="'entityEditor.livesPolicy' | t"
-                    [options]="livesOptions()"
-                    [value]="livesPolicy()"
-                    (valueChange)="setLivesPolicy($event)"
-                  />
-                </div>
-              </div>
-            </generic-disclosure>
-          }
 
           <!-- §5 Inteligencia artificial -->
           @if (nodeType() !== 'theory') {
