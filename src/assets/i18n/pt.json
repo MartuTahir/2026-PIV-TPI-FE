@@ -28159,8 +28159,7 @@
           "forbidden": {
             "title": "Você não tem acesso a este progresso",
             "description": "Quem administra o curso e quem o leciona, se for dono da coorte, o vê."
-          },
-          "summary": "Avance promedio: {{ progress }} · Activos en 7 días: {{ active }}"
+          }
         },
         "community": {
           "title": "Comunidade",
@@ -28233,8 +28232,7 @@
           "forbidden": {
             "title": "Você não tem acesso ao XP semanal",
             "description": "Quem administra o curso e quem o leciona, se for dono da coorte, o vê."
-          },
-          "summary": "Últimas {{ weeks }} semanas, hasta el {{ to }}"
+          }
         },
         "error": {
           "title": "Não conseguimos carregar o resumo",
@@ -28258,8 +28256,7 @@
           "unfinishedHintDays": "Dias de aviso da coorte: {{ days }}. Ainda não terminaram de se inscrever.",
           "groups": "Grupos",
           "team": "Pessoas da equipe atribuídas",
-          "teamHint": "Inclui quem gerencia o curso.",
-          "summary": "Validadas: {{ validated }} · Pendientes: {{ pending }} · Bajas: {{ withdrawn }}"
+          "teamHint": "Inclui quem gerencia o curso."
         },
         "attendance": {
           "title": "Presença",
@@ -28273,8 +28270,7 @@
             "noData": "Ainda não houve aulas.",
             "insufficientSample": "Média indisponível pela regra de amostra mínima.",
             "unavailable": "O serviço não informou a média."
-          },
-          "summary": "Promedio: {{ average }} · Clases dadas: {{ classes }}"
+          }
         },
         "risk": {
           "title": "Risco acadêmico",
@@ -28347,8 +28343,7 @@
             "title": "Você não tem acesso a estas pesquisas",
             "description": "Apenas administradores e professores atribuídos podem visualizá-las."
           }
-        },
-        "sectionLoading": "Cargando…"
+        }
       },
       "kpis": {
         "enrollment": "Matrícula total",
