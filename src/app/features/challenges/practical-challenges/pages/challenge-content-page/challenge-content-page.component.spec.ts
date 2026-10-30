@@ -336,6 +336,22 @@ describe('ChallengeContentPageComponent', () => {
     expect(fixture.debugElement.queryAll(By.directive(GenericSelect))).toHaveLength(1);
   });
 
+  it('asks for a single language when the type shows one file, and says what it dropped', () => {
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+    const selector = (): TechnologySelectorComponent =>
+      fixture.debugElement.query(By.directive(TechnologySelectorComponent))
+        .componentInstance as TechnologySelectorComponent;
+    expect(selector().single()).toBe(false);
+
+    fixture.componentInstance.chooseType(ChallengeType.BugHunting);
+    selection().dropped.set(['angular']);
+    fixture.detectChanges();
+
+    expect(selector().single()).toBe(true);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Se quitó angular');
+  });
+
   it('sends every authoritative resolved field, including persistence, in the handoff', () => {
     fixture.componentRef.setInput('challengeId', 'challenge-1');
     fixture.detectChanges();

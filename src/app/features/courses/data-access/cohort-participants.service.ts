@@ -29,6 +29,7 @@ export class CohortParticipantsService {
   /**
    * Declarative query resource to fetch the unified participants of a cohort.
    * Dynamically tracks signal reads for cohort ID, search term, role filter, page, and size.
+   * `quiet` skips the global toast for a screen that shows the load error itself.
    */
   getCohortParticipantsResource(
     cohortId: () => string | null | undefined,
@@ -36,6 +37,7 @@ export class CohortParticipantsService {
     role: () => string = () => '',
     page: () => number = () => 0,
     size: () => number = () => 100,
+    options: { quiet?: boolean } = {},
   ): HttpResourceRef<CohortParticipantPageResponse | undefined> {
     return this.httpService.resource<CohortParticipantPageResponse>(() => {
       const id = cohortId();
@@ -58,7 +60,10 @@ export class CohortParticipantsService {
       }
 
       const endpoint = COHORT_PARTICIPANTS_ENDPOINT.replace('{cohortId}', encodeURIComponent(id));
-      return `${endpoint}?${params.toString()}`;
+      return {
+        url: `${endpoint}?${params.toString()}`,
+        ...(options.quiet ? { context: skipErrorToast() } : {}),
+      };
     });
   }
 
@@ -83,7 +88,7 @@ export class CohortParticipantsService {
       encodeURIComponent(cohortId),
     ).replace('{participantId}', encodeURIComponent(participantId));
 
-    // The page shows the failure in one toast of its own, so the global one is skipped.
+    // A one-off action: the page toasts the failure. The request skips the global toast, which stays silent on validation and access errors.
     return this.httpService.patch<CohortParticipant>(endpoint, payload, {
       context: skipErrorToast(),
     });
@@ -93,6 +98,9 @@ export class CohortParticipantsService {
    * Withdraws or reactivates a teaching-staff assignment (professor, read-only professor or
    * manager). Calls `PATCH /course/course-cohorts/{cohortId}/professors/{professorId}`, where
    * `professorId` is the participant `id` of that assignment.
+   *
+   * The screen shows the failure itself: the withdrawal modal next to the reason, a reactivation
+   * in a toast of the page. The request skips the global toast, which stays silent on validation and access errors.
    */
   updateProfessorStatus(
     cohortId: string,
@@ -111,7 +119,9 @@ export class CohortParticipantsService {
       encodeURIComponent(cohortId),
     ).replace('{professorId}', encodeURIComponent(professorId));
 
-    return this.httpService.patch<CohortParticipant>(endpoint, payload);
+    return this.httpService.patch<CohortParticipant>(endpoint, payload, {
+      context: skipErrorToast(),
+    });
   }
 
   /**

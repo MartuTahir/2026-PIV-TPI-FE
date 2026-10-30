@@ -337,6 +337,55 @@ describe('WorldsComponent (island map)', () => {
     expect(fixture.debugElement.query(By.css('canvas'))).toBeTruthy();
     expect(mock3d.init).toHaveBeenCalledTimes(1);
     expect(islandsDrawn()).toHaveLength(Math.min(5, comp.store.sections().length));
+    expect(TestBed.inject(StageMusicService).select).toHaveBeenCalledWith('archipelago');
+  });
+
+  it('applies progress received while the engine is still waiting for shader readiness', async () => {
+    let finishInitialization!: () => void;
+    mock3d.init.mockReturnValueOnce(
+      new Promise<void>(resolve => {
+        finishInitialization = resolve;
+      }),
+    );
+    const fixture = await create();
+    const comp = fixture.componentInstance as unknown as WorldsInternals;
+    const chestId = comp.store
+      .sections()
+      .flatMap(section => section.activities)
+      .find(activity => activity.type === 'theory')!.id;
+    comp.store.markContentRead(chestId);
+    TestBed.tick();
+    expect(mock3d.updateSections).not.toHaveBeenCalled();
+
+    finishInitialization();
+    await Promise.resolve();
+    TestBed.tick();
+    expect(mock3d.updateSections).toHaveBeenCalledTimes(1);
+    const initial = islandsDrawn();
+    expect(mock3d.updateSections.mock.calls[0][0]).not.toEqual(initial);
+  });
+
+  it('stops music and ignores initialization finishing after the page is destroyed', async () => {
+    let finishInitialization!: () => void;
+    mock3d.init.mockReturnValueOnce(
+      new Promise<void>(resolve => {
+        finishInitialization = resolve;
+      }),
+    );
+    const fixture = await create();
+    const music = TestBed.inject(StageMusicService);
+
+    fixture.destroy();
+    expect(music.stop).toHaveBeenCalled();
+    expect(mock3d.destroy).toHaveBeenCalled();
+    mock3d.setSelectedSection.mockClear();
+    mock3d.updateSections.mockClear();
+
+    finishInitialization();
+    await Promise.resolve();
+
+    expect(mock3d.setSelectedSection).not.toHaveBeenCalled();
+    expect(mock3d.updateSections).not.toHaveBeenCalled();
   });
 
   it('draws the islands of a course created in the node model (not in the legacy model)', async () => {
@@ -739,6 +788,32 @@ describe('WorldsComponent (island map)', () => {
 
       expect(groupSelect(fixture)).toBeNull();
     });
+
+    it.each([null, 'g-1'])(
+      'enters the selected group after changing it, instead of the initial route group %s',
+      async initialGroup => {
+        routeGroupId = initialGroup;
+        routeRoadmapId = 'r-practice';
+        const fixture = await create({ port: groupedAdapter(GROUPS) });
+        await fixture.whenStable();
+        fixture.detectChanges();
+        const select = groupSelect(fixture)!;
+        select.value = 'g-2';
+        select.dispatchEvent(new Event('change'));
+        await fixture.whenStable();
+        fixture.detectChanges();
+        const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+        const comp = fixture.componentInstance as unknown as WorldsInternals;
+        const [open] = comp.store.sections();
+        const callbacks = mock3d.init.mock.calls[0][2] as EngineCallbacks;
+        callbacks.onSelect(open.id);
+        comp.enter();
+
+        expect(navigate).toHaveBeenLastCalledWith(['/roadmap/play', COURSE_SEED_ID, open.id], {
+          queryParams: { roadmap: 'r-practice', group: 'g-2' },
+        });
+      },
+    );
 
     it('asks to pick a group first when the backend needs one, instead of a load error', async () => {
       const fixture = await create({ port: groupedAdapter(GROUPS, true) });

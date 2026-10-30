@@ -27,10 +27,10 @@ import {
   GenericSpinner,
   GenericTitle,
   ThemeService,
-  ToastService,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ToastService } from '../../../../core/services/toast.service';
 import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { LeaveConfirmable } from '../../../challenges/data-access/unsaved-changes.guard';
@@ -51,7 +51,11 @@ import {
   removalCount,
   sanitizeHtmlPage,
 } from '../../data-access/html-page';
-import { errorDetail, errorStatus } from '../../data-access/http-error.utils';
+import {
+  courseCodeMessage,
+  errorStatus,
+  userErrorMessage,
+} from '../../data-access/http-error.utils';
 import { SectionsService } from '../../data-access/sections.service';
 
 /**
@@ -137,6 +141,8 @@ export class SectionHtmlPageEditorPageComponent implements LeaveConfirmable {
   private readonly sectionContents = this.contents.listContents(
     () => (this.editing() ? this.courseCohortId() : undefined),
     () => this.section()?.id,
+    undefined,
+    { quiet: true },
   );
   private readonly editedContent = computed(() => {
     const id = this.contentId();
@@ -350,12 +356,11 @@ export class SectionHtmlPageEditorPageComponent implements LeaveConfirmable {
     const title = this.title().trim();
     const previous = this.editing() ? this.contentId() : undefined;
     const done = (previousRemoved: boolean): void => {
-      this.toast.show(
+      this.toast.success(
         this.i18n.t(previous ? 'courses.htmlPage.updated' : 'courses.htmlPage.saved'),
-        { tone: 'success' },
       );
       if (!previousRemoved) {
-        this.toast.show(this.i18n.t('courses.htmlPage.previousNotRemoved'), { tone: 'warning' });
+        this.toast.warning(this.i18n.t('courses.htmlPage.previousNotRemoved'));
       }
       this.leaveAllowed = true;
       void this.router.navigateByUrl(this.exitUrl());
@@ -386,21 +391,24 @@ export class SectionHtmlPageEditorPageComponent implements LeaveConfirmable {
       }
       return reason;
     }
+    // Picked by code and status only: the backend detail is English and never shown.
+    const specific = courseCodeMessage(error, this.i18n);
+    if (specific) return specific;
     const status = errorStatus(error);
     if (status === 403) return this.i18n.t('courses.htmlPage.errors.forbidden');
-    if (status === 400 || status === 415) {
-      const detail = errorDetail(error, '');
-      // Courses lists the file types it accepts when HTML is not among them yet.
-      if (status === 415 || /allowed types|content.?type/i.test(detail)) {
-        return this.i18n.t('courses.htmlPage.errors.typeNotAllowed');
-      }
-      return detail || this.i18n.t('courses.htmlPage.errors.rejected');
-    }
-    return errorDetail(error, this.i18n.t('courses.htmlPage.errors.generic'));
+    if (status === 415) return this.i18n.t('courses.htmlPage.errors.typeNotAllowed');
+    if (status === 400) return this.i18n.t('courses.htmlPage.errors.rejected');
+    return userErrorMessage(error, this.i18n, this.i18n.t('courses.htmlPage.errors.generic'));
   }
 
   cancel(): void {
     void this.router.navigateByUrl(this.exitUrl());
+  }
+
+  /** Reads the page being edited again after a failed load. */
+  reloadPage(): void {
+    this.sectionContents.reload();
+    this.savedSource.reload();
   }
 
   /** Back to where the professor came from, or to the course content. */

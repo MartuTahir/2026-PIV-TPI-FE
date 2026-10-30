@@ -635,7 +635,7 @@ export interface Progress {
   studentId: string;
   courseCohortId: string;
   xpTotal: number;
-  currentLives: number; // PAR-12: max 3
+  currentLives: number; // Current balance; effective course maximum is owned by Accounting/Courses.
   /** Current streak of consecutive days with activity (HU-73, T-73.2). */
   currentStreak: number;
   /** Longest streak reached by the student in the cohort (HU-73, T-73.2). */

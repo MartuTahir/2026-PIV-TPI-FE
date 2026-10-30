@@ -208,7 +208,7 @@ describe('CohortSettingsPageComponent (integration)', () => {
     );
     await settle();
 
-    expect(service.getCohortById).toHaveBeenCalledExactlyOnceWith('cohort-1');
+    expect(service.getCohortById).toHaveBeenCalledExactlyOnceWith('cohort-1', { quiet: true });
     expect(approved.calibrationRequirement()).toBe('met');
     expect(approved.aiCalibrationHint()).toBe('');
 
@@ -371,7 +371,9 @@ describe('CohortSettingsPageComponent (integration)', () => {
     saveBarButton('Guardar cambios').click();
     await settle();
 
-    expect(root().querySelector('.save-status')?.classList).toContain('is-error');
+    expect(root().querySelector('generic-callout[tone="danger"]')?.textContent).toContain(
+      'No se guardaron los cambios',
+    );
     expect(displayNameInput().value).toBe('Comisión 2');
     expect(section('general').classList).toContain('is-modified');
   });

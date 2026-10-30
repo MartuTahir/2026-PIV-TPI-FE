@@ -180,6 +180,8 @@ export class TechnologyCompositionSummaryComponent {
   readonly asksFunction = input(false);
   /** The function the author chose; the backend's own answer shows while there is none. */
   readonly chosenFunction = input<ExecutionFunction | null>(null);
+  /** An inline challenge is solved in the browser, never run: each component says so instead of its role. */
+  readonly inline = input(false);
 
   readonly functionChosen = output<ExecutionFunction>();
   /** A catalog technology the author picked to answer a question (the backend that hosts a pick). */
@@ -223,6 +225,7 @@ export class TechnologyCompositionSummaryComponent {
 
   protected roleLabel(role: string): string {
     this.i18n.lang();
+    if (this.inline()) return this.i18n.t('technologySelector.role.INLINE');
     const key = `technologySelector.role.${role}`;
     return this.i18n.has(key) ? this.i18n.t(key) : role;
   }

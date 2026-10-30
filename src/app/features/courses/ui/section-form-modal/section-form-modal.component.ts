@@ -107,7 +107,9 @@ const DESCRIPTION_MAX_LENGTH = 1000;
             />
           </section>
         } @else {
+          <!-- The title is what the form asks for first: focus starts there. -->
           <generic-input
+            cdkFocusInitial
             [label]="'courses.sectionForm.title' | t"
             [placeholder]="'courses.sectionForm.titlePlaceholder' | t"
             [error]="titleError()"

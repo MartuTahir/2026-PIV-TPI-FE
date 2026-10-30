@@ -16,6 +16,7 @@ const WIRE_PAR_12 = {
   value: { initial_lives: 3, max_lives: 3 },
   version: 4,
   status: 'CONFIRMED',
+  lifecycle_status: 'ACTIVE',
   value_type: 'OBJECT',
   consumers: ['T08', 'T10'],
   parameter_type: 'COURSE',
@@ -52,6 +53,7 @@ describe('CourseParametersService', () => {
         name: 'Vidas iniciales y máximo',
         description: 'Vidas del tanque',
         valueType: 'OBJECT',
+        lifecycleStatus: 'ACTIVE',
         consumers: ['T08', 'T10'],
         constraints: { initial_lives: { min: 1, max: 10 } },
         globalValue: { initial_lives: 3, max_lives: 3 },
@@ -60,6 +62,32 @@ describe('CourseParametersService', () => {
         value: { initial_lives: 3, max_lives: 3 },
       },
     ]);
+  });
+
+  it('takes the lifecycle from lifecycle_status, not from the registry status of the row', () => {
+    // GIVEN the real shape: status is CONFIRMED/CANDIDATE (registry), lifecycle_status is the lifecycle
+    let result: CourseParameterView[] = [];
+    service.courseDefaults().subscribe(views => (result = views));
+
+    // WHEN a confirmed row is deprecated and another one has no lifecycle at all
+    http.expectOne('/api/backoffice/parameters/course-defaults').flush([
+      { ...WIRE_PAR_12, key: 'PAR-A', status: 'CONFIRMED', lifecycle_status: 'DEPRECATED' },
+      { ...WIRE_PAR_12, key: 'PAR-B', status: 'CANDIDATE', lifecycle_status: undefined },
+    ]);
+
+    // THEN the view carries the lifecycle, defaulting to ACTIVE
+    expect(result.map(view => view.lifecycleStatus)).toEqual(['DEPRECATED', 'ACTIVE']);
+  });
+
+  it('supports passing status filter to course-defaults request', () => {
+    let result: CourseParameterView[] = [];
+    service.courseDefaults('DEPRECATED').subscribe(views => (result = views));
+
+    const req = http.expectOne('/api/backoffice/parameters/course-defaults?status=DEPRECATED');
+    expect(req.request.params.get('status')).toBe('DEPRECATED');
+    req.flush([WIRE_PAR_12]);
+
+    expect(result.length).toBe(1);
   });
 
   it('reads a body that is not an array as no parameters', () => {
@@ -142,7 +170,7 @@ describe('BackofficeCourseParametersApi', () => {
     let result: CourseParameterView[] = [];
     api.getCourseParameters('course-1').subscribe(views => (result = views));
 
-    http.expectOne('/api/backoffice/parameters/course-defaults').flush([WIRE_PAR_12]);
+    http.expectOne('/api/backoffice/parameters/course-defaults?status=ALL').flush([WIRE_PAR_12]);
 
     expect(api.writable).toBe(false);
     expect(result.map(view => [view.key, view.mode])).toEqual([['PAR-12', 'DEFAULT']]);

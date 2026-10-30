@@ -56,9 +56,6 @@ export const STALE_TITLE = 'Datos posiblemente desactualizados';
 /** Title of the callout when only some metrics cannot be computed yet. */
 export const METRICS_PENDING_TITLE = 'Métricas sin datos todavía';
 
-/** Title shown when the backend sends no freshness at all. */
-export const FRESHNESS_UNKNOWN_TITLE = 'Frescura no informada';
-
 /**
  * Splits a number of minutes into the coarsest sensible unit, so 40 becomes
  * "40 minutes", 90 becomes "1 hour" and two days become "2 days".
@@ -194,29 +191,10 @@ export function buildFreshnessNotice(
   unavailableLabels: readonly string[],
   i18n?: I18nPort,
 ): FreshnessNotice | null {
-  if (freshness === null) {
-    return {
-      tone: 'info',
-      title: translatedOr(
-        i18n,
-        'admin.reportBuilder.freshness.unknownTitle',
-        FRESHNESS_UNKNOWN_TITLE,
-      ),
-      paragraphs: [
-        translatedOr(
-          i18n,
-          'admin.reportBuilder.freshness.unknownBody',
-          'El backend no informó hasta cuándo llegan los datos de este reporte.',
-        ),
-      ],
-    };
-  }
-
   const paragraphs: string[] = [];
-  let isWarning = false;
 
-  if (freshness.stale) {
-    isWarning = true;
+  // A run without freshness says nothing about it: there is no "not reported" notice.
+  if (freshness?.stale) {
     const cutoff = formatCutoff(freshness.asOf);
     paragraphs.push(
       cutoff === null
@@ -247,7 +225,6 @@ export function buildFreshnessNotice(
   }
 
   if (unavailableLabels.length > 0) {
-    isWarning = true;
     paragraphs.push(
       translatedOr(
         i18n,
@@ -262,12 +239,8 @@ export function buildFreshnessNotice(
     return null;
   }
 
-  if (isWarning) {
-    const title = freshness.stale
-      ? translatedOr(i18n, 'admin.reportBuilder.freshness.staleTitle', STALE_TITLE)
-      : translatedOr(i18n, 'admin.reportBuilder.freshness.pendingTitle', METRICS_PENDING_TITLE);
-    return { tone: 'warning', title, paragraphs };
-  }
-
-  return { tone: 'info', title: FRESHNESS_UNKNOWN_TITLE, paragraphs };
+  const title = freshness?.stale
+    ? translatedOr(i18n, 'admin.reportBuilder.freshness.staleTitle', STALE_TITLE)
+    : translatedOr(i18n, 'admin.reportBuilder.freshness.pendingTitle', METRICS_PENDING_TITLE);
+  return { tone: 'warning', title, paragraphs };
 }
