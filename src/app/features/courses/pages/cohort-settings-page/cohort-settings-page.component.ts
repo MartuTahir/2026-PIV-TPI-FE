@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
 
@@ -21,6 +20,7 @@ import {
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { httpStatusOf } from '../../../../core/interceptors/auth.interceptor';
+import { ToastService } from '../../../../core/services/toast.service';
 import {
   archiveErrorMessage,
   endsAfter,
@@ -250,24 +250,6 @@ function deleteCohortErrorKey(status: number): string {
         </generic-callout>
       }
 
-      @if (cloneSuccess()) {
-        <generic-callout tone="green" [title]="'courses.settings.clonedTitle' | t">
-          <p>{{ cloneSuccess() }}</p>
-        </generic-callout>
-      }
-
-      @if (cloneError()) {
-        <generic-callout tone="danger" [title]="'courses.settings.cloneErrorTitle' | t">
-          <p>{{ cloneError() }}</p>
-        </generic-callout>
-      }
-
-      @if (successMessage()) {
-        <generic-callout tone="green" [title]="'courses.settings.activatedTitle' | t">
-          <p>{{ successMessage() }}</p>
-        </generic-callout>
-      }
-
       @if (errorMessage()) {
         <generic-callout tone="danger" [title]="'courses.settings.activateErrorTitle' | t">
           <p>{{ errorMessage() }}</p>
@@ -277,12 +259,6 @@ function deleteCohortErrorKey(status: number): string {
                 | t
             }}
           </p>
-        </generic-callout>
-      }
-
-      @if (archiveSuccess()) {
-        <generic-callout tone="green" [title]="'courses.settings.archivedTitle' | t">
-          <p>{{ 'courses.settings.archivedBody' | t }}</p>
         </generic-callout>
       }
 
@@ -395,6 +371,7 @@ function deleteCohortErrorKey(status: number): string {
               [endsInFuture]="endsInFuture()"
               [canWrite]="facade.canWrite()"
               [archiving]="isArchiving()"
+              [archiveError]="archiveError()"
               [(confirmationOpen)]="isArchiveConfirmationOpen"
               (archive)="archiveCohort()"
             />
@@ -579,6 +556,7 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly i18n = inject(I18nPort);
+  private readonly toast = inject(ToastService);
   private readonly externalGroups = inject(ExternalGroupsService);
 
   readonly cohort = this.facade.cohort;
@@ -610,7 +588,6 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   readonly isConfirmationOpen = signal(false);
   readonly isActivating = signal(false);
   readonly errorMessage = signal('');
-  readonly successMessage = signal('');
 
   readonly aiEnabled = computed(() => this.cohort()?.aiEnabled ?? true);
   /** A saved request waits for calibration while effective AI remains off. */
@@ -672,13 +649,11 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   readonly isArchiveConfirmationOpen = signal(false);
   readonly isArchiving = signal(false);
   readonly archiveError = signal('');
-  readonly archiveSuccess = signal(false);
 
   // Clone modal state
   readonly isCloneModalOpen = signal(false);
   readonly isCloning = signal(false);
   readonly cloneError = signal('');
-  readonly cloneSuccess = signal('');
   readonly availableCourseBases = signal<CourseBaseResponse[]>([]);
   readonly availableProfessors = signal<ProfessorOption[]>([]);
   /** Shown in the clone form when its subject or professor list failed to load. */
@@ -844,7 +819,6 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   openConfirmation(): void {
     if (this.activationDisabled()) return;
     this.errorMessage.set('');
-    this.successMessage.set('');
     this.isConfirmationOpen.set(true);
   }
 
@@ -882,7 +856,6 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
 
     this.isActivating.set(true);
     this.errorMessage.set('');
-    this.successMessage.set('');
 
     this.service
       // Preserve the saved AI request when activating without an active calibration.
@@ -897,7 +870,7 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
       )
       .subscribe({
         next: activatedCohort => this.showActivated(currentCohort, activatedCohort),
-        error: (error: HttpErrorResponse) => {
+        error: (error: unknown) => {
           this.isConfirmationOpen.set(false);
           this.errorMessage.set(activationErrorMessage(error, this.i18n));
         },
@@ -910,7 +883,7 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
    * read fails too, the original error stands.
    */
   private activatedAfterTimeout(cohortId: string, error: unknown): Observable<CourseCohortDetail> {
-    return this.service.getCohortById(cohortId).pipe(
+    return this.service.getCohortById(cohortId, { quiet: true }).pipe(
       catchError(() => throwError(() => error)),
       switchMap(cohort => (cohort.status === 'ACTIVE' ? of(cohort) : throwError(() => error))),
     );
@@ -921,7 +894,10 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
     activatedCohort: CourseCohortResponse | CourseCohortDetail,
   ): void {
     this.isConfirmationOpen.set(false);
-    this.successMessage.set(this.i18n.t('courses.settings.activatedBody'));
+    this.toast.success(
+      this.i18n.t('courses.settings.activatedTitle'),
+      this.i18n.t('courses.settings.activatedBody'),
+    );
     this.facade.setCohort({
       ...currentCohort,
       ...activatedCohort,
@@ -937,7 +913,6 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
 
     this.isArchiving.set(true);
     this.archiveError.set('');
-    this.archiveSuccess.set(false);
 
     this.service
       .archiveCourseCohort(currentCohort.id)
@@ -945,7 +920,10 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
       .subscribe({
         next: archivedCohort => {
           this.isArchiveConfirmationOpen.set(false);
-          this.archiveSuccess.set(true);
+          this.toast.success(
+            this.i18n.t('courses.settings.archivedTitle'),
+            this.i18n.t('courses.settings.archivedBody'),
+          );
           this.facade.setCohort({
             ...currentCohort,
             ...archivedCohort,
@@ -955,7 +933,7 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
           this.cohortList.reload();
         },
         error: (error: unknown) => {
-          this.isArchiveConfirmationOpen.set(false);
+          this.isArchiveConfirmationOpen.set(true);
           const message = archiveErrorMessage(error, this.i18n.locale());
           this.archiveError.set(this.i18n.t(message.key, message.params));
         },
@@ -985,12 +963,15 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
       return of([]);
     };
 
-    const bases$ = this.service.getInstitutionByName(DEFAULT_INSTITUTION_NAME).pipe(
-      switchMap((institution: { id: string }) =>
-        this.service.getCourseBasesByInstitution(institution.id),
-      ),
-      catchError(failed),
-    );
+    // Quiet: the clone form already explains a failure in its own callout.
+    const bases$ = this.service
+      .getInstitutionByName(DEFAULT_INSTITUTION_NAME, { quiet: true })
+      .pipe(
+        switchMap((institution: { id: string }) =>
+          this.service.getCourseBasesByInstitution(institution.id, { quiet: true }),
+        ),
+        catchError(failed),
+      );
     const profs$ = this.service.getAssignableProfessors().pipe(catchError(failed));
 
     return forkJoin({ bases: bases$, profs: profs$ }).pipe(
@@ -1016,7 +997,11 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
       .subscribe({
         next: cloned => {
           this.isCloneModalOpen.set(false);
-          this.cloneSuccess.set(this.i18n.t('courses.settings.clonedBody'));
+          // A toast, because the page is left right away: a callout here would never be seen.
+          this.toast.success(
+            this.i18n.t('courses.settings.clonedTitle'),
+            this.i18n.t('courses.settings.clonedBody'),
+          );
           this.cohortList.reload();
           this.leaveAllowed = true;
           void this.router.navigate(['/courses', cloned.id, 'general']);
@@ -1046,9 +1031,14 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
           this.isDeleteModalOpen.set(false);
           this.cohortList.reload();
           this.leaveAllowed = true;
+          // A toast, because the page is left right away: a callout here would never be seen.
+          this.toast.success(
+            this.i18n.t('courses.list.courseDeletedTitle'),
+            this.i18n.t('courses.list.draftDeactivated', { name: current.courseBaseName }),
+          );
           void this.router.navigate(['/courses']);
         },
-        error: (error: HttpErrorResponse) => {
+        error: (error: unknown) => {
           this.deleteError.set(deleteCohortErrorMessage(error, this.i18n));
         },
       });
