@@ -170,6 +170,9 @@ export class AuthService {
    * Shares one refresh request between concurrent callers in this tab. `quiet` only skips the
    * error toast, for a screen that shows the failure or goes on without it; `silent` also keeps a
    * 401 from ending the session.
+   *
+   * Note: concurrent callers share the in-flight request and therefore receive the HttpContext
+   * (e.g. quiet/silent flags) configured by the first caller that initiated the request.
    */
   refresh(
     options: { silent?: boolean; boot?: boolean; quiet?: boolean; namespace?: 'platform' } = {},

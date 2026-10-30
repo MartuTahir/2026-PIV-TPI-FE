@@ -1294,7 +1294,7 @@ export class WorldsPageComponent implements OnDestroy {
     if (!a || (towers.length === 0 && this.attachmentsOf(sectionId) === 0 && !hasZones)) {
       return false;
     }
-    const passed = new Set([...this.visits.passed(a.id), ...this.store.completedNodeIds()]);
+    const passed = new Set(this.store.completedNodeIds());
     const done = new Set([...passed, ...this.visits.list(a.id)]);
     return (
       this.visitedOf(sectionId) >= this.attachmentsOf(sectionId) &&

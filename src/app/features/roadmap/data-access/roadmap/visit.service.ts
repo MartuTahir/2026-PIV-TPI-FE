@@ -57,19 +57,6 @@ export class VisitService {
     return p.v;
   }
 
-  passed(courseId: string): string[] {
-    return this.read(courseId).p;
-  }
-
-  pass(courseId: string, nodeId: string): string[] {
-    const p = this.read(courseId);
-    if (!p.p.includes(nodeId)) {
-      p.p.push(nodeId);
-      this.write(courseId, p);
-    }
-    return p.p;
-  }
-
   /**
    * ponytail: per-browser localStorage, upgrade to a backend field later.
    * Returns whether a challenge node has been opened/entered by the student.

@@ -664,10 +664,10 @@ describe('WorldsComponent (island map)', () => {
     const towers = section.activities.filter(a => a.type !== 'theory').map(a => a.id);
     const key = `educa.visited.${COURSE_SEED_ID}`;
 
-    localStorage.setItem(key, JSON.stringify({ v: chests, p: [] }));
+    localStorage.setItem(key, JSON.stringify({ v: chests }));
     expect(comp.complete(section.id)).toBe(false);
 
-    localStorage.setItem(key, JSON.stringify({ v: chests, p: towers }));
+    Object.defineProperty(comp.store, 'completedNodeIds', { value: () => new Set(towers) });
     expect(comp.complete(section.id)).toBe(true);
   });
 
@@ -715,10 +715,13 @@ describe('WorldsComponent (island map)', () => {
     const towers = section.activities.filter(a => a.type !== 'theory').map(a => a.id);
     const key = `educa.visited.${COURSE_SEED_ID}`;
 
-    localStorage.setItem(key, JSON.stringify({ v: chests, p: towers }));
+    localStorage.setItem(key, JSON.stringify({ v: chests }));
+    Object.defineProperty(comp.store, 'completedNodeIds', { value: () => new Set(towers) });
     expect(comp.complete(section.id)).toBe(false);
 
-    localStorage.setItem(key, JSON.stringify({ v: chests, p: [...towers, 'zone-challenge'] }));
+    Object.defineProperty(comp.store, 'completedNodeIds', {
+      value: () => new Set([...towers, 'zone-challenge']),
+    });
     expect(comp.complete(section.id)).toBe(true);
   });
 
