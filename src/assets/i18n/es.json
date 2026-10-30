@@ -1388,6 +1388,7 @@
       "preparing": "Preparando contenido…",
       "retry": "Continuar al contenido",
       "destinationRequired": "No encontramos ninguna comisión disponible a la que asociar el desafío práctico. Si ya tenés una comisión asignada, reintentá la consulta.",
+      "modalityUnavailable": "El lenguaje elegido no ofrece la modalidad seleccionada. Elegí otra modalidad o cambiá las tecnologías.",
       "bugFixingHint": "El código inicial tiene que traer el bug: al guardar el contenido, la plataforma corre los tests ocultos contra ese código y los que fallan son los que el alumno tiene que arreglar.",
       "refactoringHint": "El código inicial tiene que funcionar: al guardar el contenido, la plataforma corre los tests ocultos contra ese código, congela sus métricas y el alumno debe mejorar la mantenibilidad sin cambiar el comportamiento.",
       "sqlHint": "Se resuelve en el navegador: el servidor corre y corrige el script del alumno contra los datos que cargues. Los cargás en la pantalla siguiente.",
@@ -8316,6 +8317,92 @@
       "pairTitle": "Par {{ number }}",
       "sourceLine": "Fuente: {{ name }}, pág. {{ page }}",
       "select": "Seleccionar la pregunta {{ number }}"
+    }
+  },
+  "languageCatalog": {
+    "loading": "Cargando los lenguajes disponibles…",
+    "failed": "No se pudieron cargar los lenguajes disponibles",
+    "failedHint": "No se cambió nada. Volvé a intentar antes de elegir un lenguaje o guardar.",
+    "notReady": "Esperá a que carguen los lenguajes disponibles, o reintentá, antes de crear el desafío.",
+    "retry": "Reintentar",
+    "empty": "No hay ningún lenguaje habilitado por ahora",
+    "emptyHint": "Probá de nuevo más tarde o consultá al equipo de la plataforma.",
+    "unavailableTitle": "No disponibles por ahora",
+    "unavailable": "{{ name }}: no disponible",
+    "unavailableWithReason": "{{ name }}: no disponible ({{ reason }})",
+    "metadataMissingTitle": "Las opciones de evaluación de {{ name }} no están disponibles ahora",
+    "metadataMissingBody": "Los pesos y los criterios de estilo guardados se conservan tal cual. No se pueden editar ni guardar hasta que el lenguaje vuelva a estar disponible.",
+    "savedWeights": "Pesos guardados",
+    "savedStyleChecks": "Criterios de estilo"
+  },
+  "technologySelector": {
+    "legend": "Tecnologías",
+    "hint": "Marcá todas las tecnologías que usa el desafío. La plataforma verifica la combinación por vos.",
+    "group": {
+      "languages": "Lenguajes y frameworks",
+      "query": "Consulta SQL y persistencia",
+      "queryHint": "SQL es un desafío de consulta independiente: se elige solo. La persistencia H2 es otra cosa: la base de datos de una aplicación Java, y aparece solo si la plataforma la ofrece. Si marcar una opción cambia la modalidad, se te pide confirmación antes y no se pierde nada."
+    },
+    "kind": {
+      "frontend": "Frontend",
+      "backend": "Backend",
+      "dual": "Frontend o backend",
+      "neutral": "Consulta",
+      "persistence": "Persistencia"
+    },
+    "unavailableWithReason": "No disponible: {{ reason }}",
+    "notOffered": "No se ofrece para este tipo de desafío",
+    "role": {
+      "BACKEND": "Se ejecuta como backend",
+      "FRONTEND": "Se ejecuta como frontend"
+    },
+    "function": {
+      "label": "¿Como qué se ejecuta el desafío de JavaScript?",
+      "BACKEND": "Backend (código del servidor)",
+      "FRONTEND": "Frontend (código del navegador)"
+    },
+    "question": {
+      "execution_function": "JavaScript solo puede ejecutarse como backend o como frontend. Elegí una opción para continuar.",
+      "backend": "Este frontend necesita un backend. Marcá el backend que lo acompaña.",
+      "add": "Agregar {{ name }}"
+    },
+    "unsupported": {
+      "generic": "Esta combinación no se puede crear.",
+      "csharp_standalone_only": "C# se usa solo; no se combina con otra tecnología.",
+      "sql_query_is_distinct": "Un desafío de consulta SQL se elige solo, aparte de la persistencia de una aplicación.",
+      "single_frontend_only": "Un desafío tiene un frontend como máximo.",
+      "js_backend_with_frontend_not_supported": "JavaScript con un frontend implica un backend en JavaScript, que todavía no está disponible.",
+      "execution_function_not_applicable": "La función de ejecución solo aplica a un desafío de JavaScript solo.",
+      "technology_unavailable": "Una de las tecnologías elegidas no está disponible por ahora.",
+      "combination_unavailable": "Esta combinación no está disponible por ahora para el tipo de desafío elegido."
+    },
+    "summary": {
+      "title": "Composición de tecnologías",
+      "idle": "Elegí al menos una tecnología para ver cómo se ejecutará el desafío.",
+      "loading": "Verificando la combinación…",
+      "resolved": "Así se ejecutará el desafío:",
+      "needsTitle": "Falta una elección",
+      "unsupportedTitle": "Esta combinación no se puede crear",
+      "failed": "No se pudo verificar la combinación",
+      "failedHint": "No se cambió nada. Reintentá antes de crear el desafío.",
+      "retry": "Reintentar"
+    },
+    "notResolved": "Elegí las tecnologías y esperá a que se confirme la combinación antes de crear el desafío.",
+    "typeReplace": {
+      "title": "Hay que cambiar la modalidad",
+      "body": "Las tecnologías elegidas no ofrecen la modalidad actual. Todavía no se cambió nada: pasá a {{ type }} o cambiá las tecnologías.",
+      "confirm": "Pasar a {{ type }}"
+    },
+    "failure": {
+      "unresolved": "El backend no aceptó esta combinación de tecnologías. Verificala de nuevo.",
+      "inconsistent": "El lenguaje o el frontend ya no coincide con las tecnologías elegidas. Verificá la selección de nuevo.",
+      "invalid": "Elegí al menos una tecnología.",
+      "unknown": "Una de las tecnologías elegidas ya no está en el catálogo. Recargá el catálogo y probá de nuevo.",
+      "conflict": "Este desafío ya está publicado con otra composición, que no se puede reemplazar.",
+      "versionUnsupported": "Esta pantalla quedó desactualizada respecto de la plataforma. Recargá la página y probá de nuevo.",
+      "versionRequired": "Esta pantalla quedó desactualizada respecto de la plataforma. Recargá la página y probá de nuevo.",
+      "functionRequired": "Indicá si el desafío de JavaScript se ejecuta como backend o como frontend.",
+      "functionNotApplicable": "La función de ejecución solo aplica a un desafío de JavaScript solo."
     }
   },
   "teachingDestination": {
@@ -23223,6 +23310,65 @@
     "diagramError": "No se pudo mostrar el diagrama."
   },
   "practicalAuthoringV2": {
+    "componentAdd": {
+      "title": "Agregar componente",
+      "description": "Elegí qué función cumple el componente y con qué tecnología se escribe. Ese pedido se agrega al borrador; no se guarda nada hasta que guardes el desafío.",
+      "function": {
+        "label": "Función",
+        "BACKEND": "Backend",
+        "BACKENDHint": "Servicio que corre en el servidor.",
+        "FRONTEND": "Frontend",
+        "FRONTENDHint": "Interfaz que corre en el navegador.",
+        "none": "No hay tecnologías disponibles para esta función."
+      },
+      "technology": {
+        "label": "Tecnología",
+        "unavailable": "{{ name }} (no disponible)",
+        "reason": "{{ name }}: {{ reason }}",
+        "noReason": "no está disponible por ahora."
+      },
+      "name": {
+        "label": "Identificador",
+        "hint": "Minúsculas, números y guiones. No puede repetir el de otro componente."
+      },
+      "rootPath": {
+        "label": "Carpeta raíz",
+        "hint": "Carpeta relativa, sin “..”. No puede coincidir con la de otro componente ni quedar dentro de ella."
+      },
+      "noTechnology": "Por ahora no se pueden agregar componentes: no hay tecnologías disponibles.",
+      "add": "Agregar",
+      "adding": "Agregando…",
+      "errors": {
+        "required": "Completá este campo.",
+        "invalidName": "Usá solo minúsculas, números y guiones, por ejemplo “java-backend”.",
+        "invalidRoot": "Usá una carpeta relativa de letras, números, puntos, guiones y barras, sin “..”.",
+        "nameTaken": "Ya existe un componente con este identificador. Elegí otro.",
+        "rootTaken": "Otro componente ya usa esta carpeta o una contenida en ella. Elegí otra.",
+        "functionUnsupported": "La tecnología elegida no admite esta función. Elegí otra combinación.",
+        "generic": "No se pudo agregar el componente con estos datos. Revisalos e intentá de nuevo."
+      },
+      "open": "Agregar componente",
+      "unavailable": {
+        "loading": "Leyendo las tecnologías y la composición de este desafío…",
+        "loadFailed": "No se pudo leer la composición. Cerrá este diálogo y abrilo de nuevo para reintentar; tu borrador no se modificó.",
+        "legacy": "Este desafío todavía no tiene composición de componentes (usa el proyecto único original). No se pueden agregar componentes y nada de tu borrador se convierte.",
+        "invalid": "El archivo de composición de este desafío es inválido. Corregilo en el editor y guardá antes de agregar componentes.",
+        "limit": "Este desafío ya tiene el máximo de componentes.",
+        "provisioning": "El repositorio todavía se está creando. Podrás agregar componentes cuando esté listo."
+      },
+      "notice": {
+        "title": "Agregar componente",
+        "added": "Se agregó el componente “{{ name }}” a tu borrador. Revisá sus archivos y guardá para aplicarlo.",
+        "stale": "El repositorio cambió mientras editabas. Se conservó y actualizó tu borrador; revisalo y volvé a agregar el componente.",
+        "unavailable": "Esta tecnología no se puede generar ahora. Probá con otra o volvé más tarde.",
+        "legacy": "Este desafío usa el diseño original y todavía no admite componentes. Tu borrador no cambió.",
+        "notRepresentable": "El stack de este desafío (por ejemplo SQL o TypeScript independiente) todavía no se puede describir como componentes. Tu borrador no cambió.",
+        "initialPathExists": "La primera composición reemplazaría archivos que tu borrador ya tiene con otro contenido. No se cambió nada: renombrá o quitá esos archivos y probá de nuevo.",
+        "draftChanged": "Tu borrador cambió mientras se preparaba el componente, así que se descartó la propuesta. No se cambió nada: agregá el componente de nuevo.",
+        "generic": "No se pudo agregar el componente. Tu borrador no cambió; revisá los valores y probá de nuevo.",
+        "requestFailed": "La solicitud falló. Se conservaron tu borrador y los valores ingresados; probá de nuevo."
+      }
+    },
     "validatingSave": "Validando y guardando…",
     "commitMessageLabel": "Mensaje del commit (obligatorio)",
     "commitMessageRequired": "Escribí un mensaje para el commit.",
