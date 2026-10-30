@@ -415,7 +415,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
   ])(
     'shows the %s gate reason in words instead of the generic one (HT-31, HT-32)',
     (reason, text) => {
-      service.open(command);
+      service.open(theoretical);
 
       httpTesting.expectOne(gateUrl).flush({
         data: { eligible: false, reason, challenge_id: 'chal-1', attempt_type: 'NORMAL' },
@@ -606,6 +606,149 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
 
     beforeEach(() => {
       handoff = TestBed.inject(PracticalLaunchHandoff);
+    });
+
+    const originRefusal = {
+      ...eligible,
+      data: { ...eligible.data, eligible: false, reason: 'origin_unavailable' },
+    };
+
+    it('keeps an origin refusal recoverable without creating an attempt or leaving the screen', () => {
+      service.open(command);
+      httpTesting.expectOne(gateUrl).flush(originRefusal);
+      expect(handoff.progress()?.phase).toBe('failed');
+      expect(handoff.progress()?.failure).toContain('servicio');
+      expect(service.opening()).toBe(false);
+      expect(navigate).toHaveBeenCalledTimes(1);
+      expect(toastInfo).not.toHaveBeenCalled();
+      httpTesting.expectNone(intentos);
+    });
+
+    it('rechecks an unavailable origin on retry and creates one attempt only after recovery', () => {
+      service.open(command);
+      httpTesting.expectOne(gateUrl).flush(originRefusal);
+      handoff.retry();
+      expect(handoff.progress()?.phase).toBe('preparing');
+      handoff.retry();
+      service.open(command);
+      httpTesting.expectOne(gateUrl).flush(originRefusal);
+      httpTesting.expectNone(intentos);
+      expect(handoff.progress()?.phase).toBe('failed');
+      handoff.retry();
+      httpTesting.expectOne(gateUrl).flush(eligible);
+      handoff.retry();
+      const attempt = httpTesting.expectOne(intentos);
+      expect(attempt.request.body).toEqual({
+        course_id: 'c-1',
+        node_id: 'n-1',
+        attempt_type: 'NORMAL',
+      });
+      attempt.flush({ attempt_id: 'att-recovered', challenge_id: 'chal-1', status: 'IN_PROGRESS' });
+      expect(navigate).toHaveBeenLastCalledWith(
+        ['/challenges/practical/attempts', 'att-recovered'],
+        expect.objectContaining({
+          queryParams: {
+            desafioId: 'chal-1',
+            alumnoId: 'stu-1',
+            courseId: 'c-1',
+            sectionId: 's-1',
+          },
+        }),
+      );
+    });
+
+    it('retries only Motor when Motor reports the unavailable origin after a successful precheck', () => {
+      service.open(command);
+      httpTesting.expectOne(gateUrl).flush(eligible);
+      httpTesting.expectOne(intentos).flush(
+        {
+          type: '/errors/student-not-eligible',
+          status: 403,
+          reason: 'origin_unavailable',
+          detail: 'private origin diagnostic',
+        },
+        { status: 403, statusText: 'Forbidden' },
+      );
+      expect(handoff.progress()?.phase).toBe('failed');
+      expect(handoff.progress()?.failure).not.toContain('private origin diagnostic');
+      handoff.retry();
+      httpTesting.expectNone(gateUrl);
+      httpTesting.expectOne(intentos).flush({
+        attempt_id: 'att-motor-retry',
+        challenge_id: 'chal-1',
+        status: 'IN_PROGRESS',
+      });
+    });
+
+    it('keeps Motor authoritative when the courtesy precheck is unavailable', () => {
+      service.open(command);
+      httpTesting.expectOne(gateUrl).flush({}, { status: 503, statusText: 'Unavailable' });
+      httpTesting.expectOne(intentos).flush(
+        {
+          type: '/errors/student-not-eligible',
+          status: 403,
+          reason: 'origin_unavailable',
+        },
+        { status: 403, statusText: 'Forbidden' },
+      );
+      expect(handoff.progress()?.phase).toBe('failed');
+      expect(handoff.progress()?.failure).toContain('No pudimos verificar');
+      handoff.retry();
+      httpTesting.expectNone(gateUrl);
+      httpTesting.expectOne(intentos).flush({
+        attempt_id: 'att-origin-up',
+        challenge_id: 'chal-1',
+        status: 'IN_PROGRESS',
+      });
+    });
+
+    it('allows a theoretical node to be opened again after its origin recovers', () => {
+      service.open(theoretical);
+      httpTesting.expectOne(gateUrl).flush(originRefusal);
+      expect(handoff.progress()).toBeNull();
+      expect(navigate).not.toHaveBeenCalled();
+      service.open(theoretical);
+      httpTesting.expectOne(gateUrl).flush(eligible);
+      httpTesting.expectOne(intentos).flush({
+        attempt_id: 'att-theory-recovered',
+        challenge_id: 'chal-1',
+        status: 'IN_PROGRESS',
+      });
+      expect(navigate).toHaveBeenCalledWith(
+        ['/challenges/theoretical/attempts', 'att-theory-recovered'],
+        { queryParams: { courseId: 'c-1', sectionId: 's-1' } },
+      );
+    });
+
+    it('does not restore an origin failure screen after the student leaves', () => {
+      service.open(command);
+      handoff.leave();
+      httpTesting.expectOne(gateUrl).flush(originRefusal);
+      expect(handoff.progress()).toBeNull();
+      expect(navigate).toHaveBeenCalledTimes(1);
+      httpTesting.expectNone(intentos);
+    });
+
+    it.each([null, { id: 'another-student' }])(
+      'does not retry an origin refusal after the session changes to %s',
+      currentUser => {
+        service.open(command);
+        httpTesting.expectOne(gateUrl).flush(originRefusal);
+        currentUserSignal.set(currentUser);
+        handoff.retry();
+        httpTesting.expectNone(gateUrl);
+        httpTesting.expectNone(intentos);
+        expect(service.opening()).toBe(false);
+        expect(toastError).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it('does not create an attempt for a precheck belonging to a previous session', () => {
+      service.open(command);
+      currentUserSignal.set({ id: 'another-student' });
+      httpTesting.expectOne(gateUrl).flush(eligible);
+      httpTesting.expectNone(intentos);
+      expect(service.opening()).toBe(false);
     });
 
     it('moves to the preparing screen on the click, before the gate or the Motor answer', () => {

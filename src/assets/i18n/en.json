@@ -22866,6 +22866,7 @@
     "failedChecking": "Checking…"
   },
   "attemptGate": {
+    "sessionChanged": "Your session changed. Return to the course and open the challenge with your current account.",
     "sessionRequired": "Sign in to start the challenge.",
     "prerequisite_pending": "You still need to complete a previous node",
     "content_not_read": "You still need to read the mandatory material of the unit",

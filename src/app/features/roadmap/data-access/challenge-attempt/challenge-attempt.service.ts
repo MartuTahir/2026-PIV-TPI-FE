@@ -140,8 +140,8 @@ function failureKey(
  *
  * The Motor takes several seconds to answer, so a practical node moves to the launch screen on the
  * click itself (`launch/:desafioId`, in its `preparing` state), in parallel with the gate
- * pre-check, and the attempt route replaces it when the attempt id arrives. A node the gate
- * refuses leaves that screen with the reason; a Motor refusal is shown there, with a retry.
+ * pre-check, and the attempt route replaces it when the attempt id arrives. An unavailable origin stays
+ * on that screen with a retry; other gate refusals return to the node. Motor refusals also retry there.
  * Leaving the screen never drops the request: the attempt may already exist in the Motor (and
  * have consumed a life), so when it arrives late the student is told and can open it
  * ({@link PracticalLaunchHandoff.lateAttempt}). The same goes for an attempt whose navigation the
@@ -171,7 +171,7 @@ export class ChallengeAttemptService {
   private readonly _detached = signal(false);
   /** Node and student of the round-trip in flight, mirrored from `pending` for the controls. */
   private readonly pendingTarget = signal<{ nodeId: string; studentId: string } | null>(null);
-  /** What was sent to the Motor, so a retry repeats exactly that and skips the gate. */
+  /** Undefined before Motor creation; once sent, retries repeat that request and skip the precheck. */
   private request: { challengeId: string; payload: StartAttemptRequest } | undefined;
   /**
    * The round-trip in flight and the screen it belongs to, so a student who comes back and clicks
@@ -234,33 +234,55 @@ export class ChallengeAttemptService {
       // The screen is the answer to the click: it does not wait for the gate.
       void this.showPreparing(command, studentId);
     }
-    this.run(
-      this.evaluateGate(command.courseId, command.nodeId).pipe(
-        switchMap(eligibility => {
-          if (eligibility && !eligibility.eligible) {
-            this.showBlocked(eligibility.reason);
-            if (practical) {
-              const reattaching = this.reattaching;
-              if (reattaching) void reattaching.then(() => this.leavePreparing(command));
-              else this.leavePreparing(command);
-            }
-            return EMPTY;
-          }
-          const challengeId = eligibility?.challengeId ?? command.challengeId;
-          if (this.pending) this.pending.challengeId = challengeId;
-          const payload: StartAttemptRequest = {
-            courseId: command.courseId,
-            nodeId: command.nodeId,
-            attemptType: eligibility?.attemptType ?? attemptKindOf(command.livesPolicy),
-          };
-          if (practical) this.followChallenge(command, challengeId);
-          this.request = { challengeId, payload };
-          return this.startAttempt(challengeId, payload);
-        }),
-      ),
-      command,
-      studentId,
+    this.run(this.evaluateAndStart(command, studentId), command, studentId);
+  }
+
+  /** A retry before Motor creation checks the origin again; it never invents eligibility. */
+  private evaluateAndStart(
+    command: OpenAttemptCommand,
+    studentId: string,
+  ): Observable<StartAttemptResponse> {
+    const practical = command.nodeType !== 'theoretical-challenge';
+    return this.evaluateGate(command.courseId, command.nodeId).pipe(
+      switchMap(eligibility => {
+        if (this.auth.currentUser()?.id !== studentId) return EMPTY;
+        if (eligibility && !eligibility.eligible) {
+          const refuse = (): void => this.onGateRefused(command, eligibility.reason);
+          if (practical && this.reattaching) void this.reattaching.then(refuse);
+          else refuse();
+          return EMPTY;
+        }
+        const challengeId = eligibility?.challengeId ?? command.challengeId;
+        if (this.pending) this.pending.challengeId = challengeId;
+        const payload: StartAttemptRequest = {
+          courseId: command.courseId,
+          nodeId: command.nodeId,
+          attemptType: eligibility?.attemptType ?? attemptKindOf(command.livesPolicy),
+        };
+        if (practical) this.followChallenge(command, challengeId);
+        this.request = { challengeId, payload };
+        return this.startAttempt(challengeId, payload);
+      }),
     );
+  }
+
+  /** An unavailable origin is recoverable on the existing launch screen, without an attempt. */
+  private onGateRefused(command: OpenAttemptCommand, reason: GateReason | null): void {
+    if (
+      command.nodeType !== 'theoretical-challenge' &&
+      reason === 'origin_unavailable' &&
+      !this._detached() &&
+      this.handoff.progress() !== null
+    ) {
+      this.handoff.fail(
+        this.i18n.t('attemptGate.blocked', {
+          reason: this.i18n.t('attemptGate.origin_unavailable'),
+        }),
+      );
+      return;
+    }
+    this.showBlocked(reason);
+    if (command.nodeType !== 'theoretical-challenge') this.leavePreparing(command);
   }
 
   private setPending(
@@ -351,8 +373,8 @@ export class ChallengeAttemptService {
   }
 
   /**
-   * Moves to the launch screen while the gate and the Motor work. Retrying sends only the Motor
-   * request again: the gate already said yes.
+   * Moves to the launch screen while the gate and Motor work. A retry repeats the precheck only
+   * if no Motor request was sent; otherwise Motor remains responsible for re-evaluating the gate.
    * @param challengeId challenge the screen shows; the gate can have named another one
    */
   private showPreparing(
@@ -363,11 +385,26 @@ export class ChallengeAttemptService {
     this.handoff.begin(challengeId, {
       retry: () => {
         const request = this.request;
-        if (this._opening() || !request) return;
+        if (this._opening()) return;
+        const currentStudent = this.auth.currentUser()?.id;
+        if (currentStudent !== studentId) {
+          this.toast.error(
+            this.i18n.t(
+              currentStudent ? 'attemptGate.sessionChanged' : 'attemptGate.sessionRequired',
+            ),
+          );
+          return;
+        }
         this._opening.set(true);
-        this.setPending({ command, studentId, challengeId: request.challengeId });
+        this.setPending({ command, studentId, challengeId: request?.challengeId ?? challengeId });
         this.handoff.resume();
-        this.run(this.startAttempt(request.challengeId, request.payload), command, studentId);
+        this.run(
+          request
+            ? this.startAttempt(request.challengeId, request.payload)
+            : this.evaluateAndStart(command, studentId),
+          command,
+          studentId,
+        );
       },
       leave: () => {
         this._detached.set(true);

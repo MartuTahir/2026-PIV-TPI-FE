@@ -22866,6 +22866,7 @@
     "failedChecking": "Comprobando…"
   },
   "attemptGate": {
+    "sessionChanged": "Cambió la sesión. Volvé al curso y abrí el desafío con tu cuenta actual.",
     "sessionRequired": "Iniciá sesión para abrir el desafío.",
     "prerequisite_pending": "Te falta completar un nodo previo",
     "content_not_read": "Te falta leer el material obligatorio de la unidad",
