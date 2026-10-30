@@ -1352,7 +1352,6 @@
       "baseCriterion": "XP base",
       "xpBoostSegment": "Boost de experiencia ({{ multiplier }}×)",
       "xpBoostItem": "Elixir de Sabiduría ({{ multiplier }}×): {{ delta }} XP",
-      "xpBoostMarketLink": "Conseguir más en la tienda",
       "openCriterion": "Abrir el desglose de {{ name }}",
       "adjustmentsLabel": "Ajustes aplicados a la experiencia",
       "noExperience": "Sin XP",
@@ -12880,6 +12879,9 @@
         "trustedDevices": "Dispositivos de confianza",
         "trustedDevicesValue": "Hasta {{ count }} por usuario",
         "trustedDevicesOff": "Desactivados",
+        "globalGit": "Conexión con GitHub",
+        "globalGitLinked": "Vinculado",
+        "globalGitUnlinked": "Sin vincular",
         "organizationGit": "Conexión con GitHub",
         "organizationGitLinked": "Vinculada",
         "organizationGitUnlinked": "Sin vincular"
@@ -12974,6 +12976,11 @@
           "step2": "Si la apagás, el onboarding termina con el recorrido y cada estudiante puede vincular su cuenta más tarde desde el perfil.",
           "step3": "Viene encendida por defecto, y si no hay ningún proveedor configurado nadie está obligado a vincular."
         },
+        "globalGit": {
+          "step1": "Esta vinculación conecta una organización de GitHub para las plantillas globales de desafíos.",
+          "step2": "Elegí la organización e instalá la app en GitHub; al terminar, volvés a esta pantalla.",
+          "step3": "La vinculación se guarda por separado de los demás ajustes."
+        },
         "organizationGit": {
           "title": "Integración con GitHub",
           "step1": "La integración con GitHub conecta la instalación de la GitHub App de esta organización con Backoffice.",
@@ -12987,6 +12994,30 @@
         "loadError": "No se pudo cargar esta opción.",
         "saveError": "No se pudo guardar. Intentá de nuevo.",
         "conflict": "Otra persona cambió esta opción al mismo tiempo. Mostramos el valor actual."
+      },
+      "globalGit": {
+        "title": "Vincular GitHub",
+        "loading": "Cargando la organización global de GitHub…",
+        "loadError": "No pudimos leer la organización global de GitHub. Reintentá para comprobar la vinculación.",
+        "organization": "Organización global de GitHub",
+        "link": "Vincular organización",
+        "relink": "Volver a vincular organización",
+        "linking": "Abriendo GitHub…",
+        "unsaved": "Guardá o descartá los cambios antes de vincular la organización.",
+        "forbidden": "Necesitás permisos de administración para vincular la organización global.",
+        "startError": "No pudimos iniciar la vinculación con GitHub. Tus ajustes siguen en esta pantalla; volvé a intentarlo.",
+        "inactiveHint": "La organización está guardada, pero la integración no está disponible para usar las plantillas. Consultá a quien administra la plataforma antes de volver a vincularla.",
+        "states": {
+          "linked": "Vinculada",
+          "disabled": "Deshabilitada",
+          "attention": "Requiere atención"
+        },
+        "results": {
+          "completed": "GitHub confirmó la instalación. Comprobá el estado actual de la organización.",
+          "cancelled": "Cancelaste la instalación. La vinculación anterior se conserva; podés volver a intentarlo.",
+          "expired": "El enlace de instalación venció o ya se usó. Iniciá una nueva vinculación desde esta pantalla.",
+          "failed": "No pudimos completar la vinculación. Comprobá el estado actual y volvé a iniciar el flujo si hace falta."
+        }
       },
       "organizationGit": {
         "title": "Integración con GitHub",
@@ -21782,8 +21813,6 @@
     "readingOk": "Lectura registrada",
     "readingFailed": "No se pudo registrar la lectura. Volvé a pulsar Marcar como leído; si continúa, actualizá el roadmap.",
     "syncOk": "Unidades sincronizadas con Materias",
-    "templateOk": "Roadmap creado a partir de la plantilla",
-    "templateFailed": "No se pudo crear el roadmap a partir de la plantilla. Actualizá la página para verificar si se creó antes de volver a intentarlo.",
     "sectionAdded": "Unidad agregada",
     "sectionAddFailed": "No se pudo agregar la unidad. Revisá sus datos y actualizá el roadmap antes de intentar agregarla otra vez.",
     "sectionSaved": "Unidad guardada",
@@ -21838,7 +21867,9 @@
     "unitRulesFailed": "No se pudieron guardar las reglas de la unidad. Revisá las unidades elegidas y el mínimo de XP, evitá ciclos y volvé a guardar.",
     "levelFailed": "No pudimos actualizar tu nivel y XP.",
     "networkFailed": "No se pudo establecer la conexión. Revisá tu conexión y volvé a intentar la acción.",
-    "courseManagement": "Los cursos se gestionan desde Mis cursos. Volvé a esa pantalla para crear o administrar un curso."
+    "courseManagement": "Los cursos se gestionan desde Mis cursos. Volvé a esa pantalla para crear o administrar un curso.",
+    "templateOk": "Roadmap creado a partir de la plantilla",
+    "templateFailed": "No se pudo crear el roadmap a partir de la plantilla. Actualizá la página para verificar si se creó antes de volver a intentarlo."
   },
   "rulesWizard": {
     "misplaced": "Ya no va antes de este nodo: destildalo para sacarlo de la regla.",
@@ -25369,32 +25400,6 @@
       "inviteBotCancelled": "Cancelaste la instalación del bot en Discord.",
       "inviteBotInvalid": "La invitación del bot venció o faltan parámetros requeridos."
     },
-    "courseAlerts": {
-      "title": "Alertas anticipados de inactividad",
-      "subtitle": "Configurá límites para detectar estudiantes en riesgo de abandono o inactividad prolongada.",
-      "statusActive": "Activo",
-      "statusDisabled": "Desactivado",
-      "switchLabel": "Evaluación automática activada",
-      "switchHint": "El sistema evaluará a diario las entregas y el acceso al curso.",
-      "thresholdDays": "Días de inactividad",
-      "thresholdDaysPlaceholder": "Ejemplo: 7",
-      "thresholdPercent": "Porcentaje mínimo de estudiantes",
-      "thresholdPercentPlaceholder": "Ejemplo: 10",
-      "helpDaysTitle": "Días de inactividad",
-      "helpDaysStep1": "Define cuántos días seguidos sin entregas ni accesos al curso se consideran inactividad.",
-      "helpDaysStep2": "La revisión nocturna evalúa a los estudiantes matriculados y activa alertas si superan ese límite.",
-      "helpPercentTitle": "Porcentaje de estudiantes",
-      "helpPercentStep1": "Porcentaje del curso que debe estar inactivo para enviar el alerta colectivo al equipo docente.",
-      "saveRule": "Guardar regla",
-      "saving": "Guardando…",
-      "saveSuccess": "La regla de alerta se guardó correctamente.",
-      "saveError": "No se pudo guardar la regla de alerta.",
-      "triggerAlert": "Probar alerta ahora",
-      "triggering": "Evaluando…",
-      "triggerSuccess": "Se generó el alerta en tu campana de notificaciones.",
-      "triggerError": "No se pudo generar el alerta de prueba.",
-      "validationError": "Revisá los valores: los días deben estar entre 1 y 90, y el porcentaje entre 1 y 100."
-    },
     "guide": {
       "openButton": "Guía interactiva",
       "title": "Guía de notificaciones",
@@ -25485,6 +25490,32 @@
       "discordThreadTitle": "Hilo de avisos",
       "discordThreadStep1": "Si querés que el bot escriba dentro de un hilo, indicá cuál. Si no, escribe en el canal que elegiste.",
       "discordThreadStep2": "En Discord, clic derecho sobre el hilo y Copiar ID del hilo. Si no ves esa opción, activá el Modo de desarrollador en los ajustes de Discord."
+    },
+    "courseAlerts": {
+      "title": "Alertas anticipados de inactividad",
+      "subtitle": "Configurá límites para detectar estudiantes en riesgo de abandono o inactividad prolongada.",
+      "statusActive": "Activo",
+      "statusDisabled": "Desactivado",
+      "switchLabel": "Evaluación automática activada",
+      "switchHint": "El sistema evaluará a diario las entregas y el acceso al curso.",
+      "thresholdDays": "Días de inactividad",
+      "thresholdDaysPlaceholder": "Ejemplo: 7",
+      "thresholdPercent": "Porcentaje mínimo de estudiantes",
+      "thresholdPercentPlaceholder": "Ejemplo: 10",
+      "helpDaysTitle": "Días de inactividad",
+      "helpDaysStep1": "Define cuántos días seguidos sin entregas ni accesos al curso se consideran inactividad.",
+      "helpDaysStep2": "La revisión nocturna evalúa a los estudiantes matriculados y activa alertas si superan ese límite.",
+      "helpPercentTitle": "Porcentaje de estudiantes",
+      "helpPercentStep1": "Porcentaje del curso que debe estar inactivo para enviar el alerta colectivo al equipo docente.",
+      "saveRule": "Guardar regla",
+      "saving": "Guardando…",
+      "saveSuccess": "La regla de alerta se guardó correctamente.",
+      "saveError": "No se pudo guardar la regla de alerta.",
+      "triggerAlert": "Probar alerta ahora",
+      "triggering": "Evaluando…",
+      "triggerSuccess": "Se generó el alerta en tu campana de notificaciones.",
+      "triggerError": "No se pudo generar el alerta de prueba.",
+      "validationError": "Revisá los valores: los días deben estar entre 1 y 90, y el porcentaje entre 1 y 100."
     }
   },
   "challenges": {
