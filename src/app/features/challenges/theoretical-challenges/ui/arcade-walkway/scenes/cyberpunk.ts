@@ -81,14 +81,17 @@ export const CYBERPUNK_SCENE: SceneArt = {
   },
   finale: {
     image: `${ART}/cyberpunk/props/finale.png`,
-    // The 96 px elevator at one background pixel per 0.446 cqh: 96 × 100 / 224.
+    imageLit: `${ART}/cyberpunk/props/finale-lit.png`,
+    // The 96 px terminal at one background pixel per 0.446 cqh: 96 × 100 / 224.
     size: 42.9,
-    // The elevator stands on the ground, so it does not sink.
+    // The terminal stands on the ground, so it does not sink.
     sink: 0,
-    // Ground level: the player walks onto the elevator's base, like the door.
+    // Ground level: the player stands in front of the terminal.
     deckLevel: 0,
-    // The deck starts at the left edge of the base; the player submits at the doors' seam (48 of 96 px).
     deckFrom: 0.05,
-    helmAt: 0.5,
+    helmAt: 0.15,
+    // The data packet is 14 art pixels wide, as many background pixels: 14 × 100 / 224. The data slot
+    // is in the middle of the box, a little under a quarter of the way up.
+    envelope: { image: `${ART}/cyberpunk/props/packet.png`, width: 6.2, slotX: 0.5, slotY: 0.23 },
   },
 };
