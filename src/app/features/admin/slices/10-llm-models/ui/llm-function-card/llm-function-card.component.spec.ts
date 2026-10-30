@@ -250,6 +250,48 @@ describe('LlmFunctionCardComponent', () => {
     ]);
   });
 
+  it('tutorChain_reordersByDragOrArrowKeys_andTheTopOneBecomesThePrincipal', () => {
+    const host = render('TUTOR', {
+      saved: { principal: 'a', backups: ['b', 'c'] },
+    });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+
+    const handles = (): HTMLButtonElement[] =>
+      Array.from(document.querySelectorAll<HTMLButtonElement>('.drag-handle'));
+    expect(handles().length).toBe(3);
+    expect(handles()[0].getAttribute('aria-label')).toContain('Mover Principal');
+
+    // Dropping the second backup on top makes it the principal; the rest keep their order.
+    card.dropSlot({ previousIndex: 2, currentIndex: 0 } as never);
+    expect(card.draft()).toEqual({ principal: 'c', backups: ['a', 'b'] });
+    expect(card.dirty()).toBe(true);
+
+    // Arrow down on the principal swaps it with the first backup; the ends do not move.
+    handles()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+    expect(card.draft()).toEqual({ principal: 'a', backups: ['c', 'b'] });
+    handles()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' }));
+    expect(card.draft()).toEqual({ principal: 'a', backups: ['c', 'b'] });
+
+    // Two quick arrows, before any render, keep moving the same model: the focus follows it.
+    handles()[0].focus();
+    for (let press = 0; press < 2; press++) {
+      document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+    }
+    expect(card.draft()).toEqual({ principal: 'c', backups: ['b', 'a'] });
+    expect(document.activeElement).toBe(handles()[2]);
+    expect(host).toBeTruthy();
+  });
+
+  it('tutorChain_withASingleModelHasNothingToReorder', () => {
+    render('TUTOR', { saved: { principal: 'a', backups: [] } });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+
+    expect(card.canReorder()).toBe(false);
+    expect(document.querySelectorAll('.drag-handle').length).toBe(0);
+  });
+
   it('discardGoesBackToWhatIsSaved', () => {
     render('MODERATOR', { saved: { principal: 'p1|meta-llama/llama-guard-4-12b', backups: [] } });
     card.pick(0, 'p2|claude-haiku-5-5');

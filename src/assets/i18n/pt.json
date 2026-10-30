@@ -11723,6 +11723,7 @@
         "test": "Testar",
         "testSlot": "Testar {{ slot }}",
         "removeBackup": "Remover reserva {{ n }}",
+        "moveSlot": "Mover {{ slot }}. Arraste ou use as setas para cima e para baixo para mudar a ordem.",
         "remove": "Remover",
         "pipelineTitle": "Cadeia de execução",
         "failoverStep": "se falhar ou esgotar a cota",

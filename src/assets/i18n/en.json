@@ -11724,6 +11724,7 @@
         "test": "Test",
         "testSlot": "Test {{ slot }}",
         "removeBackup": "Remove backup {{ n }}",
+        "moveSlot": "Move {{ slot }}. Drag it or use the up and down arrows to change the order.",
         "remove": "Remove",
         "pipelineTitle": "Execution chain",
         "failoverStep": "if fails or quota exhausted",

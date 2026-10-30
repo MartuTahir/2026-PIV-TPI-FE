@@ -406,6 +406,21 @@ generic-select {
   gap: var(--space-2);
 }
 
+.tier-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.drag-handle {
+  color: var(--tpi-text-secondary);
+  cursor: grab;
+  touch-action: none;
+}
+
+.drag-handle:active {
+  cursor: grabbing;
+}
+
 .tier-label {
   font-size: var(--fs-small);
   font-weight: 600;
@@ -546,4 +561,27 @@ generic-select {
   justify-content: flex-end;
   padding: var(--space-3) var(--space-4);
   border-top: 1px solid var(--tpi-border);
+}
+
+/* While dragging, the model travels alone: the "si falla" arrow above it stays out of the copy. */
+.cdk-drag-preview .tier-connector {
+  display: none;
+}
+
+.cdk-drag-preview .tier-card {
+  box-shadow: var(--shadow-card);
+}
+
+.cdk-drag-placeholder {
+  opacity: 0.35;
+}
+
+.cdk-drop-list-dragging .tier:not(.cdk-drag-placeholder) {
+  transition: transform 200ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cdk-drop-list-dragging .tier:not(.cdk-drag-placeholder) {
+    transition: none;
+  }
 }

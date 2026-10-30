@@ -11724,6 +11724,7 @@
         "test": "Probar",
         "testSlot": "Probar {{ slot }}",
         "removeBackup": "Quitar respaldo {{ n }}",
+        "moveSlot": "Mover {{ slot }}. Arrastralo o usá las flechas arriba y abajo para cambiar el orden.",
         "remove": "Quitar",
         "pipelineTitle": "Cadena de ejecución",
         "failoverStep": "si falla o agota cuota",

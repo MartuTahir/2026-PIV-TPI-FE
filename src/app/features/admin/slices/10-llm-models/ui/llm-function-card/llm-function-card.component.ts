@@ -1,15 +1,24 @@
+import {
+  CdkDrag,
+  CdkDragDrop,
+  CdkDragHandle,
+  CdkDropList,
+  moveItemInArray,
+} from '@angular/cdk/drag-drop';
 import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   computed,
   effect,
+  ElementRef,
   inject,
   input,
   linkedSignal,
   output,
   signal,
   TemplateRef,
+  viewChildren,
 } from '@angular/core';
 
 import {
@@ -20,6 +29,7 @@ import {
   GenericCallout,
   GenericCard,
   GenericDrawer,
+  GenericIcon,
   GenericPopover,
   GenericSelect,
   GenericSelectOption,
@@ -89,12 +99,16 @@ export interface EvaluatorState {
 @Component({
   selector: 'app-llm-function-card',
   imports: [
+    CdkDrag,
+    CdkDragHandle,
+    CdkDropList,
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
     GenericCard,
     GenericDrawer,
+    GenericIcon,
     GenericPopover,
     GenericSelect,
     GenericSpinner,
@@ -110,6 +124,7 @@ export interface EvaluatorState {
 })
 export class LlmFunctionCardComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly dragHandles = viewChildren('dragHandle', { read: ElementRef });
 
   readonly spec = input.required<FunctionSpec>();
   readonly scopeKind = input<'global' | 'course' | 'mine'>('global');
@@ -481,6 +496,48 @@ export class LlmFunctionCardComponent {
       ...draft,
       backups: draft.backups.filter((_, i) => i !== index - 1),
     }));
+  }
+
+  /** The chain can be reordered while there are two models or more and nothing is saving. */
+  readonly canReorder = computed(() => this.slots().length > 1 && !this.busy() && !this.saving());
+
+  /**
+   * Moves a model along the chain: the one on top is the principal, the next ones the backups in
+   * order. The labels stay with the position, so a model dragged up becomes "Principal".
+   *
+   * @param from its position now (0 = principal)
+   * @param to its new position
+   */
+  reorder(from: number, to: number): void {
+    const draft = this.draft();
+    const chain = [draft.principal, ...draft.backups];
+    if (from === to || to < 0 || to >= chain.length) {
+      return;
+    }
+    moveItemInArray(chain, from, to);
+    this.draft.set({ principal: chain[0], backups: chain.slice(1) });
+  }
+
+  /** @param event a model dropped in the chain */
+  dropSlot(event: CdkDragDrop<unknown>): void {
+    this.reorder(event.previousIndex, event.currentIndex);
+  }
+
+  /**
+   * Keyboard alternative to dragging: arrow up or down on the handle moves the model one place
+   * and keeps the focus on it.
+   *
+   * @param event the arrow key
+   * @param index its position now
+   * @param offset -1 to move it up, 1 down
+   */
+  moveWithKeyboard(event: Event, index: number, offset: -1 | 1): void {
+    event.preventDefault();
+    const target = index + offset;
+    this.reorder(index, target);
+    // The slots are tracked by position, so the handle of the target place is already there.
+    // Focusing it now (not after the next render) keeps a quick second arrow on the moved model.
+    (this.dragHandles()[target]?.nativeElement as HTMLElement | undefined)?.focus();
   }
 
   private chatTrigger: HTMLElement | null = null;
