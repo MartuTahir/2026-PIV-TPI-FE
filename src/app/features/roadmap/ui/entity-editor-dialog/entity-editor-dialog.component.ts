@@ -1348,9 +1348,9 @@ export class EntityEditorDialogComponent implements OnInit {
       .subscribe({
         next: content => {
           this.contentId.set(content.id);
-          // Keep the URL on the roadmap node as well as on the Courses resource. This makes
-          // external links/videos immediately openable and lets older node contracts resolve them.
-          this.url.set(url);
+          // The published Courses resource is the node's single source of truth. Keeping the raw
+          // URL here as well would make the roadmap save two representations of the same resource.
+          this.url.set('');
           this.recordPublishedResource(content.id, content.title);
           this.externalModalOpen.set(false);
           this.clearMaterialSourceSelection();

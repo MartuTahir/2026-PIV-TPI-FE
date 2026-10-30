@@ -17,7 +17,7 @@ import {
   ManualAlertRequest,
 } from '../../data-access/alerts.models';
 import { AlertsService } from '../../data-access/alerts.service';
-import { AlertsPageComponent } from './alerts-page.component';
+import { ALERTS_POLL_INTERVAL_MS, AlertsPageComponent } from './alerts-page.component';
 import { NewAlertItemKind } from '../../ui/new-item-drawer/new-item-drawer.component';
 
 class AlertsServiceStub {
@@ -218,8 +218,8 @@ describe('AlertsPageComponent', () => {
       const stub = TestBed.inject(AlertsService) as unknown as AlertsServiceStub;
       const original = stub.thresholdsResource;
       vi.spyOn(stub, 'thresholdsResource').mockImplementation(
-        (_course?: unknown, enabled?: boolean) => {
-          thresholdsEnabled = enabled;
+        (_course?: unknown, enabled?: boolean | (() => boolean)) => {
+          thresholdsEnabled = typeof enabled === 'function' ? enabled() : enabled;
           return original();
         },
       );
@@ -547,7 +547,7 @@ describe('AlertsPageComponent', () => {
       const service = stub();
       const before = { alerts: service.alertReloads, thresholds: service.thresholdReloads };
 
-      vi.advanceTimersByTime(5000);
+      vi.advanceTimersByTime(ALERTS_POLL_INTERVAL_MS);
       polled.detectChanges();
 
       expect(service.alertReloads).toBe(before.alerts);
@@ -577,7 +577,7 @@ describe('AlertsPageComponent', () => {
       service.alertsLoading.set(true);
       const before = service.alertReloads;
 
-      vi.advanceTimersByTime(5000 * 3);
+      vi.advanceTimersByTime(ALERTS_POLL_INTERVAL_MS * 3);
 
       expect(service.alertReloads).toBe(before);
     });

@@ -77,7 +77,9 @@ export const GROUPS: readonly BackofficeGroup[] = [
         id: 'settings',
         labelKey: `${NAV}.settings`,
         route: '/admin/settings',
-        capability: 'manageSystemSettings',
+        // The screen serves both the SYS write and the organization Git grant; the page hides
+        // the sections each one may not change.
+        capability: 'openSystemSettings',
       },
       {
         id: 'legal-terms',
@@ -103,6 +105,12 @@ export const GROUPS: readonly BackofficeGroup[] = [
         labelKey: `${NAV}.models`,
         route: '/admin/llm/models',
         capability: 'viewAiModels',
+      },
+      {
+        id: 'golden-set-cases',
+        labelKey: 'admin.backoffice.screens.goldenSetCases',
+        route: '/admin/llm/golden-set/cases',
+        capability: 'viewInstitutionalGoldenSet',
       },
       {
         id: 'calibration',
@@ -194,7 +202,9 @@ export const GROUPS: readonly BackofficeGroup[] = [
         id: 'teacher-panel',
         labelKey: `${NAV}.teacherPanel`,
         route: '/admin/reports/teacher',
-        capability: 'viewTeacherPanel',
+        // The panel of one course or the one of every course together: the same capability as the
+        // `reports/teacher` route, so the menu never offers a screen the route would turn away.
+        capability: 'openTeacherPanel',
       },
       {
         id: 'kpis',
@@ -262,17 +272,17 @@ export const SUB_SCREENS: readonly {
   },
   {
     segments: ['admin', 'llm', 'golden-set', 'cases'],
-    sectionId: 'calibration',
+    sectionId: 'golden-set-cases',
     labelKey: 'admin.backoffice.screens.goldenSetCases',
   },
   {
     segments: ['admin', 'llm', 'golden-set', 'cases', ':versionId'],
-    sectionId: 'calibration',
+    sectionId: 'golden-set-cases',
     labelKey: 'admin.goldenSetCases.version.title',
   },
   {
     segments: ['admin', 'llm', 'golden-set', 'cases', ':versionId', 'cases', ':caseId'],
-    sectionId: 'calibration',
+    sectionId: 'golden-set-cases',
     labelKey: 'admin.goldenSetCases.case.title',
   },
   {

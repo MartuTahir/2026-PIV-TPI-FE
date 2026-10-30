@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
+import { skipErrorToast } from '../../../core/http/http-context-tokens';
 import { ADD_ROSTER_ENTRY_ENDPOINT, AddRosterEntryRequest } from './csv-import.models';
 
 /**
@@ -19,6 +20,7 @@ export class CsvImportService {
   /**
    * Adds one email to the cohort roster, with the same permissions as the CSV
    * upload. When the cohort is already ACTIVE, its invitation goes out at once.
+   * The import page explains the failure next to the form, so no global toast.
    */
   addRosterEntry(cohortId: string, institutionalEmail: string): Observable<void> {
     if (!cohortId) {
@@ -26,6 +28,8 @@ export class CsvImportService {
     }
     const endpoint = ADD_ROSTER_ENTRY_ENDPOINT.replace('{cohortId}', encodeURIComponent(cohortId));
     const body: AddRosterEntryRequest = { institutionalEmail };
-    return this.httpService.post<void, AddRosterEntryRequest>(endpoint, body);
+    return this.httpService.post<void, AddRosterEntryRequest>(endpoint, body, {
+      context: skipErrorToast(),
+    });
   }
 }

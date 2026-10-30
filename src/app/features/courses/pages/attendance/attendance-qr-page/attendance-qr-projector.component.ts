@@ -24,6 +24,8 @@ import { attendanceScanPath, attendanceScanSlug } from '../attendance-scan-path'
 
 /** Wait before asking again for a token that could not be fetched. */
 const RETRY_DELAY_MS = 2000;
+/** Failed fetches in a row after which the projector says the code is not being renewed. */
+const FAILURES_BEFORE_WARNING = 3;
 /** Lowest wait before asking for the next token, so a window that reports 0 seconds cannot loop. */
 const MIN_REFETCH_MS = 1000;
 
@@ -42,6 +44,12 @@ const COUNTDOWN_TICK_MS = 100;
   template: `
     <div class="projector">
       <div class="code-box">
+        @if (renewalFailing()) {
+          <!-- The old code has expired: say so, instead of a countdown stuck at zero. -->
+          <generic-callout tone="warning" [title]="'courses.attendance.qr.renewFailedTitle' | t">
+            <p>{{ 'courses.attendance.qr.renewFailedBody' | t }}</p>
+          </generic-callout>
+        }
         @if (scanUrl(); as url) {
           <generic-qr-code
             size="fill"
@@ -148,6 +156,8 @@ export class AttendanceQrProjectorComponent {
 
   private readonly token = signal('');
   private readonly expiresAtMs = signal(0);
+  /** The token could not be renewed several times in a row; it keeps being retried. */
+  protected readonly renewalFailing = signal(false);
   protected readonly windowSeconds = signal(1);
   protected readonly remainingSeconds = signal(0);
 
@@ -171,6 +181,7 @@ export class AttendanceQrProjectorComponent {
         takeUntilDestroyed(inject(DestroyRef)),
       )
       .subscribe(next => {
+        this.renewalFailing.set(false);
         this.token.set(next.token);
         this.windowSeconds.set(Math.max(1, next.expiresInSeconds));
         this.expiresAtMs.set(Date.now() + next.expiresInSeconds * 1000);
@@ -187,10 +198,20 @@ export class AttendanceQrProjectorComponent {
       );
   }
 
-  /** Fetches a token and, once its time is up, the next one; a failed fetch is retried. */
+  /**
+   * Fetches a token and, once its time is up, the next one. A failed fetch is retried (the request
+   * is quiet, so no toast on each try); after a few failures in a row the projector says so.
+   */
   private tokens(classId: string) {
     const fetchToken = () =>
-      defer(() => this.service.qrToken(classId)).pipe(retry({ delay: RETRY_DELAY_MS }));
+      defer(() => this.service.qrToken(classId)).pipe(
+        retry({
+          delay: (_error: unknown, retryCount: number) => {
+            if (retryCount >= FAILURES_BEFORE_WARNING) this.renewalFailing.set(true);
+            return timer(RETRY_DELAY_MS);
+          },
+        }),
+      );
     return fetchToken().pipe(
       expand((current: AttendanceQrToken) =>
         timer(Math.max(MIN_REFETCH_MS, current.expiresInSeconds * 1000)).pipe(

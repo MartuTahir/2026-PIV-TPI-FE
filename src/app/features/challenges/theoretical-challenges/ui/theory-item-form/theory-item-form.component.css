@@ -71,6 +71,12 @@
   tab-size: 4;
 }
 
+/* Open answer made by hand: the statement is the prompt, so one line says so instead of a field. */
+.open-hint {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}
+
 /* Open answer: what the student has to do and the rubric share the height of the column. */
 .open-field {
   flex: 1;
@@ -121,26 +127,21 @@
   resize: none;
 }
 
-/* True or false: two big choices side by side, right in the middle of the card. */
+/* True or false: two moderate squares side by side, in the flow under the heading. */
 .tf-choices {
-  position: absolute;
-
-  /* Half the card's footer lower, so it sits in the middle of the card and not of the column. */
-  top: calc(50% + var(--space-4));
-  left: 0;
-  right: 0;
-  transform: translateY(-50%);
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
+  justify-content: center;
   gap: var(--space-4);
+  padding-block: var(--space-4) calc(var(--space-4) + 0.75rem);
 }
 
 /* Element and kit classes: the kit sizes its buttons with a more specific rule. */
 button.tf-choice.tpi-btn {
-  height: 9rem;
+  width: 15.4rem;
+  height: 4.5rem;
   flex-direction: column;
   gap: var(--space-2);
-  font-size: var(--fs-title-2);
+  font-size: var(--fs-body, 1rem);
 }
 
 /* The one not chosen keeps the color of its answer in the border and the text. */

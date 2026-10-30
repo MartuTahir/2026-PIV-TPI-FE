@@ -75,14 +75,6 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
       </div>
 
       <main class="roster-section" aria-live="polite">
-        @if (uploadNotice(); as notice) {
-          <div class="upload-notice">
-            <generic-callout tone="success" [title]="'courses.roster.updatedTitle' | t">
-              <p>{{ notice }}</p>
-            </generic-callout>
-          </div>
-        }
-
         @if (isLoading()) {
           <div
             class="state-container"
@@ -152,12 +144,6 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
               }
             </div>
           </div>
-
-          @if (exportError()) {
-            <generic-callout tone="danger" [title]="'courses.roster.exportErrorTitle' | t">
-              <p>{{ exportError() }}</p>
-            </generic-callout>
-          }
 
           <app-roster-table [students]="students()" />
 
@@ -253,10 +239,6 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
       min-height: 16rem;
     }
 
-    .upload-notice {
-      margin-bottom: 1rem;
-    }
-
     .state-container {
       display: flex;
       justify-content: center;
@@ -336,9 +318,6 @@ export class CohortRosterPageComponent {
   /** True while the CSV export request is in flight. */
   readonly isExporting = signal(false);
 
-  /** Error message shown when the CSV export fails. */
-  readonly exportError = signal('');
-
   /** Whether the shared manual/CSV upload modal is visible. */
   readonly isUploadModalOpen = signal(false);
 
@@ -346,11 +325,6 @@ export class CohortRosterPageComponent {
    * How many times the roster was refetched after an upload; asserted by the specs.
    */
   readonly rosterReloadCount = signal(0);
-
-  /**
-   * Confirmation shown after a successful upload, so the refresh is not silent.
-   */
-  readonly uploadNotice = signal('');
 
   constructor() {
     effect(() =>
@@ -398,14 +372,16 @@ export class CohortRosterPageComponent {
     this.facade.reload();
   }
 
-  /** Downloads the full official roster as a CSV file. */
+  /**
+   * Downloads the full official roster as a CSV file. A one-off action: a failure is one toast
+   * with this screen's text, and the request skips the global one.
+   */
   exportRoster(): void {
     const cohortId = this.facade.cohortId();
     if (!cohortId || this.isExporting()) {
       return;
     }
     this.isExporting.set(true);
-    this.exportError.set('');
 
     this.coursesService
       .exportCohortRosterCsv(cohortId)
@@ -415,7 +391,8 @@ export class CohortRosterPageComponent {
           this.exportService.saveBlob(blob, `padron-${cohortId}.csv`);
         },
         error: (err: unknown) => {
-          this.exportError.set(
+          this.toast.error(
+            this.i18n.t('courses.roster.exportErrorTitle'),
             userErrorMessage(err, this.i18n, this.i18n.t('courses.roster.exportError')),
           );
         },
@@ -467,7 +444,6 @@ export class CohortRosterPageComponent {
         outcome.channel === 'CSV'
           ? this.i18n.t('courses.roster.addedCsv', { count: addedCount })
           : this.i18n.t('courses.roster.addedManual', { email: outcome.email });
-      this.uploadNotice.set(msg);
       this.toast.success(msg);
       this.facade.reload();
       return;
@@ -479,7 +455,6 @@ export class CohortRosterPageComponent {
       outcome.channel === 'CSV'
         ? this.i18n.t('courses.roster.noneAddedCsv')
         : this.i18n.t('courses.roster.noneAddedManual', { email: outcome.email });
-    this.uploadNotice.set(noneMsg);
     this.toast.info(noneMsg);
   }
 

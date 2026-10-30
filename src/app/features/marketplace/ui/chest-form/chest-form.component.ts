@@ -19,11 +19,13 @@ import {
   GenericCard,
   GenericIcon,
   GenericInput,
+  GenericItemIcon,
   GenericSelect,
   GenericSelectGroup,
   GenericSelectOption,
   GenericSwitch,
   GenericTextarea,
+  ItemKind,
   Tone,
 } from '@2026-p4-fe/ui';
 
@@ -39,6 +41,7 @@ import {
   formatProbability,
   suggestRarity,
 } from '../../data-access/chest.models';
+import { auctionItemKind } from '../../data-access/auction-manage-view';
 import { ApiFieldErrors } from '../../data-access/catalog-manage.service';
 import {
   CHEST_PRIZE_BLOCK_KEYS,
@@ -74,6 +77,7 @@ let nextPrizeId = 1;
     GenericCard,
     GenericIcon,
     GenericInput,
+    GenericItemIcon,
     GenericSelect,
     GenericSwitch,
     GenericTextarea,
@@ -171,6 +175,17 @@ export class ChestFormComponent {
       .filter(o => !o.blockedReason)
       .map(o => ({ value: String(o.id), label: this.offerOptionLabel(o) })),
   );
+
+  /** Sprite of each offer a prize row can show, by offer id: today's offers and the saved prizes. */
+  protected readonly prizeKinds = computed(() => {
+    const kinds = new Map<number, ItemKind>();
+    for (const prize of this.initialChest()?.prizes ?? []) {
+      kinds.set(prize.sourceOfferId, auctionItemKind(prize.itemType));
+    }
+    for (const offer of this.availableOffers())
+      kinds.set(offer.id, auctionItemKind(offer.itemType));
+    return kinds;
+  });
 
   /** Whether the course has at least one offer that can be a prize. */
   protected readonly hasEligibleOffers = computed(() => this.offerSelectOptions().length > 0);

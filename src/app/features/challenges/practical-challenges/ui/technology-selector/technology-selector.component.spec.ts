@@ -86,6 +86,57 @@ describe('TechnologySelectorComponent', () => {
     ]);
   });
 
+  describe('with a single pick', () => {
+    const radios = (): HTMLInputElement[] =>
+      Array.from(host().querySelectorAll<HTMLInputElement>('input[type="radio"]'));
+
+    beforeEach(() => fixture.componentRef.setInput('single', true));
+
+    it('keeps the same cards and badges, with a radio in place of each checkbox', () => {
+      fixture.componentRef.setInput('selection', ['java']);
+      fixture.detectChanges();
+      expect(host().querySelectorAll('input[type="checkbox"]').length).toBe(0);
+      expect(items().length).toBe(4);
+      expect(items().every(item => item.querySelectorAll('input[type="radio"]').length === 1)).toBe(
+        true,
+      );
+      const badges = items().map(item => item.querySelector('generic-badge')?.textContent?.trim());
+      expect(badges).toEqual(['Backend', 'Frontend o backend', 'Frontend', 'Consulta']);
+      expect(host().querySelector('.query-group')).not.toBeNull();
+      expect(radios()[0]?.checked).toBe(true);
+      expect(new Set(radios().map(radio => radio.name)).size).toBe(1);
+      expect(host().querySelector('.hint')?.textContent).toContain('elegí un único lenguaje');
+      expect(host().querySelector('.group-hint')?.textContent).toContain('no cambia la modalidad');
+    });
+
+    it('emits a tick of the entry picked', () => {
+      const toggles: TechnologyToggle[] = [];
+      fixture.componentInstance.toggled.subscribe(toggle => toggles.push(toggle));
+      fixture.componentRef.setInput('selection', ['java']);
+      fixture.detectChanges();
+      radios()[1]?.click();
+      expect(toggles).toEqual([{ id: 'javascript', checked: true }]);
+    });
+
+    it('blocks an entry listed as unavailable and only says "No disponible"', () => {
+      fixture.componentRef.setInput('unavailable', ['angular']);
+      fixture.detectChanges();
+      expect(radios()[2]?.disabled).toBe(true);
+      expect(items()[2]?.querySelector('.tpi-check-desc')?.textContent?.trim()).toBe(
+        'No disponible',
+      );
+      expect(radios()[0]?.disabled).toBe(false);
+    });
+
+    it('disables an entry that cannot be picked and says why', () => {
+      fixture.componentRef.setInput('reasons', { angular: 'solo un lenguaje' });
+      fixture.detectChanges();
+      expect(radios()[2]?.disabled).toBe(true);
+      expect(host().textContent).toContain('No disponible: solo un lenguaje');
+      expect(radios()[0]?.disabled).toBe(false);
+    });
+  });
+
   it('disables an entry that cannot be picked and says why', () => {
     fixture.componentRef.setInput('reasons', {
       angular: 'Angular frontend stack is not configured for composition',

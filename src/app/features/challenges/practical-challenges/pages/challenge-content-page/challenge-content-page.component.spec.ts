@@ -324,6 +324,29 @@ describe('ChallengeContentPageComponent', () => {
     expect(fixture.componentInstance.typeChosen()).toBe(ChallengeType.Refactoring);
   });
 
+  it('never prepares a refactoring challenge from a frontend composition', () => {
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.componentRef.setInput('courseId', 'course-1');
+    fixture.detectChanges();
+    fixture.componentInstance.chooseType(ChallengeType.Refactoring);
+    selection().challengeType.set('REFACTORING');
+    selection().resolveAs(
+      resolvedSelection(['java', 'angular'], {
+        status: 'UNSUPPORTED',
+        language: null,
+        frontendKind: null,
+        compositionVersion: null,
+        unsupportedReason: 'combination_unavailable',
+        message: 'REFACTORING does not accept a frontend_kind',
+      }),
+    );
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.compositionValid()).toBe(false);
+    fixture.componentInstance.chooseCourse();
+    expect(serviceStub.ensureFromMotor).not.toHaveBeenCalled();
+  });
+
   it('uses one reusable selector and summary, without duplicate language or frontend selects', () => {
     fixture.componentRef.setInput('challengeId', 'challenge-1');
     fixture.detectChanges();
@@ -334,6 +357,22 @@ describe('ChallengeContentPageComponent', () => {
       fixture.debugElement.queryAll(By.directive(TechnologyCompositionSummaryComponent)),
     ).toHaveLength(1);
     expect(fixture.debugElement.queryAll(By.directive(GenericSelect))).toHaveLength(1);
+  });
+
+  it('asks for a single language when the type shows one file, and says what it dropped', () => {
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+    const selector = (): TechnologySelectorComponent =>
+      fixture.debugElement.query(By.directive(TechnologySelectorComponent))
+        .componentInstance as TechnologySelectorComponent;
+    expect(selector().single()).toBe(false);
+
+    fixture.componentInstance.chooseType(ChallengeType.BugHunting);
+    selection().dropped.set(['angular']);
+    fixture.detectChanges();
+
+    expect(selector().single()).toBe(true);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Se quitó angular');
   });
 
   it('sends every authoritative resolved field, including persistence, in the handoff', () => {

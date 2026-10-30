@@ -1,4 +1,9 @@
-import type { BadgeCriterion, BadgeOrigin, BadgeType } from '../badges/badges.models';
+import type {
+  BadgeCriterion,
+  BadgeIconTier,
+  BadgeOrigin,
+  BadgeType,
+} from '../badges/badges.models';
 
 /**
  * Backend request DTO for creating a badge (HU-20, T-20.2: POST /courses/{courseId}/badges).
@@ -12,6 +17,7 @@ export interface BackendBadgeRequest {
   criterionValue?: number | null;
   nodeId?: string | null;
   iconCode: string;
+  iconTier?: BadgeIconTier | null;
 }
 
 /**
@@ -27,6 +33,16 @@ export interface BackendBadgeResponse {
   criterionValue?: number | null;
   nodeId?: string | null;
   iconCode: string;
+  iconTier?: BadgeIconTier | null;
+  /** True when the teacher turned this system badge off in the course. */
+  hidden?: boolean;
+}
+
+/** Backend response DTO for the statistics of a badge (GET /courses/{courseId}/badges/stats). */
+export interface BackendBadgeStat {
+  badgeId: string;
+  earned: number;
+  totalStudents: number;
 }
 
 /**
@@ -38,6 +54,7 @@ export interface BackendStudentBadge {
   name: string;
   description: string;
   iconCode: string;
+  iconTier?: BadgeIconTier | null;
   type: BadgeType;
   criterion?: BadgeCriterion | null;
   criterionValue?: number | null;

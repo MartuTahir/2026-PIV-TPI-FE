@@ -1,10 +1,12 @@
 import { Provider, computed, inject, signal } from '@angular/core';
 
+import { isInlineType } from './inline-attempt.models';
 import { LanguageCatalogService } from './language-catalog.service';
 import {
   ExecutionFunction,
   SelectionResolution,
   TechnologyOption,
+  isStandaloneLanguage,
   unavailableReasonOf,
 } from './technology-selection.models';
 import { SelectionState, TechnologySelectionStore } from './technology-selection.store';
@@ -43,6 +45,18 @@ export class FakeTechnologySelectionStore {
   readonly result = signal<SelectionResolution | undefined>(resolvedSelection(['java']));
   readonly state = signal<SelectionState>('answered');
   readonly challengeType = signal<string | undefined>(undefined);
+  readonly singleTechnology = computed(() => isInlineType(this.challengeType()));
+  readonly dropped = signal<readonly string[]>([]);
+  readonly droppedNames = computed(() =>
+    this.dropped()
+      .map(id => this.options().find(option => option.id === id)?.name ?? id)
+      .join(', '),
+  );
+  readonly notStandaloneIds = computed(() =>
+    this.options()
+      .filter(option => this.notStandaloneForType(option))
+      .map(option => option.id),
+  );
   readonly chosenFunction = signal<ExecutionFunction | null>(null);
   readonly questions = computed(() => this.result()?.questions ?? []);
   readonly asksFunction = computed(() =>
@@ -58,6 +72,10 @@ export class FakeTechnologySelectionStore {
 
   disabledReason(option: TechnologyOption): string | null {
     return unavailableReasonOf(option);
+  }
+
+  notStandaloneForType(option: TechnologyOption): boolean {
+    return this.singleTechnology() && !isStandaloneLanguage(option);
   }
 
   toggle(id: string, checked: boolean): void {

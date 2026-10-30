@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import en from '../../../../../assets/i18n/en.json';
 import es from '../../../../../assets/i18n/es.json';
+import pt from '../../../../../assets/i18n/pt.json';
 import { ADMIN_AUDIT_HELP_SOURCES } from './help-sources';
 import { ADMIN_AUDIT_HELP_TOPICS } from './help-topics';
 
@@ -80,4 +81,45 @@ describe('ADMIN_AUDIT_HELP_TOPICS', () => {
     expect(uniqueIds.size).toBe(topics.length);
     expect(uniqueKeys.size).toBe(allKeys.length);
   });
+});
+
+/**
+ * The audit reads the history of the parameters of the ADMIN's organization (the Backoffice asks
+ * for the organization of the session), so the texts that introduce it never call it global or
+ * of the platform.
+ */
+describe("the audit help and the 'recent changes' help word it as the organization's", () => {
+  const GLOBAL_OR_PLATFORM = /global|globais|globales|platform|plataforma/i;
+  const LOCALES: [string, unknown, RegExp][] = [
+    ['es', es, /organización/i],
+    ['en', en, /organization/i],
+    ['pt', pt, /organização/i],
+  ];
+  const INTRODUCTIONS = [
+    'admin.backoffice.audit.help.overview.step1',
+    'admin.backoffice.audit.help.overview.step2',
+    'admin.backoffice.audit.help.overview.step3',
+    'admin.backoffice.home.help.recentChanges.step1',
+  ];
+
+  for (const [locale, dictionary, organization] of LOCALES) {
+    it(`mentionsNoGlobalOrPlatformParameters_${locale}`, () => {
+      // GIVEN the texts that introduce the audit
+      const texts = INTRODUCTIONS.map(key => textOf(dictionary, key));
+
+      // WHEN / THEN each one is written, and none of them says global or platform
+      expect(texts.every(text => text !== '')).toBe(true);
+      expect(texts.filter(text => GLOBAL_OR_PLATFORM.test(text))).toEqual([]);
+    });
+
+    it(`saysTheParametersAreTheOrganizations_${locale}`, () => {
+      // GIVEN / WHEN
+      const audit = textOf(dictionary, 'admin.backoffice.audit.help.overview.step1');
+      const recent = textOf(dictionary, 'admin.backoffice.home.help.recentChanges.step1');
+
+      // THEN
+      expect(audit).toMatch(organization);
+      expect(recent).toMatch(organization);
+    });
+  }
 });

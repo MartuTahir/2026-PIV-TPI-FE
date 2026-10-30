@@ -9,6 +9,16 @@
   gap: var(--space-4);
 }
 
+.search-hint {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-ui);
+}
+
+.search-hint:not(:empty) {
+  margin-top: var(--space-1);
+}
+
 .count {
   margin: 0;
   color: var(--text-secondary);
@@ -28,6 +38,11 @@
   min-width: 0;
 }
 
+/* The empty state quotes the search: a long word without spaces must wrap, not widen the card. */
+.chests-results generic-empty-state {
+  overflow-wrap: anywhere;
+}
+
 .chests-results:focus {
   outline: none;
 }
@@ -37,25 +52,14 @@
   outline-offset: 3px;
 }
 
+/* Same track as the auctions grid: narrower cards, as many columns as fit. */
 .chests-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
   gap: var(--space-4);
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-@media (width <= 80rem) {
-  .chests-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (width <= 48rem) {
-  .chests-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 /*
