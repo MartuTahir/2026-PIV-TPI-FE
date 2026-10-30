@@ -4,6 +4,7 @@ import {
   agentReasonKey,
   appendAgentMention,
   mentionsAgent,
+  stripInlineCitations,
 } from './agent.models';
 
 describe('agent models', () => {
@@ -78,5 +79,21 @@ describe('agent models', () => {
     expect(appendAgentMention('')).toBe('@agente ');
     expect(appendAgentMention('Pregunto')).toBe('Pregunto @agente ');
     expect(appendAgentMention('Pregunto ')).toBe('Pregunto @agente ');
+  });
+
+  it('removes parenthetical inline citations like (ver archivo.pdf) cleanly', () => {
+    expect(
+      stripInlineCitations(
+        'Docker es una plataforma de contenedores (ver TUP_4C_PIV_BE_TEO_U3_Docker.pdf)',
+      ),
+    ).toBe('Docker es una plataforma de contenedores');
+    expect(stripInlineCitations('Docker (ver doc.pdf) es una plataforma.')).toBe(
+      'Docker es una plataforma.',
+    );
+    expect(stripInlineCitations('Docker (ver apunte.pdf, pág. 12). Es modular.')).toBe(
+      'Docker. Es modular.',
+    );
+    expect(stripInlineCitations('(ver guia.pdf) Inicio de texto.')).toBe('Inicio de texto.');
+    expect(stripInlineCitations('Sin citas en el texto')).toBe('Sin citas en el texto');
   });
 });

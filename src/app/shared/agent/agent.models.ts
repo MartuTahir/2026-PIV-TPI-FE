@@ -73,3 +73,14 @@ export function appendAgentMention(text: string): string {
   const separator = text.length === 0 || /\s$/.test(text) ? '' : ' ';
   return `${text}${separator}@${AGENT_MENTION_NAME} `;
 }
+
+/**
+ * Removes parenthetical inline source references such as `(ver archivo.pdf)` or
+ * `(ver apunte.pdf, pág. 3)` from agent answer text so the displayed text remains clean.
+ */
+export function stripInlineCitations(text: string): string {
+  return text
+    .replace(/\s*\(\s*(?:ver|see)\s+[^)]+\)/gi, '')
+    .replace(/\s+([.,;:!?])/g, '$1')
+    .trim();
+}

@@ -37,6 +37,10 @@ describe('AgentNoteComponent', () => {
 
     expect(host.querySelector('aside')?.getAttribute('aria-label')).toBe('Nota del agente');
     expect(host.querySelector('.agent-note-text')?.textContent).toBe('Una pila es LIFO.');
+    const toggle = host.querySelector<HTMLButtonElement>('.agent-sources-toggle');
+    expect(toggle).not.toBeNull();
+    toggle?.click();
+    fixture.detectChanges();
     expect(host.querySelector('app-agent-sources')?.textContent).toContain('apunte.pdf');
   });
 

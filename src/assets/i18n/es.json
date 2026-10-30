@@ -26049,7 +26049,9 @@
     "suggestionRole": "Asistente del curso",
     "sources": {
       "title": "Fuentes",
-      "page": "pág. {{ page }}"
+      "page": "pág. {{ page }}",
+      "toggleAria": "Ver fragmentos de las fuentes",
+      "tooltip": "Ver fuentes"
     },
     "chat": {
       "thinking": "El agente está preparando una respuesta…",

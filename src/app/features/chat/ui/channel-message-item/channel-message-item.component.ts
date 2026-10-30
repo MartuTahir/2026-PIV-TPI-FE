@@ -27,7 +27,7 @@ import {
 import { ChatAudioSourceState } from '../../data-access/chat-audio-playback.service';
 import { linkSegments, mentionSegments } from '../../data-access/chat-mentions.logic';
 import { ReplyQuote } from '../../data-access/chat-reply.logic';
-import { AgentCitation } from '../../../../shared/agent/agent.models';
+import { AgentCitation, stripInlineCitations } from '../../../../shared/agent/agent.models';
 import { AgentSourcesComponent } from '../../../../shared/ui/agent-sources/agent-sources.component';
 import { UserMiniProfileComponent } from '../../../../shared/ui/user-mini-profile/user-mini-profile.component';
 import { isPlaceholderPersonName } from '../../data-access/person-name';
@@ -254,7 +254,7 @@ export interface CourseChannelMessage {
             }
           </p>
         }
-        @if (message().agent) {
+        @if (message().agent && (message().citations?.length ?? 0) > 0) {
           <app-agent-sources [citations]="message().citations ?? []" />
         }
         @if (message().status === 'SENDING') {
@@ -354,14 +354,16 @@ export interface CourseChannelMessage {
       box-sizing: border-box;
       /* minmax(0, 1fr): a long unbroken word or file name wraps instead of widening the bubble. */
       grid-template-columns: minmax(0, 1fr);
+      min-width: 0;
       gap: 0.35rem;
-      max-width: min(36rem, 100%);
+      max-width: min(36rem, 90%);
       padding: 0.8rem 1rem;
       border: 1px solid var(--border-subtle, var(--tpi-border));
       border-radius: 1.15rem 1.15rem 1.15rem 0.35rem;
       background: var(--bg-surface-alt, var(--tpi-surface));
       box-shadow: 0 8px 18px rgb(0 0 0 / 12%);
       color: var(--text-primary, var(--tpi-text));
+      overflow-wrap: anywhere;
     }
 
     .message--me {
@@ -416,14 +418,12 @@ export interface CourseChannelMessage {
       .message:not(.message--blocked):not(.message--review),
     :host-context(:root:not([data-appearance='sober']))
       .message--me:not(.message--blocked):not(.message--review) {
-      border-radius: var(--radius-card);
       box-shadow: var(--press-offset) var(--press-offset) 0 #000;
     }
 
     :host-context([data-appearance='sober']) .message:not(.message--blocked):not(.message--review),
     :host-context([data-appearance='sober'])
       .message--me:not(.message--blocked):not(.message--review) {
-      border-radius: var(--radius-card);
       box-shadow: var(--shadow-card, none);
     }
 
@@ -432,6 +432,7 @@ export interface CourseChannelMessage {
       flex-wrap: wrap;
       align-items: center;
       gap: 0.5rem;
+      min-width: 0;
     }
 
     /* A small down arrow in the corner of the bubble: it takes no room of its own. */
@@ -546,6 +547,8 @@ export interface CourseChannelMessage {
     /* The answered message above the text, as in a messaging app: a bar, its author and two lines. */
     .message__quote {
       display: grid;
+      min-width: 0;
+      grid-template-columns: minmax(0, 1fr);
       gap: var(--space-1);
       padding: var(--space-1) var(--space-2);
       border-left: 3px solid color-mix(in srgb, currentColor 60%, transparent);
@@ -556,6 +559,8 @@ export interface CourseChannelMessage {
     .message__quote-name {
       font-size: var(--fs-small);
       font-weight: 700;
+      min-width: 0;
+      overflow-wrap: anywhere;
     }
 
     .message__quote-text {
@@ -565,6 +570,7 @@ export interface CourseChannelMessage {
       overflow-wrap: anywhere;
       -webkit-box-orient: vertical;
       -webkit-line-clamp: 2;
+      min-width: 0;
     }
 
     .message__quote--unavailable .message__quote-text {
@@ -573,6 +579,7 @@ export interface CourseChannelMessage {
 
     .message__text {
       margin: 0;
+      min-width: 0;
       overflow-wrap: anywhere;
       line-height: 1.4;
     }
@@ -633,6 +640,7 @@ export interface CourseChannelMessage {
       text-decoration: underline;
       text-underline-offset: 0.2em;
       overflow-wrap: anywhere;
+      min-width: 0;
     }
 
     .message__mention:focus-visible,
@@ -666,7 +674,8 @@ export interface CourseChannelMessage {
     /* Inside the chat panel: smaller text, tighter bubble and no glow, as in the panel mock. */
     :host(.message-compact) .message {
       gap: var(--space-1);
-      max-width: 88%;
+      max-width: 90%;
+      min-width: 0;
       padding: var(--space-2) var(--space-3);
       box-shadow: none;
     }
@@ -718,8 +727,10 @@ export interface CourseChannelMessage {
 
     /* Sources section sits in a contained block below the text. */
     .message--agent app-agent-sources {
+      display: block;
+      min-width: 0;
       margin-top: 0.25rem;
-      padding-top: 0.5rem;
+      padding-top: 0.35rem;
       border-top: 1px solid color-mix(in srgb, var(--tpi-primary, #6366f1) 20%, transparent);
     }
   `,
@@ -881,9 +892,14 @@ export class ChannelMessageItemComponent {
     }
   }
 
+  protected readonly cleanText = computed(() => {
+    const raw = this.message().text;
+    return this.message().agent ? stripInlineCitations(raw) : raw;
+  });
+
   private async copyText(): Promise<void> {
     try {
-      await navigator.clipboard.writeText(this.message().text);
+      await navigator.clipboard.writeText(this.cleanText());
       this.toast.success(this.i18n.t('chat.channel.copied'));
     } catch {
       // No clipboard in an insecure context, or the browser refused it.
@@ -894,7 +910,7 @@ export class ChannelMessageItemComponent {
   readonly showInstitutional = computed(() => this.institutional() && this.isTeacher());
 
   readonly segments = computed(() =>
-    mentionSegments(this.message().text, this.message().mentions ?? []).flatMap(segment =>
+    mentionSegments(this.cleanText(), this.message().mentions ?? []).flatMap(segment =>
       segment.mention ? [segment] : linkSegments(segment.text),
     ),
   );

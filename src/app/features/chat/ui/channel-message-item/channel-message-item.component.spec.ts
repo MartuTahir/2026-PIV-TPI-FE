@@ -636,13 +636,40 @@ describe('ChannelMessageItemComponent', () => {
       citations: [{ documentName: 'apunte.pdf', pageNumber: 3, excerpt: 'LIFO' }],
     };
 
-    it('shows the badge and the sources in its own bubble, without a profile card', () => {
+    it('shows the badge and the sources toggle in its own bubble, without a profile card', () => {
       const element = render(answer);
 
       expect(element.textContent).toContain('IA del curso');
       expect(element.querySelector('.message')?.classList).toContain('message--agent');
-      expect(element.querySelector('app-agent-sources')?.textContent).toContain('apunte.pdf');
+      const sourcesHost = element.querySelector('app-agent-sources');
+      expect(sourcesHost).not.toBeNull();
+      const toggle = sourcesHost?.querySelector<HTMLButtonElement>('.agent-sources-toggle');
+      expect(toggle).not.toBeNull();
+      expect(toggle?.getAttribute('aria-label')).toBe('Ver fragmentos de las fuentes');
+
+      // Click to open sources
+      toggle?.click();
+      fixture.detectChanges();
+      expect(sourcesHost?.textContent).toContain('apunte.pdf');
+      expect(sourcesHost?.textContent).toContain('LIFO');
       expect(element.querySelector('app-user-mini-profile')).toBeNull();
+    });
+
+    it('strips inline citations like (ver archivo.pdf) from the agent message text', () => {
+      const element = render({
+        ...answer,
+        text: 'Docker es una plataforma de contenedores (ver TUP_4C_PIV_BE_TEO_U3_Docker.pdf)',
+      });
+
+      const messageText = element.querySelector('.message__text');
+      expect(messageText?.textContent?.trim()).toBe('Docker es una plataforma de contenedores');
+      expect(messageText?.textContent).not.toContain('(ver TUP_4C_PIV_BE_TEO_U3_Docker.pdf)');
+    });
+
+    it('draws no sources control when the agent message has no citations', () => {
+      const element = render({ ...answer, citations: [] });
+
+      expect(element.querySelector('app-agent-sources')).toBeNull();
     });
 
     it('keeps a person out of the agent bubble and draws no sources for them', () => {

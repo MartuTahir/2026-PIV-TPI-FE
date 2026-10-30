@@ -1,24 +1,56 @@
 @if (citations().length > 0) {
-  <generic-disclosure
-    flush
-    [title]="'agent.sources.title' | t"
-    [summary]="documents().join(' · ')"
-    [count]="citations().length"
+  <div
+    class="agent-sources"
+    [class.is-open]="isOpen()"
+    (mouseenter)="onMouseEnter()"
+    (mouseleave)="onMouseLeave()"
   >
-    <ol class="sources">
-      @for (citation of citations(); track $index) {
-        <li class="source">
-          <div class="source-header">
-            <p class="source-name">{{ citation.documentName }}</p>
-            @if (citation.pageNumber) {
-              <span class="source-page">
-                {{ 'agent.sources.page' | t: { page: citation.pageNumber } }}
-              </span>
-            }
-          </div>
-          <blockquote class="source-excerpt">{{ citation.excerpt }}</blockquote>
-        </li>
-      }
-    </ol>
-  </generic-disclosure>
+    <div class="agent-sources-trigger">
+      <generic-tooltip [text]="'agent.sources.tooltip' | t" position="top">
+        <button
+          genericIconButton
+          type="button"
+          size="sm"
+          class="agent-sources-toggle"
+          [attr.aria-expanded]="isOpen()"
+          [attr.aria-label]="'agent.sources.toggleAria' | t"
+          [attr.aria-controls]="contentId"
+          (click)="togglePin()"
+          (keydown.escape)="onEscape()"
+        >
+          <generic-icon
+            class="agent-sources-chevron"
+            [class.is-open]="isOpen()"
+            name="chevron"
+            [size]="14"
+          />
+        </button>
+      </generic-tooltip>
+    </div>
+
+    @if (isOpen()) {
+      <div
+        [id]="contentId"
+        class="agent-sources-content"
+        role="region"
+        [attr.aria-label]="'agent.sources.toggleAria' | t"
+      >
+        <ol class="sources">
+          @for (citation of citations(); track $index) {
+            <li class="source">
+              <div class="source-header">
+                <span class="source-name">{{ citation.documentName }}</span>
+                @if (citation.pageNumber) {
+                  <span class="source-page">
+                    {{ 'agent.sources.page' | t: { page: citation.pageNumber } }}
+                  </span>
+                }
+              </div>
+              <blockquote class="source-excerpt">{{ citation.excerpt }}</blockquote>
+            </li>
+          }
+        </ol>
+      </div>
+    }
+  </div>
 }
