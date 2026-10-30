@@ -164,7 +164,6 @@ describe('toFeedCard', () => {
       score: -2,
       answersCount: 5,
       isFeatured: true,
-      isHidden: true,
       createdAt: '2026-10-17T12:00:00Z',
       createdAgo: 'hace 2 horas',
     });

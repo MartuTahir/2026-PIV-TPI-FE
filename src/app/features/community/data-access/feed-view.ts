@@ -29,7 +29,7 @@ export interface FeedQuery {
   size: number;
 }
 
-/** The single status a card shows (Resuelta / Respondida / Sin respuesta). */
+/** The single status a card shows (moderation statuses take precedence over the answer status). */
 export type FeedCardStatus =
   'resolved' | 'answered' | 'unanswered' | 'duplicate' | 'locked' | 'closed' | 'hidden';
 
@@ -44,7 +44,6 @@ export interface FeedCard {
   /** Moderation lifecycle status (`DUPLICATE`, `LOCKED`, `CLOSED`), or null for `OPEN` / `HIDDEN`. */
   lifecycleStatus?: FeedCardLifecycleStatus | null;
   isFeatured: boolean;
-  isHidden: boolean;
   /** At most {@link MAX_CARD_TAGS}; the rest is {@link extraTagCount}. */
   tags: string[];
   extraTagCount: number;
@@ -173,7 +172,6 @@ export function toFeedCard(
     status: statusOf(post),
     lifecycleStatus: lifecycleStatusOf(post),
     isFeatured: post.isFeatured,
-    isHidden: post.status === 'HIDDEN',
     tags: post.tags.slice(0, MAX_CARD_TAGS).map(tag => tag.name),
     extraTagCount: Math.max(post.tags.length - MAX_CARD_TAGS, 0),
     authorName: post.author.displayName,

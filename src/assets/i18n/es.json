@@ -25740,7 +25740,6 @@
       },
       "card": {
         "featured": "Destacada",
-        "hidden": "Oculta",
         "tags": "Etiquetas",
         "filterByTag": "Filtrar por la etiqueta {{ tag }}",
         "moreTags": "{{ count }} etiquetas más",

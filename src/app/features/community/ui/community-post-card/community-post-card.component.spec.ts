@@ -16,7 +16,6 @@ const card = (overrides: Partial<FeedCard> = {}): FeedCard => ({
   title: 'Excepción en el controlador',
   status: 'unanswered',
   isFeatured: false,
-  isHidden: false,
   tags: [],
   extraTagCount: 0,
   authorName: 'Ana María López',
@@ -286,13 +285,6 @@ describe('CommunityPostCardComponent', () => {
     const neutral = (fixture.nativeElement as HTMLElement).querySelector('article')!;
 
     expect(neutral.classList).not.toContain('has-color');
-  });
-
-  it('marks a hidden post, in text', () => {
-    expect(text(render(card({ isHidden: true })), '.hidden-mark')).toBe(
-      'community.feed.card.hidden',
-    );
-    expect(render(card({ isHidden: false })).querySelector('.hidden-mark')).toBeNull();
   });
 
   it('shows the tags it is given as filters, plus the count of the rest', () => {

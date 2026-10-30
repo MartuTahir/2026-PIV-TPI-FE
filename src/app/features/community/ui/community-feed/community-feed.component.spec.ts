@@ -15,7 +15,6 @@ const card = (id: string, overrides: Partial<FeedCard> = {}): FeedCard => ({
   title: `Pregunta ${id}`,
   status: 'unanswered',
   isFeatured: false,
-  isHidden: false,
   tags: ['java'],
   extraTagCount: 0,
   authorName: 'Ana',

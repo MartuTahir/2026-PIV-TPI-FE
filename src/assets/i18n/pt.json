@@ -25865,13 +25865,12 @@
         "answered": "Respondido",
         "unanswered": "Sem resposta",
         "closed": "Fechado",
-        "duplicate": "Duplicada",
+        "duplicate": "Duplicado",
         "hidden": "Oculto",
         "locked": "Bloqueado"
       },
       "card": {
         "featured": "Destacada",
-        "hidden": "Oculto",
         "tags": "Etiquetas",
         "filterByTag": "Filtrar por tag {{ tag }}",
         "moreTags": "mais {{ count }} tags",
