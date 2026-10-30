@@ -22,12 +22,13 @@ import {
   untracked,
   viewChildren,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { Title } from '@angular/platform-browser';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import {
   catchError,
   concatMap,
+  EMPTY,
   forkJoin,
   from,
   map,
@@ -80,7 +81,13 @@ import {
   toScaleCents,
   toStoredCents,
 } from '../../data-access/grade-scale';
-import { POINTS_PATTERN, rebalancePoints, toCents } from '../../data-access/quiz-points';
+import {
+  isWithinSumTolerance,
+  POINTS_PATTERN,
+  rebalancePoints,
+  toCents,
+} from '../../data-access/quiz-points';
+import { isArcadeCompatible } from '../../data-access/arcade-compatibility';
 import { statementText } from '../../data-access/statement-code';
 import {
   BANK_PAGE_SIZE,
@@ -98,6 +105,7 @@ import {
   WIZARD_ARCADE_KEY,
   backendProblemValue,
   hasBackendProblem,
+  EditImpactPreview,
   needsConfirmation,
   parseBackendError,
   summarizeImpacts,
@@ -105,6 +113,9 @@ import {
 import { TheoryBankService, bankPageRequest } from '../../data-access/theory-bank.service';
 import { ALL_CATEGORIES, UNCATEGORIZED } from '../../data-access/item-category.models';
 import { ItemCategoryService } from '../../data-access/item-category.service';
+import { AiQuizResult } from '../../data-access/ai-quiz.rules';
+import { GENERATOR_ENABLED } from '../../generator-flag';
+import { AiQuizDialogComponent } from '../../ui/ai-quiz-dialog/ai-quiz-dialog.component';
 import { QuizBankPanelComponent } from '../../ui/quiz-composer/quiz-bank-panel.component';
 import {
   DraftSelection,
@@ -156,6 +167,14 @@ function savedCopyEdits(writes: readonly BankWrite[], edit: QuizEditSeed): BankU
   return writes.filter(
     (write): write is BankUpdate => write.kind === 'update' && copies.has(write.itemId),
   );
+}
+
+/** HU51: the impact of one bank edit, with the edit it was asked for (its item and its body, fase 5.3.6). */
+interface EditPreview {
+  key: string;
+  itemId: number;
+  request: TheoryItemRequest;
+  impact: TheoryItemImpact;
 }
 
 /** HU51: a composition save held until the professor confirms the recalculation of its bank edits. */
@@ -268,6 +287,7 @@ const itemFromRequest = (request: TheoryItemRequest, base?: TheoryItemBase): The
 @Component({
   selector: 'app-compose-quiz-page',
   imports: [
+    AiQuizDialogComponent,
     OverlayFocusDirective,
     CdkDrag,
     CdkDragHandle,
@@ -345,6 +365,29 @@ export class ComposeQuizPageComponent {
   private editSeed: QuizEditSeed | null = null;
   private editSubscription: Subscription | undefined;
   readonly selected = signal<QuizSelection[]>([]);
+
+  /** Whether the "Crear con IA" dialog is open. */
+  readonly aiQuizOpen = signal(false);
+  private readonly queryParamMap = toSignal(this.route?.queryParamMap ?? EMPTY, {
+    initialValue: this.route?.snapshot.queryParamMap ?? convertToParamMap({}),
+  });
+
+  /** What the last AI quiz added, to tell the professor to review it. */
+  readonly aiNotice = signal<{ count: number; missing: number } | null>(null);
+
+  /**
+   * The course the AI questions land in, taken from the authoring link like the one the quiz is
+   * published in (HU51). Without a course there is nowhere to put them, so the button is not offered.
+   */
+  readonly aiQuizCohortId = computed(() => {
+    this.challengeId();
+    return GENERATOR_ENABLED && !this.isEditing()
+      ? readChallengeAuthoringContext(this.queryParamMap()).courseCohortId
+      : undefined;
+  });
+  readonly canCreateAiQuiz = computed(
+    () => this.aiQuizCohortId() !== undefined && this.authoringCourseAi() === 'allowed',
+  );
   readonly draftErrors = signal<Readonly<Record<string, FieldErrors>>>({});
   readonly pendingNavigation = signal<PendingNavigation>(null);
   /** The bank drawer; the bank is fetched only while it is open. */
@@ -364,6 +407,11 @@ export class ComposeQuizPageComponent {
   readonly submitError = signal<string | null>(null);
   /** HU51: the added-up impact of the bank edits waiting for the professor's confirmation. */
   readonly impact = signal<ImpactSummary | null>(null);
+  /**
+   * HU51 (fase 5.3.6): the deliveries the pending recalculation changes, from the impact preview of each
+   * recalculating edit. Shown by the confirmation next to the estimate; null when no save is waiting.
+   */
+  readonly studentImpact = signal<EditImpactPreview | null>(null);
   readonly isConfirmOpen = signal(false);
   /** HU48/HU51: optional reason typed in the confirmation, sent with every recalculating edit. */
   readonly reason = signal('');
@@ -390,6 +438,23 @@ export class ComposeQuizPageComponent {
    * failure only hides the switch, so it raises no toast.
    */
   private readonly editorCourseId = signal<string | undefined>(undefined);
+  private readonly authoringCourseId = computed(() => this.aiQuizCohortId());
+  private readonly authoringCourse = this.httpService.resource<CourseCohortDetail>(() => {
+    const id = this.authoringCourseId();
+    return id
+      ? {
+          url: `/course/course-cohorts/${encodeURIComponent(id)}`,
+          context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+        }
+      : undefined;
+  });
+  private readonly authoringCourseAi = computed(() =>
+    courseAiPermission(this.authoringCourseId(), {
+      loading: this.authoringCourse.isLoading(),
+      error: this.authoringCourse.error(),
+      value: this.authoringCourse.hasValue() ? this.authoringCourse.value() : undefined,
+    }),
+  );
   private readonly editorCourse = this.httpService.resource<CourseCohortDetail>(() => {
     const id = this.editorCourseId();
     if (!id) return undefined;
@@ -658,6 +723,15 @@ export class ComposeQuizPageComponent {
     this.selected().reduce((sum, selection) => sum + toCents(selection.pointsInput), 0),
   );
   readonly totalLabel = computed(() => formatCents(this.totalCents(), this.i18n.locale()));
+  /** Whether the points add up to the full score within the tolerance the backend accepts. */
+  readonly sumWithinTolerance = computed(() =>
+    isWithinSumTolerance(
+      this.totalCents(),
+      this.fullScore(),
+      this.selected().length,
+      this.gradeScale(),
+    ),
+  );
 
   /** The quiz as the list shows it. */
   readonly questionRows = computed<QuizQuestionRow[]>(() => {
@@ -671,6 +745,7 @@ export class ComposeQuizPageComponent {
       pointsError: this.pointsFieldError(selection.pointsInput),
       locked: selection.locked,
       pendingBankWrite: selection.kind === 'draft' || !!selection.request,
+      classicOnly: this.isClassicOnly(selection),
     }));
   });
 
@@ -707,6 +782,7 @@ export class ComposeQuizPageComponent {
         };
       }
     }
+    if (this.sumWithinTolerance()) return null;
     if (this.totalCents() < this.fullScore()) {
       return {
         text: this.i18n.t('myQuiz.validation.pointsMissing', {
@@ -716,8 +792,7 @@ export class ComposeQuizPageComponent {
         position: firstFixed,
       };
     }
-    if (this.totalCents() > this.fullScore()) return this.pointsOverProblem(firstFixed);
-    return null;
+    return this.pointsOverProblem(firstFixed);
   });
 
   /** The problem of the points passing the full score, pointing at the first fixed question. */
@@ -995,6 +1070,39 @@ export class ComposeQuizPageComponent {
     return this.previewItems().get(itemVersionId);
   }
 
+  // ── AI quiz ─────────────────────────────────────────────────────────
+
+  /**
+   * The AI flow left its questions in the bank: they join the quiz with the points split evenly
+   * (the cents left over go to the first ones) and the professor lands on the review, where the
+   * quiz is saved.
+   */
+  onAiQuizCompleted(result: AiQuizResult): void {
+    this.addItems(result.items.map(item => ({ ...item, usedInContents: 0 })));
+    const failedImports = result.imports.filter(
+      line => line.outcome !== 'created' && line.outcome !== 'existing',
+    );
+    this.aiNotice.set({
+      count: result.items.length,
+      missing: result.skipped + failedImports.length,
+    });
+    this.goToStep(COMPOSE_STEPS.indexOf('review'));
+  }
+
+  /** The AI draft was left to review by hand: the professor goes to its review page. */
+  onAiQuizReviewDraft(requestId: string): void {
+    const cohortId = this.aiQuizCohortId();
+    this.aiQuizOpen.set(false);
+    if (cohortId) {
+      void this.router.navigate([
+        '/challenges/theoretical/generator',
+        cohortId,
+        'requests',
+        requestId,
+      ]);
+    }
+  }
+
   // ── Quiz list and points ────────────────────────────────────────────
 
   removeSelection(key: string): void {
@@ -1003,10 +1111,14 @@ export class ComposeQuizPageComponent {
 
   /** The professor typed the points of a question: they stay fixed while the rest adjusts. */
   setSelectionPoints(key: string, value: string): void {
-    this.updateSelections(list =>
-      list.map(selection =>
-        selection.key === key ? { ...selection, pointsInput: value, locked: true } : selection,
-      ),
+    // A text that is not a value yet ("40,", "") fixes nothing: the others keep the split of the
+    // last value instead of jumping on every keystroke.
+    this.updateSelections(
+      list =>
+        list.map(selection =>
+          selection.key === key ? { ...selection, pointsInput: value, locked: true } : selection,
+        ),
+      pointsProblem(value) === null,
     );
   }
 
@@ -1234,6 +1346,7 @@ export class ComposeQuizPageComponent {
     this.previewSubscription?.unsubscribe();
     this.previewSubscription = undefined;
     this.pendingSave = null;
+    this.studentImpact.set(null);
     this.isConfirmOpen.set(false);
     this.submitting.set(false);
   }
@@ -1313,11 +1426,16 @@ export class ComposeQuizPageComponent {
     // HU51 (CI-66): before writing anything, see what each bank edit would recalculate. With no edit
     // there is nothing to preview: of([]) emits once, forkJoin([]) would complete without emitting.
     const updates = writes.filter((write): write is BankUpdate => write.kind === 'update');
-    const previews$: Observable<{ key: string; impact: TheoryItemImpact }[]> = updates.length
+    const previews$: Observable<EditPreview[]> = updates.length
       ? forkJoin(
           updates.map(write =>
             this.bankService.previewImpact(write.itemId, write.request).pipe(
-              map(impact => ({ key: write.key, impact })),
+              map(impact => ({
+                key: write.key,
+                itemId: write.itemId,
+                request: write.request,
+                impact,
+              })),
               catchError((error: unknown) =>
                 throwError((): DraftSaveError => ({ draftKey: write.key, error })),
               ),
@@ -1325,52 +1443,72 @@ export class ComposeQuizPageComponent {
           ),
         )
       : of([]);
-    this.previewSubscription = previews$.subscribe({
-      next: previews => {
-        if (moved()) {
-          this.submitting.set(false);
-          return;
-        }
-        const recalculating = previews.filter(preview => needsConfirmation(preview.impact));
-        const save: PendingSave = {
-          id,
-          context,
-          selections,
-          gradeScale,
-          navigation,
-          levelKind,
-          randomOrder,
-          writes,
-          confirmedKeys: new Set(recalculating.map(preview => preview.key)),
-        };
-        if (recalculating.length === 0) {
-          this.persist(save, '');
-          return;
-        }
-        this.pendingSave = save;
-        this.impact.set(
-          summarizeImpacts(
-            previews.map(preview => preview.impact),
-            previews.map(preview => this.impactLabel(selections, preview.key)),
-          ),
-        );
-        this.reason.set('');
-        this.isConfirmOpen.set(true);
-      },
-      error: (error: unknown) => {
-        if (moved()) {
-          this.submitting.set(false);
-          return;
-        }
-        this.showSaveError(error);
-      },
-    });
+    this.previewSubscription = previews$
+      .pipe(
+        // HU51 (fase 5.3.6): a recalculating edit also says which deliveries it changes, before the
+        // confirmation shows them. A failure stops the save here, as a failed impact does.
+        switchMap(previews => {
+          const recalculating = previews.filter(preview => needsConfirmation(preview.impact));
+          if (recalculating.length === 0) return of({ previews, students: null });
+          // One simulation for all the edits of the save: asking one by one would count a delivery twice.
+          return this.bankService
+            .previewEditsImpact({
+              questionEdits: recalculating.map(preview => ({
+                itemId: preview.itemId,
+                question: preview.request,
+              })),
+            })
+            .pipe(map(students => ({ previews, students })));
+        }),
+      )
+      .subscribe({
+        next: ({ previews, students }) => {
+          if (moved()) {
+            this.submitting.set(false);
+            return;
+          }
+          const recalculating = previews.filter(preview => needsConfirmation(preview.impact));
+          const save: PendingSave = {
+            id,
+            context,
+            selections,
+            gradeScale,
+            navigation,
+            levelKind,
+            randomOrder,
+            writes,
+            confirmedKeys: new Set(recalculating.map(preview => preview.key)),
+          };
+          if (recalculating.length === 0) {
+            this.persist(save, '');
+            return;
+          }
+          this.pendingSave = save;
+          this.impact.set(
+            summarizeImpacts(
+              previews.map(preview => preview.impact),
+              previews.map(preview => this.impactLabel(selections, preview.key)),
+            ),
+          );
+          this.studentImpact.set(students);
+          this.reason.set('');
+          this.isConfirmOpen.set(true);
+        },
+        error: (error: unknown) => {
+          if (moved()) {
+            this.submitting.set(false);
+            return;
+          }
+          this.showSaveError(error);
+        },
+      });
   }
 
   /** HU51: the professor confirmed the recalculation; the composition is saved with it. */
   confirmRecalculation(): void {
     const save = this.pendingSave;
     this.pendingSave = null;
+    this.studentImpact.set(null);
     if (!save) return;
     this.persist(save, this.reason().trim());
   }
@@ -1378,6 +1516,7 @@ export class ComposeQuizPageComponent {
   /** HU51: the professor cancelled (button or Esc): nothing is written, neither the edits nor the composition. */
   cancelRecalculation(): void {
     this.pendingSave = null;
+    this.studentImpact.set(null);
     this.submitting.set(false);
   }
 
@@ -1534,11 +1673,15 @@ export class ComposeQuizPageComponent {
     ]);
   }
 
-  /** Changes the quiz and splits the points again, so they keep adding up to the full score. */
-  private updateSelections(change: (list: QuizSelection[]) => QuizSelection[]): void {
-    this.selected.update(list =>
-      rebalancePoints(change(list), this.fullScore(), this.i18n.locale()),
-    );
+  /**
+   * Changes the quiz and splits the points again, so the automatic ones keep adding up to the
+   * full score. `split` is false when the change leaves the points as they are.
+   */
+  private updateSelections(change: (list: QuizSelection[]) => QuizSelection[], split = true): void {
+    this.selected.update(list => {
+      const next = change(list);
+      return split ? rebalancePoints(next, this.fullScore(), this.i18n.locale()) : next;
+    });
   }
 
   private openEditor(state: Omit<EditorState, 'session'>): void {
@@ -1585,6 +1728,23 @@ export class ComposeQuizPageComponent {
 
   private typeOf(selection: QuizSelection): TheoryItemType {
     return selection.kind === 'draft' ? selection.type : selection.item.type;
+  }
+
+  /**
+   * D-D (6.3): whether the arcade could not show the question whole. The bank listing carries no
+   * options, so a bank question is judged by its statement until its detail has been opened.
+   * @param selection a question of the quiz
+   * @returns true when the student can only answer it in the classic view
+   */
+  private isClassicOnly(selection: QuizSelection): boolean {
+    const statement =
+      selection.request?.statement ?? (selection.kind === 'bank' ? selection.item.statement : '');
+    const payload =
+      selection.request?.payload ??
+      (selection.kind === 'bank'
+        ? this.previewItems().get(selection.item.itemVersionId)?.payload
+        : undefined);
+    return !isArcadeCompatible({ statement, payload });
   }
 
   private selectionStatement(selection: QuizSelection): string {

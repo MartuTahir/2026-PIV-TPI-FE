@@ -14,6 +14,7 @@ const ANA: DirectoryUser = {
   id: 'u-1',
   firstNames: 'Ana',
   lastNames: 'Pérez',
+  fullName: 'Ana Pérez',
   email: 'ana@utn.edu.ar',
   role: 'PROFESSOR',
 };

@@ -2,6 +2,7 @@ import '@angular/compiler';
 import { describe, expect, it, beforeEach } from 'vitest';
 import * as THREE from 'three';
 import { World3dService } from './world-3d.service';
+import type { LavaScenery } from './lava-scenery';
 
 interface GuideIndicatorState {
   group: THREE.Group;
@@ -24,6 +25,9 @@ interface World3dInternals {
   charController: { char: THREE.Group };
   nodeSpot: (nodeId: string) => { x: number; z: number; group: string };
   lavaBombs: unknown[];
+  lavaSurfaces: { mesh: THREE.Mesh; material: THREE.Material | THREE.Material[] }[];
+  lavaScenery: LavaScenery | null;
+  lavaCameraFar: number | null;
   zombieActors: unknown[];
   volcanoes: unknown[];
   campfires: unknown[];
@@ -192,6 +196,10 @@ describe('Character Navigation Guide (Floor Ring & Arrow)', () => {
 
       internals.scene.traverse = noop;
       internals.lavaBombs = [];
+      // This fixture bypasses the constructor; initialize the independently owned lava subsystem.
+      internals.lavaSurfaces = [];
+      internals.lavaScenery = null;
+      internals.lavaCameraFar = null;
       internals.zombieActors = [];
       internals.volcanoes = [];
       internals.campfires = [];

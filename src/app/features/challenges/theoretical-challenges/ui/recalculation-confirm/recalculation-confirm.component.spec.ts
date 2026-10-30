@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { ImpactSummary } from '../../data-access/theory-bank.models';
+import { EditImpactPreview, ImpactSummary } from '../../data-access/theory-bank.models';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
 import { RecalculationConfirmComponent } from './recalculation-confirm.component';
@@ -194,6 +194,135 @@ describe('RecalculationConfirmComponent (HU51)', () => {
         'Contenido 2 · curso sin identificar',
       ]);
       expect(host.textContent).not.toContain(other.slice(0, 8));
+    });
+  });
+
+  describe('deliveries the quiz edit changes (fase 5.3.6)', () => {
+    const preview = (overrides: Partial<EditImpactPreview> = {}): EditImpactPreview => ({
+      increased: 2,
+      decreased: 1,
+      unchanged: 4,
+      passedToFailed: null,
+      failedToPassed: null,
+      incompatibleCount: 0,
+      manualTotalCount: 0,
+      students: [],
+      ...overrides,
+    });
+
+    const renderWith = (
+      studentImpact: EditImpactPreview | null,
+      confirmKey?: string,
+    ): HTMLElement => {
+      fixture = TestBed.createComponent(RecalculationConfirmComponent);
+      fixture.componentRef.setInput('impact', IMPACT);
+      fixture.componentRef.setInput('studentImpact', studentImpact);
+      if (confirmKey) fixture.componentRef.setInput('confirmKey', confirmKey);
+      fixture.componentInstance.open.set(true);
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    };
+
+    it('says how many deliveries go up, down and stay the same', () => {
+      const host = renderWith(preview());
+
+      expect(host.querySelector('.impact-students-counts')?.textContent).toContain(
+        'Suben 2 entregas.',
+      );
+      expect(host.querySelector('.impact-students-counts')?.textContent).toContain(
+        'Baja 1 entrega.',
+      );
+      expect(host.querySelector('.impact-students-counts')?.textContent).toContain(
+        'Quedan igual 4 entregas.',
+      );
+    });
+
+    it('counts apart the deliveries with a total grade set by hand and says the grade is kept', () => {
+      const host = renderWith(
+        preview({
+          manualTotalCount: 1,
+          students: [
+            {
+              deliveryId: 'delivery-7f3a9c10-aaaa',
+              previousGrade: 90,
+              newGrade: 40,
+              status: 'MANUAL_TOTAL',
+            },
+          ],
+        }),
+      );
+
+      expect(host.querySelector('.impact-students-counts')?.textContent).toContain(
+        '1 entrega tiene la nota total fijada a mano',
+      );
+      expect(host.textContent).toContain('Se conserva la nota manual');
+    });
+
+    it('shows the pass changes only when the request sent a passing grade', () => {
+      expect(renderWith(preview()).textContent).not.toContain('Pasan de');
+
+      const host = renderWith(preview({ passedToFailed: 1, failedToPassed: 0 }));
+      expect(host.querySelector('.impact-students-counts')?.textContent).toContain(
+        'Pasa de aprobado a desaprobado: 1.',
+      );
+      expect(host.querySelector('.impact-students-counts')?.textContent).toContain(
+        'Pasan de desaprobado a aprobado: 0.',
+      );
+    });
+
+    it('lists each delivery by a shortened id with its grade before and after, never the full id', () => {
+      const host = renderWith(
+        preview({
+          students: [
+            {
+              deliveryId: 'delivery-7f3a9c10-aaaa',
+              previousGrade: 60,
+              newGrade: 70,
+              status: 'INCREASED',
+            },
+            {
+              deliveryId: 'delivery-2b1d4e55-bbbb',
+              previousGrade: 80,
+              newGrade: null,
+              status: 'X',
+            },
+          ],
+        }),
+      );
+
+      const rows = Array.from(host.querySelectorAll('.impact-students-table tbody tr'));
+      expect(rows.length).toBe(2);
+      expect(host.textContent).toContain('delivery');
+      expect(host.textContent).not.toContain('delivery-7f3a9c10-aaaa');
+      expect(host.textContent).toContain('70,00');
+      expect(host.textContent).toContain('Sin nota');
+    });
+
+    it('lists at most ten deliveries and says how many are left out', () => {
+      const students = Array.from({ length: 12 }, (_, index) => ({
+        deliveryId: `d${index}-id`,
+        previousGrade: 50,
+        newGrade: 60,
+        status: 'INCREASED',
+      }));
+      const host = renderWith(preview({ students }));
+
+      expect(host.querySelectorAll('.impact-students-table tbody tr').length).toBe(10);
+      expect(host.querySelector('.impact-students-more')?.textContent).toContain(
+        'Y 2 más, que no se listan.',
+      );
+    });
+
+    it('is absent when the page has no preview of the deliveries (question editor)', () => {
+      const host = renderWith(null);
+
+      expect(host.querySelector('.impact-students')).toBeNull();
+    });
+
+    it('names the confirm button by the key the page gives it', () => {
+      const host = renderWith(null, 'theoryBankUi.impact.confirmQuiz');
+
+      expect(button(host, 'Confirmar y recalcular')).toBeDefined();
     });
   });
 });
