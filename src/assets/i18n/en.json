@@ -24408,6 +24408,7 @@
       "add": "Add",
       "listLabel": "Your categories",
       "noun": "categories",
+      "emptyTitle": "No categories",
       "empty": "You have no categories yet. Create the first one to organize the bank.",
       "loadFailed": "The categories could not be loaded",
       "countOne": "1 question",

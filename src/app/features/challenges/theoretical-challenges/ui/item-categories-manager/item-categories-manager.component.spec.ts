@@ -39,4 +39,25 @@ describe('ItemCategoriesManagerComponent', () => {
     expect(buttons[0].querySelector('button')?.classList.contains('tpi-btn-ghost')).toBe(true);
     expect(buttons[1].querySelector('button')?.classList.contains('tpi-btn-primary')).toBe(true);
   });
+
+  it('shows the row delete as a ghost destructive button, not as a main danger button', () => {
+    render();
+    const remove = Array.from(host.querySelectorAll<HTMLElement>('.category-row generic-button'))
+      .find(button => button.textContent?.trim() === 'Borrar')
+      ?.querySelector('button');
+
+    expect(remove?.classList.contains('tpi-btn-ghost')).toBe(true);
+    expect(remove?.classList.contains('tpi-danger')).toBe(true);
+    expect(remove?.classList.contains('tpi-btn-danger')).toBe(false);
+  });
+
+  it('explains an empty list with an empty state', () => {
+    render([]);
+
+    const empty = host.querySelector('generic-empty-state');
+
+    expect(empty?.textContent).toContain('Sin categorías');
+    expect(empty?.textContent).toContain('Todavía no tenés categorías');
+    expect(host.querySelector('.categories-empty')).toBeNull();
+  });
 });

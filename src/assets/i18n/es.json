@@ -24408,6 +24408,7 @@
       "add": "Agregar",
       "listLabel": "Tus categorías",
       "noun": "categorías",
+      "emptyTitle": "Sin categorías",
       "empty": "Todavía no tenés categorías. Creá la primera para ordenar el banco.",
       "loadFailed": "No se pudieron cargar las categorías",
       "countOne": "1 pregunta",
