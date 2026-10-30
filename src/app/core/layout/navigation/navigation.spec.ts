@@ -14,6 +14,16 @@ describe('shell navigation', () => {
   const primaryPaths = (role: keyof typeof NAVIGATION_BY_ROLE): string[] =>
     NAVIGATION_BY_ROLE[role].primary.map(item => item.path);
 
+  it('offers GoldenSet directly without requiring calibration permission', () => {
+    const navigation = backofficeNavigation(capability =>
+      ['viewInstitutionalGoldenSet'].includes(capability),
+    );
+    expect(navigation.primary.map(item => item.path)).toContain('/admin/llm/golden-set/cases');
+    expect(navigation.primary.map(item => item.path)).not.toContain(
+      '/admin/llm/golden-set/profile',
+    );
+  });
+
   it('picks the most privileged role of the session', () => {
     expect(primaryRole(['STUDENT', 'ADMIN'])).toBe('ADMIN');
     expect(primaryRole(['PROFESSOR', 'GESTOR'])).toBe('GESTOR');

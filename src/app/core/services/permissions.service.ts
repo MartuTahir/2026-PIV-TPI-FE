@@ -118,6 +118,9 @@ const RULES = {
   viewAiModels: ['ADMIN'],
   viewAiConsumption: ['ADMIN'],
   viewAiCalibration: ['ADMIN'],
+  /** Institutional cases require their own read/write codes and the backend conditional legacy ADMIN gate. */
+  viewInstitutionalGoldenSet: ['ADMIN'],
+  manageInstitutionalGoldenSet: ['ADMIN'],
   /**
    * Institutional rubric templates (`/admin/rubric-templates`: `llm.rubric.read` to list,
    * `llm.rubric.write` to change). The service also asks the human ADMIN role, so both must hold.
@@ -294,6 +297,18 @@ const ROLE_BOUND_CAPABILITIES: readonly Capability[] = [
   'viewOwnInventory',
 ];
 
+/**
+ * Capabilities the backend gates on the ADMIN role only for accounts that still carry legacy
+ * roles; a role-less human is decided by the permission snapshot alone.
+ */
+const ADMIN_WHEN_LEGACY_ROLES: readonly Capability[] = [
+  'viewInstitutionalGoldenSet',
+  'manageInstitutionalGoldenSet',
+];
+
+/** Write capabilities with no role fallback: they need the permission snapshot to be ready. */
+const WRITE_NEEDS_SNAPSHOT: readonly Capability[] = ['manageInstitutionalGoldenSet'];
+
 /** Permission codes delivered by the capability snapshot; unmigrated capabilities keep role fallback. */
 const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   previewChallenges: ['engine-challenge.challenge.read'],
@@ -374,6 +389,8 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   viewAiModels: ['llm.catalog.read', 'llm.catalog.write'],
   viewAiConsumption: ['llm.consumption.read', 'llm.consumption.write'],
   viewAiCalibration: ['llm.calibrations.read'],
+  viewInstitutionalGoldenSet: ['llm.golden-set.read'],
+  manageInstitutionalGoldenSet: ['llm.golden-set.write'],
   manageAiProviders: ['llm.provider.write'],
   manageAiModels: ['llm.catalog.write'],
   manageAiFunds: ['llm.consumption.write'],
@@ -421,6 +438,20 @@ export class PermissionsService {
     }
     if (isPlatformCapability && organizationId !== null) return false;
     if (capability === 'followSourcesFreshness' && organizationId !== null) return false;
+    // GoldenSet keeps ADMIN only when legacy roles are present; a role-less human is
+    // decided by the permission snapshot (GoldenSetAuthorization in llm-service).
+    if (
+      ADMIN_WHEN_LEGACY_ROLES.includes(capability) &&
+      this.tokenStore.hasAnyRole(ASSIGNABLE_ROLES) &&
+      !this.tokenStore.hasAnyRole(['ADMIN'])
+    ) {
+      return false;
+    }
+    // Writes fail closed: until the snapshot is ready the role table would offer them to a
+    // read-only ADMIN.
+    if (WRITE_NEEDS_SNAPSHOT.includes(capability) && this.capabilities.state() !== 'ready') {
+      return false;
+    }
     if (
       ROLE_BOUND_CAPABILITIES.includes(capability) &&
       !this.tokenStore.hasAnyRole(RULES[capability])

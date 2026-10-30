@@ -101,10 +101,10 @@ export const ADMIN_ROUTES: Routes = [
           ),
       },
       // 12-golden-set-cases (ADMIN-only): the institutional golden set, llm-service
-      // /api/llm/admin/golden-sets. Under golden-set so the "Calibración" tab stays selected.
+      // /api/llm/admin/golden-sets. Has its own "Golden set institucional" tab, apart from "Calibración".
       {
         path: 'llm/golden-set/cases',
-        canMatch: [permissionGuard('viewAiCalibration')],
+        canMatch: [permissionGuard('viewInstitutionalGoldenSet')],
         loadComponent: () =>
           import('./slices/12-golden-set-cases/pages/golden-set-cases-page/golden-set-cases-page.component').then(
             m => m.GoldenSetCasesPageComponent,
@@ -112,7 +112,7 @@ export const ADMIN_ROUTES: Routes = [
       },
       {
         path: 'llm/golden-set/cases/:versionId',
-        canMatch: [permissionGuard('viewAiCalibration')],
+        canMatch: [permissionGuard('viewInstitutionalGoldenSet')],
         loadComponent: () =>
           import('./slices/12-golden-set-cases/pages/golden-set-version-page/golden-set-version-page.component').then(
             m => m.GoldenSetVersionPageComponent,
@@ -120,7 +120,7 @@ export const ADMIN_ROUTES: Routes = [
       },
       {
         path: 'llm/golden-set/cases/:versionId/cases/:caseId',
-        canMatch: [permissionGuard('viewAiCalibration')],
+        canMatch: [permissionGuard('viewInstitutionalGoldenSet')],
         loadComponent: () =>
           import('./slices/12-golden-set-cases/pages/golden-set-case-page/golden-set-case-page.component').then(
             m => m.GoldenSetCasePageComponent,

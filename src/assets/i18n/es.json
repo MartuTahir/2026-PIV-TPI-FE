@@ -12461,6 +12461,7 @@
       }
     },
     "goldenSetCases": {
+      "readOnlyPermission": "Tu acceso permite consultar los casos de referencia, pero no crear, editar, eliminar ni publicar versiones.",
       "title": "Golden set institucional",
       "subtitle": "Los casos con los que se calibra el evaluador de la plataforma: conversaciones de ejemplo con la nota que les pondría un docente en las cinco dimensiones institucionales. Cada curso puede copiar una versión publicada como base.",
       "rule": "Se publica con 3 a 5 casos, todos con sus cinco notas. Una versión publicada no se edita: para cambiarla, sacá la siguiente.",

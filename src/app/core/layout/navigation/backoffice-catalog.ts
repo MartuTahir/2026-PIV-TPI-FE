@@ -105,6 +105,12 @@ export const GROUPS: readonly BackofficeGroup[] = [
         capability: 'viewAiModels',
       },
       {
+        id: 'golden-set-cases',
+        labelKey: 'admin.backoffice.screens.goldenSetCases',
+        route: '/admin/llm/golden-set/cases',
+        capability: 'viewInstitutionalGoldenSet',
+      },
+      {
         id: 'calibration',
         labelKey: `${NAV}.calibration`,
         route: '/admin/llm/golden-set/profile',
@@ -262,17 +268,17 @@ export const SUB_SCREENS: readonly {
   },
   {
     segments: ['admin', 'llm', 'golden-set', 'cases'],
-    sectionId: 'calibration',
+    sectionId: 'golden-set-cases',
     labelKey: 'admin.backoffice.screens.goldenSetCases',
   },
   {
     segments: ['admin', 'llm', 'golden-set', 'cases', ':versionId'],
-    sectionId: 'calibration',
+    sectionId: 'golden-set-cases',
     labelKey: 'admin.goldenSetCases.version.title',
   },
   {
     segments: ['admin', 'llm', 'golden-set', 'cases', ':versionId', 'cases', ':caseId'],
-    sectionId: 'calibration',
+    sectionId: 'golden-set-cases',
     labelKey: 'admin.goldenSetCases.case.title',
   },
   {

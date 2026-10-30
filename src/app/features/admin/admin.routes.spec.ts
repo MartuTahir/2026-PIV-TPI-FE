@@ -342,6 +342,21 @@ describe('ADMIN_ROUTES', () => {
 
     afterEach(() => TestBed.resetTestingModule());
 
+    for (const path of [
+      'llm/golden-set/cases',
+      'llm/golden-set/cases/:versionId',
+      'llm/golden-set/cases/:versionId/cases/:caseId',
+    ]) {
+      it(`opens ${path} with GoldenSet read permission, independently of calibration`, () => {
+        signInWithPermissions(['ADMIN'], ['llm.golden-set.read']);
+        expect(runCanMatch(path)).toEqual([true]);
+      });
+      it(`rejects ${path} with calibration access alone`, () => {
+        signInWithPermissions(['ADMIN'], ['llm.calibrations.read']);
+        expect(runCanMatch(path)[0]).toBeInstanceOf(UrlTree);
+      });
+    }
+
     for (const path of ADMIN_ONLY_PATHS) {
       it(`lets an ADMIN into "${path}"`, () => {
         signIn(['ADMIN']);
