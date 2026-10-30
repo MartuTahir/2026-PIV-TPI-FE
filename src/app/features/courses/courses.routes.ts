@@ -2,6 +2,7 @@ import { inject } from '@angular/core';
 import { ActivatedRouteSnapshot, Routes } from '@angular/router';
 
 import { permissionGuard } from '../../core/guards/permission.guard';
+import { PermissionsService } from '../../core/services/permissions.service';
 import { unsavedChangesGuard as leaveConfirmationGuard } from '../../core/guards/unsaved-changes.guard';
 import { I18nPort } from '../../core/i18n';
 
@@ -485,6 +486,73 @@ export const COURSES_ROUTES: Routes = [
             loadComponent: () =>
               import('../challenges/theoretical-challenges/pages/question-import-page/question-import-page.component').then(
                 m => m.QuestionImportPageComponent,
+              ),
+          },
+        ],
+      },
+      {
+        path: 'market',
+        title: titleOf('courses.nav.market'),
+        canMatch: [() => !inject(PermissionsService).can('manageCourseCatalog')],
+        canActivate: [cohortStudentGuard],
+        data: { embedded: true },
+        resolve: {
+          courseId: (route: ActivatedRouteSnapshot) =>
+            route.pathFromRoot.find(r => r.params['cohortId'])?.params['cohortId'] as string,
+        },
+        children: [
+          {
+            path: '',
+            pathMatch: 'full',
+            loadComponent: () =>
+              import('../marketplace/pages/market-dashboard-page/market-dashboard-page.component').then(
+                m => m.MarketDashboardPageComponent,
+              ),
+          },
+          {
+            path: 'catalog',
+            loadComponent: () =>
+              import('../marketplace/pages/catalog-page/catalog-page.component').then(
+                m => m.CatalogPageComponent,
+              ),
+          },
+          {
+            path: 'auctions',
+            title: titleOf('marketplace.studentAuctions.title'),
+            loadComponent: () =>
+              import('../marketplace/pages/course-auctions-student-page/course-auctions-student-page.component').then(
+                m => m.CourseAuctionsStudentPageComponent,
+              ),
+          },
+          {
+            path: 'goals',
+            loadComponent: () =>
+              import('../marketplace/pages/course-goals-student-page/course-goals-student-page.component').then(
+                m => m.CourseGoalsStudentPageComponent,
+              ),
+          },
+          {
+            path: 'goals/:goalId',
+            title: titleOf('breadcrumb.goal'),
+            loadComponent: () =>
+              import('../marketplace/pages/goal-detail-student-page/goal-detail-student-page.component').then(
+                m => m.GoalDetailStudentPageComponent,
+              ),
+          },
+          {
+            path: 'offers/:offerId',
+            title: titleOf('breadcrumb.offer'),
+            loadComponent: () =>
+              import('../marketplace/pages/offer-detail-page/offer-detail-page.component').then(
+                m => m.OfferDetailPageComponent,
+              ),
+          },
+          {
+            path: 'chests',
+            title: titleOf('marketplace.chests.student.title'),
+            loadComponent: () =>
+              import('../marketplace/pages/course-chests-student-page/course-chests-student-page.component').then(
+                m => m.CourseChestsStudentPageComponent,
               ),
           },
         ],

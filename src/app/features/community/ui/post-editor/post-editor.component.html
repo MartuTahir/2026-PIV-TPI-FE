@@ -3,13 +3,17 @@
     <div class="form-header">
       <generic-title [level]="1">
         {{
-          (isResolution()
-            ? 'community.postEditor.titleResolution'
-            : 'community.postEditor.titleQuestion'
+          (isEditMode()
+            ? 'community.thread.edit.title'
+            : isResolution()
+              ? 'community.postEditor.titleResolution'
+              : 'community.postEditor.titleQuestion'
           ) | t
         }}
       </generic-title>
-      <p class="form-subtitle">{{ 'community.postEditor.subtitle' | t }}</p>
+      @if (!isEditMode()) {
+        <p class="form-subtitle">{{ 'community.postEditor.subtitle' | t }}</p>
+      }
     </div>
   }
 
@@ -60,13 +64,13 @@
     </div>
 
     <!-- Conditional Challenge Selector (HU-C7.1-T3) -->
-    @if (isResolution()) {
+    @if (isResolution() && !isEditMode()) {
       <div class="field-group">
-        @if (attemptsLoading()) {
+        @if (challengesLoading()) {
           <p class="suggestions-hint" role="status">
             {{ 'community.postEditor.challengesLoading' | t }}
           </p>
-        } @else if (attemptsFailed()) {
+        } @else if (challengesFailed()) {
           <generic-callout tone="warning">
             {{ 'community.postEditor.challengesFailure' | t }}
             <button
@@ -75,59 +79,29 @@
               variant="ghost"
               size="sm"
               [disabled]="isFormDisabled()"
-              (click)="retryAttempts.emit()"
+              (click)="retryChallenges.emit()"
             >
               {{ 'community.questionEditor.retry' | t }}
             </button>
           </generic-callout>
         }
-        @if (hasChallengeOptions() && !manualChallengeInput()) {
-          <generic-select
-            [label]="'community.postEditor.challengeSelectLabel' | t"
-            [placeholder]="'community.postEditor.challengeSelectPlaceholder' | t"
-            [options]="challengeOptions()"
-            [value]="challengeId()"
-            (valueChange)="onChallengeChange($event)"
-            [error]="hasAttemptedSubmit() ? (challengeError() ?? '') : ''"
-            [required]="true"
-            [disabled]="isFormDisabled()"
-          />
-          <div class="challenge-mode-toggle">
-            <button
-              genericButton
-              type="button"
-              variant="link"
-              size="sm"
-              [disabled]="isFormDisabled()"
-              (click)="manualChallengeInput.set(true)"
-            >
-              {{ 'community.postEditor.challengeManualToggle' | t }}
-            </button>
-          </div>
-        } @else {
-          <generic-input
-            [label]="'community.postEditor.challengeLabel' | t"
-            [placeholder]="'community.postEditor.challengePlaceholder' | t"
-            [hint]="'community.postEditor.challengeHint' | t"
-            [value]="challengeId()"
-            (valueChange)="onChallengeChange($event)"
-            [error]="hasAttemptedSubmit() ? (challengeError() ?? '') : ''"
-            [required]="true"
-            [disabled]="isFormDisabled()"
-          />
+        @if (!challengesLoading() && !challengesFailed()) {
           @if (hasChallengeOptions()) {
-            <div class="challenge-mode-toggle">
-              <button
-                genericButton
-                type="button"
-                variant="link"
-                size="sm"
-                [disabled]="isFormDisabled()"
-                (click)="manualChallengeInput.set(false)"
-              >
-                {{ 'community.postEditor.challengeListToggle' | t }}
-              </button>
-            </div>
+            <generic-select
+              [label]="'community.postEditor.challengeSelectLabel' | t"
+              [placeholder]="'community.postEditor.challengeSelectPlaceholder' | t"
+              [options]="challengeOptions()"
+              [value]="challengeId()"
+              (valueChange)="onChallengeChange($event)"
+              [error]="hasAttemptedSubmit() ? (challengeError() ?? '') : ''"
+              [required]="true"
+              [disabled]="isFormDisabled()"
+            />
+          } @else {
+            <generic-empty-state
+              [title]="'community.postEditor.challengesEmptyTitle' | t"
+              [description]="'community.postEditor.challengesEmptyDescription' | t"
+            />
           }
         }
       </div>
@@ -143,8 +117,11 @@
         (valueChange)="onForumChange($event)"
         [error]="hasAttemptedSubmit() ? (forumError() ?? '') : ''"
         [required]="true"
-        [disabled]="isFormDisabled()"
+        [disabled]="isFormDisabled() || isEditMode()"
       />
+      @if (isEditMode()) {
+        <p class="suggestions-hint">{{ 'community.postEditor.lockedHint' | t }}</p>
+      }
     </div>
 
     <!-- Title Input -->
@@ -185,18 +162,25 @@
         class="tabpanel-content"
       >
         @if (activeTab() === 'write') {
+          <app-markdown-toolbar
+            #markdownToolbar
+            [textareaId]="bodyTextareaId()"
+            [disabled]="isBodyDisabled()"
+          />
           <generic-textarea
+            (keydown)="markdownToolbar.handleShortcut($event)"
             [label]="'community.postEditor.contentLabel' | t"
             [placeholder]="'community.postEditor.contentPlaceholder' | t"
             [value]="content()"
             (valueChange)="edit('contentMarkdown', $event)"
             [error]="fieldError('contentMarkdown')"
             [maxLength]="contentMaxLength"
+            [hint]="bodyLocked() ? ('community.postEditor.bodyLockedHint' | t) : ''"
             [showCount]="true"
             [required]="true"
-            [disabled]="isFormDisabled()"
+            [disabled]="isBodyDisabled()"
           />
-          @if (!isResolution()) {
+          @if (!isResolution() && !isEditMode()) {
             <div class="agent-mention">
               <p class="agent-mention-hint">{{ 'community.agentNote.mentionHint' | t }}</p>
               <button
@@ -224,12 +208,14 @@
     </div>
 
     <!-- The question must exist before the page can request a signed attachment URL. -->
-    <app-post-attachment-upload
-      [items]="attachmentUploads()"
-      [disabled]="loading()"
-      (filesSelected)="attachmentFilesSelected.emit($event)"
-      (removeRequested)="attachmentUploadRemoved.emit($event)"
-    />
+    @if (!isEditMode()) {
+      <app-post-attachment-upload
+        [items]="attachmentUploads()"
+        [disabled]="loading()"
+        (filesSelected)="attachmentFilesSelected.emit($event)"
+        (removeRequested)="attachmentUploadRemoved.emit($event)"
+      />
+    }
 
     <!-- Interactive chip-based tag input with autocomplete (F-19) -->
     <div class="field-group tags-field-wrapper">
@@ -251,6 +237,22 @@
       />
     </div>
 
+    @if (isEditMode() && reasonRequired()) {
+      <div class="field-group">
+        <generic-textarea
+          [label]="'community.thread.edit.reasonLabel' | t"
+          [hint]="'community.thread.edit.reasonHint' | t"
+          [required]="true"
+          [showCount]="true"
+          [maxLength]="reasonMaxLength"
+          [disabled]="isFormDisabled()"
+          [value]="reason()"
+          (valueChange)="reason.set($event)"
+          [error]="reasonError() ?? ''"
+        />
+      </div>
+    }
+
     <!-- Form Actions -->
     <div class="form-actions">
       <button
@@ -264,15 +266,25 @@
         {{ 'community.postEditor.cancel' | t }}
       </button>
 
-      <button genericButton type="submit" variant="primary" size="lg" [disabled]="loading()">
+      <button
+        genericButton
+        type="submit"
+        variant="primary"
+        size="lg"
+        [disabled]="loading() || (isEditMode() && !editDirty())"
+      >
         {{
-          (loading()
-            ? 'community.postEditor.submitting'
-            : postAlreadyCreated()
-              ? 'community.postEditor.retryAttachments'
-              : isResolution()
-                ? 'community.postEditor.submitResolution'
-                : 'community.postEditor.submitQuestion'
+          (isEditMode()
+            ? loading()
+              ? 'community.thread.edit.saving'
+              : 'community.thread.edit.save'
+            : loading()
+              ? 'community.postEditor.submitting'
+              : postAlreadyCreated()
+                ? 'community.postEditor.retryAttachments'
+                : isResolution()
+                  ? 'community.postEditor.submitResolution'
+                  : 'community.postEditor.submitQuestion'
           ) | t
         }}
       </button>

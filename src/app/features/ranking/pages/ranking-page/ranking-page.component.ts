@@ -80,8 +80,8 @@ import { anonymousAlias } from '../../domain/anonymous-alias';
 import {
   activeCutoffs,
   censorRow,
-  inRiskRegularity,
-  isCandidatePromotion,
+  consecutiveCourseRows,
+  standingOf,
   positionGap,
   rankBy,
   rankGroups,
@@ -341,12 +341,6 @@ const TIEBREAK_KEY: Record<TiebreakCriterion, string> = {
   reachedFirst: 'ranking.tiebreak.reachedFirst',
   shared: 'ranking.tiebreak.shared',
 };
-
-function standingOf(row: RankingRow | RankingAnonRow): Standing {
-  if (isCandidatePromotion(row)) return 'promo';
-  if (inRiskRegularity(row)) return 'risk';
-  return 'regular';
-}
 
 /**
  * Ranking of the cohort (student and staff views). The adapter already trims the view by role, so
@@ -1062,23 +1056,11 @@ export class RankingPageComponent {
    * The zones stay those of the course when staff reorder their own view.
    */
   private withZones(lines: Line[]): Line[] {
-    const cutoffs = this.cutPlaces();
     const total = this.total();
-    return [...lines]
-      .sort((a, b) => a.position - b.position)
-      .map((line, i) => {
-        const place = i + 1;
-        const zone: Zone = !cutoffs
-          ? 'none'
-          : place <= cutoffs.p90
-            ? 'p90'
-            : place >= cutoffs.p10
-              ? 'p10'
-              : 'none';
-        const percentile = total > 0 ? Math.round(((total - place + 1) * 100) / total) : 0;
-        const row = { ...line.row, zone, percentile };
-        return { ...line, coursePlace: place, percentile, standing: standingOf(row), row };
-      });
+    return consecutiveCourseRows(lines, total).map(({ row: line, place, zone, percentile }) => {
+      const row = { ...line.row, zone, percentile };
+      return { ...line, coursePlace: place, percentile, standing: standingOf(row), row };
+    });
   }
 
   /**

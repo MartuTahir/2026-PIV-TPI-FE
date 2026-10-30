@@ -282,6 +282,30 @@ describe('CommunityFeedComponent', () => {
       expect(features.map(c => c.id)).toEqual(['p2']);
     });
 
+    it('hands each card the viewer and passes edit and delete requests up with the post id', () => {
+      const viewer = {
+        userId: 'u9',
+        cohortRole: 'STUDENT',
+        isStaff: false,
+        isReadOnly: false,
+        permissions: null,
+      };
+      render({ viewer });
+      const cards = fixture.debugElement
+        .queryAll(By.directive(CommunityPostCardComponent))
+        .map(debug => debug.componentInstance as CommunityPostCardComponent);
+      const edits = emitted<string>(next => feed.editRequested.subscribe(next));
+      const deletes = emitted<string>(next => feed.deleteRequested.subscribe(next));
+
+      expect(cards.map(c => c.viewer())).toEqual([viewer, viewer]);
+
+      cards[0]?.editRequested.emit('p1');
+      cards[1]?.deleteRequested.emit('p2');
+
+      expect(edits).toEqual(['p1']);
+      expect(deletes).toEqual(['p2']);
+    });
+
     it('is a list of cards, each one passing its tag up', () => {
       const host = render();
       const tags = emitted<string>(next => feed.tagSelected.subscribe(next));

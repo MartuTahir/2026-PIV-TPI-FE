@@ -237,7 +237,7 @@ function isPendingBidsConflict(error: unknown): boolean {
               <dl class="stats tpi-stat-strip">
                 <div>
                   <dt class="tpi-k">
-                    <generic-icon name="coin" [size]="14" />
+                    <generic-item-icon kind="coin" [size]="14" aria-hidden="true" />
                     {{ auction.bidLabel }}
                   </dt>
                   <dd class="tpi-v tpi-num tpi-coin">{{ bidValue() }}</dd>

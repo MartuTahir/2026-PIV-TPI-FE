@@ -150,10 +150,9 @@ describe('CourseAuctionsStudentPageComponent', () => {
   it('renders page title and filter controls', () => {
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('marketplace.studentAuctions.title');
-    expect(el.textContent).toContain('marketplace.studentAuctions.scopeLabel');
-    expect(el.textContent).toContain('marketplace.studentAuctions.modeLabel');
-    expect(el.querySelector('generic-input[name="auction-search"]')).toBeTruthy();
-    expect(el.textContent).toContain('marketplace.studentAuctions.clearFilters');
+    // The scope and mode filters live in the frame's filters popover.
+    expect(el.textContent).toContain('marketplace.professor.nav.filters');
+    expect(el.querySelector('generic-search-field')).toBeTruthy();
   });
 
   it('renders auction cards for open auctions', () => {
@@ -246,7 +245,11 @@ describe('CourseAuctionsStudentPageComponent', () => {
     fixture.detectChanges();
     expect(el.querySelector('generic-skeleton')).toBeNull();
     expect(el.querySelectorAll('app-student-auction-card').length).toBe(2);
-    expect(el.querySelector('section.results')?.getAttribute('aria-busy')).toBe('true');
+    expect(
+      el
+        .querySelector('section.results[aria-labelledby="auctions-count"]')
+        ?.getAttribute('aria-busy'),
+    ).toBe('true');
 
     // The new list arrives; its own bids are still on their way.
     const pending = vi.spyOn(mockAuctionService, 'fetchOwnBids').mockReturnValue(NEVER);
