@@ -6,7 +6,8 @@
 
 /* minmax(0, 1fr): a long time zone or label wraps inside its column instead of widening the page
    past a phone screen. */
-.settings-form {
+.settings-form,
+.settings-main {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-6);
@@ -25,21 +26,10 @@
  * bar (56 px, sticky) with the same air the page keeps: 3rem + 2rem.
  */
 @container (inline-size >= 60rem) {
-  .settings-form {
+  .settings-main {
     grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem);
-    grid-template-areas:
-      'groups summary'
-      'wide wide';
     align-items: start;
-    gap: var(--space-6) var(--space-7);
-  }
-
-  .groups {
-    grid-area: groups;
-  }
-
-  .groups-wide {
-    grid-area: wide;
+    gap: var(--space-7);
   }
 
   /* Formats and report period have short fields: with the full width, they sit side by side. */
@@ -52,7 +42,6 @@
   /* Never taller than the screen left under the top bar: on a very short screen the panel scrolls
      inside instead of hiding its buttons. The confirmation opens in a drawer, never in here. */
   .summary {
-    grid-area: summary;
     position: sticky;
     top: calc(var(--space-7) + var(--space-6));
     max-height: calc(100dvh - var(--space-7) - var(--space-6) - var(--space-5));
