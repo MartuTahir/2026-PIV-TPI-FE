@@ -26,7 +26,11 @@ export abstract class I18nPort {
    */
   abstract setLang(lang: LangCode): Promise<void>;
 
-  /** Translates `key` once, in the active language. Returns `key` when missing. */
+  /**
+   * Translates `key` in the active language. Returns `key` when missing. Called inside a
+   * `computed` or `effect`, it makes that computation depend on the language, so it runs again
+   * when the person switches it.
+   */
   abstract t(key: string, params?: I18nParams): string;
 
   /** Reactive translation: re-evaluates when the language or dictionary changes. */

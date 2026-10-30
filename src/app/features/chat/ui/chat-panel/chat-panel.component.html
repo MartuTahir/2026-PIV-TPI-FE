@@ -6,12 +6,49 @@
       size="sm"
       class="panel-back"
       [attr.aria-label]="'chat.panel.back' | t"
+      [attr.title]="'chat.panel.back' | t"
       (click)="back.emit()"
     >
       <generic-icon class="panel-back-icon" name="chevron" [size]="16" />
     </button>
   }
-  <h2 class="panel-title">{{ 'chat.panel.title' | t }}</h2>
+  <div class="panel-heading">
+    <h2 class="panel-title">{{ heading() || ('chat.panel.title' | t) }}</h2>
+  </div>
+  <button
+    genericIconButton
+    type="button"
+    size="sm"
+    class="panel-expand"
+    [attr.aria-label]="'chat.panel.expand' | t"
+    [attr.title]="'chat.panel.expand' | t"
+    (click)="expand.emit()"
+  >
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
+    </svg>
+  </button>
+  <button
+    genericIconButton
+    type="button"
+    size="sm"
+    class="panel-close"
+    [attr.aria-label]="'chat.panel.close' | t"
+    [attr.title]="'chat.panel.close' | t"
+    (click)="closed.emit()"
+  >
+    <generic-icon name="close" [size]="16" />
+  </button>
 </header>
 
 @if (view() === 'list') {
@@ -23,3 +60,9 @@
 <div class="panel-body">
   <ng-content />
 </div>
+
+@if (view() === 'list') {
+  <footer class="panel-footer">
+    <ng-content select="[chatPanelFooter]" />
+  </footer>
+}

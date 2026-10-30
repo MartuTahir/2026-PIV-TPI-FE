@@ -68,9 +68,20 @@
   </div>
 
   <div class="sections">
-    <generic-tabs [tabs]="tabs()" [activeId]="activeTab()" (tabChange)="selectTab($event)" />
+    <generic-tabs
+      #filterTabs
+      [tabs]="tabs()"
+      [activeId]="activeTab()"
+      (tabChange)="selectTab($event)"
+    />
 
-    <div class="tab-panel" role="tabpanel" [attr.aria-label]="activeTabLabel()">
+    <div
+      class="tab-panel"
+      role="tabpanel"
+      [id]="filterTabs.panelId(activeTab())"
+      [attr.aria-labelledby]="filterTabs.tabId(activeTab())"
+      [attr.aria-label]="activeTabLabel()"
+    >
       @switch (activeTab()) {
         @case ('metrics') {
           <fieldset class="choices">
@@ -129,7 +140,7 @@
           >
             <legend class="tpi-sr-only">{{ 'admin.reportBuilder.form.groupByLegend' | t }}</legend>
             <div class="choice-grid">
-              @for (choice of dimensionChoices; track choice.value) {
+              @for (choice of dimensionChoices(); track choice.value) {
                 <generic-checkbox
                   [label]="choice.label"
                   [checked]="groupBy().includes(choice.value)"
@@ -143,7 +154,7 @@
           <fieldset class="choices">
             <legend class="tpi-sr-only">{{ 'admin.reportBuilder.form.riskLegend' | t }}</legend>
             <div class="choice-grid">
-              @for (choice of riskLevelChoices; track choice.value) {
+              @for (choice of riskLevelChoices(); track choice.value) {
                 <generic-checkbox
                   [label]="choice.label"
                   [checked]="riskLevels().includes(choice.value)"
@@ -181,15 +192,17 @@
       {{ summary() }}
     </p>
     <div class="actions">
-      <generic-button
-        type="button"
-        variant="ghost"
-        size="md"
-        [disabled]="saving()"
-        (click)="openSaveDialog()"
-      >
-        {{ (saving() ? 'common.actions.saving' : 'admin.reportBuilder.form.saveAsTemplate') | t }}
-      </generic-button>
+      @if (canSaveTemplates()) {
+        <generic-button
+          type="button"
+          variant="ghost"
+          size="md"
+          [disabled]="saving()"
+          (click)="openSaveDialog()"
+        >
+          {{ (saving() ? 'common.actions.saving' : 'admin.reportBuilder.form.saveAsTemplate') | t }}
+        </generic-button>
+      }
       <!-- gold, not primary: the kit's primary button text is 4.10:1 on the light theme (WCAG AA asks 4.5:1). -->
       <generic-button type="submit" variant="gold" size="md" [disabled]="running()">
         {{ (running() ? 'admin.reportBuilder.form.running' : 'admin.reportBuilder.form.run') | t }}

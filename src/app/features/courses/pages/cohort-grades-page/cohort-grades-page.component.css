@@ -15,17 +15,18 @@
   gap: var(--space-1);
 }
 
+.title-row {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex-shrink: 0;
+}
+
 .page-title {
   margin: 0;
   font-size: var(--fs-h1);
   font-weight: 700;
   color: var(--tpi-text);
-}
-
-.page-subtitle {
-  margin: 0;
-  font-size: var(--fs-ui);
-  color: var(--tpi-text-secondary);
 }
 
 .skeletons {
@@ -50,11 +51,54 @@
   outline-offset: 4px;
 }
 
+.grade-table-view,
+.grade-card-view {
+  display: none;
+}
+
+.grade-table-view.is-selected,
+.grade-card-view.is-selected {
+  display: block;
+}
+
+@media (width <= 40rem) {
+  .results .grade-table-view {
+    display: none;
+  }
+
+  .results .grade-card-view {
+    display: block;
+  }
+}
+
 /* The kit pager is an inline-size container, so its intrinsic width is zero: give it the full
    row (like my-attempts-page) and it centres its own buttons. A flex wrapper stacks them. */
 .pagination {
   display: block;
   width: 100%;
+}
+
+/* Drawer nav: roster walkthrough toolbar pinned at the top under the drawer head. */
+.drawer-nav {
+  position: sticky;
+  top: -20px;
+  z-index: 2;
+  margin: -20px -22px 0;
+  padding: var(--space-2) var(--space-4);
+  background: var(--tpi-surface);
+  border-bottom: 1px solid var(--tpi-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.drawer-counter {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
 }
 
 .visually-hidden {

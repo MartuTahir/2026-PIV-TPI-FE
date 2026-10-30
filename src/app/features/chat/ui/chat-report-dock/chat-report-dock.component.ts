@@ -1,7 +1,10 @@
 import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
 
 import { I18nPort } from '../../../../core/i18n';
+import { ApiError, httpStatusOf } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
+import { ChatChannelStateService } from '../../data-access/chat-channel-state.service';
+import { ChatReportCreatedResponse } from '../../data-access/chat-reports.models';
 import { ChatReportsService } from '../../data-access/chat-reports.service';
 import {
   ChatMessageReportModalComponent,
@@ -31,6 +34,7 @@ import {
 })
 export class ChatReportDockComponent {
   private readonly reportsService = inject(ChatReportsService);
+  private readonly channelState = inject(ChatChannelStateService);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
 
@@ -74,17 +78,29 @@ export class ChatReportDockComponent {
     this.error.set('');
 
     this.reportsService.createReport(submitPayload.messageId, submitPayload.payload).subscribe({
-      next: () => {
+      next: (response: ChatReportCreatedResponse) => {
         this.reportedIds.update(ids =>
           ids.includes(submitPayload.messageId) ? ids : [...ids, submitPayload.messageId],
         );
+        if (response.status === 'REJECTED' || response.status === 'RESUELTO') {
+          this.channelState.markReportCleared(submitPayload.messageId);
+        } else if (response.status === 'ACCEPTED') {
+          this.channelState.markReportDenied(submitPayload.messageId);
+        } else {
+          this.channelState.markReported(submitPayload.messageId);
+        }
         this.toast.success(this.i18n.t('chat.report.successToast'));
         this.targetMessageId.set(null);
         this.submitting.set(false);
       },
       error: (err: unknown) => {
         const isConflict =
-          typeof err === 'object' && err !== null && 'status' in err && err.status === 409;
+          httpStatusOf(err) === 409 ||
+          (typeof err === 'object' &&
+            err !== null &&
+            'status' in err &&
+            (err as { status: number }).status === 409) ||
+          (err instanceof ApiError && err.problem?.status === 409);
         if (isConflict) {
           this.reportedIds.update(ids =>
             ids.includes(submitPayload.messageId) ? ids : [...ids, submitPayload.messageId],

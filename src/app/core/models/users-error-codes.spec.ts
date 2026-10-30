@@ -8,7 +8,7 @@ import es from '../../../assets/i18n/es.json';
  *
  * Left out on purpose: the generic codes (`FORBIDDEN`, `CONFLICT`, ...) and `VALIDATION_*`, which
  * the status texts cover; the field codes `USERS_PASSWORD_TOO_COMMON`, `USERS_PASSWORD_MISMATCH` and
- * `USERS_CONTAINS_HTML`, which keep the server detail; and `USERS_REPLACEMENT_REQUIRED` and
+ * `USERS_CONTAINS_HTML`, whose texts live in `errors.validation.byCode`; and `USERS_REPLACEMENT_REQUIRED` and
  * `USERS_GOOGLE_UNLINK_REQUIRED`, client-side confirmation flags the person cannot act on.
  */
 const USERS_CODES_WITH_TEXT = [
@@ -77,6 +77,7 @@ const USERS_CODES_WITH_TEXT = [
   'USERS_TOTP_SETUP_REQUIRED',
   'USERS_TOTP_SETUP_CONFLICT',
   'USERS_INVALID_PASSWORD',
+  'USERS_TRUSTED_DEVICE_NOT_FOUND',
   'USERS_TERMS_VERSION_OUTDATED',
   'USERS_CANNOT_DEACTIVATE_SELF',
   'USERS_CANNOT_CHANGE_OWN_ROLE',

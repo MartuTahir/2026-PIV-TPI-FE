@@ -1,3 +1,4 @@
+import { WorldUiSoundDirective } from '../../../roadmap/ui/world-ui-sound.directive';
 import {
   AfterViewInit,
   ChangeDetectionStrategy,
@@ -22,6 +23,7 @@ import {
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { StageMusicService } from '../../../../core/services/stage-music.service';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { CourseBalance } from '../../../accounting/data-access/accounting.models';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
@@ -41,6 +43,7 @@ import { HarborCourseSidebarComponent } from '../../ui/harbor-course-sidebar/har
  */
 @Component({
   selector: 'app-harbor-page',
+  hostDirectives: [WorldUiSoundDirective],
   standalone: true,
   imports: [
     TPipe,
@@ -122,6 +125,7 @@ import { HarborCourseSidebarComponent } from '../../ui/harbor-course-sidebar/har
               [config]="cfg"
               (configChange)="onConfigChange($event)"
               (categoryFocus)="onCategoryFocus($event)"
+              (ready)="closeAvatarEditor()"
               (closed)="closeAvatarEditor()"
             />
           }
@@ -291,6 +295,8 @@ import { HarborCourseSidebarComponent } from '../../ui/harbor-course-sidebar/har
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class HarborPageComponent implements AfterViewInit, OnDestroy {
+  private musicPageDestroyed = false;
+  private readonly stageMusic = inject(StageMusicService);
   /** Optional cohort id bound from route param `:cohortId`. */
   readonly cohortId = input<string | undefined>(undefined);
 
@@ -367,6 +373,8 @@ export class HarborPageComponent implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.musicPageDestroyed = true;
+    this.stageMusic.stop();
     if (typeof window !== 'undefined') {
       window.removeEventListener('resize', this.onWindowResize);
     }
@@ -383,6 +391,7 @@ export class HarborPageComponent implements AfterViewInit, OnDestroy {
   }
 
   protected retryInit(): void {
+    if (this.musicPageDestroyed) return;
     this.bootHarbor();
   }
 
@@ -417,6 +426,7 @@ export class HarborPageComponent implements AfterViewInit, OnDestroy {
     this.loading3d.set(true);
     await this.avatars.load();
     this.avatarConfig.set(this.avatars.read() ?? sanitizeModularConfig(null));
+    if (this.musicPageDestroyed) return;
     this.bootHarbor();
   }
 
@@ -430,7 +440,9 @@ export class HarborPageComponent implements AfterViewInit, OnDestroy {
     void this.harbor3d
       .init(scene, { onPlayerClick: () => this.openAvatarEditor() }, sky)
       .then(() => {
+        if (this.musicPageDestroyed) return;
         this.loading3d.set(false);
+        this.stageMusic.select('harbor');
         if (this.route.snapshot.queryParamMap.get('editor') === 'true') {
           this.openAvatarEditor();
         } else {
@@ -441,7 +453,9 @@ export class HarborPageComponent implements AfterViewInit, OnDestroy {
         }
       })
       .catch(() => {
+        if (this.musicPageDestroyed) return;
         this.loading3d.set(false);
+        this.stageMusic.stop();
         this.error3d.set(this.i18n.t('courses.harbor.errorInit'));
       });
   }

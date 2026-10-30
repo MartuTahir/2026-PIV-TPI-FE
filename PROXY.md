@@ -29,21 +29,21 @@ Cada grupo tiene asignada una ruta en `proxy.conf.json`. Si tu equipo está desa
 
 ## 📋 Mapeo de Rutas por Grupo / Microservicio
 
-| Tema        | Dominio / Módulo              | Rutas API configuradas en proxy                                                              | Puerto sugerido                                                          |
-| :---------- | :---------------------------- | :------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------- |
-| **Tema 01** | **Identidad y Usuarios**      | `/api/users` (sin versión — ver `core/config/api.config.ts`)                                 | `http://localhost:8001`                                                  |
-| **Tema 02** | **Cursos y Matrícula**        | `/api/v1/courses`<br>`/api/v1/cohorts`                                                       | `http://localhost:8002`                                                  |
-| **Tema 03** | **Motor de Desafíos**         | `/api/v1/challenges`                                                                         | `http://localhost:8003`                                                  |
-| **Tema 04** | **Teóricos y Encuestas**      | `/api/theoretical-challenge`<br>`/api/v1/surveys`                                            | `http://localhost:8088`<br>`http://localhost:8004`                       |
-| **Tema 05** | **Desafíos Prácticos**        | `/api/v1/practical-challenges`<br>`/api/v1/submissions`                                      | `http://localhost:8005`                                                  |
-| **Tema 06** | **Sandbox / Runtime**         | `/api/v1/sandbox`                                                                            | `http://localhost:8006`                                                  |
-| **Tema 07** | **Evaluación LLM (Tutor IA)** | `/api/v1/ai-tutor`<br>`/api/v1/ai-eval`                                                      | `http://localhost:8007`                                                  |
-| **Tema 08** | **Banco (Gamificación)**      | `/api/v1/bank`<br>`/api/v1/ledger`                                                           | `http://localhost:8008`                                                  |
-| **Tema 09** | **Mercado**                   | `/api/market` (vitrina, detalle, órdenes)                                                    | `http://localhost:8084`                                                  |
-| **Tema 10** | **Roadmap y Ranking**         | `/api/roadmap` (roadmap y ranking)                                                           | `http://localhost:8010`                                                  |
-| **Tema 11** | **Social y Notificaciones**   | `/api/chat` (módulo chat, puerto 8081)<br>`/api/notifications` (campana, puerto 8080 o 8011) | Chat: `http://localhost:8081`<br>Notificaciones: `http://localhost:8080` |
-| **Tema 12** | **Backoffice y Parámetros**   | `/api/administration`<br>`/api/reports`<br>`/api/backoffice`                                 | `http://localhost:8098`                                                  |
-| **Global**  | **API Gateway (Fallback)**    | `/api` (cualquier otra ruta)                                                                 | `http://localhost:8080`                                                  |
+| Tema        | Dominio / Módulo              | Rutas API configuradas en proxy                                                                                                                   | Puerto sugerido                                                                                                |
+| :---------- | :---------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------- |
+| **Tema 01** | **Identidad y Usuarios**      | `/api/users` (sin versión — ver `core/config/api.config.ts`)                                                                                      | `http://localhost:8001`                                                                                        |
+| **Tema 02** | **Cursos y Matrícula**        | `/api/v1/courses`<br>`/api/v1/cohorts`                                                                                                            | `http://localhost:8002`                                                                                        |
+| **Tema 03** | **Motor de Desafíos**         | `/api/v1/challenges`                                                                                                                              | `http://localhost:8003`                                                                                        |
+| **Tema 04** | **Teóricos y Encuestas**      | `/api/theoretical-challenge`<br>`/api/v1/surveys`                                                                                                 | `http://localhost:8088`<br>`http://localhost:8004`                                                             |
+| **Tema 05** | **Desafíos Prácticos**        | `/api/v1/practical-challenges`<br>`/api/v1/submissions`                                                                                           | `http://localhost:8005`                                                                                        |
+| **Tema 06** | **Sandbox / Runtime**         | `/api/v1/sandbox`                                                                                                                                 | `http://localhost:8006`                                                                                        |
+| **Tema 07** | **Evaluación LLM (Tutor IA)** | `/api/v1/ai-tutor`<br>`/api/v1/ai-eval`                                                                                                           | `http://localhost:8007`                                                                                        |
+| **Tema 08** | **Banco (Gamificación)**      | `/api/v1/bank`<br>`/api/v1/ledger`                                                                                                                | `http://localhost:8008`                                                                                        |
+| **Tema 09** | **Mercado**                   | `/api/market` (vitrina, detalle, órdenes)                                                                                                         | `http://localhost:8084`                                                                                        |
+| **Tema 10** | **Roadmap y Ranking**         | `/api/roadmap` (roadmap y ranking)                                                                                                                | `http://localhost:8010`                                                                                        |
+| **Tema 11** | **Social y Notificaciones**   | `/api/chat` (módulo chat, puerto 8081)<br>`/api/notifications` (campana, puerto 8080 o 8011)<br>`/api/community` (comunidad y foros, puerto 8102) | Chat: `http://localhost:8081`<br>Notificaciones: `http://localhost:8080`<br>Comunidad: `http://localhost:8102` |
+| **Tema 12** | **Backoffice y Parámetros**   | `/api/administration`<br>`/api/reports`<br>`/api/backoffice`                                                                                      | `http://localhost:8098`                                                                                        |
+| **Global**  | **API Gateway (Fallback)**    | `/api` (cualquier otra ruta)                                                                                                                      | `http://localhost:8080`                                                                                        |
 
 ---
 
@@ -114,10 +114,37 @@ El mismo `npm run mock:auth` + `npm run dev:ai-mock` sirve la **calibración del
 - **Importar casos:** el editor de un Golden Set borrador importa casos desde CSV o JSON (`golden-set-imports`: crear, `validate` y `commit`). El front revisa cada fila con las reglas del servicio antes de enviar; el mock aplica las mismas y no deja pasar de 5 casos.
 - **Skills y contexto:** en el formulario de inicio, `evaluator-skills` del curso lista tres skills (una activa); guardar otra selección hace `PUT` (una clave inexistente da 422 `UNKNOWN_SKILL_KEY`). La estimación (`evaluator-skill-context/estimate`) cuenta unos 4 caracteres por token contra un límite de 8192. Lo sirve `mock-server/llm-calibration-catalog-api.mjs`.
 - **Catálogos:** desde la pestaña Rúbrica se llega a los **presets** (`/courses/:cohortId/settings/calibration/presets`: dos públicos; clonar uno crea un pack en borrador y, si trae casos, un Golden Set en borrador) y a los **packs** (`.../rubric-packs`: crear, editar con `If-Match`, publicar con un Golden Set publicado que puntúe cada clave del pack, preparar un Golden Set para el pack, nueva versión y retirar). Desde Calibración se llega a las **corridas shadow** (`.../shadow-runs`: piden una calibración activa, si no dan 409; una candidata igual a la rúbrica activa da 422; un pack como candidata termina `FAILED` con `UNSUPPORTED_MODULAR_RUBRIC`, como hoy en llm-service) y al **catálogo de skills** (`.../skills`, filtrable por etiqueta).
-- **Gobierno (ADMIN, `admin@utn.edu.ar` / `admin123`):** `/admin/llm/golden-set/governance` lee la auditoría y los borradores de calibración (piden `reason`, sin él dan 400) y la política de verificación de un curso (404 hasta guardarla; apagarla pide motivo).
 - **Desafío:** sin calibración activa del curso, `governing` responde `NONE`. Con una activa, crear el borrador, elegir un Golden Set publicado, calibrar (una corrida) y activarla deja `CHALLENGE`; volver a heredar deja `COURSE`.
 - **Escenarios** (`LLM_CALIBRATION_MOCK_SCENARIO=<valor> npm run mock:auth`): `fail` (la tercera corrida de cada grupo queda fuera de tolerancia, y la del desafío también), `no-model` (iniciar da 409 `CALIBRATION_MODEL_NOT_SELECTED`), `estimate-fail` (la estimación del contexto da 503 y el inicio sigue habilitado).
 - Los errores traen `code` como el servicio real; los datos viven en memoria hasta reiniciar el mock y respetan el `Idempotency-Key` (misma clave, misma respuesta).
+
+## 🧩 Rúbrica del desafío práctico: mock de la pestaña "Plan de evaluación"
+
+Para ver la pestaña **Rúbrica** del editor de desafíos prácticos sin backend, el `mock-server` sirve la rúbrica interna (documento, catálogo de criterios, niveles y validación en vivo), la lectura del curso que decide si hay IA y la rúbrica LLM (evaluador, rúbrica y plantilla). Todo en memoria, con datos de Java; se reinicia al apagar el mock (`mock-server/practical-rubric-api.mjs`).
+
+```bash
+PRACTICAL_AUTHORING_MOCK=1 npm run mock:auth   # login + desafío demo + rúbrica en :8001
+npm run dev:sql                                # front con proxy.conf.practical-mock.cjs (/api -> :8001)
+```
+
+1. Entrá a `http://localhost:4200` como `profesor@utn.edu.ar` / `profesor123` (código 2FA `000000`).
+2. Abrí `/challenges/practical/edit/demo-ready?origin=course&courseCohortId=11111111-1111-4111-8111-111111111111` y elegí la pestaña **Rúbrica**.
+3. Con IA habilitada (por defecto) aparece "¿Quién corrige?" arriba del plan. Para ver el editor sin esa opción: `PRACTICAL_RUBRIC_AI=off PRACTICAL_AUTHORING_MOCK=1 npm run mock:auth`.
+
+Qué probar: elegir un nivel, mover pesos, abrir los criterios de estilo, prender criterios y poner un parámetro fuera de rango (por ejemplo 999 sentencias) para ver la marca "Revisar". En LLM, revisá y guardá la rúbrica: el mock solo acepta el evaluador LLM cuando ya hay una rúbrica guardada.
+
+### Plan híbrido (`/grading-plan`) detrás del flag `gradingPlanEnabled`
+
+Con el flag **apagado** (`gradingPlanEnabled: false` en todos los `src/environments/environment*.ts`, el valor commiteado) la pestaña usa la rúbrica de arriba. Con el flag **prendido** edita el plan híbrido del backend: un solo plan con lo que corrige el sistema y lo que corrige la IA, pesos absolutos que suman 100 %, nota para aprobar, mínimo por evaluación, versión candidata/activa y aprobación del prompt de cada evaluación de IA.
+
+```bash
+PRACTICAL_AUTHORING_MOCK=1 npm run mock:auth   # el mock sirve también las rutas del plan (en memoria)
+npm run dev:grading-plan                       # front en :4201 con environment.ts reemplazado por src/environments/grading-plan.preview.ts (flag en true)
+```
+
+`dev:grading-plan` usa la configuración `grading-plan` de `angular.json` (proxy `proxy.conf.practical-mock.cjs`, /api -> :8001). Si el mock corre en otro puerto, pasá `MOCK_SERVER_PORT`. Para la misma pantalla con el flag apagado seguí usando `npm run dev:sql`.
+
+Qué probar: agregar una dimensión, un criterio del catálogo o un criterio de IA; "Ajustar a 100 %"; elegir un nivel como punto de partida; guardar un plan con un criterio de IA (queda como candidato) y aprobar su prompt (se activa). El mock responde 409 si el candidato cambió, 400 `VALIDATION_ERROR` con el campo si un peso está fuera de rango y un 400 genérico si los pesos no suman 100.
 
 ## 🧪 Probar contra una variante de un backend
 

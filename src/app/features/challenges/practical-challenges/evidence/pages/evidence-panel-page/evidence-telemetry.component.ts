@@ -40,8 +40,8 @@ import {
 import { EvidenceDrilldown } from '../../data-access/evidence-drilldown';
 import { evidenceDistribution } from '../../data-access/evidence-dashboard';
 import {
-  evidenceReviewSignals,
   evidenceReviewSignalTone,
+  evidenceSignalSections,
 } from '../../data-access/evidence-review-signals';
 import {
   EVIDENCE_TELEMETRY_CONFIG,
@@ -86,6 +86,8 @@ export class EvidenceTelemetryComponent {
   private readonly session = this.config.enabled ? inject(TokenStoreService) : null;
   readonly attemptId = input.required<string>();
   readonly showReviewSignals = input(true);
+  /** The period presets and the custom range; off where the chart always covers the attempt. */
+  readonly showRangeControls = input(true);
   readonly eventMetadata = input<readonly TimelineItem[]>([]);
   readonly fromTs = input.required<string>();
   readonly toTs = input.required<string>();
@@ -166,7 +168,7 @@ export class EvidenceTelemetryComponent {
     return this.summaryContext() === this.context() &&
       summary?.status() === 'resolved' &&
       summary.value()?.attemptId === this.attemptId()
-      ? evidenceReviewSignals(summary.value()?.flags ?? [])
+      ? evidenceSignalSections(summary.value()?.flags ?? []).review
       : null;
   });
   readonly reviewSignalTone = computed(() =>

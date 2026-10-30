@@ -1,0 +1,373 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+
+import { Observable, switchMap, tap } from 'rxjs';
+
+import {
+  GenericButtonStyle,
+  GenericCallout,
+  GenericConfirmModal,
+  GenericPageLoading,
+} from '@2026-p4-fe/ui';
+
+import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
+
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PermissionsService } from '../../../../core/services/permissions.service';
+import { ToastService } from '../../../../core/services/toast.service';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
+import {
+  AuctionFormValue,
+  formFromAuction,
+  toAuctionPatch,
+  toLaunchRequest,
+  toAuctionStart,
+} from '../../data-access/auction-form';
+import { AuctionResponse } from '../../data-access/auction-manage.models';
+import { AuctionManageService } from '../../data-access/auction-manage.service';
+import { formatAuctionDateTime } from '../../data-access/auction-manage-view';
+import { CatalogManageService } from '../../data-access/catalog-manage.service';
+import { CourseMarketContextService } from '../../data-access/course-market-context.service';
+import { FormLeave } from '../../data-access/form-leave';
+import { isMarketForbidden, marketErrorMessage } from '../../data-access/market-api-error';
+import {
+  AuctionFormComponent,
+  AuctionTemplateOption,
+} from '../../ui/auction-form/auction-form.component';
+import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
+import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
+import { OfferEditorHeadComponent } from '../../ui/offer-editor-head/offer-editor-head.component';
+
+import { injectManageMarketLink } from '../../data-access/manage-market-link';
+
+/**
+ * Creates an auction (`manage/:courseId/auctions/new`) or edits a draft or a scheduled one
+ * (`manage/:courseId/auctions/:auctionId/edit`). The last step decides how it starts: saved as a
+ * draft, scheduled (draft + schedule) or opened now (direct launch, or open for an edited draft).
+ */
+@Component({
+  selector: 'app-auction-form-page',
+  imports: [
+    AuctionFormComponent,
+    CourseClosedNoticeComponent,
+    ErrorStateComponent,
+    GenericButtonStyle,
+    GenericCallout,
+    GenericConfirmModal,
+    GenericPageLoading,
+    ManageForbiddenStateComponent,
+    OfferEditorHeadComponent,
+    RouterLink,
+    TPipe,
+  ],
+  template: `
+    @if (forbidden()) {
+      <app-manage-forbidden-state />
+    } @else {
+      <section class="page">
+        <app-offer-editor-head
+          [title]="
+            (editing()
+              ? 'marketplace.professor.auctions.form.editTitle'
+              : 'marketplace.professor.auctions.form.createTitle'
+            ) | t
+          "
+          [subtitle]="subtitle()"
+          [backLink]="sectionLink()"
+          [backLabel]="'marketplace.professor.auctions.backToSection' | t"
+        />
+
+        @if (courseClosed()) {
+          <app-course-closed-notice audience="professor" />
+        }
+
+        <generic-page-loading
+          [level]="2"
+          [loading]="loading()"
+          [title]="'marketplace.professor.auctions.form.templatesLoading' | t"
+        />
+
+        @if (loadError(); as message) {
+          <app-error-state
+            [title]="'marketplace.professor.auctions.form.templatesFailed' | t"
+            [description]="message"
+            [retryLabel]="'common.actions.retry' | t"
+            (retry)="retry()"
+          />
+        } @else if (notEditable()) {
+          <generic-callout tone="warning" [live]="false">
+            <p>{{ 'marketplace.professor.auctions.form.notEditable' | t }}</p>
+            <a action genericButton variant="ghost" size="sm" [routerLink]="sectionLink()">
+              {{ 'marketplace.professor.auctions.backToSection' | t }}
+            </a>
+          </generic-callout>
+        } @else if (ready()) {
+          @if (saveError(); as message) {
+            <generic-callout
+              tone="danger"
+              [title]="'marketplace.professor.auctions.form.saveFailedTitle' | t"
+            >
+              <p>{{ message }}</p>
+            </generic-callout>
+          }
+          <app-auction-form
+            [templates]="templateOptions()"
+            [initial]="initial()"
+            [editing]="editing()"
+            [saving]="saving()"
+            (submitted)="save($event)"
+            (cancelled)="backToSection()"
+          />
+        }
+      </section>
+    }
+    @if (leave.pendingUrl()) {
+      <generic-confirm-modal
+        destructive
+        [open]="true"
+        [title]="'marketplace.unsavedLeave.title' | t"
+        [message]="'marketplace.unsavedLeave.message' | t"
+        [confirmLabel]="'marketplace.unsavedLeave.confirm' | t"
+        [cancelLabel]="'marketplace.unsavedLeave.stay' | t"
+        (confirmed)="leave.confirm()"
+        (cancelled)="leave.stay()"
+      />
+    }
+  `,
+  styles: `
+    :host {
+      display: block;
+      min-width: 0;
+    }
+
+    .page {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--page-gap);
+    }
+  `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class AuctionFormPageComponent implements LeaveConfirmable {
+  private readonly i18n = inject(I18nPort);
+  private readonly service = inject(AuctionManageService);
+  private readonly catalog = inject(CatalogManageService);
+  private readonly permissions = inject(PermissionsService);
+  private readonly context = inject(CourseMarketContextService);
+  private readonly router = inject(Router);
+  private readonly toast = inject(ToastService);
+
+  protected readonly link = injectManageMarketLink();
+
+  readonly courseId = input.required<string>();
+  /** Set on the edit route only. */
+  readonly auctionId = input<string | undefined>(undefined);
+
+  readonly editing = computed(() => !!this.auctionId());
+  readonly courseClosed = this.context.courseClosed(() => this.courseId());
+  private readonly canMutate = this.context.canMutate(() => this.courseId());
+  private readonly courseName = this.context.courseName(() => this.courseId());
+  private readonly canEdit = computed(() => this.permissions.can('editCourseCatalog'));
+
+  readonly templates = this.catalog.templatesResource(() => this.canEdit());
+  readonly saved = this.service.auction(
+    () => (this.canEdit() ? this.courseId() : undefined),
+    () => this.auctionId(),
+  );
+
+  private readonly form = viewChild(AuctionFormComponent);
+  /** Asks before the form is discarded; also arms the browser's own prompt. */
+  readonly leave = new FormLeave(() => this.form()?.isDirty() ?? false);
+
+  /** Route guard hook: false while the unsaved-changes confirmation is shown. */
+  canLeave(targetUrl: string): boolean {
+    return this.leave.canLeave(targetUrl);
+  }
+
+  readonly saving = signal(false);
+  /**
+   * The draft a first save created. If the second request (schedule) fails, the retry edits this
+   * draft instead of creating another one.
+   */
+  private readonly created = signal<AuctionResponse | null>(null);
+  readonly saveError = signal<string | null>(null);
+
+  protected readonly sectionLink = computed(() => this.link(this.courseId(), 'auctions'));
+
+  protected readonly subtitle = computed(() => {
+    this.i18n.lang();
+    return this.editing()
+      ? this.i18n.t('marketplace.professor.auctions.form.editSubtitle')
+      : this.i18n.t('marketplace.professor.auctions.form.createSubtitle', {
+          name: this.courseName() ?? this.i18n.t('marketplace.manage.cohortFallback'),
+        });
+  });
+
+  /** Lives cannot be auctioned (tpi-market rejects them), so they are not offered. */
+  readonly templateOptions = computed((): AuctionTemplateOption[] =>
+    (this.templates.error() ? [] : (this.templates.value() ?? []))
+      .filter(template => template.itemType !== 'LIFE')
+      .map(template => ({
+        templateId: template.templateId,
+        itemType: template.itemType,
+        name: template.name,
+        description: template.description,
+      })),
+  );
+
+  private readonly auction = computed((): AuctionResponse | undefined =>
+    this.saved.error() ? undefined : this.saved.value(),
+  );
+
+  readonly initial = computed((): AuctionFormValue | null => {
+    const auction = this.auction();
+    return auction ? formFromAuction(auction) : null;
+  });
+
+  readonly forbidden = computed(
+    () =>
+      !this.canEdit() ||
+      isMarketForbidden(this.templates.error()) ||
+      isMarketForbidden(this.saved.error()),
+  );
+
+  readonly loading = computed(
+    () =>
+      (this.templates.isLoading() && !this.templates.hasValue()) ||
+      (this.editing() && this.saved.isLoading() && !this.saved.hasValue()),
+  );
+
+  readonly loadError = computed(() => {
+    const error = this.templates.error() ?? (this.editing() ? this.saved.error() : undefined);
+    if (!error || isMarketForbidden(error)) return undefined;
+    this.i18n.lang();
+    return marketErrorMessage(
+      this.i18n,
+      error,
+      this.i18n.t('marketplace.professor.auctions.loadFallback'),
+    );
+  });
+
+  /** Only drafts and scheduled auctions can be edited. */
+  readonly notEditable = computed(() => {
+    const auction = this.auction();
+    return (
+      this.editing() && !!auction && auction.status !== 'DRAFT' && auction.status !== 'SCHEDULED'
+    );
+  });
+
+  readonly ready = computed(
+    () =>
+      this.templates.hasValue() && (!this.editing() || this.saved.hasValue()) && this.canMutate(),
+  );
+
+  retry(): void {
+    this.templates.reload();
+    if (this.editing()) this.saved.reload();
+  }
+
+  /** Cancel: goes back to the list, through the guard when there are changes. */
+  backToSection(): void {
+    void this.router.navigate(this.sectionLink());
+  }
+
+  save(value: AuctionFormValue): void {
+    if (this.saving() || !this.canMutate()) return;
+    this.saving.set(true);
+    this.saveError.set(null);
+    this.request(value).subscribe({
+      next: () => {
+        this.saving.set(false);
+        this.toast.success(this.successMessage(value));
+        this.leave.leaveAfterSave(this.sectionLink());
+      },
+      error: (error: unknown) => {
+        this.saving.set(false);
+        this.saveError.set(
+          marketErrorMessage(
+            this.i18n,
+            error,
+            this.i18n.t('marketplace.professor.auctions.form.saveFallback'),
+          ),
+        );
+      },
+    });
+  }
+
+  /** The requests that make the form true, chained when it takes two. */
+  private request(value: AuctionFormValue): Observable<AuctionResponse> {
+    const course = this.courseId();
+    // A draft created by an earlier try of this same form is edited, never created twice.
+    const saved = this.auction() ?? this.created();
+    // The version of a response is read from `GET /{id}` when it is missing, never guessed.
+    const versionOf = (auction: AuctionResponse): Observable<number> =>
+      this.service.versionOf(course, auction.id, auction.version);
+    const then = (first: Observable<AuctionResponse>): Observable<AuctionResponse> =>
+      first.pipe(
+        switchMap(auction => {
+          if (value.launch === 'OPEN') {
+            return versionOf(auction).pipe(
+              switchMap(version => this.service.openNow(course, auction.id, { version })),
+            );
+          }
+          if (value.launch === 'SCHEDULED' && auction.status !== 'SCHEDULED') {
+            return versionOf(auction).pipe(
+              switchMap(version =>
+                this.service.schedule(course, auction.id, {
+                  scheduledStartAt: toAuctionStart(value.start),
+                  version,
+                }),
+              ),
+            );
+          }
+          return [auction];
+        }),
+      );
+    if (saved) {
+      return then(
+        versionOf(saved).pipe(
+          switchMap(version =>
+            this.service.update(
+              course,
+              saved.id,
+              toAuctionPatch(value, version, saved.status === 'SCHEDULED'),
+            ),
+          ),
+        ),
+      );
+    }
+    if (value.launch === 'OPEN') {
+      return this.service.launch(course, toLaunchRequest(value));
+    }
+    return then(
+      this.service
+        .createDraft(course, toLaunchRequest(value))
+        .pipe(tap(draft => this.created.set(draft))),
+    );
+  }
+
+  private successMessage(value: AuctionFormValue): string {
+    switch (value.launch) {
+      case 'OPEN':
+        return this.i18n.t('marketplace.professor.auctions.toasts.opened');
+      case 'SCHEDULED':
+        return this.i18n.t('marketplace.professor.auctions.toasts.scheduled', {
+          date: formatAuctionDateTime(toAuctionStart(value.start)),
+        });
+      default:
+        return this.i18n.t(
+          this.editing()
+            ? 'marketplace.professor.auctions.toasts.saved'
+            : 'marketplace.professor.auctions.toasts.draftSaved',
+        );
+    }
+  }
+}

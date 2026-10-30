@@ -1,4 +1,9 @@
-import { HttpResourceRef } from '@angular/common/http';
+import {
+  HttpContext,
+  HttpErrorResponse,
+  HttpResourceRef,
+  HttpResourceRequest,
+} from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Observable, of, throwError } from 'rxjs';
 
@@ -18,12 +23,16 @@ class HttpGenericServiceStub {
   postBody: unknown;
   postOptions: RequestOptions | undefined;
   resourceEndpoint = '';
+  resourceContext: HttpContext | undefined;
 
   getResponses = new Map<string, Observable<unknown>>();
 
-  resource<T>(urlOrRequestFn: () => string | undefined): HttpResourceRef<T | undefined> {
+  resource<T>(
+    urlOrRequestFn: () => string | HttpResourceRequest | undefined,
+  ): HttpResourceRef<T | undefined> {
     const res = urlOrRequestFn();
-    this.resourceEndpoint = typeof res === 'string' ? res : '';
+    this.resourceEndpoint = typeof res === 'string' ? res : (res?.url ?? '');
+    this.resourceContext = typeof res === 'object' && res !== null ? res.context : undefined;
     return {} as HttpResourceRef<T | undefined>;
   }
 
@@ -202,6 +211,8 @@ describe('CoursesService', () => {
 
     expect(httpService.patchEndpoint).toBe('/course/course-cohorts/cohort-uuid-123/activate');
     expect(httpService.patchBody).toEqual({});
+    // The settings page shows the refusal itself, so no global toast.
+    expect(httpService.patchOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('sends the AI choice when activating a cohort', () => {
@@ -222,6 +233,8 @@ describe('CoursesService', () => {
     service.deactivateCourseCohort('cohort-uuid-123').subscribe();
 
     expect(httpService.patchEndpoint).toBe('/course/course-cohorts/cohort-uuid-123/deactivate');
+    // Both screens that remove a course show the failure themselves, so no global toast.
+    expect(httpService.patchOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('queries available professors', () => {
@@ -230,6 +243,44 @@ describe('CoursesService', () => {
 
     expect(professors).toBeDefined();
     expect(professors?.length).toBeGreaterThanOrEqual(2);
+    // Every caller shows the failure next to its form.
+    expect(httpService.getOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('gives an empty professor list to a role the users directory refuses by design', () => {
+    httpService.getResponses.set(
+      '/users',
+      throwError(() => new HttpErrorResponse({ status: 403 })),
+    );
+    let professors: { id: string; name: string }[] | undefined;
+
+    service.getAssignableProfessors().subscribe(list => (professors = list));
+
+    expect(professors).toEqual([]);
+  });
+
+  it('lets any other professor list failure reach the caller', () => {
+    const failure = new HttpErrorResponse({ status: 500 });
+    httpService.getResponses.set(
+      '/users',
+      throwError(() => failure),
+    );
+    let error: unknown;
+
+    service.getAssignableProfessors().subscribe({ error: (e: unknown) => (error = e) });
+
+    expect(error).toBe(failure);
+  });
+
+  it('can suppress global error toasts for lookup failures handled by the screen', () => {
+    service.getInstitutionByName('UTN', { quiet: true }).subscribe();
+    expect(httpService.getOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+
+    service.getCourseBasesByInstitution('inst-1', { quiet: true }).subscribe();
+    expect(httpService.getOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+
+    service.getProfessors({ quiet: true }).subscribe();
+    expect(httpService.getOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('sends the professor invitation payload as an object for the interceptor to convert', () => {
@@ -328,7 +379,8 @@ describe('CoursesService', () => {
     service.exportCohortRosterCsv('cohort-101').subscribe(value => (result = value));
 
     expect(httpService.getEndpoint).toBe('/course/course-cohorts/cohort-101/student-roster');
-    expect(httpService.getOptions).toBeUndefined();
+    // The roster page shows its own callout, so the interceptor skips the global toast.
+    expect(httpService.getOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(result).toBe(blob);
   });
 
@@ -499,6 +551,51 @@ describe('CoursesService', () => {
     expect(result?.courseBaseName).toBe('Sistemas Operativos');
     expect(result?.professorRole).toBe('PROFESSOR');
     expect(result?.settings).toEqual({ displayName: 'Comisión Noche' });
+    // The /me summary does not invent flags the backend did not send.
+    expect(result?.aiEnabled).toBeUndefined();
+    expect(result?.authoringEnabled).toBeUndefined();
+  });
+
+  it('keeps the real authorship and AI flags in the /me fallback', () => {
+    httpService.getResponses.set(
+      '/course/course-cohorts/cohort-fallback',
+      throwError(() => new Error('404 Not Found')),
+    );
+
+    const mockPage: CourseCohortPageResponse = {
+      content: [
+        {
+          id: 'cohort-fallback',
+          courseBaseName: 'Sistemas Operativos',
+          status: 'ACTIVE',
+          startDate: '2026-08-01',
+          endDate: '2026-11-30',
+          professorRole: 'PROFESSOR',
+          aiEnabled: false,
+          authoringEnabled: true,
+          calibrationStatus: 'PENDING',
+        },
+      ],
+      page: 0,
+      size: 100,
+      totalElements: 1,
+      totalPages: 1,
+    };
+    httpService.getResponses.set('/course/course-cohorts/me?size=100', of(mockPage));
+
+    let result: CourseCohortDetail | undefined;
+    service.getCohortById('cohort-fallback').subscribe(c => (result = c));
+
+    expect(result?.aiEnabled).toBe(false);
+    expect(result?.authoringEnabled).toBe(true);
+    expect(result?.calibrationStatus).toBe('PENDING');
+  });
+
+  it('sends only the authoring preference when only that preference changes', () => {
+    service.updateCohortConfiguration('cohort-1', { authoringEnabled: true }).subscribe();
+
+    expect(httpService.patchEndpoint).toBe('/course/course-cohorts/cohort-1');
+    expect(httpService.patchBody).toEqual({ authoringEnabled: true });
   });
 
   it('sends only the changed configuration fields as an object in a PATCH', () => {
@@ -587,6 +684,8 @@ describe('CoursesService', () => {
 
     expect(httpService.postEndpoint).toBe('/course/enrollments/enroll-1/approve-exception');
     expect(httpService.postBody).toEqual({ reason: 'Documentación válida' });
+    // The modal shows the failure next to the reason, so the interceptor must not toast it too.
+    expect(httpService.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('posts the mandatory reason when rejecting an enrollment', () => {
@@ -594,6 +693,8 @@ describe('CoursesService', () => {
 
     expect(httpService.postEndpoint).toBe('/course/enrollments/enroll-2/reject');
     expect(httpService.postBody).toEqual({ reason: 'Fuera de padrón' });
+    // The modal shows the failure next to the reason, so the interceptor must not toast it too.
+    expect(httpService.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('builds the invitation roster resource with search and status filter', () => {
@@ -679,6 +780,8 @@ describe('CoursesService', () => {
 
     expect(httpService.postEndpoint).toBe('/course/enrollments/enroll-3/withdraw');
     expect(httpService.postBody).toEqual({ reason: 'Abandono de la cursada' });
+    // The modal shows the failure next to the reason, so the interceptor must not toast it too.
+    expect(httpService.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('posts to reactivate an enrollment or roster entry', () => {
@@ -692,5 +795,28 @@ describe('CoursesService', () => {
     service.getCohortGitConfig('cohort-git-1').subscribe();
 
     expect(httpService.getEndpoint).toBe('/course/course-cohorts/cohort-git-1/git');
+  });
+
+  it('builds the reactive Git configuration resource with inline errors for the 409 state', () => {
+    service.getCohortGitConfigResource(() => 'cohort-git-1');
+
+    expect(httpService.resourceEndpoint).toBe('/course/course-cohorts/cohort-git-1/git');
+    expect(httpService.resourceContext?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('skips the Git configuration request when the cohort id is not available yet', () => {
+    service.getCohortGitConfigResource(() => undefined);
+
+    expect(httpService.resourceEndpoint).toBe('');
+  });
+
+  it('posts the empty body that starts the GitHub installation flow with inline errors', () => {
+    service.startCohortGithubInstallation('cohort-git-1').subscribe();
+
+    expect(httpService.postEndpoint).toBe(
+      '/course/course-cohorts/cohort-git-1/git/installations/github/start',
+    );
+    expect(httpService.postBody).toEqual({});
+    expect(httpService.postOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 });

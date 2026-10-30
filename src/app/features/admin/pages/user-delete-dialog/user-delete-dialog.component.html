@@ -2,22 +2,21 @@
   size="sm"
   tone="danger"
   [open]="true"
-  [title]="step() === 'code' ? 'Confirmá con tu código' : 'Eliminar usuario'"
+  [title]="(step() === 'code' ? 'admin.userDelete.codeTitle' : 'admin.userDelete.title') | t"
   [subtitle]="user().name + ' · ' + user().email"
   [dismissable]="!loading()"
   (closed)="closed.emit()"
 >
   @if (step() === 'code') {
     <p class="lead">
-      Te enviamos un código de verificación por email. Ingresalo para eliminar definitivamente a
+      {{ 'admin.userDelete.codeLead' | t }}
       <strong>{{ user().name }}</strong>
       .
     </p>
     <app-otp-input [(value)]="code" />
   } @else {
     <p class="lead">
-      Esta acción es irreversible. Vas a tener que confirmar tu contraseña y un código de
-      verificación.
+      {{ 'admin.userDelete.confirmLead' | t }}
     </p>
     <form [formGroup]="confirmForm" (ngSubmit)="requestCode()" class="form" novalidate>
       <!--
@@ -25,19 +24,19 @@
         placeholders. "new-password" stops that fill, so the admin types both on purpose.
       -->
       <generic-input
-        label="Email de la cuenta a eliminar"
+        [label]="'admin.userDelete.emailLabel' | t"
         type="email"
         name="account-to-delete"
         autocomplete="off"
-        placeholder="nombre@frc.utn.edu.ar"
+        [placeholder]="'admin.userDelete.emailPlaceholder' | t"
         [value]="confirmForm.controls.usernameConfirmation.value"
         (valueChange)="confirmForm.controls.usernameConfirmation.setValue($event)"
       />
       <generic-input
-        label="Tu contraseña"
+        [label]="'admin.userDelete.passwordLabel' | t"
         type="password"
         autocomplete="new-password"
-        placeholder="Tu contraseña de administrador"
+        [placeholder]="'admin.userDelete.passwordPlaceholder' | t"
         [value]="confirmForm.controls.password.value"
         (valueChange)="confirmForm.controls.password.setValue($event)"
       />
@@ -52,7 +51,7 @@
 
   <div footer class="actions">
     <generic-button variant="ghost" [disabled]="loading()" (click)="closed.emit()">
-      Cancelar
+      {{ 'common.actions.cancel' | t }}
     </generic-button>
     @if (step() === 'code') {
       <generic-button
@@ -60,7 +59,7 @@
         [disabled]="code().length !== 6 || loading()"
         (click)="confirmDelete()"
       >
-        {{ loading() ? 'Eliminando…' : 'Eliminar definitivamente' }}
+        {{ (loading() ? 'common.actions.deleting' : 'admin.userDelete.confirmDelete') | t }}
       </generic-button>
     } @else {
       <generic-button
@@ -68,7 +67,7 @@
         [disabled]="loading() || !confirmationMatches()"
         (click)="requestCode()"
       >
-        {{ loading() ? 'Enviando…' : 'Enviar código' }}
+        {{ (loading() ? 'admin.userDelete.sending' : 'admin.userDelete.sendCode') | t }}
       </generic-button>
     }
   </div>

@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import {
   HttpClient,
   HttpContext,
+  HttpEvent,
   HttpHeaders,
   HttpParams,
   HttpResponse,
@@ -11,7 +12,8 @@ import {
   HttpResourceRequest,
 } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { environment } from '../../../environments/environment';
+
+import { API_BASE_URL } from './api-base-url.token';
 
 /**
  * Standard HTTP options for requests.
@@ -26,6 +28,23 @@ export interface RequestOptions {
 }
 
 /**
+ * The request that streams a `text` response: what the fetch backend needs, which `HttpClient`
+ * does not type today (it only allows `observe: 'events'` with JSON).
+ */
+interface TextStreamRequest extends RequestOptions {
+  body: unknown;
+  responseType: 'text';
+  observe: 'events';
+  reportProgress: true;
+}
+
+/** The JSON shape `HttpClient` asks for when `observe: 'events'` is used; only a cast target. */
+interface JsonEventsRequest extends RequestOptions {
+  body: unknown;
+  observe: 'events';
+}
+
+/**
  * Generic centralized HTTP service.
  * Standardizes backend API communication, providing:
  * 1. Declarative Signal-based `httpResource` wrappers for read/query operations.
@@ -36,7 +55,7 @@ export interface RequestOptions {
 })
 export class HttpGenericService {
   private readonly http = inject(HttpClient);
-  private readonly baseUrl = environment.apiUrl;
+  private readonly baseUrl = inject(API_BASE_URL);
 
   /**
    * Helper to normalize the endpoint URL.
@@ -116,10 +135,51 @@ export class HttpGenericService {
   }
 
   /**
+   * POST returning the full response, so callers can read the status next to the body.
+   */
+  postResponse<T, B = unknown>(
+    endpoint: string,
+    body: B,
+    options?: RequestOptions,
+  ): Observable<HttpResponse<T>> {
+    return this.http.post<T>(this.resolveUrl(endpoint), body, {
+      ...(options ?? {}),
+      observe: 'response',
+    });
+  }
+
+  /**
    * Standard PUT request for complete updates.
    */
   put<T, B = unknown>(endpoint: string, body: B, options?: RequestOptions): Observable<T> {
     return this.http.put<T>(this.resolveUrl(endpoint), body, options);
+  }
+
+  /**
+   * POST whose response is a text stream (SSE), read while it arrives. The events are emitted as
+   * `DownloadProgress` with the partial text, so the caller can parse them before the request ends.
+   * Use it for server-sent events that need a request body, which `EventSource` cannot send.
+   */
+  postTextStream<B = unknown>(
+    endpoint: string,
+    body: B,
+    options?: RequestOptions,
+  ): Observable<HttpEvent<string>> {
+    // `HttpClient` only types `observe: 'events'` for JSON, but its fetch backend also delivers a
+    // `text` response as `DownloadProgress`. `TextStreamRequest` names the object the backend
+    // needs; the single cast at the call keeps that capability out of the public types.
+    const request: TextStreamRequest = {
+      ...(options ?? {}),
+      body,
+      responseType: 'text',
+      observe: 'events',
+      reportProgress: true,
+    };
+    return this.http.request<string>(
+      'POST',
+      this.resolveUrl(endpoint),
+      request as JsonEventsRequest,
+    );
   }
 
   /**
@@ -134,5 +194,17 @@ export class HttpGenericService {
    */
   delete<T>(endpoint: string, options?: RequestOptions): Observable<T> {
     return this.http.delete<T>(this.resolveUrl(endpoint), options);
+  }
+
+  /**
+   * DELETE request that carries a JSON body, e.g. the password and 2FA code that confirm the
+   * deletion of an account. Plain `delete` takes no body.
+   */
+  deleteWithBody<T, B = unknown>(
+    endpoint: string,
+    body: B,
+    options?: RequestOptions,
+  ): Observable<T> {
+    return this.http.request<T>('delete', this.resolveUrl(endpoint), { ...(options ?? {}), body });
   }
 }

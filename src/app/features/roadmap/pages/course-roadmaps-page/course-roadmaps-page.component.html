@@ -1,10 +1,22 @@
 <section class="roadmaps" aria-labelledby="roadmaps-heading">
   <header class="roadmaps-head">
-    <h2 id="roadmaps-heading" #heading class="roadmaps-title" tabindex="-1">
-      {{ 'courseRoadmaps.title' | t }}
-    </h2>
-    <p class="roadmaps-lead">{{ 'courseRoadmaps.lead' | t }}</p>
+    <div class="roadmaps-heading">
+      <h2 id="roadmaps-heading" #heading class="roadmaps-title" tabindex="-1">
+        {{ 'courseRoadmaps.title' | t }}
+      </h2>
+      <p class="roadmaps-lead">{{ 'courseRoadmaps.lead' | t }}</p>
+    </div>
   </header>
+
+  <div class="roadmaps-actions">
+    <a
+      genericButton
+      variant="secondary"
+      [routerLink]="['/roadmap/teacher/course', courseId(), 'roadmaps', 'setup']"
+    >
+      {{ 'roadmapSetup.open' | t }}
+    </a>
+  </div>
 
   @if (readOnly()) {
     <generic-callout class="read-only" tone="warning" [title]="'courseRoadmaps.readOnly.title' | t">
@@ -72,11 +84,13 @@
         autocomplete="off"
         [required]="true"
         [label]="'courseRoadmaps.fields.name' | t"
-        [hint]="'courseRoadmaps.fields.nameHint' | t: { max: nameMaxLength }"
         [maxlength]="nameMaxLength"
         [error]="createError()"
         [(value)]="createName"
       />
+      <p class="create-hint">
+        {{ 'courseRoadmaps.fields.nameHint' | t: { max: nameMaxLength } }}
+      </p>
       <div class="form-actions">
         <generic-button type="submit" variant="primary" [disabled]="saving()">
           {{ (saving() ? 'courseRoadmaps.create.saving' : 'courseRoadmaps.create.submit') | t }}
@@ -114,7 +128,6 @@
           [groupsLoaded]="groups.hasValue()"
           (edit)="openEdit($event)"
           (makePrimary)="makePrimary($event)"
-          (archive)="askArchive($event)"
           (clone)="openClone($event)"
         />
       }
@@ -145,15 +158,25 @@
 >
   @if (editOpen()) {
     <form class="edit-form" (submit)="submitEdit($event)">
-      <generic-input
-        autocomplete="off"
-        [required]="true"
-        [label]="'courseRoadmaps.fields.name' | t"
-        [hint]="'courseRoadmaps.fields.nameHint' | t: { max: nameMaxLength }"
-        [maxlength]="nameMaxLength"
-        [error]="editError()"
-        [(value)]="editName"
-      />
+      <div class="edit-name-row">
+        <generic-input
+          autocomplete="off"
+          [required]="true"
+          [label]="'courseRoadmaps.fields.name' | t"
+          [maxlength]="nameMaxLength"
+          [error]="editError()"
+          [(value)]="editName"
+        />
+        <div class="form-actions">
+          <generic-button type="submit" variant="primary" [disabled]="saving()">
+            {{ (saving() ? 'courseRoadmaps.saving' : 'courseRoadmaps.save') | t }}
+          </generic-button>
+          <generic-button variant="ghost" (click)="closeEdit()">
+            {{ 'courseRoadmaps.cancel' | t }}
+          </generic-button>
+        </div>
+      </div>
+      <p class="form-hint">{{ 'courseRoadmaps.fields.nameHint' | t: { max: nameMaxLength } }}</p>
       <generic-radio-group
         name="progress-scope"
         [label]="'courseRoadmaps.fields.scope' | t"
@@ -208,45 +231,15 @@
           }
         </fieldset>
       }
-      <div class="form-actions">
-        <generic-button type="submit" variant="primary" [disabled]="saving()">
-          {{ (saving() ? 'courseRoadmaps.saving' : 'courseRoadmaps.save') | t }}
-        </generic-button>
-        <generic-button variant="ghost" (click)="closeEdit()">
-          {{ 'courseRoadmaps.cancel' | t }}
-        </generic-button>
-      </div>
     </form>
   }
 </generic-drawer>
 
-<generic-modal
-  size="sm"
-  [(open)]="archiveOpen"
-  [title]="'courseRoadmaps.archive.title' | t: { name: archiving()?.name ?? '' }"
-  [closeLabel]="'courseRoadmaps.close' | t"
->
-  <p class="archive-body">{{ 'courseRoadmaps.archive.body' | t }}</p>
-  <p class="archive-body archive-warning">{{ 'courseRoadmaps.archive.noUndo' | t }}</p>
-  <div footer class="form-actions">
-    <button
-      genericButton
-      type="button"
-      variant="secondary"
-      cdkFocusInitial
-      (click)="cancelArchive()"
-    >
-      {{ 'courseRoadmaps.cancel' | t }}
-    </button>
-    <generic-button variant="danger" [disabled]="saving()" (click)="confirmArchive()">
-      {{ (saving() ? 'courseRoadmaps.archive.saving' : 'courseRoadmaps.archive.confirm') | t }}
-    </generic-button>
-  </div>
-</generic-modal>
-
-<generic-modal
+<generic-drawer
   size="md"
-  [(open)]="cloneOpen"
+  side="right"
+  [open]="cloneOpen()"
+  (openChange)="onCloneOpenChange($event)"
   [title]="'courseRoadmaps.clone.title' | t: { name: cloning()?.name ?? '' }"
   [closeLabel]="'courseRoadmaps.close' | t"
 >
@@ -270,7 +263,15 @@
           </div>
         }
         @case ('error') {
-          <generic-callout tone="danger" [title]="'courseRoadmaps.clone.coursesError' | t">
+          <generic-callout
+            tone="danger"
+            [title]="
+              (cloneSessionFailed()
+                ? 'courseRoadmaps.clone.coursesErrorSession'
+                : 'courseRoadmaps.clone.coursesError'
+              ) | t
+            "
+          >
             <generic-button variant="ghost" size="sm" (click)="loadCloneCourses()">
               {{ 'courseRoadmaps.retry' | t }}
             </generic-button>
@@ -291,15 +292,33 @@
               [(value)]="cloneTarget"
             />
           }
-          <generic-input
-            autocomplete="off"
-            [required]="true"
-            [label]="'courseRoadmaps.clone.name' | t"
-            [hint]="'courseRoadmaps.fields.nameHint' | t: { max: nameMaxLength }"
-            [maxlength]="nameMaxLength"
-            [error]="cloneNameError()"
-            [(value)]="cloneName"
-          />
+          <div class="clone-name-row">
+            <generic-input
+              autocomplete="off"
+              [required]="true"
+              [label]="'courseRoadmaps.clone.name' | t"
+              [maxlength]="nameMaxLength"
+              [error]="cloneNameError()"
+              [(value)]="cloneName"
+            />
+            <p class="form-hint">
+              {{ 'courseRoadmaps.fields.nameHint' | t: { max: nameMaxLength } }}
+            </p>
+            <div class="form-actions">
+              <generic-button variant="secondary" (click)="closeClone()">
+                {{ 'courseRoadmaps.cancel' | t }}
+              </generic-button>
+              <generic-button
+                type="submit"
+                variant="primary"
+                [disabled]="saving() || cloneTargetOptions().length === 0"
+              >
+                {{
+                  (saving() ? 'courseRoadmaps.clone.submitting' : 'courseRoadmaps.clone.submit') | t
+                }}
+              </generic-button>
+            </div>
+          </div>
         }
       }
       @if (cloneError()) {
@@ -312,21 +331,6 @@
       <button genericButton type="button" variant="primary" cdkFocusInitial (click)="closeClone()">
         {{ 'courseRoadmaps.close' | t }}
       </button>
-    } @else {
-      <button genericButton type="button" variant="secondary" (click)="closeClone()">
-        {{ 'courseRoadmaps.cancel' | t }}
-      </button>
-      <button
-        genericButton
-        type="submit"
-        form="clone-form"
-        variant="primary"
-        [disabled]="
-          saving() || cloneCoursesState() !== 'ready' || cloneTargetOptions().length === 0
-        "
-      >
-        {{ (saving() ? 'courseRoadmaps.clone.submitting' : 'courseRoadmaps.clone.submit') | t }}
-      </button>
     }
   </div>
-</generic-modal>
+</generic-drawer>

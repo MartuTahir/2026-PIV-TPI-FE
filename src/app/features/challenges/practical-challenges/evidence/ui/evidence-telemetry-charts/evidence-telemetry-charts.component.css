@@ -29,10 +29,6 @@ p {
   padding-block: var(--space-5);
 }
 
-.composition-compact {
-  padding-block: var(--space-2);
-}
-
 .overview-event-mix {
   list-style: none;
   margin: 0;
@@ -190,8 +186,34 @@ p {
   }
 }
 
+/* At a glance: what it is | the ring | what it is made of, read left to right. */
+.composition-compact {
+  display: grid;
+  grid-template-columns: minmax(12rem, 15rem) minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: center;
+  padding-block: var(--space-1);
+}
+
+.composition-compact .composition-body-pie {
+  grid-template-columns: minmax(9rem, 11rem) minmax(0, 1fr);
+  gap: var(--space-6);
+}
+
+.composition-label {
+  margin: 0 0 var(--space-2);
+  font-size: var(--fs-micro);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.composition-note {
+  font-size: var(--fs-micro);
+}
+
 .composition-compact .composition-chart {
-  --chart-height: 16rem;
+  --chart-height: 11rem;
 }
 
 .composition-compact .composition-chart-bars {
@@ -211,7 +233,10 @@ p {
 
 .overview-group {
   min-width: 0;
-  border-inline-start: 3px solid;
+}
+
+.overview-group + .overview-group {
+  border-top: 1px solid var(--tpi-border);
 }
 
 .overview-group .event-mix-item {
@@ -226,9 +251,11 @@ p {
 }
 
 @container (width <= 42rem) {
-  .composition-body {
+  .composition-body,
+  .composition-compact,
+  .composition-compact .composition-body-pie {
     grid-template-columns: minmax(0, 1fr);
-    gap: 0;
+    gap: var(--space-4);
   }
 
   .composition-chart {

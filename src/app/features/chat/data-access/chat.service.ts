@@ -2,10 +2,24 @@ import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 
-import { HttpGenericService } from '../../../core/http';
+import { HttpGenericService, RequestOptions } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import {
+  AppendBroadcastMessageRequest,
+  AudioMessageSent,
+  BroadcastCreated,
+  BroadcastDetail,
+  BroadcastMessageResult,
+  BroadcastMessageSummary,
+  BroadcastPageOf,
+  BroadcastSummary,
   ChannelMuteState,
+  ChannelReadState,
+  ChatAudioAttachment,
+  ChatPoll,
+  CreatePollRequest,
+  PinnedMessages,
+  SendAudioMessageRequest,
   ChannelMessagePage,
   ChatMessageDto,
   ChatRoom,
@@ -13,13 +27,22 @@ import {
   Conversation,
   ConversationOffer,
   CourseChannel,
+  CreateBroadcastRequest,
+  CreateFriendGroupRequest,
+  CreateMessageRequest,
   DirectoryRequest,
+  GroupInvitation,
+  MessageRequestFolder,
+  MessageRequestOutcome,
+  MessageRequestPage,
   OpenConversationRequest,
   SendChatMessageRequest,
   normalizeCourseChannel,
 } from './chat.models';
 
 const CHAT_API = '/notifications/chat';
+/** `HttpGenericService` prefixes `/api`, so this is `POST /api/notifications/chat/broadcasts`. */
+const BROADCASTS_PATH = `${CHAT_API}/broadcasts`;
 
 /**
  * Context of the calls that the chat panel makes for its own sake (badges, channel lookup,
@@ -27,6 +50,25 @@ const CHAT_API = '/notifications/chat';
  * about a channel they never opened only gets in the way.
  */
 const QUIET_FAILURE = { context: new HttpContext().set(SKIP_ERROR_TOAST, true) };
+
+/** Campaign mutations that carry a client key, so a retry replays the first result. */
+function idempotentOptions(idempotencyKey?: string): RequestOptions {
+  return idempotencyKey
+    ? { ...QUIET_FAILURE, headers: { 'Idempotency-Key': idempotencyKey } }
+    : QUIET_FAILURE;
+}
+
+/** Most message requests the panel reads in one go; the folder total says if there are more. */
+const MESSAGE_REQUESTS_PAGE_SIZE = 50;
+
+/** Campaigns the diffusion history reads per page. */
+export const BROADCAST_HISTORY_PAGE_SIZE = 20;
+
+/** Messages of one campaign shown per page. */
+export const BROADCAST_MESSAGES_PAGE_SIZE = 5;
+
+/** Members of a read-state page; the server caps it at 50. */
+export const READ_STATE_PAGE_SIZE = 50;
 
 /** Lines asked for around one message: 15 before, the message and 15 after (HU3/16). */
 export const AROUND_PAGE_SIZE = 31;
@@ -180,4 +222,272 @@ export class ChatService {
       .get<unknown>(`${CHAT_API}/courses/${courseId}/channel`, QUIET_FAILURE)
       .pipe(map(normalizeCourseChannel));
   }
+
+  /**
+   * Hides all messages of a room for the signed-in person only.
+   * Messages after clearing remain visible.
+   */
+  clearRoom(roomId: string): Observable<void> {
+    return this.http.post<void, Record<string, never>>(`${CHAT_API}/rooms/${roomId}/clear`, {});
+  }
+
+  /**
+   * Message requests the signed-in person received in one folder, newest first
+   * (`GET /api/notifications/chat/requests?folder=`). Read for the panel's own sake.
+   */
+  messageRequests(folder: MessageRequestFolder): Observable<MessageRequestPage> {
+    return this.http.get<MessageRequestPage>(
+      `${CHAT_API}/requests?folder=${folder.toLowerCase()}&size=${MESSAGE_REQUESTS_PAGE_SIZE}`,
+      QUIET_FAILURE,
+    );
+  }
+
+  /** Accepts a message request: both people may write in its room from now on. */
+  acceptMessageRequest(requestId: string): Observable<MessageRequestOutcome> {
+    return this.http.post<MessageRequestOutcome, Record<string, never>>(
+      `${CHAT_API}/requests/${requestId}/accept`,
+      {},
+    );
+  }
+
+  /**
+   * Writes to someone the caller has never written to (`POST /api/notifications/chat/requests`).
+   * The first message travels with the request; the room opens for both only after that person
+   * accepts.
+   */
+  createMessageRequest(request: CreateMessageRequest): Observable<MessageRequestOutcome> {
+    // The panel shows the refusal on its form, so the global toast would only repeat it.
+    return this.http.post<MessageRequestOutcome, CreateMessageRequest>(
+      `${CHAT_API}/requests`,
+      request,
+      QUIET_FAILURE,
+    );
+  }
+
+  /** Declines a message request. The requester is never told. */
+  declineMessageRequest(requestId: string): Observable<void> {
+    return this.http.post<void, Record<string, never>>(
+      `${CHAT_API}/requests/${requestId}/decline`,
+      {},
+    );
+  }
+
+  /**
+   * Invitations to friend groups waiting for the signed-in person, newest first
+   * (`GET /api/notifications/chat/groups/invitations`, HU-06 T03). Read for the panel's own sake.
+   */
+  groupInvitations(): Observable<GroupInvitation[]> {
+    return this.http.get<GroupInvitation[]>(`${CHAT_API}/groups/invitations`, QUIET_FAILURE);
+  }
+
+  /** Accepts an invitation: the signed-in person joins the group and gets the room back. */
+  acceptGroupInvitation(invitationId: string): Observable<Conversation> {
+    return this.http.post<Conversation, Record<string, never>>(
+      `${CHAT_API}/groups/invitations/${invitationId}/accept`,
+      {},
+    );
+  }
+
+  /** Declines an invitation. Nobody is told, and the person can be invited again. */
+  declineGroupInvitation(invitationId: string): Observable<void> {
+    return this.http.post<void, Record<string, never>>(
+      `${CHAT_API}/groups/invitations/${invitationId}/decline`,
+      {},
+    );
+  }
+
+  /**
+   * Creates a diffusion campaign and sends its first message privately to each recipient
+   * (`POST /api/notifications/chat/broadcasts`). A recipient that fails does not stop the rest.
+   * The diffusion screen explains a failure itself, so it raises no toast.
+   */
+  createBroadcast(
+    request: CreateBroadcastRequest,
+    idempotencyKey?: string,
+  ): Observable<BroadcastCreated> {
+    return this.http.post<BroadcastCreated, CreateBroadcastRequest>(
+      BROADCASTS_PATH,
+      request,
+      idempotentOptions(idempotencyKey),
+    );
+  }
+
+  /** Sends one more message to the audience of an existing campaign. Only its creator may. */
+  appendBroadcastMessage(
+    broadcastId: string,
+    body: string,
+    idempotencyKey?: string,
+  ): Observable<BroadcastMessageResult> {
+    return this.http.post<BroadcastMessageResult, AppendBroadcastMessageRequest>(
+      `${BROADCASTS_PATH}/${broadcastId}/messages`,
+      { body },
+      idempotentOptions(idempotencyKey),
+    );
+  }
+
+  /** The caller's campaigns, newest first. Read for the screen's own sake. */
+  broadcasts(
+    page = 0,
+    size = BROADCAST_HISTORY_PAGE_SIZE,
+  ): Observable<BroadcastPageOf<BroadcastSummary>> {
+    return this.http.get<BroadcastPageOf<BroadcastSummary>>(BROADCASTS_PATH, {
+      ...QUIET_FAILURE,
+      params: { page, size },
+    });
+  }
+
+  /** One campaign and the audience its next message reuses. */
+  broadcastDetail(broadcastId: string): Observable<BroadcastDetail> {
+    return this.http.get<BroadcastDetail>(`${BROADCASTS_PATH}/${broadcastId}`, QUIET_FAILURE);
+  }
+
+  /** One page of the messages of a campaign, newest first. */
+  broadcastMessages(
+    broadcastId: string,
+    page = 0,
+    size = BROADCAST_MESSAGES_PAGE_SIZE,
+  ): Observable<BroadcastPageOf<BroadcastMessageSummary>> {
+    return this.http.get<BroadcastPageOf<BroadcastMessageSummary>>(
+      `${BROADCASTS_PATH}/${broadcastId}/messages`,
+      { ...QUIET_FAILURE, params: { page, size } },
+    );
+  }
+
+  /** Deletes a campaign and its history. The private messages already sent stay in each chat. */
+  deleteBroadcast(broadcastId: string): Observable<void> {
+    return this.http.delete<void>(`${BROADCASTS_PATH}/${broadcastId}`, QUIET_FAILURE);
+  }
+
+  /** Pinned messages of a course channel. Read for the screen's own sake. */
+  pins(channelId: string): Observable<PinnedMessages> {
+    return this.http.get<PinnedMessages>(`${CHAT_API}/channels/${channelId}/pins`, QUIET_FAILURE);
+  }
+
+  /**
+   * Pins a message of a course channel. Any member may; a fourth pin answers 409. The screen
+   * explains the failures itself, so they raise no toast.
+   */
+  pin(channelId: string, messageId: string): Observable<PinnedMessages> {
+    return this.http.post<PinnedMessages, { messageId: string }>(
+      `${CHAT_API}/channels/${channelId}/pins`,
+      { messageId },
+      QUIET_FAILURE,
+    );
+  }
+
+  /** Unpins a message of a course channel. */
+  unpin(channelId: string, messageId: string): Observable<PinnedMessages> {
+    return this.http.delete<PinnedMessages>(
+      `${CHAT_API}/channels/${channelId}/pins/${messageId}`,
+      QUIET_FAILURE,
+    );
+  }
+
+  /** Creates a poll in a course channel. Its question becomes a message of the channel. */
+  createPoll(channelId: string, request: CreatePollRequest): Observable<ChatPoll> {
+    return this.http.post<ChatPoll, CreatePollRequest>(
+      `${CHAT_API}/channels/${channelId}/polls`,
+      request,
+      QUIET_FAILURE,
+    );
+  }
+
+  /** Votes, replacing the caller's previous vote. */
+  votePoll(pollId: string, optionIds: readonly string[]): Observable<ChatPoll> {
+    return this.http.post<ChatPoll, { optionIds: readonly string[] }>(
+      `${CHAT_API}/polls/${pollId}/votes`,
+      { optionIds },
+      QUIET_FAILURE,
+    );
+  }
+
+  /** Closes a poll: its creator or a member of the staff may. */
+  closePoll(pollId: string): Observable<ChatPoll> {
+    return this.http.post<ChatPoll, Record<string, never>>(
+      `${CHAT_API}/polls/${pollId}/close`,
+      {},
+      QUIET_FAILURE,
+    );
+  }
+
+  /** A poll as the caller sees it, with their vote and whether they may close it. */
+  poll(pollId: string): Observable<ChatPoll> {
+    return this.http.get<ChatPoll>(`${CHAT_API}/polls/${pollId}`, QUIET_FAILURE);
+  }
+
+  /**
+   * Uploads a recorded voice note (`multipart/form-data`, part `file`). The browser sets the
+   * content type with its boundary, so none is set here.
+   */
+  uploadAudio(
+    channelId: string,
+    file: Blob,
+    durationMs: number | null,
+  ): Observable<ChatAudioAttachment> {
+    const form = new FormData();
+    form.append('file', file, audioFileName(file.type));
+    return this.http.post<ChatAudioAttachment, FormData>(
+      `${CHAT_API}/channels/${channelId}/audio`,
+      form,
+      {
+        ...QUIET_FAILURE,
+        ...(durationMs !== null ? { params: { duration_ms: Math.round(durationMs) } } : {}),
+      },
+    );
+  }
+
+  /** Sends an uploaded voice note as a message of the channel. */
+  sendAudioMessage(
+    channelId: string,
+    request: SendAudioMessageRequest,
+  ): Observable<AudioMessageSent> {
+    return this.http.post<AudioMessageSent, SendAudioMessageRequest>(
+      `${CHAT_API}/channels/${channelId}/audio-messages`,
+      request,
+      QUIET_FAILURE,
+    );
+  }
+
+  /** Downloads a voice note with the session headers, to play it from an object URL. */
+  downloadAttachment(attachmentId: string): Observable<Blob> {
+    return this.http.getBlob(`${CHAT_API}/attachments/${attachmentId}`, QUIET_FAILURE);
+  }
+
+  /** When each member last read a channel. The answer is paginated by member. */
+  readState(
+    channelId: string,
+    page = 0,
+    size = READ_STATE_PAGE_SIZE,
+  ): Observable<ChannelReadState> {
+    return this.http.get<ChannelReadState>(`${CHAT_API}/channels/${channelId}/read-state`, {
+      ...QUIET_FAILURE,
+      params: { page, size },
+    });
+  }
+
+  /**
+   * Creates a friend group (`POST /api/notifications/chat/groups`, HU-06): the caller joins it
+   * and every person named gets an invitation. A blank title is stored as "Grupo".
+   */
+  createFriendGroup(request: CreateFriendGroupRequest): Observable<Conversation> {
+    return this.http.post<Conversation, CreateFriendGroupRequest>(`${CHAT_API}/groups`, request);
+  }
+
+  /** Invites more people to a friend group the caller belongs to. Members are skipped. */
+  inviteToFriendGroup(groupId: string, memberIds: readonly string[]): Observable<Conversation> {
+    return this.http.post<Conversation, { memberIds: readonly string[] }>(
+      `${CHAT_API}/groups/${groupId}/members`,
+      { memberIds },
+    );
+  }
+
+  /** The caller leaves a friend group. */
+  leaveFriendGroup(groupId: string): Observable<void> {
+    return this.http.delete<void>(`${CHAT_API}/groups/${groupId}/members/me`);
+  }
+}
+
+/** File name of an uploaded voice note; the backend accepts webm and ogg. */
+function audioFileName(mimeType: string): string {
+  return mimeType.includes('ogg') ? 'voice-note.ogg' : 'voice-note.webm';
 }

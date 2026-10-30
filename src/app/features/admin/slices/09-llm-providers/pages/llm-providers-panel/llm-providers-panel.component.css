@@ -27,19 +27,18 @@
   font-size: var(--fs-h2);
 }
 
-.lede,
 .note {
   max-width: 62ch;
   margin: 0;
   color: var(--tpi-text-secondary);
-}
-
-.note {
   font-size: var(--fs-small);
 }
 
-.lede {
-  max-width: 80ch;
+.title-row {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+  min-width: 0;
 }
 
 .strip {

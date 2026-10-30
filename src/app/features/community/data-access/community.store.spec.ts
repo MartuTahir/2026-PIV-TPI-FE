@@ -51,6 +51,7 @@ describe('CommunityStore', () => {
   };
 
   beforeEach(() => {
+    TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [CommunityStore],
     });
@@ -148,9 +149,8 @@ describe('CommunityStore', () => {
     store.setForums(forums);
 
     expect(store.activeForums().map(f => f.id)).toEqual(['f-1', 'f-2']);
-    // Without a selection the fallback follows the server order of forums(), not displayOrder:
-    // here the first non-archived forum as returned is f-2
-    expect(store.selectedForum()?.title).toBe('Foro Práctico');
+    // Without a selection, selectedForum is null (Todos los foros)
+    expect(store.selectedForum()).toBeNull();
 
     // Select valid active forum
     store.setSelectedForumId('f-2');
@@ -164,7 +164,7 @@ describe('CommunityStore', () => {
     store.setSelectedForumId('f-1');
     expect(store.selectedForum()?.title).toBe('Foro General');
     store.setSelectedForumId('invalid-forum-id');
-    expect(store.selectedForum()?.title).toBe('Foro Práctico');
+    expect(store.selectedForum()).toBeNull();
   });
 
   it('applies cohort data and sets preferred active forum with fallback', () => {
@@ -215,9 +215,9 @@ describe('CommunityStore', () => {
     store.applyCohortData({ me: mockMe, community: mockCommunity, forums }, 'f-archived');
     expect(store.selectedForumId()).toBe('f-archived');
 
-    // With an unknown preferred forum -> falls back to the first active forum in server order
+    // With an unknown preferred forum -> falls back to null ("Todos los foros")
     store.applyCohortData({ me: mockMe, community: mockCommunity, forums }, 'f-unknown');
-    expect(store.selectedForumId()).toBe('f-1');
+    expect(store.selectedForumId()).toBeNull();
 
     // Without preferred forum -> preserves the current selection if it still exists
     store.setSelectedForumId('f-2');
@@ -232,7 +232,7 @@ describe('CommunityStore', () => {
     // ... and falls back when the current selection no longer exists
     store.setSelectedForumId('f-gone');
     store.applyCohortData({ me: mockMe, community: mockCommunity, forums });
-    expect(store.selectedForumId()).toBe('f-1');
+    expect(store.selectedForumId()).toBeNull();
   });
 
   describe('forum management', () => {
@@ -250,6 +250,7 @@ describe('CommunityStore', () => {
 
     const withCreateForums = (isReadOnly: boolean): CohortMe => ({
       ...mockMe,
+      cohortRole: 'PROFESSOR',
       isReadOnly,
       permissions: { ...mockMe.permissions, canCreateForums: true },
     });
@@ -282,40 +283,53 @@ describe('CommunityStore', () => {
       expect(store.canManageForums()).toBe(false);
     });
 
-    it('selectedForum falls back to the first forum when every forum is archived', () => {
+    it('never lets a student manage forums, even if the permission arrives as true', () => {
+      store.setMe({
+        ...mockMe,
+        cohortRole: 'STUDENT',
+        permissions: { ...mockMe.permissions, canCreateForums: true },
+      });
+      store.setCommunity(mockCommunity);
+
+      expect(store.isStaff()).toBe(false);
+      expect(store.canManageForums()).toBe(false);
+      expect(store.canCreateForums()).toBe(false);
+    });
+
+    it('selectedForum is null when no forum is selected even if forums are archived', () => {
       store.setForums([forum('x', 1, true), forum('y', 2, true)]);
 
-      expect(store.selectedForum()?.id).toBe('x');
+      expect(store.selectedForum()).toBeNull();
     });
 
     it('selectedForum is null without forums', () => {
       expect(store.selectedForum()).toBeNull();
     });
 
-    it('selectedForum prefers the first non-archived forum in server order over archived ones', () => {
+    it('selectedForum is null when no forum is selected', () => {
       store.setForums([forum('old', 0, true), forum('a', 1), forum('b', 2)]);
 
-      expect(store.selectedForum()?.id).toBe('a');
+      expect(store.selectedForum()).toBeNull();
     });
 
-    it('applyCohortData selects the fallback forum when nothing is selected', () => {
+    it('applyCohortData preserves null selectedForumId when nothing is selected', () => {
       store.applyCohortData({
         me: mockMe,
         community: mockCommunity,
         forums: [forum('old', 0, true), forum('a', 1)],
       });
 
-      expect(store.selectedForumId()).toBe('a');
+      expect(store.selectedForumId()).toBeNull();
     });
 
-    it('applyCohortData with only archived forums selects the first one', () => {
+    it('applyCohortData with only archived forums preserves null selectedForumId', () => {
       store.applyCohortData({
         me: mockMe,
         community: mockCommunity,
         forums: [forum('x', 1, true), forum('y', 2, true)],
       });
 
-      expect(store.selectedForumId()).toBe('x');
+      expect(store.selectedForumId()).toBeNull();
     });
 
     it('applyCohortData with no forums clears the selection', () => {
@@ -347,21 +361,21 @@ describe('CommunityStore', () => {
         expect(store.selectedForum()?.isArchived).toBe(true);
       });
 
-      it('falls back to the first non-archived forum when the selection disappears', () => {
+      it('clears selection when the selection disappears', () => {
         store.setForums([forum('a', 1), forum('b', 2)]);
         store.setSelectedForumId('b');
 
         store.replaceForums([forum('z', 0, true), forum('a', 1)]);
 
-        expect(store.selectedForumId()).toBe('a');
+        expect(store.selectedForumId()).toBeNull();
       });
 
-      it('selects the first forum when all are archived and the selection disappears', () => {
+      it('clears selection when all are archived and the selection disappears', () => {
         store.setSelectedForumId('gone');
 
         store.replaceForums([forum('x', 1, true), forum('y', 2, true)]);
 
-        expect(store.selectedForumId()).toBe('x');
+        expect(store.selectedForumId()).toBeNull();
       });
 
       it('clears the selection when the new list is empty', () => {

@@ -22,6 +22,7 @@ import {
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 import {
@@ -41,6 +42,7 @@ import {
   gradeText,
   hasFeedbackContent,
   hasUnpublishedDraft,
+  isFixedPlanSummary,
   rebaseWorkingCopy,
   sameCopy,
   workingCopyOf,
@@ -183,7 +185,7 @@ interface ServerCopy {
           </section>
         }
 
-        @if (criteriaRows().length > 0) {
+        @if (showCriteria() && criteriaRows().length > 0) {
           <section aria-labelledby="grading-criteria-title" class="block">
             <h3 id="grading-criteria-title">
               {{ 'practicalReview.gradingFeedback.criteriaTitle' | t }}
@@ -370,12 +372,18 @@ interface ServerCopy {
 })
 export class GradingFeedbackComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regional = inject(RegionalFormatService);
 
   /** Published feedback and the caller's draft; a student always receives a null draft. */
   readonly view = input.required<GradingFeedbackView>();
   /** Public criteria of the attempt, to show and pick human-readable labels. */
   readonly criteria = input<readonly { criterionId: string; label: string }[]>([]);
   readonly editable = input(false);
+  /**
+   * Whether the explanation of each criterion is listed here. The page turns it off when the
+   * result table above already carries them, so they are not read twice.
+   */
+  readonly showCriteria = input(true);
   readonly busy = input(false);
   readonly error = input<ReviewError | null>(null);
 
@@ -389,7 +397,9 @@ export class GradingFeedbackComponent {
   readonly published = computed(() => this.view().published ?? null);
   readonly draft = computed(() => this.view().draft ?? null);
   readonly publishedAt = computed(() => this.formatDate(this.published()?.publishedAt));
-  readonly grade = computed(() => gradeText(this.published(), this.i18n.locale()));
+  readonly grade = computed(() =>
+    gradeText(this.published(), value => this.regional.number(value, '1.0-2')),
+  );
   readonly draftPending = computed(() => hasUnpublishedDraft(this.view()));
 
   /**
@@ -457,7 +467,7 @@ export class GradingFeedbackComponent {
 
   readonly summaryText = computed(() => {
     const summary = this.source().summary.trim();
-    return summary ? summary : null;
+    return summary && !isFixedPlanSummary(summary) ? summary : null;
   });
   readonly criteriaRows = computed(() =>
     this.source().criteria.map(criterion => ({
@@ -643,11 +653,6 @@ export class GradingFeedbackComponent {
   private formatDate(value: string | null | undefined): string | null {
     if (!value) return null;
     const parsed = new Date(value);
-    return Number.isNaN(parsed.getTime())
-      ? null
-      : new Intl.DateTimeFormat(this.i18n.locale(), {
-          dateStyle: 'medium',
-          timeStyle: 'short',
-        }).format(parsed);
+    return Number.isNaN(parsed.getTime()) ? null : this.regional.dateTime(parsed);
   }
 }

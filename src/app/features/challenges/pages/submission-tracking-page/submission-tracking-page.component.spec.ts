@@ -209,30 +209,39 @@ describe('SubmissionTrackingPageComponent', () => {
     expect(annul).not.toHaveBeenCalled();
   });
 
-  it('preserves the reason and reports a concurrent closure without claiming success', () => {
-    const page = render().componentInstance;
-    const pending = new Subject<unknown>();
-    annul.mockReturnValue(pending);
-    page.openAnnulment(page.rows()[0]);
-    page.reason.set('Keep this reason');
-    page.submitAnnulment(new Event('submit'));
-    pending.error(new HttpErrorResponse({ status: 409 }));
-    expect(page.reason()).toBe('Keep this reason');
-    expect(page.mutationError()).toContain('ya está cerrado');
-    expect(success).not.toHaveBeenCalled();
-    expect(page.submitting()).toBe(false);
-  });
-  it('reports the concurrent closure Motor sends as a problem response', () => {
-    const page = render().componentInstance;
-    const pending = new Subject<unknown>();
-    annul.mockReturnValue(pending);
-    page.openAnnulment(page.rows()[0]);
-    page.reason.set('Keep this reason');
-    page.submitAnnulment(new Event('submit'));
-    pending.error(problem(409, 'attempt-already-closed'));
-    expect(page.mutationError()).toContain('ya está cerrado');
-    expect(page.reason()).toBe('Keep this reason');
-  });
+  it.each(['THEORETICAL', 'PRACTICAL'] as const)(
+    'preserves the reason after an unclassified conflict in a %s challenge',
+    type => {
+      response.set({ ...data, challenge: { ...data.challenge, type } });
+      const page = render().componentInstance;
+      const pending = new Subject<unknown>();
+      annul.mockReturnValue(pending);
+      page.openAnnulment(page.rows()[0]);
+      page.reason.set('Keep this reason');
+      page.submitAnnulment(new Event('submit'));
+      pending.error(new HttpErrorResponse({ status: 409 }));
+      expect(page.reason()).toBe('Keep this reason');
+      expect(page.mutationError()).toContain('por su estado actual');
+      expect(page.mutationError()).not.toContain('ya está cerrado');
+      expect(success).not.toHaveBeenCalled();
+      expect(page.submitting()).toBe(false);
+    },
+  );
+  it.each(['THEORETICAL', 'PRACTICAL'] as const)(
+    'handles the Motor problem response in a %s challenge without inferring closure',
+    type => {
+      response.set({ ...data, challenge: { ...data.challenge, type } });
+      const page = render().componentInstance;
+      const pending = new Subject<unknown>();
+      annul.mockReturnValue(pending);
+      page.openAnnulment(page.rows()[0]);
+      page.reason.set('Keep this reason');
+      page.submitAnnulment(new Event('submit'));
+      pending.error(problem(409, 'attempt-already-closed'));
+      expect(page.mutationError()).toContain('por su estado actual');
+      expect(page.reason()).toBe('Keep this reason');
+    },
+  );
   it('does not offer cancellation to a read-only cohort professor', () => {
     response.set({ ...data, cohort: { ...data.cohort, professorRole: 'PROFESSOR_READ_ONLY' } });
     const page = render().componentInstance;
@@ -370,7 +379,7 @@ describe('SubmissionTrackingPageComponent', () => {
     const fixture = render();
     const element = fixture.nativeElement as HTMLElement;
     expect(element.textContent).toContain('Seguimiento incompleto');
-    expect(element.textContent).toContain('No pudimos cargar la nómina del curso');
+    expect(element.textContent).toContain('No pudimos cargar la lista de alumnos del curso');
     expect(element.querySelector('generic-table')).not.toBeNull();
     expect(fixture.componentInstance.rows().length).toBeGreaterThan(0);
   });
@@ -393,6 +402,57 @@ describe('SubmissionTrackingPageComponent', () => {
     response.set(undefined);
     const element = render().nativeElement as HTMLElement;
     expect(element.textContent).toContain('No tenés permiso');
+  });
+  it('titles a load failure after the tracking, not a vague operation', () => {
+    error.set(new HttpErrorResponse({ status: 500 }));
+    response.set(undefined);
+    const element = render().nativeElement as HTMLElement;
+    expect(element.textContent).toContain('No pudimos cargar el seguimiento de entregas');
+    expect(element.textContent).not.toContain('No se pudo completar la operación');
+  });
+  it('shows the screen text for a generic failure, never the backend detail', () => {
+    error.set(problem(500, 'internal-error' as ErrorTypeSlug));
+    response.set(undefined);
+    const element = render().nativeElement as HTMLElement;
+    expect(element.textContent).toContain('No pudimos cargar los datos del seguimiento');
+    expect(element.textContent).not.toContain('Refused.');
+  });
+  it('keeps the screen 403 text over the generic access-denied type', () => {
+    error.set(problem(403, 'access-denied'));
+    response.set(undefined);
+    const element = render().nativeElement as HTMLElement;
+    expect(element.textContent).toContain(
+      'No tenés permiso para completar esta acción en el seguimiento',
+    );
+  });
+  it('shows the agreed text of a known error type', () => {
+    const unavailable = problem(503, 'service-unavailable');
+    error.set(new Error('Resource failed', { cause: unavailable }));
+    response.set(undefined);
+    const element = render().nativeElement as HTMLElement;
+    expect(element.textContent).toContain(unavailable.message);
+    expect(element.textContent).not.toContain('No pudimos cargar los datos del seguimiento');
+  });
+  it('prefers the dictionary text of a specific backend code', () => {
+    error.set(
+      new ApiError(
+        {
+          type: 'https://tpi.utn.frc/errors/access-denied',
+          title: 'Forbidden',
+          status: 403,
+          detail: 'Refused.',
+          instance: '/api/engine-challenge',
+          requestId: 'request-1',
+          code: 'NOTIFICATIONS_TRIGGER_NOT_FOUND',
+        },
+        'access-denied',
+      ),
+    );
+    response.set(undefined);
+    const element = render().nativeElement as HTMLElement;
+    expect(element.textContent).toContain('No encontramos ese disparador de notificaciones');
+    expect(element.textContent).not.toContain('No tenés permiso');
+    expect(element.textContent).not.toContain('Refused.');
   });
 
   // Keyboard-only pass over the real annulment modal, per the accessibility

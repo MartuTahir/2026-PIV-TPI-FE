@@ -4,7 +4,8 @@ import { RouterLink } from '@angular/router';
 
 import { GenericBadge, GenericButtonStyle, GenericDisclosure, GenericIcon } from '@2026-p4-fe/ui';
 
-import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { RegionalFormatService } from '../../../../../core/format';
+import { TPipe } from '../../../../../core/i18n';
 
 import { trackingState } from '../../../data-access/submission-tracking.models';
 import { ChallengeAttempt } from '../../data-access/attempt-feedback.models';
@@ -38,7 +39,7 @@ interface TimelineEntry {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AttemptTimelineComponent {
-  private readonly i18n = inject(I18nPort);
+  private readonly regional = inject(RegionalFormatService);
 
   readonly attempts = input.required<readonly ChallengeAttempt[]>();
   readonly currentId = input.required<string>();
@@ -56,9 +57,6 @@ export class AttemptTimelineComponent {
   );
 
   readonly entries = computed<TimelineEntry[]>(() => {
-    const locale = this.i18n.locale();
-    const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
-    const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' });
     return this.attempts().map(attempt => {
       const reference = attempt.completedAt ?? attempt.startedAt;
       const parsed = reference ? new Date(reference) : null;
@@ -72,8 +70,11 @@ export class AttemptTimelineComponent {
           studentId: '',
           submittedAt: null,
         })}`,
-        score: attempt.effectiveScore === null ? null : number.format(attempt.effectiveScore),
-        date: parsed && !Number.isNaN(parsed.getTime()) ? date.format(parsed) : null,
+        score:
+          attempt.effectiveScore === null
+            ? null
+            : this.regional.number(attempt.effectiveScore, '1.0-2'),
+        date: parsed && !Number.isNaN(parsed.getTime()) ? this.regional.dateTime(parsed) : null,
       };
     });
   });

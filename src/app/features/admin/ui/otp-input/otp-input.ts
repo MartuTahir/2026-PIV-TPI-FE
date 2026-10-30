@@ -8,6 +8,8 @@ import {
   viewChildren,
 } from '@angular/core';
 
+import { TPipe } from '../../../../core/i18n';
+
 const LENGTH = 6;
 
 /**
@@ -21,6 +23,7 @@ const LENGTH = 6;
 @Component({
   selector: 'app-otp-input',
   standalone: true,
+  imports: [TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './otp-input.html',
   styleUrl: './otp-input.css',

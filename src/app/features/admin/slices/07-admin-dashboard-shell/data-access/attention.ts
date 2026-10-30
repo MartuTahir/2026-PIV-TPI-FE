@@ -147,7 +147,7 @@ export function buildAttentionItems(
         id: `stale-${source.sourceTeam}`,
         kind: 'stale',
         severity: 'warning',
-        title: t(`${KEYS}.stale.title`, { source: teamName(source.sourceTeam) }),
+        title: t(`${KEYS}.stale.title`, { source: teamName(source.sourceTeam, key => t(key)) }),
         detail:
           silent === null
             ? t(`${KEYS}.stale.detailNever`, { threshold: source.thresholdMinutes })

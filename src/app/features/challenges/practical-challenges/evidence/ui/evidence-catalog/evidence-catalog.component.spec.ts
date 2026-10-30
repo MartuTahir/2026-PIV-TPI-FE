@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { EVIDENCE_EVENT_CATALOG } from '../../evidence-catalog';
 import { EvidenceCatalogComponent } from './evidence-catalog.component';
+import { disclosureToggle } from '../../../../../../testing/disclosure.testing';
 
 describe('EvidenceCatalogComponent', () => {
   it('preserves five groups and makes every known type explanation independently available', () => {
@@ -15,7 +16,7 @@ describe('EvidenceCatalogComponent', () => {
     const root = fixture.nativeElement as HTMLElement;
     expect(root.querySelectorAll('generic-disclosure').length).toBe(5);
     expect(root.querySelector('.tpi-count')).toBeNull();
-    expect(root.querySelector('generic-disclosure summary')?.textContent).toContain('Conexión · 7');
+    expect(disclosureToggle(root)?.textContent).toContain('Conexión · 7');
     expect(root.querySelectorAll('app-evidence-event-help').length).toBe(
       Object.keys(EVIDENCE_EVENT_CATALOG).length,
     );

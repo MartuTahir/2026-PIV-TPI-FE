@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { provideEnglishI18n, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import {
   ParameterToEdit,
   UpdateParameterPayload,
@@ -346,7 +346,7 @@ describe('ParameterEditModalComponent', () => {
     it('removes an added option before saving', () => {
       openParameter(difficulties);
       addOption();
-      host.querySelector<HTMLButtonElement>('button[aria-label^="Eliminar"]')?.click();
+      host.querySelector<HTMLButtonElement>('.extra-row button[aria-label^="Eliminar"]')?.click();
       fixture.detectChanges();
       typeInto(reasonField(), validReason);
 
@@ -356,16 +356,37 @@ describe('ParameterEditModalComponent', () => {
       expect(confirmed).toEqual([{ value: difficulties.value, reason: validReason }]);
     });
 
-    it('does not let base difficulties be removed in PAR-01 and PAR-02', () => {
+    it('shows the delete of the base difficulties disabled, with the reason, in PAR-01 and PAR-02', () => {
+      const disabledDeletes = (): HTMLButtonElement[] =>
+        Array.from(
+          host.querySelectorAll<HTMLButtonElement>('button[aria-label^="Eliminar"]'),
+        ).filter(button => button.disabled);
+
       openParameter(difficulties);
-      expect(host.querySelectorAll('button[aria-label^="Eliminar"]').length).toBe(0);
+      expect(disabledDeletes().length).toBe(3);
+      expect(host.querySelectorAll('.delete-reason').length).toBe(1);
+      expect(host.textContent).toContain('dificultades base');
 
       openParameter({
         key: 'PAR-02',
         value: { low: 10, medium: 20, high: 30 },
         version: 1,
       });
-      expect(host.querySelectorAll('button[aria-label^="Eliminar"]').length).toBe(0);
+      expect(disabledDeletes().length).toBe(3);
+      expect(host.querySelectorAll('.delete-reason').length).toBe(1);
+    });
+
+    it('lists the difficulties from the lowest XP to the highest and places a saved one by its XP', () => {
+      openParameter({
+        key: 'PAR-01',
+        value: { easy: 100, medium: 250, hard: 500, muy_facil: 50, extra: 300 },
+        version: 1,
+      });
+
+      const labels = Array.from(host.querySelectorAll('.object-fields-grid .field-label'), label =>
+        label.textContent?.trim(),
+      );
+      expect(labels).toEqual(['Muy facil', 'Fácil', 'Medio', 'Extra', 'Difícil']);
     });
 
     it('allows removing an existing custom difficulty in PAR-01', () => {
@@ -859,19 +880,48 @@ describe('ParameterEditModalComponent', () => {
       });
     });
 
-    it('disables deletion when the level curve has 10 levels and shows the minimum hint', () => {
+    it('lets every level be deleted but level 1 when the curve has 10 levels, and explains the range', () => {
       const tenLevels: Record<string, number> = {};
       for (let i = 1; i <= 10; i++) {
-        tenLevels[`level_${i}`] = i * 1000;
+        tenLevels[`level_${i}`] = (i - 1) * 1000;
       }
       openParameter({ key: 'PAR-09', value: tenLevels, version: 1 });
+
+      const deleteButtons = Array.from(
+        host.querySelectorAll<HTMLButtonElement>('button[aria-label^="Eliminar"]'),
+      );
+      expect(deleteButtons.length).toBe(10);
+      expect(deleteButtons.filter(btn => btn.disabled).length).toBe(1);
+      expect(deleteButtons[0].disabled).toBe(true);
+      expect(host.querySelectorAll('.delete-reason').length).toBe(1);
+      expect(host.querySelector('.delete-reason')?.textContent).toContain('arranca en 0 XP');
+      expect(host.textContent).toContain('La curva debe tener entre 1 y 10 niveles.');
+    });
+
+    it('blocks the delete of level 1, the only one left, and says why', () => {
+      openParameter({ key: 'PAR-09', value: { level_1: 0 }, version: 1 });
 
       const deleteButtons = host.querySelectorAll<HTMLButtonElement>(
         'button[aria-label^="Eliminar"]',
       );
-      expect(deleteButtons.length).toBe(10);
-      deleteButtons.forEach(btn => expect(btn.disabled).toBe(true));
-      expect(host.textContent).toContain('La curva debe tener exactamente 10 niveles.');
+      expect(deleteButtons.length).toBe(1);
+      expect(deleteButtons[0].disabled).toBe(true);
+      expect(host.textContent).toContain('arranca en 0 XP');
+    });
+
+    it('saves a curve with a single level after deleting down to the minimum', () => {
+      openParameter({
+        key: 'PAR-09',
+        value: { level_1: 0, level_2: 1000 },
+        version: 1,
+      });
+
+      host.querySelector<HTMLButtonElement>('button[aria-label="Eliminar Nivel 2"]')?.click();
+      fixture.detectChanges();
+      typeInto(reasonField(), validReason);
+      submitForm();
+
+      expect(confirmed).toEqual([{ value: { level_1: 0 }, reason: validReason }]);
     });
 
     it('disables adding a level once the level curve has 10 levels', () => {
@@ -907,28 +957,28 @@ describe('ParameterEditModalComponent', () => {
       expect(buttonWithText('Guardar cambio').disabled).toBe(true);
     });
 
-    it('enables deletion when the level curve has 11 or more levels', () => {
+    it('enables deletion of every level but the first when the level curve has 11 levels', () => {
       const elevenLevels: Record<string, number> = {};
       for (let i = 1; i <= 11; i++) {
-        elevenLevels[`level_${i}`] = i * 1000;
+        elevenLevels[`level_${i}`] = (i - 1) * 1000;
       }
       openParameter({ key: 'PAR-09', value: elevenLevels, version: 1 });
 
-      const deleteButtons = host.querySelectorAll<HTMLButtonElement>(
-        'button[aria-label^="Eliminar"]',
+      const deleteButtons = Array.from(
+        host.querySelectorAll<HTMLButtonElement>('button[aria-label^="Eliminar"]'),
       );
       expect(deleteButtons.length).toBe(11);
-      deleteButtons.forEach(btn => expect(btn.disabled).toBe(false));
+      expect(deleteButtons.filter(btn => !btn.disabled).length).toBe(10);
     });
 
     it('renumbers keys consecutively without gaps and keeps XP growing when removing a level in PAR-09', () => {
       const elevenLevels: Record<string, number> = {};
       for (let i = 1; i <= 11; i++) {
-        elevenLevels[`level_${i}`] = i * 1000;
+        elevenLevels[`level_${i}`] = (i - 1) * 1000;
       }
       openParameter({ key: 'PAR-09', value: elevenLevels, version: 1 });
 
-      // Remove Nivel 3 (key level_3, xp 3000)
+      // Remove Nivel 3 (key level_3, xp 2000)
       const removeLevel3 = host.querySelector<HTMLButtonElement>(
         'button[aria-label="Eliminar Nivel 3"]',
       );
@@ -942,31 +992,20 @@ describe('ParameterEditModalComponent', () => {
       expect(confirmed).toEqual([
         {
           value: {
-            level_1: 1000,
-            level_2: 2000,
-            level_3: 4000,
-            level_4: 5000,
-            level_5: 6000,
-            level_6: 7000,
-            level_7: 8000,
-            level_8: 9000,
-            level_9: 10000,
-            level_10: 11000,
+            level_1: 0,
+            level_2: 1000,
+            level_3: 3000,
+            level_4: 4000,
+            level_5: 5000,
+            level_6: 6000,
+            level_7: 7000,
+            level_8: 8000,
+            level_9: 9000,
+            level_10: 10000,
           },
           reason: validReason,
         },
       ]);
-    });
-
-    it('does not enable save when PAR-09 has fewer than 10 levels', () => {
-      openParameter({
-        key: 'PAR-09',
-        value: { level_1: 0, level_2: 1000, level_3: 2000, level_4: 3000, level_5: 4000 },
-        version: 1,
-      });
-
-      typeInto(reasonField(), validReason);
-      expect(buttonWithText('Guardar cambio').disabled).toBe(true);
     });
 
     it('displays 422 business rule error message from backend in danger callout', () => {
@@ -985,7 +1024,7 @@ describe('ParameterEditModalComponent', () => {
     it('names the next level itself on the level curve', () => {
       const eightLevels: Record<string, number> = {};
       for (let i = 1; i <= 8; i++) {
-        eightLevels[`level_${i}`] = i * 1000;
+        eightLevels[`level_${i}`] = (i - 1) * 1000;
       }
       openParameter({
         key: 'PAR-09',
@@ -1001,19 +1040,19 @@ describe('ParameterEditModalComponent', () => {
 
       typeInto(
         host.querySelectorAll<HTMLInputElement>('.extra-row input[type="number"]')[0],
-        '9000',
+        '8000',
       );
       typeInto(
         host.querySelectorAll<HTMLInputElement>('.extra-row input[type="number"]')[1],
-        '10000',
+        '9000',
       );
       typeInto(reasonField(), validReason);
       submitForm();
 
       expect(confirmed[0].value).toEqual({
         ...eightLevels,
-        level_9: 9000,
-        level_10: 10000,
+        level_9: 8000,
+        level_10: 9000,
       });
     });
 
@@ -1043,5 +1082,21 @@ describe('ParameterEditModalComponent', () => {
 
       expect(host.querySelector('.extra-row')).toBeNull();
     });
+  });
+});
+
+describe('ParameterEditModalComponent in English', () => {
+  it('words the discard warning in English', async () => {
+    await TestBed.configureTestingModule({
+      imports: [ParameterEditModalComponent],
+      providers: [provideEnglishI18n()],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(ParameterEditModalComponent);
+    fixture.componentRef.setInput('parameter', { key: 'PAR-13', value: 3, version: 1 });
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.discardMessage()).toBe(
+      'If you leave now, your changes will be lost. To keep them, go back to the form and press “Save change”.',
+    );
   });
 });

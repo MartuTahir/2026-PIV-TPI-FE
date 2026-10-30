@@ -10,17 +10,19 @@ import {
 } from '@angular/core';
 
 import {
+  GenericButton,
   GenericCallout,
   GenericCheckbox,
+  GenericCombobox,
+  GenericComboboxOption,
   GenericInput,
-  GenericSelect,
-  GenericSelectOption,
+  GenericSearchField,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../../../core/i18n';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
-import { METHODS_CARD_TYPE_ID } from '../../data-access/cards/test-card.model';
+import { METHODS_CARD_TYPE_ID, TestCard } from '../../data-access/cards/test-card.model';
 import {
   MethodsError,
   validateClassMethods,
@@ -32,14 +34,24 @@ import { AUTO_GRADING_HELP_TOPICS } from '../../help-topics';
 let nextSelectorId = 0;
 
 /**
- * Presentational class and methods picker of one test card (HU-8.3-T6). With a test tree it offers
- * the classes in a select and their methods as checkboxes; without one (manual mode) both are typed.
- * It validates like the Sandbox and emits the new class or method list; the container stores them.
+ * Presentational class and methods picker of one test card (HU-8.3-T6, E4). With a test tree it offers
+ * the classes in a searchable combobox and their methods in a responsive column grid with live search,
+ * "Marcar todos" and "Ninguno"; without one (manual mode) both are typed.
+ * It validates like the Sandbox and emits the new class or method list.
  */
 @Component({
   selector: 'app-class-methods-selector',
   standalone: true,
-  imports: [GenericCallout, GenericCheckbox, GenericInput, GenericSelect, HelpHintComponent, TPipe],
+  imports: [
+    GenericButton,
+    GenericCallout,
+    GenericCheckbox,
+    GenericCombobox,
+    GenericInput,
+    GenericSearchField,
+    HelpHintComponent,
+    TPipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './class-methods-selector.component.html',
   styleUrl: './class-methods-selector.component.css',
@@ -48,6 +60,7 @@ export class ClassMethodsSelectorComponent {
   private readonly i18n = inject(I18nPort);
   protected readonly help = AUTO_GRADING_HELP_TOPICS;
 
+  readonly mode = input<'all' | 'class-only' | 'methods-only'>('all');
   readonly treeStatus = input<TestTreeStatus>('manual');
   readonly classes = input<readonly TestClass[]>([]);
   /** Whether the card selects specific methods; otherwise it selects the whole class. */
@@ -59,8 +72,13 @@ export class ClassMethodsSelectorComponent {
   /** Sandbox error text of `select.methods` (HU-8.3-T9); a local error is shown instead. */
   readonly methodsServerError = input('');
   readonly allTouched = input(true);
+  readonly otherCards = input<readonly TestCard[]>([]);
+  readonly usedMethodsByOther = input<ReadonlyMap<string, string>>(new Map());
+  readonly classNotice = input<string>('');
 
   private readonly touchedFields = signal<Set<string>>(new Set());
+  readonly methodQuery = signal('');
+  readonly internalNotice = signal('');
 
   markTouched(field: string): void {
     this.touchedFields.update(s => new Set(s).add(field));
@@ -72,8 +90,29 @@ export class ClassMethodsSelectorComponent {
 
   readonly classNameChange = output<string>();
   readonly methodsChange = output<readonly string[]>();
+  readonly noticeChange = output<string>();
 
   readonly methodsErrorId = `class-methods-selector-${nextSelectorId++}-methods-error`;
+
+  readonly effectiveNotice = computed(() => this.internalNotice() || this.classNotice());
+
+  readonly effectiveUsedMethods = computed<ReadonlyMap<string, string>>(() => {
+    const explicit = this.usedMethodsByOther();
+    if (explicit.size > 0) {
+      return explicit;
+    }
+    const map = new Map<string, string>();
+    const currentClass = this.className();
+    this.i18n.lang();
+    for (const other of this.otherCards()) {
+      if (other.className === currentClass) {
+        for (const m of other.methods) {
+          map.set(m, other.name || this.i18n.t('autoGrading.cardUi.untitled'));
+        }
+      }
+    }
+    return map;
+  });
 
   readonly errors = computed(() =>
     validateClassMethods(
@@ -86,9 +125,9 @@ export class ClassMethodsSelectorComponent {
     ),
   );
 
-  /** Classes of the tree, plus the current class when it is no longer there, so it is kept. */
-  readonly classOptions = computed<GenericSelectOption[]>(() => {
-    const options = this.classes().map(testClass => ({
+  /** Combobox options for the class searchable selector. */
+  readonly comboboxOptions = computed<GenericComboboxOption[]>(() => {
+    const options: GenericComboboxOption[] = this.classes().map(testClass => ({
       value: testClass.name,
       label: testClass.name,
     }));
@@ -115,6 +154,25 @@ export class ClassMethodsSelectorComponent {
     this.chosenMethods().filter(method => !this.classMethods().includes(method)),
   );
 
+  /** Methods visible after applying the local method search query. */
+  readonly visibleMethods = computed(() => {
+    const all = this.classMethods();
+    const q = this.methodQuery().trim().toLowerCase();
+    if (!q) {
+      return all;
+    }
+    return all.filter(method => method.toLowerCase().includes(q));
+  });
+
+  readonly visibleGoneMethods = computed(() => {
+    const gone = this.goneMethods();
+    const q = this.methodQuery().trim().toLowerCase();
+    if (!q) {
+      return gone;
+    }
+    return gone.filter(method => method.toLowerCase().includes(q));
+  });
+
   readonly chosenCount = computed(
     () => this.classMethods().filter(method => this.chosenMethods().includes(method)).length,
   );
@@ -129,12 +187,8 @@ export class ClassMethodsSelectorComponent {
     return this.i18n.t(`autoGrading.testTree.errors.${key[error]}`);
   });
 
-  readonly classHint = computed(() => {
-    this.i18n.lang();
-    return this.treeStatus() === 'tree' && this.classMethods().length > 0
-      ? this.i18n.t('autoGrading.testTree.foundInRepo')
-      : '';
-  });
+  /** A class with more methods than this gets a search box for them; a short list does not need one. */
+  protected readonly methodSearchFrom = 8;
 
   readonly methodsError = computed(() => {
     this.i18n.lang();
@@ -161,23 +215,34 @@ export class ClassMethodsSelectorComponent {
 
   /**
    * Emits the chosen class; with a tree, the methods of the previous class no longer apply.
-   * @param className the selected or typed class
+   * If methods were cleared, displays and announces a notice.
    */
   onClassChange(className: string): void {
+    if (className === this.className()) {
+      return;
+    }
     this.markTouched('className');
+    const hadMethods = this.methods().length > 0;
     this.classNameChange.emit(className);
-    if (this.treeStatus() === 'tree' && this.methods().length > 0) {
+    if (this.treeStatus() === 'tree' && hadMethods) {
+      this.chosenMethods.set([]);
       this.methodsChange.emit([]);
+      const notice = this.i18n.t('autoGrading.cardUi.classChangedNotice');
+      this.internalNotice.set(notice);
+      this.noticeChange.emit(notice);
+    } else {
+      this.internalNotice.set('');
+      this.noticeChange.emit('');
     }
   }
 
   /**
    * Emits the methods after toggling one, in tree order; methods outside the tree are kept last.
-   * @param method the toggled method
-   * @param checked whether it is now chosen
    */
   onMethodToggle(method: string, checked: boolean): void {
     this.markTouched('methods');
+    this.internalNotice.set('');
+    this.noticeChange.emit('');
     const chosen = new Set(this.chosenMethods());
     if (checked) {
       chosen.add(method);
@@ -192,8 +257,67 @@ export class ClassMethodsSelectorComponent {
   }
 
   /**
+   * "Marcar todos" selects all visible methods, omitting those used by another test.
+   * If any were omitted, announces the count.
+   */
+  onSelectAll(): void {
+    this.markTouched('methods');
+    const visible = this.visibleMethods();
+    const usedMap = this.effectiveUsedMethods();
+    const free = visible.filter(method => !usedMap.has(method));
+    const skipped = visible.length - free.length;
+
+    const nextSet = new Set(this.chosenMethods());
+    for (const method of free) {
+      nextSet.add(method);
+    }
+    const inTree = this.classMethods().filter(name => nextSet.has(name));
+    const outsideTree = [...nextSet].filter(name => !this.classMethods().includes(name));
+    const next = [...inTree, ...outsideTree];
+    this.chosenMethods.set(next);
+    this.methodsChange.emit(next);
+
+    if (skipped > 0) {
+      this.i18n.lang();
+      const notice =
+        skipped === 1
+          ? this.i18n.t('autoGrading.cardUi.methodsSkippedOne')
+          : this.i18n.t('autoGrading.cardUi.methodsSkippedMany', { count: skipped });
+      this.internalNotice.set(notice);
+      this.noticeChange.emit(notice);
+    } else {
+      this.internalNotice.set('');
+      this.noticeChange.emit('');
+    }
+  }
+
+  /**
+   * "Ninguno" deselects all visible methods.
+   */
+  onSelectNone(): void {
+    this.markTouched('methods');
+    const visible = new Set(this.visibleMethods());
+    const next = this.chosenMethods().filter(method => !visible.has(method));
+    this.chosenMethods.set(next);
+    this.methodsChange.emit(next);
+    this.internalNotice.set('');
+    this.noticeChange.emit('');
+  }
+
+  /**
+   * Returns whether a method is used by another test and provides its notice string.
+   */
+  methodUsedDescription(method: string): string {
+    const otherName = this.effectiveUsedMethods().get(method);
+    if (!otherName) {
+      return '';
+    }
+    this.i18n.lang();
+    return this.i18n.t('autoGrading.cardUi.methodUsedBy', { name: otherName });
+  }
+
+  /**
    * Keeps the typed text and emits the parsed method list.
-   * @param text comma-separated method names
    */
   onMethodsTyped(text: string): void {
     this.markTouched('methods');

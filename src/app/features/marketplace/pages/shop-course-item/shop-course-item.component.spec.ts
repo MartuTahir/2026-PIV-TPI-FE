@@ -68,7 +68,7 @@ describe('ShopCourseItemComponent', () => {
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
-        { provide: MarketplaceService, useValue: { catalog } },
+        { provide: MarketplaceService, useValue: { allOffers: catalog } },
         {
           provide: AccountingService,
           useValue: {
@@ -86,50 +86,61 @@ describe('ShopCourseItemComponent', () => {
     fixture.detectChanges();
   });
 
+  it('opens the course market from both card and list views', () => {
+    for (const view of ['cards', 'list']) {
+      fixture.componentRef.setInput('view', view);
+      fixture.detectChanges();
+
+      const link = (fixture.nativeElement as HTMLElement).querySelector('.vit-name a');
+      expect(link?.getAttribute('href')).toBe('/courses/c-1/market');
+    }
+  });
   it('asks the catalog of its own course, once', () => {
     expect(catalog).toHaveBeenCalledTimes(1);
     const courseId = catalog.mock.calls[0]?.[0] as () => string;
     expect(courseId()).toBe('c-1');
   });
 
-  it('shows nothing about reach or balance while both load', () => {
-    expect((fixture.nativeElement as HTMLElement).querySelector('.vit-stock')).toBeNull();
+  it('keeps the summary empty while the catalog loads', () => {
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.vit-stock')?.textContent?.trim(),
+    ).toBe('');
     expect((fixture.nativeElement as HTMLElement).querySelector('.wallet-line')).toBeNull();
   });
 
-  it('crosses the balance of its course with the available offers', () => {
+  it('shows the course offer count instead of purchasing power', () => {
     catalogValue.set([offer(1, 50), offer(2, 500)]);
     accountingValue.set(accounting({ 'c-1': 120, 'c-2': 9999 }));
     fixture.detectChanges();
 
-    expect(text('.vit-stock')).toBe('Te alcanza para 1 de 2');
-    expect(text('.wallet-line')).toBe('120 monedas');
+    expect(fixture.componentInstance.summary()?.activeOffers).toBe(2);
+    expect(text('.wallet-line')).toBe('');
   });
 
-  it('degrades to a neutral dash when the catalog fails, keeping the balance', () => {
+  it('keeps the market entry available when the catalog fails', () => {
     catalogError.set(new Error('market down'));
     accountingValue.set(accounting({ 'c-1': 120 }));
     fixture.detectChanges();
 
-    expect(text('.vit-stock')).toContain('Recompensas no disponibles');
-    expect(text('.wallet-line')).toBe('120 monedas');
-    expect(text('.vit-cta')).toContain('Entrar al mercado');
+    expect(fixture.componentInstance.summary()).toBeNull();
+    expect(text('.wallet-line')).toBe('');
+    expect(text('.vit-foot')).toContain('Entrar al mercado');
   });
 
-  it('dashes only the balance when the accounting fails or leaves the course out', () => {
+  it('shows catalog figures independently of accounting', () => {
     catalogValue.set([offer(1, 50)]);
     accountingError.set(new Error('accounting down'));
     fixture.detectChanges();
 
-    expect(text('.wallet-line')).toContain('Saldo no disponible');
+    expect(text('.wallet-line')).toBe('');
     // The catalog loaded fine, so its line still says what is on sale.
-    expect(text('.vit-stock')).toBe('1 recompensa publicada');
+    expect(fixture.componentInstance.summary()?.activeOffers).toBe(1);
 
     accountingError.set(undefined);
     accountingValue.set(accounting({ 'c-2': 10 }));
     fixture.detectChanges();
 
-    expect(text('.wallet-line')).toContain('Saldo no disponible');
+    expect(text('.wallet-line')).toBe('');
   });
 
   it('says the vitrina is empty even without a balance', () => {
@@ -137,7 +148,7 @@ describe('ShopCourseItemComponent', () => {
     accountingError.set(new Error('accounting down'));
     fixture.detectChanges();
 
-    expect(text('.vit-stock')).toBe('Sin recompensas publicadas');
-    expect(text('.vit-cta')).toContain('Ver mercado');
+    expect(fixture.componentInstance.summary()?.activeOffers).toBe(0);
+    expect(text('.vit-foot')).toContain('Ver mercado');
   });
 });

@@ -52,6 +52,8 @@
 
     <div class="field">
       <generic-input
+        [revealLabel]="'auth.login.showPassword' | t"
+        [hideLabel]="'auth.login.hidePassword' | t"
         [label]="'invitation.register.password' | t"
         [required]="true"
         type="password"
@@ -73,6 +75,8 @@
     </div>
 
     <generic-input
+      [revealLabel]="'auth.login.showPassword' | t"
+      [hideLabel]="'auth.login.hidePassword' | t"
       [label]="'invitation.register.confirmPassword' | t"
       [required]="true"
       type="password"

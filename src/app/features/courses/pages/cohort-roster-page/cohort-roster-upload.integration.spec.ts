@@ -6,7 +6,7 @@ import { Observable, of } from 'rxjs';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { HttpGenericService } from '../../../../core/http';
-import { BLOB_SAVER } from '../../data-access/blob-saver';
+import { ExportService } from '../../../../core/services/export.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CoursesService } from '../../data-access/courses.service';
 import { CsvImportResult } from '../../data-access/csv-import.models';
@@ -143,7 +143,7 @@ describe('Roster upload (Frontend-Backend integration)', () => {
         { provide: RosterFacade, useValue: facade },
         { provide: CohortContextFacade, useValue: new CohortContextFacadeStub() },
         { provide: CoursesService, useValue: new CoursesServiceStub() },
-        { provide: BLOB_SAVER, useValue: { save: (): void => undefined } },
+        { provide: ExportService, useValue: { saveBlob: (): void => undefined } },
       ],
     }).compileComponents();
 

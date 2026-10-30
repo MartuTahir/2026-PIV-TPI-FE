@@ -13,6 +13,9 @@ import { EnrollmentPageResponse, EnrollmentResponse } from '../../data-access/en
 import { CoursesService } from '../../data-access/courses.service';
 import { PendingRequestsPageComponent } from './pending-requests-page.component';
 
+const DECISION_ERROR =
+  'No se pudo registrar la decisión. Recargá la lista para ver si la inscripción ya cambió de estado y volvé a intentar.';
+
 function problemDetail(detail: string): ProblemDetails {
   return {
     type: 'https://api.utn.edu.ar/problems/validation',
@@ -171,17 +174,43 @@ describe('PendingRequestsPageComponent', () => {
     expect(component.decisionSuccessMessage()).toContain('rechazada');
   });
 
-  it('surfaces the backend detail when the decision fails', () => {
+  it('shows the screen text instead of the backend detail when the decision fails', () => {
     service.approveEnrollmentException.mockReturnValueOnce(
-      throwError(() => new ApiError(problemDetail('El motivo es obligatorio.'), 'validation')),
+      throwError(() => new ApiError(problemDetail('Reason must not be blank'), 'validation')),
     );
 
     const request = pendingRequest();
     component.openDecision(request, 'approve');
     component.confirmDecision(request, 'x');
 
-    expect(component.decisionRequestError()).toBe('El motivo es obligatorio.');
+    expect(component.decisionRequestError()).toBe(DECISION_ERROR);
+    expect(component.decisionRequestError()).not.toContain('Reason must not be blank');
     expect(component.activeRequest()).not.toBeNull();
+  });
+
+  it('shows the text of the backend code when the decision is refused', () => {
+    service.rejectEnrollment.mockReturnValueOnce(
+      throwError(
+        () =>
+          new ApiError(
+            {
+              ...problemDetail('Enrollment enroll-1 is not PENDING'),
+              type: 'https://api.utn.edu.ar/problems/enrollment-invalid-state',
+              status: 409,
+              code: 'COURSE_ENROLLMENT_INVALID_STATE',
+            },
+            null,
+          ),
+      ),
+    );
+
+    const request = pendingRequest();
+    component.openDecision(request, 'reject');
+    component.confirmDecision(request, 'Fuera de padrón');
+
+    expect(component.decisionRequestError()).toBe(
+      'La inscripción ya está en ese estado o no admite este cambio. Recargá la lista.',
+    );
   });
 
   it('hides the approve and reject actions without write permission', () => {
@@ -272,16 +301,26 @@ describe('PendingRequestsPageComponent', () => {
     expect(service.reload).toHaveBeenCalled();
   });
 
-  it('keeps the modal open with the backend detail when the withdrawal fails', () => {
+  it('keeps the modal open with the screen text when the withdrawal fails without a code', () => {
     service.withdrawEnrollment.mockReturnValueOnce(
-      throwError(() => new ApiError(problemDetail('Enrollment is already withdrawn'), null)),
+      throwError(
+        () =>
+          new ApiError(
+            {
+              ...problemDetail('Enrollment is already withdrawn'),
+              type: 'about:blank',
+              status: 409,
+            },
+            null,
+          ),
+      ),
     );
 
     const enrollment = pendingRequest({ status: 'VALIDATED' });
     component.openDecision(enrollment, 'withdraw');
     component.confirmDecision(enrollment, 'Motivo');
 
-    expect(component.decisionRequestError()).toBe('Enrollment is already withdrawn');
+    expect(component.decisionRequestError()).toBe(DECISION_ERROR);
     expect(component.activeRequest()).not.toBeNull();
   });
 

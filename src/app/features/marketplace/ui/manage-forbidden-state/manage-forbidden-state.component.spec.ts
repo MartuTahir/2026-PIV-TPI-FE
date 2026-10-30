@@ -27,6 +27,11 @@ describe('ManageForbiddenStateComponent', () => {
     expect(element().querySelector('main')).toBeNull();
   });
 
+  it('gives the page its only h1, since it replaces the market header', () => {
+    const headings = Array.from(element().querySelectorAll('h1'));
+    expect(headings.map(heading => heading.textContent?.trim())).toEqual(['Gestión del mercado']);
+  });
+
   it('shows the forbidden title and description', () => {
     expect(element().textContent).toContain('No tenés permisos para gestionar esta vitrina');
     expect(element().textContent).toContain(

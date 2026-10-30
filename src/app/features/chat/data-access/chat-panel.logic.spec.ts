@@ -9,7 +9,9 @@ import type {
   DirectoryPerson,
 } from './chat.models';
 import {
+  courseTag,
   courseUnread,
+  friendGroupRows,
   groupRows,
   individualRows,
   listPanelPeople,
@@ -481,6 +483,14 @@ describe('chat panel people search', () => {
     expect(results[0].existingConversationId).toBe('conv-1');
   });
 
+  it('does not take a friend group shared with the person for their 1:1', () => {
+    const conversations = [direct('fg-amigos', null, ['me', 'ana', 'luis'], 'FRIEND_GROUP')];
+
+    const results = searchPeople(searchArgs({ conversations, query: 'ana' }));
+
+    expect(results[0].existingConversationId).toBeNull();
+  });
+
   it('marks an admin room that has no course as the existing one', () => {
     const conversations = [direct('conv-staff', null, ['me', 'luis'])];
 
@@ -569,5 +579,76 @@ describe('chat panel people list', () => {
     expect(rows.find(row => row.userId === 'ana')).toMatchObject({
       existingConversationId: 'conv-orphan',
     });
+  });
+});
+
+describe('friendGroupRows', () => {
+  const names = new Map([
+    ['fg-1', 'Estudio'],
+    ['fg-2', 'Fútbol'],
+  ]);
+
+  it('lists only the friend groups, named by the channel list, whatever their course', () => {
+    const rows = friendGroupRows({
+      conversations: [
+        direct('fg-1', null, ['me', 'ana', 'bruno'], 'FRIEND_GROUP'),
+        direct('conv-1', 'c-1', ['me', 'ana']),
+        direct('fg-2', null, ['me', 'carla'], 'FRIEND_GROUP', true),
+      ],
+      names,
+      unread: new Map([['fg-2', 4]]),
+      muted: new Map(),
+    });
+
+    expect(rows.map(row => row.key)).toEqual(['friend:fg-2', 'friend:fg-1']);
+    expect(rows[0]).toEqual({
+      key: 'friend:fg-2',
+      target: { kind: 'friend', conversationId: 'fg-2', title: 'Fútbol' },
+      title: 'Fútbol',
+      peerId: null,
+      isGroup: true,
+      isProfessor: false,
+      memberCount: 2,
+      unread: 4,
+      muted: true,
+    });
+    expect(rows[1].memberCount).toBe(3);
+  });
+
+  it('leaves the title empty when the channel list does not name the group', () => {
+    const [row] = friendGroupRows({
+      conversations: [direct('fg-9', null, ['me', 'ana'], 'FRIEND_GROUP')],
+      names: new Map(),
+      unread: new Map(),
+      muted: new Map(),
+    });
+
+    expect(row.title).toBeNull();
+    expect(row.target).toEqual({ kind: 'friend', conversationId: 'fg-9', title: '' });
+  });
+});
+
+describe('courseTag', () => {
+  it('takes the initials of the words, skipping joiners', () => {
+    expect(courseTag('Arquitectura de Software')).toBe('AS');
+    expect(courseTag('Gestión de Datos')).toBe('GD');
+  });
+
+  it('keeps a numeral whole', () => {
+    expect(courseTag('Programación IV')).toBe('PIV');
+    expect(courseTag('Análisis Matemático 2')).toBe('AM2');
+  });
+
+  it('reads a capitalised word as a word, not as a numeral', () => {
+    expect(courseTag('Ingeniería Civil')).toBe('IC');
+  });
+
+  it('gives the first three letters of a one-word name, and nothing for an empty one', () => {
+    expect(courseTag('Matemática')).toBe('MAT');
+    expect(courseTag('   ')).toBe('');
+  });
+
+  it('never grows past four letters', () => {
+    expect(courseTag('Taller de Diseño Web Avanzado Final')).toBe('TDWA');
   });
 });

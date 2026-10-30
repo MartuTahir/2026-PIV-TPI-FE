@@ -2,15 +2,7 @@ import type { HelpTopic } from '../../../../core/ui/help-hint/help-hint.models';
 
 /** Concepts of the auto-grading screen that have a help. */
 type AutoGradingHelpTopicId =
-  | 'profile'
-  | 'limits'
-  | 'target'
-  | 'dryRun'
-  | 'tests'
-  | 'scoring'
-  | 'visibility'
-  | 'id'
-  | 'classMethods';
+  'profile' | 'limits' | 'target' | 'tests' | 'scoring' | 'visibility' | 'id' | 'classMethods';
 
 /**
  * Help of each concept of the auto-grading screen ("Ejecución y límites" and "2. Pruebas"). The
@@ -36,16 +28,16 @@ export const AUTO_GRADING_HELP_TOPICS: Readonly<Record<AutoGradingHelpTopicId, H
   scoring: {
     id: 'scoring',
     titleKey: 'autoGrading.help.scoring.title',
-    stepKeys: [
-      'autoGrading.help.scoring.step1',
-      'autoGrading.help.scoring.step2',
-      'autoGrading.help.scoring.step3',
-    ],
+    stepKeys: ['autoGrading.help.scoring.step1', 'autoGrading.help.scoring.step2'],
   },
   visibility: {
     id: 'visibility',
     titleKey: 'autoGrading.help.visibility.title',
-    stepKeys: ['autoGrading.help.visibility.step1', 'autoGrading.help.visibility.step2'],
+    stepKeys: [
+      'autoGrading.help.visibility.step1',
+      'autoGrading.help.visibility.step2',
+      'autoGrading.help.visibility.step3',
+    ],
   },
   id: {
     id: 'id',
@@ -73,15 +65,6 @@ export const AUTO_GRADING_HELP_TOPICS: Readonly<Record<AutoGradingHelpTopicId, H
       'autoGrading.help.target.step1',
       'autoGrading.help.target.step2',
       'autoGrading.help.target.step3',
-    ],
-  },
-  dryRun: {
-    id: 'dryRun',
-    titleKey: 'autoGrading.help.dryRun.title',
-    stepKeys: [
-      'autoGrading.help.dryRun.step1',
-      'autoGrading.help.dryRun.step2',
-      'autoGrading.help.dryRun.step3',
     ],
   },
 };

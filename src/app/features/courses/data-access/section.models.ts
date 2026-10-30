@@ -1,6 +1,6 @@
 import { PaginatedResponse, PaginationMeta } from '../../../core/models';
 
-export type SectionContentFormat = 'HTML' | 'PLAIN_TEXT';
+export type SectionContentFormat = 'HTML' | 'PLAIN_TEXT' | 'MARKDOWN';
 export type SectionDisplayStyle = 'CARD' | 'BANNER' | 'COMPACT';
 export type SectionOpenMode = 'INLINE' | 'SEPARATE_PAGE';
 export type SectionAccessState = 'AVAILABLE' | 'LOCKED';
@@ -120,6 +120,11 @@ export interface SectionResponse {
   settings: SectionSettingsResponse;
   createdAt: string;
   updatedAt: string;
+  /**
+   * Only on a unit of a non-primary roadmap drawn as a section: the Courses section it follows.
+   * Missing when the unit belongs only to its roadmap.
+   */
+  linkedCourseSectionId?: string;
 }
 
 /**

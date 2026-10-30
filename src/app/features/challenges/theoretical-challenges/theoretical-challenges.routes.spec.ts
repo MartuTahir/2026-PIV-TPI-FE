@@ -1,13 +1,25 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Route, provideRouter, Router, UrlTree } from '@angular/router';
+import {
+  ActivatedRouteSnapshot,
+  Route,
+  convertToParamMap,
+  provideRouter,
+  Router,
+  UrlTree,
+} from '@angular/router';
 
 import { AuthService } from '../../../core/auth/auth.service';
+import { BreadcrumbPath } from '../../../core/layout/breadcrumb/breadcrumb.service';
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { Role } from '../../../core/models/auth.model';
 import { TokenStoreService } from '../../../core/services/token-store.service';
+import { cohortProfessorGuard } from '../../courses/data-access/cohort-professor.guard';
 import { unsavedChangesGuard } from '../data-access/unsaved-changes.guard';
 import { localRoleGuard, THEORETICAL_CHALLENGES_ROUTES } from './theoretical-challenges.routes';
+
+/** HU86/HU87: the review of a generated draft. */
+const DRAFT_REVIEW_PATH = 'generator/:cohortId/requests/:requestId';
 
 const EXPECTED_TITLES: Record<string, string> = {
   generator: 'Generar preguntas con IA',
@@ -16,7 +28,8 @@ const EXPECTED_TITLES: Record<string, string> = {
   'authoring/:challengeId': 'Mi cuestionario',
   'attempts/:attemptId': 'Desafío teórico',
   'attempts/:attemptId/review': 'Mis respuestas',
-  corrections: 'Corrección pendiente',
+  corrections: 'Corrección de preguntas abiertas',
+  ':challengeId/rectify': 'Rectificar respuestas',
   'quizzes/:contentId/preview': 'Vista previa',
   integrity: 'Revisión de integridad',
   'integrity/:evaluationId': 'Detalle de integridad',
@@ -26,6 +39,22 @@ const EXPECTED_TITLES: Record<string, string> = {
 const flat = (routes: readonly Route[]): Route[] =>
   routes.flatMap(route => [route, ...flat(route.children ?? [])]);
 const ROUTES = flat(THEORETICAL_CHALLENGES_ROUTES);
+
+/** A grouping route snapshot with the params of its child and the query params of the URL. */
+const snapshot = (
+  childParams: Record<string, string> = {},
+  queryParams: Record<string, string> = {},
+): ActivatedRouteSnapshot =>
+  ({
+    firstChild: { paramMap: convertToParamMap(childParams) },
+    queryParamMap: convertToParamMap(queryParams),
+  }) as unknown as ActivatedRouteSnapshot;
+
+/** Where the crumb of a grouping route goes, whether its path is fixed or built from the route. */
+const crumbOf = (group: Route, route: ActivatedRouteSnapshot): string => {
+  const path = group.data?.['breadcrumbPath'] as BreadcrumbPath;
+  return typeof path === 'function' ? path(route) : path;
+};
 
 describe('theoretical challenge authorization', () => {
   const role = signal<Role | undefined>(undefined);
@@ -72,7 +101,8 @@ describe('theoretical challenge authorization', () => {
   for (const route of ROUTES.filter(route => route.loadComponent)) {
     it(`protects the mounted ${route.path} route`, () => {
       const required = route.path?.startsWith('attempts/') ? 'STUDENT' : 'PROFESSOR';
-      expect(route.canActivate?.length).toBe(1);
+      // HU123: the review of a request also checks the course, after the role.
+      expect(route.canActivate?.length).toBe(route.path === DRAFT_REVIEW_PATH ? 2 : 1);
       const guard = route.canActivate![0] as () => true | UrlTree;
       role.set(required);
       expect(TestBed.runInInjectionContext(guard)).toBe(true);
@@ -102,11 +132,17 @@ describe('theoretical challenge authorization', () => {
     expect(root?.redirectTo).toBe('corrections');
   });
 
-  it('keeps the AI generator routes unmounted while it is hidden (HU85, HU86/HU87)', () => {
+  it('lets into the review of a request only a professor of its course (HU123)', () => {
+    const review = ROUTES.find(route => route.path === DRAFT_REVIEW_PATH);
+
+    expect(review?.canActivate?.[1]).toBe(cohortProfessorGuard);
+  });
+
+  it('mounts the AI generator routes now that it is offered (HU85, HU86/HU87, HU120)', () => {
     const paths = ROUTES.map(route => route.path);
 
-    expect(paths).not.toContain('generator');
-    expect(paths).not.toContain('generator/:cohortId/requests/:requestId');
+    expect(paths).toContain('generator');
+    expect(paths).toContain('generator/:cohortId/requests/:requestId');
   });
 
   it('keeps the shortcut to a new quiz behind the professor guard of the authoring route', () => {
@@ -123,9 +159,26 @@ describe('theoretical challenge authorization', () => {
 
     expect(groups.length).toBeGreaterThan(0);
     for (const group of groups) {
-      const target = String(group.data?.['breadcrumbPath']).replace('/challenges/theoretical/', '');
+      const target = crumbOf(group, snapshot())
+        .replace('/challenges/theoretical/', '')
+        .split('?')[0];
       expect(screens.has(target)).toBe(true);
     }
+  });
+
+  it('sends the crumb of the generator group to the generator of the same course (HU120)', () => {
+    const group = ROUTES.find(route =>
+      route.children?.some(child => child.path === 'generator/:cohortId/requests/:requestId'),
+    )!;
+
+    // From the review of a request, the course is the one of its route.
+    expect(crumbOf(group, snapshot({ cohortId: 'c-7' }))).toBe(
+      '/challenges/theoretical/generator?course=c-7',
+    );
+    // From the generator itself, the course is the one it opened with.
+    expect(crumbOf(group, snapshot({}, { course: 'c-7' }))).toBe(
+      '/challenges/theoretical/generator?course=c-7',
+    );
   });
 
   it('asks before leaving a quiz being composed with unsaved changes', () => {

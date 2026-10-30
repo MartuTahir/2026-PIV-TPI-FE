@@ -2,6 +2,8 @@ import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  afterRenderEffect,
   computed,
   inject,
   input,
@@ -44,7 +46,13 @@ import { CatalogOfferView, lackWords } from './catalog-offer-view';
   ],
   template: `
     <ng-template #art>
-      <generic-item-icon [kind]="offer().kind" [tier]="offer().tier" [size]="artSize()" />
+      <generic-item-icon
+        class="art-icon"
+        [kind]="offer().kind"
+        [tier]="offer().tier"
+        [variant]="offer().variant"
+        [size]="artSize()"
+      />
     </ng-template>
 
     <ng-template #coin>
@@ -132,7 +140,7 @@ import { CatalogOfferView, lackWords } from './catalog-offer-view';
               </generic-badge>
             }
           </div>
-          <h3 class="name tpi-offer-name">{{ offer().name }}</h3>
+          <h2 class="name tpi-offer-name">{{ offer().name }}</h2>
           @if (offer().effect) {
             <p class="effect">{{ offer().effect }}</p>
           }
@@ -165,7 +173,12 @@ import { CatalogOfferView, lackWords } from './catalog-offer-view';
         <div class="actions"><ng-container [ngTemplateOutlet]="actions" /></div>
       </article>
     } @else {
+      <!-- TODO(ui-kit#pending): GenericOfferCard names the offer with a fixed <h3> and has no
+           heading level input; under the page's <h1> the list view uses <h2>. -->
       <generic-offer-card
+        [dealLabel]="'kit.offer.deal' | t"
+        [wasTerm]="'kit.offer.was' | t"
+        [discountTerm]="'kit.offer.discount' | t"
         [name]="offer().name"
         [typeLabel]="offer().typeLabel"
         [effect]="offer().effect"
@@ -188,9 +201,23 @@ import { CatalogOfferView, lackWords } from './catalog-offer-view';
 })
 export class CatalogOfferComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly offer = input.required<CatalogOfferView>();
   readonly view = input<ViewMode>('cards');
+
+  constructor() {
+    // The card cuts the name at two lines; hovering the name shows it whole.
+    // TODO(ui-kit#pending): GenericOfferCard has no input to title its <h3>, so it is set here.
+    afterRenderEffect({
+      write: () => {
+        const name = this.offer().name;
+        // The list row draws its own heading, which needs no tooltip.
+        if (this.view() === 'list') return;
+        this.host.nativeElement.querySelector('.tpi-offer-name')?.setAttribute('title', name);
+      },
+    });
+  }
 
   /** `manage` is the professor's catalog, `shop` the student's vitrina. */
   readonly mode = input<'manage' | 'shop'>('manage');
@@ -244,7 +271,8 @@ export class CatalogOfferComponent {
   /** Shop mode: the student wants to buy the offer. */
   readonly buy = output<number>();
 
-  protected readonly artSize = computed(() => (this.view() === 'list' ? 32 : 44));
+  /** Cards: the stylesheet's `--offer-art-size` (60px, 40px on a narrow card). */
+  protected readonly artSize = computed(() => (this.view() === 'list' ? 36 : 60));
   protected readonly toneClass = computed(() => `tone-${this.offer().tone}`);
   /** Starts with the visible label, then names the offer so every card's button is distinct. */
   protected readonly toggleLabel = computed(() => {

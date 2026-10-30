@@ -10,32 +10,85 @@
   position: relative;
 }
 
+.bell-trigger-active {
+  border-color: var(--tpi-primary);
+  color: var(--tpi-primary);
+}
+
 /* Content of the kit popover panel, which draws the surface, border and shadow. */
 .bell-panel {
   display: grid;
-  gap: 0.75rem;
-  max-height: min(32rem, 80vh);
+  gap: var(--space-3);
+  max-height: min(36rem, 80vh);
   overflow: hidden auto;
-  padding: 1rem;
+  padding: var(--space-4);
 }
 
 .bell-header {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 0.5rem;
+  gap: var(--space-2);
   min-width: 0;
 }
 
-.bell-title {
+.bell-heading {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.bell-eyebrow {
   margin: 0;
-  font-size: var(--fs-ui);
+  color: var(--tpi-primary);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.bell-title {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--fs-h3);
+  white-space: nowrap;
+}
+
+.bell-new {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.bell-header-tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.bell-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.check-end ::ng-deep .tpi-check {
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+}
+
+.check-end ::ng-deep .tpi-check input {
+  inset-inline: auto 0;
 }
 
 .bell-list {
   display: grid;
-  gap: 0.25rem;
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -45,25 +98,42 @@
   position: relative;
 }
 
-/* Every item reads as a card; unread ones add the primary tint below. */
-.bell-item {
+/* Every notice reads as a card; unread ones add the primary tint and the dot. */
+.bell-item.tpi-btn {
+  position: relative;
   display: flex;
   align-items: flex-start;
   justify-content: flex-start;
-  gap: 0.5rem;
+  gap: var(--space-3);
   width: 100%;
   height: auto;
-  padding: 0.625rem 0.75rem;
-  border: 1px solid transparent;
+  padding: var(--space-3);
+  padding-inline-start: calc(var(--space-3) + 4px);
+  border: 2px solid var(--notice-accent, var(--border-subtle));
   border-radius: var(--radius-control);
-  background: color-mix(in srgb, var(--tpi-text) 4%, transparent);
+  background: var(--bg-surface-alt);
+  box-shadow: none;
   color: inherit;
   text-align: left;
+  white-space: normal;
   cursor: pointer;
 }
 
-.bell-item:hover {
-  border-color: var(--tpi-border);
+.bell-item::before,
+.bell-peek::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block: 0;
+  width: 4px;
+  background: var(--notice-accent, var(--tpi-primary));
+  border-start-start-radius: inherit;
+  border-end-start-radius: inherit;
+  pointer-events: none;
+}
+
+.bell-item.tpi-btn:hover {
+  border-color: var(--notice-accent, var(--tpi-border));
 }
 
 .bell-item:focus-visible {
@@ -71,17 +141,22 @@
   outline-offset: 2px;
 }
 
-.bell-item-unread {
-  background: color-mix(in srgb, var(--tpi-primary) 8%, transparent);
+.bell-item-unread.tpi-btn {
+  background: color-mix(
+    in srgb,
+    var(--notice-accent, var(--tpi-primary)) 8%,
+    var(--bg-surface-alt)
+  );
 }
 
 .bell-dot {
   flex: none;
   width: 0.5rem;
   height: 0.5rem;
-  margin-top: 0.375rem;
+  margin-top: var(--space-2);
+  margin-inline-start: auto;
   border-radius: 50%;
-  background: var(--tpi-primary);
+  background: var(--notice-accent, var(--tpi-primary));
 }
 
 .bell-item-text,
@@ -94,7 +169,8 @@
 /* The kit .tpi-btn sets white-space: nowrap; without this the text runs out of the card. */
 .bell-item-text {
   display: grid;
-  gap: 0.125rem;
+  flex: 1 1 auto;
+  gap: var(--space-1);
   white-space: normal;
 }
 
@@ -108,11 +184,13 @@
 }
 
 .bell-item:not(.bell-item-unread) .bell-item-title {
-  font-weight: 400;
+  font-weight: 500;
 }
 
 .bell-item-body {
-  overflow-wrap: anywhere;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  font-weight: 400;
 }
 
 /* Two lines at most, with an ellipsis; the full text shows in the card below. */
@@ -124,46 +202,29 @@
   line-clamp: 2;
 }
 
-.bell-item-body.bell-clamp {
-  min-height: 2lh;
-}
-
 .bell-item-meta {
   display: flex;
+  font-weight: 400;
   flex-wrap: wrap;
-  gap: 0.5rem;
-  font-size: var(--fs-small);
+  gap: var(--space-2);
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-micro);
+}
+
+.bell-unread-empty {
+  margin: 0;
   color: var(--tpi-text-secondary);
 }
 
-.bell-list-item {
-  display: flex;
-  flex-direction: column;
-  border-radius: var(--radius-control);
-  transition: background-color 0.15s ease;
+.bell-see-all.tpi-btn,
+.bell-see-all.tpi-btn:hover {
+  border: none;
+  box-shadow: none;
+  background: transparent;
 }
 
-.bell-list-item.bell-item-unread {
-  background: color-mix(in srgb, var(--tpi-primary) 8%, transparent);
-}
-
-.bell-item-actions {
-  display: flex;
-  justify-content: flex-end;
-  padding: 0 0.75rem 0.5rem 2rem;
-}
-
-.bell-error {
-  margin: 0;
-  color: var(--tpi-danger);
-}
-
-.bell-clear {
-  justify-self: center;
-}
-
-/* Full card of a clamped item, over the list while the pointer or the keyboard focus is on it.
-   It lets the pointer through, so hovering it keeps the item underneath hovered. */
+/* Full card of a clamped notice, over the list while the pointer or the keyboard focus is on it.
+   It lets the pointer through, so hovering it keeps the notice underneath hovered. */
 .bell-peek {
   position: absolute;
   inset-inline: 0;
@@ -171,13 +232,18 @@
   z-index: 2;
   display: flex;
   align-items: flex-start;
-  gap: 0.5rem;
-  padding: 0.625rem 0.75rem;
-  border: 1px solid var(--tpi-primary);
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 2px solid var(--notice-accent, var(--tpi-primary));
+  border-inline-start-width: 3px;
   border-radius: var(--radius-control);
   background: var(--tpi-surface);
   box-shadow: var(--shadow-card);
   pointer-events: none;
+}
+
+.bell-peek .bell-item-text {
+  white-space: normal;
 }
 
 .bell-peek-above {
@@ -199,8 +265,7 @@
 
 .bell-footer {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding-top: 0.5rem;
-  border-top: 1px solid var(--tpi-border);
+  justify-content: center;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border-subtle);
 }

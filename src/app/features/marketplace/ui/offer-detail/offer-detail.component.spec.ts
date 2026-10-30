@@ -1,5 +1,8 @@
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+
+import { GenericItemIcon } from '@2026-p4-fe/ui';
 
 import { StorefrontOffer } from '../../data-access/offer-detail.models';
 import { OfferDetailComponent } from './offer-detail.component';
@@ -62,6 +65,14 @@ describe('OfferDetailComponent', () => {
     show(offer({ itemType: 'BOOST_COINS', configuration: {} }));
 
     expect(host.querySelector('generic-badge')?.textContent?.trim()).toBe('Potenciador de monedas');
+  });
+
+  it('draws the stored icon, not the deprecated icon text', () => {
+    show(offer({ icon: 'potion-violet', iconShape: 3, iconVariant: 'crimson' }));
+
+    const icon = fixture.debugElement.query(By.directive(GenericItemIcon))
+      .componentInstance as GenericItemIcon;
+    expect([icon.kind(), icon.tier(), icon.variant()]).toEqual(['shield', 3, 'crimson']);
   });
 
   it('prefers badgeLabel over itemTypeLabel when provided', () => {
@@ -156,6 +167,30 @@ describe('OfferDetailComponent', () => {
     show(offer({ publicationExpiresAt: '2026-11-30T23:59:59Z' }));
 
     expect(definitionOf('Vigencia')).toBe('Disponible hasta 30/11/2026');
+  });
+
+  it('shows max lives warning callout when maxLivesReached is true', () => {
+    fixture.componentRef.setInput('maxLivesReached', true);
+    fixture.detectChanges();
+
+    const callout = host.querySelector('generic-callout[tone="warning"]');
+    expect(callout).not.toBeNull();
+    expect(callout?.textContent).toContain('Ya tenés el máximo de vidas de este curso');
+  });
+
+  it('warns that the offer cannot be bought when it grants more lives than are left', () => {
+    fixture.componentRef.setInput('livesRoom', 1);
+    fixture.detectChanges();
+
+    const callout1 = host.querySelector('generic-callout[tone="warning"]');
+    expect(callout1).not.toBeNull();
+    expect(callout1?.textContent).toContain('(te falta 1), así que no podés comprarla');
+
+    fixture.componentRef.setInput('livesRoom', 2);
+    fixture.detectChanges();
+
+    const callout2 = host.querySelector('generic-callout[tone="warning"]');
+    expect(callout2?.textContent).toContain('(te faltan 2), así que no podés comprarla');
   });
 
   it('does not leave a static title attribute on any element, which browsers show as a tooltip', () => {

@@ -1,5 +1,8 @@
 import { signal, WritableSignal } from '@angular/core';
 
+import { englishI18n, spanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { I18nPort } from '../../../../../core/i18n';
+
 import {
   createParameterValueDraft,
   ParameterValueDraft,
@@ -19,6 +22,7 @@ describe('createParameterValueDraft', () => {
   function draftOf(
     source: ParameterValueSource,
     showErrors = false,
+    i18n: I18nPort = spanishI18n(),
   ): {
     draft: ParameterValueDraft;
     source: WritableSignal<ParameterValueSource>;
@@ -27,7 +31,7 @@ describe('createParameterValueDraft', () => {
     const sourceSignal = signal(source);
     const errorsSignal = signal(showErrors);
     return {
-      draft: createParameterValueDraft(sourceSignal, errorsSignal),
+      draft: createParameterValueDraft(sourceSignal, errorsSignal, i18n),
       source: sourceSignal,
       showErrors: errorsSignal,
     };
@@ -80,6 +84,168 @@ describe('createParameterValueDraft', () => {
     expect(draft.draftValue()).toEqual(par01);
   });
 
+  it('says why a base difficulty cannot be deleted, for PAR-01 and PAR-02, and null otherwise', () => {
+    const par01Draft = draftOf({ key: 'PAR-01', value: { ...par01, ultra: 900 } }).draft;
+    const par02Draft = draftOf({ key: 'PAR-02', value: { low: 10, medium: 20, high: 30 } }).draft;
+
+    expect(par01Draft.deleteBlockReason('easy')).toBe('base-difficulty');
+    expect(par01Draft.deleteBlockReason('HARD')).toBe('base-difficulty');
+    expect(par01Draft.deleteBlockReason('ultra')).toBeNull();
+    expect(par02Draft.deleteBlockReason('low')).toBe('base-difficulty');
+    expect(par02Draft.deleteBlockReason('easy')).toBeNull();
+  });
+
+  it('lists the difficulties from the lowest XP to the highest, with the saved value deciding', () => {
+    const { draft } = draftOf({
+      key: 'PAR-01',
+      value: { ...par01, ultra: 900, tiny: 50, mid: 300 },
+    });
+
+    expect(draft.sortsByValue()).toBe(true);
+    expect(draft.objectFields().map(field => field.key)).toEqual([
+      'tiny',
+      'easy',
+      'medium',
+      'mid',
+      'hard',
+      'ultra',
+    ]);
+
+    // Typing a bigger XP does not move the row under the cursor; it moves once it is saved.
+    draft.setObjectField('tiny', 5000);
+    expect(draft.objectFields().map(field => field.key)[0]).toBe('tiny');
+  });
+
+  it('keeps the dictionary order for the parameters that do not sort by value', () => {
+    const { draft } = draftOf({ key: 'PAR-03', value: { optional: 50, mandatory: 100 } });
+
+    expect(draft.sortsByValue()).toBe(false);
+    expect(draft.objectFields().map(field => field.key)).toEqual(['mandatory', 'optional']);
+  });
+
+  describe('dynamic parameters', () => {
+    it('uses the declared BOOLEAN type and accepts false as a value', () => {
+      const { draft } = draftOf(
+        {
+          key: 't10.unit.enabled',
+          value: false,
+          valueType: 'BOOLEAN',
+          isDynamic: true,
+        },
+        true,
+      );
+
+      expect(draft.isBooleanScalar()).toBe(true);
+      expect(draft.booleanScalarValue()).toBe(false);
+      draft.setBooleanValue(true);
+      expect(draft.finalValue()).toBe(true);
+      expect(draft.hasValueError()).toBe(false);
+    });
+
+    it('validates dynamic numeric bounds from declared constraints', () => {
+      const { draft } = draftOf(
+        {
+          key: 't10.unit.characters_limit',
+          value: 6,
+          valueType: 'INTEGER',
+          isDynamic: true,
+          constraints: { min: 1, max: 12 },
+        },
+        true,
+      );
+
+      draft.setValue(13);
+      expect(draft.valueErrorKey()).toBe('courses.parameters.dynamicValue.errors.numberRange');
+
+      draft.setValue(12);
+      expect(draft.hasValueError()).toBe(false);
+
+      draft.setValue(1.5);
+      expect(draft.valueErrorKey()).toBe('courses.parameters.dynamicValue.errors.integerType');
+    });
+
+    it('uses JSON for dynamic arrays and enforces declared item bounds', () => {
+      const { draft } = draftOf(
+        {
+          key: 't10.unit.allowed_tags',
+          value: ['story'],
+          valueType: 'ARRAY',
+          isDynamic: true,
+          constraints: { min_items: 2, max_items: 4 },
+        },
+        true,
+      );
+
+      expect(draft.isJsonStructure()).toBe(true);
+      draft.setJsonValueText('["story"]');
+      expect(draft.finalValue()).toEqual(['story']);
+      expect(draft.valueErrorKey()).toBe('courses.parameters.dynamicValue.errors.arrayRange');
+
+      draft.setJsonValueText('{invalid');
+      expect(draft.valueErrorKey()).toBe('courses.parameters.invalidJson');
+    });
+
+    it('validates dynamic strings with snake_case and camelCase constraints', () => {
+      const { draft } = draftOf(
+        {
+          key: 't09.market.code',
+          value: 'AB-1',
+          valueType: 'STRING',
+          isDynamic: true,
+          constraints: {
+            min_length: 3,
+            maxLength: 8,
+            pattern: '^[A-Z]{2}-[0-9]+$',
+            allow_blank: true,
+          },
+        },
+        true,
+      );
+
+      draft.setValue('x');
+      expect(draft.valueErrorKey()).toBe('courses.parameters.dynamicValue.errors.stringLength');
+
+      draft.setValue('invalid');
+      expect(draft.valueErrorKey()).toBe('courses.parameters.dynamicValue.errors.stringPattern');
+
+      draft.setValue('CD-42');
+      expect(draft.hasValueError()).toBe(false);
+
+      draft.setValue('');
+      expect(draft.hasValueError()).toBe(false);
+    });
+
+    it('validates dynamic object shape, required keys and numeric property bounds', () => {
+      const { draft } = draftOf(
+        {
+          key: 't10.course.window',
+          value: { minimum: 1, maximum: 10 },
+          valueType: 'OBJECT',
+          isDynamic: true,
+          constraints: {
+            required_keys: ['minimum', 'maximum'],
+            min_properties: 2,
+            max_properties: 3,
+            value_min: 1,
+            value_max: 20,
+          },
+        },
+        true,
+      );
+
+      draft.setJsonValueText('{"minimum":0,"maximum":10}');
+      expect(draft.valueErrorKey()).toBe('courses.parameters.dynamicValue.errors.objectValueRange');
+
+      draft.setJsonValueText('{"minimum":1}');
+      expect(draft.valueErrorKey()).toBe(
+        'courses.parameters.dynamicValue.errors.objectRequiredKeys',
+      );
+
+      draft.setJsonValueText('{"minimum":1,"maximum":10}');
+      expect(draft.hasValueError()).toBe(false);
+    });
+  });
+
   describe('level curve (PAR-09)', () => {
     it('names the new levels after the last one and stops adding at the tenth', () => {
       const { draft } = draftOf({ key: 'PAR-09', value: levelCurve(9) });
@@ -93,35 +259,76 @@ describe('createParameterValueDraft', () => {
       expect(draft.extras().length).toBe(1);
     });
 
-    it('is valid only with exactly ten levels', () => {
-      expect(draftOf({ key: 'PAR-09', value: levelCurve(9) }).draft.hasValidLevelCount()).toBe(
-        false,
-      );
-      expect(draftOf({ key: 'PAR-09', value: levelCurve(10) }).draft.hasValidLevelCount()).toBe(
-        true,
-      );
-      expect(draftOf({ key: 'PAR-09', value: levelCurve(11) }).draft.hasValidLevelCount()).toBe(
-        false,
-      );
+    it('is valid only from one up to ten levels', () => {
+      const validFor = (count: number): boolean =>
+        draftOf({ key: 'PAR-09', value: levelCurve(count) }).draft.hasValidLevelCount();
+
+      expect(validFor(0)).toBe(false);
+      expect(validFor(1)).toBe(true);
+      expect(validFor(2)).toBe(true);
+      expect(validFor(9)).toBe(true);
+      expect(validFor(10)).toBe(true);
+      expect(validFor(11)).toBe(false);
     });
 
-    it('lets an added level be dropped even while the curve is at or under the minimum', () => {
-      const { draft } = draftOf({ key: 'PAR-09', value: levelCurve(8) });
+    it('lets an added level be dropped even while the curve is at the minimum', () => {
+      const { draft } = draftOf({ key: 'PAR-09', value: levelCurve(1) });
       draft.addOption();
-      expect(draft.isDeleteLevelsDisabled()).toBe(true);
+      expect(draft.totalLevelsCount()).toBe(2);
 
       draft.removeOption(draft.extras()[0].id);
 
       expect(draft.extras()).toEqual([]);
-      expect(draft.totalLevelsCount()).toBe(8);
+      expect(draft.totalLevelsCount()).toBe(1);
     });
 
-    it('does not remove a level below ten', () => {
+    it('deletes a level when the curve is above the minimum and renumbers the rest', () => {
       const { draft } = draftOf({ key: 'PAR-09', value: levelCurve(10) });
+      expect(draft.canDeleteField('level_3')).toBe(true);
 
       draft.removeExistingField('level_3');
 
+      expect(draft.draftValue()).toEqual({
+        level_1: 100,
+        level_2: 200,
+        level_3: 400,
+        level_4: 500,
+        level_5: 600,
+        level_6: 700,
+        level_7: 800,
+        level_8: 900,
+        level_9: 1000,
+      });
+    });
+
+    it('never leaves the curve empty: its only level is level 1, which cannot be deleted', () => {
+      const { draft } = draftOf({ key: 'PAR-09', value: levelCurve(1) });
+
+      expect(draft.deleteBlockReason('level_1')).toBe('first-level');
+      draft.removeExistingField('level_1');
+
+      expect(Object.keys(draft.draftValue() as object).length).toBe(1);
+    });
+
+    it('never deletes level 1: it starts at 0 XP and Roadmap needs it', () => {
+      const { draft } = draftOf({ key: 'PAR-09', value: { ...levelCurve(10), level_1: 0 } });
+
+      expect(draft.deleteBlockReason('level_1')).toBe('first-level');
+      expect(draft.deleteBlockReason('level_2')).toBeNull();
+      expect(draft.canDeleteField('level_1')).toBe(false);
+      draft.removeExistingField('level_1');
+
       expect(Object.keys(draft.draftValue() as object).length).toBe(10);
+    });
+
+    it('locks the value of level 1 while it is 0, and frees it if a stored one is not', () => {
+      const zero = draftOf({ key: 'PAR-09', value: { level_1: 0, level_2: 500 } }).draft;
+      const notZero = draftOf({ key: 'PAR-09', value: { level_1: 100, level_2: 500 } }).draft;
+
+      expect(zero.isFixedField('level_1')).toBe(true);
+      expect(zero.isFixedField('level_2')).toBe(false);
+      expect(notZero.isFixedField('level_1')).toBe(false);
+      expect(draftOf({ key: 'PAR-01', value: par01 }).draft.isFixedField('easy')).toBe(false);
     });
 
     it('renumbers the levels after removing one, so the curve has no gaps', () => {
@@ -212,7 +419,7 @@ describe('createParameterValueDraft', () => {
 
     expect(draft.isStringScalar()).toBe(true);
     expect(draft.stringScalarValue()).toBe('abc');
-    expect(draft.isDeleteDisabled()).toBe(false);
+    expect(draft.deleteBlockReason('anything')).toBeNull();
     draft.setValue('xyz');
     expect(draft.stringScalarValue()).toBe('xyz');
   });
@@ -252,5 +459,24 @@ describe('createParameterValueDraft', () => {
 
     expect([par04.prefixLabel(), par04.unitLabel()]).toEqual(['±', '%']);
     expect([unknown.prefixLabel(), unknown.unitLabel()]).toEqual(['', '']);
+  });
+});
+
+describe('createParameterValueDraft labels', () => {
+  it('names the options the platform ships in the language of the app', () => {
+    const source = { key: 'PAR-01', value: { easy: 100, medium: 250, hard: 500 } };
+    const english = createParameterValueDraft(signal(source), signal(false), englishI18n());
+    const spanish = createParameterValueDraft(signal(source), signal(false), spanishI18n());
+
+    expect(english.labelOf('easy')).toBe('Easy');
+    expect(spanish.labelOf('easy')).toBe('Fácil');
+    expect(english.unitLabel()).toBe('XP');
+  });
+
+  it('keeps the name of an option a user wrote, whatever the language', () => {
+    const source = { key: 'PAR-01', value: { easy: 100, muy_fácil: 50 } };
+    const english = createParameterValueDraft(signal(source), signal(false), englishI18n());
+
+    expect(english.labelOf('muy_fácil')).toBe('Muy fácil');
   });
 });

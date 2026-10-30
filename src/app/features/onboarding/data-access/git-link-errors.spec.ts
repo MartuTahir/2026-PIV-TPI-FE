@@ -1,3 +1,4 @@
+import { englishI18n, spanishI18n } from '../../../core/i18n/i18n-testing';
 import { ProblemDetails } from '../../../core/models/problem-details.model';
 import {
   githubEmailMismatchMessage,
@@ -7,6 +8,8 @@ import {
 } from './git-link-errors';
 
 const LABELS = ['GitHub', 'Bitbucket', 'GitLab'] as const;
+const es = spanishI18n();
+const en = englishI18n();
 
 const complete = {
   provider: 'GITLAB',
@@ -18,7 +21,7 @@ const complete = {
 describe('git link error copy', () => {
   describe('githubEmailMismatchMessage', () => {
     it('keeps naming GitHub by default', () => {
-      expect(githubEmailMismatchMessage(complete)).toBe(
+      expect(githubEmailMismatchMessage(es, complete)).toBe(
         'El GitHub @ada tiene el mail p***@gmail.com, pero tu cuenta usa a***@frc.utn.edu.ar. ' +
           'Cambiá el mail principal verificado de tu GitHub (o usá otra cuenta de GitHub) y reintentá.',
       );
@@ -26,7 +29,7 @@ describe('git link error copy', () => {
 
     for (const label of LABELS) {
       it(`names ${label} everywhere in the message`, () => {
-        const message = githubEmailMismatchMessage(complete, label);
+        const message = githubEmailMismatchMessage(es, complete, label);
 
         expect(message).toContain(`El ${label} @ada tiene el mail p***@gmail.com`);
         expect(message).toContain(`tu ${label} (o usá otra cuenta de ${label})`);
@@ -34,11 +37,30 @@ describe('git link error copy', () => {
     }
 
     it('falls back to the generic message with the provider name when a field is missing', () => {
-      const message = githubEmailMismatchMessage({ ...complete, providerEmail: null }, 'Bitbucket');
+      const message = githubEmailMismatchMessage(
+        es,
+        { ...complete, providerEmail: null },
+        'Bitbucket',
+      );
 
       expect(message).toBe(
         'El mail de tu Bitbucket no coincide con el de tu cuenta. ' +
           'Cambiá el mail principal verificado de tu Bitbucket (o usá otra cuenta de Bitbucket) y reintentá.',
+      );
+    });
+  });
+
+  describe('in English', () => {
+    it('words the mismatch, the already linked and the taken copy in English', () => {
+      expect(githubEmailMismatchMessage(en, complete, 'GitLab')).toBe(
+        'The GitLab @ada has the email p***@gmail.com, but your account uses a***@frc.utn.edu.ar. ' +
+          'Change the verified primary email of your GitLab (or use another GitLab account) and try again.',
+      );
+      expect(providerAlreadyLinkedMessage(en, 'GitHub')).toBe(
+        'You already have a GitHub account linked to this account.',
+      );
+      expect(providerAccountTakenMessage(en, 'GitHub')).toBe(
+        'This GitHub account is already used by another account.',
       );
     });
   });
@@ -74,13 +96,13 @@ describe('git link error copy', () => {
   describe('conflict messages', () => {
     for (const label of LABELS) {
       it(`names ${label} when it is already linked`, () => {
-        expect(providerAlreadyLinkedMessage(label)).toBe(
+        expect(providerAlreadyLinkedMessage(es, label)).toBe(
           `Ya tenés una cuenta de ${label} vinculada a esta cuenta.`,
         );
       });
 
       it(`names ${label} when the account is taken`, () => {
-        expect(providerAccountTakenMessage(label)).toBe(
+        expect(providerAccountTakenMessage(es, label)).toBe(
           `Este ${label} ya está usado por otra cuenta.`,
         );
       });

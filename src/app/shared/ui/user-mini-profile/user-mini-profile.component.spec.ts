@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { Observable, Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -42,6 +42,25 @@ class Host {}
 })
 class ChangingHost {
   readonly userId = signal('u-1');
+}
+
+@Component({
+  imports: [UserMiniProfileComponent],
+  template: `
+    <app-user-mini-profile
+      userId="u-1"
+      name="Ana Torres"
+      [openOnHover]="hover()"
+      [publicRef]="ref()"
+    >
+      <span class="visible-name">Ana Torres</span>
+      <a miniProfileLink class="profile-link" href="/profile/public/u-1">Ana Torres</a>
+    </app-user-mini-profile>
+  `,
+})
+class HoverHost {
+  readonly hover = signal(true);
+  readonly ref = signal<string | null>(null);
 }
 
 class MiniProfileServiceStub {
@@ -299,6 +318,269 @@ describe('UserMiniProfileComponent', () => {
     fixture.detectChanges();
 
     expect(service.requested).toEqual(['u-1', 'u-1']);
+  });
+
+  describe('opening on hover', () => {
+    let hovered: ComponentFixture<HoverHost>;
+    let router: Router;
+
+    const root = (): HTMLElement => hovered.nativeElement as HTMLElement;
+    const host = (): HTMLElement => root().querySelector<HTMLElement>('app-user-mini-profile')!;
+    const hoverTrigger = (): HTMLButtonElement =>
+      root().querySelector<HTMLButtonElement>('.tpi-popover-trigger')!;
+    const isOpen = (): boolean => document.body.querySelector('[role="dialog"]') !== null;
+    const settle = async (): Promise<void> => {
+      hovered.detectChanges();
+      await hovered.whenStable();
+    };
+    const advance = async (ms: number): Promise<void> => {
+      vi.advanceTimersByTime(ms);
+      await settle();
+    };
+    const mouseClick = (init: MouseEventInit = {}): void => {
+      hoverTrigger().dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1, ...init }));
+    };
+
+    beforeEach(() => {
+      fixture.destroy();
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      vi.stubGlobal('matchMedia', () => ({ matches: true }));
+      hovered = TestBed.createComponent(HoverHost);
+      hovered.detectChanges();
+      router = TestBed.inject(Router);
+      vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    });
+
+    afterEach(() => {
+      hovered.destroy();
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    });
+
+    it('opens after the pointer rests on the name, not before', async () => {
+      host().dispatchEvent(new MouseEvent('mouseenter'));
+      await advance(199);
+      expect(isOpen()).toBe(false);
+
+      await advance(1);
+      expect(isOpen()).toBe(true);
+      expect(service.requested).toEqual(['u-1']);
+    });
+
+    it('opens nothing when the pointer only sweeps across the name', async () => {
+      host().dispatchEvent(new MouseEvent('mouseenter'));
+      await advance(100);
+      host().dispatchEvent(new MouseEvent('mouseleave'));
+      await advance(1000);
+
+      expect(isOpen()).toBe(false);
+      expect(service.requested).toEqual([]);
+    });
+
+    it('closes once the pointer leaves, and stays open while it crosses to the card', async () => {
+      host().dispatchEvent(new MouseEvent('mouseenter'));
+      await advance(200);
+      host().dispatchEvent(new MouseEvent('mouseleave'));
+      await advance(250);
+      document.body.querySelector('.card')!.dispatchEvent(new MouseEvent('mouseenter'));
+      await advance(1000);
+      expect(isOpen()).toBe(true);
+
+      document.body.querySelector('.card')!.dispatchEvent(new MouseEvent('mouseleave'));
+      await advance(300);
+      expect(isOpen()).toBe(false);
+    });
+
+    it('keeps a card opened with the keyboard or a press when the pointer passes by', async () => {
+      hoverTrigger().click();
+      await settle();
+      expect(isOpen()).toBe(true);
+
+      host().dispatchEvent(new MouseEvent('mouseenter'));
+      host().dispatchEvent(new MouseEvent('mouseleave'));
+      await advance(1000);
+
+      expect(isOpen()).toBe(true);
+    });
+
+    it('does not bring back a card that was dismissed while the open was pending', async () => {
+      host().dispatchEvent(new MouseEvent('mouseenter'));
+      hoverTrigger().click();
+      await settle();
+      hoverTrigger().click();
+      await settle();
+      expect(isOpen()).toBe(false);
+
+      await advance(1000);
+      expect(isOpen()).toBe(false);
+    });
+
+    it('opens again when the pointer comes back before the close has been flushed', async () => {
+      host().dispatchEvent(new MouseEvent('mouseenter'));
+      await advance(200);
+      host().dispatchEvent(new MouseEvent('mouseleave'));
+      // The close timer fires here and nothing is rendered yet.
+      vi.advanceTimersByTime(300);
+
+      host().dispatchEvent(new MouseEvent('mouseenter'));
+      await settle();
+      await advance(200);
+
+      expect(isOpen()).toBe(true);
+    });
+
+    it('does not take a card reopened with the keyboard for one the pointer opened', async () => {
+      host().dispatchEvent(new MouseEvent('mouseenter'));
+      await advance(200);
+      expect(isOpen()).toBe(true);
+
+      // Closed and opened again before anything is rendered, like a quick Escape and Enter.
+      hoverTrigger().click();
+      hoverTrigger().click();
+      await settle();
+      expect(isOpen()).toBe(true);
+
+      host().dispatchEvent(new MouseEvent('mouseleave'));
+      await advance(1000);
+
+      expect(isOpen()).toBe(true);
+    });
+
+    it('goes to the profile when the name is clicked with the mouse', async () => {
+      hovered.componentInstance.ref.set('ref-1');
+      hovered.detectChanges();
+      mouseClick();
+      await settle();
+
+      expect(router.navigate).toHaveBeenCalledWith(['/profile/public', 'ref-1']);
+      expect(isOpen()).toBe(false);
+      expect(service.requested).toEqual([]);
+    });
+
+    it('falls back to the id when the account has no public reference', async () => {
+      mouseClick();
+      await settle();
+
+      expect(router.navigate).toHaveBeenCalledWith(['/profile/public', 'u-1']);
+    });
+
+    it('opens the profile in a new tab with Ctrl, Cmd or Shift and with the middle button', async () => {
+      const open = vi.spyOn(globalThis, 'open').mockReturnValue(null);
+
+      mouseClick({ ctrlKey: true });
+      mouseClick({ metaKey: true });
+      mouseClick({ shiftKey: true });
+      hoverTrigger().dispatchEvent(
+        new MouseEvent('auxclick', { bubbles: true, button: 1, cancelable: true }),
+      );
+      await settle();
+
+      expect(open).toHaveBeenCalledTimes(4);
+      expect(open).toHaveBeenCalledWith('/profile/public/u-1', '_blank', 'noopener');
+      expect(router.navigate).not.toHaveBeenCalled();
+    });
+
+    describe('with a native link in the miniProfileLink slot', () => {
+      const link = (): HTMLAnchorElement =>
+        root().querySelector<HTMLAnchorElement>('.profile-link')!;
+
+      it('renders the link beside the trigger button, never inside it', () => {
+        expect(link()).not.toBeNull();
+        expect(hoverTrigger().contains(link())).toBe(false);
+        expect(host().contains(link())).toBe(true);
+      });
+
+      it('opens the card when the pointer rests on the link', async () => {
+        link().dispatchEvent(new MouseEvent('mouseenter'));
+        host().dispatchEvent(new MouseEvent('mouseenter'));
+        await advance(200);
+
+        expect(isOpen()).toBe(true);
+      });
+
+      it('leaves a click on the link to the browser', async () => {
+        const reached = vi.fn((event: Event) => event.preventDefault());
+        root().addEventListener('click', reached);
+
+        link().dispatchEvent(
+          new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }),
+        );
+        link().dispatchEvent(
+          new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, ctrlKey: true }),
+        );
+        await settle();
+
+        // The component neither stopped the click nor took over the navigation.
+        expect(reached).toHaveBeenCalledTimes(2);
+        expect(router.navigate).not.toHaveBeenCalled();
+        expect(isOpen()).toBe(false);
+      });
+
+      it('leaves a middle click on the link to the browser', () => {
+        const open = vi.spyOn(globalThis, 'open').mockReturnValue(null);
+        const middle = new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 });
+
+        link().dispatchEvent(middle);
+
+        expect(middle.defaultPrevented).toBe(false);
+        expect(open).not.toHaveBeenCalled();
+      });
+    });
+
+    it('leaves a keyboard or screen reader activation to the card', async () => {
+      hoverTrigger().click();
+      await settle();
+
+      expect(router.navigate).not.toHaveBeenCalled();
+      expect(isOpen()).toBe(true);
+    });
+
+    it('leaves a tap to the card, so a hybrid device can still see it', async () => {
+      const tap = new MouseEvent('click', { bubbles: true, detail: 1 });
+      Object.defineProperty(tap, 'pointerType', { value: 'touch' });
+      hoverTrigger().dispatchEvent(tap);
+      await settle();
+
+      expect(router.navigate).not.toHaveBeenCalled();
+      expect(isOpen()).toBe(true);
+    });
+
+    it('falls back to the card on press when the device cannot hover', async () => {
+      vi.stubGlobal('matchMedia', () => ({ matches: false }));
+      host().dispatchEvent(new MouseEvent('mouseenter'));
+      await advance(1000);
+      expect(isOpen()).toBe(false);
+
+      mouseClick();
+      await settle();
+      expect(router.navigate).not.toHaveBeenCalled();
+      expect(isOpen()).toBe(true);
+    });
+
+    it('does nothing on hover unless it is turned on', async () => {
+      hovered.componentInstance.hover.set(false);
+      hovered.detectChanges();
+
+      host().dispatchEvent(new MouseEvent('mouseenter'));
+      await advance(1000);
+      expect(service.requested).toEqual([]);
+
+      // Without hover, a click keeps its usual job: it opens the card instead of leaving the page.
+      mouseClick();
+      await settle();
+      expect(router.navigate).not.toHaveBeenCalled();
+      expect(isOpen()).toBe(true);
+    });
+
+    it('drops a pending open when the component is destroyed', async () => {
+      host().dispatchEvent(new MouseEvent('mouseenter'));
+      hovered.destroy();
+      await advance(1000);
+
+      expect(service.requested).toEqual([]);
+      expect(vi.getTimerCount()).toBe(0);
+    });
   });
 
   describe('when the same component is pointed at another person', () => {

@@ -1,0 +1,17 @@
+:host {
+  display: block;
+}
+
+.dashboard {
+  display: grid;
+  gap: var(--page-gap);
+  color: var(--tpi-text);
+  min-width: 0;
+}
+
+/* The sections of the summary sit close together, like the sections of the course settings. */
+.sections {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}

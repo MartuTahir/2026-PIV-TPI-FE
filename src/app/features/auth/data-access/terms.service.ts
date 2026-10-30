@@ -1,6 +1,6 @@
 import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
-import { map, Observable } from 'rxjs';
+import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import { API } from '../../../core/config/api.config';
@@ -95,25 +95,22 @@ export class TermsService {
   }
 
   /**
-   * Whether the account accepted some version other than `versionCode` (the one it is being asked
-   * to accept now), read from its own log. Withdrawing an acceptance clears the accepted version in
-   * the account, so that field cannot tell; the log can. Only the first ${HISTORY_LOOKUP} entries
-   * are read: far more than a person has, and a miss only drops a label. A background read, so it
-   * neither shows an error toast nor needs the account to be past the terms gate.
+   * Optional account history used only to label a prior-version summary. A failed read must not
+   * block the terms gate. The request only depends on whether the version has resolved, not its
+   * value, so an already-enabled resource does not refetch when a different version is emitted.
    */
-  hasAcceptedAnotherThan(versionCode: string): Observable<boolean> {
-    return this.http
-      .get<MyTermsHistoryPageResponse>(API.myTermsHistory, {
-        params: { page: 0, size: HISTORY_LOOKUP },
-        context: new HttpContext().set(SKIP_ERROR_TOAST, true),
-      })
-      .pipe(
-        map(history =>
-          history.content.some(
-            event => event.eventType === 'ACCEPTED' && event.versionCode !== versionCode,
-          ),
-        ),
-      );
+  acceptedTermsHistoryResource(
+    enabled: () => boolean,
+  ): HttpResourceRef<MyTermsHistoryPageResponse | undefined> {
+    return this.http.resource<MyTermsHistoryPageResponse>(() => {
+      return enabled()
+        ? {
+            url: API.myTermsHistory,
+            params: { page: 0, size: HISTORY_LOOKUP },
+            context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+          }
+        : undefined;
+    });
   }
 
   acceptTerms(termsVersion: string): Observable<void> {
@@ -124,11 +121,14 @@ export class TermsService {
    * Marks a notice as seen without formally accepting it (scenarios 4a/5a). Defaults to
    * the current ACTIVE version; pass the upcoming SCHEDULED version's own code to mark
    * that one seen instead, so its "a new version is coming" notice stops nagging.
+   * @param options `quiet` skips the interceptor's error toast, for a caller that explains the failure itself.
    */
-  dismissTermsNotice(versionCode?: string): Observable<void> {
-    return this.http.post<void, DismissTermsNoticeRequest>(API.dismissTermsNotice, {
-      versionCode,
-    });
+  dismissTermsNotice(versionCode?: string, options: { quiet?: boolean } = {}): Observable<void> {
+    return this.http.post<void, DismissTermsNoticeRequest>(
+      API.dismissTermsNotice,
+      { versionCode },
+      { context: new HttpContext().set(SKIP_ERROR_TOAST, options.quiet ?? false) },
+    );
   }
 
   /** Marks a cancelled launch's notice as seen (DEC-T24), so it stops showing once acknowledged. */

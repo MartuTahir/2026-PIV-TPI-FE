@@ -1,0 +1,397 @@
+<app-page
+  focusTitle
+  [title]="'rectifyAnswers.title' | t"
+  [subtitle]="'rectifyAnswers.subtitle' | t"
+  [backLink]="backTree()"
+  [backLabel]="'rectifyAnswers.back' | t"
+>
+  <section
+    class="rectify-page"
+    [attr.aria-busy]="challenge.isLoading() || versions.isLoading() || resource.isLoading()"
+  >
+    <generic-button
+      variant="secondary"
+      size="sm"
+      [disabled]="resource.isLoading() || !contentId()"
+      (click)="resource.reload()"
+    >
+      {{
+        (resource.isLoading()
+          ? 'manualCorrection.refreshingState'
+          : 'manualCorrection.refreshState'
+        ) | t
+      }}
+    </generic-button>
+    @if (notice()) {
+      <generic-callout tone="success" [title]="'manualCorrection.settledTitle' | t">
+        <p>{{ 'rectifyAnswers.saved' | t }}</p>
+      </generic-callout>
+    }
+    @if (expired()) {
+      <div #expiredNotice tabindex="-1" role="alert">
+        <generic-callout tone="danger" [live]="false" [title]="'manualCorrection.expiredTitle' | t">
+          <p>{{ 'rectifyAnswers.expiredBody' | t }}</p>
+        </generic-callout>
+      </div>
+    }
+    @if (failed()) {
+      <generic-callout tone="danger" [title]="'manualCorrection.errorTitle' | t">
+        <p>{{ failureMessage() }}</p>
+      </generic-callout>
+    }
+    @if (challenge.isLoading() || versions.isLoading()) {
+      <generic-spinner [label]="'rectifyAnswers.loading' | t" />
+    } @else if (challenge.error() || versions.error()) {
+      <app-error-state
+        [title]="'rectifyAnswers.loadErrorTitle' | t"
+        [description]="'rectifyAnswers.contentError' | t"
+        [retryLabel]="'manualCorrection.retry' | t"
+        (retry)="reloadContent()"
+      />
+    } @else if (!contentId()) {
+      <generic-empty-state
+        [title]="'rectifyAnswers.emptyTitle' | t"
+        [description]="'rectifyAnswers.missingContent' | t"
+      />
+    } @else if (resource.isLoading()) {
+      <generic-spinner [label]="'rectifyAnswers.loading' | t" />
+    } @else if (resource.error()) {
+      <app-error-state
+        [title]="'rectifyAnswers.loadErrorTitle' | t"
+        [description]="'rectifyAnswers.loadError' | t"
+        [retryLabel]="'manualCorrection.retry' | t"
+        (retry)="resource.reload()"
+      />
+    } @else {
+      <div class="filters" [class.filters-appealed]="status() === 'appealed'">
+        @if (status() !== 'appealed') {
+          <generic-select
+            [label]="'rectifyAnswers.filters.question' | t"
+            [options]="questionOptions()"
+            [value]="filters().question"
+            (valueChange)="setFilter('question', $event)"
+          />
+          <generic-select
+            [label]="'rectifyAnswers.filters.result' | t"
+            [options]="resultOptions()"
+            [value]="filters().result"
+            (valueChange)="setFilter('result', $event)"
+          />
+          <generic-select
+            [label]="'rectifyAnswers.filters.gradedBy' | t"
+            [options]="sourceOptions()"
+            [value]="filters().gradedBy"
+            (valueChange)="setFilter('gradedBy', $event)"
+          />
+        }
+        <generic-select
+          [label]="'rectifyAnswers.filters.status' | t"
+          [options]="statusOptions()"
+          [value]="status()"
+          (valueChange)="setStatus($event)"
+        />
+      </div>
+      @if (status() === 'appealed') {
+        <app-appeal-queue-page [contentId]="contentId()" />
+      } @else {
+        <div class="actions-bar">
+          <p role="status" aria-live="polite" aria-atomic="true">
+            {{
+              'rectifyAnswers.filters.count'
+                | t: { shown: filteredItems().length, total: items().length }
+            }}
+          </p>
+          <div class="bulk-action-area">
+            <generic-button
+              variant="primary"
+              [disabled]="bulkDisabled()"
+              [attr.aria-describedby]="!selectedQuestionId() ? 'bulk-question-help' : null"
+              (click)="openBulkDrawer()"
+            >
+              {{ 'rectifyAnswers.bulk.openButton' | t: { count: filteredItems().length } }}
+            </generic-button>
+            @if (!selectedQuestionId()) {
+              <p class="bulk-question-help" id="bulk-question-help">
+                {{ 'rectifyAnswers.bulk.selectQuestionHelp' | t }}
+              </p>
+            }
+          </div>
+        </div>
+        @if (items().length === 0) {
+          <generic-empty-state
+            [title]="'rectifyAnswers.emptyTitle' | t"
+            [description]="'rectifyAnswers.emptyDescription' | t"
+          />
+        } @else if (filteredItems().length === 0) {
+          <generic-empty-state [title]="'rectifyAnswers.filters.empty' | t">
+            <generic-button action variant="secondary" (click)="clearFilters()">
+              {{ 'rectifyAnswers.filters.clear' | t }}
+            </generic-button>
+          </generic-empty-state>
+        } @else {
+          <ol class="queue">
+            @for (item of filteredItems(); track item.correctionId) {
+              <li>
+                <app-correction-card
+                  [item]="item"
+                  [headingLevel]="2"
+                  [grade]="typed()[item.correctionId] ?? score(item.currentScore, item)"
+                  [reason]="reasons()[item.correctionId] ?? ''"
+                  [gradeError]="errors()[item.correctionId] ?? ''"
+                  [reasonError]="reasonErrors()[item.correctionId] ?? ''"
+                  [busy]="submitting() !== null"
+                  [saving]="submitting() === item.correctionId"
+                  (gradeChange)="type(item.correctionId, $event)"
+                  (reasonChange)="typeReason(item.correctionId, $event)"
+                  (settleRequested)="settle(item)"
+                  (historyRequested)="selected.set(item)"
+                >
+                  <div class="grading-context">
+                    <generic-badge tone="neutral" appearance="outline" size="sm">
+                      {{ 'rectifyAnswers.questionTypes.' + item.questionType | t }}
+                    </generic-badge>
+                    <p>
+                      {{
+                        'rectifyAnswers.gradedBy'
+                          | t: { source: ('rectifyAnswers.sources.' + item.gradedBy | t) }
+                      }}
+                    </p>
+                    @if (suggestionOf(item); as suggested) {
+                      <p>{{ 'rectifyAnswers.suggestion' | t: { score: suggested } }}</p>
+                    } @else {
+                      <p>{{ 'rectifyAnswers.noSuggestion' | t }}</p>
+                    }
+                  </div>
+                </app-correction-card>
+              </li>
+            }
+          </ol>
+        }
+      }
+    }
+    @if (selected(); as item) {
+      <generic-drawer
+        [open]="true"
+        [title]="'manualCorrection.historyTitle' | t"
+        [closeLabel]="'common.actions.close' | t"
+        (closed)="selected.set(null)"
+      >
+        @if (history.isLoading()) {
+          <generic-spinner [label]="'manualCorrection.historyLoading' | t" />
+        } @else if (history.error()) {
+          <app-error-state
+            [title]="'manualCorrection.historyErrorTitle' | t"
+            [description]="'manualCorrection.historyLoadError' | t"
+            [retryLabel]="'manualCorrection.retry' | t"
+            (retry)="history.reload()"
+          />
+        } @else if (!history.value()?.length) {
+          <generic-empty-state
+            [title]="'manualCorrection.historyEmptyTitle' | t"
+            [description]="'manualCorrection.historyEmptyDescription' | t"
+          />
+        } @else {
+          <ol class="history-list">
+            @for (entry of history.value(); track $index) {
+              <li>
+                @if (entry.previousScore !== null) {
+                  <span>{{ score(entry.previousScore, item) }} →</span>
+                }
+                <strong>{{ score(entry.newScore, item) }} / {{ item.gradeScale }}</strong>
+                @if (entry.reason) {
+                  <p>{{ 'manualCorrection.historyReason' | t }} {{ entry.reason }}</p>
+                }
+              </li>
+            }
+          </ol>
+        }
+        <generic-button footer variant="ghost" (click)="selected.set(null)">
+          {{ 'manualCorrection.close' | t }}
+        </generic-button>
+      </generic-drawer>
+    }
+
+    <generic-drawer
+      [open]="bulkDrawerOpen()"
+      side="right"
+      size="lg"
+      [title]="'rectifyAnswers.bulk.modalTitle' | t"
+      [closeLabel]="'common.actions.close' | t"
+      [dismissable]="!bulkSubmitting()"
+      (closed)="closeBulkDrawer()"
+    >
+      <div class="bulk-modal-content">
+        @if (currentQuestionChoice(); as qChoice) {
+          <section class="bulk-question-banner">
+            <div class="bulk-question-header">
+              <h3>
+                {{
+                  'rectifyAnswers.bulk.questionHeading'
+                    | t: { number: qChoice.number, statement: truncatedQuestionStatement() }
+                }}
+              </h3>
+              <generic-badge tone="neutral" appearance="outline" size="sm">
+                {{ 'rectifyAnswers.bulk.worthPoints' | t: { points: maxPossibleGrade() } }}
+              </generic-badge>
+            </div>
+          </section>
+        }
+
+        @if (hasDivergentMax()) {
+          <generic-callout tone="warning" [title]="'rectifyAnswers.bulk.divergentMaxTitle' | t">
+            <p>{{ 'rectifyAnswers.bulk.divergentMaxWarning' | t }}</p>
+          </generic-callout>
+        }
+
+        <section class="bulk-filter-summary">
+          <h3>{{ 'rectifyAnswers.bulk.filterSummaryTitle' | t }}</h3>
+          <ul>
+            <li>{{ 'rectifyAnswers.bulk.filterCount' | t: { count: filteredItems().length } }}</li>
+            @if (filterSummaryText().result; as result) {
+              <li>{{ 'rectifyAnswers.bulk.filterResult' | t: { value: result } }}</li>
+            }
+            @if (filterSummaryText().gradedBy; as gradedBy) {
+              <li>{{ 'rectifyAnswers.bulk.filterGradedBy' | t: { value: gradedBy } }}</li>
+            }
+          </ul>
+        </section>
+
+        <section class="bulk-mode-choice">
+          <generic-radio-group
+            name="bulk-rectify-mode"
+            [label]="'rectifyAnswers.bulk.modeLabel' | t"
+            [options]="bulkModeOptions()"
+            [value]="bulkMode()"
+            (valueChange)="setBulkMode($event)"
+          />
+          @if (bulkMode() === 'POINTS' && !hasDivergentMax()) {
+            <div class="bulk-points-input">
+              <generic-input
+                [label]="'rectifyAnswers.bulk.customGradeLabel' | t: { max: maxPossibleGrade() }"
+                [value]="bulkGrade()"
+                [error]="bulkGradeErrorMsg()"
+                [disabled]="bulkLocked()"
+                (valueChange)="setBulkGrade($event)"
+              />
+            </div>
+          }
+        </section>
+
+        <section class="bulk-reason-choice">
+          <generic-textarea
+            [label]="'rectifyAnswers.bulk.reasonLabel' | t"
+            [placeholder]="'rectifyAnswers.bulk.reasonPlaceholder' | t"
+            [value]="bulkReason()"
+            [error]="bulkReasonErrorMsg()"
+            [rows]="3"
+            [required]="true"
+            [disabled]="bulkLocked()"
+            (valueChange)="setBulkReason($event)"
+          />
+        </section>
+
+        <section class="bulk-impact-summary">
+          <h3>{{ 'rectifyAnswers.bulk.impactTitle' | t }}</h3>
+          <p>
+            {{
+              'rectifyAnswers.bulk.impactWillChange' | t: { count: bulkImpact().willChangeCount }
+            }}
+          </p>
+          <p>
+            {{ 'rectifyAnswers.bulk.impactAlreadyHas' | t: { count: bulkImpact().unchangedCount } }}
+          </p>
+          <p>
+            {{
+              'rectifyAnswers.bulk.impactPointsDelta'
+                | t: { delta: bulkImpact().deltaPointsFormatted }
+            }}
+          </p>
+          <p class="bulk-impact-hint">{{ 'rectifyAnswers.bulk.impactPointsDeltaHint' | t }}</p>
+        </section>
+
+        @if (bulkSubmitting()) {
+          <div class="bulk-progress-state" role="status" aria-live="polite">
+            <generic-spinner
+              aria-hidden="true"
+              [label]="
+                'rectifyAnswers.bulk.progress'
+                  | t: { current: bulkProgressCurrent(), total: bulkProgressTotal() }
+              "
+            />
+            <p>
+              {{
+                'rectifyAnswers.bulk.progress'
+                  | t: { current: bulkProgressCurrent(), total: bulkProgressTotal() }
+              }}
+            </p>
+          </div>
+        }
+
+        @if (bulkBatchError(); as batchErr) {
+          <generic-callout tone="danger" [title]="'rectifyAnswers.bulk.errorsTitle' | t">
+            <p>{{ batchErr }}</p>
+            @if (bulkLocked() && bulkResult(); as partial) {
+              <p>{{ 'rectifyAnswers.bulk.partialApplied' | t: { count: partial.total } }}</p>
+            }
+            @if (bulkRemainingIds(); as remaining) {
+              <generic-button variant="secondary" size="sm" (click)="retryBulkRemaining()">
+                {{ 'rectifyAnswers.bulk.retryRemaining' | t: { count: remaining.length } }}
+              </generic-button>
+            }
+          </generic-callout>
+        }
+
+        @if (bulkDone() && bulkResult(); as res) {
+          <generic-callout
+            [tone]="res.failed > 0 ? 'warning' : 'success'"
+            [title]="'rectifyAnswers.bulk.modalTitle' | t"
+          >
+            <p>
+              {{
+                'rectifyAnswers.bulk.summary'
+                  | t: { updated: res.updated, unchanged: res.unchanged, failed: res.failed }
+              }}
+            </p>
+            @if (res.failed > 0) {
+              <ul class="bulk-errors-list">
+                @for (err of bulkErrorsSummary(); track err.code) {
+                  <li>{{ err.message }} ({{ err.count }})</li>
+                }
+              </ul>
+            }
+          </generic-callout>
+        }
+      </div>
+
+      <div class="drawer-footer" footer>
+        @if (bulkDone()) {
+          <generic-button variant="primary" (click)="closeBulkDrawer()">
+            {{ 'common.actions.close' | t }}
+          </generic-button>
+        } @else {
+          <generic-button variant="ghost" [disabled]="bulkSubmitting()" (click)="closeBulkDrawer()">
+            {{ 'common.actions.cancel' | t }}
+          </generic-button>
+          <generic-button
+            variant="primary"
+            [disabled]="bulkSubmitting() || bulkLocked() || filteredItems().length === 0"
+            (click)="confirmBulk()"
+          >
+            {{ 'rectifyAnswers.bulk.confirmButton' | t: { count: filteredItems().length } }}
+          </generic-button>
+        }
+      </div>
+    </generic-drawer>
+
+    <generic-confirm-modal
+      destructive
+      [open]="bulkConfirmOpen()"
+      [title]="'rectifyAnswers.bulk.confirmTitle' | t"
+      [message]="'rectifyAnswers.bulk.confirmMessage' | t: { count: bulkImpact().willChangeCount }"
+      [confirmLabel]="'rectifyAnswers.bulk.confirmButton' | t: { count: filteredItems().length }"
+      [cancelLabel]="'common.actions.cancel' | t"
+      (confirmed)="submitBulk()"
+      (cancelled)="bulkConfirmOpen.set(false)"
+    />
+  </section>
+</app-page>

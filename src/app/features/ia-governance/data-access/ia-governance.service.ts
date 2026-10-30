@@ -3,6 +3,7 @@ import { HttpResourceRef } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
+import { skipErrorToast } from '../../../core/interceptors/auth.interceptor';
 import {
   CourseCalibration,
   GovernanceAlertsQuery,
@@ -78,9 +79,16 @@ export class IaGovernanceService {
    * opens the calibration console.
    *
    * @param alertId alert to mark.
+   * The global error toast is skipped: the only caller, the alerts page, shows its own banner
+   * and toast with a text that never carries the backend detail.
+   *
    * @returns an observable completing when the backend answers 204.
    */
   markAlertAsRead(alertId: string): Observable<void> {
-    return this.httpService.patch<void>(`${ALERTS_PATH}/${alertId}/read`, {});
+    return this.httpService.patch<void>(
+      `${ALERTS_PATH}/${alertId}/read`,
+      {},
+      { context: skipErrorToast() },
+    );
   }
 }

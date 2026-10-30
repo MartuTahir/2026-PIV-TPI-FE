@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
-import { GenericButtonStyle } from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericItemIcon, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import { KeyHintComponent } from '../key-hint/key-hint.component';
@@ -24,7 +24,7 @@ import { KeyHintComponent } from '../key-hint/key-hint.component';
 @Component({
   selector: 'app-purchase-button',
   standalone: true,
-  imports: [GenericButtonStyle, KeyHintComponent, TPipe],
+  imports: [GenericButtonStyle, GenericItemIcon, GenericSpinner, KeyHintComponent, TPipe],
   template: `
     <button
       genericButton
@@ -36,7 +36,13 @@ import { KeyHintComponent } from '../key-hint/key-hint.component';
       [attr.cdkFocusInitial]="initialFocus() && !isDisabled() ? '' : null"
       (click)="onClick()"
     >
-      {{ processing() ? ('marketplace.shop.buying' | t) : label() }}
+      @if (processing()) {
+        <span aria-hidden="true"><generic-spinner [label]="'kit.loading' | t" size="sm" /></span>
+      }
+      @if (showCoin()) {
+        <generic-item-icon kind="coin" [size]="16" aria-hidden="true" />
+      }
+      {{ label() }}
       @if (keyHint(); as hint) {
         <app-key-hint [key]="hint" />
       }
@@ -60,6 +66,7 @@ export class PurchaseButtonComponent {
 
   /** Button text. */
   readonly label = input('Comprar');
+  readonly showCoin = input(false);
 
   /** Keyboard shortcut that also triggers the purchase, as `aria-keyshortcuts` expects it. */
   readonly keyShortcut = input<string | null>(null);

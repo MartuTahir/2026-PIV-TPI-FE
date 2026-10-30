@@ -83,6 +83,11 @@ export class CoursePickerComponent {
   readonly value = input('');
   /** Offers "whole platform" first, for a field where no course is a valid answer. */
   readonly allowAll = input(false);
+  /**
+   * Keeps the field searchable while the course catalog is still loading, instead of reading as
+   * "no courses yet"; once the catalog answers with no course, the field says so.
+   */
+  readonly allowEmptyOptions = input(false);
   /** Text of that option; the whole platform when empty. */
   readonly allLabel = input('');
   /** Ids to offer instead of every course of the catalog. */
@@ -113,9 +118,7 @@ export class CoursePickerComponent {
     this.i18n.lang();
     return {
       placeholder: this.i18n.t(
-        this.courses().length === 0 && !this.allowAll()
-          ? 'admin.courseCatalog.none'
-          : 'admin.courseCatalog.search',
+        this.hasNothingToPick() ? 'admin.courseCatalog.none' : 'admin.courseCatalog.search',
       ),
       noResults: this.i18n.t('admin.courseCatalog.noResults'),
       noneHint: this.i18n.t('admin.courseCatalog.noneHint'),
@@ -177,7 +180,7 @@ export class CoursePickerComponent {
         return { value: course.id, label: labels[index] };
       }
       if (course.entry) {
-        const dates = cohortStatusAndDates(course.entry, this.locale);
+        const dates = cohortStatusAndDates(course.entry, this.locale, this.i18n);
         return { value: course.id, label: `${labels[index]} · ${dates}` };
       }
       const place = (places.get(key) ?? 0) + 1;
@@ -197,14 +200,23 @@ export class CoursePickerComponent {
       : [...special, ...options];
   });
 
-  protected readonly isDisabled = computed(
-    () => this.disabled() || (this.courses().length === 0 && !this.allowAll()),
+  /** No course to offer, and the catalog is not on its way with some (see `allowEmptyOptions`). */
+  private readonly hasNothingToPick = computed(
+    () =>
+      this.courses().length === 0 &&
+      !this.allowAll() &&
+      !(this.allowEmptyOptions() && this.catalogPending()),
   );
 
+  private readonly catalogPending = computed(() => {
+    const state = this.catalog.state();
+    return state === 'idle' || state === 'loading';
+  });
+
+  protected readonly isDisabled = computed(() => this.disabled() || this.hasNothingToPick());
+
   protected readonly effectiveDisabledHint = computed(
-    () =>
-      this.disabledHint() ||
-      (this.courses().length === 0 && !this.allowAll() ? this.texts().noneHint : ''),
+    () => this.disabledHint() || (this.hasNothingToPick() ? this.texts().noneHint : ''),
   );
 
   constructor() {

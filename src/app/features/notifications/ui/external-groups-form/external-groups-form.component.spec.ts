@@ -25,28 +25,25 @@ describe('ExternalGroupsFormComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  it('initializes thread fields with provided initial values', async () => {
+  it('initializes invite and thread fields with provided initial values', async () => {
     fixture.componentRef.setInput('initialTelegramUrl', 'https://t.me/course');
     fixture.componentRef.setInput('initialTelegramThreadId', 12345);
     fixture.componentRef.setInput('initialDiscordUrl', 'https://discord.gg/course');
-    fixture.componentRef.setInput(
-      'initialDiscordWebhookUrl',
-      'https://discord.com/api/webhooks/xyz',
-    );
     fixture.componentRef.setInput('initialDiscordThreadId', '987654321');
     fixture.componentRef.setInput('initialDiscordThreadName', 'notificaciones-cursada');
+    fixture.componentRef.setInput('initialDiscordChannelId', '111');
     fixture.detectChanges();
     await fixture.whenStable();
 
     expect(component.telegramInviteUrl()).toBe('https://t.me/course');
     expect(component.telegramThreadId()).toBe('12345');
     expect(component.discordInviteUrl()).toBe('https://discord.gg/course');
-    expect(component.discordWebhookUrl()).toBe('https://discord.com/api/webhooks/xyz');
     expect(component.discordThreadId()).toBe('987654321');
     expect(component.discordThreadName()).toBe('notificaciones-cursada');
+    expect(component.discordChannelId()).toBe('111');
   });
 
-  it('emits saved payload with converted numeric telegram_thread_id and trimmed string discord threads', async () => {
+  it('emits a camelCase payload without a webhook', async () => {
     let emitted: UpdateExternalGroupRequest | undefined;
     component.saved.subscribe(payload => {
       emitted = payload;
@@ -55,12 +52,9 @@ describe('ExternalGroupsFormComponent', () => {
     fixture.componentRef.setInput('initialTelegramUrl', 'https://t.me/course');
     fixture.componentRef.setInput('initialTelegramThreadId', 999);
     fixture.componentRef.setInput('initialDiscordUrl', 'https://discord.gg/course');
-    fixture.componentRef.setInput(
-      'initialDiscordWebhookUrl',
-      'https://discord.com/api/webhooks/xyz',
-    );
     fixture.componentRef.setInput('initialDiscordThreadId', 'thread-123');
     fixture.componentRef.setInput('initialDiscordThreadName', 'general');
+    fixture.componentRef.setInput('initialDiscordChannelId', 'chan-1');
     fixture.detectChanges();
     await fixture.whenStable();
 
@@ -70,13 +64,14 @@ describe('ExternalGroupsFormComponent', () => {
       telegram_invite_url: 'https://t.me/course',
       telegram_thread_id: 999,
       discord_invite_url: 'https://discord.gg/course',
-      discord_webhook_url: 'https://discord.com/api/webhooks/xyz',
       discord_thread_id: 'thread-123',
       discord_thread_name: 'general',
+      discord_channel_id: 'chan-1',
     });
+    expect(Object.hasOwn(emitted ?? {}, 'discordWebhookUrl')).toBe(false);
   });
 
-  it('converts empty or invalid non-numeric telegram_thread_id and empty discord strings to null', async () => {
+  it('converts empty or invalid thread fields to null', async () => {
     let emitted: UpdateExternalGroupRequest | undefined;
     component.saved.subscribe(payload => {
       emitted = payload;
@@ -98,6 +93,22 @@ describe('ExternalGroupsFormComponent', () => {
     expect(emitted?.discord_thread_name).toBeNull();
   });
 
+  it('emits requestDiscordInvite when clicking invite bot', async () => {
+    let requested = false;
+    component.requestDiscordInvite.subscribe(() => {
+      requested = true;
+    });
+
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const buttons = [...host().querySelectorAll('generic-button')];
+    const inviteBtn = buttons.find(btn => btn.textContent?.includes('Invitar bot a Discord'));
+    inviteBtn?.dispatchEvent(new Event('click'));
+
+    expect(requested).toBe(true);
+  });
+
   it('emits requestBindCode when clicking generate bind-code button', async () => {
     let requested = false;
     component.requestBindCode.subscribe(() => {
@@ -116,7 +127,7 @@ describe('ExternalGroupsFormComponent', () => {
 
   it('displays bind code deep link and expiration when bind response is provided', async () => {
     const bindData: TelegramBindCodeResponse = {
-      deep_link: 'https://t.me/bot?start=secret_bind',
+      deep_link: 'https://t.me/tpi_utn_bot?start=secret_bind',
       expires_at: '2026-10-25 18:00',
     };
     fixture.componentRef.setInput('bind', bindData);
@@ -125,7 +136,8 @@ describe('ExternalGroupsFormComponent', () => {
 
     const link = host().querySelector('.groups-code a');
     expect(link).not.toBeNull();
-    expect(link?.getAttribute('href')).toBe(bindData.deep_link);
+    // The t.me link opens straight in the Telegram app.
+    expect(link?.getAttribute('href')).toBe('tg://resolve?domain=tpi_utn_bot&start=secret_bind');
     expect(host().textContent).toContain(bindData.expires_at);
   });
 });

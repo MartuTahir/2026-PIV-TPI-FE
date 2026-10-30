@@ -31,7 +31,7 @@ generic-card {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-3);
   height: 100%;
 }
 
@@ -50,13 +50,30 @@ generic-card {
 }
 
 .goal-title-link {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   min-width: 0;
   text-decoration: none;
   color: inherit;
 }
 
+.goal-icon {
+  flex-shrink: 0;
+}
+
+/* The title always takes two lines: a short one keeps the space and a long one is cut with an
+   ellipsis, so the cards line up. `2lh` follows the line height of each appearance. An unbroken
+   title wraps before the clamp cuts it. The full title is the heading's tooltip (see the
+   component). The focus ring is drawn on the wrapping link, so this clip never hides it. */
 .goal-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  block-size: 2lh;
+  min-width: 0;
   margin: 0;
   font-family: var(--font-retro);
   font-size: var(--fs-h3);
@@ -64,6 +81,12 @@ generic-card {
   line-height: 1.4;
   color: var(--tpi-text);
   overflow-wrap: anywhere;
+}
+
+.goal-kind {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
 }
 
 .goal-title-link:hover .goal-title {

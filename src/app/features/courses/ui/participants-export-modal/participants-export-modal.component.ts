@@ -16,6 +16,7 @@ import { PARTICIPANT_CSV_COLUMNS, ParticipantCsvColumn } from '../../data-access
   imports: [OverlayFocusDirective, GenericButton, GenericCheckbox, GenericModal, TPipe],
   template: `
     <generic-modal
+      [closeLabel]="'common.actions.close' | t"
       [open]="true"
       [title]="'courses.participants.exportModal.title' | t"
       [subtitle]="'courses.participants.exportModal.subtitle' | t: { count: count() }"

@@ -2,16 +2,18 @@ import { HttpResourceRef } from '@angular/common/http';
 import { Component, WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { MeResponse, TermsOfServiceDocument } from '../../../../core/models/auth.model';
+import { ToastService } from '../../../../core/services/toast.service';
 import { TermsNoticeSyncService } from '../../../auth/data-access/terms-notice-sync.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { GitLinkService } from '../../../onboarding/data-access/git-link.service';
+import { AccountLinksState } from '../../data-access/account-links.state';
 import { ProfileService } from '../../data-access/profile.service';
 import { NotificationPreferenceKey } from '../../data-access/notification-preferences.service';
 import { TermsService } from '../../../auth/data-access/terms.service';
@@ -83,8 +85,9 @@ describe('ProfilePageComponent logout confirmation', () => {
   let host: HTMLElement;
   let logoutCalls: number;
   let shellAvatars: (string | null)[];
-  let profileMe: Mock<() => Observable<MeResponse>>;
+  let profileMe: Mock<(options?: { quiet?: boolean }) => Observable<MeResponse>>;
   let uploadBanner: Mock<(file: File) => Observable<MeResponse>>;
+  let uploadAvatar: Mock<(file: File) => Observable<MeResponse>>;
   let deleteBanner: Mock<() => Observable<void>>;
   let notificationPreferences: {
     get: ReturnType<typeof vi.fn>;
@@ -95,6 +98,7 @@ describe('ProfilePageComponent logout confirmation', () => {
     logoutCalls = 0;
     shellAvatars = [];
     profileMe = vi.fn(() => of(me));
+    uploadAvatar = vi.fn(() => of({ ...me, avatarUrl: 'https://files.example/ana.png' }));
     uploadBanner = vi.fn(() => of({ ...me, bannerUrl: 'https://files.example/banner.jpg' }));
     deleteBanner = vi.fn(() => of(undefined));
     notificationPreferences = {
@@ -112,9 +116,8 @@ describe('ProfilePageComponent logout confirmation', () => {
         {
           provide: ProfileService,
           useValue: {
-            me: (): Observable<MeResponse> => profileMe(),
-            uploadAvatar: (): Observable<MeResponse> =>
-              of({ ...me, avatarUrl: 'https://files.example/ana.png' }),
+            me: (options?: { quiet?: boolean }): Observable<MeResponse> => profileMe(options),
+            uploadAvatar: (file: File): Observable<MeResponse> => uploadAvatar(file),
             deleteAvatar: (): Observable<void> => of(undefined),
             uploadBanner: (file: File): Observable<MeResponse> => uploadBanner(file),
             deleteBanner: (): Observable<void> => deleteBanner(),
@@ -174,6 +177,29 @@ describe('ProfilePageComponent logout confirmation', () => {
     );
   }
 
+  it('reads the profile without the global toast, since the page explains a failure itself', () => {
+    expect(profileMe).toHaveBeenCalledWith({ quiet: true });
+  });
+
+  it('says the profile could not be loaded and reads it again from the retry button', () => {
+    const page = fixture.componentInstance as unknown as { retryMe(): void };
+    profileMe.mockReturnValueOnce(throwError(() => new Error('server error')));
+    page.retryMe();
+    fixture.detectChanges();
+
+    const empty = host.querySelector('generic-empty-state');
+    expect(empty?.textContent).toContain('No pudimos cargar tu información de perfil');
+    // Any failure of /me lands here (500, 403, offline), so the text does not blame the connection.
+    expect(empty?.textContent).not.toContain('conexión');
+
+    profileMe.mockClear();
+    findButton('Reintentar', empty ?? host)?.click();
+    fixture.detectChanges();
+
+    expect(profileMe).toHaveBeenCalledExactlyOnceWith({ quiet: true });
+    expect(host.querySelector('generic-empty-state')).toBeNull();
+  });
+
   /** The logout lives in the security tab, so the tests open it first. */
   function openSecurityTab(): void {
     const tab = Array.from(host.querySelectorAll<HTMLElement>('[role="tab"], button')).find(item =>
@@ -183,21 +209,132 @@ describe('ProfilePageComponent logout confirmation', () => {
     fixture.detectChanges();
   }
 
+  it('hands the /me it read to the Google and backup-email panels instead of letting them read it again', () => {
+    const page = fixture.componentInstance as unknown as { retryMe(): void };
+    profileMe.mockReturnValueOnce(
+      of({
+        ...me,
+        secondaryEmail: 'ana@gmail.com',
+        googleLinked: true,
+        googleEmail: 'ana@gmail.com',
+      }),
+    );
+    page.retryMe();
+    fixture.detectChanges();
+    profileMe.mockClear();
+
+    openSecurityTab();
+
+    const links = TestBed.inject(AccountLinksState);
+    expect(links.secondaryEmail()).toBe('ana@gmail.com');
+    expect(links.googleLinked()).toBe(true);
+    expect(links.googleEmail()).toBe('ana@gmail.com');
+    expect(profileMe).not.toHaveBeenCalled();
+  });
+
   function clickButton(text: string): void {
     findButton(text)?.click();
     fixture.detectChanges();
   }
 
-  it('tells the shell about the photo it uploads and removes', () => {
+  it('opens the crop dialog instead of uploading right away when a photo is picked', () => {
     const page = fixture.componentInstance as unknown as {
       changePhoto(file: File): void;
+      photoDraft(): File | null;
+    };
+    const file = new File(['x'], 'ana.png', { type: 'image/png' });
+
+    page.changePhoto(file);
+
+    expect(page.photoDraft()).toBe(file);
+    expect(shellAvatars).toEqual([]);
+  });
+
+  it('tells the shell about the photo it uploads and removes', () => {
+    const page = fixture.componentInstance as unknown as {
+      applyPhoto(file: File): void;
       removePhoto(): void;
     };
 
-    page.changePhoto(new File(['x'], 'ana.png', { type: 'image/png' }));
+    page.applyPhoto(new File(['x'], 'ana.png', { type: 'image/png' }));
     page.removePhoto();
 
     expect(shellAvatars).toEqual(['https://files.example/ana.png', null]);
+  });
+
+  it('keeps the photo editor open when the upload fails and closes it after a retry', () => {
+    const page = fixture.componentInstance as unknown as {
+      changePhoto(file: File): void;
+      applyPhoto(file: File): void;
+      photoDraft(): File | null;
+      photoUploadError(): string | null;
+    };
+    const source = new File(['source'], 'source.png', { type: 'image/png' });
+    const cropped = new File(['cropped'], 'avatar.jpg', { type: 'image/jpeg' });
+    uploadAvatar.mockReturnValueOnce(throwError(() => new Error('storage unavailable')));
+
+    page.changePhoto(source);
+    page.applyPhoto(cropped);
+    expect(page.photoDraft()).toBe(source);
+    expect(page.photoUploadError()).not.toBeNull();
+    expect(shellAvatars).toEqual([]);
+
+    page.applyPhoto(cropped);
+    expect(page.photoDraft()).toBeNull();
+    expect(page.photoUploadError()).toBeNull();
+    expect(shellAvatars).toEqual(['https://files.example/ana.png']);
+  });
+
+  it('drops the photo draft and its upload error when the editor is cancelled', () => {
+    const page = fixture.componentInstance as unknown as {
+      changePhoto(file: File): void;
+      applyPhoto(file: File): void;
+      cancelPhotoAdjust(): void;
+      photoDraft(): File | null;
+      photoUploadError(): string | null;
+    };
+    uploadAvatar.mockReturnValueOnce(throwError(() => new Error('storage unavailable')));
+    page.changePhoto(new File(['source'], 'source.png', { type: 'image/png' }));
+    page.applyPhoto(new File(['cropped'], 'avatar.jpg', { type: 'image/jpeg' }));
+
+    page.cancelPhotoAdjust();
+
+    expect(page.photoDraft()).toBeNull();
+    expect(page.photoUploadError()).toBeNull();
+  });
+
+  it('discards a pending photo draft when the photo is removed', () => {
+    const page = fixture.componentInstance as unknown as {
+      changePhoto(file: File): void;
+      removePhoto(): void;
+      photoDraft(): File | null;
+    };
+    page.changePhoto(new File(['source'], 'source.png', { type: 'image/png' }));
+
+    page.removePhoto();
+
+    expect(page.photoDraft()).toBeNull();
+  });
+
+  it('follows the tab of the URL when a link changes it while the profile is already open', async () => {
+    const page = fixture.componentInstance as unknown as { activeTab(): string };
+    expect(page.activeTab()).toBe('account');
+
+    await TestBed.inject(Router).navigate([], { queryParams: { tab: 'appearance' } });
+    fixture.detectChanges();
+
+    expect(page.activeTab()).toBe('appearance');
+  });
+
+  it('reports a rejected photo as a toast instead of an inline message', () => {
+    const toastError = vi.spyOn(TestBed.inject(ToastService), 'error');
+    const page = fixture.componentInstance as unknown as { changePhoto(file: File): void };
+
+    page.changePhoto(new File(['x'], 'notes.pdf', { type: 'application/pdf' }));
+    fixture.detectChanges();
+
+    expect(toastError).toHaveBeenCalledTimes(1);
+    expect(String(toastError.mock.calls[0][0])).toContain('JPG, PNG o WebP');
   });
 
   it('keeps the banner editor open when the upload fails and closes it after a retry', () => {
@@ -312,6 +449,19 @@ describe('ProfilePageComponent logout confirmation', () => {
     fixture.detectChanges();
 
     expect(logoutCalls).toBe(1);
+  });
+
+  it('returns to the login of the organization after logging out', () => {
+    const router = TestBed.inject(Router);
+    vi.spyOn(router, 'url', 'get').mockReturnValue('/o/uba/profile');
+    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    openSecurityTab();
+    clickButton('Cerrar sesión');
+
+    const dialog = host.querySelector('[role="alertdialog"]');
+    findButton('Cerrar sesión', dialog ?? host)?.click();
+
+    expect(navigate).toHaveBeenCalledWith('/o/uba/login');
   });
 
   describe('dyslexia switch', () => {
@@ -511,6 +661,8 @@ describe('ProfilePageComponent upcoming terms notice', () => {
             // PermissionsService reads these; no session claims in this spec.
             hasAnyRole: (): boolean => false,
             isAdmin: (): boolean => false,
+            organizationId: (): string | null => 'org-1',
+            organizationSlug: (): string | null => 'tup',
           },
         },
         {
@@ -548,6 +700,21 @@ describe('ProfilePageComponent upcoming terms notice', () => {
       button => button.textContent?.trim() === text,
     );
   }
+
+  it('does not claim the acceptance is still in effect when the withdrawal request fails', () => {
+    createFixture(me);
+    const toastError = vi.spyOn(TestBed.inject(ToastService), 'error');
+    vi.spyOn(TestBed.inject(TermsService), 'revokeTerms').mockReturnValue(
+      throwError(() => new Error('timeout')),
+    );
+
+    (fixture.componentInstance as unknown as { confirmRevoke(): void }).confirmRevoke();
+
+    expect(toastError).toHaveBeenCalledTimes(1);
+    const text = String(toastError.mock.calls[0][0]);
+    expect(text).toContain('No pudimos confirmar si se registró el retiro');
+    expect(text).not.toContain('sigue vigente');
+  });
 
   it('reads the terms and the caller again when the shell sees the server changed, no reload needed', () => {
     createFixture(me);

@@ -1,5 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
+import { ApiError } from '../../../../../core/models/problem-details.model';
+import { KeyFunds } from '../../17-ai-consumption/data-access/ai-consumption.models';
+
 /**
  * Where an LLM provider key lives: the whole platform (ADMIN), one course (legacy course keys),
  * or the calling teacher ("Mis claves", usable in every course they teach). Same screens and the
@@ -63,6 +66,8 @@ export interface ProviderCard {
   readonly rotatedAt: string | null;
   readonly models: readonly ProviderModel[];
   readonly usage: readonly ProviderUsage[];
+  /** Approximate balance of the key [4.17.0]; absent or null when llm-service does not compute it. */
+  readonly funds?: KeyFunds | null;
 }
 
 /** A model the provider offers, from a connection test. */
@@ -124,6 +129,22 @@ interface RawProblem {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
 
+/** A problem body that arrived as text (a stream or another `responseType: 'text'` call). */
+function asBody(raw: unknown): Record<string, unknown> {
+  if (isRecord(raw)) {
+    return raw;
+  }
+  if (typeof raw !== 'string') {
+    return {};
+  }
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return isRecord(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
 const asString = (value: unknown): string | null =>
   typeof value === 'string' && value ? value : null;
 
@@ -135,13 +156,13 @@ const asString = (value: unknown): string | null =>
  * @returns the status, code, user-facing detail, field and usages
  */
 export function toProviderProblem(failure: unknown): ProviderProblem {
-  if (!(failure instanceof HttpErrorResponse)) {
+  if (!(failure instanceof HttpErrorResponse) && !(failure instanceof ApiError)) {
     return { status: 0, error: null, detail: null, field: null, usages: [] };
   }
-  const raw: unknown = failure.error;
-  const body: RawProblem = isRecord(raw) ? raw : {};
+  const raw: unknown = failure instanceof ApiError ? failure.problem : failure.error;
+  const body: RawProblem = asBody(raw);
   return {
-    status: failure.status,
+    status: failure instanceof ApiError ? failure.problem.status : failure.status,
     error: asString(body.error) as ProviderErrorCode | null,
     detail: asString(body.detail),
     field: asString(body.field),

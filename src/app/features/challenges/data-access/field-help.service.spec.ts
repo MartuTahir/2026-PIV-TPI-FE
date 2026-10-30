@@ -25,7 +25,7 @@ const ADVANCED_FIELDS: HelpField[] = [
   'countedAttempt',
   'retryPenaltyPercent',
   'coins',
-  'xpMultiplier',
+  'xp',
   'qualityVariationEnabled',
   'aiAdjustmentEnabled',
   'itemsAllowed',
@@ -43,6 +43,17 @@ const REWRITTEN_FIELDS: HelpField[] = [
   'scoreRounding',
   'coins',
   'itemsAllowed',
+];
+
+/** Fields of the create screen that were explained only there: they share the same help now. */
+const CREATE_FIELDS: HelpField[] = [
+  'modality',
+  'language',
+  'frontend',
+  'description',
+  'challengeCard',
+  'rulesCard',
+  'hiddenFormat',
 ];
 
 describe('FieldHelpService', () => {
@@ -69,11 +80,33 @@ describe('FieldHelpService', () => {
     ).toEqual([]);
   });
 
+  it('keeps explaining when the engine leaves a figure table out', () => {
+    const { help } = setup({
+      ...FAKE_AUTHORING_PARAMETERS,
+      xpByComplexity: undefined,
+      xpByDifficulty: undefined,
+    } as unknown as AuthoringParameters);
+
+    expect(() => help.text('llmAllowed')).not.toThrow();
+    expect(help.text('difficulty')).toContain('—');
+  });
+
+  it('explains the create screen fields with a name and a text of their own', () => {
+    const { help } = setup(null);
+
+    expect(CREATE_FIELDS.filter(field => !help.text(field).trim())).toEqual([]);
+    expect(CREATE_FIELDS.filter(field => help.text(field).startsWith('challengeHelp.'))).toEqual(
+      [],
+    );
+    expect(help.name('modality')).toBe('Modalidad');
+    expect(help.label('rulesCard')).toContain('Reglas');
+  });
+
   it('keeps the three-part outline only for the options that still use it', () => {
     const { help } = setup(null);
 
     const outlined = ADVANCED_FIELDS.filter(
-      field => field !== 'xpMultiplier' && !REWRITTEN_FIELDS.includes(field),
+      field => field !== 'xp' && !REWRITTEN_FIELDS.includes(field),
     );
 
     expect(outlined.filter(field => !help.text(field).includes('Qué hace:'))).toEqual([]);
@@ -99,7 +132,7 @@ describe('FieldHelpService', () => {
     expect(
       ADVANCED_FIELDS.filter(
         field =>
-          field !== 'xpMultiplier' &&
+          field !== 'xp' &&
           !REWRITTEN_FIELDS.includes(field) &&
           !help.text(field).includes('Cuándo:'),
       ),
@@ -154,9 +187,9 @@ describe('FieldHelpService', () => {
   it('explains experience in points, in two steps, without the multiplier wording', () => {
     const { help } = setup();
 
-    expect(help.steps('xpMultiplier')).toEqual([
-      'Puntos de experiencia que recibirá el estudiante como recompensa al aprobar el desafío. Si ingresás 0, no otorgará experiencia.',
-      'Si lo dejás vacío, el desafío otorgará automáticamente la cantidad estándar de experiencia correspondiente a la dificultad elegida.',
+    expect(help.steps('xp')).toEqual([
+      'Regla de recompensa: Fija entrega esta cantidad al aprobar, independientemente del puntaje. Máxima proporcional entrega hasta esta cantidad con puntaje completo y la parte proporcional con un puntaje de aprobación menor.',
+      'Si lo dejás vacío, el desafío otorga la experiencia estándar de la dificultad elegida. El rango permitido depende de la dificultad.',
     ]);
   });
 

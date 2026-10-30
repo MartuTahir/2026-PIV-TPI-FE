@@ -3,6 +3,7 @@ import {
   backendItemsToAccountingItems,
   itemsByStatus,
   toCourseAccounting,
+  unknownScopes,
 } from './accounting-mapper';
 import { BackendAccountState, BackendInventoryItem } from './backend-accounting.dto';
 
@@ -56,8 +57,31 @@ describe('backendItemsToAccountingItems', () => {
         maxCharges: 2,
         remainingUses: 2,
         instanceIds: ['i-1', 'i-2'],
+        instanceCreated: { 'i-1': '2026-09-26T00:00:00Z', 'i-2': '2026-09-26T00:00:00Z' },
       },
     ]);
+  });
+
+  it('keeps when each grouped unit was bought, so the backpack knows which one a challenge uses first', () => {
+    const [item] = backendItemsToAccountingItems([
+      instance('i-1', { createdDatetime: '2026-10-20T10:00:00Z' }),
+      instance('i-2', { createdDatetime: '2026-10-19T10:00:00Z' }),
+    ]);
+
+    expect(item.instanceCreated).toEqual({
+      'i-1': '2026-10-20T10:00:00Z',
+      'i-2': '2026-10-19T10:00:00Z',
+    });
+  });
+
+  it('keeps the dates of the later units when the first one of the group came without one', () => {
+    const { createdDatetime: _undated, ...first } = instance('i-1');
+    const [item] = backendItemsToAccountingItems([
+      first,
+      instance('i-2', { createdDatetime: '2026-10-19T10:00:00Z' }),
+    ]);
+
+    expect(item.instanceCreated).toEqual({ 'i-2': '2026-10-19T10:00:00Z' });
   });
 
   it('keeps apart units of the same item with different charges left', () => {
@@ -80,14 +104,17 @@ describe('backendItemsToAccountingItems', () => {
     expect(item.scope).toBe('ALL');
   });
 
-  it('keeps an item with a scope this screen does not know as another scope', () => {
-    const [item] = backendItemsToAccountingItems([
-      instance('i-1', {
-        applicableChallengeScope: 'EXAMS_ONLY' as BackendInventoryItem['applicableChallengeScope'],
-      }),
-    ]);
+  it('leaves out an item with a scope outside the closed set and names that scope once', () => {
+    const odd = 'EXAMS_ONLY' as BackendInventoryItem['applicableChallengeScope'];
+    const instances = [
+      instance('i-1', { applicableChallengeScope: odd }),
+      instance('i-2', { applicableChallengeScope: odd, catalogItemId: 'other' }),
+      instance('i-3', { applicableChallengeScope: 'NO_EXAMS', catalogItemId: 'kept' }),
+    ];
 
-    expect(item.scope).toBe('OTHER');
+    expect(backendItemsToAccountingItems(instances).map(i => i.scope)).toEqual(['NO_EXAMS']);
+    expect(unknownScopes(instances)).toEqual(['EXAMS_ONLY']);
+    expect(unknownScopes([instance('i-4', { applicableChallengeScope: null })])).toEqual([]);
   });
 
   it('groups by type and name when the catalog id is missing, with a default sprite', () => {

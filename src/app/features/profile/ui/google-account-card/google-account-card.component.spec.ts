@@ -123,7 +123,9 @@ describe('GoogleAccountCardComponent', () => {
 
   it('replaces the button with the code step while the code is pending', () => {
     create({ codeStep: true });
-    expect(host.textContent).toContain('código al correo institucional');
+    // The explanation lives in the (i) help, not in the card, so the card keeps its size.
+    expect(host.textContent).not.toContain('código al correo institucional');
+    expect(host.textContent).toContain('Código');
     expect(buttons('Vincular Google')).toHaveLength(0);
     expect(buttons('Confirmar')).toHaveLength(1);
     expect(buttons('Cancelar')).toHaveLength(1);

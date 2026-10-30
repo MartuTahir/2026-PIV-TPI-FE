@@ -24,8 +24,10 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
+import { PageComponent } from '../../../../core/layout/page/page.component';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { userErrorMessage } from '../../data-access/http-error.utils';
 import {
   CreateSectionRequest,
   SectionResponse,
@@ -33,6 +35,7 @@ import {
 } from '../../data-access/section.models';
 import { SectionsService } from '../../data-access/sections.service';
 import { RichContentComponent } from '../../ui/rich-content/rich-content.component';
+import { SectionMarkdownComponent } from '../../ui/section-markdown/section-markdown.component';
 import { SectionResourcesContainerComponent } from '../cohort-general-page/section-resources-container.component';
 import { contentActionItems as buildContentActionItems } from '../../ui/section-content-actions/section-content-actions';
 import {
@@ -59,15 +62,18 @@ import {
     GenericDropdown,
     GenericIcon,
     GenericPageLoading,
+    PageComponent,
     RichContentComponent,
     SectionFormModalComponent,
+    SectionMarkdownComponent,
     SectionResourcesContainerComponent,
     TPipe,
   ],
   template: `
-    <section class="detail-page">
-      <nav class="detail-top-nav" [attr.aria-label]="'courses.sectionDetail.navAria' | t">
-        @if (section()) {
+    <!-- app-page draws the back link to the General crumb and the h1 with the section title. -->
+    <app-page [title]="pageTitle()">
+      @if (section()) {
+        <div actions>
           <generic-button
             variant="primary"
             size="sm"
@@ -79,122 +85,128 @@ import {
               <span>{{ 'courses.sectionDetail.roadmap' | t }}</span>
             </span>
           </generic-button>
-        }
-      </nav>
+        </div>
+      }
+      <div class="detail-page">
+        <generic-page-loading
+          [title]="'courses.sectionDetail.loading' | t"
+          [level]="2"
+          [loading]="isLoading()"
+        />
 
-      <generic-page-loading
-        [title]="'courses.sectionDetail.loading' | t"
-        [level]="2"
-        [loading]="isLoading()"
-      />
-
-      <main class="detail-body" aria-live="polite">
-        @if (isLoading()) {
-          <!-- The page loading above keeps its live region mounted and shows the state. -->
-        } @else if (error()) {
-          <generic-callout tone="danger" [title]="'courses.sectionDetail.errorTitle' | t">
-            <p>{{ 'courses.sectionDetail.errorBody' | t }}</p>
-            <div class="retry-action">
-              <generic-button variant="ghost" size="sm" (click)="reload()">
-                {{ 'common.actions.retry' | t }}
-              </generic-button>
-            </div>
-          </generic-callout>
-        } @else if (section(); as current) {
-          <article class="section-detail">
-            <header class="detail-header">
-              <div class="header-main">
-                <h1 class="detail-title">{{ current.title }}</h1>
+        <main class="detail-body" aria-live="polite">
+          @if (isLoading()) {
+            <!-- The page loading above keeps its live region mounted and shows the state. -->
+          } @else if (error()) {
+            <generic-callout tone="danger" [title]="'courses.sectionDetail.errorTitle' | t">
+              <p>{{ 'courses.sectionDetail.errorBody' | t }}</p>
+              <div class="retry-action">
+                <generic-button variant="ghost" size="sm" (click)="reload()">
+                  {{ 'common.actions.retry' | t }}
+                </generic-button>
               </div>
+            </generic-callout>
+          } @else if (section(); as current) {
+            <article class="section-detail">
               @if (!isStudent()) {
-                <generic-badge
-                  [tone]="visibility().tone"
-                  appearance="soft"
-                  size="sm"
-                  [attr.aria-label]="visibility().ariaLabel | t"
-                >
-                  <span class="badge-content">
-                    <generic-icon [name]="visibility().icon" [size]="14" />
-                    <span>{{ visibility().label | t }}</span>
-                  </span>
-                </generic-badge>
+                <header class="detail-header">
+                  <generic-badge
+                    [tone]="visibility().tone"
+                    appearance="soft"
+                    size="sm"
+                    [attr.aria-label]="visibility().ariaLabel | t"
+                  >
+                    <span class="badge-content">
+                      <generic-icon [name]="visibility().icon" [size]="14" />
+                      <span>{{ visibility().label | t }}</span>
+                    </span>
+                  </generic-badge>
+                </header>
               }
-            </header>
 
-            <app-rich-content
-              class="section-description"
-              [html]="
-                current.description ||
-                current.settings.content.html ||
-                ('courses.sectionCard.noDescription' | t)
-              "
-            />
-            @if (canWrite() || current.accessState !== 'LOCKED') {
-              <app-section-resources-container
-                [courseCohortId]="current.courseCohortId"
-                [courseSectionId]="current.id"
-              />
-            } @else {
-              <p class="locked-message">
-                {{ 'courses.sectionDetail.lockedContentBody' | t }}
-              </p>
-            }
-            @if (subsections().length > 0) {
-              <section class="subsections" aria-labelledby="subsections-title">
-                <h2 id="subsections-title">{{ 'courses.sectionCard.subsections' | t }}</h2>
-                <div class="subsection-list">
-                  @for (subsection of subsections(); track subsection.id) {
-                    <generic-disclosure
-                      class="subsection-card"
-                      [title]="subsection.title"
-                      [open]="isSubsectionOpen(subsection.id)"
-                      (openChange)="setSubsectionOpen(subsection.id, $event)"
-                    >
-                      @if (subsection.description) {
-                        <app-rich-content
-                          class="subsection-description"
-                          [html]="subsection.description"
-                        />
-                      }
-                      @if (canWrite() || subsection.accessState !== 'LOCKED') {
-                        <app-section-resources-container
-                          [courseCohortId]="subsection.courseCohortId"
-                          [courseSectionId]="subsection.id"
-                        />
-                      } @else {
-                        <p class="locked-message">
-                          {{ 'courses.sectionDetail.lockedContentBody' | t }}
-                        </p>
-                      }
-                      @if (canWrite()) {
-                        <generic-dropdown
-                          [label]="'courses.sectionDetail.addResource' | t"
-                          [items]="contentActionItems(false)"
-                          (itemSelect)="handleContentAction(subsection, $event)"
-                        />
-                      }
-                    </generic-disclosure>
-                  }
-                </div>
-              </section>
-            }
-            @if (canWrite()) {
-              <div class="content-actions">
-                <generic-dropdown
-                  [label]="'courses.contentActions.add' | t"
-                  [items]="contentActionItems(currentDepth() < 5)"
-                  (itemSelect)="handleContentAction(current, $event)"
+              @if (markdownBody(); as markdown) {
+                <app-section-markdown
+                  class="section-description"
+                  [markdown]="markdown"
+                  [topHeadingLevel]="2"
                 />
-              </div>
-            }
-          </article>
-        } @else {
-          <generic-callout tone="gold" [title]="'courses.sectionDetail.unavailableTitle' | t">
-            <p>{{ 'courses.sectionDetail.unavailableBody' | t }}</p>
-          </generic-callout>
-        }
-      </main>
-    </section>
+              } @else {
+                <app-rich-content
+                  class="section-description"
+                  [html]="
+                    current.description ||
+                    current.settings.content.html ||
+                    ('courses.sectionCard.noDescription' | t)
+                  "
+                />
+              }
+              @if (canWrite() || current.accessState !== 'LOCKED') {
+                <app-section-resources-container
+                  [courseCohortId]="current.courseCohortId"
+                  [courseSectionId]="current.id"
+                />
+              } @else {
+                <p class="locked-message">
+                  {{ 'courses.sectionDetail.lockedContentBody' | t }}
+                </p>
+              }
+              @if (subsections().length > 0) {
+                <section class="subsections" aria-labelledby="subsections-title">
+                  <h2 id="subsections-title">{{ 'courses.sectionCard.subsections' | t }}</h2>
+                  <div class="subsection-list">
+                    @for (subsection of subsections(); track subsection.id) {
+                      <generic-disclosure
+                        class="subsection-card"
+                        [title]="subsection.title"
+                        [open]="isSubsectionOpen(subsection.id)"
+                        (openChange)="setSubsectionOpen(subsection.id, $event)"
+                      >
+                        @if (subsection.description) {
+                          <app-rich-content
+                            class="subsection-description"
+                            [html]="subsection.description"
+                          />
+                        }
+                        @if (canWrite() || subsection.accessState !== 'LOCKED') {
+                          <app-section-resources-container
+                            [courseCohortId]="subsection.courseCohortId"
+                            [courseSectionId]="subsection.id"
+                          />
+                        } @else {
+                          <p class="locked-message">
+                            {{ 'courses.sectionDetail.lockedContentBody' | t }}
+                          </p>
+                        }
+                        @if (canWrite()) {
+                          <generic-dropdown
+                            [label]="'courses.sectionDetail.addResource' | t"
+                            [items]="contentActionItems(false)"
+                            (itemSelect)="handleContentAction(subsection, $event)"
+                          />
+                        }
+                      </generic-disclosure>
+                    }
+                  </div>
+                </section>
+              }
+              @if (canWrite()) {
+                <div class="content-actions">
+                  <generic-dropdown
+                    [label]="'courses.contentActions.add' | t"
+                    [items]="contentActionItems(currentDepth() < 5)"
+                    (itemSelect)="handleContentAction(current, $event)"
+                  />
+                </div>
+              }
+            </article>
+          } @else {
+            <generic-callout tone="gold" [title]="'courses.sectionDetail.unavailableTitle' | t">
+              <p>{{ 'courses.sectionDetail.unavailableBody' | t }}</p>
+            </generic-callout>
+          }
+        </main>
+      </div>
+    </app-page>
     @if (isCreateSubsectionOpen()) {
       <app-section-form-modal
         mode="create"
@@ -214,14 +226,6 @@ import {
     .detail-page {
       display: grid;
       gap: 1.25rem;
-    }
-
-    .detail-top-nav {
-      display: flex;
-      align-items: center;
-      justify-content: flex-end;
-      gap: 0.75rem;
-      flex-wrap: wrap;
     }
 
     .btn-content {
@@ -249,24 +253,7 @@ import {
 
     .detail-header {
       display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 0.75rem;
-      padding-bottom: 0;
-    }
-
-    .header-main {
-      display: flex;
-      align-items: baseline;
-      gap: 0.5rem;
-      min-width: 0;
-    }
-
-    .detail-title {
-      margin: 0;
-      font-size: 1.5rem;
-      font-weight: 700;
-      overflow-wrap: anywhere;
+      justify-content: flex-end;
     }
 
     .badge-content {
@@ -343,6 +330,22 @@ export class CohortSectionDetailPageComponent {
     return (this.sectionsResource.value()?.content ?? []).find(
       item => item.id === this.sectionId(),
     );
+  });
+  /** The `h1` of the page: the section title, or a generic name while it loads or fails. */
+  readonly pageTitle = computed(() => {
+    this.i18n.lang();
+    return this.section()?.title ?? this.i18n.t('courses.sectionDetail.breadcrumbSection');
+  });
+  /**
+   * The section text when it is shown from `settings.content` and was written in Markdown, so it is
+   * rendered as Markdown here too and not as literal `#` and `**`. A section with a summary keeps
+   * showing the summary first, as before.
+   */
+  readonly markdownBody = computed(() => {
+    const current = this.section();
+    if (!current || current.description) return '';
+    const { format, html } = current.settings.content;
+    return format?.toUpperCase() === 'MARKDOWN' ? html : '';
   });
   readonly isLoading = computed(() =>
     this.facade.canWrite() ? this.resource.isLoading() : this.sectionsResource.isLoading(),
@@ -422,6 +425,10 @@ export class CohortSectionDetailPageComponent {
       this.openResourceUpload(section);
       return;
     }
+    if (item.id === 'add-repository') {
+      this.openRepositoryBoard(section);
+      return;
+    }
     if (item.id === 'add-subsection' && this.currentDepth() < 5) {
       this.openCreateSubsection();
     }
@@ -456,9 +463,13 @@ export class CohortSectionDetailPageComponent {
           this.isCreateSubsectionOpen.set(false);
           this.sectionsResource.reload();
         },
-        error: () =>
+        error: (error: unknown) =>
           this.subsectionCreateError.set(
-            this.i18n.t('courses.sectionDetail.createSubsectionError'),
+            userErrorMessage(
+              error,
+              this.i18n,
+              this.i18n.t('courses.sectionDetail.createSubsectionError'),
+            ),
           ),
       });
   }
@@ -470,11 +481,22 @@ export class CohortSectionDetailPageComponent {
     );
   }
 
+  /** «Repositorio de GitHub»: chooses what students see of a repository, then back here. */
+  openRepositoryBoard(section: SectionResponse): void {
+    void this.router.navigate(
+      ['/courses', section.courseCohortId, 'general', 'sections', section.id, 'repository'],
+      { queryParams: { returnUrl: this.router.url } },
+    );
+  }
+
   openInRoadmap(): void {
     const sec = this.section();
     const cohortId = this.facade.cohort()?.id ?? sec?.courseCohortId;
     if (cohortId && sec) {
-      void this.router.navigate(['/roadmap/play', cohortId, sec.id]);
+      const rawRoadmap: unknown = this.router.parseUrl(this.router.url).queryParams['roadmap'];
+      const roadmapId = typeof rawRoadmap === 'string' && rawRoadmap ? rawRoadmap : undefined;
+      const queryParams = roadmapId ? { roadmap: roadmapId } : undefined;
+      void this.router.navigate(['/roadmap/play', cohortId, sec.id], { queryParams });
     }
   }
 

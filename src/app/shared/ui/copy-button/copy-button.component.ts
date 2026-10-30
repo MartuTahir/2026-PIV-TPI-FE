@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core
 
 import { GenericButton } from '@2026-p4-fe/ui';
 
+import { I18nPort } from '../../../core/i18n';
 import { ToastService } from '../../../core/services/toast.service';
 
 /**
@@ -25,6 +26,7 @@ import { ToastService } from '../../../core/services/toast.service';
 })
 export class CopyButtonComponent {
   private readonly toast = inject(ToastService);
+  private readonly i18n = inject(I18nPort);
 
   /** Value to copy. */
   readonly text = input.required<string>();
@@ -42,7 +44,7 @@ export class CopyButtonComponent {
       await navigator.clipboard.writeText(this.text());
       this.toast.success(this.copiedMessage());
     } catch {
-      this.toast.error('No se pudo copiar');
+      this.toast.error(this.i18n.t('common.clipboard.copyFailed'));
     }
   }
 }

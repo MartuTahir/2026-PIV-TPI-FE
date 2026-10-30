@@ -42,6 +42,8 @@ import {
   CatalogOfferUpdateRequest,
 } from '../../data-access/catalog-manage.models';
 
+import { injectManageMarketLink } from '../../data-access/manage-market-link';
+
 /**
  * Container for publishing a new catalog offer.
  * Submits the create request to tpi-market via `CatalogManageService`; once it
@@ -70,6 +72,8 @@ import {
         <app-offer-editor-head
           [title]="'marketplace.manage.publishTitle' | t"
           [subtitle]="subtitle()"
+          [backLink]="link(courseId())"
+          [backLabel]="'marketplace.professor.store.backToSection' | t"
         />
 
         @if (errorDetail(); as message) {
@@ -151,6 +155,8 @@ export class PublishOfferPageComponent implements LeaveConfirmable {
   private readonly toast = inject(ToastService);
 
   /** Route param `:courseId` bound via `withComponentInputBinding`. */
+  protected readonly link = injectManageMarketLink();
+
   readonly courseId = input.required<string>();
 
   private readonly context = inject(CourseMarketContextService);
@@ -236,7 +242,7 @@ export class PublishOfferPageComponent implements LeaveConfirmable {
   }
 
   goBack(): void {
-    void this.router.navigate(['/marketplace/manage', this.courseId()]);
+    void this.router.navigate(this.link(this.courseId()));
   }
 
   /** Last request payload, kept so the error callout can retry it. */
@@ -282,7 +288,7 @@ export class PublishOfferPageComponent implements LeaveConfirmable {
           ),
         );
         this.form()?.markSaved();
-        this.leave.leaveAfterSave(['/marketplace/manage', this.courseId()]);
+        this.leave.leaveAfterSave(this.link(this.courseId()));
       },
       error: (error: unknown) => {
         if (isCourseClosedError(error)) {

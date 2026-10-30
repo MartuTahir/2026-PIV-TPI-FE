@@ -8,6 +8,10 @@
   gap: var(--space-1);
 }
 
+.community-vote-pill.is-vertical {
+  flex-direction: column;
+}
+
 .community-vote-score {
   font-family: var(--font-ui);
   font-size: var(--fs-title-3);

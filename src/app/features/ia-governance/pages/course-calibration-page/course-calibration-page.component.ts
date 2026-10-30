@@ -7,8 +7,8 @@ import {
   input,
   untracked,
 } from '@angular/core';
-import { DatePipe, DecimalPipe } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
+import { DecimalPipe } from '@angular/common';
+import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { RouterLink } from '@angular/router';
 
 import {
@@ -19,17 +19,19 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
+import { LocalDateTimePipe, LocalDayPipe } from '../../../../core/format';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CourseLookupService } from '../../../admin/data-access/course-lookup.service';
 import { UserLookupService } from '../../../admin/data-access/user-lookup.service';
 import { joinedPersonName } from '../../../chat/data-access/person-name';
 import { CalibrationStatus, ProjectedCourseStatus } from '../../data-access/ia-governance.models';
 import { IaGovernanceService } from '../../data-access/ia-governance.service';
 
-/** Spanish label shown for each calibration status. */
+/** i18n key of the label shown for each calibration status. */
 const STATUS_LABELS: Record<CalibrationStatus, string> = {
-  NO_CALIBRADA: 'Sin calibrar',
-  EN_PROCESO: 'En proceso',
-  APROBADA: 'Aprobada',
+  NO_CALIBRADA: 'iaGovernance.calibration.status.NO_CALIBRADA',
+  EN_PROCESO: 'iaGovernance.calibration.status.EN_PROCESO',
+  APROBADA: 'iaGovernance.calibration.status.APROBADA',
 };
 
 /** Badge tone per calibration status: only an approved calibration reads as safe. */
@@ -39,11 +41,11 @@ const STATUS_TONES: Record<CalibrationStatus, 'red' | 'gold' | 'green'> = {
   APROBADA: 'green',
 };
 
-/** Spanish label shown for each projected course lifecycle status. */
+/** i18n key of the label shown for each projected course lifecycle status. */
 const COURSE_STATUS_LABELS: Record<ProjectedCourseStatus, string> = {
-  DRAFT: 'En preparación',
-  ACTIVE: 'En curso',
-  CLOSED: 'Finalizado',
+  DRAFT: 'iaGovernance.calibration.courseStatus.DRAFT',
+  ACTIVE: 'iaGovernance.calibration.courseStatus.ACTIVE',
+  CLOSED: 'iaGovernance.calibration.courseStatus.CLOSED',
 };
 
 /**
@@ -61,77 +63,87 @@ const COURSE_STATUS_LABELS: Record<ProjectedCourseStatus, string> = {
   selector: 'app-course-calibration-page',
   standalone: true,
   imports: [
-    DatePipe,
     DecimalPipe,
+    LocalDateTimePipe,
+    LocalDayPipe,
     RouterLink,
     GenericBadge,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
     GenericSpinner,
+    TPipe,
   ],
   template: `
     <main class="calibration-page" aria-labelledby="calibration-heading">
       <header class="page-header">
         <div class="header-titles">
-          <h1 id="calibration-heading" class="page-title">Calibración del curso</h1>
+          <h1 id="calibration-heading" class="page-title">
+            {{ 'iaGovernance.calibration.title' | t }}
+          </h1>
           <p class="course-name">{{ courseName() }}</p>
         </div>
         <generic-button
           variant="ghost"
           size="sm"
           routerLink="/admin/ia-governance/alerts"
-          aria-label="Ver el listado completo de alertas de gobernanza"
+          [attr.aria-label]="'iaGovernance.calibration.seeAllAria' | t"
         >
-          Ver todas las alertas
+          {{ 'iaGovernance.calibration.seeAll' | t }}
         </generic-button>
       </header>
 
       @if (calibrationResource.isLoading()) {
         <div class="state-container" role="status" aria-live="polite">
-          <generic-spinner label="Cargando el estado de calibración..." />
+          <generic-spinner [label]="'iaGovernance.calibration.loading' | t" />
         </div>
       } @else if (isForbidden()) {
         <div class="state-container" role="alert" aria-live="assertive">
-          <generic-callout tone="red" title="Consola restringida">
-            <p>
-              La consola de calibración está reservada a los administradores de la plataforma. Si
-              sos el docente titular del curso, pedile a un administrador que revise la calibración.
-            </p>
+          <generic-callout tone="red" [title]="'iaGovernance.calibration.restrictedTitle' | t">
+            <p>{{ 'iaGovernance.calibration.restrictedText' | t }}</p>
           </generic-callout>
         </div>
       } @else if (isNotFound()) {
-        <div class="state-container" role="region" aria-label="Curso sin proyección de calibración">
+        <div
+          class="state-container"
+          role="region"
+          [attr.aria-label]="'iaGovernance.calibration.notFoundRegion' | t"
+        >
           <generic-empty-state
-            title="Sin datos de calibración"
-            description="Todavía no se proyectó ninguna calibración para este curso."
+            [title]="'iaGovernance.calibration.noDataTitle' | t"
+            [description]="'iaGovernance.calibration.noDataText' | t"
           />
         </div>
       } @else if (calibrationResource.error()) {
         <div class="state-container" role="alert" aria-live="assertive">
-          <generic-callout tone="red" title="Error al cargar la calibración">
-            <p>No fue posible obtener el estado de calibración del curso.</p>
+          <generic-callout tone="red" [title]="'iaGovernance.calibration.errorTitle' | t">
+            <p>{{ errorMessage() }}</p>
             <div class="callout-actions">
               <generic-button
                 variant="ghost"
                 size="sm"
                 (click)="onRetry()"
-                aria-label="Reintentar la carga del estado de calibración"
+                [attr.aria-label]="'iaGovernance.calibration.retryAria' | t"
               >
-                Reintentar
+                {{ 'iaGovernance.calibration.retry' | t }}
               </generic-button>
             </div>
           </generic-callout>
         </div>
       } @else if (calibration()) {
         @let data = calibration()!;
-        <section class="calibration-card" aria-label="Estado de calibración del curso">
+        <section
+          class="calibration-card"
+          [attr.aria-label]="'iaGovernance.calibration.cardAria' | t"
+        >
           <div class="status-row">
             <generic-badge
               [tone]="statusTone()"
               appearance="solid"
               size="sm"
-              [attr.aria-label]="'Estado de calibración: ' + statusLabel()"
+              [attr.aria-label]="
+                'iaGovernance.calibration.statusAria' | t: { status: statusLabel() }
+              "
             >
               {{ statusLabel() }}
             </generic-badge>
@@ -140,29 +152,37 @@ const COURSE_STATUS_LABELS: Record<ProjectedCourseStatus, string> = {
 
           <dl class="facts">
             <div class="fact">
-              <dt>Último desvío medido</dt>
+              <dt>{{ 'iaGovernance.calibration.lastDeviation' | t }}</dt>
               <dd>
                 @if (data.lastDeviationScore !== null) {
-                  {{ data.lastDeviationScore | number: '1.0-2' }}%
+                  {{ data.lastDeviationScore | number: '1.0-2' : locale() }}%
                 } @else {
-                  Sin mediciones
+                  {{ 'iaGovernance.calibration.noMeasurements' | t }}
                 }
               </dd>
             </div>
             <div class="fact">
-              <dt>Inicio del curso</dt>
+              <dt>{{ 'iaGovernance.calibration.courseStart' | t }}</dt>
               <dd>
-                {{ data.startsAt ? (data.startsAt | date: 'dd/MM/yyyy') : 'Sin fecha proyectada' }}
+                {{
+                  data.startsAt
+                    ? (data.startsAt | localDay)
+                    : ('iaGovernance.calibration.noProjectedDate' | t)
+                }}
               </dd>
             </div>
             <div class="fact">
-              <dt>Aprobada el</dt>
+              <dt>{{ 'iaGovernance.calibration.approvedOn' | t }}</dt>
               <dd>
-                {{ data.approvedAt ? (data.approvedAt | date: 'dd/MM/yyyy HH:mm') : 'Sin aprobar' }}
+                {{
+                  data.approvedAt
+                    ? (data.approvedAt | localDateTime)
+                    : ('iaGovernance.calibration.notApproved' | t)
+                }}
               </dd>
             </div>
             <div class="fact">
-              <dt>Aprobada por</dt>
+              <dt>{{ 'iaGovernance.calibration.approvedBy' | t }}</dt>
               <dd>
                 @if (data.approvedByDocenteId) {
                   {{ personLabel(data.approvedByDocenteId) }}
@@ -172,18 +192,18 @@ const COURSE_STATUS_LABELS: Record<ProjectedCourseStatus, string> = {
               </dd>
             </div>
             <div class="fact">
-              <dt>Docente titular</dt>
+              <dt>{{ 'iaGovernance.calibration.titular' | t }}</dt>
               <dd>
                 @if (data.titularDocenteId) {
                   {{ personLabel(data.titularDocenteId) }}
                 } @else {
-                  Sin asignar
+                  {{ 'iaGovernance.calibration.unassigned' | t }}
                 }
               </dd>
             </div>
             <div class="fact">
-              <dt>Última actualización</dt>
-              <dd>{{ data.updatedAt | date: 'dd/MM/yyyy HH:mm' }}</dd>
+              <dt>{{ 'iaGovernance.calibration.lastUpdate' | t }}</dt>
+              <dd>{{ data.updatedAt | localDateTime }}</dd>
             </div>
           </dl>
         </section>
@@ -283,6 +303,10 @@ export class CourseCalibrationPageComponent {
   private readonly governanceService = inject(IaGovernanceService);
   private readonly courseLookup = inject(CourseLookupService);
   private readonly userLookup = inject(UserLookupService);
+  private readonly i18n = inject(I18nPort);
+
+  /** Locale of the language, for the numbers of the template. */
+  protected readonly locale = computed(() => this.i18n.locale());
 
   /** Course to inspect, bound from the `:courseId` route parameter. */
   readonly courseId = input.required<string>();
@@ -312,7 +336,7 @@ export class CourseCalibrationPageComponent {
 
   /**
    * Full name of a docente of the projection: "..." while it is being read and
-   * "Docente sin nombre" when it cannot be read. Never the id.
+   * "Unnamed teacher" when it cannot be read. Never the id.
    */
   personLabel(id: string): string {
     const person = this.userLookup.users().get(id);
@@ -321,13 +345,23 @@ export class CourseCalibrationPageComponent {
       return name;
     }
     const answered = this.userLookup.unknown().has(id) || this.userLookup.failed().has(id);
-    return person || answered ? 'Docente sin nombre' : '...';
+    return person || answered ? this.i18n.t('iaGovernance.calibration.unnamedTeacher') : '...';
   }
 
   /** HTTP status of the failure, when the resource failed with one. */
   private readonly errorStatus = computed(() => {
-    const error = this.calibrationResource.error();
-    return error instanceof HttpErrorResponse ? error.status : null;
+    const error: unknown = this.calibrationResource.error();
+    return httpStatusOf(error);
+  });
+
+  /** User-facing message depending on server failure vs connection issue. */
+  readonly errorMessage = computed(() => {
+    this.i18n.lang();
+    const status = this.errorStatus();
+    if (status === 0) return this.i18n.t('iaGovernance.calibration.errors.offline');
+    if (status !== null && status >= 500)
+      return this.i18n.t('iaGovernance.calibration.errors.server');
+    return this.i18n.t('iaGovernance.calibration.errors.generic');
   });
 
   /** The endpoint is admin-only, so a docente reaching it gets a 403. */
@@ -336,10 +370,11 @@ export class CourseCalibrationPageComponent {
   /** No projection exists yet for this course. */
   readonly isNotFound = computed(() => this.errorStatus() === 404);
 
-  /** Spanish label of the calibration status. */
+  /** Label of the calibration status, in the language of the app. */
   readonly statusLabel = computed(() => {
+    this.i18n.lang();
     const status = this.calibration()?.status;
-    return status ? STATUS_LABELS[status] : '';
+    return status ? this.i18n.t(STATUS_LABELS[status]) : '';
   });
 
   /** Badge tone of the calibration status. */
@@ -348,10 +383,11 @@ export class CourseCalibrationPageComponent {
     return status ? STATUS_TONES[status] : 'neutral';
   });
 
-  /** Spanish label of the projected course lifecycle status. */
+  /** Label of the projected course lifecycle status, in the language of the app. */
   readonly courseStatusLabel = computed(() => {
+    this.i18n.lang();
     const status = this.calibration()?.courseStatus;
-    return status ? COURSE_STATUS_LABELS[status] : '';
+    return status ? this.i18n.t(COURSE_STATUS_LABELS[status]) : '';
   });
 
   /** Retries the query after a network or API failure. */

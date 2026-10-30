@@ -34,6 +34,17 @@ describe('RubricCriteriaPanelComponent', () => {
     expect(groups[0].textContent).toContain('0 de 2 activos');
   });
 
+  it('puts the criteria introduction in contextual help beside the section title', () => {
+    render();
+
+    const title = host().querySelector('.criteria-head h3');
+    const help = host().querySelector('.criteria-title app-help-hint');
+
+    expect(title?.textContent).toContain('Criterios personalizados');
+    expect(help).not.toBeNull();
+    expect(host().querySelector('.criteria-intro')).toBeNull();
+  });
+
   it('does not count a criterion the language cannot evaluate', () => {
     render({}, 'JAVASCRIPT');
 

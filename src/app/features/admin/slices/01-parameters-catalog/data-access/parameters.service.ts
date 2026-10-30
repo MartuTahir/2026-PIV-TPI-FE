@@ -6,10 +6,16 @@ import { HttpGenericService } from '../../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { skipCaseConversion } from '../../../../../core/interceptors/case-converter.interceptor';
 
-import { GlobalParameter } from './global-parameter.model';
+import {
+  GlobalParameter,
+  ParameterOrigin,
+  ParameterReadiness,
+  isDynamicParameterKey,
+} from './global-parameter.model';
 import {
   ParameterDefinitionRequest,
   ParameterDefinitionResponse,
+  MicroserviceCapabilitiesResponse,
 } from './parameter-definition-creation.models';
 
 /** Endpoint of the parameters registry owned by the Backoffice (HU01). */
@@ -20,16 +26,30 @@ export const PARAMETERS_ENDPOINT = '/backoffice/parameters';
  * Every field is camelCase except `value_type` and `updated_at`: a new snake_case field of the
  * DTO must be added here and mapped in `toGlobalParameter`, or it is dropped.
  */
-type WireParameter = Omit<GlobalParameter, 'valueType' | 'updatedAt'> & {
+type WireParameter = Omit<GlobalParameter, 'valueType' | 'updatedAt' | 'ownerMicroservice'> & {
   value_type?: string;
   updated_at?: string;
+  owner_microservice?: string;
+  dynamic?: boolean;
+  origin?: ParameterOrigin;
+  readiness?: ParameterReadiness;
+  drift?: boolean;
 };
 
-function toGlobalParameter({ value_type, updated_at, ...param }: WireParameter): GlobalParameter {
+function toGlobalParameter({
+  value_type,
+  updated_at,
+  owner_microservice,
+  dynamic,
+  ...param
+}: WireParameter): GlobalParameter {
+  const computedDynamic = dynamic ?? (isDynamicParameterKey(param.key) ? true : undefined);
   return {
     ...param,
+    ...(computedDynamic !== undefined ? { dynamic: computedDynamic } : {}),
     ...(value_type === undefined ? {} : { valueType: value_type }),
     ...(updated_at === undefined ? {} : { updatedAt: updated_at }),
+    ...(owner_microservice === undefined ? {} : { ownerMicroservice: owner_microservice }),
   };
 }
 
@@ -61,6 +81,26 @@ export class ParametersService {
       }),
       { parse: raw => (Array.isArray(raw) ? (raw as WireParameter[]).map(toGlobalParameter) : []) },
     );
+  }
+
+  /**
+   * Queries capabilities declared by a microservice via Backoffice (Phase 2, Issue #1055).
+   *
+   * @param ownerMicroservice function returning the selected microservice key.
+   */
+  capabilitiesResource(
+    ownerMicroservice: () => string | undefined,
+  ): HttpResourceRef<MicroserviceCapabilitiesResponse | undefined> {
+    return this.httpService.resource<MicroserviceCapabilitiesResponse>(() => {
+      const owner = ownerMicroservice();
+      if (!owner) {
+        return undefined;
+      }
+      return {
+        url: `${PARAMETERS_ENDPOINT}/capabilities?owner=${encodeURIComponent(owner)}`,
+        context: skipCaseConversion().set(SKIP_ERROR_TOAST, true),
+      };
+    });
   }
 
   /**

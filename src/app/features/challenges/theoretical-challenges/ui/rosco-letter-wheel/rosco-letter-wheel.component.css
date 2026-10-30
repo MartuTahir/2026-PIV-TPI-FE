@@ -4,7 +4,7 @@
   align-items: center;
   padding: 1rem;
   gap: 0.5rem;
-  background: var(--tpi-surface-variant, #242629);
+  background: var(--tpi-surface);
   border: 1px solid var(--tpi-border, #3a3b3e);
   border-radius: 8px;
 }
@@ -19,7 +19,7 @@
 .panel-title {
   font-size: 0.8125rem;
   font-weight: 700;
-  color: var(--tpi-text-primary, #f3f4f6);
+  color: var(--tpi-text);
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
@@ -64,9 +64,9 @@
   height: 32px;
   transform: translate(-50%, -50%);
   border-radius: 50%;
-  background: #18191b;
+  background: var(--tpi-bg);
   border: 1.5px solid var(--tpi-border, #3a3b3e);
-  color: var(--tpi-text-primary, #f3f4f6);
+  color: var(--tpi-text);
   font-weight: 800;
   font-size: 0.8125rem;
   cursor: pointer;
@@ -78,7 +78,9 @@
 
   &:hover {
     border-color: #3b82f6;
-    background: #1e293b;
+
+    /* Tints the resting background instead of a fixed dark, so the letter stays readable. */
+    background: color-mix(in srgb, var(--accent-primary-text) 15%, var(--tpi-bg));
     transform: translate(-50%, -50%) scale(1.15);
     z-index: 5;
   }
@@ -155,7 +157,7 @@
   width: 130px;
   height: 130px;
   border-radius: 50%;
-  background: #18191b;
+  background: var(--tpi-bg);
   border: 2px solid var(--tpi-border, #3a3b3e);
   display: flex;
   flex-direction: column;
@@ -169,8 +171,8 @@
   font-size: 2.25rem;
   font-weight: 900;
   line-height: 1;
-  color: #60a5fa;
-  text-shadow: 0 0 12px rgb(96 165 250 / 40%);
+  color: var(--accent-primary-text);
+  text-shadow: 0 0 12px color-mix(in srgb, var(--accent-primary-text) 40%, transparent);
 }
 
 .hub-status-text {
@@ -179,11 +181,11 @@
   color: var(--tpi-text-secondary, #9ca3af);
 
   &.status-ready {
-    color: color-mix(in srgb, var(--accent-success) 60%, white);
+    color: var(--good);
   }
 
   &.status-disabled {
-    color: color-mix(in srgb, var(--accent-danger) 60%, white);
+    color: var(--urgent);
   }
 }
 

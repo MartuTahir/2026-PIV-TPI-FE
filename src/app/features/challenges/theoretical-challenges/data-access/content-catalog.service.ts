@@ -9,6 +9,8 @@ import {
   ComposeQuestionRequest,
   ComposedContent,
   ContentPage,
+  EditContentRequest,
+  EditableContent,
   LevelKind,
   NavigationMode,
   PresentationMode,
@@ -19,6 +21,14 @@ import {
  * composition endpoints.
  */
 export const CONTENTS_PATH = '/theoretical-challenge/contents';
+
+/**
+ * Builds the endpoint of the quiz a challenge currently has, read to edit it.
+ * @param challengeId the engine challenge
+ * @returns the by-challenge endpoint
+ */
+export const contentByChallengeEndpoint = (challengeId: string): string =>
+  `${CONTENTS_PATH}/by-challenge/${challengeId}`;
 
 /** Page size used while there is no pager control in "Mis cuestionarios". */
 const DEFAULT_PAGE_SIZE = 20;
@@ -44,9 +54,10 @@ export class ContentCatalogService {
   private readonly pageIndex = signal(0);
 
   /** The current page of the professor's own contents. */
-  readonly page = this.httpService.resource<ContentPage>(() =>
-    contentsEndpoint(this.pageIndex(), DEFAULT_PAGE_SIZE),
-  );
+  readonly page = this.httpService.resource<ContentPage>(() => ({
+    url: contentsEndpoint(this.pageIndex(), DEFAULT_PAGE_SIZE),
+    context: inlineErrors(),
+  }));
 
   /** Refetches the current page, e.g. right after composing a new content. */
   reload(): void {
@@ -87,5 +98,35 @@ export class ContentCatalogService {
     return this.httpService.post<ComposedContent, ComposeContentRequest>(CONTENTS_PATH, request, {
       context: inlineErrors(),
     });
+  }
+
+  /**
+   * Reads the quiz a challenge has, as it was saved, to open it in the composer.
+   * It answers how many attempts the quiz has, and 404 when the challenge has no quiz yet. The
+   * composer shows both on the page, so no global notice.
+   * @param challengeId the engine challenge
+   * @returns the quiz with its questions and its open and submitted attempts
+   */
+  loadForEdit(challengeId: string): Observable<EditableContent> {
+    return this.httpService.get<EditableContent>(contentByChallengeEndpoint(challengeId), {
+      context: inlineErrors(),
+    });
+  }
+
+  /**
+   * Saves a new version of the quiz of a challenge (it recomposes: the new content has another id). The
+   * attempts opened afterwards get it; the open and submitted ones keep their version, so the old
+   * content is only retired when it had none. The edits of its saved questions travel here too, so the
+   * backend applies them with the new version or not at all.
+   * @param contentId the content being edited, the one `loadForEdit` returned
+   * @param request the whole quiz, with the same rules as composing it, and the saved questions that changed
+   * @returns the new content
+   */
+  update(contentId: string, request: EditContentRequest): Observable<ComposedContent> {
+    return this.httpService.put<ComposedContent, EditContentRequest>(
+      `${CONTENTS_PATH}/${contentId}`,
+      request,
+      { context: inlineErrors() },
+    );
   }
 }

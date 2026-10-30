@@ -1,76 +1,218 @@
 <article
-  class="post-card tpi-card tpi-studs"
+  class="post-card"
   [class.has-color]="!!accentColor()"
   [style.--cohort-color]="accentColor() | visionColor"
   [attr.aria-labelledby]="titleId()"
 >
-  <div class="marks">
-    <generic-badge [tone]="statusTone()" size="sm">{{ statusKey() | t }}</generic-badge>
-    @if (card().isFeatured) {
-      <span class="featured">
-        <generic-icon name="star" [size]="16" [label]="'community.feed.card.featured' | t" />
-      </span>
-    }
-    @if (card().isHidden) {
-      <span class="hidden-mark">{{ 'community.feed.card.hidden' | t }}</span>
-    }
-  </div>
+  <div class="layout">
+    <div class="vote-rail">
+      <app-vote-buttons
+        orientation="vertical"
+        [score]="card().score"
+        [myVote]="card().myVote"
+        [disabled]="!canVote() || card().isLocked"
+        [ownContent]="isOwn()"
+        [isVoting]="voting()"
+        (vote)="vote.emit($event)"
+      />
+    </div>
 
-  <h3 class="title" [id]="titleId()">
-    <a class="title-link" [routerLink]="threadLink()">{{ card().title }}</a>
-  </h3>
-
-  @if (card().tags.length > 0) {
-    <ul class="tags" [attr.aria-label]="'community.feed.card.tags' | t">
-      @for (tag of tags(); track tag.label) {
-        <li class="tag-item">
-          <generic-tooltip [text]="tag.label" position="top">
+    <div class="content">
+      <div class="meta">
+        <app-community-author
+          class="author"
+          [name]="card().authorName"
+          [avatarUrl]="card().avatarUrl"
+          [showAvatar]="true"
+        />
+        <span class="separator" aria-hidden="true">·</span>
+        <time [attr.datetime]="card().createdAt">{{ card().createdAgo }}</time>
+        <div class="detail">
+          @if (showForumName() && card().forumTitle) {
+            <generic-badge class="forum-badge" tone="neutral" size="sm">
+              {{ card().forumTitle }}
+            </generic-badge>
+          }
+          <generic-badge [tone]="statusTone()" size="sm">{{ statusKey() | t }}</generic-badge>
+          @if (card().isFeatured) {
+            <generic-badge class="featured" tone="gold" size="sm">
+              {{ 'community.feed.card.featured' | t }}
+            </generic-badge>
+          }
+          @if (card().isHidden) {
+            <span class="hidden-mark">{{ 'community.feed.card.hidden' | t }}</span>
+          }
+        </div>
+        <span class="icon-actions">
+          @if (showFeature()) {
             <button
               genericButton
-              class="tag-button"
-              variant="quiet"
+              class="action"
+              [class.is-featured]="card().isFeatured"
+              variant="ghost"
               size="sm"
+              iconOnly
               type="button"
-              [attr.aria-label]="'community.feed.card.filterByTag' | t: { tag: tag.label }"
-              (click)="tagSelected.emit(tag.label)"
+              [attr.aria-label]="
+                (card().isFeatured
+                  ? 'community.feed.card.unfeature'
+                  : 'community.feed.card.feature'
+                ) | t
+              "
+              [attr.aria-pressed]="card().isFeatured"
+              (click)="featureRequested.emit()"
             >
-              <generic-badge class="tag-chip" [tone]="tag.tone" size="sm">
-                <span class="tag-label">{{ tag.label }}</span>
-              </generic-badge>
+              <generic-icon name="star" [size]="16" />
             </button>
-          </generic-tooltip>
-        </li>
-      }
-      @if (card().extraTagCount > 0) {
-        <li class="extra-tags">
-          <span aria-hidden="true">+{{ card().extraTagCount }}</span>
-          <span class="visually-hidden">
-            {{ 'community.feed.card.moreTags' | t: { count: card().extraTagCount } }}
-          </span>
-        </li>
-      }
-    </ul>
-  }
+          }
+          <button
+            genericButton
+            class="action"
+            variant="ghost"
+            size="sm"
+            iconOnly
+            type="button"
+            [attr.aria-label]="'community.feed.card.share' | t"
+            (click)="share()"
+          >
+            <generic-icon name="link" [size]="16" />
+          </button>
+          @if (menuItems().length > 0) {
+            <generic-dropdown
+              [iconOnly]="true"
+              align="right"
+              [label]="'community.thread.actions.postLabel' | t"
+              [items]="menuItems()"
+              (itemSelect)="onMenuSelect($event)"
+            />
+          }
+        </span>
+      </div>
 
-  <div class="meta">
-    <div class="byline">
-      <generic-tooltip class="author-tip" [text]="author.displayName()" position="top">
-        <app-community-author #author class="author" [name]="card().authorName" />
-      </generic-tooltip>
-      <span class="separator" aria-hidden="true">·</span>
-      <time [attr.datetime]="card().createdAt">{{ card().createdAgo }}</time>
+      <div class="head">
+        <h3 class="title" [id]="titleId()">
+          <!-- The feed query rides along, so the thread can return to the same forum, filters and page. -->
+          <a
+            class="title-link"
+            [routerLink]="threadLink()"
+            queryParamsHandling="preserve"
+            [attr.title]="card().title"
+          >
+            {{ card().title }}
+          </a>
+        </h3>
+      </div>
+
+      @if (card().excerpt; as excerpt) {
+        <p class="excerpt" [attr.title]="excerpt">{{ excerpt }}</p>
+      } @else {
+        <!-- Keeps the excerpt area, so a card without one is as tall as the others. -->
+        <p class="excerpt" aria-hidden="true"></p>
+      }
+
+      @if (currentImage(); as image) {
+        <figure class="gallery" [attr.aria-label]="'community.feed.card.images' | t">
+          <img
+            class="gallery-image"
+            loading="lazy"
+            [src]="image.url"
+            [alt]="image.name"
+            (error)="onImageError(image.id)"
+          />
+          @if (images().length > 1) {
+            <figcaption class="gallery-controls">
+              <button
+                genericButton
+                class="gallery-prev"
+                variant="secondary"
+                size="sm"
+                iconOnly
+                type="button"
+                [attr.aria-label]="'community.thread.attachments.preview.previous' | t"
+                (click)="showImage(-1)"
+              >
+                <generic-icon name="arrow-left" [size]="16" aria-hidden="true" />
+              </button>
+              <span class="gallery-count" aria-hidden="true">
+                {{ imagePosition() }} / {{ images().length }}
+              </span>
+              <span class="tpi-sr-only" aria-live="polite">
+                {{
+                  'community.thread.attachments.preview.position'
+                    | t: { current: imagePosition(), total: images().length }
+                }}
+              </span>
+              <button
+                genericButton
+                class="gallery-next"
+                variant="secondary"
+                size="sm"
+                iconOnly
+                type="button"
+                [attr.aria-label]="'community.thread.attachments.preview.next' | t"
+                (click)="showImage(1)"
+              >
+                <generic-icon name="arrow-right" [size]="16" aria-hidden="true" />
+              </button>
+            </figcaption>
+          }
+        </figure>
+      }
+
+      @if (card().files.length > 0) {
+        <ul class="files" [attr.aria-label]="'community.feed.card.files' | t">
+          @for (file of card().files; track file.id) {
+            <li class="file-chip">
+              <generic-icon [name]="file.icon" [size]="16" aria-hidden="true" />
+              <span class="file-name" [attr.title]="file.name">{{ file.name }}</span>
+              <span class="file-size">{{ file.size }}</span>
+            </li>
+          }
+        </ul>
+      }
+
+      <div class="actions">
+        @if (card().tags.length > 0) {
+          <ul class="tags" [attr.aria-label]="'community.feed.card.tags' | t">
+            @for (tag of tags(); track tag.label) {
+              <li class="tag-item">
+                <!-- The interactive badge is the filter button, so the tone is never overridden. -->
+                <generic-tooltip [text]="tag.label" position="top">
+                  <generic-badge
+                    class="tag-chip"
+                    interactive
+                    appearance="soft"
+                    size="sm"
+                    [tone]="tag.tone"
+                    [ariaLabel]="'community.feed.card.filterByTag' | t: { tag: tag.label }"
+                    (click)="tagSelected.emit(tag.label)"
+                  >
+                    <span class="tag-label">{{ tag.label }}</span>
+                  </generic-badge>
+                </generic-tooltip>
+              </li>
+            }
+            @if (card().extraTagCount > 0) {
+              <li class="extra-tags">
+                <span aria-hidden="true">+{{ card().extraTagCount }}</span>
+                <span class="tpi-sr-only">
+                  {{ 'community.feed.card.moreTags' | t: { count: card().extraTagCount } }}
+                </span>
+              </li>
+            }
+          </ul>
+        }
+
+        <span class="answers">
+          <generic-icon name="chat" [size]="16" />
+          {{
+            (card().answersCount === 1
+              ? 'community.feed.card.answersCountOne'
+              : 'community.feed.card.answersCount'
+            ) | t: { count: card().answersCount }
+          }}
+        </span>
+      </div>
     </div>
-    <p class="counts">
-      <span class="count votes">
-        <generic-icon name="arrow-up" [size]="16" />
-        <span class="count-value">{{ card().score }}</span>
-        <span class="visually-hidden">{{ 'community.feed.card.votes' | t }}</span>
-      </span>
-      <span class="count answers">
-        <generic-icon name="chat" [size]="16" />
-        <span class="count-value">{{ card().answersCount }}</span>
-        <span class="visually-hidden">{{ 'community.feed.card.answers' | t }}</span>
-      </span>
-    </p>
   </div>
 </article>

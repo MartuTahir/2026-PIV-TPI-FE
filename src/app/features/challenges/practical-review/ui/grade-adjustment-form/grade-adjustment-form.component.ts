@@ -1,6 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, model } from '@angular/core';
 
-import { GenericButton, GenericCallout, GenericInput, GenericTextarea } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericCheckbox,
+  GenericInput,
+  GenericTextarea,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
@@ -14,10 +20,13 @@ const KEY = 'practicalReview.code.review.grade';
  *
  * <p>It only edits two strings. The parent reads them with `readGradeDraft`, so the section stays
  * out of the way when both are empty and demands the reason as soon as a grade is typed.
+ *
+ * <p>When the attempt failed a required minimum of its grading plan, a new grade alone keeps it
+ * failed: the section says so and offers to waive the minimums, explaining what that does.
  */
 @Component({
   selector: 'app-grade-adjustment-form',
-  imports: [GenericButton, GenericCallout, GenericInput, GenericTextarea, TPipe],
+  imports: [GenericButton, GenericCallout, GenericCheckbox, GenericInput, GenericTextarea, TPipe],
   template: `
     <section class="grade" [attr.aria-label]="title()">
       <h3 class="grade-title">{{ title() }}</h3>
@@ -61,9 +70,24 @@ const KEY = 'practicalReview.code.review.grade';
         [disabled]="disabled()"
         (valueChange)="reason.set($event)"
       />
-      <generic-callout tone="info" density="compact">
-        {{ 'practicalReview.code.review.grade.held' | t }}
-      </generic-callout>
+      @if (minimumsFailed()) {
+        <div class="minimums">
+          <generic-callout tone="warning" density="compact">
+            {{ 'practicalReview.code.review.grade.minimums.failedNotice' | t }}
+          </generic-callout>
+          <generic-checkbox
+            [label]="'practicalReview.code.review.grade.minimums.waiveLabel' | t"
+            [checked]="minimumsWaived()"
+            [disabled]="disabled()"
+            (checkedChange)="minimumsWaived.set($event)"
+          />
+          @if (minimumsWaived()) {
+            <generic-callout tone="info" density="compact">
+              {{ 'practicalReview.code.review.grade.minimums.waiveNotice' | t }}
+            </generic-callout>
+          }
+        </div>
+      }
     </section>
   `,
   styleUrl: './grade-adjustment-form.component.css',
@@ -76,13 +100,18 @@ export class GradeAdjustmentFormComponent {
   readonly currentQuality = input<number | null>(null);
   /** The grade the re-correction with the suggestions gave, when there is one. */
   readonly regradeQuality = input<number | null>(null);
+  /** Whether the attempt met the required minimums of its plan; null when it has no such fact. */
+  readonly requiredMinimumsMet = input<boolean | null>(null);
   readonly disabled = input(false);
 
   /** What the teacher typed. Empty in both is "do not adjust". */
   readonly quality = model('');
   readonly reason = model('');
+  /** The teacher waives the failed minimums; only offered when the attempt failed one. */
+  readonly minimumsWaived = model(false);
 
   readonly title = computed(() => this.i18n.t(`${KEY}.title`));
+  readonly minimumsFailed = computed(() => this.requiredMinimumsMet() === false);
   readonly currentText = computed(() => {
     const value = this.currentQuality();
     return value === null ? this.i18n.t(`${KEY}.none`) : String(value);

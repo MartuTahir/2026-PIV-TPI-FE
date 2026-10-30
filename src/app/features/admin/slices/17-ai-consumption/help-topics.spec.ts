@@ -35,10 +35,15 @@ describe('AI_CONSUMPTION_HELP_TOPICS', () => {
     expect(topicKeys).toEqual([
       'balanceByProvider',
       'ceilingUsage',
+      'courseUsage',
+      'creditsBalance',
+      'creditsCourse',
+      'creditsUsage',
       'domainUsage',
       'monthMetrics',
       'monthSummary',
       'providersBalance',
+      'systems',
     ]);
   });
 

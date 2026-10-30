@@ -1,42 +1,20 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
-import { GenericBadge, GenericButtonStyle, GenericCard, GenericIcon, Tone } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButtonStyle, GenericCard, GenericIcon } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import {
-  CourseGradeBreakdown,
-  CourseGradeStatus,
-  GradebookColumn,
-  GradebookRow,
-} from '../../data-access/cohort-grades.models';
+import { GradebookRow } from '../../data-access/cohort-grades.models';
 import { formatGradeScore } from '../../data-access/cohort-grades.view';
-import {
-  BreakdownLoadState,
-  CohortGradeBreakdownComponent,
-} from '../cohort-grade-breakdown/cohort-grade-breakdown.component';
-
-const STATUS_TONE: Record<CourseGradeStatus, Tone> = {
-  APPROVED: 'success',
-  FAILED: 'danger',
-  IN_PROGRESS: 'primary',
-  NOT_STARTED: 'neutral',
-};
 
 /**
- * Card view of the gradebook: one card per student with the final grade and its progress.
- * A student's breakdown opens inside their card, which then takes the whole row.
+ * Card view of the gradebook: one uniform card per student with the current/final grade and its
+ * progress. "Ver desglose" asks the page to open the breakdown in a drawer, so no card grows taller
+ * than its neighbours and the grid keeps its multi-column geometry.
  */
 @Component({
   selector: 'app-cohort-grades-cards',
   standalone: true,
-  imports: [
-    CohortGradeBreakdownComponent,
-    GenericBadge,
-    GenericButtonStyle,
-    GenericCard,
-    GenericIcon,
-    TPipe,
-  ],
+  imports: [GenericBadge, GenericButtonStyle, GenericCard, GenericIcon, TPipe],
   templateUrl: './cohort-grades-cards.component.html',
   styleUrl: './cohort-grades-cards.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -48,33 +26,34 @@ export class CohortGradesCardsComponent {
   readonly rows = input.required<GradebookRow[]>();
   /** Number of graded challenges, the total each student progresses against. */
   readonly challengeCount = input.required<number>();
+  /** Minimum score required to pass the course, used to color the numeric grade. */
+  readonly approvalThreshold = input<number>(60);
 
-  /** Challenge columns, in roadmap order, to sort the breakdown like the grid. */
-  readonly columns = input<GradebookColumn[]>([]);
-  /** Student whose breakdown is open inside their card, or null. */
-  readonly selectedStudentId = input<string | null>(null);
-  readonly breakdownState = input<BreakdownLoadState>('loading');
-  readonly breakdown = input<CourseGradeBreakdown | null>(null);
-  readonly cohortId = input<string>();
-  readonly expandedChallengeId = input<string | null>(null);
-
-  /** The open breakdown changed: a student id, or null when it was closed. */
-  readonly selectionChange = output<string | null>();
-  /** The breakdown failed to load and the user asked to try again. */
-  readonly retry = output();
+  /** The student whose breakdown the page must open in the drawer. */
+  readonly selectionChange = output<string>();
 
   protected readonly cards = computed(() => {
     const locale = this.i18n.locale();
-    return this.rows().map(row => ({
-      row,
-      finalLabel: formatGradeScore(row.finalScore, locale),
-      tone: STATUS_TONE[row.status],
-      open: row.student.userId === this.selectedStudentId(),
-    }));
+    const threshold = this.approvalThreshold();
+    return this.rows().map(row => {
+      const isClosed = row.status === 'APPROVED' || row.status === 'FAILED';
+      const scoreState =
+        row.finalScore === null
+          ? 'neutral'
+          : row.status === 'APPROVED' || (row.status !== 'FAILED' && row.finalScore >= threshold)
+            ? 'passed'
+            : 'failed';
+      return {
+        row,
+        isClosed,
+        scoreState,
+        finalLabel: formatGradeScore(row.finalScore, locale),
+        showStatusBadge: row.status === 'FAILED' && row.pendingCorrections === 0,
+      };
+    });
   });
 
-  /** The button toggles: a second click closes the open breakdown. */
-  protected toggle(studentId: string): void {
-    this.selectionChange.emit(this.selectedStudentId() === studentId ? null : studentId);
+  protected select(studentId: string): void {
+    this.selectionChange.emit(studentId);
   }
 }

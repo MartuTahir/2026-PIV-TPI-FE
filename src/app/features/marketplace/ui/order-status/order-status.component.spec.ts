@@ -3,7 +3,7 @@ import { By } from '@angular/platform-browser';
 
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { GenericBadge, GenericCallout } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericStatusIcon } from '@2026-p4-fe/ui';
 
 import { provideFakeI18n, provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
@@ -56,9 +56,9 @@ describe('OrderStatusComponent', () => {
     return host.textContent ?? '';
   }
 
-  function calloutTone(): string | undefined {
-    const callout = fixture.debugElement.query(By.directive(GenericCallout));
-    return (callout?.componentInstance as GenericCallout | undefined)?.tone();
+  function statusIconTone(): string | undefined {
+    const icon = fixture.debugElement.query(By.directive(GenericStatusIcon));
+    return (icon?.componentInstance as GenericStatusIcon | undefined)?.tone();
   }
 
   function badgeTone(): string | undefined {
@@ -70,14 +70,16 @@ describe('OrderStatusComponent', () => {
     return host.querySelector('generic-spinner');
   }
 
-  it('shows a processing purchase with a primary badge, callout and a spinner', () => {
+  it('shows a processing purchase with a primary badge and a spinner, and no callout', () => {
     show(PROCESSING);
 
     expect(host.querySelector('generic-badge')?.textContent).toContain('En proceso');
-    expect(host.querySelector('generic-callout')?.textContent).toContain('Compra en proceso');
-    expect(text()).toContain('Tu compra está en proceso…');
+    expect(host.querySelector('generic-callout')).toBeNull();
+    // The badge is the visible message; the explanation stays for screen readers.
+    expect(host.querySelector('.order-status-detail')).toBeNull();
+    expect(liveRegion()?.textContent).toContain('Tu compra está en proceso…');
     expect(badgeTone()).toBe('primary');
-    expect(calloutTone()).toBe('info');
+    expect(statusIconTone()).toBe('info');
     expect(spinner()).not.toBeNull();
   });
 
@@ -98,7 +100,7 @@ describe('OrderStatusComponent', () => {
     expect(text()).toContain('La compra fue rechazada');
     expect(text()).toContain('No te alcanzan las monedas. No se te cobró nada.');
     expect(badgeTone()).toBe('danger');
-    expect(calloutTone()).toBe('danger');
+    expect(statusIconTone()).toBe('danger');
     expect(spinner()).toBeNull();
   });
 
@@ -107,7 +109,7 @@ describe('OrderStatusComponent', () => {
 
     expect(text()).toContain('La compra fue rechazada');
     expect(text()).toContain('No se pudo entregar el ítem. Te devolvimos las monedas.');
-    expect(calloutTone()).toBe('danger');
+    expect(statusIconTone()).toBe('danger');
   });
 
   it('shows a cancelled purchase when cancelled by the student', () => {
@@ -117,7 +119,7 @@ describe('OrderStatusComponent', () => {
     expect(text()).toContain('La compra fue cancelada');
     expect(text()).toContain('Cancelaste la compra. Las monedas reservadas vuelven a tu saldo.');
     expect(badgeTone()).toBe('danger');
-    expect(calloutTone()).toBe('danger');
+    expect(statusIconTone()).toBe('danger');
     expect(spinner()).toBeNull();
   });
 
@@ -128,7 +130,7 @@ describe('OrderStatusComponent', () => {
     expect(text()).toContain('La compra fue cancelada');
     expect(text()).toContain('La compra no se completó y no se descontaron monedas.');
     expect(badgeTone()).toBe('danger');
-    expect(calloutTone()).toBe('danger');
+    expect(statusIconTone()).toBe('danger');
     expect(spinner()).toBeNull();
   });
 
@@ -139,7 +141,7 @@ describe('OrderStatusComponent', () => {
     expect(text()).toContain('La compra fue cancelada');
     expect(text()).toContain('No se pudo entregar el ítem. Te devolvimos las monedas.');
     expect(badgeTone()).toBe('danger');
-    expect(calloutTone()).toBe('danger');
+    expect(statusIconTone()).toBe('danger');
     expect(spinner()).toBeNull();
   });
 
@@ -165,7 +167,7 @@ describe('OrderStatusComponent', () => {
       'La reserva de monedas expiró. No se te cobró nada, intentá de nuevo.',
     );
     expect(badgeTone()).toBe('danger');
-    expect(calloutTone()).toBe('danger');
+    expect(statusIconTone()).toBe('danger');
     expect(spinner()).toBeNull();
   });
 
@@ -176,7 +178,7 @@ describe('OrderStatusComponent', () => {
     expect(text()).toContain(GENERIC_FAILURE_DETAIL);
     expect(text()).not.toContain('SOMETHING_NEW');
     expect(text()).not.toContain('PURCHASE_REJECTED_BY_BANK');
-    expect(calloutTone()).toBe('danger');
+    expect(statusIconTone()).toBe('danger');
   });
 
   it('falls back to a generic explanation when the rejection has no reason', () => {
@@ -213,7 +215,7 @@ describe('OrderStatusComponent', () => {
     });
 
     function label(): HTMLElement | null {
-      return host.querySelector<HTMLElement>('generic-status-label .status');
+      return host.querySelector<HTMLElement>('.compact-label');
     }
 
     it('shows the status word in its tone with a status icon and no callout or badge', () => {
@@ -227,21 +229,17 @@ describe('OrderStatusComponent', () => {
 
     it('explains nothing for a confirmed purchase', () => {
       show(CONFIRMED);
-      expect(host.querySelector('generic-status-label .detail')).toBeNull();
+      expect(host.querySelector('.compact-status p')).toBeNull();
     });
 
     it('explains a purchase still in progress or that did not go through, in its tone', () => {
       show(PROCESSING);
       expect(label()?.classList.contains('tone-info')).toBe(true);
-      expect(host.querySelector('generic-status-label .detail')?.textContent).toContain(
-        'en proceso',
-      );
+      expect(host.querySelector('.compact-status p')?.textContent).toContain('en proceso');
 
       show(failed('INSUFFICIENT_FUNDS'));
       expect(label()?.classList.contains('tone-danger')).toBe(true);
-      expect(host.querySelector('generic-status-label .detail')?.textContent).toContain(
-        'No te alcanzan',
-      );
+      expect(host.querySelector('.compact-status p')?.textContent).toContain('No te alcanzan');
     });
 
     it('still announces the title and detail through the live region', () => {

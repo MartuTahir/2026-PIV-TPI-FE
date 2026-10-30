@@ -1,4 +1,14 @@
-import { buildValueDiff } from './parameter-value-diff';
+import { spanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { buildValueDiff as buildWith, ValueDiff } from './parameter-value-diff';
+
+/** The diff in Spanish, which is what these cases assert. */
+function buildValueDiff(
+  parameterKey: string | null,
+  previous: unknown,
+  current: unknown,
+): ValueDiff | null {
+  return buildWith(parameterKey, previous, current, spanishI18n());
+}
 
 describe('buildValueDiff', () => {
   it('buildValueDiff_changedOptions_listsOnlyThoseWithTheirUnit', () => {

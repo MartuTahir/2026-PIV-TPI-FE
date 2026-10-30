@@ -30,7 +30,6 @@ describe('CohortProfessorHeaderComponent', () => {
     component = fixture.componentInstance;
     fixture.componentRef.setInput('cohort', mockCohort);
     fixture.componentRef.setInput('canWrite', true);
-    fixture.componentRef.setInput('roleLabel', 'Profesor');
     fixture.detectChanges();
   });
 
@@ -53,9 +52,21 @@ describe('CohortProfessorHeaderComponent', () => {
     expect(compiled().querySelector('h1 app-help-hint')).toBeNull();
   });
 
-  it('renders status badge and role badge', () => {
+  it('explains the student course status without Draft details when isStudent is true', () => {
+    fixture.componentRef.setInput('isStudent', true);
+    fixture.detectChanges();
+
+    const labels = [...compiled().querySelectorAll('.titles-row app-help-hint button')].map(
+      button => button.getAttribute('aria-label'),
+    );
+
+    expect(labels).toEqual(['Ayuda: Estado de tu cursada']);
+    expect(compiled().querySelector('h1 app-help-hint')).toBeNull();
+  });
+
+  it('renders the course status badge without a role badge', () => {
     expect(compiled().textContent).toContain('Activo');
-    expect(compiled().textContent).toContain('Profesor');
+    expect(compiled().querySelector('.badges-row')?.textContent).not.toContain('Profesor');
   });
 
   it('renders formatted period dates', () => {
@@ -192,8 +203,10 @@ describe('CohortProfessorHeaderComponent', () => {
   describe('admin menu', () => {
     it('groups the write actions for a professor who can write', () => {
       expect(component.adminItems().map(item => item.id)).toEqual([
-        'manage-vitrina',
-        'invitations',
+        'settings',
+        'groups',
+        'parameters',
+        'question-bank',
       ]);
       expect(compiled().textContent).toContain('Administrar curso');
     });
@@ -204,34 +217,49 @@ describe('CohortProfessorHeaderComponent', () => {
 
       expect(component.adminItems().map(item => item.id)).toEqual([
         'assign-professors',
-        'manage-vitrina',
-        'invitations',
+        'settings',
+        'groups',
+        'parameters',
+        'question-bank',
       ]);
     });
 
-    it('hides the menu from a read-only professor', () => {
+    it('keeps course navigation available to a read-only professor', () => {
       fixture.componentRef.setInput('canWrite', false);
       fixture.detectChanges();
 
-      expect(component.adminItems()).toEqual([]);
-      expect(compiled().textContent).not.toContain('Administrar curso');
+      expect(component.adminItems().map(item => item.id)).toEqual([
+        'settings',
+        'groups',
+        'parameters',
+        'question-bank',
+      ]);
+      expect(compiled().textContent).toContain('Administrar curso');
     });
 
     it('emits the matching output when an entry is picked', () => {
       let assigned = false;
-      let vitrina = false;
-      let invitations = false;
+      let settings = false;
+      let groups = false;
+      let parameters = false;
+      let questionBank = false;
       component.assignProfessors.subscribe(() => (assigned = true));
-      component.manageVitrina.subscribe(() => (vitrina = true));
-      component.manageInvitations.subscribe(() => (invitations = true));
+      component.openSettings.subscribe(() => (settings = true));
+      component.openGroups.subscribe(() => (groups = true));
+      component.openParameters.subscribe(() => (parameters = true));
+      component.openQuestionBank.subscribe(() => (questionBank = true));
 
       component.onAdminAction({ id: 'assign-professors', label: '' });
-      component.onAdminAction({ id: 'manage-vitrina', label: '' });
-      component.onAdminAction({ id: 'invitations', label: '' });
+      component.onAdminAction({ id: 'settings', label: '' });
+      component.onAdminAction({ id: 'groups', label: '' });
+      component.onAdminAction({ id: 'parameters', label: '' });
+      component.onAdminAction({ id: 'question-bank', label: '' });
 
       expect(assigned).toBe(true);
-      expect(vitrina).toBe(true);
-      expect(invitations).toBe(true);
+      expect(settings).toBe(true);
+      expect(groups).toBe(true);
+      expect(parameters).toBe(true);
+      expect(questionBank).toBe(true);
     });
   });
 });

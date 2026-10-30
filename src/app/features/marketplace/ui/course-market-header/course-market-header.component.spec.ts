@@ -4,6 +4,7 @@ import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Route, Router, provideRouter } from '@angular/router';
+import { it, vi } from 'vitest';
 
 import { GenericDropdown, GenericTooltip } from '@2026-p4-fe/ui';
 
@@ -35,7 +36,7 @@ describe('CourseMarketHeaderComponent', () => {
   async function render(
     courseName: string | null,
     inputs: Record<string, unknown> = {},
-    url = '/marketplace/course/c-1',
+    url = '/courses/c-1/market',
     routes: Route[] = [{ path: '**', component: BlankPageComponent }],
   ): Promise<void> {
     await TestBed.configureTestingModule({
@@ -53,9 +54,9 @@ describe('CourseMarketHeaderComponent', () => {
   }
 
   it('puts the course and its section before the title of the screen that hangs from them', async () => {
-    await render('Programación IV', {}, '/marketplace/course/c-1/goals/g-1', [
+    await render('Programación IV', {}, '/courses/c-1/market/goals/g-1', [
       {
-        path: 'marketplace/course/:courseId/goals/:goalId',
+        path: 'courses/:courseId/market/goals/:goalId',
         title: 'Meta',
         component: BlankPageComponent,
       },
@@ -65,7 +66,41 @@ describe('CourseMarketHeaderComponent', () => {
       .items()
       .map(item => item.label);
 
-    expect(labels.slice(-3)).toEqual(['Programación IV', 'Metas colaborativas', 'Meta']);
+    expect(labels).toEqual(['Cursos', 'Programación IV', 'Mercado', 'Metas colaborativas', 'Meta']);
+  });
+
+  it('shows the course hierarchy in every market section', async () => {
+    await render('Curso uno');
+    const breadcrumb = TestBed.inject(BreadcrumbService);
+    expect(breadcrumb.items().map(item => item.label)).toEqual([
+      'Cursos',
+      'Curso uno',
+      'Mercado',
+      'Vitrina',
+    ]);
+
+    for (const section of fixture.componentInstance.sections) {
+      await TestBed.inject(Router).navigateByUrl(`/courses/c-1/market/${section.path}`);
+      expect(
+        breadcrumb
+          .items()
+          .slice(0, 3)
+          .map(item => item.label),
+      ).toEqual(['Cursos', 'Curso uno', 'Mercado']);
+    }
+  });
+
+  it('links ancestors to the course list, course and market showcase', async () => {
+    await render('Curso uno', {}, '/courses/c-1/market/catalog');
+    const breadcrumb = TestBed.inject(BreadcrumbService);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
+    const items = breadcrumb.items();
+    items.forEach(item => breadcrumb.go(item));
+    expect(navigate.mock.calls.map(call => call[0])).toEqual([
+      '/courses',
+      '/courses/c-1',
+      '/courses/c-1/market',
+    ]);
   });
 
   it('uses the course selector with the real course name', async () => {
@@ -82,19 +117,19 @@ describe('CourseMarketHeaderComponent', () => {
     await render(
       'Curso uno',
       { courses: [{ id: 'c-2', name: 'Curso dos' }] },
-      '/marketplace/course/c-1/catalog',
+      '/courses/c-1/market/catalog',
     );
     const dropdown = fixture.debugElement
       .query(By.directive(GenericDropdown))
       .injector.get(GenericDropdown);
     dropdown.itemSelect.emit({ id: 'c-2', label: 'Curso dos' });
     await fixture.whenStable();
-    expect(TestBed.inject(Router).url).toBe('/marketplace/course/c-2/catalog');
+    expect(TestBed.inject(Router).url).toBe('/courses/c-2/market/catalog');
   });
 
   it('updates the accessible section when navigation changes to an offer detail', async () => {
-    await render('Curso uno', {}, '/marketplace/course/c-1/catalog');
-    await TestBed.inject(Router).navigateByUrl('/marketplace/course/c-1/offers/42');
+    await render('Curso uno', {}, '/courses/c-1/market/catalog');
+    await TestBed.inject(Router).navigateByUrl('/courses/c-1/market/offers/42');
     fixture.detectChanges();
 
     expect(element().querySelector('h1')?.textContent).toContain('Tienda · Curso uno');
@@ -192,31 +227,25 @@ describe('CourseMarketHeaderComponent', () => {
         'Subastas',
         'Metas colaborativas',
         'Cofres',
-        'Mi inventario',
-        'Mis compras',
       ]);
       expect(tabs().map(a => a.getAttribute('href'))).toEqual([
-        '/marketplace/course/c-1',
-        '/marketplace/course/c-1/catalog',
-        '/marketplace/course/c-1/auctions',
-        '/marketplace/course/c-1/goals',
-        '/marketplace/course/c-1/chests',
-        '/marketplace/course/c-1/inventory',
-        '/marketplace/course/c-1/orders',
+        '/courses/c-1/market',
+        '/courses/c-1/market/catalog',
+        '/courses/c-1/market/auctions',
+        '/courses/c-1/market/goals',
+        '/courses/c-1/market/chests',
       ]);
       expect(tabs().every(a => a.classList.contains('tpi-tab'))).toBe(true);
       expect(nav()?.classList.contains('tpi-tabs')).toBe(true);
     });
 
     it('marks only the current section with aria-current', async () => {
-      await render('Programación IV', {}, '/marketplace/course/c-1/auctions');
+      await render('Programación IV', {}, '/courses/c-1/market/auctions');
 
       expect(tabs().map(a => a.getAttribute('aria-current'))).toEqual([
         null,
         null,
         'page',
-        null,
-        null,
         null,
         null,
       ]);
@@ -231,8 +260,6 @@ describe('CourseMarketHeaderComponent', () => {
         null,
         null,
         null,
-        null,
-        null,
       ]);
     });
 
@@ -242,18 +269,17 @@ describe('CourseMarketHeaderComponent', () => {
       expect(tabs().every(a => a.querySelector('svg') === null)).toBe(true);
     });
 
-    it('hides purchase history for staff', async () => {
-      await render('Programación IV');
-      fixture.componentRef.setInput('showInventory', false);
-      fixture.detectChanges();
+    it.each([true, false])(
+      'never renders the orders or inventory tabs (showInventory=%s)',
+      async showInventory => {
+        await render('Programación IV');
+        fixture.componentRef.setInput('showInventory', showInventory);
+        fixture.detectChanges();
 
-      expect(tabs().map(a => a.textContent?.trim())).toEqual([
-        'Vitrina',
-        'Tienda',
-        'Subastas',
-        'Metas colaborativas',
-        'Cofres',
-      ]);
-    });
+        const hrefs = tabs().map(a => a.getAttribute('href') ?? '');
+        expect(hrefs.length).toBe(5);
+        expect(hrefs.filter(href => /\/(orders|inventory)$/.test(href))).toEqual([]);
+      },
+    );
   });
 });

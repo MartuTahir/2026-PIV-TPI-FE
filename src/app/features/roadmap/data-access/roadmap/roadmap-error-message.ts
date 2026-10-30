@@ -61,6 +61,11 @@ const LEGACY_CODES: Readonly<Record<string, string>> = {
   'node.challenge-not-published': 'ROADMAP_NODE_CHALLENGE_NOT_PUBLISHED',
   'node.challenge-type-mismatch': 'ROADMAP_NODE_CHALLENGE_TYPE_MISMATCH',
   'node.resource-type-without-url': 'ROADMAP_NODE_RESOURCE_URL_REQUIRED',
+  'node.not-found': 'ROADMAP_NODE_NOT_FOUND',
+  'section.not-found': 'ROADMAP_SECTION_NOT_FOUND',
+  'section.cannot-move': 'ROADMAP_SECTION_CANNOT_MOVE',
+  'node.cannot-move': 'ROADMAP_NODE_CANNOT_MOVE',
+  'node.rule-combined': 'ROADMAP_NODE_RULE_COMBINED',
 };
 
 function withContext(context: string, explanation: string): string {

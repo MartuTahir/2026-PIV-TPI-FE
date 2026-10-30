@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { ResourceRef, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -6,8 +7,10 @@ import { provideRouter, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 
 import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { nameConflict } from '../../data-access/http-error.testing';
 import { User } from '../../../auth/data-access/auth.models';
@@ -27,6 +30,12 @@ import {
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
 import { CohortTeachingStaff } from '../../data-access/cohort-tutors.util';
 import { CoursesService } from '../../data-access/courses.service';
+import {
+  AnswerSubmission,
+  EvaluationFormResponse,
+  PendingSurvey,
+} from '../../data-access/survey.models';
+import { SurveysService } from '../../data-access/surveys.service';
 import { CourseListPageComponent } from './course-list-page.component';
 
 const es = spanishI18n();
@@ -85,6 +94,19 @@ class CoursesServiceStub {
       createdAt: '2026-09-21T00:00:00Z',
     },
   ]);
+  professorsResponse: Observable<{ id: string; name: string; email?: string; role?: string }[]> =
+    of([
+      {
+        id: '2db91e4f-a408-4b4f-85ec-a68804984cad',
+        name: 'Prof. Casamayor',
+        email: 'casamayor@utn.edu.ar',
+      },
+      {
+        id: '3fa85f64-5717-4562-b3fc-2c963f66afa6',
+        name: 'Prof. Almada',
+        email: 'almada@utn.edu.ar',
+      },
+    ]);
 
   createCohortResponse: Observable<CourseCohortResponse> = of({
     id: 'cohort-created-1',
@@ -140,19 +162,16 @@ class CoursesServiceStub {
     return this.createCohortResponse;
   }
 
-  getProfessors(): Observable<{ id: string; name: string; email?: string; role?: string }[]> {
-    return of([
-      {
-        id: '2db91e4f-a408-4b4f-85ec-a68804984cad',
-        name: 'Prof. Casamayor',
-        email: 'casamayor@utn.edu.ar',
-      },
-      {
-        id: '3fa85f64-5717-4562-b3fc-2c963f66afa6',
-        name: 'Prof. Almada',
-        email: 'almada@utn.edu.ar',
-      },
-    ]);
+  getProfessors(_options?: {
+    quiet?: boolean;
+  }): Observable<{ id: string; name: string; email?: string; role?: string }[]> {
+    return this.professorsResponse;
+  }
+
+  getAssignableProfessors(): Observable<
+    { id: string; name: string; email?: string; role?: string }[]
+  > {
+    return this.professorsResponse;
   }
 
   deactivateCourseCohort(_id: string): Observable<void> {
@@ -205,6 +224,7 @@ describe('CourseListPageComponent', () => {
   let authService: AuthServiceStub;
   let accountingService: AccountingServiceStub;
   let router: Router;
+  let permissions: { can: ReturnType<typeof vi.fn> };
 
   const toastMessages = (): string[] =>
     TestBed.inject(ToastService)
@@ -215,6 +235,7 @@ describe('CourseListPageComponent', () => {
     coursesService = new CoursesServiceStub();
     authService = new AuthServiceStub();
     accountingService = new AccountingServiceStub();
+    permissions = { can: vi.fn(() => false) };
     await TestBed.configureTestingModule({
       imports: [CourseListPageComponent],
       providers: [
@@ -222,6 +243,7 @@ describe('CourseListPageComponent', () => {
         provideRouter([]),
         { provide: CoursesService, useValue: coursesService },
         { provide: AuthService, useValue: authService },
+        { provide: PermissionsService, useValue: permissions },
         { provide: AccountingService, useValue: accountingService },
         { provide: ExternalGroupsService, useValue: quietGroups() },
       ],
@@ -365,6 +387,24 @@ describe('CourseListPageComponent', () => {
 
       component.openCreateModal();
       expect(component.isCreateModalOpen()).toBe(false);
+    });
+
+    it('shows "Crear materia" to a non-gestor whose permission snapshot grants course base write', () => {
+      authService.currentUser.set({
+        id: 'user-admin',
+        email: 'admin@utn.edu.ar',
+        firstName: 'Org',
+        lastName: 'Admin',
+        role: 'admin' as unknown as 'teacher',
+      });
+      permissions.can.mockImplementation((capability: string) => capability === 'createSubject');
+      fixture.detectChanges();
+
+      expect(component.canCreateSubject()).toBe(true);
+      const createBtn = Array.from(compiled.querySelectorAll('.page-header generic-button')).find(
+        btn => btn.textContent?.includes('Crear materia'),
+      );
+      expect(createBtn).toBeTruthy();
     });
 
     it('blocks createCourseBase if user is not a gestor', () => {
@@ -676,6 +716,41 @@ describe('CourseListPageComponent', () => {
       expect(component.isLoadingCohortData()).toBe(false);
     });
 
+    it('opens the cohort form without professors and says the list failed, instead of showing none', () => {
+      coursesService.professorsResponse = throwError(
+        () => new HttpErrorResponse({ error: {}, status: 500 }),
+      );
+
+      component.openCreateCohortModal();
+      fixture.detectChanges();
+
+      expect(component.isCreateCohortModalOpen()).toBe(true);
+      expect(component.availableProfessors()).toEqual([]);
+      expect(compiled.querySelector('app-course-cohort-form-modal')?.textContent).toContain(
+        'La lista de docentes no se pudo cargar, así que por ahora no podés elegirlos acá.',
+      );
+    });
+
+    it('loads the professors again from the form when the list failed', () => {
+      coursesService.professorsResponse = throwError(
+        () => new HttpErrorResponse({ error: {}, status: 500 }),
+      );
+      component.openCreateCohortModal();
+      fixture.detectChanges();
+      coursesService.professorsResponse = of([{ id: 'prof-1', name: 'Prof. Paz' }]);
+
+      const retry = Array.from(
+        compiled.querySelectorAll<HTMLButtonElement>('app-course-cohort-form-modal button'),
+      ).find(button => button.textContent?.trim() === 'Reintentar');
+      retry?.click();
+      fixture.detectChanges();
+
+      expect(retry).toBeDefined();
+      expect(component.availableProfessors()).toEqual([{ id: 'prof-1', name: 'Prof. Paz' }]);
+      expect(component.professorsLoadError()).toBe('');
+      expect(component.isCreateCohortModalOpen()).toBe(true);
+    });
+
     it('shows error when fetching course bases fails', () => {
       coursesService.courseBasesResponse = throwError(
         () =>
@@ -688,12 +763,12 @@ describe('CourseListPageComponent', () => {
       component.openCreateCohortModal();
 
       expect(toastMessages()).toEqual([
-        'No se pudieron cargar los cursos bases. Revisá que el backend esté activo.',
+        'No se pudieron cargar las opciones para crear la cursada. Volvé a intentarlo.',
       ]);
       expect(component.isCreateCohortModalOpen()).toBe(false);
     });
 
-    it('tells a professor without permission why the course cannot be created', () => {
+    it('does not echo the raw denial when the course bases lookup is forbidden', () => {
       coursesService.courseBasesResponse = throwError(
         () => new HttpErrorResponse({ error: { message: 'Access Denied' }, status: 403 }),
       );
@@ -701,7 +776,7 @@ describe('CourseListPageComponent', () => {
       component.openCreateCohortModal();
 
       expect(toastMessages()).toEqual([
-        'Tu rol no puede crear cursos. Pedile a un gestor de tu institución que lo haga.',
+        'No se pudieron cargar las opciones para crear la cursada. Volvé a intentarlo.',
       ]);
       expect(compiled.textContent).not.toContain('Access Denied');
       expect(component.isCreateCohortModalOpen()).toBe(false);
@@ -973,3 +1048,131 @@ function quietGroups(): Pick<ExternalGroupsService, 'watch'> {
       }) as unknown as ReturnType<ExternalGroupsService['watch']>,
   };
 }
+
+/** Survey requests of the student list, so the container's survey flow can be driven. */
+class SurveysServiceStub {
+  readonly pending: PendingSurvey = {
+    surveyId: 's-1',
+    cohortId: 'cohort-201',
+    subjectName: 'Legislación',
+    title: 'Evaluación Docente',
+    description: 'Obligatoria',
+    archivedAt: '2026-10-01',
+  };
+  pendingResponse: Observable<PendingSurvey[]> = of([this.pending]);
+  submitResponse: Observable<void> = of(undefined);
+  readonly submitResponses = vi.fn(
+    (_cohortId: string, _payload: { answers: AnswerSubmission[] }): Observable<void> =>
+      this.submitResponse,
+  );
+  readonly formError = signal<unknown>(undefined);
+  /** The cohort the page asks the form for; undefined while the modal is closed. */
+  formCohortId: () => string | undefined = () => undefined;
+
+  refreshPendingSurveys(): Observable<PendingSurvey[]> {
+    return this.pendingResponse;
+  }
+
+  surveyForm(
+    cohortId: () => string | undefined,
+  ): HttpResourceRef<EvaluationFormResponse | undefined> {
+    this.formCohortId = cohortId;
+    return {
+      hasValue: () => false,
+      value: signal(undefined),
+      isLoading: signal(false),
+      error: this.formError,
+      reload: (): boolean => true,
+    } as unknown as HttpResourceRef<EvaluationFormResponse | undefined>;
+  }
+}
+
+describe('CourseListPageComponent pending survey', () => {
+  const SERVICE_DOWN =
+    'El servicio no está respondiendo bien en este momento. No es algo que hayas hecho vos; probá de nuevo en unos minutos.';
+  let component: CourseListPageComponent;
+  let surveys: SurveysServiceStub;
+  let toast: ToastService;
+
+  const serviceDown = (): ApiError =>
+    new ApiError(
+      {
+        type: 'about:blank',
+        title: 'Internal Server Error',
+        status: 500,
+        detail: 'NullPointerException in SurveyResponseService',
+        instance: '/course/course-cohorts/cohort-201/survey/responses',
+        requestId: 'req-1',
+        code: 'COURSE_UNEXPECTED_FAILURE',
+      },
+      null,
+    );
+
+  beforeEach(async () => {
+    const auth = new AuthServiceStub();
+    auth.currentUser.set({
+      id: 'user-student-1',
+      email: 'alumno@frc.utn.edu.ar',
+      firstName: 'Ana',
+      lastName: 'Alumna',
+      role: 'student' as unknown as 'teacher',
+    });
+    surveys = new SurveysServiceStub();
+    await TestBed.configureTestingModule({
+      imports: [CourseListPageComponent],
+      providers: [
+        provideSpanishI18n(),
+        provideRouter([]),
+        { provide: CoursesService, useValue: new CoursesServiceStub() },
+        { provide: AuthService, useValue: auth },
+        { provide: AccountingService, useValue: new AccountingServiceStub() },
+        { provide: ExternalGroupsService, useValue: quietGroups() },
+        { provide: SurveysService, useValue: surveys },
+      ],
+    }).compileComponents();
+
+    toast = TestBed.inject(ToastService);
+    const fixture = TestBed.createComponent(CourseListPageComponent);
+    fixture.detectChanges();
+    component = fixture.componentInstance;
+  });
+
+  it('opens the modal and asks the form of the pending survey only while it is open', () => {
+    expect(component.isSurveyModalOpen()).toBe(true);
+    expect(surveys.formCohortId()).toBe('cohort-201');
+
+    component.isSurveyModalOpen.set(false);
+    expect(surveys.formCohortId()).toBeUndefined();
+  });
+
+  it('shows the shared status text, never the backend detail, when the form fails to load', () => {
+    surveys.formError.set(serviceDown());
+
+    expect(component.surveyFormError()).toBe(SERVICE_DOWN);
+  });
+
+  it('submits the answers, thanks the student and checks the pending surveys again', () => {
+    const success = vi.spyOn(toast, 'success');
+    const refresh = vi.spyOn(surveys, 'refreshPendingSurveys').mockReturnValue(of([]));
+    const answers = [{ questionId: 'q-1', selectedOption: 'EXCELENTE' }];
+
+    component.submitSurvey(answers);
+
+    expect(surveys.submitResponses).toHaveBeenCalledWith('cohort-201', { answers });
+    expect(success).toHaveBeenCalled();
+    expect(component.isSurveyModalOpen()).toBe(false);
+    expect(component.surveySubmitting()).toBe(false);
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it('keeps the modal open and says the service failed when the submission fails', () => {
+    const error = vi.spyOn(toast, 'error');
+    surveys.submitResponse = throwError(() => serviceDown());
+
+    component.submitSurvey([{ questionId: 'q-1', selectedOption: 'EXCELENTE' }]);
+
+    expect(error).toHaveBeenCalledWith('No pudimos enviar tu evaluación', SERVICE_DOWN);
+    expect(component.isSurveyModalOpen()).toBe(true);
+    expect(component.surveySubmitting()).toBe(false);
+  });
+});

@@ -56,6 +56,11 @@ describe('GoogleIdentityService.render', () => {
     expect(renderButton).toHaveBeenLastCalledWith(host, expect.objectContaining({ width: 220 }));
   });
 
+  it("asks Google for its button in the app's language", async () => {
+    await service.render(host, 'continue_with', () => undefined, 'en');
+    expect(renderButton).toHaveBeenLastCalledWith(host, expect.objectContaining({ locale: 'en' }));
+  });
+
   it('does not draw it again when the width is the same', async () => {
     await service.render(host, 'continue_with', () => undefined);
 

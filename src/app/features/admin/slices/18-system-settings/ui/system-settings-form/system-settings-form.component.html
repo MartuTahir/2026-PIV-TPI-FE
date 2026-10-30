@@ -17,8 +17,9 @@
                 [alt]="'admin.settings.fields.organizationLogo.previewAlt' | t"
               />
             } @else {
-              <!-- ui-review: TUP is the institutional brand fallback, not translatable interface copy. -->
-              <span class="logo-placeholder" aria-hidden="true">TUP</span>
+              <span class="logo-placeholder" aria-hidden="true">
+                {{ 'organization.platform.navigation.brand' | t }}
+              </span>
             }
           </div>
           <div class="logo-controls">
@@ -56,6 +57,61 @@
             @if (errors().organizationLogo) {
               <generic-callout tone="danger" [live]="true">
                 {{ errors().organizationLogo! | t }}
+              </generic-callout>
+            }
+          </div>
+        </div>
+
+        <div class="logo-field">
+          <div class="logo-preview">
+            @if (draft().organizationFavicon) {
+              <img
+                [src]="draft().organizationFavicon"
+                [alt]="'admin.settings.fields.organizationFavicon.previewAlt' | t"
+              />
+            } @else {
+              <span class="logo-placeholder" aria-hidden="true">
+                {{ 'organization.platform.navigation.brand' | t }}
+              </span>
+            }
+          </div>
+          <div class="logo-controls">
+            <p class="logo-label">{{ 'admin.settings.fields.organizationFavicon.label' | t }}</p>
+            <p class="logo-hint">{{ 'admin.settings.fields.organizationFavicon.hint' | t }}</p>
+            <div class="logo-actions">
+              <generic-import-button
+                [accept]="faviconAccept"
+                variant="secondary"
+                size="sm"
+                [disabled]="saving()"
+                [label]="
+                  (draft().organizationFavicon
+                    ? 'admin.settings.fields.organizationFavicon.change'
+                    : 'admin.settings.fields.organizationFavicon.upload'
+                  ) | t
+                "
+                (filesSelected)="onFaviconSelected($event)"
+              />
+              @if (draft().organizationFavicon) {
+                <generic-button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  [disabled]="saving()"
+                  (click)="removeFavicon()"
+                >
+                  {{ 'admin.settings.fields.organizationFavicon.remove' | t }}
+                </generic-button>
+              }
+            </div>
+            @if (faviconError()) {
+              <generic-callout tone="danger" [live]="true">
+                {{ faviconError()! | t }}
+              </generic-callout>
+            }
+            @if (errors().organizationFavicon) {
+              <generic-callout tone="danger" [live]="true">
+                {{ errors().organizationFavicon! | t }}
               </generic-callout>
             }
           </div>
@@ -131,6 +187,94 @@
           </div>
         </div>
       </div>
+    </fieldset>
+
+    <fieldset
+      class="group"
+      role="group"
+      aria-labelledby="h-settings-global-git"
+      [attr.aria-busy]="globalGit().loading"
+    >
+      <div class="title-row">
+        <generic-title id="h-settings-global-git" [level]="2">
+          {{ 'admin.settings.globalGit.title' | t }}
+        </generic-title>
+        <app-help-hint [topic]="help().globalGit" />
+      </div>
+      <!-- ui-review: @let declares local Angular state; it is not visible interface text. -->
+      @let git = globalGit();
+      @if (git.loading) {
+        <generic-spinner size="sm" [label]="'admin.settings.globalGit.loading' | t" />
+      } @else if (git.failed) {
+        <generic-callout tone="danger" [live]="true">
+          <p>{{ 'admin.settings.globalGit.loadError' | t }}</p>
+          <generic-button
+            action
+            type="button"
+            variant="secondary"
+            size="sm"
+            (click)="globalGitRetry.emit()"
+          >
+            {{ 'common.actions.retry' | t }}
+          </generic-button>
+        </generic-callout>
+      } @else if (git.organization) {
+        <div class="global-git-organization">
+          <generic-input
+            [label]="'admin.settings.globalGit.organization' | t"
+            [value]="git.organization"
+            [disabled]="true"
+          />
+          <generic-badge [tone]="git.state === 'linked' ? 'success' : 'neutral'" size="sm">
+            {{ 'admin.settings.globalGit.states.' + git.state | t }}
+          </generic-badge>
+        </div>
+        @if (git.state !== 'linked') {
+          <generic-callout tone="warning">
+            {{ 'admin.settings.globalGit.inactiveHint' | t }}
+          </generic-callout>
+        }
+      }
+      <div class="global-git-action">
+        <generic-button
+          type="button"
+          [variant]="git.organization ? 'secondary' : 'primary'"
+          [disabled]="git.disabled"
+          (click)="globalGitLink.emit()"
+        >
+          {{
+            (git.linking
+              ? 'admin.settings.globalGit.linking'
+              : git.organization
+                ? 'admin.settings.globalGit.relink'
+                : 'admin.settings.globalGit.link'
+            ) | t
+          }}
+        </generic-button>
+        @if (dirty() || newDomain().trim()) {
+          <p class="organization-hint">{{ 'admin.settings.globalGit.unsaved' | t }}</p>
+        }
+        @if (readOnly()) {
+          <p class="organization-hint">{{ 'admin.settings.globalGit.forbidden' | t }}</p>
+        }
+      </div>
+      @if (git.message) {
+        <generic-callout tone="danger" [live]="true">{{ git.message | t }}</generic-callout>
+      }
+      @if (git.result) {
+        <generic-callout
+          [tone]="
+            git.result.endsWith('.completed')
+              ? 'success'
+              : git.result.endsWith('.cancelled')
+                ? 'info'
+                : 'danger'
+          "
+          [live]="true"
+        >
+          {{ git.result | t }}
+        </generic-callout>
+      }
     </fieldset>
 
     <!-- Saved with the rest through the actions beside the form, though it lives in users-service:
@@ -404,6 +548,21 @@
                 {{ preview().institutionalDomain }}
               } @else {
                 —
+              }
+            </dd>
+          </div>
+          <div class="preview-row">
+            <dt>{{ 'admin.settings.preview.globalGit' | t }}</dt>
+            <dd>
+              @if (globalGit().loading || globalGit().failed) {
+                —
+              } @else {
+                {{
+                  (globalGit().organization
+                    ? 'admin.settings.preview.globalGitLinked'
+                    : 'admin.settings.preview.globalGitUnlinked'
+                  ) | t
+                }}
               }
             </dd>
           </div>

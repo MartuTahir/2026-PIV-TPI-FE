@@ -16,6 +16,8 @@ export abstract class GroupProgressDataPort {
   abstract groupProgress(
     courseCohortId: () => string | undefined,
     groupId: () => string | undefined,
+    page: () => number,
+    pageSize: () => number,
   ): HttpResourceRef<GroupProgress | undefined>;
 
   /**

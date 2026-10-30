@@ -1,3 +1,4 @@
+import { expect, it } from 'vitest';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import {
   HttpTestingController,
@@ -9,10 +10,16 @@ import { TestBed } from '@angular/core/testing';
 
 import { firstValueFrom } from 'rxjs';
 
+import { toConsumptionProblem } from './consumption-error';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 
-import { AiDomain, ConsumptionFilters, TimeseriesQuery } from './ai-consumption.models';
+import {
+  GLOBAL_SCOPE,
+  LlmScope,
+  MINE_SCOPE,
+} from '../../09-llm-providers/data-access/llm-provider.models';
+import { AI_DOMAINS, AiDomain, ConsumptionFilters, TimeseriesQuery } from './ai-consumption.models';
 import {
   AiConsumptionService,
   IDEMPOTENCY_KEY_HEADER,
@@ -93,16 +100,25 @@ describe('AiConsumptionService', () => {
     controller.expectNone(() => true);
   });
 
-  it('asks for the providers with include_non_ai', () => {
-    start(() => service.providersResource(() => true));
+  it('asks for the providers with the period and include_non_ai', () => {
+    start(() =>
+      service.providersResource(() => ({
+        from: '2026-10-01',
+        to: '2026-10-23',
+        includeNonAi: true,
+      })),
+    );
 
-    expect(expectGet('/providers').request.params.get('include_non_ai')).toBe('true');
+    const params = expectGet('/providers').request.params;
+    expect(params.get('include_non_ai')).toBe('true');
+    expect(params.get('from')).toBe('2026-10-01');
+    expect(params.get('to')).toBe('2026-10-23');
   });
 
-  it('asks for the providers without include_non_ai when omitted', () => {
+  it('asks for the providers without filters when omitted, so the backend uses the month', () => {
     start(() => service.providersResource());
 
-    expect(expectGet('/providers').request.params.has('include_non_ai')).toBe(false);
+    expect(expectGet('/providers').request.params.keys()).toEqual([]);
   });
 
   it('asks for the domain ranking with the filters', () => {
@@ -137,6 +153,81 @@ describe('AiConsumptionService', () => {
     const one = expectGet('/timeseries');
     expect(one.request.params.get('granularity')).toBe('day');
     expect(one.request.params.get('domain')).toBe('rag');
+  });
+
+  describe('allDomainDetailsResource', () => {
+    const detailRequests = (): TestRequest[] =>
+      controller.match(candidate => candidate.url.startsWith(`${BASE}/domains/`));
+
+    it('allDomainDetailsResource_oneDomainFails_answersEveryDomainWithItsOwnOutcome', async () => {
+      // GIVEN
+      const details = start(() =>
+        service.allDomainDetailsResource(() => ({
+          from: '2026-10-16',
+          to: '2026-10-23',
+          includeNonAi: false,
+        })),
+      );
+      const requests = detailRequests();
+
+      // WHEN
+      for (const request of requests) {
+        if (request.request.url.endsWith('/rag')) {
+          request.flush({ status: 500 }, { status: 500, statusText: 'Server Error' });
+        } else {
+          request.flush({ domain: request.request.url.split('/').at(-1), calls: 0, models: [] });
+        }
+      }
+      await TestBed.inject(ApplicationRef).whenStable();
+
+      // THEN
+      expect(requests.map(request => request.request.url.split('/').at(-1))).toEqual([
+        ...AI_DOMAINS,
+      ]);
+      expect(requests[0].request.params.get('from')).toBe('2026-10-16');
+      expect(requests[0].request.params.get('include_non_ai')).toBe('false');
+      expect(requests.every(request => request.request.context.get(SKIP_ERROR_TOAST))).toBe(true);
+      const outcomes = details.value() ?? [];
+      expect(outcomes.length).toBe(AI_DOMAINS.length);
+      expect(outcomes.filter(outcome => 'error' in outcome).map(outcome => outcome.domain)).toEqual(
+        ['rag'],
+      );
+    });
+
+    it('allDomainDetailsResource_asksT07ForTheTwelveDomainsItRecords', () => {
+      // GIVEN / WHEN
+      start(() =>
+        service.allDomainDetailsResource(() => ({
+          from: '2026-10-16',
+          to: '2026-10-23',
+          includeNonAi: false,
+        })),
+      );
+
+      // THEN: authoring and practical_grader calls would be left out of every total otherwise
+      expect(detailRequests().map(request => request.request.url.split('/').at(-1))).toEqual([
+        'tutor',
+        'agent',
+        'personalized_challenge',
+        'evaluator',
+        'rag',
+        'moderation',
+        'generator',
+        'authoring',
+        'open_answer_grader',
+        'practical_grader',
+        'platform',
+        'unattributed',
+      ]);
+    });
+
+    it('allDomainDetailsResource_noFilters_holdsTheRequests', () => {
+      // GIVEN / WHEN
+      start(() => service.allDomainDetailsResource(() => undefined));
+
+      // THEN
+      expect(detailRequests().length).toBe(0);
+    });
   });
 
   describe('allUsersResource', () => {
@@ -227,19 +318,91 @@ describe('AiConsumptionService', () => {
     });
   });
 
-  it('declares the funds of a provider with its key, the amount as text and the idempotency key', async () => {
-    const result = firstValueFrom(
-      service.updateProviderFunds('groq', { amountUsd: '20.0000', reason: 'Recarga' }, 'key-1'),
+  it('credentialsResource_readsTheBalanceOfEveryGlobalAndCourseKey', async () => {
+    const keys = start(() => service.credentialsResource());
+
+    expectGet('/credentials').flush({
+      items: [{ credential_id: 'k-1', funded_usd: '20.0000', last_movement: null }],
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(keys.value()?.items[0] as unknown).toEqual({
+      credentialId: 'k-1',
+      fundedUsd: '20.0000',
+      lastMovement: null,
+    });
+  });
+
+  it('myCredentialsResource_readsMyOwnKeysFromTheMeEndpoint', async () => {
+    const keys = start(() => service.myCredentialsResource());
+
+    const request = controller.expectOne(
+      candidate => candidate.url === '/api/llm/me/ai-consumption/credentials',
+    );
+    expect(request.request.method).toBe('GET');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({ items: [{ credential_id: 'k-1', scope: 'USER', period_spent_usd: '1.2500' }] });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(keys.value()?.items[0] as unknown).toEqual({
+      credentialId: 'k-1',
+      scope: 'USER',
+      periodSpentUsd: '1.2500',
+    });
+  });
+
+  it('credentialsResource_withAPeriod_asksForTheSpendingOfEachKeyInIt', async () => {
+    const keys = start(() =>
+      service.credentialsResource(() => ({
+        from: '2026-10-01',
+        to: '2026-10-23',
+        includeNonAi: false,
+      })),
     );
 
-    const request = controller.expectOne(`${BASE}/providers/groq/funds`);
-    expect(request.request.method).toBe('PUT');
-    expect(request.request.headers.get(IDEMPOTENCY_KEY_HEADER)).toBe('key-1');
-    expect(request.request.body).toEqual({ amount_usd: '20.0000', reason: 'Recarga' });
-    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
-    request.flush({ provider_key: 'groq', funded_usd: '20.0000' });
+    const request = expectGet('/credentials');
+    expect(request.request.params.get('from')).toBe('2026-10-01');
+    expect(request.request.params.get('to')).toBe('2026-10-23');
+    request.flush({
+      period: { from: '2026-10-01', to: '2026-10-23' },
+      items: [{ credential_id: 'k-1', period_spent_usd: '1.2500' }],
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
 
-    expect((await result).fundedUsd).toBe('20.0000');
+    expect(keys.value()?.period).toEqual({ from: '2026-10-01', to: '2026-10-23' });
+    expect(keys.value()?.items[0]?.periodSpentUsd).toBe('1.2500');
+  });
+
+  it.each<[string, LlmScope, 'SET' | 'TOP_UP', string, string]>([
+    ['admin correction', GLOBAL_SCOPE, 'SET', 'PUT', `${BASE}/credentials/k-1/funds`],
+    ['admin top-up', GLOBAL_SCOPE, 'TOP_UP', 'POST', `${BASE}/credentials/k-1/funds/top-ups`],
+    [
+      'own top-up',
+      MINE_SCOPE,
+      'TOP_UP',
+      'POST',
+      '/api/llm/me/provider-credentials/k-1/funds/top-ups',
+    ],
+    [
+      'course correction',
+      { kind: 'course', courseId: 'c 1' },
+      'SET',
+      'PUT',
+      '/api/llm/courses/c%201/provider-credentials/k-1/funds',
+    ],
+  ])('changeKeyFunds_%s_goesToTheApiOfThatScope', async (_case, scope, kind, method, url) => {
+    const result = firstValueFrom(
+      service.changeKeyFunds(scope, 'k-1', kind, { amountUsd: '5', reason: 'Recarga' }, 'key-1'),
+    );
+
+    const request = controller.expectOne(url);
+    expect(request.request.method).toBe(method);
+    expect(request.request.headers.get(IDEMPOTENCY_KEY_HEADER)).toBe('key-1');
+    expect(request.request.body).toEqual({ amount_usd: '5', reason: 'Recarga' });
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({ credential_id: 'k-1', remaining_usd: '5.0000' });
+
+    expect((await result).remainingUsd).toBe('5.0000');
   });
 
   it('sets the total of a course with the amount as text', async () => {
@@ -255,4 +418,35 @@ describe('AiConsumptionService', () => {
 
     expect((await result).version).toBe(3);
   });
+
+  it.each([
+    {
+      error: 'invalid_amount',
+      minimum_usd: '20.0000',
+      expected: { code: 'invalid_amount', minimumUsd: '20.0000' },
+    },
+    {
+      error: 'invalid_parameter',
+      parameter: 'reason',
+      expected: { code: 'invalid_parameter', parameter: 'reason' },
+    },
+  ])(
+    'preserves structured budget validation through the HTTP case converter: $error',
+    async problem => {
+      const response = firstValueFrom(
+        service.setCourseBudget('c-1', { totalUsd: '15.0000', reason: 'Asignación' }),
+      ).catch((failure: unknown) => toConsumptionProblem(failure));
+      const request = controller.expectOne('/api/llm/admin/courses/c-1/ai-budget');
+      request.flush(
+        {
+          error: problem.error,
+          ...('minimum_usd' in problem
+            ? { minimum_usd: problem.minimum_usd }
+            : { parameter: problem.parameter }),
+        },
+        { status: 422, statusText: 'Unprocessable Entity' },
+      );
+      expect(await response).toMatchObject({ status: 422, ...problem.expected });
+    },
+  );
 });

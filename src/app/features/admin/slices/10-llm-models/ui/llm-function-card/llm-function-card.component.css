@@ -4,8 +4,23 @@
 
 /* grid so the kit card body stretches to the row height */
 .function {
+  position: relative;
   display: grid;
   height: 100%;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.function:has(.title-btn:hover) {
+  border-color: var(--tpi-primary);
+}
+
+.function:has(.title-btn:focus-visible) {
+  border-color: var(--tpi-primary);
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
 }
 
 .function.dirty {
@@ -14,8 +29,8 @@
 }
 
 section {
-  display: grid;
-  grid-template-rows: auto 1fr auto;
+  display: flex;
+  flex-direction: column;
   height: 100%;
 }
 
@@ -25,26 +40,80 @@ section {
   padding: var(--space-3) var(--space-4) var(--space-2);
 }
 
-.head p {
-  margin: 0;
-  font-size: var(--fs-small);
-  color: var(--tpi-text-secondary);
-}
-
-.title {
+.title-row {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
   align-items: center;
   justify-content: space-between;
+  gap: var(--space-2);
 }
 
-.title h3 {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
+.title-row h3 {
   margin: 0;
   font-size: var(--fs-h3);
+}
+
+.title-btn {
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  text-align: left;
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+.title-btn:hover,
+.title-btn:focus-visible {
+  color: var(--tpi-primary);
+  text-decoration: none;
+}
+
+.title-btn:focus-visible {
+  outline: none;
+}
+
+.title-btn::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+  border-radius: inherit;
+}
+
+.glyph,
+.hint-popover-content {
+  position: relative;
+  z-index: 1;
+}
+
+.glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5rem;
+  min-height: 1.5rem;
+  cursor: help;
+}
+
+.hint-popover-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+}
+
+.hint-title {
+  margin: 0;
+}
+
+.hint-text {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: var(--fs-ui);
+  line-height: 1.5;
+  color: var(--tpi-text-secondary);
 }
 
 .mono {
@@ -53,6 +122,9 @@ section {
 }
 
 .overrides {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
   font-weight: 600;
 }
 
@@ -61,6 +133,81 @@ section {
   gap: var(--space-3);
   align-content: start;
   padding: var(--space-1) var(--space-4) var(--space-4);
+}
+
+.card-summary {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 4rem;
+  justify-content: flex-start;
+}
+
+.model-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.provider-badge {
+  flex-shrink: 0;
+}
+
+.model-name {
+  font-size: var(--fs-lead);
+  font-weight: 600;
+  color: var(--tpi-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.meta-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 1.5rem;
+}
+
+.meta-backup {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.muted-empty {
+  font-size: var(--fs-small);
+  font-style: italic;
+  color: var(--tpi-text-secondary);
+}
+
+.summary-item {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.summary-label {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+  font-weight: 500;
+}
+
+.summary-value {
+  font-size: var(--fs-small);
+  color: var(--tpi-text);
+}
+
+.candidate-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 .current {
@@ -77,19 +224,294 @@ section {
   color: var(--tpi-text-secondary);
 }
 
-.slot {
+.candidate-text {
+  margin: 0;
+  font-size: var(--fs-small);
+  line-height: 1.5;
+}
+
+.callout-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.drawer-body {
   display: grid;
+  gap: var(--space-4);
+  padding: var(--space-4);
+}
+
+.drawer-head-custom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--tpi-border);
+}
+
+.drawer-title-row {
+  display: flex;
+  align-items: center;
   gap: var(--space-2);
 }
 
-.row {
+.drawer-title {
+  margin: 0;
+  font-size: var(--fs-h2);
+  color: var(--tpi-text);
+}
+
+.active-card {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  background: var(--bg-surface-alt);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-control);
+}
+
+.active-card-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.active-card-meta {
+  display: flex;
+  align-items: center;
   gap: var(--space-2);
+}
+
+.active-card-tag {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+  font-weight: 500;
+}
+
+.active-card-name {
+  font-size: var(--fs-lead);
+  font-weight: 600;
+  color: var(--tpi-text);
+  overflow-wrap: anywhere;
+}
+
+.active-card-sub {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.active-card-action {
+  flex-shrink: 0;
+}
+
+.single-model-flow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--bg-surface-alt);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-control);
+}
+
+.single-model-head {
+  display: flex;
   align-items: center;
 }
 
-.slot-meta {
+.single-model-title {
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+.single-model-body {
+  width: 100%;
+  min-width: 0;
+}
+
+.single-model-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 2rem;
+  padding-top: var(--space-2);
+  border-top: 1px solid color-mix(in srgb, var(--tpi-border) 60%, transparent);
+}
+
+generic-select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+
+.pipeline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.pipeline-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.pipeline-title {
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--tpi-text);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.pipeline-tiers {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.tier-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  background: var(--bg-surface-alt);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-control);
+  transition: border-color 0.15s ease;
+}
+
+.tier-card.tier-primary {
+  border-color: color-mix(in srgb, var(--tpi-primary) 30%, var(--tpi-border));
+}
+
+.tier-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.tier-badge-label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.tier-label {
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+.tier-remove-btn {
+  margin-left: auto;
+}
+
+.tier-card-body {
+  display: flex;
+  flex-direction: column;
+}
+
+.tier-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 2rem;
+  padding-top: var(--space-2);
+  border-top: 1px solid color-mix(in srgb, var(--tpi-border) 60%, transparent);
+}
+
+.tier-test-btn {
+  flex-shrink: 0;
+}
+
+.slot-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+.btn-spinner-row {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.tier-connector {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+}
+
+.connector-line {
+  flex: 1;
+  height: 1px;
+  background: var(--tpi-border);
+}
+
+.connector-badge {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px var(--space-2);
+  font-size: var(--fs-micro);
+  color: var(--tpi-text-secondary);
+  background: var(--bg-surface-alt);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-control);
+}
+
+.connector-arrow {
+  color: var(--tpi-primary);
+  font-weight: 700;
+}
+
+.connector-text {
+  font-size: var(--fs-micro);
+}
+
+.tier-add-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-3);
+  border: 1px dashed var(--tpi-border);
+  border-radius: var(--radius-control);
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.tier-add-btn:hover {
+  color: var(--tpi-text);
+  border-color: var(--tpi-primary);
+}
+
+.tier-add-icon {
+  font-size: var(--fs-ui);
+  font-weight: 700;
+}
+
+.row {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
@@ -108,4 +530,20 @@ section {
 
 .foot .hint {
   flex: 1 1 200px;
+}
+
+/* The link to the personal key sits at the bottom of the card, whatever the cards around it hold. */
+.foot-key {
+  margin-top: auto;
+  justify-content: flex-start;
+}
+
+.drawer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: flex-end;
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--tpi-border);
 }

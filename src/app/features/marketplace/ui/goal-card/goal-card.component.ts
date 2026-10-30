@@ -15,7 +15,9 @@ import {
   GenericButtonStyle,
   GenericCard,
   GenericIcon,
+  GenericItemIcon,
   GenericProgress,
+  ItemKind,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -28,6 +30,9 @@ import {
   goalClosingDate,
 } from '../../data-access/goal-manage-display';
 import { goalRemainingTimeText } from '../../data-access/goal-remaining-time';
+import { itemIconOf } from '../../data-access/item-icon';
+
+import { injectManageMarketLink } from '../../data-access/manage-market-link';
 
 /**
  * Presentational card representing a single collective goal in the course listing (US-9480).
@@ -42,6 +47,7 @@ import { goalRemainingTimeText } from '../../data-access/goal-remaining-time';
     GenericButtonStyle,
     GenericCard,
     GenericIcon,
+    GenericItemIcon,
     GenericProgress,
     TPipe,
   ],
@@ -50,17 +56,18 @@ import { goalRemainingTimeText } from '../../data-access/goal-remaining-time';
       <div class="goal-card">
         <div class="card-header">
           <div class="badges">
-            <generic-badge [tone]="statusTone()">
+            <generic-badge size="sm" [tone]="statusTone()">
               {{ 'marketplace.goals.manage.status.' + goal().status | t }}
             </generic-badge>
             @switch (deadlineState()) {
               @case ('CLOSING_SOON') {
-                <generic-badge tone="gold">
+                <generic-badge size="sm" tone="gold">
                   {{ 'marketplace.goals.manage.deadline.closingSoon' | t }}
                 </generic-badge>
               }
               @case ('CLOSING') {
                 <generic-badge
+                  size="sm"
                   tone="gold"
                   [explanation]="'marketplace.goals.manage.deadline.closingHint' | t"
                 >
@@ -70,35 +77,44 @@ import { goalRemainingTimeText } from '../../data-access/goal-remaining-time';
             }
             @if (overTargetPercent() !== null) {
               <generic-badge
+                size="sm"
                 tone="success"
                 [explanation]="'marketplace.goals.manage.overTarget.hint' | t"
               >
                 {{ 'marketplace.goals.manage.overTarget.label' | t }}
               </generic-badge>
             }
-            <generic-badge appearance="outline" tone="neutral">
-              {{ 'marketplace.goals.manage.benefitType.' + goal().benefitType | t }}
-            </generic-badge>
-            <generic-badge appearance="outline" tone="neutral">
-              {{
-                'marketplace.goals.manage.goalDetails.mode' +
-                  (goal().contributionMode === 'FREE' ? 'Free' : 'Fixed') | t
-              }}
-            </generic-badge>
           </div>
 
-          <a
-            class="goal-title-link"
-            [routerLink]="['/marketplace/manage', courseId(), 'goals', goal().goalId]"
-          >
-            <h2 class="goal-title">{{ goal().title }}</h2>
+          <a class="goal-title-link" [routerLink]="link(courseId(), 'goals', goal().goalId)">
+            @if (rewardKind(); as kind) {
+              <generic-item-icon
+                class="goal-icon"
+                [kind]="kind"
+                [tier]="rewardIcon().shape"
+                [variant]="rewardIcon().variant"
+                [size]="40"
+              />
+            } @else {
+              <generic-icon class="goal-icon" name="bag" [size]="40" />
+            }
+            <!-- ui-review: a long title is cut to two lines; the hover shows it whole and the heading keeps it for screen readers -->
+            <h2 class="goal-title" [attr.title]="goal().title">{{ goal().title }}</h2>
           </a>
+          <!-- Benefit and mode are secondary in the preview: one muted line instead of two more chips. -->
+          <p class="goal-kind">
+            {{ 'marketplace.goals.manage.benefitType.' + goal().benefitType | t }} ·
+            {{
+              'marketplace.goals.manage.goalDetails.mode' +
+                (goal().contributionMode === 'FREE' ? 'Free' : 'Fixed') | t
+            }}
+          </p>
         </div>
 
         <div class="progress-block">
           <div class="progress-labels">
             <span class="coins-progress">
-              <generic-icon name="coin" [size]="14" />
+              <generic-item-icon kind="coin" [size]="14" aria-hidden="true" />
               <strong>{{ coins(goal().confirmedAmount) }}</strong>
               / {{ coins(goal().targetAmount) }}
             </span>
@@ -138,7 +154,7 @@ import { goalRemainingTimeText } from '../../data-access/goal-remaining-time';
                   genericButton
                   variant="secondary"
                   size="sm"
-                  [routerLink]="['/marketplace/manage', courseId(), 'goals', goal().goalId]"
+                  [routerLink]="link(courseId(), 'goals', goal().goalId)"
                 >
                   {{ 'marketplace.goals.manage.actions.viewDetail' | t }}
                 </a>
@@ -163,7 +179,7 @@ import { goalRemainingTimeText } from '../../data-access/goal-remaining-time';
                   genericButton
                   variant="ghost"
                   size="sm"
-                  [routerLink]="['/marketplace/manage', courseId(), 'goals', goal().goalId, 'edit']"
+                  [routerLink]="link(courseId(), 'goals', goal().goalId, 'edit')"
                 >
                   {{ 'marketplace.goals.manage.actions.edit' | t }}
                 </a>
@@ -211,6 +227,8 @@ import { goalRemainingTimeText } from '../../data-access/goal-remaining-time';
 export class GoalCardComponent {
   private readonly i18n = inject(I18nPort);
 
+  protected readonly link = injectManageMarketLink();
+
   readonly courseId = input.required<string>();
   readonly goal = input.required<GoalSummary>();
   readonly readOnly = input(false);
@@ -235,6 +253,35 @@ export class GoalCardComponent {
   }
 
   readonly statusTone = computed(() => GOAL_STATUS_TONE[this.goal().status] ?? 'neutral');
+
+  // Older list responses omit the reward snapshot: the card then shows the generic icon instead
+  // of asking for each goal's detail (one request per card).
+  private readonly rewardItem = computed(() =>
+    this.goal().rewardItem?.itemType ? this.goal().rewardItem : undefined,
+  );
+
+  readonly rewardKind = computed<ItemKind | null>(() => {
+    if (this.goal().benefitType !== 'ITEM') return 'chest';
+    const type = this.rewardItem()?.itemType;
+    switch (type) {
+      case 'SHIELD':
+        return 'shield';
+      case 'LIFE':
+        return 'heart';
+      case 'BOOST_XP':
+        return 'xp-boost';
+      case 'BOOST_COINS':
+        return 'coins-boost';
+      default:
+        return null;
+    }
+  });
+
+  readonly rewardIcon = computed(() => {
+    const g = this.goal();
+    const item = g.benefitType === 'ITEM' ? this.rewardItem() : undefined;
+    return itemIconOf(item?.itemType, item, item?.configuration);
+  });
 
   readonly deadlineState = computed(() => goalDeadlineState(this.goal(), this.now()));
 

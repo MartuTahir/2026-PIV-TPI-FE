@@ -5,7 +5,7 @@ import type { BackpackTone, CourseBackpack } from '../../data-access/accounting.
 import { FLAP_NAME, MOUTH_NAME } from '../item-viewer-3d/item-stage';
 import type { StageTheme } from '../item-viewer-3d/item-stage';
 
-/** UI Kit accent of each backpack tone, the same the 2D backpack uses. */
+/** UI Kit accent of each backpack tone a course may set. */
 const TONE_TOKENS: Record<BackpackTone, string> = {
   red: '--accent-danger-fill',
   green: '--accent-success-fill',
@@ -34,7 +34,9 @@ const FLAP_HINGE = new THREE.Vector3(0, 1.3, -0.36);
  * @returns the backpack standing at the origin, turned three quarters
  */
 export function buildBackpackModel(backpack: CourseBackpack, theme: StageTheme): THREE.Group {
-  const pack = theme.color(TONE_TOKENS[backpack.tone ?? 'cyan']);
+  // Without a course tone it takes the accent the user picked, as the 2D backpack does:
+  // `AccentService` rewrites this token, and without a choice it is the theme's own accent.
+  const pack = theme.color(backpack.tone ? TONE_TOKENS[backpack.tone] : '--accent-primary-fill');
   const light = pack.clone().lerp(new THREE.Color(1, 1, 1), 0.06);
   const shade = pack.clone().multiplyScalar(0.62);
   const deep = pack.clone().multiplyScalar(0.28);

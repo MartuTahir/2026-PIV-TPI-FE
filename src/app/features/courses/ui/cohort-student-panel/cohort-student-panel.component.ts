@@ -3,7 +3,8 @@ import { RouterLink } from '@angular/router';
 
 import { GenericButtonStyle, GenericIcon, GenericProgress, GenericTooltip } from '@2026-p4-fe/ui';
 
-import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
+import { TPipe } from '../../../../core/i18n';
 import {
   StudentCourseStats,
   hasXpMetrics,
@@ -28,10 +29,10 @@ export class CohortStudentPanelComponent {
   /** Course the backpack and badges links open. */
   readonly courseId = input.required<string>();
 
-  private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   protected readonly formattedCoins = computed(() =>
-    new Intl.NumberFormat(this.i18n.locale()).format(this.stats()?.coins ?? 0),
+    this.regionalFormat.number(this.stats()?.coins ?? 0),
   );
 
   protected readonly hasXpMetrics = computed(() => {

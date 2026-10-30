@@ -12,7 +12,7 @@ import {
   LinkedNode,
 } from '../../roadmap/data-access/content-relink/content-relink.service';
 import { CourseContentService } from './course-content.service';
-import { CourseHtmlPageService } from './course-html-page.service';
+import { CourseHtmlPageService, HtmlPageReplaceError } from './course-html-page.service';
 
 const content = (overrides: Partial<CourseContent> = {}): CourseContent => ({
   id: 'k1',
@@ -157,15 +157,50 @@ describe('CourseHtmlPageService', () => {
     });
   });
 
+  /** The error `replace` fails with. */
+  const replaceFailure = async (): Promise<HtmlPageReplaceError> => {
+    try {
+      await firstValueFrom(service.replace('c1', 's1', 'old', 'x', '<p>v2</p>'));
+    } catch (error: unknown) {
+      if (error instanceof HtmlPageReplaceError) return error;
+      throw error;
+    }
+    throw new Error('replace did not fail');
+  };
+
   it('leaves the course as it was when the nodes cannot be moved', async () => {
+    const roadmapDown = new Error('roadmap down');
+    linkTo = contentId => (contentId === 'k1' ? throwError(() => roadmapDown) : of(NODES));
+
+    const error = await replaceFailure();
+
+    expect(error.failure).toBe(roadmapDown);
+    expect(error.nodesRestored).toBe(true);
+    expect(error.newVersionRemoved).toBe(true);
+    expect(links.map(link => link.contentId)).toEqual(['k1', 'old']);
+    expect(deleted).toEqual(['k1']);
+  });
+
+  it('keeps the new version when the nodes cannot go back to the old one, and says so', async () => {
+    linkTo = () => throwError(() => new Error('roadmap down'));
+
+    const error = await replaceFailure();
+
+    expect(error.nodesRestored).toBe(false);
+    expect(error.newVersionRemoved).toBe(false);
+    // A node still on the new version would show a deleted page.
+    expect(deleted).toEqual([]);
+  });
+
+  it('says so when the nodes went back but the new version cannot be deleted', async () => {
     linkTo = contentId =>
       contentId === 'k1' ? throwError(() => new Error('roadmap down')) : of(NODES);
+    remove = () => throwError(() => new Error('busy'));
 
-    await expect(
-      firstValueFrom(service.replace('c1', 's1', 'old', 'x', '<p>v2</p>')),
-    ).rejects.toThrow('roadmap down');
+    const error = await replaceFailure();
 
-    expect(links.map(link => link.contentId)).toEqual(['k1', 'old']);
+    expect(error.nodesRestored).toBe(true);
+    expect(error.newVersionRemoved).toBe(false);
     expect(deleted).toEqual(['k1']);
   });
 

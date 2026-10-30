@@ -11,19 +11,30 @@ import {
 } from './question-generator.models';
 import {
   DEFAULT_GENERATION_FORM,
+  EMPTY_TYPE_PERCENT,
   GenerationFormValue,
   POLL_FAST_MS,
   POLL_SLOW_MS,
+  TypeCount,
   adjustmentReasonOf,
+  assignedDifficultyOf,
   describeGeneratorError as describeGeneratorErrorRule,
   failureMessage as failureMessageRule,
   formatWait as formatWaitRule,
   httpFailureOf,
   isRetryableFailure,
   nextPollDelay,
+  parseNumberField,
+  rescaleDifficulty,
+  spreadEvenly,
   toAdjustedForm,
+  toDifficultyCount,
+  toDifficultyPercent,
   toGenerationPayload,
   toRetryPayload,
+  toTypeCount,
+  toTypePercent,
+  totalQuestionsOf,
   validateGenerationForm as validateGenerationFormRule,
 } from './question-generator.rules';
 
@@ -73,31 +84,62 @@ describe('validateGenerationForm (HU85)', () => {
     expect(validateGenerationForm(validForm(), material)).toEqual({});
   });
 
-  it('CA2 - marks the split by type when it does not add up to 100', () => {
+  /** A form whose questions are all of one type, with the difficulties spread to match. */
+  const withTotal = (total: number): Partial<GenerationFormValue> => ({
+    typeCount: { ...EMPTY_TYPE_PERCENT, multipleChoice: total },
+    difficultyCount: { easy: 0, medium: total, hard: 0 },
+  });
+
+  it.each([0, 31])('HU120 - rejects a total of %s questions', total => {
+    expect(validateGenerationForm(validForm(withTotal(total)), material).totalQuestions).toBe(
+      'Pedí entre 1 y 30 preguntas en total.',
+    );
+  });
+
+  it('HU120 - accepts 1 and 30 questions, the edges of the request', () => {
+    expect(validateGenerationForm(validForm(withTotal(1)), material)).toEqual({});
+    expect(validateGenerationForm(validForm(withTotal(30)), material)).toEqual({});
+  });
+
+  it('HU120 - a type left blank asks for none of it', () => {
     const errors = validateGenerationForm(
       validForm({
-        typePercent: { multipleChoice: 50, trueFalse: 20, shortAnswer: 10, openAnswer: 10 },
+        typeCount: { ...DEFAULT_GENERATION_FORM.typeCount, matching: Number.NaN },
       }),
       material,
     );
 
-    expect(errors.typePercent).toContain('Ahora suma 90 %');
-    expect(errors.difficultyPercent).toBeUndefined();
+    expect(errors).toEqual({});
   });
 
-  it('CA2 - marks the split by difficulty when a field is empty or not whole', () => {
+  it('HU120 - asks for whole counts by type', () => {
     const errors = validateGenerationForm(
-      validForm({ difficultyPercent: { easy: Number.NaN, medium: 50.5, hard: 49.5 } }),
+      validForm({ typeCount: { ...DEFAULT_GENERATION_FORM.typeCount, trueFalse: 2.5 } }),
       material,
     );
 
-    expect(errors.difficultyPercent).toContain('número entero');
+    expect(errors.typeCount).toContain('número entero');
+    expect(errors.totalQuestions).toBeUndefined();
   });
 
-  it.each([0, 31, 2.5, Number.NaN])('CA2 - rejects %s questions', total => {
-    expect(
-      validateGenerationForm(validForm({ totalQuestions: total }), material).totalQuestions,
-    ).toBe('Pedí entre 1 y 30 preguntas.');
+  it('HU120 - asks to spread the whole total among the difficulties', () => {
+    const errors = validateGenerationForm(
+      validForm({ difficultyCount: { easy: 3, medium: 3, hard: 2 } }),
+      material,
+    );
+
+    expect(errors.difficultyCount).toBe(
+      'Repartí las 10 preguntas entre las dificultades: ahora suman 8.',
+    );
+  });
+
+  it('HU120 - asks for whole counts by difficulty', () => {
+    const errors = validateGenerationForm(
+      validForm({ difficultyCount: { easy: 2.5, medium: 5, hard: 2.5 } }),
+      material,
+    );
+
+    expect(errors.difficultyCount).toContain('número entero');
   });
 
   it('CA2 - asks for at least one document', () => {
@@ -375,10 +417,16 @@ describe('toAdjustedForm (HU92 CA4, preload the form from a failed request)', ()
   it('copies every parameter into the form and turns a missing page into null', () => {
     const adjusted = toAdjustedForm(failed(), material);
 
+    // HU120: 7 questions at 40/30/10/20 % and 20/50/30 %, counted as llm-service counts them.
     expect(adjusted?.value).toEqual({
-      totalQuestions: 7,
-      typePercent: parameters.typePercent,
-      difficultyPercent: parameters.difficultyPercent,
+      typeCount: {
+        ...EMPTY_TYPE_PERCENT,
+        multipleChoice: 3,
+        trueFalse: 2,
+        shortAnswer: 1,
+        openAnswer: 1,
+      },
+      difficultyCount: { easy: 1, medium: 4, hard: 2 },
       documents: [
         { documentId: 'doc-1', pageFrom: 2, pageTo: 3 },
         { documentId: 'doc-2', pageFrom: null, pageTo: null },
@@ -470,8 +518,8 @@ describe('toAdjustedForm (HU92 CA4, preload the form from a failed request)', ()
   it('does not share objects with the request it was built from', () => {
     const adjusted = toAdjustedForm(failed(), material);
 
-    expect(adjusted?.value.typePercent).not.toBe(parameters.typePercent);
-    expect(adjusted?.value.difficultyPercent).not.toBe(parameters.difficultyPercent);
+    expect(adjusted?.value.typeCount).not.toBe(parameters.typePercent);
+    expect(adjusted?.value.difficultyCount).not.toBe(parameters.difficultyPercent);
     expect(adjusted?.value.documents).not.toBe(parameters.documents);
   });
 });
@@ -489,16 +537,50 @@ describe('formatWait', () => {
 });
 
 describe('describeGeneratorError (HU85, contract section 6)', () => {
-  it('CA3 - keeps the violations of a 400 validation_error', () => {
+  it('CA3 - explains the violations of a 400 validation_error in our own words', () => {
     const view = describeGeneratorError(
       problem(400, {
         error: 'validation_error',
-        violations: ['documents: page_to fuera de rango'],
+        violations: ['El rango de páginas es inválido: empieza después de terminar'],
       }),
     );
 
-    expect(view.violations).toEqual(['documents: page_to fuera de rango']);
+    expect(view.violations).toEqual([
+      'Revisá las instrucciones y los parámetros de generación ingresados.',
+    ]);
     expect(view.retryable).toBe(false);
+  });
+
+  it('ERR-062 - never lists the server wording: an unrecognized violation becomes the generic copy', () => {
+    const view = describeGeneratorError(
+      problem(400, {
+        error: 'validation_error',
+        violations: ['some_internal_field: whatever the service said'],
+      }),
+    );
+
+    expect(view.violations).toEqual([
+      'Revisá las instrucciones y los parámetros de generación ingresados.',
+    ]);
+  });
+
+  it('does not infer rejected fields from external free sentences, even when they name familiar rules', () => {
+    const view = describeGeneratorError(
+      problem(400, {
+        error: 'validation_error',
+        violations: [
+          'La cantidad de preguntas debe estar entre 1 y 30',
+          'Los porcentajes por tipo deben ser enteros entre 0 y 100 y sumar 100',
+          'Los porcentajes por dificultad deben ser enteros entre 0 y 100 y sumar 100',
+          'El documento 3f1a no está disponible en el curso',
+          'Se deben elegir entre 1 y 5 documentos',
+        ],
+      }),
+    );
+
+    expect(view.violations).toEqual([
+      'Revisá las instrucciones y los parámetros de generación ingresados.',
+    ]);
   });
 
   it('CA4 - says how long to wait after 429 quota_exceeded, from retry_after', () => {
@@ -506,7 +588,7 @@ describe('describeGeneratorError (HU85, contract section 6)', () => {
       problem(429, { error: 'quota_exceeded', retryAfter: 5400 }),
     );
 
-    expect(view.message).toContain('Podés volver a pedir en 1 h 30 min.');
+    expect(view.message).toContain('Podés volver a intentar en 1 h 30 min.');
   });
 
   it('CA4 - falls back to the Retry-After header', () => {
@@ -534,7 +616,7 @@ describe('describeGeneratorError (HU85, contract section 6)', () => {
   it('decides by status, not by detail', () => {
     expect(
       describeGeneratorError(problem(403, { error: 'forbidden', detail: 'whatever' })).message,
-    ).toContain('No sos profesor de este curso');
+    ).toContain('No tenés permiso para generar preguntas');
   });
 
   it('lets the professor retry when the generator is unavailable', () => {
@@ -558,23 +640,33 @@ describe('describeGeneratorError behind authInterceptor (HU92, the ApiError of a
     const view = describeGeneratorError(
       apiError(400, {
         error: 'validation_error',
-        violations: ['documents: page_to fuera de rango'],
+        violations: ['El tema de foco contiene texto no permitido'],
       }),
     );
 
-    expect(view.violations).toEqual(['documents: page_to fuera de rango']);
+    expect(view.violations).toEqual([
+      'Revisá las instrucciones y los parámetros de generación ingresados.',
+    ]);
   });
 
   it('says how long to wait after a 429, from retry_after in the body', () => {
     expect(
       describeGeneratorError(apiError(429, { error: 'quota_exceeded', retryAfter: 5400 })).message,
-    ).toContain('Podés volver a pedir en 1 h 30 min.');
+    ).toContain('Podés volver a intentar en 1 h 30 min.');
   });
 
   it('lets the professor retry a 503', () => {
     expect(describeGeneratorError(apiError(503, { error: 'provider_unavailable' })).retryable).toBe(
       true,
     );
+  });
+
+  it('stops indirect cause cycles and still unwraps nested HTTP failures', () => {
+    const first = new Error('first');
+    const second = new Error('second', { cause: first });
+    first.cause = second;
+    expect(httpFailureOf(first)).toBeUndefined();
+    expect(httpFailureOf(new Error('wrapped', { cause: problem(403, {}) }))?.status).toBe(403);
   });
 
   it('reads the status and the body of either shape', () => {
@@ -620,5 +712,184 @@ describe('parameters as the case converter leaves them (HU92 CA4, review)', () =
 
   it('loads the focus topic into the adjusted form', () => {
     expect(toAdjustedForm(failed, material)?.value.focusTopic).toBe('normalización');
+  });
+});
+
+describe('the five types that use the course material (T07, 2026-10-23)', () => {
+  it('the form starts with the nine types and the new ones at 0', () => {
+    expect(DEFAULT_GENERATION_FORM.typeCount).toEqual({
+      multipleChoice: 5,
+      trueFalse: 2,
+      shortAnswer: 1,
+      openAnswer: 2,
+      matching: 0,
+      ordering: 0,
+      missingWord: 0,
+      numeric: 0,
+      cloze: 0,
+    });
+  });
+
+  it('E1 leaves out the new types at 0, so a llm-service without them still takes the request', () => {
+    expect(toGenerationPayload(validForm()).typePercent).toEqual({
+      multipleChoice: 50,
+      trueFalse: 20,
+      shortAnswer: 10,
+      openAnswer: 20,
+    });
+  });
+
+  it('E1 sends a new type once it is asked for, and the old ones always', () => {
+    const payload = toGenerationPayload(
+      validForm({
+        typeCount: {
+          ...EMPTY_TYPE_PERCENT,
+          multipleChoice: 3,
+          matching: 2,
+          ordering: 2,
+          missingWord: 1,
+          numeric: 1,
+          cloze: 1,
+        },
+      }),
+    );
+
+    expect(payload.typePercent).toEqual({
+      multipleChoice: 30,
+      trueFalse: 0,
+      shortAnswer: 0,
+      openAnswer: 0,
+      matching: 20,
+      ordering: 20,
+      missingWord: 10,
+      numeric: 10,
+      cloze: 10,
+    });
+  });
+
+  const failedWith = (
+    typePercent: GenerationRequestParameters['typePercent'],
+  ): GenerationRequest => ({
+    id: 'req-1',
+    kind: 'THEORY',
+    status: 'FAILED',
+    failureCode: 'INSUFFICIENT_MATERIAL',
+    totalQuestions: 5,
+    createdAt: '2026-10-23T10:00:00Z',
+    parameters: {
+      typePercent,
+      difficultyPercent: { easy: 0, medium: 100, hard: 0 },
+      documents: [{ documentId: 'doc-1' }],
+    },
+  });
+
+  it('adjusting a request from before the new types starts them at 0, never undefined', () => {
+    const adjusted = toAdjustedForm(
+      failedWith({ multipleChoice: 60, trueFalse: 20, shortAnswer: 0, openAnswer: 20 }),
+      material,
+    );
+
+    expect(adjusted?.value.typeCount).toEqual({
+      ...EMPTY_TYPE_PERCENT,
+      multipleChoice: 3,
+      trueFalse: 1,
+      openAnswer: 1,
+    });
+  });
+
+  it('adjusting a request with new types keeps them', () => {
+    const adjusted = toAdjustedForm(
+      failedWith({
+        multipleChoice: 50,
+        trueFalse: 0,
+        shortAnswer: 0,
+        openAnswer: 0,
+        matching: 25,
+        cloze: 25,
+      }),
+      material,
+    );
+
+    // 5 questions: 2.5, 1.25 and 1.25; the largest remainder takes the one left.
+    expect(adjusted?.value.typeCount).toEqual({
+      ...EMPTY_TYPE_PERCENT,
+      multipleChoice: 3,
+      matching: 1,
+      cloze: 1,
+    });
+  });
+
+  it('the retry sends the split as the service returned it, without adding keys', () => {
+    const split = { multipleChoice: 50, trueFalse: 20, shortAnswer: 10, openAnswer: 20 };
+
+    expect(toRetryPayload(failedWith(split))?.typePercent).toEqual(split);
+  });
+});
+
+describe('parseNumberField', () => {
+  it('reads a number and leaves an empty field empty', () => {
+    expect(parseNumberField(' 12 ')).toBe(12);
+    expect(parseNumberField('')).toBeNull();
+    expect(parseNumberField('doce')).toBeNull();
+  });
+});
+
+describe('questions by type and by difficulty (HU120)', () => {
+  const types = (counts: Partial<TypeCount>): TypeCount => ({ ...EMPTY_TYPE_PERCENT, ...counts });
+
+  it('the total is the sum of the types, a cleared one counting as 0', () => {
+    expect(totalQuestionsOf({ typeCount: types({ multipleChoice: 4, cloze: Number.NaN }) })).toBe(
+      4,
+    );
+    expect(assignedDifficultyOf({ easy: 2, medium: Number.NaN, hard: 1 })).toBe(3);
+  });
+
+  it('turns counts into whole percents that add up to 100', () => {
+    const percent = toTypePercent(types({ multipleChoice: 1, trueFalse: 1, shortAnswer: 1 }));
+
+    expect(Object.values(percent).reduce((sum, part) => sum + part, 0)).toBe(100);
+    expect(percent).toEqual(types({ multipleChoice: 34, trueFalse: 33, shortAnswer: 33 }));
+  });
+
+  // The promise of the split: llm-service counts the percents back into the same questions.
+  it.each([
+    [types({ multipleChoice: 1, trueFalse: 1, shortAnswer: 1 })],
+    [types({ multipleChoice: 7, trueFalse: 11, cloze: 12 })],
+    [types({ matching: 1, ordering: 1, missingWord: 1, numeric: 1, cloze: 1, openAnswer: 2 })],
+    [types({ multipleChoice: 29, trueFalse: 1 })],
+  ])('the percents of %o give back the same counts', counts => {
+    const total = totalQuestionsOf({ typeCount: counts });
+
+    expect(toTypeCount(total, toTypePercent(counts))).toEqual(counts);
+  });
+
+  it('does the same for the difficulties', () => {
+    const counts = { easy: 2, medium: 3, hard: 2 };
+
+    expect(toDifficultyCount(7, toDifficultyPercent(counts))).toEqual(counts);
+  });
+
+  it('spreads a new total keeping the proportions of the difficulties', () => {
+    expect(rescaleDifficulty({ easy: 3, medium: 5, hard: 2 }, 20)).toEqual({
+      easy: 6,
+      medium: 10,
+      hard: 4,
+    });
+  });
+
+  it('puts every question in medium when there are no proportions to keep', () => {
+    expect(rescaleDifficulty({ easy: 0, medium: Number.NaN, hard: 0 }, 6)).toEqual({
+      easy: 0,
+      medium: 6,
+      hard: 0,
+    });
+  });
+
+  it('splits in equal parts, the first ones taking what does not divide', () => {
+    expect(spreadEvenly(['easy', 'medium', 'hard'] as const, 10)).toEqual({
+      easy: 4,
+      medium: 3,
+      hard: 3,
+    });
   });
 });

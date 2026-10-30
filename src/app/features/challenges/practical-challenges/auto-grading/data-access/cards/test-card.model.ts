@@ -43,6 +43,8 @@ export interface TestCard {
   readonly className: string;
   readonly methods: readonly string[];
   readonly collapsed: boolean;
+  /** Optional reference string for idempotent imports. */
+  readonly ref?: string;
 }
 
 /**

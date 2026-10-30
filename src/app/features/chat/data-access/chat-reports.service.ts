@@ -1,7 +1,9 @@
+import { HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http/http-generic.service';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import {
   type ChatReportCreatedResponse,
   type CreateChatReportPayload,
@@ -31,6 +33,7 @@ export class ChatReportsService {
     return this.http.post<ChatReportCreatedResponse, CreateChatReportPayload>(
       `${NOTIFICATIONS_CHAT_API}/messages/${messageId}/report`,
       payload,
+      { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
     );
   }
 }

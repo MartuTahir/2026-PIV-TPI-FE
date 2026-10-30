@@ -7,6 +7,10 @@ import {
   linkedSignal,
   signal,
 } from '@angular/core';
+import { RubricRef } from '../../data-access/open-answer-rubric.models';
+import { shuffledCopy } from '../../data-access/shuffled-copy';
+import { OpenAnswerCriterionComponent } from '../open-answer-criterion/open-answer-criterion.component';
+import { QuestionTypeIconComponent } from '../question-type-icon/question-type-icon.component';
 import { TheoryOrderingEditorComponent } from './theory-ordering-editor.component';
 import { TheoryMatchingEditorComponent } from './theory-matching-editor.component';
 import { TheoryChoiceEditorComponent } from './theory-choice-editor.component';
@@ -22,17 +26,21 @@ import {
 } from '../../data-access/statement-code';
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericCheckbox,
+  GenericIcon,
+  GenericIconButton,
   GenericInput,
-  GenericSegmented,
   GenericSelect,
   GenericSelectOption,
+  GenericSwitch,
   GenericTextarea,
   GenericFitPage,
 } from '@2026-p4-fe/ui';
 
 import {
+  alignRowsToTypedBlanks,
   CALCULATED_DISTRACTOR_DEFAULT,
   CALCULATED_DISTRACTOR_MAX,
   CALCULATED_DISTRACTOR_MIN,
@@ -224,6 +232,10 @@ export const newClozeBlank = (): ClozeBlankDraft => ({
   tolerance: '0',
 });
 
+/** A copy of the list with one item replaced. */
+const replaceAt = (items: readonly string[], index: number, value: string): string[] =>
+  items.map((item, i) => (i === index ? value : item));
+
 /**
  * Reads a number the form holds as text.
  * @param text the value as typed
@@ -272,16 +284,6 @@ const clozeDraftFrom = (
   }
   return draft;
 };
-
-/**
- * Makes the blanks match the blank markers of the text: the first ones are kept, the
- * new ones start blank and the extra ones go.
- * @param rows  the blanks the form holds
- * @param count how many blank markers the text has (see `countTypedBlanks`)
- * @returns one draft per blank
- */
-const resizeClozeBlanks = (rows: ClozeBlankDraft[], count: number): ClozeBlankDraft[] =>
-  Array.from({ length: count }, (_, i) => rows[i] ?? newClozeBlank());
 
 /**
  * Tells whether the form can author a question type.
@@ -461,13 +463,15 @@ interface FormSeed {
   tfCorrectValue: boolean;
   matchingLeft: string[];
   matchingRight: string[];
-  matchingPairs: MatchingPair[];
   orderingItems: string[];
   saAnswers: string[];
   numExpectedValue: string;
   numTolerance: string;
   openInstructions: string;
   openRubric: string;
+  openGradingInstructions: string;
+  openRubricRef: RubricRef | null;
+  aiCorrection: boolean;
   clozeText: string;
   clozeBlanks: ClozeBlankDraft[];
   calcVariables: CalculatedVariableDraft[];
@@ -495,13 +499,15 @@ const BLANK_SEED: FormSeed = {
   tfCorrectValue: true,
   matchingLeft: ['', ''],
   matchingRight: ['', ''],
-  matchingPairs: [],
   orderingItems: ['', ''],
   saAnswers: [''],
   numExpectedValue: '',
   numTolerance: '0',
   openInstructions: '',
   openRubric: '',
+  openGradingInstructions: '',
+  openRubricRef: null,
+  aiCorrection: true,
   clozeText: '',
   clozeBlanks: [],
   calcVariables: [newCalculatedVariable()],
@@ -509,7 +515,7 @@ const BLANK_SEED: FormSeed = {
   calcTolerance: '0',
   calcDistractors: String(CALCULATED_DISTRACTOR_DEFAULT),
   mwText: '',
-  mwGaps: [{ options: ['', ''], correctIndex: 0 }],
+  mwGaps: [],
 };
 
 /**
@@ -563,14 +569,22 @@ const seedFrom = (item: TheoryItem | null): FormSeed => {
     case 'MATCHING': {
       const payload = item.payload as { left?: string[]; right?: string[] };
       const criterion = item.criterion as { pairs?: MatchingPair[] };
+      // HU122: one row per pair. The answer of each concept goes beside it, in the same
+      // position, and the answers that match nothing (the distractors) go after them.
       if (payload?.left?.length) {
+        const pairs = criterion?.pairs ?? [];
+        const answers = payload.left.map(
+          left => pairs.find(pair => pair.left === left)?.right ?? '',
+        );
+        const extras = [...(payload.right ?? [])];
+        for (const answer of answers) {
+          const at = extras.indexOf(answer);
+          if (at >= 0) {
+            extras.splice(at, 1);
+          }
+        }
         seed.matchingLeft = [...payload.left];
-      }
-      if (payload?.right?.length) {
-        seed.matchingRight = [...payload.right];
-      }
-      if (criterion?.pairs?.length) {
-        seed.matchingPairs = [...criterion.pairs];
+        seed.matchingRight = [...answers, ...extras];
       }
       break;
     }
@@ -617,6 +631,9 @@ const seedFrom = (item: TheoryItem | null): FormSeed => {
       const criterion = item.criterion as OpenAnswerCriterion | null;
       seed.openInstructions = payload?.instructions ?? '';
       seed.openRubric = criterion?.rubric ?? '';
+      seed.openGradingInstructions = criterion?.gradingInstructions ?? '';
+      seed.openRubricRef = criterion?.gradingInstructions ? (criterion.rubricRef ?? null) : null;
+      seed.aiCorrection = item.aiCorrection === true;
       break;
     }
     case 'CLOZE': {
@@ -661,23 +678,28 @@ const seedFrom = (item: TheoryItem | null): FormSeed => {
 @Component({
   selector: 'app-theory-item-form',
   imports: [
+    OpenAnswerCriterionComponent,
     TheoryClozeEditorComponent,
     TheoryChoiceEditorComponent,
     TheoryMatchingEditorComponent,
     TheoryOrderingEditorComponent,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericCheckbox,
+    GenericIcon,
+    QuestionTypeIconComponent,
+    GenericIconButton,
     GenericInput,
-    GenericSegmented,
     GenericSelect,
     GenericFitPage,
+    GenericSwitch,
     GenericTextarea,
     HelpHintComponent,
     TPipe,
   ],
   templateUrl: './theory-item-form.component.html',
-  styleUrl: './theory-item-form.component.css',
+  styleUrls: ['./editor-shared.css', './theory-item-form.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class.columns]': 'columns()' },
 })
@@ -701,6 +723,9 @@ export class TheoryItemFormComponent {
    * editor without scrolling. Content marked `formLead` goes above the statement.
    */
   readonly columns = input(false);
+
+  /** Whether the course has AI: only then an open answer offers the AI correction switch. */
+  readonly courseHasAi = input(false);
 
   private readonly seed = computed(() => seedFrom(this.item()));
 
@@ -769,16 +794,6 @@ export class TheoryItemFormComponent {
   /** Rows of the statement: three, or as many as fit when the form is in two columns. */
   readonly statementRows = computed(() => (this.columns() ? Math.max(3, this.statementFit()) : 3));
 
-  /** Title of the formula section: with distractors or with tolerance, by type. */
-  readonly formulaTitle = computed(() => {
-    this.i18n.lang();
-    return this.i18n.t(
-      this.isCalculatedMultipleChoice()
-        ? 'theoryForm.formulaDistractors'
-        : 'theoryForm.formulaTolerance',
-    );
-  });
-
   /** Short label of the penalty checkbox for the chosen mode. */
   readonly mcPenaltyLabel = computed(() => {
     this.i18n.lang();
@@ -824,7 +839,10 @@ export class TheoryItemFormComponent {
   // 3. MATCHING
   readonly matchingLeft = linkedSignal(() => this.seed().matchingLeft);
   readonly matchingRight = linkedSignal(() => this.seed().matchingRight);
-  readonly matchingPairs = linkedSignal(() => this.seed().matchingPairs);
+  /** HU122: each concept is paired with the answer in its own row; the rest are distractors. */
+  readonly matchingPairs = computed((): MatchingPair[] =>
+    this.matchingLeft().map((left, i) => ({ left, right: this.matchingRight()[i] ?? '' })),
+  );
 
   // 4. ORDERING
   readonly orderingItems = linkedSignal(() => this.seed().orderingItems);
@@ -834,6 +852,33 @@ export class TheoryItemFormComponent {
   readonly openInstructions = linkedSignal(() => this.seed().openInstructions);
   /** The professor's grading guide. Optional, and the student never sees it. */
   readonly openRubric = linkedSignal(() => this.seed().openRubric);
+  /** The criterion the AI corrector applies (D19), up to 4000 characters. The student never sees it. */
+  readonly openGradingInstructions = linkedSignal(() => this.seed().openGradingInstructions);
+  /** The predefined rubric the grading criterion still is, if any. */
+  readonly openRubricRef = linkedSignal(() => this.seed().openRubricRef);
+  /** Whether the AI suggests a score and feedback for each answer; a new question starts on. */
+  readonly aiCorrection = linkedSignal(() => this.seed().aiCorrection);
+
+  /**
+   * Whether the request carries the switch: always on a new question, and on a saved one only when
+   * its value was read or the professor changed it. A question read without the field shows it off,
+   * but sending that `false` would overwrite a value nobody saw; left out, the backend keeps it.
+   */
+  private sendsAiCorrection(): boolean {
+    const item = this.item();
+    return (
+      item === null ||
+      item.aiCorrection !== undefined ||
+      this.aiCorrection() !== this.seed().aiCorrection
+    );
+  }
+  /** The default rubric the criterion filled in by itself on a new question, or null. */
+  private readonly autoCriterion = signal<{ text: string; ref: RubricRef | null } | null>(null);
+
+  /** The criterion applied the default rubric: that alone does not count as an edit. */
+  protected onDefaultCriterion(): void {
+    this.autoCriterion.set({ text: this.openGradingInstructions(), ref: this.openRubricRef() });
+  }
 
   // 6. CLOZE (HU40): one text with a `___` per blank, each blank with its own subtype and points
   /** The text, with one `___` per blank. */
@@ -985,13 +1030,15 @@ export class TheoryItemFormComponent {
       tfCorrectValue: this.tfCorrectValue(),
       matchingLeft: this.matchingLeft(),
       matchingRight: this.matchingRight(),
-      matchingPairs: this.matchingPairs(),
       orderingItems: this.orderingItems(),
       saAnswers: this.saAnswers(),
       numExpectedValue: this.numExpectedValue(),
       numTolerance: this.numTolerance(),
       openInstructions: this.openInstructions(),
       openRubric: this.openRubric(),
+      openGradingInstructions: this.openGradingInstructions(),
+      openRubricRef: this.openRubricRef(),
+      aiCorrection: this.aiCorrection(),
       clozeText: this.clozeText(),
       clozeBlanks: this.clozeBlanks(),
       calcVariables: this.calcVariables(),
@@ -1002,6 +1049,16 @@ export class TheoryItemFormComponent {
       mwGaps: this.mwGaps(),
     };
     const seed = this.seed();
+    // The default rubric a new question fills in by itself is not an edit of the professor.
+    const auto = this.autoCriterion();
+    if (
+      auto !== null &&
+      current.openGradingInstructions === auto.text &&
+      JSON.stringify(current.openRubricRef) === JSON.stringify(auto.ref)
+    ) {
+      current.openGradingInstructions = seed.openGradingInstructions;
+      current.openRubricRef = seed.openRubricRef;
+    }
     return (Object.keys(current) as (keyof FormSeed)[]).some(
       key => JSON.stringify(current[key]) !== JSON.stringify(seed[key]),
     );
@@ -1028,22 +1085,18 @@ export class TheoryItemFormComponent {
         found.push(...blankMessages(i18n, this.mcOptions(), 'option'));
         found.push(...this.scoringProblems());
         break;
-      case 'MATCHING': {
+      case 'MATCHING':
+        // Every concept has its own row, so it always has its answer; only a distractor is
+        // optional, and a blank one is dropped when the question is sent.
         found.push(...blankMessages(i18n, this.matchingLeft(), 'concept'));
-        found.push(...blankMessages(i18n, this.matchingRight(), 'definition'));
-        const paired = new Set(this.matchingPairs().map(pair => pair.left));
-        const unpaired = this.matchingLeft().filter(
-          left => left.trim() !== '' && !paired.has(left),
+        found.push(
+          ...blankMessages(
+            i18n,
+            this.matchingRight().slice(0, this.matchingLeft().length),
+            'definition',
+          ),
         );
-        if (unpaired.length > 0) {
-          found.push(
-            i18n.t('theoryForm.problem.unpaired', {
-              names: unpaired.map(left => `«${left}»`).join(', '),
-            }),
-          );
-        }
         break;
-      }
       case 'ORDERING':
         if (this.orderingItems().length < 2) {
           found.push(i18n.t('theoryForm.problem.needTwoItems'));
@@ -1200,17 +1253,6 @@ export class TheoryItemFormComponent {
     this.mcWeights.set(rebalanceWeights(copy, locks));
   }
 
-  /**
-   * Fixes the weight of a correct option, or gives it back to the automatic split.
-   * @param index the option
-   */
-  toggleMcWeightLock(index: number): void {
-    const locks = this.mcWeightLocks();
-    const next = locks.includes(index) ? locks.filter(i => i !== index) : [...locks, index];
-    this.mcWeightLocks.set(next);
-    this.mcWeights.set(rebalanceWeights(this.mcWeights(), next));
-  }
-
   getMcWeight(index: number): string {
     return (this.mcWeights()[index] ?? 0).toString();
   }
@@ -1324,64 +1366,64 @@ export class TheoryItemFormComponent {
     );
   }
 
-  // --- Handlers for MATCHING ---
-  addMatchingLeft(): void {
+  // --- Handlers for MATCHING (HU122: answers[i] is the answer of left[i], then the distractors) ---
+  addMatchingPair(): void {
+    const rows = this.matchingLeft().length;
     this.matchingLeft.update(items => [...items, '']);
+    this.matchingRight.update(items => [...items.slice(0, rows), '', ...items.slice(rows)]);
   }
 
-  removeMatchingLeft(index: number): void {
-    const itemToRemove = this.matchingLeft()[index];
+  removeMatchingPair(index: number): void {
     this.matchingLeft.update(items => items.filter((_, i) => i !== index));
-    this.matchingPairs.update(pairs => pairs.filter(p => p.left !== itemToRemove));
+    this.matchingRight.update(items => items.filter((_, i) => i !== index));
   }
 
   updateMatchingLeft(index: number, value: string): void {
-    const oldVal = this.matchingLeft()[index];
-    this.matchingLeft.update(items => {
-      const copy = [...items];
-      copy[index] = value;
-      return copy;
-    });
-    this.matchingPairs.update(pairs =>
-      pairs.map(p => (p.left === oldVal ? { ...p, left: value } : p)),
-    );
-  }
-
-  addMatchingRight(): void {
-    this.matchingRight.update(items => [...items, '']);
-  }
-
-  removeMatchingRight(index: number): void {
-    const itemToRemove = this.matchingRight()[index];
-    this.matchingRight.update(items => items.filter((_, i) => i !== index));
-    this.matchingPairs.update(pairs => pairs.filter(p => p.right !== itemToRemove));
+    this.matchingLeft.update(items => replaceAt(items, index, value));
   }
 
   updateMatchingRight(index: number, value: string): void {
-    const oldVal = this.matchingRight()[index];
-    this.matchingRight.update(items => {
-      const copy = [...items];
-      copy[index] = value;
-      return copy;
-    });
-    this.matchingPairs.update(pairs =>
-      pairs.map(p => (p.right === oldVal ? { ...p, right: value } : p)),
+    this.matchingRight.update(items => replaceAt(items, index, value));
+  }
+
+  addMatchingDistractor(): void {
+    this.matchingRight.update(items => [...items, '']);
+  }
+
+  removeMatchingDistractor(index: number): void {
+    const at = this.matchingLeft().length + index;
+    this.matchingRight.update(items => items.filter((_, i) => i !== at));
+  }
+
+  updateMatchingDistractor(index: number, value: string): void {
+    this.updateMatchingRight(this.matchingLeft().length + index, value);
+  }
+
+  /**
+   * The answers that go to the service: the one of each concept and the distractors that have
+   * text. A distractor left blank was never meant to be sent, so it is not an error.
+   * @returns the answers, trimmed
+   */
+  private matchingSentAnswers(): string[] {
+    const rows = this.matchingLeft().length;
+    return this.matchingRight()
+      .map(answer => answer.trim())
+      .filter((answer, i) => i < rows || answer !== '');
+  }
+
+  /**
+   * The answers in the order the student sees them. They are kept as they were saved while
+   * the professor does not change them, so saving only the statement creates no new order;
+   * otherwise they are shuffled, because the order of the rows would give the pairs away.
+   */
+  private matchingShownRight(answers: readonly string[]): string[] {
+    const saved = ((this.item()?.payload as { right?: string[] } | undefined)?.right ?? []).map(
+      answer => answer.trim(),
     );
-  }
-
-  setMatchingPair(leftItem: string, rightItem: string): void {
-    this.matchingPairs.update(pairs => {
-      const filtered = pairs.filter(p => p.left !== leftItem);
-      if (rightItem) {
-        filtered.push({ left: leftItem, right: rightItem });
-      }
-      return filtered;
-    });
-  }
-
-  getMatchedRightFor(leftItem: string): string {
-    const found = this.matchingPairs().find(p => p.left === leftItem);
-    return found ? found.right : '';
+    const sameAnswers =
+      saved.length === answers.length &&
+      [...saved].sort().every((answer, i) => answer === [...answers].sort()[i]);
+    return sameAnswers ? saved : shuffledCopy(answers);
   }
 
   // --- Handlers for ORDERING ---
@@ -1425,13 +1467,14 @@ export class TheoryItemFormComponent {
 
   // --- Handlers for CLOZE (HU40) ---
   /**
-   * Sets the text and makes one blank per `___` in it, keeping the blanks
-   * the professor already set for the first ones.
+   * Sets the text and makes one blank per `___` in it. Each blank keeps what the professor
+   * set for it, wherever in the text a marker is typed or deleted.
    * @param text the text as typed
    */
   setClozeText(text: string): void {
+    const before = this.clozeText();
     this.clozeText.set(text);
-    this.clozeBlanks.update(rows => resizeClozeBlanks(rows, countTypedBlanks(text)));
+    this.clozeBlanks.update(rows => alignRowsToTypedBlanks(before, text, rows, newClozeBlank));
   }
 
   /**
@@ -1602,22 +1645,24 @@ export class TheoryItemFormComponent {
   }
 
   // --- Handlers for MISSING_WORD ---
+  /**
+   * HU122: sets the paragraph and makes one gap per marker in it, like the cloze: each gap
+   * keeps its options with its own marker, a new marker brings an empty gap and a removed one
+   * takes its gap, wherever in the paragraph it is typed or deleted.
+   * @param text the paragraph as typed
+   */
+  setMwText(text: string): void {
+    const before = this.mwText();
+    this.mwText.set(text);
+    this.mwGaps.update(gaps =>
+      alignRowsToTypedBlanks(before, text, gaps, () => ({ options: ['', ''], correctIndex: 0 })),
+    );
+  }
+
   insertMwMarker(): void {
     const current = this.mwText();
     const endsWithSpace = current.endsWith(' ') || current === '';
-    this.mwText.set(current + (endsWithSpace ? '___ ' : ' ___ '));
-    const markerCount = countTypedBlanks(this.mwText());
-    if (markerCount > this.mwGaps().length) {
-      this.addMwGap();
-    }
-  }
-
-  addMwGap(): void {
-    this.mwGaps.update(gaps => [...gaps, { options: ['', ''], correctIndex: 0 }]);
-  }
-
-  removeMwGap(gapIdx: number): void {
-    this.mwGaps.update(gaps => gaps.filter((_, i) => i !== gapIdx));
+    this.setMwText(current + (endsWithSpace ? '___ ' : ' ___ '));
   }
 
   addMwGapOption(gapIdx: number): void {
@@ -1683,7 +1728,8 @@ export class TheoryItemFormComponent {
    * Assembles the request the bank expects for the question as typed. The
    * scoring travels only when it is not the default (one correct option, no
    * penalty), so a plain question keeps the key it always had. An open answer
-   * without rubric sends no `criterion` at all: the bank stores it empty.
+   * without rubric nor grading criterion sends no `criterion` at all: the bank
+   * stores it empty.
    * @returns the create/update payload of the question
    */
   buildRequest(): TheoryItemRequest {
@@ -1716,7 +1762,7 @@ export class TheoryItemFormComponent {
       case 'MATCHING':
         payload = {
           left: this.matchingLeft().map(i => i.trim()),
-          right: this.matchingRight().map(i => i.trim()),
+          right: this.matchingShownRight(this.matchingSentAnswers()),
         };
         criterion = {
           pairs: this.matchingPairs().map(p => ({
@@ -1759,8 +1805,17 @@ export class TheoryItemFormComponent {
         break;
       case 'OPEN_ANSWER': {
         const rubric = this.openRubric().trim();
+        const gradingInstructions = this.openGradingInstructions().trim();
+        const rubricRef = this.openRubricRef();
         payload = { instructions: this.openInstructions().trim() } satisfies OpenAnswerPayload;
-        criterion = rubric ? ({ rubric } satisfies OpenAnswerCriterion) : undefined;
+        criterion =
+          rubric || gradingInstructions
+            ? ({
+                ...(rubric ? { rubric } : {}),
+                ...(gradingInstructions ? { gradingInstructions } : {}),
+                ...(gradingInstructions && rubricRef ? { rubricRef } : {}),
+              } satisfies OpenAnswerCriterion)
+            : undefined;
         break;
       }
       case 'CALCULATED':
@@ -1806,6 +1861,10 @@ export class TheoryItemFormComponent {
       type,
       payload,
       ...(criterion === undefined ? {} : { criterion }),
+      // Without AI the switch is not shown: the field is left out so an update keeps the saved value.
+      ...(type === 'OPEN_ANSWER' && this.courseHasAi() && this.sendsAiCorrection()
+        ? { aiCorrection: this.aiCorrection() }
+        : {}),
     };
   }
 

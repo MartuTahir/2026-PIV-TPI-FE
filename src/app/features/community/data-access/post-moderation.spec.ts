@@ -1,5 +1,18 @@
+import { ApiError, type ProblemDetails } from '../../../core/models/problem-details.model';
 import type { PostStatus } from './community.models';
-import { acceptsAnswers, availableStatusActions } from './post-moderation';
+import { acceptsAnswers, availableStatusActions, moderationErrorKey } from './post-moderation';
+
+const apiError = (status: number, slug: string): ApiError => {
+  const problem: ProblemDetails = {
+    type: `https://tpi.utn.frc/errors/${slug}`,
+    title: 'Failure',
+    status,
+    detail: 'detail',
+    instance: '/api/community',
+    requestId: 'req-1',
+  };
+  return new ApiError(problem, slug as never);
+};
 
 describe('availableStatusActions', () => {
   const both = { canCloseQuestions: true, canLockPosts: true };
@@ -44,5 +57,25 @@ describe('acceptsAnswers', () => {
     expect(acceptsAnswers('LOCKED')).toBe(false);
     expect(acceptsAnswers('DUPLICATE')).toBe(false);
     expect(acceptsAnswers('HIDDEN')).toBe(false);
+  });
+});
+
+describe('moderationErrorKey', () => {
+  const base = 'community.postModeration.errors.';
+
+  it('maps each backend failure to its text under the base', () => {
+    expect(moderationErrorKey(apiError(409, 'community-read-only'), base)).toBe(`${base}readOnly`);
+    expect(moderationErrorKey(apiError(409, 'conflict'), base)).toBe(`${base}conflict`);
+    expect(moderationErrorKey(apiError(403, 'access-denied'), base)).toBe(`${base}forbidden`);
+    expect(moderationErrorKey(apiError(404, 'not-found'), base)).toBe(`${base}notFound`);
+    expect(moderationErrorKey(apiError(400, 'validation'), base)).toBe(`${base}invalid`);
+    expect(moderationErrorKey(apiError(422, 'other'), base)).toBe(`${base}invalid`);
+    expect(moderationErrorKey(apiError(500, 'internal'), base)).toBe(`${base}generic`);
+  });
+
+  it('falls back to the generic text for a failure that is not an API error', () => {
+    expect(moderationErrorKey(new Error('offline'), 'community.duplicate.errors.')).toBe(
+      'community.duplicate.errors.generic',
+    );
   });
 });

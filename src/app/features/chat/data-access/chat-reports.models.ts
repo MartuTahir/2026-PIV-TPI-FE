@@ -24,11 +24,14 @@ export interface CreateChatReportPayload {
  * Strictly adheres to RF-CHT-12 opacity rules by omitting reporter identity and internal LLM classifications.
  */
 export interface ChatReportCreatedResponse {
-  readonly incidentId: string;
+  readonly reportId?: string;
+  readonly incidentId?: string;
+  readonly id?: string;
   readonly messageId: string;
   readonly status: ReportStatus;
   readonly reason: ReportReasonCategory;
-  readonly reportedAt: string;
+  readonly reportedAt?: string;
+  readonly createdAt?: string;
 }
 
 /**

@@ -1,0 +1,221 @@
+:host {
+  display: contents;
+}
+
+generic-tabs {
+  margin-block-end: var(--space-3);
+}
+
+.io-sec {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-block: var(--space-2);
+}
+
+.io-lead {
+  margin: 0;
+  font-size: var(--fs-small, 12.5px);
+  color: var(--text-secondary, var(--tpi-text-secondary));
+  line-height: 1.4;
+}
+
+.io-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  border: 1.5px dashed var(--tpi-border-strong);
+  border-radius: var(--radius-card);
+  text-align: center;
+  cursor: pointer;
+  background: var(--bg-surface-alt, var(--tpi-surface-2));
+  transition:
+    border-color var(--duration-fast),
+    background-color var(--duration-fast);
+}
+
+.io-drop:hover,
+.io-drop:focus-visible,
+.io-drop.over {
+  border-color: var(--tpi-primary);
+  background: var(--tpi-primary-soft);
+  outline: none;
+}
+
+.io-drop-sub {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--fs-small, 12.5px);
+  color: var(--text-secondary, var(--tpi-text-secondary));
+}
+
+.io-paste {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-end;
+  margin-top: var(--space-2);
+}
+
+.io-paste generic-textarea {
+  flex: 1;
+}
+
+.io-paste generic-button {
+  margin-bottom: 2px;
+}
+
+.io-sample {
+  margin-top: var(--space-2);
+  align-self: flex-start;
+}
+
+.io-report {
+  border: var(--border-width) solid var(--border-subtle, var(--tpi-border));
+  border-radius: var(--radius-card);
+  padding: var(--space-3);
+  background: var(--bg-surface-alt, var(--tpi-surface-2));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.io-rh {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  justify-content: space-between;
+}
+
+.io-rh b {
+  font-size: var(--fs-body, 14px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.report {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-height: 210px;
+  overflow-y: auto;
+  font-size: var(--fs-small, 12.5px);
+}
+
+.report li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.report-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.report-icon.ok {
+  color: var(--accent-success-fill, var(--tpi-success));
+}
+
+.report-icon.warn {
+  color: var(--accent-gold-fill, var(--tpi-warning));
+}
+
+.report-icon.bad {
+  color: var(--accent-danger-fill, var(--tpi-danger));
+}
+
+.io-changes {
+  margin: 0;
+  padding-inline-start: var(--space-4);
+  font-size: var(--fs-small, 12.5px);
+  color: var(--text-secondary, var(--tpi-text-secondary));
+}
+
+.io-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.io-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.io-steps li {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.io-steps .n {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: var(--fs-small, 12px);
+  font-weight: 700;
+  background: var(--bg-surface-alt, var(--tpi-surface-3));
+  border: var(--border-width) solid var(--border-subtle, var(--tpi-border-strong));
+}
+
+.io-steps b {
+  display: block;
+  font-size: var(--fs-body, 13.5px);
+}
+
+.io-steps small {
+  display: block;
+  font-size: var(--fs-small, 12px);
+  color: var(--text-secondary, var(--tpi-text-secondary));
+  margin-top: var(--space-1);
+}
+
+.io-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.io-file {
+  font-size: var(--fs-small, 12.5px);
+  color: var(--text-muted, var(--tpi-text-muted));
+  font-family: var(--font-mono, monospace);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.io-foot {
+  margin: 0;
+  padding-top: var(--space-2);
+  border-top: var(--border-width) solid var(--border-subtle, var(--tpi-border));
+  font-size: var(--fs-small, 12px);
+  color: var(--text-secondary, var(--tpi-text-secondary));
+}
+
+/* Cancel and Apply sit at the right of the footer. */
+.io-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  width: 100%;
+}

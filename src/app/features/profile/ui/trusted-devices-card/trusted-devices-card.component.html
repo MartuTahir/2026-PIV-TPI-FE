@@ -3,6 +3,17 @@
     <div class="title-row">
       <h2 id="trusted-devices-title">{{ 'profile.trustedDevices.title' | t }}</h2>
       <app-help-hint [topic]="help.trustedDevices" />
+      @if (list()) {
+        <generic-button
+          class="revoke-all"
+          variant="secondary"
+          size="sm"
+          [disabled]="busy() || rows().length === 0"
+          (click)="askAll()"
+        >
+          {{ 'profile.trustedDevices.revokeAll' | t }}
+        </generic-button>
+      }
     </div>
 
     @if (loadFailed() && !list()) {
@@ -159,17 +170,6 @@
           }
         </ul>
       }
-
-      <div class="actions">
-        <generic-button
-          variant="secondary"
-          size="sm"
-          [disabled]="busy() || rows().length === 0"
-          (click)="askAll()"
-        >
-          {{ 'profile.trustedDevices.revokeAll' | t }}
-        </generic-button>
-      </div>
     }
   </section>
 </generic-card>

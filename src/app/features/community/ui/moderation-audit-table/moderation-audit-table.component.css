@@ -1,0 +1,31 @@
+:host {
+  display: block;
+}
+
+/* Same gap as the Reportes tab leaves between its filter bar and its table. */
+.audit-toolbar {
+  margin-block-end: var(--space-5);
+}
+
+.filter-select {
+  min-inline-size: 14rem;
+}
+
+.audit-loading {
+  padding-block: var(--space-6);
+}
+
+.table-scroll {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.reason-cell {
+  overflow-wrap: anywhere;
+}
+
+/* Same gap as the reports tab leaves between its table and its pager. */
+.pagination {
+  display: block;
+  margin-block-start: var(--space-5);
+}

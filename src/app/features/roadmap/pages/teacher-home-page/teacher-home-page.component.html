@@ -15,7 +15,7 @@
     }
     @case ('error') {
       <generic-callout tone="danger" [title]="'teacherHome.errorTitle' | t">
-        <p>{{ 'teacherHome.errorBody' | t }}</p>
+        <p>{{ (sessionFailed() ? 'teacherHome.errorSession' : 'teacherHome.errorBody') | t }}</p>
         <generic-button action variant="ghost" size="sm" (click)="load()">
           {{ 'teacherHome.retry' | t }}
         </generic-button>
@@ -38,17 +38,26 @@
                     {{ a.name }}
                   </a>
                 }
-                <p class="subject-desc">
-                  {{
-                    (a.sections === 1 ? 'teacherHome.unitOne' : 'teacherHome.unitMany')
-                      | t: { n: a.sections }
-                  }}
-                  ·
-                  {{
-                    (a.nodes === 1 ? 'teacherHome.nodeOne' : 'teacherHome.nodeMany')
-                      | t: { n: a.nodes }
-                  }}
-                </p>
+                @if (a.loadFailed) {
+                  <p class="subject-desc subject-desc-error" role="alert">
+                    {{ 'teacherHome.unitsError' | t }}
+                    <generic-button variant="link" size="sm" (click)="load()">
+                      {{ 'teacherHome.retry' | t }}
+                    </generic-button>
+                  </p>
+                } @else {
+                  <p class="subject-desc">
+                    {{
+                      (a.sections === 1 ? 'teacherHome.unitOne' : 'teacherHome.unitMany')
+                        | t: { n: a.sections }
+                    }}
+                    ·
+                    {{
+                      (a.nodes === 1 ? 'teacherHome.nodeOne' : 'teacherHome.nodeMany')
+                        | t: { n: a.nodes }
+                    }}
+                  </p>
+                }
               </div>
 
               <div class="rm-bar-actions">
@@ -68,14 +77,16 @@
                   >
                     {{ 'teacherHome.edit' | t }}
                   </a>
-                  <a
-                    genericButton
-                    size="sm"
-                    variant="gold"
-                    [routerLink]="['/roadmap/badges', a.courseCohortId]"
-                  >
-                    {{ 'teacherHome.badges' | t }}
-                  </a>
+                  @if (permissions.can('manageBadges')) {
+                    <a
+                      genericButton
+                      size="sm"
+                      variant="gold"
+                      [routerLink]="['/roadmap/badges', a.courseCohortId]"
+                    >
+                      {{ 'teacherHome.badges' | t }}
+                    </a>
+                  }
                   <a
                     genericButton
                     size="sm"

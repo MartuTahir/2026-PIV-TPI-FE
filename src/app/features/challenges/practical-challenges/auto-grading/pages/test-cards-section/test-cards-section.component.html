@@ -10,6 +10,11 @@
     <generic-callout tone="warning" [title]="'autoGrading.cards.unsupportedTitle' | t">
       <generic-text>{{ 'autoGrading.cards.unsupportedDescription' | t }}</generic-text>
     </generic-callout>
+    <div class="test-cards-section-add">
+      <generic-button data-testid="add-card" variant="primary" [disabled]="true">
+        {{ 'autoGrading.cards.add' | t }}
+      </generic-button>
+    </div>
   } @else {
     <app-test-totals
       [cards]="store.cards()"
@@ -17,10 +22,38 @@
       [validationErrorKind]="store.validation().errorKind"
       [serverErrors]="totalsServerErrors()"
       [overlapCount]="overlapCount()"
-      [errorCount]="store.validation().errorCount"
+      [errorCardCount]="errorCardCount()"
       (split)="onSplit($event)"
-      (validate)="onValidate()"
-    />
+    >
+      <div actions class="test-cards-section-add">
+        @if (addDisabledReason(); as reason) {
+          <!-- ui-review: UI-035; the add buttons are exclusive @if branches, only one primary renders -->
+          <generic-button data-testid="add-card" variant="primary" [disabled]="true">
+            {{ 'autoGrading.cards.add' | t }}
+          </generic-button>
+          <generic-text size="sm">{{ reason }}</generic-text>
+        } @else if (cardTypes().length === 1) {
+          <generic-button data-testid="add-card" variant="primary" (click)="onAddSingle()">
+            {{ 'autoGrading.cards.add' | t }}
+          </generic-button>
+        } @else {
+          <generic-dropdown
+            [label]="'autoGrading.cards.add' | t"
+            [items]="addItems()"
+            (itemSelect)="onAdd($event)"
+          />
+        }
+        <generic-dropdown
+          class="test-cards-section-more"
+          data-testid="more-ways"
+          [label]="'autoGrading.listTools.addMenu.ariaLabel' | t"
+          [menuLabel]="'autoGrading.listTools.addMenu.ariaLabel' | t"
+          [items]="moreItems()"
+          align="right"
+          (itemSelect)="onMoreSelected($event)"
+        />
+      </div>
+    </app-test-totals>
   }
 
   @if (generalServerErrors().length > 0 || hiddenErrorCount() > 0) {
@@ -34,42 +67,81 @@
     </div>
   }
 
-  <div class="test-cards-section-toolbar">
-    @if (store.cards().length === 0 && !store.suitesUnsupported()) {
-      <generic-text>{{ 'autoGrading.cards.empty' | t }}</generic-text>
-    }
-    <div class="test-cards-section-add">
-      @if (store.suitesUnsupported()) {
-        <generic-button data-testid="add-card" variant="primary" [disabled]="true">
-          {{ 'autoGrading.cards.add' | t }}
-        </generic-button>
-      } @else if (addDisabledReason(); as reason) {
-        <!-- ui-review: UI-035; the add buttons are exclusive @if branches, only one primary renders -->
-        <generic-button data-testid="add-card" variant="primary" [disabled]="true">
-          {{ 'autoGrading.cards.add' | t }}
-        </generic-button>
-        <generic-text size="sm">{{ reason }}</generic-text>
-      } @else if (cardTypes().length === 1) {
-        <generic-button data-testid="add-card" variant="primary" (click)="onAddSingle()">
-          {{ 'autoGrading.cards.add' | t }}
-        </generic-button>
-      } @else {
-        <generic-dropdown
-          [label]="'autoGrading.cards.add' | t"
-          [items]="addItems()"
-          (itemSelect)="onAdd($event)"
-        />
-      }
-    </div>
-  </div>
+  @if (store.cards().length > 0 && !store.suitesUnsupported()) {
+    <app-test-list-filter
+      [searchQuery]="query()"
+      [onlyErrors]="onlyErrors()"
+      [totalCount]="store.cards().length"
+      [shownCount]="visibleCards().length"
+      [classNoun]="classNoun()"
+      [methodNoun]="methodNoun()"
+      (searchQueryChange)="onSearchChange($event)"
+      (onlyErrorsChange)="onOnlyErrorsChange($event)"
+      (bulkAction)="onBulkAction($event)"
+    />
+  }
 
-  @if (store.cards().length > 0) {
+  @if (pendingUndo()) {
+    <div class="test-cards-section-undo" data-testid="undo-notice" role="status" aria-live="polite">
+      <generic-callout tone="info">
+        <span>{{ undoText() }}</span>
+        <div action class="test-cards-section-undo-actions">
+          <generic-button variant="secondary" size="sm" (click)="undo()">
+            {{ 'autoGrading.listTools.undo.button' | t }}
+          </generic-button>
+          <generic-button variant="ghost" size="sm" (click)="dismissUndo()">
+            {{ 'autoGrading.listTools.undo.closeAriaLabel' | t }}
+          </generic-button>
+        </div>
+      </generic-callout>
+    </div>
+  }
+
+  @if (store.cards().length === 0 && !store.suitesUnsupported()) {
+    <div class="test-cards-section-empty" data-testid="empty-start">
+      <generic-empty-state
+        [title]="'autoGrading.listTools.emptyInitial.title' | t"
+        [description]="'autoGrading.listTools.emptyInitial.subtitle' | t"
+      />
+      <div class="test-cards-section-empty-actions">
+        @if (treeStatus() === 'tree') {
+          <generic-button variant="secondary" (click)="byClassOpen.set(true)">
+            {{ 'autoGrading.listTools.emptyInitial.byClass' | t: { what: classNoun() } }}
+          </generic-button>
+        }
+        <generic-button
+          variant="secondary"
+          [disabled]="!!addDisabledReason()"
+          (click)="onAddSingle()"
+        >
+          {{ 'autoGrading.listTools.emptyInitial.add' | t }}
+        </generic-button>
+        <generic-button variant="secondary" (click)="importOpen.set(true)">
+          {{ 'autoGrading.listTools.emptyInitial.import' | t }}
+        </generic-button>
+      </div>
+    </div>
+  } @else if (store.cards().length > 0 && visibleCards().length === 0) {
+    <div class="test-cards-section-empty" data-testid="empty-search">
+      <generic-empty-state
+        [title]="'autoGrading.listTools.emptySearch.title' | t"
+        [description]="'autoGrading.listTools.emptySearch.subtitle' | t"
+      />
+      <div class="test-cards-section-empty-actions">
+        <generic-button variant="secondary" (click)="clearFilters()">
+          {{ 'autoGrading.listTools.emptySearch.clear' | t }}
+        </generic-button>
+      </div>
+    </div>
+  }
+
+  @if (visibleCards().length > 0) {
     <ol class="test-cards-section-list">
-      @for (card of store.cards(); track card.uid; let index = $index) {
+      @for (card of visibleCards(); track card.uid) {
         <li>
           <app-test-card
             [card]="card"
-            [position]="index + 1"
+            [position]="store.cards().indexOf(card) + 1"
             [total]="store.cards().length"
             [typeLabel]="typeLabels().get(card.typeId) ?? ''"
             [errors]="store.cardErrors()[card.uid] ?? {}"
@@ -78,20 +150,41 @@
             [classes]="treeClasses()"
             [serverErrors]="cardServerErrors().get(card.uid) ?? []"
             [allTouched]="store.allTouched()"
+            [usedMethodsByOther]="usedMethodsByOther().get(card.uid) ?? noUsedMethods"
             (patch)="onPatch(card.uid, $event)"
             (visibilityChange)="onVisibilityChange(card.uid, $event)"
-            (move)="onMove(card.uid, $event, index + 1)"
             (duplicate)="onDuplicate(card.uid)"
             (remove)="onRemove(card.uid)"
-            (toggleCollapsed)="store.toggleCollapsed(card.uid)"
+            (toggleCollapsed)="onToggleCollapsed(card.uid)"
           />
         </li>
       }
     </ol>
   }
-  <p class="test-cards-section-status" role="status" aria-live="polite">
-    @for (announcement of moveAnnouncement(); track announcement.id) {
-      <span>{{ announcement.text }}</span>
-    }
-  </p>
+
+  <app-bulk-apply-dialog
+    [(open)]="bulkOpen"
+    [kind]="bulkKind()"
+    [count]="visibleCards().length"
+    [isFiltered]="isFiltering()"
+    (applied)="onBulkApplied($event)"
+  />
+  <app-by-class-dialog
+    [(open)]="byClassOpen"
+    [classes]="availableClasses()"
+    [currentCount]="store.cards().length"
+    [classNoun]="classNoun()"
+    [classNounPlural]="classNounPlural()"
+    [methodNoun]="methodNoun()"
+    [methodNounPlural]="methodNounPlural()"
+    (created)="onByClassCreated($event)"
+  />
+  <app-import-drawer
+    [(open)]="importOpen"
+    [availableClasses]="classMethods()"
+    [existingCards]="store.cards()"
+    [classLabel]="classLabel()"
+    [methodsLabel]="methodNounPlural()"
+    (imported)="onImported($event)"
+  />
 </section>

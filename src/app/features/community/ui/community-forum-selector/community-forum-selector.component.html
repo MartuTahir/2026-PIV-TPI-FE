@@ -1,12 +1,28 @@
-<nav class="forum-selector-container" [attr.aria-label]="'community.forumSelector.ariaLabel' | t">
-  <div class="tabs-wrapper">
-    @if (tabItems().length > 0) {
-      <generic-tabs
-        [idPrefix]="idPrefix"
-        [tabs]="tabItems()"
-        [activeId]="resolvedActiveId()"
-        (tabChange)="onTabChange($event)"
-      />
-    }
+<nav
+  class="forum-nav"
+  [attr.aria-labelledby]="headingId"
+  [style.--cohort-color]="accent() | visionColor"
+>
+  <div class="forum-nav-head">
+    <h2 class="forum-nav-title" [id]="headingId">
+      <generic-icon name="chat" [size]="20" aria-hidden="true" />
+      {{ 'community.forums.listTitle' | t }}
+    </h2>
+    <ng-content select="[actions]" />
   </div>
+  @if (forums().length > 0) {
+    <div class="forum-list" role="list">
+      @for (forum of forums(); track forum.id) {
+        <!-- ui-kit#221: GenericListItem has no current state; own style + aria-current (see TS). -->
+        <generic-list-item
+          clickable
+          [icon]="forum.isArchived ? 'lock' : 'folder'"
+          [title]="forum.title"
+          [meta]="forum.isArchived ? ('community.forums.archivedBadge' | t) : ''"
+          [class.is-selected]="forum.id === resolvedActiveId()"
+          (itemClick)="forumSelected.emit(forum.id === resolvedActiveId() ? '' : forum.id)"
+        />
+      }
+    </div>
+  }
 </nav>

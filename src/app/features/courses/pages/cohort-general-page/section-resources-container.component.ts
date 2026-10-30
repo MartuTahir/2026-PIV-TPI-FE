@@ -12,8 +12,10 @@ import {
   viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
+import { catchError, forkJoin, map, of } from 'rxjs';
 
 import {
+  GenericBadge,
   GenericButton,
   GenericCallout,
   GenericConfirmModal,
@@ -29,20 +31,61 @@ import { CourseContentService } from '../../data-access/course-content.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { isHtmlPage } from '../../data-access/html-page';
 import { SectionsService } from '../../data-access/sections.service';
+import { RepositoryFolderTreeComponent } from '../../ui/repository-folder-tree/repository-folder-tree.component';
 import {
   contentDetails,
   contentIconName,
   SectionResourceListComponent,
+  type DependencyRole,
+  type ResourceEntry,
 } from '../../ui/section-resource-list/section-resource-list.component';
 import {
   RoadmapSectionNodesComponent,
+  nodeRequirementsOf,
   type ResourceTarget,
   type SectionResource,
 } from '../../../roadmap/embeds';
 import { ChallengeAttemptService } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.service';
+import {
+  NodeFeedbackService,
+  type NodeCountedAttempt,
+} from '../../../roadmap/data-access/challenge-attempt/node-feedback.service';
 import type { Activity } from '../../../roadmap/data-access/roadmap/roadmap.models';
+import {
+  isEditableActivity,
+  prerequisiteModeOf,
+  withSubsections,
+} from '../../../roadmap/data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
+import { VisitService } from '../../../roadmap/data-access/roadmap/visit.service';
+import {
+  resolveStudentNodeStatus,
+  type StudentNodeBadge,
+} from '../../../roadmap/domain/node-student-status';
+import { combinedRuleOf } from '../../../roadmap/domain/rule-tree';
+import { prerequisitesOf } from '../../../roadmap/domain/unlock-rules';
+import { prerequisiteRuleMetOf } from '../../../roadmap/domain/world-unlock';
 import { NODE_TYPE_LABEL } from '../../../roadmap/ui/labels';
+import {
+  type PrerequisiteChip,
+  PrerequisiteChipsComponent,
+} from '../../../roadmap/ui/prerequisite-chips/prerequisite-chips.component';
+import { PrerequisiteJumpService } from '../../../roadmap/ui/prerequisite-chips/prerequisite-jump.service';
+
+/** Focus key of a listed content that has no node in the roadmap. */
+const looseContentKey = (contentId: string): string => `content:${contentId}`;
+
+/** Opened through Courses, by its id: a file or a repository, each in its own viewer. */
+function opensThroughCourses(content: CourseContent): boolean {
+  return content.type === 'FILE' || content.type === 'GITHUB_REPO';
+}
+
+/** How a roadmap node reads a resource: a repository is read in Courses, like a file. */
+function roadmapKindOf(content: CourseContent): SectionResource['kind'] {
+  if (opensThroughCourses(content)) return 'FILE';
+  if (content.type === 'VIDEO_EXTERNAL') return 'VIDEO';
+  return 'LINK';
+}
 
 /**
  * Smart section-level resource loader used by the cohort overview. For whoever edits the course,
@@ -52,10 +95,13 @@ import { NODE_TYPE_LABEL } from '../../../roadmap/ui/labels';
   selector: 'app-section-resources-container',
   standalone: true,
   imports: [
+    GenericBadge,
     GenericButton,
     GenericCallout,
     GenericConfirmModal,
     GenericIcon,
+    PrerequisiteChipsComponent,
+    RepositoryFolderTreeComponent,
     RoadmapSectionNodesComponent,
     SectionResourceListComponent,
     TPipe,
@@ -69,6 +115,7 @@ export class SectionResourcesContainerComponent {
   private readonly sectionsService = inject(SectionsService, { optional: true });
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
+  private readonly jump = inject(PrerequisiteJumpService);
   /** Cohort of the page: its AI switch decides whether a node may use the platform AI. */
   private readonly cohortFacade = inject(CohortContextFacade, { optional: true });
 
@@ -77,6 +124,11 @@ export class SectionResourcesContainerComponent {
 
   readonly courseCohortId = input.required<string>();
   readonly courseSectionId = input.required<string>();
+  readonly roadmapOnly = input(false);
+  /** Set only for a top-level card that represents an OWN roadmap unit. */
+  readonly roadmapUnitId = input<string | null>(null);
+  /** Courses section a unit of a non-primary roadmap follows; it hosts its pages and repositories. */
+  readonly linkedCourseSectionId = input<string | undefined>(undefined);
   readonly showCompletion = input(false);
   readonly completionLabel = input('');
   readonly completionDescription = input('');
@@ -86,6 +138,8 @@ export class SectionResourcesContainerComponent {
 
   /** Attempts service: the same entry the 3D world uses, so the student opens the challenge here. */
   private readonly attempts = inject(ChallengeAttemptService);
+  private readonly nodeFeedback = inject(NodeFeedbackService, { optional: true });
+  private readonly visits = inject(VisitService, { optional: true });
   /** True while the gate + attempt round-trip is in flight. */
   readonly opening = this.attempts.opening;
   /** A challenge waits while another opens, but its own pending attempt can be re-entered. */
@@ -95,8 +149,19 @@ export class SectionResourcesContainerComponent {
   /** Roadmap unit store, provided on the courses route; absent on pages that only read resources. */
   private readonly store = inject(RoadmapStore, { optional: true });
 
-  /** Roadmap unit the section maps to, matched by name (same rule as the editor's node list). */
-  readonly unit = computed(() => this.store?.unitOfCourseSection(this.sectionTitle()));
+  readonly countedAttempts = signal<ReadonlyMap<string, NodeCountedAttempt>>(new Map());
+
+  /**
+   * Own-roadmap cards map by id; primary/Courses sections pair by `courseSectionId`, and by name
+   * only when the id is missing (same rule as the editor's node list).
+   */
+  readonly unit = computed(() => {
+    if (this.roadmapOnly()) {
+      const unitId = this.roadmapUnitId();
+      return unitId ? this.store?.sectionById(unitId) : undefined;
+    }
+    return this.store?.unitOfCourseSection(this.sectionTitle(), this.courseSectionId());
+  });
 
   /** Challenge nodes of the unit, in order: the student's direct entry to each one. */
   readonly challengeNodes = computed<readonly Activity[]>(() =>
@@ -109,9 +174,247 @@ export class SectionResourcesContainerComponent {
 
   /** Completed roadmap nodes do not open a new attempt until the student chooses to repeat them. */
   readonly completedNodeIds = computed(() => this.store?.completedNodeIds() ?? new Set<string>());
+  readonly progressNodesById = computed(
+    () =>
+      new Map((this.store?.progress()?.nodes ?? []).map(progress => [progress.nodeId, progress])),
+  );
+
+  studentNodeState(node: Activity): 'resolved' | 'available' | 'blocked' {
+    if (this.completedNodeIds().has(node.id)) return 'resolved';
+    const progress = this.store?.progress();
+    const nodeProgress = this.progressNodesById().get(node.id);
+    if (
+      node.available === false ||
+      node.challengeUnavailable ||
+      nodeProgress?.status === 'locked' ||
+      (!!progress && !nodeProgress)
+    ) {
+      return 'blocked';
+    }
+    // The server keeps open a node created before its prerequisites were saved, so the saved
+    // rule is checked here too: a node whose prerequisites are pending reads as blocked.
+    if (!this.ruleMetOf()(node)) return 'blocked';
+    return 'available';
+  }
 
   isCompleted(node: Activity): boolean {
     return this.completedNodeIds().has(node.id);
+  }
+
+  private readonly unblockedChallengeNodes = computed(() =>
+    this.challengeNodes().filter(
+      node => !!node.challengeId && this.studentNodeState(node) !== 'blocked',
+    ),
+  );
+
+  private readonly loadCountedAttemptsEffect = effect(() => {
+    const service = this.nodeFeedback;
+    const courseId = this.courseCohortId();
+    const nodes = this.unblockedChallengeNodes();
+    if (!service || !courseId || nodes.length === 0) return;
+    untracked(() => {
+      forkJoin(
+        nodes.map(node =>
+          service.countedAttempt(courseId, node.id, node.challengeId!, { quiet: true }).pipe(
+            map(attempt => [node.id, attempt] as const),
+            catchError(() => of([node.id, null] as const)),
+          ),
+        ),
+      ).subscribe(entries => {
+        const map = new Map<string, NodeCountedAttempt>();
+        for (const [id, attempt] of entries) {
+          if (attempt) map.set(id, attempt);
+        }
+        this.countedAttempts.set(map);
+      });
+    });
+  });
+
+  challengeBadge(node: Activity): StudentNodeBadge | null {
+    const isLocked = this.studentNodeState(node) === 'blocked';
+    if (isLocked) return null;
+    const counted = this.countedAttempts().get(node.id);
+    const isVisited = this.visits?.isChallengeOpened(this.courseCohortId(), node.id) ?? false;
+    const progress = this.progressNodesById().get(node.id);
+    return resolveStudentNodeStatus({
+      nodeType: node.type ?? '',
+      progressStatus: progress?.status ?? (this.isCompleted(node) ? 'completed' : 'enabled'),
+      countedAttempt: counted,
+      isVisited,
+    });
+  }
+
+  /** Reading nodes of the unit: the contents the student sees listed under «Recursos». */
+  private readonly readingNodes = computed<readonly Activity[]>(() =>
+    (this.unit()?.activities ?? []).filter(
+      node => !!node.contentId || (node.type === 'theory' && !!node.resourceUrl),
+    ),
+  );
+
+  /** Nodes that can list prerequisites: the challenges and the readings. */
+  private readonly chipNodes = computed(() => [...this.challengeNodes(), ...this.readingNodes()]);
+
+  /**
+   * Whether a node's saved prerequisites are met by what the student completed. The server may
+   * keep a node open anyway (an unlock reached before its rules were set is never reverted).
+   */
+  private readonly ruleMetOf = computed(() => {
+    const connections = this.store?.connections() ?? [];
+    const completed = this.completedNodeIds();
+    const xpTotal = this.store?.progress()?.xpTotal ?? 0;
+    return (node: Activity): boolean =>
+      prerequisiteRuleMetOf(node.id, {
+        connections,
+        completed,
+        xpTotal,
+        modeOf: () => prerequisiteModeOf(node),
+        ruleOf: () => combinedRuleOf(node),
+      });
+  });
+
+  /**
+   * The rows of «Recursos»: one per reading node, because several nodes may point to the same
+   * file, and the plain file when it has none. A row is keyed by its node (or its content).
+   */
+  readonly resourceEntries = computed<readonly ResourceEntry[]>(() => {
+    const chips = this.prerequisiteChips();
+    const readings = this.readingNodes();
+    return this.contents().flatMap((content): ResourceEntry[] => {
+      const nodes = readings.filter(
+        node =>
+          node.contentId === content.id ||
+          (!!content.externalUrl && node.resourceUrl === content.externalUrl),
+      );
+      if (!nodes.length) return [{ key: content.id, content }];
+      return nodes.map(node => ({
+        key: node.id,
+        content,
+        info: {
+          name: node.name,
+          state: this.studentNodeState(node),
+          chips: chips.get(node.id)?.chips ?? [],
+          modeKey: chips.get(node.id)?.modeKey ?? null,
+        },
+      }));
+    });
+  });
+
+  /** Role of each row while a node is in focus, so «Recursos» marks what it needs. */
+  readonly resourceRoles = computed(() => {
+    const focused = this.focusedNodeId();
+    return new Map<string, DependencyRole>(
+      this.resourceEntries().map(entry => {
+        // A file with no node has nothing to need, but it is marked like any other node.
+        if (entry.info) return [entry.key, this.dependencyRoleOf(entry.key)];
+        const loose = focused === looseContentKey(entry.key) ? 'focus' : 'dimmed';
+        return [entry.key, focused ? loose : null];
+      }),
+    );
+  });
+
+  /** Focus coming from the resource list: the node behind that row, or the file itself. */
+  onResourceFocus(key: string | null): void {
+    if (key === null) {
+      this.clearFocus();
+      return;
+    }
+    const isNode = this.readingNodes().some(node => node.id === key);
+    this.focusNode(isNode ? key : looseContentKey(key));
+  }
+
+  /** Saved prerequisites of each challenge as chips, including nodes that live in another unit. */
+  readonly prerequisiteChips = computed(() => {
+    const sections = withSubsections(this.store?.sections() ?? []);
+    const unitOf = new Map<string, string>();
+    const byId = new Map<string, Activity>();
+    for (const section of sections) {
+      for (const activity of section.activities.filter(isEditableActivity)) {
+        unitOf.set(activity.id, section.id);
+        byId.set(activity.id, activity);
+      }
+    }
+    const unitNames = new Map(sections.map(section => [section.id, section.name]));
+    const currentUnitId = this.unit()?.id;
+    const connections = this.store?.connections() ?? [];
+    const completed = this.completedNodeIds();
+    const byNode = new Map<
+      string,
+      { readonly chips: readonly PrerequisiteChip[]; readonly modeKey: string | null }
+    >();
+    for (const node of this.chipNodes()) {
+      const mode = prerequisiteModeOf(node);
+      const chips = prerequisitesOf(connections, node.id).flatMap(id => {
+        const prerequisite = byId.get(id);
+        if (!prerequisite) return [];
+        const unitId = unitOf.get(id);
+        return [
+          {
+            id,
+            name: prerequisite.name,
+            type: prerequisite.type ?? null,
+            unit: unitId && unitId !== currentUnitId ? (unitNames.get(unitId) ?? null) : null,
+            mode,
+            completed: completed.has(id),
+          },
+        ];
+      });
+      if (!chips.length) continue;
+      let modeKey: string | null = null;
+      if (combinedRuleOf(node)) modeKey = 'roadmapNodes.dependency.modeCombined';
+      else if (chips.length > 1) {
+        modeKey =
+          mode === 'OR' ? 'roadmapNodes.dependency.modeAny' : 'roadmapNodes.dependency.modeAll';
+      }
+      byNode.set(node.id, { chips, modeKey });
+    }
+    return byNode;
+  });
+
+  /** Node whose prerequisites are marked (pointer over or focus inside its row); null at rest. */
+  readonly focusedNodeId = signal<string | null>(null);
+
+  private readonly focusedPrerequisiteIds = computed(
+    () =>
+      new Set(
+        (this.prerequisiteChips().get(this.focusedNodeId() ?? '')?.chips ?? []).map(c => c.id),
+      ),
+  );
+
+  /** Role of a row while a node is in focus: the node, one it needs, or neither; null at rest. */
+  dependencyRoleOf(nodeId: string): 'focus' | 'prerequisite' | 'dimmed' | null {
+    const focused = this.focusedNodeId();
+    // Like the teacher's list: the node in focus is marked even when it needs nothing.
+    if (!focused) return null;
+    if (nodeId === focused) return 'focus';
+    return this.focusedPrerequisiteIds().has(nodeId) ? 'prerequisite' : 'dimmed';
+  }
+
+  focusNode(nodeId: string): void {
+    if (!this.jump.isMovingFocus) this.focusedNodeId.set(nodeId);
+  }
+
+  clearFocus(): void {
+    this.focusedNodeId.set(null);
+  }
+
+  onRowFocusOut(event: FocusEvent): void {
+    const row = event.currentTarget as HTMLElement;
+    if (!row.contains(event.relatedTarget as Node | null)) this.clearFocus();
+  }
+
+  /** Moves to the prerequisite's challenge, or to its course section when it is reading content. */
+  goToPrerequisite(nodeId: string): void {
+    const sections = withSubsections(this.store?.sections() ?? []);
+    const unit = sections.find(section => section.activities.some(node => node.id === nodeId));
+    if (!unit) return;
+    const isReading = sections
+      .flatMap(section => section.activities)
+      .some(node => node.id === nodeId && (!!node.contentId || !!node.resourceUrl));
+    this.clearFocus();
+    this.jump.go(
+      [unit.name],
+      isReading ? `course-resource-${nodeId}` : `student-roadmap-node-${nodeId}`,
+    );
   }
 
   /** Opens the student's attempt history without starting or resuming an attempt. */
@@ -127,6 +430,7 @@ export class SectionResourcesContainerComponent {
   openChallenge(node: Activity): void {
     const unit = this.unit();
     if (!node.challengeId || !unit) return;
+    this.visits?.openChallenge(this.courseCohortId(), node.id);
     this.attempts.open({
       courseId: this.courseCohortId(),
       nodeId: node.id,
@@ -158,14 +462,44 @@ export class SectionResourcesContainerComponent {
     return node.type === 'practical-challenge' ? 'swords' : 'quiz';
   }
 
-  /** Line under the challenge name: only its kind of challenge, never its difficulty or XP. */
+  /** Line under the challenge name: kind of challenge, obligatoriedad, and prerequisites (#581). */
   challengeDetails(node: Activity): string {
     this.i18n.lang();
-    return node.type ? this.i18n.t(NODE_TYPE_LABEL[node.type]) : '';
+    const parts: string[] = [];
+    if (node.type) {
+      parts.push(this.i18n.t(NODE_TYPE_LABEL[node.type]));
+    }
+    if (this.store) {
+      const summary = nodeRequirementsOf(node, this.store, this.i18n);
+      parts.push(summary.mandatoryLabel);
+      parts.push(summary.ruleText);
+    }
+    return parts.join(' · ');
   }
-  readonly contentsResource = this.contentService.listSectionContents(
+  /** Map of course content id to formatted obligatoriedad and requirements for reading nodes (#581). */
+  readonly resourceRequirements = computed<ReadonlyMap<string, string>>(() => {
+    const store = this.store;
+    const unit = this.unit();
+    if (!store || !unit) return new Map();
+    const map = new Map<string, string>();
+    const theoryNodes = unit.activities.filter(a => a.type === 'theory');
+    for (const content of this.contents()) {
+      const node = theoryNodes.find(n =>
+        content.type === 'FILE'
+          ? n.contentId === content.id
+          : !!content.externalUrl && n.resourceUrl === content.externalUrl,
+      );
+      if (node) {
+        const summary = nodeRequirementsOf(node, store, this.i18n);
+        map.set(content.id, summary.formatted);
+      }
+    }
+    return map;
+  });
+  readonly contentsResource = this.contentService.listContents(
     () => this.courseCohortId(),
-    () => this.courseSectionId(),
+    () => (this.roadmapOnly() ? undefined : this.courseSectionId()),
+    () => this.roadmapOnly(),
   );
   readonly contents = computed<readonly CourseContent[]>(() => {
     const contents = this.contentsResource.error() ? [] : (this.contentsResource.value() ?? []);
@@ -180,17 +514,30 @@ export class SectionResourcesContainerComponent {
   /** The ready resources as the roadmap nodes list shows them. */
   readonly resources = computed<SectionResource[]>(() => {
     this.i18n.lang();
-    return this.contents().map(content => ({
-      id: content.id,
-      title: content.title,
-      kind: content.type === 'FILE' ? 'FILE' : content.type === 'LINK' ? 'LINK' : 'VIDEO',
-      icon: contentIconName(content),
-      detail: isHtmlPage(content)
-        ? this.i18n.t('courses.htmlPage.kind')
-        : contentDetails(this.i18n, content),
-      url: content.type === 'FILE' ? null : content.externalUrl,
-      ...(isHtmlPage(content) ? { htmlPage: true } : {}),
-    }));
+    return this.contents().map(content => {
+      const htmlPage = isHtmlPage(content);
+      const richContentFormat = htmlPage
+        ? 'html'
+        : contentPreviewKindOf(content) === 'markdown'
+          ? 'markdown'
+          : undefined;
+      return {
+        id: content.id,
+        courseSectionId: content.courseSectionId,
+        title: content.title,
+        kind: roadmapKindOf(content),
+        icon: contentIconName(content),
+        detail: htmlPage
+          ? this.i18n.t('courses.htmlPage.kind')
+          : contentDetails(this.i18n, content),
+        url: opensThroughCourses(content) ? null : content.externalUrl,
+        ...(richContentFormat ? { richContentFormat } : {}),
+        // A repository opens its folders under its own row, without leaving the page.
+        ...(content.type === 'GITHUB_REPO'
+          ? { expandable: true, kindLabel: this.i18n.t('courses.resourceList.repositoryUnnamed') }
+          : {}),
+      };
+    });
   });
 
   private readonly nodes = viewChild(RoadmapSectionNodesComponent);
@@ -205,13 +552,14 @@ export class SectionResourcesContainerComponent {
    * its draft and links the page on the way back), or a saved page to change.
    */
   private openHtmlPageEditor(contentId?: string): void {
+    // A unit of its own roadmap has no Courses section: the page is the course's.
+    const sectionId = this.roadmapOnly() ? this.linkedCourseSectionId() : this.courseSectionId();
     void this.router.navigate(
       [
         '/courses',
         this.courseCohortId(),
         'general',
-        'sections',
-        this.courseSectionId(),
+        ...(sectionId ? ['sections', sectionId] : []),
         'html-page',
       ],
       { queryParams: { ...(contentId ? { contentId } : {}), returnUrl: this.router.url } },
@@ -231,6 +579,11 @@ export class SectionResourcesContainerComponent {
     return this.nodes()?.addContent() ?? false;
   }
 
+  /** «Añadir contenido → Repositorio de GitHub» in a unit of its own roadmap. */
+  addRepository(): void {
+    this.nodes()?.addRepository();
+  }
+
   /**
    * Takes the teacher to make the resource a new reading needs, with the way back to this page,
    * where the node dialog opens again with the draft: the resources of the section to upload a
@@ -239,6 +592,14 @@ export class SectionResourcesContainerComponent {
   openSectionResources(target: ResourceTarget = 'file'): void {
     if (target === 'html') {
       this.openHtmlPageEditor();
+      return;
+    }
+    if (this.roadmapOnly()) {
+      // Only a unit of its own roadmap asks for a repository here; it is published for the course.
+      const page = target === 'repository' ? ['repository'] : ['resources', 'new'];
+      void this.router.navigate(['/courses', this.courseCohortId(), 'general', ...page], {
+        queryParams: { returnUrl: this.router.url },
+      });
       return;
     }
     void this.router.navigate(
@@ -309,19 +670,29 @@ export class SectionResourcesContainerComponent {
   /**
    * Opens a file, or a YouTube or Vimeo video, in the viewer page of the course, with the way back
    * to this page. The viewer shows it inside the page when the browser can, and offers the new tab
-   * and the download.
+   * and the download. A GitHub repository opens in its own browser.
    */
   openFile(content: CourseContent): void {
+    // A reading the server locks does not open from the list either.
+    const rows = this.resourceEntries().filter(entry => entry.content.id === content.id);
+    if (rows.length && rows.every(entry => entry.info?.state === 'blocked')) return;
+    if (content.type === 'GITHUB_REPO') {
+      void this.router.navigate(['/courses', this.courseCohortId(), 'repositories', content.id], {
+        queryParams: {
+          sectionId: content.courseSectionId ?? undefined,
+          returnUrl: this.router.url,
+        },
+      });
+      return;
+    }
+    // External links render as anchors that open themselves: opening them here too would double up.
     if (content.type !== 'FILE' && contentPreviewKindOf(content) !== 'video') return;
     // An HTML page is never opened as a raw file: on the app's origin it would run as the user.
     if (isHtmlPage(content)) {
-      void this.router.navigate([
-        '/courses',
-        this.courseCohortId(),
-        'general',
-        'pages',
-        content.id,
-      ]);
+      void this.router.navigate(
+        ['/courses', this.courseCohortId(), 'general', 'pages', content.id],
+        { queryParams: { sectionId: content.courseSectionId ?? undefined } },
+      );
       return;
     }
     void this.router.navigate(['/courses', this.courseCohortId(), 'files', content.id], {

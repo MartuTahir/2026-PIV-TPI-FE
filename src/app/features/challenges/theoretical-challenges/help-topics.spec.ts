@@ -26,7 +26,14 @@ describe('THEORY_HELP_TOPICS', () => {
   const topics = Object.values(THEORY_HELP_TOPICS);
 
   it('has a help for exactly the concepts the person approved', () => {
-    expect(Object.keys(THEORY_HELP_TOPICS).sort()).toEqual(['categories']);
+    // HU120: the version and the import of the draft review, approved on 2026-10-24.
+    // HU123: what the correction queue is, approved on 2026-10-25.
+    expect(Object.keys(THEORY_HELP_TOPICS).sort()).toEqual([
+      'categories',
+      'correctionQueue',
+      'draftImport',
+      'draftVersion',
+    ]);
   });
 
   for (const topic of topics) {

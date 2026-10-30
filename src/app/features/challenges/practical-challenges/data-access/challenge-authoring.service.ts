@@ -1,23 +1,41 @@
 import { Injectable, computed, inject, signal, untracked } from '@angular/core';
 import { HttpContext, HttpHeaders } from '@angular/common/http';
 
-import { Observable, catchError, map, tap, throwError } from 'rxjs';
+import {
+  Observable,
+  TimeoutError,
+  catchError,
+  exhaustMap,
+  filter,
+  map,
+  of,
+  switchMap,
+  take,
+  tap,
+  throwError,
+  timeout,
+  timer,
+} from 'rxjs';
 
-import { HttpGenericService } from '../../../../core/http';
+import { HttpGenericService, RequestOptions } from '../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 
 import {
   BugFixBaseline,
   BugFixPreview,
+  BugFixPreviewTestSource,
   ChallengeContentStatus,
   ChallengeProvisioningHint,
   ChallengeProvisioningStatusResponse,
   PracticalChallengeResponse,
   PracticalChallengeUpdateRequest,
+  RefactoringBaseline,
+  RefactoringPreview,
   TemplateBaselineRead,
   TemplateSource,
   TemplateRefExpectation,
   TemplateSyncRequest,
+  TemplateSavePending,
 } from './challenge-authoring.models';
 import {
   ChallengeType,
@@ -50,14 +68,12 @@ export const templateFilesEndpoint = (challengeId: string): string =>
 
 /**
  * Endpoint that commits the professor content and removes the deleted paths.
+ * The commit message travels in the JSON body, never as a query parameter.
  * @param challengeId challenge identifier
- * @param message optional commit message
  * @returns the template sync endpoint
  */
-export const templateSyncEndpoint = (challengeId: string, message?: string): string => {
-  const base = `${challengeEndpoint(challengeId)}/template/sync`;
-  return message ? `${base}?message=${encodeURIComponent(message)}` : base;
-};
+export const templateSyncEndpoint = (challengeId: string): string =>
+  `${challengeEndpoint(challengeId)}/template/sync`;
 
 /**
  * Endpoint that reports the authoring content readiness of a challenge.
@@ -72,6 +88,12 @@ export const bugFixBaselineEndpoint = (challengeId: string): string =>
 
 export const bugFixPreviewEndpoint = (challengeId: string, previewId: string): string =>
   `${bugFixBaselineEndpoint(challengeId)}/previews/${previewId}`;
+
+export const refactoringBaselineEndpoint = (challengeId: string): string =>
+  `${challengeEndpoint(challengeId)}/refactoring-baseline`;
+
+export const refactoringPreviewEndpoint = (challengeId: string, previewId: string): string =>
+  `${refactoringBaselineEndpoint(challengeId)}/previews/${previewId}`;
 
 /**
  * Endpoint that reports the repository provisioning state of a challenge.
@@ -136,6 +158,15 @@ export class ChallengeAuthoringService {
    * old files, and a save with the new sha over the old content would overwrite another writer.
    */
   private baselineRefs: readonly TemplateRefExpectation[] | undefined;
+  private readonly refactoringPreviewId = signal<string | undefined>(undefined);
+  private readonly refactoringPreviewSignatureState = signal<string | null>(null);
+  /** Whether an editor preview is the one currently shown for the selected challenge. */
+  readonly hasRefactoringPreview = computed(() => this.refactoringPreviewId() !== undefined);
+  /**
+   * Draft the shown preview was computed from. It lives next to the preview because both must be
+   * forgotten together, and it survives a page re-entry so an unsaved edit stays detectable.
+   */
+  readonly refactoringPreviewSignature = this.refactoringPreviewSignatureState.asReadonly();
 
   /**
    * Provisioning state announced by the create response (`POST /challenges`),
@@ -232,6 +263,33 @@ export class ChallengeAuthoringService {
   });
 
   /**
+   * Last run of the hidden regression suite against the starter of the selected refactoring
+   * challenge. Only a refactoring challenge has one; a `404` means it was never run.
+   */
+  readonly refactoringBaseline = this.httpService.resource<RefactoringBaseline>(() => {
+    const id = this.challengeId();
+    const isRefactoring =
+      this.challenge.hasValue() && this.challenge.value()?.type === ChallengeType.Refactoring;
+    return id && isRefactoring
+      ? {
+          url: refactoringBaselineEndpoint(id),
+          context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+        }
+      : undefined;
+  });
+
+  readonly refactoringPreview = this.httpService.resource<RefactoringPreview>(() => {
+    const id = this.challengeId();
+    const previewId = this.refactoringPreviewId();
+    return id && previewId
+      ? {
+          url: refactoringPreviewEndpoint(id, previewId),
+          context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+        }
+      : undefined;
+  });
+
+  /**
    * Selects the challenge to author. Repeated selections of the same identifier
    * are safe: they resolve to the same single context. Selecting another challenge forgets the
    * draft preview of the previous one, which belongs to that challenge only.
@@ -241,6 +299,8 @@ export class ChallengeAuthoringService {
     if (untracked(this.challengeId) !== challengeId) {
       this.bugFixPreviewId.set(undefined);
       this.baselineRefs = undefined;
+      this.refactoringPreviewId.set(undefined);
+      this.refactoringPreviewSignatureState.set(null);
     }
     this.challengeId.set(challengeId);
   }
@@ -254,6 +314,8 @@ export class ChallengeAuthoringService {
     this.contentStatus.reload();
     this.bugFixBaseline.reload();
     this.bugFixPreview.reload();
+    this.refactoringBaseline.reload();
+    this.refactoringPreview.reload();
   }
 
   /**
@@ -270,7 +332,19 @@ export class ChallengeAuthoringService {
     );
   }
 
-  rerunBugFixBaseline(files: readonly WorkspaceFileDto[]): Observable<BugFixPreview> {
+  /**
+   * Runs the tests against the editor files without saving them. With `draft` (the default) the
+   * files are the complete authoring snapshot (sources, visible tests, private tests and
+   * `tests/grading.yml`) and nothing is read from the saved tests; with `saved` they are the
+   * sources only and the saved private tests run. It never changes the saved validation.
+   * @param files the files of the snapshot
+   * @param testSource where the executed tests come from
+   * @returns the preview, still pending
+   */
+  rerunBugFixBaseline(
+    files: readonly WorkspaceFileDto[],
+    testSource: BugFixPreviewTestSource = 'draft',
+  ): Observable<BugFixPreview> {
     const id = this.challengeId();
     if (!id) {
       return throwError(() => new Error('No challenge selected: call select() first'));
@@ -278,12 +352,72 @@ export class ChallengeAuthoringService {
     this.bugFixPreviewId.set(undefined);
     return this.writeJson<BugFixPreview>('POST', `${bugFixBaselineEndpoint(id)}/previews`, {
       files,
+      testSource,
     }).pipe(
       tap(preview => {
         this.bugFixPreviewId.set(preview.previewId);
         this.bugFixPreview.reload();
       }),
     );
+  }
+
+  /**
+   * Runs the hidden regression suite against the starter of the selected refactoring challenge
+   * again, whatever the state of the last run. Saving the template already requests one by itself;
+   * this is the way out of a run that failed or stayed pending.
+   * @returns the new run, still pending
+   */
+  retryStoredRefactoringBaseline(): Observable<RefactoringBaseline> {
+    const id = this.challengeId();
+    if (!id) return throwError(() => new Error('No challenge selected: call select() first'));
+    return this.writeJson<RefactoringBaseline>(
+      'POST',
+      `${refactoringBaselineEndpoint(id)}/runs`,
+      {},
+      { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
+    ).pipe(tap(() => this.refactoringBaseline.reload()));
+  }
+
+  /**
+   * Runs the hidden regression suite against the unsaved refactoring draft and computes its
+   * metrics, without changing the stored baseline or the attempt gate.
+   * @param files non-test editor files
+   * @param signature draft signature the preview is computed from
+   * @returns the new preview, still pending
+   */
+  rerunRefactoringBaseline(
+    files: readonly WorkspaceFileDto[],
+    signature: string | null = null,
+  ): Observable<RefactoringPreview> {
+    const id = this.challengeId();
+    if (!id) {
+      return throwError(() => new Error('No challenge selected: call select() first'));
+    }
+    return this.writeJson<RefactoringPreview>(
+      'POST',
+      `${refactoringBaselineEndpoint(id)}/previews`,
+      { files },
+      { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
+    ).pipe(
+      tap(preview => {
+        // A response from a challenge that is no longer selected must not open its preview here.
+        if (this.challengeId() !== id) return;
+        // The previous preview stays visible until the new one exists: a failed request must not
+        // discard a result that still describes the draft.
+        this.refactoringPreviewId.set(preview.previewId);
+        this.refactoringPreviewSignatureState.set(signature);
+        this.refactoringPreview.reload();
+      }),
+    );
+  }
+
+  /**
+   * Forgets the editor preview currently shown. The page calls it when the draft is replaced or
+   * saved, so metrics from an older snapshot are not presented as the current draft's.
+   */
+  clearRefactoringPreview(): void {
+    this.refactoringPreviewId.set(undefined);
+    this.refactoringPreviewSignatureState.set(null);
   }
 
   /**
@@ -301,6 +435,8 @@ export class ChallengeAuthoringService {
    * @param type practical challenge type chosen by the professor
    * @param courseCohortId optional course cohort (comisión) that resolves the
    *        Git configuration; absent it falls back to the course id
+   * @param language optional programming language when the challenge type supports more than one
+   * @param frontendKind optional frontend catalog value, sent as the current backend enum
    * @returns the challenge as the service knows it
    */
   ensureFromMotor(
@@ -309,13 +445,18 @@ export class ChallengeAuthoringService {
     type: ChallengeType,
     courseCohortId?: string,
     language?: string,
+    frontendKind?: string,
   ): Observable<PracticalChallengeResponse> {
+    const selectedFrontend = frontendKind?.toUpperCase();
     return this.writeJson<PracticalChallengeResponse>('POST', challengeListEndpoint(), {
       challengeId,
       courseId,
       type,
       ...(courseCohortId ? { courseCohortId } : {}),
       ...(language ? { language } : {}),
+      ...(selectedFrontend && selectedFrontend !== 'NONE'
+        ? { frontendKind: selectedFrontend }
+        : {}),
     }).pipe(
       tap(created => {
         this.provisioningHintState.set(
@@ -395,6 +536,18 @@ export class ChallengeAuthoringService {
   }
 
   /**
+   * Whether the editor baseline was read from the repository: its `main` ref carries a commit.
+   * A baseline read from the template snapshot (or none adopted yet) has no `main` commit, and a
+   * save with it is always rejected once the repository exists.
+   * @returns true when the adopted refs name the observed `main` commit
+   */
+  holdsRepositoryRefs(): boolean {
+    return !!this.baselineRefs?.some(
+      expectation => expectation.ref === MAIN_REF && expectation.sha,
+    );
+  }
+
+  /**
    * Edits the statement of the selected challenge. The backend re-derives the
    * `consigna.md` file on the challenge template.
    * @param statement new statement written by the professor
@@ -412,27 +565,73 @@ export class ChallengeAuthoringService {
   /**
    * Commits the professor content of the selected challenge and removes the
    * given paths. Removing the only required piece is rejected by the backend
-   * with a `400`.
+   * with a `400`. A save without a nonblank message is never sent.
    * @param files current content of every authoring file
    * @param deletedPaths repository relative paths to remove
-   * @param message optional commit message
+   * @param commitMessage message the professor wrote for this save
    * @returns the resulting commit
    */
   syncTemplate(
     files: readonly WorkspaceFileDto[],
-    deletedPaths: readonly string[] = [],
-    message?: string,
+    deletedPaths: readonly string[],
+    commitMessage: string,
   ): Observable<WorkspaceSyncResult> {
     const id = this.challengeId();
     if (!id) {
       return throwError(() => new Error('No challenge selected: call select() first'));
     }
+    if (!commitMessage?.trim()) {
+      return throwError(() => new Error('A commit message is required'));
+    }
+    // The body is the snapshot of this save: a caller that keeps editing the same arrays while the
+    // fresh validation runs cannot change what the continuation sends.
     const body: TemplateSyncRequest = {
-      files,
-      deletedPaths,
-      expectedRefs: this.baselineRefs ?? templateRefsFromHeaders(undefined),
+      files: files.map(file => ({ ...file })),
+      deletedPaths: [...deletedPaths],
+      expectedRefs: (this.baselineRefs ?? templateRefsFromHeaders(undefined)).map(ref => ({
+        ...ref,
+      })),
+      commitMessage,
     };
-    return this.writeJson<WorkspaceSyncResult>('POST', templateSyncEndpoint(id, message), body);
+    const path = templateSyncEndpoint(id);
+    return this.writeJson<WorkspaceSyncResult | TemplateSavePending>('POST', path, body).pipe(
+      switchMap(result => {
+        if (!('validationId' in result)) return of(result);
+        return timer(0, 4000).pipe(
+          exhaustMap(() =>
+            this.httpService.get<BugFixPreview>(bugFixPreviewEndpoint(id, result.validationId)),
+          ),
+          filter(validation => validation.status !== 'PENDING'),
+          take(1),
+          timeout({ first: 330_000 }),
+          switchMap(() =>
+            this.writeJson<WorkspaceSyncResult>('POST', path, {
+              ...body,
+              operationId: result.operationId,
+            }),
+          ),
+          catchError((failure: unknown) => {
+            if (failure instanceof TimeoutError) {
+              return throwError(
+                () =>
+                  new ChallengeAuthoringWriteError(408, 'Save validation timed out', {
+                    code: 'PRACTICAL_BUG_FIX_PREVIEW_FAILED',
+                    type: undefined,
+                    title: undefined,
+                    detail: undefined,
+                    retryAfter: undefined,
+                  }),
+              );
+            }
+            return throwError(() =>
+              failure instanceof WriteHttpError
+                ? failure
+                : this.toWriteError(failure, 'Save validation'),
+            );
+          }),
+        );
+      }),
+    );
   }
 
   // The practical-challenge backend travels snake_case on the wire (org
@@ -441,12 +640,17 @@ export class ChallengeAuthoringService {
   // `HttpGenericService`, so the auth interceptor applies too. Failures are
   // normalized back to a ChallengeAuthoringWriteError so callers keep branching
   // on 400/409.
-  private writeJson<T>(method: 'POST' | 'PATCH', path: string, body: unknown): Observable<T> {
+  private writeJson<T>(
+    method: 'POST' | 'PATCH',
+    path: string,
+    body: unknown,
+    options?: RequestOptions,
+  ): Observable<T> {
     const operation = `${method} ${path}`;
     const request$ =
       method === 'POST'
-        ? this.httpService.post<T>(path, body)
-        : this.httpService.patch<T>(path, body);
+        ? this.httpService.post<T>(path, body, options)
+        : this.httpService.patch<T>(path, body, options);
     return request$.pipe(
       catchError(error => throwError(() => this.toWriteError(error, operation))),
       map(value => {

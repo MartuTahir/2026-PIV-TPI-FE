@@ -58,6 +58,46 @@
   color: var(--tpi-text-secondary);
 }
 
+/* The folded JSON reads like any other value of the column: the kit draws the disclosure title as a
+   19px heading across the whole cell, so it is brought down to the size and line of the numbers,
+   with the chevron next to the text. The kit has no compact disclosure yet. */
+.value-raw {
+  padding-top: var(--label-row);
+}
+
+/* ui-review: UI-004; the kit disclosure has no compact variant yet, so it is brought down to match the table numbers. */
+:host ::ng-deep .value-raw details.tpi-disclosure.tpi-cat-group.flush {
+  width: fit-content;
+  max-width: 100%;
+  border-bottom: 0;
+}
+
+/* ui-review: UI-004; overrides disclosure summary layout to align with cell baseline. */
+:host ::ng-deep .value-raw details.tpi-disclosure.tpi-cat-group.flush > summary {
+  width: fit-content;
+  min-height: 0;
+  padding: 0;
+  gap: var(--space-1);
+  justify-content: flex-start;
+  border-bottom: 0;
+}
+
+/* ui-review: UI-004; adapts disclosure title heading to lead font size in table cell. */
+:host ::ng-deep .value-raw details.tpi-disclosure.tpi-cat-group.flush > summary h2,
+/* ui-review: UI-004; adapts disclosure title inner span to lead font size in table cell. */
+:host ::ng-deep .value-raw details.tpi-disclosure.tpi-cat-group.flush > summary h2 span {
+  font-size: var(--fs-lead);
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+/* ui-review: UI-004; shrinks disclosure chevron to match compact text. */
+:host ::ng-deep .value-raw details.tpi-disclosure.tpi-cat-group.flush > summary .chevron {
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 0;
+}
+
 .value-raw pre {
   max-height: 10rem;
   margin: 0.4rem 0 0;

@@ -24,13 +24,18 @@ describe('courses-material', () => {
     expect(matchCourseSection('Unidad 1', repeated)).toBeUndefined();
   });
 
-  it('keeps only the files, which are the content a node can be linked to', () => {
+  it('keeps files, links and external videos, which a node can be linked to', () => {
     const materials = toLinkableMaterials([
       { id: 'm-1', type: 'FILE', title: 'Guía' },
       { id: 'm-2', type: 'LINK', title: 'Sitio' },
       { id: 'm-3', type: 'VIDEO_EXTERNAL', title: 'Clase' },
+      { id: 'm-4', type: 'UNKNOWN', title: 'Otro' },
     ]);
 
-    expect(materials).toEqual([{ contentId: 'm-1', title: 'Guía' }]);
+    expect(materials).toEqual([
+      { contentId: 'm-1', title: 'Guía' },
+      { contentId: 'm-2', title: 'Sitio' },
+      { contentId: 'm-3', title: 'Clase' },
+    ]);
   });
 });

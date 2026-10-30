@@ -11,10 +11,9 @@
 
 .page-head {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
 }
 
 /* The title may wrap at narrow widths, so the help never falls off the screen. */
@@ -23,6 +22,12 @@
   align-items: center;
   gap: var(--space-1);
   min-width: 0;
+}
+
+.page-description {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-ui);
 }
 
 .view-head {

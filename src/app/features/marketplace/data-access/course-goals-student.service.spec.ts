@@ -1,9 +1,10 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ApplicationRef } from '@angular/core';
+import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import { GoalContributionResponse } from './course-goals-student.models';
 import { CourseGoalsStudentService } from './course-goals-student.service';
@@ -32,12 +33,12 @@ describe('CourseGoalsStudentService', () => {
     http.verify();
   });
 
-  it('asks for one full page of goals, without a status filter', async () => {
+  it('reads one server page and its totals, without a status filter', async () => {
     const resource = TestBed.runInInjectionContext(() => service.list(() => COURSE_ID));
 
     TestBed.tick();
 
-    const req = http.expectOne(`${BASE_URL}?page=0&size=100`);
+    const req = http.expectOne(`${BASE_URL}?page=0&size=20`);
     expect(req.request.method).toBe('GET');
     req.flush({
       content: [
@@ -71,6 +72,61 @@ describe('CourseGoalsStudentService', () => {
     expect(value?.content[0].title).toBe('Meta Alumno');
     expect(value?.content[0].status).toBe('OPEN');
     expect(value?.content[0].progressPercent).toBe(40);
+    expect(value?.page.totalElements).toBe(1);
+  });
+
+  it('requests pages beyond the first hundred goals and cancels stale requests', async () => {
+    const query = signal({ page: 34, size: 3 });
+    const resource = TestBed.runInInjectionContext(() => service.list(() => COURSE_ID, query));
+    TestBed.tick();
+    const stale = http.expectOne(`${BASE_URL}?page=34&size=3`);
+
+    query.set({ page: 35, size: 3 });
+    TestBed.tick();
+    expect(stale.cancelled).toBe(true);
+    const next = http.expectOne(`${BASE_URL}?page=35&size=3`);
+    next.flush({
+      content: [],
+      page: { size: 3, number: 35, total_elements: 106, total_pages: 36 },
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(resource.value()?.page).toEqual({
+      size: 3,
+      number: 35,
+      totalElements: 106,
+      totalPages: 36,
+    });
+  });
+
+  it('sends all filters to the server and leaves failures available to the page without a global toast', async () => {
+    const resource = TestBed.runInInjectionContext(() =>
+      service.list(
+        () => COURSE_ID,
+        () => ({
+          page: 2,
+          size: 3,
+          statuses: ['OPEN', 'SETTLING', 'FORFEITING'],
+          benefitType: 'ITEM',
+          contributionModes: ['FREE', 'FIXED'],
+          search: ' escudo ',
+          sort: 'PROGRESS',
+        }),
+      ),
+    );
+    TestBed.tick();
+    const req = http.expectOne(r => r.url === BASE_URL);
+    expect(req.request.params.get('page')).toBe('2');
+    expect(req.request.params.get('size')).toBe('3');
+    expect(req.request.params.get('statuses')).toBe('OPEN,SETTLING,FORFEITING');
+    expect(req.request.params.get('benefit_type')).toBe('ITEM');
+    expect(req.request.params.get('contribution_mode')).toBe('FREE,FIXED');
+    expect(req.request.params.get('q')).toBe('escudo');
+    expect(req.request.params.get('sort')).toBe('PROGRESS');
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    req.flush({}, { status: 500, statusText: 'Unavailable' });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(resource.error()).toBeDefined();
   });
 
   it('queries student goal detail via httpResource including own contribution and excluding roster', async () => {

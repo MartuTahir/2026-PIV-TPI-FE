@@ -1,17 +1,30 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
+import { of, Subject, throwError } from 'rxjs';
 
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { Capability, PermissionsService } from '../../../../core/services/permissions.service';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { meWithRole } from '../../../../testing/me-with-role.testing';
 
+import type { StudentActivitySummary } from '../../data-access/reports.models';
 import { CoursePickerComponent } from '../../ui/course-picker/course-picker.component';
-import { AdminDashboardHomeComponent, HOME_REFRESH_MS } from './admin-dashboard-home.component';
+import { AdminDashboardsService } from '../15-admin-dashboards/data-access/admin-dashboards.service';
+import type {
+  CourseMetricsData,
+  UserMetricsData,
+} from '../15-admin-dashboards/data-access/admin-dashboards.models';
+import {
+  AdminDashboardHomeComponent,
+  HOME_REFRESH_MS,
+  RISK_VIEW_KEY,
+} from './admin-dashboard-home.component';
 import { BackofficeStatusService } from './data-access/backoffice-status.service';
 import { ManagerHomeComponent } from '../../../dashboard/ui/manager-home/manager-home.component';
 
@@ -25,7 +38,22 @@ const ALERTS = '/backoffice/reports/alerts';
 const FRESHNESS = '/backoffice/reports/health/freshness';
 const PLATFORM = '/backoffice/reports/platform';
 const AUDIT = '/backoffice/audit';
+const COURSE_CATALOG = '/course/course-cohorts/me?page=0&size=100';
 const panelOf = (course: string): string => `/backoffice/reports/courses/${course}/teacher`;
+
+const courseCatalog = (courses: readonly { id: string; name: string }[]): unknown => ({
+  content: courses.map(course => ({
+    id: course.id,
+    courseBaseName: course.name,
+    status: 'ACTIVE',
+    startDate: '2026-03-02',
+    endDate: '2026-07-10',
+  })),
+  page: 0,
+  size: 100,
+  totalElements: courses.length,
+  totalPages: 1,
+});
 
 const alert = (id: string, courseId: string, minutesAgo = 60): unknown => ({
   id,
@@ -63,7 +91,23 @@ const kpi = (courseId: string | null, pct: number | null, insufficient = false):
 
 const panel = (courseId: string, red: number, yellow: number, green: number): unknown => ({
   courseId,
-  students: [],
+  students: [
+    ...Array.from({ length: red }, () => 'RED'),
+    ...Array.from({ length: yellow }, () => 'YELLOW'),
+    ...Array.from({ length: green }, () => 'GREEN'),
+  ].map((riskLevel, index) => ({
+    courseId,
+    studentId: `student-${index}`,
+    lastActivityAt: null,
+    attempts: 0,
+    passed: 0,
+    failed: 0,
+    livesExhausted: 0,
+    riskLevel,
+    riskFactors: null,
+    riskComputedAt: null,
+    previousRiskLevel: null,
+  })),
   riskDistribution: { RED: red, YELLOW: yellow, GREEN: green },
   courseApprovalRate: null,
   freshness: null,
@@ -76,6 +120,10 @@ const HEALTHY: Responses = {
   [ALERTS]: [alert('a1', 'C-1', 120), alert('a2', 'C-1', 10), alert('a3', 'C-2', 5)],
   [FRESHNESS]: [source('T02', false, 5), source('T03', true, 47)],
   [PLATFORM]: [kpi(null, 82), kpi('C-1', 90), kpi('C-2', 70)],
+  [COURSE_CATALOG]: courseCatalog([
+    { id: 'C-1', name: 'Programación IV' },
+    { id: 'C-2', name: 'Redes' },
+  ]),
   [AUDIT]: {
     items: [
       { event_id: 'e1', event_type: 'PARAMETER_CONFIRMED', occurred_at: '2026-10-09T10:42:00Z' },
@@ -92,7 +140,10 @@ describe('AdminDashboardHomeComponent', () => {
   let fixture: ComponentFixture<AdminDashboardHomeComponent>;
   let http: HttpTestingController;
 
-  function create(allowed: readonly Capability[] | 'all'): void {
+  function create(
+    allowed: readonly Capability[] | 'all',
+    dashboardOverrides: Partial<AdminDashboardsService> = {},
+  ): void {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       imports: [AdminDashboardHomeComponent],
@@ -103,8 +154,51 @@ describe('AdminDashboardHomeComponent', () => {
         provideSpanishI18n(),
         BackofficeStatusService,
         {
+          provide: AdminDashboardsService,
+          useValue: {
+            courseCatalogState: signal<'idle' | 'loading' | 'ready' | 'error'>('ready'),
+            getCourseMetrics: (): ReturnType<AdminDashboardsService['getCourseMetrics']> =>
+              of({
+                totalCourses: 3,
+                activeCourses: 1,
+                plannedCourses: 1,
+                finishedCourses: 1,
+                statusDistribution: [
+                  { label: 'ACTIVE', value: 1 },
+                  { label: 'DRAFT', value: 1 },
+                  { label: 'ARCHIVED', value: 1 },
+                ],
+              }),
+            getUserMetrics: (): ReturnType<AdminDashboardsService['getUserMetrics']> =>
+              of({
+                totalUsers: 17,
+                activeUsers: 16,
+                roleDistribution: [{ label: 'STUDENT', value: 17 }],
+                statusDistribution: [
+                  { label: 'ACTIVE', value: 16 },
+                  { label: 'PENDING_COURSE', value: 1 },
+                ],
+              }),
+            getAccountingMetrics: (): ReturnType<AdminDashboardsService['getAccountingMetrics']> =>
+              of({
+                totalCoins: 1200,
+                totalLives: 9,
+                courseBalances: [
+                  { courseId: 'C-1', courseName: 'Curso 1', coins: 800, lives: 6 },
+                  { courseId: 'C-2', courseName: 'Curso 2', coins: 400, lives: 3 },
+                ],
+              }),
+            ...dashboardOverrides,
+          },
+        },
+        {
           provide: PermissionsService,
-          useValue: { can: (c: Capability): boolean => allowed === 'all' || allowed.includes(c) },
+          useValue: {
+            can: (c: Capability): boolean =>
+              allowed === 'all' ||
+              allowed.includes(c) ||
+              (c === 'pickTeacherPanelCourse' && allowed.includes('editGlobalConfig')),
+          },
         },
       ],
     });
@@ -112,10 +206,24 @@ describe('AdminDashboardHomeComponent', () => {
       remove: { imports: [ManagerHomeComponent] },
       add: { imports: [ManagerHomeStub] },
     });
+    if (allowed === 'all' || allowed.includes('editGlobalConfig')) {
+      TestBed.inject(TokenStoreService).setFromMe({
+        ...meWithRole('ADMIN'),
+        organizationId: allowed === 'all' ? null : 'org-tup',
+      });
+    }
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(AdminDashboardHomeComponent);
     fixture.detectChanges();
   }
+
+  it('does not request or link to platform audit from an organization admin dashboard', async () => {
+    create(['editGlobalConfig']);
+    http.expectNone(request => request.url.includes(AUDIT));
+    await settle();
+
+    expect(host().querySelector('.changes')).toBeNull();
+  });
 
   /** Lets the resources apply what they were answered and the effects ask for what comes next. */
   async function tick(): Promise<void> {
@@ -162,9 +270,185 @@ describe('AdminDashboardHomeComponent', () => {
       (stat.textContent ?? '').replace(/\s+/g, ' ').trim(),
     );
 
-  afterEach(() => TestBed.resetTestingModule());
+  /** Opens the risk block in its view of one card per level, as the admin does with its switch. */
+  function showRiskLevels(): void {
+    fixture.componentInstance.setRiskView('levels');
+    fixture.detectChanges();
+  }
+
+  beforeEach(() => localStorage.removeItem(RISK_VIEW_KEY));
+
+  afterEach(() => {
+    localStorage.removeItem(RISK_VIEW_KEY);
+    TestBed.resetTestingModule();
+  });
 
   describe('for an ADMIN', () => {
+    it('shows dashboard previews below the attention and recent-changes panel, linked to each tab', async () => {
+      create('all');
+      await settle();
+
+      const leftColumn = host().querySelector('.grid > .left-stack');
+      const links = Array.from(host().querySelectorAll<HTMLAnchorElement>('.dashboard-shortcut'));
+
+      expect(leftColumn?.querySelector('.dashboard-shortcuts')).not.toBeNull();
+      expect(links.length).toBe(3);
+      expect(links.map(link => link.getAttribute('href'))).toEqual([
+        '/admin/dashboards?tab=users',
+        '/admin/dashboards?tab=courses',
+        '/admin/dashboards?tab=accounting',
+      ]);
+      expect(links[0]?.textContent).toContain('Usuarios');
+      expect(links[1]?.textContent).toContain('Cursos');
+      expect(links[2]?.textContent).toContain('Economía');
+      expect(host().querySelectorAll('.dashboard-shortcut generic-chart').length).toBe(2);
+      expect(links[0]?.querySelector('.preview-facts')).toBeNull();
+      expect(links[1]?.querySelector('.preview-facts')).toBeNull();
+      expect(links[2]?.querySelector('.dashboard-preview')).toBeNull();
+      expect(links[2]?.querySelector('generic-chart')).toBeNull();
+      expect(links[0]?.querySelector('generic-chart figcaption')).toBeNull();
+      expect(links[1]?.querySelector('generic-chart figcaption')).toBeNull();
+      expect(links[1]?.querySelector('.dashboard-icon generic-icon')?.getAttribute('name')).toBe(
+        'book',
+      );
+      expect(links.every(link => link.querySelector('.dashboard-tile-head .meta') === null)).toBe(
+        true,
+      );
+      expect(
+        links.every(
+          link => link.querySelector('.dashboard-tile-head:scope > generic-icon') === null,
+        ),
+      ).toBe(true);
+      expect(links[2]?.querySelector('.dashboard-icon generic-icon')?.getAttribute('name')).toBe(
+        'calculator',
+      );
+      expect(links.map(link => link.getAttribute('aria-labelledby'))).toEqual([
+        'dashboard-users-title',
+        'dashboard-courses-title',
+        'dashboard-accounting-title',
+      ]);
+      expect(
+        links.map(link =>
+          host()
+            .querySelector(`#${link.getAttribute('aria-labelledby')}`)
+            ?.textContent?.trim(),
+        ),
+      ).toEqual(['Usuarios', 'Cursos', 'Economía']);
+    });
+
+    it('shows a loading state instead of a false zero chart while the course catalog loads', async () => {
+      const courseCatalogState = signal<'idle' | 'loading' | 'ready' | 'error'>('loading');
+      const emptyCourseMetrics: CourseMetricsData = {
+        totalCourses: 0,
+        activeCourses: 0,
+        plannedCourses: 0,
+        finishedCourses: 0,
+        statusDistribution: [
+          { label: 'ACTIVE', value: 0 },
+          { label: 'DRAFT', value: 0 },
+          { label: 'ARCHIVED', value: 0 },
+        ],
+      };
+
+      create('all', {
+        courseCatalogState,
+        getCourseMetrics: () => of(emptyCourseMetrics),
+      });
+      await settle();
+
+      const coursePreview = host().querySelectorAll<HTMLAnchorElement>('.dashboard-shortcut')[1];
+      expect(coursePreview?.querySelector('generic-skeleton')).not.toBeNull();
+      expect(coursePreview?.querySelector('generic-chart')).toBeNull();
+      expect(coursePreview?.querySelector('.preview-empty')).toBeNull();
+    });
+
+    it('shows an unavailable state rather than a zero chart when the course catalog has no results', async () => {
+      const emptyCourseMetrics: CourseMetricsData = {
+        totalCourses: 0,
+        activeCourses: 0,
+        plannedCourses: 0,
+        finishedCourses: 0,
+        statusDistribution: [
+          { label: 'ACTIVE', value: 0 },
+          { label: 'DRAFT', value: 0 },
+          { label: 'ARCHIVED', value: 0 },
+        ],
+      };
+
+      create('all', { getCourseMetrics: () => of(emptyCourseMetrics) });
+      await settle();
+
+      const coursePreview = host().querySelectorAll<HTMLAnchorElement>('.dashboard-shortcut')[1];
+      expect(coursePreview?.querySelector('generic-chart')).toBeNull();
+      expect(coursePreview?.querySelector('.preview-empty')).not.toBeNull();
+    });
+
+    it('keeps user previews in a loading state until the metrics request responds', async () => {
+      const userMetrics = new Subject<UserMetricsData>();
+      create('all', { getUserMetrics: () => userMetrics });
+      await settle();
+
+      const userPreview = host().querySelectorAll<HTMLAnchorElement>('.dashboard-shortcut')[0];
+      expect(userPreview?.querySelector('generic-skeleton')).not.toBeNull();
+      expect(userPreview?.querySelector('.preview-empty')).toBeNull();
+      expect(userPreview?.querySelector('.dashboard-preview')?.getAttribute('aria-busy')).toBe(
+        'true',
+      );
+
+      userMetrics.next({
+        totalUsers: 1,
+        activeUsers: 1,
+        roleDistribution: [{ label: 'STUDENT', value: 1 }],
+        statusDistribution: [{ label: 'ACTIVE', value: 1 }],
+      });
+      fixture.detectChanges();
+
+      expect(userPreview?.querySelector('generic-chart')).not.toBeNull();
+      expect(userPreview?.querySelector('.dashboard-preview')?.getAttribute('aria-busy')).toBe(
+        'false',
+      );
+      userMetrics.complete();
+    });
+
+    it('keeps dashboard navigation available when preview metrics fail', async () => {
+      create('all', { getUserMetrics: () => throwError(() => new Error('Request failed')) });
+      await settle();
+
+      const userPreview = host().querySelectorAll<HTMLAnchorElement>('.dashboard-shortcut')[0];
+      expect(userPreview?.getAttribute('href')).toBe('/admin/dashboards?tab=users');
+      expect(userPreview?.querySelector('generic-chart')).toBeNull();
+      expect(userPreview?.querySelector('.preview-empty')?.textContent).toContain(
+        'No hay datos de vista previa disponibles',
+      );
+    });
+
+    it('uses localized fallback labels for unknown statuses', () => {
+      const users: UserMetricsData = {
+        totalUsers: 1,
+        activeUsers: 0,
+        roleDistribution: [{ label: 'STUDENT', value: 1 }],
+        statusDistribution: [{ label: 'CUSTOM_PENDING', value: 1 }],
+      };
+      const courses: CourseMetricsData = {
+        totalCourses: 1,
+        activeCourses: 0,
+        plannedCourses: 0,
+        finishedCourses: 0,
+        statusDistribution: [{ label: 'CUSTOM_COURSE_STATE', value: 1 }],
+      };
+      create('all', {
+        getUserMetrics: () => of(users),
+        getCourseMetrics: () => of(courses),
+      });
+
+      expect(fixture.componentInstance.dashboardUserPoints().map(point => point.label)).toEqual([
+        'Desconocido',
+      ]);
+      expect(fixture.componentInstance.dashboardCoursePoints().map(point => point.label)).toEqual([
+        'Estado desconocido',
+      ]);
+    });
+
     it('shows the four readings of the platform, each one linking to its module', async () => {
       create('all');
       await settle();
@@ -196,13 +480,9 @@ describe('AdminDashboardHomeComponent', () => {
       expect(fixture.componentInstance.selectedCourse()).toBe('C-1');
     });
 
-    it('names each course by what T02 (Cursos) answers, in the picker, the risk hint and the satisfaction rows', async () => {
+    it('uses catalog names in the picker, risk hint and satisfaction rows', async () => {
       create('all');
-      await settle({
-        ...HEALTHY,
-        '/course/course-cohorts/C-1': { courseBaseName: 'Programación IV' },
-        '/course/course-cohorts/C-2': { courseBaseName: 'Redes' },
-      });
+      await settle();
 
       expect(pickerOptions().map(option => option.label)).toEqual(['Programación IV', 'Redes']);
       expect(fixture.componentInstance.selectedCourseName()).toBe('Programación IV');
@@ -214,8 +494,10 @@ describe('AdminDashboardHomeComponent', () => {
       create('all');
       await settle({
         ...HEALTHY,
-        '/course/course-cohorts/C-1': { courseBaseName: 'Zeta' },
-        '/course/course-cohorts/C-2': { courseBaseName: 'Alfa' },
+        [COURSE_CATALOG]: courseCatalog([
+          { id: 'C-1', name: 'Zeta' },
+          { id: 'C-2', name: 'Alfa' },
+        ]),
       });
 
       expect(pickerOptions().map(option => option.label)).toEqual(['Alfa', 'Zeta']);
@@ -231,9 +513,29 @@ describe('AdminDashboardHomeComponent', () => {
       expect(pickerOptions().map(option => option.value)).toEqual(['C-1', 'C-2']);
     });
 
+    it('uses an organization catalog course when alert and KPI data contains a legacy id', async () => {
+      create(['editGlobalConfig']);
+      await settle({
+        ...HEALTHY,
+        [ALERTS]: [alert('legacy-alert', 'TUP-BO-FIX-2026')],
+        [PLATFORM]: [kpi(null, 90), kpi('TUP-BO-FIX-2026', 50)],
+      });
+
+      expect(fixture.componentInstance.selectedCourse()).toBe('C-1');
+      expect(fixture.componentInstance.seenCourseIds()).toEqual([]);
+      expect(pickerOptions().map(option => option.value)).toEqual(['C-1', 'C-2']);
+      http.expectNone(request => request.urlWithParams.includes('TUP-BO-FIX-2026'));
+    });
+
     it('says a course has no name, never shows its id, when T02 (Cursos) does not give one', async () => {
       create('all');
-      await settle();
+      await settle({
+        ...HEALTHY,
+        [COURSE_CATALOG]: courseCatalog([
+          { id: 'C-1', name: '' },
+          { id: 'C-2', name: '' },
+        ]),
+      });
 
       expect(pickerOptions().map(option => option.value)).toEqual(['C-1', 'C-2']);
       // Two unnamed courses are told apart by a handle, and the picked one reads as unnamed.
@@ -355,17 +657,299 @@ describe('AdminDashboardHomeComponent', () => {
       expect(text()).not.toContain('PARAMETER_CONFIRMED');
     });
 
-    it('measures the risk of the course in three bars named and counted in text, not only in color', async () => {
+    it('draws the risk of the course in a donut by default, without the cards beside it', async () => {
       create('all');
       await settle();
 
-      const risk = host().querySelector('#risk-title')?.closest('section')?.textContent ?? '';
-      expect(risk).toContain('Alto');
-      expect(risk).toContain('6/120');
-      expect(risk).toContain('Medio');
-      expect(risk).toContain('12/120');
-      expect(risk).toContain('Bajo');
-      expect(risk).toContain('102/120');
+      const section = host().querySelector('#risk-title')?.closest('section');
+      expect(section?.querySelector('generic-chart')).not.toBeNull();
+      expect(section?.querySelector('a.risk-level')).toBeNull();
+      expect(fixture.componentInstance.riskSlices().map(slice => slice.value)).toEqual([
+        6, 12, 102,
+      ]);
+    });
+
+    it('switches to one card per level, with its count and share in text, and back to the donut', async () => {
+      create('all');
+      await settle();
+      const section = (): Element | null | undefined =>
+        host().querySelector('#risk-title')?.closest('section');
+      const pick = (label: string): void => {
+        Array.from(section()?.querySelectorAll<HTMLButtonElement>('generic-segmented button') ?? [])
+          .find(button => button.textContent?.trim() === label)
+          ?.click();
+        fixture.detectChanges();
+      };
+
+      pick('Por nivel');
+
+      const levels = Array.from(
+        section()?.querySelectorAll('a.risk-level generic-stat') ?? [],
+        stat => (stat.textContent ?? '').replace(/\s+/g, ' ').trim(),
+      );
+      expect(section()?.querySelector('generic-chart')).toBeNull();
+      expect(levels.length).toBe(3);
+      expect(levels[0]).toMatch(/Riesgo alto.*6.*\/ 120.*5 % de los alumnos con riesgo calculado/);
+      expect(levels[1]).toMatch(
+        /Riesgo medio.*12.*\/ 120.*10 % de los alumnos con riesgo calculado/,
+      );
+      expect(levels[2]).toMatch(
+        /Riesgo bajo.*102.*\/ 120.*85 % de los alumnos con riesgo calculado/,
+      );
+
+      pick('Gráfico');
+
+      expect(section()?.querySelector('generic-chart')).not.toBeNull();
+      expect(section()?.querySelector('a.risk-level')).toBeNull();
+    });
+
+    it('opens the risk block in the view the admin left it in', async () => {
+      localStorage.setItem(RISK_VIEW_KEY, 'levels');
+      create('all');
+      await settle();
+
+      expect(host().querySelectorAll('a.risk-level').length).toBe(3);
+      expect(
+        host().querySelector('#risk-title')?.closest('section')?.querySelector('generic-chart'),
+      ).toBeNull();
+    });
+
+    it('provides contextual help hints beside each section title', async () => {
+      create('all');
+      await settle();
+
+      const hints = host().querySelectorAll('.title-row app-help-hint');
+      expect(hints.length).toBe(5);
+      expect(
+        host()
+          .querySelector('#attention-title')
+          ?.closest('.title-row')
+          ?.querySelector('app-help-hint'),
+      ).not.toBeNull();
+      expect(
+        host()
+          .querySelector('#changes-title')
+          ?.closest('.title-row')
+          ?.querySelector('app-help-hint'),
+      ).not.toBeNull();
+      expect(
+        host().querySelector('#risk-title')?.closest('.title-row')?.querySelector('app-help-hint'),
+      ).not.toBeNull();
+      expect(
+        host().querySelector('#csat-title')?.closest('.title-row')?.querySelector('app-help-hint'),
+      ).not.toBeNull();
+      expect(
+        host().querySelector('#fresh-title')?.closest('.title-row')?.querySelector('app-help-hint'),
+      ).not.toBeNull();
+    });
+
+    it('uses genericButton on panel action links instead of plain links', async () => {
+      create('all');
+      await settle();
+
+      const auditLink = host()
+        .querySelector('#changes-title')
+        ?.closest('.panel-head')
+        ?.querySelector('a');
+      expect(auditLink?.hasAttribute('genericButton')).toBe(true);
+
+      const kpisLink = host()
+        .querySelector('#csat-title')
+        ?.closest('.panel-head')
+        ?.querySelector('a');
+      expect(kpisLink?.hasAttribute('genericButton')).toBe(true);
+
+      const riskLink = host()
+        .querySelector('#risk-title')
+        ?.closest('.panel-head')
+        ?.querySelector('a');
+      expect(riskLink?.hasAttribute('genericButton')).toBe(true);
+    });
+
+    it('remembers the view the admin picks for the next visit', async () => {
+      create('all');
+      await settle();
+
+      showRiskLevels();
+
+      expect(localStorage.getItem(RISK_VIEW_KEY)).toBe('levels');
+    });
+
+    it('does not render the removed risk summary in the panel header', async () => {
+      create('all');
+      await settle();
+
+      const panelHead = host().querySelector('#risk-title')?.closest('.panel-head');
+      expect(panelHead?.textContent).not.toContain('con riesgo calculado');
+      expect(panelHead?.textContent).not.toContain('según sus días sin actividad');
+      expect(
+        host().querySelector('#risk-title')?.closest('.title-row')?.querySelector('app-help-hint'),
+      ).not.toBeNull();
+    });
+
+    it('opens the teacher panel filtered by the level that was touched', async () => {
+      create('all');
+      await settle();
+      showRiskLevels();
+
+      const links = Array.from(host().querySelectorAll('a.risk-level'));
+      expect(links.map(link => link.getAttribute('href'))).toEqual([
+        '/admin/reports/teacher/C-1?risk=RED',
+        '/admin/reports/teacher/C-1?risk=YELLOW',
+        '/admin/reports/teacher/C-1?risk=GREEN',
+      ]);
+      expect(links[0].getAttribute('aria-label')).toBe('Riesgo alto: ver 6 en el panel docente');
+    });
+
+    it('says the course has no risk computed yet instead of drawing an empty donut', async () => {
+      create('all');
+      await settle({ ...HEALTHY, [panelOf('C-1')]: panel('C-1', 0, 0, 0) });
+
+      const risk = host().querySelector('#risk-title')?.closest('section');
+      expect(risk?.textContent).toContain('Sin alumnos con riesgo calculado');
+      expect(risk?.querySelector('generic-chart')).toBeNull();
+      expect(risk?.querySelector('a.risk-level')).toBeNull();
+    });
+
+    describe('with the students of the course', () => {
+      const computedAt = new Date(Date.now() - 2 * 60 * 60_000).toISOString();
+      const student = (
+        riskLevel: StudentActivitySummary['riskLevel'],
+        previousRiskLevel: StudentActivitySummary['previousRiskLevel'],
+        riskFactors: string | null,
+      ): StudentActivitySummary => ({
+        courseId: 'C-1',
+        studentId: `S-${Math.random()}`,
+        lastActivityAt: null,
+        attempts: 0,
+        passed: 0,
+        failed: 0,
+        livesExhausted: 0,
+        riskLevel,
+        riskFactors,
+        riskComputedAt: riskLevel === null ? null : computedAt,
+        previousRiskLevel,
+      });
+      const withStudents = (
+        students: StudentActivitySummary[],
+        courseApprovalRate: number | null,
+      ): Responses => ({
+        ...HEALTHY,
+        [panelOf('C-1')]: {
+          ...(panel('C-1', 2, 1, 1) as object),
+          students,
+          riskDistribution: students.reduce(
+            (counts, { riskLevel }) => {
+              if (riskLevel !== null) {
+                counts[riskLevel] += 1;
+              }
+              return counts;
+            },
+            { RED: 0, YELLOW: 0, GREEN: 0 },
+          ),
+          courseApprovalRate,
+        },
+      });
+      const riskText = (): string =>
+        (host().querySelector('#risk-title')?.closest('section')?.textContent ?? '').replace(
+          /\s+/g,
+          ' ',
+        );
+
+      it('separates students without a computed risk from the classified population', async () => {
+        create('all');
+        await settle(withStudents([student('RED', null, null), student(null, null, null)], null));
+
+        expect(statTexts()[1]).toContain('de 2');
+        expect(fixture.componentInstance.riskSlices().map(slice => slice.value)).toEqual([1, 0, 0]);
+        expect(riskText()).toContain('Alumnos con riesgo calculado');
+
+        showRiskLevels();
+
+        const levels = Array.from(host().querySelectorAll('a.risk-level generic-stat'), stat =>
+          (stat.textContent ?? '').replace(/\s+/g, ' ').trim(),
+        );
+        expect(levels[0]).toMatch(
+          /Riesgo alto.*1.*\/ 1.*100 % de los alumnos con riesgo calculado/,
+        );
+        expect(levels[2]).toMatch(/Riesgo bajo.*0.*\/ 1.*0 % de los alumnos con riesgo calculado/);
+        expect(riskText()).not.toContain('100 % del curso');
+      });
+
+      it('keeps the total students when nobody has a computed risk', async () => {
+        create('all');
+        await settle(withStudents([student(null, null, null), student(null, null, null)], null));
+
+        expect(riskText()).toContain('Sin alumnos con riesgo calculado');
+        expect(statTexts()[1]).toContain('de 2');
+        const section = host().querySelector('#risk-title')?.closest('section');
+        expect(section?.querySelector('generic-chart')).toBeNull();
+        expect(section?.querySelector('a.risk-level')).toBeNull();
+      });
+
+      it('tells the approval of the course and when its risk was computed', async () => {
+        create('all');
+        await settle(withStudents([student('GREEN', 'GREEN', null)], 72.4));
+
+        expect(riskText()).toContain('Aprobación del curso 72 % · Calculado hace 2 h');
+      });
+
+      it('says how many students got worse and how many better since the previous computation', async () => {
+        create('all');
+        await settle(
+          withStudents(
+            [
+              student('RED', 'YELLOW', null),
+              student('RED', 'GREEN', null),
+              student('GREEN', 'YELLOW', null),
+            ],
+            null,
+          ),
+        );
+
+        expect(riskText()).toContain('2 empeoraron');
+        expect(riskText()).toContain('1 mejoró');
+        expect(riskText()).toContain('desde el cálculo anterior');
+        expect(riskText()).not.toContain('Aprobación del curso');
+      });
+
+      it('says nothing about the evolution before there is a previous computation', async () => {
+        create('all');
+        await settle(withStudents([student('RED', null, null)], null));
+
+        expect(riskText()).not.toContain('desde el cálculo anterior');
+      });
+
+      it('lists the most frequent reasons among the students at high or medium risk', async () => {
+        create('all');
+        await settle(
+          withStudents(
+            [
+              student('RED', null, 'INACTIVITY_GT_10_DAYS,LIVES_EXHAUSTED'),
+              student('RED', null, 'INACTIVITY_GT_10_DAYS'),
+              student('YELLOW', null, 'FAILURE_RATE_40_TO_60,UNKNOWN_CODE'),
+              student('GREEN', null, 'APPROVAL_RATE_GE_70,INACTIVITY_GT_10_DAYS'),
+            ],
+            null,
+          ),
+        );
+
+        const reasons = Array.from(host().querySelectorAll('.risk-reasons li'), item =>
+          (item.textContent ?? '').replace(/\s+/g, ' ').trim(),
+        );
+        expect(reasons).toEqual([
+          '2 Más de 10 días sin actividad',
+          '1 Se quedaron sin vidas',
+          '1 Reprueban entre el 40 % y el 60 % de los desafíos',
+        ]);
+      });
+
+      it('lists no reasons when nobody is at risk', async () => {
+        create('all');
+        await settle(withStudents([student('GREEN', null, 'APPROVAL_RATE_GE_70')], null));
+
+        expect(host().querySelector('.risk-reasons')).toBeNull();
+      });
     });
 
     it('lists the least satisfied courses first, with their percentage', async () => {
@@ -378,7 +962,7 @@ describe('AdminDashboardHomeComponent', () => {
           ?.closest('section')
           ?.querySelectorAll('generic-progress') ?? [],
       ).map(row => (row.textContent ?? '').replace(/\s+/g, ' ').trim());
-      expect(rows).toEqual(['Curso sin nombre70%', 'Curso sin nombre90%']);
+      expect(rows).toEqual(['Redes70%', 'Programación IV90%']);
     });
 
     it('shows a stale source with the word that says so', async () => {
@@ -407,7 +991,9 @@ describe('AdminDashboardHomeComponent', () => {
       expect(failed?.textContent).toContain('No se pudieron cargar estos datos.');
       // the rest of the screen still reads
       expect(statTexts()[0]).toContain('3');
-      expect(host().querySelector('generic-progress')).not.toBeNull();
+      expect(
+        host().querySelector('#risk-title')?.closest('section')?.querySelector('generic-chart'),
+      ).not.toBeNull();
 
       failed?.querySelector<HTMLElement>('generic-button')?.click();
       fixture.detectChanges();
@@ -422,6 +1008,33 @@ describe('AdminDashboardHomeComponent', () => {
       const queue = host().querySelector('#attention-title')?.closest('section');
       expect(queue?.textContent).toContain('No se pudieron cargar estos datos.');
       expect(queue?.textContent).not.toContain('Todo en orden. No hay nada que atender.');
+    });
+
+    it('keeps alerts visible when the independent freshness block fails', async () => {
+      create('all');
+      await settle({ ...HEALTHY, [FRESHNESS]: FAIL });
+
+      const queue = host().querySelector('#attention-title')?.closest('section');
+      const freshness = host().querySelector('#fresh-title')?.closest('section');
+      expect(queue?.textContent).toContain('Tasa de reprobación fuera del umbral');
+      expect(queue?.textContent).not.toContain('No se pudieron cargar estos datos.');
+      expect(freshness?.textContent).toContain('No se pudieron cargar estos datos.');
+    });
+
+    it('retries only alerts from the attention queue', async () => {
+      create('all');
+      await settle({ ...HEALTHY, [ALERTS]: FAIL });
+
+      host()
+        .querySelector<HTMLElement>('#attention-title')
+        ?.closest('section')
+        ?.querySelector<HTMLElement>('generic-button')
+        ?.click();
+      fixture.detectChanges();
+
+      expect(http.match(request => request.urlWithParams.includes(ALERTS)).length).toBe(1);
+      http.expectNone(request => request.urlWithParams.includes(FRESHNESS));
+      http.match(() => true);
     });
 
     it('has no refresh button, because the overview reads itself again', async () => {
@@ -574,7 +1187,7 @@ describe('AdminDashboardHomeComponent', () => {
       expect(fixture.componentInstance.selectedCourse()).toBeNull();
       expect(text()).toContain('Elegí un curso');
       expect(
-        host().querySelector('#risk-title')?.closest('section')?.querySelector('generic-progress'),
+        host().querySelector('#risk-title')?.closest('section')?.querySelector('generic-chart'),
       ).toBeNull();
     });
   });
@@ -617,5 +1230,25 @@ describe('AdminDashboardHomeComponent', () => {
 
     expect(text()).toContain('Tu rol no tiene secciones del Backoffice disponibles.');
     http.expectNone(() => true);
+  });
+
+  it('does not read the organization-wide alerts for an account scoped to its courses', () => {
+    // A professor or a manager holds backoffice.alerts.read, but Backoffice answers the list
+    // without a course only to the organization-wide view: the counter is not requested.
+    create(['viewAlerts']);
+
+    http.expectNone(request => request.url.includes(ALERTS));
+    expect(TestBed.inject(BackofficeStatusService).activeAlerts).toBeUndefined();
+  });
+
+  it('does not request or display platform freshness in an organization admin dashboard', async () => {
+    create(['editGlobalConfig']);
+    http.expectNone(request => request.url.includes(FRESHNESS));
+    await settle();
+
+    expect(host().querySelector('#fresh-title')).toBeNull();
+    expect(
+      Array.from(host().querySelectorAll('a')).map(link => link.getAttribute('href')),
+    ).not.toContain('/admin/ingestion');
   });
 });

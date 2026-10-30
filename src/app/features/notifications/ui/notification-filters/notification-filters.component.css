@@ -1,52 +1,120 @@
 :host {
   display: block;
+  min-width: 0;
 }
 
 .filters {
   display: grid;
-  gap: 0.75rem;
+  grid-template-columns: minmax(11rem, 16rem) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
 }
 
 .filters-compact {
-  gap: 0.5rem;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 0;
 }
 
-.filters-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 0.75rem;
-}
-
-.filters-category {
-  flex: 1 1 10rem;
+.filters-search {
+  grid-column: 1;
+  grid-row: 1;
   min-width: 0;
 }
 
-.filters-categories {
-  margin: 0;
-  padding: 0;
-  border: 0;
+/* Six equal tabs. The panel padding is the same space on both sides. */
+.filters-tabs {
+  display: grid;
+  grid-column: 2;
+  grid-row: 1;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.25rem;
+  min-width: 0;
+  width: 100%;
 }
 
-.filters-legend {
-  margin-bottom: 0.5rem;
-  padding: 0;
-  font-size: var(--fs-small);
-  color: var(--tpi-text-secondary);
-}
-
-.filters-choices {
+.filters-compact .filters-tabs {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1rem;
+  grid-column: 1;
+  grid-row: auto;
+  overflow-x: auto;
+}
+
+.filters-tab {
+  width: 100%;
+  height: auto;
+  min-width: 0;
+  margin: 0;
+  padding: 0.4rem 0.15rem;
+  border: 1px solid var(--notice-accent, var(--border-subtle));
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--notice-accent, var(--tpi-text-secondary));
+  font: inherit;
+  font-size: var(--fs-micro);
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.filters-compact .filters-tab {
+  flex: 1 0 auto;
+  width: auto;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+.filters-tab:hover {
+  color: var(--tpi-text);
+  border-color: var(--tpi-border);
+}
+
+.filters-tab:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
+.filters-tab.is-on {
+  border-color: var(--notice-accent, var(--tpi-primary));
+  background: color-mix(in srgb, var(--notice-accent, var(--tpi-primary)) 16%, transparent);
+  color: var(--tpi-text);
+}
+
+.filters-unread {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+}
+
+/* The square sits to the right of "No leídas". */
+.check-end ::ng-deep .tpi-check {
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+}
+
+.check-end ::ng-deep .tpi-check input {
+  inset-inline: auto 0;
+}
+
+/* Desde and Hasta share one row under the search. */
+.filters-dates {
+  display: grid;
+  grid-column: 1 / 3;
+  grid-row: 2;
+  grid-template-columns: minmax(0, 14rem) minmax(0, 14rem);
+  justify-content: start;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.filters-date {
+  min-width: 0;
 }
 
 .filters-error {
+  grid-column: 1 / -1;
   margin: 0;
   color: var(--tpi-danger);
-}
-
-.filters-clear {
-  justify-self: start;
 }

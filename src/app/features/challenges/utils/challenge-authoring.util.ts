@@ -1,4 +1,8 @@
-import { SettingsContext } from '../types/challenge-settings';
+import {
+  MAX_XP_FOR_HARDEST_DIFFICULTY,
+  SettingsContext,
+  XpRange,
+} from '../types/challenge-settings';
 import { Challenge, ChallengeDifficulty } from '../types/challenge-response';
 
 /** Longest description the backend accepts, shared by the create, detail and quick edit forms. */
@@ -29,7 +33,7 @@ export function formatChallengeDate(
   if (!value) return emptyFallback;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return unavailableFallback;
-  return new Intl.DateTimeFormat(lang === 'es' ? 'es-AR' : 'en-GB', {
+  return new Intl.DateTimeFormat(lang === 'es' ? 'es-AR' : lang === 'pt' ? 'pt-BR' : 'en-GB', {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
@@ -58,6 +62,16 @@ export function localDateOf(moment: Date = new Date()): string {
   const month = String(moment.getMonth() + 1).padStart(2, '0');
   const day = String(moment.getDate()).padStart(2, '0');
   return `${moment.getFullYear()}-${month}-${day}`;
+}
+
+/** Days a new challenge stays open by default: a due date of today would close it the same day. */
+export const DEFAULT_DEADLINE_DAYS = 7;
+
+/** Local `YYYY-MM-DD` a new challenge is due by default, {@link DEFAULT_DEADLINE_DAYS} after `moment`. */
+export function defaultDeadlineDateOf(moment: Date = new Date()): string {
+  const due = new Date(moment);
+  due.setDate(due.getDate() + DEFAULT_DEADLINE_DAYS);
+  return localDateOf(due);
 }
 
 /** Why a due date blocks creating or saving, as a `challengeForm.validation` key. */
@@ -145,11 +159,13 @@ export function settingsContext(
   retries: string,
   approvalThreshold: string,
   baseXp: number | null = null,
+  xpRange: XpRange | null = null,
 ): SettingsContext {
   return {
     retries: wholeNumberOrNull(retries),
     approvalThreshold: wholeNumberOrNull(approvalThreshold),
     baseXp,
+    xpRange,
   };
 }
 
@@ -166,5 +182,61 @@ export function baseXpFor(
   difficulty: ChallengeDifficulty,
 ): number | null {
   const value = xpByDifficulty?.[XP_KEYS[difficulty]];
-  return typeof value === 'number' && value > 0 ? value : null;
+  return typeof value === 'number' &&
+    Number.isSafeInteger(value) &&
+    value > 0 &&
+    value <= MAX_XP_FOR_HARDEST_DIFFICULTY
+    ? value
+    : null;
+}
+
+/** Use the product ceiling when Backoffice has not provided enough data to determine a range. */
+export function xpRangeOrProductDefault(range: XpRange | null | undefined): XpRange {
+  return isUsableXpRange(range, MAX_XP_FOR_HARDEST_DIFFICULTY)
+    ? range
+    : { min: 0, max: MAX_XP_FOR_HARDEST_DIFFICULTY };
+}
+
+function isUsableXpRange(range: XpRange | null | undefined, ceiling: number): range is XpRange {
+  return (
+    range !== null &&
+    range !== undefined &&
+    Number.isSafeInteger(range.min) &&
+    Number.isSafeInteger(range.max) &&
+    range.min >= 0 &&
+    range.min <= range.max &&
+    range.max <= ceiling
+  );
+}
+
+/**
+ * Experience a professor may set for a difficulty. The ranges follow each other: each one ends at
+ * the base of the next difficulty, which is where that one starts (easy 0 to the medium base,
+ * medium from its base to the hard base, hard from its base to `MAX_XP_FOR_HARDEST_DIFFICULTY`). Null when the
+ * table lacks a base the range needs.
+ */
+export function xpRangeFor(
+  xpByDifficulty: Readonly<Record<string, number>> | null | undefined,
+  difficulty: ChallengeDifficulty,
+): XpRange | null {
+  const mediumBase = xpByDifficulty?.[XP_KEYS.MEDIUM];
+  const hardBase = xpByDifficulty?.[XP_KEYS.ADVANCED];
+  if (
+    (typeof mediumBase === 'number' && mediumBase > MAX_XP_FOR_HARDEST_DIFFICULTY) ||
+    (typeof hardBase === 'number' && hardBase > MAX_XP_FOR_HARDEST_DIFFICULTY)
+  ) {
+    return null;
+  }
+  const medium = baseXpFor(xpByDifficulty, 'MEDIUM');
+  const hard = baseXpFor(xpByDifficulty, 'ADVANCED');
+  if (medium !== null && hard !== null && medium > hard) return null;
+  switch (difficulty) {
+    case 'BASIC':
+      return medium === null ? null : { min: 0, max: medium };
+    case 'MEDIUM':
+      if (medium === null || hard === null) return null;
+      return { min: medium, max: hard };
+    case 'ADVANCED':
+      return hard === null ? null : { min: hard, max: MAX_XP_FOR_HARDEST_DIFFICULTY };
+  }
 }

@@ -36,8 +36,19 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3);
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
+}
+
+/* The note keeps a readable measure; the toggle stays at the end of the row. */
+.bar .muted {
+  flex: 1 1 28rem;
+  max-width: 56ch;
+}
+
+.view-toggle {
+  flex: none;
+  margin-left: auto;
 }
 
 .list {

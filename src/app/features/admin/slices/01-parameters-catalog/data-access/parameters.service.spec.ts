@@ -211,4 +211,59 @@ describe('ParametersService wire contract', () => {
     // THEN
     expect(actualResponse).toEqual(expectedResponse);
   });
+
+  it('capabilitiesResource_validOwner_queriesCapabilitiesWithSkipCaseConversion', () => {
+    const service = TestBed.inject(ParametersService);
+    const ownerSignal = (): string => 'T10_ROADMAP';
+    TestBed.runInInjectionContext(() => service.capabilitiesResource(ownerSignal));
+    TestBed.tick();
+
+    const req = httpTesting.expectOne('/api/backoffice/parameters/capabilities?owner=T10_ROADMAP');
+    expect(req.request.method).toBe('GET');
+    expect(req.request.context.get(SKIP_CASE_CONVERSION)).toBe(true);
+    req.flush({
+      owner_microservice: 'T10_ROADMAP',
+      catalog_version: 1,
+      parameters: [],
+      rejected: [],
+    });
+  });
+
+  it('capabilitiesResource_undefinedOwner_doesNotMakeRequest', () => {
+    const service = TestBed.inject(ParametersService);
+    const ownerSignal = (): string | undefined => undefined;
+    TestBed.runInInjectionContext(() => service.capabilitiesResource(ownerSignal));
+    TestBed.tick();
+
+    httpTesting.expectNone(req => req.url.includes('capabilities'));
+  });
+
+  it('parametersResource_dynamicAndCapabilitiesFields_mappedCorrectly', async () => {
+    const service = TestBed.inject(ParametersService);
+    const resource = TestBed.runInInjectionContext(() => service.parametersResource());
+    TestBed.tick();
+
+    httpTesting.expectOne('/api/backoffice/parameters').flush([
+      {
+        key: 't10.unit.characters_limit',
+        name: 'Chars limit',
+        value: 10,
+        version: 1,
+        status: 'CONFIRMED',
+        owner_microservice: 'T10_ROADMAP',
+        origin: 'DECLARED',
+        readiness: 'READY',
+        drift: false,
+      },
+    ]);
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    const param = resource.value()?.[0];
+    expect(param?.key).toBe('t10.unit.characters_limit');
+    expect(param?.dynamic).toBe(true);
+    expect(param?.ownerMicroservice).toBe('T10_ROADMAP');
+    expect(param?.origin).toBe('DECLARED');
+    expect(param?.readiness).toBe('READY');
+    expect(param?.drift).toBe(false);
+  });
 });

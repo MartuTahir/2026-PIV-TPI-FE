@@ -15,6 +15,7 @@ import {
   AttemptHistoryRow,
   ChallengeAttemptList,
   ChallengeProgress,
+  Correction,
   CountedAttemptRef,
   CourseProgressWirePage,
   MotorAttemptReview,
@@ -130,6 +131,65 @@ export class AttemptFeedbackService {
   }
 
   /**
+   * One stored correction read by its id, as Practical keeps it. The review composes the academic
+   * result and the generic technical detail through Motor; this read recovers the deterministic
+   * refactoring evidence without depending on the composed review forwarding it. The id comes from
+   * the review, so the block always describes the correction that set the grade. 404/403 mean it is
+   * not available to this caller. Only a `COMPLETED` answer is cached: a pending one may complete
+   * in place.
+   */
+  correction(
+    target: () => { attemptId: string; correctionId: string } | undefined,
+  ): ResourceRef<Correction | undefined> {
+    return rxResource({
+      params: () => {
+        const ref = target();
+        return ref ? { ...ref, locale: this.i18n.locale() } : undefined;
+      },
+      stream: ({ params }) =>
+        this.remember(
+          `correction:${params.attemptId}:${params.correctionId}:${params.locale}`,
+          () =>
+            this.http.get<Correction>(
+              `${PRACTICAL_CHALLENGE_API_PATH}/attempts/${encode(params.attemptId)}/corrections/${encode(params.correctionId)}`,
+              {
+                headers: { 'Accept-Language': params.locale },
+                context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+              },
+            ),
+          value => value.status === 'COMPLETED',
+        ),
+    });
+  }
+
+  /**
+   * Latest stored correction of an attempt, as Practical keeps it. It is the fallback for the
+   * deterministic refactoring evidence when Motor returns no correction id (LLM publications) or
+   * the id it returned is not readable. Only a `COMPLETED` answer is cached.
+   */
+  latestCorrection(attemptId: () => string | undefined): ResourceRef<Correction | undefined> {
+    return rxResource({
+      params: () => {
+        const id = attemptId();
+        return id ? { id, locale: this.i18n.locale() } : undefined;
+      },
+      stream: ({ params }) =>
+        this.remember(
+          `correction-latest:${params.id}:${params.locale}`,
+          () =>
+            this.http.get<Correction>(
+              `${PRACTICAL_CHALLENGE_API_PATH}/attempts/${encode(params.id)}/correction`,
+              {
+                headers: { 'Accept-Language': params.locale },
+                context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+              },
+            ),
+          value => value.status === 'COMPLETED',
+        ),
+    });
+  }
+
+  /**
    * Attempt that counts for the roadmap node of the reviewed attempt, by the challenge rule, with
    * the attempts left (Motor). Not read for attempts opened without a node. Only a `COUNTED`
    * answer is cached: a pending or in-progress one changes as soon as the correction lands.
@@ -141,10 +201,11 @@ export class AttemptFeedbackService {
       params: ref,
       stream: ({ params }) =>
         this.remember(
-          `counted:${params.courseId}:${params.nodeId}:${params.challengeId}`,
+          `counted:${params.courseId}:${params.studentId ?? 'me'}:${params.nodeId}:${params.challengeId}`,
           () =>
             this.http.get<NodeCountedAttempt>(
-              `/engine-challenge/courses/${encode(params.courseId)}/students/me/nodes/` +
+              `/engine-challenge/courses/${encode(params.courseId)}/students/` +
+                `${params.studentId ? encode(params.studentId) : 'me'}/nodes/` +
                 `${encode(params.nodeId)}/challenges/${encode(params.challengeId)}/counted-attempt`,
             ),
           value => value.state === 'COUNTED',

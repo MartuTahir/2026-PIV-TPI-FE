@@ -1,5 +1,7 @@
 <article
   class="section-card tpi-card tpi-studs"
+  [attr.data-section-title]="section().title"
+  tabindex="-1"
   [class.compact]="section().settings.presentation.displayStyle === 'COMPACT'"
   [class.banner]="section().settings.presentation.displayStyle === 'BANNER'"
   [style.--section-accent]="section().settings.presentation.accentColor | visionColor"
@@ -24,11 +26,14 @@
                 </span>
               </generic-badge>
             }
+            <app-help-hint [topic]="help.lockedSections" />
           </span>
-          <app-rich-content
-            class="section-description"
-            [html]="section().description || ('courses.sectionCard.noDescription' | t)"
-          />
+          @if (section().settings.presentation.showDescription) {
+            <app-rich-content
+              class="section-description"
+              [html]="section().description || ('courses.sectionCard.noDescription' | t)"
+            />
+          }
           @if (restrictionsOf(section()).length > 0) {
             <section
               class="section-restrictions"
@@ -82,6 +87,8 @@
               <app-general-subsection-card
                 [subsection]="subsection"
                 [depth]="2"
+                [roadmapOnly]="roadmapOnly()"
+                [resourceCounts]="resourceCounts()"
                 [subsectionsByParent]="subsectionsByParent()"
                 [canWrite]="canWrite()"
                 [studentView]="studentView()"
@@ -101,6 +108,7 @@
   } @else {
     <!-- ui-review: native <details> kept, its <summary> handles the pointer drag that reorders sections and holds the section menu, which GenericDisclosure does not support. -->
     <details
+      #disclosure
       class="section-disclosure"
       [open]="sectionExpanded()"
       [attr.open]="sectionExpanded() ? '' : null"
@@ -108,14 +116,20 @@
     >
       <summary
         class="section-summary"
+        [attr.aria-keyshortcuts]="
+          canWrite() && !section().parentSectionId ? 'Alt+ArrowUp Alt+ArrowDown' : null
+        "
         [class.can-drag]="canWrite()"
         [class.has-menu]="canWrite()"
+        [class.not-collapsible]="!section().settings.presentation.collapsible"
         (pointerdown)="onSummaryPointerDown($event)"
         (pointermove)="onSummaryPointerMove($event)"
+        (pointerup)="onSummaryPointerUp()"
+        (pointercancel)="onSummaryPointerUp()"
         (click)="onSummaryClick($event)"
       >
         @if (canWrite()) {
-          <span class="drag-handle" aria-hidden="true">
+          <span class="drag-handle" cdkDragHandle aria-hidden="true">
             <!-- ui-review: decorative handle (aria-hidden); the kit has no grip/drag icon yet. -->
             <svg viewBox="0 0 24 24">
               <circle cx="9" cy="6" r="1.7" />
@@ -133,25 +147,29 @@
         <div class="section-summary-copy">
           <span class="section-heading">
             <h3 class="section-title">{{ section().title }}</h3>
-            <svg class="section-chevron" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="m6 9 6 6 6-6" />
-            </svg>
+            @if (section().settings.presentation.collapsible) {
+              <svg class="section-chevron" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            }
             @if (!studentView()) {
               <generic-badge [tone]="visibilityConfig(section()).tone" size="sm">
                 {{ visibilityConfig(section()).label | t }}
               </generic-badge>
             }
-            @if (!section().settings.navigation.displayInCourseIndex) {
+            @if (!roadmapOnly() && !section().settings.navigation.displayInCourseIndex) {
               <generic-badge tone="gold" appearance="outline" size="sm">
                 {{ 'courses.sectionCard.outOfIndex' | t }}
               </generic-badge>
             }
           </span>
-          <app-rich-content
-            class="section-description"
-            [html]="section().description || ('courses.sectionCard.noDescription' | t)"
-          />
-          @if (restrictionsOf(section()).length > 0) {
+          @if (section().settings.presentation.showDescription) {
+            <app-rich-content
+              class="section-description"
+              [html]="section().description || ('courses.sectionCard.noDescription' | t)"
+            />
+          }
+          @if (!roadmapOnly() && restrictionsOf(section()).length > 0) {
             <section
               class="section-restrictions"
               [attr.aria-label]="
@@ -174,19 +192,51 @@
           }
         </div>
 
-        @if (statsList().length > 0) {
-          <span
-            class="section-stats"
-            [attr.aria-label]="'courses.sectionCard.statsAria' | t: { title: section().title }"
-          >
-            @for (stat of statsList(); track stat; let isLast = $last) {
-              <span class="stat">{{ stat }}</span>
-              @if (!isLast) {
-                <span class="stat-separator" aria-hidden="true">·</span>
-              }
+        <!-- Right of the header: stats and biome on the title line, the unlock condition under
+             them. The biome picker's clicks and keys must not open or close the section nor
+             start the drag that reorders it. -->
+        <div class="section-side">
+          <div class="section-side-top">
+            @if (section().settings.presentation.showActivityCount && statsList().length > 0) {
+              <span
+                class="section-stats"
+                [attr.aria-label]="'courses.sectionCard.statsAria' | t: { title: section().title }"
+              >
+                @for (stat of statsList(); track stat; let isLast = $last) {
+                  <span class="stat">{{ stat }}</span>
+                  @if (!isLast) {
+                    <span class="stat-separator" aria-hidden="true">·</span>
+                  }
+                }
+              </span>
             }
-          </span>
-        }
+            @if (canWrite()) {
+              <app-roadmap-unit-settings
+                class="section-unit-settings"
+                part="biome"
+                [sectionTitle]="section().title"
+                [canWrite]="canWrite()"
+                (click)="$event.preventDefault(); $event.stopPropagation()"
+                (keydown)="$event.stopPropagation()"
+                (keyup)="$event.preventDefault(); $event.stopPropagation()"
+                (pointerdown)="$event.stopPropagation()"
+                (mousedown)="$event.stopPropagation()"
+              />
+            }
+          </div>
+          @if (canWrite()) {
+            <app-roadmap-unit-settings
+              part="rule"
+              [sectionTitle]="section().title"
+              [canWrite]="canWrite()"
+              (click)="$event.preventDefault(); $event.stopPropagation()"
+              (keydown)="$event.stopPropagation()"
+              (keyup)="$event.preventDefault(); $event.stopPropagation()"
+              (pointerdown)="$event.stopPropagation()"
+              (mousedown)="$event.stopPropagation()"
+            />
+          }
+        </div>
       </summary>
 
       @if (sectionExpanded()) {
@@ -197,16 +247,19 @@
           (dragstart)="$event.stopPropagation()"
         >
           <div class="section-body">
-            @if (section().settings.content.html) {
-              @if (section().settings.content.format.toUpperCase() === 'HTML') {
-                <app-rich-content
+            @if (sectionContent()) {
+              @if (section().settings.content.format.toUpperCase() === 'MARKDOWN') {
+                <app-section-markdown
                   class="section-content"
-                  [html]="section().settings.content.html"
+                  [markdown]="sectionContent()"
+                  [topHeadingLevel]="4"
                 />
-              } @else {
+              } @else if (section().settings.content.format.toUpperCase() === 'PLAIN_TEXT') {
                 <p class="section-content plain-text">
-                  {{ section().settings.content.html }}
+                  {{ sectionContent() }}
                 </p>
+              } @else {
+                <app-rich-content class="section-content" [html]="sectionContent()" />
               }
             }
             @if (!studentView() || sectionExpanded()) {
@@ -214,6 +267,9 @@
                 #rootResources
                 [courseCohortId]="section().courseCohortId"
                 [courseSectionId]="section().id"
+                [roadmapOnly]="roadmapOnly()"
+                [roadmapUnitId]="roadmapOnly() ? section().id : null"
+                [linkedCourseSectionId]="section().linkedCourseSectionId"
                 [editNodes]="canWrite()"
                 [sectionTitle]="section().title"
                 [showCompletion]="canToggleCompletion(section())"
@@ -246,6 +302,8 @@
                     <app-general-subsection-card
                       [subsection]="subsection"
                       [depth]="2"
+                      [roadmapOnly]="roadmapOnly()"
+                      [resourceCounts]="resourceCounts()"
                       [subsectionsByParent]="subsectionsByParent()"
                       [canWrite]="canWrite()"
                       [studentView]="studentView()"

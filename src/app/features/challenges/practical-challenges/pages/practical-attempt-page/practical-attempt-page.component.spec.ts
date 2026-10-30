@@ -2,7 +2,7 @@ import { Component, input } from '@angular/core';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -58,8 +58,12 @@ const bugHunting = (overrides: Partial<InlineAttemptViewWire> = {}): InlineAttem
 describe('PracticalAttemptPageComponent', () => {
   let fixture: ComponentFixture<PracticalAttemptPageComponent>;
   let http: HttpTestingController;
+  let navigate: ReturnType<typeof vi.spyOn>;
+  const toast = { error: vi.fn(), success: vi.fn(), info: vi.fn() };
 
   beforeEach(() => {
+    toast.success.mockClear();
+    toast.info.mockClear();
     TestBed.configureTestingModule({
       imports: [PracticalAttemptPageComponent],
       providers: [
@@ -68,7 +72,7 @@ describe('PracticalAttemptPageComponent', () => {
         provideSpanishI18n(),
         provideRouter([]),
         { provide: AuthService, useValue: { clearLocalSession: vi.fn() } },
-        { provide: ToastService, useValue: { error: vi.fn() } },
+        { provide: ToastService, useValue: toast },
       ],
     });
     TestBed.overrideComponent(PracticalAttemptPageComponent, {
@@ -76,6 +80,7 @@ describe('PracticalAttemptPageComponent', () => {
       add: { imports: [EntryStub, SqlStub] },
     });
     http = TestBed.inject(HttpTestingController);
+    navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     fixture = TestBed.createComponent(PracticalAttemptPageComponent);
     fixture.componentRef.setInput('attemptId', ATTEMPT);
   });
@@ -177,16 +182,55 @@ describe('PracticalAttemptPageComponent', () => {
     expect(textOf(fixture)).toContain('Los desafíos SQL no están habilitados');
   });
 
+  describe('when the attempt detail does not say how it is solved (practical does not send it)', () => {
+    const withoutMode = (): Record<string, string> => {
+      const detail = attemptDetail();
+      delete detail['resolution_mode'];
+      return detail;
+    };
+
+    it('asks the inline endpoint and solves an inline attempt in the browser', async () => {
+      fixture.detectChanges();
+      http.expectOne(BASE).flush(withoutMode());
+      await settle();
+      http.expectOne(`${BASE}/inline`).flush(bugHunting());
+      await settle();
+
+      expect(textOf(fixture)).not.toContain('launch page');
+      expect(lineButtons().length).toBeGreaterThan(0);
+    });
+
+    it('opens the attempt entry when the inline endpoint answers not-inline', async () => {
+      fixture.detectChanges();
+      http.expectOne(BASE).flush(withoutMode());
+      await settle();
+      http
+        .expectOne(`${BASE}/inline`)
+        .flush(
+          { type: 'https://tpi.utn.frc/errors/not-inline-attempt', status: 409 },
+          { status: 409, statusText: 'Conflict' },
+        );
+      await settle();
+
+      expect(textOf(fixture)).toContain('launch page');
+    });
+  });
+
   it('marks a bug range with two picks and autosaves it', async () => {
     await load(bugHunting());
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 
     lineButtons()[1].click();
     fixture.detectChanges();
-    expect(textOf(fixture)).toContain('Empezaste un rango en la línea 2');
+    expect(textOf(fixture)).toContain('Empezaste a marcar un bug en la línea 2');
     lineButtons()[2].click();
     fixture.detectChanges();
-    expect(textOf(fixture)).toContain('Bug 1: líneas 2–3');
+    const range = (fixture.nativeElement as HTMLElement)
+      .querySelector('.ranges-item')
+      ?.textContent?.replace(/\s+/g, ' ')
+      .trim();
+    expect(range).toContain('Bug 1');
+    expect(range).toContain('Líneas 2–3');
 
     vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
     const save = http.expectOne(`${BASE}/answer`);
@@ -202,7 +246,38 @@ describe('PracticalAttemptPageComponent', () => {
     expect(textOf(fixture)).toContain('Respuesta guardada.');
   });
 
-  it('asks for confirmation, submits and shows the grade', async () => {
+  it('debounces the autosave: edits close together are saved once, 2 s after the last one', async () => {
+    await load(bugHunting());
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const markLine = (index: number): void => {
+      lineButtons()[index].click();
+      lineButtons()[index].click();
+      fixture.detectChanges();
+    };
+
+    expect(AUTOSAVE_DELAY_MS).toBe(2000);
+    markLine(0);
+    vi.advanceTimersByTime(1500);
+    http.expectNone(`${BASE}/answer`);
+
+    markLine(2);
+    vi.advanceTimersByTime(1500);
+    http.expectNone(`${BASE}/answer`);
+
+    vi.advanceTimersByTime(500);
+    const save = http.expectOne(`${BASE}/answer`);
+    expect(save.request.body).toEqual({
+      revision: 0,
+      bug_ranges: [
+        { from: 1, to: 1 },
+        { from: 3, to: 3 },
+      ],
+      blanks: {},
+    });
+    save.flush({ revision: 1, saved_at: '2026-10-14T12:00:00Z' });
+  });
+
+  it('asks for confirmation, submits and goes back to the course without showing the grade', async () => {
     await load(bugHunting({ answer: { bug_ranges: [{ from: 2, to: 2 }] }, revision: 1 }));
 
     buttonWithText('Entregar').click();
@@ -218,28 +293,47 @@ describe('PracticalAttemptPageComponent', () => {
     });
     fixture.detectChanges();
 
-    expect(textOf(fixture)).toContain('Nota: 100 de 100');
-    expect(textOf(fixture)).toContain('Encontraste exactamente los bugs.');
-    expect(lineButtons().every(button => button.disabled)).toBe(true);
+    expect(navigate).toHaveBeenCalledWith(['/courses'], { replaceUrl: true });
+    expect(toast.success).toHaveBeenCalledWith('Entregaste tu respuesta.');
+    expect(textOf(fixture)).not.toContain('Nota:');
+    expect(textOf(fixture)).not.toContain('Encontraste exactamente los bugs.');
   });
 
-  it('labels a graded item the view does not know with a marker, never its id (UUID-016)', async () => {
+  it('goes back to the roadmap unit the attempt was opened from', async () => {
+    // The roadmap opens the attempt with its course and unit as query params.
+    await TestBed.inject(Router).navigateByUrl('/?courseId=c-1&sectionId=s-1');
     await load(bugHunting({ answer: { bug_ranges: [{ from: 2, to: 2 }] }, revision: 1 }));
 
-    buttonWithText('Entregar').click();
-    fixture.detectChanges();
-    buttonWithText('Sí, entregar').click();
+    fixture.componentInstance.submit();
     http.expectOne(`${BASE}/answer/submit`).flush({
       attempt_id: ATTEMPT,
       status: 'GRADED',
       quality: 100,
       submitted_at: '2026-10-14T12:00:00Z',
-      items: [{ item_id: 'ghost-blank-9', correct: true }],
+      items: [{ item_id: 'bugs', correct: true }],
     });
     fixture.detectChanges();
 
-    expect(textOf(fixture)).toContain('Hueco ?: correcto');
-    expect(textOf(fixture)).not.toContain('ghost-blank-9');
+    expect(navigate).toHaveBeenCalledWith(['/roadmap/play', 'c-1', 's-1'], { replaceUrl: true });
+  });
+
+  it('warns about a bug selection that was started but not finished', async () => {
+    await load(bugHunting());
+
+    expect(elementOf(fixture).querySelector('[data-testid="pending-selection"]')).toBeNull();
+    lineButtons()[1].click();
+    fixture.detectChanges();
+
+    const callout = elementOf(fixture).querySelector('[data-testid="pending-selection"]');
+    expect(callout?.textContent).toContain('Selección sin terminar');
+    expect(callout?.textContent).toContain('no terminaste la selección');
+    buttonWithText('Entregar').click();
+    fixture.detectChanges();
+    expect(textOf(fixture)).toContain('Tenés un bug sin terminar de marcar desde la línea 2');
+
+    buttonWithText('Cancelar').click();
+    fixture.detectChanges();
+    expect(elementOf(fixture).querySelector('[data-testid="pending-selection"]')).toBeNull();
   });
 
   it('reports a save made from another tab', async () => {
@@ -260,7 +354,7 @@ describe('PracticalAttemptPageComponent', () => {
     expect(textOf(fixture)).toContain('Hay una versión más nueva');
   });
 
-  it('loads the grade of an attempt that was already submitted', async () => {
+  it('goes back to the course when the attempt was already submitted', async () => {
     await load(bugHunting({ status: 'SUBMITTED', submitted_at: '2026-10-14T12:00:00Z' }));
 
     http.expectOne(`${BASE}/inline/result`).flush({
@@ -272,7 +366,9 @@ describe('PracticalAttemptPageComponent', () => {
     await settle();
     fixture.detectChanges();
 
-    expect(textOf(fixture)).toContain('Las líneas que marcaste no coinciden con los bugs.');
+    expect(navigate).toHaveBeenCalledWith(['/courses'], { replaceUrl: true });
+    expect(toast.info).toHaveBeenCalledWith('Este intento ya fue entregado.');
+    expect(textOf(fixture)).not.toContain('Las líneas que marcaste no coinciden con los bugs.');
   });
 
   it('answers the blanks of a code completion with the options of each one', async () => {
@@ -286,16 +382,22 @@ describe('PracticalAttemptPageComponent', () => {
     );
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 
-    expect(textOf(fixture)).toContain('Elegí la opción de cada hueco directamente en el código.');
-    const code = elementOf(fixture).querySelector('pre.code-fill');
+    expect(textOf(fixture)).toContain('Arrastrá cada opción a su hueco');
+    const root = elementOf(fixture);
+    const code = root.querySelector('pre.code-fill');
     expect(code?.textContent).toContain('if (');
     expect(code?.textContent).not.toContain('[[1]]');
-    const select = code?.querySelector<HTMLSelectElement>('generic-select select');
-    if (!select) throw new Error('No blank select in the code');
-    expect(select.labels?.[0]?.textContent).toContain('Hueco 1');
-    select.value = 'a[i] > max';
-    select.dispatchEvent(new Event('change'));
+    // The blank is an empty slot in the code; its options wait in its own pool below.
+    expect(code?.querySelector('.code-slot')?.textContent).toContain('Hueco 1');
+    const poolChips = (): HTMLButtonElement[] =>
+      Array.from(root.querySelectorAll<HTMLButtonElement>('#pool-cond .option-chip'));
+    expect(poolChips().map(chip => chip.textContent?.trim())).toEqual(['a[i] > max', 'a[i] < max']);
+
+    // A click places the option in its blank and takes it out of the pool.
+    poolChips()[0].click();
     fixture.detectChanges();
+    expect(code?.querySelector('.code-slot .option-chip')?.textContent?.trim()).toBe('a[i] > max');
+    expect(poolChips().map(chip => chip.textContent?.trim())).toEqual(['a[i] < max']);
     vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
 
     expect(http.expectOne(`${BASE}/answer`).request.body).toEqual({
@@ -303,6 +405,39 @@ describe('PracticalAttemptPageComponent', () => {
       bug_ranges: [],
       blanks: { cond: 'a[i] > max' },
     });
+  });
+
+  it('sends the option of a blank back to its pool with a click, and drops only within the blank', async () => {
+    await load(
+      bugHunting({
+        challenge_type: ChallengeType.CodeCompletion,
+        source: 'int [[1]] = [[2]];',
+        line_count: 1,
+        blanks: [
+          { blank_id: 'name', number: 1, options: ['x', 'y'] },
+          { blank_id: 'value', number: 2, options: ['1', '2'] },
+        ],
+        answer: { bug_ranges: [], blanks: { name: 'x' } },
+      }),
+    );
+    const root = elementOf(fixture);
+    const page = fixture.componentInstance;
+
+    // Each pool is connected to its own slot only.
+    const pools = Array.from(root.querySelectorAll<HTMLElement>('.pool-options'));
+    expect(pools.map(pool => pool.id)).toEqual(['pool-name', 'pool-value']);
+    expect(
+      page.poolOf({ blankId: 'name', number: 1, kind: 'OPTIONS', options: ['x', 'y'] }),
+    ).toEqual(['y']);
+
+    root.querySelector<HTMLButtonElement>('.code-slot .option-chip')?.click();
+    fixture.detectChanges();
+    expect(page.answer().blanks).toEqual({});
+    expect(
+      Array.from(root.querySelectorAll('#pool-name .option-chip')).map(chip =>
+        chip.textContent?.trim(),
+      ),
+    ).toEqual(['x', 'y']);
   });
 
   it('lets the student write the blanks of a challenge without options', async () => {
@@ -326,12 +461,14 @@ describe('PracticalAttemptPageComponent', () => {
     if (!input) throw new Error('No blank input in the code');
     expect(input.maxLength).toBe(500);
     expect(input.labels?.[0]?.textContent).toContain('Hueco 1');
+    // The kit's inline field: compact, named by a visually hidden label, sized in characters.
     const field = input.closest<HTMLElement>('generic-input');
-    expect(field?.style.width).toBe('10ch');
+    expect(field?.classList).toContain('is-inline');
+    expect(field?.style.getPropertyValue('--tpi-chars')).toBe('10');
     input.value = 'a[i] > max && a[i] > 0';
     input.dispatchEvent(new Event('input'));
     fixture.detectChanges();
-    expect(field?.style.width).toBe('24ch');
+    expect(field?.style.getPropertyValue('--tpi-chars')).toBe('24');
     vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
 
     expect(http.expectOne(`${BASE}/answer`).request.body).toEqual({
@@ -581,10 +718,10 @@ describe('PracticalAttemptPageComponent', () => {
     fixture.detectChanges();
     http.expectNone(`${BASE}/answer`);
     http.expectNone(`${BASE}/answer/submit`);
-    expect(textOf(fixture)).toContain('Nota: 100 de 100');
+    expect(navigate).toHaveBeenCalledWith(['/courses'], { replaceUrl: true });
   });
 
-  it('polls for the server deadline freeze and displays the grade without reloading the page', async () => {
+  it('polls for the server deadline freeze and goes back to the course once it is graded', async () => {
     await load(bugHunting());
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     fixture.componentInstance.onTimeUp();
@@ -600,7 +737,7 @@ describe('PracticalAttemptPageComponent', () => {
     http.expectOne(`${BASE}/inline/result`).flush(graded());
     await settle();
     fixture.detectChanges();
-    expect(textOf(fixture)).toContain('Nota: 100 de 100');
+    expect(navigate).toHaveBeenCalledWith(['/courses'], { replaceUrl: true });
     vi.advanceTimersByTime(RESULT_POLL_INTERVAL_MS);
     fixture.detectChanges();
     http.expectNone(`${BASE}/inline/result`);
@@ -619,7 +756,7 @@ describe('PracticalAttemptPageComponent', () => {
     http.expectOne(`${BASE}/inline/result`).flush(graded());
     await settle();
     fixture.detectChanges();
-    expect(textOf(fixture)).toContain('Nota: 100 de 100');
+    expect(navigate).toHaveBeenCalledWith(['/courses'], { replaceUrl: true });
   });
 
   it('stops automatic polling after an intermediate error and allows manual recovery', async () => {
@@ -644,7 +781,7 @@ describe('PracticalAttemptPageComponent', () => {
     http.expectOne(`${BASE}/inline/result`).flush(graded());
     await settle();
     fixture.detectChanges();
-    expect(textOf(fixture)).toContain('Nota: 100 de 100');
+    expect(navigate).toHaveBeenCalledWith(['/courses'], { replaceUrl: true });
     expect(fixture.componentInstance.resultUnavailable()).toBe(false);
     vi.advanceTimersByTime(RESULT_POLL_INTERVAL_MS);
     fixture.detectChanges();
@@ -675,7 +812,7 @@ describe('PracticalAttemptPageComponent', () => {
     http.expectOne(`${BASE}/inline/result`).flush(graded());
     await settle();
     fixture.detectChanges();
-    expect(textOf(fixture)).toContain('Nota: 100 de 100');
+    expect(navigate).toHaveBeenCalledWith(['/courses'], { replaceUrl: true });
   });
   it('reads the result immediately when an already-expired attempt opens', async () => {
     await load(bugHunting({ deadline: new Date(Date.now() - 1000).toISOString() }));
@@ -684,7 +821,7 @@ describe('PracticalAttemptPageComponent', () => {
     http.expectOne(`${BASE}/inline/result`).flush(graded());
     await settle();
     fixture.detectChanges();
-    expect(textOf(fixture)).toContain('Nota: 100 de 100');
+    expect(navigate).toHaveBeenCalledWith(['/courses'], { replaceUrl: true });
   });
 
   it('cancels an expired attempt poll timer when another attempt opens', async () => {

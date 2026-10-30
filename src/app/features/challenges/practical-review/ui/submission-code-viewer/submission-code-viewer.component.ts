@@ -1,4 +1,4 @@
-import { NgTemplateOutlet, formatNumber } from '@angular/common';
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -10,6 +10,7 @@ import {
   inject,
   InjectionToken,
   input,
+  linkedSignal,
   model,
   output,
   resource,
@@ -33,6 +34,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
+import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 import {
@@ -215,6 +217,7 @@ function linesOf(content: string): PatchRow[] {
 export class SubmissionCodeViewerComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly i18n = inject(I18nPort);
+  private readonly regional = inject(RegionalFormatService);
   private readonly viewerId = `submission-code-${nextViewerId++}`;
   private readonly loadTokenizer = inject(CODE_TOKENIZER);
 
@@ -279,13 +282,37 @@ export class SubmissionCodeViewerComponent {
   readonly adjustOpen = signal(false);
   readonly adjustQuality = signal('');
   readonly adjustReason = signal('');
+  /** The teacher waives the failed required minimums with the grade. */
+  readonly adjustWaived = signal(false);
   /** Draft comment waiting for the confirmation before it is deleted. */
   readonly pendingDelete = signal<ReviewCommentView | null>(null);
   /** Action whose request is in flight, so the outcome closes the right surface. */
   private pending: 'save' | 'publish' | 'adjust' | null = null;
 
   readonly draftCount = computed(() => this.review()?.draft?.comments.length ?? 0);
-  readonly gradeDraft = computed(() => readGradeDraft(this.adjustQuality(), this.adjustReason()));
+  /** Whether the attempt met the required minimums of its plan; null when it has no such fact. */
+  readonly requiredMinimumsMet = computed(
+    () => this.gradeAdjustments()?.requiredMinimumsMet ?? null,
+  );
+  /** The grade in force waived the minimums, so a new grade starts with the waiver checked. */
+  private readonly latestWaived = computed(
+    () => this.gradeAdjustments()?.adjustments[0]?.minimumsWaived ?? false,
+  );
+  readonly gradeDraft = computed(() =>
+    readGradeDraft(
+      this.adjustQuality(),
+      this.adjustReason(),
+      this.adjustWaived() && this.requiredMinimumsMet() === false,
+    ),
+  );
+  /**
+   * The teacher asked to confirm a grade that waives the minimums and is shown what it means
+   * before it is sent. Any change to the grade asks again.
+   */
+  readonly waiverConfirming = linkedSignal({
+    source: () => this.gradeDraft().change,
+    computation: () => false,
+  });
   /** A grade that was started but is not valid yet: publishing waits for it or for it to be cleared. */
   private readonly gradeBlocked = computed(
     () => this.gradeDraft().touched && this.gradeDraft().change === null,
@@ -304,7 +331,8 @@ export class SubmissionCodeViewerComponent {
     const info = this.gradeAdjustments();
     const quality = this.currentQuality();
     if (!info || info.currentRevision < 2 || quality === null) return null;
-    return this.i18n.t('practicalReview.code.review.grade.line', {
+    const key = this.latestWaived() ? 'lineWaived' : 'line';
+    return this.i18n.t(`practicalReview.code.review.grade.${key}`, {
       quality,
       revision: info.currentRevision,
     });
@@ -853,7 +881,9 @@ export class SubmissionCodeViewerComponent {
   }
 
   openPublish(): void {
-    if (this.canPublish()) this.publishOpen.set(true);
+    if (!this.canPublish()) return;
+    this.prefillWaiver();
+    this.publishOpen.set(true);
   }
 
   /** Cancel of the modal: the summary typed so far is kept. */
@@ -862,7 +892,7 @@ export class SubmissionCodeViewerComponent {
   }
 
   confirmPublish(): void {
-    if (!this.canPublish()) return;
+    if (!this.canPublish() || this.askWaiver()) return;
     this.pending = 'publish';
     const summary = this.publishSummary().trim();
     this.reviewPublish.emit({
@@ -872,7 +902,9 @@ export class SubmissionCodeViewerComponent {
   }
 
   openAdjust(): void {
-    if (this.adjustAvailable() && !this.reviewBusy()) this.adjustOpen.set(true);
+    if (!this.adjustAvailable() || this.reviewBusy()) return;
+    this.prefillWaiver();
+    this.adjustOpen.set(true);
   }
 
   /** Cancel of the modal: what was typed is kept. */
@@ -882,9 +914,24 @@ export class SubmissionCodeViewerComponent {
 
   confirmAdjust(): void {
     const change = this.gradeDraft().change;
-    if (!change || this.reviewBusy()) return;
+    if (!change || this.reviewBusy() || this.askWaiver()) return;
     this.pending = 'adjust';
     this.gradeAdjust.emit(change);
+  }
+
+  /**
+   * A grade that waives the minimums is sent on the second click: the first one shows what the
+   * waiver does. Answers whether the request must wait for that confirmation.
+   */
+  private askWaiver(): boolean {
+    if (this.gradeDraft().change?.minimumsWaived !== true || this.waiverConfirming()) return false;
+    this.waiverConfirming.set(true);
+    return true;
+  }
+
+  /** A new grade starts like the one in force: waived when it waived the minimums. */
+  private prefillWaiver(): void {
+    if (!this.gradeDraft().touched) this.adjustWaived.set(this.latestWaived());
   }
 
   setPublishSummary(summary: string): void {
@@ -918,10 +965,8 @@ export class SubmissionCodeViewerComponent {
   }
 
   publishedLabel(publishedAt: string | null): string {
-    if (publishedAt === null) return '';
-    const date = new Intl.DateTimeFormat(this.i18n.locale(), { dateStyle: 'medium' }).format(
-      new Date(publishedAt),
-    );
+    if (!publishedAt || Number.isNaN(new Date(publishedAt).getTime())) return '';
+    const date = this.regional.date(publishedAt);
     return this.i18n.t('practicalReview.code.review.publishedOn', { date });
   }
 
@@ -949,7 +994,7 @@ export class SubmissionCodeViewerComponent {
           ? 'notPassed'
           : null;
     const base = this.i18n.t('practicalReview.code.review.regrade.completed', {
-      quality: quality === null ? '—' : formatNumber(quality, this.i18n.locale(), '1.0-2'),
+      quality: quality === null ? '—' : this.regional.number(quality, '1.0-2'),
     });
     return verdict === null
       ? base
@@ -1010,6 +1055,7 @@ export class SubmissionCodeViewerComponent {
     if (clearGrade) {
       this.adjustQuality.set('');
       this.adjustReason.set('');
+      this.adjustWaived.set(false);
     }
   }
 

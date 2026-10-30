@@ -6,6 +6,7 @@ import {
   ChallengeSettings,
   EMPTY_SETTINGS_CONTEXT,
   SettingsContext,
+  XpRange,
 } from '../../types/challenge-settings';
 import { ChallengeSettingsFormComponent } from './challenge-settings-form.component';
 import { provideFakeAuthoringParameters } from '../../data-access/authoring-parameters.testing';
@@ -41,6 +42,46 @@ describe('ChallengeSettingsFormComponent', () => {
     expect(component.settings().maxItemsPerAttempt).toBeNull();
   });
 
+  it('allows every effect when items are turned on', () => {
+    component.setBoolean('itemsAllowed', true);
+
+    expect(component.settings().itemsAllowed).toBe(true);
+    expect(component.settings().allowedItemEffects).toEqual(['SHIELD', 'BOOST_XP', 'BOOST_COINS']);
+    expect(component.hasErrors()).toBe(false);
+  });
+
+  it('refuses items without any effect and says so on the items switch', async () => {
+    fixture.componentRef.setInput(
+      'settings',
+      settings({ itemsAllowed: true, allowedItemEffects: [] }),
+    );
+    await fixture.whenStable();
+
+    const message =
+      'Los items necesitan al menos un efecto permitido. Desactivá y volvé a activar el uso de items para permitir todos los efectos.';
+    expect(component.hasErrors()).toBe(true);
+    expect(component.itemsError()).toBe(message);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.settings-checkbox')?.textContent,
+    ).toContain(message);
+  });
+
+  it('shows the engine refusal of the items on their switch without blocking the form', () => {
+    fixture.componentRef.setInput(
+      'settings',
+      settings({ itemsAllowed: true, allowedItemEffects: ['SHIELD'] }),
+    );
+    fixture.componentRef.setInput('refusedFields', ['itemsAllowed']);
+
+    expect(component.itemsError()).toBe(
+      'El servidor no aceptó el uso de items sin efectos permitidos. Desactivá y volvé a activar el uso de items para permitir todos los efectos.',
+    );
+    expect(component.hasErrors()).toBe(false);
+
+    fixture.componentRef.setInput('refusedFields', ['coins']);
+    expect(component.itemsError()).toBe('');
+  });
+
   it('keeps an emptied optional integer as null', () => {
     component.setInteger('coins', '');
 
@@ -52,49 +93,133 @@ describe('ChallengeSettingsFormComponent', () => {
   });
 
   describe('experience in points', () => {
-    const withBase = (baseXp: number | null): void =>
-      fixture.componentRef.setInput('context', { ...EMPTY_SETTINGS_CONTEXT, baseXp });
+    const withBase = (baseXp: number | null, xpRange: XpRange | null = null): void =>
+      fixture.componentRef.setInput('context', { ...EMPTY_SETTINGS_CONTEXT, baseXp, xpRange });
 
-    it('stays blank and locked until the difficulty gives a base', () => {
+    it('stays blank until the difficulty gives a base', () => {
       withBase(null);
 
       expect(component.xpPoints()).toBe('');
-      component.setXpPoints('150');
-      expect(component.settings().xpMultiplier).toBeNull();
+      expect(component.settings().xp).toBeNull();
     });
 
-    it('shows the base of the difficulty while the professor chooses nothing', () => {
+    it('shows the base of the difficulty as a hint while the professor chooses nothing', () => {
       withBase(202);
 
-      expect(component.xpPoints()).toBe('202');
-      expect(component.settings().xpMultiplier).toBeNull();
+      expect(component.xpPoints()).toBe('');
+      expect(component.xpPlaceholder()).toBe('202');
+      expect(component.settings().xp).toBeNull();
     });
 
-    it('stores the points as the multiplier the engine expects', () => {
-      withBase(200);
+    it('stores the points as the maximum XP the engine expects', () => {
+      withBase(80, { min: 0, max: 202 });
 
-      component.setXpPoints('300');
-      expect(component.settings().xpMultiplier).toBe(1.5);
-      expect(component.xpPoints()).toBe('300');
+      component.setXpPoints('150');
+      expect(component.settings().xp).toBe(150);
+      expect(component.settings().xpSemantics).toBe('MAX_PROPORTIONAL');
+      expect(component.xpPoints()).toBe('150');
 
       component.setXpPoints('0');
-      expect(component.settings().xpMultiplier).toBe(0);
-
-      component.setXpPoints('200');
-      expect(component.settings().xpMultiplier).toBeNull();
+      expect(component.settings().xp).toBe(0);
 
       component.setXpPoints('');
-      expect(component.settings().xpMultiplier).toBeNull();
+      expect(component.settings().xp).toBeNull();
+      expect(component.settings().xpSemantics).toBe('FLAT');
     });
 
-    it('refuses more than ten times the base, in points', () => {
-      withBase(500);
+    it('rejects invalid text without rewriting it into a different XP value', () => {
+      withBase(80, { min: 0, max: 202 });
+      component.setXpPoints('150');
 
-      component.setXpPoints('5100');
-      expect(component.errorFor('xpMultiplier')).toBe('Ingresá entre 0 y 5000 puntos.');
+      for (const value of ['150.5', '-150', '150xp', 150.5]) {
+        component.setXpPoints(value);
+        expect(component.settings().xp).toBe(150);
+        expect(component.xpPoints()).toBe(String(value));
+        expect(component.errorFor('xp')).not.toBe('');
+      }
+    });
 
-      component.setXpPoints('5000');
-      expect(component.errorFor('xpMultiplier')).toBe('');
+    it('keeps a loaded flat award fixed when its value changes and labels it accordingly', () => {
+      withBase(202, { min: 202, max: 500 });
+      fixture.componentRef.setInput('settings', settings({ xp: 300, xpSemantics: 'FLAT' }));
+      fixture.detectChanges();
+
+      expect(component.xpLabel()).toBe('XP a otorgar');
+      component.setXpPoints('350');
+
+      expect(component.settings().xp).toBe(350);
+      expect(component.settings().xpSemantics).toBe('FLAT');
+      expect(component.xpLabel()).toBe('XP a otorgar');
+    });
+
+    it('does not reject loaded XP until the professor edits it', () => {
+      withBase(300, { min: 202, max: 500 });
+      fixture.componentRef.setInput('settings', settings({ xp: 150 }));
+      fixture.detectChanges();
+
+      expect(component.errorFor('xp')).toBe('');
+      expect(component.hasErrors()).toBe(false);
+
+      component.setXpPoints('150');
+      expect(component.errorFor('xp')).toContain('202');
+      expect(component.errorFor('xp')).toContain('500');
+      expect(component.hasErrors()).toBe(true);
+    });
+
+    it('rejects loaded XP when the difficulty window changes, but not when it stays the same', async () => {
+      withBase(300, { min: 202, max: 500 });
+      fixture.componentRef.setInput('settings', settings({ xp: 500 }));
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      withBase(80, { min: 0, max: 202 });
+      fixture.detectChanges();
+      expect(component.errorFor('xp')).toContain('202');
+      expect(component.hasErrors()).toBe(true);
+
+      withBase(300, { min: 202, max: 500 });
+      fixture.componentRef.setInput('settings', settings({ xp: 150 }));
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(component.errorFor('xp')).toBe('');
+      expect(component.hasErrors()).toBe(false);
+    });
+
+    it('resets the edited XP state when the loaded challenge changes', () => {
+      withBase(300, { min: 202, max: 500 });
+      fixture.componentRef.setInput('challengeKey', 'challenge-1');
+      fixture.componentRef.setInput('settings', settings({ xp: 150 }));
+      fixture.detectChanges();
+
+      component.setXpPoints('150');
+      expect(component.errorFor('xp')).not.toBe('');
+
+      fixture.componentRef.setInput('challengeKey', 'challenge-2');
+      fixture.componentRef.setInput('settings', settings({ xp: 150 }));
+      fixture.detectChanges();
+
+      expect(component.errorFor('xp')).toBe('');
+    });
+
+    it('refuses points outside the range of the difficulty', () => {
+      withBase(500, { min: 500, max: 50000 });
+
+      component.setXpPoints('499');
+      expect(component.errorFor('xp')).toBe('Ingresá un número entero entre 500 y 50000.');
+
+      component.setXpPoints('50001');
+      expect(component.errorFor('xp')).toBe('Ingresá un número entero entre 500 y 50000.');
+
+      component.setXpPoints('50000');
+      expect(component.errorFor('xp')).toBe('');
+    });
+
+    it('keeps the product ceiling when the difficulty range is unknown', () => {
+      withBase(202);
+      component.setXpPoints('50001');
+
+      expect(component.errorFor('xp')).toContain('50000');
+      expect(component.hasErrors()).toBe(true);
     });
   });
 
@@ -184,6 +309,10 @@ describe('ChallengeSettingsFormComponent', () => {
   });
 
   it('toggles the items switch only from its box, not from its text', async () => {
+    fixture.componentRef.setInput(
+      'settings',
+      settings({ itemsAllowed: true, allowedItemEffects: ['SHIELD'] }),
+    );
     await fixture.whenStable();
     const field = (fixture.nativeElement as HTMLElement).querySelector('.settings-checkbox')!;
     const box = field.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
@@ -206,7 +335,7 @@ describe('ChallengeSettingsFormComponent', () => {
     expect(cards.length).toBe(2);
     expect(cards[0].textContent).toContain('Quién corrige');
     expect(cards[1].textContent).toContain('Redondeo del puntaje');
-    expect(cards[1].textContent).toContain('Experiencia');
+    expect(cards[1].textContent).toContain('XP a otorgar');
   });
 
   describe('standard values and optional fields', () => {
@@ -303,7 +432,7 @@ describe('ChallengeSettingsFormComponent', () => {
       expect(names.length).toBe(7);
       expect(new Set(names).size).toBe(7);
       expect(names).toContain('Ayuda sobre: Límite de tiempo (minutos)');
-      expect(names).toContain('Ayuda sobre: Experiencia');
+      expect(names).toContain('Ayuda sobre: Regla de recompensa de XP');
     });
   });
 });

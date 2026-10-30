@@ -48,21 +48,35 @@ export const toScaleCents = (valueOn100: number, scale: GradeScale): number => {
   return centsOnScale === 0 ? 0 : Math.sign(valueOn100) * centsOnScale;
 };
 
+/** Locale a grade is written in when the caller does not say: the Argentine one, as before. */
+const DEFAULT_GRADE_LOCALE = 'es-AR';
+
 /**
- * Formats cents the Argentine way, with two decimals.
+ * Formats cents with two decimals, with the decimal separator of the language.
  * @param cents the amount in cents
- * @returns the amount with a decimal comma, e.g. "8,76"
+ * @param locale the locale of the active language
+ * @returns the amount, e.g. "8,76" in `es-AR` and "8.76" in `en`
  */
-export const formatCents = (cents: number): string => (cents / 100).toFixed(2).replace('.', ',');
+export const formatCents = (cents: number, locale = DEFAULT_GRADE_LOCALE): string =>
+  new Intl.NumberFormat(locale, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+    useGrouping: false,
+    // Cents are whole numbers, but `-0` would print as "-0,00": it is a plain zero.
+  }).format(cents === 0 ? 0 : cents / 100);
 
 /**
  * Formats a grade or points the backend sent on 100 in the content's scale.
  * @param valueOn100 a grade or points, on 100
  * @param scale the scale of the content
- * @returns the value on the scale, e.g. "8,76" for 87,55 on a scale of 10
+ * @param locale the locale of the active language
+ * @returns the value on the scale, e.g. "8,76" for 87,55 on a scale of 10 (`es-AR`)
  */
-export const formatInScale = (valueOn100: number, scale: GradeScale): string =>
-  formatCents(toScaleCents(valueOn100, scale));
+export const formatInScale = (
+  valueOn100: number,
+  scale: GradeScale,
+  locale = DEFAULT_GRADE_LOCALE,
+): string => formatCents(toScaleCents(valueOn100, scale), locale);
 
 /**
  * Converts cents the professor typed on the content's scale into cents on 100,
@@ -94,10 +108,3 @@ export const convertScaleCents = (cents: number, from: GradeScale, to: GradeScal
  * @returns 1000 or 10000
  */
 export const fullScoreCents = (scale: GradeScale): number => scale * 100;
-
-/**
- * How a scale reads to the professor, e.g. in "Mis cuestionarios".
- * @param scale the scale of the content
- * @returns "0 a 10" or "0 a 100"
- */
-export const gradeScaleLabel = (scale: GradeScale): string => `0 a ${scale}`;

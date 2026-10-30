@@ -27,8 +27,12 @@ function isBenignError(error: unknown): boolean {
  *
  * HTTP failures already surface through `authInterceptor` (inline or toast), so
  * this handler only reports errors nothing else claimed: it always logs and, at
- * most once per cooldown, shows a generic message to the user. Benign
+ * most once per cooldown, tells the user the app itself failed. Benign
  * cancellations are logged without a toast.
+ *
+ * Its text is `errors.unhandled`, not the `errors.unexpected` that closes the
+ * lookup of a backend error: what broke here is the app, and the person can act
+ * on that by reloading the page.
  */
 @Injectable()
 export class GlobalErrorHandler implements ErrorHandler {
@@ -55,6 +59,6 @@ export class GlobalErrorHandler implements ErrorHandler {
     }
 
     this.lastToastAt = now;
-    this.toast.error(this.i18n.t('errors.unexpected'));
+    this.toast.error(this.i18n.t('errors.unhandled'));
   }
 }

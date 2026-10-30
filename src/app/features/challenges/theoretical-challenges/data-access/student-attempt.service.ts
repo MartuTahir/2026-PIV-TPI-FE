@@ -3,7 +3,8 @@ import { HttpContext } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
-import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import { SKIP_ERROR_TOAST, skipErrorToast } from '../../../../core/interceptors/auth.interceptor';
+import { AttemptReviewFeedback } from './attempt-review.models';
 import { MyAttemptsWirePage } from '../../data-access/my-attempts.models';
 
 import { pollEngineClosure } from './engine-closure';
@@ -22,7 +23,7 @@ export const ATTEMPTS_PATH = '/theoretical-challenge/attempts';
 /**
  * Builds the endpoint of one attempt resource.
  * @param attemptId the attempt the engine opened
- * @param resource  `student-view`, `draft`, `submit` or `result`
+ * @param resource  `student-view`, `draft`, `submit`, `result` or `review`
  * @returns the endpoint
  */
 export const attemptEndpoint = (attemptId: string, resource: string): string =>
@@ -43,19 +44,36 @@ export class StudentAttemptService {
    * @returns the student view
    */
   view(attemptId: string): Observable<StudentContent> {
-    return this.httpService.get<StudentContent>(attemptEndpoint(attemptId, 'student-view'));
+    return this.httpService.get<StudentContent>(attemptEndpoint(attemptId, 'student-view'), {
+      context: skipErrorToast(),
+    });
   }
 
   /**
-   * Replaces the whole draft with the current answers.
+   * The review of a submitted attempt (HU74). The review screen reads only the feedback of the
+   * professor from it (HU121), and it still opens without it, so a failure here raises no toast.
+   * @param attemptId the attempt
+   * @returns the review as the back sends it
+   */
+  review(attemptId: string): Observable<AttemptReviewFeedback> {
+    return this.httpService.get<AttemptReviewFeedback>(attemptEndpoint(attemptId, 'review'), {
+      context: skipErrorToast(),
+    });
+  }
+
+  /**
+   * Replaces the whole draft with the current answers. The attempt page shows its own save error,
+   * so the global toast stays quiet (it would also repeat on every autosave).
    * @param attemptId the attempt
    * @param answers   every answered question
    * @returns when it was saved
    */
   saveDraft(attemptId: string, answers: readonly StudentAnswer[]): Observable<DraftSaved> {
-    return this.httpService.put<DraftSaved, SaveDraftRequest>(attemptEndpoint(attemptId, 'draft'), {
-      answers: [...answers],
-    });
+    return this.httpService.put<DraftSaved, SaveDraftRequest>(
+      attemptEndpoint(attemptId, 'draft'),
+      { answers: [...answers] },
+      { context: skipErrorToast() },
+    );
   }
 
   /**
@@ -71,7 +89,8 @@ export class StudentAttemptService {
   }
 
   /**
-   * Submits the attempt; submitting twice returns the same result.
+   * Submits the attempt; submitting twice returns the same result. The attempt page shows its own
+   * submit error, so the global toast stays quiet.
    * @param attemptId the attempt
    * @returns the submitted attempt, with its grade when it grades itself
    */
@@ -79,6 +98,7 @@ export class StudentAttemptService {
     return this.httpService.post<AttemptResult, Record<string, never>>(
       attemptEndpoint(attemptId, 'submit'),
       {},
+      { context: skipErrorToast() },
     );
   }
 
@@ -88,7 +108,9 @@ export class StudentAttemptService {
    * @returns the attempt state
    */
   result(attemptId: string): Observable<AttemptResult> {
-    return this.httpService.get<AttemptResult>(attemptEndpoint(attemptId, 'result'));
+    return this.httpService.get<AttemptResult>(attemptEndpoint(attemptId, 'result'), {
+      context: skipErrorToast(),
+    });
   }
 
   /**

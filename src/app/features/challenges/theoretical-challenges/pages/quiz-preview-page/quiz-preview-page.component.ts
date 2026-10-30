@@ -1,9 +1,18 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input } from '@angular/core';
 
-import { GenericCallout, GenericPageLoading, GenericSubtitle, GenericTitle } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericPageLoading,
+  GenericSubtitle,
+  GenericTitle,
+} from '@2026-p4-fe/ui';
 
 import { gradeScaleOf } from '../../data-access/grade-scale';
 import { TeacherContentViewService } from '../../data-access/teacher-content-view.service';
+import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { errorCodeMessage } from '../../../../../core/http';
+import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { TheoryQuestionViewComponent } from '../../ui/theory-question-view/theory-question-view.component';
 
 /**
@@ -14,31 +23,34 @@ import { TheoryQuestionViewComponent } from '../../ui/theory-question-view/theor
 @Component({
   selector: 'app-quiz-preview-page',
   imports: [
+    GenericButton,
     GenericCallout,
     GenericPageLoading,
     GenericSubtitle,
     GenericTitle,
     TheoryQuestionViewComponent,
+    TPipe,
   ],
   template: `
     <section class="preview-page">
       <header>
-        <generic-title [level]="2">Vista previa</generic-title>
-        <generic-subtitle>
-          Asi lo va a ver el alumno: sin ninguna respuesta marcada.
-        </generic-subtitle>
+        <generic-title [level]="2">{{ 'myQuiz.preview.title' | t }}</generic-title>
+        <generic-subtitle>{{ 'myQuiz.preview.subtitle' | t }}</generic-subtitle>
       </header>
 
       <generic-page-loading
-        title="Buscando el cuestionario..."
+        [title]="'myQuiz.preview.loading' | t"
         [level]="3"
         [loading]="content.isLoading()"
       />
       @if (content.isLoading()) {
         <!-- The page loading above covers the first load. -->
       } @else if (content.error()) {
-        <generic-callout tone="danger" title="No pudimos traer el cuestionario">
-          <p>El cuestionario no existe o no es tuyo.</p>
+        <generic-callout tone="danger" [title]="'myQuiz.preview.errorTitle' | t">
+          <p>{{ loadError() }}</p>
+          <generic-button variant="secondary" size="sm" (click)="content.reload()">
+            {{ 'common.actions.retry' | t }}
+          </generic-button>
         </generic-callout>
       } @else {
         <div class="questions">
@@ -76,12 +88,24 @@ import { TheoryQuestionViewComponent } from '../../ui/theory-question-view/theor
 })
 export class QuizPreviewPageComponent {
   private readonly service = inject(TeacherContentViewService);
+  private readonly i18n = inject(I18nPort);
 
   /** The content to preview, bound from the `:contentId` route segment. */
   readonly contentId = input.required<string>();
 
   /** The previewed content, with its questions. */
   readonly content = this.service.content;
+  readonly loadError = computed(() => {
+    const failure = this.content.error();
+    const cause = failure?.cause ?? failure;
+    const key =
+      httpStatusOf(cause) === 403
+        ? 'myQuiz.preview.forbidden'
+        : httpStatusOf(cause) === 404
+          ? 'myQuiz.preview.notAvailable'
+          : 'myQuiz.preview.errorDescription';
+    return errorCodeMessage(cause, this.i18n) ?? this.i18n.t(key);
+  });
 
   /** The scale the professor chose for the content (HU71); 100 until it loads. */
   readonly gradeScale = computed(() => gradeScaleOf(this.content.value()?.gradeScale));

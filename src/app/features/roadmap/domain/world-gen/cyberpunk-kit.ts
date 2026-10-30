@@ -1,5 +1,5 @@
 /**
- * Cyberpunk biome catalog (Quaternius "Cyberpunk Game Kit"): which GLB plays which role in the
+ * Cyberpunk biome catalog (Quaternius kit plus Kenney City Kit Commercial buildings): which GLB plays which role in the
  * generated world, and how each one is fitted onto a hex tile (~2 units wide).
  * The world generator picks models from here; the 3D engine applies `cyberFitOf` and the neon palette.
  */
@@ -7,7 +7,10 @@
 import { G } from './auto-tiler';
 
 const BASE = `${G}/decoration/cyberpunk`;
+const CITY_BASE = `${G}/decoration/zombie/city`;
+
 const glb = (name: string): string => `${BASE}/${name}.glb`;
+const cityGlb = (name: string): string => `${CITY_BASE}/${name}.glb`;
 
 type Tower = 'blue' | 'green' | 'red' | 'yellow';
 
@@ -16,34 +19,34 @@ export const CYBER = {
   flag: glb('light-square'),
   /** Market next to the spawn: the Cyberpunk Bar (Nick Slough, Poly Pizza). */
   market: glb('bar'),
-  /** Library (the librarian's building): a data terminal. */
-  library: glb('computer'),
-  /** Final building (castle slot). */
-  castle: glb('computer-large'),
-  /** Challenge towers: a floating platform per section colour (two shapes), guarded by robots. */
+  /** Library (the librarian's building): a data archive building. */
+  library: cityGlb('low-detail-building-c'),
+  /** Final building (castle slot): apex corporate skyscraper with spire. */
+  castle: cityGlb('building-skyscraper-e'),
+  /** Challenge towers: commercial skyscrapers instead of exposed floating platforms. */
   towers: {
-    blue: glb('platform-a'),
-    green: glb('platform-b'),
-    red: glb('platform-a'),
-    yellow: glb('platform-b'),
+    blue: cityGlb('building-skyscraper-a'),
+    green: cityGlb('building-skyscraper-c'),
+    red: cityGlb('building-skyscraper-a'),
+    yellow: cityGlb('building-skyscraper-c'),
   } satisfies Record<Tower, string>,
   /** Robots posted around each tower (ground) and hovering next to it (flying). */
   robots: {
     ground: [glb('robot-legs-gun'), glb('robot-large')],
     flying: [glb('robot-flying')],
   },
-  /** Attachment buildings, used in turn (BIOME_BUILDINGS in world-gen.ts). */
+  /** Attachment buildings, used in turn (BIOME_BUILDINGS in world-gen.ts): coherent city buildings. */
   homes: [
-    glb('ac-stacked'),
-    glb('air-conditioner-wide'),
-    glb('computer'),
-    glb('tv-wide'),
-    glb('tank'),
-    glb('turret-gun'),
+    cityGlb('low-detail-building-a'),
+    cityGlb('low-detail-building-b'),
+    cityGlb('low-detail-building-c'),
+    cityGlb('low-detail-building-d'),
+    cityGlb('low-detail-building-g'),
+    cityGlb('low-detail-building-h'),
   ],
-  /** Floating decks that replace the mountain ring (the "floating islands" of the kit art). */
+  /** Floating decks used only as scenery around the island, never as buildings. */
   platforms: [glb('platform-a'), glb('platform-b')],
-  /** Props scattered over the map: turrets, streetlights and antennas. */
+  /** Standalone props scattered over the map: turrets, streetlights and antennas. */
   decor: [
     glb('turret-gun'),
     glb('turret-gun-b'),
@@ -52,8 +55,8 @@ export const CYBER = {
     glb('antenna'),
     glb('antenna-dish'),
   ],
-  /** Props next to the market. */
-  marketProps: [glb('lootbox'), glb('tank'), glb('computer')],
+  /** Standalone supplies, lighting and security next to the market. */
+  marketProps: [glb('lootbox'), glb('streetlight'), glb('turret-gun')],
   /** Small pieces on the outer islets (instead of rocks). */
   isletProps: [glb('antenna'), glb('streetlight'), glb('turret-gun')],
 } as const;
@@ -77,18 +80,15 @@ export const CYBER_NEON = {
 interface Fit {
   /** Uniform scale multiplier. */
   s: number;
+  /** Additional vertical scale, leaving the walkable footprint unchanged. */
+  height?: number;
   /** Extra height (the GLB origins differ: some sink below y=0, some must hover). */
   lift: number;
 }
 
 // Only models that differ from the default; derived from each GLB's measured bounding box.
 const FIT: Record<string, Fit> = {
-  [glb('ac-stacked')]: { s: 1.2, lift: 0.64 },
-  [glb('air-conditioner-wide')]: { s: 1.1, lift: 0.31 },
   [glb('antenna-dish')]: { s: 1.2, lift: 0.43 },
-  [glb('computer')]: { s: 1.4, lift: 0 },
-  [glb('tv-wide')]: { s: 1.2, lift: 0.24 },
-  [glb('tank')]: { s: 1.3, lift: 0.55 },
   [glb('turret-gun')]: { s: 1.3, lift: 0.01 },
   [glb('turret-gun-b')]: { s: 1.2, lift: 0.01 },
   [glb('turret-cannon')]: { s: 1.2, lift: 0.01 },
@@ -100,18 +100,26 @@ const FIT: Record<string, Fit> = {
   [glb('robot-legs-gun')]: { s: 1.3, lift: 0 },
   [glb('robot-large')]: { s: 1.1, lift: 0 },
   [glb('robot-flying')]: { s: 0.8, lift: 0.6 },
-  // Platforms are exported with the deck near y=0 and the body hanging 2.7-4.5 below. Towers use
-  // layout scale 1.7 (x 0.3 = 0.51) and the lift rests the underside on the tile (-minY * 0.51);
-  // the ring decks reuse the same fit with their own, larger layout scale.
+  // Platforms are exported with the deck near y=0 and the body hanging 2.7-4.5 below.
   [glb('platform-a')]: { s: 0.3, lift: 1.4 },
   [glb('platform-b')]: { s: 0.3, lift: 1.84 },
+  // Kenney bases sit at y=0. Stretch upward only: roads, door approaches and colliders stay put.
+  [cityGlb('building-skyscraper-a')]: { s: 0.8, height: 2.6, lift: 0 },
+  [cityGlb('building-skyscraper-c')]: { s: 0.8, height: 2.6, lift: 0 },
+  // The end landmark still clears the tallest challenge tower at the castle's 1.5 layout scale.
+  [cityGlb('building-skyscraper-e')]: { s: 1, height: 2.4, lift: 0 },
+  // Low-detail buildings are 0.5 units wide; give the annexes a slender city silhouette.
+  [cityGlb('low-detail-building-a')]: { s: 2, height: 1.45, lift: 0 },
+  [cityGlb('low-detail-building-b')]: { s: 2, height: 1.45, lift: 0 },
+  [cityGlb('low-detail-building-c')]: { s: 2, height: 1.45, lift: 0 },
+  [cityGlb('low-detail-building-d')]: { s: 2, height: 1.45, lift: 0 },
+  [cityGlb('low-detail-building-g')]: { s: 2, height: 1.45, lift: 0 },
+  [cityGlb('low-detail-building-h')]: { s: 2, height: 1.45, lift: 0 },
 };
 
 export function cyberFitOf(model: string): Fit {
   return FIT[model] ?? { s: 1, lift: 0 };
 }
 
-/** Height of a platform's deck above the tile, for things standing on it. */
-export const cyberDeckY = (model: string): number => cyberFitOf(model).lift + 0.05;
-
-export const isCyberModel = (model: string): boolean => model.startsWith(`${BASE}/`);
+export const isCyberModel = (model: string): boolean =>
+  model.startsWith(`${BASE}/`) || model.startsWith(`${CITY_BASE}/`);

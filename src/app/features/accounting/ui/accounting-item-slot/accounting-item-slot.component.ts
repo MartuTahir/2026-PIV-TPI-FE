@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  input,
+  output,
+} from '@angular/core';
 
 import { GenericItemIcon, GenericItemTile } from '@2026-p4-fe/ui';
 
@@ -6,10 +14,15 @@ import { AccountingItem } from '../../data-access/accounting.models';
 import { tileScope } from '../../data-access/item-art';
 import { I18nPort } from '../../../../core/i18n';
 
+/** How long a click waits for a second one, so a double click does not open the popup first. */
+export const DOUBLE_CLICK_MS = 300;
+
 /**
  * One item of the inventory: the kit item tile with the pixel-art sprite of the item, its scope
  * marker and the units. The charges left of a multi-use item go in its accessible name, not on
- * the tile, so they are not read as units. Pressing it picks the item so the view can explain it.
+ * the tile, so they are not read as units. Pressing it picks the item so the view can explain it;
+ * a click of the mouse waits a moment for a second one, so a double click (which equips or removes
+ * the item) does not open and close the popup on the way. A key press picks it at once.
  * Shared by every inventory view so all of them look the same.
  */
 @Component({
@@ -18,6 +31,11 @@ import { I18nPort } from '../../../../core/i18n';
   templateUrl: './accounting-item-slot.component.html',
   styleUrl: './accounting-item-slot.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '(pointerdown)': 'pointerPress = true',
+    '(keydown)': 'pointerPress = false',
+    '(dblclick)': 'cancelPick()',
+  },
 })
 export class AccountingItemSlotComponent {
   readonly item = input.required<AccountingItem>();
@@ -25,9 +43,37 @@ export class AccountingItemSlotComponent {
   readonly quantity = input(1);
   /** Marks the tile as the item the view is explaining. */
   readonly selected = input(false);
-
-  /** Emitted when the tile is pressed. */
+  /** Emitted when the tile is pressed: at once with a key, after the double-click wait with the mouse. */
   readonly picked = output<void>();
+
+  /** The last press came from a pointer, so its click may be the first of a double click. */
+  protected pointerPress = false;
+  /** A mouse click waiting to tell apart a single click from a double one. */
+  private pendingPick: ReturnType<typeof setTimeout> | null = null;
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.cancelPick());
+  }
+
+  /** A press of the kit tile: a key picks at once, a click waits for a possible second one. */
+  protected press(): void {
+    if (!this.pointerPress) {
+      this.picked.emit();
+      return;
+    }
+    // The second click of a double click: the dblclick that follows cancels the first one.
+    if (this.pendingPick !== null) return;
+    this.pendingPick = setTimeout(() => {
+      this.pendingPick = null;
+      this.picked.emit();
+    }, DOUBLE_CLICK_MS);
+  }
+
+  /** A double click equips or removes the item, so the click before it picks nothing. */
+  protected cancelPick(): void {
+    if (this.pendingPick !== null) clearTimeout(this.pendingPick);
+    this.pendingPick = null;
+  }
 
   private readonly i18n = inject(I18nPort);
 

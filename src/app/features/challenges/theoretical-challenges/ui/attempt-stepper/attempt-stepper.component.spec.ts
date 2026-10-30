@@ -16,47 +16,63 @@ describe('AttemptStepperComponent (HU74)', () => {
   let fixture: ComponentFixture<AttemptStepperComponent>;
 
   const render = (
-    inputs: { position?: number; total?: number; canGoBack?: boolean } = {},
+    inputs: { position?: number; total?: number; canGoBack?: boolean; notice?: string } = {},
   ): HTMLElement => {
     fixture = TestBed.createComponent(AttemptStepperComponent);
     fixture.componentRef.setInput('question', question);
     fixture.componentRef.setInput('position', inputs.position ?? 1);
     fixture.componentRef.setInput('total', inputs.total ?? 3);
     fixture.componentRef.setInput('canGoBack', inputs.canGoBack ?? false);
+    fixture.componentRef.setInput('notice', inputs.notice ?? null);
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   };
 
-  const buttons = (host: HTMLElement): string[] =>
-    Array.from(host.querySelectorAll('generic-button'), button => button.textContent?.trim() ?? '');
+  /** The buttons of the bar, in order, with the place each one has and whether it is disabled. */
+  const bar = (host: HTMLElement): { slot: string; label: string; disabled: boolean }[] =>
+    Array.from(host.querySelectorAll<HTMLElement>('.bar generic-button'), button => ({
+      slot: Array.from(button.classList).find(name => name.startsWith('slot-')) ?? '',
+      label: button.textContent?.trim().replace(/^[←→]\s*|\s*[←→]$/g, '') ?? '',
+      disabled: button.querySelector('button')?.disabled ?? false,
+    }));
 
   beforeEach(() => TestBed.configureTestingModule({ providers: [provideFakeI18n()] }));
 
-  it('shows one question with its progress', () => {
+  it('shows one question with its position', () => {
     const host = render({ position: 2, total: 5 });
 
     expect(host.querySelectorAll('app-theory-question-answer').length).toBe(1);
-    expect(host.querySelector('.progress generic-progress')?.textContent).toContain(
+    expect(host.querySelector('.position')?.textContent).toContain(
       'theoretical.attempt.stepper.progress',
     );
   });
 
-  it('offers "Continuar" before the last question, and "Entregar" on it', () => {
-    expect(buttons(render({ position: 1, total: 3 }))).toEqual([
-      'theoretical.attempt.stepper.next',
-    ]);
-    expect(buttons(render({ position: 3, total: 3 }))).toEqual([
-      'theoretical.attempt.stepper.submit',
-    ]);
+  it('keeps the three buttons in their three places on every question', () => {
+    for (const position of [1, 2, 3]) {
+      const slots = bar(render({ position, total: 3, canGoBack: position > 1 })).map(b => b.slot);
+      expect(slots).toEqual(['slot-back', 'slot-next', 'slot-submit']);
+    }
   });
 
-  it('offers "Volver" only when it is allowed', () => {
-    expect(buttons(render({ position: 2, canGoBack: false }))).not.toContain(
-      'theoretical.attempt.stepper.back',
-    );
-    expect(buttons(render({ position: 2, canGoBack: true }))).toContain(
-      'theoretical.attempt.stepper.back',
-    );
+  it('disables "Anterior" when it cannot go back, instead of removing it', () => {
+    expect(bar(render({ position: 1, canGoBack: false }))[0]).toMatchObject({
+      label: 'theoretical.attempt.stepper.back',
+      disabled: true,
+    });
+    expect(bar(render({ position: 2, canGoBack: true }))[0].disabled).toBe(false);
+  });
+
+  it('disables "Siguiente" on the last question, and "Entregar" is always there', () => {
+    const middle = bar(render({ position: 2, total: 3 }));
+    expect(middle[1].disabled).toBe(false);
+    expect(middle[2]).toMatchObject({
+      label: 'theoretical.attempt.stepper.submit',
+      disabled: false,
+    });
+
+    const last = bar(render({ position: 3, total: 3 }));
+    expect(last[1]).toMatchObject({ label: 'theoretical.attempt.stepper.next', disabled: true });
+    expect(last[2].disabled).toBe(false);
   });
 
   it('emits what each button asks for', () => {
@@ -64,19 +80,54 @@ describe('AttemptStepperComponent (HU74)', () => {
     const events: string[] = [];
     fixture.componentInstance.back.subscribe(() => events.push('back'));
     fixture.componentInstance.next.subscribe(() => events.push('next'));
+    fixture.componentInstance.deliver.subscribe(() => events.push('deliver'));
 
-    host.querySelectorAll<HTMLElement>('generic-button').forEach(button => button.click());
+    host.querySelectorAll<HTMLElement>('.bar generic-button').forEach(button => button.click());
 
-    expect(events).toEqual(['back', 'next']);
+    expect(events).toEqual(['back', 'next', 'deliver']);
   });
 
-  it('emits "Entregar" on the last question', () => {
-    const host = render({ position: 3, total: 3 });
-    let submitted = 0;
-    fixture.componentInstance.deliver.subscribe(() => submitted++);
+  it('asks for nothing from a disabled button, even if the click reaches the host', () => {
+    const host = render({ position: 3, total: 3, canGoBack: false });
+    const events: string[] = [];
+    fixture.componentInstance.back.subscribe(() => events.push('back'));
+    fixture.componentInstance.next.subscribe(() => events.push('next'));
 
-    host.querySelector<HTMLElement>('generic-button')?.click();
+    host.querySelector<HTMLElement>('.slot-back')?.click();
+    host.querySelector<HTMLElement>('.slot-next')?.click();
 
-    expect(submitted).toBe(1);
+    expect(events).toEqual([]);
+  });
+
+  it('shows a failed save or delivery in the middle of the bar, as an alert', () => {
+    const host = render({ notice: 'No se pudo guardar el borrador.' });
+
+    const notice = host.querySelector('.bar .notice');
+    expect(notice?.getAttribute('role')).toBe('alert');
+    expect(notice?.textContent).toContain('No se pudo guardar el borrador.');
+    expect(render().querySelector('.bar .notice')).toBeNull();
+  });
+
+  it('starts the next question at the top of the answers and puts the focus on its position', () => {
+    const host = render({ position: 1 });
+    const area = host.querySelector<HTMLElement>('.answer-area')!;
+    area.scrollTop = 80;
+
+    fixture.componentRef.setInput('position', 2);
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    expect(area.scrollTop).toBe(0);
+    expect(document.activeElement).toBe(host.querySelector('.position'));
+  });
+
+  it('makes the answers the only part that scrolls, with their gutter reserved', () => {
+    render();
+    const styles = Array.from(document.querySelectorAll('style'))
+      .map(style => style.textContent ?? '')
+      .join('');
+
+    expect(styles).toMatch(/\.answer-area[^{]*\{[^}]*overflow-y:\s*auto/);
+    expect(styles).toMatch(/\.answer-area[^{]*\{[^}]*scrollbar-gutter:\s*stable/);
   });
 });

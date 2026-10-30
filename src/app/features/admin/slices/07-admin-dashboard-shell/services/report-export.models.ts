@@ -10,6 +10,10 @@ export type ReportExportType =
  */
 export type ReportExportStatus = 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'FAILED' | 'EXPIRED';
 
+/** Trusted, client-generated notes that can be announced next to a tracked export. */
+export type ReportExportNotice =
+  'expired' | 'stillRunning' | 'forbiddenCourse' | 'forbiddenReport' | 'notFound' | 'generic';
+
 /**
  * File format of an export (HU09, ExportFormat).
  */

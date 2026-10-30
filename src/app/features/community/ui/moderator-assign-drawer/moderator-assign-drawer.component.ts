@@ -20,12 +20,15 @@ import {
   GenericCallout,
   GenericDateTimeField,
   GenericDrawer,
-  GenericSelect,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import {
+  SearchableSelectComponent,
+  type SearchableSelectOption,
+} from '../../../../shared/ui/searchable-select/searchable-select.component';
 import type { AssignModeratorRequest } from '../../data-access/community.models';
 
 /** Longest reason the backend accepts for an assignment. */
@@ -38,9 +41,19 @@ export type AssignField = 'student' | 'expiresAt' | 'reason';
 export interface StudentOption {
   readonly value: string;
   readonly label: string;
+  /** Student number (legajo); the picker shows it under the name. */
+  readonly studentNumber?: string | null;
+  /** Institutional email, shown under the name when there is no student number. */
+  readonly email?: string | null;
 }
 
 const ERROR_PREFIX = 'community.moderators.assign.errors.';
+
+/** Data of a past assignment the drawer opens with, to designate the same student again. */
+export interface AssignPrefill {
+  readonly student: StudentOption;
+  readonly reason: string | null;
+}
 
 /**
  * Form that assigns a cohort student as moderator, hosted in a side drawer. It only
@@ -54,9 +67,9 @@ const ERROR_PREFIX = 'community.moderators.assign.errors.';
     GenericCallout,
     GenericDateTimeField,
     GenericDrawer,
-    GenericSelect,
     GenericTextarea,
     OverlayFocusDirective,
+    SearchableSelectComponent,
     TPipe,
   ],
   template: `
@@ -65,7 +78,12 @@ const ERROR_PREFIX = 'community.moderators.assign.errors.';
       (openChange)="open.set($event)"
       (closed)="closed.emit()"
       side="right"
-      [title]="'community.moderators.assign.title' | t"
+      [title]="
+        (prefill()
+          ? 'community.moderators.assign.reassignTitle'
+          : 'community.moderators.assign.title'
+        ) | t
+      "
       [subtitle]="'community.moderators.assign.subtitle' | t"
       [closeLabel]="'community.moderators.assign.closeLabel' | t"
     >
@@ -76,15 +94,18 @@ const ERROR_PREFIX = 'community.moderators.assign.errors.';
           <generic-callout tone="danger" [live]="true">{{ actionMessage() }}</generic-callout>
         }
 
-        <generic-select
+        <!-- One field to find and pick: the host narrows the options on the server, so the
+             picker must not filter them again. -->
+        <app-searchable-select
           [label]="'community.moderators.assign.studentLabel' | t"
-          [hint]="'community.moderators.assign.studentHint' | t"
           [placeholder]="'community.moderators.assign.studentPlaceholder' | t"
           [required]="true"
+          [filterLocally]="false"
           [disabled]="saving()"
-          [options]="studentOptions()"
+          [options]="pickerItems()"
           [error]="errorText('student')"
           [value]="student()"
+          (queryChange)="onQuery($event)"
           (valueChange)="onStudent($event)"
         />
 
@@ -154,17 +175,51 @@ export class ModeratorAssignDrawerComponent {
   /** i18n key of a failure that belongs to no field, or `null`. */
   readonly actionError = input<string | null>(null);
 
+  /**
+   * A past assignment to reassign: on opening, the student is already chosen and the reason
+   * written. The expiration starts empty, since the old one has passed. `null` for a new one.
+   */
+  readonly prefill = input<AssignPrefill | null>(null);
+
   /** The valid request the user submitted. */
   readonly submitted = output<AssignModeratorRequest>();
 
   /** The user asked to close the drawer (cancel, Esc, backdrop or close button). */
   readonly closed = output<void>();
 
+  /** The user typed in the student search; the host narrows `studentOptions` by it. */
+  readonly studentSearch = output<string>();
+
   /** The user changed a field, so the host can drop the server errors. */
   readonly edited = output<void>();
 
   protected readonly maxReasonLength = MAX_ASSIGN_REASON_LENGTH;
   protected readonly student = signal('');
+
+  /** The chosen student, kept apart because a new search can drop it from `studentOptions`. */
+  private readonly chosen = signal<StudentOption | null>(null);
+
+  /** Options of the picker: the search results plus the chosen student, so it stays selected. */
+  protected readonly pickerOptions = computed(() => {
+    const options = this.studentOptions();
+    const chosen = this.chosen();
+    return chosen && !options.some(o => o.value === chosen.value) ? [chosen, ...options] : options;
+  });
+
+  /** The picker's entries: the name, and under it the student number or else the email. */
+  protected readonly pickerItems = computed<SearchableSelectOption[]>(() => {
+    this.i18n.lang();
+    return this.pickerOptions().map(option => {
+      const description = option.studentNumber
+        ? this.i18n.t('community.moderators.assign.studentNumber', { number: option.studentNumber })
+        : option.email;
+      return {
+        value: option.value,
+        label: option.label,
+        ...(description ? { description } : {}),
+      };
+    });
+  });
   protected readonly reason = signal('');
   protected readonly expiresAt = signal('');
 
@@ -215,6 +270,11 @@ export class ModeratorAssignDrawerComponent {
     effect(() => {
       if (!this.open()) untracked(() => this.reset());
     });
+    // Reassigning opens with the data of the past assignment already in the form.
+    effect(() => {
+      const prefill = this.prefill();
+      if (this.open() && prefill) untracked(() => this.fill(prefill));
+    });
     // The submit button is disabled while saving, so a rejected save leaves the focus on the
     // page body: send it to the first field the server flagged (DOM order = field order).
     effect(() => {
@@ -229,7 +289,12 @@ export class ModeratorAssignDrawerComponent {
 
   protected onStudent(value: string): void {
     this.student.set(value);
+    this.chosen.set(this.pickerOptions().find(o => o.value === value) ?? null);
     this.touch('student');
+  }
+
+  protected onQuery(term: string): void {
+    this.studentSearch.emit(term);
   }
 
   protected onReason(value: string): void {
@@ -271,8 +336,16 @@ export class ModeratorAssignDrawerComponent {
   private reset(): void {
     this.attempted.set(false);
     this.student.set('');
+    this.chosen.set(null);
+    this.studentSearch.emit('');
     this.reason.set('');
     this.expiresAt.set('');
+  }
+
+  private fill(prefill: AssignPrefill): void {
+    this.student.set(prefill.student.value);
+    this.chosen.set(prefill.student);
+    this.reason.set(prefill.reason ?? '');
   }
 
   private focusFirstInvalid(): void {

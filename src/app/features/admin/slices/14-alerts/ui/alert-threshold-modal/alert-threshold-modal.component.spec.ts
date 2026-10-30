@@ -716,3 +716,52 @@ describe('AlertThresholdModalComponent in English', () => {
     expect(component.minError()).toBe('The minimum value cannot be negative.');
   });
 });
+
+describe('AlertThresholdModalComponent errors in English', () => {
+  it('says every limit error and the duplicate of a course in English', async () => {
+    await TestBed.configureTestingModule({
+      imports: [AlertThresholdModalComponent],
+      providers: [
+        provideEnglishI18n(),
+        {
+          provide: AdminCourseCatalogService,
+          useValue: { entries: signal([]), ensureLoaded: vi.fn() },
+        },
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(AlertThresholdModalComponent);
+    const component = fixture.componentInstance;
+
+    component.indicator.set('FAILURE_RATE');
+    component.minValue.set(Number.NaN);
+    expect(component.minError()).toBe('Enter a valid number.');
+    component.minValue.set(120);
+    expect(component.minError()).toBe('The minimum percentage cannot be over 100%.');
+    component.maxValue.set(150);
+    expect(component.maxError()).toBe('The maximum percentage cannot be over 100%.');
+    component.minValue.set(40);
+    component.maxValue.set(20);
+    expect(component.minError()).toBe(
+      'The minimum value cannot be greater than the maximum value.',
+    );
+
+    fixture.componentRef.setInput('courseNames', new Map([['CURS-2W2', 'Programming IV']]));
+    fixture.componentRef.setInput('existingThresholds', [
+      {
+        id: 'th-1',
+        indicator: 'INACTIVITY_DAYS',
+        courseId: 'CURS-2W2',
+        minValue: null,
+        maxValue: 14,
+        enabled: true,
+        createdAt: '2026-10-07T12:00:00Z',
+        updatedAt: null,
+      },
+    ]);
+    component.indicator.set('INACTIVITY_DAYS');
+    component.courseId.set('CURS-2W2');
+    expect(component.duplicateError()).toBe(
+      'A threshold for the indicator "Days of inactivity" already exists in the course "Programming IV".',
+    );
+  });
+});

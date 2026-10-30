@@ -24,7 +24,7 @@ export interface UserExternalAccountView {
   readonly telegram_linked: boolean;
   readonly telegram_chat_id_masked: string | null;
   readonly discord_linked: boolean;
-  readonly discord_webhook_url_masked: string | null;
+  readonly discord_dm_reachable?: boolean;
   readonly available_categories: readonly NotificationCategory[];
   readonly telegram_categories: readonly NotificationCategory[];
   readonly discord_categories: readonly NotificationCategory[];
@@ -33,7 +33,7 @@ export interface UserExternalAccountView {
 }
 
 /**
- * Personal bot bind code deep link returned by `POST /api/notifications/users/me/external-account/telegram/bind-code`.
+ * Personal bot bind code deep link returned by Telegram bind-code.
  */
 export interface TelegramBindCodeResponse {
   readonly deep_link: string;
@@ -41,10 +41,25 @@ export interface TelegramBindCodeResponse {
 }
 
 /**
+ * One-time Discord OAuth URL that binds personal identify.
+ */
+export interface DiscordUserOAuthResponse {
+  readonly authorize_url: string;
+  readonly expires_at: string;
+}
+
+/**
+ * Discord OAuth return after the user authorized identify.
+ */
+export interface DiscordUserCallbackRequest {
+  readonly state: string;
+  readonly code: string;
+}
+
+/**
  * Request payload to update personal 1:1 notification preferences.
  */
 export interface UpdatePersonalPreferencesRequest {
-  readonly discord_webhook_url?: string | null;
   readonly telegram_categories?: readonly NotificationCategory[];
   readonly discord_categories?: readonly NotificationCategory[];
 }

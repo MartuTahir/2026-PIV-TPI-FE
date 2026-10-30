@@ -1,10 +1,15 @@
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
+import { Observable } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
 import { API } from '../../../core/config/api.config';
+import { HttpGenericService } from '../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
+
 import { GitLinkService } from './git-link.service';
 
 describe('GitLinkService (wire contract)', () => {
@@ -12,6 +17,7 @@ describe('GitLinkService (wire contract)', () => {
   let controller: HttpTestingController;
 
   beforeEach(() => {
+    sessionStorage.clear();
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
@@ -22,7 +28,13 @@ describe('GitLinkService (wire contract)', () => {
     controller = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => controller.verify());
+  afterEach(() => {
+    try {
+      controller.verify();
+    } finally {
+      sessionStorage.clear();
+    }
+  });
 
   it('reads authorization_url from the start response as camelCase', () => {
     let authorizationUrl: string | undefined;
@@ -122,9 +134,205 @@ describe('GitLinkService (wire contract)', () => {
     req.flush(null);
   });
 
-  describe('remembered provider', () => {
-    beforeEach(() => sessionStorage.clear());
+  it.each(['GITHUB', 'BITBUCKET', 'GITLAB'] as const)(
+    'preserves literal URLs, payloads and responses for %s',
+    provider => {
+      const next = vi.fn();
+      service.start(provider).subscribe();
+      const start = controller.expectOne(`/api/users/me/git-links/${provider}/start`);
+      expect(start.request.method).toBe('POST');
+      expect(start.request.body).toEqual({});
+      expect(start.request.context.get(SKIP_ERROR_TOAST)).toBe(false);
+      expect(start.request.withCredentials).toBe(false);
+      start.flush({ authorization_url: 'https://provider.example/authorize?state=opaque' });
 
+      const body = { code: 'opaque+code/=', state: `opaque.state.${provider}` };
+      service.callback(provider, body).subscribe(next);
+      const callback = controller.expectOne(`/api/users/me/git-links/${provider}/callback`);
+      expect(callback.request.method).toBe('POST');
+      expect(callback.request.body).toEqual(body);
+      expect(callback.request.context.get(SKIP_ERROR_TOAST)).toBe(false);
+      callback.flush({ provider, username: 'ada' });
+      expect(next).toHaveBeenCalledExactlyOnceWith({ provider, username: 'ada' });
+
+      const complete = vi.fn();
+      const error = vi.fn();
+      service.unlink(provider).subscribe({ complete, error });
+      const unlink = controller.expectOne(`/api/users/me/git-links/${provider}`);
+      expect(unlink.request.method).toBe('DELETE');
+      expect(unlink.request.body).toBeNull();
+      expect(unlink.request.context.get(SKIP_ERROR_TOAST)).toBe(false);
+      unlink.flush(null, { status: 204, statusText: 'No Content' });
+      expect(complete).toHaveBeenCalledOnce();
+      expect(error).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    { provider: 'GIT/HUB?mode=link#section', encoded: 'GIT%2FHUB%3Fmode%3Dlink%23section' },
+    { provider: 'BITBUCKET%2Fother', encoded: 'BITBUCKET%252Fother' },
+    { provider: 'GIT LAB', encoded: 'GIT%20LAB' },
+  ])('keeps $provider inside the provider path segment on the wire', ({ provider, encoded }) => {
+    service.start(provider).subscribe();
+    const start = controller.expectOne(`/api/users/me/git-links/${encoded}/start`);
+    expect(start.request.method).toBe('POST');
+    expect(start.request.body).toEqual({});
+    start.flush({ authorization_url: 'https://provider.example/authorize' });
+
+    const body = { code: 'opaque+code/=', state: 'opaque.state' };
+    service.callback(provider, body).subscribe();
+    const callback = controller.expectOne(`/api/users/me/git-links/${encoded}/callback`);
+    expect(callback.request.method).toBe('POST');
+    expect(callback.request.body).toEqual(body);
+    callback.flush({ provider, username: 'ada' });
+
+    service.unlink(provider).subscribe();
+    const unlink = controller.expectOne(`/api/users/me/git-links/${encoded}`);
+    expect(unlink.request.method).toBe('DELETE');
+    expect(unlink.request.body).toBeNull();
+    unlink.flush(null, { status: 204, statusText: 'No Content' });
+  });
+
+  it.each([
+    { options: undefined, quiet: false },
+    { options: {}, quiet: false },
+    { options: { quiet: false }, quiet: false },
+    { options: { quiet: true }, quiet: true },
+  ])('keeps list context for $options', ({ options, quiet }) => {
+    service.list(options).subscribe();
+    const req = controller.expectOne('/api/users/me/git-links');
+    expect(req.request.method).toBe('GET');
+    expect(req.request.body).toBeNull();
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(quiet);
+    req.flush([]);
+  });
+
+  it('does not leak quiet context into subsequent requests', () => {
+    service.list({ quiet: true }).subscribe();
+    controller.expectOne(API.gitLinks).flush([]);
+    service.list().subscribe();
+    const req = controller.expectOne(API.gitLinks);
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(false);
+    req.flush([]);
+  });
+
+  it.each([
+    { operation: 'start', status: 401, suffix: '/GITHUB/start' },
+    { operation: 'callback', status: 409, suffix: '/GITHUB/callback' },
+    { operation: 'callback', status: 422, suffix: '/GITHUB/callback' },
+    { operation: 'unlink', status: 403, suffix: '/GITHUB' },
+    { operation: 'unlink', status: 404, suffix: '/GITHUB' },
+    { operation: 'list', status: 500, suffix: '' },
+  ] as const)(
+    'propagates $operation errors with status $status',
+    ({ operation, status, suffix }) => {
+      const request: Observable<unknown> = {
+        start: () => service.start('GITHUB'),
+        callback: () => service.callback('GITHUB', { code: 'c', state: 's' }),
+        unlink: () => service.unlink('GITHUB'),
+        list: () => service.list({ quiet: true }),
+      }[operation]();
+      let error: HttpErrorResponse | undefined;
+      request.subscribe({ error: (value: HttpErrorResponse) => (error = value) });
+      const url = `/api/users/me/git-links${suffix}`;
+      controller
+        .expectOne(url)
+        .flush(
+          { code: 'GIT_LINK_ERROR', request_id: 'r-link', provider_username: 'ada' },
+          { status, statusText: 'Request failed' },
+        );
+      expect(error).toBeInstanceOf(HttpErrorResponse);
+      expect(error?.status).toBe(status);
+      expect(error?.url).toBe(url);
+      expect(error?.error).toEqual({
+        code: 'GIT_LINK_ERROR',
+        requestId: 'r-link',
+        providerUsername: 'ada',
+      });
+    },
+  );
+
+  it('routes every operation through the shared HTTP service', () => {
+    const shared = TestBed.inject(HttpGenericService);
+    const get = vi.spyOn(shared, 'get');
+    const post = vi.spyOn(shared, 'post');
+    const remove = vi.spyOn(shared, 'delete');
+    const body = { code: 'c', state: 's.GITHUB' };
+
+    service.start('GITHUB').subscribe();
+    controller
+      .expectOne(API.gitLinkStart('GITHUB'))
+      .flush({ authorization_url: 'https://github.com' });
+    service.callback('GITHUB', body).subscribe();
+    controller
+      .expectOne(API.gitLinkCallback('GITHUB'))
+      .flush({ provider: 'GITHUB', username: 'ada' });
+    service.unlink('GITHUB').subscribe();
+    controller.expectOne(API.gitLinkByProvider('GITHUB')).flush(null);
+    service.list().subscribe();
+    controller.expectOne(API.gitLinks).flush([]);
+
+    expect(get).toHaveBeenCalledOnce();
+    expect(post.mock.calls).toEqual([
+      [API.gitLinkStart('GITHUB'), {}],
+      [API.gitLinkCallback('GITHUB'), body],
+    ]);
+    expect(remove).toHaveBeenCalledExactlyOnceWith(API.gitLinkByProvider('GITHUB'));
+  });
+
+  describe('one-shot return and notice storage', () => {
+    it.each(['onboarding', 'profile'] as const)(
+      'consumes the %s return destination once',
+      where => {
+        service.rememberReturn(where);
+        expect(sessionStorage.getItem('fu.gitLinkReturn')).toBe(where);
+        expect(service.takeReturn()).toBe(where);
+        expect(service.takeReturn()).toBeNull();
+      },
+    );
+
+    it('removes an unknown return destination and returns null', () => {
+      sessionStorage.setItem('fu.gitLinkReturn', 'unknown');
+      expect(service.takeReturn()).toBeNull();
+      expect(sessionStorage.getItem('fu.gitLinkReturn')).toBeNull();
+    });
+
+    it.each(['success', 'error'] as const)('consumes the %s notice once', kind => {
+      const notice = { kind, message: 'Provider result' };
+      service.rememberNotice(notice);
+      expect(service.hasNotice()).toBe(true);
+      expect(sessionStorage.getItem('fu.gitLinkNotice')).toBe(JSON.stringify(notice));
+      expect(service.takeNotice()).toEqual(notice);
+      expect(service.hasNotice()).toBe(false);
+      expect(service.takeNotice()).toBeNull();
+    });
+
+    it.each([
+      '',
+      'not json',
+      'null',
+      '{}',
+      '{"kind":"warning","message":"x"}',
+      '{"kind":"success","message":""}',
+      '{"kind":"error","message":42}',
+    ])('consumes malformed notice %j without exposing it', raw => {
+      sessionStorage.setItem('fu.gitLinkNotice', raw);
+      expect(service.hasNotice()).toBe(true);
+      expect(service.takeNotice()).toBeNull();
+      expect(service.hasNotice()).toBe(false);
+    });
+
+    it('keeps return, provider and notice independent', () => {
+      service.rememberReturn('profile');
+      service.rememberProvider('GITLAB');
+      service.rememberNotice({ kind: 'error', message: 'Try again' });
+      expect(service.takeProvider()).toBe('GITLAB');
+      expect(service.takeReturn()).toBe('profile');
+      expect(service.takeNotice()).toEqual({ kind: 'error', message: 'Try again' });
+    });
+  });
+
+  describe('remembered provider', () => {
     for (const provider of ['GITHUB', 'BITBUCKET', 'GITLAB'] as const) {
       it(`gives back ${provider} once`, () => {
         service.rememberProvider(provider);

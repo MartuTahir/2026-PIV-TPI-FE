@@ -92,9 +92,37 @@ function isSameAttempt(open: OpenAttemptCommand, again: OpenAttemptCommand): boo
 }
 
 /** Which of our messages describes a Motor refusal that is not a gate reason. */
-function failureKey(error: ApiError): 'exhausted' | 'cooldown' | 'unavailable' | 'generic' {
+function failureKey(
+  error: ApiError,
+):
+  | 'exhausted'
+  | 'cooldown'
+  | 'unavailable'
+  | 'generic'
+  | 'session'
+  | 'forbidden'
+  | 'limited'
+  | 'validation'
+  | 'missing'
+  | 'contentPending'
+  | 'preparing' {
   if (error.slug === 'attempts-exhausted') return 'exhausted';
   if (error.slug === 'attempt-cooldown-active') return 'cooldown';
+  if (
+    error.slug === 'refactoring-baseline-not-ready' ||
+    error.slug === 'bug-fix-baseline-not-ready'
+  ) {
+    return 'contentPending';
+  }
+  // The Motor answers this while a challenge that was just saved or synced is not open to
+  // attempts yet; it opened on its own within minutes every time it was observed.
+  if (error.problem.code === 'ENGINE_CHALLENGE_UNAVAILABLE') return 'preparing';
+  if (error.problem.status === 401) return 'session';
+  if (error.problem.status === 403) return 'forbidden';
+  if (error.problem.status === 429) return 'limited';
+  if (error.problem.status === 400 || error.problem.status === 422) return 'validation';
+  if (error.problem.status === 404) return 'missing';
+  if (error.problem.status >= 500) return 'unavailable';
   if (error.slug === 'service-unavailable' || error.problem.status === 503) return 'unavailable';
   return 'generic';
 }
@@ -432,7 +460,10 @@ export class ChallengeAttemptService {
   /** A refusal is shown on the preparing screen when it is open, and as a toast otherwise. */
   private onOpenFailure(command: OpenAttemptCommand, error: unknown): void {
     if (command.nodeType !== 'theoretical-challenge' && this.handoff.progress() !== null) {
-      this.handoff.fail(this.describeOpenFailure(error));
+      this.handoff.fail(
+        this.describeOpenFailure(error),
+        error instanceof ApiError && error.problem.code === STUDENT_GIT_NOT_CONFIGURED,
+      );
       return;
     }
     this.showOpenFailure(error);
@@ -478,7 +509,7 @@ export class ChallengeAttemptService {
       this.toast.error(this.describeApiError(error));
       return;
     }
-    this.toast.info(this.i18n.t('attemptGate.openFailed'));
+    this.toast.error(this.i18n.t('attemptGate.openFailed'));
   }
 
   /** The same messages as {@link showOpenFailure}, as text for the preparing screen. */

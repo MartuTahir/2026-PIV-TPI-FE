@@ -1,35 +1,63 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
   output,
   signal,
+  TemplateRef,
 } from '@angular/core';
 
 import {
+  type ButtonVariant,
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericCard,
+  GenericDrawer,
+  GenericPopover,
   GenericSelect,
   GenericSelectOption,
   GenericSpinner,
+  GenericStatusIcon,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import type { HelpTopic } from '../../../../../../core/ui/help-hint/help-hint.models';
 import { ProviderTestState } from '../../../09-llm-providers/ui/llm-provider-card/llm-provider-card.component';
+import { LLM_MODELS_HELP_TOPICS } from '../../help-topics';
 import {
   FunctionDraft,
   FunctionSpec,
   fitsKind,
+  LlmFunction,
   MAX_BACKUPS,
   ModelChoice,
   sameDraft,
   tutorProblem,
 } from '../../data-access/function-models.models';
+import {
+  FunctionChatState,
+  LlmChatProbeComponent,
+} from '../llm-chat-probe/llm-chat-probe.component';
+
+const FUNCTION_HELP_KEY_MAP: Record<LlmFunction, keyof typeof LLM_MODELS_HELP_TOPICS> = {
+  TUTOR: 'tutor',
+  MODERATOR: 'moderator',
+  EVALUATOR: 'evaluator',
+  PRACTICAL_GRADER: 'practicalGrader',
+  GENERATOR: 'generator',
+  AUTHORING: 'authoring',
+  OPEN_ANSWER_GRADER: 'openAnswerGrader',
+  AGENT: 'agent',
+  EMBEDDING: 'embedding',
+};
 
 /** How a course stands on a function, for the course variant of the card. */
 export interface CourseFunctionState {
@@ -37,32 +65,43 @@ export interface CourseFunctionState {
   readonly pending: boolean;
   /** What the course uses today, readable ("Groq · llama-3.3-70b-versatile"). */
   readonly currentLabel: string;
+  readonly currentModel?: string | null;
+  readonly currentProvider?: string | null;
+  readonly currentRef?: string | null;
   /** Who assigned it and when ("Asignado por vos el 16/10/2026"), or empty when GLOBAL. */
   readonly assignedLabel?: string;
 }
 
 /** The platform evaluator: the one in use and the candidate waiting for calibration. */
 export interface EvaluatorState {
+  readonly activeModel?: string | null;
+  readonly activeProvider?: string | null;
+  readonly activeRef?: string | null;
   readonly activeLabel: string | null;
   readonly candidateId: string | null;
   readonly candidateLabel: string | null;
 }
 
 /**
- * One AI function as the approved mockup shows it: what it does, one selector per slot (Tutor:
- * principal and up to 2 backups), "Probar" per model, and Descartar / Guardar while there are
- * unsaved changes. The course variant adds "Usa la configuración global" / "Personalizado" with
- * "Personalizar para este curso" and "Volver a la configuración global".
+ * One AI function card: concise overview on the card, opening a GenericDrawer on click
+ * where the user can pick models, test them, and manage backups.
  */
 @Component({
   selector: 'app-llm-function-card',
   imports: [
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericCard,
+    GenericDrawer,
+    GenericPopover,
     GenericSelect,
     GenericSpinner,
+    GenericStatusIcon,
+    NgTemplateOutlet,
+    OverlayFocusDirective,
+    LlmChatProbeComponent,
     TPipe,
   ],
   templateUrl: './llm-function-card.component.html',
@@ -86,9 +125,34 @@ export class LlmFunctionCardComponent {
   readonly overrides = input(0);
   readonly evaluator = input<EvaluatorState | null>(null);
   readonly course = input<CourseFunctionState | null>(null);
+  /** Whether whoever looks may save the function or drop its candidate; otherwise it only reads. */
+  readonly editable = input(true);
+  /**
+   * Only shows what the function runs with: no selectors, no test, no save. A teacher sees the
+   * course AI this way, since only an ADMIN changes the models of a course.
+   */
+  readonly readOnly = input(false);
+  /**
+   * Extra content for the drawer of a read-only card (a teacher's personal key for the tutor and
+   * the theory generator). When it is set the card offers a link to it.
+   */
+  readonly drawerExtra = input<TemplateRef<unknown> | null>(null);
+  /** Platform Agent: `TUTOR` while it has no model of its own and uses the Tutor's. */
+  readonly inheritsFrom = input<'TUTOR' | null>(null);
+  /** Platform Agent with a model of its own: it can go back to the Tutor's. */
+  readonly canInherit = input(false);
+  /** The model it inherits, readable ("Groq · llama-3.3-70b-versatile"), when `inheritsFrom` is set. */
+  readonly inheritedLabel = input('');
+  /** The open administrator chat of this function, or null when it is closed. */
+  readonly chat = input<FunctionChatState | null>(null);
 
   readonly saveRequested = output<FunctionDraft>();
   readonly testRequested = output<string>();
+  /** "Probar en chat" of a saved or picked model. */
+  readonly chatRequested = output<string>();
+  readonly chatSent = output<string>();
+  /** The function whose chat ended, so only that conversation is dropped. */
+  readonly chatClosed = output<LlmFunction>();
   readonly resetRequested = output<void>();
   readonly dropCandidate = output<string>();
   readonly goToCalibration = output<void>();
@@ -99,6 +163,11 @@ export class LlmFunctionCardComponent {
   readonly draft = linkedSignal<FunctionDraft>(() => this.savedValue());
   /** Course variant: the teacher opened the selectors of an inherited function. */
   readonly customizing = signal(false);
+  readonly drawerOpen = signal(false);
+  readonly helpOpen = signal(false);
+  readonly drawerHelpOpen = signal(false);
+  readonly pipelineHelpOpen = signal(false);
+  readonly saving = signal(false);
 
   readonly key = computed(() => this.spec().key);
   readonly isTutor = computed(() => this.key() === 'TUTOR');
@@ -110,12 +179,50 @@ export class LlmFunctionCardComponent {
     this.i18n.t(`admin.llm.functions.${this.key()}.description`),
   );
 
+  readonly helpTopic = computed<HelpTopic>(() => {
+    const helpKey = FUNCTION_HELP_KEY_MAP[this.key()];
+    return LLM_MODELS_HELP_TOPICS[helpKey];
+  });
+
+  readonly principalModelInfo = computed(() => {
+    const ref = this.draft().principal;
+    if (!ref) {
+      return null;
+    }
+    const choice = this.choices().find(c => c.ref === ref);
+    if (choice) {
+      return { provider: choice.providerName, model: choice.modelId };
+    }
+    const [provider, model] = ref.split('|');
+    return { provider: provider ?? '', model: model ?? ref };
+  });
+
+  readonly evaluatorModelInfo = computed(() => {
+    const ev = this.evaluator();
+    if (!ev?.activeModel) {
+      return null;
+    }
+    return { model: ev.activeModel, provider: ev.activeProvider ?? '' };
+  });
+
+  readonly courseModelInfo = computed(() => {
+    const c = this.course();
+    if (!c?.currentModel) {
+      return null;
+    }
+    return { model: c.currentModel, provider: c.currentProvider ?? '' };
+  });
+
+  readonly backupCount = computed(() => {
+    return this.draft().backups.filter((b): b is string => !!b).length;
+  });
+
   /** Platform evaluator with a candidate: no selector until it is calibrated or dropped. */
   readonly hasCandidate = computed(() => this.isEvaluator() && !!this.evaluator()?.candidateId);
 
   /** The course variant shows the selectors once personalized or while personalizing. */
   readonly showSelectors = computed(() => {
-    if (this.hasCandidate()) {
+    if (this.readOnly() || this.hasCandidate()) {
       return false;
     }
     return !this.isCourse() || this.course()?.source === 'COURSE' || this.customizing();
@@ -130,6 +237,24 @@ export class LlmFunctionCardComponent {
     }
     return this.isTutor() ? tutorProblem(draft, this.choices()) : null;
   });
+
+  readonly principalDisplayLabel = computed(() => {
+    const ref = this.draft().principal;
+    if (!ref) {
+      return this.i18n.t('admin.llm.functions.noModelAssigned');
+    }
+    const choice = this.choices().find(c => c.ref === ref);
+    return choice ? this.label(choice) : ref;
+  });
+
+  backupDisplayLabel(index: number): string {
+    const ref = this.draft().backups[index];
+    if (!ref) {
+      return this.i18n.t('admin.llm.functions.noBackupAssigned');
+    }
+    const choice = this.choices().find(c => c.ref === ref);
+    return choice ? this.label(choice) : ref;
+  }
 
   readonly options = computed<GenericSelectOption[]>(() => {
     const kind = this.spec().kind;
@@ -189,6 +314,12 @@ export class LlmFunctionCardComponent {
     );
   });
 
+  optionsFor(picked: string | null): GenericSelectOption[] {
+    return this.options().map(option =>
+      option.value === picked ? { ...option, badge: undefined } : option,
+    );
+  }
+
   /** Labels of the selectors: principal, then "Respaldo N". */
   readonly slots = computed(() => {
     const draft = this.draft();
@@ -197,27 +328,82 @@ export class LlmFunctionCardComponent {
       : this.isEvaluator() && !this.isCourse()
         ? 'admin.llm.functions.changeTo'
         : 'admin.llm.functions.model';
-    const options = this.options();
-    // The picked row already carries the listbox check: its badge would sit out of line with the rest.
-    const optionsFor = (ref: string | null): GenericSelectOption[] =>
-      options.map(option => (option.value === ref ? { ...option, badge: undefined } : option));
     return [
       {
         index: 0,
         label: this.i18n.t(first),
         ref: draft.principal,
         removable: false,
-        options: optionsFor(draft.principal),
+        options: this.optionsFor(draft.principal),
       },
       ...draft.backups.map((ref, i) => ({
         index: i + 1,
         label: this.i18n.t('admin.llm.functions.backup', { n: i + 1 }),
         ref,
         removable: true,
-        options: optionsFor(ref),
+        options: this.optionsFor(ref),
       })),
     ];
   });
+
+  readonly pickedRef = computed(() => this.draft().principal);
+
+  readonly activeModelLabel = computed(() => {
+    if (this.isCourse()) {
+      const current = this.course()?.currentLabel;
+      if (current) {
+        return current;
+      }
+      return this.i18n.t('admin.llm.functions.none');
+    }
+    if (this.isEvaluator()) {
+      const active = this.evaluator()?.activeLabel;
+      if (active) {
+        return active;
+      }
+      return this.i18n.t('admin.llm.functions.none');
+    }
+    const ref = this.saved().principal;
+    if (!ref) {
+      // The Agent without a model of its own is served by the Tutor's.
+      if (this.inheritsFrom()) {
+        // It does inherit: when the Tutor's model is not in the list, say so instead of "none".
+        return this.inheritedLabel() || this.i18n.t('admin.llm.functions.inheritedUnknown');
+      }
+      return this.i18n.t('admin.llm.functions.noModelAssigned');
+    }
+    const choice = this.choices().find(c => c.ref === ref);
+    return choice ? this.label(choice) : ref;
+  });
+
+  readonly activeModelRef = computed(() => {
+    if (this.isCourse()) {
+      return this.course()?.currentRef ?? null;
+    }
+    if (this.isEvaluator()) {
+      return this.evaluator()?.activeRef ?? null;
+    }
+    return this.saved().principal ?? null;
+  });
+
+  constructor() {
+    effect(() => {
+      const saved = this.savedValue();
+      if (this.saving() && sameDraft(this.draft(), saved)) {
+        this.saving.set(false);
+        // Saving closes the drawer without going through closeDrawer(): the chat must end too,
+        // or its stream would keep running for a panel that is no longer shown.
+        this.endChat();
+        this.drawerOpen.set(false);
+      }
+    });
+
+    effect(() => {
+      if (this.saving() && !this.busy() && this.dirty()) {
+        this.saving.set(false);
+      }
+    });
+  }
 
   /**
    * @param choice a model
@@ -253,6 +439,20 @@ export class LlmFunctionCardComponent {
     return result.status === 'error' ? result.message : '';
   }
 
+  testButtonVariant(ref: string | null): ButtonVariant {
+    const result = this.testOf(ref);
+    if (!result) {
+      return 'secondary';
+    }
+    if (result.status === 'ok') {
+      return 'success';
+    }
+    if (result.status === 'error') {
+      return 'danger';
+    }
+    return 'secondary';
+  }
+
   /**
    * @param index 0 for the principal, N for backup N
    * @param ref picked model, or empty
@@ -283,13 +483,67 @@ export class LlmFunctionCardComponent {
     }));
   }
 
+  private chatTrigger: HTMLElement | null = null;
+
+  openDrawer(): void {
+    this.drawerOpen.set(true);
+  }
+
+  /**
+   * Opens the test chat of a model and remembers the button that opened it, so closing the chat
+   * can give the keyboard back to that button instead of dropping the focus on the page.
+   *
+   * @param event the click that asked for the chat
+   * @param ref selector value of the model
+   */
+  openChat(event: Event, ref: string): void {
+    // The click bubbles from the kit's native button: that is the element that can take the focus.
+    const button = event.target instanceof Element ? event.target.closest('button') : null;
+    this.chatTrigger = button instanceof HTMLElement ? button : null;
+    this.chatRequested.emit(ref);
+  }
+
+  /** Closes the inline chat and returns the focus to its trigger, without closing the drawer. */
+  closeChat(): void {
+    this.endChat();
+    // Only here: with the drawer closing, the focus belongs to the overlay that is going away.
+    this.chatTrigger?.focus();
+    this.chatTrigger = null;
+  }
+
+  closeDrawer(): void {
+    // While a save is in flight the drawer can refuse to close: the conversation must outlive the
+    // attempt, or an answer still arriving would vanish from a panel that is still on screen.
+    if (this.busy() || this.saving()) {
+      if (!this.drawerOpen()) {
+        // It closed anyway, so there is nothing left to show: the stream stops with it.
+        this.endChat();
+        this.chatTrigger = null;
+      }
+      return;
+    }
+    this.endChat();
+    // The drawer is going away: the trigger cannot take the focus back.
+    this.chatTrigger = null;
+    this.discard();
+    this.drawerOpen.set(false);
+  }
+
+  /** Ends the inline chat: the container drops the conversation and its stream. */
+  private endChat(): void {
+    if (this.chat()) {
+      this.chatClosed.emit(this.key());
+    }
+  }
+
   discard(): void {
     this.draft.set(this.savedValue());
     this.customizing.set(false);
   }
 
   save(): void {
-    if (!this.problem()) {
+    if (!this.problem() && !this.busy()) {
+      this.saving.set(true);
       this.saveRequested.emit(this.draft());
     }
   }

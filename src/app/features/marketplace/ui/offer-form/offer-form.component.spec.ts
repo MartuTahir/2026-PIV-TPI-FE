@@ -1,6 +1,8 @@
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 
+import { ItemIconPickerComponent } from '../item-icon-picker/item-icon-picker.component';
 import { OfferFormComponent } from './offer-form.component';
 import { BaseTemplate, CourseCatalogManageOffer } from '../../data-access/catalog-manage.models';
 
@@ -410,6 +412,7 @@ describe('OfferFormComponent', () => {
       coinPrice: 350,
       totalStock: 10,
       unitsSold: 2,
+      icon: { shape: 1, variant: 'default' },
       availableStock: 8,
       active: true,
       configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'ALL' },
@@ -487,6 +490,82 @@ describe('OfferFormComponent', () => {
     });
   });
 
+  describe('item icon (US-13382)', () => {
+    const stored: CourseCatalogManageOffer = {
+      id: 9,
+      courseId: 'COURSE_PROG4_2026',
+      templateId: 'tpl-life-potion',
+      itemType: 'LIFE',
+      customName: 'Vida extra',
+      coinPrice: 200,
+      unitsSold: 3,
+      icon: { shape: 3, variant: 'emerald' },
+      active: true,
+      configuration: { itemType: 'LIFE', livesGranted: 1 },
+    };
+
+    beforeEach(() => {
+      fixture.componentRef.setInput('templates', ALL_TEMPLATES);
+      fixture.detectChanges();
+    });
+
+    it('starts a new offer on shape 1 and the classic colour, and publishes them', () => {
+      component.onTemplateChange('tpl-shield-base');
+      fillCommonFields();
+
+      const request = component.buildPublishRequest();
+      expect(request.iconShape).toBe(1);
+      expect(request.iconVariant).toBe('default');
+    });
+
+    it('publishes the picked shape and colour', () => {
+      component.onTemplateChange('tpl-shield-base');
+      fillCommonFields();
+      component.iconShape.set(4);
+      component.iconVariant.set('amber');
+
+      const request = component.buildPublishRequest();
+      expect([request.iconShape, request.iconVariant]).toEqual([4, 'amber']);
+    });
+
+    it('goes back to shape 1 and the classic colour when the item type changes', () => {
+      component.onTemplateChange('tpl-shield-base');
+      component.iconShape.set(4);
+      component.iconVariant.set('emerald');
+
+      component.onTemplateChange('tpl-boost-xp');
+
+      expect(component.iconShape()).toBe(1);
+      expect(component.iconVariant()).toBe('default');
+    });
+
+    it('reads the stored icon when editing and sends it back with the update', () => {
+      fixture.componentRef.setInput('mode', 'edit');
+      fixture.componentRef.setInput('initialValue', stored);
+      fixture.detectChanges();
+
+      expect(component.iconShape()).toBe(3);
+      expect(component.iconVariant()).toBe('emerald');
+      expect(component.cards()[0]?.tier).toBe(3);
+      const request = component.buildUpdateRequest();
+      expect([request.iconShape, request.iconVariant]).toEqual([3, 'emerald']);
+    });
+
+    it('counts a new icon as an unsaved change, even after sales', () => {
+      fixture.componentRef.setInput('mode', 'edit');
+      fixture.componentRef.setInput('initialValue', stored);
+      fixture.detectChanges();
+      expect(component.isDirty()).toBe(false);
+
+      component.iconShape.set(1);
+      expect(component.isDirty()).toBe(true);
+      component.iconShape.set(3);
+      component.iconVariant.set('amber');
+      expect(component.isDirty()).toBe(true);
+      expect(component.buildUpdateRequest().iconVariant).toBe('amber');
+    });
+  });
+
   describe('buildUpdateRequest', () => {
     it('sends "" to clear the description instead of omitting it', () => {
       component.customName.set('Escudo Rúnico');
@@ -524,6 +603,7 @@ describe('OfferFormComponent', () => {
       customName: 'Escudo de temporada',
       coinPrice: 200,
       unitsSold: 0,
+      icon: { shape: 1, variant: 'default' },
       // tpi-market keeps the stored flag on after the deadline.
       active: true,
       publicationExpiresAt: '2020-01-01T00:00:00',
@@ -587,6 +667,7 @@ describe('OfferFormComponent', () => {
       coinPrice: 350,
       totalStock: 10,
       unitsSold: 4,
+      icon: { shape: 1, variant: 'default' },
       availableStock: 6,
       active: true,
       configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'ALL' },
@@ -613,6 +694,7 @@ describe('OfferFormComponent', () => {
         customName: 'Imán de Monedas',
         coinPrice: 300,
         unitsSold: 0,
+        icon: { shape: 1, variant: 'default' },
         active: true,
         configuration: {
           itemType: 'BOOST_COINS',
@@ -742,17 +824,53 @@ describe('OfferFormComponent', () => {
       expect(text()).toContain('Cómo la ven tus alumnos');
     });
 
-    it('requires the description on create, with its N/500 counter', () => {
+    it('keeps the description optional on create, with its N/500 counter', () => {
       pickType('tpl-shield-base');
       click('Siguiente');
       type('Nombre de la oferta', 'Escudo');
       expect(text()).toContain('0/500');
+
+      const description = control('Descripción') as HTMLTextAreaElement;
+      expect(description.required).toBe(false);
+      expect(host().querySelector(`label[for="${description.id}"]`)?.classList).not.toContain(
+        'tpi-req',
+      );
+      expect(text()).toContain('Opcional');
+
       click('Siguiente');
 
-      expect(control('Descripción').getAttribute('aria-invalid')).toBe('true');
-      expect(text()).toContain('La descripción es obligatoria.');
-      type('Descripción', 'Protege');
-      expect(text()).toContain('7/500');
+      expect(footerLabels()).toEqual(['Volver a información', 'Siguiente: mecánica']);
+      expect(text()).not.toContain('La descripción es obligatoria.');
+    });
+
+    it('still flags a description over 500 characters on create', () => {
+      pickType('tpl-shield-base');
+      component.customName.set('Escudo');
+      component.customDescription.set('x'.repeat(501));
+
+      expect(component.customDescriptionRawError()).toBe(
+        'La descripción puede tener hasta 500 caracteres.',
+      );
+      expect(component.isGeneralStepValid()).toBe(false);
+      expect(component.isValid()).toBe(false);
+    });
+
+    it('emits the publish payload without a description when it is left empty', () => {
+      const payloads: Record<string, unknown>[] = [];
+      component.formSubmit.subscribe(p => payloads.push(p as unknown as Record<string, unknown>));
+      pickType('tpl-shield-base');
+      click('Siguiente');
+      type('Nombre de la oferta', 'Escudo Rúnico');
+      type('Descripción', '   ');
+      click('Siguiente');
+      type('Unidades a la venta', '10');
+      click('Siguiente');
+      click('Publicar oferta');
+
+      expect(payloads.length).toBe(1);
+      expect(payloads[0]?.['customDescription']).toBeUndefined();
+      expect('customDescription' in JSON.parse(JSON.stringify(payloads[0]))).toBe(false);
+      expect(host().querySelector('.offer-preview .desc')).toBeNull();
     });
 
     it('lets a done step be revisited and keeps the later ones locked', () => {
@@ -854,15 +972,38 @@ describe('OfferFormComponent', () => {
       expect(select.selectedOptions[0]?.textContent).toContain('Todos los desafíos');
     });
 
-    it('gives each type card the sprite tier of its template defaults', () => {
+    it('draws every type card on shape 1, the one a new offer starts with', () => {
       const tiers = Object.fromEntries(component.cards().map(card => [card.id, card.tier]));
 
       expect(tiers).toEqual({
-        'tpl-shield-base': 2,
+        'tpl-shield-base': 1,
         'tpl-life-potion': 1,
-        'tpl-boost-xp': 2,
-        'tpl-boost-coins': 3,
+        'tpl-boost-xp': 1,
+        'tpl-boost-coins': 1,
       });
+    });
+
+    it('hands the icon picker the shapes and colours of the type, and the picked icon', () => {
+      pickType('tpl-shield-base');
+      component.goToStep('general');
+      component.iconShape.set(3);
+      component.iconVariant.set('crimson');
+      fixture.detectChanges();
+
+      const picker = fixture.debugElement.query(By.directive(ItemIconPickerComponent))
+        .componentInstance as ItemIconPickerComponent;
+      expect(picker.kind()).toBe('shield');
+      expect(picker.maxShape()).toBe(4);
+      expect(picker.variants()).toEqual(['default', 'amethyst', 'amber', 'emerald', 'crimson']);
+      expect(picker.shape()).toBe(3);
+      expect(picker.variant()).toBe('crimson');
+
+      picker.shapeSelect.emit(2);
+      picker.variantSelect.emit('emerald');
+      expect(component.iconShape()).toBe(2);
+      expect(component.iconVariant()).toBe('emerald');
+      expect(component.previewView()?.tier).toBe(2);
+      expect(component.previewView()?.variant).toBe('emerald');
     });
 
     it('puts the same back arrow on Cancelar as on Volver a', () => {
@@ -913,6 +1054,8 @@ describe('OfferFormComponent', () => {
           active: true,
           publicationDurationMinutes: 0,
           configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'PRACTICAL_ONLY' },
+          iconShape: 1,
+          iconVariant: 'default',
         },
       ]);
     });
@@ -962,6 +1105,7 @@ describe('OfferFormComponent', () => {
         coinPrice: 350,
         totalStock: 10,
         unitsSold: 2,
+        icon: { shape: 1, variant: 'default' },
         availableStock: 8,
         active: true,
         configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'ALL' },
@@ -983,7 +1127,7 @@ describe('OfferFormComponent', () => {
         const radio = host().querySelector<HTMLInputElement>('input[type="radio"]');
         expect(host().querySelectorAll('input[type="radio"]').length).toBe(1);
         expect(radio?.checked).toBe(true);
-        expect(radio?.disabled).toBe(true);
+        expect(radio?.getAttribute('aria-disabled')).toBe('true');
       });
 
       it('offers Cancelar, not a way back to the locked type, on the first reachable step', () => {
@@ -1036,6 +1180,8 @@ describe('OfferFormComponent', () => {
             coinPrice: 350,
             active: true,
             publicationDurationMinutes: 0,
+            iconShape: 1,
+            iconVariant: 'default',
           },
         ]);
       });
@@ -1084,6 +1230,7 @@ describe('OfferFormComponent', () => {
       coinPrice: 350,
       totalStock: 600,
       unitsSold: 2,
+      icon: { shape: 1, variant: 'default' },
       availableStock: 598,
       active: true,
       configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'ALL' },
@@ -1417,6 +1564,7 @@ describe('OfferFormComponent', () => {
       coinPrice: 350,
       totalStock: 10,
       unitsSold: 0,
+      icon: { shape: 1, variant: 'default' },
       availableStock: 10,
       active: true,
       configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'ALL' },

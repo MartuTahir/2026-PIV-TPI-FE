@@ -13,6 +13,10 @@ import {
 import { GenericButtonStyle } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import {
+  describePrerequisiteRejection,
+  type PrerequisiteRejection,
+} from '../../domain/prerequisite-policy';
 import type {
   RequirementItem,
   RequirementOwner,
@@ -33,9 +37,10 @@ export interface RequirementPick {
  * clicks only; the rule belongs to the page.
  *
  * Keyboard: with the focus on a target, the arrow keys move to the previous or next one, `Home` and
- * `End` jump to the first and the last. `Enter` and `Space` pick, because every target is a real
- * button. An element that comes after the owner stays focusable — it says why it cannot be picked —
- * and choosing it emits {@link blocked} instead of changing the rule. Everything is announced in a
+ * `End` jump to the first and the last. `Enter` and `Space` mark, because every target is a real
+ * button. Marking only fills the page's candidate batch; the rule changes when the page applies it.
+ * An element the shared policy refuses stays focusable, says why in words, and choosing it emits
+ * {@link blocked} instead of being marked. Everything is announced in a
  * live region, and no state relies on colour alone: the button says whether it is picked and a
  * check mark marks it.
  */
@@ -80,7 +85,9 @@ export interface RequirementPick {
                   @if (item.self) {
                     <span class="pick-note">{{ 'requirementsPicker.canvas.self' | t }}</span>
                   } @else if (!item.eligible) {
-                    <span class="pick-note">{{ 'requirementsPicker.canvas.later' | t }}</span>
+                    <span class="pick-note">{{ refusedNote(item.reasons) }}</span>
+                  } @else if (isInRule(item.id)) {
+                    <span class="pick-note">{{ 'requirementsPicker.canvas.inRule' | t }}</span>
                   }
                 </button>
               }
@@ -104,7 +111,9 @@ export interface RequirementPick {
               }
               <span class="pick-name">{{ unit.name }}</span>
               @if (!unit.eligible) {
-                <span class="pick-note">{{ 'requirementsPicker.canvas.later' | t }}</span>
+                <span class="pick-note">{{ refusedNote(unit.reasons) }}</span>
+              } @else if (isInRule(unit.id)) {
+                <span class="pick-note">{{ 'requirementsPicker.canvas.inRule' | t }}</span>
               }
             </button>
           }
@@ -216,12 +225,14 @@ export class RequirementsCanvasComponent {
   readonly mode = input.required<RequirementOwner>();
   /** Units to draw, in course order. */
   readonly units = input.required<readonly RequirementUnit[]>();
-  /** Ids picked as prerequisites. */
+  /** Ids marked in the candidate batch: what the next apply adds to the rule. */
   readonly selected = input<readonly string[]>([]);
+  /** Ids the draft already requires, so the canvas can say so without marking them. */
+  readonly inRule = input<readonly string[]>([]);
 
   /** A target was picked: pick it or take it out of the rule. */
   readonly toggled = output<RequirementPick>();
-  /** A target that comes after the owner was chosen; the page explains why it cannot be picked. */
+  /** A target the policy refuses was chosen; the canvas already announced why. */
   readonly blocked = output<string>();
 
   private readonly targets = viewChildren('target', { read: ElementRef });
@@ -230,6 +241,19 @@ export class RequirementsCanvasComponent {
   protected readonly announcement = signal('');
 
   protected readonly pickedIds = computed(() => new Set(this.selected()));
+  private readonly ruleIds = computed(() => new Set(this.inRule()));
+
+  protected isInRule(id: string): boolean {
+    return this.ruleIds().has(id);
+  }
+
+  protected refusedNote(reasons: readonly PrerequisiteRejection[]): string {
+    return this.i18n.t('requirementsPicker.canvas.refused', { reason: this.reasonOf(reasons) });
+  }
+
+  private reasonOf(reasons: readonly PrerequisiteRejection[]): string {
+    return describePrerequisiteRejection(reasons, (key, params) => this.i18n.t(key, params));
+  }
 
   protected isSelected(id: string): boolean {
     return this.pickedIds().has(id);
@@ -240,16 +264,23 @@ export class RequirementsCanvasComponent {
   }
 
   protected pickItem(item: RequirementItem): void {
-    this.pick(item.id, item.name, item.eligible);
+    this.pick(item.id, item.name, item.eligible, item.reasons);
   }
 
   protected pickUnit(unit: RequirementUnit): void {
-    this.pick(unit.id, unit.name, unit.eligible);
+    this.pick(unit.id, unit.name, unit.eligible, unit.reasons);
   }
 
-  private pick(id: string, name: string, eligible: boolean): void {
+  private pick(
+    id: string,
+    name: string,
+    eligible: boolean,
+    reasons: readonly PrerequisiteRejection[],
+  ): void {
     if (!eligible) {
-      this.announcement.set(this.i18n.t('requirementsPicker.canvas.blocked', { name }));
+      this.announcement.set(
+        this.i18n.t('requirementsPicker.canvas.blocked', { name, reason: this.reasonOf(reasons) }),
+      );
       this.blocked.emit(name);
       return;
     }

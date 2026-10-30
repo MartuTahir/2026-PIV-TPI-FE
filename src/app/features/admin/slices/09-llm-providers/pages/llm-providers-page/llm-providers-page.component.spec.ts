@@ -7,6 +7,7 @@ import { ToastService } from '../../../../../../core/services/toast.service';
 import { fakeResource } from '../../data-access/fake-resource.testing';
 import { LlmProvidersService } from '../../data-access/llm-providers.service';
 import { LlmProvidersPageComponent } from './llm-providers-page.component';
+import { AiConsumptionService } from '../../../17-ai-consumption/data-access/ai-consumption.service';
 
 describe('LlmProvidersPageComponent', () => {
   it('usesThePlatformScopeAndSendsToModelsWhenAProviderIsInUse', () => {
@@ -26,6 +27,7 @@ describe('LlmProvidersPageComponent', () => {
           },
         },
         { provide: ToastService, useValue: {} },
+        { provide: AiConsumptionService, useValue: { changeKeyFunds: vi.fn() } },
         { provide: Router, useValue: { navigate } },
         { provide: ActivatedRoute, useValue: route },
       ],

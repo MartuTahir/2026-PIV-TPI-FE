@@ -1,3 +1,4 @@
+import { compareText } from '../../../core/format';
 /** Most people one message may mention (HU3/16). */
 export const MAX_MENTIONS = 10;
 
@@ -53,6 +54,7 @@ export function filterMentionCandidates(
   query: string,
   alreadyMentioned: ReadonlySet<string> = new Set(),
   limit = MAX_MENTION_SUGGESTIONS,
+  locale?: string,
 ): MentionCandidate[] {
   const wanted = fold(query);
   return candidates
@@ -62,7 +64,7 @@ export function filterMentionCandidates(
         .split(/\s+/)
         .some(word => word.startsWith(wanted)),
     )
-    .sort((left, right) => left.name.localeCompare(right.name))
+    .sort((left, right) => compareText(left.name, right.name, locale))
     .slice(0, limit);
 }
 
@@ -95,11 +97,33 @@ export function mentionedUserIds(text: string, picked: ReadonlyMap<string, strin
   return ids;
 }
 
-/** A piece of a message: plain text, or the `@Name` of someone it mentions. */
+/** A piece of a message: plain text, a link, or the `@Name` of someone it mentions. */
 export interface MessageSegment {
   readonly text: string;
   /** Name of the person mentioned, or `null` for plain text. */
   readonly mention: string | null;
+  /** http(s) address when this piece is a link. */
+  readonly href?: string | null;
+}
+
+/** Splits plain text so each http(s) address can be opened. Trailing punctuation stays text. */
+export function linkSegments(text: string): MessageSegment[] {
+  const segments: MessageSegment[] = [];
+  let last = 0;
+  for (const match of text.matchAll(/https?:\/\/[^\s<]+/gi)) {
+    const start = match.index ?? 0;
+    const href = match[0].replace(/[),.;:!?]+$/u, '');
+    if (!href) continue;
+    if (start > last) {
+      segments.push({ text: text.slice(last, start), mention: null, href: null });
+    }
+    segments.push({ text: href, mention: null, href });
+    last = start + href.length;
+  }
+  if (last < text.length) {
+    segments.push({ text: text.slice(last), mention: null, href: null });
+  }
+  return segments.length > 0 ? segments : [{ text, mention: null, href: null }];
 }
 
 /**

@@ -4,7 +4,7 @@
   [quantityLabel]="unitsLabel()"
   [scope]="scope()"
   [selected]="selected()"
-  (picked)="picked.emit()"
+  (picked)="press()"
 >
   <generic-item-icon [kind]="item().art.kind" [tier]="item().art.tier" [size]="30" />
 </generic-item-tile>

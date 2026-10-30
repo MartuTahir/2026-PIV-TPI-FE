@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { HttpErrorResponse } from '@angular/common/http';
 
 import en from '../../../assets/i18n/en.json';
 import es from '../../../assets/i18n/es.json';
-import { FakeI18nPort } from '../i18n/i18n-testing';
+import { FakeI18nPort, englishI18n, spanishI18n } from '../i18n/i18n-testing';
 import {
   ApiError,
   codeToSlug,
@@ -13,6 +14,7 @@ import {
   errorCodeMessageKey,
   errorMessageKey,
   errorStatusMessageKey,
+  httpStatusOf,
   resolveErrorMessage,
   problemSlug,
   problemTypeSlug,
@@ -37,28 +39,55 @@ describe('ApiError message', () => {
     expect(new ApiError(p, problemTypeSlug(p)).message).toBe(message);
   });
 
-  it('falls back to the backend detail for slugs outside the list', () => {
-    const p = problem('validation', 'El campo email es obligatorio');
-    expect(new ApiError(p, problemTypeSlug(p)).message).toBe('El campo email es obligatorio');
+  it('never shows the field names of a validation detail (ERR-335)', () => {
+    const p = problem('validation', 'email: must be a well-formed email address');
+    const error = new ApiError(p, problemTypeSlug(p));
+    expect(error.message).toBe(GENERIC_ERROR_MESSAGE);
+    expect(error.hidesServerDetail).toBe(true);
   });
 
   it('hides the detail and the title of an error with neither a code nor an agreed type', () => {
     const p = problem('some-unknown-type', 'Raw backend detail');
-    expect(new ApiError(p, problemTypeSlug(p)).message).toBe(
-      'Ocurrió un error inesperado. Volvé a intentarlo en unos segundos.',
-    );
+    const error = new ApiError(p, problemTypeSlug(p));
+    expect(error.message).toBe(GENERIC_ERROR_MESSAGE);
+    expect(error.hidesServerDetail).toBe(true);
   });
 
-  // Known gap, documented in AGENTS.md: until the dictionary is loaded an error with a code falls
-  // back to its detail rather than to a raw key. It is not a text meant to reach the person.
-  it('keeps the detail of an error with a code only while no dictionary can translate it', () => {
+  it('hides the detail of an error with a code while no dictionary can translate it (ERR-333)', () => {
     const p = toProblemDetails({
       status: 409,
       code: 'SOME_NEW_CODE',
       params: {},
-      detail: 'Sin stock',
+      title: 'Conflict',
+      detail: 'Offer 34 is out of stock',
     });
-    expect(new ApiError(p!, problemSlug(p)).message).toBe('Sin stock');
+    expect(new ApiError(p!, problemSlug(p)).message).toBe(GENERIC_ERROR_MESSAGE);
+  });
+
+  it.each([
+    ['an agreed type', problem('access-denied')],
+    ['a type without agreed text', problem('some-unknown-type')],
+    ['field validation', problem('validation', 'email: must be a well-formed email address')],
+  ])('never shows the instance route for %s (ERR-334)', (_label, p) => {
+    const withInstance = { ...p, instance: '/api/v1/users/me' };
+    const error = new ApiError(withInstance, problemTypeSlug(withInstance));
+    expect(error.message).not.toContain('/api/');
+  });
+});
+
+describe('agreed messages', () => {
+  // `ERROR_MESSAGES` covers every slug but `validation`, so a slug without text does not compile;
+  // these are the users types that had none before (ERR-332).
+  it.each([
+    'invalid-password',
+    'totp-setup-required',
+    'secondary-email-taken',
+    'google-unlink-required',
+    'storage-unavailable',
+    'trusted-device-not-found',
+  ] as const)('has a text for the users type "%s"', slug => {
+    const p = problem(slug, 'Raw backend detail');
+    expect(new ApiError(p, problemTypeSlug(p)).message).toBe(ERROR_MESSAGES[slug]);
   });
 });
 
@@ -241,6 +270,9 @@ describe('resolveErrorMessage', () => {
     'errors.byCode.NOTIFICATIONS_CHAT_RATE_LIMITED': 'Wait {{ retryAfterSeconds }} seconds',
     'errors.byCode.NOTIFICATIONS_CHAT_NOT_A_MEMBER': 'You are not a member of this chat',
     'errors.byType.access-denied': 'No permission',
+    'errors.validation.retry': 'Check and retry.',
+    'errors.validation.byCode.VALIDATION_REQUIRED': 'A value is missing.',
+    'errors.validation.byCode.VALIDATION_TOO_LONG': 'A value is too long.',
     'errors.byStatus.403': 'Forbidden text',
     'errors.byStatus.5xx': 'Server text',
   };
@@ -250,11 +282,13 @@ describe('resolveErrorMessage', () => {
     code: string,
     status: number,
     params: Record<string, unknown> = {},
+    errors: unknown[] = [],
   ): ProblemDetails {
     const body = toProblemDetails({
       status,
       code,
       params,
+      errors,
       detail: 'The caller is not a member of the channel.',
     });
     if (!body) throw new Error('not a problem body');
@@ -294,10 +328,25 @@ describe('resolveErrorMessage', () => {
     expect(resolveErrorMessage(i18n, p, problemSlug(p))).toBe('Unexpected');
   });
 
-  it('keeps the detail of field validation, which names the field', () => {
-    const p = contract('VALIDATION_ERROR', 400);
-    expect(resolveErrorMessage(i18n, p, problemSlug(p))).toBeUndefined();
-    expect(new ApiError(p, problemSlug(p), undefined).message).toBe(p.detail);
+  it('builds field validation from the codes of errors[], once per code (ERR-335)', () => {
+    const p = contract('VALIDATION_ERROR', 400, {}, [
+      { field: 'email', code: 'VALIDATION_REQUIRED', params: {} },
+      { field: 'full_name', code: 'VALIDATION_REQUIRED', params: {} },
+      { field: 'bio', code: 'VALIDATION_TOO_LONG', params: { max: 5 } },
+    ]);
+    const message = resolveErrorMessage(i18n, p, problemSlug(p));
+    expect(message).toBe('A value is missing. A value is too long. Check and retry.');
+    expect(message).not.toContain('email');
+    expect(message).not.toContain(p.detail);
+  });
+
+  it('gives field validation without known field codes the text of its status', () => {
+    const p = contract('VALIDATION_ERROR', 400, {}, [
+      { field: 'email', code: 'VALIDATION_SOMETHING_NEW', params: {} },
+    ]);
+    expect(resolveErrorMessage(i18n, p, problemSlug(p))).toBe('Unexpected');
+    const empty = contract('VALIDATION_UNKNOWN_RULE', 400);
+    expect(resolveErrorMessage(i18n, empty, problemSlug(empty))).toBe('Unexpected');
   });
 
   it('gives a body without a code the text of its status, never its detail', () => {
@@ -323,6 +372,15 @@ const COMMUNITY_CODES = [
   'COMMUNITY_CHALLENGE_NOT_FOUND',
   'COMMUNITY_CHALLENGE_NOT_PUBLISHED',
   'COMMUNITY_RESOLUTION_NOT_ALLOWED_YET',
+];
+
+/** Accounting codes that reach a student; the ones only services call get the text of the status. */
+const ACCOUNTING_STUDENT_CODES = [
+  'ACCOUNTING_ACCOUNT_NOT_FOUND',
+  'ACCOUNTING_ACCOUNT_PROVISIONING',
+  'ACCOUNTING_ACCOUNT_INACTIVE',
+  'ACCOUNTING_ACCOUNT_BUSY',
+  'ACCOUNTING_LIFE_PARAMETERS_UNAVAILABLE',
 ];
 
 const SANDBOX_CODES = [
@@ -374,7 +432,12 @@ describe('error code dictionary', () => {
   const params = (text: string): string[] => [...text.matchAll(/{{\s*(\w+)\s*}}/g)].map(m => m[1]);
 
   it('uses upper snake case keys, as the backend sends the code', () => {
-    for (const code of Object.keys(codes(es))) expect(code).toMatch(/^[A-Z][A-Z0-9_]+$/);
+    // The LLM gateway of the AI credit administration answers with lower snake case codes.
+    const gatewayCodes = ['invalid_amount', 'budget_exceeded', 'idempotency_conflict'];
+    for (const code of Object.keys(codes(es))) {
+      if (gatewayCodes.includes(code)) continue;
+      expect(code).toMatch(/^[A-Z][A-Z0-9_]+$/);
+    }
   });
 
   it('interpolates the same params in Spanish and English', () => {
@@ -393,12 +456,156 @@ describe('error code dictionary', () => {
       expect.arrayContaining([
         'NOTIFICATIONS_CHAT_NOT_A_MEMBER',
         'NOTIFICATIONS_CHAT_CHANNEL_ACCESS_DENIED',
+        'NOTIFICATIONS_CHAT_DIRECTORY_PARTICIPANTS_ONLY',
       ]),
+    );
+  });
+
+  it('has the field codes of validation in both languages', () => {
+    const fieldCodes = (dict: unknown): string[] =>
+      Object.keys(
+        (dict as { errors: { validation: { byCode: Record<string, string> } } }).errors.validation
+          .byCode,
+      ).sort();
+    expect(fieldCodes(en)).toEqual(fieldCodes(es));
+    expect(fieldCodes(es)).toEqual(
+      expect.arrayContaining(['VALIDATION_REQUIRED', 'VALIDATION_INVALID_FORMAT']),
     );
   });
 
   it('has a text for every code the sandbox service emits', () => {
     expect(Object.keys(codes(es))).toEqual(expect.arrayContaining(SANDBOX_CODES));
     expect(Object.keys(codes(en))).toEqual(expect.arrayContaining(SANDBOX_CODES));
+  });
+
+  it('has a text for the Accounting codes a student can hit, and none for the service-only ones', () => {
+    const present = Object.keys(codes(es)).filter(code => code.startsWith('ACCOUNTING_'));
+    expect(present.sort()).toEqual([...ACCOUNTING_STUDENT_CODES].sort());
+    expect(
+      Object.keys(codes(en))
+        .filter(code => code.startsWith('ACCOUNTING_'))
+        .sort(),
+    ).toEqual(present);
+  });
+});
+
+describe('Accounting errors through resolveErrorMessage', () => {
+  const body = (
+    code: string,
+    status: number,
+    params: Record<string, unknown> = {},
+  ): ProblemDetails => {
+    const problem = toProblemDetails({ status, code, params, detail: 'Raw backend detail' });
+    if (!problem) throw new Error('not a problem body');
+    return problem;
+  };
+  const resolve = (
+    i18n: FakeI18nPort,
+    code: string,
+    status: number,
+    params = {},
+  ): string | undefined => {
+    const problem = body(code, status, params);
+    return resolveErrorMessage(i18n, problem, problemSlug(problem));
+  };
+
+  it('tells a busy account to retry in a few seconds, in both languages, whatever the params', () => {
+    const code = 'ACCOUNTING_ACCOUNT_BUSY';
+    expect(resolve(spanishI18n(), code, 503, { retryAfterSeconds: 1 })).toBe(
+      'Tu cuenta está ocupada con otra operación y no se guardó ningún cambio. Probá de nuevo en unos segundos.',
+    );
+    expect(resolve(englishI18n(), code, 503)).toBe(
+      'Your account is busy with another operation and nothing was saved. Try again in a few seconds.',
+    );
+  });
+
+  it('never shows the backend detail for a student-facing code', () => {
+    for (const code of ACCOUNTING_STUDENT_CODES) {
+      const text = resolve(spanishI18n(), code, 404, { retryAfterSeconds: 1 });
+      expect(text, code).toBeDefined();
+      expect(text, code).not.toContain('Raw backend detail');
+      expect(text, code).not.toContain('{{');
+    }
+  });
+
+  it('answers a service-only code with the text of its status, not a made-up message', () => {
+    const i18n = spanishI18n();
+    expect(resolve(i18n, 'ACCOUNTING_INSUFFICIENT_LIVES', 409)).toBe(i18n.t('errors.byStatus.409'));
+  });
+});
+
+describe('chat directory refusal', () => {
+  const code = 'NOTIFICATIONS_CHAT_DIRECTORY_PARTICIPANTS_ONLY';
+  // The body as the notifications service sends it, already through the case converter.
+  const refusal = (): ProblemDetails => {
+    const problem = toProblemDetails({
+      type: 'https://api.example.com/errors/access-denied',
+      title: 'Access denied',
+      status: 403,
+      code,
+      params: { allowedRoles: ['STUDENT', 'PROFESSOR'] },
+      detail: 'Raw backend detail',
+    });
+    if (!problem) throw new Error('not a problem body');
+    return problem;
+  };
+
+  it('tells the person, in Spanish, that the directory is only for students and professors', () => {
+    const problem = refusal();
+    const text = resolveErrorMessage(spanishI18n(), problem, problemSlug(problem));
+
+    expect(text).toBe('El directorio del chat es solo para alumnos y profesores.');
+  });
+
+  it('has the same text in English, without the backend detail', () => {
+    const problem = refusal();
+    const text = resolveErrorMessage(englishI18n(), problem, problemSlug(problem));
+
+    expect(text).toBe('The chat directory is only for students and professors.');
+    expect(text).not.toContain('Raw backend detail');
+  });
+});
+
+describe('httpStatusOf', () => {
+  it('extracts status from ApiError', () => {
+    const error = new ApiError(
+      {
+        type: 'about:blank',
+        title: 'Error',
+        status: 403,
+        detail: '',
+        instance: '',
+        requestId: '',
+      },
+      'access-denied',
+    );
+    expect(httpStatusOf(error)).toBe(403);
+  });
+
+  it('extracts status from HttpErrorResponse', () => {
+    const error = new HttpErrorResponse({ status: 500 });
+    expect(httpStatusOf(error)).toBe(500);
+  });
+
+  it('extracts status from wrapped resource error cause', () => {
+    const inner = new ApiError(
+      {
+        type: 'about:blank',
+        title: 'Error',
+        status: 422,
+        detail: '',
+        instance: '',
+        requestId: '',
+      },
+      'validation',
+    );
+    const resourceError = new Error('Resource failed', { cause: inner });
+    expect(httpStatusOf(resourceError)).toBe(422);
+  });
+
+  it('returns null for non-HTTP errors or undefined', () => {
+    expect(httpStatusOf(new Error('plain error'))).toBeNull();
+    expect(httpStatusOf(undefined)).toBeNull();
+    expect(httpStatusOf(null)).toBeNull();
   });
 });

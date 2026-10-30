@@ -51,6 +51,7 @@
       <generic-button
         class="file-button"
         variant="secondary"
+        [block]="true"
         [disabled]="saving()"
         (click)="filePickerOpen.set(true)"
       >
@@ -62,7 +63,7 @@
       <p class="error" role="alert">{{ fileError() }}</p>
     }
 
-    <!-- 2. Write on the left, see it on the right, at the same height. -->
+    <!-- 2. The page is written in its code or in the visual editor. -->
     <div class="workspace">
       <generic-card class="pane" padding="md">
         <section class="pane-body" aria-labelledby="html-page-editor-title">
@@ -119,36 +120,6 @@
           </p>
         </section>
       </generic-card>
-
-      <generic-card class="pane" padding="md">
-        <section class="pane-body" aria-labelledby="html-page-preview-title">
-          <header class="pane-head">
-            <h3 class="pane-title" id="html-page-preview-title">
-              {{ 'courses.htmlPage.preview' | t }}
-            </h3>
-            <generic-badge tone="success" size="sm">
-              {{ 'courses.htmlPage.previewLive' | t }}
-            </generic-badge>
-          </header>
-          @if (previewEmpty()) {
-            <div class="preview-empty">
-              <generic-empty-state
-                [title]="'courses.htmlPage.previewEmptyTitle' | t"
-                [description]="'courses.htmlPage.previewEmptyBody' | t"
-              />
-            </div>
-          } @else {
-            <app-html-page-frame
-              class="preview"
-              [document]="previewDocument()"
-              [label]="'courses.htmlPage.previewLabel' | t"
-            />
-          }
-          <p class="pane-foot">
-            <span>{{ 'courses.htmlPage.previewHint' | t }}</span>
-          </p>
-        </section>
-      </generic-card>
     </div>
 
     @if (hasRemovals()) {
@@ -191,10 +162,10 @@
         {{ (canSave() ? 'courses.htmlPage.readyNote' : 'courses.htmlPage.pendingNote') | t }}
       </p>
       <div class="actions-buttons">
-        <generic-button variant="ghost" [disabled]="saving()" (click)="cancel()">
+        <generic-button variant="ghost" [block]="true" [disabled]="saving()" (click)="cancel()">
           {{ 'courses.common.cancel' | t }}
         </generic-button>
-        <generic-button variant="primary" [disabled]="!canSave()" (click)="save()">
+        <generic-button variant="primary" [block]="true" [disabled]="!canSave()" (click)="save()">
           {{ (saving() ? 'courses.htmlPage.saving' : 'courses.htmlPage.save') | t }}
         </generic-button>
       </div>
@@ -202,7 +173,6 @@
   }
 </section>
 
-<!-- ui-kit#206: the kit's own size rejection text is not localizable yet; loadFile() checks it too. -->
 <generic-file-modal
   [(open)]="filePickerOpen"
   [files]="[]"
@@ -211,6 +181,7 @@
   [dropzoneLabel]="'courses.htmlPage.picker.dropzoneLabel' | t"
   [dropzoneHint]="'courses.htmlPage.picker.dropzoneHint' | t"
   [maxSizeHint]="maxSizeHint"
+  [rejectionMessage]="rejectionMessage"
   accept=".html,.htm,text/html"
   [multiple]="false"
   [maxSizeMb]="pickerMaxMb"

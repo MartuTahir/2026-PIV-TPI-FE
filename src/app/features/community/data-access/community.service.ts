@@ -12,6 +12,7 @@ import {
   ConfirmAttachmentUploadRequest,
   CohortCommunity,
   CohortMe,
+  CohortStats,
   CreateAnswerRequest,
   CreateCommentRequest,
   CreateForumRequest,
@@ -21,6 +22,8 @@ import {
   Forum,
   ModerationActionRequest,
   ModerationActionResponse,
+  ModerationAuditPage,
+  ModerationAuditQuery,
   PostComment,
   PostDetail,
   PostAttachment,
@@ -37,8 +40,12 @@ import {
   UpdatePostRequest,
   VoteRequest,
   VoteResponse,
+  TagResponse,
   VoteValue,
 } from './community.models';
+import { toModerationAuditPage } from './moderation-audit';
+// Two `FeedPage` models exist; the feed one carries `forumId`, which the side column needs.
+import { FeedPage as FeedPostsPage, FeedTab, FeedTag } from './feed.models';
 
 const COMMUNITY_BASE = '/community';
 
@@ -154,6 +161,106 @@ export class CommunityService {
   }
 
   /**
+   * One page of the cohort moderation audit log, newest first.
+   *
+   * @param query Signal emitting the audit query, or `undefined` to keep it idle.
+   * @returns Resource with the requested page of audit entries.
+   */
+  moderationAuditPage(
+    query: () => ModerationAuditQuery | undefined,
+  ): HttpResourceRef<ModerationAuditPage | undefined> {
+    return this.http.resource<ModerationAuditPage>(
+      () => {
+        const current = query();
+        if (!current) return undefined;
+        let params = new HttpParams().set('page', current.page).set('size', current.size);
+        if (current.action) params = params.set('action', current.action);
+        if (current.moderatorUserId) {
+          params = params.set('moderator_user_id', current.moderatorUserId);
+        }
+        if (current.search) params = params.set('search', current.search);
+        return {
+          url: `${COMMUNITY_BASE}/cohorts/${current.cohortId}/moderation-audit`,
+          params,
+          context: INLINE_FAILURE.context,
+        };
+      },
+      { parse: toModerationAuditPage },
+    );
+  }
+
+  /**
+   * Activity numbers of a cohort (`/summary`, open to any member). The side block shows its own failure, so there is no global toast.
+   *
+   * @param cohortId Signal with the cohort, or `undefined` to keep it idle.
+   * @returns Resource with the stats.
+   */
+  stats(cohortId: () => string | undefined): HttpResourceRef<CohortStats | undefined> {
+    return this.http.resource<CohortStats>(() => {
+      const current = cohortId();
+      if (!current) return undefined;
+      return {
+        url: `${COMMUNITY_BASE}/cohorts/${current}/summary`,
+        params: new HttpParams(),
+        context: INLINE_FAILURE.context,
+      };
+    });
+  }
+
+  /**
+   * The most used tags of a cohort (the backend sends at most 20, by usage). The side column hides
+   * the block when it fails, so there is no global toast.
+   *
+   * @param cohortId Signal with the cohort, or `undefined` to keep it idle.
+   * @returns Resource with the tags.
+   */
+  popularTags(cohortId: () => string | undefined): HttpResourceRef<FeedTag[] | undefined> {
+    return this.http.resource<FeedTag[]>(() => {
+      const current = cohortId();
+      if (!current) return undefined;
+      return {
+        url: `${COMMUNITY_BASE}/cohorts/${current}/tags`,
+        params: new HttpParams(),
+        context: INLINE_FAILURE.context,
+      };
+    });
+  }
+
+  /**
+   * A few posts of the whole community (no forum) for one tab, for the side column. It hides the
+   * block when it fails, so there is no global toast.
+   *
+   * @param query Signal with the cohort, tab and size, or `undefined` to keep it idle. It may add
+   *   a forum and an `authorScope` of `'students'`, which drops the posts written by staff.
+   * @returns Resource with the first page of that tab.
+   */
+  postsPreview(
+    query: () =>
+      | {
+          cohortId: string;
+          tab: FeedTab;
+          size: number;
+          forumId?: string;
+          authorScope?: 'students';
+        }
+      | undefined,
+  ): HttpResourceRef<FeedPostsPage | undefined> {
+    return this.http.resource<FeedPostsPage>(() => {
+      const current = query();
+      if (!current) return undefined;
+      // Without a forum the preview covers the whole community (side column).
+      let params = new HttpParams().set('tab', current.tab).set('size', current.size);
+      if (current.forumId) params = params.set('forum_id', current.forumId);
+      if (current.authorScope) params = params.set('author_scope', current.authorScope);
+      return {
+        url: `${COMMUNITY_BASE}/cohorts/${current.cohortId}/posts`,
+        params,
+        context: INLINE_FAILURE.context,
+      };
+    });
+  }
+
+  /**
    * Files a report against a piece of content of a cohort.
    *
    * @param cohortId Cohort the reported content belongs to.
@@ -182,9 +289,11 @@ export class CommunityService {
     body: ModerationActionRequest,
   ): Observable<ModerationActionResponse> {
     const segment = TARGET_SEGMENT[targetType];
+    // An empty reason is left out: the backend records «Sin motivo» for a reversible action.
+    const reason = body.reason?.trim();
     return this.http.post<ModerationActionResponse>(
       `${COMMUNITY_BASE}/${segment}/${targetId}/moderation`,
-      body,
+      reason ? { ...body, reason } : { ...body, reason: undefined },
       INLINE_FAILURE,
     );
   }
@@ -211,6 +320,21 @@ export class CommunityService {
    * @param body Payload with title, markdown content, tags, postType, and optional challengeId.
    * @returns Newly created post.
    */
+  /**
+   * Suggests popular tags in the cohort matching an optional prefix, ordered by usage.
+   * Calls GET /api/community/cohorts/{cohortId}/tags?q={query}.
+   */
+  getTags(cohortId: string, query?: string): Observable<TagResponse[]> {
+    let params = new HttpParams();
+    if (query?.trim()) {
+      params = params.set('q', query.trim());
+    }
+    return this.http.get<TagResponse[]>(`${COMMUNITY_BASE}/cohorts/${cohortId}/tags`, {
+      params,
+      ...INLINE_FAILURE,
+    });
+  }
+
   createPost(forumId: string, body: CreatePostRequest): Observable<PostResponse> {
     return this.http.post<PostResponse, CreatePostRequest>(
       `${COMMUNITY_BASE}/forums/${forumId}/posts`,
@@ -251,6 +375,29 @@ export class CommunityService {
     return this.http.get<FeedPage>(`${COMMUNITY_BASE}/cohorts/${cohortId}/posts`, {
       params: { q: query, size },
       ...INLINE_FAILURE,
+    });
+  }
+
+  /**
+   * Reactive resource tracking the thread of a post, automatically reloading when the
+   * query signal changes and preventing response races.
+   *
+   * @param query Signal returning the postId and optional page/size, or undefined when idle.
+   * @returns Resource exposing value, status, isLoading and error signals.
+   */
+  postThreadResource(
+    query: () => { postId: string; page?: number; size?: number } | undefined,
+  ): HttpResourceRef<PostDetail | undefined> {
+    return this.http.resource<PostDetail>(() => {
+      const current = query();
+      if (!current?.postId) return undefined;
+      let params = new HttpParams();
+      if (current.page !== undefined) params = params.set('page', current.page);
+      if (current.size !== undefined) params = params.set('size', current.size);
+      return {
+        url: `${COMMUNITY_BASE}/posts/${current.postId}`,
+        params,
+      };
     });
   }
 
@@ -304,6 +451,33 @@ export class CommunityService {
   deleteAttachment(attachmentId: string): Observable<void> {
     return this.http.delete<void>(`${COMMUNITY_BASE}/attachments/${attachmentId}`);
   }
+  /**
+   * Officially validates a post (challenge resolution) as teacher/docente.
+   */
+  validatePost(postId: string): Observable<void> {
+    return this.http.post<void>(`${COMMUNITY_BASE}/posts/${postId}/validation`, null);
+  }
+
+  /**
+   * Removes official teacher validation from a post.
+   */
+  invalidatePost(postId: string): Observable<void> {
+    return this.http.delete<void>(`${COMMUNITY_BASE}/posts/${postId}/validation`);
+  }
+
+  /**
+   * Officially validates an answer as teacher/docente.
+   */
+  validateAnswer(answerId: string): Observable<void> {
+    return this.http.post<void>(`${COMMUNITY_BASE}/answers/${answerId}/validation`, null);
+  }
+
+  /**
+   * Removes official teacher validation from an answer.
+   */
+  invalidateAnswer(answerId: string): Observable<void> {
+    return this.http.delete<void>(`${COMMUNITY_BASE}/answers/${answerId}/validation`);
+  }
 
   /**
    * Requests a one-minute Garage URL for a supported attachment. This authenticated request is
@@ -323,7 +497,8 @@ export class CommunityService {
   /**
    * PUTs only the file bytes to the signed storage URL. A standalone XHR is used because browser
    * fetch has no upload progress events. Credentials are disabled and no application HTTP client,
-   * interceptor, cookie, or Authorization header is involved in this cross-origin request.
+   * interceptor, or Authorization header is involved. The platform edge rewrites signed URLs to its
+   * same-origin /_s3/ proxy, which strips cookies before forwarding to storage.
    *
    * @param uploadUrl Signed URL returned by the community API.
    * @param file Original file selected by the user.
@@ -337,7 +512,9 @@ export class CommunityService {
     onProgress: (percent: number) => void,
   ): Observable<void> {
     return new Observable<void>(subscriber => {
-      if (new URL(uploadUrl).origin === globalThis.location?.origin) {
+      // Same-origin is allowed only through the edge's /_s3/ storage proxy, which strips cookies.
+      const target = new URL(uploadUrl, globalThis.location?.href);
+      if (target.origin === globalThis.location?.origin && !target.pathname.startsWith('/_s3/')) {
         subscriber.error(new Error('Attachment storage URL must use a separate origin'));
         return;
       }

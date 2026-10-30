@@ -1,0 +1,361 @@
+import { signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
+
+import { of } from 'rxjs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { PermissionsService } from '../../../../../core/services/permissions.service';
+import { ToastService } from '../../../../../core/services/toast.service';
+import { ChallengesService } from '../../../data-access/challenges.service';
+import { TrackingSnapshot } from '../../../data-access/submission-tracking.models';
+import { SubmissionTrackingService } from '../../../data-access/submission-tracking.service';
+import { AppealsCountService } from '../../data-access/appeals-count.service';
+import { TheoreticalSubmissionTrackingPageComponent } from './submission-tracking-page.component';
+
+const data: TrackingSnapshot = {
+  context: { challengeId: 'challenge-1', cohortId: 'cohort-1' },
+  challenge: {
+    id: 'challenge-1',
+    title: 'Test challenge',
+    currentVersion: 2,
+    type: 'THEORETICAL',
+  },
+  cohort: {
+    id: 'cohort-1',
+    courseBaseId: 'base-1',
+    courseBaseName: 'Course',
+    status: 'ACTIVE',
+    startDate: '2026-01-01',
+    endDate: '2026-12-01',
+    professorRole: 'PROFESSOR',
+  },
+  enrollments: [
+    {
+      id: 'e1',
+      studentId: 's1',
+      studentNumber: '001',
+      courseCohortId: 'cohort-1',
+      status: 'VALIDATED',
+      active: true,
+      enrollmentType: 'NORMAL',
+      createdAt: '2026-01-01',
+    },
+  ],
+  roster: [
+    {
+      studentNumber: '001',
+      firstName: 'Test',
+      lastName: 'Student',
+      institutionalEmail: '',
+      status: 'ENROLLED',
+    },
+  ],
+  attempts: [
+    {
+      attemptId: 'a1',
+      challengeId: 'challenge-1',
+      courseId: 'cohort-1',
+      studentId: 's1',
+      attemptNumber: 1,
+      status: 'STARTED',
+      score: null,
+      effectiveScore: null,
+      verdict: null,
+      closureReason: null,
+      late: false,
+      startedAt: '2026-10-03T10:00:00',
+      submittedAt: null,
+      completedAt: null,
+    },
+  ],
+  rosterUnavailable: false,
+};
+
+describe('TheoreticalSubmissionTrackingPageComponent', () => {
+  let hasEvidenceCapability = false;
+  const response = signal<TrackingSnapshot | undefined>(data);
+  const loading = signal(false);
+  const error = signal<unknown>(undefined);
+  const reload = vi.fn();
+  const annul = vi.fn();
+  const success = vi.fn();
+  const resource = {
+    value: response,
+    hasValue: (): boolean => response() !== undefined,
+    isLoading: loading,
+    error,
+    reload,
+  };
+
+  const catalogValue = signal({ id: 'challenge-1', type: 'THEORETICAL', currentVersion: 2 });
+  const versionsValue = signal([
+    { versionNumber: 1, contentReference: 'old-content' },
+    { versionNumber: 2, contentReference: 'content-1' },
+  ]);
+  const catalogLoading = signal(false);
+  const catalogError = signal<unknown>(undefined);
+  const versionsLoading = signal(false);
+  const versionsError = signal<unknown>(undefined);
+
+  const appealsValue = signal<{ pending: number } | undefined>({ pending: 0 });
+  const appealsLoading = signal(false);
+  const appealsError = signal<unknown>(undefined);
+  const appealsResourceMock = {
+    value: appealsValue,
+    isLoading: appealsLoading,
+    error: appealsError,
+    reload: vi.fn(),
+  };
+
+  const appealsServiceMock = {
+    resource: vi.fn((_idFn: () => string | undefined) => appealsResourceMock),
+  };
+
+  const challengesServiceMock = {
+    getChallengeResource: vi.fn(() => ({
+      value: catalogValue,
+      isLoading: catalogLoading,
+      error: catalogError,
+      reload: vi.fn(),
+    })),
+    getChallengeVersionsResource: vi.fn(() => ({
+      value: versionsValue,
+      isLoading: versionsLoading,
+      error: versionsError,
+      reload: vi.fn(),
+    })),
+  };
+
+  beforeEach(() => {
+    hasEvidenceCapability = false;
+    response.set(data);
+    loading.set(false);
+    error.set(undefined);
+    reload.mockReset();
+    annul.mockReset();
+    success.mockReset();
+
+    catalogValue.set({ id: 'challenge-1', type: 'THEORETICAL', currentVersion: 2 });
+    versionsValue.set([
+      { versionNumber: 1, contentReference: 'old-content' },
+      { versionNumber: 2, contentReference: 'content-1' },
+    ]);
+    catalogLoading.set(false);
+    catalogError.set(undefined);
+    versionsLoading.set(false);
+    versionsError.set(undefined);
+
+    appealsValue.set({ pending: 0 });
+    appealsLoading.set(false);
+    appealsError.set(undefined);
+
+    appealsServiceMock.resource.mockClear();
+    challengesServiceMock.getChallengeResource.mockClear();
+    challengesServiceMock.getChallengeVersionsResource.mockClear();
+
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        provideSpanishI18n(),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              paramMap: convertToParamMap({ challengeId: 'challenge-1' }),
+              queryParamMap: convertToParamMap({ cohortId: 'cohort-1' }),
+            },
+            paramMap: of(convertToParamMap({ challengeId: 'challenge-1' })),
+            queryParamMap: of(convertToParamMap({ cohortId: 'cohort-1' })),
+          },
+        },
+        {
+          provide: SubmissionTrackingService,
+          useValue: { resource: (): typeof resource => resource, annul },
+        },
+        { provide: ChallengesService, useValue: challengesServiceMock },
+        { provide: AppealsCountService, useValue: appealsServiceMock },
+        { provide: ToastService, useValue: { success } },
+        {
+          provide: PermissionsService,
+          useValue: {
+            can: (capability: string): boolean =>
+              capability === 'viewAttemptEvidence' && hasEvidenceCapability,
+          },
+        },
+      ],
+    });
+  });
+
+  it('abre la rectificación en una ruta aparte conservando el contexto del curso', () => {
+    const fixture = render();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    fixture.componentInstance.rectify();
+    expect(navigate).toHaveBeenCalledWith(['/challenges/theoretical', 'challenge-1', 'rectify'], {
+      queryParams: { cohortId: 'cohort-1' },
+    });
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Rectificar respuestas');
+  });
+
+  it('vuelve al curso de donde se abrió el seguimiento', () => {
+    const host = render().nativeElement as HTMLElement;
+    const link = host.querySelector<HTMLAnchorElement>('app-back-link a');
+    expect(link?.getAttribute('href')).toBe('/courses/cohort-1/grades');
+    expect(link?.textContent).toContain('Volver al curso');
+  });
+
+  it('ofrece rectificar aunque el rol en la cohorte no permita anular intentos', () => {
+    response.set({ ...data, cohort: { ...data.cohort, professorRole: undefined } });
+    const fixture = render();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Rectificar respuestas');
+  });
+
+  it('ubica el botón Rectificar respuestas en la fila del resumen con variante primary y fuera del header', () => {
+    const host = render().nativeElement as HTMLElement;
+    const headerButton = host.querySelector('header generic-button');
+    expect(headerButton).toBeNull();
+
+    const summaryRow = host.querySelector('.summary-row');
+    expect(summaryRow).not.toBeNull();
+    const button = summaryRow?.querySelector('generic-button');
+    expect(button?.textContent).toContain('Rectificar respuestas');
+    expect(button?.getAttribute('variant')).toBe('primary');
+  });
+
+  it('muestra los 6 contadores de resumen compactos con sus etiquetas y valores correspondientes', () => {
+    appealsValue.set({ pending: 3 });
+    const fixture = render();
+    const host = fixture.nativeElement as HTMLElement;
+    const stats = host.querySelectorAll('.stats generic-stat');
+    expect(stats.length).toBe(6);
+
+    const statsText = host.querySelector('.stats')?.textContent ?? '';
+    expect(statsText).toContain('Alumnos');
+    expect(statsText).toContain('Resolviendo');
+    expect(statsText).toContain('Esperando corrección');
+    expect(statsText).toContain('Finalizados');
+    expect(statsText).toContain('Sin empezar');
+    expect(statsText).toContain('Preguntas con apelación');
+  });
+
+  it('muestra el número de preguntas apeladas y tono de atención si pending > 0', () => {
+    appealsValue.set({ pending: 4 });
+    const fixture = render();
+    const host = fixture.nativeElement as HTMLElement;
+    const statElements = host.querySelectorAll('.stats generic-stat');
+    const appealsStat = statElements[5];
+    expect(appealsStat.textContent).toContain('4');
+    expect(appealsStat.querySelector('.tone-gold')).not.toBeNull();
+    expect(fixture.componentInstance.appealsTone()).toBe('gold');
+  });
+
+  it('usa tono neutral si pending es 0', () => {
+    appealsValue.set({ pending: 0 });
+    const fixture = render();
+    const host = fixture.nativeElement as HTMLElement;
+    const statElements = host.querySelectorAll('.stats generic-stat');
+    const appealsStat = statElements[5];
+    expect(appealsStat.textContent).toContain('0');
+    expect(appealsStat.querySelector('.tone-neutral')).not.toBeNull();
+    expect(fixture.componentInstance.appealsTone()).toBe('neutral');
+  });
+
+  it('muestra "—" durante la carga sin alterar los otros 5 contadores', () => {
+    appealsLoading.set(true);
+    const fixture = render();
+    const host = fixture.nativeElement as HTMLElement;
+    const statElements = host.querySelectorAll('.stats generic-stat');
+    const appealsStat = statElements[5];
+    expect(appealsStat.textContent).toContain('—');
+    expect(appealsStat.querySelector('.tone-neutral')).not.toBeNull();
+    expect(fixture.componentInstance.appealsTone()).toBe('neutral');
+    expect(statElements[0].textContent).toContain('1');
+  });
+
+  it('muestra "—" con aviso accesible discreto ante error sin romper el resto de la página', () => {
+    appealsError.set(new Error('Network error'));
+    const fixture = render();
+    const host = fixture.nativeElement as HTMLElement;
+    const statElements = host.querySelectorAll('.stats generic-stat');
+    const appealsStat = statElements[5];
+    expect(appealsStat.textContent).toContain('—');
+    expect(appealsStat.querySelector('.tone-neutral')).not.toBeNull();
+    expect(fixture.componentInstance.appealsTone()).toBe('neutral');
+    expect(appealsStat.getAttribute('aria-label')).toContain(
+      'No se pudieron consultar las apelaciones',
+    );
+    expect(host.querySelector('.table-scroll')).not.toBeNull();
+  });
+
+  it('muestra "—" y no solicita apelaciones si no hay content_id', () => {
+    versionsValue.set([]);
+    const fixture = render();
+    const host = fixture.nativeElement as HTMLElement;
+    const statElements = host.querySelectorAll('.stats generic-stat');
+    const appealsStat = statElements[5];
+    expect(appealsStat.textContent).toContain('—');
+    expect(appealsStat.getAttribute('aria-label')).toContain('Sin cuestionario asociado');
+    expect(appealsServiceMock.resource.mock.calls[0]?.[0]()).toBeUndefined();
+  });
+
+  it('incluye tooltip y texto accesible con la descripción de apelaciones pendientes', () => {
+    appealsValue.set({ pending: 2 });
+    const fixture = render();
+    const host = fixture.nativeElement as HTMLElement;
+    const stat = host.querySelectorAll('.stats generic-stat')[5];
+    expect(stat.getAttribute('aria-label')).toContain(
+      'Apelaciones de alumnos pendientes de revisar en este cuestionario',
+    );
+    expect(fixture.componentInstance.appealsTooltipText()).toBe(
+      'Apelaciones de alumnos pendientes de revisar en este cuestionario',
+    );
+  });
+
+  it('no afecta a los otros 5 contadores cuando cambia el estado de apelaciones', () => {
+    appealsValue.set({ pending: 5 });
+    const fixture = render();
+    const host = fixture.nativeElement as HTMLElement;
+    const stats = host.querySelectorAll('.stats generic-stat');
+    expect(stats[0].textContent).toContain('Alumnos');
+    expect(stats[1].textContent).toContain('Resolviendo');
+    expect(stats[2].textContent).toContain('Esperando corrección');
+    expect(stats[3].textContent).toContain('Finalizados');
+    expect(stats[4].textContent).toContain('Sin empezar');
+    expect(fixture.componentInstance.summary().total).toBe(1);
+    expect(fixture.componentInstance.summary().solving).toBe(1);
+    expect(fixture.componentInstance.summary().finished).toBe(0);
+  });
+
+  function render(): ComponentFixture<TheoreticalSubmissionTrackingPageComponent> {
+    const fixture = TestBed.createComponent(TheoreticalSubmissionTrackingPageComponent);
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  it('renders the real context, student identity and pending score without mock placeholders', () => {
+    const fixture = render();
+    const text = (fixture.nativeElement as HTMLElement).textContent;
+    expect(text).toContain('Test challenge');
+    expect(text).toContain('Test Student');
+    expect(text).toContain('001');
+    expect(fixture.componentInstance.scoreLabel(fixture.componentInstance.rows()[0])).toBe('—');
+  });
+
+  it('keeps a real zero score and does not invent a /100 scale', () => {
+    response.set({ ...data, attempts: [{ ...data.attempts[0], score: 0 }] });
+    const page = render().componentInstance;
+    expect(page.scoreLabel(page.rows()[0])).toBe('0');
+  });
+
+  it('shows the effective score and keeps the original when the retry penalty applied', () => {
+    response.set({
+      ...data,
+      attempts: [{ ...data.attempts[0], score: 8, effectiveScore: 6.4 }],
+    });
+    const page = render().componentInstance;
+
+    expect(page.scoreLabel(page.rows()[0])).toBe('6,4');
+    expect(page.rawScoreLabel(page.rows()[0])).toContain('8');
+  });
+});

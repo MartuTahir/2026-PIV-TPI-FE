@@ -11,6 +11,10 @@ import {
   hasCustomRetryOptions,
   withoutRetryOptions,
   SettingsContext,
+  isXpInRange,
+  parseXpInput,
+  xpValidationBounds,
+  withXp,
 } from './challenge-settings';
 
 describe('resolveChallengeSettings', () => {
@@ -76,11 +80,79 @@ describe('changedSettings', () => {
     ).toEqual(['qualityVariationEnabled']);
   });
 
-  it('reports a non-empty effect list and ignores an empty one', () => {
-    expect(changedSettings({ ...CHALLENGE_SETTINGS_DEFAULTS, allowedItemEffects: [] })).toEqual([]);
+  it('reports effect lists that differ from the default', () => {
+    expect(changedSettings({ ...CHALLENGE_SETTINGS_DEFAULTS, allowedItemEffects: [] })).toEqual([
+      'allowedItemEffects',
+    ]);
     expect(
       changedSettings({ ...CHALLENGE_SETTINGS_DEFAULTS, allowedItemEffects: ['SHIELD'] }),
     ).toEqual(['allowedItemEffects']);
+  });
+
+  it('reports XP semantics when they differ from the baseline', () => {
+    expect(
+      changedSettings({ ...CHALLENGE_SETTINGS_DEFAULTS, xpSemantics: 'MAX_PROPORTIONAL' }),
+    ).toEqual(['xpSemantics']);
+  });
+});
+
+describe('withXp', () => {
+  it('adds maximum proportional semantics for a value and goes back to the flat default when cleared', () => {
+    const entered = withXp({ ...CHALLENGE_SETTINGS_DEFAULTS }, 300);
+    expect(entered.xpSemantics).toBe('MAX_PROPORTIONAL');
+
+    const cleared = withXp(entered, null);
+    expect(cleared).toEqual(CHALLENGE_SETTINGS_DEFAULTS);
+  });
+
+  it('switches maximum proportional semantics to flat when XP is cleared', () => {
+    const cleared = withXp(
+      { ...CHALLENGE_SETTINGS_DEFAULTS, xpSemantics: 'MAX_PROPORTIONAL' },
+      null,
+    );
+    expect(cleared.xp).toBeNull();
+    expect(cleared.xpSemantics).toBe('FLAT');
+  });
+
+  it('keeps loaded flat semantics when the XP value is unchanged', () => {
+    const flat = { ...CHALLENGE_SETTINGS_DEFAULTS, xp: 300, xpSemantics: 'FLAT' as const };
+
+    expect(withXp(flat, 300).xpSemantics).toBe('FLAT');
+    expect(withXp(flat, 301).xpSemantics).toBe('FLAT');
+  });
+});
+
+describe('xpValidationBounds', () => {
+  const productFallback = { min: 0, max: 50000 };
+
+  it('uses a difficulty range after an XP edit and engine bounds for an untouched load', () => {
+    const range = { min: 202, max: 500 };
+
+    expect(xpValidationBounds(150, range, range, true, productFallback)).toEqual(range);
+    expect(xpValidationBounds(75000, null, null, false, productFallback)).toEqual(productFallback);
+    expect(xpValidationBounds(100001, null, null, false, productFallback)).toEqual(productFallback);
+    expect(xpValidationBounds(75000, null, null, true, productFallback)).toEqual(productFallback);
+    expect(xpValidationBounds(75000, { min: 500, max: 202 }, null, true, productFallback)).toEqual(
+      productFallback,
+    );
+  });
+});
+
+describe('XP input and ranges', () => {
+  it('accepts empty and non-negative integer input only', () => {
+    expect(parseXpInput('')).toBeNull();
+    expect(parseXpInput(' 350 ')).toBe(350);
+    expect(parseXpInput(0)).toBe(0);
+    for (const invalid of ['150.5', '-10', '1e3', '10xp', 150.5, Number.MAX_SAFE_INTEGER + 1]) {
+      expect(parseXpInput(invalid)).toBeUndefined();
+    }
+  });
+
+  it('rejects inverted and out-of-ceiling ranges', () => {
+    expect(isXpInRange(300, { min: 500, max: 202 })).toBe(false);
+    expect(isXpInRange(50000, null)).toBe(true);
+    expect(isXpInRange(50001, null)).toBe(false);
+    expect(isXpInRange(100001, null)).toBe(false);
   });
 });
 

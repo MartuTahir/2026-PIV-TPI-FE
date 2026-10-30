@@ -91,4 +91,31 @@ describe('ContentPreviewComponent', () => {
   it('explains that Office files have no preview', () => {
     expect(render({ kind: 'none' }).textContent).toContain('Este archivo no tiene vista previa');
   });
+
+  it('shows rendered markdown and warns when it was cut', () => {
+    const host = render({
+      kind: 'markdown',
+      text: '# Hola mundo\nUn párrafo con **negrita**',
+      truncated: true,
+    });
+
+    expect(host.querySelector('.viewer-markdown')).not.toBeNull();
+    expect(host.textContent).toContain('Hola mundo');
+    expect(host.textContent).toContain('Un párrafo con negrita');
+    expect(host.querySelector('strong')?.textContent).toBe('negrita');
+    expect(host.textContent).toContain('Vista previa parcial');
+  });
+
+  it('renders markdown without executing or creating executable script tags', () => {
+    const host = render({
+      kind: 'markdown',
+      text: '# Guía con script\n<script>window.xssExecuted = true;</script>\nTexto seguro',
+      truncated: false,
+    });
+
+    expect(host.querySelector('.viewer-markdown')).not.toBeNull();
+    expect(host.querySelector('script')).toBeNull();
+    expect(host.textContent).toContain('Guía con script');
+    expect(host.textContent).toContain('Texto seguro');
+  });
 });

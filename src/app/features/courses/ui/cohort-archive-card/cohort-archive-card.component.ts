@@ -19,6 +19,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { formatIsoDay } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { CohortStatus } from '../../data-access/course-cohort.models';
@@ -256,8 +257,7 @@ export class CohortArchiveCardComponent {
     return this.i18n.t('courses.archive.earlyWarning', { date: this.endDateLabel() });
   });
   readonly endDateLabel = computed(() => {
-    const [year, month, day] = this.endDate().split('-');
-    return year && month && day ? `${day}/${month}/${year}` : this.endDate();
+    return formatIsoDay(this.endDate(), this.i18n.locale()) ?? this.endDate();
   });
 
   openConfirmation(): void {

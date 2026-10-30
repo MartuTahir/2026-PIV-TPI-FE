@@ -9,6 +9,7 @@ import {
   input,
   linkedSignal,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
@@ -32,6 +33,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { studentProgressLink } from '../../../../../courses/data-access/student-progress-link';
 import { backofficeErrorText } from '../../../08-resilience-error-api';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ToastService } from '../../../../../../core/services/toast.service';
@@ -39,7 +41,9 @@ import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint
 
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
+import { BackofficeStatusService } from '../../../07-admin-dashboard-shell/data-access/backoffice-status.service';
 import { FreshnessHeaderBadgeComponent } from '../../../06-ingestion-monitor/ui/freshness-header-badge/freshness-header-badge.component';
+import { KpiDashboardService } from '../../../15-kpi-dashboard/data-access/kpi-dashboard.service';
 import {
   RiskFilter,
   TeacherPanel,
@@ -58,7 +62,7 @@ import { TEACHER_PANEL_HELP_TOPICS } from '../../help-topics';
 import {
   DETAIL_ACTION,
   STUDENT_PAGE_SIZE,
-  STUDENT_TABLE_ACTIONS,
+  buildStudentTableActions,
   StudentRowView,
   buildStudentTableColumns,
   describePanelFailure,
@@ -153,9 +157,40 @@ export class TeacherPanelPageComponent {
   private readonly toastService = inject(ToastService);
   private readonly i18n = inject(I18nPort);
   private readonly catalog = inject(AdminCourseCatalogService);
+  private readonly backofficeStatus = inject(BackofficeStatusService);
+  /** The platform KPIs answer 403 to anyone but an ADMIN, so only an ADMIN even asks for them. */
+  private readonly kpiDashboard = this.permissions.can('viewPlatformKpis')
+    ? inject(KpiDashboardService)
+    : undefined;
 
   /** Course from the `reports/teacher/:courseId` route; absent on `reports/teacher`. */
   readonly courseId = input<string | undefined>(undefined);
+
+  /**
+   * Courses the overview already knows (by its alerts and KPIs), offered only when the T02 catalog
+   * failed. With the catalog in, the list stays the catalog's: an alert or KPI of a course it does
+   * not list would only add an unnamed option.
+   */
+  readonly knownCourseIds = computed<readonly string[]>(() => {
+    if (this.catalog.state() !== 'error') {
+      return [];
+    }
+    const ids = new Set<string>();
+    for (const alert of this.backofficeStatus.alerts()) {
+      if (alert.courseId && alert.courseId !== 'ALL') {
+        ids.add(alert.courseId);
+      }
+    }
+    for (const kpi of this.kpiDashboard?.courseKpis() ?? []) {
+      if (kpi.courseId && kpi.courseId !== 'ALL') {
+        ids.add(kpi.courseId);
+      }
+    }
+    return [...ids].sort();
+  });
+
+  /** Risk level the panel opens filtered by (`?risk=RED`), as the overview links to it. */
+  readonly risk = input<string | undefined>(undefined);
 
   /** The course to show: the route parameter without spaces, or undefined when there is none. */
   readonly course = computed(() => {
@@ -210,15 +245,16 @@ export class TeacherPanelPageComponent {
     if (!course) {
       return null;
     }
+    this.i18n.lang();
     const listed = this.listedCourse();
     if (listed) {
-      return toCourseHeading(listed, this.locale);
+      return toCourseHeading(listed, this.locale, this.i18n);
     }
     if (this.courseListPending() || this.courseResource.isLoading()) {
       return null;
     }
     const cohort = this.courseResource.hasValue() ? this.courseResource.value() : undefined;
-    return toCourseHeading(cohort, this.locale);
+    return toCourseHeading(cohort, this.locale, this.i18n);
   });
 
   constructor() {
@@ -257,23 +293,28 @@ export class TeacherPanelPageComponent {
 
   /** Why the panel cannot be shown at all: its first read failed. Null with a panel on screen. */
   readonly failure = computed(() => {
+    this.i18n.lang();
     const error = this.panelResource.error();
-    return error && !this.panel() ? describePanelFailure(error) : null;
+    return error && !this.panel() ? describePanelFailure(error, this.i18n) : null;
   });
 
   /** Why the panel on screen could not be updated; the last data stays. */
   readonly refreshFailure = computed(() => {
+    this.i18n.lang();
     const error = this.panelResource.error();
-    return error && this.panel() ? describePanelFailure(error) : null;
+    return error && this.panel() ? describePanelFailure(error, this.i18n) : null;
   });
 
   /** Who each student is, for the accounts looked up so far; a student not in it is shown by id. */
   readonly identities = computed(() => toIdentityMap(this.userLookup.users()));
 
-  /** Risk filter; asking for another course starts again from everyone. */
-  readonly filter = linkedSignal<string | undefined, RiskFilter>({
-    source: () => this.course(),
-    computation: () => 'ALL',
+  /** Risk filter; another course starts again from the level in the link, or from everyone. */
+  readonly filter = linkedSignal<
+    { course: string | undefined; risk: string | undefined },
+    RiskFilter
+  >({
+    source: () => ({ course: this.course(), risk: this.risk() }),
+    computation: ({ risk }) => toRiskFilter(risk),
   });
 
   /** Evolution filter; asking for another course starts again from everyone. */
@@ -305,13 +346,15 @@ export class TeacherPanelPageComponent {
    * Each menu counts the students the OTHER filter and the search let through, so when they are in
    * use the numbers on the menus match what the table would show if that item were picked.
    */
-  readonly filterItems = computed(() =>
-    riskFilterItems(filterByTrend(this.searched(), this.trendFilter())),
-  );
+  readonly filterItems = computed(() => {
+    this.i18n.lang();
+    return riskFilterItems(filterByTrend(this.searched(), this.trendFilter()), this.i18n);
+  });
 
-  readonly trendItems = computed(() =>
-    trendFilterItems(filterStudents(this.searched(), this.filter())),
-  );
+  readonly trendItems = computed(() => {
+    this.i18n.lang();
+    return trendFilterItems(filterStudents(this.searched(), this.filter()), this.i18n);
+  });
 
   /** How many students got worse and better, for the cards of the summary. */
   readonly trendCounts = computed(() => countTrends(this.panel()?.students ?? []));
@@ -376,7 +419,10 @@ export class TeacherPanelPageComponent {
     this.i18n.lang();
     return buildStudentTableColumns(this.i18n);
   });
-  readonly actions = STUDENT_TABLE_ACTIONS;
+  readonly actions = computed(() => {
+    this.i18n.lang();
+    return buildStudentTableActions(this.i18n);
+  });
   readonly pageSize = STUDENT_PAGE_SIZE;
 
   private readonly table = viewChild(GenericTable);
@@ -417,11 +463,12 @@ export class TeacherPanelPageComponent {
    * search sees everyone.
    */
   readonly searchNote = computed(() => {
+    this.i18n.lang();
     if (!this.searching()) {
       return '';
     }
     if (this.userLookup.pending()) {
-      return 'Cargando los nombres de los alumnos.';
+      return this.i18n.t('admin.teacherPanel.page.loadingNames');
     }
     const identities = this.identities();
     const missing = this.students().filter(student => !identities.has(student.studentId)).length;
@@ -429,8 +476,8 @@ export class TeacherPanelPageComponent {
       return '';
     }
     return missing === 1
-      ? 'La búsqueda no incluye a 1 alumno cuyo nombre no se pudo leer.'
-      : `La búsqueda no incluye a ${missing} alumnos cuyos nombres no se pudieron leer.`;
+      ? this.i18n.t('admin.teacherPanel.page.searchMissingOne')
+      : this.i18n.t('admin.teacherPanel.page.searchMissingMany', { count: missing });
   });
 
   /**
@@ -445,7 +492,8 @@ export class TeacherPanelPageComponent {
     this.trendFilter();
     this.search();
     this.course();
-    this.table()?.go(1);
+    // `go` reads the table's page; tracked, the effect would send the user back on every page change.
+    untracked(() => this.table()?.go(1));
   });
 
   /**
@@ -533,6 +581,30 @@ export class TeacherPanelPageComponent {
       : null;
   });
 
+  /** Goes from the open detail to the full progress of that student. */
+  openSelectedProgress(): void {
+    const link = this.selectedProgressLink();
+    if (link) {
+      void this.router.navigate([...link.commands], { queryParams: link.queryParams });
+    }
+  }
+
+  /**
+   * Where the open detail leads to: the full progress of the student. The course of the panel is
+   * the cohort of the progress screen, and "back" returns to this same panel.
+   */
+  readonly selectedProgressLink = computed(() => {
+    const course = this.courseId()?.trim();
+    const student = this.selectedRow();
+    return course && student
+      ? studentProgressLink(
+          course,
+          student.studentId,
+          `/admin/reports/teacher/${encodeURIComponent(course)}`,
+        )
+      : null;
+  });
+
   /** The freshness the panel came with: the sources it reads from and how late they were. */
   private readonly panelFreshness = computed(() =>
     toFreshnessStats(this.panel()?.freshness ?? null),
@@ -578,17 +650,23 @@ export class TeacherPanelPageComponent {
    * reach some students it says that too.
    */
   readonly status = computed(() => {
+    this.i18n.lang();
     const panel = this.panel();
     if (!panel) {
-      return this.panelResource.isLoading() ? 'Cargando el panel del curso.' : '';
+      return this.panelResource.isLoading()
+        ? this.i18n.t('admin.teacherPanel.page.loadingPanel')
+        : '';
     }
     if (this.refreshFailure()) {
-      return 'No se pudo actualizar el panel. Se muestran los últimos datos.';
+      return this.i18n.t('admin.teacherPanel.page.statusRefreshFailed');
     }
     if (this.searchPending()) {
       return this.searchNote();
     }
-    const shown = `Panel cargado. Mostrando ${this.rows().length} de ${panel.students.length} alumnos.`;
+    const shown = this.i18n.t('admin.teacherPanel.page.statusLoaded', {
+      shown: this.rows().length,
+      total: panel.students.length,
+    });
     const note = this.searchNote();
     return note ? `${shown} ${note}` : shown;
   });

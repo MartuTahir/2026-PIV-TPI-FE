@@ -1,11 +1,18 @@
-import { Component, inject } from '@angular/core';
+import {
+  Component,
+  EnvironmentInjector,
+  createEnvironmentInjector,
+  inject,
+  runInInjectionContext,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
+import { ActivatedRouteSnapshot, Router, provideRouter } from '@angular/router';
 import { describe, expect, it, vi } from 'vitest';
 
 import { I18nPort } from '../../i18n';
 import { provideFakeI18n } from '../../i18n/i18n-testing';
 import { Role } from '../../models/auth.model';
+import { PermissionsService } from '../../services/permissions.service';
 import { TokenStoreService } from '../../services/token-store.service';
 import { BreadcrumbService } from './breadcrumb.service';
 
@@ -85,6 +92,15 @@ describe('BreadcrumbService', () => {
     expect(service.items().map(item => item.label)).toEqual(['Courses']);
   });
 
+  it('gives the crumb before the current page as the parent, and none on a section home', async () => {
+    const { service, router } = setup();
+    await router.navigateByUrl('/courses/7/settings');
+    expect(service.parent()).toEqual({ label: 'Cursos', path: '/courses' });
+
+    await router.navigateByUrl('/dashboard');
+    expect(service.parent()).toBeNull();
+  });
+
   it('appends the crumbs a page binds after the route ones', async () => {
     const { service, router } = setup();
     await router.navigateByUrl('/courses');
@@ -92,6 +108,129 @@ describe('BreadcrumbService', () => {
       service.bindPageCrumbs(() => [{ label: 'Programación IV' }]),
     );
     expect(service.items().at(-1)?.label).toBe('Programación IV');
+  });
+
+  it('keeps the shell section ahead of crumbs bound before the route ones', async () => {
+    const { service, router } = setup();
+    await router.navigateByUrl('/courses/7/settings');
+    TestBed.runInInjectionContext(() =>
+      service.bindPageCrumbs(() => [{ label: 'Programación IV' }], 'before'),
+    );
+
+    expect(service.items().map(item => item.label)).toEqual([
+      'Cursos',
+      'Programación IV',
+      'Ajustes',
+    ]);
+  });
+
+  it('replaces the shell section with the crumbs a page binds for the section', async () => {
+    const { service, router } = setup();
+    await router.navigateByUrl('/courses/7/settings');
+    TestBed.runInInjectionContext(() =>
+      service.bindPageCrumbs(() => [{ label: 'Programación IV' }], 'section'),
+    );
+
+    expect(service.items().map(item => item.label)).toEqual(['Programación IV', 'Ajustes']);
+  });
+
+  it('brings the shell section back when the page that replaced it is destroyed', async () => {
+    const { service, router } = setup();
+    await router.navigateByUrl('/courses/7/settings');
+    const host = TestBed.inject(EnvironmentInjector);
+    const page = createEnvironmentInjector([], host);
+    runInInjectionContext(page, () =>
+      service.bindPageCrumbs(() => [{ label: 'Programación IV' }], 'section'),
+    );
+    expect(service.items().map(item => item.label)).toEqual(['Programación IV', 'Ajustes']);
+
+    page.destroy();
+
+    expect(service.items().map(item => item.label)).toEqual(['Cursos', 'Ajustes']);
+  });
+
+  describe('parent crumb named by the page', () => {
+    const grouped = (): { service: BreadcrumbService; router: Router } => {
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([
+            {
+              path: 'area',
+              children: [
+                {
+                  path: '',
+                  title: 'Grupo',
+                  data: { breadcrumbPath: '/area/lista' },
+                  children: [
+                    { path: 'lista', component: PageStub, title: 'Grupo' },
+                    { path: 'detalle', component: PageStub, title: 'Detalle' },
+                  ],
+                },
+              ],
+            },
+            { path: 'solo', component: PageStub, title: 'Solo' },
+            { path: 'courses/:id/general', component: PageStub },
+          ]),
+          provideFakeI18n({}),
+        ],
+      });
+      return { service: TestBed.inject(BreadcrumbService), router: TestBed.inject(Router) };
+    };
+
+    it('replaces the route crumb above the page and sends the click to its path', async () => {
+      const { service, router } = grouped();
+      await router.navigateByUrl('/area/detalle');
+      TestBed.runInInjectionContext(() =>
+        service.bindParentCrumb(() => ({ label: 'Programación IV', path: '/courses/7/general' })),
+      );
+
+      expect(service.items().map(item => item.label)).toEqual(['Programación IV', 'Detalle']);
+
+      service.go(service.items()[0]);
+      await vi.waitFor(() => expect(router.url).toBe('/courses/7/general'));
+    });
+
+    it('keeps the route crumb while the page does not know its parent yet', async () => {
+      const { service, router } = grouped();
+      await router.navigateByUrl('/area/detalle');
+      TestBed.runInInjectionContext(() => service.bindParentCrumb(() => null));
+
+      expect(service.items().map(item => item.label)).toEqual(['Grupo', 'Detalle']);
+    });
+
+    it('goes ahead of the page when it has no route crumb above it', async () => {
+      const { service, router } = grouped();
+      await router.navigateByUrl('/solo');
+      TestBed.runInInjectionContext(() =>
+        service.bindParentCrumb(() => ({ label: 'Programación IV', path: '/courses/7/general' })),
+      );
+
+      expect(service.items().map(item => item.label)).toEqual(['Programación IV', 'Solo']);
+    });
+
+    it('brings the route crumb back when the page that named its parent is destroyed', async () => {
+      const { service, router } = grouped();
+      await router.navigateByUrl('/area/detalle');
+      const page = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
+      runInInjectionContext(page, () =>
+        service.bindParentCrumb(() => ({ label: 'Programación IV', path: '/courses/7/general' })),
+      );
+      expect(service.items().map(item => item.label)).toEqual(['Programación IV', 'Detalle']);
+
+      page.destroy();
+
+      expect(service.items().map(item => item.label)).toEqual(['Grupo', 'Detalle']);
+    });
+
+    it('does nothing on a route with no crumbs at all', async () => {
+      const { service, router } = setup();
+      await router.navigateByUrl('/other');
+      TestBed.runInInjectionContext(() =>
+        service.bindParentCrumb(() => ({ label: 'Programación IV', path: '/courses/7/general' })),
+      );
+
+      expect(service.items()).toEqual([]);
+    });
   });
 
   it('sends the crumb of a grouping route to its breadcrumbPath, not to its own URL', async () => {
@@ -126,6 +265,39 @@ describe('BreadcrumbService', () => {
     await vi.waitFor(() => expect(router.url).toBe('/area/lista'));
   });
 
+  it('builds the breadcrumbPath of a grouping route from the route when it is a function', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          {
+            path: 'area',
+            children: [
+              {
+                path: '',
+                title: 'Grupo',
+                data: {
+                  breadcrumbPath: (route: ActivatedRouteSnapshot): string =>
+                    `/area/lista?curso=${route.firstChild?.paramMap.get('id') ?? ''}`,
+                },
+                children: [
+                  { path: 'lista', component: PageStub, title: 'Grupo' },
+                  { path: ':id/detalle', component: PageStub, title: 'Detalle' },
+                ],
+              },
+            ],
+          },
+        ]),
+        provideFakeI18n({}),
+      ],
+    });
+    const service = TestBed.inject(BreadcrumbService);
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/area/7/detalle');
+
+    service.go(service.items()[0]);
+    await vi.waitFor(() => expect(router.url).toBe('/area/lista?curso=7'));
+  });
+
   it.each<[Role, string[]]>([
     ['ADMIN', ['Monitoreo', 'Alertas de IA']],
     ['PROFESSOR', ['Alertas de IA']],
@@ -144,6 +316,8 @@ describe('BreadcrumbService', () => {
           useValue: {
             roles: (): Role[] => [role],
             hasAnyRole: (allowed: readonly Role[]): boolean => allowed.includes(role),
+            // An organization session: platform sessions (null) get the platform menu instead.
+            organizationId: (): string | null => 'org-1',
           },
         },
       ],
@@ -152,5 +326,54 @@ describe('BreadcrumbService', () => {
     await TestBed.inject(Router).navigateByUrl('/admin/ia-governance/alerts');
 
     expect(service.items().map(item => item.label)).toEqual(expected);
+  });
+
+  it('keeps organization Backoffice breadcrumb destinations inside the slug route', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          {
+            path: 'o/:slug/admin/users',
+            children: [
+              { path: '', component: PageStub, title: 'Usuarios' },
+              { path: 'new', component: PageStub, title: 'Nuevo usuario' },
+            ],
+          },
+        ]),
+        provideFakeI18n({}),
+        { provide: TokenStoreService, useValue: { roles: (): Role[] => ['ADMIN'] } },
+        { provide: PermissionsService, useValue: { can: (): boolean => true } },
+      ],
+    });
+    const service = TestBed.inject(BreadcrumbService);
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/o/acme/admin/users/new');
+
+    expect(service.items().map(item => item.label)).toEqual([
+      'admin.backoffice.groups.accounts',
+      'Nuevo usuario',
+    ]);
+
+    service.go(service.items()[0]);
+    await vi.waitFor(() => expect(router.url).toBe('/o/acme/admin/users'));
+  });
+
+  it('uses platform navigation rather than the global-role menu under /platform', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          { path: 'platform/accounts', component: PageStub, title: 'Cuentas de plataforma' },
+        ]),
+        provideFakeI18n({
+          'organization.platform.navigation.accounts': 'Cuentas',
+        }),
+        { provide: TokenStoreService, useValue: { roles: (): Role[] => [] } },
+        { provide: PermissionsService, useValue: { can: (): boolean => true } },
+      ],
+    });
+    const service = TestBed.inject(BreadcrumbService);
+    await TestBed.inject(Router).navigateByUrl('/platform/accounts');
+
+    expect(service.items().map(item => item.label)).toEqual(['Cuentas', 'Cuentas de plataforma']);
   });
 });

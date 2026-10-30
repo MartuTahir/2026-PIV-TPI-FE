@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   CohortGitConfigResponse,
+  CohortGitInstallationStartResponse,
   GIT_PROVIDER_OPTIONS,
   isCohortGitConfigured,
 } from './cohort-git.models';
@@ -12,6 +13,17 @@ describe('cohort-git.models', () => {
       { value: '', label: 'Sin integración Git' },
       { value: 'GITHUB', label: 'GitHub' },
     ]);
+  });
+
+  it('types the start response with the flow, the GitHub URL and its expiry', () => {
+    const response: CohortGitInstallationStartResponse = {
+      flowId: 'flow-1',
+      redirectUrl: 'https://github.com/apps/tpi-2026/installations/new?state=abc',
+      expiresAt: '2026-10-22T12:00:00Z',
+    };
+
+    expect(response.redirectUrl).toContain('github.com');
+    expect(response.expiresAt).toBe('2026-10-22T12:00:00Z');
   });
 
   describe('isCohortGitConfigured', () => {

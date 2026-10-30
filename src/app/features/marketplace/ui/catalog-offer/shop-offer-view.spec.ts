@@ -33,6 +33,18 @@ describe('toShopOffer', () => {
     expect([view.effect, view.price]).toEqual(['Absorbe hasta 2 fallos.', 350]);
   });
 
+  it('draws the stored icon shape and colour', () => {
+    const { view } = toShopOffer(i18n, offer({ iconShape: 4, iconVariant: 'emerald' }), 0);
+
+    expect([view.tier, view.variant]).toEqual([4, 'emerald']);
+  });
+
+  it('falls back to the shape of the item strength and the classic colour without an icon', () => {
+    const { view } = toShopOffer(i18n, offer({ configuration: { charges: 3 } }), 0);
+
+    expect([view.tier, view.variant]).toEqual([3, 'default']);
+  });
+
   it('uses the same labels as the professor catalog for every type', () => {
     const labels = (['SHIELD', 'BOOST_XP', 'BOOST_COINS', 'LIFE'] as const).map(
       itemType => toShopOffer(i18n, offer({ itemType, configuration: null }), 0).view.typeLabel,

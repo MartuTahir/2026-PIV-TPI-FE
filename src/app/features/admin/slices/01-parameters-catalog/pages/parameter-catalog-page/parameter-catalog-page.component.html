@@ -1,16 +1,12 @@
 <section class="parameter-catalog">
-  <!-- The help sits beside the heading, never inside it, so the page keeps its own name. -->
-  <div class="title-row">
-    <generic-title [level]="1">{{ 'admin.backoffice.parameters.catalog.title' | t }}</generic-title>
-    <app-help-hint [topic]="help.catalog" />
-  </div>
+  <generic-title [level]="1">{{ 'admin.backoffice.parameters.catalog.title' | t }}</generic-title>
 
   <header class="page-head">
     <div class="param-filters">
       <generic-search-field
         class="search"
-        label="Buscar parámetro"
-        placeholder="Buscar por clave, nombre o descripción"
+        [label]="'admin.backoffice.parameters.catalog.search.label' | t"
+        [placeholder]="'admin.backoffice.parameters.catalog.search.placeholder' | t"
         [(value)]="searchQuery"
       />
     </div>
@@ -20,6 +16,7 @@
         <generic-button variant="primary" (click)="openCreateDrawer()">
           + {{ 'admin.backoffice.parameters.create.button' | t }}
         </generic-button>
+        <app-help-hint [topic]="help.catalog" />
       }
 
       @if (exportableRows().length > 0) {
@@ -57,7 +54,7 @@
         [rows]="rows()"
         [searchable]="false"
         [pageSize]="pageSize"
-        emptyMessage="Ningún parámetro coincide con la búsqueda."
+        [emptyMessage]="'admin.backoffice.parameters.catalog.noMatch' | t"
       >
         <ng-template genericTableCell="key" let-row>
           <span class="param-key" [class.is-editing]="row.key === editingKey()">
@@ -68,6 +65,26 @@
         <ng-template genericTableCell="name" let-row>
           <div class="param-title">
             <span>{{ row.name }}</span>
+            @if (row.dynamic) {
+              <generic-badge tone="secondary" size="sm">
+                {{ 'admin.backoffice.parameters.catalog.dynamicBadge' | t }}
+              </generic-badge>
+            }
+            @if (row.dynamic && row['origin'] === 'MANUAL') {
+              <generic-badge tone="neutral" size="sm">
+                {{ 'admin.backoffice.parameters.catalog.noMicroBadge' | t }}
+              </generic-badge>
+            }
+            @if (row['readiness'] === 'PLANNED') {
+              <generic-badge tone="gold" size="sm">
+                {{ row['plannedLabel'] }}
+              </generic-badge>
+            }
+            @if (row['drift']) {
+              <generic-badge tone="danger" size="sm">
+                {{ 'admin.backoffice.parameters.catalog.driftBadge' | t }}
+              </generic-badge>
+            }
           </div>
           @if (row.description) {
             <p class="param-desc" [title]="row.description">{{ row.description }}</p>
@@ -85,7 +102,9 @@
             [attr.data-row-key]="row.key"
             [label]="'admin.backoffice.parameters.catalog.rowActionsAria' | t: { key: row.key }"
             [items]="rowMenuItems()"
-            [attr.title]="isReadOnly() ? 'Solo ADMIN puede editar parámetros' : null"
+            [attr.title]="
+              isReadOnly() ? ('admin.backoffice.parameters.catalog.readOnlyHint' | t) : null
+            "
             (itemSelect)="runRowAction(row.key, $event.id)"
           />
         </ng-template>
@@ -114,9 +133,18 @@
 
   <app-parameter-create-drawer
     [open]="isCreateDrawerOpen()"
+    defaultClassification="COURSE"
+    [lockClassification]="true"
+    [(ownerMicroservice)]="capabilityOwner"
+    [capabilities]="capabilities()"
+    [catalogVersion]="capabilityCatalogVersion()"
+    [rejectedCapabilities]="rejectedCapabilities()"
+    [capabilitiesLoading]="capabilitiesLoading()"
+    [capabilitiesFailed]="capabilitiesFailed()"
     [submitting]="isCreating()"
     [requestError]="createError()"
     (created)="createParameter($event)"
+    (retryCapabilities)="retryCapabilities()"
     (cancelled)="closeCreateDrawer()"
   />
 </section>

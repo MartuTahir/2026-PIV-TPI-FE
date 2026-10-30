@@ -33,6 +33,19 @@ describe('StudentOrdersService', () => {
     expect(second.request.params.get('page')).toBe('1');
     second.flush({ content: [], page: { totalPages: 2 } });
   });
+  it('follows a reactive page size', () => {
+    const size = signal(7);
+    TestBed.runInInjectionContext(() => service.history(signal('course 1'), signal(1), size));
+    TestBed.tick();
+    http
+      .expectOne(r => r.url === '/api/market/orders' && r.params.get('size') === '7')
+      .flush({ content: [], page: { number: 0, size: 7, totalElements: 0, totalPages: 0 } });
+    size.set(4);
+    TestBed.tick();
+    http
+      .expectOne(r => r.url === '/api/market/orders' && r.params.get('size') === '4')
+      .flush({ content: [], page: { number: 0, size: 4, totalElements: 0, totalPages: 0 } });
+  });
   it('does not request a history without course context', () => {
     TestBed.runInInjectionContext(() => service.history(signal(undefined), signal(1)));
     TestBed.tick();

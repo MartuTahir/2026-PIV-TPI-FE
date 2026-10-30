@@ -1,4 +1,37 @@
-import { validateParameterValue } from './parameter-value.validator';
+import { englishI18n, spanishI18n } from '../../../../../core/i18n/i18n-testing';
+import {
+  validateDynamicParameterValue,
+  validateParameterValue as validateWith,
+} from './parameter-value.validator';
+
+/** The message in Spanish, which is what most of these cases assert. */
+function validateParameterValue(key: string, value: unknown): string {
+  return validateWith(key, value, spanishI18n());
+}
+
+describe('validateDynamicParameterValue', () => {
+  it('rejects a string that only partially matches a declared pattern', () => {
+    expect(validateDynamicParameterValue('STRING', 'xxABxx', { pattern: '[A-Z]{2}' })).toBe(
+      'courses.parameters.dynamicValue.errors.stringPattern',
+    );
+  });
+
+  it('matches the whole text even when the pattern contains alternatives', () => {
+    const rules = { pattern: 'a|bc' };
+
+    expect(validateDynamicParameterValue('STRING', 'a', rules)).toBe('');
+    expect(validateDynamicParameterValue('STRING', 'bc', rules)).toBe('');
+    expect(validateDynamicParameterValue('STRING', 'abc', rules)).toBe(
+      'courses.parameters.dynamicValue.errors.stringPattern',
+    );
+  });
+
+  it('rejects an invalid declared pattern rather than silently accepting a value', () => {
+    expect(validateDynamicParameterValue('STRING', 'AB', { pattern: '[' })).toBe(
+      'courses.parameters.dynamicValue.errors.stringPattern',
+    );
+  });
+});
 
 describe('validateParameterValue', () => {
   it('rejects a null value for any key', () => {
@@ -81,7 +114,7 @@ describe('validateParameterValue', () => {
   function validLevelMap(count: number): Record<string, number> {
     const map: Record<string, number> = {};
     for (let i = 1; i <= count; i++) {
-      map[`level_${i}`] = i * 1000;
+      map[`level_${i}`] = (i - 1) * 1000;
     }
     return map;
   }
@@ -91,15 +124,32 @@ describe('validateParameterValue', () => {
   });
 
   it('accepts a valid level curve as an array with 10 levels (PAR-09)', () => {
-    const arr = Array.from({ length: 10 }, (_, i) => ({ level: i + 1, xp: (i + 1) * 500 }));
+    const arr = Array.from({ length: 10 }, (_, i) => ({ level: i + 1, xp: i * 500 }));
     expect(validateParameterValue('PAR-09', arr)).toBe('');
   });
 
-  it('rejects a level curve with fewer than 10 levels (PAR-09)', () => {
-    expect(validateParameterValue('PAR-09', validLevelMap(9))).toContain('al menos 10 niveles');
-    expect(validateParameterValue('PAR-09', validLevelMap(5))).toContain('al menos 10 niveles');
+  it('accepts a level curve of any size from 1 to 10 levels (PAR-09)', () => {
+    expect(validateParameterValue('PAR-09', validLevelMap(1))).toBe('');
+    expect(validateParameterValue('PAR-09', validLevelMap(2))).toBe('');
+    expect(validateParameterValue('PAR-09', validLevelMap(5))).toBe('');
+    expect(validateParameterValue('PAR-09', validLevelMap(9))).toBe('');
+  });
+
+  it('rejects an empty level curve (PAR-09)', () => {
     expect(validateParameterValue('PAR-09', [])).toContain('no puede estar vacía');
     expect(validateParameterValue('PAR-09', {})).toContain('no puede estar vacía');
+  });
+
+  it('rejects a level curve whose first level does not start at 0 XP (PAR-09)', () => {
+    expect(validateParameterValue('PAR-09', { level_1: 100, level_2: 200 })).toContain(
+      'debe empezar en 0 XP',
+    );
+  });
+
+  it('rejects a level curve with a gap in the level numbers, as Roadmap does (PAR-09)', () => {
+    expect(validateParameterValue('PAR-09', { level_1: 0, level_2: 100, level_4: 400 })).toContain(
+      'sin saltos',
+    );
   });
 
   it('rejects a level curve with more than 10 levels (PAR-09)', () => {
@@ -224,5 +274,36 @@ describe('validateParameterValue', () => {
 
   it('accepts any well-formed value for a key with no specific rule', () => {
     expect(validateParameterValue('PAR-99', 'anything')).toBe('');
+  });
+});
+
+describe('validateParameterValue in English', () => {
+  const english = (key: string, value: unknown): string => validateWith(key, value, englishI18n());
+
+  it('writes the messages in the language of the app', () => {
+    expect(english('PAR-04', 150)).toBe(
+      'The value for PAR-04 must be a whole percentage between 0 and 100.',
+    );
+    expect(english('PAR-13', 0)).toBe(
+      'The value for PAR-13 must be a whole number greater than 0.',
+    );
+    expect(english('PAR-20', 500)).toBe(
+      'The value for PAR-20 must be a whole number between 1 and 168.',
+    );
+    expect(english('PAR-08', 'x')).toBe('The data type for PAR-08 must be numeric.');
+    expect(english('PAR-04', null)).toBe('The parameter value cannot be null.');
+  });
+
+  it('writes the numbers of the limits like the language does', () => {
+    expect(english('PAR-01', { easy: 1, medium: 2, hard: 20000 })).toBe(
+      'The XP of each difficulty for PAR-01 must be a whole number between 0 and 10,000.',
+    );
+    expect(english('PAR-09', [0, 2_000_000])).toBe(
+      'The XP of each level in PAR-09 must be a whole number between 0 and 1,000,000.',
+    );
+  });
+
+  it('keeps the name a user typed inside the message', () => {
+    expect(english('PAR-01', { easy: 1, medium: 2, hard: 3, '1x': 4 })).toContain('"1x"');
   });
 });

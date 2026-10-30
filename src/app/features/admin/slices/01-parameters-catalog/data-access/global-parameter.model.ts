@@ -1,5 +1,7 @@
 export type ParameterStatus = 'CONFIRMED' | 'CANDIDATE' | 'EXTERNAL' | 'SUSPENDED';
 export type ParameterCategory = 'ECONOMY' | 'EVALUATION' | 'SECURITY' | 'ACADEMIC' | 'OPERATIONS';
+export type ParameterOrigin = 'DECLARED' | 'MANUAL';
+export type ParameterReadiness = 'READY' | 'PLANNED';
 
 /**
  * A global parameter as returned by `GET /api/backoffice/parameters`
@@ -18,13 +20,35 @@ export interface GlobalParameter {
   category?: ParameterCategory;
   updatedAt?: string;
   sourceTeam?: string;
+  dynamic?: boolean;
+  origin?: ParameterOrigin;
+  readiness?: ParameterReadiness;
+  drift?: boolean;
+  ownerMicroservice?: string;
+}
+
+/**
+ * A dynamic parameter is one created after the platform catalog: its key is neither a `PAR-` nor
+ * a `SYS-` key (those prefixes are reserved). Backoffice does not send this flag yet, so the
+ * screen deduces it from the key.
+ */
+export function isDynamicParameterKey(key: string | null | undefined): boolean {
+  if (typeof key !== 'string') {
+    return false;
+  }
+  const trimmed = key.trim();
+  if (trimmed.length === 0) {
+    return false;
+  }
+  return !trimmed.startsWith('PAR-') && !trimmed.startsWith('SYS-');
 }
 
 /**
  * Parameters edited in the system settings screen (`/admin/settings`) instead of the catalog, so
- * the catalog does not list them twice: PAR-27, the maximum of trusted devices per user.
+ * the catalog does not list them twice: PAR-26, institutional email domains, and PAR-27, the
+ * maximum of trusted devices per user.
  */
-export const PARAMETERS_EDITED_IN_SETTINGS: readonly string[] = ['PAR-27'];
+export const PARAMETERS_EDITED_IN_SETTINGS: readonly string[] = ['PAR-26', 'PAR-27'];
 
 /**
  * External parameters not seeded by Backoffice, shown with default references

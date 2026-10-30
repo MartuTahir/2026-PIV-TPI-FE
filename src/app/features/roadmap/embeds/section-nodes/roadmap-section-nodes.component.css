@@ -17,25 +17,6 @@
   font-size: var(--fs-small);
 }
 
-.unit-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--space-3) calc(var(--space-4) + var(--space-1));
-  margin-bottom: var(--space-3);
-}
-
-.biome-select {
-  display: block;
-  flex: 0 1 16rem;
-}
-
-.unit-rule-text {
-  margin: 0;
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
-}
-
 .nodes-hint {
   margin: 0 0 var(--space-2);
   color: var(--tpi-text-secondary);
@@ -64,6 +45,13 @@ li {
 
 li.pending {
   border-style: dashed;
+}
+
+/* What the page draws under an expandable resource takes the whole width of its row. */
+.node-detail {
+  grid-column: 1 / -1;
+  min-width: 0;
+  cursor: auto;
 }
 
 li[draggable='true'] {
@@ -103,78 +91,6 @@ li.dep-prerequisite {
 
 li.dep-dimmed {
   opacity: 0.55;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  li {
-    transition: opacity var(--duration-fast) var(--ease-out);
-  }
-}
-
-/*
- * Sits on the row's top border, out of the flow: growing the row would push the rows below away
- * from the pointer, drop the hover and loop (grow, shrink, grow...).
- */
-.dep-badge {
-  position: absolute;
-  top: 0;
-  left: var(--space-3);
-  transform: translateY(-50%);
-  pointer-events: none;
-}
-
-.dep-panel {
-  position: absolute;
-  top: calc(100% + var(--space-1));
-  right: var(--space-3);
-  z-index: 1;
-  max-width: min(22rem, 90%);
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-control);
-  background: var(--tpi-surface);
-  box-shadow: var(--shadow-card);
-  color: var(--tpi-text);
-  font-size: var(--fs-small);
-}
-
-.dep-panel-title,
-.dep-panel-rule {
-  margin: 0;
-}
-
-.dep-panel-title {
-  font-weight: 700;
-}
-
-.dep-panel-mode,
-.dep-panel-rule,
-.dep-panel-unit {
-  color: var(--tpi-text-secondary);
-  font-weight: 400;
-}
-
-.dep-panel-rule {
-  margin-top: var(--space-1);
-}
-
-ul.dep-panel-list {
-  gap: var(--space-1);
-  margin-top: var(--space-1);
-  padding-left: var(--space-4);
-  list-style: disc;
-}
-
-ul.dep-panel-list > li {
-  display: list-item;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: none;
-}
-
-.dep-panel-unit::before {
-  content: ' · ';
 }
 
 li.empty {
@@ -249,6 +165,12 @@ li.empty {
   gap: calc(var(--space-1) * 1.5);
 }
 
+/* The two arrows sit together, as one small control, just before the row's ⋮ menu. */
+.move-arrows {
+  display: inline-flex;
+  gap: calc(var(--space-1) / 2);
+}
+
 .add-actions {
   display: flex;
   flex-wrap: wrap;
@@ -282,7 +204,7 @@ li.empty {
 
   .node-actions {
     grid-column: 1 / -1;
-    justify-content: flex-start;
+    justify-content: flex-end;
   }
 }
 
@@ -290,4 +212,11 @@ li.empty {
   .modal-actions {
     flex-direction: column-reverse;
   }
+}
+
+/* A jump from a prerequisite chip marks only its destination, not what it needs. */
+li[data-jump='true'] {
+  z-index: 1;
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
 }

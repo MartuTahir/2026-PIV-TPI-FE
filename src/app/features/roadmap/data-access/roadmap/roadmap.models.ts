@@ -183,7 +183,7 @@ export interface Activity {
   availableFrom?: string;
   availableUntil?: string;
   // Time limit of the node's challenge in minutes (backend `time_limit_minutes`); absent means none.
-  timeLimitMinutes?: number;
+  timeLimitMinutes?: number | null;
   // Whether the node uses the platform AI (backend `uses_ai`). Absent means false: a node does not
   // use the AI until the teacher turns it on, and the course can forbid it.
   usesAi?: boolean;
@@ -226,6 +226,12 @@ export interface SectionMaterials {
   matched: boolean;
   materials: LinkableMaterial[];
 }
+
+/**
+ * A unit or subsection whose materials are read (HU-58): its Courses id when the backend links
+ * it, and its parent, since only a unit may be paired by name.
+ */
+export type MaterialSection = Pick<Section, 'id' | 'name' | 'courseSectionId' | 'parentSectionId'>;
 
 /**
  * What the editor can offer to link to the content nodes of one unit (HU-04, T-04.3):
@@ -278,6 +284,11 @@ export function sortOrderOf(node: Pick<Activity, 'sortOrder'>, index: number): n
 /** A node a rule requires: a leaf of the rule tree (HU-59). */
 export interface RuleLeaf {
   elementId: string;
+  /**
+   * Kind of element the leaf names, when it is not the one of the rule's owner. A section as a
+   * prerequisite of a node has to travel typed: the backend inherits the owner's type otherwise.
+   */
+  elementType?: 'NODE' | 'SECTION';
 }
 
 /** Operands combined with AND (all of them) or OR (any one); operands may be groups. */
@@ -323,6 +334,8 @@ export interface CourseOverview extends CourseSummary {
   nodes: number;
   /** Biome of the first section, for the course cover; absent when it has no sections. */
   firstBiome?: Biome;
+  /** The roadmap could not be read (not a 404): `sections` and `nodes` are unknown, not zero. */
+  loadFailed?: boolean;
 }
 
 /** Creation/edition of an activity from the teacher's editor (Phase 2). */
@@ -334,7 +347,7 @@ export interface NewActivity {
   isMandatory: boolean;
   // Attempts the challenge allows (backend `allowed_retries`). Absent sends no override, so the
   // Motor keeps deciding (P-23); it is not the same as zero attempts.
-  allowedRetries?: number;
+  allowedRetries?: number | null;
   description?: string;
   difficulty?: Difficulty;
   resourceUrl?: string;
@@ -357,7 +370,14 @@ export interface NewActivity {
   availableFrom?: string;
   availableUntil?: string;
   // Time limit of the node's challenge in minutes (backend `time_limit_minutes`). Absent means none.
-  timeLimitMinutes?: number;
+  timeLimitMinutes?: number | null;
+  /**
+   * Edit only, never sent on the wire: this save edits the availability window and the challenge
+   * limits as a whole, so the port has to replace the node (PUT) instead of patching it (PATCH).
+   * A partial update cannot empty a bound or a limit, and omitting one under the full contract is
+   * exactly what clearing it means. The dialog sets it when the teacher changed or emptied them.
+   */
+  replaceBoundaries?: boolean;
   // Whether the node uses the platform AI (backend `uses_ai`). Absent keeps it off.
   usesAi?: boolean;
   // Courses material to link to a 'theory' node (HU-04, T-04.3): null unlinks, absent keeps it.
@@ -387,14 +407,82 @@ export interface Section {
   // Absent means the unit has no bound.
   availableFrom?: string;
   availableUntil?: string;
-  // Subsections of the unit (HU-58), nested as the backend sends them; one level, so a
-  // subsection has none. Absent when the unit has no subsections.
+  // Subsections of the section (HU-58), nested as the backend sends them: a subsection may
+  // have its own, like in Courses. Absent when it has none.
   subsections?: Section[];
+  // Section that holds this subsection (HU-58); absent on a unit.
+  parentSectionId?: string;
+  // Courses section it mirrors (HU-36, HU-58): Courses manages its name and its removal. Absent
+  // when the section is the roadmap's own.
+  courseSectionId?: string;
 }
 
-/** The units and, after each one, its subsections (HU-58): every section that can hold nodes. */
+/**
+ * The units and, after each one, its subsections at any depth (HU-58): every section that can hold
+ * nodes, each zone before its own zones.
+ */
 export function withSubsections(sections: readonly Section[]): Section[] {
-  return sections.flatMap(section => [section, ...(section.subsections ?? [])]);
+  return sections.flatMap(section => [section, ...withSubsections(section.subsections ?? [])]);
+}
+
+/** Activities of units and zones, in section order and then activity order. */
+export function activitiesOf(sections: readonly Section[]): Activity[] {
+  return withSubsections(sections).flatMap(section => section.activities);
+}
+
+/** Zones (direct subsections) of a section in their order among siblings (HU-58). */
+export function zonesOf(section: Section): Section[] {
+  return [...(section.subsections ?? [])].sort((a, b) => a.order - b.order);
+}
+
+/**
+ * A section with the nodes of all its zones at any depth (HU-58): its own nodes first, then each
+ * zone's in order. A section is complete only with every zone inside it, so its counts and its
+ * completion use these. A section without zones comes back as is.
+ */
+export function unitWithZoneNodes(section: Section): Section {
+  const zones = zonesOf(section);
+  if (zones.length === 0) return section;
+  return {
+    ...section,
+    activities: [
+      ...section.activities,
+      ...zones.flatMap(zone => unitWithZoneNodes(zone).activities),
+    ],
+  };
+}
+
+/** Direct zone of a section that holds a node at any depth; undefined for the section's own. */
+export function zoneOfNode(section: Section, nodeId: string): Section | undefined {
+  return zonesOf(section).find(zone =>
+    unitWithZoneNodes(zone).activities.some(activity => activity.id === nodeId),
+  );
+}
+
+/**
+ * Whether the zones of a section are done (HU-58), like the backend's completion: every mandatory
+ * node inside them, at any depth, is completed. True for a section without zones. A section is
+ * complete only with its zones, even though their challenges are not drawn on its island.
+ */
+export function zonesComplete(section: Section, completedIds: ReadonlySet<string>): boolean {
+  return zonesOf(section).every(zone =>
+    unitWithZoneNodes(zone).activities.every(
+      activity => !activity.isMandatory || completedIds.has(activity.id),
+    ),
+  );
+}
+
+/**
+ * Sections from a unit down to the one asked (HU-58): `[unit, zone, …, section]`, empty when it is
+ * not in the roadmap. A unit's path is just itself.
+ */
+export function sectionPath(sections: readonly Section[], sectionId: string): Section[] {
+  for (const section of sections) {
+    if (section.id === sectionId) return [section];
+    const below = sectionPath(section.subsections ?? [], sectionId);
+    if (below.length > 0) return [section, ...below];
+  }
+  return [];
 }
 
 export interface Roadmap {
@@ -437,6 +525,8 @@ export interface NewSection {
   biome?: Biome;
   /** Visible description of the unit; the backend does not store it yet (kept in the form). */
   description?: string;
+  /** Unit the new section goes into as a zone (HU-58); only on create, absent for a unit. */
+  parentSectionId?: string;
 }
 
 /** Prerequisite: `nodeDestinationId` cannot be entered without completing `nodeOriginId`. */

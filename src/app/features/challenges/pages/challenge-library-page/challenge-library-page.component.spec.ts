@@ -367,7 +367,7 @@ describe('ChallengeLibraryPageComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect(component.rows()).toEqual([]);
-    expect(root.textContent).toContain('No pudimos obtener');
+    expect(root.textContent).toContain('No pudimos cargar la biblioteca');
     component.resource.reload();
     fixture.detectChanges();
     await respond();
@@ -378,7 +378,7 @@ describe('ChallengeLibraryPageComponent', () => {
     request().flush({}, { status: 403, statusText: 'Forbidden' });
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(root.textContent).toContain('No tenés permiso');
+    expect(root.textContent).toContain('No tienes permisos');
   });
 
   it('explains a forbidden response that Motor sends as a problem', async () => {
@@ -396,7 +396,7 @@ describe('ChallengeLibraryPageComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect(component.resource.error()).toBeInstanceOf(ApiError);
-    expect(root.textContent).toContain('No tenés permiso');
+    expect(root.textContent).toContain('No tienes permisos');
   });
 
   it('does not invent names, topics or clone counts', async () => {

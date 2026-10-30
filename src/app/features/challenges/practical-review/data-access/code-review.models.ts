@@ -176,6 +176,11 @@ export interface GradeChange {
   /** 0-100 with at most two decimals. */
   readonly quality: number;
   readonly reason: string;
+  /**
+   * The teacher waives the failed required minimums of the attempt, so Motor takes the verdict
+   * from the grade alone. Only sent when true; absent keeps the minimums.
+   */
+  readonly minimumsWaived?: true;
 }
 
 /** What the teacher asks when publishing: the summary and, optionally, a new grade. */
@@ -196,8 +201,8 @@ export interface GradeAdjustment {
   readonly confirmedAt: string;
   readonly correctionId: string | null;
   readonly codeReviewId: string | null;
-  /** `HELD` until the delivery to Motor exists; a new status never breaks the screen. */
-  readonly deliveryStatus: string;
+  /** The revision waived the failed required minimums of the attempt. */
+  readonly minimumsWaived: boolean;
 }
 
 /** The current grade of the attempt and its confirmed revisions, newest first. */
@@ -205,6 +210,11 @@ export interface GradeAdjustments {
   readonly attemptId: string;
   readonly currentRevision: number;
   readonly currentQuality: number | string | null;
+  /**
+   * Whether the attempt met the required minimums of its grading plan when Motor closed it; null
+   * when it has no such fact. Only `false` lets the teacher waive them.
+   */
+  readonly requiredMinimumsMet: boolean | null;
   readonly adjustments: readonly GradeAdjustment[];
 }
 

@@ -65,26 +65,32 @@ describe('SecondaryEmailCardComponent', () => {
   });
 
   it('does not show the code when verification was resent', () => {
-    create('ada@gmail.com', false);
+    create('ada@gmail.com', true);
     clickLabel('Reemplazar');
     fixture.componentRef.setInput('outcome', 'verification_resent');
     fixture.detectChanges();
     expect(host.textContent).not.toContain('Código');
   });
 
-  it('shows the address, the pending badge and resend', () => {
+  it('shows the address, the pending badge, and resend next to remove, with no replace', () => {
     create('ada@gmail.com', false);
     expect(host.textContent).toContain('ada@gmail.com');
     expect(host.textContent).toContain('Pendiente');
-    expect(host.textContent).toContain('Reenviar verificación');
+    const labels = Array.from(host.querySelectorAll('.actions button')).map(b =>
+      b.textContent?.trim(),
+    );
+    expect(labels).toEqual(['Reenviar', 'Quitar']);
   });
 
-  it('shows the sign-in and reset notice when the address is verified', () => {
+  it('shows the verified badge with replace next to remove, and no sentence in the card', () => {
     create('ada@gmail.com', true);
     expect(host.textContent).toContain('Verificado');
-    expect(host.textContent).toContain('código');
-    expect(host.textContent).toContain('restablecimiento');
-    expect(host.textContent).not.toContain('Reenviar verificación');
+    // The sign-in and reset explanation lives in the (i) help, so the card keeps its size.
+    expect(host.textContent).not.toContain('restablecimiento');
+    const labels = Array.from(host.querySelectorAll('.actions button')).map(b =>
+      b.textContent?.trim(),
+    );
+    expect(labels).toEqual(['Reemplazar', 'Quitar']);
   });
 
   it('asks before removing and emits only the removal', () => {

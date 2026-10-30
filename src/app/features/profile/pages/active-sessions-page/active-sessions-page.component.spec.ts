@@ -104,6 +104,13 @@ describe('ActiveSessionsPageComponent', () => {
     ).toBe(false);
   });
 
+  it('names the table search from the dictionary instead of the kit default', () => {
+    const search = host.querySelector<HTMLInputElement>('generic-table input[type="search"]');
+
+    expect(search?.placeholder).toBe('Buscar sesión');
+    expect(search?.getAttribute('aria-label')).toBe('Buscar sesión');
+  });
+
   it('pins the current session above a table of the others, most recently used first', () => {
     resourceValue.set([
       ...sessions,

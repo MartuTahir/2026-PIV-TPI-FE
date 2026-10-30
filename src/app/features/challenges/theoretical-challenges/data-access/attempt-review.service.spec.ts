@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 
-import { EMPTY, of, Subject } from 'rxjs';
+import { EMPTY, of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AttemptReviewService } from './attempt-review.service';
@@ -30,13 +30,22 @@ describe('AttemptReviewService', () => {
   };
   let views: Subject<StudentContent>;
   let results: Subject<AttemptResult>;
-  let attempts: { view: ReturnType<typeof vi.fn>; result: ReturnType<typeof vi.fn> };
+  const feedback = { questions: [{ itemVersionId: 7, teacherFeedback: 'Bien', aiAssisted: true }] };
+  let attempts: {
+    view: ReturnType<typeof vi.fn>;
+    result: ReturnType<typeof vi.fn>;
+    review: ReturnType<typeof vi.fn>;
+  };
   let service: AttemptReviewService;
 
   beforeEach(() => {
     views = new Subject<StudentContent>();
     results = new Subject<AttemptResult>();
-    attempts = { view: vi.fn(() => views), result: vi.fn(() => results) };
+    attempts = {
+      view: vi.fn(() => views),
+      result: vi.fn(() => results),
+      review: vi.fn(() => of(feedback)),
+    };
     TestBed.configureTestingModule({
       providers: [{ provide: StudentAttemptService, useValue: attempts }],
     });
@@ -48,7 +57,21 @@ describe('AttemptReviewService', () => {
     service.load('attempt-1').subscribe(next);
     expect(attempts.view).toHaveBeenCalledExactlyOnceWith('attempt-1');
     expect(attempts.result).toHaveBeenCalledExactlyOnceWith('attempt-1');
+    expect(attempts.review).toHaveBeenCalledExactlyOnceWith('attempt-1');
     expect(next).not.toHaveBeenCalled();
+  });
+
+  it('opens the review without the professor feedback when reading it fails (HU121)', () => {
+    attempts.review.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    const next = vi.fn();
+    const error = vi.fn();
+    service.load('attempt-1').subscribe({ next, error });
+    views.next(view);
+    views.complete();
+    results.next(result);
+    results.complete();
+    expect(error).not.toHaveBeenCalled();
+    expect(next).toHaveBeenCalledExactlyOnceWith({ view, result, feedback: null });
   });
 
   it('waits for both completed responses before publishing the review', () => {
@@ -61,7 +84,7 @@ describe('AttemptReviewService', () => {
     results.next(result);
     expect(next).not.toHaveBeenCalled();
     results.complete();
-    expect(next).toHaveBeenCalledExactlyOnceWith({ view, result });
+    expect(next).toHaveBeenCalledExactlyOnceWith({ view, result, feedback });
     expect(complete).toHaveBeenCalledOnce();
   });
 
@@ -73,7 +96,7 @@ describe('AttemptReviewService', () => {
     expect(next).not.toHaveBeenCalled();
     views.next(view);
     views.complete();
-    expect(next).toHaveBeenCalledExactlyOnceWith({ view, result });
+    expect(next).toHaveBeenCalledExactlyOnceWith({ view, result, feedback });
   });
 
   it('preserves a hidden grade and the saved answers without synthesizing a grade', () => {
@@ -82,7 +105,7 @@ describe('AttemptReviewService', () => {
     attempts.result.mockReturnValue(of(pending));
     const next = vi.fn();
     service.load('attempt-1').subscribe(next);
-    expect(next).toHaveBeenCalledExactlyOnceWith({ view, result: pending });
+    expect(next).toHaveBeenCalledExactlyOnceWith({ view, result: pending, feedback });
     expect(view.draft?.answers[0].response).toEqual({ value: false });
   });
 

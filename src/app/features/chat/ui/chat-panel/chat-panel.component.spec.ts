@@ -20,9 +20,10 @@ import { ChatPanelComponent } from './chat-panel.component';
   imports: [ChatPanelComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-chat-panel [view]="view()" (back)="registerBack()">
+    <app-chat-panel [view]="view()" (back)="registerBack()" (closed)="registerClose()">
       <span class="projected-tools" chatPanelTools>Tools</span>
       <p class="projected-content">Content</p>
+      <span class="projected-footer" chatPanelFooter>Footer</span>
     </app-chat-panel>
   `,
 })
@@ -30,8 +31,12 @@ class ChatPanelHostComponent {
   readonly view = input<ChatPanelView>('list');
   readonly backCount = signal(0);
 
+  readonly closeCount = signal(0);
   registerBack(): void {
     this.backCount.update(count => count + 1);
+  }
+  registerClose(): void {
+    this.closeCount.update(count => count + 1);
   }
 }
 
@@ -59,10 +64,32 @@ describe('ChatPanelComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  it('renders the translated panel title', () => {
+  it('renders the title of the open chat without a section eyebrow', () => {
     const element = render('list');
 
-    expect(element.querySelector('h2')?.textContent?.trim()).toBe('Chat');
+    expect(element.querySelector('.panel-eyebrow')).toBeNull();
+    expect(element.querySelector('h2')?.textContent?.trim()).toBe('Mensajes');
+  });
+
+  it('offers a named close control in both views and emits it once', () => {
+    const element = render('list');
+    const close = element.querySelector<HTMLButtonElement>('.panel-close');
+
+    expect(close?.getAttribute('aria-label')).toBe('Cerrar mensajes');
+    close?.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.closeCount()).toBe(1);
+
+    render('conversation');
+    expect(element.querySelector('.panel-close')).not.toBeNull();
+  });
+
+  it('shows the footer only in the list view', () => {
+    const element = render('list');
+    expect(element.querySelector('.panel-footer .projected-footer')).not.toBeNull();
+
+    render('conversation');
+    expect(element.querySelector('.projected-footer')).toBeNull();
   });
 
   it('hides the back control and renders the tools in the list view', () => {

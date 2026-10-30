@@ -9,8 +9,6 @@
      instead of widening the whole page, which the body would clip at 320px. */
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-5);
-  max-width: 75rem;
-  margin-inline: auto;
 }
 
 .moderation-loading {
@@ -21,23 +19,16 @@
   display: block;
 }
 
-.moderation-toolbar {
-  display: grid;
-  justify-items: center;
-  gap: var(--space-1);
+/* Same width as the selects of the audit filters, so both tabs line up. */
+.moderation-status {
+  min-inline-size: 14rem;
 }
 
-.moderation-search {
-  width: min(100%, 30rem);
-}
-
+/* Intro, filters, table and pager, with the same gap in every tab. */
 .moderation-panel {
-  display: block;
-}
-
-.moderation-head {
   display: grid;
-  gap: var(--space-1);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
 }
 
 .load-error {

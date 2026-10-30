@@ -1,0 +1,67 @@
+:host {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.topics,
+.all-topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.all-topics {
+  flex-flow: column nowrap;
+  gap: var(--space-1);
+}
+
+/* Chips of one size: a long name is cut with an ellipsis, the full one is in the title. */
+.topic {
+  max-inline-size: 100%;
+  block-size: 2.75rem;
+}
+
+.all-topic {
+  inline-size: 100%;
+  min-block-size: 2.75rem;
+  justify-content: flex-start;
+}
+
+.view-all {
+  justify-self: start;
+}
+
+.drawer-body {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.topic-rank {
+  font-variant-numeric: tabular-nums;
+  color: var(--tpi-text-secondary);
+}
+
+.topic-name {
+  max-inline-size: 12rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.all-topic .topic-name {
+  max-inline-size: none;
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: start;
+}
+
+.topic-usage {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}

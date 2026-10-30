@@ -19,6 +19,9 @@
     <ul class="upload-list" [attr.aria-label]="'community.attachments.queueLabel' | t">
       @for (item of items(); track item.id) {
         <li class="upload-item">
+          @if (previews().get(item.id); as preview) {
+            <img class="file-thumb" alt="" [src]="preview" />
+          }
           <div class="file-info">
             <span class="file-name">{{ item.file.name }}</span>
             <span class="file-status" role="status">{{ statusKey(item) | t }}</span>
@@ -80,7 +83,6 @@
   }
 </section>
 
-<!-- ui-kit#206: keep the kit's 5 MB rejection guard until its text and rejected-file output are localizable. -->
 <generic-file-modal
   [(open)]="pickerOpen"
   [(files)]="pickerFiles"
@@ -89,6 +91,7 @@
   [dropzoneLabel]="'community.attachments.dropzoneLabel' | t"
   [dropzoneHint]="'community.attachments.dropzoneHint' | t"
   [maxSizeHint]="maxSizeHint"
+  [rejectionMessage]="rejectionMessage"
   [accept]="acceptedExtensions"
   [multiple]="true"
   [maxSizeMb]="maxFileSizeMb"

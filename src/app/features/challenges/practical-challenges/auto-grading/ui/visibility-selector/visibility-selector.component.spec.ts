@@ -89,10 +89,8 @@ describe('VisibilitySelectorComponent', () => {
     fixture.detectChanges();
   };
 
-  it('labels the group "Visibilidad para el alumno" and starts on "Detalle por test"', () => {
-    expect(selector().querySelector('fieldset legend')?.textContent?.trim()).toBe(
-      'Visibilidad para el alumno',
-    );
+  it('labels the group "El alumno ve" and starts on "Todo el detalle"', () => {
+    expect(selector().querySelector('fieldset legend')?.textContent?.trim()).toBe('El alumno ve');
     expect(radios().map(input => input.value)).toEqual(['tests', 'status', 'score']);
     expect(fixture.componentInstance.card().visibility).toBe('tests');
     expect(
@@ -102,26 +100,24 @@ describe('VisibilitySelectorComponent', () => {
     ).toEqual(['tests']);
   });
 
-  it('shows each option with its description', () => {
+  it('shows each option with its label only; the help explains them', () => {
     expect(optionTexts()).toEqual([
-      ['Detalle por test', 'Ve cada test aprobado o no.'],
-      ['Solo estado', 'Ve si la prueba aprobó y su puntaje.'],
-      ['Solo puntaje', 'Ve únicamente el puntaje.'],
+      ['Todo el detalle'],
+      ['Solo si pasó o falló'],
+      ['Solo el puntaje'],
     ]);
   });
 
   it('puts the visibility help beside the radio group, outside its legend and labels', () => {
     const trigger = selector().querySelector<HTMLButtonElement>('app-help-hint button');
 
-    expect(trigger?.getAttribute('aria-label')).toBe('Ayuda: Visibilidad para el alumno');
+    expect(trigger?.getAttribute('aria-label')).toBe('Ayuda: Qué ve el alumno');
     expect(trigger?.closest('legend, label, fieldset')).toBeNull();
     expect(trigger?.closest('app-help-hint')?.classList).toContain('field-help-slot');
     expect(
       trigger?.closest('.field-with-help')?.querySelector('generic-radio-group'),
     ).not.toBeNull();
-    expect(selector().querySelector('fieldset legend')?.textContent?.trim()).toBe(
-      'Visibilidad para el alumno',
-    );
+    expect(selector().querySelector('fieldset legend')?.textContent?.trim()).toBe('El alumno ve');
   });
 
   it('updates the store with each chosen option', () => {

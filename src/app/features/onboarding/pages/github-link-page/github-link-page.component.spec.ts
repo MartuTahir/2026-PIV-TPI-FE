@@ -31,6 +31,8 @@ describe('GithubLinkPageComponent', () => {
   let list: ReturnType<typeof vi.fn>;
   let refreshFails = false;
   let links: { provider: string; username: string; linkedAt: string }[];
+  /** The OAuth callback left a notice for the providers list. */
+  let hasNotice = false;
 
   function setup(): void {
     navigate = vi.fn().mockResolvedValue(true);
@@ -63,7 +65,7 @@ describe('GithubLinkPageComponent', () => {
         {
           provide: GitLinkService,
           useValue: {
-            hasNotice: () => false,
+            hasNotice: () => hasNotice,
             list,
             takeNotice: () => null,
           },
@@ -86,6 +88,23 @@ describe('GithubLinkPageComponent', () => {
     click(t('onboarding.next'));
     click(t('onboarding.continue'));
   }
+
+  afterEach(() => {
+    hasNotice = false;
+  });
+
+  it('leaves the read of the links to the providers list when it has a notice to show', () => {
+    onboardingPending = true;
+    links = [];
+    hasNotice = true;
+    setup();
+
+    // One read, by the list: the page would ignore its own answer while the notice is shown.
+    expect(list).toHaveBeenCalledTimes(1);
+    expect(list).toHaveBeenCalledWith({ quiet: true });
+    expect(host.textContent).toContain(t('onboarding.steps.repositories.body'));
+    expect(navigate).not.toHaveBeenCalled();
+  });
 
   it('shows a loading state and enters when a provider is already linked', () => {
     onboardingPending = false;
@@ -152,6 +171,40 @@ describe('GithubLinkPageComponent', () => {
     expect(host.textContent).toContain(t('onboarding.stepCount', { current: 2, total: 3 }));
     expect(host.textContent).toContain(t('onboarding.steps.security.title'));
     expect(host.textContent).toContain(t('onboarding.steps.security.highlights.emailCode'));
+  });
+
+  it('goes back one step at a time and has no back button on the first one', () => {
+    onboardingPending = false;
+    links = [];
+    setup();
+    const find = (label: string): HTMLButtonElement | undefined =>
+      Array.from(host.querySelectorAll('button')).find(item => item.textContent?.trim() === label);
+
+    expect(find(t('onboarding.back'))).toBeUndefined();
+
+    find(t('onboarding.next'))?.click();
+    fixture.detectChanges();
+    expect(host.textContent).toContain(t('onboarding.steps.security.title'));
+
+    find(t('onboarding.back'))?.click();
+    fixture.detectChanges();
+    expect(host.textContent).toContain(t('onboarding.steps.account.title'));
+    expect(find(t('onboarding.back'))).toBeUndefined();
+  });
+
+  it('puts the actions on the right, with Back before Continue', () => {
+    onboardingPending = false;
+    links = [];
+    setup();
+    Array.from(host.querySelectorAll('button'))
+      .find(item => item.textContent?.trim() === t('onboarding.next'))
+      ?.click();
+    fixture.detectChanges();
+
+    const labels = Array.from(host.querySelectorAll('.actions button')).map(item =>
+      item.textContent?.trim(),
+    );
+    expect(labels).toEqual([t('onboarding.back'), t('onboarding.continue')]);
   });
 
   it('explains every provider and the invitation email in the repository step', () => {

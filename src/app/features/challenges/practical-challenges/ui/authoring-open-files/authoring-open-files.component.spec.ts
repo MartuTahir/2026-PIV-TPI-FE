@@ -46,7 +46,10 @@ describe('AuthoringOpenFilesComponent', () => {
       'Main.java',
       'Helper.java',
     ]);
-    expect(closeButton(0).textContent?.trim()).toBe('Cerrar');
+    // The close control is an icon button: no visible text, the name comes from its aria-label.
+    expect(closeButton(0).textContent?.trim()).toBe('');
+    expect(closeButton(0).querySelector('.codicon-close')).not.toBeNull();
+    expect(closeButton(0).getAttribute('aria-label')).toContain('Main.java');
   });
 
   it('marks the selected file as the active tab', () => {

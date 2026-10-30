@@ -1,0 +1,65 @@
+:host {
+  display: block;
+}
+
+.consumption {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.title,
+.lede,
+.name {
+  margin: 0;
+}
+
+.lede {
+  max-width: 62ch;
+  color: var(--tpi-text-secondary);
+}
+
+.keys {
+  display: grid;
+  gap: var(--space-3);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.key {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-control);
+}
+
+.provider {
+  margin-inline-start: var(--space-2);
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.amounts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin: 0;
+}
+
+.amounts dt {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.amounts dd {
+  margin: 0;
+}
+
+.depleted {
+  color: var(--tpi-danger);
+}
+
+.note {
+  font-size: var(--fs-small);
+}

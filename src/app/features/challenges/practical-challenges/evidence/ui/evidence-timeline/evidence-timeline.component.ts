@@ -9,20 +9,25 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 
 import {
   GenericButton,
-  GenericIcon,
   GenericCallout,
-  GenericPopover,
-  GenericCheckbox,
+  GenericCard,
+  GenericEmptyState,
+  GenericFilterChips,
+  GenericIcon,
+  GenericSearchField,
   GenericSpinner,
   GenericText,
-  type GenericSelectOption,
+  type GenericFilterChipOption,
+  type GenericIconName,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
@@ -30,11 +35,13 @@ import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { EvidenceDetailState } from '../../evidence-event-detail.state';
 import {
   EVIDENCE_EVENT_CATALOG,
-  EVIDENCE_GROUPS,
+  EVIDENCE_TRAIL_CATEGORIES,
   EvidenceGroup,
+  EvidenceTrailCategory,
   evidenceEventGroup,
   evidenceEventText,
   evidencePreviewDetailText,
+  evidenceTrailCategory,
   evidenceValueText,
 } from '../../evidence-catalog';
 import { EvidenceTelemetryRange } from '../../data-access/evidence-telemetry.models';
@@ -44,13 +51,14 @@ import {
   EvidenceGap,
   TimelineItem,
 } from '../../evidence-panel.models';
-import { formatEvidenceTick, formatEvidenceTimestamp } from '../../evidence-timestamps';
+import {
+  formatEvidenceTick,
+  formatEvidenceTime,
+  formatEvidenceTimestamp,
+} from '../../evidence-timestamps';
 import { ConfidenceLabelComponent } from '../confidence-label/confidence-label.component';
 import { EvidenceEventDetailComponent } from '../evidence-event-detail/evidence-event-detail.component';
-import {
-  EvidenceDetailActionState,
-  EvidenceEntryDetailActionComponent,
-} from '../evidence-entry-detail-action/evidence-entry-detail-action.component';
+import { EvidenceDetailActionState } from '../evidence-entry-detail-action/evidence-entry-detail-action.component';
 import { EvidenceGapBlockComponent } from '../evidence-gap-block/evidence-gap-block.component';
 import { EvidenceEventHelpComponent } from '../evidence-event-help/evidence-event-help.component';
 
@@ -98,6 +106,18 @@ const TIMELINE_GROUP_ICONS = {
   quality: 'alert',
 } as const;
 
+/**
+ * The tile of a trail row names its filter; clipboard events keep their own pen. The terminal is
+ * the `>` of a command prompt: `scroll` is a decorative glyph the kit does not draw in the sober
+ * look, which left the tile empty, and the kit has no terminal icon of its own.
+ */
+const TRAIL_ICONS: Readonly<Record<EvidenceTrailCategory, GenericIconName>> = {
+  files: 'folder',
+  ai: 'bot',
+  terminal: 'chevron',
+  other: 'link',
+};
+
 /** Translation key suffixes for confidence labels. */
 const CONFIDENCE_TRANSLATION_KEYS: Readonly<Record<ConfidenceLabel, string>> = {
   ATTESTED: 'attested',
@@ -105,18 +125,17 @@ const CONFIDENCE_TRANSLATION_KEYS: Readonly<Record<ConfidenceLabel, string>> = {
   CLIENT_REPORTED: 'clientReported',
 };
 
-/** Row height at the regular layout: meta, a two-line summary and one labels line. */
-const ROW_HEIGHT_PX = 96;
+/** Row height at the regular layout: the subject and a qualifier line that carries the signal. */
+const ROW_HEIGHT_PX = 76;
 
-/** Taller rows on narrow lists, where the labels wrap to a second line. */
-const NARROW_ROW_HEIGHT_PX = 176;
+/** Taller rows on very narrow lists, where the time and the tile leave less room. */
+const NARROW_ROW_HEIGHT_PX = 88;
 
 /**
  * List-column width, in px, at or below which the rows switch to the tall
- * layout. It is measured on the list column, not the viewport: opening the
- * detail narrows the list inside a wide viewport.
+ * layout. It is measured on the list column, not the viewport.
  */
-const NARROW_CONTAINER_PX = 544;
+const NARROW_CONTAINER_PX = 288;
 
 /**
  * How many rows before the end the next page is requested. It gives the request
@@ -137,1108 +156,1089 @@ const PREFETCH_THRESHOLD_ROWS = 10;
   imports: [
     ScrollingModule,
     ConfidenceLabelComponent,
-    EvidenceEntryDetailActionComponent,
     EvidenceEventDetailComponent,
     EvidenceGapBlockComponent,
     EvidenceEventHelpComponent,
     GenericButton,
-    GenericIcon,
     GenericCallout,
-    GenericPopover,
-    GenericCheckbox,
+    GenericCard,
+    GenericEmptyState,
+    GenericFilterChips,
+    GenericIcon,
+    GenericSearchField,
     GenericSpinner,
     GenericText,
     TPipe,
   ],
   template: `
-    <section
-      class="timeline__overview"
-      [attr.aria-label]="'evidencePanel.timeline.overviewLabel' | t"
-    >
-      <div class="timeline__overview-head">
-        <ul
-          class="timeline__legend"
-          [attr.aria-label]="'evidencePanel.timeline.iconLegend.label' | t"
-        >
-          @for (entry of iconLegend(); track entry.group) {
-            <li>
-              <generic-icon [name]="entry.icon" [size]="16" aria-hidden="true" />
-              {{ entry.name }}
-            </li>
-          }
-          <li [title]="'evidencePanel.timeline.iconLegend.clusterHelp' | t">
-            <generic-icon name="more-vertical" [size]="16" aria-hidden="true" />
-            {{ 'evidencePanel.timeline.iconLegend.cluster' | t }}
-          </li>
-          <li>
-            <i
-              class="timeline__legend-swatch timeline__legend-swatch--break"
-              aria-hidden="true"
-            ></i>
-            {{ 'evidencePanel.timeline.gapBreak' | t }}
-          </li>
-          <li>
-            <i
-              class="timeline__legend-swatch timeline__legend-swatch--unexplained"
-              aria-hidden="true"
-            ></i>
-            {{ 'evidencePanel.timeline.gapUnexplained' | t }}
-          </li>
-        </ul>
-      </div>
-      @if (eventDots().length > 0) {
-        <p id="evidence-chart-interaction-help" class="tpi-sr-only">
-          {{ 'evidencePanel.timeline.zoom.help' | t }}
-        </p>
-        <div
-          class="timeline__zoom"
-          role="group"
-          [attr.aria-label]="'evidencePanel.timeline.zoom.label' | t"
-        >
-          <generic-button
-            variant="ghost"
-            size="sm"
-            [disabled]="chartZoom() <= minChartZoom"
-            (click)="zoomChart(1 / 1.5)"
+    <generic-card padding="md" class="timeline__ruler">
+      <section
+        class="timeline__overview"
+        [attr.aria-label]="'evidencePanel.timeline.overviewLabel' | t"
+      >
+        @if (eventDots().length > 0) {
+          <p id="evidence-chart-interaction-help" class="tpi-sr-only">
+            {{ 'evidencePanel.timeline.zoom.help' | t }}
+          </p>
+          <ul
+            class="timeline__legend"
+            [attr.aria-label]="'evidencePanel.timeline.categories.legend' | t"
           >
-            <svg
-              class="timeline__zoom-icon"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-              focusable="false"
-            >
-              <circle cx="10" cy="10" r="6" />
-              <path d="m15 15 5 5M7 10h6" />
-            </svg>
-            {{ 'evidencePanel.timeline.zoom.out' | t }}
-          </generic-button>
-          <span class="timeline__zoom-value" role="status">{{ chartZoom().toFixed(1) }}×</span>
-          <generic-button
-            variant="ghost"
-            size="sm"
-            [disabled]="chartZoom() >= maxChartZoom"
-            (click)="zoomChart(1.5)"
-          >
-            <svg
-              class="timeline__zoom-icon"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-              focusable="false"
-            >
-              <circle cx="10" cy="10" r="6" />
-              <path d="m15 15 5 5M7 10h6M10 7v6" />
-            </svg>
-            {{ 'evidencePanel.timeline.zoom.in' | t }}
-          </generic-button>
-          <generic-button
-            variant="ghost"
-            size="sm"
-            [disabled]="chartZoom() === 1"
-            (click)="resetChartZoom()"
-          >
-            <svg
-              class="timeline__zoom-icon"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-              focusable="false"
-            >
-              <path d="M4 10a8 8 0 1 1 1 7M4 4v6h6" />
-            </svg>
-            {{ 'evidencePanel.timeline.zoom.reset' | t }}
-          </generic-button>
-        </div>
-        <div
-          #chartScroll
-          class="timeline__chart-scroll"
-          [class.timeline__chart-scroll--dragging]="chartDragging()"
-          role="region"
-          tabindex="0"
-          [attr.aria-label]="'evidencePanel.timeline.overviewLabel' | t"
-          aria-describedby="evidence-chart-interaction-help"
-          (scroll)="updateChartScroll()"
-          (keydown)="onChartKeydown($event)"
-          (wheel)="onChartWheel($event)"
-          (pointerdown)="startChartDrag($event)"
-          (pointermove)="moveChartDrag($event)"
-          (pointerup)="stopChartDrag($event)"
-          (pointercancel)="stopChartDrag($event)"
-          (lostpointercapture)="chartDragging.set(false)"
-        >
+            @for (entry of categoryLegend(); track entry.value) {
+              <li>
+                <i
+                  class="timeline__swatch"
+                  [attr.data-category]="entry.value"
+                  aria-hidden="true"
+                ></i>
+                {{ entry.label }}
+              </li>
+            }
+          </ul>
           <div
-            class="timeline__chart"
-            [style.width.px]="timelineTrackWidth()"
-            [style.min-width.px]="timelineTrackWidth()"
+            class="timeline__zoom"
+            role="group"
+            [attr.aria-label]="'evidencePanel.timeline.zoom.label' | t"
           >
-            @for (tick of timelineTicks(); track tick.key) {
-              <span
-                class="timeline__tick"
-                [class.timeline__tick--start]="tick.edge === 'start'"
-                [class.timeline__tick--end]="tick.edge === 'end'"
-                [style.left.%]="tick.position"
+            <generic-button
+              variant="ghost"
+              size="sm"
+              [disabled]="chartZoom() <= minChartZoom"
+              (click)="zoomChart(1 / 1.5)"
+            >
+              <svg
+                class="timeline__zoom-icon"
+                viewBox="0 0 24 24"
                 aria-hidden="true"
+                focusable="false"
               >
-                <b>{{ tick.label }}</b>
-              </span>
-            }
-            @for (band of sessionBands(); track band.key) {
-              <span
-                class="timeline__band"
-                [style.left.%]="band.position"
-                [style.width.%]="band.width"
-                [title]="band.label"
+                <circle cx="10" cy="10" r="6" />
+                <path d="m15 15 5 5M7 10h6" />
+              </svg>
+              {{ 'evidencePanel.timeline.zoom.out' | t }}
+            </generic-button>
+            <span class="timeline__zoom-value" role="status">{{ chartZoom().toFixed(1) }}×</span>
+            <generic-button
+              variant="ghost"
+              size="sm"
+              [disabled]="chartZoom() >= maxChartZoom"
+              (click)="zoomChart(1.5)"
+            >
+              <svg
+                class="timeline__zoom-icon"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+                focusable="false"
               >
-                {{ band.label }}
-              </span>
-            }
-            @for (band of gapBands(); track band.key) {
-              <button
-                type="button"
-                class="timeline__gap-band"
-                [class.timeline__gap-band--unexplained]="band.unexplained"
-                [style.left.%]="band.position"
-                [style.width.%]="band.width"
-                [attr.aria-label]="band.ariaLabel"
-                [title]="band.ariaLabel"
-                (click)="scrollToRow(band.rowIndex)"
+                <circle cx="10" cy="10" r="6" />
+                <path d="m15 15 5 5M7 10h6M10 7v6" />
+              </svg>
+              {{ 'evidencePanel.timeline.zoom.in' | t }}
+            </generic-button>
+            <generic-button
+              variant="ghost"
+              size="sm"
+              [disabled]="chartZoom() === 1"
+              (click)="resetChartZoom()"
+            >
+              <svg
+                class="timeline__zoom-icon"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+                focusable="false"
               >
-                @if (band.unexplained) {
+                <path d="M4 10a8 8 0 1 1 1 7M4 4v6h6" />
+              </svg>
+              {{ 'evidencePanel.timeline.zoom.reset' | t }}
+            </generic-button>
+          </div>
+          <div
+            #chartScroll
+            class="timeline__chart-scroll"
+            [class.timeline__chart-scroll--dragging]="chartDragging()"
+            role="region"
+            tabindex="0"
+            [attr.aria-label]="'evidencePanel.timeline.overviewLabel' | t"
+            aria-describedby="evidence-chart-interaction-help"
+            (scroll)="updateChartScroll()"
+            (keydown)="onChartKeydown($event)"
+            (wheel)="onChartWheel($event)"
+            (pointerdown)="startChartDrag($event)"
+            (pointermove)="moveChartDrag($event)"
+            (pointerup)="stopChartDrag($event)"
+            (pointercancel)="stopChartDrag($event)"
+            (lostpointercapture)="chartDragging.set(false)"
+          >
+            <div
+              class="timeline__chart"
+              [style.width.px]="timelineTrackWidth()"
+              [style.min-width.px]="timelineTrackWidth()"
+            >
+              @for (tick of timelineTicks(); track tick.key) {
+                <span
+                  class="timeline__tick"
+                  [class.timeline__tick--start]="tick.edge === 'start'"
+                  [class.timeline__tick--end]="tick.edge === 'end'"
+                  [style.left.%]="tick.position"
+                  aria-hidden="true"
+                >
+                  <b>{{ tick.label }}</b>
+                </span>
+              }
+              @for (band of sessionBands(); track band.key) {
+                <span
+                  class="timeline__band"
+                  [style.left.%]="band.position"
+                  [style.width.%]="band.width"
+                >
+                  {{ band.label }}
+                </span>
+              }
+              <div class="timeline__axis" aria-hidden="true"></div>
+              @for (band of gapBands(); track band.key) {
+                <button
+                  type="button"
+                  class="timeline__gap-band"
+                  [class.timeline__gap-band--unexplained]="band.unexplained"
+                  [style.left.%]="band.position"
+                  [style.width.%]="band.width"
+                  [attr.aria-label]="band.ariaLabel"
+                  [attr.aria-current]="selectedTimelineRow() === band.rowIndex ? 'true' : null"
+                  (click)="scrollToRow(band.rowIndex)"
+                >
                   <span class="timeline__gap-band-label">{{ band.label }}</span>
                   <span class="timeline__gap-band-label timeline__gap-band-label--short">
                     {{ band.shortLabel }}
                   </span>
-                } @else {
-                  <span class="timeline__gap-band-label">{{ band.label }}</span>
-                }
-              </button>
-            }
-            <div class="timeline__axis" aria-hidden="true"></div>
-            @for (dot of chartMarkers(); track dot.key) {
-              <button
-                type="button"
-                class="timeline__dot"
-                [class.timeline__dot--selected]="dot.selected"
-                [class.timeline__dot--highlighted]="dot.highlighted"
-                [class.timeline__dot--cluster]="dot.count > 1"
-                [class.timeline__dot--sparse]="eventDots().length <= 2"
-                [style.left.%]="dot.position"
-                [attr.aria-label]="dot.ariaLabel"
-                [attr.aria-current]="dot.selected ? 'true' : null"
-                [title]="dot.ariaLabel"
-                (click)="scrollToRow(dot.rowIndex)"
-              >
-                <i
-                  class="timeline__dot-mark"
-                  [class.timeline__dot-mark--attested]="
-                    dot.count === 1 && dot.confidence === 'ATTESTED'
-                  "
-                  [class.timeline__dot-mark--corroborated]="
-                    dot.count === 1 && dot.confidence === 'CORROBORATED'
-                  "
-                  aria-hidden="true"
+                </button>
+              }
+              @for (dot of chartMarkers(); track dot.key) {
+                <button
+                  type="button"
+                  class="timeline__dot"
+                  [class.timeline__dot--selected]="dot.selected"
+                  [class.timeline__dot--highlighted]="dot.highlighted"
+                  [class.timeline__dot--cluster]="dot.count > 1"
+                  [attr.data-category]="dot.category || null"
+                  [style.left.%]="dot.position"
+                  [attr.aria-label]="dot.ariaLabel"
+                  [attr.aria-current]="dot.selected ? 'true' : null"
+                  (click)="scrollToRow(dot.rowIndex)"
                 >
-                  <generic-icon [name]="dot.count > 1 ? 'more-vertical' : dot.icon" [size]="14" />
-                </i>
-                <i class="timeline__dot-seq" aria-hidden="true">
-                  {{ dot.count > 1 ? '×' + dot.count : dot.label }}
-                </i>
-                @if (eventDots().length <= 2) {
-                  <span class="timeline__dot-name" aria-hidden="true">{{ dot.name }}</span>
+                  <i class="timeline__dot-mark" aria-hidden="true">
+                    @if (dot.count > 1) {
+                      <generic-icon name="more-vertical" [size]="12" />
+                    }
+                  </i>
+                  @if (dot.count > 1) {
+                    <i class="timeline__dot-count" aria-hidden="true">×{{ dot.count }}</i>
+                  }
+                </button>
+              }
+            </div>
+          </div>
+        } @else {
+          <p class="timeline__empty">{{ 'evidencePanel.timeline.overviewEmpty' | t }}</p>
+        }
+      </section>
+    </generic-card>
+
+    <div class="timeline__work">
+      <generic-card padding="none" class="timeline__events">
+        <div class="timeline__list-col" #listCol>
+          <div
+            class="timeline__filters"
+            role="search"
+            [attr.aria-label]="'evidencePanel.timeline.search.label' | t"
+          >
+            <generic-search-field
+              [label]="'evidencePanel.timeline.search.label' | t"
+              [placeholder]="'evidencePanel.timeline.search.placeholder' | t"
+              [clearLabel]="'evidencePanel.timeline.search.clear' | t"
+              size="sm"
+              [(value)]="query"
+            />
+            <generic-filter-chips
+              [label]="'evidencePanel.timeline.categories.label' | t"
+              [options]="categoryOptions()"
+              [value]="[category()]"
+              (valueChange)="onCategory($event)"
+            />
+          </div>
+          @if (rows().length === 0 && !loading()) {
+            <div class="timeline__list-empty">
+              @if (query() || category() !== 'all') {
+                <generic-empty-state
+                  [title]="'common.states.filtered.title' | t"
+                  [description]="'common.states.filtered.description' | t"
+                >
+                  <generic-button action variant="ghost" size="sm" (click)="clearFilters()">
+                    {{ 'common.actions.clearFilters' | t }}
+                  </generic-button>
+                </generic-empty-state>
+              } @else {
+                <generic-empty-state
+                  [title]="'evidencePanel.timeline.overviewEmpty' | t"
+                  description=""
+                />
+              }
+            </div>
+          }
+          <cdk-virtual-scroll-viewport
+            #viewport
+            [itemSize]="rowHeight()"
+            [style.--timeline-row-height]="rowHeight() + 'px'"
+            [style.--timeline-content-height]="viewportContentHeight() + 'px'"
+            class="timeline__viewport"
+            [hidden]="rows().length === 0"
+            tabindex="0"
+            [attr.aria-label]="'evidencePanel.timeline.eventsTitle' | t"
+            [attr.aria-busy]="loading()"
+            (scrolledIndexChange)="onScrolledIndex($event)"
+          >
+            <div
+              *cdkVirtualFor="let row of rows(); let index = index; trackBy: trackRow"
+              class="timeline__row"
+              [attr.data-category]="row.kind === 'item' ? trailCategory(row.item.type) : null"
+              [class.timeline__row--narrow]="narrow()"
+              [class.timeline__row--gap]="row.kind === 'gap'"
+              [class.timeline__row--selected]="isRowSelected(index, row)"
+              [class.timeline__row--highlighted]="
+                row.kind === 'item' && isRowHighlighted(row.item.eventId)
+              "
+              [class.timeline__row--flagged]="row.kind === 'item' && row.item.flagCodes.length > 0"
+            >
+              <button
+                type="button"
+                class="timeline__row-hit"
+                [attr.aria-current]="isRowSelected(index, row) ? 'true' : null"
+                [attr.aria-label]="rowAccessibleName(row)"
+                (click)="selectRow(index, row.kind === 'item' ? row.item : undefined)"
+              >
+                @if (row.kind === 'gap') {
+                  <span class="timeline__symbol timeline__symbol--gap" aria-hidden="true">
+                    <generic-icon name="clock" [size]="16" />
+                  </span>
+                  <span class="timeline__summary">
+                    <span class="timeline__subject">{{ gapTitle(row.gap) }}</span>
+                    <span class="timeline__qualifier">
+                      <span class="timeline__qualifier-text">{{ gapWindow(row.gap) }}</span>
+                    </span>
+                  </span>
+                  @if (row.gap.fromAt) {
+                    <time class="timeline__time" [attr.datetime]="row.gap.fromAt">
+                      {{ time(row.gap.fromAt) }}
+                    </time>
+                  }
+                } @else {
+                  <span
+                    class="timeline__symbol"
+                    [attr.data-category]="trailCategory(row.item.type)"
+                    aria-hidden="true"
+                  >
+                    <generic-icon [name]="rowIcon(row.item.type)" [size]="16" />
+                  </span>
+                  <span class="timeline__summary">
+                    <span class="timeline__subject">{{ rowSubject(row.item) }}</span>
+                    @if (
+                      row.item.preview?.subject ||
+                      rowQualifier(row.item) ||
+                      row.item.flagCodes.length > 0
+                    ) {
+                      <span class="timeline__qualifier">
+                        @if (row.item.preview?.subject || rowQualifier(row.item)) {
+                          <span class="timeline__qualifier-text">
+                            @if (row.item.preview?.subject) {
+                              <span class="timeline__kind">{{ eventName(row.item.type) }}</span>
+                            }
+                            @if (rowQualifier(row.item); as qualifier) {
+                              <span>{{ qualifier }}</span>
+                            }
+                          </span>
+                        }
+                        @if (row.item.flagCodes.length > 0) {
+                          <span class="timeline__flag">
+                            {{ flagCountLabel(row.item.flagCodes.length) }}
+                          </span>
+                        }
+                      </span>
+                    }
+                  </span>
+                  <time class="timeline__time" [attr.datetime]="row.item.serverTs">
+                    {{ time(row.item.serverTs) }}
+                  </time>
                 }
               </button>
-            }
-          </div>
-        </div>
-      } @else {
-        <p class="timeline__empty">{{ 'evidencePanel.timeline.overviewEmpty' | t }}</p>
-      }
-    </section>
-
-    <div class="timeline__filters">
-      <generic-popover
-        [triggerLabel]="'evidencePanel.timeline.filters.group' | t"
-        [panelLabel]="'evidencePanel.timeline.filters.group' | t"
-        placement="bottom"
-        alignment="start"
-        [gap]="2"
-        [width]="288"
-      >
-        <span popoverTrigger class="timeline__filter-trigger">
-          <span class="timeline__filter-label">
-            {{ 'evidencePanel.timeline.filters.group' | t }}
-          </span>
-          <span class="timeline__filter-value">
-            <span>{{ selectedGroupsLabel() }}</span>
-            <generic-icon name="chevron" [size]="16" aria-hidden="true" />
-          </span>
-        </span>
-        <fieldset class="timeline__filter-options">
-          <legend>{{ 'evidencePanel.timeline.filters.multipleHint' | t }}</legend>
-          <generic-checkbox
-            [label]="'evidencePanel.timeline.filters.allGroups' | t"
-            [checked]="!groupSelections().length"
-            (checkedChange)="clearGroups()"
-          />
-          @for (option of groupOptions(); track option.value) {
-            <generic-checkbox
-              [label]="option.label"
-              [checked]="hasGroup(option.value)"
-              (checkedChange)="toggleGroup(option.value, $event)"
-            />
+            </div>
+          </cdk-virtual-scroll-viewport>
+          <p class="timeline__list-foot">
+            <span class="timeline__count" role="status">{{ loadedMessage() }}</span>
+            <span>{{ 'evidencePanel.timeline.chronological' | t }}</span>
+          </p>
+          @if (pageFailed() || loading() || hasMore()) {
+            <div class="timeline__pager">
+              @if (pageFailed()) {
+                <generic-callout
+                  tone="danger"
+                  density="compact"
+                  [title]="'evidencePanel.timeline.paging.failedTitle' | t"
+                >
+                  <generic-text [muted]="false">
+                    {{ 'evidencePanel.timeline.paging.failedDescription' | t }}
+                  </generic-text>
+                </generic-callout>
+                <generic-button variant="ghost" size="sm" (click)="retryPage.emit()">
+                  {{ 'evidencePanel.retry' | t }}
+                </generic-button>
+              } @else if (loading()) {
+                <generic-spinner size="sm" [label]="'evidencePanel.timeline.paging.loading' | t" />
+              } @else if (hasMore()) {
+                <generic-button variant="ghost" size="sm" (click)="loadMore.emit()">
+                  {{ 'evidencePanel.timeline.paging.loadMore' | t }}
+                </generic-button>
+              }
+            </div>
           }
-        </fieldset>
-      </generic-popover>
-      @if (groupSelections().length) {
-        <generic-popover
-          [triggerLabel]="'evidencePanel.timeline.filters.type' | t"
-          [panelLabel]="'evidencePanel.timeline.filters.type' | t"
-          placement="bottom"
-          alignment="start"
-          [gap]="2"
-          [width]="288"
-        >
-          <span popoverTrigger class="timeline__filter-trigger">
-            <span class="timeline__filter-label">
-              {{ 'evidencePanel.timeline.filters.type' | t }}
-            </span>
-            <span class="timeline__filter-value">
-              <span>{{ selectedTypesLabel() }}</span>
-              <generic-icon name="chevron" [size]="16" aria-hidden="true" />
-            </span>
-          </span>
-          <fieldset class="timeline__filter-options">
-            <legend>{{ 'evidencePanel.timeline.filters.multipleHint' | t }}</legend>
-            <generic-checkbox
-              [label]="'evidencePanel.timeline.filters.allTypes' | t"
-              [checked]="!typeSelections().length"
-              (checkedChange)="clearTypes()"
-            />
-            @for (option of typeOptions(); track option.value) {
-              <generic-checkbox
-                [label]="option.label"
-                [checked]="typeSelections().includes(option.value)"
-                (checkedChange)="toggleType(option.value, $event)"
-              />
-            }
-          </fieldset>
-        </generic-popover>
-      }
-    </div>
+        </div>
+      </generic-card>
 
-    <div class="timeline__list-header">
-      <h3 class="timeline__section-title">{{ 'evidencePanel.timeline.eventsTitle' | t }}</h3>
-      <span class="timeline__count" role="status" aria-live="polite">
-        {{ loadedMessage() }}
-      </span>
-    </div>
-
-    <div class="timeline__work" [class.timeline__work--detail]="selectedItem() !== null">
-      <div class="timeline__list-col" #listCol>
-        <cdk-virtual-scroll-viewport
-          #viewport
-          [itemSize]="rowHeight()"
-          [style.--timeline-row-height]="rowHeight() + 'px'"
-          [style.--timeline-content-height]="viewportContentHeight() + 'px'"
-          class="timeline__viewport"
-          tabindex="0"
-          [attr.aria-label]="'evidencePanel.timeline.eventsTitle' | t"
-          [attr.aria-busy]="loading()"
-          (scrolledIndexChange)="onScrolledIndex($event)"
+      <div class="timeline__inspector">
+        <generic-card
+          padding="none"
+          class="timeline__inspector-card"
+          [attr.data-category]="inspectedCategory()"
         >
-          <div
-            *cdkVirtualFor="let row of rows(); let index = index; trackBy: trackRow"
-            class="timeline__row"
-            [class.timeline__row--narrow]="narrow()"
-            [class.timeline__row--gap]="row.kind === 'gap'"
-            [class.timeline__row--selected]="
-              selectedTimelineRow() === index ||
-              (row.kind === 'item' && selectedItem()?.eventId === row.item.eventId)
-            "
-            [class.timeline__row--highlighted]="
-              row.kind === 'item' && isRowHighlighted(row.item.eventId)
-            "
-            [class.timeline__row--flagged]="row.kind === 'item' && row.item.flagCodes.length > 0"
+          <section
+            #detailPane
+            class="timeline__detail-pane"
+            role="region"
+            [attr.aria-label]="'evidencePanel.timeline.inspector.label' | t"
+            tabindex="-1"
+            (keydown.escape)="closeInspector()"
           >
-            @if (row.kind === 'gap') {
-              <button
-                type="button"
-                class="timeline__row-hit"
-                [attr.aria-current]="selectedTimelineRow() === index ? 'true' : null"
-                [attr.aria-label]="rowLabel(row)"
-                (click)="selectRow(index)"
-              >
-                <span class="timeline__block">
-                  <app-evidence-gap-block [gap]="row.gap" />
-                </span>
-              </button>
+            @if (inspectedItem(); as item) {
+              <header class="timeline__detail-head">
+                <div class="timeline__detail-heading">
+                  <p class="timeline__detail-kind">
+                    <span
+                      class="timeline__symbol timeline__symbol--small"
+                      [attr.data-category]="trailCategory(item.type)"
+                      aria-hidden="true"
+                    >
+                      <generic-icon [name]="rowIcon(item.type)" [size]="14" />
+                    </span>
+                    {{ eventName(item.type) }} ·
+                    <time [attr.datetime]="item.serverTs">{{ timestamp(item.serverTs) }}</time>
+                  </p>
+                  <h4 id="evidence-inline-detail-title">{{ rowSubject(item) }}</h4>
+                  <p class="timeline__detail-meta">
+                    <app-confidence-label [compact]="true" [label]="item.confidence" />
+                    @if (sessionName(item.sessionId); as session) {
+                      <span>{{ session }}</span>
+                    }
+                  </p>
+                </div>
+                <div class="timeline__detail-actions">
+                  <app-evidence-event-help
+                    [type]="item.type"
+                    [confidence]="item.confidence"
+                    [helpId]="'event-help-' + item.eventId"
+                  />
+                  @if (item.recordKind !== 'TUTOR_INTERACTION') {
+                    <generic-button
+                      variant="secondary"
+                      size="sm"
+                      (click)="markRequested.emit(item)"
+                    >
+                      {{ 'evidencePanel.timeline.inspector.addMark' | t }}
+                    </generic-button>
+                  }
+                  <generic-button
+                    variant="ghost"
+                    size="sm"
+                    [ariaLabel]="'evidencePanel.timeline.inspector.close' | t"
+                    (click)="closeInspector()"
+                  >
+                    {{ 'common.actions.close' | t }}
+                  </generic-button>
+                </div>
+              </header>
+              <div class="timeline__detail-body">
+                @if (selectedItem()?.eventId === item.eventId) {
+                  <app-evidence-event-detail
+                    [embedded]="true"
+                    [item]="item"
+                    [state]="detailState()"
+                    [payload]="detailPayload()"
+                    [audit]="detailAudit()"
+                    (closed)="closeDetail()"
+                    (retry)="detailRetry.emit()"
+                  />
+                } @else if (detailActionState(item) !== 'unavailable') {
+                  <div class="timeline__detail-open">
+                    <p class="timeline__detail-note">
+                      {{ 'evidencePanel.timeline.inspector.openHint' | t }}
+                    </p>
+                    <generic-button variant="secondary" size="sm" (click)="openDetail(item)">
+                      {{ 'evidencePanel.detail.titleAvailable' | t }}
+                    </generic-button>
+                  </div>
+                } @else {
+                  <p class="timeline__detail-note">
+                    {{ 'evidencePanel.timeline.inspector.unavailable' | t }}
+                  </p>
+                }
+              </div>
+            } @else if (inspectedGap(); as gap) {
+              <header class="timeline__detail-head">
+                <div class="timeline__detail-heading">
+                  <p class="timeline__detail-kind">
+                    {{ 'evidencePanel.timeline.gap.kind' | t }} · {{ gapWindow(gap) }}
+                  </p>
+                  <h4 id="evidence-inline-detail-title">{{ gapTitle(gap) }}</h4>
+                </div>
+                <div class="timeline__detail-actions">
+                  <generic-button
+                    variant="ghost"
+                    size="sm"
+                    [ariaLabel]="'evidencePanel.timeline.inspector.close' | t"
+                    (click)="closeInspector()"
+                  >
+                    {{ 'common.actions.close' | t }}
+                  </generic-button>
+                </div>
+              </header>
+              <div class="timeline__detail-body">
+                <app-evidence-gap-block [gap]="gap" />
+              </div>
             } @else {
-              <button
-                type="button"
-                class="timeline__row-hit"
-                [attr.aria-current]="selectedTimelineRow() === index ? 'true' : null"
-                [attr.aria-label]="rowLabel(row)"
-                (click)="selectRow(index, row.item)"
-              >
-                <span class="timeline__meta">
-                  <span class="timeline__time">{{ timestamp(row.item.serverTs) }}</span>
-                  <span class="timeline__type">{{ eventGroupName(row.item.type) }}</span>
-                </span>
-                <span class="timeline__summary">
-                  <span class="timeline__subject">{{ rowSubject(row.item) }}</span>
-                  @if (rowQualifier(row.item); as qualifier) {
-                    <span class="timeline__qualifier">{{ qualifier }}</span>
-                  }
-                </span>
-                <span class="timeline__labels">
-                  @if (row.item.preview?.subject) {
-                    <span class="timeline__kind">{{ eventName(row.item.type) }}</span>
-                  }
-                  <app-confidence-label [compact]="true" [label]="row.item.confidence" />
-                  @if (row.item.flagCodes.length > 0) {
-                    <span class="timeline__flag">
-                      {{ flagCountLabel(row.item.flagCodes.length) }}
-                    </span>
-                  }
-                  @if (row.item.payloadErased) {
-                    <span class="timeline__payload timeline__payload--erased">
-                      {{ 'evidencePanel.timeline.payloadErased' | t }}
-                    </span>
-                  } @else if (row.item.payloadAvailable) {
-                    <span class="timeline__payload">
-                      {{ 'evidencePanel.timeline.payloadAvailable' | t }}
-                    </span>
-                  }
-                </span>
-              </button>
-              <div class="timeline__actions">
-                <app-evidence-event-help
-                  class="timeline__help"
-                  [type]="row.item.type"
-                  [confidence]="row.item.confidence"
-                  [helpId]="'event-help-' + row.item.eventId"
-                />
-                <app-evidence-entry-detail-action
-                  class="timeline__detail"
-                  [state]="detailActionState(row.item)"
-                  (detailRequested)="openDetail(row.item)"
+              <div class="timeline__detail-body">
+                <generic-empty-state
+                  [title]="'evidencePanel.timeline.inspector.emptyTitle' | t"
+                  [description]="'evidencePanel.timeline.inspector.emptyDescription' | t"
                 />
               </div>
             }
-          </div>
-        </cdk-virtual-scroll-viewport>
+            @if (inspectedIndex() >= 0) {
+              <footer class="timeline__detail-foot">
+                <span class="timeline__detail-position">
+                  {{
+                    'evidencePanel.timeline.inspector.position'
+                      | t: { position: inspectedIndex() + 1, total: rows().length }
+                  }}
+                </span>
+                <div class="timeline__detail-nav">
+                  <generic-button
+                    variant="secondary"
+                    size="sm"
+                    [disabled]="inspectedIndex() <= 0"
+                    (click)="step(-1)"
+                  >
+                    <generic-icon name="arrow-left" [size]="16" aria-hidden="true" />
+                    {{ 'evidencePanel.timeline.inspector.previous' | t }}
+                  </generic-button>
+                  <generic-button
+                    variant="primary"
+                    size="sm"
+                    [disabled]="inspectedIndex() >= rows().length - 1"
+                    (click)="step(1)"
+                  >
+                    {{ 'evidencePanel.timeline.inspector.next' | t }}
+                    <generic-icon name="arrow-right" [size]="16" aria-hidden="true" />
+                  </generic-button>
+                </div>
+              </footer>
+            }
+          </section>
+        </generic-card>
+        <p class="timeline__note">
+          <span>{{ 'evidencePanel.timeline.signalsNote' | t }}</span>
+          <span>{{ 'evidencePanel.timeline.timeZone' | t: { zone: timeZone } }}</span>
+        </p>
       </div>
-      @if (selectedItem(); as item) {
-        <section
-          #detailPane
-          id="shell-side-panel"
-          class="timeline__detail-pane"
-          role="region"
-          aria-labelledby="evidence-inline-detail-title"
-          tabindex="-1"
-          (keydown.escape)="closeDetail()"
-        >
-          <header class="timeline__detail-head">
-            <div>
-              <h4 id="evidence-inline-detail-title">{{ eventName(item.type) }}</h4>
-              <p>{{ timestamp(item.serverTs) }}</p>
-            </div>
-            <generic-button
-              variant="ghost"
-              size="sm"
-              [ariaLabel]="'evidencePanel.detail.drawer.close' | t"
-              (click)="closeDetail()"
-            >
-              {{ 'common.actions.close' | t }}
-            </generic-button>
-          </header>
-          <div class="timeline__detail-body">
-            <app-evidence-event-detail
-              [embedded]="true"
-              [item]="item"
-              [state]="detailState()"
-              [payload]="detailPayload()"
-              [audit]="detailAudit()"
-              (closed)="closeDetail()"
-              (retry)="detailRetry.emit()"
-            />
-          </div>
-        </section>
-      }
     </div>
-
-    @if (pageFailed() || loading() || hasMore()) {
-      <div class="timeline__pager">
-        @if (pageFailed()) {
-          <generic-callout tone="danger" [title]="'evidencePanel.timeline.paging.failedTitle' | t">
-            <generic-text [muted]="false">
-              {{ 'evidencePanel.timeline.paging.failedDescription' | t }}
-            </generic-text>
-          </generic-callout>
-          <generic-button variant="ghost" size="sm" (click)="retryPage.emit()">
-            {{ 'evidencePanel.retry' | t }}
-          </generic-button>
-        } @else if (loading()) {
-          <generic-spinner size="sm" [label]="'evidencePanel.timeline.paging.loading' | t" />
-        } @else if (hasMore()) {
-          <generic-button variant="ghost" size="sm" (click)="loadMore.emit()">
-            {{ 'evidencePanel.timeline.paging.loadMore' | t }}
-          </generic-button>
-        }
-      </div>
-    }
   `,
-  styles: `
-    .timeline__filters {
-      display: flex;
-      gap: 0.75rem 1rem;
-      align-items: flex-end;
-      flex-wrap: wrap;
-      margin-block: 1rem;
-    }
-    .timeline__filter-trigger {
-      display: flex;
-      align-items: center;
-      gap: var(--space-3);
-      box-sizing: border-box;
-      inline-size: 18rem;
-      max-inline-size: 60vw;
-      min-block-size: 2.75rem;
-      padding: var(--space-1) var(--space-3);
-      border: 1px solid var(--tpi-text-secondary);
-      border-radius: var(--radius-control);
-      background: var(--tpi-surface);
-      color: var(--tpi-text);
-      text-align: start;
-    }
-    .timeline__filter-label {
-      color: var(--tpi-text-secondary);
-      font-size: var(--fs-small);
-    }
-    .timeline__filter-value {
-      display: flex;
-      flex: 1;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--space-3);
-      min-inline-size: 0;
-      font-size: var(--fs-body);
-    }
-    .timeline__filter-value > span {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .timeline__filter-value generic-icon {
-      flex-shrink: 0;
-      transform: rotate(90deg);
-    }
-    .timeline__filters generic-popover:hover .timeline__filter-trigger,
-    .timeline__filters generic-popover:focus-within .timeline__filter-trigger {
-      border-color: var(--tpi-primary);
-    }
-    .timeline__filter-options {
-      display: grid;
-      gap: 0.75rem;
-      border: 0;
-      margin: 0;
-      padding: 0.75rem;
-      max-height: 22rem;
-      overflow-y: auto;
-    }
-    .timeline__filter-options legend {
-      margin-bottom: 0.75rem;
-      color: var(--tpi-text-secondary);
-      font-size: var(--fs-small);
-    }
-    .timeline__section-title {
-      margin: 0;
-      color: var(--tpi-text);
-      font-size: var(--fs-h2);
-      font-weight: 700;
-    }
-    .timeline__overview {
-      position: relative;
-      padding: 0.75rem 0;
-      border-block-end: 1px solid var(--tpi-border);
-      background: var(--tpi-surface);
-    }
-    .timeline__overview-head {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.5rem 1rem;
-      margin-bottom: 0.75rem;
-    }
-    /* A long history slides side to side inside the box. The strip under the
-       chart is reserved for the horizontal scrollbar, so showing it never makes
-       the card taller: the total height is the chart plus that strip, whether or
-       not the bar is there. */
-    .timeline__chart-scroll {
-      --timeline-chart-height: 14rem;
-      --timeline-scrollbar-strip: 0.75rem;
-      height: calc(var(--timeline-chart-height) + var(--timeline-scrollbar-strip));
-      overflow-x: auto;
-      overflow-y: hidden;
-      overscroll-behavior-inline: contain;
-      scrollbar-width: thin;
-      scrollbar-color: var(--tpi-border) var(--tpi-surface);
-      cursor: grab;
-    }
-    .timeline__chart-scroll--dragging {
-      cursor: grabbing;
-      user-select: none;
-    }
-    .timeline__zoom {
-      position: absolute;
-      inset-inline-end: 0.75rem;
-      inset-block-end: 2.75rem;
-      z-index: 2;
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: flex-end;
-      align-items: center;
-      max-width: calc(100% - 1.5rem);
-      gap: 0.25rem;
-      padding: 0.25rem;
-      border: 1px solid var(--tpi-border);
-      border-radius: var(--radius-control);
-      background: var(--tpi-surface);
-    }
-    .timeline__zoom-icon {
-      width: 1.125rem;
-      height: 1.125rem;
-      fill: none;
-      stroke: currentColor;
-      stroke-width: 2;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-    }
-    .timeline__zoom-value {
-      min-width: 2.5rem;
-      text-align: center;
-      font-variant-numeric: tabular-nums;
-      font-size: var(--fs-small);
-    }
-    .timeline__chart-scroll:focus-visible {
-      outline: 2px solid var(--tpi-primary);
-      outline-offset: 2px;
-    }
-    /* Four lanes, as the mock: sessions on top, gaps under them, the time axis,
-       and the event dots below it. */
-    .timeline__chart {
-      position: relative;
-      min-width: 42rem;
-      width: calc(100% - 2.5rem);
-      height: var(--timeline-chart-height, 14rem);
-      margin-inline: 1.25rem;
-      background: linear-gradient(
-        180deg,
-        color-mix(in srgb, var(--tpi-primary) 7%, transparent),
-        transparent 85%
-      );
-    }
-    .timeline__tick {
-      position: absolute;
-      top: 0;
-      bottom: 1.25rem;
-      width: 1px;
-      background: var(--tpi-border);
-    }
-    .timeline__tick b {
-      position: absolute;
-      bottom: -1.375rem;
-      left: 0;
-      transform: translateX(-50%);
-      font-family: var(--tpi-font-mono, monospace);
-      font-size: 0.6875rem;
-      font-weight: 400;
-      color: var(--text-secondary);
-      white-space: nowrap;
-    }
-    /* The first and last tick labels would be clipped by the track edges. */
-    .timeline__tick--start b {
-      transform: none;
-    }
-    .timeline__tick--end b {
-      transform: translateX(-100%);
-    }
-    .timeline__band {
-      position: absolute;
-      top: 0.75rem;
-      height: 2rem;
-      padding: 0 0.5rem;
-      overflow: hidden;
-      border: 1px solid color-mix(in srgb, var(--tpi-primary) 35%, var(--tpi-border));
-      border-radius: 0.375rem;
-      background: color-mix(in srgb, var(--tpi-primary) 12%, var(--tpi-surface));
-      color: var(--tpi-text);
-      font-family: var(--tpi-font-mono, monospace);
-      font-size: 0.6875rem;
-      line-height: 1.875rem;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    /* A break is information, not a problem: light blue, dashed. An unexplained
-       silence is the one to look at: light amber, solid. Both keep a pale fill so
-       the label on top stays readable (WCAG 1.4.3). */
-    .timeline__gap-band {
-      position: absolute;
-      top: 3.5rem;
-      height: 1.75rem;
-      padding: 0 0.5rem;
-      overflow: hidden;
-      border: 1px dashed var(--tpi-primary);
-      border-radius: 0.375rem;
-      background: color-mix(in srgb, var(--tpi-primary) 12%, var(--tpi-surface));
-      color: var(--tpi-primary);
-      container-type: inline-size;
-      font-family: var(--tpi-font-mono, monospace);
-      font-size: 0.6875rem;
-      font-weight: 600;
-      line-height: 1.625rem;
-      text-align: center;
-      white-space: nowrap;
-      cursor: pointer;
-    }
-    /* The name stays centered in the band; a band too narrow for the full
-       "Sin explicación" swaps to the short "Hueco", so it never truncates. */
-    .timeline__gap-band-label {
-      display: inline-block;
-      max-width: 100%;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .timeline__gap-band-label--short {
-      display: none;
-    }
-    @container (max-width: 9rem) {
-      .timeline__gap-band-label--short {
-        display: inline-block;
+  // Two sheets so each stays under the per-stylesheet budget.
+  styles: [
+    `
+      :host {
+        /* The kit's own line color, kept before the inspector card borrows the token. */
+        --evidence-line: var(--border-subtle);
+        display: grid;
+        gap: var(--space-5);
+        min-width: 0;
+        container-type: inline-size;
       }
-      .timeline__gap-band-label:not(.timeline__gap-band-label--short) {
+      /* The ruler: the whole attempt on one axis, sessions on top, the moments under it. */
+      .timeline__overview {
+        display: grid;
+        gap: var(--space-2);
+        min-width: 0;
+      }
+      /* One identity color per trail filter, from the screen palette; the kit tones stand in
+       when the host does not provide it. Text never wears these colors, only marks do. */
+      [data-category='files'] {
+        --category: var(--evidence-sky, var(--tpi-primary));
+      }
+      [data-category='ai'] {
+        --category: var(--evidence-pink, var(--tpi-secondary));
+      }
+      [data-category='terminal'] {
+        --category: var(--evidence-lime, var(--tpi-success));
+      }
+      [data-category='other'] {
+        --category: var(--evidence-orange, var(--tpi-warning));
+      }
+      .timeline__legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-1) var(--space-4);
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        color: var(--tpi-text-secondary);
+        font-size: var(--fs-small);
+      }
+      .timeline__legend li {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-2);
+      }
+      .timeline__swatch {
+        width: 0.625rem;
+        height: 0.625rem;
+        border-radius: 50%;
+        background: var(--category);
+        box-shadow: 0 0 0 1px color-mix(in srgb, var(--category) 50%, var(--tpi-text));
+      }
+      .timeline__zoom {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        align-items: center;
+        gap: var(--space-1);
+      }
+      .timeline__zoom-icon {
+        width: 1rem;
+        height: 1rem;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .timeline__zoom-value {
+        min-width: 2.5rem;
+        text-align: center;
+        font-variant-numeric: tabular-nums;
+        font-size: var(--fs-small);
+        color: var(--tpi-text-secondary);
+      }
+      /* A long history slides side to side; the strip under the chart is kept for
+       the scrollbar, so showing it never makes the card taller. */
+      .timeline__chart-scroll {
+        --timeline-chart-height: 6.5rem;
+        height: calc(var(--timeline-chart-height) + 0.75rem);
+        overflow-x: auto;
+        overflow-y: hidden;
+        overscroll-behavior-inline: contain;
+        scrollbar-width: thin;
+        scrollbar-color: var(--tpi-border) var(--tpi-surface);
+        cursor: grab;
+      }
+      .timeline__chart-scroll--dragging {
+        cursor: grabbing;
+        user-select: none;
+      }
+      .timeline__chart-scroll:focus-visible {
+        outline: 2px solid var(--tpi-primary);
+        outline-offset: 2px;
+      }
+      .timeline__chart {
+        position: relative;
+        width: calc(100% - 2rem);
+        height: var(--timeline-chart-height);
+        margin-inline: var(--space-4);
+      }
+      .timeline__tick {
+        position: absolute;
+        top: 2rem;
+        bottom: 1.25rem;
+        width: 1px;
+        background: color-mix(in srgb, var(--tpi-border) 45%, transparent);
+      }
+      .timeline__tick b {
+        position: absolute;
+        bottom: -1.25rem;
+        left: 0;
+        transform: translateX(-50%);
+        font-family: var(--font-mono);
+        font-size: var(--fs-micro);
+        font-weight: 400;
+        font-variant-numeric: tabular-nums;
+        color: var(--tpi-text-secondary);
+        white-space: nowrap;
+      }
+      .timeline__tick--start b {
+        transform: none;
+      }
+      .timeline__tick--end b {
+        transform: translateX(-100%);
+      }
+      .timeline__band {
+        position: absolute;
+        top: 0;
+        height: 1.5rem;
+        padding: 0 var(--space-2);
+        overflow: hidden;
+        border-radius: var(--radius-control);
+        background: color-mix(in srgb, var(--tpi-primary) 10%, var(--tpi-surface));
+        color: var(--tpi-text-secondary);
+        font-size: var(--fs-micro);
+        line-height: 1.5rem;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .timeline__axis {
+        position: absolute;
+        top: 3.375rem;
+        right: 0;
+        left: 0;
+        height: 3px;
+        border-radius: var(--radius-pill);
+        background: color-mix(in srgb, var(--tpi-primary) 25%, var(--tpi-border));
+      }
+      /* A break is information: dashed and blue. An unexplained silence is the one
+       to look at: solid amber. The label tells them apart too, never colour alone. */
+      .timeline__gap-band {
+        position: absolute;
+        top: 2.625rem;
+        height: 1.5rem;
+        padding: 0 var(--space-1);
+        overflow: hidden;
+        border: 1px dashed var(--tpi-primary);
+        border-radius: var(--radius-control);
+        background: color-mix(in srgb, var(--tpi-primary) 10%, var(--tpi-surface));
+        color: var(--accent-primary-text);
+        container-type: inline-size;
+        font-size: var(--fs-micro);
+        font-weight: 600;
+        line-height: 1.375rem;
+        text-align: center;
+        white-space: nowrap;
+        cursor: pointer;
+      }
+      .timeline__gap-band-label {
+        display: inline-block;
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .timeline__gap-band-label--short {
         display: none;
       }
-    }
-    .timeline__gap-band--unexplained {
-      border-style: solid;
-      border-color: var(--tpi-warning);
-      background: color-mix(in srgb, var(--tpi-warning) 16%, var(--tpi-surface));
-      color: var(--tpi-text);
-    }
-    .timeline__gap-band:focus-visible {
-      outline: 2px solid var(--tpi-primary);
-      outline-offset: 2px;
-    }
-    .timeline__axis {
-      position: absolute;
-      top: 7rem;
-      right: 0;
-      left: 0;
-      height: 2px;
-      background: color-mix(in srgb, var(--tpi-primary) 45%, var(--tpi-border));
-    }
-    .timeline__dot {
-      position: absolute;
-      top: 6rem;
-      display: flex;
-      width: 2.5rem;
-      min-height: 2.5rem;
-      margin-left: -1.25rem;
-      padding: 0;
-      flex-direction: column;
-      align-items: center;
-      gap: 0.3125rem;
-      border: 0;
-      background: transparent;
-      cursor: pointer;
-    }
-    .timeline__dot-mark {
-      display: grid;
-      place-items: center;
-      width: 2rem;
-      height: 2rem;
-      border: 2.5px solid var(--tpi-primary);
-      border-radius: 50%;
-      background: var(--tpi-surface);
-      color: var(--tpi-primary);
-    }
-    .timeline__dot-mark--attested {
-      background: var(--tpi-primary);
-      color: var(--on-accent-primary);
-    }
-    .timeline__dot-mark--corroborated {
-      background: linear-gradient(90deg, var(--tpi-primary) 50%, transparent 50%);
-    }
-    .timeline__dot--cluster .timeline__dot-mark {
-      border-radius: 0.5rem;
-      border-style: double;
-      border-width: 3px;
-    }
-    .timeline__dot-name {
-      width: 12rem;
-      max-width: 30vw;
-      font-size: var(--fs-small);
-      color: var(--tpi-text);
-      line-height: 1.3;
-      text-align: center;
-    }
-    .timeline__dot-seq {
-      font-family: var(--tpi-font-mono, monospace);
-      font-size: 0.6875rem;
-      font-style: normal;
-      color: var(--text-secondary);
-    }
-    .timeline__dot--selected .timeline__dot-mark {
-      box-shadow:
-        0 0 0 3px var(--tpi-surface),
-        0 0 0 5px var(--tpi-primary);
-    }
-    .timeline__dot--selected .timeline__dot-seq {
-      color: var(--tpi-text);
-      font-weight: 500;
-    }
-    .timeline__dot--highlighted .timeline__dot-mark {
-      outline: 2px dashed var(--tpi-warning);
-      outline-offset: 3px;
-    }
-    .timeline__dot:focus-visible {
-      outline: 2px solid var(--tpi-primary);
-      outline-offset: 2px;
-    }
-    .timeline__legend {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.5rem 1rem;
-      margin: 0;
-      padding: 0;
-      list-style: none;
-      color: var(--text-secondary);
-      font-size: 0.75rem;
-    }
-    .timeline__legend li {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.375rem;
-    }
-    .timeline__legend generic-icon {
-      display: inline-flex;
-      flex: none;
-      color: var(--tpi-primary);
-    }
-    .timeline__legend-swatch {
-      width: 0.75rem;
-      height: 0.75rem;
-      flex: none;
-      border: 2px solid var(--tpi-primary);
-      border-radius: 50%;
-      background: transparent;
-    }
-    .timeline__legend-swatch {
-      height: 0.5rem;
-      border-radius: 0.125rem;
-    }
-    .timeline__legend-swatch--break {
-      border-style: dashed;
-      background: color-mix(in srgb, var(--tpi-primary) 12%, var(--tpi-surface));
-    }
-    .timeline__legend-swatch--unexplained {
-      border-color: var(--tpi-warning);
-      background: color-mix(in srgb, var(--tpi-warning) 16%, var(--tpi-surface));
-    }
-    .timeline__empty {
-      margin: 0.75rem 0 0;
-      color: var(--text-secondary);
-    }
-    .timeline__list-header {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.5rem 1rem;
-      margin-top: 0.5rem;
-    }
-    .timeline__count {
-      color: var(--text-secondary);
-      font-size: 0.8125rem;
-    }
-    .timeline__viewport {
-      height: min(55vh, 34rem, var(--timeline-content-height));
-      min-height: min(20rem, var(--timeline-content-height));
-      border: 1px solid var(--tpi-border);
-      border-radius: var(--radius-card);
-      background: var(--tpi-surface);
-      /* The timeline scrolls itself: reaching its end must never drag the page along. */
-      overscroll-behavior: contain;
-    }
-    /* The shell reserves the inspector column; the timeline keeps all remaining width. */
-    .timeline__work {
-      --timeline-work-height: clamp(20rem, 55vh, 34rem);
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      gap: 0;
-      align-items: start;
-    }
-    .timeline__detail-pane {
-      position: fixed;
-      inset-block: var(--shell-header-height, 3.5rem) 0;
-      inset-inline-end: 0;
-      z-index: 100;
-      display: flex;
-      flex-direction: column;
-      min-width: 0;
-      width: var(--shell-side-panel-width);
-      height: calc(100dvh - var(--shell-header-height, 3.5rem));
-      border-inline-start: 1px solid var(--tpi-border);
-      background: var(--tpi-surface);
-      scroll-margin-block-start: 6rem;
-    }
-    .timeline__detail-pane:focus-visible {
-      outline: 2px solid var(--tpi-primary);
-      outline-offset: -2px;
-    }
-    .timeline__detail-head {
-      display: flex;
-      align-items: start;
-      justify-content: space-between;
-      gap: 0.75rem;
-      padding: 1rem;
-      border-bottom: 1px solid var(--tpi-border);
-    }
-    .timeline__detail-head > div {
-      min-width: 0;
-    }
-    .timeline__detail-head h4 {
-      margin: 0;
-      font-size: var(--fs-h2);
-      line-height: 1.4;
-      overflow-wrap: anywhere;
-    }
-    .timeline__detail-head p {
-      margin: 0.375rem 0 0;
-      font-size: var(--fs-small);
-      color: var(--tpi-text-secondary);
-    }
-    .timeline__detail-body {
-      flex: 1;
-      min-height: 0;
-      overflow: auto;
-      overscroll-behavior: contain;
-      scrollbar-color: var(--tpi-border) var(--tpi-surface);
-      padding: 1rem;
-    }
-    @media (width <= 68rem) {
-      .timeline__detail-pane {
-        position: static;
-        z-index: auto;
-        width: auto;
-        height: var(--timeline-work-height);
-        border-inline-start: 0;
-        border-block-start: 1px solid var(--tpi-border);
+      @container (max-width: 9rem) {
+        .timeline__gap-band-label--short {
+          display: inline-block;
+        }
+        .timeline__gap-band-label:not(.timeline__gap-band-label--short) {
+          display: none;
+        }
       }
-    }
-    .timeline__list-col {
-      min-width: 0;
-    }
-    .timeline__row {
-      height: var(--timeline-row-height, 96px);
-      box-sizing: border-box;
-      position: relative;
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      padding: 0.5rem 0.75rem 0.5rem 2.5rem;
-      border-bottom: 1px solid var(--tpi-border);
-      background: var(--tpi-surface);
-      /* A guard: miscalculated content clips inside its row, it never bleeds
-         over the next one. */
-      overflow: hidden;
-    }
-    /* The whole row is the selection control: clicking it marks its dot on the
-       chart above (the mock's master-detail). */
-    .timeline__row-hit {
-      font-family: var(--font-ui);
-      display: flex;
-      flex: 1 1 auto;
-      min-width: 0;
-      flex-direction: column;
-      justify-content: center;
-      gap: 0.125rem;
-      padding: 0;
-      border: 0;
-      background: transparent;
-      color: inherit;
-      font: inherit;
-      text-align: left;
-      cursor: pointer;
-    }
-    /* The row's own lines must not collapse under the clipped summary: the row
-       flexes as a whole, like the virtual scroll expects. */
-    .timeline__row-hit > * {
-      flex: none;
-    }
-    .timeline__row-hit:focus-visible {
-      outline: 2px solid var(--tpi-primary);
-      outline-offset: 2px;
-    }
-    .timeline__row--selected {
-      background: color-mix(in srgb, var(--tpi-primary) 10%, var(--tpi-surface));
-      box-shadow: inset 3px 0 0 var(--tpi-primary);
-    }
-    .timeline__row--selected .timeline__row-hit {
-      cursor: default;
-    }
-    .timeline__row--selected app-confidence-label {
-      /* Outline badges otherwise inherit muted text on the tinted selection. */
-      --text-muted: var(--tpi-text);
-    }
-    .timeline__row:not(.timeline__row--gap)::before {
-      position: absolute;
-      top: 0;
-      bottom: 0;
-      left: 1.125rem;
-      width: 1px;
-      background: var(--tpi-border);
-      content: '';
-    }
-    .timeline__row:not(.timeline__row--gap)::after {
-      position: absolute;
-      top: 0.875rem;
-      left: 0.8125rem;
-      width: 0.5rem;
-      height: 0.5rem;
-      border: 2px solid var(--tpi-primary);
-      border-radius: 50%;
-      background: var(--tpi-surface);
-      content: '';
-    }
-    /* Dashed frame: the shape, not only the warning color, tells it apart from the selection. */
-    .timeline__row--highlighted,
-    .timeline__row--flagged {
-      background: color-mix(in srgb, var(--tpi-warning) 12%, var(--tpi-surface));
-      box-shadow: inset 3px 0 0 var(--tpi-warning);
-      outline: 2px dashed var(--tpi-warning);
-      outline-offset: -2px;
-    }
-    .timeline__row--gap {
-      display: flex;
-      align-items: center;
-      border-bottom-style: dashed;
-      background: repeating-linear-gradient(
-        135deg,
-        transparent 0 0.5rem,
-        var(--bg-surface-alt) 0.5rem 0.5625rem
-      );
-    }
-    .timeline__block {
-      width: 100%;
-    }
-    .timeline__meta {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.5rem;
-      font-size: 0.75rem;
-      color: var(--text-secondary);
-    }
-    .timeline__meta > span {
-      min-width: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .timeline__summary {
-      font-family: var(--font-ui);
-      margin: 0.125rem 0;
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
-      /* A file path or command can be one unbreakable token: let it break, or it
-         would stretch the virtual scroll wrapper's shrink-to-fit width. */
-      overflow-wrap: anywhere;
-      font-weight: 600;
-    }
-    .timeline__subject {
-      overflow-wrap: anywhere;
-    }
-    .timeline__qualifier {
-      margin-inline-start: 0.5rem;
-      color: var(--text-secondary);
-      font-weight: 500;
-    }
-    .timeline__kind {
-      color: var(--text-secondary);
-      font-size: var(--fs-small);
-    }
-    .timeline__labels {
-      font-family: var(--font-ui);
-      display: flex;
-      gap: 0.5rem;
-      align-items: center;
-      min-width: 0;
-      flex-wrap: wrap;
-      row-gap: 0.25rem;
-    }
-    .timeline__actions {
-      display: flex;
-      flex: none;
-      align-items: center;
-      justify-content: flex-end;
-      gap: 0.5rem;
-    }
-    .timeline__help {
-      flex: none;
-      display: flex;
-      align-items: center;
-    }
-    .timeline__row--narrow:not(.timeline__row--gap) {
-      display: grid;
-      grid-template-columns: auto minmax(0, 1fr);
-      grid-template-rows: minmax(0, 1fr) auto;
-      column-gap: 0.5rem;
-      row-gap: 0.25rem;
-    }
-    .timeline__row--narrow .timeline__row-hit {
-      grid-column: 1 / -1;
-      overflow: hidden;
-      font-size: var(--fs-small);
-    }
-    .timeline__row--narrow .timeline__meta {
-      flex-direction: column;
-      gap: 0;
-      max-width: 100%;
-    }
-    .timeline__row--narrow .timeline__summary {
-      -webkit-line-clamp: 1;
-    }
-    .timeline__row--narrow .timeline__labels {
-      gap: 0.25rem;
-    }
-    .timeline__row--narrow .timeline__actions {
-      grid-column: 1 / -1;
-      align-self: center;
-    }
-    .timeline__skew,
-    .timeline__flag,
-    .timeline__payload {
-      font-size: 0.75rem;
-      color: var(--text-secondary);
-      min-width: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .timeline__payload--erased {
-      font-style: italic;
-    }
-    .timeline__pager {
-      display: flex;
-      gap: 0.5rem;
-      align-items: center;
-      justify-content: center;
-      margin-top: 0.5rem;
-      min-height: 2rem;
-    }
-  `,
+      .timeline__gap-band--unexplained {
+        border-style: solid;
+        border-color: var(--tpi-warning);
+        background: color-mix(in srgb, var(--tpi-warning) 16%, var(--tpi-surface));
+        color: var(--tpi-text);
+      }
+      .timeline__gap-band:focus-visible {
+        outline: 2px solid var(--tpi-primary);
+        outline-offset: 2px;
+      }
+      .timeline__gap-band[aria-current='true'] {
+        box-shadow:
+          0 0 0 2px var(--tpi-surface),
+          0 0 0 4px var(--tpi-warning);
+      }
+      /* Each moment is a dot on the axis; the hit target is larger than the mark. */
+      .timeline__dot {
+        position: absolute;
+        top: 2.375rem;
+        display: grid;
+        place-items: center;
+        width: 2rem;
+        height: 2.25rem;
+        margin-left: -1rem;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        cursor: pointer;
+      }
+      .timeline__dot-mark {
+        display: grid;
+        place-items: center;
+        width: 0.875rem;
+        height: 0.875rem;
+        border: 2px solid var(--tpi-surface);
+        border-radius: 50%;
+        background: var(--category, var(--tpi-text-secondary));
+        box-shadow: 0 0 0 1px
+          color-mix(in srgb, var(--category, var(--tpi-text-secondary)) 50%, var(--tpi-text));
+        color: var(--tpi-text);
+        transition:
+          transform var(--duration-fast) var(--ease-out),
+          background-color var(--duration-fast) var(--ease-out);
+      }
+      .timeline__dot--cluster .timeline__dot-mark {
+        width: 1.125rem;
+        height: 1.125rem;
+        border-radius: var(--radius-control);
+      }
+      .timeline__dot-count {
+        position: absolute;
+        top: 2.25rem;
+        font-family: var(--font-mono);
+        font-size: var(--fs-micro);
+        font-style: normal;
+        color: var(--tpi-text-secondary);
+      }
+      .timeline__dot:hover .timeline__dot-mark {
+        transform: scale(1.2);
+      }
+      .timeline__dot--selected .timeline__dot-mark {
+        box-shadow:
+          0 0 0 2px var(--tpi-surface),
+          0 0 0 4px color-mix(in srgb, var(--category, var(--tpi-primary)) 60%, var(--tpi-text));
+        transform: scale(1.35);
+      }
+      .timeline__dot--highlighted .timeline__dot-mark {
+        outline: 2px dashed var(--tpi-warning);
+        outline-offset: 3px;
+      }
+      .timeline__dot:focus-visible {
+        outline: 2px solid var(--tpi-primary);
+        outline-offset: 2px;
+      }
+      .timeline__empty {
+        margin: 0;
+        color: var(--tpi-text-secondary);
+      }
+    `,
+    `
+      /* Master-detail: the sequence on the left leads to the evidence on the right. */
+      .timeline__work {
+        display: grid;
+        grid-template-columns: minmax(18rem, 22rem) minmax(0, 1fr);
+        gap: var(--space-5);
+        align-items: start;
+      }
+      .timeline__list-col {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+      }
+      .timeline__filters {
+        display: grid;
+        gap: var(--space-3);
+        padding: var(--space-4);
+        border-bottom: 1px solid var(--tpi-border);
+      }
+      .timeline__list-empty {
+        padding: var(--space-4);
+      }
+      .timeline__viewport {
+        height: min(60vh, 32rem, var(--timeline-content-height));
+        min-height: min(16rem, var(--timeline-content-height));
+        /* The list scrolls itself: reaching its end must never drag the page along. */
+        overscroll-behavior: contain;
+      }
+      .timeline__viewport[hidden] {
+        display: none;
+      }
+      .timeline__viewport:focus-visible {
+        outline: 2px solid var(--tpi-primary);
+        outline-offset: -2px;
+      }
+      .timeline__row {
+        height: var(--timeline-row-height, 68px);
+        box-sizing: border-box;
+        display: flex;
+        border-bottom: 1px solid color-mix(in srgb, var(--tpi-border) 40%, transparent);
+        background: var(--tpi-surface);
+        /* A guard: miscalculated content clips inside its row, never over the next one. */
+        overflow: hidden;
+      }
+      /* The whole row is the selection control: it opens the evidence beside the list. */
+      .timeline__row-hit {
+        display: flex;
+        flex: 1 1 auto;
+        align-items: center;
+        gap: var(--space-3);
+        min-width: 0;
+        padding: var(--space-3) var(--space-4);
+        border: 0;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        text-align: start;
+        cursor: pointer;
+        transition: background-color var(--duration-fast) var(--ease-out);
+      }
+      .timeline__row-hit:hover {
+        background: color-mix(in srgb, var(--tpi-primary) 6%, var(--tpi-surface));
+      }
+      .timeline__row-hit:focus-visible {
+        outline: 2px solid var(--tpi-primary);
+        outline-offset: -2px;
+      }
+      /* The picked row wears its kind's color, the same one that frames the evidence beside it. */
+      .timeline__row--selected .timeline__row-hit {
+        background: color-mix(in srgb, var(--category, var(--tpi-primary)) 16%, var(--tpi-surface));
+        box-shadow: inset 3px 0 0
+          color-mix(in srgb, var(--category, var(--tpi-primary)) 70%, var(--tpi-text));
+        cursor: default;
+      }
+      /* The inspector is framed in the color of the fact it shows, through the kit's line token;
+       inside, the kit components get their own line color back. */
+      .timeline__inspector-card[data-category] {
+        --border-subtle: color-mix(in srgb, var(--category) 70%, var(--tpi-text));
+      }
+      .timeline__inspector-card .timeline__detail-pane {
+        --border-subtle: var(--evidence-line);
+      }
+      .timeline__inspector-card[data-category] .timeline__detail-head {
+        background: color-mix(in srgb, var(--category) 10%, var(--tpi-surface));
+      }
+      /* Dashed frame: the shape, not only the warning colour, tells it apart from the selection. */
+      .timeline__row--highlighted,
+      .timeline__row--flagged {
+        outline: 2px dashed var(--tpi-warning);
+        outline-offset: -3px;
+      }
+      .timeline__symbol {
+        display: grid;
+        flex: none;
+        place-items: center;
+        width: 2rem;
+        height: 2rem;
+        border-radius: var(--radius-control);
+        /* A tint of the identity color, with the glyph mixed toward the text so it reads in both themes. */
+        background: color-mix(in srgb, var(--category, var(--tpi-border)) 22%, var(--tpi-surface));
+        color: color-mix(in srgb, var(--category, var(--tpi-text-secondary)) 50%, var(--tpi-text));
+      }
+      .timeline__symbol--small {
+        display: inline-grid;
+        width: 1.5rem;
+        height: 1.5rem;
+      }
+      .timeline__symbol--gap {
+        background: color-mix(in srgb, var(--tpi-warning) 16%, var(--tpi-surface));
+        color: var(--tpi-text);
+      }
+      .timeline__summary {
+        display: grid;
+        flex: 1 1 auto;
+        gap: var(--space-1);
+        min-width: 0;
+      }
+      .timeline__subject,
+      .timeline__qualifier-text {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .timeline__subject {
+        font-family: var(--font-ui);
+        font-size: var(--fs-ui);
+        font-weight: 600;
+        color: var(--tpi-text);
+      }
+      /* The signal chip shares the qualifier line, so a flagged row needs no third line: the text
+       gives way with an ellipsis and the chip keeps its whole label. */
+      .timeline__qualifier {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
+        min-width: 0;
+        font-size: var(--fs-small);
+        color: var(--tpi-text-secondary);
+      }
+      .timeline__qualifier-text {
+        min-width: 0;
+      }
+      .timeline__kind::after {
+        content: ' · ';
+      }
+      .timeline__kind:last-child::after {
+        content: none;
+      }
+      .timeline__flag {
+        flex: none;
+        padding: 0 var(--space-2);
+        border: 1px dashed var(--tpi-warning);
+        border-radius: var(--radius-pill);
+        font-size: var(--fs-micro);
+        color: var(--tpi-text);
+      }
+      .timeline__time {
+        flex: none;
+        align-self: start;
+        padding-top: var(--space-1);
+        font-family: var(--font-mono);
+        font-size: var(--fs-micro);
+        font-variant-numeric: tabular-nums;
+        color: var(--tpi-text-secondary);
+        white-space: nowrap;
+      }
+      .timeline__list-foot {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: var(--space-1) var(--space-3);
+        margin: 0;
+        padding: var(--space-3) var(--space-4);
+        border-top: 1px solid var(--tpi-border);
+        background: var(--bg-surface-alt);
+        font-size: var(--fs-micro);
+        color: var(--tpi-text-secondary);
+      }
+      .timeline__pager {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-2);
+        align-items: center;
+        justify-content: center;
+        padding: var(--space-3) var(--space-4);
+      }
+      /* The evidence stays in view while the reader walks the list. */
+      .timeline__inspector {
+        position: sticky;
+        top: calc(var(--shell-header-height, 0px) + var(--space-4));
+        display: grid;
+        gap: var(--space-3);
+        min-width: 0;
+      }
+      .timeline__detail-pane {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        max-height: calc(100dvh - var(--shell-header-height, 0px) - 6rem);
+      }
+      .timeline__detail-pane:focus-visible {
+        outline: 2px solid var(--tpi-primary);
+        outline-offset: -2px;
+      }
+      .timeline__detail-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: var(--space-3) var(--space-4);
+        padding: var(--space-5);
+        border-bottom: 1px solid var(--tpi-border);
+      }
+      .timeline__detail-heading {
+        display: grid;
+        gap: var(--space-2);
+        min-width: 0;
+      }
+      .timeline__detail-kind,
+      .timeline__detail-meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-1) var(--space-2);
+        margin: 0;
+        font-size: var(--fs-small);
+        color: var(--tpi-text-secondary);
+      }
+      .timeline__detail-kind time {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+      }
+      .timeline__detail-head h4 {
+        margin: 0;
+        font-family: var(--font-ui);
+        font-size: var(--fs-h2);
+        line-height: 1.3;
+        overflow-wrap: anywhere;
+        text-wrap: balance;
+      }
+      .timeline__detail-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-2);
+      }
+      .timeline__detail-body {
+        flex: 1;
+        min-height: 0;
+        overflow: auto;
+        overscroll-behavior: contain;
+        scrollbar-color: var(--tpi-border) var(--tpi-surface);
+        padding: var(--space-5);
+      }
+      .timeline__detail-open {
+        display: grid;
+        justify-items: start;
+        gap: var(--space-3);
+      }
+      .timeline__detail-note {
+        max-width: 65ch;
+        margin: 0;
+        color: var(--tpi-text-secondary);
+      }
+      .timeline__detail-foot {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-3);
+        padding: var(--space-4) var(--space-5);
+        border-top: 1px solid var(--tpi-border);
+        background: var(--bg-surface-alt);
+      }
+      .timeline__detail-position {
+        font-size: var(--fs-small);
+        font-variant-numeric: tabular-nums;
+        color: var(--tpi-text-secondary);
+      }
+      .timeline__detail-nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-2);
+      }
+      .timeline__note {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: var(--space-1) var(--space-4);
+        margin: 0;
+        font-size: var(--fs-micro);
+        color: var(--tpi-text-secondary);
+      }
+      @container (width <= 48rem) {
+        .timeline__work {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .timeline__inspector {
+          position: static;
+        }
+        .timeline__detail-pane {
+          max-height: none;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .timeline__dot-mark,
+        .timeline__row-hit {
+          transition: none;
+        }
+        .timeline__dot:hover .timeline__dot-mark {
+          transform: none;
+        }
+      }
+    `,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EvidenceTimelineComponent {
@@ -1265,82 +1265,86 @@ export class EvidenceTimelineComponent {
 
   /** Filters the accumulated pages without discarding the server cursor. */
   readonly groupFilter = computed(() => this.groupSelections()[0] ?? '');
-  readonly groupOptions = computed<GenericSelectOption[]>(() => {
-    this.i18n.lang();
-    return [
-      ...EVIDENCE_GROUPS.filter(group =>
-        this.recordedTypes().some(type => this.eventGroup(type) === group),
-      ).map(value => ({
-        value,
-        label: this.i18n.t(`evidencePanel.catalog.groups.${value}`),
-      })),
-    ];
-  });
   readonly visibleItems = computed(() => {
     const groups = this.groupSelections();
     const types = this.typeSelections();
     const range = this.timeRange();
+    const query = this.normalizedQuery();
     return this.items().filter(
       item =>
         (!groups.length || groups.includes(this.eventGroup(item.type))) &&
         (!types.length || types.includes(item.type)) &&
         (!range ||
           (Date.parse(item.serverTs) >= Date.parse(range.fromTs) &&
-            Date.parse(item.serverTs) < Date.parse(range.toTs))),
+            Date.parse(item.serverTs) < Date.parse(range.toTs))) &&
+        (!query || this.searchText(item).includes(query)),
     );
   });
-  private eventGroup(type: string): EvidenceGroup {
-    return evidenceEventGroup(type);
-  }
-  onGroupChange(value: string): void {
-    this.emitFilters(value ? EVIDENCE_GROUPS.filter(group => group === value) : [], []);
+
+  /** Free text over the loaded rows; it narrows the view only, the server query stays the same. */
+  readonly query = signal('');
+  private readonly normalizedQuery = computed(() =>
+    this.query().trim().toLocaleLowerCase(this.i18n.locale()),
+  );
+  private searchText(item: TimelineItem): string {
+    return [this.rowSubject(item), this.eventName(item.type), this.rowQualifier(item)]
+      .join(' ')
+      .toLocaleLowerCase(this.i18n.locale());
   }
 
-  hasGroup(value: string): boolean {
-    return this.groupSelections().some(group => group === value);
-  }
-  readonly selectedGroupsLabel = computed(() =>
-    this.groupSelections().length > 1
-      ? this.i18n.t('evidencePanel.timeline.filters.selectedGroups', {
-          count: this.groupSelections().length,
-        })
-      : this.groupSelections().length
-        ? this.groupSelections()
-            .map(group => this.i18n.t(`evidencePanel.catalog.groups.${group}`))
-            .join(' · ')
-        : this.i18n.t('evidencePanel.timeline.filters.allGroups'),
+  /**
+   * The trail filter shown as active. It follows the professor's own choice and falls back to
+   * "all" when the selection is cleared, or to none when a chart or signal narrows the list.
+   */
+  readonly category = linkedSignal<readonly string[], string>({
+    source: this.typeSelections,
+    computation: (types, previous) =>
+      types.length ? (previous && previous.value !== 'all' ? previous.value : '') : 'all',
+  });
+  readonly categoryOptions = computed<GenericFilterChipOption[]>(() => {
+    this.i18n.lang();
+    return ['all', ...EVIDENCE_TRAIL_CATEGORIES].map(value => ({
+      value,
+      label: this.i18n.t(`evidencePanel.timeline.categories.${value}`),
+    }));
+  });
+
+  /** The color key above the chronology: one swatch per trail filter. */
+  readonly categoryLegend = computed(() =>
+    this.categoryOptions().filter(option => option.value !== 'all'),
   );
-  readonly selectedTypesLabel = computed(() =>
-    this.typeSelections().length === 1
-      ? this.eventName(this.typeSelections()[0])
-      : this.typeSelections().length
-        ? this.i18n.t('evidencePanel.timeline.filters.selectedCount', {
-            count: this.typeSelections().length,
-          })
-        : this.i18n.t('evidencePanel.timeline.filters.allTypes'),
-  );
-  clearGroups(): void {
-    this.emitFilters([], []);
-  }
-  clearTypes(): void {
-    this.emitFilters(this.groupSelections(), []);
-  }
-  toggleGroup(value: string, checked: boolean): void {
-    const group = EVIDENCE_GROUPS.find(item => item === value);
-    if (!group) return;
-    const groups = checked
-      ? EVIDENCE_GROUPS.filter(item => item === group || this.groupSelections().includes(item))
-      : this.groupSelections().filter(item => item !== group);
-    this.emitFilters(
-      groups,
-      this.typeSelections().filter(type => groups.includes(this.eventGroup(type))),
+
+  /** Every type a trail filter selects, recorded or not, so an empty filter shows nothing. */
+  categoryTypes(category: EvidenceTrailCategory): readonly string[] {
+    return [...new Set([...TIMELINE_TYPE_FILTERS, ...this.recordedTypes()])].filter(
+      type => evidenceTrailCategory(type) === category,
     );
   }
-  toggleType(value: string, checked: boolean): void {
-    const types = checked
-      ? [...new Set([...this.typeSelections(), value])]
-      : this.typeSelections().filter(type => type !== value);
-    this.emitFilters(this.groupSelections(), types);
+
+  onCategory(values: readonly string[]): void {
+    const value = values[0] ?? 'all';
+    const category = EVIDENCE_TRAIL_CATEGORIES.find(item => item === value);
+    this.category.set(category ?? 'all');
+    this.emitFilters([], category ? this.categoryTypes(category) : []);
+  }
+
+  /** Drops the search and the trail filter together, from the filtered empty state. */
+  clearFilters(): void {
+    this.query.set('');
+    if (this.category() !== 'all') this.onCategory(['all']);
+  }
+
+  trailCategory(type: string): EvidenceTrailCategory {
+    return evidenceTrailCategory(type);
+  }
+
+  rowIcon(type: string): GenericIconName {
+    return type === 'EDITOR_COPY' || type === 'EDITOR_PASTE'
+      ? 'edit'
+      : TRAIL_ICONS[evidenceTrailCategory(type)];
+  }
+  private eventGroup(type: string): EvidenceGroup {
+    return evidenceEventGroup(type);
   }
   private emitFilters(groups: readonly EvidenceGroup[], types: readonly string[]): void {
     this.selectedTimelineRow.set(null);
@@ -1357,7 +1361,135 @@ export class EvidenceTimelineComponent {
   /** Aligns local group/scroll state with a chart query so old local filters cannot hide its rows. */
   showExternalSelection(): void {
     this.selectedTimelineRow.set(null);
+    this.query.set('');
+    this.category.set(this.typeSelections().length || this.groupSelections().length ? '' : 'all');
     this.viewport()?.scrollToIndex(0, 'auto');
+  }
+
+  /** Emitted when the professor asks to cite the inspected fact in a review mark. */
+  readonly markRequested = output<TimelineItem>();
+
+  /** The viewer's time zone, named under the evidence so every hour reads as local. */
+  readonly timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+  /**
+   * The fact the inspector shows: the open detail, or else the selected row when it is a fact
+   * without readable content. A gap row is shown by {@link inspectedGap} instead.
+   */
+  readonly inspectedItem = computed<TimelineItem | null>(() => {
+    const open = this.selectedItem();
+    if (open) return open;
+    const row = this.selectedRow();
+    return row?.kind === 'item' ? row.item : null;
+  });
+  /** The kind of the inspected fact, which colors the inspector's frame; none for a gap. */
+  readonly inspectedCategory = computed(() => {
+    const item = this.inspectedItem();
+    return item ? evidenceTrailCategory(item.type) : null;
+  });
+  readonly inspectedGap = computed<EvidenceGap | null>(() => {
+    if (this.selectedItem()) return null;
+    const row = this.selectedRow();
+    return row?.kind === 'gap' ? row.gap : null;
+  });
+  /** Position of the inspected row in the sequence, or -1 when nothing in it is inspected. */
+  readonly inspectedIndex = computed(() => {
+    const open = this.selectedItem();
+    if (open) {
+      return this.rows().findIndex(row => row.kind === 'item' && row.item.eventId === open.eventId);
+    }
+    return this.selectedRow() ? (this.selectedTimelineRow() ?? -1) : -1;
+  });
+  private readonly selectedRow = computed<TimelineRow | null>(() => {
+    const index = this.selectedTimelineRow();
+    return index === null ? null : (this.rows()[index] ?? null);
+  });
+
+  isRowSelected(index: number, row: TimelineRow): boolean {
+    const open = this.selectedItem();
+    return open
+      ? row.kind === 'item' && row.item.eventId === open.eventId
+      : this.selectedTimelineRow() === index;
+  }
+
+  /** Walks the sequence from the inspector, one row at a time, gaps included. */
+  step(direction: -1 | 1): void {
+    const index = this.inspectedIndex() + direction;
+    const row = this.rows()[index];
+    if (!row) return;
+    this.selectRow(index, row.kind === 'item' ? row.item : undefined);
+    this.viewport()?.scrollToIndex(index, this.scrollBehavior());
+  }
+
+  /** Session numbers in the order the sessions first appear in the trail. */
+  private readonly sessionNumbers = computed(() => {
+    const numbers = new Map<string, number>();
+    for (const row of this.rows()) {
+      if (row.kind === 'item' && row.item.sessionId && !numbers.has(row.item.sessionId)) {
+        numbers.set(row.item.sessionId, numbers.size + 1);
+      }
+    }
+    return numbers;
+  });
+
+  sessionName(sessionId: string): string {
+    const number = this.sessionNumbers().get(sessionId);
+    return number ? this.i18n.t('evidencePanel.summary.sessionNumber', { number }) : '';
+  }
+
+  gapTitle(gap: EvidenceGap): string {
+    return this.i18n.t(
+      gap.status === 'RECONCILED'
+        ? 'evidencePanel.timeline.gap.reconciledTitle'
+        : 'evidencePanel.timeline.gap.unexplainedTitle',
+    );
+  }
+
+  /** The window of a gap: its hours when the wire reports them, else its sequence numbers. */
+  gapWindow(gap: EvidenceGap): string {
+    return gap.fromAt && gap.toAt
+      ? `${this.time(gap.fromAt)}–${this.time(gap.toAt)}`
+      : this.i18n.t('evidencePanel.timeline.gap.sequenceWindow', { from: gap.from, to: gap.to });
+  }
+
+  /** The row's name for assistive technology: what it is, how well it is proven and when. */
+  rowAccessibleName(row: TimelineRow): string {
+    return row.kind === 'gap'
+      ? this.rowLabel(row)
+      : `${this.rowLabel(row)} · ${this.timestamp(row.item.serverTs)}`;
+  }
+
+  time(value: string | null | undefined): string {
+    return formatEvidenceTime(value, this.i18n.locale());
+  }
+
+  private scrollBehavior(): ScrollBehavior {
+    return typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      ? 'auto'
+      : 'smooth';
+  }
+
+  /** A gap the container wants shown, kept until its row reaches the list. */
+  private readonly gapTarget = signal<string | null>(null);
+
+  /** Selects a gap row and scrolls the list to it, once the row is loaded. */
+  revealGap(gap: EvidenceGap): void {
+    this.gapTarget.set(this.trackRow(0, { kind: 'gap', gap }));
+  }
+
+  /**
+   * Puts a row in the inspector for the container (a signal, a gap), without reporting it as
+   * the professor's own pick and without reading any content.
+   */
+  private showRow(index: number): void {
+    const row = this.rows()[index];
+    const open = this.selectedItem();
+    this.selectedTimelineRow.set(index);
+    if (open && (row?.kind !== 'item' || row.item.eventId !== open.eventId)) {
+      this.detailClosed.emit();
+    }
   }
 
   /** The active confidence filter. */
@@ -1438,6 +1570,12 @@ export class EvidenceTimelineComponent {
     this.detailRequested.emit(item);
   }
 
+  /** Empties the inspector: no row stays picked and any open detail closes. */
+  closeInspector(): void {
+    this.selectedTimelineRow.set(null);
+    this.closeDetail();
+  }
+
   closeDetail(): void {
     this.detailClosed.emit();
     requestAnimationFrame(() => {
@@ -1448,20 +1586,6 @@ export class EvidenceTimelineComponent {
       this.detailTrigger = null;
     });
   }
-
-  /** Filter options formatted with the active language. */
-  readonly typeOptions = computed<GenericSelectOption[]>(() => {
-    this.i18n.lang();
-    return [
-      ...this.recordedTypes()
-        .filter(
-          type =>
-            !this.groupSelections().length ||
-            this.groupSelections().includes(this.eventGroup(type)),
-        )
-        .map(type => ({ value: type, label: this.eventName(type) })),
-    ];
-  });
 
   private readonly destroyRef = inject(DestroyRef);
 
@@ -1835,15 +1959,6 @@ export class EvidenceTimelineComponent {
     return bands;
   });
 
-  readonly iconLegend = computed(() => {
-    this.i18n.lang();
-    return EVIDENCE_GROUPS.map(group => ({
-      group,
-      icon: TIMELINE_GROUP_ICONS[group],
-      name: this.i18n.t(`evidencePanel.catalog.groups.${group}`),
-    }));
-  });
-
   /** Each event uses its catalog group's icon; its accessible name retains the event type. */
   readonly eventDots = computed(() =>
     this.rows()
@@ -1863,6 +1978,7 @@ export class EvidenceTimelineComponent {
           confidence: row.item.confidence,
           name: this.eventName(row.item.type),
           icon: TIMELINE_GROUP_ICONS[this.eventGroup(row.item.type)],
+          category: evidenceTrailCategory(row.item.type),
           selected: this.selectedTimelineRow() === rowIndex,
           highlighted: row.item.flagCodes.length > 0 || this.isRowHighlighted(row.item.eventId),
           ariaLabel: `${this.rowLabel(row)} · ${this.timestamp(row.item.serverTs)}`,
@@ -1873,7 +1989,10 @@ export class EvidenceTimelineComponent {
 
   /** Dense instants share one navigable marker; every event remains in the list. */
   readonly chartMarkers = computed(() => {
-    const markers: (ReturnType<typeof this.eventDots>[number] & { count: number })[] = [];
+    const markers: (Omit<ReturnType<typeof this.eventDots>[number], 'category'> & {
+      count: number;
+      category: EvidenceTrailCategory | '';
+    })[] = [];
     const distance = (48 / this.timelineTrackWidth()) * 100;
     for (const dot of this.eventDots()) {
       const previous = markers[markers.length - 1];
@@ -1881,6 +2000,8 @@ export class EvidenceTimelineComponent {
         previous.count += 1;
         previous.selected ||= dot.selected;
         previous.highlighted ||= dot.highlighted;
+        // A marker of mixed kinds wears no single identity color.
+        if (previous.category !== dot.category) previous.category = '';
         previous.ariaLabel = this.i18n.t('evidencePanel.timeline.clusterLabel', {
           count: previous.count,
           timestamp: this.timestamp(previous.serverTs),
@@ -1896,7 +2017,7 @@ export class EvidenceTimelineComponent {
   readonly loadedMessage = computed(() => {
     this.i18n.lang();
     const count = this.items().length;
-    if (this.groupFilter()) {
+    if (this.groupFilter() || this.normalizedQuery()) {
       return this.i18n.t('evidencePanel.timeline.loaded.filtered', {
         visible: this.visibleItems().length,
         count,
@@ -1950,7 +2071,9 @@ export class EvidenceTimelineComponent {
     const name = subject
       ? `${subject} · ${this.eventName(row.item.type)}`
       : this.eventName(row.item.type);
-    return `${name} · ${this.confidenceName(row.item.confidence)}`;
+    const label = `${name} · ${this.confidenceName(row.item.confidence)}`;
+    const flags = row.item.flagCodes.length;
+    return flags > 0 ? `${label} · ${this.flagCountLabel(flags)}` : label;
   }
 
   /**
@@ -2116,18 +2239,32 @@ export class EvidenceTimelineComponent {
 
   constructor() {
     afterRenderEffect(() => this.updateChartScroll());
+    // A new selection starts its evidence at the top and brings the inspector into view when the
+    // layout stacks it under the list. Focus stays where the professor is (the list or the steps).
     effect(onCleanup => {
-      const item = this.selectedItem();
+      const item = this.inspectedItem();
+      const gap = this.inspectedGap();
       const pane = this.detailPane()?.nativeElement;
-      if (!item || !pane) return;
+      if ((!item && !gap) || !pane) return;
       const frame = requestAnimationFrame(() => {
         const body = pane.querySelector('.timeline__detail-body');
         if (body) body.scrollTop = 0;
-        pane.focus({ preventScroll: true });
-        if (window.matchMedia?.('(max-width: 68rem)')?.matches)
-          pane.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+        pane.scrollIntoView?.({ block: 'nearest', behavior: 'instant' });
       });
       onCleanup(() => cancelAnimationFrame(frame));
+    });
+    effect(() => {
+      const target = this.gapTarget();
+      if (!target) return;
+      const index = this.rows().findIndex(
+        (row, rowIndex) => row.kind === 'gap' && this.trackRow(rowIndex, row) === target,
+      );
+      if (index === -1) return;
+      untracked(() => {
+        this.gapTarget.set(null);
+        this.showRow(index);
+        this.viewport()?.scrollToIndex(index, this.scrollBehavior());
+      });
     });
     effect(onCleanup => {
       const element = this.chartScroll()?.nativeElement;
@@ -2202,6 +2339,9 @@ export class EvidenceTimelineComponent {
       if (index === -1) {
         return;
       }
+      // The signal's fact shows in the inspector without dropping the signal mark. Its content
+      // is not read here: that stays an explicit action of the professor.
+      untracked(() => this.showRow(index));
       const viewport = this.viewport();
       requestAnimationFrame(() => {
         viewport?.scrollToIndex(index, 'smooth');
@@ -2235,26 +2375,14 @@ export class EvidenceTimelineComponent {
   }
 
   /**
-   * Applies a type filter change.
-   * @param event the change event
+   * Selects a marker of the horizontal chronology: its row shows in the inspector, as a row
+   * picked in the list does, and the list scrolls to it. Picking a dot is the professor
+   * navigating on their own, so the transient signal mark goes away.
    */
-  onTypeChange(value: string): void {
-    this.emitFilters(this.groupSelections(), value ? [value] : []);
-  }
-
-  /** Scrolls the event list to a marker selected in the horizontal chronology. */
   scrollToRow(rowIndex: number): void {
-    this.selectedTimelineRow.set(rowIndex);
-    // Picking a dot on the chart is the professor navigating on their own, so the
-    // transient signal mark goes away (same as picking a row in the list).
-    this.rowSelected.emit();
-    const behavior =
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
-        ? 'auto'
-        : 'smooth';
-    this.viewport()?.scrollToIndex(rowIndex, behavior);
+    const row = this.rows()[rowIndex];
+    this.selectRow(rowIndex, row?.kind === 'item' ? row.item : undefined);
+    this.viewport()?.scrollToIndex(rowIndex, this.scrollBehavior());
   }
 
   /**
@@ -2270,6 +2398,9 @@ export class EvidenceTimelineComponent {
     this.rowSelected.emit();
     if (item && this.detailActionState(item) !== 'unavailable') {
       this.openDetail(item);
+    } else if (this.selectedItem()) {
+      // A gap or a fact without content replaces the open detail in the inspector.
+      this.detailClosed.emit();
     }
   }
 }

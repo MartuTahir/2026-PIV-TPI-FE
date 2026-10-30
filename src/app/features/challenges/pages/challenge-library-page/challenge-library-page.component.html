@@ -29,7 +29,7 @@
     <p class="note">{{ 'challengeLibrary.metadataNote' | t }}</p>
     @if (resource.isLoading() && snapshot()) {
       <div class="refresh-status" aria-hidden="true">
-        <generic-spinner size="sm" />
+        <generic-spinner [label]="'kit.loading' | t" size="sm" />
       </div>
     }
     <div class="announcement" role="status" aria-live="polite">
@@ -166,6 +166,7 @@
             [previousLabel]="'challengeLibrary.previousPage' | t"
             [nextLabel]="'challengeLibrary.nextPage' | t"
             [pageLabel]="'challengeLibrary.page' | t"
+            [pageSizeLabel]="'common.pagination.pageSize' | t"
           />
         </div>
       }
@@ -196,7 +197,11 @@
         </div>
       </dl>
       <generic-title [level]="3">{{ 'challengeLibrary.statement' | t }}</generic-title>
-      <p class="statement">{{ item.description || ('challengeLibrary.unavailable' | t) }}</p>
+      @if (item.description) {
+        <app-challenge-description class="statement" [description]="item.description" />
+      } @else {
+        <p class="statement">{{ 'challengeLibrary.unavailable' | t }}</p>
+      }
       <p class="note">{{ 'challengeLibrary.previewScope' | t }}</p>
       <p class="note">{{ 'challengeLibrary.cloneSoon' | t }}</p>
     </div>

@@ -9,6 +9,11 @@
   margin-bottom: var(--space-4);
 }
 
+/* The live region stays in the page so new errors are announced, but with none it takes no room. */
+.admin-error-banner:empty {
+  margin-bottom: 0;
+}
+
 .banner-body {
   display: flex;
   align-items: center;

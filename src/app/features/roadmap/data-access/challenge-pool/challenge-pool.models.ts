@@ -1,4 +1,4 @@
-import type { Difficulty, NodeType } from '../roadmap/roadmap.models';
+import type { Difficulty, ItemEffect, NodeType } from '../roadmap/roadmap.models';
 
 /**
  * Modality of the Motor catalog a challenge belongs to (HU-47). It is the value the
@@ -48,4 +48,12 @@ export function challengePoolTypeOf(type: NodeType): ChallengePoolType | undefin
   if (type === 'practical-challenge') return 'PRACTICAL';
   if (type === 'theoretical-challenge') return 'THEORETICAL';
   return undefined;
+}
+
+/** Configuration the Motor already has for the challenge linked by a roadmap node. */
+export interface MotorChallengeDefaults {
+  readonly retries: number | null;
+  readonly timeLimitMinutes: number | null;
+  readonly allowedItemEffects: readonly ItemEffect[] | null;
+  readonly usesAi: boolean | null;
 }

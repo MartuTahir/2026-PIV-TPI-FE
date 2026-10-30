@@ -3,15 +3,11 @@ import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 
-import {
-  GenericPagination,
-  GenericSearchField,
-  GenericTabs,
-  GenericViewToggle,
-} from '@2026-p4-fe/ui';
+import { GenericNavTabs, GenericPagination, GenericSegmented } from '@2026-p4-fe/ui';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { FeedCard, FeedQuery } from '../../data-access/feed-view';
+import { CommunityPostCardComponent } from '../community-post-card/community-post-card.component';
 import { CommunityFeedComponent } from './community-feed.component';
 
 const card = (id: string, overrides: Partial<FeedCard> = {}): FeedCard => ({
@@ -23,10 +19,18 @@ const card = (id: string, overrides: Partial<FeedCard> = {}): FeedCard => ({
   tags: ['java'],
   extraTagCount: 0,
   authorName: 'Ana',
+  avatarUrl: null,
   createdAt: '2026-10-17T12:00:00Z',
   createdAgo: 'hace 2 horas',
   score: 0,
   answersCount: 0,
+  myVote: 0,
+  excerpt: null,
+  authorUserId: 'u1',
+  postType: 'QUESTION',
+  isLocked: false,
+  images: [],
+  files: [],
   ...overrides,
 });
 
@@ -44,7 +48,6 @@ describe('CommunityFeedComponent', () => {
       total: 2,
       isLoading: false,
       hasError: false,
-      viewMode: 'cards',
       canAskQuestion: true,
       ...inputs,
     };
@@ -78,61 +81,57 @@ describe('CommunityFeedComponent', () => {
     feed = fixture.componentInstance;
   });
 
-  describe('tabs', () => {
-    it('offers the five tabs in order, with the active one from the query', () => {
-      render({ query: { ...QUERY, tab: 'unanswered' } });
-      const tabs = kit(GenericTabs);
+  describe('sort', () => {
+    const sort = (): GenericSegmented | null =>
+      (fixture.debugElement.query(By.directive(GenericSegmented))?.componentInstance as
+        GenericSegmented | undefined) ?? null;
 
-      expect(tabs.tabs().map(tab => tab.id)).toEqual([
-        'popular',
-        'recent',
-        'unanswered',
-        'featured',
-        'resolutions',
-      ]);
-      expect(tabs.tabs().map(tab => tab.label)).toEqual([
-        'community.feed.tabs.popular',
-        'community.feed.tabs.recent',
-        'community.feed.tabs.unanswered',
-        'community.feed.tabs.featured',
-        'community.feed.tabs.resolutions',
-      ]);
-      expect(tabs.activeId()).toBe('unanswered');
+    it('has no tabs: the views live in the left column', () => {
+      const host = render();
+
+      expect(fixture.debugElement.query(By.directive(GenericNavTabs))).toBeNull();
+      expect(host.querySelector('generic-nav-tabs')).toBeNull();
     });
 
-    it('renders the tab panel the tabs point at', () => {
-      const host = render({ query: { ...QUERY, tab: 'featured' } });
-      const tabs = kit(GenericTabs);
-      const panel = host.querySelector('[role="tabpanel"]');
+    it.each(['recent', 'popular'] as const)(
+      'offers Recientes/Populares in «Todas» (%s tab)',
+      tab => {
+        render({ query: { ...QUERY, tab } });
 
-      expect(panel?.id).toBe(tabs.panelId('featured'));
-      expect(panel?.getAttribute('aria-labelledby')).toBe(tabs.tabId('featured'));
-    });
+        expect(sort()?.label()).toBe('community.feed.tabs.sort');
+        expect(
+          sort()
+            ?.options()
+            .map(option => [option.value, option.label]),
+        ).toEqual([
+          ['recent', 'community.feed.tabs.recent'],
+          ['popular', 'community.feed.tabs.popular'],
+        ]);
+        expect(sort()?.value()).toBe(tab);
+      },
+    );
 
-    it('emits the tab the person picks', () => {
+    it.each(['featured', 'unanswered', 'resolutions'] as const)(
+      'keeps the backend order in the %s view, with no sort control',
+      tab => {
+        render({ query: { ...QUERY, tab } });
+
+        expect(sort()).toBeNull();
+      },
+    );
+
+    it('asks for the other sort when the person switches it', () => {
       render();
-      const picked = emitted<string>(next => feed.tabChange.subscribe(next));
+      const sorts = emitted<string>(next => feed.sortChange.subscribe(next));
 
-      kit(GenericTabs).tabChange.emit({ id: 'popular', label: 'x' });
+      sort()?.value.set('popular');
+      fixture.detectChanges();
 
-      expect(picked).toEqual(['popular']);
+      expect(sorts).toEqual(['popular']);
     });
   });
 
   describe('toolbar', () => {
-    it('has a labelled search field bound two ways to the search text', () => {
-      render();
-      const field = kit(GenericSearchField);
-
-      expect(field.label()).toBe('community.feed.search.label');
-      field.value.set('spring');
-      expect(feed.searchText()).toBe('spring');
-
-      feed.searchText.set('jpa');
-      fixture.detectChanges();
-      expect(field.value()).toBe('jpa');
-    });
-
     it('shows the tag filter with a way to clear it', () => {
       const host = render({ query: { ...QUERY, tag: 'spring' } });
       const cleared = emitted<void>(next => feed.tagCleared.subscribe(next));
@@ -146,19 +145,6 @@ describe('CommunityFeedComponent', () => {
     it('has no tag filter when none is active', () => {
       expect(render().querySelector('.active-tag')).toBeNull();
     });
-
-    it('switches between cards and list with the same posts', () => {
-      const host = render({ viewMode: 'cards' });
-      const modes = emitted<string>(next => feed.viewModeChange.subscribe(next));
-      expect(host.querySelectorAll('ul.cards > li')).toHaveLength(2);
-
-      kit(GenericViewToggle).mode.set('list');
-      expect(modes).toEqual(['list']);
-
-      render({ viewMode: 'list' });
-      expect(host.querySelector('ul.cards')).toBeNull();
-      expect(host.querySelectorAll('ul.list > li')).toHaveLength(2);
-    });
   });
 
   describe('states', () => {
@@ -167,7 +153,7 @@ describe('CommunityFeedComponent', () => {
 
       expect(host.querySelector('.results')?.getAttribute('aria-busy')).toBe('true');
       expect(host.querySelectorAll('generic-skeleton').length).toBeGreaterThan(0);
-      expect(host.querySelector('ul.cards')).toBeNull();
+      expect(host.querySelector('ul[role="list"]')).toBeNull();
     });
 
     it('announces a load failure and offers retry until the feed recovers', () => {
@@ -191,7 +177,7 @@ describe('CommunityFeedComponent', () => {
       expect(host.querySelectorAll('generic-skeleton').length).toBeGreaterThan(0);
       render();
       expect(host.querySelector('[role="alert"]')).toBeNull();
-      expect(host.querySelectorAll('ul.cards > li')).toHaveLength(2);
+      expect(host.querySelectorAll('ul.list > li')).toHaveLength(2);
     });
 
     it.each([{}, { q: 'java' }, { tag: 'java' }])(
@@ -234,6 +220,20 @@ describe('CommunityFeedComponent', () => {
       expect(asks).toHaveLength(1);
     });
 
+    it('empty and filtered actions follow the standards: primary sm, then ghost sm', () => {
+      const empty = render({ cards: [], total: 0 }).querySelector('.state-action button');
+      expect(empty?.getAttribute('variant')).toBe('primary');
+      expect(empty?.getAttribute('size')).toBe('sm');
+
+      const filtered = render({
+        cards: [],
+        total: 0,
+        query: { ...QUERY, q: 'nada' },
+      }).querySelector('.state-action button');
+      expect(filtered?.getAttribute('variant')).toBe('ghost');
+      expect(filtered?.getAttribute('size')).toBe('sm');
+    });
+
     it('empty without permission to ask: no button', () => {
       const host = render({ cards: [], total: 0, canAskQuestion: false });
 
@@ -257,13 +257,62 @@ describe('CommunityFeedComponent', () => {
   });
 
   describe('list', () => {
+    it('hands each card the vote and feature rules and passes its actions up with the post', () => {
+      render({
+        canVote: true,
+        currentUserId: 'u9',
+        canFeature: true,
+        votingIds: new Set(['p2']),
+      });
+      const cards = fixture.debugElement
+        .queryAll(By.directive(CommunityPostCardComponent))
+        .map(debug => debug.componentInstance as CommunityPostCardComponent);
+      const votes = emitted<{ postId: string; value: number }>(next => feed.vote.subscribe(next));
+      const features = emitted<FeedCard>(next => feed.featureRequested.subscribe(next));
+
+      expect(cards.map(c => [c.canVote(), c.currentUserId(), c.canFeature(), c.voting()])).toEqual([
+        [true, 'u9', true, false],
+        [true, 'u9', true, true],
+      ]);
+
+      cards[0]?.vote.emit(1);
+      cards[1]?.featureRequested.emit();
+
+      expect(votes).toEqual([{ postId: 'p1', value: 1 }]);
+      expect(features.map(c => c.id)).toEqual(['p2']);
+    });
+
+    it('hands each card the viewer and passes edit and delete requests up with the post id', () => {
+      const viewer = {
+        userId: 'u9',
+        cohortRole: 'STUDENT',
+        isStaff: false,
+        isReadOnly: false,
+        permissions: null,
+      };
+      render({ viewer });
+      const cards = fixture.debugElement
+        .queryAll(By.directive(CommunityPostCardComponent))
+        .map(debug => debug.componentInstance as CommunityPostCardComponent);
+      const edits = emitted<string>(next => feed.editRequested.subscribe(next));
+      const deletes = emitted<string>(next => feed.deleteRequested.subscribe(next));
+
+      expect(cards.map(c => c.viewer())).toEqual([viewer, viewer]);
+
+      cards[0]?.editRequested.emit('p1');
+      cards[1]?.deleteRequested.emit('p2');
+
+      expect(edits).toEqual(['p1']);
+      expect(deletes).toEqual(['p2']);
+    });
+
     it('is a list of cards, each one passing its tag up', () => {
       const host = render();
       const tags = emitted<string>(next => feed.tagSelected.subscribe(next));
 
       host.querySelector<HTMLButtonElement>('app-community-post-card .tags button')?.click();
 
-      expect(host.querySelector('ul.cards')?.getAttribute('role')).toBe('list');
+      expect(host.querySelector('ul.list')?.getAttribute('role')).toBe('list');
       expect(tags).toEqual(['java']);
     });
 
@@ -464,5 +513,12 @@ describe('CommunityFeedComponent', () => {
       actionBtn?.click();
       expect(published).toHaveLength(1);
     });
+  });
+
+  it('forwards showForumName to cards', () => {
+    render({ showForumName: true });
+    const cardComp = fixture.debugElement.query(By.directive(CommunityPostCardComponent))
+      .componentInstance as CommunityPostCardComponent;
+    expect(cardComp.showForumName()).toBe(true);
   });
 });

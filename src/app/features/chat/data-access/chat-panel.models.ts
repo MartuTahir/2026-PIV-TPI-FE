@@ -1,18 +1,23 @@
 import type { ConversationKind, ParticipantRole, RoomAccess } from './chat.models';
 
-/** Tab of the floating chat panel. */
-export type ChatPanelTab = 'individual' | 'group';
+/**
+ * Tab of the floating chat panel. `requests` holds what waits for an answer: message requests and
+ * invitations to friend groups.
+ */
+export type ChatPanelTab = 'individual' | 'group' | 'requests';
 
 /** What the floating chat panel shows: a list or an open conversation. */
 export type ChatPanelView = 'list' | 'conversation';
 
 /**
  * Conversation the floating chat panel is showing. A course room may carry the message a
- * mention notification points at, so the room opens on it (HU3/16).
+ * mention notification points at, so the room opens on it (HU3/16). A friend group (HU-06)
+ * carries its name, since the room answer does not.
  */
 export type ChatPanelTarget =
   | { readonly kind: 'direct'; readonly conversationId: string }
-  | { readonly kind: 'course'; readonly courseId: string; readonly messageId?: string };
+  | { readonly kind: 'course'; readonly courseId: string; readonly messageId?: string }
+  | { readonly kind: 'friend'; readonly conversationId: string; readonly title: string };
 
 /**
  * One person the panel can open a direct conversation with.
@@ -24,6 +29,13 @@ export interface PanelDirectoryPerson {
   readonly name: string;
   readonly legajo: string | null;
   readonly role: ParticipantRole;
+  /**
+   * Course the person was listed under. The panel lists every course at once, so a room is opened
+   * in this course; absent where no course applies (an admin's staff list).
+   */
+  readonly courseId?: string | null;
+  /** Short tag of that course for the row chip (`ASO`); absent with the course. */
+  readonly courseTag?: string | null;
 }
 
 /**

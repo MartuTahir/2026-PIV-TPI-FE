@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
-import { HttpContext } from '@angular/common/http';
+import { HttpContext, HttpParams } from '@angular/common/http';
 import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -13,6 +14,7 @@ try {
 
 import { HttpGenericService } from '../../../core/http/http-generic.service';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+import { snakeToCamel, transformKeys } from '../../../core/utils/case-converter.util';
 import { CommunityService } from './community.service';
 import {
   AttachmentDownloadUrl,
@@ -21,11 +23,15 @@ import {
   CohortMe,
   FeedPage,
   Forum,
+  ModerationAuditPage,
+  ModerationAuditQuery,
   PostComment,
   PostDetail,
+  TagResponse,
   ThreadAnswer,
   VoteResponse,
 } from './community.models';
+import { MODERATION_AUDIT_BACKEND_PAGE } from './moderation-audit.fixtures';
 
 /** Arguments HttpGenericService.post / patch receive. */
 type MutationCall = [string, unknown, { context: HttpContext }];
@@ -38,6 +44,7 @@ describe('CommunityService', () => {
     post: ReturnType<typeof vi.fn>;
     patch: ReturnType<typeof vi.fn>;
     delete: ReturnType<typeof vi.fn>;
+    resource: ReturnType<typeof vi.fn>;
   };
 
   const mockCohortId = 'c1234567-89ab-cdef-0123-456789abcdef';
@@ -97,6 +104,7 @@ describe('CommunityService', () => {
       post: vi.fn(),
       patch: vi.fn(),
       delete: vi.fn(),
+      resource: vi.fn(),
     };
 
     TestBed.configureTestingModule({
@@ -208,6 +216,27 @@ describe('CommunityService', () => {
       },
       expect.any(Object),
     );
+  });
+
+  it('suggests tags with GET on the cohort tags collection with optional query', () => {
+    const mockTags: TagResponse[] = [
+      { id: 't-1', name: 'java', normalizedName: 'java', usageCount: 5 },
+      { id: 't-2', name: 'spring', normalizedName: 'spring', usageCount: 3 },
+    ];
+    httpMock.get.mockReturnValue(of(mockTags));
+
+    let result: TagResponse[] | undefined;
+    service.getTags(mockCohortId, 'ja').subscribe(tags => (result = tags));
+
+    expect(result).toEqual(mockTags);
+    expect(httpMock.get).toHaveBeenCalledTimes(1);
+    const [url, options] = httpMock.get.mock.calls[0] as [
+      string,
+      { params: HttpParams; context: HttpContext },
+    ];
+    expect(url).toBe(`/community/cohorts/${mockCohortId}/tags`);
+    expect(options.params.get('q')).toBe('ja');
+    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('creates a forum with POST on the cohort forums collection', () => {
@@ -576,6 +605,18 @@ describe('CommunityService', () => {
     expect(xhrConstructor).not.toHaveBeenCalled();
   });
 
+  it('uploads through the same-origin storage proxy, which strips cookies before storage', () => {
+    vi.stubGlobal('XMLHttpRequest', MockUploadXhr);
+    const proxiedUrl = `${globalThis.location.origin}/_s3/community-attachments/pending/a?X-Amz-Signature=x`;
+
+    service
+      .uploadAttachmentBytes(proxiedUrl, new File(['code'], 'Main.java'), 'text/x-java', vi.fn())
+      .subscribe();
+
+    expect(MockUploadXhr.last.method).toBe('PUT');
+    expect(MockUploadXhr.last.url).toBe(proxiedUrl);
+  });
+
   it('confirms an uploaded object against its post and upload id', () => {
     const attachment = {
       id: 'attachment-1',
@@ -724,6 +765,213 @@ describe('CommunityService', () => {
       expect(url).toBe('/community/comments/c-1');
       expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
       expect(completed).toBe(true);
+    });
+  });
+
+  it('validates a post with POST /community/posts/{postId}/validation', () => {
+    httpMock.post.mockReturnValue(of(undefined));
+
+    let completed = false;
+    service.validatePost('p-1').subscribe({
+      next: () => {
+        completed = true;
+      },
+    });
+
+    expect(httpMock.post).toHaveBeenCalledWith('/community/posts/p-1/validation', null);
+    expect(completed).toBe(true);
+  });
+
+  it('invalidates a post with DELETE /community/posts/{postId}/validation', () => {
+    httpMock.delete.mockReturnValue(of(undefined));
+
+    let completed = false;
+    service.invalidatePost('p-1').subscribe({
+      next: () => {
+        completed = true;
+      },
+    });
+
+    expect(httpMock.delete).toHaveBeenCalledWith('/community/posts/p-1/validation');
+    expect(completed).toBe(true);
+  });
+
+  it('validates an answer with POST /community/answers/{answerId}/validation', () => {
+    httpMock.post.mockReturnValue(of(undefined));
+
+    let completed = false;
+    service.validateAnswer('a-1').subscribe({
+      next: () => {
+        completed = true;
+      },
+    });
+
+    expect(httpMock.post).toHaveBeenCalledWith('/community/answers/a-1/validation', null);
+    expect(completed).toBe(true);
+  });
+
+  it('invalidates an answer with DELETE /community/answers/{answerId}/validation', () => {
+    httpMock.delete.mockReturnValue(of(undefined));
+
+    let completed = false;
+    service.invalidateAnswer('a-1').subscribe({
+      next: () => {
+        completed = true;
+      },
+    });
+
+    expect(httpMock.delete).toHaveBeenCalledWith('/community/answers/a-1/validation');
+    expect(completed).toBe(true);
+  });
+
+  describe('side column resources', () => {
+    type Request = { url: string; params: HttpParams; context: HttpContext } | undefined;
+
+    /** The request function the service handed to `HttpGenericService.resource`. */
+    const requestOf = (call: number): (() => Request) =>
+      httpMock.resource.mock.calls[call][0] as () => Request;
+
+    it('asks for the summary of the cohort without a toast', () => {
+      const cohortId = signal<string | undefined>(undefined);
+      service.stats(cohortId);
+
+      expect(requestOf(0)()).toBeUndefined();
+
+      cohortId.set(mockCohortId);
+      const request = requestOf(0)();
+      expect(request?.url).toBe(`/community/cohorts/${mockCohortId}/summary`);
+      expect(request?.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    });
+
+    it('asks for the most used tags of the cohort, without a prefix and without a toast', () => {
+      const cohortId = signal<string | undefined>(undefined);
+      service.popularTags(cohortId);
+
+      expect(requestOf(0)()).toBeUndefined();
+
+      cohortId.set(mockCohortId);
+      const request = requestOf(0)();
+      expect(request?.url).toBe(`/community/cohorts/${mockCohortId}/tags`);
+      expect(request?.params.keys()).toEqual([]);
+      expect(request?.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    });
+
+    it('asks for a few posts of the whole community for a tab, without a forum and without a toast', () => {
+      const query = signal<
+        { cohortId: string; tab: 'unanswered' | 'featured'; size: number } | undefined
+      >(undefined);
+      service.postsPreview(query);
+
+      expect(requestOf(0)()).toBeUndefined();
+
+      query.set({ cohortId: mockCohortId, tab: 'featured', size: 3 });
+      const request = requestOf(0)();
+      expect(request?.url).toBe(`/community/cohorts/${mockCohortId}/posts`);
+      expect(request?.params.get('tab')).toBe('featured');
+      expect(request?.params.get('size')).toBe('3');
+      expect(request?.params.has('forum_id')).toBe(false);
+      expect(request?.params.has('author_scope')).toBe(false);
+      expect(request?.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    });
+
+    it('keeps only posts written by students when the preview asks for that author scope', () => {
+      const query = signal<
+        | {
+            cohortId: string;
+            tab: 'unanswered';
+            size: number;
+            authorScope?: 'students';
+          }
+        | undefined
+      >(undefined);
+      service.postsPreview(query);
+
+      query.set({ cohortId: mockCohortId, tab: 'unanswered', size: 3, authorScope: 'students' });
+      const request = requestOf(0)();
+      expect(request?.url).toBe(`/community/cohorts/${mockCohortId}/posts`);
+      expect(request?.params.get('tab')).toBe('unanswered');
+      expect(request?.params.get('author_scope')).toBe('students');
+    });
+  });
+
+  describe('moderate', () => {
+    it('leaves an empty reason out, so the backend records «Sin motivo»', () => {
+      httpMock.post.mockReturnValue(of({}));
+
+      service
+        .moderate('POST', 'post-1', { action: 'REOPEN', reason: '   ', reportId: null })
+        .subscribe();
+
+      const [url, body] = httpMock.post.mock.calls.at(-1) as [string, Record<string, unknown>];
+      expect(url).toBe('/community/posts/post-1/moderation');
+      expect(body['reason']).toBeUndefined();
+      expect(JSON.parse(JSON.stringify(body))).toEqual({ action: 'REOPEN', reportId: null });
+    });
+
+    it('sends a written reason trimmed', () => {
+      httpMock.post.mockReturnValue(of({}));
+
+      service
+        .moderate('POST', 'post-1', { action: 'CLOSE', reason: '  resuelta  ', reportId: null })
+        .subscribe();
+
+      const [, body] = httpMock.post.mock.calls.at(-1) as [string, Record<string, unknown>];
+      expect(body['reason']).toBe('resuelta');
+    });
+  });
+
+  describe('moderation audit resource', () => {
+    type Request = { url: string; params: HttpParams; context: HttpContext } | undefined;
+
+    const requestOf = (call: number): (() => Request) =>
+      httpMock.resource.mock.calls[call][0] as () => Request;
+
+    it('asks for the moderation audit page with pagination and optional filters without a toast', () => {
+      const query = signal<ModerationAuditQuery | undefined>(undefined);
+      service.moderationAuditPage(query);
+
+      expect(requestOf(0)()).toBeUndefined();
+
+      query.set({
+        cohortId: mockCohortId,
+        page: 0,
+        size: 10,
+        action: 'HIDE_CONTENT',
+        moderatorUserId: 'mod-1',
+      });
+      const request = requestOf(0)();
+      expect(request?.url).toBe(`/community/cohorts/${mockCohortId}/moderation-audit`);
+      expect(request?.params.get('page')).toBe('0');
+      expect(request?.params.get('size')).toBe('10');
+      expect(request?.params.get('action')).toBe('HIDE_CONTENT');
+      expect(request?.params.get('moderator_user_id')).toBe('mod-1');
+      expect(request?.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    });
+
+    it('omits action and moderator when filters are empty', () => {
+      const query = signal<ModerationAuditQuery | undefined>(undefined);
+      service.moderationAuditPage(query);
+
+      query.set({ cohortId: mockCohortId, page: 2, size: 20 });
+      const request = requestOf(0)();
+      expect(request?.url).toBe(`/community/cohorts/${mockCohortId}/moderation-audit`);
+      expect(request?.params.get('page')).toBe('2');
+      expect(request?.params.get('size')).toBe('20');
+      expect(request?.params.has('action')).toBe(false);
+      expect(request?.params.has('moderator_user_id')).toBe(false);
+    });
+
+    it('adapts the backend page so the platform role and the delegation reach the view', () => {
+      service.moderationAuditPage(() => undefined);
+      const options = httpMock.resource.mock.calls[0][1] as
+        { parse?: (raw: unknown) => ModerationAuditPage } | undefined;
+
+      const page = options?.parse?.(transformKeys(MODERATION_AUDIT_BACKEND_PAGE, snakeToCamel));
+      expect(page?.items[1]).toMatchObject({
+        moderatorRole: 'STUDENT',
+        isDelegated: true,
+        action: 'EDIT_TITLE',
+      });
     });
   });
 });

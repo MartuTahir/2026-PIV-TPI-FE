@@ -18,6 +18,7 @@ const OFFER: CourseCatalogManageOffer = {
   customDescription: 'Protection',
   coinPrice: 350,
   unitsSold: 0,
+  icon: { shape: 1, variant: 'default' },
   active: true,
   publicationDurationMinutes: 90,
   publicationRemainingMinutes: 45,
@@ -234,6 +235,8 @@ describe('offer publication duration', () => {
         coinPrice: 350,
         publicationDurationMinutes: 7200,
         active: true,
+        iconShape: 1,
+        iconVariant: 'default',
       },
     ]);
     expect(component.buildUpdateRequest().restartPublication).toBeUndefined();

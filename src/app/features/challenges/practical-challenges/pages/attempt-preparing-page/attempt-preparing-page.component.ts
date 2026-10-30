@@ -14,19 +14,25 @@ import {
 } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 
-import { GenericButton, GenericCallout, GenericSkeleton } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericPageLoading } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { DOCKER_DIAGNOSTICS, dockerRunTroubles } from '../../data-access/docker-run-help';
+import { isInlineType } from '../../data-access/inline-attempt.models';
 import { LanguageCatalogService } from '../../data-access/language-catalog.service';
 import { PracticalLaunchHandoff } from '../../data-access/practical-launch-handoff';
 import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
+import { rendersStatementAsMarkdown } from '../../data-access/statement-preview';
 import { ViewportService } from '../../data-access/viewport.service';
-import {
-  AttemptLaunchBriefComponent,
-  challengeBriefChips,
-} from '../../ui/attempt-launch-brief/attempt-launch-brief.component';
+import { AttemptLaunchBriefComponent } from '../../ui/attempt-launch-brief/attempt-launch-brief.component';
 import { DesktopOnlyNoticeComponent } from '../../ui/desktop-only-notice/desktop-only-notice.component';
 import { LaunchFlowComponent } from '../../ui/launch-flow/launch-flow.component';
+import { LaunchHelpComponent } from '../../ui/launch-help/launch-help.component';
+import {
+  LaunchHeroComponent,
+  LaunchTrailStep,
+  challengeBriefChips,
+} from '../../ui/launch-hero/launch-hero.component';
 
 /**
  * Launch screen shown while the attempt is still being created (`challenges/practical/launch/:desafioId`).
@@ -34,6 +40,9 @@ import { LaunchFlowComponent } from '../../ui/launch-flow/launch-flow.component'
  * sees what does not need an attempt: the challenge, what to prepare and what comes next. When the
  * attempt exists the starter replaces this screen with the real attempt page; if it is refused,
  * the reason and a retry or a way back are shown here. Leaving the page does not drop the request: the starter keeps it and announces the attempt if it arrives later.
+ * An inline challenge (bug hunting, code completion) is solved in the browser, so it never shows
+ * the desktop launch: until its type is known, and while its attempt is created, it shows a loading
+ * state, and the attempt page then opens the challenge itself.
  *
  * The state lives in {@link PracticalLaunchHandoff}; a page opened directly (a reload, a copied
  * link) has no request behind it and says so.
@@ -45,48 +54,58 @@ import { LaunchFlowComponent } from '../../ui/launch-flow/launch-flow.component'
     DesktopOnlyNoticeComponent,
     GenericButton,
     GenericCallout,
-    GenericSkeleton,
+    GenericPageLoading,
     LaunchFlowComponent,
+    LaunchHelpComponent,
+    LaunchHeroComponent,
     TPipe,
   ],
   template: `
-    <section class="preparing-page">
-      <header class="preparing-head">
-        <h1 class="preparing-title">
-          @if (titleLoading()) {
-            <span class="sr-only">{{ 'attemptLaunch.title' | t }}</span>
-            <generic-skeleton variant="title" />
-          } @else {
-            {{ title() }}
-          }
-        </h1>
-        <p class="preparing-intro">{{ 'attemptLaunch.guideIntro' | t }}</p>
-      </header>
+    <section class="page preparing-page">
+      <app-launch-hero
+        [heading]="title()"
+        [titleLoading]="titleLoading()"
+        [showIntro]="!opening() && !inlineChallenge()"
+        [chips]="chips()"
+        [chipsLoading]="detailLoading()"
+        [hasRoadmap]="roadmapLink !== null"
+        (trailClick)="goTo($event)"
+      />
 
-      @if (roadmapLink) {
-        <generic-button variant="ghost" size="sm" (click)="back()" data-testid="preparing-back">
-          {{ 'attemptLaunch.backToRoadmap' | t }}
-        </generic-button>
-      }
-
-      @if (!isDesktop()) {
+      @if (opening()) {
+        <generic-page-loading
+          [title]="'attemptPreparing.opening' | t"
+          [loading]="true"
+          data-testid="preparing-inline"
+        />
+      } @else if (!isDesktop() && !inlineChallenge()) {
         <app-desktop-only-notice />
       } @else if (progress(); as current) {
         <app-attempt-launch-brief
-          [chips]="chips()"
           [statement]="statement()"
+          [markdown]="statementIsMarkdown()"
           [loading]="detailLoading()"
           [failed]="detailFailed()"
-          [chipsLoading]="detailLoading()"
         />
 
         @if (current.phase === 'failed') {
           <generic-callout tone="danger" [title]="'attemptPreparing.failedTitle' | t">
             <p data-testid="preparing-failure">{{ current.failure }}</p>
+            @if (current.gitLinkRequired) {
+              <generic-button
+                action
+                variant="primary"
+                size="sm"
+                (click)="linkGitAccount()"
+                data-testid="preparing-link-git"
+              >
+                {{ 'attemptPreparing.linkGitAccount' | t }}
+              </generic-button>
+            }
             <generic-button
               #retryButton
               action
-              variant="primary"
+              [variant]="current.gitLinkRequired ? 'secondary' : 'primary'"
               size="sm"
               (click)="retry()"
               data-testid="preparing-retry"
@@ -97,6 +116,8 @@ import { LaunchFlowComponent } from '../../ui/launch-flow/launch-flow.component'
         } @else {
           <app-launch-flow state="preparing" />
         }
+
+        <app-launch-help [troubles]="troubles()" [diagnostics]="diagnostics" [showPairing]="true" />
       } @else {
         <generic-callout tone="danger" [title]="'attemptLaunch.notOpenTitle' | t">
           <p>{{ 'attemptLaunch.notOpenBody' | t }}</p>
@@ -134,14 +155,21 @@ export class AttemptPreparingPageComponent {
   readonly desafioId = input<string>();
 
   readonly isDesktop = this.viewport.isDesktop;
+  readonly troubles = computed(() => {
+    this.i18n.lang();
+    return dockerRunTroubles(this.i18n);
+  });
+  readonly diagnostics = DOCKER_DIAGNOSTICS.join('\n');
   /** The request behind this page, or null when the page was opened without one. */
   readonly progress = computed(() => {
     const current = this.handoff.progress();
     return current !== null && current.challengeId === this.desafioId() ? current : null;
   });
 
-  private readonly challengeResource = this.challenges.challengeContextResource(() =>
-    this.progress() === null || !this.isDesktop() ? undefined : this.progress()?.challengeId,
+  // Read on a phone too: an inline challenge is solved in the browser, so only its type tells
+  // whether the desktop-only notice applies.
+  private readonly challengeResource = this.challenges.challengeContextResource(
+    () => this.progress()?.challengeId,
   );
   private readonly challengeDetail = computed(() =>
     this.challengeResource.hasValue() ? this.challengeResource.value() : undefined,
@@ -153,13 +181,27 @@ export class AttemptPreparingPageComponent {
       this.challengeDetail() === undefined,
   );
   readonly detailFailed = computed(() => this.challengeResource.error() !== undefined);
-  readonly titleLoading = computed(() => this.isDesktop() && this.detailLoading());
+  readonly titleLoading = computed(() => this.detailLoading());
+  /** Whether the challenge is solved in the browser, with no desktop app to launch. */
+  readonly inlineChallenge = computed(() => isInlineType(this.challengeDetail()?.type));
+  /**
+   * Whether the attempt is being created and the screen must not show the desktop launch yet:
+   * the challenge type is still unknown, or the challenge is an inline one.
+   */
+  readonly opening = computed(
+    () =>
+      this.progress()?.phase === 'preparing' && (this.detailLoading() || this.inlineChallenge()),
+  );
   readonly title = computed(() => {
     this.i18n.lang();
     const title = this.challengeDetail()?.title?.trim();
     return (title === '' ? undefined : title) ?? this.i18n.t('attemptLaunch.title');
   });
   readonly statement = computed(() => this.challengeDetail()?.statement ?? null);
+  /** The challenge type authors its statement as Markdown, so the brief renders it. */
+  readonly statementIsMarkdown = computed(() =>
+    rendersStatementAsMarkdown(this.challengeDetail()?.type),
+  );
   readonly chips = computed(() => {
     this.i18n.lang();
     const challenge = this.challengeDetail();
@@ -201,19 +243,27 @@ export class AttemptPreparingPageComponent {
     inject(DestroyRef).onDestroy(() => this.handoff.leave());
   }
 
+  /** The Git accounts are linked from the profile, whose OAuth callback comes back to it. */
+  linkGitAccount(): void {
+    void this.router.navigate(['/profile'], { queryParams: { tab: 'account' } });
+  }
+
   /** Sends the request again after a refusal. */
   retry(): void {
     this.handoff.retry();
   }
 
+  /**
+   * Follows a place of the trail: the courses, or the unit the challenge was opened from.
+   * @param step the place the student picked
+   */
+  goTo(step: LaunchTrailStep): void {
+    const link = step === 'roadmap' ? this.roadmapLink : ['/courses'];
+    if (link) void this.router.navigate(link);
+  }
+
   /** A reload or a copied link has no request behind it: the way out is the courses list. */
   toCourses(): void {
     void this.router.navigate(['/courses']);
-  }
-
-  /** Returns to the unit the challenge was opened from. */
-  back(): void {
-    const link = this.roadmapLink;
-    if (link) void this.router.navigate(link);
   }
 }

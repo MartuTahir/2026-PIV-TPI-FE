@@ -18,11 +18,14 @@ import {
   GenericTable,
   GenericTableCell,
   GenericTableColumn,
+  GenericTitle,
   GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { AnnouncePaginationDirective } from '../../../../../core/a11y/pagination-announcer.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
+import { COURSES_HELP_TOPICS } from '../../../help-topics';
 import {
   AttendanceClass,
   AttendanceStatus,
@@ -51,7 +54,9 @@ const PAGE_SIZE = 10;
     GenericStat,
     GenericTable,
     GenericTableCell,
+    GenericTitle,
     GenericTooltip,
+    HelpHintComponent,
     AttendanceObservationComponent,
     AttendanceStatusChipComponent,
     TPipe,
@@ -132,6 +137,13 @@ const PAGE_SIZE = 10;
           }
         </div>
 
+        <div class="title-row">
+          <generic-title [level]="2">
+            {{ 'courses.attendance.mine.historyTitle' | t }}
+          </generic-title>
+          <app-help-hint [topic]="help.studentAttendanceHistory" />
+        </div>
+
         @if (data.classes.length === 0) {
           <generic-empty-state
             [title]="'courses.attendance.mine.emptyTitle' | t"
@@ -185,6 +197,13 @@ const PAGE_SIZE = 10;
   styles: `
     .loading {
       display: grid;
+    }
+
+    .title-row {
+      display: flex;
+      align-items: center;
+      gap: var(--space-1);
+      min-width: 0;
     }
 
     .attendance {
@@ -274,6 +293,7 @@ const PAGE_SIZE = 10;
   `,
 })
 export class AttendanceStudentPageComponent {
+  protected readonly help = COURSES_HELP_TOPICS;
   private readonly service = inject(AttendanceService);
   private readonly facade = inject(CohortContextFacade);
   private readonly i18n = inject(I18nPort);

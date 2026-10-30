@@ -2,13 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
-import {
-  GenericButton,
-  GenericEmptyState,
-  GenericSectionCard,
-  GenericStat,
-  GenericTitle,
-} from '@2026-p4-fe/ui';
+import { GenericButton, GenericEmptyState, GenericSectionCard, GenericStat } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 
@@ -18,14 +12,14 @@ import {
   isAiDomain,
   normalizeConsumptionFilters,
 } from '../../data-access/ai-consumption.models';
-import { domainLabelKey } from '../../data-access/ai-domain-labels';
+import { domainLabel } from '../../data-access/ai-domain-labels';
 import { AiConsumptionService, toFilterParams } from '../../data-access/ai-consumption.service';
 import { toConsumptionProblem } from '../../data-access/consumption-error';
 import { formatPercent, formatUsd } from '../../data-access/decimal-usd';
+import { PageComponent } from '../../../../../../core/layout/page/page.component';
 import { ConsumptionStateComponent } from '../../ui/consumption-state/consumption-state.component';
 import { DomainModelsTableComponent } from '../../ui/domain-models-table/domain-models-table.component';
 import { EstimatedAmountsNoteComponent } from '../../ui/estimated-amounts-note/estimated-amounts-note.component';
-import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-link.component';
 
 /**
  * Container page for the detailed consumption view of a specific AI domain (Prompt 3).
@@ -35,29 +29,27 @@ import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-li
   selector: 'app-domain-detail-page',
   standalone: true,
   imports: [
-    BackLinkComponent,
     GenericButton,
     GenericEmptyState,
     GenericSectionCard,
     GenericStat,
-    GenericTitle,
+    PageComponent,
     TPipe,
     ConsumptionStateComponent,
     DomainModelsTableComponent,
     EstimatedAmountsNoteComponent,
   ],
   template: `
-    <article class="domain-detail-page" aria-labelledby="domain-detail-title">
-      <nav class="back-nav" [attr.aria-label]="'admin.aiConsumption.domainDetail.backNavAria' | t">
-        <app-back-link
-          [to]="backTree()"
-          [label]="'admin.aiConsumption.domainDetail.backToRanking' | t"
-        />
-      </nav>
-
+    <app-page
+      [title]="
+        isValidDomain() ? domainLabel() : ('admin.aiConsumption.domainDetail.notFoundTitle' | t)
+      "
+      [subtitle]="isValidDomain() ? ('admin.aiConsumption.domainDetail.subtitle' | t) : undefined"
+      [backLink]="backTree()"
+      [backLabel]="'admin.aiConsumption.domainDetail.rankingName' | t"
+    >
       @if (!isValidDomain()) {
         <generic-empty-state
-          [title]="'admin.aiConsumption.domainDetail.notFoundTitle' | t"
           [description]="'admin.aiConsumption.domainDetail.notFoundDescription' | t"
         >
           <div action>
@@ -67,15 +59,6 @@ import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-li
           </div>
         </generic-empty-state>
       } @else {
-        <header class="page-header">
-          <generic-title id="domain-detail-title" [level]="1">
-            {{ domainLabel() }}
-          </generic-title>
-          <p class="page-subtitle">
-            {{ 'admin.aiConsumption.domainDetail.subtitle' | t }}
-          </p>
-        </header>
-
         <app-consumption-state
           [loading]="query.isLoading()"
           [problem]="problem()"
@@ -154,7 +137,7 @@ import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-li
           }
         </app-consumption-state>
       }
-    </article>
+    </app-page>
   `,
   styleUrl: './domain-detail-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -183,7 +166,7 @@ export class DomainDetailPageComponent {
 
   readonly domainLabel = computed(() => {
     const d = this.targetDomain();
-    return d ? this.i18n.t(domainLabelKey(d)) : '';
+    return d ? domainLabel(d, this.i18n) : '';
   });
 
   readonly filters = computed<ConsumptionFilters>(() => {
@@ -197,9 +180,11 @@ export class DomainDetailPageComponent {
 
   readonly queryParams = computed(() => {
     const view = this.queryParamMap().get('view');
+    const search = this.queryParamMap().get('q');
     return {
       ...toFilterParams(this.filters()),
       ...(view ? { view } : {}),
+      ...(search ? { q: search } : {}),
     };
   });
 

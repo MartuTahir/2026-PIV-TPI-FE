@@ -42,9 +42,14 @@ import { registerLlmKeysMock } from './llm-keys-api.mjs';
 import { registerLlmCalibrationMock } from './llm-calibration-api.mjs';
 import { registerPracticalLaunchMock } from './practical-launch-api.mjs';
 import { registerPracticalAuthoringMock } from './practical-authoring-api.mjs';
+import { registerPracticalRubricMock } from './practical-rubric-api.mjs';
+import { registerPracticalReviewMock } from './practical-review-api.mjs';
+import { registerTheoryCorrectionsMock } from './theory-corrections-api.mjs';
 import { registerSqlAttemptMock } from './sql-attempt-api.mjs';
 import { resolveMockPort } from './mock-port.mjs';
 import { registerTrustedDevicesMock } from './trusted-devices-api.mjs';
+import { registerCommunityMock } from './community-api.mjs';
+import { registerMarketAuctionsMock } from './market-auctions-api.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DB_PATH = path.join(__dirname, 'db.json');
@@ -165,11 +170,15 @@ const deepKeys = (value, rename) =>
       : value;
 // The calibration routes mirror llm-service, which speaks its own wire casing (snake_case, dimension
 // keys such as AUTONOMY and the case's `challengeContext`): the app sends and reads them untouched,
-// so this middleware must not rename them in either direction.
+// so this middleware must not rename them in either direction. The evaluator models answer in
+// snake_case too: the runs page reads them raw and the models page lets the front convert them.
 const CALIBRATION_WIRE =
-  /^\/api\/llm\/(admin\/(audit-events|calibration-verification-policy|calibration-limits)|rubric-templates|evaluator-skills|evaluator-skill-context|evaluation-presets|courses\/[^/]+\/(evaluator-skills|rubric-packs|shadow-runs|rubrics|golden-sets|calibrations|calibration-history|active-calibration|challenge-calibrations|challenge-calibration-assignments|pending-evaluations|golden-set-imports|calibration-drafts|calibration-verifications|calibration-limits))(\/|$)/;
+  /^\/api\/llm\/(admin\/(audit-events|calibration-verification-policy|calibration-limits|golden-sets|evaluator-models)|rubric-templates|evaluator-skills|evaluator-skill-context|evaluation-presets|courses\/[^/]+\/(evaluator-skills|rubric-packs|shadow-runs|rubrics|golden-sets|calibrations|calibration-history|active-calibration|challenge-calibrations|challenge-calibration-assignments|pending-evaluations|golden-set-imports|calibration-drafts|calibration-verifications|calibration-limits))(\/|$)/;
+// The prompts of the grading plan carry free JSON (input and schema) that the front reads raw.
+const PLAN_PROMPTS_WIRE = /\/grading-plan\/versions\/[^/]+\/prompts$/;
 app.use((req, res, next) => {
   if (CALIBRATION_WIRE.test(req.path)) return next();
+  if (PLAN_PROMPTS_WIRE.test(req.path)) return next();
   if (req.body && typeof req.body === 'object') req.body = deepKeys(req.body, toSnake);
   const json = res.json.bind(res);
   res.json = body => json(deepKeys(body, toCamel));
@@ -667,11 +676,33 @@ app.get('/api/users/whitelist', (req, res) => {
     );
     return;
   }
-  if (typeof rawSize !== 'string' || !/^[+-]?\d+$/.test(rawSize) || size !== 10) {
-    sendProblem(res.type('application/problem+json'), 400, 'validation', 'Page size must be 10.');
+  if (typeof rawSize !== 'string' || !/^[+-]?\d+$/.test(rawSize) || size < 1 || size > 100) {
+    sendProblem(
+      res.type('application/problem+json'),
+      400,
+      'validation',
+      'Page size must be between 1 and 100.',
+    );
     return;
   }
-  const totalElements = db.whitelist.length;
+  if (req.query.email !== undefined && typeof req.query.email !== 'string') {
+    sendProblem(res.type('application/problem+json'), 400, 'validation', 'Repeated email filter.');
+    return;
+  }
+  // Like the backend: a literal contains over the whole whitelist, before counting and paging.
+  const email = (req.query.email ?? '').trim().toLowerCase();
+  // Role narrows like the backend: one or more roles, comma-separated or repeated.
+  const roles = [req.query.role ?? []]
+    .flat()
+    .flatMap(value => String(value).split(','))
+    .map(value => value.trim())
+    .filter(Boolean);
+  const matching = db.whitelist.filter(
+    entry =>
+      (!email || String(entry.email).toLowerCase().includes(email)) &&
+      (!roles.length || roles.includes(entry.role)),
+  );
+  const totalElements = matching.length;
   const totalPages = Math.ceil(totalElements / size);
   if (page > 0 && page >= totalPages) {
     sendProblem(
@@ -683,10 +714,15 @@ app.get('/api/users/whitelist', (req, res) => {
     return;
   }
   // This development-only fixture is already in memory; the production API pages in MySQL.
-  const ordered = [...db.whitelist].sort(
-    (left, right) =>
-      Date.parse(right.created_at) - Date.parse(left.created_at) || right.id.localeCompare(left.id),
-  );
+  const sortKey = req.query.sort === 'email' ? 'email' : 'created_at';
+  const direction = req.query.direction === 'asc' ? 1 : -1;
+  const ordered = [...matching].sort((left, right) => {
+    const byKey =
+      sortKey === 'email'
+        ? String(left.email).localeCompare(String(right.email))
+        : Date.parse(left.created_at) - Date.parse(right.created_at);
+    return direction * (byKey || left.id.localeCompare(right.id));
+  });
   res.status(200).json({
     content: ordered.slice(page * size, (page + 1) * size).map(entry => ({
       id: entry.id,
@@ -724,6 +760,89 @@ app.get('/api/users/whitelist/requests', (req, res) => {
   res.status(200).json(db.whitelistRequests);
 });
 
+const WHITELIST_REQUEST_STATUSES = ['PENDING', 'APPROVED', 'REJECTED', 'EXPIRED'];
+
+/** `status=PENDING,EXPIRED` as the backend reads it: trimmed, empties ignored, deduplicated. */
+function requestStatusFilter(raw) {
+  if (raw === undefined) return [];
+  if (typeof raw !== 'string') return null;
+  const tokens = [
+    ...new Set(
+      raw
+        .split(',')
+        .map(token => token.trim())
+        .filter(Boolean),
+    ),
+  ];
+  return tokens.every(token => WHITELIST_REQUEST_STATUSES.includes(token)) ? tokens : null;
+}
+
+function filteredWhitelistRequests(req, res) {
+  const statuses = requestStatusFilter(req.query.status);
+  if (statuses === null) {
+    sendProblem(res.type('application/problem+json'), 400, 'validation', 'Unknown status.');
+    return null;
+  }
+  const email = typeof req.query.email === 'string' ? req.query.email.trim().toLowerCase() : '';
+  return db.whitelistRequests.filter(
+    request =>
+      (statuses.length === 0 || statuses.includes(request.status)) &&
+      (!email || String(request.email).toLowerCase().includes(email)),
+  );
+}
+
+// Per-status counts of the whole review queue, so screens do not download it to count it.
+app.get('/api/users/whitelist/requests/summary', (req, res) => {
+  if (!requireSession(req, res)) return;
+  if ('page' in req.query || 'size' in req.query || 'sort' in req.query) {
+    sendProblem(
+      res.type('application/problem+json'),
+      400,
+      'validation',
+      'Summary takes no paging.',
+    );
+    return;
+  }
+  const rows = filteredWhitelistRequests(req, res);
+  if (!rows) return;
+  const count = status => rows.filter(request => request.status === status).length;
+  res.status(200).json({
+    total_elements: rows.length,
+    pending: count('PENDING'),
+    approved: count('APPROVED'),
+    rejected: count('REJECTED'),
+    expired: count('EXPIRED'),
+  });
+});
+
+// One filtered page of the review queue, newest first (default size 20, maximum 100).
+app.get('/api/users/whitelist/requests/paged', (req, res) => {
+  if (!requireSession(req, res)) return;
+  const page = Number(req.query.page ?? '0');
+  const size = Number(req.query.size ?? '20');
+  if (!Number.isInteger(page) || page < 0 || !Number.isInteger(size) || size < 1 || size > 100) {
+    sendProblem(res.type('application/problem+json'), 400, 'validation', 'Invalid page or size.');
+    return;
+  }
+  const rows = filteredWhitelistRequests(req, res);
+  if (!rows) return;
+  const totalPages = Math.ceil(rows.length / size);
+  if (page > 0 && page >= totalPages) {
+    sendProblem(res.type('application/problem+json'), 400, 'validation', 'Page out of range.');
+    return;
+  }
+  const ordered = [...rows].sort(
+    (left, right) => (Date.parse(right.created_at) || 0) - (Date.parse(left.created_at) || 0),
+  );
+  res.status(200).json({
+    content: ordered.slice(page * size, (page + 1) * size),
+    page,
+    size,
+    total_elements: rows.length,
+    total_pages: totalPages,
+  });
+});
+
 app.post('/api/users/whitelist/requests', (req, res) => {
   const user = requireSession(req, res);
   if (!user) return;
@@ -755,13 +874,37 @@ app.patch('/api/users/whitelist/requests/:id', (req, res) => {
 await loadDb();
 // --- AI usage (llm-service of Tema 07), for the Backoffice screens ------
 
+registerCommunityMock(app, { requireSession });
 registerAiConsumptionMock(app, { requireSession });
 registerLlmKeysMock(app, { requireSession });
 registerLlmCalibrationMock(app, { requireSession });
+registerMarketAuctionsMock(app);
 // Opt-in: PRACTICAL_AUTHORING_MOCK=1 (see mock-server/practical-authoring-api.md).
 if (process.env.PRACTICAL_AUTHORING_MOCK === '1') {
   registerPracticalAuthoringMock(app, { requireSession });
 }
+// Always on (routes only): rubric tab preview, see mock-server/practical-rubric-api.mjs and PROXY.md.
+registerPracticalRubricMock(app, { requireSession });
+
+// Opt-in: PRACTICAL_REVIEW_MOCK=1 provides a corrected attempt for the practical review screen.
+if (process.env.PRACTICAL_REVIEW_MOCK === '1') {
+  registerPracticalReviewMock(app, { requireSession });
+}
+
+// Opt-in: THEORY_CORRECTIONS_MOCK=1 (see mock-server/theory-corrections-api.mjs).
+if (process.env.THEORY_CORRECTIONS_MOCK === '1') {
+  registerTheoryCorrectionsMock(app, { requireSession });
+}
+
+const COMMUNITY_PORT = 8102;
+try {
+  const commServer = app.listen(COMMUNITY_PORT, () => {
+    console.log(`💬 Community mock running at http://localhost:${COMMUNITY_PORT}`);
+  });
+  commServer.on('error', err => {
+    if (err.code !== 'EADDRINUSE') console.warn('Community server warning:', err.message);
+  });
+} catch {}
 
 app.listen(PORT, () => {
   console.log(`🔐 Dummy users mock server running at http://localhost:${PORT}`);

@@ -16,8 +16,8 @@ import {
   timer,
 } from 'rxjs';
 
+import { API_BASE_URL } from '../../../../core/http';
 import { httpStatusOf } from '../../../../core/interceptors/auth.interceptor';
-import { environment } from '../../../../../environments/environment';
 import { camelToSnake, transformKeys } from '../../../../core/utils/case-converter.util';
 import { StudentAttemptService } from './student-attempt.service';
 
@@ -68,6 +68,7 @@ interface Batch {
 @Injectable({ providedIn: 'root' })
 export class IntegrityTelemetryService {
   private readonly attempts = inject(StudentAttemptService);
+  private readonly apiBaseUrl = inject(API_BASE_URL);
   private readonly queue: IntegrityEvent[] = [];
   private readonly copiedText = new Set<string>();
   private attemptId: string | null = null;
@@ -245,7 +246,7 @@ export class IntegrityTelemetryService {
       batches.push(batch);
       start += batch.events.length;
     }
-    const endpoint = `${environment.apiUrl}/theoretical-challenge/attempts/${this.attemptId}/telemetry`;
+    const endpoint = `${this.apiBaseUrl}/theoretical-challenge/attempts/${this.attemptId}/telemetry`;
     const generation = this.generation;
     const sent: IntegrityEvent[] = [];
     for (const { events, parts } of batches) {

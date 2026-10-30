@@ -1,10 +1,11 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { provideFakeI18n } from '../../../core/i18n/i18n-testing';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { TermsService } from './terms.service';
 
 const TERMS_URL = (req: { url: string }): boolean => req.url === '/api/users/public/legal/terms';
@@ -19,6 +20,14 @@ class AlwaysConsumer {
 @Component({ selector: 'app-gated-consumer', template: '' })
 class GatedConsumer {
   readonly terms = inject(TermsService).currentTermsResource(() => enabledFlag());
+}
+
+const termsVersion = signal<string | null>(null);
+
+@Component({ selector: 'app-history-consumer', template: '' })
+class HistoryConsumer {
+  readonly enabled = computed(() => termsVersion() !== null);
+  readonly history = inject(TermsService).acceptedTermsHistoryResource(() => this.enabled());
 }
 
 describe('TermsService.currentTermsResource', () => {
@@ -69,57 +78,67 @@ describe('TermsService.currentTermsResource', () => {
   });
 });
 
-describe('TermsService.hasAcceptedAnotherThan', () => {
+describe('TermsService.acceptedTermsHistoryResource', () => {
   let http: HttpTestingController;
-  let service: TermsService;
 
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting(), provideFakeI18n()],
     });
     http = TestBed.inject(HttpTestingController);
-    service = TestBed.inject(TermsService);
   });
 
   afterEach(() => http.verify());
 
-  interface LogEvent {
-    versionCode: string;
-    eventType: 'ACCEPTED' | 'REVOKED';
-    occurredAt: string;
-  }
+  beforeEach(() => termsVersion.set(null));
 
-  function ask(current: string, content: LogEvent[]): boolean | undefined {
-    let answer: boolean | undefined;
-    service.hasAcceptedAnotherThan(current).subscribe(value => (answer = value));
+  it('stays idle until a terms version resolves, then loads the account history', () => {
+    const fixture = TestBed.createComponent(HistoryConsumer);
+    TestBed.tick();
+    http.expectNone('/api/users/me/terms/history');
+
+    termsVersion.set('v1.0.0');
+    TestBed.tick();
+    const request = http.expectOne(
+      req => req.url === '/api/users/me/terms/history' && req.params.get('size') === '100',
+    );
+    expect(request.request.method).toBe('GET');
+    request.flush({ content: [], page: 0, size: 100, totalElements: 0, totalPages: 1 });
+    fixture.destroy();
+  });
+
+  it('does not reload history when the resolved version changes but remains enabled', () => {
+    const fixture = TestBed.createComponent(HistoryConsumer);
+    termsVersion.set('v1.0.0');
+    TestBed.tick();
     http
-      .expectOne(
-        req => req.url === '/api/users/me/terms/history' && req.params.get('size') === '100',
-      )
-      .flush({ content, page: 0, size: 100, totalElements: content.length, totalPages: 1 });
-    return answer;
-  }
+      .expectOne(req => req.url === '/api/users/me/terms/history')
+      .flush({
+        content: [],
+        page: 0,
+        size: 100,
+        totalElements: 0,
+        totalPages: 1,
+      });
 
-  const event = (versionCode: string, eventType: LogEvent['eventType']): LogEvent => ({
-    versionCode,
-    eventType,
-    occurredAt: '2026-10-18T00:00:00Z',
+    termsVersion.set('v1.1.0');
+    TestBed.tick();
+    const subsequentRequests = http.match(req => req.url === '/api/users/me/terms/history');
+    subsequentRequests.forEach(request =>
+      request.flush({ content: [], page: 0, size: 100, totalElements: 0, totalPages: 1 }),
+    );
+    expect(subsequentRequests).toHaveLength(0);
+    fixture.destroy();
   });
 
-  it('is true when it accepted a different version earlier, even if it withdrew it', () => {
-    expect(ask('v1.0.1', [event('v1.0.0', 'ACCEPTED'), event('v1.0.0', 'REVOKED')])).toBe(true);
-  });
-
-  it('is false when it only ever accepted (and withdrew) the very version it is asked for', () => {
-    expect(ask('v1.0.0', [event('v1.0.0', 'ACCEPTED'), event('v1.0.0', 'REVOKED')])).toBe(false);
-  });
-
-  it('is false for an account whose log is empty (a first acceptance)', () => {
-    expect(ask('v1.0.0', [])).toBe(false);
-  });
-
-  it('ignores a withdrawal of another version: only an acceptance counts', () => {
-    expect(ask('v1.0.1', [event('v1.0.0', 'REVOKED')])).toBe(false);
+  it('suppresses the error toast because this history is optional metadata', () => {
+    const fixture = TestBed.createComponent(HistoryConsumer);
+    termsVersion.set('v1.0.0');
+    TestBed.tick();
+    const request = http.expectOne(req => req.url === '/api/users/me/terms/history');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({}, { status: 500, statusText: 'Server Error' });
+    fixture.destroy();
   });
 });
 

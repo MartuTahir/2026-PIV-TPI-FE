@@ -13,6 +13,54 @@ export const CSAT_KPI_STATUSES = [
 export type CsatKpiStatus = (typeof CSAT_KPI_STATUSES)[number];
 
 /**
+ * Participation metrics of a course survey or of the platform.
+ */
+export interface ParticipationKpi {
+  /** Eligible students to answer the survey. */
+  eligible: number | null;
+
+  /** Total student submissions. */
+  submissions: number;
+
+  /** Participation rate percentage (submissions / eligible * 100), or null when hidden. */
+  ratePct: number | null;
+}
+
+/**
+ * Net Promoter Score metrics of a course survey or of the platform.
+ */
+export interface NpsKpi {
+  /** Net Promoter Score (-100 to 100), or null when hidden. */
+  score: number | null;
+
+  /** Share of promoters (9-10), or null when hidden. */
+  promotersPct: number | null;
+
+  /** Share of passives (7-8), or null when hidden. */
+  passivesPct: number | null;
+
+  /** Share of detractors (1-6), or null when hidden. */
+  detractorsPct: number | null;
+
+  /** Number of NPS responses. */
+  responses: number;
+
+  /** Answers keyed by score "1" to "10", or empty when hidden. */
+  distribution: Partial<Record<string, number>>;
+}
+
+/**
+ * Reference targets for CSAT satisfaction and detractors.
+ */
+export interface CsatTargets {
+  /** Target satisfaction percentage (e.g. 80). */
+  satisfiedPct: number | null;
+
+  /** Maximum detractor percentage threshold (e.g. 10). */
+  detractorPct: number | null;
+}
+
+/**
  * CSAT KPIs of a course or the whole platform (HU13), built from aggregated
  * survey counts only: they never carry who answered or when.
  */
@@ -43,6 +91,15 @@ export interface CsatKpi {
 
   /** True when scores are only visible after the course closes. */
   availableAfterCourseClose: boolean;
+
+  /** Participation metrics, or null / absent when not available. */
+  participation?: ParticipationKpi | null;
+
+  /** Net Promoter Score metrics, or null / absent when not available. */
+  nps?: NpsKpi | null;
+
+  /** Reference targets for satisfaction and detractors, or null / absent when not configured. */
+  targets?: CsatTargets | null;
 }
 
 /**

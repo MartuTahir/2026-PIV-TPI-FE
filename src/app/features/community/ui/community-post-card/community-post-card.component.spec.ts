@@ -1,12 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { Router, provideRouter } from '@angular/router';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { GenericBadge, GenericTooltip } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericDropdown, GenericIcon, GenericTooltip } from '@2026-p4-fe/ui';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { ToastService } from '../../../../core/services/toast.service';
 import { FeedCard } from '../../data-access/feed-view';
+import { ThreadViewerContext } from '../../data-access/thread-permissions';
 import { CommunityPostCardComponent, tagTone } from './community-post-card.component';
 
 const card = (overrides: Partial<FeedCard> = {}): FeedCard => ({
@@ -18,15 +20,24 @@ const card = (overrides: Partial<FeedCard> = {}): FeedCard => ({
   tags: [],
   extraTagCount: 0,
   authorName: 'Ana María López',
+  avatarUrl: null,
   createdAt: '2026-10-17T12:00:00Z',
   createdAgo: 'hace 2 horas',
   score: 3,
   answersCount: 1,
+  myVote: 0,
+  excerpt: null,
+  authorUserId: 'u1',
+  postType: 'QUESTION',
+  isLocked: false,
+  images: [],
+  files: [],
   ...overrides,
 });
 
 describe('CommunityPostCardComponent', () => {
   let fixture: ComponentFixture<CommunityPostCardComponent>;
+  let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
 
   function render(value: FeedCard): HTMLElement {
     fixture.componentRef.setInput('card', value);
@@ -47,7 +58,11 @@ describe('CommunityPostCardComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [CommunityPostCardComponent],
-      providers: [provideRouter([]), provideFakeI18n()],
+      providers: [
+        provideRouter([]),
+        provideFakeI18n(),
+        { provide: ToastService, useValue: (toast = { success: vi.fn(), error: vi.fn() }) },
+      ],
     });
     fixture = TestBed.createComponent(CommunityPostCardComponent);
   });
@@ -63,6 +78,18 @@ describe('CommunityPostCardComponent', () => {
     );
   });
 
+  it('opens the thread from one link only, with the tag filters outside it', () => {
+    const host = render(card({ tags: ['java', 'spring'] }));
+    const links = host.querySelectorAll('article a');
+
+    expect(links).toHaveLength(1);
+    expect(links[0]?.classList).toContain('title-link');
+    expect(links[0]?.querySelector('button, a, [tabindex]')).toBeNull();
+    for (const button of host.querySelectorAll('.tags button')) {
+      expect(button.closest('a')).toBeNull();
+    }
+  });
+
   it.each([
     ['resolved', 'community.feed.status.resolved'],
     ['answered', 'community.feed.status.answered'],
@@ -74,14 +101,134 @@ describe('CommunityPostCardComponent', () => {
     expect(text(host, 'generic-badge')).toBe(key);
   });
 
-  it('marks a featured post with a star that has accessible text', () => {
-    const featured = render(card({ isFeatured: true }));
-    expect(featured.querySelector('.featured [role="img"]')?.getAttribute('aria-label')).toBe(
+  it('puts the small status badges in the meta row, next to the time', () => {
+    const host = render(card({ status: 'answered', isFeatured: true }));
+    const detail = host.querySelector('.meta > .detail');
+    const badge = fixture.debugElement.query(By.css('.detail generic-badge'));
+
+    expect(detail).not.toBeNull();
+    expect(host.querySelector('.head .detail')).toBeNull();
+    expect((badge.componentInstance as GenericBadge).size()).toBe('sm');
+    expect(detail?.querySelector('.featured')).not.toBeNull();
+  });
+
+  it('marks a featured post with a gold «Destacada» badge, in text', () => {
+    render(card({ isFeatured: true }));
+    const featured = fixture.debugElement.query(By.css('generic-badge.featured'));
+
+    expect((featured.componentInstance as GenericBadge).tone()).toBe('gold');
+    expect(text(fixture.nativeElement as HTMLElement, '.featured')).toBe(
       'community.feed.card.featured',
     );
 
     const plain = render(card({ isFeatured: false }));
     expect(plain.querySelector('.featured')).toBeNull();
+  });
+
+  describe('vote column', () => {
+    const buttons = (host: HTMLElement): HTMLButtonElement[] =>
+      Array.from(host.querySelectorAll<HTMLButtonElement>('.vote-rail app-vote-buttons button'));
+
+    it('stacks the vote buttons on the left of the content and emits the vote', () => {
+      fixture.componentRef.setInput('canVote', true);
+      const host = render(card({ score: 7, myVote: 1 }));
+      const votes: number[] = [];
+      fixture.componentInstance.vote.subscribe(value => votes.push(value));
+
+      const rail = host.querySelector('.vote-rail');
+      expect(rail?.nextElementSibling?.classList).toContain('content');
+      expect(rail?.querySelector('.community-vote-pill')?.classList).toContain('is-vertical');
+      expect(text(host, '.community-vote-score [aria-hidden="true"]')).toBe('7');
+      expect(buttons(host)[0]?.getAttribute('aria-pressed')).toBe('true');
+
+      buttons(host)[1]?.click();
+      expect(votes).toEqual([-1]);
+    });
+
+    it('is disabled without the permission to vote, on a locked post and while voting', () => {
+      expect(buttons(render(card())).every(button => button.disabled)).toBe(true);
+
+      fixture.componentRef.setInput('canVote', true);
+      expect(buttons(render(card())).some(button => button.disabled)).toBe(false);
+      expect(buttons(render(card({ isLocked: true }))).every(button => button.disabled)).toBe(true);
+
+      fixture.componentRef.setInput('voting', true);
+      expect(buttons(render(card())).every(button => button.disabled)).toBe(true);
+    });
+
+    it('is disabled on the own post and says why', () => {
+      fixture.componentRef.setInput('canVote', true);
+      fixture.componentRef.setInput('currentUserId', 'u1');
+      const host = render(card({ authorUserId: 'u1' }));
+
+      expect(buttons(host).every(button => button.disabled)).toBe(true);
+      expect(text(host, '.community-vote-own')).toBe('community.votes.ownContent');
+    });
+  });
+
+  it('shows the excerpt text only when the post has one, and keeps an empty area otherwise', () => {
+    expect(text(render(card({ excerpt: 'Me falla el mapeo' })), '.excerpt')).toBe(
+      'Me falla el mapeo',
+    );
+    expect(text(render(card({ excerpt: null })), '.excerpt')).toBe('');
+  });
+
+  describe('actions row', () => {
+    const action = (host: HTMLElement, label: string): HTMLButtonElement | undefined =>
+      Array.from(host.querySelectorAll<HTMLButtonElement>('.icon-actions button')).find(
+        button => button.getAttribute('aria-label') === label,
+      );
+
+    it('says how many answers there are, as text and not as a second link', () => {
+      const host = render(card({ answersCount: 3 }));
+
+      expect(text(host, '.actions .answers')).toBe('community.feed.card.answersCount');
+      expect(host.querySelector('.actions a')).toBeNull();
+      expect(text(render(card({ answersCount: 1 })), '.actions .answers')).toBe(
+        'community.feed.card.answersCountOne',
+      );
+    });
+
+    it('offers «Destacar» only to who may feature, on questions, and asks for it', () => {
+      expect(action(render(card()), 'community.feed.card.feature')).toBeUndefined();
+
+      fixture.componentRef.setInput('canFeature', true);
+      expect(
+        action(render(card({ postType: 'CHALLENGE_RESOLUTION' })), 'community.feed.card.feature'),
+      ).toBeUndefined();
+      expect(
+        action(render(card({ isFeatured: true })), 'community.feed.card.unfeature'),
+      ).toBeDefined();
+
+      const requests: unknown[] = [];
+      fixture.componentInstance.featureRequested.subscribe(() => requests.push(true));
+      action(render(card()), 'community.feed.card.feature')?.click();
+      expect(requests).toHaveLength(1);
+    });
+
+    it('copies the absolute link of the thread and says so', async () => {
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+      const host = render(card());
+
+      action(host, 'community.feed.card.share')?.click();
+      await fixture.whenStable();
+
+      expect(writeText).toHaveBeenCalledWith(`${location.origin}/courses/c1/community/posts/p1`);
+      expect(toast.success).toHaveBeenCalledWith('community.feed.card.shareCopied');
+    });
+
+    it('says so when the browser refuses to copy', async () => {
+      const writeText = vi.fn().mockRejectedValue(new Error('denied'));
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+      const host = render(card());
+
+      action(host, 'community.feed.card.share')?.click();
+      await fixture.whenStable();
+
+      expect(toast.error).toHaveBeenCalledWith('community.feed.card.shareFailed');
+      expect(toast.success).not.toHaveBeenCalled();
+    });
   });
 
   it('paints only the outline with the color of the cohort, and keeps it neutral without one', () => {
@@ -128,10 +275,10 @@ describe('CommunityPostCardComponent', () => {
     expect(render(card()).querySelector('.tags')).toBeNull();
   });
 
-  it('draws each tag as a kit badge inside its filter button, so the button keeps the focus', () => {
+  it('draws each tag as an interactive kit badge, so the tone is never overridden by a button', () => {
     const host = render(card({ tags: ['java', 'spring'] }));
     const chips = host.querySelectorAll(
-      '.tags li.tag-item > generic-tooltip > button > generic-badge',
+      '.tags li.tag-item > generic-tooltip > generic-badge[interactive]',
     );
 
     expect(chips).toHaveLength(2);
@@ -159,22 +306,21 @@ describe('CommunityPostCardComponent', () => {
     expect(tooltipTexts()).toContain(longTag);
   });
 
-  it('shows the full name of the author in a tooltip, since a long one is cut with an ellipsis', () => {
+  it('cuts a long author name with an ellipsis and has no tooltip on the author', () => {
     const name = 'Juan Cruz Carreggio de la Vega Montenegro y Etcheverry';
     const host = render(card({ authorName: name }));
 
-    expect(text(host, '.author')).toBe(name);
-    expect(tooltipTexts()).toEqual([name]);
+    expect(text(host, '.author .author-name')).toBe(name);
+    expect(tooltipTexts()).not.toContain(name);
   });
 
   it.each(['', '   ', 'd249ab58-85b9-4a91-9727-411cdd934abc'])(
-    'shows an honest fallback in the feed and tooltip for author %j',
+    'shows an honest fallback for author %j',
     authorName => {
       const host = render(card({ authorName }));
 
       expect(text(host, 'app-community-author generic-text')).toBe('community.author.unknown');
-      expect(tooltipTexts()).toContain('community.author.unknown');
-      expect(host.querySelector('generic-avatar')).toBeNull();
+      expect(host.querySelector('app-community-author generic-avatar')).not.toBeNull();
       if (authorName.trim()) expect(host.textContent).not.toContain(authorName);
     },
   );
@@ -208,15 +354,256 @@ describe('CommunityPostCardComponent', () => {
     });
   });
 
-  it('builds the bottom row from separate parts: author, time, votes and answers', () => {
-    const host = render(card({ score: -2, answersCount: 5 }));
+  it('shows the author avatar, decorative, left of the author name', () => {
+    const host = render(card());
+    const author = host.querySelector('.meta app-community-author');
+    const avatar = author?.querySelector('generic-avatar');
+    const name = author?.querySelector('generic-text');
 
-    expect(text(host, '.author')).toBe('Ana María López');
-    expect(host.querySelector('time')?.getAttribute('datetime')).toBe('2026-10-17T12:00:00Z');
-    expect(text(host, 'time')).toBe('hace 2 horas');
-    expect(text(host, '.votes .count-value')).toBe('-2');
-    expect(text(host, '.votes .visually-hidden')).toBe('community.feed.card.votes');
-    expect(text(host, '.answers .count-value')).toBe('5');
-    expect(text(host, '.answers .visually-hidden')).toBe('community.feed.card.answers');
+    expect(avatar?.getAttribute('aria-hidden')).toBe('true');
+    expect(avatar && name && avatar.compareDocumentPosition(name)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  });
+
+  it('shows the author photo when there is one, and the initials otherwise', () => {
+    const withPhoto = render(card({ avatarUrl: 'https://cdn.test/u1.png' }));
+
+    expect(withPhoto.querySelector('.meta generic-avatar img')?.getAttribute('src')).toBe(
+      'https://cdn.test/u1.png',
+    );
+    expect(render(card()).querySelector('.meta generic-avatar img')).toBeNull();
+  });
+
+  it('puts the meta row (author, time) above the title', () => {
+    const host = render(card());
+    const meta = host.querySelector('.content > .meta');
+
+    expect(meta?.nextElementSibling?.classList).toContain('head');
+    expect(text(host, '.meta .author .author-name')).toBe('Ana María López');
+    expect(host.querySelector('.meta time')?.getAttribute('datetime')).toBe('2026-10-17T12:00:00Z');
+    expect(text(host, '.meta time')).toBe('hace 2 horas');
+  });
+
+  it('is a plain list row, not a card', () => {
+    expect(render(card()).querySelector('article generic-card')).toBeNull();
+  });
+
+  describe('row size', () => {
+    it('reserves the excerpt area when there is no excerpt, so every row has the same height', () => {
+      const host = render(card({ excerpt: null }));
+      expect(host.querySelector('.post-card .excerpt')).not.toBeNull();
+    });
+
+    it('keeps the whole title and excerpt in title attributes', () => {
+      const host = render(card({ title: 'Un titulo largo', excerpt: 'Un texto largo' }));
+      expect(host.querySelector('.title-link')?.getAttribute('title')).toBe('Un titulo largo');
+      expect(host.querySelector('.excerpt')?.getAttribute('title')).toBe('Un texto largo');
+    });
+  });
+
+  describe('attachments', () => {
+    const images = [
+      { id: 'a1', name: 'uno.png', url: 'https://s3.test/a1' },
+      { id: 'a2', name: 'dos.jpg', url: 'https://s3.test/a2' },
+      { id: 'a3', name: 'tres.png', url: 'https://s3.test/a3' },
+    ];
+
+    const shownImage = (host: HTMLElement): HTMLImageElement | null =>
+      host.querySelector<HTMLImageElement>('.gallery img');
+
+    const button = (host: HTMLElement, selector: string): HTMLButtonElement =>
+      host.querySelector<HTMLButtonElement>(selector)!;
+
+    it('shows no gallery and no chips without attachments', () => {
+      const host = render(card());
+      expect(host.querySelector('.gallery')).toBeNull();
+      expect(host.querySelector('.files')).toBeNull();
+    });
+
+    it('shows a single image complete, lazily, named by its file and without controls', () => {
+      const host = render(card({ images: [images[0]] }));
+      const img = shownImage(host);
+
+      expect(img?.getAttribute('src')).toBe('https://s3.test/a1');
+      expect(img?.getAttribute('alt')).toBe('uno.png');
+      expect(img?.getAttribute('loading')).toBe('lazy');
+      expect(host.querySelector('.gallery-prev')).toBeNull();
+      expect(host.querySelector('.gallery-count')).toBeNull();
+    });
+
+    it('browses several images with labelled previous and next buttons and an n / total count', () => {
+      const host = render(card({ images }));
+
+      expect(text(host, '.gallery-count')).toBe('1 / 3');
+      expect(button(host, '.gallery-next').getAttribute('aria-label')).toBe(
+        'community.thread.attachments.preview.next',
+      );
+      expect(button(host, '.gallery-prev').getAttribute('aria-label')).toBe(
+        'community.thread.attachments.preview.previous',
+      );
+
+      button(host, '.gallery-next').click();
+      fixture.detectChanges();
+      expect(shownImage(host)?.getAttribute('src')).toBe('https://s3.test/a2');
+      expect(text(host, '.gallery-count')).toBe('2 / 3');
+
+      button(host, '.gallery-prev').click();
+      button(host, '.gallery-prev').click();
+      fixture.detectChanges();
+      expect(shownImage(host)?.getAttribute('src')).toBe('https://s3.test/a3');
+      expect(text(host, '.gallery-count')).toBe('3 / 3');
+    });
+
+    it('keeps the gallery controls out of the thread link', () => {
+      const host = render(card({ images }));
+      expect(host.querySelector('.gallery-next')?.closest('a')).toBeNull();
+    });
+
+    it('hides an image that fails to load, and the gallery when none is left', () => {
+      const host = render(card({ images: images.slice(0, 2) }));
+
+      shownImage(host)!.dispatchEvent(new Event('error'));
+      fixture.detectChanges();
+      expect(shownImage(host)?.getAttribute('src')).toBe('https://s3.test/a2');
+      expect(host.querySelector('.gallery-count')).toBeNull();
+
+      shownImage(host)!.dispatchEvent(new Event('error'));
+      fixture.detectChanges();
+      expect(host.querySelector('.gallery')).toBeNull();
+    });
+
+    it('shows every other file as a chip with its icon, name and size', () => {
+      const host = render(
+        card({ files: [{ id: 'f1', name: 'guia.pdf', size: '1.0 MB', icon: 'pdf' }] }),
+      );
+      const chip = host.querySelector('.files li');
+
+      expect(chip?.querySelector('.file-name')?.textContent?.trim()).toBe('guia.pdf');
+      expect(chip?.querySelector('.file-size')?.textContent?.trim()).toBe('1.0 MB');
+      const icon = fixture.debugElement.query(By.css('.files generic-icon'));
+      expect((icon.componentInstance as GenericIcon).name()).toBe('pdf');
+    });
+  });
+
+  describe('forum badge', () => {
+    it('shows the forum name badge when showForumName is true and card has forumTitle', () => {
+      fixture.componentRef.setInput('showForumName', true);
+      const host = render(card({ forumTitle: 'Consultas Generales' }));
+      const badge = host.querySelector('.forum-badge');
+      expect(badge).not.toBeNull();
+      expect(badge?.textContent?.trim()).toBe('Consultas Generales');
+    });
+
+    it('does not show forum name badge when showForumName is false', () => {
+      fixture.componentRef.setInput('showForumName', false);
+      const host = render(card({ forumTitle: 'Consultas Generales' }));
+      expect(host.querySelector('.forum-badge')).toBeNull();
+    });
+
+    it('does not show forum name badge when forumTitle is missing even if showForumName is true', () => {
+      fixture.componentRef.setInput('showForumName', true);
+      const host = render(card({ forumTitle: undefined }));
+      expect(host.querySelector('.forum-badge')).toBeNull();
+    });
+  });
+
+  describe('⋮ menu of the post', () => {
+    const viewer = (overrides: Partial<ThreadViewerContext> = {}): ThreadViewerContext => ({
+      userId: 'someone',
+      cohortRole: 'STUDENT',
+      isStaff: false,
+      isReadOnly: false,
+      permissions: null,
+      ...overrides,
+    });
+
+    const dropdown = (): GenericDropdown | null =>
+      (fixture.debugElement.query(By.directive(GenericDropdown))?.componentInstance as
+        GenericDropdown | undefined) ?? null;
+
+    const itemIds = (): string[] =>
+      dropdown()
+        ?.items()
+        .map(item => item.id) ?? [];
+
+    function renderWith(value: FeedCard, context: ThreadViewerContext | null): HTMLElement {
+      fixture.componentRef.setInput('viewer', context);
+      return render(value);
+    }
+
+    it('is not there without a viewer, nor for another student', () => {
+      renderWith(card(), null);
+      expect(dropdown()).toBeNull();
+
+      renderWith(card(), viewer());
+      expect(dropdown()).toBeNull();
+    });
+
+    it('lists Edit and Delete (danger, last) for the author, in the meta row next to the icon actions', () => {
+      const host = renderWith(card({ authorUserId: 'me' }), viewer({ userId: 'me' }));
+
+      expect(dropdown()?.items()).toEqual([
+        { id: 'edit', label: 'community.thread.actions.edit' },
+        { id: 'delete', label: 'community.thread.actions.delete', danger: true },
+      ]);
+      expect(dropdown()?.iconOnly()).toBe(true);
+      expect(dropdown()?.label()).toBe('community.thread.actions.postLabel');
+      expect(host.querySelector('.meta .icon-actions generic-dropdown')).not.toBeNull();
+    });
+
+    it('lists both for staff on a post of someone else, also when it is locked', () => {
+      renderWith(card({ isLocked: true }), viewer({ cohortRole: 'PROFESSOR', isStaff: true }));
+
+      expect(itemIds()).toEqual(['edit', 'delete']);
+    });
+
+    it('lists only Delete for the author of a locked post', () => {
+      renderWith(card({ authorUserId: 'me', isLocked: true }), viewer({ userId: 'me' }));
+
+      expect(itemIds()).toEqual(['delete']);
+    });
+
+    it('lists only Edit for who may edit titles and tags', () => {
+      renderWith(
+        card(),
+        viewer({
+          permissions: { canEditTagsAndTitles: true } as ThreadViewerContext['permissions'],
+        }),
+      );
+
+      expect(itemIds()).toEqual(['edit']);
+    });
+
+    it('is not there in a read-only community', () => {
+      renderWith(card({ authorUserId: 'me' }), viewer({ userId: 'me', isReadOnly: true }));
+
+      expect(dropdown()).toBeNull();
+    });
+
+    it('asks to edit or delete with the id of the post', () => {
+      renderWith(card({ id: 'p9', authorUserId: 'me' }), viewer({ userId: 'me' }));
+      const edits: string[] = [];
+      const deletes: string[] = [];
+      fixture.componentInstance.editRequested.subscribe(id => edits.push(id));
+      fixture.componentInstance.deleteRequested.subscribe(id => deletes.push(id));
+
+      dropdown()?.itemSelect.emit({ id: 'edit', label: 'x' });
+      dropdown()?.itemSelect.emit({ id: 'delete', label: 'x' });
+
+      expect(edits).toEqual(['p9']);
+      expect(deletes).toEqual(['p9']);
+    });
+
+    it('does not open the thread when the menu is used', () => {
+      const host = renderWith(card({ authorUserId: 'me' }), viewer({ userId: 'me' }));
+      const router = TestBed.inject(Router);
+      const navigate = vi.spyOn(router, 'navigateByUrl');
+
+      host.querySelector<HTMLButtonElement>('generic-dropdown button')?.click();
+
+      expect(navigate).not.toHaveBeenCalled();
+      expect(host.querySelectorAll('article a')).toHaveLength(1);
+    });
   });
 });

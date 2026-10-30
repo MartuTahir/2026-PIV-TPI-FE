@@ -76,7 +76,9 @@ describe('toImportedItem (HU87, contract section 9)', () => {
   });
 
   it('HU91 - carries the cohort of the request in the origin when the page knows it', () => {
-    expect(toImportedItem(question({ position: 2 }), 'req-1', 'c-1')).toMatchObject({
+    expect(
+      toImportedItem(question({ position: 2 }), 'req-1', { courseCohortId: 'c-1' }),
+    ).toMatchObject({
       origin: { generationRequestId: 'req-1', position: 2, courseCohortId: 'c-1' },
     });
   });
@@ -99,15 +101,50 @@ describe('toImportedItem (HU87, contract section 9)', () => {
     });
   });
 
+  it('OPEN_ANSWER leaves the AI correction out unless the caller decides it', () => {
+    expect(
+      toImportedItem(question({ type: 'OPEN_ANSWER', options: undefined }), 'req-1'),
+    ).not.toHaveProperty('aiCorrection');
+  });
+  it('OPEN_ANSWER carries the AI correction when the caller turns it on', () => {
+    expect(
+      toImportedItem(question({ type: 'OPEN_ANSWER', options: undefined }), 'req-1', {
+        courseCohortId: 'c-1',
+        aiCorrection: true,
+      }),
+    ).toMatchObject({ aiCorrection: true });
+  });
+  it('OPEN_ANSWER carries the professor choice when the AI correction is turned off', () => {
+    expect(
+      toImportedItem(question({ type: 'OPEN_ANSWER', options: undefined }), 'req-1', {
+        courseCohortId: 'c-1',
+        aiCorrection: false,
+      }),
+    ).toMatchObject({ aiCorrection: false });
+  });
+  it.each(['MULTIPLE_CHOICE', 'TRUE_FALSE', 'SHORT_ANSWER'] as const)(
+    '%s never carries the AI correction',
+    type => {
+      expect(
+        toImportedItem(question({ type }), 'req-1', { courseCohortId: 'c-1', aiCorrection: true }),
+      ).not.toHaveProperty('aiCorrection');
+    },
+  );
   it('HU110 - sends the chosen categories with the new question', () => {
-    expect(toImportedItem(question(), 'req-1', 'c-1', [3, 5])).toMatchObject({
+    expect(
+      toImportedItem(question(), 'req-1', { courseCohortId: 'c-1', categoryIds: [3, 5] }),
+    ).toMatchObject({
       categoryIds: [3, 5],
     });
   });
 
   it('HU110 - without chosen categories the body has none: no category is the default', () => {
-    expect(toImportedItem(question(), 'req-1', 'c-1', [])).not.toHaveProperty('categoryIds');
-    expect(toImportedItem(question(), 'req-1', 'c-1')).not.toHaveProperty('categoryIds');
+    expect(
+      toImportedItem(question(), 'req-1', { courseCohortId: 'c-1', categoryIds: [] }),
+    ).not.toHaveProperty('categoryIds');
+    expect(toImportedItem(question(), 'req-1', { courseCohortId: 'c-1' })).not.toHaveProperty(
+      'categoryIds',
+    );
   });
 
   it('leaves out a type the bank cannot hold', () => {
@@ -183,7 +220,7 @@ describe('summarizeImport and importFailureReason (HU87 CA4)', () => {
       new ApiError(
         {
           type: 'about:blank',
-          title: 'Error',
+          title: 'No pudimos completar la corrección',
           detail: message,
           instance: '/api/theoretical-challenge/items',
           requestId: '',
@@ -200,7 +237,7 @@ describe('summarizeImport and importFailureReason (HU87 CA4)', () => {
       importFailureReason(
         bankProblem(400, 'criterion.answers: item.criterion.short_answer.answers_min_size'),
       ),
-    ).toBe('El banco la rechazó: Debe ingresar al menos una respuesta válida');
+    ).toBe('El banco la rechazó: Ingresá al menos una respuesta válida.');
   });
 
   it('HU111 - a 403 says that importing needs a teacher of the course with write access', () => {
@@ -216,7 +253,11 @@ describe('summarizeImport and importFailureReason (HU87 CA4)', () => {
   });
 
   it('HU111 - a 503 says the courses service did not answer, so it can be retried', () => {
-    expect(importFailureReason(rejection(503))).toBe(
+    expect(
+      importFailureReason(
+        new HttpErrorResponse({ status: 503, error: { params: { dependency: 'courses' } } }),
+      ),
+    ).toBe(
       'No pudimos confirmar el curso porque el servicio de cursos no responde. Volvé a importar en unos minutos.',
     );
   });
@@ -253,7 +294,10 @@ describe('QuestionImportService wire (HU87 with HU84)', () => {
 
   it('sends the item in snake_case with its origin and cohort', () => {
     service
-      .importItem(toImportedItem(question({ position: 3 }), 'req-1', 'course-1')!, 'course-1')
+      .importItem(
+        toImportedItem(question({ position: 3 }), 'req-1', { courseCohortId: 'course-1' })!,
+        'course-1',
+      )
       .subscribe();
 
     // HU111: the question lands in the bank of the course of the generation request.
@@ -310,7 +354,10 @@ describe('QuestionImportService wire (HU87 with HU84)', () => {
   ): (() => ImportedItem | undefined) => {
     let imported: ImportedItem | undefined;
     service
-      .importItem(toImportedItem(question(), 'req-1', 'course-1', categoryIds)!, 'course-1')
+      .importItem(
+        toImportedItem(question(), 'req-1', { courseCohortId: 'course-1', categoryIds })!,
+        'course-1',
+      )
       .subscribe(value => (imported = value));
     http
       .expectOne('/api/theoretical-challenge/items?cohortId=course-1')
@@ -320,7 +367,10 @@ describe('QuestionImportService wire (HU87 with HU84)', () => {
 
   it('HU110 - sends the chosen categories in snake_case with the new question', () => {
     service
-      .importItem(toImportedItem(question(), 'req-1', 'course-1', [3, 5])!, 'course-1')
+      .importItem(
+        toImportedItem(question(), 'req-1', { courseCohortId: 'course-1', categoryIds: [3, 5] })!,
+        'course-1',
+      )
       .subscribe();
 
     const request = http.expectOne('/api/theoretical-challenge/items?cohortId=course-1');
@@ -376,5 +426,117 @@ describe('QuestionImportService wire (HU87 with HU84)', () => {
     );
 
     expect(result()?.outsideCourse).toBe(true);
+  });
+});
+
+describe('toImportedItem, the five types that use the course material (T07 section 5)', () => {
+  /** Always draws just under 1: Fisher-Yates leaves the order as it was. */
+  const last = (): number => 0.999;
+
+  const pairs = [
+    { left: 'Pila', right: 'LIFO' },
+    { left: 'Cola', right: 'FIFO' },
+    { left: 'Lista', right: 'Secuencia' },
+  ];
+  const orderedItems = ['Calcular el hash', 'Ubicar la posición', 'Agregar la clave'];
+
+  it('MATCHING keeps the left side in order, shuffles the right side and keys the pairs', () => {
+    const item = toImportedItem(
+      question({ type: 'MATCHING', options: undefined, correctOptionIndex: undefined, pairs }),
+      'req-1',
+      { random: last },
+    );
+
+    expect(item).toMatchObject({ type: 'MATCHING', criterion: { pairs } });
+    const payload = item?.payload as { left: string[]; right: string[] };
+    expect(payload.left).toEqual(['Pila', 'Cola', 'Lista']);
+    expect(payload.right).not.toEqual(['LIFO', 'FIFO', 'Secuencia']);
+    expect([...payload.right].sort()).toEqual(['FIFO', 'LIFO', 'Secuencia']);
+  });
+
+  it('ORDERING shuffles what the student sees and keeps the order as the key', () => {
+    const item = toImportedItem(
+      question({ type: 'ORDERING', options: undefined, orderedItems }),
+      'req-1',
+      { random: last },
+    );
+
+    expect(item?.criterion).toEqual({ order: orderedItems });
+    expect((item?.payload as { items: string[] }).items).not.toEqual(orderedItems);
+  });
+
+  it('MISSING_WORD shows the options of each gap and keeps the correct one in the key', () => {
+    expect(
+      toImportedItem(
+        question({
+          type: 'MISSING_WORD',
+          options: undefined,
+          text: 'Apilar y ___ son básicas.',
+          gaps: [{ options: ['desapilar', 'encolar', 'ordenar'], correctIndex: 0 }],
+        }),
+        'req-1',
+      ),
+    ).toMatchObject({
+      type: 'MISSING_WORD',
+      payload: {
+        text: 'Apilar y ___ son básicas.',
+        gaps: [{ options: ['desapilar', 'encolar', 'ordenar'] }],
+      },
+      criterion: { gaps: [{ correctIndex: 0 }] },
+    });
+  });
+
+  it('NUMERIC shows nothing and keys the value with its margin', () => {
+    expect(
+      toImportedItem(
+        question({ type: 'NUMERIC', options: undefined, expectedValue: 2, tolerance: 0.5 }),
+        'req-1',
+      ),
+    ).toMatchObject({
+      type: 'NUMERIC',
+      payload: {},
+      criterion: { expectedValue: 2, tolerance: 0.5 },
+    });
+  });
+
+  it('CLOZE builds each blank by its type and the total as the sum of the points', () => {
+    expect(
+      toImportedItem(
+        question({
+          type: 'CLOZE',
+          options: undefined,
+          text: 'Se ___ cuando supera ___; usa ___.',
+          blanks: [
+            { type: 'SHORT_ANSWER', points: 0.1, expectedAnswer: 'redimensiona' },
+            { type: 'NUMERIC', points: 0.2, expectedValue: 0.75, tolerance: 0 },
+            {
+              type: 'MULTIPLE_CHOICE',
+              points: 1,
+              options: ['encadenamiento', 'recursión', 'ordenamiento', 'herencia'],
+              correctOptionIndex: 0,
+            },
+          ],
+        }),
+        'req-1',
+      ),
+    ).toMatchObject({
+      type: 'CLOZE',
+      payload: {
+        text: 'Se ___ cuando supera ___; usa ___.',
+        blanks: [
+          { payload: {} },
+          { payload: {} },
+          { payload: { options: ['encadenamiento', 'recursión', 'ordenamiento', 'herencia'] } },
+        ],
+      },
+      criterion: {
+        totalPoints: 1.3,
+        blanks: [
+          { type: 'SHORT_ANSWER', points: 0.1, criterion: { answers: ['redimensiona'] } },
+          { type: 'NUMERIC', points: 0.2, criterion: { expectedValue: 0.75, tolerance: 0 } },
+          { type: 'MULTIPLE_CHOICE', points: 1, criterion: { correctIndex: 0 } },
+        ],
+      },
+    });
   });
 });

@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { chatTargetFromUrl, resolvePendingTarget } from './chat-notification-target';
+import {
+  chatTargetFromUrl,
+  isGroupInvitationsUrl,
+  resolvePendingTarget,
+} from './chat-notification-target';
 import { Conversation } from './chat.models';
 
 const ID = '3f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a30';
@@ -103,5 +107,18 @@ describe('resolvePendingTarget', () => {
 
     expect(resolvePendingTarget(target, [])).toBeNull();
     expect(resolvePendingTarget(target, [conversation('d1', null)])).toBeNull();
+  });
+});
+
+describe('isGroupInvitationsUrl', () => {
+  it('recognises the pending group invitations the bell links to', () => {
+    expect(isGroupInvitationsUrl('/chat/invitations')).toBe(true);
+    expect(isGroupInvitationsUrl('/chat/invitations?from=bell')).toBe(true);
+  });
+
+  it('rejects any other url', () => {
+    expect(isGroupInvitationsUrl('/chat/requests')).toBe(false);
+    expect(isGroupInvitationsUrl('/chat/invitations/extra')).toBe(false);
+    expect(isGroupInvitationsUrl(null)).toBe(false);
   });
 });

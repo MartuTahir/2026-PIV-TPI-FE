@@ -88,13 +88,15 @@ describe('roadmapErrorMessage', () => {
     );
   });
 
-  it('falls back when the backend detail carries a UUID', () => {
+  it('answers with its own text, not the detail, when the backend detail carries a UUID', () => {
     const err = new RoadmapApiError('addActivity', 404, 'unknown', 'x', {
       detail: 'No existe la sección 123e4567-e89b-12d3-a456-426614174000.',
       backendCode: 'ROADMAP_SECTION_NOT_FOUND',
     });
 
-    expect(roadmapErrorMessage(err, FALLBACK, i18n)).toContain(FALLBACK);
+    expect(roadmapErrorMessage(err, FALLBACK, i18n)).toBe(
+      i18n.t('errors.byCode.ROADMAP_SECTION_NOT_FOUND'),
+    );
     expect(roadmapErrorMessage(err, FALLBACK, i18n)).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/i);
   });
 
@@ -105,7 +107,9 @@ describe('roadmapErrorMessage', () => {
       backendCode: 'ROADMAP_NODE_HAS_PROGRESS',
     });
 
-    expect(roadmapErrorMessage(err, FALLBACK, i18n)).toContain(FALLBACK);
+    expect(roadmapErrorMessage(err, FALLBACK, i18n)).toBe(
+      i18n.t('errors.byCode.ROADMAP_NODE_HAS_PROGRESS'),
+    );
     expect(roadmapErrorMessage(err, FALLBACK, i18n)).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/i);
   });
 
@@ -190,5 +194,72 @@ describe('roadmapErrorMessage', () => {
     expect(roadmapErrorMessage(err, FALLBACK, i18n)).toBe(
       'El nombre tiene que tener entre 3 y 80 caracteres.',
     );
+  });
+
+  const failing = (
+    status: number,
+    extra: { backendCode?: string } = {},
+    code = 'unknown',
+  ): RoadmapApiError => new RoadmapApiError('removeActivity', status, code, 'x', extra);
+
+  it.each([
+    ['ROADMAP_NODE_HAS_PROGRESS', 'hay estudiantes con progreso'],
+    ['ROADMAP_NODE_DUPLICATE_NAME', 'Elegí otro nombre'],
+    ['ROADMAP_NODE_NOT_FOUND', 'Recargá la página'],
+    ['ROADMAP_SECTION_NOT_FOUND', 'Recargá la página'],
+  ])('explains the business rejection %s and says what to do', (backendCode, expected) => {
+    const message = roadmapErrorMessage(failing(409, { backendCode }), FALLBACK, i18n);
+
+    expect(message).toContain(expected);
+    expect(message).not.toMatch(/backend|Materias|Motor/i);
+  });
+
+  it.each([
+    ['section.cannot-move', 'Probá con otra'],
+    ['node.cannot-move', 'Probá con otra'],
+    ['node.rule-combined', 'editor de reglas'],
+    ['node.not-found', 'Recargá la página'],
+    ['section.not-found', 'Recargá la página'],
+  ])('explains the code %s that the adapter stamps', (code, expected) => {
+    const message = roadmapErrorMessage(failing(400, {}, code), FALLBACK, i18n);
+
+    expect(message).toContain(expected);
+    expect(message).not.toMatch(/backend|Materias|Motor/i);
+  });
+
+  it('answers a business code before the status', () => {
+    const message = roadmapErrorMessage(
+      failing(403, { backendCode: 'ROADMAP_NODE_HAS_PROGRESS' }),
+      FALLBACK,
+      i18n,
+    );
+
+    expect(message).toContain('hay estudiantes con progreso');
+  });
+
+  it('tells a permission denial what to do', () => {
+    const message = roadmapErrorMessage(failing(403), FALLBACK, i18n);
+
+    expect(message).toContain(FALLBACK);
+    expect(message).toContain('consultalo con un docente o un administrador');
+  });
+
+  it('tells a network failure to check the connection and retry', () => {
+    const message = roadmapErrorMessage(failing(0), FALLBACK, i18n);
+
+    expect(message).toContain('Revisá tu conexión');
+    expect(message).not.toContain('Http failure');
+  });
+
+  it('never leaks the raw backend detail of an unmapped rejection', () => {
+    const err = new RoadmapApiError('addActivity', 422, 'unknown', 'x', {
+      detail:
+        'Falló la consulta a tpi-courses para la sección 123e4567-e89b-12d3-a456-426614174000.',
+      backendCode: 'ROADMAP_INTERNAL',
+    });
+
+    const message = roadmapErrorMessage(err, FALLBACK, i18n);
+    expect(message).toContain(FALLBACK);
+    expect(message).not.toMatch(/tpi-courses|123e4567/);
   });
 });

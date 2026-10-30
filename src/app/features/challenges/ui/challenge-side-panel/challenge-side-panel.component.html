@@ -144,7 +144,10 @@
         <section class="field">
           <h4 class="field-label">{{ 'teacherCatalog.description' | t }}</h4>
           @if (challenge().description) {
-            <p class="description">{{ challenge().description }}</p>
+            <app-challenge-description
+              class="description"
+              [description]="challenge().description"
+            />
           } @else {
             <p class="description muted">{{ 'teacherCatalog.noDescription' | t }}</p>
           }
@@ -182,6 +185,18 @@
             <p class="description muted">{{ 'teacherCatalog.withoutMaterial' | t }}</p>
           }
         </section>
+
+        @if (quizEdit(); as availability) {
+          <section class="field quiz-edit" aria-labelledby="challenge-quiz-edit-title">
+            <h4 id="challenge-quiz-edit-title" class="field-label">
+              {{ 'teacherCatalog.quizEdit.title' | t }}
+            </h4>
+            <app-quiz-edit-action
+              [availability]="availability"
+              (edit)="editQuestions.emit(challenge())"
+            />
+          </section>
+        }
 
         <section class="field preview-settings" aria-labelledby="challenge-preview-settings-title">
           <h4 id="challenge-preview-settings-title" class="field-label">
@@ -282,7 +297,7 @@
                     <span class="in-force">{{ 'challengeHistory.current' | t }}</span>
                   }
                   <time class="when" [attr.datetime]="version.createdAt">
-                    {{ version.createdAt | date: 'dd/MM/yyyy HH:mm' }}
+                    {{ version.createdAt | localDateTime }}
                   </time>
                 </div>
 

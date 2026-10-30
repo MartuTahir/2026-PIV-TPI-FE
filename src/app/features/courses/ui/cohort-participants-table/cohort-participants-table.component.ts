@@ -1,7 +1,15 @@
 import { NgStyle } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 
-import { GenericBadge, GenericEmptyState, GenericPagination } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericEmptyState, GenericPagination, GenericTooltip } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { UserMiniProfileComponent } from '../../../../shared/ui/user-mini-profile/user-mini-profile.component';
@@ -17,6 +25,8 @@ import {
   getParticipantRoleBadge,
   getParticipantStatusBadge,
   isParticipantInactive,
+  getParticipantGroups,
+  isParticipantInGroup,
 } from '../../data-access/cohort-participant.models';
 import { ParticipantGroupsMenuComponent } from '../participant-groups-menu/participant-groups-menu.component';
 import { ParticipantRowActionsComponent } from '../participant-row-actions/participant-row-actions.component';
@@ -41,6 +51,7 @@ export type ParticipantSortDir = 'asc' | 'desc';
     GenericBadge,
     GenericEmptyState,
     GenericPagination,
+    GenericTooltip,
     ParticipantGroupsMenuComponent,
     ParticipantRowActionsComponent,
     TPipe,
@@ -64,6 +75,15 @@ export class CohortParticipantsTableComponent {
 
   /** Whether the user has permissions to modify roles or groups. */
   readonly canEdit = input<boolean>(true);
+
+  /** Whether each student row offers to open the progress of that student. */
+  readonly showProgress = input<boolean>(false);
+
+  /**
+   * Whether the table has an actions column. Editing needs a write role, but reading the progress
+   * of a student does not, so a read-only professor or an admin still gets the menu.
+   */
+  protected readonly showActions = computed<boolean>(() => this.canEdit() || this.showProgress());
 
   /** Authenticated user's identifier for hierarchy and self-action prevention. */
   readonly currentUserId = input<string | null>(null);
@@ -97,6 +117,9 @@ export class CohortParticipantsTableComponent {
 
   /** Emitted when a sortable column header is clicked. */
   readonly sortChange = output<{ key: ParticipantSortKey; dir: ParticipantSortDir }>();
+
+  /** Emitted when the user asks to open the progress of a student. */
+  readonly viewProgress = output<CohortParticipant>();
 
   /** Emitted when edit mode is toggled for a participant. */
   readonly editRow = output<CohortParticipant>();
@@ -159,9 +182,14 @@ export class CohortParticipantsTableComponent {
     const translate = (key: string, params?: Record<string, string | number>): string =>
       this.i18n.t(key, params);
     if (typeof participantOrDate === 'object' && participantOrDate !== null) {
-      return formatRelativeTime(getParticipantLastConnection(participantOrDate), translate);
+      return formatRelativeTime(
+        getParticipantLastConnection(participantOrDate),
+        translate,
+        Date.now(),
+        this.i18n.locale(),
+      );
     }
-    return formatRelativeTime(participantOrDate, translate);
+    return formatRelativeTime(participantOrDate, translate, Date.now(), this.i18n.locale());
   }
 
   getRoleTone(role: CohortParticipantRole): 'cyan' | 'neutral' {
@@ -193,6 +221,14 @@ export class CohortParticipantsTableComponent {
     return participant.role === 'STUDENT';
   }
 
+  /**
+   * Whether the row offers the progress of the participant. Only a student has progress, and the
+   * screen is addressed by the user id of the student, which a participant without one cannot give.
+   */
+  canViewProgress(participant: CohortParticipant): boolean {
+    return this.showProgress() && this.isStudent(participant) && !!participant.userId;
+  }
+
   canManage(participant: CohortParticipant): boolean {
     return canManageParticipantHierarchically(
       this.currentUserRole(),
@@ -201,30 +237,8 @@ export class CohortParticipantsTableComponent {
     );
   }
 
-  getParticipantGroups(participant: CohortParticipant): CohortGroup[] {
-    if (participant.role !== 'STUDENT') {
-      return [];
-    }
-    if (participant.groups && participant.groups.length > 0) {
-      return participant.groups;
-    }
-    // Fallback if participant only had groupId or groupName from legacy mock
-    if (participant.groupName) {
-      return [
-        {
-          id: participant.groupId ?? participant.groupName,
-          name: participant.groupName,
-          courseCohortId: '',
-        },
-      ];
-    }
-    return [];
-  }
-
-  isParticipantInGroup(participant: CohortParticipant, groupId: string): boolean {
-    const groups = this.getParticipantGroups(participant);
-    return groups.some(g => g.id === groupId || g.name === groupId);
-  }
+  readonly getParticipantGroups = getParticipantGroups;
+  readonly isParticipantInGroup = isParticipantInGroup;
 
   toggleGroupOption(participant: CohortParticipant, group: CohortGroup): void {
     if (participant.role !== 'STUDENT' || this.isInactive(participant)) {

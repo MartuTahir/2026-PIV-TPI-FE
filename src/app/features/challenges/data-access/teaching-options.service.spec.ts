@@ -2,7 +2,10 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ToastService } from '../../../core/services/toast.service';
+import { provideFakeI18n } from '../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../core/services/token-store.service';
 
@@ -47,8 +50,10 @@ describe('TeachingOptionsService', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        provideFakeI18n(),
         { provide: PermissionsService, useValue: { can: () => enabled() } },
         { provide: TokenStoreService, useValue: { userId } },
+        { provide: ToastService, useValue: { warning: vi.fn(), error: vi.fn(), success: vi.fn() } },
       ],
     });
     service = TestBed.inject(TeachingOptionsService);
@@ -115,5 +120,22 @@ describe('TeachingOptionsService', () => {
     http.expectOne('/api/course/course-cohorts/me?page=0&size=100').flush(list([]));
     await settle();
     expect(service.options().cohorts).toEqual([]);
+  });
+
+  it('triggers a warning toast when details partially fail to load', async () => {
+    const toast = TestBed.inject(ToastService);
+    service.load();
+    await settle();
+    http
+      .expectOne('/api/course/course-cohorts/me?page=0&size=100')
+      .flush(list(['cohort-1', 'cohort-2']));
+    await settle();
+    http.expectOne('/api/course/course-cohorts/cohort-1').flush(detail('cohort-1'));
+    http
+      .expectOne('/api/course/course-cohorts/cohort-2')
+      .flush('error', { status: 500, statusText: 'Server Error' });
+    await settle();
+
+    expect(toast.warning).toHaveBeenCalled();
   });
 });

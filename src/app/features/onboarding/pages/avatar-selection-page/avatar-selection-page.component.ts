@@ -2,17 +2,19 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { Router } from '@angular/router';
 import { GenericButton } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../core/i18n';
+
 /**
  * Avatar selection page in the onboarding flow.
  */
 @Component({
   selector: 'app-avatar-selection-page',
   standalone: true,
-  imports: [GenericButton],
+  imports: [GenericButton, TPipe],
   template: `
     <div class="onboarding-step">
-      <h2>Elegí tu avatar</h2>
-      <p>Elegí un avatar para tu perfil.</p>
+      <h2>{{ 'onboarding.avatar.title' | t }}</h2>
+      <p>{{ 'onboarding.avatar.lead' | t }}</p>
 
       <div class="avatar-grid">
         @for (avatar of avatars; track avatar) {
@@ -33,7 +35,7 @@ import { GenericButton } from '@2026-p4-fe/ui';
           [disabled]="!selectedAvatar()"
           (click)="continue()"
         >
-          Continuar
+          {{ 'onboarding.continue' | t }}
         </generic-button>
       </div>
     </div>

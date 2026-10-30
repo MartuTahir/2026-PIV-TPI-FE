@@ -1,9 +1,13 @@
-import { Injectable, InjectionToken, inject } from '@angular/core';
+import { Injectable, InjectionToken, computed, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
+import { skipErrorToast } from '../../../../core/interceptors/auth.interceptor';
+import { ChallengeResponse } from '../../types/challenge-response';
 
+import { OWN_THEORETICAL_CHALLENGES_PATH } from './integrity-review.service';
 import {
+  AcceptSuggestionRequest,
   CorrectionHistoryEntry,
   PendingByContent,
   PendingCorrection,
@@ -17,6 +21,12 @@ export const CORRECTIONS_PATH = '/theoretical-challenge/corrections';
 /** The professor's pending open answers, oldest first (HU36 CA1). */
 export const PENDING_CORRECTIONS_PATH = `${CORRECTIONS_PATH}/pending`;
 
+/**
+ * HU123: the queue with the answers already graded, each in its place, so the
+ * professor sees the progress and every answer keeps its number after a reload.
+ */
+export const QUEUE_WITH_GRADED_PATH = `${PENDING_CORRECTIONS_PATH}?include_graded=true`;
+
 /** How many answers wait in each of the professor's contents (HU36 extra). */
 export const PENDING_BY_CONTENT_PATH = `${PENDING_CORRECTIONS_PATH}/count`;
 
@@ -27,6 +37,24 @@ export const PENDING_BY_CONTENT_PATH = `${PENDING_CORRECTIONS_PATH}/count`;
  */
 export const settleCorrectionEndpoint = (correctionId: string): string =>
   `${CORRECTIONS_PATH}/${correctionId}`;
+
+/**
+ * Builds the endpoint that settles an answer with its Tema 07 suggestion (HU91, HU123).
+ * @param correctionId the answer to grade, as the queue returned it
+ * @returns the `POST /corrections/{id}/accept-suggestion` endpoint
+ */
+export const acceptSuggestionEndpoint = (correctionId: string): string =>
+  `${CORRECTIONS_PATH}/${correctionId}/accept-suggestion`;
+
+/**
+ * The feedback as it travels: trimmed, and left out when blank.
+ * @param feedback what the professor wrote, if anything
+ * @returns the body fragment with the feedback, or an empty one
+ */
+const feedbackOf = (feedback: string | null | undefined): { teacherFeedback?: string } => {
+  const text = feedback?.trim();
+  return text ? { teacherFeedback: text } : {};
+};
 
 /**
  * Builds the endpoint that retrieves the audit history of an open answer (HU34).
@@ -55,31 +83,82 @@ export class ManualCorrectionService {
   private readonly httpService = inject(HttpGenericService);
 
   /** The pending open answers of the professor's contents, oldest first. */
-  readonly pending = this.httpService.resource<PendingCorrection[]>(() => PENDING_CORRECTIONS_PATH);
+  readonly pending = this.httpService.resource<PendingCorrection[]>(() => ({
+    url: QUEUE_WITH_GRADED_PATH,
+    context: skipErrorToast(),
+  }));
 
   /** How many answers wait in each content. */
-  readonly pendingByContent = this.httpService.resource<PendingByContent[]>(
-    () => PENDING_BY_CONTENT_PATH,
+  readonly pendingByContent = this.httpService.resource<PendingByContent[]>(() => ({
+    url: PENDING_BY_CONTENT_PATH,
+    context: skipErrorToast(),
+  }));
+
+  /**
+   * HU123: the professor's theoretical challenges, to name each group of the
+   * queue. Our service only knows the challenge id, so the name comes from the
+   * engine; it is asked only once some answer carries one.
+   */
+  private readonly challenges = this.httpService.resource<ChallengeResponse>(() =>
+    (this.pending.value() ?? []).some(item => item.challengeId)
+      ? OWN_THEORETICAL_CHALLENGES_PATH
+      : undefined,
+  );
+
+  /**
+   * HU123: each challenge by id, with its title and the period it was open to take; empty
+   * while the engine has not answered.
+   */
+  readonly challengesById = computed(
+    () =>
+      new Map((this.challenges.value()?.content ?? []).map(challenge => [challenge.id, challenge])),
   );
 
   /**
    * Settles the grade of one open answer. Grading is an imperative mutation,
-   * so it stays an Observable.
+   * so it stays an Observable. The correction page shows its own error, so the global toast
+   * stays quiet.
    * @param correctionId the answer to grade
    * @param points the grade out of 100
    * @param reason the mandatory reason when re-grading an already settled score (HU34)
+   * @param teacherFeedback HU123: what the student reads; blank, a re-grade keeps the previous one
    * @returns the settled grade
    */
   settle(
     correctionId: string,
     points: number,
     reason?: string | null,
+    teacherFeedback?: string | null,
   ): Observable<SettledCorrection> {
-    const payload: SettleCorrectionRequest =
-      reason != null && reason.trim().length > 0 ? { points, reason: reason.trim() } : { points };
+    const payload: SettleCorrectionRequest = {
+      ...(reason != null && reason.trim().length > 0
+        ? { points, reason: reason.trim() }
+        : { points }),
+      ...feedbackOf(teacherFeedback),
+    };
     return this.httpService.post<SettledCorrection, SettleCorrectionRequest>(
       settleCorrectionEndpoint(correctionId),
       payload,
+      { context: skipErrorToast() },
+    );
+  }
+
+  /**
+   * Settles the grade Tema 07 suggests (HU123). The service answers 409 when
+   * the answer has no suggestion, already has a grade or its deadline passed. Like
+   * {@link settle}, the page shows its own error, so the global toast stays quiet.
+   * @param correctionId the answer to grade
+   * @param teacherFeedback what the student reads; blank, the student sees no text
+   * @returns the settled grade
+   */
+  acceptSuggestion(
+    correctionId: string,
+    teacherFeedback?: string | null,
+  ): Observable<SettledCorrection> {
+    return this.httpService.post<SettledCorrection, AcceptSuggestionRequest>(
+      acceptSuggestionEndpoint(correctionId),
+      feedbackOf(teacherFeedback),
+      { context: skipErrorToast() },
     );
   }
 
@@ -89,7 +168,9 @@ export class ManualCorrectionService {
    * @returns an Observable of the history entries in chronological order
    */
   history(correctionId: string): Observable<CorrectionHistoryEntry[]> {
-    return this.httpService.get<CorrectionHistoryEntry[]>(correctionHistoryEndpoint(correctionId));
+    return this.httpService.get<CorrectionHistoryEntry[]>(correctionHistoryEndpoint(correctionId), {
+      context: skipErrorToast(),
+    });
   }
 
   /** Reloads the queue and the counts after a grade is settled. */

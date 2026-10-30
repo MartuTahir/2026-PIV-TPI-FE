@@ -1,12 +1,13 @@
 import { HttpErrorResponse, HttpResourceRef, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { signal, WritableSignal } from '@angular/core';
+import { computed, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
-import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { provideEnglishI18n, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { TeacherPanelResponse } from '../../../../data-access/reports.models';
 import {
@@ -17,6 +18,7 @@ import {
 } from '../../data-access/alerts.models';
 import { AlertsService } from '../../data-access/alerts.service';
 import { AlertsPageComponent } from './alerts-page.component';
+import { NewAlertItemKind } from '../../ui/new-item-drawer/new-item-drawer.component';
 
 class AlertsServiceStub {
   readonly thresholdsSignal: WritableSignal<AlertThreshold[]> = signal<AlertThreshold[]>([
@@ -42,10 +44,10 @@ class AlertsServiceStub {
     ({
       value: this.thresholdsSignal,
       isLoading: this.thresholdsLoading,
-      hasValue: () => true,
+      hasValue: (): boolean => true,
       error: signal(null),
       status: signal('resolved'),
-      reload: () => {
+      reload: (): boolean => {
         this.thresholdReloads++;
         return true;
       },
@@ -90,6 +92,7 @@ class AlertsServiceStub {
 
   updateThreshold = (): Observable<AlertThreshold> => of({} as AlertThreshold);
   deleteThreshold = (): Observable<void> => of(undefined);
+  deleteAlert = (_id: string): Observable<void> => of(undefined);
   notifyAlert = (): Observable<Alert> => of({} as Alert);
 
   /** Students of the course picked in the manual alert drawer. */
@@ -127,6 +130,42 @@ class AlertsServiceStub {
       },
     }) as unknown as HttpResourceRef<ManualAlert[] | undefined>;
 
+  readonly alertsPage = (): object => {
+    const resource = this.alertsResource();
+    return {
+      ...resource,
+      value: computed(() => ({
+        content: resource.value(),
+        page: 0,
+        size: 6,
+        totalElements: resource.value()?.length ?? 0,
+      })),
+    };
+  };
+  readonly manualAlertsPage = (): object => {
+    const resource = this.manualAlertsResource();
+    return {
+      ...resource,
+      value: computed(() => ({
+        content: resource.value(),
+        page: 0,
+        size: 10,
+        totalElements: resource.value()?.length ?? 0,
+      })),
+    };
+  };
+  summaryReloads = 0;
+  readonly summaryResource = (): object => ({
+    value: computed(() => ({ activeAlerts: 1, manualAlerts: this.manualValue()?.length ?? 0 })),
+    hasValue: (): boolean => true,
+    isLoading: signal(false),
+    error: signal(null),
+    reload: (): boolean => {
+      this.summaryReloads++;
+      return true;
+    },
+  });
+
   createManualAlert = vi.fn((_request: ManualAlertRequest, _key: string): Observable<ManualAlert> =>
     of({ noticesCount: 2 } as ManualAlert),
   );
@@ -135,12 +174,22 @@ class AlertsServiceStub {
 describe('AlertsPageComponent', () => {
   let component: AlertsPageComponent;
   let fixture: ComponentFixture<AlertsPageComponent>;
+  /** Whether the account holds `backoffice.alerts.write`, read when the page is created. */
+  let canManageThresholds: boolean;
 
   beforeEach(async () => {
+    canManageThresholds = true;
     await TestBed.configureTestingModule({
       imports: [AlertsPageComponent],
       providers: [
         { provide: AlertsService, useClass: AlertsServiceStub },
+        {
+          provide: PermissionsService,
+          useValue: {
+            can: (capability: string): boolean =>
+              capability === 'manageAlertThresholds' && canManageThresholds,
+          },
+        },
         provideHttpClient(),
         provideHttpClientTesting(),
         provideSpanishI18n(),
@@ -159,6 +208,171 @@ describe('AlertsPageComponent', () => {
     fixture = TestBed.createComponent(AlertsPageComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
+  });
+
+  describe('without backoffice.alerts.write', () => {
+    let thresholdsEnabled: boolean | undefined;
+
+    beforeEach(() => {
+      canManageThresholds = false;
+      const stub = TestBed.inject(AlertsService) as unknown as AlertsServiceStub;
+      const original = stub.thresholdsResource;
+      vi.spyOn(stub, 'thresholdsResource').mockImplementation(
+        (_course?: unknown, enabled?: boolean) => {
+          thresholdsEnabled = enabled;
+          return original();
+        },
+      );
+      fixture = TestBed.createComponent(AlertsPageComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+    });
+
+    it('does not read the thresholds and hides their tab', () => {
+      expect(thresholdsEnabled).toBe(false);
+      expect(component.tabs().map(tab => tab.id)).toEqual(['alerts', 'manual']);
+      expect(component.activeTab()).toBe('alerts');
+    });
+
+    it('cannot switch to the thresholds or open their form', () => {
+      component.selectTab('thresholds');
+      component.openCreateModal();
+
+      expect(component.activeTab()).toBe('alerts');
+      expect(component.isModalOpen()).toBe(false);
+      expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Nuevo umbral');
+    });
+  });
+
+  it('deletes only after confirmation, blocks duplicates, and refreshes the window and counters', () => {
+    component.selectTab('alerts');
+    fixture.detectChanges();
+    const service = TestBed.inject(AlertsService) as unknown as AlertsServiceStub;
+    const response = new Subject<void>();
+    const remove = vi.spyOn(service, 'deleteAlert').mockReturnValue(response);
+    const alert = service.alertsResource().value()?.[0];
+    expect(alert).toBeDefined();
+    component.requestDeleteAlert(alert!);
+    expect(remove).not.toHaveBeenCalled();
+    component.cancelDeleteAlert();
+    component.confirmDeleteAlert();
+    expect(remove).not.toHaveBeenCalled();
+    component.requestDeleteAlert(alert!);
+    component.confirmDeleteAlert();
+    component.requestDeleteAlert(alert!);
+    component.confirmDeleteAlert();
+    expect(component.isDeletingAlert()).toBe(true);
+    expect(remove).toHaveBeenCalledTimes(1);
+    expect(remove).toHaveBeenCalledWith('al-1');
+    const beforeAlerts = service.alertReloads;
+    const beforeSummary = service.summaryReloads;
+    response.next();
+    response.complete();
+    expect(component.isDeletingAlert()).toBe(false);
+    expect(service.alertReloads).toBe(beforeAlerts + 1);
+    expect(service.summaryReloads).toBe(beforeSummary + 1);
+    expect(component.feedbackSuccess()).toBe('Alerta eliminada.');
+  });
+
+  it('keeps the list on a deletion error and allows another attempt', () => {
+    component.selectTab('alerts');
+    fixture.detectChanges();
+    const service = TestBed.inject(AlertsService) as unknown as AlertsServiceStub;
+    const remove = vi
+      .spyOn(service, 'deleteAlert')
+      .mockReturnValue(throwError(() => new Error('private server detail')));
+    const alert = service.alertsResource().value()?.[0];
+    const results = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+      'app-active-alerts-list',
+    )!;
+    const focus = vi.spyOn(results, 'focus');
+    component.requestDeleteAlert(alert!);
+    component.confirmDeleteAlert();
+    expect(component.isDeletingAlert()).toBe(false);
+    expect(focus).toHaveBeenCalled();
+    expect(component.feedbackError()).toBe('No pudimos eliminar la alerta. Intentá de nuevo.');
+    expect(service.alertReloads).toBe(0);
+    component.requestDeleteAlert(alert!);
+    component.confirmDeleteAlert();
+    expect(remove).toHaveBeenCalledTimes(2);
+  });
+
+  it('refreshes the window and counters when another admin already removed the alert', () => {
+    component.selectTab('alerts');
+    fixture.detectChanges();
+    const service = TestBed.inject(AlertsService) as unknown as AlertsServiceStub;
+    vi.spyOn(service, 'deleteAlert').mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 404 })),
+    );
+    component.requestDeleteAlert(service.alertsResource().value()![0]);
+    const beforeAlerts = service.alertReloads;
+    const beforeSummary = service.summaryReloads;
+    component.confirmDeleteAlert();
+    expect(component.isDeletingAlert()).toBe(false);
+    expect(component.feedbackError()).toBeNull();
+    expect(component.feedbackSuccess()).toBe('Alerta eliminada.');
+    expect(service.alertReloads).toBe(beforeAlerts + 1);
+    expect(service.summaryReloads).toBe(beforeSummary + 1);
+  });
+
+  it('keeps the live announcer mounted, marks the panel busy and blocks notification during deletion', () => {
+    component.selectTab('alerts');
+    fixture.detectChanges();
+    const service = TestBed.inject(AlertsService) as unknown as AlertsServiceStub;
+    const pending = new Subject<void>();
+    vi.spyOn(service, 'deleteAlert').mockReturnValue(pending);
+    const root = fixture.nativeElement as HTMLElement;
+    const announcer = root.querySelector('.tpi-sr-only[role="status"]');
+    expect(announcer).not.toBeNull();
+    component.requestDeleteAlert(service.alertsResource().value()![0]);
+    component.confirmDeleteAlert();
+    component.openNotifyModal(service.alertsResource().value()![0]);
+    fixture.detectChanges();
+    expect(root.querySelector('.tpi-sr-only[role="status"]')).toBe(announcer);
+    expect(announcer?.textContent).toContain('Eliminando');
+    expect(root.querySelector('[role="tabpanel"]')?.getAttribute('aria-busy')).toBe('true');
+    expect(component.isNotifyModalOpen()).toBe(false);
+    pending.next();
+    pending.complete();
+    fixture.detectChanges();
+    expect(announcer?.textContent?.trim()).toBe('');
+  });
+
+  it('clears stale feedback on opening deletion and changing tabs, including a late result', () => {
+    component.selectTab('alerts');
+    fixture.detectChanges();
+    const service = TestBed.inject(AlertsService) as unknown as AlertsServiceStub;
+    const pending = new Subject<void>();
+    vi.spyOn(service, 'deleteAlert').mockReturnValue(pending);
+    component.feedbackError.set('Old error');
+    component.feedbackSuccess.set('Old success');
+    component.requestDeleteAlert(service.alertsResource().value()![0]);
+    expect(component.feedbackError()).toBeNull();
+    expect(component.feedbackSuccess()).toBeNull();
+    component.confirmDeleteAlert();
+    component.feedbackError.set('Old error');
+    component.selectTab('manual');
+    expect(component.feedbackError()).toBeNull();
+    pending.next();
+    pending.complete();
+    expect(component.feedbackSuccess()).toBeNull();
+  });
+
+  it('unsubscribes a pending deletion when the page is destroyed', () => {
+    component.selectTab('alerts');
+    fixture.detectChanges();
+    const service = TestBed.inject(AlertsService) as unknown as AlertsServiceStub;
+    const pending = new Subject<void>();
+    vi.spyOn(service, 'deleteAlert').mockReturnValue(pending);
+    component.requestDeleteAlert(service.alertsResource().value()![0]);
+    component.confirmDeleteAlert();
+    const before = service.alertReloads;
+    expect(pending.observed).toBe(true);
+    fixture.destroy();
+    expect(pending.observed).toBe(false);
+    pending.next();
+    pending.complete();
+    expect(service.alertReloads).toBe(before);
   });
 
   describe('help', () => {
@@ -222,7 +436,8 @@ describe('AlertsPageComponent', () => {
   });
 
   describe('course names', () => {
-    const course = 'CURS-9';
+    // Only a cohort UUID is looked up in T02; a course code keeps the unnamed-course label.
+    const course = '5a1c9e7b-3d2f-4b6a-8c0e-9f4d2b7a1c3e';
     const aThresholdOf = (courseId: string): AlertThreshold => ({
       id: 'th-9',
       indicator: 'INACTIVITY_DAYS',
@@ -320,12 +535,12 @@ describe('AlertsPageComponent', () => {
         button => button.textContent?.trim(),
       );
 
-      expect(labels).toEqual(['Nueva alerta', 'Nuevo umbral']);
+      expect(labels).toEqual(['Nuevo']);
       expect(root.textContent).not.toContain('Ejecutar evaluación');
       expect('triggerEvaluation' in component).toBe(false);
     });
 
-    it('reads the thresholds and the alerts again every 5 seconds, silently', () => {
+    it('polls counters only on the thresholds tab without downloading histories', () => {
       vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
       const polled = TestBed.createComponent(AlertsPageComponent);
       polled.detectChanges();
@@ -335,8 +550,9 @@ describe('AlertsPageComponent', () => {
       vi.advanceTimersByTime(5000);
       polled.detectChanges();
 
-      expect(service.alertReloads).toBe(before.alerts + 1);
-      expect(service.thresholdReloads).toBe(before.thresholds + 1);
+      expect(service.alertReloads).toBe(before.alerts);
+      expect(service.summaryReloads).toBeGreaterThan(0);
+      expect(service.thresholdReloads).toBe(before.thresholds);
       const root = polled.nativeElement as HTMLElement;
       expect(root.querySelector('generic-skeleton')).toBeNull();
       expect(root.textContent).not.toMatch(/Actualizad|segundos|Evaluando/);
@@ -585,7 +801,15 @@ describe('AlertsPageComponent', () => {
   it('handles notification failure, shows error feedback and keeps modal accessible', () => {
     // GIVEN
     const service = TestBed.inject(AlertsService);
-    vi.spyOn(service, 'notifyAlert').mockReturnValue(throwError(() => new Error('Server error')));
+    vi.spyOn(service, 'notifyAlert').mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 500,
+            error: { detail: 'SQL failure: notification_worker_password=secret' },
+          }),
+      ),
+    );
     const targetAlert: Alert = {
       id: 'al-test',
       thresholdId: 'th-1',
@@ -605,23 +829,94 @@ describe('AlertsPageComponent', () => {
     // THEN
     expect(component.isNotifying()).toBe(false);
     expect(component.feedbackError()).toBe(
-      'Error al enviar la notificación a los alumnos afectados.',
+      'No se pudieron enviar los mensajes a los alumnos afectados. Comprobá el estado del servicio de notificaciones y probá de nuevo.',
     );
+    expect(component.feedbackError()).not.toContain('notification_worker_password=secret');
   });
 
-  it('shows Nuevo umbral button on thresholds tab and hides it on alerts tab', () => {
-    component.activeTab.set('thresholds');
-    fixture.detectChanges();
+  it('headerButton_everyTab_rendersSingleNewButton', () => {
+    // GIVEN
     const root = fixture.nativeElement as HTMLElement;
-    const findNuevoUmbral = () =>
-      Array.from(root.querySelectorAll('.header-actions generic-button')).find(btn =>
-        btn.textContent?.includes('Nuevo umbral'),
+    const labels = (): (string | undefined)[] =>
+      Array.from(root.querySelectorAll('.header-actions generic-button')).map(btn =>
+        btn.textContent?.trim(),
       );
-    expect(findNuevoUmbral()).toBeDefined();
 
-    component.activeTab.set('alerts');
+    // WHEN / THEN
+    for (const tab of ['thresholds', 'alerts', 'manual'] as const) {
+      component.activeTab.set(tab);
+      fixture.detectChanges();
+      expect(labels()).toEqual(['Nuevo']);
+    }
+  });
+
+  it('openNewItem_whenTriggeredFromHeaderButton_opensChooserWithoutOpeningForms', () => {
+    // GIVEN
+    const root = fixture.nativeElement as HTMLElement;
+
+    // WHEN
+    root.querySelector<HTMLButtonElement>('.header-actions generic-button button')?.click();
     fixture.detectChanges();
-    expect(findNuevoUmbral()).toBeUndefined();
+
+    // THEN
+    expect(component.isNewItemOpen()).toBe(true);
+    expect(root.querySelector('app-new-alert-item-drawer generic-drawer')).not.toBeNull();
+    expect(component.isManualAlertOpen()).toBe(false);
+    expect(component.isModalOpen()).toBe(false);
+  });
+
+  it('startNewItem_whenThresholdChosen_swapsChooserForThresholdForm', () => {
+    // GIVEN
+    component.openNewItem();
+
+    // WHEN
+    component.startNewItem('threshold');
+
+    // THEN
+    expect(component.isNewItemOpen()).toBe(false);
+    expect(component.isModalOpen()).toBe(true);
+    expect(component.selectedThreshold()).toBeNull();
+    expect(component.activeTab()).toBe('thresholds');
+    expect(component.isManualAlertOpen()).toBe(false);
+  });
+
+  it('startNewItem_whenAlertChosen_swapsChooserForManualAlertForm', () => {
+    // GIVEN
+    component.openNewItem();
+
+    // WHEN
+    component.startNewItem('alert');
+
+    // THEN
+    expect(component.isNewItemOpen()).toBe(false);
+    expect(component.isManualAlertOpen()).toBe(true);
+    expect(component.isModalOpen()).toBe(false);
+  });
+
+  it('startNewItem_whenInvalidKindProvided_doesNotOpenAnyForm', () => {
+    // GIVEN
+    component.openNewItem();
+
+    // WHEN
+    component.startNewItem('invalid' as unknown as NewAlertItemKind);
+
+    // THEN
+    expect(component.isNewItemOpen()).toBe(false);
+    expect(component.isManualAlertOpen()).toBe(false);
+    expect(component.isModalOpen()).toBe(false);
+  });
+
+  it('closeNewItem_whenInvoked_closesChooserAndOpensNoForm', () => {
+    // GIVEN
+    component.openNewItem();
+
+    // WHEN
+    component.closeNewItem();
+
+    // THEN
+    expect(component.isNewItemOpen()).toBe(false);
+    expect(component.isManualAlertOpen()).toBe(false);
+    expect(component.isModalOpen()).toBe(false);
   });
 
   describe('manual alert (#11865)', () => {
@@ -636,10 +931,7 @@ describe('AlertsPageComponent', () => {
     const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
     function openDrawer(): void {
-      const button = Array.from(root().querySelectorAll('generic-button')).find(
-        candidate => candidate.textContent?.trim() === 'Nueva alerta',
-      );
-      button?.querySelector('button')?.click();
+      component.startNewItem('alert');
       fixture.detectChanges();
     }
 
@@ -800,5 +1092,94 @@ describe('AlertsPageComponent', () => {
       expect(component.tabs().find(tab => tab.id === 'manual')?.count).toBe(0);
       expect(root().querySelector('app-alert-threshold-table')).not.toBeNull();
     });
+  });
+});
+
+describe('AlertsPageComponent in English', () => {
+  let component: AlertsPageComponent;
+  let fixture: ComponentFixture<AlertsPageComponent>;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [AlertsPageComponent],
+      providers: [
+        { provide: AlertsService, useClass: AlertsServiceStub },
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideEnglishI18n(),
+        provideSystemSettingsTesting(),
+        // An ADMIN with backoffice.alerts.write: the thresholds tab is offered.
+        {
+          provide: PermissionsService,
+          useValue: {
+            can: (capability: string): boolean => capability === 'manageAlertThresholds',
+          },
+        },
+        {
+          provide: AdminCourseCatalogService,
+          useValue: {
+            names: signal(new Map<string, string>()),
+            entries: signal([]),
+            ensureLoaded: vi.fn(),
+          },
+        },
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(AlertsPageComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  it('names the page with its level-1 heading, which labels the section', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    const section = root.querySelector('section[aria-labelledby="alerts-page-title"]');
+    const heading = root.querySelector('#alerts-page-title');
+
+    // The kit title draws a role=heading element with its level, not an h1 tag.
+    const level = heading?.querySelector('[role="heading"]');
+    expect(section).not.toBeNull();
+    expect(level?.getAttribute('aria-level')).toBe('1');
+    expect(level?.textContent?.trim()).toBe('Monitoring alerts and thresholds');
+  });
+
+  it('labels the tabs in English', () => {
+    expect(
+      component
+        .tabs()
+        .map(tab => tab.label)
+        .slice(0, 2),
+    ).toEqual(['Configured thresholds', 'Alerts']);
+  });
+
+  it('asks to confirm a deletion in English, and says it was deleted', () => {
+    const service = TestBed.inject(AlertsService) as unknown as AlertsServiceStub;
+    component.requestDeleteThreshold(service.thresholdsSignal()[0]);
+    fixture.detectChanges();
+
+    const dialog = (fixture.nativeElement as HTMLElement).querySelector(
+      'generic-confirm-modal [role="alertdialog"]',
+    );
+    expect(dialog?.textContent).toContain('Confirm deletion');
+    expect(dialog?.textContent).toContain('Delete threshold');
+    expect(dialog?.textContent).toContain('Cancel');
+
+    component.confirmDeleteThreshold();
+    expect(component.feedbackSuccess()).toBe('Threshold deleted.');
+  });
+
+  it('says in English that a threshold for that indicator and course exists', () => {
+    const service = TestBed.inject(AlertsService) as unknown as AlertsServiceStub;
+    vi.spyOn(service, 'createThreshold').mockReturnValue(
+      throwError(
+        () => new HttpErrorResponse({ status: 409, error: { code: 'CONFLICT', params: {} } }),
+      ),
+    );
+    component.openCreateModal();
+    component.saveThreshold({ indicator: 'FAILURE_RATE', minValue: 0, maxValue: 10 });
+
+    expect(component.feedbackError()).toBe(
+      'A threshold for that indicator and course already exists.',
+    );
   });
 });

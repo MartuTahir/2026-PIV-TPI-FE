@@ -11,6 +11,19 @@ function course(partial: Partial<StudentCourse> & { id: string }): StudentCourse
 }
 
 describe('toStudentCourse', () => {
+  it('writes the period in the order of the locale it is given', () => {
+    const cohort = {
+      id: 'c-1',
+      courseBaseName: 'Programación IV',
+      status: 'ACTIVE' as const,
+      startDate: '2026-03-01',
+      endDate: '2026-06-30',
+    };
+    expect(toStudentCourse(cohort, null, undefined, undefined, null, 'en').period).toBe(
+      '03/01/2026 – 06/30/2026',
+    );
+  });
+
   it('maps the cohort id, name, period and active status', () => {
     expect(
       toStudentCourse({
@@ -23,7 +36,7 @@ describe('toStudentCourse', () => {
     ).toEqual({
       id: 'c-1',
       name: 'Programación IV',
-      period: '1/3/2026 – 30/6/2026',
+      period: '01/03/2026 – 30/06/2026',
       active: true,
       status: 'ACTIVE',
       description: undefined,
@@ -105,7 +118,7 @@ describe('toStudentCourse', () => {
       endDate: '2026-06-30',
     });
 
-    expect(mapped.period).toBe('sin fecha – 30/6/2026');
+    expect(mapped.period).toBe('sin fecha – 30/06/2026');
   });
 });
 
@@ -117,6 +130,25 @@ describe('filterStudentCourses', () => {
   ];
 
   const ids = (list: readonly StudentCourse[]): string[] => list.map(item => item.id);
+
+  it('orders the names by name the way the given language does', () => {
+    const named = [
+      course({ id: 'nu', name: 'Ñu' }),
+      course({ id: 'nube', name: 'Nube' }),
+      course({ id: 'oso', name: 'Oso' }),
+    ];
+
+    expect(ids(filterStudentCourses(named, 'all', 'name', '', undefined, 'es-AR'))).toEqual([
+      'nube',
+      'nu',
+      'oso',
+    ]);
+    expect(ids(filterStudentCourses(named, 'all', 'name', '', undefined, 'en'))).toEqual([
+      'nu',
+      'nube',
+      'oso',
+    ]);
+  });
 
   it('keeps active courses on the En curso tab', () => {
     expect(ids(filterStudentCourses(courses, 'active', 'recent', ''))).toEqual(['b', 'a']);

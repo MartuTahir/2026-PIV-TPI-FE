@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
 
-import { GenericNavTabItem, GenericNavTabLink, GenericNavTabs } from '@2026-p4-fe/ui';
+import { GenericNavTabItem } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RouteTabsComponent } from '../../../../core/layout/route-tabs/route-tabs.component';
 import {
   BreadcrumbService,
   PageCrumb,
@@ -20,6 +21,11 @@ import {
 } from '../../../../core/layout/navigation/backoffice-catalog';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { snakeToCamel } from '../../../../core/utils/case-converter.util';
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+  stripOrganizationRoutePrefix,
+} from '../../../../core/organization/organization-route.util';
 
 import { CourseLookupService } from '../../data-access/course-lookup.service';
 import { BackofficeStatusService } from '../07-admin-dashboard-shell/data-access/backoffice-status.service';
@@ -39,42 +45,17 @@ interface GroupView extends Omit<BackofficeGroup, 'sections'> {
 @Component({
   selector: 'app-backoffice-shell',
   standalone: true,
-  imports: [
-    GenericNavTabLink,
-    GenericNavTabs,
-    RouterLink,
-    RouterOutlet,
-    TPipe,
-    AdminNotificationCenterComponent,
-  ],
+  imports: [RouteTabsComponent, RouterOutlet, TPipe, AdminNotificationCenterComponent],
   providers: [BackofficeStatusService, CourseLookupService],
   template: `
-    @if (activeGroup()) {
+    @if (activeGroup() && !onDetail() && tabs().length > 1) {
       <header class="section-header">
-        <!-- One section left to choose from is no choice: the top bar breadcrumb already says where it is.
-             A screen that hangs from a section has no tabs either: its crumb is the way back. -->
-        @if (tabs().length > 1 && !onDetail()) {
-          <generic-nav-tabs
-            [items]="tabs()"
-            [activeId]="activeRoute()"
-            align="center"
-            [navLabel]="'admin.backoffice.nav.sections' | t"
-          >
-            <!-- The kit asks the link template for its own tab class and aria-current. -->
-            <ng-template genericNavTabLink let-item let-active="active">
-              <a
-                class="tpi-tab"
-                [routerLink]="item.href"
-                [attr.aria-current]="active ? 'page' : null"
-              >
-                {{ item.label }}
-                @if (item.count !== undefined) {
-                  <span class="tpi-count">{{ item.count }}</span>
-                }
-              </a>
-            </ng-template>
-          </generic-nav-tabs>
-        }
+        <app-route-tabs
+          [items]="tabs()"
+          [activeId]="activeRoute()"
+          align="center"
+          [navLabel]="'admin.backoffice.nav.sections' | t"
+        />
       </header>
     }
     <app-admin-notification-center />
@@ -98,10 +79,16 @@ export class BackofficeShellComponent {
     ),
     { initialValue: this.router.url },
   );
+  private readonly routePrefix = computed(() => organizationPathPrefix(this.url()));
+  private readonly featurePath = computed(() => stripOrganizationRoutePrefix(this.url()));
+
+  private scopeRoute(path: string): string {
+    return scopeOrganizationPath(this.routePrefix(), path);
+  }
 
   /** The course the screen on display is about, when its path carries one; null otherwise. */
   private readonly courseOnScreen = computed(() => {
-    const path = this.url().split(/[?#]/)[0];
+    const path = this.featurePath();
     for (const screen of SUB_SCREENS) {
       const param = screen.paramIsCourse ? matchScreen(path, screen.segments) : null;
       if (param) {
@@ -124,7 +111,7 @@ export class BackofficeShellComponent {
 
   /** The section whose route is the longest prefix of the current URL ("/admin" only matches itself). */
   protected readonly activeId = computed(() => {
-    const path = this.url().split(/[?#]/)[0];
+    const path = this.featurePath();
     const prefixOf = (section: BackofficeSection): string => section.match ?? section.route;
     const match = [...SECTIONS]
       .sort((a, b) => prefixOf(b).length - prefixOf(a).length)
@@ -137,7 +124,7 @@ export class BackofficeShellComponent {
    * group of its section but not the tabs, so the page title is the one thing to read first.
    */
   protected readonly onDetail = computed(() => {
-    const path = this.url().split(/[?#]/)[0];
+    const path = this.featurePath();
     const section = SECTIONS.find(candidate => candidate.id === this.activeId());
     return (
       SUB_SCREENS.some(screen => matchScreen(path, screen.segments) !== null) ||
@@ -164,7 +151,9 @@ export class BackofficeShellComponent {
     GROUPS.map(group => ({
       ...group,
       sections: group.sections.filter(
-        section => !section.capability || this.permissions.can(section.capability),
+        section =>
+          (this.routePrefix() || !['organization', 'permissions'].includes(section.id)) &&
+          (!section.capability || this.permissions.can(section.capability)),
       ),
     })).filter(group => group.sections.length > 0),
   );
@@ -181,7 +170,7 @@ export class BackofficeShellComponent {
       const count = this.countOf(section.id);
       return {
         id: section.route,
-        href: section.route,
+        href: this.scopeRoute(section.route),
         label: this.i18n.t(section.labelKey),
         ...(count > 0 ? { count } : {}),
       };
@@ -200,8 +189,10 @@ export class BackofficeShellComponent {
     if (!group || !section) {
       return [];
     }
-    const path = this.url().split(/[?#]/)[0];
-    const trail: PageCrumb[] = [{ label: this.i18n.t(section.labelKey), path: section.route }];
+    const path = this.featurePath();
+    const trail: PageCrumb[] = [
+      { label: this.i18n.t(section.labelKey), path: this.scopeRoute(section.route) },
+    ];
     for (const screen of SUB_SCREENS) {
       const param = matchScreen(path, screen.segments);
       if (param !== null && screen.sectionId === section.id) {

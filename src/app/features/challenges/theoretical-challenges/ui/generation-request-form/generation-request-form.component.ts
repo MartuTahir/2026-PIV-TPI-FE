@@ -1,9 +1,13 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   inject,
   input,
+  linkedSignal,
   model,
   output,
 } from '@angular/core';
@@ -11,212 +15,240 @@ import {
 import {
   GenericButton,
   GenericCallout,
-  GenericCheckbox,
+  GenericDisclosure,
   GenericInput,
+  GenericProgress,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
+import { CountFieldComponent } from '../count-field/count-field.component';
+import { GenerationMaterialPickerComponent } from '../generation-material-picker/generation-material-picker.component';
+import { QuestionTypeCountsComponent } from '../question-type-counts/question-type-counts.component';
+
+import { chosenMaterial } from '../../data-access/generation-material.rules';
 import {
   DIFFICULTY_PERCENT_FIELD,
   GENERATED_QUESTION_DIFFICULTIES,
   GENERATED_QUESTION_DIFFICULTY_LABELS,
   GENERATED_QUESTION_TYPES,
-  GENERATED_QUESTION_TYPE_LABELS,
   GeneratedQuestionDifficulty,
-  GeneratedQuestionType,
   GenerationMaterialDocument,
-  TYPE_PERCENT_FIELD,
 } from '../../data-access/question-generator.models';
 import {
+  DifficultyCount,
   FOCUS_TOPIC_MAX_LENGTH,
-  GenerationFormDocument,
   GenerationFormErrors,
+  GenerationFormField,
   GenerationFormValue,
   INSTRUCTIONS_MAX_LENGTH,
   MAX_DOCUMENTS,
   MAX_QUESTIONS,
   MIN_QUESTIONS,
+  TypeCount,
+  assignedDifficultyOf,
+  rescaleDifficulty,
+  spreadEvenly,
+  totalQuestionsOf,
 } from '../../data-access/question-generator.rules';
 
 /**
- * Reads a number typed in a text field.
- * @param text what the professor typed
- * @returns the number, or null when the field is empty or not a number
+ * The groups of the form in screen order, the fields each one shows the errors of, and the
+ * controls the focus may land on. The optional group picks its field by the error.
  */
-export const parseNumberField = (text: string): number | null => {
-  const trimmed = text.trim();
-  if (trimmed === '') {
-    return null;
-  }
-  const value = Number(trimmed);
-  return Number.isFinite(value) ? value : null;
-};
+const FIELD_GROUPS: readonly {
+  name: 'documents' | 'questions' | 'difficulty' | 'optional';
+  fields: readonly GenerationFormField[];
+  controls: string;
+}[] = [
+  { name: 'documents', fields: ['documents'], controls: 'input[type="checkbox"]' },
+  // With no type chosen there is no count field: "Agregar tipo" is the way on.
+  { name: 'questions', fields: ['typeCount', 'totalQuestions'], controls: 'input, button' },
+  { name: 'difficulty', fields: ['difficultyCount'], controls: 'input' },
+  { name: 'optional', fields: ['focusTopic', 'instructions'], controls: 'input, textarea' },
+];
 
 /**
- * Adds up a split, counting an empty field as 0 so the running total stays readable.
- * @param split the percentage of each part
- * @returns the total
- */
-const sumOf = (split: object): number =>
-  (Object.values(split) as number[]).reduce(
-    (sum, part) => sum + (Number.isNaN(part) ? 0 : part),
-    0,
-  );
-
-/**
- * Form of a generation request (HU85): material, how many questions, the split
- * by type and by difficulty, and an optional focus topic and instructions.
- * Presentational: it edits the value and emits the submission; the page
- * validates, sends and shows the result.
+ * Form of a generation request (HU85, HU120): the material, the questions by type, how they
+ * spread among the difficulties, and an optional focus topic and instructions.
+ * Presentational: it edits the value and emits the submission; the page validates, sends
+ * and shows the result.
  */
 @Component({
   selector: 'app-generation-request-form',
-  imports: [GenericButton, GenericCallout, GenericCheckbox, GenericInput, GenericTextarea, TPipe],
+  imports: [
+    CountFieldComponent,
+    GenerationMaterialPickerComponent,
+    QuestionTypeCountsComponent,
+    GenericButton,
+    GenericCallout,
+    GenericDisclosure,
+    GenericInput,
+    GenericProgress,
+    GenericTextarea,
+    TPipe,
+  ],
   template: `
     <form class="generation-form" novalidate (submit)="$event.preventDefault(); submitted.emit()">
       <p class="visually-hidden" role="status">{{ errorSummary() }}</p>
-      <fieldset
-        class="group"
-        [attr.aria-describedby]="errors().documents ? 'documents-error' : null"
-      >
-        <legend>{{ 'theoretical.generator.form.material' | t }}</legend>
-        <p class="hint">
-          {{ 'theoretical.generator.form.materialHint' | t: { max: maxDocuments } }}
-        </p>
-        <ul class="documents">
-          @for (document of material(); track document.id) {
-            <li class="document">
-              <generic-checkbox
-                [label]="document.name"
-                [description]="pagesLabel(document.pageCount)"
-                [checked]="isChosen(document.id)"
-                [disabled]="disabled()"
-                (checkedChange)="toggleDocument(document.id, $event)"
-              />
-              @if (chosen(document.id); as current) {
-                <div class="pages">
-                  <generic-input
-                    [label]="'theoretical.generator.form.pageFrom' | t: { name: document.name }"
-                    inputmode="numeric"
-                    [placeholder]="'1'"
-                    [disabled]="disabled()"
-                    [value]="pageText(current.pageFrom)"
-                    (valueChange)="setPage(document.id, 'pageFrom', $event)"
-                  />
-                  <generic-input
-                    [label]="'theoretical.generator.form.pageTo' | t: { name: document.name }"
-                    inputmode="numeric"
-                    [placeholder]="'' + document.pageCount"
-                    [disabled]="disabled()"
-                    [value]="pageText(current.pageTo)"
-                    (valueChange)="setPage(document.id, 'pageTo', $event)"
-                  />
-                </div>
-              }
-            </li>
-          }
-        </ul>
-        @if (errors().documents) {
-          <p id="documents-error" class="field-error">{{ errors().documents }}</p>
-        }
-      </fieldset>
 
-      <fieldset class="group">
-        <legend>{{ 'theoretical.generator.form.quantity' | t }}</legend>
-        <generic-input
-          [label]="'theoretical.generator.form.quantityLabel' | t"
-          inputmode="numeric"
-          [hint]="
-            'theoretical.generator.form.quantityHint' | t: { min: minQuestions, max: maxQuestions }
-          "
-          [error]="errors().totalQuestions ?? ''"
-          [required]="true"
-          [disabled]="disabled()"
-          [value]="numberText(value().totalQuestions)"
-          (valueChange)="setTotal($event)"
-        />
-      </fieldset>
-
-      <fieldset
-        class="group"
-        [attr.aria-describedby]="'type-hint type-sum' + (errors().typePercent ? ' type-error' : '')"
+      <generic-disclosure
+        icon="pdf"
+        [title]="'theoretical.generator.form.material' | t"
+        [summary]="materialSummary()"
+        [open]="materialOpen()"
+        (openChange)="materialOpen.set($event)"
       >
-        <legend>{{ 'theoretical.generator.form.typeSplit' | t }}</legend>
-        <p id="type-hint" class="hint">
-          {{ 'theoretical.generator.form.typeSplitHint' | t: { count: types.length } }}
-        </p>
-        <div class="split">
-          @for (type of types; track type) {
-            <generic-input
-              [label]="typeLabels[type] | t"
-              inputmode="numeric"
-              [disabled]="disabled()"
-              [value]="numberText(typePercent(type))"
-              (valueChange)="setTypePercent(type, $event)"
-            />
-          }
-        </div>
-        <p id="type-sum" class="sum" aria-live="polite">
-          {{ 'theoretical.generator.form.sum' | t: { total: typeSum() } }}
-        </p>
-        @if (errors().typePercent) {
-          <p id="type-error" class="field-error">{{ errors().typePercent }}</p>
-        }
-      </fieldset>
-
-      <fieldset
-        class="group"
-        [attr.aria-describedby]="
-          'difficulty-sum' + (errors().difficultyPercent ? ' difficulty-error' : '')
-        "
-      >
-        <legend>{{ 'theoretical.generator.form.difficultySplit' | t }}</legend>
-        <div class="split">
-          @for (difficulty of difficulties; track difficulty) {
-            <generic-input
-              [label]="difficultyLabels[difficulty] | t"
-              inputmode="numeric"
-              [disabled]="disabled()"
-              [value]="numberText(difficultyPercent(difficulty))"
-              (valueChange)="setDifficultyPercent(difficulty, $event)"
-            />
-          }
-        </div>
-        <p id="difficulty-sum" class="sum" aria-live="polite">
-          {{ 'theoretical.generator.form.sum' | t: { total: difficultySum() } }}
-        </p>
-        @if (errors().difficultyPercent) {
-          <p id="difficulty-error" class="field-error">
-            {{ errors().difficultyPercent }}
+        <fieldset
+          class="group"
+          data-group="documents"
+          [attr.aria-describedby]="errors().documents ? 'documents-error' : null"
+        >
+          <legend class="visually-hidden">{{ 'theoretical.generator.form.material' | t }}</legend>
+          <p class="hint">
+            {{ 'theoretical.generator.form.materialHint' | t: { max: maxDocuments } }}
           </p>
-        }
-      </fieldset>
+          <app-generation-material-picker
+            [material]="material()"
+            [documents]="value().documents"
+            [disabled]="disabled()"
+            (documentsChange)="patch({ documents: $event })"
+          />
+          @if (errors().documents) {
+            <p id="documents-error" class="field-error">{{ errors().documents }}</p>
+          }
+        </fieldset>
+      </generic-disclosure>
 
-      <fieldset class="group">
-        <legend>{{ 'theoretical.generator.form.optional' | t }}</legend>
-        <generic-input
-          [label]="'theoretical.generator.form.focus' | t"
-          [hint]="'theoretical.generator.form.focusHint' | t: { max: focusTopicMax }"
-          [maxlength]="focusTopicMax"
-          [error]="errors().focusTopic ?? ''"
-          [disabled]="disabled()"
-          [value]="value().focusTopic"
-          (valueChange)="patch({ focusTopic: $event })"
-        />
-        <generic-textarea
-          [label]="'theoretical.generator.form.instructions' | t"
-          [hint]="'theoretical.generator.form.instructionsHint' | t"
-          [maxLength]="instructionsMax"
-          [showCount]="true"
-          [rows]="3"
-          [error]="errors().instructions ?? ''"
-          [disabled]="disabled()"
-          [value]="value().instructions"
-          (valueChange)="patch({ instructions: $event })"
-        />
-      </fieldset>
+      <generic-disclosure
+        icon="quiz"
+        [title]="'theoretical.generator.form.questionsByType' | t"
+        [summary]="'theoretical.generator.form.total' | t: { count: total() }"
+        [open]="questionsOpen()"
+        (openChange)="questionsOpen.set($event)"
+      >
+        <fieldset
+          class="group"
+          data-group="questions"
+          [attr.aria-describedby]="questionsDescribedBy()"
+        >
+          <legend class="visually-hidden">
+            {{ 'theoretical.generator.form.questionsByType' | t }}
+          </legend>
+          <p id="type-hint" class="hint">
+            {{ 'theoretical.generator.form.typeSplitHint' | t: { count: types.length } }}
+          </p>
+          <app-question-type-counts
+            [counts]="value().typeCount"
+            [disabled]="disabled()"
+            (countsChange)="setTypeCount($event)"
+          />
+          <p id="type-sum" class="sum" aria-live="polite">
+            {{ 'theoretical.generator.form.total' | t: { count: total() } }}
+            ·
+            {{
+              'theoretical.generator.form.quantityHint'
+                | t: { min: minQuestions, max: maxQuestions }
+            }}
+          </p>
+          @if (errors().typeCount || errors().totalQuestions) {
+            <p id="type-error" class="field-error">
+              {{ errors().typeCount ?? errors().totalQuestions }}
+            </p>
+          }
+        </fieldset>
+      </generic-disclosure>
+
+      <generic-disclosure
+        icon="star"
+        [title]="'theoretical.generator.form.difficultySplit' | t"
+        [summary]="difficultySummary()"
+        [open]="difficultyOpen()"
+        (openChange)="difficultyOpen.set($event)"
+      >
+        <fieldset
+          class="group"
+          data-group="difficulty"
+          [attr.aria-describedby]="
+            'difficulty-sum' + (errors().difficultyCount ? ' difficulty-error' : '')
+          "
+        >
+          <legend class="visually-hidden">
+            {{ 'theoretical.generator.form.difficultySplit' | t }}
+          </legend>
+          <div class="levels">
+            @for (difficulty of difficulties; track difficulty) {
+              <app-count-field
+                [label]="difficultyLabels[difficulty] | t"
+                [value]="difficultyCount(difficulty)"
+                [max]="roomForDifficulty(difficulty)"
+                [disabled]="disabled()"
+                (valueChange)="setDifficultyCount(difficulty, $event)"
+              />
+            }
+          </div>
+          <div class="actions-row">
+            <generic-button
+              variant="secondary"
+              size="sm"
+              [disabled]="disabled() || total() === 0"
+              (click)="spreadDifficultyEvenly()"
+            >
+              {{ 'theoretical.generator.form.spreadEvenly' | t }}
+            </generic-button>
+          </div>
+          <generic-progress
+            [value]="assigned()"
+            [max]="total() || 1"
+            [label]="'theoretical.generator.form.assignedLabel' | t"
+            [valueText]="
+              'theoretical.generator.form.totalOf' | t: { count: assigned(), max: total() }
+            "
+            [showValue]="true"
+          />
+          <p id="difficulty-sum" class="sum" aria-live="polite">
+            {{ 'theoretical.generator.form.assigned' | t: { count: assigned(), total: total() } }}
+          </p>
+          @if (errors().difficultyCount) {
+            <p id="difficulty-error" class="field-error">
+              {{ errors().difficultyCount }}
+            </p>
+          }
+        </fieldset>
+      </generic-disclosure>
+
+      <generic-disclosure
+        icon="edit"
+        [title]="'theoretical.generator.form.optional' | t"
+        [summary]="'theoretical.generator.form.optionalSummary' | t"
+        [open]="optionalOpen()"
+        (openChange)="optionalOpen.set($event)"
+      >
+        <fieldset class="group" data-group="optional">
+          <legend class="visually-hidden">{{ 'theoretical.generator.form.optional' | t }}</legend>
+          <generic-input
+            [label]="'theoretical.generator.form.focus' | t"
+            [hint]="'theoretical.generator.form.focusHint' | t: { max: focusTopicMax }"
+            [maxlength]="focusTopicMax"
+            [error]="errors().focusTopic ?? ''"
+            [disabled]="disabled()"
+            [value]="value().focusTopic"
+            (valueChange)="patch({ focusTopic: $event })"
+          />
+          <generic-textarea
+            [label]="'theoretical.generator.form.instructions' | t"
+            [hint]="'theoretical.generator.form.instructionsHint' | t"
+            [maxLength]="instructionsMax"
+            [showCount]="true"
+            [rows]="3"
+            [error]="errors().instructions ?? ''"
+            [disabled]="disabled()"
+            [value]="value().instructions"
+            (valueChange)="patch({ instructions: $event })"
+          />
+        </fieldset>
+      </generic-disclosure>
 
       @if (violations().length > 0) {
         <generic-callout
@@ -244,76 +276,13 @@ const sumOf = (split: object): number =>
       </div>
     </form>
   `,
-  styles: [
-    `
-      .generation-form {
-        display: grid;
-        gap: 1.25rem;
-      }
-
-      .group {
-        display: grid;
-        gap: 0.75rem;
-        margin: 0;
-        padding: 1rem;
-        border: 1px solid var(--tpi-border);
-        border-radius: 0.5rem;
-      }
-
-      legend {
-        padding: 0 0.25rem;
-        font-weight: 600;
-        color: var(--tpi-text);
-      }
-
-      .hint,
-      .sum {
-        margin: 0;
-        color: var(--tpi-text-secondary);
-      }
-
-      .documents {
-        display: grid;
-        gap: 0.75rem;
-        margin: 0;
-        padding: 0;
-        list-style: none;
-      }
-
-      .pages,
-      .split {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(min(10rem, 100%), 1fr));
-        gap: 0.75rem;
-      }
-
-      .pages {
-        padding-inline-start: 1.75rem;
-      }
-
-      .field-error {
-        margin: 0;
-        color: var(--tpi-danger);
-      }
-      .visually-hidden {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-        white-space: nowrap;
-      }
-
-      .actions {
-        display: flex;
-        justify-content: flex-end;
-      }
-    `,
-  ],
+  styleUrl: './generation-request-form.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GenerationRequestFormComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   /** What the professor filled in; the page keeps it between visits to the status. */
   readonly value = model.required<GenerationFormValue>();
@@ -323,7 +292,12 @@ export class GenerationRequestFormComponent {
   readonly errors = input<GenerationFormErrors>({});
   /** One polite region for the whole form instead of an alert per field. */
   protected readonly errorSummary = computed(() =>
-    [this.errors().documents, this.errors().typePercent, this.errors().difficultyPercent]
+    [
+      this.errors().documents,
+      this.errors().typeCount,
+      this.errors().totalQuestions,
+      this.errors().difficultyCount,
+    ]
       .filter(message => !!message)
       .join(' '),
   );
@@ -335,7 +309,6 @@ export class GenerationRequestFormComponent {
   readonly submitted = output<void>();
 
   protected readonly types = GENERATED_QUESTION_TYPES;
-  protected readonly typeLabels = GENERATED_QUESTION_TYPE_LABELS;
   protected readonly difficulties = GENERATED_QUESTION_DIFFICULTIES;
   protected readonly difficultyLabels = GENERATED_QUESTION_DIFFICULTY_LABELS;
   protected readonly maxDocuments = MAX_DOCUMENTS;
@@ -346,80 +319,155 @@ export class GenerationRequestFormComponent {
 
   protected readonly disabled = computed(() => this.submitting());
 
-  protected readonly typeSum = computed(() => sumOf(this.value().typePercent));
+  /**
+   * The material starts folded, its summary saying what is chosen; it opens by itself when
+   * its field fails, and then stays as the professor leaves it.
+   */
+  protected readonly materialOpen = linkedSignal<string | undefined, boolean>({
+    source: () => this.errors().documents,
+    computation: (message, previous) => !!message || (previous?.value ?? false),
+  });
+  /** The other groups start open, and open again when their field fails. */
+  protected readonly questionsOpen = linkedSignal(() =>
+    this.reopenOn(this.errors().typeCount ?? this.errors().totalQuestions),
+  );
+  protected readonly difficultyOpen = linkedSignal(() =>
+    this.reopenOn(this.errors().difficultyCount),
+  );
+  protected readonly optionalOpen = linkedSignal(() =>
+    this.reopenOn(this.errors().focusTopic ?? this.errors().instructions),
+  );
 
-  protected readonly difficultySum = computed(() => sumOf(this.value().difficultyPercent));
+  /** What is chosen, said in the folded material: how many and their names. */
+  protected readonly materialSummary = computed(() => {
+    this.i18n.lang();
+    const chosen = chosenMaterial(this.material(), this.value().documents);
+    if (chosen.length === 0) {
+      return this.i18n.t('theoretical.generator.form.chosenEmpty');
+    }
+    const count = this.i18n.t('theoretical.generator.form.chosen', {
+      count: chosen.length,
+      max: MAX_DOCUMENTS,
+    });
+    return `${count} · ${chosen.map(item => item.document.name).join(', ')}`;
+  });
 
-  protected numberText(value: number): string {
-    return Number.isNaN(value) ? '' : String(value);
-  }
+  /** The questions asked for: the sum of the questions of each type. */
+  protected readonly total = computed(() => totalQuestionsOf(this.value()));
 
-  protected pagesLabel(pageCount: number): string {
-    return this.i18n.t(
-      pageCount === 1 ? 'theoretical.generator.form.onePage' : 'theoretical.generator.form.pages',
-      { count: pageCount },
+  protected readonly questionsDescribedBy = computed(
+    () =>
+      'type-hint type-sum' +
+      (this.errors().typeCount || this.errors().totalQuestions ? ' type-error' : ''),
+  );
+
+  /** How many questions the difficulties take; it has to match the total. */
+  protected readonly assigned = computed(() => assignedDifficultyOf(this.value().difficultyCount));
+
+  /** The folded difficulty says each level, "Fácil 3 · Media 5 · Difícil 2". */
+  protected readonly difficultySummary = computed(() => {
+    this.i18n.lang();
+    return this.difficulties
+      .map(
+        difficulty =>
+          `${this.i18n.t(this.difficultyLabels[difficulty])} ${this.difficultyCount(difficulty) || 0}`,
+      )
+      .join(' · ');
+  });
+
+  /** What the difficulties were last set to, by the professor or by a loaded request. */
+  private lastRescaled: DifficultyCount | undefined;
+  /**
+   * The proportions a new total is spread with: the difficulties as the professor or a loaded
+   * request left them, not as an earlier rescale rounded them, so they never drift.
+   */
+  private readonly difficultyBase = linkedSignal<DifficultyCount, DifficultyCount>({
+    source: () => this.value().difficultyCount,
+    computation: (current, previous) =>
+      previous && current === this.lastRescaled ? previous.value : current,
+  });
+
+  /**
+   * HU120: after a send that did not validate, takes the focus to the first group that failed,
+   * in screen order, opening it if the professor had folded it: to its empty field, or else to
+   * its first control. The page calls it with the errors it is about to pass in.
+   * @param errors the errors of the failed send
+   */
+  focusFirstError(errors: GenerationFormErrors): void {
+    const failed = FIELD_GROUPS.find(group => group.fields.some(field => errors[field]));
+    if (!failed) {
+      return;
+    }
+    this.groupOpen[failed.name].set(true);
+    // The group may only render its fields once open, with the errors already shown.
+    afterNextRender(
+      () => {
+        const group = this.host.nativeElement.querySelector(`[data-group="${failed.name}"]`);
+        const selector =
+          failed.name === 'optional' ? (errors.focusTopic ? 'input' : 'textarea') : failed.controls;
+        const controls = [
+          ...(group?.querySelectorAll<HTMLInputElement | HTMLButtonElement>(selector) ?? []),
+        ].filter(control => !control.disabled);
+        const empty = controls.find(
+          control => control instanceof HTMLInputElement && control.value.trim() === '',
+        );
+        (empty ?? controls[0])?.focus();
+      },
+      { injector: this.injector },
     );
   }
 
-  protected pageText(page: number | null): string {
-    return page === null ? '' : String(page);
+  private readonly groupOpen = {
+    documents: this.materialOpen,
+    questions: this.questionsOpen,
+    difficulty: this.difficultyOpen,
+    optional: this.optionalOpen,
+  };
+
+  /**
+   * Reads the message of a group only so the group opens again when it changes.
+   * @param _message the field error that, when it changes, opens the group
+   */
+  private reopenOn(_message: string | undefined): boolean {
+    return true;
   }
 
-  protected typePercent(type: GeneratedQuestionType): number {
-    return this.value().typePercent[TYPE_PERCENT_FIELD[type]];
+  /** The most a level can take: what it has plus the questions not spread yet. */
+  protected roomForDifficulty(difficulty: GeneratedQuestionDifficulty): number {
+    const own = this.difficultyCount(difficulty);
+    return Math.max(0, (Number.isNaN(own) ? 0 : own) + this.total() - this.assigned());
   }
 
-  protected difficultyPercent(difficulty: GeneratedQuestionDifficulty): number {
-    return this.value().difficultyPercent[DIFFICULTY_PERCENT_FIELD[difficulty]];
-  }
-
-  protected chosen(documentId: string): GenerationFormDocument | undefined {
-    return this.value().documents.find(document => document.documentId === documentId);
-  }
-
-  protected isChosen(documentId: string): boolean {
-    return this.chosen(documentId) !== undefined;
+  protected difficultyCount(difficulty: GeneratedQuestionDifficulty): number {
+    return this.value().difficultyCount[DIFFICULTY_PERCENT_FIELD[difficulty]];
   }
 
   protected patch(change: Partial<GenerationFormValue>): void {
     this.value.update(current => ({ ...current, ...change }));
   }
 
-  protected toggleDocument(documentId: string, checked: boolean): void {
-    const others = this.value().documents.filter(document => document.documentId !== documentId);
+  /** New questions by type spread their total among the difficulties, keeping the proportions. */
+  protected setTypeCount(typeCount: TypeCount): void {
+    const difficultyCount = rescaleDifficulty(
+      this.difficultyBase(),
+      totalQuestionsOf({ typeCount }),
+    );
+    this.lastRescaled = difficultyCount;
+    this.patch({ typeCount, difficultyCount });
+  }
+
+  /** Splits the total in equal parts among the three levels. */
+  protected spreadDifficultyEvenly(): void {
     this.patch({
-      documents: checked ? [...others, { documentId, pageFrom: null, pageTo: null }] : others,
+      difficultyCount: spreadEvenly(['easy', 'medium', 'hard'] as const, this.total()),
     });
   }
 
-  protected setPage(documentId: string, edge: 'pageFrom' | 'pageTo', text: string): void {
+  protected setDifficultyCount(difficulty: GeneratedQuestionDifficulty, count: number): void {
     this.patch({
-      documents: this.value().documents.map(document =>
-        document.documentId === documentId
-          ? { ...document, [edge]: parseNumberField(text) }
-          : document,
-      ),
-    });
-  }
-
-  protected setTotal(text: string): void {
-    this.patch({ totalQuestions: parseNumberField(text) ?? Number.NaN });
-  }
-
-  protected setTypePercent(type: GeneratedQuestionType, text: string): void {
-    this.patch({
-      typePercent: {
-        ...this.value().typePercent,
-        [TYPE_PERCENT_FIELD[type]]: parseNumberField(text) ?? Number.NaN,
-      },
-    });
-  }
-
-  protected setDifficultyPercent(difficulty: GeneratedQuestionDifficulty, text: string): void {
-    this.patch({
-      difficultyPercent: {
-        ...this.value().difficultyPercent,
-        [DIFFICULTY_PERCENT_FIELD[difficulty]]: parseNumberField(text) ?? Number.NaN,
+      difficultyCount: {
+        ...this.value().difficultyCount,
+        [DIFFICULTY_PERCENT_FIELD[difficulty]]: count,
       },
     });
   }

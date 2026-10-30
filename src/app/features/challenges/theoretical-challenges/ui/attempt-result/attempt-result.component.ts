@@ -102,7 +102,7 @@ export const toResultRows = (
       outcome,
       outcomeLabel: i18n.t(`attemptResult.outcome.${outcome}`),
       icon: OUTCOME_ICONS[outcome],
-      pointsLabel: `${item.pointsObtained === null ? '—' : formatInScale(item.pointsObtained, scale)} / ${formatInScale(item.pointsPossible, scale)}`,
+      pointsLabel: `${item.pointsObtained === null ? '—' : formatInScale(item.pointsObtained, scale, i18n.locale())} / ${formatInScale(item.pointsPossible, scale, i18n.locale())}`,
     };
   });
 };
@@ -281,7 +281,9 @@ export class AttemptResultComponent {
   readonly scale = computed(() => gradeScaleOf(this.result().gradeScale));
 
   /** The grade in the scale, with two decimals, e.g. "75,00" or "7,50". */
-  readonly gradeLabel = computed(() => formatInScale(this.result().grade ?? 0, this.scale()));
+  readonly gradeLabel = computed(() =>
+    formatInScale(this.result().grade ?? 0, this.scale(), this.i18n.locale()),
+  );
 
   /** The detail per question, in the order the student saw them. */
   readonly rows = computed(() => {

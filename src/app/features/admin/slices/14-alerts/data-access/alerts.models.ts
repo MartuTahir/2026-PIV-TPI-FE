@@ -87,24 +87,17 @@ export interface AffectedStudentItem {
 export const ALERT_THRESHOLDS_ENDPOINT = '/backoffice/reports/alert-thresholds';
 export const ALERTS_ENDPOINT = '/backoffice/reports/alerts';
 
-/** Human-readable labels in Spanish for each monitored indicator. */
-export const ALERT_INDICATOR_LABELS: Record<AlertIndicator, string> = {
-  FAILURE_RATE: 'Tasa de reprobación',
-  INACTIVITY_DAYS: 'Días de inactividad',
-  HIGH_RISK_STUDENTS_RATE: 'Alumnos en alto riesgo',
-  DROPOUT_RATE: 'Tasa de abandono',
-  CSAT_SATISFACTION: 'CSAT: Satisfacción',
-  CSAT_DETRACTORS: 'CSAT: Detractores',
-};
+/** Unit an indicator is measured in; `unitText` (alert-labels.ts) says it in the user's language. */
+export type AlertUnit = 'percent' | 'days';
 
-/** Unit / metric suffix for display purposes. */
-export const ALERT_INDICATOR_UNITS: Record<AlertIndicator, string> = {
-  FAILURE_RATE: '%',
-  INACTIVITY_DAYS: 'días',
-  HIGH_RISK_STUDENTS_RATE: '%',
-  DROPOUT_RATE: '%',
-  CSAT_SATISFACTION: '%',
-  CSAT_DETRACTORS: '%',
+/** Unit of each monitored indicator, as the backend measures it. */
+export const ALERT_INDICATOR_UNITS: Record<AlertIndicator, AlertUnit> = {
+  FAILURE_RATE: 'percent',
+  INACTIVITY_DAYS: 'days',
+  HIGH_RISK_STUDENTS_RATE: 'percent',
+  DROPOUT_RATE: 'percent',
+  CSAT_SATISFACTION: 'percent',
+  CSAT_DETRACTORS: 'percent',
 };
 
 /** All available indicators for dropdown selection. */
@@ -165,3 +158,30 @@ export const MANUAL_ALERT_MESSAGE_MAX_LENGTH = 450;
 
 /** Backend endpoint of the manual alerts. */
 export const MANUAL_ALERTS_ENDPOINT = '/backoffice/reports/alerts/manual';
+
+/** One bounded history window, after the shared snake_case interceptor. */
+export interface AlertPage<T> {
+  content: T[];
+  page: number;
+  size: number;
+  totalElements: number;
+}
+
+/** Server filters and zero-based window, shared by the container and list. */
+export interface AlertPageQuery {
+  page: number;
+  size: number;
+  status?: AlertStatus;
+  courseId?: string;
+  platform?: boolean;
+  q?: string;
+  indicators?: AlertIndicator[];
+  courses?: string[];
+  globalMatch?: boolean;
+}
+
+/** Tab counters obtained without downloading either history. */
+export interface AlertSummary {
+  activeAlerts: number;
+  manualAlerts: number;
+}

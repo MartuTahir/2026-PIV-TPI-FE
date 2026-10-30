@@ -1,20 +1,20 @@
 <div class="page">
   <div class="visually-hidden">
-    <generic-title [level]="1">Usuarios</generic-title>
+    <generic-title [level]="1">{{ 'admin.usersList.title' | t }}</generic-title>
   </div>
 
   <div class="toolbar" role="search">
     <generic-search-field
       class="toolbar-search"
-      label="Buscar usuarios"
-      placeholder="Buscar por nombre o email…"
-      clearLabel="Borrar búsqueda"
+      [label]="'admin.usersList.search.label' | t"
+      [placeholder]="'admin.usersList.search.placeholder' | t"
+      [clearLabel]="'admin.usersList.search.clear' | t"
       [value]="searchText()"
       (valueChange)="setQuery($event)"
     />
     <generic-filter-chips
       class="toolbar-filter"
-      label="Rol"
+      [label]="'admin.usersList.columns.role' | t"
       [multiple]="true"
       [options]="roleOptions()"
       [value]="roleFilter()"
@@ -22,16 +22,16 @@
     />
     <generic-filter-chips
       class="toolbar-filter"
-      label="Estado"
+      [label]="'admin.usersList.columns.status' | t"
       [multiple]="true"
-      [options]="statusOptions"
+      [options]="statusOptions()"
       [value]="statusFilter()"
       (valueChange)="setStatus($event)"
     />
     <div class="toolbar-clear">
       @if (hasFilters()) {
         <generic-button variant="ghost" size="md" (click)="clearFilters()">
-          Limpiar filtros
+          {{ 'common.actions.clearFilters' | t }}
         </generic-button>
       }
     </div>
@@ -42,22 +42,25 @@
         [attr.aria-expanded]="creating()"
         (click)="openCreate()"
       >
-        + Nuevo usuario
+        {{ 'admin.usersList.newUser' | t }}
       </generic-button>
     }
   </div>
 
   <p class="visually-hidden" role="status" aria-live="polite">
     @if (users.hasValue()) {
-      {{ filtered().length }} {{ filtered().length === 1 ? 'usuario' : 'usuarios' }}
+      {{
+        (filtered().length === 1 ? 'admin.usersList.countOne' : 'admin.usersList.countMany')
+          | t: { count: filtered().length }
+      }}
     }
   </p>
 
   @if (users.error()) {
-    <generic-callout tone="danger" [title]="'No pudimos cargar los usuarios'">
-      Revisá tu conexión e intentá de nuevo.
+    <generic-callout tone="danger" [title]="'admin.usersList.loadErrorTitle' | t">
+      {{ errorMessage() }}
       <generic-button action variant="ghost" size="sm" (click)="users.reload()">
-        Reintentar
+        {{ 'common.actions.retry' | t }}
       </generic-button>
     </generic-callout>
   } @else if (!users.hasValue()) {
@@ -65,12 +68,12 @@
       <table class="tpi-data">
         <thead>
           <tr>
-            <th scope="col">Usuario</th>
-            <th scope="col">Email</th>
-            <th scope="col" class="col-fit">Rol</th>
-            <th scope="col" class="col-fit">Estado</th>
-            <th scope="col" class="col-fit">Alta</th>
-            <th scope="col" class="col-fit actions">Acciones</th>
+            <th scope="col">{{ 'admin.usersList.columns.user' | t }}</th>
+            <th scope="col">{{ 'admin.usersList.columns.email' | t }}</th>
+            <th scope="col" class="col-fit">{{ 'admin.usersList.columns.role' | t }}</th>
+            <th scope="col" class="col-fit">{{ 'admin.usersList.columns.status' | t }}</th>
+            <th scope="col" class="col-fit">{{ 'admin.usersList.columns.createdAt' | t }}</th>
+            <th scope="col" class="col-fit actions">{{ 'admin.usersList.columns.actions' | t }}</th>
           </tr>
         </thead>
         <tbody>
@@ -89,21 +92,19 @@
     </div>
   } @else if (users.value().length === 0) {
     <div class="users-layout">
-      <generic-empty-state class="layout-main" [title]="'Todavía no hay usuarios.'" />
-      <ng-container [ngTemplateOutlet]="sidePanel" />
+      <generic-empty-state class="layout-main" [title]="'admin.usersList.empty' | t" />
     </div>
   } @else if (filtered().length === 0) {
     <div class="users-layout">
       <generic-empty-state
         class="layout-main"
-        [title]="'Ningún usuario coincide con los filtros.'"
-        description="Probá con otra búsqueda o quitá algún filtro."
+        [title]="'admin.usersList.noMatch.title' | t"
+        [description]="'admin.usersList.noMatch.description' | t"
       >
         <generic-button action variant="ghost" size="sm" (click)="clearFilters()">
-          Limpiar filtros
+          {{ 'common.actions.clearFilters' | t }}
         </generic-button>
       </generic-empty-state>
-      <ng-container [ngTemplateOutlet]="sidePanel" />
     </div>
   } @else {
     <div class="results">
@@ -114,7 +115,7 @@
               <tr>
                 <th scope="col" class="tpi-sortable-th" [attr.aria-sort]="ariaSort('name')">
                   <button type="button" class="tpi-th-content sort" (click)="toggleSort('name')">
-                    Usuario
+                    {{ 'admin.usersList.columns.user' | t }}
                     <svg class="tpi-sort-icon" viewBox="0 0 24 24" aria-hidden="true">
                       <path d="m6 9 6 6 6-6" />
                     </svg>
@@ -122,7 +123,7 @@
                 </th>
                 <th scope="col" class="tpi-sortable-th" [attr.aria-sort]="ariaSort('email')">
                   <button type="button" class="tpi-th-content sort" (click)="toggleSort('email')">
-                    Email
+                    {{ 'admin.usersList.columns.email' | t }}
                     <svg class="tpi-sort-icon" viewBox="0 0 24 24" aria-hidden="true">
                       <path d="m6 9 6 6 6-6" />
                     </svg>
@@ -130,7 +131,7 @@
                 </th>
                 <th scope="col" class="tpi-sortable-th col-fit" [attr.aria-sort]="ariaSort('role')">
                   <button type="button" class="tpi-th-content sort" (click)="toggleSort('role')">
-                    Rol
+                    {{ 'admin.usersList.columns.role' | t }}
                     <svg class="tpi-sort-icon" viewBox="0 0 24 24" aria-hidden="true">
                       <path d="m6 9 6 6 6-6" />
                     </svg>
@@ -142,7 +143,7 @@
                   [attr.aria-sort]="ariaSort('status')"
                 >
                   <button type="button" class="tpi-th-content sort" (click)="toggleSort('status')">
-                    Estado
+                    {{ 'admin.usersList.columns.status' | t }}
                     <svg class="tpi-sort-icon" viewBox="0 0 24 24" aria-hidden="true">
                       <path d="m6 9 6 6 6-6" />
                     </svg>
@@ -158,32 +159,44 @@
                     class="tpi-th-content sort"
                     (click)="toggleSort('createdAt')"
                   >
-                    Alta
+                    {{ 'admin.usersList.columns.createdAt' | t }}
                     <svg class="tpi-sort-icon" viewBox="0 0 24 24" aria-hidden="true">
                       <path d="m6 9 6 6 6-6" />
                     </svg>
                   </button>
                 </th>
-                <th scope="col" class="col-fit actions">Acciones</th>
+                <th scope="col" class="col-fit actions">
+                  {{ 'admin.usersList.columns.actions' | t }}
+                </th>
               </tr>
             </thead>
             <tbody>
               @for (user of pageRows(); track user.id) {
                 @let meta = statusMeta(user.accountStatus);
-                <tr [class.is-editing]="user.id === roleUser()?.id">
+                <tr [attr.data-user-id]="user.id" [class.is-editing]="user.id === roleUser()?.id">
                   <td>
-                    <a
-                      class="user-link"
-                      [routerLink]="['/profile/public', user.publicRef ?? user.id]"
+                    <app-user-mini-profile
+                      class="user-cell"
+                      [userId]="user.id"
+                      [publicRef]="user.publicRef ?? null"
+                      [openOnHover]="true"
+                      [name]="user.firstNames + ' ' + user.lastNames"
                     >
                       <generic-avatar
                         size="xs"
                         ring="none"
                         aria-hidden="true"
+                        [src]="avatarSrc(user)"
                         [name]="user.firstNames + ' ' + user.lastNames"
                       />
-                      <span class="user-name">{{ user.firstNames }} {{ user.lastNames }}</span>
-                    </a>
+                      <a
+                        miniProfileLink
+                        class="user-link"
+                        [routerLink]="profilePath(user.publicRef ?? user.id)"
+                      >
+                        <span class="user-name">{{ user.firstNames }} {{ user.lastNames }}</span>
+                      </a>
+                    </app-user-mini-profile>
                   </td>
                   <td>
                     <span class="email" [title]="user.email">{{ user.email }}</span>
@@ -195,7 +208,7 @@
                     </generic-badge>
                   </td>
                   <td class="col-fit num">
-                    {{ user.createdAt ? (user.createdAt | date: 'dd/MM/yyyy') : '—' }}
+                    {{ user.createdAt ? (user.createdAt | localDay) : '—' }}
                   </td>
                   <td class="col-fit actions">
                     <generic-dropdown
@@ -214,8 +227,6 @@
             </tbody>
           </table>
         </div>
-
-        <ng-container [ngTemplateOutlet]="sidePanel" />
       </div>
 
       @if (showPager()) {
@@ -224,7 +235,7 @@
         <div class="pager-row">
           <generic-pagination
             appAnnouncePagination
-            noun="usuarios"
+            [noun]="'admin.usersList.noun' | t"
             [page]="visiblePageIndex()"
             [pageSize]="pageSize"
             [pageSizeOptions]="[]"
@@ -237,29 +248,23 @@
   }
 </div>
 
-<!-- One panel slot beside the table (or the empty state): new admin or role change. -->
-<ng-template #sidePanel>
-  @if (creating()) {
-    <aside class="side-panel-area" aria-label="Alta de administrador">
-      <app-user-create-page
-        [embedded]="true"
-        (created)="onUserCreated()"
-        (cancelled)="creating.set(false)"
-      />
-    </aside>
-  } @else if (roleUser(); as user) {
-    <aside class="side-panel-area" aria-label="Cambiar rol de usuario">
-      <app-user-role-page
-        [embedded]="true"
-        [id]="user.id"
-        [currentRole]="user.role"
-        [userName]="user.firstNames + ' ' + user.lastNames"
-        (saved)="onRoleSaved()"
-        (cancelled)="roleUser.set(null)"
-      />
-    </aside>
-  }
-</ng-template>
+<!-- New admin or role change: one drawer over the table, so the table keeps its full width. -->
+@if (creating()) {
+  <app-user-create-page
+    [embedded]="true"
+    (created)="onUserCreated()"
+    (cancelled)="creating.set(false)"
+  />
+} @else if (roleUser(); as user) {
+  <app-user-role-page
+    [embedded]="true"
+    [id]="user.id"
+    [currentRole]="user.role"
+    [userName]="user.firstNames + ' ' + user.lastNames"
+    (saved)="onRoleSaved()"
+    (cancelled)="closeRole()"
+  />
+}
 
 @if (deleteTarget(); as target) {
   <app-user-delete-dialog

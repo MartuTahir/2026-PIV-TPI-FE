@@ -12,7 +12,14 @@ import { Router } from '@angular/router';
 import { GenericButton, GenericCallout, GenericInput } from '@2026-p4-fe/ui';
 
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { authScopedPath } from '../../../../core/auth/auth-navigation.util';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { CodeFieldDirective } from '../../../../core/ui/code-field/code-field.directive';
+import {
+  VERIFICATION_CODE,
+  VERIFICATION_CODE_CHAR,
+  VERIFICATION_CODE_LENGTH,
+} from '../../../../core/utils/verification-code';
 import { InvitationFlowState } from '../../data-access/invitation-flow-state.service';
 import {
   invitationErrorMessage,
@@ -32,13 +39,15 @@ const RESEND_COOLDOWN_SECONDS = 30;
 @Component({
   selector: 'app-invitation-verify-page',
   standalone: true,
-  imports: [AuthShell, GenericButton, GenericCallout, GenericInput, TPipe],
+  imports: [AuthShell, CodeFieldDirective, GenericButton, GenericCallout, GenericInput, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-auth-shell [title]="'invitation.verify.title' | t" [subtitle]="subtitle()">
       <generic-input
         [label]="'invitation.verify.code' | t"
         type="tel"
+        [appCodeField]="codeChar"
+        [maxlength]="codeLength"
         class="verification-code"
         [value]="code()"
         [disabled]="loading() || fatal()"
@@ -57,7 +66,7 @@ const RESEND_COOLDOWN_SECONDS = 30;
         <generic-button
           type="button"
           variant="primary"
-          [disabled]="code().length !== 6 || loading() || fatal()"
+          [disabled]="!codeComplete() || loading() || fatal()"
           (click)="submit()"
         >
           {{ (loading() ? 'invitation.verify.verifying' : 'invitation.verify.verify') | t }}
@@ -101,6 +110,9 @@ export class InvitationVerifyPageComponent implements OnInit, OnDestroy {
       : this.i18n.t('invitation.verify.subtitle');
   });
   protected readonly code = signal('');
+  protected readonly codeLength = VERIFICATION_CODE_LENGTH;
+  protected readonly codeChar = VERIFICATION_CODE_CHAR;
+  protected readonly codeComplete = computed(() => VERIFICATION_CODE.test(this.code()));
   protected readonly loading = signal(false);
   protected readonly resending = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
@@ -113,7 +125,7 @@ export class InvitationVerifyPageComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     if (!this.flow.token()) {
-      void this.router.navigateByUrl('/invitation');
+      void this.router.navigateByUrl(authScopedPath(this.router, 'invitation'));
     }
   }
 
@@ -123,15 +135,14 @@ export class InvitationVerifyPageComponent implements OnInit, OnDestroy {
     }
   }
 
-  /** Keeps the last six digits typed or pasted; the user submits explicitly. */
+  /** Keeps the code typed or pasted; the field only lets digits in. The user submits explicitly. */
   updateCode(value: string): void {
-    const sanitized = value.replace(/\D/g, '').slice(0, 6);
-    this.code.set(sanitized);
+    this.code.set(value);
   }
 
   submit(): void {
     const token = this.flow.token();
-    if (!token || this.code().length !== 6 || this.loading() || this.fatal()) return;
+    if (!token || !this.codeComplete() || this.loading() || this.fatal()) return;
 
     this.errorMessage.set(null);
     this.resentMessage.set(null);
@@ -139,7 +150,7 @@ export class InvitationVerifyPageComponent implements OnInit, OnDestroy {
     this.invitationService.verifyOtp(token, this.code()).subscribe({
       next: () => {
         this.loading.set(false);
-        void this.router.navigateByUrl('/invitation/redeem');
+        void this.router.navigateByUrl(authScopedPath(this.router, 'invitation/redeem'));
       },
       error: (error: unknown) => {
         this.loading.set(false);
@@ -185,7 +196,7 @@ export class InvitationVerifyPageComponent implements OnInit, OnDestroy {
 
   backToLogin(): void {
     this.flow.clear();
-    void this.router.navigateByUrl('/login');
+    void this.router.navigateByUrl(authScopedPath(this.router, 'login'));
   }
 
   private startCooldown(): void {

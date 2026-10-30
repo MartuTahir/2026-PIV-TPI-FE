@@ -43,6 +43,7 @@ describe('UsersListPageComponent', () => {
   let fixture: ComponentFixture<UsersListPageComponent>;
   let http: HttpTestingController;
   let routerNavigateSpy: MockInstance<Router['navigate']>;
+  let routerNavigateByUrlSpy: MockInstance<Router['navigateByUrl']>;
   let canEdit: boolean;
   let deniedCapability: string | null;
 
@@ -78,6 +79,8 @@ describe('UsersListPageComponent', () => {
           useValue: {
             can: (capability: string): boolean => capability !== deniedCapability,
             canEditUser: (): boolean => canEdit,
+            canChangeUserRole: (): boolean => canEdit,
+            canDeactivateUser: (): boolean => canEdit,
             assignableRoles: (): string[] => ['STUDENT', 'PROFESSOR', 'GESTOR', 'ADMIN'],
           },
         },
@@ -85,7 +88,9 @@ describe('UsersListPageComponent', () => {
     });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(UsersListPageComponent);
-    routerNavigateSpy = vi.spyOn(TestBed.inject(Router), 'navigate');
+    const router = TestBed.inject(Router);
+    routerNavigateSpy = vi.spyOn(router, 'navigate');
+    routerNavigateByUrlSpy = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
     fixture.detectChanges();
   });
 
@@ -192,10 +197,100 @@ describe('UsersListPageComponent', () => {
     expect(text).toContain('Reintentar');
   });
 
-  it('links the name of each user to their profile', async () => {
+  it('keeps the name as a real link to the profile, beside the mini profile trigger', async () => {
     await load(buildUsers(25));
-    const link = rows()[0].querySelector<HTMLAnchorElement>('a.user-link');
+    const card = rows()[0].querySelector('app-user-mini-profile');
+    const link = card?.querySelector<HTMLAnchorElement>('a.user-link');
+    expect(link?.textContent?.trim()).toBe('Nombre24 Apellido');
     expect(link?.getAttribute('href')).toBe('/profile/public/ref-24');
+    // A link inside the popover's trigger button would be invalid markup.
+    expect(card?.querySelector('.tpi-popover-trigger a')).toBeNull();
+  });
+
+  it('opens account access inside the active organization from the user list', async () => {
+    await load(buildUsers(5));
+    vi.spyOn(TestBed.inject(Router), 'url', 'get').mockReturnValue('/o/tup/admin/users');
+    rows()[0].querySelector<HTMLButtonElement>('generic-dropdown button')?.click();
+    fixture.detectChanges();
+    menuItems()
+      .find(item => item.textContent?.trim() === 'Permisos de la cuenta')
+      ?.click();
+
+    expect(routerNavigateByUrlSpy).toHaveBeenCalledWith('/o/tup/admin/users/u-4/access');
+  });
+
+  describe('profile photos', () => {
+    /** Image loader the test controls: an url containing "expired" fails, any other one loads. */
+    class FakeImage {
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      set src(url: string) {
+        queueMicrotask(() => (url.includes('expired') ? this.onerror?.() : this.onload?.()));
+      }
+    }
+    const photoOf = (row: HTMLElement): string | null | undefined =>
+      row.querySelector<HTMLImageElement>('generic-avatar img')?.getAttribute('src');
+    const hasInitials = (row: HTMLElement): boolean =>
+      row.querySelector('generic-avatar .tpi-initials') !== null;
+    const settle = async (): Promise<void> => {
+      await Promise.resolve();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+
+    beforeEach(() => {
+      vi.stubGlobal('Image', FakeImage);
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it('shows the photo of an account that has one and the initials of one that does not', async () => {
+      const users = buildUsers(25);
+      users[24] = { ...users[24], avatarUrl: 'https://storage/avatar-24.png' };
+      await load(users);
+      await settle();
+      expect(photoOf(rows()[0])).toBe('https://storage/avatar-24.png');
+      expect(photoOf(rows()[1])).toBeUndefined();
+      expect(hasInitials(rows()[1])).toBe(true);
+    });
+
+    it('treats a null avatarUrl, as the API sends it, like an account without a photo', async () => {
+      const users = buildUsers(25);
+      users[24] = { ...users[24], avatarUrl: null };
+      await load(users);
+      await settle();
+      expect(photoOf(rows()[0])).toBeUndefined();
+      expect(hasInitials(rows()[0])).toBe(true);
+    });
+
+    it('shows the initials, never a broken image, for a photo that fails to load', async () => {
+      const users = buildUsers(25);
+      users[24] = { ...users[24], avatarUrl: 'https://storage/expired.png' };
+      await load(users);
+      await settle();
+      expect(photoOf(rows()[0])).toBeUndefined();
+      expect(hasInitials(rows()[0])).toBe(true);
+    });
+
+    it('shows the renewed photo of an account whose previous url had expired', async () => {
+      const users = buildUsers(25);
+      users[24] = { ...users[24], avatarUrl: 'https://storage/expired.png' };
+      await load(users);
+      await settle();
+      expect(hasInitials(rows()[0])).toBe(true);
+
+      // A reload (a role change, a deletion) brings a fresh presigned url for the same account.
+      (fixture.componentInstance as unknown as { users: { reload(): boolean } }).users.reload();
+      TestBed.tick();
+      // The service answers with a new list, not the same array: only then does the page see it.
+      users[24] = { ...users[24], avatarUrl: 'https://storage/fresh.png' };
+      await load([...users]);
+      await settle();
+
+      expect(photoOf(rows()[0])).toBe('https://storage/fresh.png');
+    });
   });
 
   it('puts the email in its own cell, with the full address as a tooltip', async () => {
@@ -232,13 +327,13 @@ describe('UsersListPageComponent', () => {
     expect(titles[0].closest('.visually-hidden')).not.toBeNull();
   });
 
-  it('offers only the profile in the menu of a user the session cannot edit', async () => {
+  it('offers profile and readable access without mutation actions for a user the session cannot edit', async () => {
     canEdit = false;
     await load(buildUsers(5));
     rows()[0].querySelector<HTMLButtonElement>('generic-dropdown button')?.click();
     fixture.detectChanges();
     const items = menuItems().map(item => item.textContent?.trim());
-    expect(items).toEqual(['Ver perfil']);
+    expect(items).toEqual(['Ver perfil', 'Permisos de la cuenta']);
   });
 
   it('offers profile, role and delete in the menu of a user the session can edit', async () => {
@@ -246,7 +341,7 @@ describe('UsersListPageComponent', () => {
     rows()[0].querySelector<HTMLButtonElement>('generic-dropdown button')?.click();
     fixture.detectChanges();
     const items = menuItems().map(item => item.textContent?.trim());
-    expect(items).toEqual(['Ver perfil', 'Cambiar rol', 'Eliminar']);
+    expect(items).toEqual(['Ver perfil', 'Permisos de la cuenta', 'Cambiar rol', 'Eliminar']);
   });
 
   it('opens the delete confirmation as a modal over the list', async () => {
@@ -264,16 +359,16 @@ describe('UsersListPageComponent', () => {
     expect(rows().length).toBe(5);
   });
 
-  it('opens the new-admin form in the side panel and swaps it for a role panel', async () => {
+  it('opens the new-admin form in a drawer and swaps it for a role drawer', async () => {
     await load(buildUsers(5));
     Array.from(host().querySelectorAll<HTMLButtonElement>('.toolbar-new button'))[0]?.click();
     fixture.detectChanges();
 
-    const panel = (): Element | null => host().querySelector('aside.side-panel-area');
-    expect(panel()?.querySelector('app-user-create-page')).not.toBeNull();
-    expect(panel()?.querySelector('button[type="submit"]')?.textContent).toContain(
-      'Enviar invitación',
-    );
+    const panel = (): Element | null => host().querySelector('generic-drawer');
+    expect(host().querySelector('app-user-create-page generic-drawer')).not.toBeNull();
+    expect(panel()?.textContent).toContain('Enviar invitación');
+    // The table keeps its full width: nothing is laid out beside it any more.
+    expect(host().querySelector('aside.side-panel-area')).toBeNull();
 
     rows()[0].querySelector<HTMLButtonElement>('generic-dropdown button')?.click();
     fixture.detectChanges();
@@ -281,11 +376,11 @@ describe('UsersListPageComponent', () => {
       .find(item => item.textContent?.trim() === 'Cambiar rol')
       ?.click();
     fixture.detectChanges();
-    expect(panel()?.querySelector('app-user-create-page')).toBeNull();
-    expect(panel()?.querySelector('app-user-role-page')).not.toBeNull();
+    expect(host().querySelector('app-user-create-page')).toBeNull();
+    expect(host().querySelector('app-user-role-page generic-drawer')).not.toBeNull();
   });
 
-  it('opens the role panel beside the table with the current role preselected', async () => {
+  it('opens the role drawer over the table with the current role preselected', async () => {
     await load(buildUsers(5));
     rows()[0].querySelector<HTMLButtonElement>('generic-dropdown button')?.click();
     fixture.detectChanges();
@@ -294,16 +389,35 @@ describe('UsersListPageComponent', () => {
       ?.click();
     fixture.detectChanges();
 
-    const panel = host().querySelector('aside.side-panel-area');
+    const panel = host().querySelector('generic-drawer');
     expect(panel?.textContent).toContain('Nombre4 Apellido');
     expect(panel?.querySelector('input[type="radio"]:checked')).not.toBeNull();
     expect(rows()[0].classList.contains('is-editing')).toBe(true);
 
     const close = panel?.querySelector<HTMLButtonElement>('[aria-label="Cerrar panel de rol"]');
-    expect(close?.textContent?.trim()).toBe('Cerrar');
+    expect(close).not.toBeNull();
     close?.click();
     fixture.detectChanges();
-    expect(host().querySelector('aside.side-panel-area')).toBeNull();
+    expect(host().querySelector('generic-drawer')).toBeNull();
+  });
+
+  it('returns the focus to the row menu button when the role drawer closes', async () => {
+    await load(buildUsers(5));
+    const menuButton = rows()[0].querySelector<HTMLButtonElement>('generic-dropdown button');
+    menuButton?.click();
+    fixture.detectChanges();
+    menuItems()
+      .find(item => item.textContent?.trim() === 'Cambiar rol')
+      ?.click();
+    fixture.detectChanges();
+
+    host()
+      .querySelector<HTMLButtonElement>('generic-drawer [aria-label="Cerrar panel de rol"]')
+      ?.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(document.activeElement).toBe(menuButton);
   });
 
   describe('sorting', () => {
@@ -537,6 +651,33 @@ describe('UsersListPageComponent', () => {
       // THEN: the table is empty and the debounce has not fired yet
       expect(pageRows()).toBe(0);
       expect(routerNavigateSpy).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('error handling messages (ERR-069)', () => {
+    it('shows network connection advice when status is 0', async () => {
+      const req = http.expectOne(API.users);
+      req.error(new ProgressEvent('error'), { status: 0 });
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(host().textContent).toContain('No pudimos conectar con el servidor');
+    });
+
+    it('shows server failure advice when request fails with 500 ApiError', async () => {
+      const req = http.expectOne(API.users);
+      req.flush(
+        { type: 'about:blank', title: 'Internal Server Error', status: 500, detail: 'db down' },
+        {
+          status: 500,
+          statusText: 'Internal Server Error',
+          headers: { 'Content-Type': 'application/problem+json' },
+        },
+      );
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(host().textContent).toContain('El servidor no pudo procesar la solicitud');
     });
   });
 });

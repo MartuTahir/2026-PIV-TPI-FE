@@ -1,7 +1,7 @@
 import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
-import { ApiError } from '../../../core/models/problem-details.model';
+import { ApiError, httpStatusOf } from '../../../core/models/problem-details.model';
 
 /** Fixed engine placeholders: they hide the real cause, so they never reach the user. */
 const GENERIC_DETAILS = new Set([
@@ -42,10 +42,7 @@ export function challengeErrorMessage(error: unknown, fallback: string): string 
  * `HttpErrorResponse`), so checking only `HttpErrorResponse` misses every engine refusal.
  */
 export function challengeErrorStatus(error: unknown): number {
-  if (error instanceof ApiError) {
-    return error.problem.status;
-  }
-  return error instanceof HttpErrorResponse ? error.status : 0;
+  return httpStatusOf(error) ?? 0;
 }
 
 /**

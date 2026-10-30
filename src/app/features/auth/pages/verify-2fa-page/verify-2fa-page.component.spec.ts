@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { LoginFlowState } from '../../../../core/services/login-flow-state.service';
+import { VERIFICATION_CODE_LENGTH } from '../../../../core/utils/verification-code';
 import { Verify2faPageComponent } from './verify-2fa-page.component';
 
 describe('Verify2faPageComponent', () => {
@@ -52,6 +53,39 @@ describe('Verify2faPageComponent', () => {
     create(true);
 
     expect(host.querySelector('input')?.getAttribute('autocomplete')).toBe('one-time-code');
+  });
+
+  it('limits the code field to one digit per box and the length of the code', () => {
+    create(true);
+    const boxes = host.querySelectorAll('input');
+
+    expect(boxes).toHaveLength(VERIFICATION_CODE_LENGTH);
+    expect(boxes[0].getAttribute('inputmode')).toBe('numeric');
+  });
+
+  it('does not send a code that is not made of six digits', () => {
+    const verify2fa = vi.fn();
+    TestBed.configureTestingModule({
+      imports: [Verify2faPageComponent],
+      providers: [
+        provideRouter([]),
+        provideSpanishI18n(),
+        { provide: AuthService, useValue: { verify2fa } },
+      ],
+    });
+    TestBed.inject(LoginFlowState).set({
+      challengeId: 'c-1',
+      email: 'ana@frc.utn.edu.ar',
+      maskedEmail: 'a****@frc.utn.edu.ar',
+      channel: 'INSTITUTIONAL',
+      alternateAvailable: false,
+    });
+    fixture = TestBed.createComponent(Verify2faPageComponent);
+    fixture.detectChanges();
+
+    fixture.componentInstance.updateCode('abcdef');
+
+    expect(verify2fa).not.toHaveBeenCalled();
   });
 
   it('ticks every second and keeps the seconds zero-padded', () => {

@@ -31,6 +31,7 @@ describe('CourseHtmlPageViewPageComponent', () => {
   let fixture: ComponentFixture<CourseHtmlPageViewPageComponent>;
   let items: CourseContent[];
   let render: () => Observable<string>;
+  let listed: { section?: () => string | undefined; all?: () => boolean };
   const rendered: string[] = [];
 
   beforeEach(async () => {
@@ -40,6 +41,7 @@ describe('CourseHtmlPageViewPageComponent', () => {
     ];
     render = () => of(renderHtmlPage('<h2>Bienvenidos</h2>', 'Clase 1'));
     rendered.length = 0;
+    listed = {};
     await TestBed.configureTestingModule({
       imports: [CourseHtmlPageViewPageComponent],
       providers: [
@@ -49,12 +51,19 @@ describe('CourseHtmlPageViewPageComponent', () => {
         {
           provide: CourseContentService,
           useValue: {
-            listContents: () => ({
-              hasValue: () => true,
-              value: () => items,
-              status: () => 'resolved',
-              reload: () => true,
-            }),
+            listContents: (
+              _cohort: () => string | undefined,
+              section: () => string | undefined,
+              all: () => boolean,
+            ) => {
+              listed = { section, all };
+              return {
+                hasValue: () => true,
+                value: () => items,
+                status: () => 'resolved',
+                reload: () => true,
+              };
+            },
           },
         },
         {
@@ -90,6 +99,20 @@ describe('CourseHtmlPageViewPageComponent', () => {
     expect(host().querySelector('app-back-link a')?.getAttribute('href')).toBe(
       '/courses/c1/general',
     );
+  });
+
+  it('looks the page up in its own section when the link says it', async () => {
+    fixture.componentRef.setInput('sectionId', 's1');
+    await open('k1');
+    expect(listed.section?.()).toBe('s1');
+    expect(listed.all?.()).toBe(false);
+    expect(host().querySelector('h1')?.textContent?.trim()).toBe('Clase 1');
+  });
+
+  it('looks the page up among every material of the course without a section', async () => {
+    await open('k1');
+    expect(listed.section?.()).toBeUndefined();
+    expect(listed.all?.()).toBe(true);
   });
 
   it('does not show a material that is not an HTML page', async () => {

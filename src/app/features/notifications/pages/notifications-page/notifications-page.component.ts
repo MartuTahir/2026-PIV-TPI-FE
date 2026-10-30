@@ -11,49 +11,79 @@ import {
   viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { Location } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
+
+import type { Observable } from 'rxjs';
 
 import {
   GenericButton,
   GenericEmptyState,
+  GenericIcon,
+  GenericIconButton,
   GenericPagination,
   GenericSkeleton,
-  GenericViewToggle,
-  type ViewMode,
+  GenericTabs,
+  GenericTitle,
+  GenericTooltip,
+  type GenericTabItem,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { ListFilterBarComponent } from '../../../../shared/ui/list-filter-bar/list-filter-bar.component';
-import { UserLookupService } from '../../../admin/data-access/user-lookup.service';
+import { ToastService } from '../../../../core/services/toast.service';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { ChatPeopleNamesService } from '../../../chat/data-access/chat-people-names.service';
 import { isChatUrl } from '../../../chat/data-access/chat-notification-target';
-import { joinedPersonName } from '../../../chat/data-access/person-name';
 import { ChatPanelStateService } from '../../../chat/data-access/chat-panel-state.service';
 import { chatNotificationAuthorId } from '../../data-access/chat-bell-title';
-import { readHistoryView, saveHistoryView } from '../../data-access/history-view-preference';
+import { ChatNoticeDetails } from '../../data-access/chat-notice-details';
+import { presentedCategory } from '../../data-access/notification-presentation';
 import type { UserNotification } from '../../data-access/models/notification.model';
-import { categoryLabel } from '../../data-access/notification-category-label';
+import { filterTabLabel } from '../../data-access/notification-category-label';
 import {
   EMPTY_NOTIFICATION_FILTERS,
-  activeFilterCount,
   filtersFromQuery,
   filtersToQuery,
   hasActiveFilters,
   type NotificationFilters,
 } from '../../data-access/notification-filters';
+import {
+  type ExternalInvitation,
+  invitationKey,
+} from '../../data-access/models/external-invitations.model';
+import { groupByDay } from '../../data-access/notification-time';
+import { ExternalInvitationsService } from '../../data-access/services/external-invitations.service';
 import { NotificationsService } from '../../data-access/services/notifications.service';
 import { NotificationCardComponent } from '../../ui/notification-card/notification-card.component';
+import { NotificationChannelsComponent } from '../../ui/notification-channels/notification-channels.component';
 import { NotificationFiltersComponent } from '../../ui/notification-filters/notification-filters.component';
+import { InvitationListComponent } from '../../ui/invitation-list/invitation-list.component';
+import { InvitationManagerComponent } from '../../ui/invitation-manager/invitation-manager.component';
+import { NotificationGuideDrawerComponent } from '../../ui/notification-guide-drawer/notification-guide-drawer.component';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
-/** Items per page; the backend clamps sizes above 50. */
-export const HISTORY_PAGE_SIZE = 20;
+/** Items per page, as agreed for this screen. */
+export const HISTORY_PAGE_SIZE = 10;
+
+/** Tabs of the page: the history, the channel settings and the invitation centre. */
+export type NotificationsTab = 'history' | 'channels' | 'invitations';
+
+const TABS: readonly NotificationsTab[] = ['history', 'channels', 'invitations'];
 
 /**
- * Full notification history for `/notifications`.
+ * Query parameter that keeps the open tab in the URL. The bell links to `?tab=channels`, and the
+ * notice of a new group invite to `?tab=invitations`.
+ */
+export const TAB_QUERY_PARAM = 'tab';
+
+const TABS_ID_PREFIX = 'notifications';
+
+/**
+ * Notification centre for `/notifications`: the history and the channel settings, in two tabs.
  *
- * Filters and page live in the URL, so a link or a reload reopens the same view; the page
- * owns its own feed, so filtering here does not filter the bell. Default view: list, because
- * notices read as a feed (list-views skill); the cards/list choice is remembered per browser.
+ * Filters, page and tab live in the URL, so a link or a reload reopens the same view; the page
+ * owns its own feed, so filtering here does not filter the bell. The history is grouped by day
+ * and paginated by ten, and grows with the page: it has no scroll of its own.
  */
 @Component({
   selector: 'app-notifications-page',
@@ -61,32 +91,61 @@ export const HISTORY_PAGE_SIZE = 20;
     AnnouncePaginationDirective,
     GenericButton,
     GenericEmptyState,
+    GenericIcon,
+    GenericIconButton,
     GenericPagination,
     GenericSkeleton,
-    GenericViewToggle,
+    GenericTabs,
+    GenericTitle,
+    GenericTooltip,
     NotificationCardComponent,
-    ListFilterBarComponent,
+    NotificationChannelsComponent,
     NotificationFiltersComponent,
+    InvitationListComponent,
+    InvitationManagerComponent,
+    NotificationGuideDrawerComponent,
     TPipe,
   ],
   templateUrl: './notifications-page.component.html',
   styleUrl: './notifications-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  providers: [UserLookupService],
 })
 export class NotificationsPageComponent {
   readonly service = inject(NotificationsService);
-  private readonly names = inject(UserLookupService);
+  private readonly names = inject(ChatPeopleNamesService);
+  private readonly notices = inject(ChatNoticeDetails);
   private readonly chatPanel = inject(ChatPanelStateService);
   private readonly router = inject(Router);
+  private readonly location = inject(Location);
   private readonly route = inject(ActivatedRoute);
   private readonly i18n = inject(I18nPort);
   private readonly listHeading = viewChild<ElementRef<HTMLElement>>('listHeading');
+  private readonly tokens = inject(TokenStoreService);
+  private readonly invitationsApi = inject(ExternalInvitationsService);
+  private readonly toast = inject(ToastService);
+
+  /** Professors manage the invites of their courses; students answer them. */
+  protected readonly isProfessor = computed(() => this.tokens.roles().includes('PROFESSOR'));
+  protected readonly invitationGuideOpen = signal(false);
+  protected readonly isStudent = computed(() => this.tokens.roles().includes('STUDENT'));
+  protected readonly hasInvitations = computed(() => this.isProfessor() || this.isStudent());
+
+  /** Pending invitations of a student, for the list and the count on the tab. */
+  readonly invitations = this.invitationsApi.pending(this.isStudent);
+  /** Invitations answered in this visit, hidden at once while the list reloads. */
+  private readonly answered = signal<ReadonlySet<string>>(new Set());
+  protected readonly pendingInvitations = computed(() =>
+    (this.invitations.value() ?? []).filter(item => !this.answered().has(invitationKey(item))),
+  );
+  /** Invitation whose answer is on its way. */
+  protected readonly answering = signal<string | null>(null);
 
   /** This page's own view of the history. */
   readonly feed = this.service.createFeed();
   protected readonly pageSize = HISTORY_PAGE_SIZE;
   protected readonly placeholders = [0, 1, 2, 3];
+  /** Moment the relative times are counted from; refreshed with every page load. */
+  protected readonly now = signal(new Date());
 
   private readonly query = toSignal(this.route.queryParamMap, {
     initialValue: this.route.snapshot.queryParamMap,
@@ -95,9 +154,37 @@ export class NotificationsPageComponent {
 
   readonly filters = computed(() => this.state().filters);
   readonly page = computed(() => this.state().page);
-  readonly viewMode = signal<ViewMode>(readHistoryView());
+  readonly tab = computed<NotificationsTab>(() => {
+    const asked = this.query().get(TAB_QUERY_PARAM);
+    const tab = TABS.find(candidate => candidate === asked) ?? 'history';
+    return tab === 'invitations' && !this.hasInvitations() ? 'history' : tab;
+  });
   protected readonly isFiltered = computed(() => hasActiveFilters(this.filters()));
-  protected readonly activeCount = computed(() => activeFilterCount(this.filters()));
+
+  /** The history tab shows the unread count, as in the design. */
+  protected readonly tabItems = computed<GenericTabItem[]>(() => {
+    this.i18n.lang();
+    const unread = this.service.unreadCount();
+    const items: GenericTabItem[] = [
+      {
+        id: 'history',
+        label: this.i18n.t('notifications.page.tabs.history'),
+        icon: 'bell',
+        ...(unread > 0 ? { count: unread } : {}),
+      },
+      { id: 'channels', label: this.i18n.t('notifications.page.tabs.channels'), icon: 'sliders' },
+    ];
+    if (this.hasInvitations()) {
+      const pending = this.isStudent() ? this.pendingInvitations().length : 0;
+      items.push({
+        id: 'invitations',
+        label: this.i18n.t('notifications.page.tabs.invitations'),
+        icon: 'users',
+        ...(pending > 0 ? { count: pending } : {}),
+      });
+    }
+    return items;
+  });
   /** Total shown in the header chip; null while the page is loading. */
   protected readonly resultCount = computed(() =>
     this.feed.isLoading() ? null : this.feed.total(),
@@ -109,30 +196,28 @@ export class NotificationsPageComponent {
     return this.chatPanel.available() ? items : items.filter(item => !isChatUrl(item.targetUrl));
   });
 
-  /** Result count for the live region, so a filter change is announced. */
-
-  private readonly categoryNames = computed(
-    () =>
-      new Map(
-        this.service
-          .categories()
-          .map(category => [
-            category.code,
-            categoryLabel(this.i18n, category.code, category.defaultLabel),
-          ]),
-      ),
+  /** The page of notices split by calendar day, newest first. */
+  protected readonly dayGroups = computed(() =>
+    groupByDay(this.visibleItems(), this.now(), this.i18n.locale()),
   );
 
   constructor() {
     effect(() => {
       const { filters, page } = this.state();
-      untracked(() => this.feed.showPage(filters, page, HISTORY_PAGE_SIZE));
+      untracked(() => {
+        this.now.set(new Date());
+        this.feed.showPage(filters, page, HISTORY_PAGE_SIZE);
+      });
     });
     effect(() => {
-      const ids = this.visibleItems()
+      const items = this.visibleItems();
+      const ids = items
         .map(item => chatNotificationAuthorId(item.title))
         .filter((id): id is string => id !== null);
-      untracked(() => this.names.request(ids));
+      untracked(() => {
+        this.names.request(ids);
+        this.notices.prepare(items);
+      });
     });
     this.service.fetchCategories();
     this.service.connectStream();
@@ -150,6 +235,10 @@ export class NotificationsPageComponent {
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
+  }
+
+  back(): void {
+    this.location.back();
   }
 
   clearFilters(): void {
@@ -170,32 +259,82 @@ export class NotificationsPageComponent {
     this.feed.showPage(this.filters(), this.page(), HISTORY_PAGE_SIZE);
   }
 
-  setViewMode(mode: ViewMode): void {
-    this.viewMode.set(mode);
-    saveHistoryView(mode);
+  /** Opens a tab and keeps it in the URL; the history keeps its filters meanwhile. */
+  selectTab(id: string): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { [TAB_QUERY_PARAM]: id === 'channels' || id === 'invitations' ? id : null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+
+  /**
+   * Accepts an invitation: opens the group in a new tab right away, inside the click, so the
+   * browser does not block it, then records the answer.
+   */
+  acceptInvitation(invitation: ExternalInvitation): void {
+    window.open(invitation.invite_url, '_blank', 'noopener,noreferrer');
+    this.answer(invitation, this.invitationsApi.accept(invitation.course_id, invitation.channel));
+  }
+
+  declineInvitation(invitation: ExternalInvitation): void {
+    this.answer(invitation, this.invitationsApi.decline(invitation.course_id, invitation.channel));
+  }
+
+  protected panelId(tab: NotificationsTab): string {
+    return `${TABS_ID_PREFIX}-panel-${tab}`;
+  }
+
+  protected tabId(tab: NotificationsTab): string {
+    return `${TABS_ID_PREFIX}-tab-${tab}`;
   }
 
   cardSenderName(item: UserNotification): string | null {
     const authorId = chatNotificationAuthorId(item.title);
-    const person = authorId ? this.names.users().get(authorId) : undefined;
-    return person ? joinedPersonName(person.firstNames, person.lastNames) : null;
+    const fromRoster = this.notices.nameFor(authorId);
+    if (fromRoster) return fromRoster;
+    return this.names.nameOf(authorId);
+  }
+
+  cardDetail(item: UserNotification): string {
+    return this.notices.messageOf(item);
   }
 
   itemCategory(item: UserNotification): string | null {
-    return this.categoryNames().get(item.category ?? 'OTHER') ?? null;
+    const code = presentedCategory(item);
+    return code ? filterTabLabel(this.i18n, code) : null;
   }
 
   onNotificationSelected(item: UserNotification): void {
     if (!item.isRead) {
       this.service.markAsRead(item.id);
     }
-    // A chat notice opens the panel on its conversation. It never navigates to a chat url.
-    if (
-      item.targetUrl &&
-      !this.chatPanel.openFromUrl(item.targetUrl) &&
-      !isChatUrl(item.targetUrl)
-    ) {
-      void this.router.navigateByUrl(item.targetUrl);
+    if (!item.targetUrl) return;
+    // A chat notice opens the panel on its conversation, or on its list when it has none
+    // (a message request). It never navigates to a chat url.
+    if (this.chatPanel.openFromUrl(item.targetUrl)) return;
+    if (isChatUrl(item.targetUrl)) {
+      this.chatPanel.open();
+      return;
     }
+    void this.router.navigateByUrl(item.targetUrl);
+  }
+
+  private answer(invitation: ExternalInvitation, request: Observable<unknown>): void {
+    const key = invitationKey(invitation);
+    this.answering.set(key);
+    request.subscribe({
+      next: () => {
+        this.answering.set(null);
+        this.answered.update(keys => new Set(keys).add(key));
+        this.invitations.reload();
+      },
+      error: () => {
+        this.answering.set(null);
+        this.toast.error(this.i18n.t('notifications.invitations.answerError'));
+        this.invitations.reload();
+      },
+    });
   }
 }

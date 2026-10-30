@@ -113,6 +113,9 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
               [previousLabel]="'common.pagination.previous' | t"
               [nextLabel]="'common.pagination.next' | t"
               [pageLabel]="'common.pagination.page' | t"
+              [showingLabel]="'common.pagination.showing' | t"
+              [ofLabel]="'common.pagination.of' | t"
+              [pageSizeLabel]="'common.pagination.pageSize' | t"
             />
           </nav>
         }

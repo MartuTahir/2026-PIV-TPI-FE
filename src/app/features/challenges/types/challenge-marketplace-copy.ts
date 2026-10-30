@@ -33,6 +33,6 @@ export interface CopyFlowState {
   operationId?: string;
   /** Destination draft to open when the copy completes. */
   copyChallengeId?: string;
-  /** Engine failure code, or `http_<status>` when the error carries none. */
+  /** Engine failure code, or a functional copy-failure reason when the error carries none. */
   errorCode?: string;
 }

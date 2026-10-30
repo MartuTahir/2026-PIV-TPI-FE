@@ -1,5 +1,9 @@
 <generic-card emphasis="none">
-  <article class="test-card" [attr.aria-labelledby]="titleId()">
+  <article
+    class="test-card"
+    [class.is-collapsed]="card().collapsed"
+    [attr.aria-labelledby]="titleId()"
+  >
     <div class="test-card-header">
       <button
         genericIconButton
@@ -21,48 +25,35 @@
       </button>
 
       <div class="test-card-heading">
-        <generic-title [level]="3" [attr.id]="titleId()">{{ header() }}</generic-title>
+        <div class="test-card-title-row">
+          <generic-title [level]="3" [attr.id]="titleId()">
+            <span class="tpi-sr-only">
+              {{ 'autoGrading.cardUi.testNumberSr' | t: { n: position() } }}
+            </span>
+            <span class="card-num">{{ position() }}</span>
+            <span class="card-name">
+              {{ card().name.trim() || ('autoGrading.cardUi.untitled' | t) }}
+            </span>
+          </generic-title>
+          <span class="test-card-class" data-testid="class-name">{{ classNameText() }}</span>
+        </div>
         <p class="test-card-meta">
-          <span>{{ typeText() }}</span>
-          <span>{{ pointsText() }}</span>
-          @if (card().collapsed && visibilitySummary()) {
-            <span data-testid="visibility-summary">{{ visibilitySummary() }}</span>
-          }
-          @if (errorCount() > 0) {
+          @if (card().collapsed && errorCount() > 0) {
             <generic-badge tone="danger">{{ errorCountText() }}</generic-badge>
+          }
+          <span>{{ pointsText() }}</span>
+          @if (card().collapsed) {
+            <span>{{ scoringText() }}</span>
+            <span data-testid="visibility-summary">{{ visibilityText() }}</span>
           }
         </p>
       </div>
 
       <div class="test-card-actions">
-        <button
-          genericIconButton
-          size="sm"
-          type="button"
-          data-testid="move-up"
-          [id]="moveUpId()"
-          [disabled]="position() <= 1"
-          [attr.aria-label]="'autoGrading.cards.actions.moveUp' | t: { name: card().name }"
-          (click)="move.emit('up')"
-        >
-          <generic-icon name="arrow-up" [size]="16" />
-        </button>
-        <button
-          genericIconButton
-          size="sm"
-          type="button"
-          data-testid="move-down"
-          [id]="moveDownId()"
-          [disabled]="position() >= total()"
-          [attr.aria-label]="'autoGrading.cards.actions.moveDown' | t: { name: card().name }"
-          (click)="move.emit('down')"
-        >
-          <generic-icon name="arrow-down" [size]="16" />
-        </button>
         <generic-dropdown
           align="right"
           [iconOnly]="true"
-          [label]="'autoGrading.cards.actions.more' | t: { name: card().name }"
+          [label]="'autoGrading.cardUi.actionsMore' | t: { name: card().name }"
           [items]="menuItems()"
           (itemSelect)="onMenuSelect($event)"
         />
@@ -82,75 +73,86 @@
           </div>
         }
 
-        <div class="test-card-fields">
-          <generic-input
-            [label]="'autoGrading.cards.fields.name' | t"
-            [value]="card().name"
-            [error]="nameError()"
-            [required]="true"
-            autocomplete="off"
-            (valueChange)="onNameChange($event)"
-            (focusout)="markTouched('name')"
-          />
-          <div class="field-with-help">
+        <div class="test-card-groups">
+          <fieldset class="test-group">
+            <legend>{{ 'autoGrading.cardUi.groupIdentity' | t }}</legend>
             <generic-input
-              [label]="'autoGrading.cards.fields.id' | t"
-              [hint]="'autoGrading.cards.fields.idHint' | t"
-              [value]="card().id"
-              [error]="idError()"
+              [label]="'autoGrading.cards.fields.name' | t"
+              [value]="card().name"
+              [error]="nameError()"
               [required]="true"
-              [maxlength]="64"
               autocomplete="off"
-              (valueChange)="onIdChange($event)"
-              (focusout)="markTouched('id')"
+              (valueChange)="onNameChange($event)"
+              (focusout)="markTouched('name')"
             />
-            <app-help-hint class="field-help-slot" [topic]="help.id" />
-          </div>
-          <generic-input
-            type="number"
-            inputmode="numeric"
-            [label]="'autoGrading.cards.fields.points' | t"
-            [value]="pointsValue()"
-            [error]="pointsError()"
-            [required]="true"
-            [min]="1"
-            [step]="1"
-            (valueChange)="onPointsChange($event)"
-            (focusout)="markTouched('points')"
-          />
-          <div class="field-with-help">
-            <generic-select
-              [label]="'autoGrading.cards.fields.scoring' | t"
-              [options]="scoringOptions()"
-              [value]="card().scoring"
-              [error]="scoringError()"
+            <app-class-methods-selector
+              mode="class-only"
+              [treeStatus]="treeStatus()"
+              [classes]="classes()"
+              [selectsMethods]="selectsMethods()"
+              [className]="card().className"
+              [classServerError]="classServerError()"
+              [allTouched]="allTouched()"
+              (classNameChange)="onClassChange($event)"
+            />
+          </fieldset>
+
+          <fieldset class="test-group">
+            <legend>{{ 'autoGrading.cardUi.groupScoring' | t }}</legend>
+            <generic-input
+              type="number"
+              inputmode="numeric"
+              [label]="'autoGrading.cards.fields.points' | t"
+              [value]="pointsValue()"
+              [error]="pointsError()"
               [required]="true"
-              (valueChange)="onScoringChange($event)"
-              (focusout)="markTouched('scoring')"
+              [min]="1"
+              [step]="1"
+              (valueChange)="onPointsChange($event)"
+              (focusout)="markTouched('points')"
             />
-            <app-help-hint class="field-help-slot" [topic]="help.scoring" />
-          </div>
+            <div class="field-with-help">
+              <generic-select
+                [label]="'autoGrading.cards.fields.scoring' | t"
+                [options]="scoringOptions()"
+                [value]="card().scoring"
+                [error]="scoringError()"
+                [required]="true"
+                (valueChange)="onScoringChange($event)"
+                (focusout)="markTouched('scoring')"
+              />
+              <app-help-hint class="field-help-slot" [topic]="help.scoring" />
+            </div>
+          </fieldset>
+
+          <fieldset class="test-group">
+            <legend>{{ 'autoGrading.cardUi.groupVisibility' | t }}</legend>
+            <app-visibility-selector
+              [cardUid]="card().uid"
+              [value]="card().visibility"
+              [error]="visibilityServerError()"
+              (valueChange)="visibilityChange.emit($event)"
+            />
+          </fieldset>
         </div>
 
-        <app-class-methods-selector
-          [treeStatus]="treeStatus()"
-          [classes]="classes()"
-          [selectsMethods]="selectsMethods()"
-          [className]="card().className"
-          [methods]="card().methods"
-          [classServerError]="classServerError()"
-          [methodsServerError]="methodsServerError()"
-          [allTouched]="allTouched()"
-          (classNameChange)="patch.emit({ className: $event })"
-          (methodsChange)="patch.emit({ methods: $event })"
-        />
-
-        <app-visibility-selector
-          [cardUid]="card().uid"
-          [value]="card().visibility"
-          [error]="visibilityServerError()"
-          (valueChange)="visibilityChange.emit($event)"
-        />
+        <div class="methods-block" data-slot="methods">
+          <app-class-methods-selector
+            mode="methods-only"
+            [treeStatus]="treeStatus()"
+            [classes]="classes()"
+            [selectsMethods]="selectsMethods()"
+            [className]="card().className"
+            [methods]="card().methods"
+            [methodsServerError]="methodsServerError()"
+            [allTouched]="allTouched()"
+            [classNotice]="classNotice()"
+            [otherCards]="otherCards()"
+            [usedMethodsByOther]="usedMethodsByOther()"
+            (methodsChange)="patch.emit({ methods: $event })"
+            (noticeChange)="classNotice.set($event)"
+          />
+        </div>
       </div>
     }
   </article>

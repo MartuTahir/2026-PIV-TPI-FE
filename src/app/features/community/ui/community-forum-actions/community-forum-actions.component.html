@@ -1,20 +1,22 @@
 @if (canManage()) {
   <div class="forum-actions">
     <div class="forum-actions-controls">
-      <button
-        genericButton
-        type="button"
-        variant="primary"
-        size="sm"
-        data-action="create"
-        [attr.aria-disabled]="readOnly() ? 'true' : null"
-        [attr.aria-describedby]="readOnly() ? hintId : null"
-        (click)="onCreate()"
-      >
-        {{ 'community.forums.actions.create' | t }}
-      </button>
+      @if (part() !== 'forum') {
+        <button
+          genericButton
+          type="button"
+          variant="primary"
+          size="sm"
+          data-action="create"
+          [attr.aria-disabled]="readOnly() ? 'true' : null"
+          [attr.aria-describedby]="readOnly() ? hintId : null"
+          (click)="onCreate()"
+        >
+          {{ 'community.forums.actions.create' | t }}
+        </button>
+      }
 
-      @if (forum(); as selected) {
+      @if (part() !== 'create' && forum()) {
         @if (readOnly()) {
           <!-- ui-kit#197: GenericDropdown has no `disabled` input. While the community is
                read-only the closest kit pieces stand in: the icon button the dropdown draws. -->

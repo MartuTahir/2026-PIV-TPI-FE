@@ -1,3 +1,5 @@
+import { effect, untracked, type Signal, type WritableSignal } from '@angular/core';
+
 /**
  * Configurable behavior of a challenge version (G09-HU37), as the engine
  * accepts and returns it. The case converter interceptor keeps the wire
@@ -25,6 +27,15 @@ export type ChallengeItemEffect = (typeof CHALLENGE_ITEM_EFFECTS)[number]['alias
 /** Most items a professor may allow per attempt; null in the settings means no limit. */
 export const MAX_ITEMS_PER_ATTEMPT = 3;
 
+/** How the engine reads `xp`: a flat amount, or the most a full score earns. */
+export type ChallengeXpSemantics = 'FLAT' | 'MAX_PROPORTIONAL';
+
+/** Absolute ceiling accepted by the engine contract; product XP settings use the lower ceiling below. */
+export const ENGINE_MAX_XP = 100000;
+
+/** Product ceiling for challenge XP awards, including when the difficulty range is unavailable. */
+export const MAX_XP_FOR_HARDEST_DIFFICULTY = 50000;
+
 export interface ChallengeSettings {
   latePolicy: ChallengeLatePolicy;
   /** 1 to 100; only with ACCEPT_WITH_PENALTY. */
@@ -44,12 +55,17 @@ export interface ChallengeSettings {
   retryPenaltyPercent: number;
   /** null keeps the engine default. */
   coins: number | null;
-  /** 0.00 to 10.00; null keeps PAR-01 as is. */
-  xpMultiplier: number | null;
+  /** Experience points, within the product/difficulty range; null keeps the PAR-01 base. */
+  xp: number | null;
+  /**
+   * How the engine reads `xp`. Absent on an edit keeps the rule of the loaded version; the engine
+   * refuses MAX_PROPORTIONAL without an `xp`.
+   */
+  xpSemantics?: ChallengeXpSemantics;
   qualityVariationEnabled: boolean;
   aiAdjustmentEnabled: boolean;
   itemsAllowed: boolean;
-  /** Aliases or wire codes of `CHALLENGE_ITEM_EFFECTS`; empty allows every effect. */
+  /** Aliases or wire codes of `CHALLENGE_ITEM_EFFECTS`; the engine requires one with items. */
   allowedItemEffects: string[];
   /** 0 to `MAX_ITEMS_PER_ATTEMPT`; null means no limit. */
   maxItemsPerAttempt: number | null;
@@ -71,11 +87,14 @@ export const CHALLENGE_SETTINGS_DEFAULTS: ChallengeSettings = {
   countedAttempt: 'BEST',
   retryPenaltyPercent: 0,
   coins: null,
-  xpMultiplier: null,
+  xp: null,
+  // FLAT is what the engine reads for a version without the marker, so typing an XP and clearing
+  // it again leaves the settings exactly as they started.
+  xpSemantics: 'FLAT',
   qualityVariationEnabled: true,
   aiAdjustmentEnabled: true,
   itemsAllowed: true,
-  allowedItemEffects: [],
+  allowedItemEffects: CHALLENGE_ITEM_EFFECTS.map(effect => effect.alias),
   maxItemsPerAttempt: null,
   llmAllowed: true,
   resultsVisibility: 'ON_CORRECTION',
@@ -135,13 +154,119 @@ export interface SettingsContext {
   approvalThreshold: number | null;
   /** Experience Backoffice gives for the chosen difficulty (PAR-01), or null when it is not known. */
   baseXp: number | null;
+  /** Experience a professor may set for the chosen difficulty, or null when it is not known. */
+  xpRange: XpRange | null;
+}
+
+/** Inclusive bounds of the experience a challenge may give. */
+export interface XpRange {
+  min: number;
+  max: number;
+}
+
+/** Whether two difficulty windows have the same inclusive bounds. */
+export function sameXpRange(left: XpRange | null, right: XpRange | null): boolean {
+  return left?.min === right?.min && left?.max === right?.max;
+}
+
+/** Track the difficulty window an XP value arrived with until the professor edits that field. */
+export function trackLoadedXpRange(
+  settings: Signal<ChallengeSettings>,
+  context: Signal<SettingsContext>,
+  xpEdited: WritableSignal<boolean>,
+  loadedXpRange: WritableSignal<XpRange | null>,
+  challengeKey?: Signal<string | number | null>,
+  resetDraft?: () => void,
+): void {
+  let lastXp: number | null | undefined;
+  let lastChallengeKey: string | number | null | undefined;
+  effect(() => {
+    const xp = settings().xp;
+    const range = context().xpRange;
+    const key = challengeKey?.();
+    untracked(() => {
+      if (challengeKey && key !== lastChallengeKey) {
+        lastChallengeKey = key;
+        if (lastChallengeKey !== undefined) {
+          xpEdited.set(false);
+          loadedXpRange.set(null);
+          resetDraft?.();
+        }
+      }
+      if (xpEdited()) return;
+      if (xp !== lastXp || loadedXpRange() === null) {
+        lastXp = xp;
+        loadedXpRange.set(range);
+      }
+    });
+  });
+}
+
+/** Bounds to report when XP is invalid under the current edit state. */
+export function xpValidationBounds(
+  xp: number | null,
+  currentRange: XpRange | null,
+  loadedRange: XpRange | null,
+  xpEdited: boolean,
+  productFallback: XpRange,
+): XpRange | null {
+  const enforceDifficultyRange = xpEdited || !sameXpRange(loadedRange, currentRange);
+  const hasUsableRange =
+    currentRange !== null &&
+    Number.isInteger(currentRange.min) &&
+    Number.isInteger(currentRange.max) &&
+    currentRange.min >= 0 &&
+    currentRange.min <= currentRange.max &&
+    currentRange.max <= productFallback.max;
+  const rangeToValidate = enforceDifficultyRange
+    ? hasUsableRange
+      ? currentRange
+      : productFallback
+    : null;
+  if (xp === null || isXpInRange(xp, rangeToValidate)) return null;
+  return rangeToValidate ?? productFallback;
 }
 
 export const EMPTY_SETTINGS_CONTEXT: SettingsContext = {
   retries: null,
   approvalThreshold: null,
   baseXp: null,
+  xpRange: null,
 };
+
+/**
+ * The settings with the chosen experience: a number is the most a full score earns, and null goes
+ * back to the flat PAR-01 base (the engine refuses MAX_PROPORTIONAL without an `xp`).
+ */
+export function withXp(settings: ChallengeSettings, xp: number | null): ChallengeSettings {
+  const xpSemantics =
+    xp === null
+      ? 'FLAT'
+      : settings.xp === null
+        ? 'MAX_PROPORTIONAL'
+        : (settings.xpSemantics ?? 'FLAT');
+  return { ...settings, xp, xpSemantics };
+}
+
+/** Whether `xp` is a whole number inside `range`, or inside the product range when there is none. */
+export function isXpInRange(xp: number, range: XpRange | null): boolean {
+  const { min, max } = range ?? { min: 0, max: MAX_XP_FOR_HARDEST_DIFFICULTY };
+  return Number.isInteger(xp) && min <= max && xp >= min && xp <= max;
+}
+
+/** Parse a non-negative whole XP amount; invalid text stays rejected instead of being rewritten. */
+export function parseXpInput(value: unknown): number | null | undefined {
+  if (value === null) return null;
+  if (typeof value === 'number') {
+    return Number.isSafeInteger(value) && value >= 0 ? value : undefined;
+  }
+  if (typeof value !== 'string') return undefined;
+  const text = value.trim();
+  if (text === '') return null;
+  if (!/^\d+$/.test(text)) return undefined;
+  const parsed = Number(text);
+  return Number.isSafeInteger(parsed) ? parsed : undefined;
+}
 
 /** Retries 0 means one attempt only: nothing is waited for, penalized or chosen between. */
 export function allowsSingleAttempt(context: SettingsContext): boolean {

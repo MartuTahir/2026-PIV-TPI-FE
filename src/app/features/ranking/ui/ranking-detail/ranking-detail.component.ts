@@ -13,9 +13,13 @@ import {
   GenericProgress,
   GenericStat,
   GenericTitle,
+  ThemeService as UiThemeService,
 } from '@2026-p4-fe/ui';
 
+import { VisionService } from '../../../../core/a11y/vision.service';
+import { AccentService } from '../../../../core/accent/accent.service';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { RankingOrder, RankingRow, RankingAnonRow } from '../../data-access/ranking.models';
 import {
@@ -29,6 +33,8 @@ import {
 import { BadgesDataPort } from '../../../roadmap/data-access/badges/badges-data.port';
 import { StudentBadge } from '../../../roadmap/data-access/badges/badges.models';
 import { badgeShowcaseItem } from '../../../roadmap/data-access/badges/badge-showcase';
+import { ThemeService as RoadmapThemeService } from '../../../roadmap/data-access/theme/theme.service';
+import { insignia3dImageOf } from '../../../roadmap/ui/badge-icons/insignia-3d';
 import { StreakComponent } from '../../../roadmap/ui/streak/streak.component';
 import { xpLevelPct } from './xp-bar';
 
@@ -109,6 +115,20 @@ export class RankingDetailComponent {
   private readonly badgesData = inject(BadgesDataPort);
   private readonly auth = inject(AuthService);
   private readonly i18n = inject(I18nPort);
+  private readonly regional = inject(RegionalFormatService);
+  private readonly uiTheme = inject(UiThemeService);
+  private readonly accent = inject(AccentService);
+  private readonly vision = inject(VisionService);
+  private readonly roadmapTheme = inject(RoadmapThemeService);
+
+  private insigniaThemeKey(): string {
+    return [
+      this.uiTheme.theme(),
+      this.accent.active(),
+      this.vision.mode(),
+      this.roadmapTheme.environment(),
+    ].join('|');
+  }
 
   protected readonly identified = computed(() => {
     const f = this.row();
@@ -231,13 +251,29 @@ export class RankingDetailComponent {
   /** Earned badges for the UI kit's showcase: why each one was earned and when. */
   protected readonly earnedShowcase = computed(() => {
     this.i18n.lang(); // re-translate the descriptions when the language changes
-    return this.earnedBadges().map(badge => badgeShowcaseItem(this.i18n, badge, true));
+    const themeKey = this.insigniaThemeKey();
+    return this.earnedBadges().map(badge =>
+      badgeShowcaseItem(
+        this.i18n,
+        this.regional,
+        badge,
+        true,
+        insignia3dImageOf(badge.code, themeKey),
+      ),
+    );
   });
   /** Pending badges, greyed out by the showcase, with the criterion that earns them. */
   protected readonly pendingShowcase = computed(() => {
     this.i18n.lang();
+    const themeKey = this.insigniaThemeKey();
     return this.studentBadgesState().data.pending.map(badge =>
-      badgeShowcaseItem(this.i18n, badge, false),
+      badgeShowcaseItem(
+        this.i18n,
+        this.regional,
+        badge,
+        false,
+        insignia3dImageOf(badge.code, themeKey),
+      ),
     );
   });
 

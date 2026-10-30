@@ -1,5 +1,6 @@
 <generic-popover
-  [(open)]="open"
+  [open]="open()"
+  (openChange)="onOpenChange($event)"
   [triggerLabel]="'userMiniProfile.open' | t: { name: name() }"
   [panelLabel]="'userMiniProfile.panel' | t: { name: name() }"
   placement="bottom"
@@ -7,9 +8,11 @@
   [width]="320"
   (opened)="load()"
 >
-  <span popoverTrigger class="trigger"><ng-content /></span>
+  <span popoverTrigger class="trigger">
+    <ng-content />
+  </span>
 
-  <div class="card" aria-live="polite">
+  <div class="card" aria-live="polite" (mouseenter)="onCardEnter()" (mouseleave)="onHoverLeave()">
     @switch (state()) {
       @case ('ready') {
         @let card = profile();
@@ -89,12 +92,7 @@
                 }
               </ul>
             }
-            <a
-              genericButton
-              variant="secondary"
-              size="sm"
-              [routerLink]="['/profile/public', card.publicRef ?? card.id]"
-            >
+            <a genericButton variant="secondary" size="sm" [routerLink]="profileCommands()">
               {{ 'userMiniProfile.viewProfile' | t }}
             </a>
           </div>
@@ -119,3 +117,4 @@
     }
   </div>
 </generic-popover>
+<ng-content select="[miniProfileLink]" />

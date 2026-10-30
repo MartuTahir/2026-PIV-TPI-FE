@@ -26,8 +26,10 @@ import {
   GenericDataItem,
   GenericDataList,
   GenericDrawer,
+  GenericDropdown,
   GenericEmptyState,
   GenericFitPage,
+  GenericMenuItem,
   GenericPageCapacity,
   GenericPagination,
   GenericSearchField,
@@ -36,14 +38,16 @@ import {
   GenericSkeleton,
   GenericSpinner,
   GenericTableAction,
-  GenericTitle,
   GenericViewToggle,
   ViewMode,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { ToastService } from '../../../../../core/services/toast.service';
+import { errorCodeMessage } from '../../../../../core/http';
 
+import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
+import { cohortContextAiPermission } from '../../../utils/course-ai-permission';
 import {
   BANK_LIST_PAGE_SIZE,
   BANK_SORT_FIELDS,
@@ -62,9 +66,12 @@ import {
 } from '../../data-access/item-category.models';
 import { ItemCategoryService } from '../../data-access/item-category.service';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { CourseTabHeaderComponent } from '../../../../../shared/ui/course-tab-header/course-tab-header.component';
 import {
   bankUrl,
   editQuestionUrl,
+  generatorUrl,
+  importQuestionsUrl,
   newQuestionUrl,
   routeCohortId,
 } from '../../data-access/course-bank';
@@ -160,6 +167,10 @@ export const SORT_OPTIONS: readonly { value: string; key: string }[] = [
   { value: 'statement,asc', key: 'statementAsc' },
 ];
 
+/** HU120: the options of the "Nueva pregunta" menu of a course with AI. */
+const NEW_QUESTION_BY_HAND = 'by-hand';
+const NEW_QUESTION_WITH_AI = 'with-ai';
+
 /**
  * Reads a sort option value.
  * @param value a `field,dir` value
@@ -185,12 +196,14 @@ export const parseSortOption = (value: string): BankSort | undefined => {
 @Component({
   selector: 'app-theory-bank-page',
   imports: [
+    CourseTabHeaderComponent,
     TheoryBankCardsComponent,
     TheoryBankTableComponent,
     TheoryQuestionViewComponent,
     RouterLink,
     GenericButton,
     GenericButtonStyle,
+    GenericDropdown,
     GenericCallout,
     GenericConfirmModal,
     GenericDataList,
@@ -202,7 +215,6 @@ export const parseSortOption = (value: string): BankSort | undefined => {
     GenericSelect,
     GenericSkeleton,
     GenericSpinner,
-    GenericTitle,
     GenericViewToggle,
     ItemCategoriesManagerComponent,
     ItemCategoryPickerComponent,
@@ -216,15 +228,16 @@ export const parseSortOption = (value: string): BankSort | undefined => {
       [style.height.px]="frameHeight()"
       [attr.aria-busy]="items.isLoading()"
     >
-      <header class="bank-header">
-        <div class="bank-title">
-          <generic-title [level]="2">{{ 'theoryBankUi.title' | t }}</generic-title>
-        </div>
-        <div class="bank-header-actions">
+      <app-course-tab-header
+        [heading]="'theoryBankUi.title' | t"
+        [description]="'theoryBankUi.subtitle' | t"
+      >
+        <ng-container ngProjectAs="[actions]">
           <!-- HU110: the categories are the professor's, so they are managed from any bank. -->
           <button
             genericButton
             variant="secondary"
+            size="sm"
             type="button"
             aria-haspopup="dialog"
             [attr.aria-expanded]="managerOpen()"
@@ -234,22 +247,28 @@ export const parseSortOption = (value: string): BankSort | undefined => {
           </button>
           <!-- HU111: the bank is always that of a course, read from the route. -->
           @if (cohortId(); as course) {
-            @if (generatorEnabled) {
-              <a
-                genericButton
-                variant="secondary"
-                routerLink="/challenges/theoretical/generator"
-                [queryParams]="{ course }"
-              >
-                {{ 'theoryBankUi.generate' | t }}
+            <!-- HU108: questions can also be imported from a file, into this course's bank. -->
+            <a genericButton variant="secondary" size="sm" [routerLink]="importQuestionsLink()">
+              {{ 'theoryBankUi.import.open' | t }}
+            </a>
+            <!-- HU120: with AI, a new question is written by hand or generated; without it, only by hand. -->
+            @if (generatorEnabled && courseHasAi()) {
+              <!-- ui-kit#268: the menu trigger is ghost until the kit has a primary variant. -->
+              <generic-dropdown
+                align="right"
+                [label]="'theoryBankUi.newQuestion' | t"
+                [menuLabel]="'theoryBankUi.newQuestionMenu' | t"
+                [items]="newQuestionMenu()"
+                (itemSelect)="createQuestion($event)"
+              />
+            } @else {
+              <a genericButton variant="primary" size="sm" [routerLink]="newQuestionLink()">
+                {{ 'theoryBankUi.newQuestion' | t }}
               </a>
             }
-            <a genericButton variant="primary" [routerLink]="newQuestionLink()">
-              {{ 'theoryBankUi.newQuestion' | t }}
-            </a>
           }
-        </div>
-      </header>
+        </ng-container>
+      </app-course-tab-header>
 
       <div class="bank-filters">
         <!-- Searches as the professor types; Enter searches at once and the X clears it. -->
@@ -344,9 +363,20 @@ export const parseSortOption = (value: string): BankSort | undefined => {
                 {{ 'common.actions.clearFilters' | t }}
               </generic-button>
             } @else if (cohortId()) {
-              <a genericButton action variant="primary" [routerLink]="newQuestionLink()">
-                {{ 'theoryBankUi.newQuestion' | t }}
-              </a>
+              @if (generatorEnabled && courseHasAi()) {
+                <!-- ui-kit#268: the menu trigger is ghost until the kit has a primary variant. -->
+                <generic-dropdown
+                  action
+                  [label]="'theoryBankUi.newQuestion' | t"
+                  [menuLabel]="'theoryBankUi.newQuestionMenu' | t"
+                  [items]="newQuestionMenu()"
+                  (itemSelect)="createQuestion($event)"
+                />
+              } @else {
+                <a genericButton action variant="primary" [routerLink]="newQuestionLink()">
+                  {{ 'theoryBankUi.newQuestion' | t }}
+                </a>
+              }
             }
           </generic-empty-state>
         } @else {
@@ -605,31 +635,6 @@ export const parseSortOption = (value: string): BankSort | undefined => {
         outline-offset: var(--focus-ring-offset);
       }
 
-      .bank-header {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--space-4);
-        align-items: center;
-        justify-content: space-between;
-        min-width: 0;
-      }
-
-      .bank-title {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: var(--space-3);
-        min-width: 0;
-      }
-
-      .bank-header-actions {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: var(--space-3);
-        max-width: 100%;
-      }
-
       .bank-filters {
         display: flex;
         flex-wrap: wrap;
@@ -738,6 +743,39 @@ export class TheoryBankPageComponent implements OnInit {
 
   /** HU111: the course whose bank this is, read from the route (undefined only before it is read). */
   protected readonly cohortId = routeCohortId();
+
+  /** The course the layout loaded: it says whether the course has AI. */
+  private readonly course = inject(CohortContextFacade);
+
+  /**
+   * HU120: the generator is offered only in a course with AI: without it, a course can only have
+   * questions written by hand. Like the course AI pages, only an explicit `true` of this same
+   * course shows it; while the course is loading, or when it is another one, it stays hidden.
+   */
+  protected readonly courseHasAi = computed(
+    () => cohortContextAiPermission(this.cohortId(), this.course) === 'allowed',
+  );
+
+  /** HU120: how a new question can be made in a course with AI. */
+  protected readonly newQuestionMenu = computed((): GenericMenuItem[] => {
+    this.i18n.lang();
+    return [
+      { id: NEW_QUESTION_BY_HAND, label: this.i18n.t('theoryBankUi.newQuestionByHand') },
+      { id: NEW_QUESTION_WITH_AI, label: this.i18n.t('theoryBankUi.generate') },
+    ];
+  });
+
+  /**
+   * Opens the editor for a question written by hand, or the generator of this course (HU120).
+   * @param item the option picked in the "Nueva pregunta" menu
+   */
+  protected createQuestion(item: GenericMenuItem): void {
+    if (item.id === NEW_QUESTION_WITH_AI) {
+      void this.router.navigateByUrl(generatorUrl(this.cohortId()));
+      return;
+    }
+    void this.router.navigate(this.newQuestionLink());
+  }
 
   /**
    * The listing follows the course of the route. ngOnInit sets it too: this effect first runs after
@@ -1019,6 +1057,12 @@ export class TheoryBankPageComponent implements OnInit {
     return cohortId ? newQuestionUrl(cohortId) : bankUrl(undefined);
   });
 
+  /** HU108: where questions are imported from a file; like creating one, only inside a course. */
+  readonly importQuestionsLink = computed(() => {
+    const cohortId = this.cohortId();
+    return cohortId ? importQuestionsUrl(cohortId) : bankUrl(undefined);
+  });
+
   /** One placeholder row per question of a page while the first page loads. */
   readonly skeletonRows = computed(() =>
     Array.from({ length: this.pageSize() }, (_, index) => index),
@@ -1272,8 +1316,7 @@ export class TheoryBankPageComponent implements OnInit {
       error: err => {
         this.categoryBusy.set(false);
         this.categoryStatus.set(
-          parseBackendError(this.i18n, err).generalError ??
-            this.i18n.t('theoryBankUi.categories.deleteFailed'),
+          errorCodeMessage(err, this.i18n) ?? this.i18n.t('theoryBankUi.categories.deleteFailed'),
         );
         this.manager()?.focusList();
       },
@@ -1409,10 +1452,12 @@ export class TheoryBankPageComponent implements OnInit {
       error: err => {
         this.categoryBusy.set(false);
         const parsed = parseBackendError(this.i18n, err);
+        // ERR-060: the server wording never reaches the professor; the drawer explains what to
+        // check with the copy of its own dictionary.
         this.assignError.set(
           parsed.fieldErrors['category_ids'] ??
-            parsed.generalError ??
-            this.i18n.t('theoryBankUi.categories.assignFailed'),
+            errorCodeMessage(err, this.i18n) ??
+            this.i18n.t('theoryBankUi.categories.assignFailedDetail'),
         );
       },
     });
@@ -1427,7 +1472,7 @@ export class TheoryBankPageComponent implements OnInit {
     const parsed = parseBackendError(this.i18n, err);
     return (
       parsed.fieldErrors['name'] ??
-      parsed.generalError ??
+      errorCodeMessage(err, this.i18n) ??
       this.i18n.t('theoryBankUi.categories.saveFailed')
     );
   }

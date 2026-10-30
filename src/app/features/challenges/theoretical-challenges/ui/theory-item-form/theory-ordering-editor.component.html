@@ -1,8 +1,9 @@
-<fieldset class="form-section" aria-labelledby="theory-ordering-title">
+<fieldset class="form-section answer-section" aria-labelledby="theory-ordering-title">
   <legend class="section-legend">
-    <span id="theory-ordering-title">{{ 'theoryForm.orderingTitle' | t }}</span>
+    <span class="legend-icon" aria-hidden="true"><generic-icon name="sort" [size]="16" /></span>
+    <span id="theory-ordering-title" class="legend-text">{{ 'theoryForm.orderingTitle' | t }}</span>
     <app-help-hint
-      [iconSize]="20"
+      [iconSize]="18"
       [title]="'theoryForm.orderingTitle' | t"
       [steps]="['theoryForm.orderingHelp' | t]"
     />
@@ -14,55 +15,62 @@
     </generic-callout>
   }
 
-  <div class="ordering-list">
+  <!-- HU122: the right order, top to bottom; each place has its number in its own color. -->
+  <ol class="row-list">
     @for (item of items(); track $index) {
-      <div class="ordering-item-row">
-        <span class="order-rank">{{ 'theoryForm.rank' | t: { n: $index + 1 } }}</span>
-        <div class="ordering-input">
-          <generic-input
-            [placeholder]="'theoryForm.itemAtPosition' | t: { n: $index + 1 }"
-            [value]="item"
-            (valueChange)="itemChanged.emit({ index: $index, value: $event })"
-          />
-        </div>
-        <div class="reorder-buttons">
-          <generic-button
-            variant="ghost"
-            size="sm"
-            [disabled]="$index === 0"
-            [ariaLabel]="'theoryForm.moveUp' | t: { n: $index + 1 }"
-            (click)="moveUp.emit($index)"
-          >
-            {{ 'common.actions.moveUp' | t }}
-          </generic-button>
-          <generic-button
-            variant="ghost"
-            size="sm"
-            [disabled]="$index === items().length - 1"
-            [ariaLabel]="'theoryForm.moveDown' | t: { n: $index + 1 }"
-            (click)="moveDown.emit($index)"
-          >
-            {{ 'common.actions.moveDown' | t }}
-          </generic-button>
-        </div>
+      <li class="row">
+        <span class="row-rank" aria-hidden="true">{{ $index + 1 }}</span>
+        <generic-input
+          [placeholder]="'theoryForm.itemAtPosition' | t: { n: $index + 1 }"
+          [value]="item"
+          (valueChange)="itemChanged.emit({ index: $index, value: $event })"
+        />
+        <button
+          genericIconButton
+          size="sm"
+          type="button"
+          [disabled]="$index === 0"
+          [attr.aria-label]="'theoryForm.moveUp' | t: { n: $index + 1 }"
+          (click)="moveUp.emit($index)"
+        >
+          <generic-icon name="arrow-up" [size]="16" />
+        </button>
+        <button
+          genericIconButton
+          size="sm"
+          type="button"
+          [disabled]="$index === items().length - 1"
+          [attr.aria-label]="'theoryForm.moveDown' | t: { n: $index + 1 }"
+          (click)="moveDown.emit($index)"
+        >
+          <generic-icon name="arrow-down" [size]="16" />
+        </button>
         @if (items().length > 2) {
-          <generic-button
-            variant="ghost"
-            destructive
+          <button
+            genericIconButton
             size="sm"
-            [ariaLabel]="'theoryForm.removeItem' | t: { n: $index + 1 }"
+            type="button"
+            class="remove-row"
+            [attr.aria-label]="'theoryForm.removeItem' | t: { n: $index + 1 }"
             (click)="removeItem.emit($index)"
           >
-            {{ 'common.actions.delete' | t }}
-          </generic-button>
+            <generic-icon name="trash" [size]="16" />
+          </button>
+        } @else {
+          <span class="remove-slot" aria-hidden="true"></span>
         }
-      </div>
+      </li>
     }
-  </div>
+  </ol>
 
-  <div class="section-actions">
-    <generic-button variant="secondary" size="sm" (click)="addItem.emit()">
-      {{ 'theoryForm.addItem' | t }}
-    </generic-button>
-  </div>
+  <button
+    genericButton
+    variant="ghost"
+    size="sm"
+    type="button"
+    class="add-row"
+    (click)="addItem.emit()"
+  >
+    {{ 'theoryForm.addItem' | t }}
+  </button>
 </fieldset>

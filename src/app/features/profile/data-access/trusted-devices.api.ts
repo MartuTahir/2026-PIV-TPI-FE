@@ -1,8 +1,11 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpContext } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
+
 import { Observable } from 'rxjs';
 
 import { API } from '../../../core/config/api.config';
+import { HttpGenericService } from '../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 
 /** A browser the person chose to remember after the second factor. */
 export interface TrustedDevice {
@@ -32,15 +35,18 @@ export interface TrustedDevicesList {
 /** Trusted-device calls. The card does not use this; the panel does. */
 @Injectable({ providedIn: 'root' })
 export class TrustedDevicesApi {
-  private readonly http = inject(HttpClient);
+  private readonly http = inject(HttpGenericService);
 
+  /** Carries `SKIP_ERROR_TOAST`: the card explains a failed read itself (retry, or a stale-list warning). */
   list(): Observable<TrustedDevicesList> {
-    return this.http.get<TrustedDevicesList>(API.trustedDevices);
+    return this.http.get<TrustedDevicesList>(API.trustedDevices, {
+      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+    });
   }
 
-  /** Names a device; a blank or null name clears it. Answers with the updated item. */
+  /** Sends the name unchanged; the server trims it, clears null/empty/blank names and returns the updated item. */
   rename(id: string, name: string | null): Observable<TrustedDevice> {
-    return this.http.patch<TrustedDevice>(API.trustedDevice(id), { name });
+    return this.http.patch<TrustedDevice, { name: string | null }>(API.trustedDevice(id), { name });
   }
 
   /** Stops trusting one device. It will ask for the second factor at its next login. */

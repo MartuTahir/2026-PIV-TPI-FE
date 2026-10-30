@@ -66,8 +66,6 @@ export interface BadgeCatalog {
   description: string;
   type: BadgeType;
   origin: BadgeOrigin;
-  /** true = provisional icon (pixel-grids.md marks it "redo"), shown anyway but labeled. */
-  pendingIcon: boolean;
   /** Only TEACHER badges (CROSS_CUTTING type): criterion chosen at creation. */
   criterion?: BadgeCriterion;
   /** Only if `criterion` is in `CRITERIA_WITH_VALUE`. */

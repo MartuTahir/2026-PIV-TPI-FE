@@ -4,7 +4,6 @@ import es from '../../../assets/i18n/es.json';
 const KEYS = [
   'profile.secondaryEmail.add',
   'profile.secondaryEmail.resend',
-  'profile.secondaryEmail.verifiedHint',
   'profile.secondaryEmail.errors.taken',
   'profile.secondaryEmail.errors.institutional',
   'profile.secondaryEmail.errors.notVerified',

@@ -1,7 +1,12 @@
-import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpRequest, provideHttpClient } from '@angular/common/http';
+import {
+  HttpTestingController,
+  TestRequest,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 
 import { vi } from 'vitest';
@@ -13,9 +18,39 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { meWithRole } from '../../../../testing/me-with-role.testing';
 import { elementOf, textOf } from '../../../../testing/dom.testing';
 import { courseMarketContextDouble } from '../../../../testing/course-market-context.testing';
+import { SEARCH_DEBOUNCE_MS } from '../../data-access/catalog-paging';
+import { searchable } from '../../data-access/catalog-search';
+import { ManageMarketFrameComponent } from '../../ui/manage-market-frame/manage-market-frame.component';
 import { CatalogManagePageComponent } from './catalog-manage-page.component';
 
 const CATALOG_URL = '/api/market/courses/C1/catalog/manage';
+
+/** The page size of the screen: the requests that carry it are the list, the rest are counts. */
+const LIST_SIZE = '8';
+
+/** A manage offer as tpi-market answers it, after the case converter. */
+interface FakeOffer {
+  id: number;
+  itemType: string;
+  name: string;
+  description?: string | null;
+  coinPrice: number;
+  unitsSold: number;
+  active: boolean;
+  publicationExpiresAt?: string;
+  configuration: { effectSummary?: string; [key: string]: unknown };
+  [key: string]: unknown;
+}
+
+/** Reads of the catalog, whatever page or count they ask for. */
+const isCatalogRead = (request: HttpRequest<unknown>): boolean =>
+  request.method === 'GET' && request.url.startsWith(`${CATALOG_URL}?`);
+
+const queryOf = (request: HttpRequest<unknown>): URLSearchParams =>
+  new URL(request.url, 'http://localhost').searchParams;
+
+const isListRead = (request: HttpRequest<unknown>): boolean =>
+  isCatalogRead(request) && queryOf(request).get('size') === LIST_SIZE;
 
 describe('CatalogManagePageComponent', () => {
   let fixture: ComponentFixture<CatalogManagePageComponent>;
@@ -25,11 +60,18 @@ describe('CatalogManagePageComponent', () => {
   const courseName = signal<string | null>('Programación IV');
   const contextResolved = signal(true);
 
+  /** What the fake tpi-market holds; every read of the catalog is answered from it. */
+  let served: FakeOffer[] = [];
+  /** The query of every catalog read the fake answered, oldest first. */
+  let answered: URLSearchParams[] = [];
+
   beforeEach(() => {
     courseClosed.set(false);
     readOnlyProfessor.set(false);
     courseName.set('Programación IV');
     contextResolved.set(true);
+    served = [];
+    answered = [];
   });
 
   function element(): HTMLElement {
@@ -90,9 +132,120 @@ describe('CatalogManagePageComponent', () => {
     return card;
   }
 
-  async function settle(): Promise<void> {
-    await fixture.whenStable();
+  function linkNamed(label: string, root: ParentNode = element()): HTMLAnchorElement | undefined {
+    return Array.from(root.querySelectorAll<HTMLAnchorElement>('a')).find(link =>
+      link.textContent?.trim().startsWith(label),
+    );
+  }
+
+  /** The chips of the filter named `label`; the filters popover is opened to reach them. */
+  function filterChips(label: string): HTMLButtonElement[] {
+    const frame = fixture.debugElement.query(By.directive(ManageMarketFrameComponent));
+    (frame.componentInstance as ManageMarketFrameComponent).filtersOpen.set(true);
     fixture.detectChanges();
+    const group = Array.from(
+      document.body.querySelectorAll<HTMLElement>('.filters-panel [role="group"]'),
+    ).find(candidate => candidate.getAttribute('aria-label') === label);
+    if (!group) throw new Error(`No ${label} filter`);
+    return Array.from(group.querySelectorAll<HTMLButtonElement>('button'));
+  }
+
+  /** Visible chip labels of the filter named `label`. */
+  function filterLabels(label: string): string[] {
+    return filterChips(label).map(
+      chip => chip.textContent?.replace(/[ \t\r\n]+/g, ' ').trim() ?? '',
+    );
+  }
+
+  /** Presses the chip whose label starts with `option` in the filter named `label`. */
+  function pickFilter(label: string, option: string): void {
+    const chip = filterChips(label).find(candidate =>
+      candidate.textContent?.trim().startsWith(option),
+    );
+    if (!chip) throw new Error(`No ${option} option in ${label}`);
+    chip.click();
+    fixture.detectChanges();
+  }
+
+  function statusOfOffer(offer: FakeOffer): string {
+    if (!offer.active) return 'INACTIVE';
+    return offer.publicationExpiresAt && Date.parse(offer.publicationExpiresAt) <= Date.now()
+      ? 'EXPIRED'
+      : 'ACTIVE';
+  }
+
+  /** Answers one read of the catalog the way tpi-market does: filter, order, then page. */
+  function answer(request: TestRequest): void {
+    if (request.cancelled) return;
+    const query = queryOf(request.request);
+    answered.push(query);
+    const type = query.get('item_type');
+    const status = query.get('status');
+    const term = searchable(query.get('q'));
+    const rows = served
+      .filter(
+        offer =>
+          (!type || offer.itemType === type) &&
+          (!status || status === 'ALL' || statusOfOffer(offer) === status) &&
+          (!term ||
+            [offer.name, offer.description, offer.configuration.effectSummary].some(field =>
+              searchable(field).includes(term),
+            )),
+      )
+      .sort((a, b) => {
+        switch (query.get('sort')) {
+          case 'sold':
+            return b.unitsSold - a.unitsSold || b.id - a.id;
+          case 'price_asc':
+            return a.coinPrice - b.coinPrice || b.id - a.id;
+          case 'price_desc':
+            return b.coinPrice - a.coinPrice || b.id - a.id;
+          case 'name':
+            return a.name.localeCompare(b.name);
+          default:
+            return b.id - a.id;
+        }
+      });
+    const size = Number(query.get('size') ?? 20);
+    const page = Number(query.get('page') ?? 0);
+    request.flush({
+      content: rows.slice(page * size, (page + 1) * size),
+      page: {
+        number: page,
+        size,
+        totalElements: rows.length,
+        totalPages: Math.ceil(rows.length / size),
+      },
+    });
+  }
+
+  /** Lets the page ask, answers everything it asked from `served`, until it asks no more. */
+  async function settle(): Promise<void> {
+    // The app is never stable while a request is open, so this waits on timers, not on stability.
+    for (let round = 0; round < 8; round++) {
+      fixture.detectChanges();
+      await new Promise(resolve => setTimeout(resolve));
+      fixture.detectChanges();
+      const pending = http.match(isCatalogRead);
+      if (pending.length === 0) break;
+      pending.forEach(answer);
+    }
+    await new Promise(resolve => setTimeout(resolve));
+    fixture.detectChanges();
+  }
+
+  /** Sets the search as typed and waits for the debounce, then for the answers. */
+  async function typeSearch(value: string): Promise<void> {
+    fixture.componentInstance.searchQuery.set(value);
+    fixture.detectChanges();
+    await new Promise(resolve => setTimeout(resolve, SEARCH_DEBOUNCE_MS + 40));
+    await settle();
+  }
+
+  /** The query of the last list read (a page of eight) the fake answered. */
+  function lastListQuery(): URLSearchParams {
+    const list = answered.filter(query => query.get('size') === LIST_SIZE);
+    return list[list.length - 1];
   }
 
   it('shows the forbidden state and makes no request for a STUDENT', async () => {
@@ -105,38 +258,33 @@ describe('CatalogManagePageComponent', () => {
   it('loads the catalog and renders the page for a PROFESSOR and a GESTOR', async () => {
     await renderAs('PROFESSOR');
 
-    http.expectOne(CATALOG_URL).flush([]);
     await settle();
 
-    expect(element().querySelector('generic-title, h1')?.textContent).toContain('Programación IV');
-    expect(text()).toContain('Escudos, potenciadores y vidas que tus alumnos pueden comprar');
+    expect(element().querySelector('h1')?.textContent?.trim()).toBe('Tienda · Programación IV');
     expect(text()).not.toContain('No tenés permisos para gestionar esta vitrina');
 
     TestBed.resetTestingModule();
     await renderAs('GESTOR');
-    http.expectOne(CATALOG_URL).flush([]);
     await settle();
-    expect(element().querySelector('generic-title, h1')?.textContent).toContain('Programación IV');
+    expect(element().querySelector('h1')?.textContent).toContain('Programación IV');
   });
 
   it('falls back to a generic heading while the cohort name is unknown', async () => {
     courseName.set(null);
     await renderAs('PROFESSOR');
-    http.expectOne(CATALOG_URL).flush([]);
     await settle();
 
-    expect(element().querySelector('generic-title, h1')?.textContent).toContain('Catálogo');
+    expect(element().querySelector('h1')?.textContent?.trim()).toBe('Tienda · Curso');
   });
 
   it('has no back link of its own: the breadcrumb goes up to the vitrinas list', async () => {
     await renderAs('PROFESSOR');
-    http.expectOne(CATALOG_URL).flush([]);
     await settle();
 
     expect(element().querySelector('a.back')).toBeNull();
   });
 
-  const managementOffers = [
+  const managementOffers: FakeOffer[] = [
     {
       id: 101,
       courseId: 'C1',
@@ -195,14 +343,14 @@ describe('CatalogManagePageComponent', () => {
     },
   ];
 
-  async function renderOffers(offers: unknown[] = managementOffers): Promise<void> {
+  async function renderOffers(offers: FakeOffer[] = managementOffers): Promise<void> {
+    served = offers;
     await renderAs('PROFESSOR');
-    http.expectOne(CATALOG_URL).flush(offers);
     await settle();
   }
 
   /** `count` extra active shield offers named "Escudo 1", "Escudo 2"... */
-  function extraShields(count: number): unknown[] {
+  function extraShields(count: number): FakeOffer[] {
     return Array.from({ length: count }, (_, index) => ({
       ...managementOffers[0],
       id: 200 + index,
@@ -213,23 +361,18 @@ describe('CatalogManagePageComponent', () => {
     }));
   }
 
-  describe('stats', () => {
-    it('shows the total, the active offers, the units sold and the coins spent', async () => {
+  describe('section', () => {
+    it('sits under the market header with Tienda as the current section', async () => {
       await renderOffers();
 
-      const stats = Array.from(element().querySelectorAll('dl.stats > div')).map(stat =>
-        textOf(stat as HTMLElement),
+      const current = element().querySelector('app-manage-market-header a[aria-current="page"]');
+      expect(current?.textContent?.trim()).toBe('Tienda');
+      expect(linkNamed('Análisis')?.getAttribute('href')).toBe('/courses/C1/market/sales');
+      expect(linkNamed('Metas colaborativas')?.getAttribute('href')).toBe(
+        '/courses/C1/market/goals',
       );
-      expect(stats[0]).toContain('Ofertas');
-      expect(stats[0]).toContain('3');
-      // The expired offer is not active even though tpi-market still flags it.
-      expect(stats[1]).toContain('Activas');
-      expect(stats[1]).toContain('1');
-      expect(stats[2]).toContain('Unidades vendidas');
-      expect(stats[2]).toContain('9');
-      // 6 x 350 + 2 x 150 + 1 x 200: units sold at the current price, an approximation.
-      expect(stats[3]).toContain('Monedas gastadas');
-      expect(stats[3]).toContain('2.600');
+      // The catalog totals moved to Análisis.
+      expect(element().querySelector('dl.stats')).toBeNull();
     });
   });
 
@@ -245,146 +388,238 @@ describe('CatalogManagePageComponent', () => {
       expect(text()).toContain('Vencida');
     });
 
-    it('lists one tab per item type with plural labels', async () => {
+    it('asks the server for the newest first page of eight, with no filter', async () => {
       await renderOffers();
 
-      const labels = Array.from(
-        element().querySelector('generic-segmented')!.querySelectorAll('button'),
-      ).map(button => button.textContent?.trim());
-      expect(labels).toEqual([
-        'Todas',
-        'Escudos',
-        'Potenciadores de XP',
-        'Potenciadores de monedas',
-        'Vidas extra',
+      expect(Object.fromEntries(lastListQuery())).toEqual({
+        sort: 'recent',
+        page: '0',
+        size: '8',
+      });
+    });
+
+    it('lists one type filter per item type, each with its offer count', async () => {
+      await renderOffers();
+
+      expect(filterLabels('Tipo')).toEqual([
+        'Todo (3)',
+        'Escudos (1)',
+        'XP (1)',
+        'Monedas (0)',
+        'Vidas (1)',
       ]);
     });
 
-    it('filters by type with the segmented options', async () => {
+    it('filters by type on the server from the filters popover', async () => {
       await renderOffers();
       const page = fixture.componentInstance;
 
-      buttonNamed('Escudos')?.click();
-      fixture.detectChanges();
+      pickFilter('Tipo', 'Escudos');
+      await settle();
 
       expect(page.selectedCategory()).toBe('SHIELD');
+      expect(lastListQuery().get('item_type')).toBe('SHIELD');
       expect(offerCards().length).toBe(1);
       expect(offerCards()[0].textContent).toContain('Escudo Arcano');
     });
 
     it('counts the status filters within the chosen type, expired offers included', async () => {
       await renderOffers();
-      const labelsOf = (): string[] =>
-        Array.from(element().querySelectorAll('.tools generic-segmented button')).map(button =>
-          textOf(button as HTMLElement).trim(),
-        );
+      expect(filterLabels('Estado')).toEqual([
+        'Todas (3)',
+        'Activas (1)',
+        'Pausadas (1)',
+        'Vencidas (1)',
+      ]);
 
-      expect(labelsOf()).toEqual(['Todas 3', 'Activas 1', 'Pausadas 1', 'Vencidas 1']);
+      fixture.componentInstance.selectedCategory.set('LIFE');
+      await settle();
+      expect(filterLabels('Estado')).toEqual([
+        'Todas (1)',
+        'Activas (0)',
+        'Pausadas (1)',
+        'Vencidas (0)',
+      ]);
+    });
+
+    it('keeps the status counts of the previous type until the new ones arrive', async () => {
+      await renderOffers();
+      expect(filterLabels('Estado')[1]).toBe('Activas (1)');
 
       fixture.componentInstance.selectedCategory.set('LIFE');
       fixture.detectChanges();
-      expect(labelsOf()).toEqual(['Todas 1', 'Activas 0', 'Pausadas 1', 'Vencidas 0']);
+
+      // The counts of LIFE are still on their way: the chips do not flash to zero.
+      expect(http.match(isCatalogRead).length).toBeGreaterThan(0);
+      expect(filterLabels('Estado')[1]).toBe('Activas (1)');
     });
 
-    it('filters by status, treating an expired offer as expired and not active', async () => {
+    it('filters by status on the server, treating an expired offer as expired and not active', async () => {
       await renderOffers();
 
-      buttonNamed('Vencidas')?.click();
-      fixture.detectChanges();
+      pickFilter('Estado', 'Vencidas');
+      await settle();
+      expect(lastListQuery().get('status')).toBe('EXPIRED');
       expect(offerCards().length).toBe(1);
       expect(offerCards()[0].textContent).toContain('Potenciador de temporada');
 
-      buttonNamed('Activas')?.click();
-      fixture.detectChanges();
+      pickFilter('Estado', 'Activas');
+      await settle();
+      expect(lastListQuery().get('status')).toBe('ACTIVE');
       expect(offerCards().length).toBe(1);
       expect(offerCards()[0].textContent).toContain('Escudo Arcano');
 
-      buttonNamed('Pausadas')?.click();
-      fixture.detectChanges();
+      pickFilter('Estado', 'Pausadas');
+      await settle();
+      expect(lastListQuery().get('status')).toBe('INACTIVE');
       expect(offerCards()[0].textContent).toContain('Vida extra');
     });
 
-    it('searches name, description and effect, ignoring case and outer spaces', async () => {
+    it('counts the filters of the popover on its button, not the search, and clears only them', async () => {
+      await renderOffers();
+      const page = fixture.componentInstance;
+      const badge = (): string | undefined =>
+        element().querySelector('.filters-trigger generic-badge')?.textContent?.trim();
+
+      page.searchQuery.set('algo');
+      fixture.detectChanges();
+      expect(badge()).toBeUndefined();
+
+      pickFilter('Tipo', 'Escudos');
+      expect(badge()).toBe('1');
+      pickFilter('Estado', 'Activas');
+      expect(badge()).toBe('2');
+
+      page.clearPanelFilters();
+      fixture.detectChanges();
+      expect(badge()).toBeUndefined();
+      expect(page.searchQuery()).toBe('algo');
+      await new Promise(resolve => setTimeout(resolve, SEARCH_DEBOUNCE_MS + 40));
+      await settle();
+    });
+
+    it('sends what is typed in the search box to the server, trimmed', async () => {
       await renderOffers();
       const search = element().querySelector<HTMLInputElement>('generic-search-field input');
       expect(search?.getAttribute('placeholder')).toBe('Buscá por nombre o efecto');
 
-      const type = (value: string): void => {
+      const type = async (value: string): Promise<void> => {
         if (search) {
           search.value = value;
           search.dispatchEvent(new Event('input', { bubbles: true }));
         }
         fixture.detectChanges();
+        await new Promise(resolve => setTimeout(resolve, SEARCH_DEBOUNCE_MS + 40));
+        await settle();
       };
       const found = (): string[] =>
-        offerCards().map(card => card.querySelector('h3')?.textContent?.trim() ?? '');
+        offerCards().map(card => card.querySelector('h2, h3')?.textContent?.trim() ?? '');
 
-      type('  ESCUDO  ');
+      await type('  ESCUDO  ');
+      expect(lastListQuery().get('q')).toBe('ESCUDO');
       expect(found()).toEqual(['Escudo Arcano']);
-      type('oportunidad');
+      await type('oportunidad');
       expect(found()).toEqual(['Vida extra']);
-      type('absorbe');
+      await type('absorbe');
       expect(found()).toEqual(['Escudo Arcano']);
     });
 
-    it('ignores accents and case when searching', async () => {
-      await renderOffers([
-        { ...managementOffers[0], id: 301, name: 'Protección total', description: undefined },
-        { ...managementOffers[1], id: 302 },
-      ]);
+    it('waits for the typing to stop before asking the server', async () => {
+      await renderOffers();
+      const before = answered.length;
       const page = fixture.componentInstance;
 
-      page.searchQuery.set('  PROTECCION ');
+      page.searchQuery.set('e');
       fixture.detectChanges();
-      expect(offerCards().length).toBe(1);
-      expect(offerCards()[0].textContent).toContain('Protección total');
+      page.searchQuery.set('es');
+      fixture.detectChanges();
+      page.searchQuery.set('esc');
+      fixture.detectChanges();
 
-      page.searchQuery.set('protección');
-      fixture.detectChanges();
-      expect(offerCards().length).toBe(1);
+      http.expectNone(isCatalogRead);
+
+      await new Promise(resolve => setTimeout(resolve, SEARCH_DEBOUNCE_MS + 40));
+      await settle();
+
+      const listAfter = answered.slice(before).filter(query => query.get('size') === LIST_SIZE);
+      expect(listAfter.map(query => query.get('q'))).toEqual(['esc']);
     });
 
-    it('announces the result count in one polite status line, not on the whole grid', async () => {
+    it('shows the result count in the toolbar as one status line, not on the whole grid', async () => {
       await renderOffers();
       const status = (): string | undefined =>
-        element().querySelector('.results-status')?.textContent?.trim();
+        element().querySelector('p.count[role="status"]')?.textContent?.trim();
 
       expect(element().querySelector('.offers[aria-live]')).toBeNull();
-      expect(element().querySelector('.results-status')?.getAttribute('aria-live')).toBe('polite');
       expect(status()).toBe('3 ofertas');
 
       fixture.componentInstance.selectedCategory.set('LIFE');
-      fixture.detectChanges();
+      await settle();
       expect(status()).toBe('1 oferta');
 
-      fixture.componentInstance.searchQuery.set('zzz');
-      fixture.detectChanges();
-      expect(status()).toBe('Ninguna oferta coincide con esos filtros.');
+      await typeSearch('zzz');
+      expect(status()).toBe('0 ofertas');
     });
 
-    it('keeps the heading in its own header block', async () => {
+    it('reads the result count from the server total, not from the page', async () => {
+      await renderOffers([...managementOffers, ...extraShields(22)]);
+
+      expect(offerCards().length).toBe(8);
+      expect(element().querySelector('p.count[role="status"]')?.textContent?.trim()).toBe(
+        '25 ofertas',
+      );
+    });
+
+    it('sorts on the server by most sold, price and name', async () => {
+      await renderOffers();
+      const page = fixture.componentInstance;
+      const names = (): string[] =>
+        offerCards().map(card => card.querySelector('h2, h3')?.textContent?.trim() ?? '');
+
+      // Newest first by default.
+      expect(names()).toEqual(['Potenciador de temporada', 'Vida extra', 'Escudo Arcano']);
+      page.sort.set('sold');
+      await settle();
+      expect(lastListQuery().get('sort')).toBe('sold');
+      expect(names()).toEqual(['Escudo Arcano', 'Vida extra', 'Potenciador de temporada']);
+      page.sort.set('priceAsc');
+      await settle();
+      expect(lastListQuery().get('sort')).toBe('price_asc');
+      expect(names()).toEqual(['Vida extra', 'Potenciador de temporada', 'Escudo Arcano']);
+      page.sort.set('priceDesc');
+      await settle();
+      expect(lastListQuery().get('sort')).toBe('price_desc');
+      expect(names()).toEqual(['Escudo Arcano', 'Potenciador de temporada', 'Vida extra']);
+      page.sort.set('name');
+      await settle();
+      expect(lastListQuery().get('sort')).toBe('name');
+      expect(names()).toEqual(['Escudo Arcano', 'Potenciador de temporada', 'Vida extra']);
+    });
+
+    it('keeps the list in place while the next answer is on its way', async () => {
       await renderOffers();
 
-      const block = element().querySelector('.head-block');
-      expect(block?.querySelector('generic-title, h1')).not.toBeNull();
+      fixture.componentInstance.sort.set('priceAsc');
+      fixture.detectChanges();
+
+      // The request for the new order is open and unanswered.
+      expect(http.match(isListRead).length).toBe(1);
+      expect(offerCards().length).toBe(3);
+      expect(element().querySelector('generic-skeleton')).toBeNull();
+      expect(element().querySelector('generic-search-field')).not.toBeNull();
+      await settle();
     });
 
     it('turns an offer expired when its deadline passes while the page is open', async () => {
-      await renderAs('PROFESSOR');
-      http
-        .expectOne(CATALOG_URL)
-        .flush([{ ...managementOffers[0], publicationExpiresAt: '2026-10-04T15:00:00' }]);
-      await settle();
+      await renderOffers([{ ...managementOffers[0], publicationExpiresAt: '2026-10-04T15:00:00' }]);
       const page = fixture.componentInstance;
 
       page.now.set(new Date(Date.UTC(2026, 9, 4, 14, 59, 59)));
-      expect(page.activeOffersCount()).toBe(1);
       fixture.detectChanges();
       expect(text()).toContain('Activa');
 
       page.now.set(new Date(Date.UTC(2026, 9, 4, 15, 0, 0)));
       fixture.detectChanges();
-      expect(page.activeOffersCount()).toBe(0);
       expect(text()).toContain('Vencida');
     });
   });
@@ -396,13 +631,11 @@ describe('CatalogManagePageComponent', () => {
       expect(text()).toContain('Esta vitrina está vacía.');
       expect(text()).toContain('Tus alumnos todavía no tienen nada para comprar.');
       expect(element().querySelector('generic-empty-state generic-item-icon')).not.toBeNull();
-      expect(element().querySelector('dl.stats')).toBeNull();
-      expect(element().querySelectorAll('generic-segmented').length).toBe(0);
+      expect(element().querySelectorAll('generic-radio-group').length).toBe(0);
       expect(element().querySelector('generic-search-field')).toBeNull();
-
-      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-      buttonNamed('Publicar la primera oferta')?.click();
-      expect(navigate).toHaveBeenCalledWith(['/marketplace/manage', 'C1', 'publish']);
+      expect(linkNamed('Publicar la primera oferta')?.getAttribute('href')).toBe(
+        '/courses/C1/market/publish',
+      );
     });
 
     it('says no offer matches the filters and clears them from the empty state', async () => {
@@ -410,20 +643,54 @@ describe('CatalogManagePageComponent', () => {
       const page = fixture.componentInstance;
       page.selectedCategory.set('LIFE');
       page.statusFilter.set('ACTIVE');
-      page.searchQuery.set('algo');
-      fixture.detectChanges();
+      await typeSearch('algo');
 
       expect(offerCards().length).toBe(0);
       expect(text()).toContain('Ninguna oferta coincide con esos filtros.');
       expect(text()).not.toContain('Esta vitrina está vacía.');
 
       buttonNamed('Limpiar filtros')?.click();
-      fixture.detectChanges();
+      await settle();
 
       expect(page.selectedCategory()).toBe('all');
       expect(page.statusFilter()).toBe('ALL');
       expect(page.searchQuery()).toBe('');
       expect(offerCards().length).toBe(3);
+    });
+  });
+
+  describe('view', () => {
+    const VIEW_KEY = 'tpi.view.marketplace.store';
+
+    beforeEach(() => localStorage.removeItem(VIEW_KEY));
+    afterEach(() => localStorage.removeItem(VIEW_KEY));
+
+    it('remembers the view chosen with the toggle for the next visit', async () => {
+      await renderOffers();
+
+      buttonNamed('Lista')?.click();
+      fixture.detectChanges();
+
+      expect(element().querySelectorAll('.row').length).toBe(3);
+      expect(localStorage.getItem(VIEW_KEY)).toBe('list');
+    });
+
+    it('opens in the view remembered from a previous visit', async () => {
+      localStorage.setItem(VIEW_KEY, 'list');
+      await renderOffers();
+
+      expect(element().querySelectorAll('.row').length).toBe(3);
+    });
+
+    it('shows row skeletons, one per offer of a page, while loading in the list view', async () => {
+      localStorage.setItem(VIEW_KEY, 'list');
+      await renderAs('PROFESSOR');
+
+      const skeletons = element().querySelectorAll('[aria-busy="true"] generic-skeleton');
+      expect(skeletons.length).toBe(8);
+      expect(element().querySelector('.tpi-skeleton-card')).toBeNull();
+      expect(element().querySelector('.offers')?.getAttribute('data-view')).toBe('list');
+      await settle();
     });
   });
 
@@ -444,57 +711,87 @@ describe('CatalogManagePageComponent', () => {
   });
 
   describe('pagination', () => {
-    it('shows six offers per page and a pager only above six results', async () => {
-      await renderOffers();
+    it('shows eight offers per page and no pager while everything fits on one page', async () => {
+      await renderOffers([...managementOffers, ...extraShields(5)]);
+
+      expect(offerCards().length).toBe(8);
       expect(element().querySelector('generic-pagination')).toBeNull();
+    });
 
-      TestBed.resetTestingModule();
-      await renderOffers([...managementOffers, ...extraShields(11)]);
+    it('shows a pager from the ninth offer on, with eight offers on the first page', async () => {
+      await renderOffers([...managementOffers, ...extraShields(6)]);
 
-      expect(offerCards().length).toBe(12);
+      expect(offerCards().length).toBe(8);
       expect(element().querySelector('generic-pagination')).not.toBeNull();
       expect(text()).toContain('ofertas');
     });
 
-    it('moves to the next page and returns to the first one when a filter changes', async () => {
+    it('asks the server for the page the pager moves to', async () => {
+      await renderOffers([...managementOffers, ...extraShields(11)]);
+
+      fixture.componentInstance.requestedPage.set(1);
+      await settle();
+
+      expect(lastListQuery().get('page')).toBe('1');
+      expect(offerCards().length).toBe(6);
+    });
+
+    it('returns to the first page when the view changes', async () => {
+      await renderOffers([...managementOffers, ...extraShields(11)]);
+      const page = fixture.componentInstance;
+      page.requestedPage.set(1);
+      await settle();
+
+      page.view.set('list');
+      await settle();
+
+      expect(page.page()).toBe(0);
+      expect(lastListQuery().get('page')).toBe('0');
+      expect(offerCards().length).toBe(8);
+    });
+
+    it('returns to the first page when a filter changes', async () => {
       await renderOffers([...managementOffers, ...extraShields(11)]);
       const page = fixture.componentInstance;
 
       page.requestedPage.set(1);
-      fixture.detectChanges();
-      expect(offerCards().length).toBe(2);
+      await settle();
+      expect(offerCards().length).toBe(6);
 
       page.statusFilter.set('ACTIVE');
       fixture.detectChanges();
       expect(page.page()).toBe(0);
+      await settle();
+      expect(lastListQuery().get('page')).toBe('0');
 
       page.requestedPage.set(1);
       page.selectedCategory.set('SHIELD');
       fixture.detectChanges();
       expect(page.page()).toBe(0);
+      await settle();
 
       page.requestedPage.set(1);
-      page.searchQuery.set('escudo');
-      fixture.detectChanges();
+      await settle();
+      await typeSearch('escudo');
       expect(page.page()).toBe(0);
+      expect(lastListQuery().get('page')).toBe('0');
     });
 
     it('keeps the pager on the last page that still exists when the list shrinks', async () => {
-      await renderOffers([...managementOffers, ...extraShields(12)]);
+      await renderOffers([...managementOffers, ...extraShields(8)]);
       const page = fixture.componentInstance;
       page.statusFilter.set('ACTIVE');
       page.requestedPage.set(1);
-      fixture.detectChanges();
+      await settle();
       expect(page.page()).toBe(1);
       expect(offerCards().length).toBe(1);
 
+      served = [managementOffers[0], ...extraShields(7)];
       page.catalog.reload();
-      fixture.detectChanges();
-      http.expectOne(CATALOG_URL).flush([managementOffers[0], ...extraShields(11)]);
       await settle();
 
       expect(page.page()).toBe(0);
-      expect(offerCards().length).toBe(12);
+      expect(offerCards().length).toBe(8);
       expect(element().querySelector('generic-pagination')).toBeNull();
     });
   });
@@ -521,12 +818,9 @@ describe('CatalogManagePageComponent', () => {
       expect(buttonNamed('Editar', cardOf('Escudo Arcano'))?.disabled).toBe(true);
       expect(buttonNamed('Editar', cardOf('Vida extra'))?.disabled).toBe(false);
 
+      served = [{ ...managementOffers[0], active: false }, ...managementOffers.slice(1)];
       request.flush({ ...managementOffers[0], active: false });
       fixture.detectChanges();
-
-      http
-        .expectOne(CATALOG_URL)
-        .flush([{ ...managementOffers[0], active: false }, ...managementOffers.slice(1)]);
       await settle();
 
       expect(info).toHaveBeenCalledWith(
@@ -536,6 +830,23 @@ describe('CatalogManagePageComponent', () => {
       expect(buttonNamed('Activar', cardOf('Escudo Arcano'))?.disabled).toBe(false);
     });
 
+    it('reloads the status counts too, so the filter chips follow the change', async () => {
+      await renderOffers();
+      expect(filterLabels('Estado')).toContain('Activas (1)');
+      buttonNamed('Pausar', cardOf('Escudo Arcano'))?.click();
+      served = [{ ...managementOffers[0], active: false }, ...managementOffers.slice(1)];
+      http.expectOne(`${CATALOG_URL}/101`).flush({ ...managementOffers[0], active: false });
+      fixture.detectChanges();
+      await settle();
+
+      expect(filterLabels('Estado')).toEqual([
+        'Todas (3)',
+        'Activas (0)',
+        'Pausadas (2)',
+        'Vencidas (1)',
+      ]);
+    });
+
     it('keeps the offer busy until the reloaded catalog reflects the change', async () => {
       await renderOffers();
       buttonNamed('Pausar', cardOf('Escudo Arcano'))?.click();
@@ -543,12 +854,15 @@ describe('CatalogManagePageComponent', () => {
       fixture.detectChanges();
 
       // The reload is still on its way: the offer must not accept a second, stale click.
-      const reload = http.expectOne(CATALOG_URL);
+      const reloads = http.match(isCatalogRead);
+      expect(reloads.some(reload => isListRead(reload.request))).toBe(true);
+      fixture.detectChanges();
       expect(buttonNamed('Pausando', cardOf('Escudo Arcano'))?.disabled).toBe(true);
       fixture.componentInstance.toggleOffer(101);
       http.expectNone(`${CATALOG_URL}/101`);
 
-      reload.flush([{ ...managementOffers[0], active: false }, ...managementOffers.slice(1)]);
+      served = [{ ...managementOffers[0], active: false }, ...managementOffers.slice(1)];
+      reloads.forEach(answer);
       await settle();
 
       expect(buttonNamed('Activar', cardOf('Escudo Arcano'))?.disabled).toBe(false);
@@ -568,7 +882,6 @@ describe('CatalogManagePageComponent', () => {
       });
       request.flush({ ...managementOffers[1], active: true });
       fixture.detectChanges();
-      http.expectOne(CATALOG_URL).flush(managementOffers);
       await settle();
 
       expect(success).toHaveBeenCalledWith('"Vida extra" vuelve a estar en la tienda.');
@@ -594,42 +907,24 @@ describe('CatalogManagePageComponent', () => {
           { status: 409, detail: 'La oferta cambió mientras la editabas.' },
           { status: 409, statusText: 'Conflict' },
         );
-      await settle();
+      fixture.detectChanges();
+      await fixture.whenStable();
 
       expect(error).toHaveBeenCalledWith('La oferta cambió mientras la editabas.');
       expect(buttonNamed('Pausar', cardOf('Escudo Arcano'))?.disabled).toBe(false);
-      http.expectNone(CATALOG_URL);
+      http.expectNone(isCatalogRead);
     });
   });
 
   describe('navigation', () => {
-    it('routes editing with the internal id and publishing from the head', async () => {
+    it('routes editing with the internal id and publishing from the toolbar', async () => {
       await renderOffers();
       const navigation = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
       buttonNamed('Editar', cardOf('Escudo Arcano'))?.click();
-      expect(navigation).toHaveBeenCalledWith(['/marketplace/manage', 'C1', 'edit', 101]);
+      expect(navigation).toHaveBeenCalledWith(['/courses', 'C1', 'market', 'edit', 101]);
 
-      buttonNamed('Publicar oferta')?.click();
-      expect(navigation).toHaveBeenCalledWith(['/marketplace/manage', 'C1', 'publish']);
-    });
-
-    it('opens the sales summary from the head', async () => {
-      await renderOffers();
-      const navigation = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-
-      buttonNamed('Resumen de ventas')?.click();
-
-      expect(navigation).toHaveBeenCalledWith(['/marketplace/manage', 'C1', 'sales']);
-    });
-
-    it('opens collective goals from the head', async () => {
-      await renderOffers();
-      const navigation = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-
-      buttonNamed('Metas colectivas')?.click();
-
-      expect(navigation).toHaveBeenCalledWith(['/marketplace/manage', 'C1', 'goals']);
+      expect(linkNamed('Publicar ítem')?.getAttribute('href')).toBe('/courses/C1/market/publish');
     });
   });
 
@@ -641,8 +936,8 @@ describe('CatalogManagePageComponent', () => {
       expect(text()).toContain(
         'Estás viendo la vitrina como profesor de solo lectura. Solo el titular puede publicar o editar ofertas.',
       );
-      expect(buttonNamed('Publicar oferta')).toBeUndefined();
-      expect(buttonNamed('Resumen de ventas')).toBeDefined();
+      expect(linkNamed('Publicar ítem')).toBeUndefined();
+      expect(linkNamed('Análisis')).toBeDefined();
       expect(offerCards().length).toBe(3);
       offerCards().forEach(card => expect(card.querySelector('button')).toBeNull());
       expect(text()).not.toContain('Curso cerrado');
@@ -652,7 +947,7 @@ describe('CatalogManagePageComponent', () => {
       contextResolved.set(false);
       await renderOffers();
 
-      expect(buttonNamed('Publicar oferta')).toBeUndefined();
+      expect(linkNamed('Publicar ítem')).toBeUndefined();
       offerCards().forEach(card => expect(card.querySelector('button')).toBeNull());
       fixture.componentInstance.toggleOffer(101);
       http.expectNone(`${CATALOG_URL}/101`);
@@ -660,7 +955,7 @@ describe('CatalogManagePageComponent', () => {
       contextResolved.set(true);
       fixture.detectChanges();
 
-      expect(buttonNamed('Publicar oferta')).toBeDefined();
+      expect(linkNamed('Publicar ítem')).toBeDefined();
       expect(buttonNamed('Pausar', cardOf('Escudo Arcano'))).toBeDefined();
     });
 
@@ -670,8 +965,7 @@ describe('CatalogManagePageComponent', () => {
 
       expect(text()).toContain('Curso cerrado');
       expect(text()).toContain('no se pueden publicar ni editar ofertas');
-      expect(text()).toContain('cursada terminada');
-      expect(buttonNamed('Publicar oferta')).toBeUndefined();
+      expect(linkNamed('Publicar ítem')).toBeUndefined();
       offerCards().forEach(card => expect(card.querySelector('button')).toBeNull());
       // The history stays visible.
       expect(offerCards().length).toBe(3);
@@ -695,7 +989,7 @@ describe('CatalogManagePageComponent', () => {
       await renderOffers([]);
 
       expect(text()).toContain('Esta vitrina está vacía.');
-      expect(buttonNamed('Publicar la primera oferta')).toBeUndefined();
+      expect(linkNamed('Publicar la primera oferta')).toBeUndefined();
     });
   });
 
@@ -704,12 +998,15 @@ describe('CatalogManagePageComponent', () => {
       await renderAs('PROFESSOR');
 
       http
-        .expectOne(CATALOG_URL)
-        .flush(
-          { status: 403, detail: 'No estás asignado a esta cohorte.' },
-          { status: 403, statusText: 'Forbidden' },
+        .match(isCatalogRead)
+        .forEach(request =>
+          request.flush(
+            { status: 403, detail: 'No estás asignado a esta cohorte.' },
+            { status: 403, statusText: 'Forbidden' },
+          ),
         );
-      await settle();
+      await fixture.whenStable();
+      fixture.detectChanges();
 
       expect(text()).toContain('No tenés permisos para gestionar esta vitrina');
       expect(text()).not.toContain('No pudimos cargar el catálogo');
@@ -718,7 +1015,7 @@ describe('CatalogManagePageComponent', () => {
     it('shows card skeletons while loading, never an empty vitrina', async () => {
       await renderAs('PROFESSOR');
 
-      expect(element().querySelector('generic-skeleton')).not.toBeNull();
+      expect(element().querySelectorAll('.tpi-skeleton-card').length).toBe(8);
       // A busy ancestor would defer the loading announcement until loading ends.
       expect(element().querySelector('[role="status"]')?.closest('[aria-busy="true"]')).toBeNull();
       expect(
@@ -728,15 +1025,17 @@ describe('CatalogManagePageComponent', () => {
         'Cargando ofertas...',
       );
       expect(text()).not.toContain('Esta vitrina está vacía.');
-      http.expectOne(CATALOG_URL).flush([]);
       await settle();
     });
 
     it('keeps the error callout and retry on a 500', async () => {
       await renderAs('PROFESSOR');
 
-      http.expectOne(CATALOG_URL).flush({}, { status: 500, statusText: 'Server Error' });
-      await settle();
+      http
+        .match(isCatalogRead)
+        .forEach(request => request.flush({}, { status: 500, statusText: 'Server Error' }));
+      await fixture.whenStable();
+      fixture.detectChanges();
 
       expect(text()).toContain('No pudimos cargar el catálogo');
 
@@ -744,7 +1043,6 @@ describe('CatalogManagePageComponent', () => {
       fixture.detectChanges();
       expect(text()).not.toContain('Esta vitrina está vacía.');
 
-      http.expectOne(CATALOG_URL).flush([]);
       await settle();
 
       expect(text()).not.toContain('No pudimos cargar el catálogo');

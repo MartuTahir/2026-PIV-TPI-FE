@@ -1,12 +1,15 @@
+import '@angular/compiler';
 import { formatDate, formatNumber, registerLocaleData } from '@angular/common';
 import localeEsAr from '@angular/common/locales/es-AR';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import {
   DEFAULT_SYSTEM_SETTINGS,
+  MAX_ORGANIZATION_FAVICON_BYTES,
   MAX_ORGANIZATION_LOGO_BYTES,
   SUPPORTED_NUMBER_LOCALES,
   SystemSetting,
+  isOrganizationFavicon,
   isOrganizationLogo,
   toSystemSettings,
 } from './system-settings.models';
@@ -28,6 +31,7 @@ describe('toSystemSettings', () => {
       entry('SYS-05', { minDays: 1, defaultDays: 14, maxDays: 90 }),
       entry('SYS-06', ['institucion.edu', 'frc.utn.edu.ar', 'gmail.com']),
       entry('SYS-07', 'data:image/png;base64,iVBORw0KGgo='),
+      entry('SYS-08', 'data:image/x-icon;base64,AAABAA=='),
     ]);
 
     expect(settings).toEqual({
@@ -39,6 +43,7 @@ describe('toSystemSettings', () => {
       institutionalDomains: ['institucion.edu', 'frc.utn.edu.ar', 'gmail.com'],
       institutionalDomain: 'institucion.edu',
       organizationLogo: 'data:image/png;base64,iVBORw0KGgo=',
+      organizationFavicon: 'data:image/x-icon;base64,AAABAA==',
     });
   });
 
@@ -202,5 +207,28 @@ describe('toSystemSettings', () => {
     const oversized = `data:image/png;base64,${'A'.repeat(Math.ceil(MAX_ORGANIZATION_LOGO_BYTES / 3) * 4)}`;
     expect(isOrganizationLogo(oversized)).toBe(false);
     expect(toSystemSettings([entry('SYS-07', oversized)]).organizationLogo).toBeNull();
+  });
+
+  it('keeps a valid organization favicon and falls back to none for anything else', () => {
+    const ico = 'data:image/x-icon;base64,AAABAA==';
+    expect(toSystemSettings([entry('SYS-08', ico)]).organizationFavicon).toBe(ico);
+    expect(toSystemSettings([entry('SYS-08', null)]).organizationFavicon).toBeNull();
+
+    for (const value of [
+      'https://cdn.example/favicon.ico',
+      'data:image/gif;base64,R0lGODlh',
+      'data:image/png,not-base64',
+      'javascript:alert(1)',
+      '',
+      'not a favicon',
+    ]) {
+      expect(toSystemSettings([entry('SYS-08', value)]).organizationFavicon).toBeNull();
+    }
+  });
+
+  it('rejects a favicon larger than 512 KB', () => {
+    const oversized = `data:image/x-icon;base64,${'A'.repeat(Math.ceil(MAX_ORGANIZATION_FAVICON_BYTES / 3) * 4)}`;
+    expect(isOrganizationFavicon(oversized)).toBe(false);
+    expect(toSystemSettings([entry('SYS-08', oversized)]).organizationFavicon).toBeNull();
   });
 });

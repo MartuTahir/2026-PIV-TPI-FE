@@ -50,6 +50,7 @@ export interface ChatMessageReportSubmitPayload {
   ],
   template: `
     <generic-modal
+      [closeLabel]="'common.actions.close' | t"
       [open]="true"
       [title]="'chat.report.title' | t"
       [subtitle]="'chat.report.subtitle' | t"
@@ -59,9 +60,7 @@ export interface ChatMessageReportSubmitPayload {
       (closed)="cancelled.emit()"
     >
       <form class="report-form" (submit)="submit($event)" novalidate>
-        <generic-callout tone="gold" [title]="'chat.report.noticeTitle' | t">
-          <p>{{ 'chat.report.notice' | t }}</p>
-        </generic-callout>
+        <generic-callout tone="gold" [title]="'chat.report.notice' | t" />
 
         @if (requestError()) {
           <generic-callout tone="red" [title]="'chat.report.errorTitle' | t">
@@ -104,14 +103,47 @@ export interface ChatMessageReportSubmitPayload {
           >
             {{ 'chat.report.cancel' | t }}
           </generic-button>
-          <generic-button type="submit" variant="primary" [disabled]="!canSubmit()">
+          <generic-button
+            type="submit"
+            variant="primary"
+            [disabled]="!canSubmit()"
+            (click)="submitReport()"
+          >
             {{ (submitting() ? 'chat.report.submitting' : 'chat.report.submit') | t }}
           </generic-button>
         </div>
       </form>
     </generic-modal>
   `,
-  styleUrl: './chat-message-report-modal.component.css',
+  styles: `
+    .report-form {
+      display: grid;
+      gap: 1rem;
+    }
+
+    .report-form p {
+      margin: 0;
+    }
+
+    .report-form-help {
+      color: var(--tpi-text-secondary);
+      font-size: var(--fs-small);
+      line-height: 1.35;
+    }
+
+    .report-form-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.75rem;
+      padding-top: 0.25rem;
+    }
+
+    @media (width <= 32rem) {
+      .report-form-actions {
+        flex-direction: column-reverse;
+      }
+    }
+  `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChatMessageReportModalComponent {
@@ -176,7 +208,7 @@ export class ChatMessageReportModalComponent {
     this.submitReport();
   }
 
-  private submitReport(): void {
+  protected submitReport(): void {
     this.hasSubmitted.set(true);
     if (!this.canSubmit()) return;
 

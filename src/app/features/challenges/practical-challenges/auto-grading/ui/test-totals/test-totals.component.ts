@@ -19,10 +19,15 @@ import {
 import { GradingValidationStatus } from '../../data-access/validation/grading-validation.store-slice';
 import { ValidationErrorsComponent } from '../validation-errors/validation-errors.component';
 
+/** Most tests a configuration can have; the counter says so when the list reaches it. */
+const MAX_TESTS = 100;
+
 /**
- * Presentational header of the tests section (HU-8.3-T7, T9): counters, points status, Sandbox
- * caps, the overlaps indicator, the even split button and the "Validar" button with the result of
- * the Sandbox validation. It only reads its inputs and emits the split and the validation request.
+ * Presentational header of the tests section (HU-8.3-T7, T9): the counters (tests and methods), the
+ * points status ("N / 100"), one line with what the Sandbox said about the configuration and the
+ * even split button. The actions of the section (add a test and the other ways to add) are
+ * projected next to the split button. It only reads its inputs and emits the split request; there
+ * is no button to validate, since the configuration is checked as the teacher edits.
  */
 @Component({
   selector: 'app-test-totals',
@@ -51,53 +56,39 @@ export class TestTotalsComponent {
   readonly serverErrors = input<readonly ServerFieldError[]>([]);
   /** `OVERLAP` errors of the last invalid answer. */
   readonly overlapCount = input(0);
-  /** Total errors of the last invalid answer, including the ones the Sandbox did not send. */
-  readonly errorCount = input(0);
+  /** Tests the Sandbox flagged with at least one error in the last invalid answer. */
+  readonly errorCardCount = input(0);
 
   /** Points of each card in order, computed by {@link splitEvenly}. */
   readonly split = output<number[]>();
-  /** The "Validar" button was pressed. */
-  readonly validate = output<void>();
-
-  readonly validating = computed(() => this.validationStatus() === 'validating');
 
   readonly displayedServerErrors = computed(() =>
     this.serverErrors().filter(error => error.rule !== 'POINTS_SUM'),
   );
 
-  readonly validateDisabled = computed(() => this.validating() || this.totals().points !== 100);
-
-  readonly validateDisabledReason = computed(() => {
+  /**
+   * What the Sandbox said about the configuration, in one line: validating, no errors, or how many
+   * tests have errors (and how many overlaps). Empty until it answers and while there are no tests.
+   */
+  readonly sandboxText = computed(() => {
     this.i18n.lang();
-    if (this.totals().points !== 100) {
-      return this.i18n.t('autoGrading.totals.validateNeeds100');
+    const prefix = 'autoGrading.totals.sandbox';
+    if (this.cards().length === 0) {
+      return '';
     }
-    return '';
-  });
-
-  /** Overlaps indicator of T7: not validated, none, or the number of `OVERLAP` errors. */
-  readonly overlapsText = computed(() => {
-    this.i18n.lang();
-    const status = this.validationStatus();
-    const value =
-      status === 'invalid' && this.overlapCount() > 0
-        ? String(this.overlapCount())
-        : status === 'valid' || status === 'invalid'
-          ? this.i18n.t('autoGrading.totals.overlapsNone')
-          : this.i18n.t('autoGrading.totals.overlapsNotValidated');
-    return this.i18n.t('autoGrading.totals.overlaps', { value });
-  });
-
-  /** Result of the last answer, announced politely; empty while there is none. */
-  readonly validationResultText = computed(() => {
-    this.i18n.lang();
     switch (this.validationStatus()) {
+      case 'validating':
+        return this.i18n.t(`${prefix}Validating`);
       case 'valid':
-        return this.i18n.t('autoGrading.totals.validationValid');
-      case 'invalid':
-        return this.errorCount() === 1
-          ? this.i18n.t('autoGrading.totals.validationInvalidOne')
-          : this.i18n.t('autoGrading.totals.validationInvalid', { n: this.errorCount() });
+        return this.i18n.t(`${prefix}Ok`);
+      case 'invalid': {
+        const count = this.errorCardCount();
+        const base =
+          count === 1 ? this.i18n.t(`${prefix}One`) : this.i18n.t(`${prefix}Many`, { n: count });
+        return this.overlapCount() > 0
+          ? base + this.i18n.t(`${prefix}Overlaps`, { n: this.overlapCount() })
+          : base;
+      }
       default:
         return '';
     }
@@ -113,12 +104,24 @@ export class TestTotalsComponent {
   readonly limitErrors = computed(() => totalsLimitErrors(this.totals()));
   readonly splitPoints = computed(() => splitEvenly(this.cards().length));
 
+  /** "2 pruebas · 3 métodos": how many tests and methods there are, said once. */
   readonly countsText = computed(() => {
     this.i18n.lang();
     const { tests, methods } = this.totals();
-    return this.i18n.t('autoGrading.totals.counts', { n: tests, m: methods });
+    const prefix = 'autoGrading.totals.';
+    const testsText =
+      (tests === 1
+        ? this.i18n.t(`${prefix}testsOne`)
+        : this.i18n.t(`${prefix}testsMany`, { n: tests })) +
+      (tests >= MAX_TESTS ? this.i18n.t(`${prefix}testsMax`) : '');
+    const methodsText =
+      methods === 1
+        ? this.i18n.t(`${prefix}methodsOne`)
+        : this.i18n.t(`${prefix}methodsMany`, { n: methods });
+    return this.i18n.t(`${prefix}counts`, { tests: testsText, methods: methodsText });
   });
 
+  /** "100 / 100 puntos", or what is missing or over; never the same fact twice. */
   readonly pointsStatusText = computed(() => {
     this.i18n.lang();
     const { points } = this.totals();
@@ -130,8 +133,6 @@ export class TestTotalsComponent {
           p: points,
         });
   });
-
-  readonly summary = computed(() => `${this.countsText()} · ${this.pointsStatusText()}`);
 
   /** Why the split button is disabled, or an empty string when it is enabled. */
   readonly splitDisabledReason = computed(() => {

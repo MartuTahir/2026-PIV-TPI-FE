@@ -1,3 +1,4 @@
+import { formatIsoDay } from '../../../core/format';
 import { I18nPort } from '../../../core/i18n';
 
 /**
@@ -55,5 +56,7 @@ export function lastUpdatedLabel(
   if (days < 30) {
     return i18n.t('marketplace.misc.vitrina.updated.daysAgo', { days });
   }
-  return i18n.t('marketplace.misc.vitrina.updated.on', { date: `${day}/${month}/${year}` });
+  return i18n.t('marketplace.misc.vitrina.updated.on', {
+    date: formatIsoDay(lastUpdatedAt, i18n.locale()) ?? `${day}/${month}/${year}`,
+  });
 }

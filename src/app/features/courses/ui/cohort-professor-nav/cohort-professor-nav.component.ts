@@ -11,9 +11,6 @@ interface NavTab {
   label: string;
   path: string;
   icon: GenericIconName;
-  isGroupIcon?: boolean;
-  /** Drawn inline because the kit has no such icon. */
-  isGearIcon?: boolean;
   exact?: boolean;
 }
 
@@ -46,33 +43,7 @@ interface NavTab {
                 [routerLinkActiveOptions]="{ exact: tab.exact ?? false }"
                 [attr.aria-label]="tab.label | t"
               >
-                @if (tab.isGroupIcon) {
-                  <span class="group-icon" aria-hidden="true">
-                    <generic-icon name="user" [size]="15" label="" />
-                    <generic-icon name="user" [size]="12" label="" />
-                  </span>
-                } @else if (tab.isGearIcon) {
-                  <svg
-                    class="gear-icon"
-                    viewBox="0 0 24 24"
-                    width="16"
-                    height="16"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    aria-hidden="true"
-                    focusable="false"
-                  >
-                    <circle cx="12" cy="12" r="3" />
-                    <path
-                      d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
-                    />
-                  </svg>
-                } @else {
-                  <generic-icon [name]="tab.icon" [size]="16" [label]="tab.label | t" />
-                }
+                <generic-icon [name]="tab.icon" [size]="16" [label]="tab.label | t" />
                 <span class="nav-label">{{ tab.label | t }}</span>
               </a>
             </li>
@@ -206,21 +177,8 @@ interface NavTab {
       font-weight: 600;
     }
 
-    .gear-icon {
-      flex: none;
-    }
-
     .nav-label {
       display: inline-block;
-    }
-
-    .group-icon {
-      display: inline-flex;
-      align-items: flex-end;
-    }
-
-    .group-icon generic-icon + generic-icon {
-      margin-left: -0.25rem;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -232,56 +190,52 @@ export class CohortProfessorNavComponent {
   readonly canWrite = input<boolean>(true);
   readonly isStudent = input<boolean>(false);
   readonly aiEnabled = input<boolean>(false);
+  /** Tabs the member's pack cannot open (their endpoints would answer 403). */
+  readonly hiddenTabs = input<readonly string[]>([]);
+  readonly isArchived = input<boolean>(false);
+  /** Whether the user can read the summary tab; off until the layout knows the membership. */
+  readonly canViewDashboard = input<boolean>(false);
+
+  /** The course content: the first tab of both the professor and the student navigation. */
+  private readonly generalTab: NavTab = {
+    id: 'general',
+    label: 'courses.nav.general',
+    path: 'general',
+    icon: 'folder',
+    exact: true,
+  };
 
   private readonly allNavTabs: NavTab[] = [
-    { id: 'general', label: 'courses.nav.general', path: 'general', icon: 'folder', exact: true },
+    this.generalTab,
+    { id: 'dashboard', label: 'courses.nav.dashboard', path: 'dashboard', icon: 'home' },
     {
       id: 'participants',
       label: 'courses.nav.participants',
       path: 'participants',
       icon: 'user',
     },
-    {
-      id: 'groups',
-      label: 'courses.nav.groups',
-      path: 'groups',
-      icon: 'user',
-      isGroupIcon: true,
-    },
     { id: 'attendance', label: 'courses.nav.attendance', path: 'attendance', icon: 'check' },
     { id: 'grades', label: 'courses.nav.grades', path: 'grades', icon: 'star' },
-    // HU111: the professor's question bank of this course.
-    { id: 'question-bank', label: 'courses.nav.questionBank', path: 'question-bank', icon: 'quiz' },
-    {
-      id: 'settings',
-      label: 'courses.nav.settings',
-      path: 'settings',
-      icon: 'sliders',
-      isGearIcon: true,
-    },
+    { id: 'community', label: 'courses.nav.community', path: 'community', icon: 'chat' },
+    { id: 'market', label: 'courses.nav.market', path: 'market', icon: 'bag' },
     {
       id: 'ai-consumption',
       label: 'courses.nav.aiConsumption',
       path: 'ai-consumption',
       icon: 'star',
     },
-    {
-      id: 'parameters',
-      label: 'courses.nav.parameters',
-      path: 'parameters',
-      icon: 'sliders',
-    },
   ];
 
-  /** Tabs a student sees: course content, their progress, attempts and attendance. */
+  /** Tabs a student sees, including their course market after progress. */
   private readonly studentNavTabs: NavTab[] = [
-    this.allNavTabs[0],
+    this.generalTab,
     {
       id: 'progress',
       label: 'courses.nav.myProgress',
       path: 'progress',
       icon: 'map',
     },
+    { id: 'market', label: 'courses.nav.market', path: 'market', icon: 'bag' },
     {
       id: 'my-attempts',
       label: 'courses.nav.myAttempts',
@@ -294,12 +248,31 @@ export class CohortProfessorNavComponent {
       path: 'my-attendance',
       icon: 'check',
     },
+    {
+      id: 'community',
+      label: 'courses.nav.community',
+      path: 'community',
+      icon: 'chat',
+    },
+    {
+      id: 'wellbeing',
+      label: 'courses.nav.wellbeing',
+      path: 'wellbeing',
+      icon: 'heart',
+    },
   ];
 
   readonly navTabs = computed(() => {
+    const hidden = this.hiddenTabs();
     if (this.isStudent()) {
-      return this.studentNavTabs;
+      return this.studentNavTabs.filter(tab => !hidden.includes(tab.id));
     }
-    return this.allNavTabs.filter(tab => tab.id !== 'ai-consumption' || this.aiEnabled());
+    return this.allNavTabs.filter(
+      tab =>
+        !hidden.includes(tab.id) &&
+        (tab.id !== 'dashboard' || this.canViewDashboard()) &&
+        (tab.id !== 'ai-consumption' || this.aiEnabled()) &&
+        (tab.id !== 'market' || (this.canWrite() && !this.isArchived())),
+    );
   });
 }

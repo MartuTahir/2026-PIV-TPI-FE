@@ -127,6 +127,43 @@ describe('ChallengeSidePanelComponent', () => {
     expect(opened).toBe(mockChallenge.id);
   });
 
+  describe('quiz edit action', () => {
+    const theoretical: Challenge = { ...mockChallenge, type: 'THEORETICAL' };
+
+    it('hides the quiz section when the page offers no action', () => {
+      expect(element.querySelector('app-quiz-edit-action')).toBeNull();
+    });
+
+    it('shows the action and asks to edit the questions of the open challenge', async () => {
+      fixture.componentRef.setInput('challenge', theoretical);
+      fixture.componentRef.setInput('quizEdit', 'available');
+      await fixture.whenStable();
+
+      let asked: string | undefined;
+      component.editQuestions.subscribe(item => (asked = item.id));
+      const button = element
+        .querySelector('app-quiz-edit-action')!
+        .querySelector<HTMLButtonElement>('button')!;
+      expect(button.disabled).toBe(false);
+      button.click();
+
+      expect(asked).toBe(theoretical.id);
+    });
+
+    it('also shows it in the read-only drawer, disabled and with the reason, when it is closed', async () => {
+      fixture.componentRef.setInput('challenge', theoretical);
+      fixture.componentRef.setInput('readOnlyView', true);
+      fixture.componentRef.setInput('quizEdit', 'archived');
+      await fixture.whenStable();
+
+      const action = element.querySelector('app-quiz-edit-action')!;
+      expect(action.querySelector('button')!.disabled).toBe(true);
+      expect(action.querySelector('.blocked')?.getAttribute('aria-label')).toContain(
+        'está archivado',
+      );
+    });
+  });
+
   it('emits close event on Escape key', () => {
     let closed = false;
     component.closed.subscribe(() => {

@@ -27,12 +27,15 @@ interface PickerLine {
 @Component({
   selector: 'app-code-line-picker',
   imports: [GenericButtonStyle, TPipe],
+  host: { '(click)': 'pickClickedLine($event)' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <ol class="code" [attr.aria-label]="label()">
       @for (line of pickerLines(); track line.number) {
         <li
           class="code-line"
+          [attr.data-line]="line.number"
+          [class.code-line-pickable]="!readonly()"
           [class.code-line-marked]="line.range > 0"
           [class.code-line-pending]="pendingStart() === line.number"
         >
@@ -51,7 +54,6 @@ interface PickerLine {
                   ? ('codeLines.lineStart' | t: { line: line.number })
                   : ('codeLines.line' | t: { line: line.number })
             "
-            (click)="pick.emit(line.number)"
           >
             {{ line.number }}
           </button>
@@ -80,6 +82,19 @@ export class CodeLinePickerComponent {
   readonly label = input.required<string>();
   /** Emits the number of the line the user picked. */
   readonly pick = output<number>();
+
+  /**
+   * Picks the line a click lands on, anywhere on it: the text, the tag or its number. The
+   * keyboard keeps going through the number buttons (Enter and Space click them, and that click
+   * arrives here once), so the lines are not a second focus stop.
+   * @param event the click on the code
+   */
+  pickClickedLine(event: MouseEvent): void {
+    const line = (event.target as Element | null)?.closest<HTMLElement>('[data-line]');
+    if (line && !this.readonly()) {
+      this.pick.emit(Number(line.dataset['line']));
+    }
+  }
 
   readonly pickerLines = computed<PickerLine[]>(() => {
     const ranges = this.ranges();

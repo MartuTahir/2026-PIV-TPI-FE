@@ -1,10 +1,11 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   computed,
   inject,
   input,
-  linkedSignal,
+  model,
   output,
 } from '@angular/core';
 
@@ -47,13 +48,16 @@ export const MANUAL_ALERTS_PAGE_SIZE = 10;
   templateUrl: './manual-alerts-list.component.html',
   styleUrl: './manual-alerts-list.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { tabindex: '-1' },
 })
 export class ManualAlertsListComponent {
+  private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly i18n = inject(I18nPort);
   private readonly format = inject(RegionalFormatService);
 
   /** Manual alerts, newest first as the backend sends them. */
   readonly alerts = input<ManualAlert[]>([]);
+  readonly total = input(0);
 
   /** Course names by id. */
   readonly courseNames = input<ReadonlyMap<string, string>>(new Map());
@@ -66,16 +70,15 @@ export class ManualAlertsListComponent {
 
   readonly pageSize = MANUAL_ALERTS_PAGE_SIZE;
 
-  /** Zero-based page; a new list keeps the page while it still exists. */
-  readonly page = linkedSignal<number, number>({
-    source: () => this.alerts().length,
-    computation: (total, previous) =>
-      Math.min(previous?.value ?? 0, Math.max(0, Math.ceil(total / this.pageSize) - 1)),
-  });
+  /** The container requests this zero-based window from the backend. */
+  readonly page = model(0);
+  readonly visible = computed(() => this.alerts());
 
-  readonly visible = computed(() =>
-    this.alerts().slice(this.page() * this.pageSize, (this.page() + 1) * this.pageSize),
-  );
+  /** Keep keyboard navigation at the start of the changed results. */
+  changePage(page: number): void {
+    this.page.set(page);
+    this.element.nativeElement.focus();
+  }
 
   readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();

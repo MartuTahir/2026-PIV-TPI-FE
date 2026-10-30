@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { loadOpensAdventure } from '../../data-access/card-mode-preference';
 import { StudentCourse } from '../../data-access/student-courses.models';
 import { StudentCoursesComponent } from './student-courses.component';
 
@@ -65,6 +64,9 @@ describe('StudentCoursesComponent', () => {
     expect(element().textContent).toContain('Mis Cursos');
     expect(element().textContent).toContain('activas en curso');
     expect(element().textContent).not.toContain('Ir a Desafíos');
+    const hintButton = element().querySelector('.title-row app-help-hint button');
+    expect(hintButton?.getAttribute('aria-label')).toBe('Ayuda: Tus cursos y modos de vista');
+    expect(element().querySelector('generic-title app-help-hint')).toBeNull();
   });
 
   it('shows only the active courses by default', () => {
@@ -125,22 +127,6 @@ describe('StudentCoursesComponent', () => {
     element().querySelector<HTMLElement>('app-student-course-card .course-name')!.click();
 
     expect(opened).toEqual(['c-1']);
-  });
-
-  it('toggles opensAdventure when the switch changes and persists the preference', () => {
-    expect(fixture.componentInstance.opensAdventure()).toBe(false);
-
-    const switchInput = element().querySelector<HTMLInputElement>('generic-switch input')!;
-    switchInput.click();
-    fixture.detectChanges();
-
-    expect(fixture.componentInstance.opensAdventure()).toBe(true);
-    expect(loadOpensAdventure()).toBe(true);
-
-    // With switch on, the card footer now displays the primary enter button
-    expect(
-      element().querySelector('app-student-course-card generic-button[variant="primary"]'),
-    ).not.toBeNull();
   });
 
   it('navigates to /harbor when 3D view is selected', () => {

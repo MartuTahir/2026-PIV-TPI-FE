@@ -22,6 +22,7 @@ describe('CommentThreadComponent', () => {
     'community.thread.comments.listLabel': 'Comentarios',
     'community.thread.comments.deleted': 'Comentario eliminado',
     'community.thread.comments.hidden': 'Comentario oculto por moderación',
+    'community.hidden.reason': 'Contenido oculto por moderación',
     'community.thread.comments.delete': 'Eliminar comentario',
     'community.thread.comments.deleteConfirm.question': '¿Eliminar este comentario?',
     'community.thread.comments.deleteConfirm.confirm': 'Eliminar',
@@ -98,6 +99,25 @@ describe('CommentThreadComponent', () => {
     fixture.detectChanges();
   });
 
+  describe('nesting', () => {
+    it('keeps the list and the composer in one nested container under the parent', () => {
+      fixture.componentRef.setInput('composerOpen', true);
+      fixture.detectChanges();
+
+      const nest = root().querySelector('.comment-nest');
+      expect(nest).not.toBeNull();
+      expect(nest!.querySelector('ul.comment-list')).not.toBeNull();
+      expect(nest!.querySelector('.comment-composer')).not.toBeNull();
+    });
+
+    it('draws no nested container when there is nothing to show', () => {
+      fixture.componentRef.setInput('comments', []);
+      fixture.detectChanges();
+
+      expect(root().querySelector('.comment-nest')).toBeNull();
+    });
+  });
+
   describe('list', () => {
     it('renders every comment as plain text with its author, in order', () => {
       const items = root().querySelectorAll('li.comment');
@@ -136,7 +156,21 @@ describe('CommentThreadComponent', () => {
         displayName,
       );
       expect(root().querySelector('.comment-text')?.textContent).toContain(baseComment.contentText);
-      expect(root().querySelector('generic-avatar')).toBeNull();
+      expect(root().querySelector('generic-avatar .tpi-initials')).toBeTruthy();
+    });
+
+    it('draws the avatar the API sent for the comment author, never another person', () => {
+      fixture.componentRef.setInput('comments', [
+        {
+          ...baseComment,
+          author: { ...baseComment.author, avatarUrl: 'https://cdn.example/author.png' },
+        },
+      ]);
+      fixture.detectChanges();
+
+      expect(root().querySelector('generic-avatar img')?.getAttribute('src')).toBe(
+        'https://cdn.example/author.png',
+      );
     });
 
     it('renders nothing when there are no comments and the composer is closed', () => {
@@ -163,6 +197,25 @@ describe('CommentThreadComponent', () => {
       expect(root().querySelector('li.comment')?.textContent).toContain(
         'Comentario oculto por moderación',
       );
+    });
+
+    it('marks a hidden comment the viewer may still read, above its text', () => {
+      fixture.componentRef.setInput('comments', [
+        { ...hiddenComment, contentText: 'Texto que solo ve el equipo' },
+      ]);
+      fixture.detectChanges();
+
+      const item = root().querySelector<HTMLElement>('li.comment')!;
+      expect(item.querySelector('.comment-note')?.textContent).toContain(
+        'Contenido oculto por moderación',
+      );
+      expect(item.querySelector('.comment-text')?.textContent).toContain(
+        'Texto que solo ve el equipo',
+      );
+    });
+
+    it('does not mark a comment that is not hidden', () => {
+      expect(root().querySelector('li.comment .comment-note')).toBeNull();
     });
 
     it('offers delete only on the viewer’s own live comments', () => {

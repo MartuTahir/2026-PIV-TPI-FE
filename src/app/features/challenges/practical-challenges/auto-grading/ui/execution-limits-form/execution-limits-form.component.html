@@ -31,37 +31,97 @@
 
   @if (timeoutSegmentOptions().length > 0) {
     <div class="execution-limits-form-field">
-      <span class="execution-limits-form-label">{{ 'autoGrading.timeout' | t }}</span>
-      <generic-segmented
-        data-testid="timeout-segmented"
-        [formField]="executionForm.timeoutSec"
-        [label]="'autoGrading.timeout' | t"
-        [options]="timeoutSegmentOptions()"
-        (valueChange)="onTimeoutChange($event)"
-      />
-      @if (timeoutServerError(); as serverError) {
-        <p class="execution-limits-form-error" data-testid="timeout-server-error">
-          {{ serverError }}
-        </p>
-      }
+      <span class="execution-limits-form-label">
+        {{ 'autoGrading.timeout' | t }}
+        @if (timeoutMax(); as max) {
+          <span class="limit-max">{{ 'autoGrading.limitMaxHint' | t: { n: max, unit: 's' } }}</span>
+        }
+      </span>
+      <div class="limit-row">
+        <generic-segmented
+          data-testid="timeout-segmented"
+          [formField]="executionForm.timeoutSec"
+          [label]="'autoGrading.timeout' | t"
+          [options]="timeoutSegmentOptions()"
+          (valueChange)="onTimeoutChange($event)"
+        />
+        <generic-input
+          data-testid="timeout-custom"
+          type="text"
+          unit="s"
+          [label]="'autoGrading.limitOtherTimeout' | t"
+          [labelHidden]="true"
+          [placeholder]="'autoGrading.limitOther' | t"
+          [ariaDescribedBy]="timeoutCustomError() ? 'execution-limits-timeout-custom-error' : ''"
+          [disabled]="disabled()"
+          [value]="timeoutCustomValue()"
+          (valueChange)="onTimeoutCustomChange($event)"
+        />
+      </div>
+      <div class="limit-msg">
+        @if (timeoutCustomError(); as error) {
+          <p
+            class="execution-limits-form-error"
+            id="execution-limits-timeout-custom-error"
+            data-testid="timeout-custom-error"
+          >
+            {{ error }}
+          </p>
+        } @else if (timeoutServerError(); as serverError) {
+          <p class="execution-limits-form-error" data-testid="timeout-server-error">
+            {{ serverError }}
+          </p>
+        }
+      </div>
     </div>
   }
 
   @if (memorySegmentOptions().length > 0) {
     <div class="execution-limits-form-field">
-      <span class="execution-limits-form-label">{{ 'autoGrading.memory' | t }}</span>
-      <generic-segmented
-        data-testid="memory-segmented"
-        [formField]="executionForm.memoryMb"
-        [label]="'autoGrading.memory' | t"
-        [options]="memorySegmentOptions()"
-        (valueChange)="onMemoryChange($event)"
-      />
-      @if (memoryServerError(); as serverError) {
-        <p class="execution-limits-form-error" data-testid="memory-server-error">
-          {{ serverError }}
-        </p>
-      }
+      <span class="execution-limits-form-label">
+        {{ 'autoGrading.memory' | t }}
+        @if (memoryMax(); as max) {
+          <span class="limit-max">
+            {{ 'autoGrading.limitMaxHint' | t: { n: max, unit: 'MB' } }}
+          </span>
+        }
+      </span>
+      <div class="limit-row">
+        <generic-segmented
+          data-testid="memory-segmented"
+          [formField]="executionForm.memoryMb"
+          [label]="'autoGrading.memory' | t"
+          [options]="memorySegmentOptions()"
+          (valueChange)="onMemoryChange($event)"
+        />
+        <generic-input
+          data-testid="memory-custom"
+          type="text"
+          unit="MB"
+          [label]="'autoGrading.limitOtherMemory' | t"
+          [labelHidden]="true"
+          [placeholder]="'autoGrading.limitOther' | t"
+          [ariaDescribedBy]="memoryCustomError() ? 'execution-limits-memory-custom-error' : ''"
+          [disabled]="disabled()"
+          [value]="memoryCustomValue()"
+          (valueChange)="onMemoryCustomChange($event)"
+        />
+      </div>
+      <div class="limit-msg">
+        @if (memoryCustomError(); as error) {
+          <p
+            class="execution-limits-form-error"
+            id="execution-limits-memory-custom-error"
+            data-testid="memory-custom-error"
+          >
+            {{ error }}
+          </p>
+        } @else if (memoryServerError(); as serverError) {
+          <p class="execution-limits-form-error" data-testid="memory-server-error">
+            {{ serverError }}
+          </p>
+        }
+      </div>
     </div>
   }
 

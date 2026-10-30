@@ -1,5 +1,5 @@
 /** Languages the application ships dictionaries for. Single source of truth. */
-export const SUPPORTED_LANGS = ['es', 'en'] as const;
+export const SUPPORTED_LANGS = ['es', 'en', 'pt'] as const;
 
 /** Language code accepted by the i18n layer. */
 export type LangCode = (typeof SUPPORTED_LANGS)[number];
@@ -19,4 +19,5 @@ export function isSupportedLang(value: unknown): value is LangCode {
 export const HTML_LANG: Record<LangCode, string> = {
   es: 'es-AR',
   en: 'en',
+  pt: 'pt-BR',
 };

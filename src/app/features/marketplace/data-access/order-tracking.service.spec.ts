@@ -25,10 +25,12 @@ describe('OrderTrackingService', () => {
   let tracker: OrderTrackingService;
   let stream: Subject<OrderStatusEvent>;
   const detail = signal<StudentOrderDetail | undefined>(undefined);
+  const loading = signal(false);
   const reload = vi.fn();
   beforeEach(() => {
     vi.useFakeTimers();
     detail.set(undefined);
+    loading.set(false);
     reload.mockReset();
     stream = new Subject();
     TestBed.configureTestingModule({
@@ -37,7 +39,9 @@ describe('OrderTrackingService', () => {
         { provide: OrderStatusStreamService, useValue: { watch: () => stream } },
         {
           provide: StudentOrdersService,
-          useValue: { detail: () => ({ value: detail, reload, error: () => undefined }) },
+          useValue: {
+            detail: () => ({ value: detail, reload, error: () => undefined, isLoading: loading }),
+          },
         },
       ],
     });
@@ -93,5 +97,22 @@ describe('OrderTrackingService', () => {
     tracker.retry();
     expect(tracker.interrupted()).toBe(false);
     expect(tracker.event()?.orderId).toBe('42');
+  });
+  it('skips a tick while the previous read is still pending', () => {
+    tracker.start(initial);
+    loading.set(true);
+    vi.advanceTimersByTime(ORDER_POLL_INTERVAL_MS * 3);
+    expect(reload).not.toHaveBeenCalled();
+    loading.set(false);
+    vi.advanceTimersByTime(ORDER_POLL_INTERVAL_MS);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+  it('does not read nor spend attempts while the tab is hidden', () => {
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    tracker.start(initial);
+    vi.advanceTimersByTime(ORDER_POLL_INTERVAL_MS * ORDER_POLL_LIMIT * 2);
+    expect(reload).not.toHaveBeenCalled();
+    expect(tracker.interrupted()).toBe(false);
+    visibility.mockRestore();
   });
 });

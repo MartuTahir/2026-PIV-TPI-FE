@@ -1,0 +1,89 @@
+<header class="head">
+  <h2 class="title title-font">{{ 'inventoryRm.board.title' | t }}</h2>
+  <generic-search-field
+    class="search"
+    [(value)]="query"
+    [placeholder]="'accounting.inventory.search' | t"
+    [label]="'accounting.inventory.search' | t"
+  />
+</header>
+
+<div class="filter">
+  <span class="filter-label ui-font">{{ 'inventoryRm.board.type' | t }}</span>
+  <generic-segmented
+    size="sm"
+    [options]="typeOptions()"
+    [(value)]="filter"
+    [label]="'inventoryRm.board.type' | t"
+  />
+</div>
+
+<p class="hint ui-font">{{ 'inventoryRm.board.hint' | t }}</p>
+
+@if (stacks().length > 0) {
+  <ul class="grid">
+    @for (stack of stacks(); track stack.id) {
+      <!-- ui-review: UI-080 false positive, `@let` declares a value; it is not visible text -->
+      @let count = picked(stack);
+      <li>
+        <generic-tooltip position="top" appearance="surface">
+          <ng-template genericTooltipContent>
+            <span class="tip ui-font">
+              <strong class="tip-name">{{ stack.name }}</strong>
+              @if (description(stack); as text) {
+                <span>{{ text }}</span>
+              }
+              <span class="tip-meta">
+                {{ 'inventoryRm.board.appliesTo' | t: { scope: scopeLabel(stack) } }}
+              </span>
+              @if (uses(stack); as left) {
+                <span class="tip-meta">{{ left }}</span>
+              }
+              <span class="tip-meta">
+                {{ 'inventoryRm.board.owned' | t: { count: stack.quantity } }}
+                @if (count > 0) {
+                  · {{ 'inventoryRm.board.inTeam' | t: { count } }}
+                }
+              </span>
+              <span class="tip-action">
+                @if (locked()) {
+                  {{ 'inventoryRm.board.tipLocked' | t }}
+                } @else if (blocked().has(stack.id)) {
+                  {{ 'inventoryRm.board.tipFull' | t }}
+                } @else if (removing().has(stack.id)) {
+                  {{ 'inventoryRm.board.tipRemove' | t }}
+                } @else if (stack.quantity > 1) {
+                  {{ 'inventoryRm.board.tipMore' | t }}
+                } @else {
+                  {{ 'inventoryRm.board.tipPress' | t }}
+                }
+              </span>
+            </span>
+          </ng-template>
+          <span class="cell" [class.blocked]="locked() || blocked().has(stack.id)">
+            <app-accounting-item-slot
+              [item]="stack"
+              [quantity]="stack.quantity"
+              [selected]="count > 0"
+              (picked)="press(stack)"
+            />
+            @if (stack.quantity > 1 && count > 0) {
+              <span class="count tabular ui-font" aria-hidden="true">
+                {{ count }}/{{ stack.quantity }}
+              </span>
+            }
+          </span>
+        </generic-tooltip>
+        <span class="name ui-font">{{ stack.name }}</span>
+      </li>
+    }
+  </ul>
+  <p class="total ui-font">
+    {{ 'inventoryRm.board.total' | t: { items: stacks().length, units: units() } }}
+  </p>
+} @else {
+  <generic-empty-state
+    [title]="'accounting.inventory.filters.noMatchTitle' | t"
+    [description]="'accounting.inventory.filters.noMatchDescription' | t"
+  />
+}

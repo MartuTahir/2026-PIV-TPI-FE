@@ -60,6 +60,36 @@ export const EVIDENCE_EVENT_CATALOG: Readonly<
   INGESTION_REJECTED: { key: 'ingestionRejected', group: 'quality' },
 };
 
+/** The teacher-facing filters of the student's trail, in display order. */
+export const EVIDENCE_TRAIL_CATEGORIES = ['files', 'ai', 'terminal', 'other'] as const;
+export type EvidenceTrailCategory = (typeof EVIDENCE_TRAIL_CATEGORIES)[number];
+
+const TRAIL_CATEGORY_TYPES: Readonly<
+  Record<Exclude<EvidenceTrailCategory, 'other'>, readonly string[]>
+> = {
+  files: ['FILE_CHANGED', 'FILE_SNAPSHOT'],
+  ai: ['AI_REQUEST', 'AI_RESPONSE', 'AI_REJECTED', 'TUTOR_INTERACTION'],
+  terminal: [
+    'PTY_COMMAND',
+    'PTY_OUTPUT',
+    'RUN_STARTED',
+    'RUN_FINISHED',
+    'RUN_OBSERVED',
+    'GIT_PUSH_ACCEPTED',
+    'GIT_PUSH_REJECTED',
+    'PUSH_ACCEPTED',
+  ],
+};
+
+/** Which trail filter shows a type; clipboard, connection and unknown types fall under `other`. */
+export function evidenceTrailCategory(type: string): EvidenceTrailCategory {
+  return (
+    (['files', 'ai', 'terminal'] as const).find(category =>
+      TRAIL_CATEGORY_TYPES[category].includes(type),
+    ) ?? 'other'
+  );
+}
+
 /** Never render a missing translation key or an unknown wire code as a label. */
 export function evidenceText(i18n: I18nPort, key: string): string {
   i18n.lang();

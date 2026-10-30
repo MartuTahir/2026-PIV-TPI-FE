@@ -1,8 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { computed, signal, type Signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
-import { vi } from 'vitest';
+import { Subject, of, throwError } from 'rxjs';
+import { expect, vi } from 'vitest';
 
 import { ApiError, type ProblemDetails } from '../../../core/models/problem-details.model';
 import type {
@@ -13,7 +13,7 @@ import { CohortParticipantsService } from '../../courses/data-access/cohort-part
 import { CohortModeratorsService } from './cohort-moderators.service';
 import { CohortModeratorsStore } from './cohort-moderators.store';
 import { CommunityStore } from './community.store';
-import type { CohortMe, CohortModerator } from './community.models';
+import type { CohortMe, CohortModerator, ModeratorPage } from './community.models';
 
 interface FakeResource {
   readonly value: Signal<CohortParticipantPageResponse | undefined>;
@@ -115,6 +115,17 @@ const problemBody = (status: number, extra: object = {}): ProblemDetails => ({
 const invalid = (field: string): ApiError =>
   new ApiError(problemBody(422, { errors: [{ field, message: 'bad' }] }), 'validation-failed');
 
+/** A page with every row, and the active students the backend derives from them. */
+function historyOf(items: CohortModerator[]): ModeratorPage {
+  return {
+    items,
+    page: 0,
+    size: 10,
+    total: items.length,
+    activeStudentIds: items.filter(m => m.active && !m.revokedAt).map(m => m.studentUserId),
+  };
+}
+
 describe('CohortModeratorsStore', () => {
   let moderators: {
     list: ReturnType<typeof vi.fn>;
@@ -123,6 +134,8 @@ describe('CohortModeratorsStore', () => {
   };
   let participants: FakeResource;
   let pageFn: () => number;
+  let sizeFn: () => number;
+  let searchFn: () => string;
   let roleFn: () => string;
   let communityStore: CommunityStore;
 
@@ -135,7 +148,7 @@ describe('CohortModeratorsStore', () => {
 
   beforeEach(() => {
     moderators = {
-      list: vi.fn(() => of([])),
+      list: vi.fn(() => of(historyOf([]))),
       assign: vi.fn(() => of(moderator('new'))),
       revoke: vi.fn(() => of(undefined)),
     };
@@ -149,12 +162,15 @@ describe('CohortModeratorsStore', () => {
           useValue: {
             getCohortParticipantsResource: (
               _cohort: () => string | null | undefined,
-              _search: () => string,
+              search: () => string,
               role: () => string,
               page: () => number,
+              size: () => number,
             ): FakeResource => {
+              searchFn = search;
               roleFn = role;
               pageFn = page;
+              sizeFn = size;
               return participants;
             },
           },
@@ -182,14 +198,16 @@ describe('CohortModeratorsStore', () => {
     const past = '2020-01-01T00:00:00Z';
     const future = '2999-01-01T00:00:00Z';
     moderators.list.mockReturnValue(
-      of([
-        moderator('1'),
-        moderator('2', { revokedAt: past, active: false }),
-        moderator('3', { active: false }),
-        moderator('4', { expiresAt: past }),
-        moderator('5', { expiresAt: future }),
-        moderator('6', { studentUserId: 'ghost' }),
-      ]),
+      of(
+        historyOf([
+          moderator('1'),
+          moderator('2', { revokedAt: past, active: false }),
+          moderator('3', { active: false }),
+          moderator('4', { expiresAt: past }),
+          moderator('5', { expiresAt: future }),
+          moderator('6', { studentUserId: 'ghost' }),
+        ]),
+      ),
     );
     const store = setup();
     participants.set(
@@ -203,7 +221,10 @@ describe('CohortModeratorsStore', () => {
     TestBed.tick();
     store.load();
 
-    expect(moderators.list).toHaveBeenCalledWith('cohort-1');
+    expect(moderators.list).toHaveBeenCalledWith(
+      'cohort-1',
+      expect.objectContaining({ page: 0, size: 10 }),
+    );
     const rows = store.rows();
     expect(rows.map(r => r.status)).toEqual([
       'active',
@@ -221,14 +242,16 @@ describe('CohortModeratorsStore', () => {
 
   it('offers only students without an active assignment', () => {
     moderators.list.mockReturnValue(
-      of([
-        moderator('1'),
-        moderator('2', {
-          studentUserId: 'student-2',
-          revokedAt: '2020-01-01T00:00:00Z',
-          active: false,
-        }),
-      ]),
+      of(
+        historyOf([
+          moderator('1'),
+          moderator('2', {
+            studentUserId: 'student-2',
+            revokedAt: '2020-01-01T00:00:00Z',
+            active: false,
+          }),
+        ]),
+      ),
     );
     const store = setup();
     participants.set(pageOf([student('student-1', 'Ana'), student('student-2', 'Beto')]));
@@ -236,20 +259,178 @@ describe('CohortModeratorsStore', () => {
     TestBed.tick();
     store.load();
 
-    expect(store.studentOptions()).toEqual([{ value: 'student-2', label: 'Beto' }]);
+    expect(store.studentOptions()).toEqual([
+      { value: 'student-2', label: 'Beto', studentNumber: null, email: 'student-2@utn.test' },
+    ]);
   });
 
-  it('collects every page of students', () => {
+  it('carries the student number, trimmed, so the picker can tell namesakes apart', () => {
     const store = setup();
-    participants.set(pageOf([student('a', 'Ana')], 0, 2));
-    TestBed.tick();
-    expect(pageFn()).toBe(1);
+    participants.set(pageOf([{ ...student('student-3', 'Carla'), studentNumber: '  45678 ' }]));
 
-    participants.set(pageOf([student('b', 'Beto')], 1, 2));
+    TestBed.tick();
+    store.load();
+
+    expect(store.studentOptions()).toEqual([
+      { value: 'student-3', label: 'Carla', studentNumber: '45678', email: 'student-3@utn.test' },
+    ]);
+  });
+
+  it('reads a blank student number as missing', () => {
+    const store = setup();
+    participants.set(pageOf([{ ...student('student-4', 'Dani'), studentNumber: '   ' }]));
+
+    TestBed.tick();
+    store.load();
+
+    expect(store.studentOptions()[0].studentNumber).toBeNull();
+  });
+
+  it('reads one small page of students and never walks the rest', () => {
+    const store = setup();
+
+    participants.set(pageOf([student('a', 'Ana')], 0, 50));
     TestBed.tick();
 
-    expect(store.studentOptions().map(o => o.value)).toEqual(['a', 'b']);
-    expect(pageFn()).toBe(1);
+    expect(store.studentOptions().map(o => o.value)).toEqual(['a']);
+    expect(pageFn()).toBe(0);
+    expect(sizeFn()).toBe(20);
+  });
+
+  describe('student search', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it('sends the term to the backend once typing pauses', () => {
+      const store = setup();
+
+      store.searchStudents('an');
+      store.searchStudents('ana');
+      vi.advanceTimersByTime(299);
+      expect(searchFn()).toBe('');
+
+      vi.advanceTimersByTime(1);
+      expect(searchFn()).toBe('ana');
+    });
+
+    it('trims the term and ignores one that did not change', () => {
+      const store = setup();
+      store.searchStudents('ana');
+      vi.advanceTimersByTime(300);
+
+      store.searchStudents('  ana ');
+      store.searchStudents('');
+      store.searchStudents('ana');
+      vi.advanceTimersByTime(300);
+
+      expect(searchFn()).toBe('ana');
+    });
+
+    it('drops a pending search when the store is destroyed', () => {
+      const store = setup();
+      store.searchStudents('ana');
+
+      TestBed.resetTestingModule();
+      vi.advanceTimersByTime(300);
+
+      expect(searchFn()).toBe('');
+    });
+  });
+
+  it('keeps the names it has seen after the search moves on', () => {
+    moderators.list.mockReturnValue(of(historyOf([moderator('1')])));
+    const store = setup();
+    participants.set(pageOf([student('student-1', 'Ana')]));
+    TestBed.tick();
+    store.load();
+
+    participants.set(pageOf([student('other', 'Zoe')]));
+    TestBed.tick();
+
+    expect(store.rows()[0].studentName).toBe('Ana');
+    expect(store.studentOptions().map(o => o.label)).toEqual(['Zoe']);
+  });
+
+  it('prefers the name the backend sends over the ones it has seen', () => {
+    moderators.list.mockReturnValue(
+      of(
+        historyOf([
+          moderator('1', { studentName: 'Ana Perez' }),
+          moderator('2', { studentName: null }),
+          moderator('3'),
+        ]),
+      ),
+    );
+    const store = setup();
+    participants.set(pageOf([student('student-1', 'Ana (search)'), student('student-2', 'Beto')]));
+    TestBed.tick();
+
+    store.load();
+
+    expect(store.rows().map(r => r.studentName)).toEqual(['Ana Perez', 'Beto', null]);
+  });
+
+  it('asks the backend again from the first page for a search, a status or an order', () => {
+    const store = setup();
+    store.load();
+    store.selectPage(2);
+    expect(store.page()).toBe(2);
+
+    store.setSearch('  ana ');
+    expect(moderators.list).toHaveBeenLastCalledWith(
+      'cohort-1',
+      expect.objectContaining({ search: 'ana', page: 0 }),
+    );
+
+    store.selectPage(1);
+    store.setStatus('REVOKED');
+    expect(moderators.list).toHaveBeenLastCalledWith(
+      'cohort-1',
+      expect.objectContaining({ status: 'REVOKED', search: 'ana', page: 0 }),
+    );
+
+    store.setSort('STUDENT', 'ASC');
+    expect(moderators.list).toHaveBeenLastCalledWith(
+      'cohort-1',
+      expect.objectContaining({ sort: 'STUDENT', direction: 'ASC', page: 0 }),
+    );
+  });
+
+  it('keeps the total and the active students of the whole cohort from the page', () => {
+    moderators.list.mockReturnValue(
+      of({ ...historyOf([moderator('1')]), total: 37, activeStudentIds: ['student-9'] }),
+    );
+    const store = setup();
+    store.load();
+
+    expect(store.total()).toBe(37);
+    expect([...store.activeStudentIds()]).toEqual(['student-9']);
+  });
+
+  it('drops the answer of a load that a newer one overtook', () => {
+    const slow = new Subject<ModeratorPage>();
+    moderators.list
+      .mockReturnValueOnce(slow)
+      .mockReturnValueOnce(of(historyOf([moderator('new')])));
+    const store = setup();
+    store.load();
+    store.setSearch('ana');
+
+    slow.next(historyOf([moderator('old')]));
+
+    expect(store.rows().map(r => r.id)).toEqual(['new']);
+  });
+
+  it('keeps the history when the student search fails', () => {
+    moderators.list.mockReturnValue(of(historyOf([moderator('1')])));
+    const store = setup();
+    store.load();
+
+    participants.error.set(new HttpErrorResponse({ status: 503 }));
+
+    expect(store.loadError()).toBeNull();
+    expect(store.studentsError()).toBe('community.errors.load.unavailable');
+    expect(store.rows().length).toBe(1);
   });
 
   it('sets the load error key when the list fails', () => {
@@ -281,6 +462,21 @@ describe('CohortModeratorsStore', () => {
     expect(saving).toEqual([true]);
     expect(store.saving()).toBe(false);
     expect(moderators.list).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores a second assign while the first one is still running', async () => {
+    const pending = new Subject<CohortModerator>();
+    moderators.assign.mockReturnValue(pending);
+    const store = setup();
+
+    const first = store.assign({ studentUserId: 'student-1', reason: 'helps' });
+    const second = await store.assign({ studentUserId: 'student-1', reason: 'helps' });
+    pending.next(moderator('new'));
+    pending.complete();
+
+    expect(second).toBe(false);
+    expect(await first).toBe(true);
+    expect(moderators.assign).toHaveBeenCalledTimes(1);
   });
 
   it('routes an assign 409 to the student field', async () => {

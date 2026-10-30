@@ -9,20 +9,8 @@
   gap: var(--space-1);
 }
 
-.title-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  align-items: center;
-  justify-content: space-between;
-}
-
 .header h2 {
   margin: 0;
-}
-
-.keys-link {
-  flex-shrink: 0;
 }
 
 .intro {
@@ -34,4 +22,19 @@
 .loading {
   display: grid;
   gap: var(--space-4);
+}
+
+.tabs {
+  display: block;
+  overflow-x: auto;
+}
+
+.tab-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--page-gap);
+}
+
+.tab-panel[hidden] {
+  display: none;
 }

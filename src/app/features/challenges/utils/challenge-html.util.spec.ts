@@ -1,0 +1,195 @@
+import {
+  buildPreviewDocument,
+  looksLikeHtmlSource,
+  sanitizeStyle,
+  htmlToPlain,
+  isHtmlDescription,
+  legacyPlainToHtml,
+  normalizeDescription,
+  safeChallengeUrl,
+  sanitizeDescriptionHtml,
+} from './challenge-html.util';
+
+describe('challenge HTML', () => {
+  const kept: [string, string][] = [
+    ['<p>hola</p>', '<p>hola</p>'],
+    ['<br>', '<br>'],
+    ['<strong>x</strong>', '<strong>x</strong>'],
+    ['<b>x</b>', '<b>x</b>'],
+    ['<em>x</em>', '<em>x</em>'],
+    ['<i>x</i>', '<i>x</i>'],
+    ['<code>x</code>', '<code>x</code>'],
+    ['<pre>x</pre>', '<pre>x</pre>'],
+    ['<ul><li>x</li></ul>', '<ul><li>x</li></ul>'],
+    ['<ol><li>x</li></ol>', '<ol><li>x</li></ol>'],
+    ['<blockquote>x</blockquote>', '<blockquote>x</blockquote>'],
+    ['<h2>x</h2>', '<h2>x</h2>'],
+    ['<h3>x</h3>', '<h3>x</h3>'],
+  ];
+  for (const [source, expected] of kept)
+    it(`keeps ${source}`, () => expect(sanitizeDescriptionHtml(source)).toBe(expected));
+  const removed: [string, string][] = [
+    ['<span class="x" id="y">hi</span>', '<span>hi</span>'],
+    ['<p onclick="evil()">hi</p>', '<p>hi</p>'],
+    ['<script>alert(1)</script>', ''],
+    ['<style>body{}</style>', ''],
+    ['<iframe src="https://x">x</iframe>', ''],
+    ['<img src=x onerror=evil()>', ''],
+    ['<svg onload=evil()>x</svg>', ''],
+    ['<input value=x>', ''],
+  ];
+  for (const [source, expected] of removed)
+    it(`removes unsafe ${source}`, () => expect(sanitizeDescriptionHtml(source)).toBe(expected));
+  it('allows https links and forces isolation', () =>
+    expect(sanitizeDescriptionHtml('<a href="https://x.test" onclick="x()">go</a>')).toBe(
+      '<a href="https://x.test" rel="noopener noreferrer" target="_blank">go</a>',
+    ));
+  it('allows mailto links', () =>
+    expect(sanitizeDescriptionHtml('<a href="mailto:a@b.test">mail</a>')).toContain(
+      'href="mailto:a@b.test"',
+    ));
+  it('drops javascript links', () =>
+    expect(sanitizeDescriptionHtml('<a href="javascript:alert(1)">x</a>')).toBe('<a>x</a>'));
+  it('drops data links', () =>
+    expect(sanitizeDescriptionHtml('<a href="data:text/html,x">x</a>')).toBe('<a>x</a>'));
+  it('drops http links', () =>
+    expect(sanitizeDescriptionHtml('<a href="http://x.test">x</a>')).toBe('<a>x</a>'));
+  it('drops relative links', () =>
+    expect(sanitizeDescriptionHtml('<a href="/x">x</a>')).toBe('<a>x</a>'));
+  it('allows a safe URL', () =>
+    expect(safeChallengeUrl(' https://x.test ')).toBe('https://x.test'));
+  it('rejects a malformed URL', () => expect(safeChallengeUrl('https://')).toBe(''));
+  it('converts one plain paragraph', () => expect(legacyPlainToHtml('hello')).toBe('<p>hello</p>'));
+  it('converts single newlines to breaks', () =>
+    expect(legacyPlainToHtml('a\nb')).toBe('<p>a<br>b</p>'));
+  it('converts blank lines to paragraphs', () =>
+    expect(legacyPlainToHtml('a\n\nb')).toBe('<p>a</p><p>b</p>'));
+  it('escapes legacy plain text', () =>
+    expect(legacyPlainToHtml('<b>x</b>')).toBe('<p>&lt;b&gt;x&lt;/b&gt;</p>'));
+  it('keeps an empty legacy description empty', () => expect(legacyPlainToHtml('  ')).toBe(''));
+  it('detects HTML paragraphs', () => expect(isHtmlDescription('<p>x</p>')).toBe(true));
+  it('does not mistake plain comparison signs for HTML', () =>
+    expect(isHtmlDescription('a < b')).toBe(false));
+  it('normalizes legacy plain descriptions', () =>
+    expect(normalizeDescription('a\nb')).toBe('<p>a<br>b</p>'));
+  it('normalizes stored HTML', () =>
+    expect(normalizeDescription('<p onclick="x()">a</p>')).toBe('<p>a</p>'));
+  it('extracts plain text with block boundaries', () =>
+    expect(htmlToPlain('<p>a</p><p>b<br>c</p>')).toBe('a\nb\nc'));
+  it('extracts list items on separate lines', () =>
+    expect(htmlToPlain('<ul><li>a</li><li>b</li></ul>')).toBe('a\nb'));
+});
+
+describe('rich HTML descriptions', () => {
+  const page = `<!DOCTYPE html>
+<html lang="es"><head><meta charset="UTF-8"><title>Desafío | CodeQuest</title></head>
+<body style="margin:0;font-family:Arial,sans-serif;background:#0f172a;color:#e2e8f0;">
+<header style="padding:20px 7%;display:flex;justify-content:space-between;border-bottom:1px solid #334155;">
+<h2 style="margin:0;color:#38bdf8;">CodeQuest</h2><span style="color:#94a3b8;">Nivel 03</span></header>
+</body></html>`;
+
+  it('renders a whole page pasted as source: structure and safe styles are kept', () => {
+    const html = sanitizeDescriptionHtml(page);
+    expect(html).toContain('<header style="padding:20px 7%;display:flex;');
+    expect(html).toContain('<h2 style="margin:0;color:#38bdf8">CodeQuest</h2>');
+    expect(html).toContain('<span style="color:#94a3b8">Nivel 03</span>');
+    expect(html).not.toMatch(/<!doctype|<html|<head[\s>]|<meta|<title|Desafío \| CodeQuest/i);
+  });
+
+  it('moves the style of <body> to a wrapper so the page keeps its background', () => {
+    const html = sanitizeDescriptionHtml(page);
+    expect(
+      html.startsWith('<div style="margin:0;font-family:Arial,sans-serif;background:#0f172a;'),
+    ).toBe(true);
+  });
+
+  it('keeps the styles of ordinary blocks', () => {
+    expect(sanitizeDescriptionHtml('<div style="color:red;padding:8px">x</div>')).toBe(
+      '<div style="color:red;padding:8px">x</div>',
+    );
+  });
+
+  const blocked: [string, string][] = [
+    ['<p style="position:fixed;top:0">x</p>', '<p>x</p>'],
+    ['<p style="background:url(https://evil.test/a.png)">x</p>', '<p>x</p>'],
+    ['<p style="width:expression(alert(1))">x</p>', '<p>x</p>'],
+    ['<p style="color:red;z-index:9999;transform:scale(9)">x</p>', '<p style="color:red">x</p>'],
+    ['<p style="display:none">x</p>', '<p>x</p>'],
+    ['<p style="background:var(--x)">x</p>', '<p>x</p>'],
+    ['<p style="color:\\72ed">x</p>', '<p>x</p>'],
+    ['<p class="a" id="b" onclick="bad()">x</p>', '<p>x</p>'],
+    ['<style>p{color:red}</style><p>x</p>', '<p>x</p>'],
+    ['<link rel="stylesheet" href="https://evil.test/a.css"><p>x</p>', '<p>x</p>'],
+    ['<img src="https://evil.test/a.png" onerror="bad()"><p>x</p>', '<p>x</p>'],
+  ];
+  for (const [source, expected] of blocked) {
+    it(`drops ${source}`, () => expect(sanitizeDescriptionHtml(source)).toBe(expected));
+  }
+
+  it('sanitizes a style attribute declaration by declaration', () => {
+    expect(sanitizeStyle('color:red;position:absolute;margin:0 auto;background:url(x)')).toBe(
+      'color:red;margin:0 auto',
+    );
+    expect(sanitizeStyle('')).toBe('');
+    expect(sanitizeStyle('display:flex;display:inline-block')).toBe(
+      'display:flex;display:inline-block',
+    );
+  });
+
+  it('keeps headings level one to six', () => {
+    expect(sanitizeDescriptionHtml('<h1>A</h1><h4>B</h4>')).toBe('<h1>A</h1><h4>B</h4>');
+  });
+
+  it('keeps tables', () => {
+    const table =
+      '<table><tbody><tr><th colspan="2">T</th></tr><tr><td>a</td><td>b</td></tr></tbody></table>';
+    expect(sanitizeDescriptionHtml(table)).toBe(table);
+  });
+
+  it('recognizes HTML source pasted as text', () => {
+    expect(looksLikeHtmlSource(page)).toBe(true);
+    expect(looksLikeHtmlSource('<div><p>x</p></div>')).toBe(true);
+    expect(looksLikeHtmlSource('  <section>hola</section>  ')).toBe(true);
+  });
+
+  it('does not take ordinary text for HTML source', () => {
+    expect(looksLikeHtmlSource('Usá la etiqueta <div> para agrupar')).toBe(false);
+    expect(looksLikeHtmlSource('a < b y c > d')).toBe(false);
+    expect(looksLikeHtmlSource('<br>')).toBe(false);
+    expect(looksLikeHtmlSource('')).toBe(false);
+  });
+
+  it('detects stored HTML made of the new block tags', () => {
+    expect(isHtmlDescription('<div style="color:red">x</div>')).toBe(true);
+    expect(isHtmlDescription('<header>x</header>')).toBe(true);
+  });
+
+  it('reads the text of block layouts on separate lines', () => {
+    expect(htmlToPlain('<div>uno</div><div>dos</div>')).toBe('uno\ndos');
+  });
+});
+
+describe('preview page', () => {
+  it('is a full page with the title as heading and the description after it', () => {
+    const doc = buildPreviewDocument('Mi título', '<p>Cuerpo</p>');
+    expect(doc.startsWith('<!doctype html>')).toBe(true);
+    expect(doc).toContain('<h1 class="challenge-title">Mi título</h1><p>Cuerpo</p>');
+  });
+
+  it('has no heading while there is no title', () => {
+    expect(buildPreviewDocument('  ', '<p>x</p>')).not.toContain('challenge-title">');
+  });
+
+  it('escapes the title and sanitizes the description', () => {
+    const doc = buildPreviewDocument('<b>t</b>', '<p onclick="bad()">x</p><script>bad()</script>');
+    expect(doc).toContain('&lt;b&gt;t&lt;/b&gt;');
+    expect(doc).not.toContain('onclick');
+    expect(doc).not.toContain('<script>bad');
+  });
+
+  it('keeps the styles of the description so it looks as in the challenges', () => {
+    expect(buildPreviewDocument('T', '<div style="color:red">x</div>')).toContain(
+      '<div style="color:red">x</div>',
+    );
+  });
+});

@@ -23,6 +23,7 @@ import {
 import { SystemSettingsService } from '../../../../../../core/config/system-settings';
 import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { ErrorStateComponent } from '../../../../../../core/ui/error-state/error-state.component';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
 import { ExportService } from '../../../../../../core/services/export.service';
@@ -57,7 +58,6 @@ import { AuditChangeDrawerComponent } from '../../ui/audit-change-drawer/audit-c
 import { ADMIN_AUDIT_HELP_TOPICS } from '../../help-topics';
 
 /** Shown when the export stopped at the cap: the file does not hold every match. */
-export const TRUNCATED_EXPORT_NOTICE = `Se exportaron los primeros ${MAX_EXPORT_ROWS} registros. Acotá los filtros para exportar el resto.`;
 
 /** How long a CSV export waits for the names of its accounts before going on with the ones it has. */
 export const EXPORT_NAMES_TIMEOUT_MS = 10_000;
@@ -92,10 +92,11 @@ export class AuditPdfJobError extends Error {
   imports: [
     AnnouncePaginationDirective,
     GenericSkeleton,
-    GenericCallout,
     GenericButton,
+    GenericCallout,
     GenericPagination,
     GenericTitle,
+    ErrorStateComponent,
     AdminAuditExportComponent,
     AdminAuditFiltersComponent,
     AdminAuditTableComponent,
@@ -171,7 +172,8 @@ export class AdminAuditPageComponent {
 
   readonly failure = computed<AuditErrorView | null>(() => {
     const error: unknown = this.auditResource.error();
-    return error ? describeAuditError(error) : null;
+    this.i18n.lang();
+    return error ? describeAuditError(error, this.i18n) : null;
   });
 
   /** `eventId` of the entry whose before/after comparison is open in the drawer (S3-15). */
@@ -250,15 +252,34 @@ export class AdminAuditPageComponent {
     const first = this.offset() + 1;
     const last = this.offset() + count;
     const total = this.total();
-    return total === null ? `Mostrando ${first}–${last}` : `Mostrando ${first}–${last} de ${total}`;
+    this.i18n.lang();
+    return total === null
+      ? this.i18n.t('admin.backoffice.audit.table.rangeOpen', { from: first, to: last })
+      : this.i18n.t('admin.backoffice.audit.table.range', { from: first, to: last, total });
   });
 
   /** True while the history is being read for an export (FX-02). */
   readonly exporting = signal(false);
-  /** Notice of the last export, e.g. that the cap cut it short. */
-  readonly exportNotice = signal<string | null>(null);
-  /** Why the last export failed, if it did. */
-  readonly exportFailure = signal<AuditErrorView | null>(null);
+  /** Whether the last export was cut short by the cap. */
+  private readonly exportTruncated = signal(false);
+  /** The error the last export failed with, if it did; the words are made when they are read. */
+  private readonly exportError = signal<{ error: unknown; pdf: boolean } | null>(null);
+  /** Notice of the last export, e.g. that the cap cut it short, in the active language. */
+  readonly exportNotice = computed<string | null>(() => {
+    this.i18n.lang();
+    return this.exportTruncated()
+      ? this.i18n.t('admin.backoffice.audit.export.truncated', { max: MAX_EXPORT_ROWS })
+      : null;
+  });
+  /** Why the last export failed, if it did, in the active language. */
+  readonly exportFailure = computed<AuditErrorView | null>(() => {
+    this.i18n.lang();
+    const failed = this.exportError();
+    if (!failed) return null;
+    return failed.pdf
+      ? this.describePdfError(failed.error)
+      : describeAuditError(failed.error, this.i18n);
+  });
 
   /** Nothing to export while the page loads, after a failure or without records. */
   readonly exportDisabled = computed(
@@ -270,8 +291,8 @@ export class AdminAuditPageComponent {
    * the last export, which no longer describe what is on screen.
    */
   applyFilters(filters: AuditFilters): void {
-    this.exportNotice.set(null);
-    this.exportFailure.set(null);
+    this.exportTruncated.set(false);
+    this.exportError.set(null);
     this.closeChange();
     this.appliedFilters.set(filters);
     this.offset.set(0);
@@ -302,8 +323,8 @@ export class AdminAuditPageComponent {
       return;
     }
     this.exporting.set(true);
-    this.exportNotice.set(null);
-    this.exportFailure.set(null);
+    this.exportTruncated.set(false);
+    this.exportError.set(null);
     if (format === 'pdf') {
       this.exportPdf();
       return;
@@ -318,11 +339,11 @@ export class AdminAuditPageComponent {
       .subscribe({
         next: result => {
           this.saveExport(result, format);
-          this.exportNotice.set(result.truncated ? TRUNCATED_EXPORT_NOTICE : null);
+          this.exportTruncated.set(result.truncated);
           this.exporting.set(false);
         },
         error: (error: unknown) => {
-          this.exportFailure.set(describeAuditError(error));
+          this.exportError.set({ error, pdf: false });
           this.exporting.set(false);
         },
       });
@@ -352,7 +373,7 @@ export class AdminAuditPageComponent {
           this.exporting.set(false);
         },
         error: (error: unknown) => {
-          this.exportFailure.set(this.describePdfError(error));
+          this.exportError.set({ error, pdf: true });
           this.exporting.set(false);
         },
       });
@@ -372,7 +393,7 @@ export class AdminAuditPageComponent {
         retryable: false,
       };
     }
-    return describeAuditError(error);
+    return describeAuditError(error, this.i18n);
   }
 
   /**

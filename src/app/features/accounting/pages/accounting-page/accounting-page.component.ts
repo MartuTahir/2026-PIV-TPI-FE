@@ -2,11 +2,13 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   computed,
   effect,
   inject,
   linkedSignal,
   signal,
+  viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
@@ -17,10 +19,11 @@ import {
   GenericButtonStyle,
   GenericCoinDelta,
   GenericEmptyState,
+  GenericIcon,
   GenericItemIcon,
   GenericSectionCard,
+  GenericPageLoading,
   GenericSkeleton,
-  GenericSpinner,
   GenericSubtitle,
   GenericTitle,
 } from '@2026-p4-fe/ui';
@@ -31,6 +34,7 @@ import { AccountingApiService } from '../../data-access/accounting-http/accounti
 import {
   CUSTOM_PERIOD,
   customWindow,
+  hasChallengeMovements,
   isMovementResourceFilter,
   isMovementScope,
   periodMonths,
@@ -56,7 +60,8 @@ import type {
 } from '../../data-access/accounting-error';
 import type { CourseRef } from '../../data-access/accounting.models';
 import { CourseAccountingService } from '../../data-access/course-accounting.service';
-import { courseSwitcherNames } from '../../data-access/course-switcher-names';
+import { courseSwitcherNames } from './course-switcher-names';
+import { MovementChallengeService, toChallengeTitles } from '../../data-access/movement-challenge';
 import {
   MovementItemService,
   matchPurchaseOrders,
@@ -79,9 +84,10 @@ import {
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 
 /**
- * Most movements requested per ledger, the maximum both history endpoints accept (a larger size
- * is a 400). The list filters, groups and pages them locally, so it pages only these: when a
- * ledger holds more, `truncatedAt` tells the list to say that the totals and pages are partial.
+ * Movements requested per page, the maximum both history endpoints accept (a larger size is a
+ * 400). The API service reads every page of the period up to `MAX_PAGES_PER_READ`, and the list
+ * filters, groups and pages them locally: only when a ledger holds more than the cap does
+ * `truncatedAt` tell the list to say that the totals and pages are partial.
  */
 const MOVEMENTS_PAGE_SIZE = 100;
 
@@ -94,6 +100,26 @@ const LOGGED_AS_ERROR: ReadonlySet<AccountingLoadErrorKind> = new Set([
   'unavailable',
   'client-error',
 ]);
+
+/** Set in this browser once the hint to the second row of the wallet was shown. */
+const MORE_BELOW_SEEN_KEY = 'tpi-accounting-more-below-seen';
+
+/** Whether this browser already showed the hint to the second row of the wallet. */
+function moreBelowSeen(): boolean {
+  try {
+    return localStorage.getItem(MORE_BELOW_SEEN_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function markMoreBelowSeen(): void {
+  try {
+    localStorage.setItem(MORE_BELOW_SEEN_KEY, '1');
+  } catch {
+    /* storage blocked: the hint may show again on the next visit */
+  }
+}
 
 /** Section of Economía a route of this page shows. */
 type AccountingView = 'wallet' | 'movements' | 'inventory';
@@ -120,12 +146,13 @@ function isCut(page: BackendHistoryPage<unknown> | undefined): boolean {
     GenericButtonStyle,
     GenericCoinDelta,
     GenericEmptyState,
+    GenericIcon,
     GenericItemIcon,
     GenericSectionCard,
     AccountingLoadErrorComponent,
     CourseSwitcherComponent,
+    GenericPageLoading,
     GenericSkeleton,
-    GenericSpinner,
     GenericSubtitle,
     GenericTitle,
     EconomyInventoryComponent,
@@ -142,6 +169,7 @@ export class AccountingPageComponent {
   private readonly data = inject(CourseAccountingService);
   private readonly api = inject(AccountingApiService);
   private readonly movementItems = inject(MovementItemService);
+  private readonly movementChallenges = inject(MovementChallengeService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
@@ -202,13 +230,81 @@ export class AccountingPageComponent {
   });
   constructor() {
     inject(BreadcrumbService).bindPageCrumbs(() => {
-      const course = this.selected()?.courseName;
+      // The picker's name, so two cohorts of the same subject also read apart in the crumb.
+      const course = this.switcherName();
       return [{ label: this.section().label }, ...(course ? [{ label: course }] : [])];
     });
     // The screen never shows the request id: it goes to the logs, where support finds the case.
     // The effects run after construction, once the errors below are defined.
     effect(() => this.logLoadError('courses', this.coursesError()));
     effect(() => this.logLoadError('course', this.courseError()));
+
+    // One page draws the three views, so the window keeps the scroll of the view left behind
+    // (e.g. "Ver más" at the bottom of the wallet): each new view starts at its top.
+    let shownView: AccountingView | null = null;
+    effect(() => {
+      const view = this.view();
+      if (shownView !== null && shownView !== view && typeof window.scrollTo === 'function') {
+        window.scrollTo({ top: 0 });
+      }
+      shownView = view;
+    });
+
+    // The second row of the wallet is still below the screen until the top of its first card
+    // comes in (a little over the bottom edge, where the hint sits). Once the student reaches it,
+    // the hint is done for good.
+    effect(onCleanup => {
+      const row = this.lowerRow()?.nativeElement;
+      if (!row || typeof IntersectionObserver === 'undefined') {
+        this.lowerRowBelow.set(false);
+        // Leaving the wallet after the hint was shown: it does not come back on the way back.
+        this.moreBelowPending.set(!moreBelowSeen());
+        return;
+      }
+      const observer = new IntersectionObserver(
+        ([entry]) => {
+          this.lowerRowBelow.set(!entry.isIntersecting && entry.boundingClientRect.top > 0);
+          if (entry.isIntersecting) this.moreBelowPending.set(false);
+        },
+        { rootMargin: '0px 0px -64px 0px' },
+      );
+      observer.observe(row);
+      onCleanup(() => observer.disconnect());
+    });
+    effect(() => {
+      if (this.showMoreBelow()) markMoreBelowSeen();
+    });
+  }
+
+  /** First card of the second row of the wallet (the latest movements). */
+  private readonly lowerRow = viewChild<string, ElementRef<HTMLElement>>('lowerRow', {
+    read: ElementRef,
+  });
+  /** True while the second row of the wallet is below the screen. */
+  private readonly lowerRowBelow = signal(false);
+  /** False once the hint has done its job: shown in an earlier visit, or the row was reached. */
+  private readonly moreBelowPending = signal(!moreBelowSeen());
+  /** The hint to the second row: only on the first visit, until the student gets there. */
+  protected readonly showMoreBelow = computed(
+    () => this.moreBelowPending() && this.lowerRowBelow(),
+  );
+
+  /**
+   * Ends the hint once the focus goes into the cards: whoever tabs through them reaches the second
+   * row on their own, and the hint held at the bottom could cover what has the focus.
+   */
+  protected endMoreBelow(): void {
+    this.moreBelowPending.set(false);
+  }
+
+  /** Scrolls to the second row of the wallet and moves the focus there, as the hint goes away. */
+  protected showLowerRow(): void {
+    const row = this.lowerRow()?.nativeElement;
+    if (!row) return;
+    const reduce =
+      typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    row.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+    row.focus({ preventScroll: true });
   }
   /**
    * Period of the full list. The wallet reads its latest movements and auctions from the same
@@ -265,7 +361,8 @@ export class AccountingPageComponent {
   });
   /** Why the picked course could not be read: no account yet, forbidden or unavailable. */
   protected readonly courseError = computed(() => {
-    const error = this.accounting.error();
+    // Enrollment failures are already logged through `coursesError`; do not log them twice.
+    const error = this.accounting.accountingError();
     return error ? toAccountingLoadError(error) : undefined;
   });
 
@@ -323,11 +420,27 @@ export class AccountingPageComponent {
   private readonly coinsResource = this.api.myCoinsMovementsResource(() => this.movementsQuery());
   private readonly livesResource = this.api.myLivesMovementsResource(() => this.movementsQuery());
 
+  /**
+   * The own attempts of Motor, read only when the period holds a challenge movement: the ledgers
+   * keep the attempt id and no name. Its failure answers an empty page, so the movements keep
+   * the name of their kind.
+   */
+  private readonly attemptsResource = this.movementChallenges.attemptsResource(() =>
+    hasChallengeMovements(
+      this.coinsResource.value()?.content ?? [],
+      this.livesResource.value()?.content ?? [],
+    ),
+  );
+  private readonly challengeTitles = computed(() =>
+    toChallengeTitles(this.attemptsResource.value()?.content ?? []),
+  );
+
   protected readonly movements = computed(() =>
     toWalletMovements(
       this.coinsResource.value()?.content ?? [],
       this.livesResource.value()?.content ?? [],
-      key => this.label(key),
+      (key, params) => this.label(key, params),
+      this.challengeTitles(),
     ),
   );
   /** Movements of the full list: every one, or only the auctions won. */
@@ -407,9 +520,9 @@ export class AccountingPageComponent {
   }
 
   /** Translation that follows the active language. */
-  private label(key: string): string {
+  private label(key: string, params?: Record<string, string>): string {
     this.i18n.lang();
-    return this.i18n.t(key);
+    return this.i18n.t(key, params);
   }
 
   /** Query params of the full list of movements, keeping the course. */

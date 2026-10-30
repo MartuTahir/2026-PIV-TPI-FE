@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
+import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth-context.tokens';
 import { SKIP_CASE_CONVERSION } from '../../../../../core/interceptors/case-converter.interceptor';
 
 import {
@@ -43,6 +44,7 @@ describe('CalibrationProfileService', () => {
     const req = httpTesting.expectOne(URL);
     expect(req.request.method).toBe('GET');
     expect(req.request.context.get(SKIP_CASE_CONVERSION)).toBe(true);
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     req.flush({ golden_set_version_id: 'g-1', extra: { kept: true } });
     await settle();
 

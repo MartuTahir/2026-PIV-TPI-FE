@@ -10,12 +10,18 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 
-import { GenericBadge, GenericIcon, GenericTooltip } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButtonStyle, GenericIcon, GenericTooltip } from '@2026-p4-fe/ui';
 
+import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
+import { formatIsoDay } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
+import {
+  cohortDisplayName,
+  readCohortSettings,
+} from '../../../courses/data-access/cohort-settings.models';
 import { CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
 import {
   catalogManageEligibility,
@@ -26,6 +32,10 @@ import {
   lastUpdatedLabel,
 } from '../../data-access/catalog-summary.models';
 import { cohortTimeline } from '../../data-access/cohort-timeline';
+import {
+  STATUS_CONFIGS,
+  StatusConfig,
+} from '../../../courses/ui/cohort-card/cohort-card.component';
 
 /**
  * Presentational card of the professor's "Vitrinas" screen: one cohort with
@@ -33,53 +43,27 @@ import { cohortTimeline } from '../../data-access/cohort-timeline';
  * progress, role, last update) and the action that leads to its catalog
  * (read-only cohorts view it, they do not manage it). The whole card is one
  * link: the title link stretches over it and the action label describes it.
- * The `list` view lays the same content out as a compact row. Framed with the
- * kit's `tpi-card tpi-studs` classes.
+ * The cards view looks like the course card of /courses (same color, status badge, header
+ * rule and full-width primary button). The `list` view lays the same content out as a compact
+ * row. Framed with the kit's `tpi-card tpi-studs` classes.
  */
 @Component({
   selector: 'app-vitrina-card',
   standalone: true,
-  imports: [RouterLink, GenericBadge, GenericIcon, GenericTooltip, TPipe],
+  imports: [
+    NgTemplateOutlet,
+    RouterLink,
+    GenericBadge,
+    GenericButtonStyle,
+    GenericIcon,
+    GenericTooltip,
+    TPipe,
+    VisionColorPipe,
+  ],
   template: `
-    <article
-      class="vit-card tpi-card tpi-studs"
-      [class.is-list]="view() === 'list'"
-      [attr.aria-labelledby]="titleId()"
-    >
-      <div class="vit-head">
-        <h2 class="vit-name" [id]="titleId()">
-          <!-- The name is clamped to two lines; the tooltip gives the rest only when it is cut. -->
-          <generic-tooltip [text]="displayName()" [disabled]="!isClamped()">
-            <!-- Stretched over the whole card: its only link, described by the action label. -->
-            <a
-              #titleLink
-              [routerLink]="['/marketplace/manage', cohort().id]"
-              [attr.aria-describedby]="actionId()"
-            >
-              {{ displayName() }}
-            </a>
-          </generic-tooltip>
-        </h2>
-        <div class="vit-tags">
-          <generic-badge
-            size="sm"
-            [tone]="cohort().status === 'ACTIVE' ? 'success' : 'neutral'"
-            [appearance]="cohort().status === 'ACTIVE' ? 'soft' : 'outline'"
-          >
-            {{ statusLabel() }}
-          </generic-badge>
-          @if (!canManage()) {
-            <generic-badge size="sm" tone="neutral" appearance="outline">
-              <span class="vit-lock">
-                <generic-icon name="lock" [size]="14" />
-                {{ 'marketplace.misc.vitrina.readOnly' | t }}
-              </span>
-            </generic-badge>
-          }
-        </div>
-      </div>
-
-      <!-- Always rendered, empty while the summary loads, so the blocks below never move. -->
+    <!-- The key figure, shared by both layouts. Always rendered, empty while the summary loads, so
+         the blocks below never move. -->
+    <ng-template #stock>
       <p class="vit-stock">
         @if (summary(); as figures) {
           @if (hasOffers()) {
@@ -113,28 +97,162 @@ import { cohortTimeline } from '../../data-access/cohort-timeline';
           </span>
         }
       </p>
+    </ng-template>
 
-      <p class="vit-meta">
-        <generic-icon name="calendar" [size]="14" />
-        <span class="vit-period">{{ period() }}</span>
-        @if (progressText(); as progress) {
-          <span class="vit-progress-text">{{ progress }}</span>
-        }
-        @if (roleLabel(); as role) {
-          <span class="vit-role">{{ role }}</span>
-        }
-        @if (updatedLabel(); as updated) {
-          <span class="vit-updated">{{ updated }}</span>
-        }
-      </p>
+    @if (view() === 'list') {
+      <article class="vit-card tpi-card tpi-studs is-list" [attr.aria-labelledby]="titleId()">
+        <div class="vit-head">
+          <h2 class="vit-name" [id]="titleId()">
+            <!-- The name is clamped to two lines; the tooltip gives the rest only when it is cut. -->
+            <generic-tooltip [text]="displayName()" [disabled]="!isClamped()">
+              <!-- Stretched over the whole card: its only link, described by the action label. -->
+              <a #titleLink [routerLink]="marketLink()" [attr.aria-describedby]="actionId()">
+                {{ displayName() }}
+              </a>
+            </generic-tooltip>
+          </h2>
+          <div class="vit-tags">
+            <generic-badge
+              size="sm"
+              [tone]="cohort().status === 'ACTIVE' ? 'success' : 'neutral'"
+              [appearance]="cohort().status === 'ACTIVE' ? 'soft' : 'outline'"
+            >
+              {{ statusLabel() }}
+            </generic-badge>
+            @if (!enterMode() && !canManage()) {
+              <generic-badge size="sm" tone="neutral" appearance="outline">
+                <span class="vit-lock">
+                  <generic-icon name="lock" [size]="14" />
+                  {{ 'marketplace.misc.vitrina.readOnly' | t }}
+                </span>
+              </generic-badge>
+            }
+          </div>
+        </div>
 
-      <div class="vit-cta">
-        <span class="vit-action" [id]="actionId()">
-          {{ actionLabel() | t }}
-          <generic-icon name="arrow-right" [size]="16" />
-        </span>
-      </div>
-    </article>
+        <ng-container [ngTemplateOutlet]="stock" />
+
+        <p class="vit-meta">
+          <generic-icon name="calendar" [size]="14" />
+          <span class="vit-period">{{ period() }}</span>
+          @if (progressText(); as progress) {
+            <span class="vit-progress-text">{{ progress }}</span>
+          }
+          @if (roleLabel(); as role) {
+            <span class="vit-role">{{ role }}</span>
+          }
+          @if (updatedLabel(); as updated) {
+            <span class="vit-updated">{{ updated }}</span>
+          }
+        </p>
+
+        <div class="vit-cta">
+          <span class="vit-action" [id]="actionId()">
+            {{ actionLabel() | t }}
+            <generic-icon name="arrow-right" [size]="16" />
+          </span>
+        </div>
+      </article>
+    } @else {
+      <!-- Same card as a course on /courses: its color, status badge, header rule and a full-width
+           primary button at the bottom. The whole card stays one link (the title); the button is
+           its visual twin, out of the tab order and of the accessibility tree. -->
+      <article
+        class="vit-card tpi-card tpi-studs is-cards"
+        [class.status-active]="cohort().status === 'ACTIVE'"
+        [class.status-draft]="cohort().status === 'DRAFT'"
+        [class.status-archived]="cohort().status === 'ARCHIVED'"
+        [class.has-color]="!!color()"
+        [style.--cohort-color]="color() | visionColor"
+        [attr.aria-labelledby]="titleId()"
+      >
+        <header class="vit-head">
+          <h2 class="vit-name" [id]="titleId()">
+            @if (color()) {
+              <span
+                class="color-mark"
+                [style.background]="color() | visionColor"
+                aria-hidden="true"
+              ></span>
+            }
+            <!-- The name is clamped to two lines; the tooltip gives the rest only when it is cut. -->
+            <generic-tooltip [text]="displayName()" [disabled]="!isClamped()">
+              <!-- Stretched over the whole card: its only link, described by the action label. -->
+              <a #titleLink [routerLink]="marketLink()" [attr.aria-describedby]="actionId()">
+                {{ displayName() }}
+              </a>
+            </generic-tooltip>
+          </h2>
+          <div class="vit-tags">
+            <generic-badge
+              [tone]="statusInfo().tone"
+              appearance="solid"
+              size="sm"
+              [attr.aria-label]="'courses.card.statusAria' | t: { status: statusInfo().label | t }"
+            >
+              <span class="badge-content">
+                <generic-icon [name]="statusInfo().icon" [size]="14" />
+                <span class="badge-text">{{ statusInfo().label | t }}</span>
+              </span>
+            </generic-badge>
+            @if (!enterMode() && !canManage()) {
+              <generic-badge size="sm" tone="neutral" appearance="outline">
+                <span class="vit-lock">
+                  <generic-icon name="lock" [size]="14" />
+                  {{ 'marketplace.misc.vitrina.readOnly' | t }}
+                </span>
+              </generic-badge>
+            }
+          </div>
+        </header>
+
+        <div class="vit-body">
+          <ng-container [ngTemplateOutlet]="stock" />
+
+          <div class="vit-meta">
+            <p class="vit-line">
+              <generic-icon class="vit-line-icon" name="calendar" [size]="14" />
+              <span class="vit-period">{{ period() }}</span>
+            </p>
+            @if (progressText(); as progress) {
+              <p class="vit-line">
+                <span class="vit-progress-text">{{ progress }}</span>
+              </p>
+            }
+            @if (roleLabel() || updatedLabel()) {
+              <p class="vit-line">
+                @if (roleLabel(); as role) {
+                  <span class="vit-role">{{ role }}</span>
+                }
+                @if (updatedLabel(); as updated) {
+                  <span class="vit-updated">{{ updated }}</span>
+                }
+              </p>
+            }
+          </div>
+        </div>
+
+        <footer class="vit-foot">
+          <button
+            genericButton
+            block
+            type="button"
+            variant="primary"
+            size="sm"
+            class="vit-button"
+            tabindex="-1"
+            aria-hidden="true"
+            [id]="actionId()"
+          >
+            {{ actionLabel() | t }}
+            <svg class="arrow-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 12h14" />
+              <path d="m12 5 7 7-7 7" />
+            </svg>
+          </button>
+        </footer>
+      </article>
+    }
   `,
   styleUrl: './vitrina-card.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -148,8 +266,10 @@ export class VitrinaCardComponent {
   readonly summary = input<CohortCatalogSummaryState>(undefined);
 
   readonly view = input<'cards' | 'list'>('cards');
+  readonly enterMode = input(false);
 
-  private readonly titleLink = viewChild.required<ElementRef<HTMLElement>>('titleLink');
+  /** The title link of the layout in view; it is absent until that layout is rendered. */
+  private readonly titleLink = viewChild<ElementRef<HTMLElement>>('titleLink');
 
   /** Whether the two-line clamp cuts the name, measured after every resize or rename of the title. */
   readonly isClamped = signal(false);
@@ -157,6 +277,15 @@ export class VitrinaCardComponent {
   readonly titleId = computed(() => `vitrina-title-${this.cohort().id}`);
   readonly actionId = computed(() => `vitrina-action-${this.cohort().id}`);
   readonly displayName = computed(() => cohortDisplayName(this.cohort()));
+  readonly marketLink = computed(() => ['/courses', this.cohort().id, 'market']);
+
+  /** The course color, read exactly as the course card of /courses does. */
+  readonly color = computed(() => readCohortSettings(this.cohort().settings).color);
+
+  /** The status badge of the course card of /courses (tone, icon and label). */
+  readonly statusInfo = computed<StatusConfig>(
+    () => STATUS_CONFIGS[this.cohort().status] ?? STATUS_CONFIGS.DRAFT,
+  );
   readonly statusLabel = computed(() => {
     this.i18n.lang();
     const status = this.cohort().status;
@@ -166,11 +295,15 @@ export class VitrinaCardComponent {
   });
   readonly roleLabel = computed(() => {
     this.i18n.lang();
+    if (this.enterMode()) return '';
     const key = `marketplace.misc.vitrina.role.${this.cohort().professorRole}`;
     return this.i18n.has(key) ? this.i18n.t(key) : '';
   });
   readonly period = computed(() =>
-    formatCohortPeriod(this.cohort().startDate, this.cohort().endDate).replace(' — ', ' – '),
+    formatCohortPeriod(this.cohort().startDate, this.cohort().endDate, this.i18n.locale()).replace(
+      ' — ',
+      ' – ',
+    ),
   );
 
   readonly hasOffers = computed(() => {
@@ -190,6 +323,11 @@ export class VitrinaCardComponent {
 
   /** One action style for every card; only its words change. */
   readonly actionLabel = computed(() => {
+    if (this.enterMode()) {
+      return this.isEmpty()
+        ? 'marketplace.misc.vitrina.shop.see'
+        : 'marketplace.misc.vitrina.shop.enter';
+    }
     if (!this.canManage()) {
       return 'marketplace.misc.vitrina.view';
     }
@@ -213,16 +351,17 @@ export class VitrinaCardComponent {
     }
     if (status === 'DRAFT' || timeline.phase === 'upcoming') {
       // cohortTimeline already validated the yyyy-mm-dd prefix; a datetime may follow it.
-      const [year, month, day] = startDate.slice(0, 10).split('-');
-      return this.i18n.t('marketplace.misc.vitrina.startsOn', { date: `${day}/${month}/${year}` });
+      return this.i18n.t('marketplace.misc.vitrina.startsOn', {
+        date: formatIsoDay(startDate, this.i18n.locale()) ?? '',
+      });
     }
     return timeline.phase === 'finished' ? finished : timeline.label;
   });
 
   constructor() {
     effect(onCleanup => {
-      const link = this.titleLink().nativeElement;
-      if (typeof ResizeObserver === 'undefined') {
+      const link = this.titleLink()?.nativeElement;
+      if (!link || typeof ResizeObserver === 'undefined') {
         return;
       }
       const observer = new ResizeObserver(() => this.measureClamp(link));
@@ -233,7 +372,10 @@ export class VitrinaCardComponent {
     // The title keeps a fixed two-line box, so a rename does not resize it: measure it again.
     afterRenderEffect(() => {
       this.displayName();
-      this.measureClamp(this.titleLink().nativeElement);
+      const link = this.titleLink()?.nativeElement;
+      if (link) {
+        this.measureClamp(link);
+      }
     });
   }
 

@@ -428,13 +428,3 @@ export function librarianTalk(i18n: I18nPort, ctx: LibrarianContext): NpcLine[] 
     },
   ];
 }
-
-/**
- * Hint of a practical tower whose annexes are still unread: who has them.
- * @param i18n translation port
- * @param keeper the character holding the annexes
- * @returns the hint
- */
-export function towerHint(i18n: I18nPort, keeper: NpcCharacter): string {
-  return t(i18n, 'towerHint', { name: npcName(i18n, keeper), emoji: keeper.emoji });
-}

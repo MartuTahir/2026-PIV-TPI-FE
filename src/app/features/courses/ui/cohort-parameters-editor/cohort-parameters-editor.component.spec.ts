@@ -2,7 +2,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { CohortParametersConfiguration } from '../../data-access/cohort-parameters.models';
+import type {
+  CohortParameterKey,
+  CohortParametersConfiguration,
+} from '../../data-access/cohort-parameters.models';
 import { CohortParametersEditorComponent } from './cohort-parameters-editor.component';
 
 describe('CohortParametersEditorComponent', () => {
@@ -68,7 +71,7 @@ describe('CohortParametersEditorComponent', () => {
     expect(component.selectedParameter()?.overridden).toBe(true);
   });
 
-  it('opens the drawer from the edit button of a row', () => {
+  it('opens the drawer from a row and closes it when the save succeeds', () => {
     const rendered = fixture.nativeElement as HTMLElement;
     const editButton = Array.from(
       rendered.querySelectorAll<HTMLElement>('tbody generic-button'),
@@ -78,6 +81,12 @@ describe('CohortParametersEditorComponent', () => {
 
     expect(component.selectedKey()).toBe('PAR-03');
     expect(rendered.querySelector('generic-drawer')).toBeTruthy();
+
+    fixture.componentRef.setInput('mutationSuccessVersion', 1);
+    fixture.detectChanges();
+
+    expect(component.selectedKey()).toBeNull();
+    expect(rendered.querySelector('generic-drawer')).toBeNull();
   });
 
   it('emits saveRequested when saveCurrent is invoked with valid value', () => {
@@ -114,5 +123,119 @@ describe('CohortParametersEditorComponent', () => {
     fixture.detectChanges();
 
     expect(component.selectedKey()).toBeNull();
+  });
+  it('displays dynamic parameters returned by Courses without breaking and allows editing them', () => {
+    const parameterKey: CohortParameterKey = 't10.unit.characters_limit';
+    const dynamicConfig: CohortParametersConfiguration = {
+      courseCohortId: 'cohort-1',
+      revision: 4,
+      parameters: {
+        [parameterKey]: {
+          value: 6,
+          globalVersion: 1,
+          mode: 'DEFAULT',
+          overridden: false,
+          basedOnGlobalVersion: null,
+          updatedBy: null,
+          updatedAt: null,
+          name: 'Límite de personajes por unidad',
+          description: 'Cantidad máxima de personajes',
+          valueType: 'INTEGER',
+        },
+      },
+    };
+
+    const rows = component.rows(dynamicConfig);
+    expect(rows.length).toBe(1);
+    expect(rows[0]['key']).toBe('t10.unit.characters_limit');
+    expect(rows[0]['name']).toBe('Límite de personajes por unidad');
+    expect(rows[0]['description']).toBe('Cantidad máxima de personajes');
+
+    component.runRowAction('t10.unit.characters_limit', 'edit');
+    fixture.detectChanges();
+    expect(component.selectedKey()).toBe('t10.unit.characters_limit');
+  });
+
+  it('does not emit an invalid dynamic override outside the constraints returned by Courses', () => {
+    const parameterKey = 't10.unit.characters_limit';
+    const dynamicConfig: CohortParametersConfiguration = {
+      courseCohortId: 'cohort-1',
+      revision: 4,
+      parameters: {
+        [parameterKey]: {
+          value: 6,
+          globalVersion: 1,
+          mode: 'DEFAULT',
+          overridden: false,
+          basedOnGlobalVersion: null,
+          updatedBy: null,
+          updatedAt: null,
+          name: 'Límite de personajes por unidad',
+          valueType: 'INTEGER',
+          constraints: { min: 1, max: 12 },
+        },
+      },
+    };
+    const saveSpy = vi.spyOn(component.saveRequested, 'emit');
+    fixture.componentRef.setInput('configuration', dynamicConfig);
+    fixture.detectChanges();
+
+    component.runRowAction(parameterKey, 'edit');
+    fixture.detectChanges();
+    component.valueDraft.setValue(13);
+    component.saveCurrent();
+
+    expect(component.valueDraft.valueErrorKey()).toBe(
+      'courses.parameters.dynamicValue.errors.numberRange',
+    );
+    expect(saveSpy).not.toHaveBeenCalled();
+  });
+
+  it('displays dynamic parameters without metadata using the key as the name', () => {
+    const dynamicConfig: CohortParametersConfiguration = {
+      courseCohortId: 'cohort-1',
+      revision: 4,
+      parameters: {
+        'custom.key.without.meta': {
+          value: 123,
+          globalVersion: 1,
+          mode: 'DEFAULT',
+          overridden: false,
+          basedOnGlobalVersion: null,
+          updatedBy: null,
+          updatedAt: null,
+        },
+      },
+    };
+
+    const rows = component.rows(dynamicConfig);
+    expect(rows.length).toBe(1);
+    expect(rows[0]['key']).toBe('custom.key.without.meta');
+    expect(rows[0]['name']).toBe('custom.key.without.meta');
+    expect(rows[0]['description']).toBe('');
+  });
+
+  it('displays dynamic parameter without name/description gracefully using key as name', () => {
+    const dynamicConfig: CohortParametersConfiguration = {
+      courseCohortId: 'cohort-1',
+      revision: 4,
+      parameters: {
+        'custom.key.without.meta': {
+          value: 123,
+          globalVersion: 1,
+          mode: 'DEFAULT',
+          overridden: false,
+          basedOnGlobalVersion: null,
+          updatedBy: null,
+          updatedAt: null,
+        },
+      },
+    };
+
+    const rows = component.rows(dynamicConfig);
+    expect(rows.length).toBe(1);
+    expect(rows[0]['key']).toBe('custom.key.without.meta');
+    expect(rows[0]['name']).toBe('custom.key.without.meta');
+    expect(rows[0]['description']).toBe('');
   });
 });

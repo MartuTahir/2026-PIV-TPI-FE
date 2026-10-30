@@ -38,6 +38,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
   ],
   template: `
     <generic-drawer
+      [closeLabel]="'common.actions.close' | t"
       [open]="true"
       [title]="'courses.baseForm.title' | t"
       [subtitle]="'courses.baseForm.subtitle' | t"

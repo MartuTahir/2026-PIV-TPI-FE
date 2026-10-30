@@ -33,6 +33,26 @@ export interface ReviewQuestion {
   pointsObtained: string | null;
   /** What the question was worth, in the scale of the content. */
   pointsPossible: string;
+  /**
+   * HU121: what the professor wrote for the student on an open answer already graded; null when
+   * there is none. It is never the AI's justification: the student only reads what a person wrote.
+   */
+  teacherFeedback: string | null;
+  /** HU121: the grade was settled by accepting an AI suggestion that the professor confirmed. */
+  aiAssisted: boolean;
+}
+
+/**
+ * What `GET /attempts/{id}/review` adds to the review: the feedback of the professor and whether
+ * the AI helped, per question. The rest of that response is not read here (the review is built
+ * from `student-view` and `result`).
+ */
+export interface AttemptReviewFeedback {
+  questions: readonly {
+    itemVersionId: number;
+    teacherFeedback?: string | null;
+    aiAssisted?: boolean;
+  }[];
 }
 
 /** What the "Ver mis respuestas" screen shows: the attempt state plus a row per question. */

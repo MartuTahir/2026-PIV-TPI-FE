@@ -7,7 +7,7 @@ import { vi, type Mock } from 'vitest';
 
 import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
-import { BLOB_SAVER, saveBlob } from '../../data-access/blob-saver';
+import { ExportService } from '../../../../core/services/export.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
 import { CohortRole } from '../../data-access/course-cohort.models';
@@ -89,7 +89,7 @@ describe('CsvImportPageComponent', () => {
         { provide: CsvImportService, useValue: service },
         { provide: RosterUploadService, useValue: upload },
         { provide: CohortContextFacade, useValue: facadeStub },
-        { provide: BLOB_SAVER, useValue: saveSpy },
+        { provide: ExportService, useValue: { saveBlob: saveSpy } },
         provideSpanishI18n(),
       ],
     }).compileComponents();
@@ -362,63 +362,5 @@ describe('CsvImportPageComponent', () => {
     closeButton?.triggerEventHandler('click', undefined);
 
     expect(navigatedUrl).toEqual(['/courses', 'cohort-123', 'roster']);
-  });
-});
-
-describe('BLOB_SAVER', () => {
-  it('defaults to the saveBlob implementation when not provided', () => {
-    TestBed.configureTestingModule({});
-    const saver = TestBed.inject(BLOB_SAVER);
-
-    expect(saver).toBe(saveBlob);
-  });
-});
-
-describe('saveBlob', () => {
-  let createObjectURLSpy: Mock;
-  let revokeObjectURLSpy: Mock;
-  let clickSpy: Mock;
-  let originalCreate: typeof URL.createObjectURL;
-  let originalRevoke: typeof URL.revokeObjectURL;
-  let originalClick: typeof HTMLAnchorElement.prototype.click;
-
-  beforeEach(() => {
-    originalCreate = URL.createObjectURL;
-    originalRevoke = URL.revokeObjectURL;
-    originalClick = HTMLAnchorElement.prototype.click;
-    createObjectURLSpy = vi.fn().mockReturnValue('blob:mock-url');
-    revokeObjectURLSpy = vi.fn();
-    clickSpy = vi.fn();
-    Object.defineProperty(URL, 'createObjectURL', {
-      configurable: true,
-      value: createObjectURLSpy,
-    });
-    Object.defineProperty(URL, 'revokeObjectURL', {
-      configurable: true,
-      value: revokeObjectURLSpy,
-    });
-    Object.defineProperty(HTMLAnchorElement.prototype, 'click', {
-      configurable: true,
-      value: clickSpy,
-    });
-  });
-
-  afterEach(() => {
-    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: originalCreate });
-    Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: originalRevoke });
-    Object.defineProperty(HTMLAnchorElement.prototype, 'click', {
-      configurable: true,
-      value: originalClick,
-    });
-  });
-
-  it('triggers an anchor download and revokes the object URL', () => {
-    const blob = new Blob(['nombre,email\n'], { type: 'text/csv' });
-
-    saveBlob(blob, 'plantilla-padron.csv');
-
-    expect(createObjectURLSpy).toHaveBeenCalledWith(blob);
-    expect(clickSpy).toHaveBeenCalled();
-    expect(revokeObjectURLSpy).toHaveBeenCalledWith('blob:mock-url');
   });
 });

@@ -6,6 +6,7 @@ import {
   activeMentionQuery,
   filterMentionCandidates,
   insertMention,
+  linkSegments,
   mentionSegments,
   mentionedUserIds,
 } from './chat-mentions.logic';
@@ -119,6 +120,22 @@ describe('chat mentions', () => {
     it('returns the whole text when nobody is mentioned', () => {
       expect(mentionSegments('mail ana@utn.edu', [])).toEqual([
         { text: 'mail ana@utn.edu', mention: null },
+      ]);
+    });
+  });
+
+  describe('linkSegments', () => {
+    it('turns an http address into a link and keeps the punctuation after it', () => {
+      expect(linkSegments('Mirá https://utn.edu.ar/guia, después.')).toEqual([
+        { text: 'Mirá ', mention: null, href: null },
+        { text: 'https://utn.edu.ar/guia', mention: null, href: 'https://utn.edu.ar/guia' },
+        { text: ', después.', mention: null, href: null },
+      ]);
+    });
+
+    it('leaves a mail address as text', () => {
+      expect(linkSegments('escribí a ana@utn.edu')).toEqual([
+        { text: 'escribí a ana@utn.edu', mention: null, href: null },
       ]);
     });
   });

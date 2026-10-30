@@ -2,7 +2,9 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 
-import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { I18nPort } from '../../../../../../core/i18n';
+import { provideSwitchableI18n } from '../../../../../../core/i18n/i18n-testing';
+import { periodDays } from '../../../../utils/date-range.util';
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import {
   MetricAvailability,
@@ -39,7 +41,7 @@ describe('ReportConfigFormComponent', () => {
     await TestBed.configureTestingModule({
       imports: [ReportConfigFormComponent],
       providers: [
-        provideSpanishI18n(),
+        provideSwitchableI18n(),
         {
           provide: AdminCourseCatalogService,
           useValue: { entries: signal([]), ensureLoaded: vi.fn() },
@@ -47,6 +49,8 @@ describe('ReportConfigFormComponent', () => {
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(ReportConfigFormComponent);
+    const i18n = TestBed.inject(I18nPort);
+    vi.spyOn(i18n, 'has').mockImplementation(key => i18n.t(key) !== key);
     component = fixture.componentInstance;
     fixture.componentRef.setInput('metrics', CATALOG);
     emitted = [];
@@ -66,6 +70,100 @@ describe('ReportConfigFormComponent', () => {
     fixture.detectChanges();
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   }
+
+  it('tabs_activeTab_controlsAndLabelsTheRenderedPanel', () => {
+    // GIVEN
+    const host = fixture.nativeElement as HTMLElement;
+
+    for (const id of ['metrics', 'groupBy', 'risk']) {
+      // WHEN
+      component.selectTab({ id });
+      fixture.detectChanges();
+
+      // THEN
+      const tab = host.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+      const panel = host.querySelector<HTMLElement>('[role="tabpanel"]');
+      expect(tab).not.toBeNull();
+      expect(panel).not.toBeNull();
+      expect(tab?.getAttribute('aria-controls')).toBe(panel?.id);
+      expect(panel?.getAttribute('aria-labelledby')).toBe(tab?.id);
+    }
+  });
+
+  it('reportLimits_loadedAfterRendering_updatesOnlyTheUntouchedDefault', () => {
+    // GIVEN
+    fixture.componentRef.setInput('reportLimits', { minDays: 2, defaultDays: 10, maxDays: 20 });
+    fixture.detectChanges();
+
+    // WHEN / THEN
+    expect(periodDays(component.from(), component.to())).toBe(10);
+    component.from.set('2026-09-01');
+    fixture.componentRef.setInput('reportLimits', { minDays: 3, defaultDays: 15, maxDays: 25 });
+    fixture.detectChanges();
+    expect(component.from()).toBe('2026-09-01');
+  });
+
+  it('reportLimits_withATemplate_preservesItsDates', () => {
+    // GIVEN
+    const preset: ReportConfig = {
+      courseId: null,
+      metrics: ['APPROVAL_RATE'],
+      groupBy: [],
+      riskLevels: [],
+      from: '2026-09-01',
+      to: '2026-09-30',
+    };
+    fixture.componentRef.setInput('preset', preset);
+    fixture.detectChanges();
+
+    // WHEN
+    fixture.componentRef.setInput('reportLimits', { minDays: 2, defaultDays: 5, maxDays: 10 });
+    fixture.detectChanges();
+
+    // THEN
+    expect(component.from()).toBe(preset.from);
+    expect(component.to()).toBe(preset.to);
+  });
+
+  it('reportLimits_customMaximum_usesItForValidationAndTheError', () => {
+    // GIVEN
+    fillValidDefinition();
+    fixture.componentRef.setInput('reportLimits', { minDays: 2, defaultDays: 5, maxDays: 10 });
+
+    // WHEN
+    component.submit();
+
+    // THEN
+    expect(emitted).toEqual([]);
+    expect(component.periodLengthError()).toContain('10');
+    component.to.set('2026-09-10');
+    component.submit();
+    expect(emitted.length).toBe(1);
+  });
+
+  it('language_changedInPlace_translatesChoicesTabsSummaryAndFieldErrors', async () => {
+    // GIVEN
+    fillValidDefinition();
+    component.toggleDimension('WEEK', true);
+    component.toggleRiskLevel('RED', true);
+    component.from.set('2999-01-01');
+
+    // WHEN
+    await TestBed.inject(I18nPort).setLang('en');
+    fixture.detectChanges();
+
+    // THEN
+    expect(component.metricChoices()[1].label).toBe('Pass rate');
+    expect(component.dimensionChoices()[0].label).toBe('Week');
+    expect(component.riskLevelChoices()[0].label).toBe('High risk');
+    expect(component.tabs().map(tab => tab.label)).toEqual([
+      'Metrics · 1',
+      'Group by · 1',
+      'Risk · 1',
+    ]);
+    expect(component.summary()).toContain('1 metric · by week · high risk');
+    expect(component.fromError()).toBe('You cannot choose a future date.');
+  });
 
   it('render_tabs_showOnlyTheActiveSectionChoices', () => {
     // GIVEN
@@ -162,6 +260,24 @@ describe('ReportConfigFormComponent', () => {
     // THEN
     expect(component.activeTab()).toBe('metrics');
     expect(emitted).toEqual([]);
+  });
+
+  it('canSaveTemplatesFalse_hidesTheSaveAsTemplateButton', () => {
+    // GIVEN
+    const label = 'Guardar como plantilla';
+    const buttons = (): string[] =>
+      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button')).map(
+        button => button.textContent?.trim() ?? '',
+      );
+    const before = buttons().filter(text => text === label).length;
+
+    // WHEN
+    fixture.componentRef.setInput('canSaveTemplates', false);
+    fixture.detectChanges();
+
+    // THEN
+    expect(before).toBe(1);
+    expect(buttons().filter(text => text === label)).toEqual([]);
   });
 
   it('openSaveDialog_invalidDefinition_keepsItClosed', () => {
@@ -917,13 +1033,14 @@ describe('ReportConfigFormComponent', () => {
       expect(component.selectedMetrics()).not.toContain('CSAT_SATISFIED_PCT');
     });
 
-    it('shows the code of a metric this screen has no label for', () => {
+    it('uses a neutral translated name for an unknown metric', () => {
       fixture.componentRef.setInput('metrics', [
         { metric: 'NEW_METRIC', sourceTeam: 'T12', availability: 'AVAILABLE', note: null },
       ]);
       fixture.detectChanges();
 
-      expect(metricCheckbox('NEW_METRIC')).toBeTruthy();
+      expect(metricCheckbox('Otra métrica')).toBeTruthy();
+      expect(renderedText()).not.toContain('NEW_METRIC');
     });
   });
 

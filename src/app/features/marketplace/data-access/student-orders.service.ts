@@ -13,14 +13,18 @@ export class StudentOrdersService {
   history(
     courseId: Signal<string | undefined>,
     page: Signal<number>,
-    size = 10,
+    size: Signal<number> | number = 10,
   ): HttpResourceRef<StudentOrdersPage | undefined> {
     return this.http.resource<StudentOrdersPage>(() => {
       const id = courseId();
       if (!id) return undefined;
       return {
         url: '/market/orders',
-        params: { courseId: id, page: Math.max(0, page() - 1), size },
+        params: {
+          courseId: id,
+          page: Math.max(0, page() - 1),
+          size: typeof size === 'number' ? size : size(),
+        },
       };
     });
   }

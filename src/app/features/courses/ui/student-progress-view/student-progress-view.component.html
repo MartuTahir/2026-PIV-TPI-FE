@@ -1,20 +1,27 @@
-<section class="student-progress" aria-labelledby="student-progress-heading">
-  <header class="page-head">
-    <generic-title id="student-progress-heading" [level]="1" tabindex="-1">
-      {{ 'dashboard.studentProgress.title' | t }}
-    </generic-title>
-    @if (courseName()) {
-      <p class="course-name">{{ courseName() }}</p>
-    }
-    <p class="subtitle">{{ 'dashboard.studentProgress.subtitle' | t }}</p>
-  </header>
+<section
+  class="student-progress"
+  [attr.aria-labelledby]="isStaff() ? null : 'student-progress-heading'"
+>
+  @if (!isStaff()) {
+    <!-- Staff read this inside <app-page>, which draws the title, the subtitle and the way back. -->
+    <header class="page-head">
+      <generic-title id="student-progress-heading" [level]="1" tabindex="-1">
+        {{ 'dashboard.studentProgress.title' | t }}
+      </generic-title>
+      @if (courseName()) {
+        <p class="course-name">{{ courseName() }}</p>
+      }
+      <p class="subtitle">{{ 'dashboard.studentProgress.subtitle' | t }}</p>
+    </header>
+  }
 
   <div class="progress-grid">
-    <generic-card padding="md">
-      <section class="card-body" aria-labelledby="progress-roadmap-heading">
-        <generic-title id="progress-roadmap-heading" [level]="2">
-          {{ 'dashboard.studentProgress.roadmap.title' | t }}
-        </generic-title>
+    <generic-disclosure
+      [title]="'dashboard.studentProgress.roadmap.title' | t"
+      icon="map"
+      [summary]="summaries().roadmap"
+    >
+      <div class="card-body">
         @switch (view().states.roadmap) {
           @case ('loading') {
             <generic-skeleton variant="text" [lines]="4" />
@@ -28,7 +35,14 @@
             </generic-callout>
           }
           @case ('empty') {
-            <generic-empty-state [description]="'dashboard.studentProgress.roadmap.empty' | t" />
+            <generic-empty-state
+              [description]="
+                (awaitingGroup()
+                  ? 'dashboard.studentProgress.staff.group.waiting'
+                  : 'dashboard.studentProgress.roadmap.empty'
+                ) | t
+              "
+            />
           }
           @default {
             @if (view().roadmap; as roadmap) {
@@ -68,20 +82,23 @@
                   }}
                 </p>
               }
-              <a class="card-link" [routerLink]="['/courses', cohortId(), 'general']">
-                {{ 'dashboard.studentProgress.roadmap.open' | t }}
-              </a>
+              @if (!isStaff()) {
+                <a class="card-link" [routerLink]="['/courses', cohortId(), 'general']">
+                  {{ 'dashboard.studentProgress.roadmap.open' | t }}
+                </a>
+              }
             }
           }
         }
-      </section>
-    </generic-card>
+      </div>
+    </generic-disclosure>
 
-    <generic-card padding="md">
-      <section class="card-body" aria-labelledby="progress-level-heading">
-        <generic-title id="progress-level-heading" [level]="2">
-          {{ 'dashboard.studentProgress.level.title' | t }}
-        </generic-title>
+    <generic-disclosure
+      [title]="'dashboard.studentProgress.level.title' | t"
+      icon="star"
+      [summary]="summaries().level"
+    >
+      <div class="card-body">
         @switch (view().states.level) {
           @case ('loading') {
             <generic-skeleton variant="text" [lines]="3" />
@@ -106,12 +123,16 @@
                 />
                 <div class="level-xp">
                   @if (level.levelXp > 0) {
-                    <generic-xp-bar
-                      [currentXp]="level.currentXp"
-                      [levelXp]="level.levelXp"
-                      [level]="level.level"
-                      [levelLabel]="'dashboard.studentProgress.level.label' | t"
-                      [caption]="'dashboard.studentProgress.level.xpUnit' | t"
+                    <!-- TODO(ui-kit#227): restore GenericXpBar once its progressbar has a name. -->
+                    <p class="hint">
+                      {{ level.currentXp }} / {{ level.levelXp }}
+                      {{ 'dashboard.studentProgress.level.xpUnit' | t }}
+                    </p>
+                    <generic-progress
+                      [value]="level.currentXp"
+                      [max]="level.levelXp"
+                      tone="gold"
+                      [label]="xpLabel(level.currentXp, level.levelXp)"
                     />
                   }
                   @if (level.maxLevel) {
@@ -128,14 +149,15 @@
             }
           }
         }
-      </section>
-    </generic-card>
+      </div>
+    </generic-disclosure>
 
-    <generic-card padding="md">
-      <section class="card-body" aria-labelledby="progress-account-heading">
-        <generic-title id="progress-account-heading" [level]="2">
-          {{ 'dashboard.studentProgress.account.title' | t }}
-        </generic-title>
+    <generic-disclosure
+      [title]="'dashboard.studentProgress.account.title' | t"
+      icon="bag"
+      [summary]="summaries().account"
+    >
+      <div class="card-body">
         @switch (view().states.account) {
           @case ('loading') {
             <generic-skeleton variant="text" [lines]="3" />
@@ -169,14 +191,15 @@
             }
           }
         }
-      </section>
-    </generic-card>
+      </div>
+    </generic-disclosure>
 
-    <generic-card padding="md">
-      <section class="card-body" aria-labelledby="progress-grade-heading">
-        <generic-title id="progress-grade-heading" [level]="2">
-          {{ 'dashboard.studentProgress.grade.title' | t }}
-        </generic-title>
+    <generic-disclosure
+      [title]="'dashboard.studentProgress.grade.title' | t"
+      icon="quiz"
+      [summary]="summaries().grade"
+    >
+      <div class="card-body">
         @switch (view().states.grade) {
           @case ('loading') {
             <generic-skeleton variant="text" [lines]="4" />
@@ -224,58 +247,29 @@
                 />
               </div>
               @if (grade.challenges.length > 0) {
-                <ul class="challenge-list">
-                  @for (challenge of grade.challenges; track challenge.challengeId) {
-                    <li class="challenge">
-                      <span class="challenge-title">
-                        {{ challenge.title ?? ('dashboard.studentProgress.grade.untitled' | t) }}
-                      </span>
-                      <span class="challenge-score">
-                        {{ challenge.countedScore ?? '—' }}
-                      </span>
-                      <generic-badge tone="neutral">
-                        @switch (challenge.verdict) {
-                          @case ('PASSED') {
-                            {{ 'dashboard.studentProgress.grade.verdictPassed' | t }}
-                          }
-                          @case ('FAILED') {
-                            {{ 'dashboard.studentProgress.grade.verdictFailed' | t }}
-                          }
-                          @case ('PENDING') {
-                            {{ 'dashboard.studentProgress.grade.verdictPending' | t }}
-                          }
-                          @default {
-                            {{ 'dashboard.studentProgress.grade.verdictNone' | t }}
-                          }
-                        }
-                      </generic-badge>
-                      @if (challenge.pendingCorrection) {
-                        <generic-badge tone="gold" size="sm">
-                          {{ 'dashboard.studentProgress.grade.pendingCorrection' | t }}
-                        </generic-badge>
-                      }
-                    </li>
-                  }
-                </ul>
+                <app-student-grade-challenges [challenges]="grade.challenges" />
               } @else {
                 <generic-empty-state
                   [description]="'dashboard.studentProgress.grade.noChallenges' | t"
                 />
               }
-              <a class="card-link" [routerLink]="['/courses', cohortId(), 'my-attempts']">
-                {{ 'dashboard.studentProgress.grade.open' | t }}
-              </a>
+              @if (!isStaff()) {
+                <a class="card-link" [routerLink]="['/courses', cohortId(), 'my-attempts']">
+                  {{ 'dashboard.studentProgress.grade.open' | t }}
+                </a>
+              }
             }
           }
         }
-      </section>
-    </generic-card>
+      </div>
+    </generic-disclosure>
 
-    <generic-card padding="md">
-      <section class="card-body" aria-labelledby="progress-attendance-heading">
-        <generic-title id="progress-attendance-heading" [level]="2">
-          {{ 'dashboard.studentProgress.attendance.title' | t }}
-        </generic-title>
+    <generic-disclosure
+      [title]="'dashboard.studentProgress.attendance.title' | t"
+      icon="check"
+      [summary]="summaries().attendance"
+    >
+      <div class="card-body">
         @switch (view().states.attendance) {
           @case ('loading') {
             <generic-skeleton variant="text" [lines]="3" />
@@ -313,26 +307,34 @@
               </div>
               @if (attendance.flagged) {
                 <generic-callout tone="warning">
-                  {{ 'dashboard.studentProgress.attendance.flagged' | t }}
+                  {{
+                    (isStaff()
+                      ? 'dashboard.studentProgress.attendance.flaggedStaff'
+                      : 'dashboard.studentProgress.attendance.flagged'
+                    ) | t
+                  }}
                 </generic-callout>
               }
               @if (attendance.observation) {
                 <p class="hint">{{ attendance.observation }}</p>
               }
-              <a class="card-link" [routerLink]="['/courses', cohortId(), 'my-attendance']">
-                {{ 'dashboard.studentProgress.attendance.open' | t }}
-              </a>
+              @if (!isStaff()) {
+                <a class="card-link" [routerLink]="['/courses', cohortId(), 'my-attendance']">
+                  {{ 'dashboard.studentProgress.attendance.open' | t }}
+                </a>
+              }
             }
           }
         }
-      </section>
-    </generic-card>
+      </div>
+    </generic-disclosure>
 
-    <generic-card padding="md">
-      <section class="card-body" aria-labelledby="progress-ranking-heading">
-        <generic-title id="progress-ranking-heading" [level]="2">
-          {{ 'dashboard.studentProgress.ranking.title' | t }}
-        </generic-title>
+    <generic-disclosure
+      [title]="'dashboard.studentProgress.ranking.title' | t"
+      icon="sort"
+      [summary]="summaries().ranking"
+    >
+      <div class="card-body">
         @switch (view().states.ranking) {
           @case ('loading') {
             <generic-skeleton variant="text" [lines]="3" />
@@ -362,27 +364,28 @@
                 />
               </div>
               <generic-badge tone="neutral">{{ zoneKey(ranking.zone) | t }}</generic-badge>
-              <a
-                class="card-link"
-                [routerLink]="['/courses', cohortId(), 'my-attendance', 'ranking']"
-              >
-                {{ 'dashboard.studentProgress.ranking.open' | t }}
-              </a>
+              @if (!isStaff()) {
+                <a
+                  class="card-link"
+                  [routerLink]="['/courses', cohortId(), 'my-attendance', 'ranking']"
+                >
+                  {{ 'dashboard.studentProgress.ranking.open' | t }}
+                </a>
+              }
             }
           }
         }
-      </section>
-    </generic-card>
+      </div>
+    </generic-disclosure>
 
-    <generic-card padding="md">
-      <section class="card-body" aria-labelledby="progress-agenda-heading">
-        <generic-title id="progress-agenda-heading" [level]="2">
-          {{ 'dashboard.studentProgress.agenda.title' | t }}
-        </generic-title>
-        <generic-callout tone="info">
-          {{ 'dashboard.studentProgress.agenda.soon' | t }}
-        </generic-callout>
-      </section>
-    </generic-card>
+    @if (!isStaff()) {
+      <generic-disclosure [title]="'dashboard.studentProgress.agenda.title' | t" icon="calendar">
+        <div class="card-body">
+          <generic-callout tone="info">
+            {{ 'dashboard.studentProgress.agenda.soon' | t }}
+          </generic-callout>
+        </div>
+      </generic-disclosure>
+    }
   </div>
 </section>

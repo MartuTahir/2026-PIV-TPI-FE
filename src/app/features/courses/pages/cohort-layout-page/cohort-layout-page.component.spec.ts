@@ -1,15 +1,18 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
+import { By } from '@angular/platform-browser';
+import { provideRouter, NavigationExtras, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
+import { CohortProfessorHeaderComponent } from '../../ui/cohort-professor-header/cohort-professor-header.component';
 import { CoursesService } from '../../data-access/courses.service';
 import { CohortLayoutPageComponent } from './cohort-layout-page.component';
 
@@ -45,7 +48,11 @@ describe('CohortLayoutPageComponent', () => {
     },
   };
 
+  const can = vi.fn((_capability: string): boolean => true);
+
   beforeEach(async () => {
+    can.mockReset();
+    can.mockReturnValue(true);
     await TestBed.configureTestingModule({
       imports: [CohortLayoutPageComponent],
       providers: [
@@ -54,6 +61,7 @@ describe('CohortLayoutPageComponent', () => {
         provideRouter([]),
         { provide: AuthService, useValue: authStub },
         { provide: AccountingService, useValue: accountingStub },
+        { provide: PermissionsService, useValue: { can } },
       ],
     }).compileComponents();
 
@@ -61,6 +69,14 @@ describe('CohortLayoutPageComponent', () => {
     router = TestBed.inject(Router);
 
     fixture = TestBed.createComponent(CohortLayoutPageComponent);
+  });
+
+  it('hides from the nav the tabs whose permission the pack lacks', () => {
+    can.mockImplementation(capability => capability === 'readCourseAttendance');
+
+    expect(fixture.componentInstance.hiddenTabs()).toEqual(['general', 'parameters']);
+    expect(can).toHaveBeenCalledWith('readCourseContent');
+    expect(can).toHaveBeenCalledWith('configureCohortParameters');
   });
 
   it('renders the page loading state when loading and no cohort is present', () => {
@@ -189,6 +205,24 @@ describe('CohortLayoutPageComponent', () => {
     expect(lastNavigated).toEqual(['/courses']);
   });
 
+  it('opens the question bank of the course from the "Administrar curso" menu of the header', () => {
+    let lastNavigated: unknown[] = [];
+    router.navigate = (commands: readonly unknown[]): Promise<boolean> => {
+      lastNavigated = [...commands];
+      return Promise.resolve(true);
+    };
+    facade.isLoading.set(false);
+    facade.error.set(null);
+    facade.setCohort(mockCohort);
+    fixture.detectChanges();
+
+    const header = fixture.debugElement.query(By.directive(CohortProfessorHeaderComponent))
+      .componentInstance as CohortProfessorHeaderComponent;
+    header.openQuestionBank.emit();
+
+    expect(lastNavigated).toEqual(['/courses', 'cohort-300', 'question-bank']);
+  });
+
   it('opens Adventure Mode (the 3D roadmap) of the cohort without going back to the list', () => {
     let lastNavigated: unknown[] = [];
     router.navigate = (commands: readonly unknown[]): Promise<boolean> => {
@@ -202,6 +236,24 @@ describe('CohortLayoutPageComponent', () => {
     lastNavigated = [];
     fixture.componentInstance.openRoadmap('');
     expect(lastNavigated).toEqual([]);
+  });
+
+  it('opens Adventure Mode carrying ?roadmap when present in the current URL (D-2)', () => {
+    let lastNavigated: unknown[] = [];
+    let lastExtras: NavigationExtras | undefined;
+    vi.spyOn(router, 'url', 'get').mockReturnValue('/courses/cohort-1/general?roadmap=r-practice');
+    router.navigate = (
+      commands: readonly unknown[],
+      extras?: NavigationExtras,
+    ): Promise<boolean> => {
+      lastNavigated = [...commands];
+      lastExtras = extras;
+      return Promise.resolve(true);
+    };
+
+    fixture.componentInstance.openRoadmap('cohort-1');
+    expect(lastNavigated).toEqual(['/roadmap/play', 'cohort-1']);
+    expect(lastExtras?.queryParams).toEqual({ roadmap: 'r-practice' });
   });
 
   describe('assignProfessor', () => {

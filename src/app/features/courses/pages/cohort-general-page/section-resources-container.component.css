@@ -25,10 +25,22 @@
   background: var(--tpi-surface);
 }
 
+.challenge-list li.node-resolved {
+  border-color: color-mix(in srgb, var(--tpi-success) 42%, var(--tpi-border));
+}
+
 .node-icon {
   display: grid;
   place-items: center;
   color: var(--tpi-primary);
+}
+
+.node-resolved .node-icon {
+  color: var(--tpi-success);
+}
+
+.node-blocked .node-icon {
+  color: var(--tpi-text-secondary);
 }
 
 .node-copy {
@@ -37,6 +49,7 @@
   gap: 0.15rem;
 }
 
+/* The title opens the challenge, but it keeps the look of the row: no underline, no color change. */
 .node-title-link,
 .node-title {
   display: inline-flex;
@@ -48,22 +61,77 @@
   white-space: nowrap;
 }
 
-.node-title {
-  cursor: default;
+.node-title-link ::ng-deep .tpi-linkbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--tpi-primary);
+  text-decoration: none;
+  cursor: pointer;
 }
 
-/* The title opens the challenge, but it keeps the look of the row: no underline, no color change. */
-.node-title-link,
 .node-title-link:hover,
 .node-title-link:active,
 .node-title-link:focus,
-.node-title-link ::ng-deep .tpi-linkbtn,
 .node-title-link ::ng-deep .tpi-linkbtn:hover,
 .node-title-link ::ng-deep .tpi-linkbtn:active,
 .node-title-link ::ng-deep .tpi-linkbtn:focus {
   color: var(--tpi-primary);
   text-decoration: none;
-  cursor: pointer;
+}
+
+.node-head,
+.node-state-heading {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.node-status-badge {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.node-state-icon {
+  flex: none;
+}
+
+.node-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.node-state-label {
+  flex: none;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-micro);
+  font-weight: 600;
+}
+
+.node-title {
+  cursor: default;
+}
+
+.node-resolved .node-state-heading {
+  color: var(--tpi-success);
+}
+
+.node-resolved .node-title,
+.node-resolved .node-state-label {
+  color: var(--tpi-success);
+}
+
+.node-state-heading-blocked {
+  color: var(--tpi-text-secondary);
+}
+
+.node-blocked .node-title-link,
+.node-state-heading-blocked .node-name {
+  color: var(--tpi-text-secondary);
 }
 
 .node-details {
@@ -88,4 +156,22 @@
 
 .challenge-status:empty {
   display: none;
+}
+
+/*
+ * Dependency focus, as in the teacher's list: while a node is hovered or focused, the rows it
+ * needs are marked and the rest fade. A jump from a prerequisite chip marks only its destination.
+ */
+.challenge-list li.dep-focus,
+.challenge-list li[data-jump='true'] {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
+.challenge-list li.dep-prerequisite {
+  border-color: var(--tpi-primary);
+}
+
+.challenge-list li.dep-dimmed {
+  opacity: 0.7;
 }

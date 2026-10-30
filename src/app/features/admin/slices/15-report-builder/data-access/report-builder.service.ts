@@ -1,8 +1,9 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 
 import {
   ReportMetricInfo,
@@ -15,6 +16,9 @@ import {
   REPORT_RUN_ENDPOINT,
   REPORT_TEMPLATES_ENDPOINT,
 } from './report-builder.models';
+
+/** The report-builder page shows safe local fallbacks for these failures. */
+const quiet = (): HttpContext => new HttpContext().set(SKIP_ERROR_TOAST, true);
 
 /**
  * Data access of the dynamic report builder (US-15 phase 2, 15-T8), against
@@ -29,12 +33,18 @@ export class ReportBuilderService {
 
   /** Metric catalog: every metric with its source and whether it can be used today. */
   metricsResource(): HttpResourceRef<ReportMetricInfo[] | undefined> {
-    return this.httpService.resource<ReportMetricInfo[]>(() => REPORT_METRICS_ENDPOINT);
+    return this.httpService.resource<ReportMetricInfo[]>(() => ({
+      url: REPORT_METRICS_ENDPOINT,
+      context: quiet(),
+    }));
   }
 
   /** Templates owned by the caller; the backend never returns someone else's. */
   templatesResource(): HttpResourceRef<ReportTemplate[] | undefined> {
-    return this.httpService.resource<ReportTemplate[]>(() => REPORT_TEMPLATES_ENDPOINT);
+    return this.httpService.resource<ReportTemplate[]>(() => ({
+      url: REPORT_TEMPLATES_ENDPOINT,
+      context: quiet(),
+    }));
   }
 
   /**
@@ -52,7 +62,7 @@ export class ReportBuilderService {
       if (!body) {
         return undefined;
       }
-      return { url: REPORT_RUN_ENDPOINT, method: 'POST', body };
+      return { url: REPORT_RUN_ENDPOINT, method: 'POST', body, context: quiet() };
     });
   }
 
@@ -66,6 +76,7 @@ export class ReportBuilderService {
     return this.httpService.post<ReportTemplate, ReportTemplate>(
       REPORT_TEMPLATES_ENDPOINT,
       template,
+      { context: quiet() },
     );
   }
 }

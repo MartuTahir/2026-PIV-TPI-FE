@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
 import {
+  GenericButton,
   GenericCallout,
   GenericCodeBlock,
   GenericSpinner,
@@ -18,28 +19,30 @@ import { summarizeGradingYamlDiff } from '../../data-access/grading-diff.util';
  */
 let nextPanelId = 0;
 
-/*
- * HU-9.3-T4 ("enable Publish only with a 100/100 dry-run of the current configuration,
- * with the reason as text") is not implemented yet. It consumes the outcome of the
- * dry-run that HU-9.2-T8 ("Probar con la solución modelo") produces, and that screen does
- * not exist in this branch: there is no "Probar" button and no client for
- * `POST /api/sandbox/executions/dry-run` + polling of `GET /executions/dry-run/{id}`.
- * Building the guard before its source would hardcode an invented contract, so it waits
- * for HU-9.2-T8.
- */
+export interface CardErrorSummary {
+  readonly name: string;
+  readonly error: string;
+}
+
+export interface TargetChangeSummary {
+  readonly from: string;
+  readonly to: string;
+}
 
 /**
- * Presentational content of the "Ver YAML y cambios" side panel (HU-9.3-T3).
+ * Presentational content of the "Ver YAML y cambios" side panel (HU-9.3-T3 & E6).
  *
- * It shows the YAML compiled from the working copy and, when the branch already has a
- * committed `tests/grading.yml`, the difference against it with the Monaco diff viewer.
- * The change also carries a textual summary of added and removed lines, so it is
- * readable by a screen reader and never relies on the coloured gutter alone.
+ * Shows:
+ * 1. State banner with callout according to validation and save readiness.
+ * 2. Visual diff of `tests/grading.yml` against the committed version, line summary,
+ *    and execution target changes notice.
+ * 3. Compiled YAML of this version (`tests/grading.yml`; the reserved ids of deleted tests travel in its `retiredIds`).
  */
 @Component({
   selector: 'app-grading-yaml-panel',
   standalone: true,
   imports: [
+    GenericButton,
     GenericCallout,
     GenericCodeBlock,
     GenericSpinner,
@@ -62,6 +65,21 @@ export class GradingYamlPanelComponent {
    */
   readonly publishedYaml = input<string | null>(null);
 
+  /** Number of test cards currently configured. */
+  readonly cardsCount = input<number>(0);
+
+  /** Total points assigned across all cards. Must equal 100 to save. */
+  readonly pointsTotal = input<number>(100);
+
+  /** Card validation errors to show in the blocked banner. */
+  readonly cardErrors = input<readonly CardErrorSummary[]>([]);
+
+  /** Execution target change, if modified compared to the saved target. */
+  readonly targetChange = input<TargetChangeSummary | null>(null);
+
+  /** Emitted when the user clicks "Revisar" in the error banner. */
+  readonly review = output<void>();
+
   /** Id of the "compiled YAML" heading, unique per panel instance. */
   readonly yamlTitleId = `grading-yaml-panel-${nextPanelId}-yaml-title`;
 
@@ -75,4 +93,43 @@ export class GradingYamlPanelComponent {
   readonly lineSummary = computed(() =>
     summarizeGradingYamlDiff(this.publishedYaml(), this.compiledYaml()),
   );
+
+  /** Whether there are differences between working copy and published version. */
+  readonly hasYamlChanges = computed(() => {
+    if (!this.hasPublishedVersion()) {
+      return true;
+    }
+    return !this.lineSummary().identical;
+  });
+
+  /** Whether the execution target has changed. */
+  readonly targetChanged = computed(() => this.targetChange() !== null);
+
+  /** Whether any change exists in the YAML or the execution target. */
+  readonly hasAnyChange = computed(() => this.hasYamlChanges() || this.targetChanged());
+
+  /** State banner category driving tone and message. */
+  readonly bannerState = computed<
+    'danger' | 'warning-no-tests' | 'warning-points' | 'info' | 'success'
+  >(() => {
+    if (this.cardErrors().length > 0) {
+      return 'danger';
+    }
+    if (this.cardsCount() === 0) {
+      return 'warning-no-tests';
+    }
+    if (this.pointsTotal() !== 100) {
+      return 'warning-points';
+    }
+    if (!this.hasAnyChange()) {
+      return 'info';
+    }
+    return 'success';
+  });
+
+  /** Up to 5 card errors displayed directly in the banner. */
+  readonly displayedErrors = computed(() => this.cardErrors().slice(0, 5));
+
+  /** Remaining error count if more than 5 cards have errors. */
+  readonly remainingErrorsCount = computed(() => Math.max(0, this.cardErrors().length - 5));
 }

@@ -64,21 +64,71 @@ describe('WalletInventoryPanelComponent', () => {
       b.textContent?.trim(),
     );
 
-    expect(badges).toEqual(['Prácticos', 'Teóricos', 'Accesorios']);
+    expect(badges).toEqual(['Prácticos', 'Teóricos', 'Solo ejercicios']);
     // Angular Avanzado: 3 equipped units fill 3 of the 9 slots.
-    expect(host.querySelectorAll('.compartment app-accounting-item-slot').length).toBe(3);
-    expect(host.querySelectorAll('.compartment generic-item-slot').length).toBe(6);
+    expect(host.querySelectorAll('.compartment .tpi-slot.tpi-filled').length).toBe(3);
+    expect(host.querySelectorAll('.compartment .tpi-slot:not(.tpi-filled)').length).toBe(6);
     expect(host.querySelector('.reserved')?.textContent).toContain('1 en uso en un desafío');
   });
 
   it('shows only the equipped items, without the available ones nor a detail line', () => {
     expect(host.textContent).not.toContain('Disponibles');
     expect(host.textContent).not.toContain('Tocá un ítem');
-    expect(host.querySelectorAll('generic-item-tile').length).toBe(3);
+    expect(host.querySelectorAll('.compartment generic-item-icon').length).toBe(3);
   });
 
-  it('counts every owned unit, in any state', () => {
-    // Angular Avanzado: 7 available, 3 equipped, 1 reserved.
-    expect(host.querySelector('.count')?.textContent).toContain('11 ítems');
+  it('only shows the backpack: no slot is a button, has a "+" or a hover tile', () => {
+    const slots = Array.from(host.querySelectorAll<HTMLElement>('.compartment .tpi-slot'));
+
+    expect(slots.length).toBe(9);
+    expect(host.querySelector('.compartments button, .compartments svg.plus')).toBeNull();
+    expect(host.querySelector('.compartments generic-item-tile')).toBeNull();
+    expect(slots.every(slot => slot.getAttribute('role') === 'img')).toBe(true);
+    expect(slots.every(slot => slot.getAttribute('aria-label'))).toBe(true);
+  });
+
+  it('makes every equipped unit glow in the colour of its scope', () => {
+    const filled = Array.from(host.querySelectorAll<HTMLElement>('.tpi-slot.tpi-filled'));
+    const free = Array.from(host.querySelectorAll<HTMLElement>('.tpi-slot:not(.tpi-filled)'));
+
+    expect(filled.length).toBeGreaterThan(0);
+    expect(filled.every(slot => slot.classList.contains('glow'))).toBe(true);
+    expect(
+      filled.every(slot => ['general', 'practice', 'theory'].includes(slot.dataset['glow'] ?? '')),
+    ).toBe(true);
+    expect(free.some(slot => slot.classList.contains('glow'))).toBe(false);
+  });
+
+  it('marks no unit as a spare, even with two of the same effect', () => {
+    showCourse({
+      ...first,
+      reservedItems: [],
+      equippedItems: [
+        {
+          id: 'shields',
+          name: 'Escudo',
+          art: { kind: 'shield', tier: 1 },
+          scope: 'PRACTICAL_ONLY',
+          effect: 'ABSORB_FAILURE',
+          quantity: 2,
+          remainingUses: 1,
+          instanceIds: ['new', 'old'],
+          instanceCreated: { new: '2026-10-20T10:00:00Z', old: '2026-10-19T10:00:00Z' },
+        },
+      ],
+    });
+    const filled = Array.from(host.querySelectorAll<HTMLElement>('.tpi-slot.tpi-filled'));
+
+    expect(filled.map(slot => slot.getAttribute('aria-label'))).toEqual(['Escudo', 'Escudo']);
+    expect(filled.some(slot => slot.classList.contains('spare'))).toBe(false);
+    expect(filled.some(slot => slot.hasAttribute('title'))).toBe(false);
+    expect(filled.map(slot => slot.dataset['glow'])).toEqual(['practice', 'practice']);
+  });
+
+  it('shows the item count once, for the equipped units only', () => {
+    // Angular Avanzado: 7 available, 3 equipped, 1 reserved. The total (11) is not shown.
+    expect(host.querySelector('header generic-badge')).toBeNull();
+    expect(host.textContent?.match(/\d+ ítems/g)).toEqual(['3 ítems']);
+    expect(host.querySelector('.subhead')?.textContent).toContain('3 ítems');
   });
 });

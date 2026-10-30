@@ -2,7 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 
 import { GenericProgress } from '@2026-p4-fe/ui';
 
-import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { RegionalFormatService } from '../../../../../core/format';
+import { TPipe } from '../../../../../core/i18n';
 
 import { DimensionRow } from '../../data-access/attempt-feedback.rules';
 
@@ -28,21 +29,22 @@ interface DimensionView {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DimensionBreakdownComponent {
-  private readonly i18n = inject(I18nPort);
+  private readonly regional = inject(RegionalFormatService);
 
   readonly rows = input.required<readonly DimensionRow[]>();
   readonly showWeightDetails = input(true);
 
   readonly views = computed<DimensionView[]>(() => {
-    this.i18n.lang();
-    const number = new Intl.NumberFormat(this.i18n.locale(), { maximumFractionDigits: 1 });
     return this.rows().map(row => ({
       row,
       score: row.state === 'COMPLETED' ? row.subScore : null,
       scoreText:
-        row.state === 'COMPLETED' && row.subScore !== null ? number.format(row.subScore) : null,
-      weightText: row.weight === null ? null : `${number.format(row.weight)} %`,
-      contributionText: row.contribution === null ? null : number.format(row.contribution),
+        row.state === 'COMPLETED' && row.subScore !== null
+          ? this.regional.number(row.subScore, '1.0-1')
+          : null,
+      weightText: row.weight === null ? null : `${this.regional.number(row.weight, '1.0-1')} %`,
+      contributionText:
+        row.contribution === null ? null : this.regional.number(row.contribution, '1.0-1'),
       stateKey: row.state === 'COMPLETED' ? null : `practicalReview.dimensionState.${row.state}`,
     }));
   });

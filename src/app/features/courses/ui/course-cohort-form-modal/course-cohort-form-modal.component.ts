@@ -87,6 +87,7 @@ function cohortYear(startDate: string): number {
   ],
   template: `
     <generic-drawer
+      [closeLabel]="'common.actions.close' | t"
       [open]="true"
       [title]="modalTitle()"
       [subtitle]="'courses.cohortForm.subtitle' | t"
@@ -107,6 +108,14 @@ function cohortYear(startDate: string): number {
         @if (requestError()) {
           <generic-callout tone="danger" [title]="'courses.cohortForm.errorTitle' | t">
             <p>{{ requestError() }}</p>
+          </generic-callout>
+        }
+        @if (loadError()) {
+          <generic-callout tone="danger" [title]="'courses.cohortForm.loadErrorTitle' | t">
+            <p>{{ loadError() }}</p>
+            <generic-button action variant="ghost" size="sm" (click)="loadRetried.emit()">
+              {{ 'common.actions.retry' | t }}
+            </generic-button>
           </generic-callout>
         }
 
@@ -378,43 +387,42 @@ function cohortYear(startDate: string): number {
             } @else {
               <!-- Searchable Dropdown de Materia -->
               <div class="search-box">
-                <div class="subject-label-row">
-                  <label class="field-label" for="course-search-input">
-                    {{ 'courses.cohortForm.subjectLabel' | t }}
-                  </label>
+                <label class="field-label" for="course-search-input">
+                  {{ 'courses.cohortForm.subjectLabel' | t }}
+                </label>
+                <div class="subject-input-row">
+                  <div class="search-inner">
+                    <input
+                      id="course-search-input"
+                      class="arcade-search-input"
+                      type="text"
+                      [placeholder]="'courses.cohortForm.subjectPlaceholder' | t"
+                      autocomplete="off"
+                      [disabled]="submitting()"
+                      [value]="courseBaseSearch()"
+                      (input)="onCourseSearchInput($event)"
+                      (focus)="isCourseDropdownOpen.set(true)"
+                    />
+                    <button
+                      type="button"
+                      class="dropdown-arrow"
+                      [attr.aria-label]="'courses.cohortForm.subjectToggle' | t"
+                      [disabled]="submitting()"
+                      (click)="toggleCourseDropdown()"
+                    >
+                      ▼
+                    </button>
+                  </div>
                   @if (canCreateCourseBase()) {
                     <generic-button
                       type="button"
-                      variant="link"
-                      size="sm"
+                      variant="secondary"
                       [disabled]="submitting()"
                       (click)="requestCreateCourseBase()"
                     >
                       {{ 'courses.cohortForm.createSubject' | t }}
                     </generic-button>
                   }
-                </div>
-                <div class="search-inner">
-                  <input
-                    id="course-search-input"
-                    class="arcade-search-input"
-                    type="text"
-                    [placeholder]="'courses.cohortForm.subjectPlaceholder' | t"
-                    autocomplete="off"
-                    [disabled]="submitting()"
-                    [value]="courseBaseSearch()"
-                    (input)="onCourseSearchInput($event)"
-                    (focus)="isCourseDropdownOpen.set(true)"
-                  />
-                  <button
-                    type="button"
-                    class="dropdown-arrow"
-                    [attr.aria-label]="'courses.cohortForm.subjectToggle' | t"
-                    [disabled]="submitting()"
-                    (click)="toggleCourseDropdown()"
-                  >
-                    ▼
-                  </button>
                 </div>
 
                 @if (courseBaseIdError()) {
@@ -539,10 +547,10 @@ function cohortYear(startDate: string): number {
 
                 <div class="field-box" role="group" aria-labelledby="visible-to-students-label">
                   <span class="field-label" id="visible-to-students-label">
-                    {{ 'courses.cohortForm.visibleToStudents' | t }}
+                    {{ 'courses.cohortForm.visibility' | t }}
                   </span>
                   <generic-switch
-                    [label]="'courses.cohortForm.visibleToStudentsHint' | t"
+                    [label]="'courses.cohortForm.visibilityStudents' | t"
                     [disabled]="submitting()"
                     [checked]="visibility() === 'PUBLIC'"
                     (checkedChange)="onVisibleToStudentsChange($event)"
@@ -1176,11 +1184,14 @@ function cohortYear(startDate: string): number {
       display: flex;
       align-items: center;
     }
-    .subject-label-row {
+    .subject-input-row {
       display: flex;
       align-items: center;
-      justify-content: space-between;
       gap: 0.5rem;
+    }
+    .subject-input-row .search-inner {
+      flex: 1;
+      min-width: 0;
     }
     .arcade-search-input {
       width: 100%;
@@ -1413,11 +1424,15 @@ export class CourseCohortFormModalComponent {
   readonly initialCourseBaseId = input<string>('');
   readonly submitting = input(false);
   readonly requestError = input('');
+  /** Why part of the form's options could not be loaded; the form stays usable without them. */
+  readonly loadError = input('');
   /** True when the backend rejected the last submit because the course name is taken. */
   readonly nameConflict = input(false);
   /** Shows the "new subject" action next to the subject picker; the parent opens the subject form. */
   readonly canCreateCourseBase = input(false);
   readonly createCourseBaseRequested = output<void>();
+  /** The user asked to load the options of `loadError` again. */
+  readonly loadRetried = output<void>();
   readonly submitted = output<CreateCourseCohortRequest>();
   readonly cloneSubmitted = output<{ originCohortId: string; payload: CloneCourseCohortRequest }>();
   readonly cancelled = output<void>();

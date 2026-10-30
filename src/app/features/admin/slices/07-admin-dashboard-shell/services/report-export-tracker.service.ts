@@ -11,6 +11,7 @@ import { ExportService } from '../../../../../core/services/export.service';
 import {
   isPlatformOnly,
   ReportExportJob,
+  ReportExportNotice,
   ReportExportRequest,
   reportExportFileName,
   reportExportLabelKey,
@@ -42,6 +43,9 @@ export class ReportExportTracker {
   /** Requested exports, newest first. */
   readonly jobs = signal<ReportExportJob[]>([]);
 
+  /** Safe, client-generated notices for failed follow-up operations, keyed by job id. */
+  readonly jobNotices = signal<ReadonlyMap<string, ReportExportNotice>>(new Map());
+
   /** True while an export request is being sent. */
   readonly submitting = signal(false);
 
@@ -70,6 +74,7 @@ export class ReportExportTracker {
       .subscribe({
         next: job => {
           this.submitting.set(false);
+          this.setJobNotice(job.jobId, null);
           this.jobs.update(jobs => [job, ...jobs]);
           this.follow(job.jobId);
         },
@@ -105,12 +110,12 @@ export class ReportExportTracker {
         error: error => {
           this.downloadingJobId.set(null);
           if (statusOf(error) === 410) {
-            // The row note is a live region: it is the one announcement of the expired link.
             this.replace({
               ...job,
               status: 'EXPIRED',
               errorMessage: this.i18n.t('admin.reportExport.errors.expired'),
             });
+            this.setJobNotice(job.jobId, 'expired');
             if (this.readyJob()?.jobId === job.jobId) {
               this.readyJob.set(null);
             }
@@ -134,6 +139,7 @@ export class ReportExportTracker {
         next: job => {
           const previous = this.jobs().find(current => current.jobId === job.jobId);
           this.replace(job);
+          this.setJobNotice(job.jobId, null);
           if (previous?.status !== job.status) {
             this.announce(job);
           }
@@ -141,6 +147,7 @@ export class ReportExportTracker {
         error: error => {
           const current = this.jobs().find(job => job.jobId === jobId);
           if (current) {
+            this.setJobNotice(jobId, this.noticeOf(error, Boolean(current.courseId)));
             this.replace({
               ...current,
               errorMessage: this.messageOf(error, Boolean(current.courseId)),
@@ -191,6 +198,18 @@ export class ReportExportTracker {
     this.jobs.update(jobs => jobs.map(job => (job.jobId === updated.jobId ? updated : job)));
   }
 
+  private setJobNotice(jobId: string, notice: ReportExportNotice | null): void {
+    this.jobNotices.update(current => {
+      const next = new Map(current);
+      if (notice) {
+        next.set(jobId, notice);
+      } else {
+        next.delete(jobId);
+      }
+      return next;
+    });
+  }
+
   /**
    * Translated message of a failed request, chosen by HTTP status only: the backend's own text and
    * the status code are never shown. A 403 means the course is out of the caller's scope or the
@@ -201,20 +220,20 @@ export class ReportExportTracker {
    * @returns the message in the active language
    */
   private messageOf(error: unknown, hasCourse = true): string {
+    return this.i18n.t(`admin.reportExport.errors.${this.noticeOf(error, hasCourse)}`);
+  }
+
+  private noticeOf(error: unknown, hasCourse = true): ReportExportNotice {
     if (error instanceof ExportFollowTimeoutError) {
-      return this.i18n.t('admin.reportExport.errors.stillRunning');
+      return 'stillRunning';
     }
     switch (statusOf(error)) {
       case 403:
-        return this.i18n.t(
-          hasCourse
-            ? 'admin.reportExport.errors.forbiddenCourse'
-            : 'admin.reportExport.errors.forbiddenReport',
-        );
+        return hasCourse ? 'forbiddenCourse' : 'forbiddenReport';
       case 404:
-        return this.i18n.t('admin.reportExport.errors.notFound');
+        return 'notFound';
       default:
-        return this.i18n.t('admin.reportExport.errors.generic');
+        return 'generic';
     }
   }
 }

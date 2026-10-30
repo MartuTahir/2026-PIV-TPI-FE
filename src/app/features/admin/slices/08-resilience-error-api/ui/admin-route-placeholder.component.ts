@@ -1,8 +1,8 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
 import { GenericEmptyState } from '@2026-p4-fe/ui';
 
-const DEFAULT_SECTION_TITLE = 'Sección en construcción';
+import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 /**
  * Shared placeholder screen mounted by admin stub routes whose real feature
@@ -13,18 +13,23 @@ const DEFAULT_SECTION_TITLE = 'Sección en construcción';
 @Component({
   selector: 'app-admin-route-placeholder',
   standalone: true,
-  imports: [GenericEmptyState],
+  imports: [GenericEmptyState, TPipe],
   template: `
     <section class="admin-route-placeholder">
-      <generic-empty-state
-        [title]="sectionTitle()"
-        description="Esta sección está en construcción. El equipo la va a completar próximamente."
-      />
+      <generic-empty-state [title]="title()" [description]="'admin.placeholder.description' | t" />
     </section>
   `,
   styleUrl: './admin-route-placeholder.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AdminRoutePlaceholderComponent {
-  readonly sectionTitle = input<string>(DEFAULT_SECTION_TITLE);
+  private readonly i18n = inject(I18nPort);
+
+  /** Name of the section the route stands for; the screen has its own default when it has none. */
+  readonly sectionTitle = input<string>();
+
+  protected readonly title = computed(() => {
+    this.i18n.lang();
+    return this.sectionTitle() ?? this.i18n.t('admin.placeholder.title');
+  });
 }

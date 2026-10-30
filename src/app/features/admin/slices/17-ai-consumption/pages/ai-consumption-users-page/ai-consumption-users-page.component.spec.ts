@@ -2,13 +2,11 @@ import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { SKIP_ERROR_TOAST } from '../../../../../../core/interceptors/auth.interceptor';
-import { ToastService } from '../../../../../../core/services/toast.service';
 
 import {
   AllUsersQuery,
@@ -19,7 +17,6 @@ import { AiConsumptionService } from '../../data-access/ai-consumption.service';
 import {
   MOCK_COURSE_POOL,
   MOCK_PROFESSOR,
-  MOCK_SET_BUDGET,
   MOCK_STUDENT,
   MOCK_USERS_PAGE,
   COURSE_UUID,
@@ -55,14 +52,20 @@ function answer(overrides: Partial<UsersConsumption> = {}): UsersConsumption {
   };
 }
 
+/** Id of the course number `index` of `students`. */
+function courseId(index: number): string {
+  return `c0ffee00-0000-4000-8000-${String(index).padStart(12, '0')}`;
+}
+
 /**
- * `count` students in the service order (highest consumption first): student 0 consumed the most,
- * the last one the least, and the calls grow the other way round.
+ * `count` students in the service order (highest consumption first), each in a course of its own:
+ * student 0 consumed the most, the last one the least, and the calls grow the other way round.
  */
 function students(count: number): UserConsumption[] {
   return Array.from({ length: count }, (_, index) => ({
     ...MOCK_STUDENT,
     userId: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
+    courseCohortId: courseId(index),
     consumedUsd: `${count - index}.0000`,
     calls: index,
   }));
@@ -76,8 +79,6 @@ describe('AiConsumptionUsersPageComponent', () => {
   let errorSignal: ReturnType<typeof signal<unknown>>;
   let loadingSignal: ReturnType<typeof signal<boolean>>;
   let reloaded: number;
-  let setBudget: ReturnType<typeof vi.fn>;
-  let toast: ReturnType<typeof vi.fn>;
   let usersResourceSpy: ReturnType<typeof vi.fn>;
   let userRequest: ReturnType<typeof vi.fn>;
   let userRetryFailed: ReturnType<typeof vi.fn>;
@@ -88,8 +89,6 @@ describe('AiConsumptionUsersPageComponent', () => {
       realCourseLookup?: boolean;
       realUserLookup?: boolean;
       catalogNames?: [string, string][];
-      /** URL the page opens on, e.g. with `?pools=list`. */
-      url?: string;
     },
   ): Promise<void> {
     valueSignal = signal<UsersConsumption | undefined>(data);
@@ -110,11 +109,7 @@ describe('AiConsumptionUsersPageComponent', () => {
         provideHttpClientTesting(),
         provideSpanishI18n(),
         provideRouter([]),
-        {
-          provide: AiConsumptionService,
-          useValue: { allUsersResource: usersResourceSpy, setCourseBudget: setBudget },
-        },
-        { provide: ToastService, useValue: { success: toast } },
+        { provide: AiConsumptionService, useValue: { allUsersResource: usersResourceSpy } },
         {
           provide: AdminCourseCatalogService,
           useValue: {
@@ -162,9 +157,6 @@ describe('AiConsumptionUsersPageComponent', () => {
       },
     });
     await moduleDef.compileComponents();
-    if (options?.url) {
-      await TestBed.inject(Router).navigateByUrl(options.url);
-    }
     fixture = TestBed.createComponent(AiConsumptionUsersPageComponent);
     component = fixture.componentInstance;
     http = TestBed.inject(HttpTestingController);
@@ -173,8 +165,6 @@ describe('AiConsumptionUsersPageComponent', () => {
 
   beforeEach(() => {
     reloaded = 0;
-    setBudget = vi.fn(() => of(MOCK_SET_BUDGET));
-    toast = vi.fn();
   });
 
   afterEach(() => {
@@ -186,77 +176,75 @@ describe('AiConsumptionUsersPageComponent', () => {
   /** Query the page sends: the function it handed the service. */
   const sentQuery = (): AllUsersQuery | undefined =>
     (usersResourceSpy.mock.calls[0][0] as () => AllUsersQuery | undefined)();
-  /** Ids of the rows the table on screen draws, in order. */
-  const shownIds = (): string[] => component.pageItems().map(item => item.userId);
 
-  it('render_header_keepsTitleAndDescriptionTogetherInOneBlock', async () => {
+  /** Picks the professors tab and hands the page the answer the service gives for it. */
+  function showProfessors(
+    data: UsersConsumption = answer({ role: 'PROFESSOR', items: [MOCK_PROFESSOR] }),
+  ): void {
+    component.selectRole('PROFESSOR');
+    valueSignal.set(data);
+    fixture.detectChanges();
+  }
+
+  it('render_header_putsTheHelpBesideTheTitleInsteadOfTextUnderIt', async () => {
     // GIVEN
     const data = answer();
 
     // WHEN
     await render(data);
 
-    // THEN: both live in one header, so the page gap does not split them
-    const head = host().querySelector('header.page-head');
-    expect(head?.querySelector('generic-title')?.textContent).toContain(
-      'Usuarios y total del curso',
+    // THEN: the help sits beside the heading, never inside it, and replaces the description and
+    // the estimated amounts note
+    const row = host().querySelector('header.page-head .title-row');
+    expect(row?.querySelector('generic-title')?.textContent?.trim()).toBe('Consumo por curso');
+    expect(row?.querySelector('app-help-hint')).not.toBeNull();
+    expect(row?.querySelector('generic-title app-help-hint')).toBeNull();
+    expect(host().querySelector('.lede')).toBeNull();
+    expect(host().querySelector('app-estimated-amounts-note')).toBeNull();
+  });
+
+  it('help_open_explainsTheScreenAndThatTheAmountsAreEstimated', async () => {
+    // GIVEN
+    await render(answer());
+    const button = host().querySelector<HTMLButtonElement>('.title-row app-help-hint button')!;
+
+    // WHEN
+    button.click();
+    fixture.detectChanges();
+    const first = document.body.textContent ?? '';
+    const next = document.querySelector<HTMLButtonElement>(
+      '[role="dialog"] button[aria-label="Siguiente"]',
     );
-    expect(head?.querySelector('.lede')).not.toBeNull();
+    expect(next).not.toBeNull();
+    next?.click();
+    fixture.detectChanges();
+
+    // THEN
+    expect(first).toContain('Cuánto consume cada curso y cada profesor en el período.');
+    expect(document.body.textContent).toContain(
+      'Los costos se calculan con los tokens y la tabla de precios',
+    );
   });
 
-  describe('view of the course pools', () => {
-    it('render_noViewInTheUrl_showsThePoolsAsCards', async () => {
-      // GIVEN
-      const data = answer();
+  it('render_anyAnswer_showsNoCoursePoolNorBudgetAction', async () => {
+    // GIVEN / WHEN: the answer still brings the pools of the courses
+    await render(answer());
 
-      // WHEN
-      await render(data);
-
-      // THEN
-      expect(component.poolsView()).toBe('cards');
-      expect(host().querySelector('app-course-pools generic-card')).not.toBeNull();
-    });
-
-    it('render_poolsListInTheUrl_showsThePoolsAsATable', async () => {
-      // GIVEN
-      const data = answer();
-
-      // WHEN
-      await render(data, { url: '/?pools=list' });
-
-      // THEN
-      expect(component.poolsView()).toBe('list');
-      expect(host().querySelector('app-course-pools table')).not.toBeNull();
-    });
-
-    it('setPoolsView_adminPicksTheTable_keepsItInTheUrlWithoutAHistoryEntry', async () => {
-      // GIVEN
-      await render(answer());
-      const router = TestBed.inject(Router);
-      const navigate = vi.spyOn(router, 'navigate');
-
-      // WHEN
-      component.setPoolsView('list');
-      await fixture.whenStable();
-      fixture.detectChanges();
-
-      // THEN
-      const extras = navigate.mock.calls[0][1];
-      expect(extras?.replaceUrl).toBe(true);
-      expect(extras?.queryParamsHandling).toBe('merge');
-      expect(router.url).toContain('pools=list');
-      expect(component.poolsView()).toBe('list');
-    });
+    // THEN: the screen only reads consumption; the course total is not set from here
+    expect(host().querySelector('app-course-pools')).toBeNull();
+    expect(host().querySelector('app-set-course-budget-drawer')).toBeNull();
+    expect(text()).not.toContain('Fijar total');
+    expect(text()).not.toContain('Bolsa');
   });
 
-  it('render_firstVisit_readsStudentsTabWithTenRowsPerPage', async () => {
+  it('render_firstVisit_readsTheCoursesTabWithTenRowsPerPage', async () => {
     // GIVEN
     const data = answer();
 
     // WHEN
     await render(data);
 
-    // THEN: one query for every row of the tab; the page pages it ten at a time
+    // THEN: the courses tab asks for the student rows, every one in one query
     expect(component.role()).toBe('STUDENT');
     expect(component.pageSize()).toBe(10);
     expect(usersResourceSpy).toHaveBeenCalledTimes(1);
@@ -265,9 +253,11 @@ describe('AiConsumptionUsersPageComponent', () => {
       courseCohortId: undefined,
       includeNonAi: false,
     });
-    expect(text()).toContain('Usuarios y total del curso');
-    expect(text()).toContain('Alumnos');
-    expect(text()).toContain('Profesores');
+    const tabs = Array.from(host().querySelectorAll('[role="tab"]')).map(tab =>
+      tab.textContent?.trim(),
+    );
+    expect(tabs).toEqual(['Cursos', 'Profesores']);
+    expect(text()).not.toContain('Alumnos');
   });
 
   it('query_anyTab_carriesNoDateRangeNorPage', async () => {
@@ -282,8 +272,82 @@ describe('AiConsumptionUsersPageComponent', () => {
     expect(Object.keys(query).sort()).toEqual(['courseCohortId', 'includeNonAi', 'role']);
   });
 
+  describe('courses tab', () => {
+    it('sortedCourses_studentsOfTheSameCourse_addsThemIntoOneRow', async () => {
+      // GIVEN: two students of one course and one of another
+      const classmate: UserConsumption = {
+        ...MOCK_STUDENT,
+        userId: '00000000-0000-4000-8000-000000000099',
+        allocatedUsd: '10.0000',
+        consumedUsd: '0.2500',
+        remainingUsd: '9.7500',
+        calls: 3,
+        tokens: 500,
+      };
+      const other: UserConsumption = { ...MOCK_STUDENT, courseCohortId: courseId(1) };
+
+      // WHEN
+      await render(answer({ items: [MOCK_STUDENT, classmate, other] }));
+
+      // THEN: one row per course, with the exact sums of its students
+      expect(component.coursePageItems()).toEqual([
+        {
+          courseCohortId: COURSE_UUID,
+          allocatedUsd: '60.0000',
+          consumedUsd: '17.0000',
+          remainingUsd: '43.0000',
+          calls: 15,
+          tokens: 3_500,
+        },
+        {
+          courseCohortId: courseId(1),
+          allocatedUsd: '50.0000',
+          consumedUsd: '16.7500',
+          remainingUsd: '33.2500',
+          calls: 12,
+          tokens: 3_000,
+        },
+      ]);
+      expect(component.pageTotal()).toBe(2);
+    });
+
+    it('render_studentRows_showsTheCoursesTableWithoutAUserColumn', async () => {
+      // GIVEN / WHEN
+      await render(answer());
+
+      // THEN
+      expect(host().querySelector('app-courses-table')).not.toBeNull();
+      expect(host().querySelector('app-professors-table')).toBeNull();
+      const headers = Array.from(host().querySelectorAll('th')).map(th => th.textContent?.trim());
+      expect(headers[0]).toContain('Curso');
+      expect(headers.join(' ')).not.toContain('Usuario');
+      expect(text()).not.toContain('Usuario sin nombre');
+    });
+
+    it('render_studentRows_neverAsksForTheNameOfAStudent', async () => {
+      // GIVEN / WHEN: the tab never shows a student, so it has no name to look up
+      await render(answer({ items: students(3) }));
+
+      // THEN
+      expect(userRequest).not.toHaveBeenCalled();
+    });
+
+    it('render_courseNames_resolvesThemFromT02', async () => {
+      // GIVEN / WHEN
+      await render(answer(), { realCourseLookup: true, catalogNames: [] });
+      http
+        .expectOne(`/api/course/course-cohorts/${COURSE_UUID}`)
+        .flush({ courseBaseName: 'Programación IV' });
+      fixture.detectChanges();
+
+      // THEN: the row names the course, never its id
+      expect(host().querySelector('.course-name')?.textContent?.trim()).toBe('Programación IV');
+      expect(text()).not.toContain(COURSE_UUID);
+    });
+  });
+
   describe('sort arrows', () => {
-    it('pageItems_noArrowPicked_keepsTheServiceOrderTenAtATime', async () => {
+    it('coursePageItems_noArrowPicked_keepsTheServiceOrderTenAtATime', async () => {
       // GIVEN
       const data = answer({ items: students(25) });
 
@@ -291,13 +355,13 @@ describe('AiConsumptionUsersPageComponent', () => {
       await render(data);
 
       // THEN
-      expect(component.pageItems().length).toBe(10);
-      expect(component.pageItems()[0].consumedUsd).toBe('25.0000');
+      expect(component.coursePageItems().length).toBe(10);
+      expect(component.coursePageItems()[0].consumedUsd).toBe('25.0000');
       expect(component.totalPages()).toBe(3);
     });
 
-    it('setSort_costAscending_bringsTheCheapestOfEveryPageToTheFirstOne', async () => {
-      // GIVEN: the cheapest student comes last from the service, on page 3
+    it('setSort_costAscending_bringsTheCheapestCourseOfEveryPageToTheFirstOne', async () => {
+      // GIVEN: the cheapest course comes last from the service, on page 3
       await render(answer({ items: students(25) }));
       component.setPage(2);
 
@@ -309,7 +373,7 @@ describe('AiConsumptionUsersPageComponent', () => {
       expect(component.page()).toBe(0);
       expect(
         component
-          .pageItems()
+          .coursePageItems()
           .map(item => item.consumedUsd)
           .slice(0, 3),
       ).toEqual(['1.0000', '2.0000', '3.0000']);
@@ -324,11 +388,11 @@ describe('AiConsumptionUsersPageComponent', () => {
       fixture.detectChanges();
 
       // THEN
-      expect(component.pageItems()[0].calls).toBe(24);
-      expect(shownIds().length).toBe(10);
+      expect(component.coursePageItems()[0].calls).toBe(24);
+      expect(component.coursePageItems().length).toBe(10);
     });
 
-    it('sortChange_adminClicksAHeaderOfTheTable_sortsEveryRow', async () => {
+    it('sortChange_adminClicksAHeaderOfTheTable_sortsEveryCourse', async () => {
       // GIVEN
       await render(answer({ items: students(25) }));
       const header = Array.from(host().querySelectorAll<HTMLButtonElement>('th button')).find(
@@ -341,7 +405,7 @@ describe('AiConsumptionUsersPageComponent', () => {
 
       // THEN
       expect(component.sort()).toEqual({ key: 'consumed', direction: 'asc' });
-      expect(component.pageItems()[0].consumedUsd).toBe('1.0000');
+      expect(component.coursePageItems()[0].consumedUsd).toBe('1.0000');
     });
 
     it('selectRole_otherTab_dropsTheArrowAndGoesBackToTheServiceOrder', async () => {
@@ -433,20 +497,9 @@ describe('AiConsumptionUsersPageComponent', () => {
   });
 
   describe('professors tab', () => {
-    /** Renders the page with a professors answer; the tab is not picked yet. */
-    async function renderWithProfessors(overrides: Partial<UsersConsumption> = {}): Promise<void> {
-      await render(answer({ role: 'PROFESSOR', items: [MOCK_PROFESSOR], ...overrides }));
-    }
-
-    /** Picks the professors tab and renders it. */
-    function showProfessors(): void {
-      component.selectRole('PROFESSOR');
-      fixture.detectChanges();
-    }
-
-    it('selectRole_professors_pagesTenRowsLikeTheStudentsTab', async () => {
+    it('selectRole_professors_pagesTenRowsLikeTheCoursesTab', async () => {
       // GIVEN
-      await renderWithProfessors();
+      await render(answer());
 
       // WHEN
       showProfessors();
@@ -458,27 +511,38 @@ describe('AiConsumptionUsersPageComponent', () => {
 
     it('selectRole_professors_showsProfessorsTableWithoutAllocationColumns', async () => {
       // GIVEN
-      await renderWithProfessors();
+      await render(answer());
 
       // WHEN
       showProfessors();
 
       // THEN
       expect(host().querySelector('app-professors-table')).not.toBeNull();
-      expect(host().querySelector('app-users-table')).toBeNull();
+      expect(host().querySelector('app-courses-table')).toBeNull();
       expect(text()).not.toContain('No aplica');
       expect(text()).toContain('Ver detalle');
+    });
+
+    it('selectRole_professors_asksForTheNamesOfTheProfessors', async () => {
+      // GIVEN
+      await render(answer());
+
+      // WHEN
+      showProfessors();
+
+      // THEN
+      expect(userRequest).toHaveBeenCalledWith([PROFESSOR_UUID]);
     });
 
     it('openDetail_professorWithTwoCourses_addsEveryCourseOfTheRowsWithoutAnotherRequest', async () => {
       // GIVEN: the professor has a row per course in the answer of the tab
       const secondCourse = {
         ...MOCK_PROFESSOR,
-        courseCohortId: 'c0ffee00-0000-4000-8000-000000000002',
+        courseCohortId: courseId(2),
         consumedUsd: '2.0000',
       };
-      await renderWithProfessors({ items: [MOCK_PROFESSOR, secondCourse] });
-      showProfessors();
+      await render(answer());
+      showProfessors(answer({ role: 'PROFESSOR', items: [MOCK_PROFESSOR, secondCourse] }));
 
       // WHEN
       component.openDetail(PROFESSOR_UUID);
@@ -494,8 +558,8 @@ describe('AiConsumptionUsersPageComponent', () => {
     it('openDetail_professorNotInTheRows_showsEmptyState', async () => {
       // GIVEN: an answer without that professor
       const other = { ...MOCK_PROFESSOR, userId: 'b2c3d4e5-0000-4000-8000-000000000002' };
-      await renderWithProfessors({ items: [other] });
-      showProfessors();
+      await render(answer());
+      showProfessors(answer({ role: 'PROFESSOR', items: [other] }));
 
       // WHEN
       component.openDetail(PROFESSOR_UUID);
@@ -506,9 +570,9 @@ describe('AiConsumptionUsersPageComponent', () => {
       expect(document.body.textContent).toContain('Sin consumo para mostrar');
     });
 
-    it('selectRole_studentsWhileDetailOpen_closesTheDetail', async () => {
+    it('selectRole_coursesWhileDetailOpen_closesTheDetail', async () => {
       // GIVEN
-      await renderWithProfessors();
+      await render(answer());
       showProfessors();
       component.openDetail(PROFESSOR_UUID);
 
@@ -522,8 +586,8 @@ describe('AiConsumptionUsersPageComponent', () => {
 
     it('setPage_anotherPage_movesFocusToTheStartOfTheList', async () => {
       // GIVEN
-      await renderWithProfessors({ items: students(30) });
-      showProfessors();
+      await render(answer());
+      showProfessors(answer({ role: 'PROFESSOR', items: students(30) }));
 
       // WHEN
       component.setPage(1);
@@ -586,8 +650,8 @@ describe('AiConsumptionUsersPageComponent', () => {
     expect(component.loading()).toBe(true);
   });
 
-  it('render_moreRowsThanOnePage_showsPagerWithTranslatedLabels', async () => {
-    // GIVEN: more rows than one page
+  it('render_moreCoursesThanOnePage_showsPagerWithTranslatedLabels', async () => {
+    // GIVEN: more courses than one page
     const data = answer({ items: students(120) });
 
     // WHEN
@@ -598,23 +662,26 @@ describe('AiConsumptionUsersPageComponent', () => {
     expect(pager).not.toBeNull();
     expect(text()).toContain('Mostrando');
     expect(text()).toContain('120');
-    expect(pager!.querySelector('nav')?.getAttribute('aria-label')).toBe('Paginación de usuarios');
+    expect(pager!.querySelector('nav')?.getAttribute('aria-label')).toBe('Paginación de cursos');
   });
 
-  it('render_everyRowFitsInOnePage_hidesThePager', async () => {
-    // GIVEN
-    const data = answer();
+  it('render_everyCourseFitsInOnePage_hidesThePager', async () => {
+    // GIVEN: many students, but all of them in one course
+    const data = answer({
+      items: students(30).map(row => ({ ...row, courseCohortId: COURSE_UUID })),
+    });
 
     // WHEN
     await render(data);
 
-    // THEN: no wrapper either, so its top padding leaves no empty gap under the table
+    // THEN: one course row, so no pager and no wrapper leaving an empty gap under the table
+    expect(component.pageTotal()).toBe(1);
     expect(host().querySelector('generic-pagination')).toBeNull();
     expect(host().querySelector('.pager-row')).toBeNull();
   });
 
-  it('render_moreRowsThanOnePage_placesThePagerRightAfterTheList', async () => {
-    // GIVEN: more rows than one page
+  it('render_moreCoursesThanOnePage_placesThePagerRightAfterTheList', async () => {
+    // GIVEN: more courses than one page
     const data = answer({ items: students(120) });
 
     // WHEN
@@ -625,254 +692,59 @@ describe('AiConsumptionUsersPageComponent', () => {
     expect(list?.nextElementSibling?.classList.contains('pager-row')).toBe(true);
   });
 
-  it('hides the pager when exactly 10 users fill the only page', async () => {
-    // GIVEN / WHEN: the rows match the page size
+  it('hides the pager when exactly 10 courses fill the only page', async () => {
+    // GIVEN / WHEN: the courses match the page size
     await render(answer({ items: students(10) }));
 
     // THEN
     expect(host().querySelector('generic-pagination')).toBeNull();
   });
 
-  it('shows the pager once there are 11 users', async () => {
-    // GIVEN / WHEN: one user more than a page holds
+  it('shows the pager once there are 11 courses', async () => {
+    // GIVEN / WHEN: one course more than a page holds
     await render(answer({ items: students(11) }));
 
     // THEN
     expect(host().querySelector('generic-pagination')).not.toBeNull();
   });
 
-  it('opens the budget drawer over the course of the pool card the ADMIN picked', async () => {
-    // GIVEN / WHEN: the filter is empty, so the page-wide action falls back to the first pool
-    await render(answer());
-    component.openBudget(COURSE_UUID);
-
-    // THEN
-    expect(component.budgetOpen()).toBe(true);
-    expect(component.budgetCourse()).toBe(COURSE_UUID);
-  });
-
-  it('falls back to the filtered course when the page-wide action is used', async () => {
-    // GIVEN / WHEN
-    await render(answer());
-    component.courseCohortId.set(COURSE_UUID);
-    component.openBudget();
-
-    // THEN
-    expect(component.budgetCourse()).toBe(COURSE_UUID);
-  });
-
-  it('sends the payload, replaces the pool and announces the success', async () => {
-    // GIVEN / WHEN
-    await render(answer());
-    component.budgetCourse.set(COURSE_UUID);
-    component.saveBudget({ totalUsd: '60.0000', reason: 'Reasigno' });
-
-    // THEN
-    expect(setBudget).toHaveBeenCalledWith(COURSE_UUID, {
-      totalUsd: '60.0000',
-      reason: 'Reasigno',
-    });
-    expect(component.pools()[0].totalUsd).toBe('60.0000');
-    expect(component.budgetOpen()).toBe(false);
-    expect(toast).toHaveBeenCalled();
-  });
-
-  it('applies the returned budget to the course that was sent, not to the one on screen', async () => {
-    // GIVEN: the ADMIN sends the total of course A ...
-    await render(answer());
-    component.budgetCourse.set(COURSE_UUID);
-    component.saveBudget({ totalUsd: '60.0000', reason: 'A' });
-
-    // AND: switches to course B before the answer arrives
-    component.budgetCourse.set('b');
-    component.openBudget('b');
-
-    // THEN: the answer updates the pool of A, never B
-    expect(component.pools()[0].totalUsd).toBe('60.0000');
-    expect(component.pools()[0].courseCohortId).toBe(COURSE_UUID);
-  });
-
-  it('shows the minimum accepted amount when the service refuses the total', async () => {
-    // GIVEN
-    setBudget.mockReturnValue(
-      throwError(
-        () =>
-          new HttpErrorResponse({
-            status: 422,
-            error: { error: 'invalid_amount', minimumUsd: '20.0000' },
-          }),
-      ),
-    );
-
-    // WHEN
-    await render(answer());
-    component.budgetCourse.set(COURSE_UUID);
-    component.saveBudget({ totalUsd: '10.0000', reason: 'poco' });
-
-    // THEN
-    expect(component.budgetMinimum()).toBe('20.0000');
-    expect(component.budgetSending()).toBe(false);
-    expect(component.budgetError()).toBe('');
-  });
-
-  it('shows a generic failure for a forbidden or unavailable answer', async () => {
-    // GIVEN
-    setBudget.mockReturnValue(
-      throwError(() => new HttpErrorResponse({ status: 403, error: { error: 'forbidden' } })),
-    );
-
-    // WHEN
-    await render(answer());
-    component.budgetCourse.set(COURSE_UUID);
-    component.saveBudget({ totalUsd: '10.0000', reason: 'poco' });
-
-    // THEN
-    expect(component.budgetError()).toBe('No se pudo fijar el total del curso.');
-    expect(component.budgetMinimum()).toBeNull();
-    expect(component.budgetSending()).toBe(false);
-  });
-
-  it('never leaves the drawer stuck: after a failed save it can be closed and reopened', async () => {
-    // GIVEN: a save that fails while the drawer is open
-    await render(answer());
-    setBudget.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
-    component.openBudget(COURSE_UUID);
-    component.saveBudget({ totalUsd: '10.0000', reason: 'x' });
-    fixture.detectChanges();
-    expect(component.budgetOpen()).toBe(true);
-    expect(component.budgetSending()).toBe(false);
-
-    // WHEN: the ADMIN closes it and opens another course
-    component.closeBudget();
-    component.openBudget('b');
-
-    // THEN: it opens again with a clean error, never stuck
-    expect(component.budgetOpen()).toBe(true);
-    expect(component.budgetError()).toBe('');
-  });
-
-  it('does nothing when there is no course yet to set', async () => {
-    // GIVEN / WHEN
-    await render(answer());
-    component.budgetCourse.set('');
-    component.saveBudget({ totalUsd: '10.0000', reason: 'nada' });
-
-    // THEN
-    expect(setBudget).not.toHaveBeenCalled();
-  });
-
-  it('renders the users table without fetching the whole directory', async () => {
-    // GIVEN / WHEN: the page never lists the whole users directory; it only asks users-service
-    // for the ids of the page, and the table says "Usuario sin nombre" until a name arrives.
-    await render(answer());
-
-    // THEN
-    expect(userRequest).toHaveBeenCalledWith([STUDENT_UUID]);
-    expect(text()).toContain('Usuario sin nombre');
-    expect(component.problem()).toBeNull();
-    expect(component.isEmpty()).toBe(false);
-  });
-
-  it('poolsOverlay_otherPageOfTheSameAnswer_keepsTheFixedTotal', async () => {
-    // GIVEN: a total was fixed, so the overlay holds an update for that course
-    await render(answer({ items: students(25) }));
-    component.budgetCourse.set(COURSE_UUID);
-    component.saveBudget({ totalUsd: '60.0000', reason: 'Reasigno' });
-
-    // WHEN: only the page on screen changes; nothing is asked again
-    component.setPage(1);
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    // THEN
-    expect(component.pools()[0].totalUsd).toBe('60.0000');
-  });
-
-  it('poolsOverlay_newAnswerForAnotherCourse_dropsTheFixedTotal', async () => {
-    // GIVEN: a total was fixed, so the overlay holds an update for that course
-    await render(answer());
-    component.budgetCourse.set(COURSE_UUID);
-    component.saveBudget({ totalUsd: '60.0000', reason: 'Reasigno' });
-    expect(component.pools()[0].totalUsd).toBe('60.0000');
-
-    // WHEN: the query changes, the reset effect runs
-    component.onCourseChange(COURSE_UUID);
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
-
-    // THEN: the overlay is dropped, the answer wins again
-    expect(component.pools()[0].totalUsd).toBe(MOCK_COURSE_POOL.totalUsd);
-  });
-
-  it('never opens a drawer while another total is being saved', async () => {
-    // GIVEN: a submission is in flight
-    await render(answer());
-    component.budgetSending.set(true);
-
-    // WHEN: the ADMIN tries to open another card
-    component.openBudget(COURSE_UUID);
-
-    // THEN: nothing happens, the drawer of the in-flight course is not replaced
-    expect(component.budgetOpen()).toBe(false);
-  });
-
-  it('resolves the course names of the pool cards, table and budget drawer from T02', async () => {
-    // GIVEN / WHEN: the page loads with a course pool and a user in that course
-    await render(answer(), { realCourseLookup: true, catalogNames: [] });
-    http
-      .expectOne(`/api/course/course-cohorts/${COURSE_UUID}`)
-      .flush({ courseBaseName: 'Programación IV' });
-    component.openBudget(COURSE_UUID);
-    fixture.detectChanges();
-
-    // THEN: the pool card, the users table and the drawer display the resolved course name, and no duplicate lookup is sent
-    expect(host().querySelector('.pool-course')?.textContent?.trim()).toBe('Programación IV');
-    expect(text()).toContain('Programación IV');
-    expect(host().querySelector('.read-only-course .value')?.textContent?.trim()).toBe(
-      'Programación IV',
-    );
-  });
-
-  describe('user names', () => {
+  describe('professor names', () => {
     const profileUrl = (id: string): string => `/api/users/profile/${id}`;
 
-    it('asks users-service once for each user of the page and shows the resolved name', async () => {
-      // GIVEN / WHEN: a page with a student and a professor
-      await render(answer({ items: [MOCK_STUDENT, MOCK_PROFESSOR] }), { realUserLookup: true });
-      http
-        .expectOne(profileUrl(STUDENT_UUID))
-        .flush({ id: STUDENT_UUID, firstNames: 'Ana María', lastNames: 'Pérez', email: null });
+    it('asks users-service once for each professor of the tab and shows the resolved name', async () => {
+      // GIVEN
+      await render(answer({ items: [] }), { realUserLookup: true });
+
+      // WHEN
+      showProfessors();
       http
         .expectOne(profileUrl(PROFESSOR_UUID))
         .flush({ id: PROFESSOR_UUID, firstNames: 'Luis', lastNames: 'Gómez', email: null });
       fixture.detectChanges();
 
-      // THEN: both rows show the person, never the id
-      expect(text()).toContain('Ana María Pérez');
+      // THEN: the row shows the person, never the id
       expect(text()).toContain('Luis Gómez');
-      expect(text()).not.toContain('09819779');
+      expect(text()).not.toContain(PROFESSOR_UUID);
 
-      // WHEN: the same page answers again
-      valueSignal.set(answer({ items: [MOCK_STUDENT, MOCK_PROFESSOR] }));
+      // WHEN: the same rows answer again
+      valueSignal.set(answer({ role: 'PROFESSOR', items: [MOCK_PROFESSOR] }));
       fixture.detectChanges();
 
       // THEN: the ids already resolved are not asked again
-      http.expectNone(profileUrl(STUDENT_UUID));
       http.expectNone(profileUrl(PROFESSOR_UUID));
     });
 
     it('keeps the fallback without breaking the page when the lookup fails, and retries on reload', async () => {
-      // GIVEN: users-service fails for the student
-      await render(answer(), { realUserLookup: true });
-      const lookup = http.expectOne(profileUrl(STUDENT_UUID));
+      // GIVEN: users-service fails for the professor
+      await render(answer({ items: [] }), { realUserLookup: true });
+      showProfessors();
+      const lookup = http.expectOne(profileUrl(PROFESSOR_UUID));
       lookup.flush(null, { status: 500, statusText: 'Server Error' });
       fixture.detectChanges();
 
-      // THEN: the lookup opts out of the global error toast, the row keeps "Usuario sin nombre" and
-      // the page does not enter its error state
+      // THEN: the lookup opts out of the global error toast and the page does not enter its error
+      // state
       expect(lookup.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
-      expect(text()).toContain('Usuario sin nombre');
       expect(component.problem()).toBeNull();
 
       // WHEN: the ADMIN reloads the page
@@ -880,26 +752,34 @@ describe('AiConsumptionUsersPageComponent', () => {
 
       // THEN: the failed name is asked again and shows once it arrives
       http
-        .expectOne(profileUrl(STUDENT_UUID))
-        .flush({ id: STUDENT_UUID, firstNames: 'Ana María', lastNames: 'Pérez', email: null });
+        .expectOne(profileUrl(PROFESSOR_UUID))
+        .flush({ id: PROFESSOR_UUID, firstNames: 'Luis', lastNames: 'Gómez', email: null });
       fixture.detectChanges();
-      expect(text()).toContain('Ana María Pérez');
+      expect(text()).toContain('Luis Gómez');
     });
 
     it('does not ask again for an account users-service does not know', async () => {
       // GIVEN: users-service has no such account
-      await render(answer(), { realUserLookup: true });
+      await render(answer({ items: [] }), { realUserLookup: true });
+      showProfessors();
       http
-        .expectOne(profileUrl(STUDENT_UUID))
+        .expectOne(profileUrl(PROFESSOR_UUID))
         .flush(null, { status: 404, statusText: 'Not Found' });
       fixture.detectChanges();
 
       // WHEN
       component.reload();
 
-      // THEN: a 404 is final, the fallback stays
+      // THEN: a 404 is final
+      http.expectNone(profileUrl(PROFESSOR_UUID));
+    });
+
+    it('never asks users-service for a student', async () => {
+      // GIVEN / WHEN: the courses tab with a student row
+      await render(answer(), { realUserLookup: true });
+
+      // THEN
       http.expectNone(profileUrl(STUDENT_UUID));
-      expect(text()).toContain('Usuario sin nombre');
     });
   });
 });

@@ -1,11 +1,17 @@
-import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { firstValueFrom, type Observable } from 'rxjs';
 
 import type { CohortParticipant } from '../../courses/data-access/cohort-participant.models';
 import { CohortParticipantsService } from '../../courses/data-access/cohort-participants.service';
 import { CohortModeratorsService } from './cohort-moderators.service';
 import { describeCommunityFailure } from './community.errors';
-import type { AssignModeratorRequest, CohortModerator } from './community.models';
+import type {
+  AssignModeratorRequest,
+  CohortModerator,
+  ModeratorQuery,
+  ModeratorSortColumn,
+  ModeratorStatusCode,
+} from './community.models';
 import { CommunityStore } from './community.store';
 
 /** Where an assignment stands, for the history table. */
@@ -23,10 +29,22 @@ export type ModeratorField = 'student' | 'expiresAt' | 'reason' | 'revocationRea
 /** Translation key of the error shown next to each field, when there is one. */
 export type ModeratorFieldErrors = Partial<Record<ModeratorField, string>>;
 
-/** Students per request; pages beyond the first are collected until `totalPages`. */
-const STUDENTS_PAGE_SIZE = 100;
+/** Assignments per page of the history, like the reports and the audit. */
+export const MODERATORS_PAGE_SIZE = 10;
+
+/** Students per request: only the first page is read, the rest is reached by searching. */
+const STUDENTS_PAGE_SIZE = 20;
+
+/** Quiet time after the last keystroke before the students are searched. */
+const STUDENT_SEARCH_DEBOUNCE_MS = 300;
 
 const FIELD_KEY_PREFIX = 'community.errors.field.';
+
+/** The text without surrounding spaces, or `null` when nothing is left of it. */
+function nonBlank(value: string | undefined): string | null {
+  const text = value?.trim();
+  return text === undefined || text === '' ? null : text;
+}
 
 /**
  * State of the moderators screen: the assignment history, the cohort students and the
@@ -41,39 +59,74 @@ export class CohortModeratorsStore {
 
   private readonly cohortId = this.communityStore.currentCohortId;
   private readonly assignments = signal<readonly CohortModerator[]>([]);
+  private readonly query = signal<ModeratorQuery>({
+    page: 0,
+    size: MODERATORS_PAGE_SIZE,
+    sort: 'ASSIGNED_AT',
+    direction: 'DESC',
+  });
+  private readonly totalState = signal(0);
+  private readonly activeIds = signal<ReadonlySet<string>>(new Set());
+  /** Answers of a load that was overtaken by a newer one are dropped. */
+  private loadSequence = 0;
   private readonly loadingModerators = signal(false);
   private readonly moderatorsError = signal<string | null>(null);
-  private readonly studentPage = signal(0);
-  private readonly studentPages = signal<Readonly<Record<number, readonly CohortParticipant[]>>>(
-    {},
-  );
+  private readonly studentSearch = signal('');
+  private readonly studentResults = signal<readonly CohortParticipant[]>([]);
+  private readonly knownNames = signal<ReadonlyMap<string, string>>(new Map());
+  private searchTimer: ReturnType<typeof setTimeout> | undefined;
 
   /** Whether the caller may assign and revoke moderators of this cohort. */
   readonly canAssign = computed(
     () => this.communityStore.me()?.permissions.canAssignModerators === true,
   );
 
-  // Students only, every page: the resource tracks the page signal, and the effect below
-  // asks for the next page until the backend says there are no more.
+  // Students only, one page: the backend narrows it by the search term, so a cohort of any
+  // size costs a single request per search.
   private readonly studentsQuery = this.participants.getCohortParticipantsResource(
     () => (this.canAssign() ? this.cohortId() : null),
-    () => '',
+    () => this.studentSearch(),
     () => 'STUDENT',
-    () => this.studentPage(),
+    () => 0,
     () => STUDENTS_PAGE_SIZE,
   );
 
-  /** Whether the assignments or the students are being read. */
-  readonly loading = computed(() => this.loadingModerators() || this.studentsQuery.isLoading());
+  /** Zero-based page on screen. */
+  readonly page = computed(() => this.query().page);
+
+  /** Assignments per page. */
+  readonly pageSize = computed(() => this.query().size);
+
+  /** Assignments matching the filters across every page. */
+  readonly total = this.totalState.asReadonly();
+
+  /** Term the history is searched by; empty while not searching. */
+  readonly search = computed(() => this.query().search ?? '');
+
+  /** Status the history is filtered by, or `null` for every status. */
+  readonly status = computed(() => this.query().status ?? null);
+
+  /** Students with a valid assignment in the whole cohort, whatever page or filter is shown. */
+  readonly activeStudentIds = this.activeIds.asReadonly();
+
+  /** Whether the assignments are being read. */
+  readonly loading = this.loadingModerators.asReadonly();
+
+  /** Whether a student search is in flight. */
+  readonly searchingStudents = computed(() => this.studentsQuery.isLoading());
 
   /** Whether an assign or revoke call is in flight. */
   readonly saving = signal(false);
 
-  /** Translation key of the failed load, or `null` while it is fine. */
-  readonly loadError = computed(() => {
+  /** Translation key of the failed assignments load, or `null` while it is fine. */
+  readonly loadError = this.moderatorsError.asReadonly();
+
+  /** Translation key of the failed student search, or `null`; the history stays usable. */
+  readonly studentsError = computed(() => {
     const failed = this.studentsQuery.error();
-    if (failed !== undefined && failed !== null) return describeCommunityFailure(failed, 'load');
-    return this.moderatorsError();
+    return failed === undefined || failed === null
+      ? null
+      : describeCommunityFailure(failed, 'load');
   });
 
   private readonly fieldErrorsState = signal<ModeratorFieldErrors>({});
@@ -85,35 +138,29 @@ export class CohortModeratorsStore {
   /** Translation key of a failure that belongs to no field, or `null`. */
   readonly actionError = this.actionErrorState.asReadonly();
 
-  private readonly students = computed<readonly CohortParticipant[]>(() => {
-    const pages = this.studentPages();
-    return Object.keys(pages)
-      .map(Number)
-      .sort((a, b) => a - b)
-      .flatMap(page => pages[page]);
-  });
-
   /** Assignments of the cohort, newest first, with the student name and derived status. */
   readonly rows = computed<readonly ModeratorRow[]>(() => {
-    const names = new Map(this.students().map(s => [s.userId, s.fullName ?? null]));
+    const names = this.knownNames();
     const now = Date.now();
     return this.assignments().map(a => ({
       ...a,
-      studentName: names.get(a.studentUserId) ?? null,
+      studentName: a.studentName ?? names.get(a.studentUserId) ?? null,
       status: statusOf(a, now),
     }));
   });
 
   /** Students without an active assignment, ready for the select. */
   readonly studentOptions = computed(() => {
-    const taken = new Set(
-      this.rows()
-        .filter(r => r.status === 'active')
-        .map(r => r.studentUserId),
-    );
-    return this.students()
+    const taken = this.activeIds();
+    return this.studentResults()
       .filter(s => !taken.has(s.userId))
-      .map(s => ({ value: s.userId, label: s.fullName ?? '' }));
+      .map(s => ({
+        value: s.userId,
+        label: s.fullName ?? '',
+        // What tells two students with the same name apart in the picker.
+        studentNumber: nonBlank(s.studentNumber),
+        email: nonBlank(s.email),
+      }));
   });
 
   constructor() {
@@ -122,10 +169,24 @@ export class CohortModeratorsStore {
       const answered = this.studentsQuery.value();
       if (!answered) return;
       untracked(() => {
-        this.studentPages.update(pages => ({ ...pages, [answered.page]: answered.content }));
-        if (answered.page + 1 < answered.totalPages) this.studentPage.set(answered.page + 1);
+        this.studentResults.set(answered.content);
+        // Names seen once stay known, so the history keeps them after the search moves on.
+        this.knownNames.update(known => {
+          const next = new Map(known);
+          for (const s of answered.content) if (s.fullName) next.set(s.userId, s.fullName);
+          return next;
+        });
       });
     });
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.searchTimer));
+  }
+
+  /** Narrows the students of the select to those matching `term`, once typing pauses. */
+  searchStudents(term: string): void {
+    clearTimeout(this.searchTimer);
+    const next = term.trim();
+    if (next === untracked(this.studentSearch)) return;
+    this.searchTimer = setTimeout(() => this.studentSearch.set(next), STUDENT_SEARCH_DEBOUNCE_MS);
   }
 
   /** Reads the assignments (and retries the students if they failed). No-op without permission. */
@@ -135,16 +196,51 @@ export class CohortModeratorsStore {
     this.loadingModerators.set(true);
     this.moderatorsError.set(null);
     if (this.studentsQuery.error()) this.studentsQuery.reload();
-    this.service.list(cohortId).subscribe({
-      next: list => {
-        this.assignments.set(list);
+    const sequence = ++this.loadSequence;
+    this.service.list(cohortId, untracked(this.query)).subscribe({
+      next: page => {
+        if (sequence !== this.loadSequence) return;
+        this.assignments.set(page.items);
+        this.totalState.set(page.total);
+        this.activeIds.set(new Set(page.activeStudentIds));
         this.loadingModerators.set(false);
       },
       error: (error: unknown) => {
+        if (sequence !== this.loadSequence) return;
         this.moderatorsError.set(describeCommunityFailure(error, 'load'));
         this.loadingModerators.set(false);
       },
     });
+  }
+
+  /** Searches the history from its first page; an empty term drops the search. */
+  setSearch(term: string): void {
+    const search = term.trim() || undefined;
+    if (search === untracked(this.query).search) return;
+    this.requery({ search, page: 0 });
+  }
+
+  /** Keeps one status from the first page, or every status with `null`. */
+  setStatus(status: ModeratorStatusCode | null): void {
+    const next = status ?? undefined;
+    if (next === untracked(this.query).status) return;
+    this.requery({ status: next, page: 0 });
+  }
+
+  /** Orders the history by a column from its first page. */
+  setSort(sort: ModeratorSortColumn, direction: 'ASC' | 'DESC'): void {
+    this.requery({ sort, direction, page: 0 });
+  }
+
+  /** Moves to another page of the same filters and order. */
+  selectPage(page: number): void {
+    if (page === untracked(this.query).page) return;
+    this.requery({ page });
+  }
+
+  private requery(change: Partial<ModeratorQuery>): void {
+    this.query.update(current => ({ ...current, ...change }));
+    this.load();
   }
 
   /**
@@ -195,7 +291,8 @@ export class CohortModeratorsStore {
     action: 'assign' | 'revoke',
   ): Promise<boolean> {
     const cohortId = this.cohortId();
-    if (!cohortId || !this.canAssign()) return false;
+    // A double click lands before the disabled button is rendered: one change, one request.
+    if (!cohortId || !this.canAssign() || this.saving()) return false;
     this.clearFieldErrors();
     this.saving.set(true);
     try {

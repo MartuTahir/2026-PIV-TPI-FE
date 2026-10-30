@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { describe, expect, it } from 'vitest';
 
 import { spanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { ApiError, ProblemDetails } from '../../../../../core/models/problem-details.model';
 import {
   functionName,
   hasBaseUrl,
@@ -49,11 +50,45 @@ describe('llm-provider.models', () => {
     expect(toProviderProblem(inUse).usages).toEqual(['TUTOR · principal · llama']);
   });
 
+  it('toProviderProblem_preservesTheStatusOfAnApiErrorWithoutTrustingItsDetail', () => {
+    const problem: ProblemDetails & { error: string; field: string } = {
+      type: 'https://api.example/errors/provider-rejected',
+      title: 'Unprocessable Entity',
+      status: 422,
+      detail: 'SECRET: credential validation internals',
+      instance: '/llm/admin/providers',
+      requestId: 'req-1',
+      error: 'credential_duplicated',
+      field: 'baseUrl',
+    };
+
+    const result = toProviderProblem(new ApiError(problem, null));
+
+    expect(result).toEqual({
+      status: 422,
+      error: 'credential_duplicated',
+      detail: 'SECRET: credential validation internals',
+      field: 'baseUrl',
+      usages: [],
+    });
+  });
+
   it('toProviderProblem_toleratesGatewayErrorsAndNonHttpFailures', () => {
     expect(
       toProviderProblem(new HttpErrorResponse({ status: 504, error: 'timeout' })).error,
     ).toBeNull();
     expect(toProviderProblem(new Error('boom')).status).toBe(0);
+  });
+
+  it('toProviderProblem_readsAProblemBodyThatArrivedAsText', () => {
+    // `responseType: 'text'` (the SSE chat) leaves the problem+json as a raw string.
+    const failure = new HttpErrorResponse({
+      status: 409,
+      error: JSON.stringify({ error: 'model_limit', detail: 'Ya hay 3 modelos.' }),
+    });
+
+    expect(toProviderProblem(failure).error).toBe('model_limit');
+    expect(toProviderProblem(failure).detail).toBe('Ya hay 3 modelos.');
   });
 
   it('protocolHelpers_workForEveryAdapter', () => {

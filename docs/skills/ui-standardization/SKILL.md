@@ -89,7 +89,7 @@ mind on every screen:
 | --------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | Page root       | `section.page` (or `app-page` once it exists), no padding, no `max-width`, no `<main>`, `gap: var(--page-gap)`                     |
 | Title           | `GenericTitle` level 1 (level 2 only under a layout that owns the `h1`)                                                            |
-| Back            | `GenericBackLink [link]`, never `[href]` for internal routes                                                                       |
+| Back            | `<app-page>` (automatic back to parent crumb; `[backLink]` for state/filters), replaces `GenericBackLink [link]`                   |
 | Navigate        | `<a genericButton routerLink>`, never a `generic-button` that calls `navigate`                                                     |
 | Items per page  | 10 in lists, 12 in cards; `[pageSizeOptions]="[]"`; all `common.pagination.*` labels bound (Backoffice lists: see Precedence)      |
 | First load      | `GenericPageLoading` (detail/form) or `GenericSkeleton` x page size (list)                                                         |

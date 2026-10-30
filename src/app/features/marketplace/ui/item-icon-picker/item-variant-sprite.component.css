@@ -1,8 +1,0 @@
-:host {
-  display: inline-flex;
-}
-
-svg {
-  display: block;
-  image-rendering: pixelated;
-}

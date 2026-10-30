@@ -16,6 +16,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import {
+  GenericBadge,
   GenericButton,
   GenericCallout,
   GenericDropdown,
@@ -46,6 +47,7 @@ import {
   EXTERNAL_PARAMETERS,
   GlobalParameter,
   PARAMETERS_EDITED_IN_SETTINGS,
+  isDynamicParameterKey,
 } from '../../data-access/global-parameter.model';
 import {
   PARAMETER_CSV_COLUMNS,
@@ -64,7 +66,12 @@ import { historyLoadErrorMessage } from '../../../04-parameter-history/data-acce
 import { parameterErrorMessage } from '../../data-access/parameter-error-message';
 import { ParameterCreateDrawerComponent } from '../../ui/parameter-create-drawer/parameter-create-drawer.component';
 import { ParameterValueComponent } from '../../ui/parameter-value/parameter-value.component';
-import { ParameterDefinitionRequest } from '../../data-access/parameter-definition-creation.models';
+import {
+  OWNER_MICROSERVICE_KEYS,
+  ParameterCapability,
+  ParameterDefinitionRequest,
+  ParameterRejection,
+} from '../../data-access/parameter-definition-creation.models';
 import { PARAMETER_CATALOG_HELP_TOPICS } from '../../help-topics';
 
 /** Rows per page of the catalog table. */
@@ -87,6 +94,7 @@ const COLUMNS: GenericTableColumn[] = [
   selector: 'app-parameter-catalog-page',
   standalone: true,
   imports: [
+    GenericBadge,
     GenericButton,
     GenericCallout,
     GenericDropdown,
@@ -150,7 +158,7 @@ export class ParameterCatalogPageComponent {
 
   /**
    * The registry the backend returned, without the parameters the system settings screen edits
-   * (PAR-27): they are shown there, not listed twice.
+   * (PAR-26 and PAR-27): they are shown there, not listed twice.
    */
   private readonly registryParameters = computed(() =>
     (this.parametersResource.value() ?? []).filter(
@@ -176,6 +184,41 @@ export class ParameterCatalogPageComponent {
 
   /** Controls visibility of the create parameter definition drawer (S3-07). */
   readonly isCreateDrawerOpen = signal(false);
+  readonly capabilityOwner = signal('T12_BACKOFFICE');
+  readonly capabilitiesResource = this.parametersService.capabilitiesResource(() =>
+    this.isCreateDrawerOpen() ? this.capabilityOwner() : undefined,
+  );
+  readonly capabilitiesFailed = computed(() => this.capabilitiesResource.error() !== undefined);
+  readonly capabilitiesLoading = computed(() => {
+    if (this.capabilitiesFailed()) return false;
+    const response = this.capabilitiesResource.value();
+    return (
+      this.capabilitiesResource.isLoading() ||
+      this.capabilitiesResource.status() === 'idle' ||
+      (response !== undefined && response.owner_microservice !== this.capabilityOwner())
+    );
+  });
+  readonly capabilities = computed<ParameterCapability[]>(() => {
+    if (this.capabilitiesLoading() || this.capabilitiesFailed()) return [];
+    const response = this.capabilitiesResource.value();
+    return response?.owner_microservice === this.capabilityOwner()
+      ? response.parameters.filter(
+          capability => capability.status === 'OFFERED' && capability.parameter_type === 'COURSE',
+        )
+      : [];
+  });
+  readonly capabilityCatalogVersion = computed<number | null>(() => {
+    if (this.capabilitiesLoading() || this.capabilitiesFailed()) return null;
+    const response = this.capabilitiesResource.value();
+    return response?.owner_microservice === this.capabilityOwner()
+      ? response.catalog_version
+      : null;
+  });
+  readonly rejectedCapabilities = computed<ParameterRejection[]>(() => {
+    if (this.capabilitiesLoading() || this.capabilitiesFailed()) return [];
+    const response = this.capabilitiesResource.value();
+    return response?.owner_microservice === this.capabilityOwner() ? (response.rejected ?? []) : [];
+  });
   readonly isCreating = signal(false);
   readonly createError = signal<string | null>(null);
 
@@ -242,7 +285,7 @@ export class ParameterCatalogPageComponent {
   /** One Idempotency-Key per edit session, so a retry of the same change is a replay. */
   private idempotencyKey = '';
 
-  readonly isReadOnly = computed(() => !this.permissions.can('editGlobalConfig'));
+  readonly isReadOnly = computed(() => !this.permissions.can('manageParameters'));
 
   readonly errorMessage = computed(() => {
     this.i18n.lang();
@@ -273,8 +316,24 @@ export class ParameterCatalogPageComponent {
       key: param.key,
       name: param.name ?? param.key,
       description: param.description ?? '',
+      dynamic: param.dynamic ?? isDynamicParameterKey(param.key),
+      origin: param.origin ?? null,
+      readiness: param.readiness ?? null,
+      drift: param.drift ?? false,
+      ownerMicroservice: param.ownerMicroservice ?? null,
+      plannedLabel: this.plannedLabel(param.ownerMicroservice),
     })),
   );
+
+  /** Names a pending area without exposing internal codes or leaving an empty badge. */
+  private plannedLabel(owner: string | null | undefined): string {
+    const area = OWNER_MICROSERVICE_KEYS.find(option => option.value === owner);
+    return area
+      ? this.i18n.t('admin.backoffice.parameters.catalog.plannedBadge', {
+          micro: this.i18n.t(area.labelKey),
+        })
+      : this.i18n.t('admin.backoffice.parameters.create.plannedSuffix');
+  }
 
   /** Current value of a parameter, looked up by key: table rows only carry simple values. */
   valueOf(key: unknown): unknown {
@@ -342,7 +401,13 @@ export class ParameterCatalogPageComponent {
       return;
     }
     this.createError.set(null);
+    this.capabilityOwner.set('T12_BACKOFFICE');
     this.isCreateDrawerOpen.set(true);
+  }
+
+  /** Retries the capability lookup after a recoverable transport failure. */
+  retryCapabilities(): void {
+    this.capabilitiesResource.reload();
   }
 
   /** Closes the create parameter drawer when not submitting. */
@@ -400,7 +465,14 @@ export class ParameterCatalogPageComponent {
     this.historyKey.set(null);
     this.idempotencyKey = generateIdempotencyKey();
     this.saveError.set('');
-    this.selectedParamForEdit.set({ key: param.key, value: param.value, version: param.version });
+    this.selectedParamForEdit.set({
+      key: param.key,
+      value: param.value,
+      version: param.version,
+      name: param.name,
+      isDynamic: param.dynamic ?? isDynamicParameterKey(param.key),
+      valueType: param.valueType,
+    });
     return true;
   }
 

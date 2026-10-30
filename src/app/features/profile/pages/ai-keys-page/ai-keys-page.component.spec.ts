@@ -6,6 +6,7 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { fakeResource } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { LlmProvidersService } from '../../../admin/slices/09-llm-providers/data-access/llm-providers.service';
 import { AiKeysPageComponent } from './ai-keys-page.component';
+import { AiConsumptionService } from '../../../admin/slices/17-ai-consumption/data-access/ai-consumption.service';
 
 describe('AiKeysPageComponent', () => {
   it('showsMyPersonalKeysInMyAccount', () => {
@@ -24,6 +25,7 @@ describe('AiKeysPageComponent', () => {
           },
         },
         { provide: ToastService, useValue: {} },
+        { provide: AiConsumptionService, useValue: { changeKeyFunds: vi.fn() } },
       ],
     });
     const fixture = TestBed.createComponent(AiKeysPageComponent);

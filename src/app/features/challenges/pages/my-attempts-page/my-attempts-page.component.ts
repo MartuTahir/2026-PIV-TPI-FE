@@ -33,6 +33,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 
 import {
@@ -126,6 +127,14 @@ export class MyAttemptsPageComponent {
   readonly filtered = computed(
     () => !!(this.query().search || this.query().status || this.query().type),
   );
+  readonly isAuthError = computed(() => {
+    const status = httpStatusOf(this.resource.error());
+    if (status === 401 || status === 403) return true;
+    const err = this.resource.error() as
+      { slug?: string; cause?: { slug?: string } } | null | undefined;
+    const slug = err?.slug ?? err?.cause?.slug;
+    return slug === 'access-denied' || slug === 'not-authenticated';
+  });
   readonly snapshot = computed(() =>
     this.resource.hasValue() ? this.resource.value() : undefined,
   );

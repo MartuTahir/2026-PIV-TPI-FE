@@ -1,8 +1,18 @@
 .auto-grading-page {
+  /* Contains the absolute .tpi-sr-only spans, which otherwise stretch the window's own scroll. */
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
   width: 100%;
+
+  /* Air under the tabs and at the sides, without giving up the screen width. */
+  padding: var(--space-4) var(--space-4) 0;
+}
+
+/* The drawer opens in an overlay; its empty host must not add a gap to the column. */
+.auto-grading-page > generic-drawer {
+  display: contents;
 }
 
 .auto-grading-page-loading {
@@ -74,18 +84,28 @@
   background: var(--tpi-surface);
 }
 
+/* The "Perfil y límites" form opens glued to the summary, like in the mock: no gap between them. */
+.auto-grading-summary + generic-edit-view {
+  display: block;
+  margin-block-start: calc(var(--space-4) * -1);
+}
+
+/* Profile, limits and the buttons share one row to save space; they only wrap on a narrow screen. */
 .auto-grading-summary-list {
   display: flex;
+  flex: 1 1 auto;
   flex-wrap: wrap;
-  gap: var(--space-6, 1.5rem);
+  min-width: 0;
+  gap: var(--space-2, 0.5rem) var(--space-6, 1.5rem);
   margin: 0;
 }
 
 .auto-grading-summary-actions {
   display: flex;
-  flex-wrap: wrap;
-  flex: 1 1 100%;
-  justify-content: space-between;
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+  margin-inline-start: auto;
   gap: var(--space-2, 0.5rem);
 }
 
@@ -105,4 +125,23 @@
   align-items: center;
   gap: var(--space-1);
   flex-shrink: 0;
+}
+
+.auto-grading-profile-note-callout {
+  margin-top: var(--space-3, 0.75rem);
+}
+
+.auto-grading-profile-note {
+  margin: 0;
+  font-size: var(--fs-small);
+}
+
+.auto-grading-profile-note-list {
+  margin: 0;
+  padding-left: var(--space-4, 1rem);
+  font-size: var(--fs-small);
+}
+
+.auto-grading-profile-note-list li {
+  margin-bottom: var(--space-1, 0.25rem);
 }

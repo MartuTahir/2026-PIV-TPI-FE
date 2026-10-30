@@ -1,4 +1,5 @@
 import { ApplicationRef } from '@angular/core';
+import { provideSystemSettingsTesting } from '../../../../../core/config/system-settings/system-settings.testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { describe, expect, it } from 'vitest';
@@ -35,6 +36,7 @@ describe('SubmissionCodeViewerComponent highlighting with a late tokenizer', () 
     TestBed.configureTestingModule({
       imports: [SubmissionCodeViewerComponent],
       providers: [
+        provideSystemSettingsTesting(),
         provideFakeI18n(),
         {
           provide: CODE_TOKENIZER,

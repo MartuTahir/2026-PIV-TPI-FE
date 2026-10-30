@@ -1,12 +1,14 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { expect, vi } from 'vitest';
 
 import { AuthService } from '../../../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { LoggerService } from '../../../../../../core/logger/logger.service';
 import { ApiError } from '../../../../../../core/models/problem-details.model';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import {
   ANTHROPIC_CARD,
@@ -14,6 +16,7 @@ import {
 } from '../../../09-llm-providers/data-access/llm-provider.fixture';
 import {
   GLOBAL_SCOPE,
+  ConnectionTest,
   LlmScope,
   ProviderCard,
 } from '../../../09-llm-providers/data-access/llm-provider.models';
@@ -22,7 +25,17 @@ import {
   fakeResource,
 } from '../../../09-llm-providers/data-access/fake-resource.testing';
 import { LlmProvidersService } from '../../../09-llm-providers/data-access/llm-providers.service';
-import { CourseAssignment, CourseDeployment } from '../../data-access/function-models.models';
+import {
+  CourseAssignment,
+  CourseDeployment,
+  EvaluatorDeployment,
+} from '../../data-access/function-models.models';
+import {
+  ChatStreamEvent,
+  EmptyChatMessageError,
+  LongChatMessageError,
+  MAX_CHAT_MESSAGE_LENGTH,
+} from '../../data-access/chat-stream';
 import { FunctionModelsService } from '../../data-access/function-models.service';
 import { LlmFunctionsPanelComponent } from './llm-functions-panel.component';
 
@@ -41,7 +54,10 @@ describe('LlmFunctionsPanelComponent', () => {
   let providers: Record<string, ReturnType<typeof vi.fn>>;
   let models: Record<string, ReturnType<typeof vi.fn>>;
   let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
+  let logger: { warn: ReturnType<typeof vi.fn> };
   let resources: Record<string, FakeResource<unknown>>;
+  let canWriteCatalog = true;
+  let canReadCalibration = true;
 
   function render(
     scope: LlmScope = GLOBAL_SCOPE,
@@ -58,6 +74,8 @@ describe('LlmFunctionsPanelComponent', () => {
       practical_grader: fakeResource({ modelDeploymentId: 'd1' }),
       generator: fakeResource({ modelDeploymentId: 'd1' }),
       authoring: fakeResource({ modelDeploymentId: 'd3' }),
+      open_answer_grader: fakeResource({ modelDeploymentId: 'd2' }),
+      agent: fakeResource({ modelDeploymentId: 'd1', inheritedFrom: 'TUTOR' }),
       embedding: fakeResource(undefined),
       chatModerationChain: fakeResource(undefined),
       active: fakeResource({ id: 'd3', modelId: 'claude-haiku-5-5', credentialName: 'Anthropic' }),
@@ -91,11 +109,35 @@ describe('LlmFunctionsPanelComponent', () => {
       saveTutor: vi.fn(() => of({})),
       saveSingle: vi.fn(() => of({})),
       proposeEvaluator: vi.fn(() => of({})),
+      // The evaluator in use holds slot 3; slots 1 and 2 are free, as in production on 2026-10-26.
+      listEvaluatorCandidates: vi.fn(() =>
+        of([
+          {
+            id: 'd3',
+            credentialId: 'p2',
+            credentialName: 'Anthropic',
+            modelId: 'claude-haiku-5-5',
+            state: 'ACTIVE',
+            createdAt: '2026-10-01T00:00:00Z',
+            candidateSlot: 3,
+          },
+        ]),
+      ),
+      createEvaluatorCandidate: vi.fn(() => of({ id: 'd10', candidateSlot: 1 })),
       dropEvaluatorCandidate: vi.fn(() => of(undefined)),
       saveForCourse: vi.fn(() => of({})),
       resetForCourse: vi.fn(() => of({})),
+      inheritAgentFromTutor: vi.fn(() => of(undefined)),
+      chatStream: vi.fn(() =>
+        of(
+          { type: 'delta' as const, text: 'Hola ' },
+          { type: 'delta' as const, text: 'mundo' },
+          { type: 'done' as const, tokens: { inputTokens: 3, outputTokens: 2 } },
+        ),
+      ),
     };
     toast = { success: vi.fn(), error: vi.fn() };
+    logger = { warn: vi.fn() };
     TestBed.configureTestingModule({
       imports: [LlmFunctionsPanelComponent],
       providers: [
@@ -103,7 +145,15 @@ describe('LlmFunctionsPanelComponent', () => {
         { provide: LlmProvidersService, useValue: providers },
         { provide: FunctionModelsService, useValue: models },
         { provide: ToastService, useValue: toast },
+        { provide: LoggerService, useValue: logger },
         { provide: AuthService, useValue: { currentUser: signal({ id: 'me' }) } },
+        {
+          provide: PermissionsService,
+          useValue: {
+            can: (flag: string) =>
+              flag === 'viewAiCalibration' ? canReadCalibration : canWriteCatalog,
+          },
+        },
       ],
     });
     fixture = TestBed.createComponent(LlmFunctionsPanelComponent);
@@ -112,6 +162,52 @@ describe('LlmFunctionsPanelComponent', () => {
     fixture.detectChanges();
     TestBed.tick();
     return fixture.nativeElement as HTMLElement;
+  }
+
+  it('thePlatformEvaluatorIsReadOnlyWithoutTheCatalogWriteCode', () => {
+    canWriteCatalog = false;
+    render();
+
+    expect(panel.editable('EVALUATOR')).toBe(false);
+    expect(panel.editable('TUTOR')).toBe(true);
+    canWriteCatalog = true;
+  });
+
+  it('readsTheCalibrationTargetOnlyWithTheCalibrationReadCode', () => {
+    render();
+    const when = (models['evaluatorCandidateResource'].mock.calls[0] as [() => boolean])[0];
+    expect(when()).toBe(true);
+
+    canReadCalibration = false;
+    expect(when()).toBe(false);
+    canReadCalibration = true;
+  });
+
+  it('aCourseEvaluatorStaysEditableWithoutTheCatalogWriteCode', () => {
+    canWriteCatalog = false;
+    render(COURSE);
+
+    expect(panel.editable('EVALUATOR')).toBe(true);
+    canWriteCatalog = true;
+  });
+
+  function renderCourseWithModel(): void {
+    const courseCard: ProviderCard = {
+      ...ANTHROPIC_CARD,
+      id: 'c-key',
+      displayName: 'Anthropic del curso',
+      models: [{ id: 'cd1', modelId: 'claude-haiku-5-5', kind: 'chat' }],
+    };
+    render(COURSE, [courseCard], {
+      deployments: [
+        {
+          id: 'cd1',
+          provider: 'anthropic',
+          modelId: 'claude-haiku-5-5',
+          state: 'ENABLED',
+        },
+      ],
+    });
   }
 
   it('discoversTheModelsOfEachProviderOnce_andReadsWhatEachFunctionUses', () => {
@@ -131,7 +227,7 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(panel.savedDrafts().EMBEDDING.principal).toBeNull();
     expect(panel.overridesOf('TUTOR')).toBe(1);
     expect(panel.evaluatorState().activeLabel).toBe('claude-haiku-5-5 · Anthropic');
-    expect(host.querySelectorAll('app-llm-function-card').length).toBe(7);
+    expect(host.querySelectorAll('app-llm-function-card').length).toBe(9);
     expect(host.querySelectorAll('app-chat-moderation-card').length).toBe(1);
   });
 
@@ -156,14 +252,14 @@ describe('LlmFunctionsPanelComponent', () => {
     const host = render();
 
     expect(panel.savedDrafts().PRACTICAL_GRADER.principal).toBe('p1|llama-3.3-70b-versatile');
-    expect(host.textContent).toContain('Corrector prácticos');
+    expect(host.textContent).toContain('Evaluador Práctico');
 
     panel.save('PRACTICAL_GRADER', { principal: 'p1|meta-llama/llama-guard-4-12b', backups: [] });
 
     expect(models['saveSingle']).toHaveBeenCalledWith('PRACTICAL_GRADER', 'd2', expect.any(String));
     expect(resources['practical_grader'].reload).toHaveBeenCalled();
     expect(toast.success).toHaveBeenCalledWith(
-      'Corrector prácticos actualizado',
+      'Evaluador Práctico actualizado',
       expect.any(String),
     );
   });
@@ -175,16 +271,96 @@ describe('LlmFunctionsPanelComponent', () => {
     const next = moderator?.nextElementSibling;
 
     expect(next?.tagName.toLowerCase()).toBe('app-llm-function-card');
-    expect(next?.textContent).toContain('Corrector prácticos');
+    expect(next?.textContent).toContain('Evaluador Práctico');
     expect(panel.functions().map(fn => fn.key)).toEqual([
       'TUTOR',
+      'AGENT',
       'MODERATOR',
       'EVALUATOR',
+      'OPEN_ANSWER_GRADER',
       'GENERATOR',
       'AUTHORING',
       'PRACTICAL_GRADER',
       'EMBEDDING',
     ]);
+  });
+
+  it('theOpenAnswerGraderHasItsOwnModel_savedAsASingleModel', () => {
+    const host = render();
+
+    expect(panel.savedDrafts().OPEN_ANSWER_GRADER.principal).toBe(
+      'p1|meta-llama/llama-guard-4-12b',
+    );
+    expect(host.textContent).toContain('Evaluador Teórico');
+
+    panel.save('OPEN_ANSWER_GRADER', { principal: 'p2|claude-haiku-5-5', backups: [] });
+
+    expect(models['saveSingle']).toHaveBeenCalledWith(
+      'OPEN_ANSWER_GRADER',
+      expect.any(String),
+      expect.any(String),
+    );
+    expect(resources['open_answer_grader'].reload).toHaveBeenCalled();
+  });
+
+  it('anLlmServiceWithoutTheOpenAnswerGrader_hidesItsCardWithoutBreakingTheScreen', () => {
+    const host = render();
+    resources['open_answer_grader'].error.set(problem(400));
+    resources['open_answer_grader'].value.set(undefined);
+    fixture.detectChanges();
+
+    expect(panel.functions().map(fn => fn.key)).not.toContain('OPEN_ANSWER_GRADER');
+    expect(host.textContent).not.toContain('Evaluador Teórico');
+    expect(host.textContent).not.toContain('No se pudieron cargar los modelos');
+  });
+
+  describe('theAgent', () => {
+    it('withoutAModelOfItsOwn_usesTheTutorsAndSavesNothing', () => {
+      const host = render();
+
+      expect(panel.agentInheritedFrom()).toBe('TUTOR');
+      expect(panel.agentHasOwnModel()).toBe(false);
+      expect(panel.agentInheritedLabel()).toContain('llama-3.3-70b-versatile');
+      expect(panel.savedDrafts().AGENT).toEqual({ principal: null, backups: [] });
+      expect(host.textContent).toContain('Agente');
+      expect(host.textContent).toContain('Usa el modelo del Tutor');
+    });
+
+    it('withAModelOfItsOwn_canGoBackToTheTutorsOne', () => {
+      render();
+      resources['agent'].value.set({ modelDeploymentId: 'd2', inheritedFrom: null });
+      fixture.detectChanges();
+      TestBed.tick();
+
+      expect(panel.agentHasOwnModel()).toBe(true);
+      expect(panel.savedDrafts().AGENT.principal).toBe('p1|meta-llama/llama-guard-4-12b');
+
+      panel.reset('AGENT');
+
+      expect(models['inheritAgentFromTutor']).toHaveBeenCalled();
+      expect(resources['agent'].reload).toHaveBeenCalled();
+      expect(toast.success).toHaveBeenCalledWith('El agente vuelve a usar el modelo del tutor.');
+    });
+
+    it('savesItsOwnModelAsASingleModel', () => {
+      render();
+
+      panel.save('AGENT', { principal: 'p1|meta-llama/llama-guard-4-12b', backups: [] });
+
+      expect(models['saveSingle']).toHaveBeenCalledWith('AGENT', 'd2', expect.any(String));
+      expect(resources['agent'].reload).toHaveBeenCalled();
+    });
+
+    it('anInheritanceThatCannotBeUndone_showsTheProblemAndKeepsTheModel', () => {
+      render();
+      resources['agent'].value.set({ modelDeploymentId: 'd2', inheritedFrom: null });
+      models['inheritAgentFromTutor'].mockReturnValue(throwError(() => problem(500)));
+
+      panel.reset('AGENT');
+
+      expect(toast.error).toHaveBeenCalled();
+      expect(panel.busy().AGENT).toBe(false);
+    });
   });
 
   it('thePracticalGeneratorHasItsOwnModel_savedAsASingleModel', () => {
@@ -218,7 +394,7 @@ describe('LlmFunctionsPanelComponent', () => {
     fixture.detectChanges();
 
     expect(panel.failed()).toBe(false);
-    expect(host.textContent).toContain('Corrector prácticos');
+    expect(host.textContent).toContain('Evaluador Práctico');
     expect(panel.savedDrafts().PRACTICAL_GRADER).toEqual({ principal: null, backups: [] });
   });
 
@@ -230,9 +406,9 @@ describe('LlmFunctionsPanelComponent', () => {
 
     expect(panel.failed()).toBe(false);
     expect(host.textContent).not.toContain('No se pudieron cargar los modelos');
-    expect(host.textContent).not.toContain('Corrector prácticos');
+    expect(host.textContent).not.toContain('Evaluador Práctico');
     const moderator = host.querySelector('app-chat-moderation-card');
-    expect(moderator?.nextElementSibling?.textContent).toContain('Embeddings');
+    expect(moderator?.nextElementSibling?.textContent).toContain('RAG');
   });
 
   it('thePracticalGeneratorWithoutModel_showsItsCardEmpty', () => {
@@ -245,6 +421,67 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(panel.savedDrafts().AUTHORING).toEqual({ principal: null, backups: [] });
   });
 
+  describe('inACourse', () => {
+    const assignment = (fn: CourseAssignment['function']): CourseAssignment => ({
+      function: fn,
+      source: 'GLOBAL',
+      principalModelDeploymentId: 'd1',
+      backups: [],
+      activationState: 'ACTIVE',
+    });
+
+    it('authoringAndThePracticalGraderComeFromTheCourseAssignments_notFromTheGlobalRead', () => {
+      const host = render(COURSE, [GROQ_CARD], {
+        assignments: [assignment('AUTHORING'), assignment('PRACTICAL_GRADER')],
+      });
+
+      // The global read must stay off in a course: a teacher gets 403 on it.
+      for (const fn of ['AUTHORING', 'PRACTICAL_GRADER']) {
+        const call = models['singleResource'].mock.calls.find(args => args[0] === fn);
+        expect((call?.[1] as () => boolean)()).toBe(false);
+      }
+      expect(panel.functions().map(fn => fn.key)).toEqual(
+        expect.arrayContaining(['AUTHORING', 'PRACTICAL_GRADER']),
+      );
+      expect(host.textContent).toContain('Generador prácticos');
+      expect(host.textContent).toContain('Evaluador Práctico');
+    });
+
+    it('aFunctionTheCourseAssignmentsLackIsHidden_evenIfTheGlobalReadSucceeds', () => {
+      render(COURSE, [GROQ_CARD], { assignments: [assignment('TUTOR')] });
+
+      const keys = panel.functions().map(fn => fn.key);
+      expect(keys).not.toContain('AUTHORING');
+      expect(keys).not.toContain('PRACTICAL_GRADER');
+    });
+
+    it('anAssignmentWithoutBackups_doesNotBreakThePanel', () => {
+      const { backups: _omitted, ...bare } = assignment('AUTHORING');
+      render(COURSE, [GROQ_CARD], {
+        assignments: [{ ...bare, source: 'COURSE' } as CourseAssignment],
+      });
+
+      expect(panel.savedDrafts().AUTHORING.backups).toEqual([]);
+    });
+
+    it('inTheMineScope_theGlobalOnlyCardsStayHidden', () => {
+      render({ kind: 'mine' });
+
+      const keys = panel.functions().map(fn => fn.key);
+      expect(keys).not.toContain('AUTHORING');
+      expect(keys).not.toContain('PRACTICAL_GRADER');
+    });
+
+    it('savingAuthoring_goesThroughTheCourseEndpointWithoutBackups', () => {
+      render(COURSE, [GROQ_CARD], { assignments: [assignment('AUTHORING')] });
+
+      panel.save('AUTHORING', { principal: 'p1|llama-3.3-70b-versatile', backups: [] });
+
+      expect(models['saveForCourse']).toHaveBeenCalledWith('c1', 'AUTHORING', 'd1', []);
+      expect(models['saveSingle']).not.toHaveBeenCalled();
+    });
+  });
+
   it('aFunctionWithoutModelShowsItEmpty_withoutBreakingTheScreen', () => {
     const host = render();
     resources['generator'].error.set(problem(409));
@@ -252,7 +489,35 @@ describe('LlmFunctionsPanelComponent', () => {
     fixture.detectChanges();
 
     expect(panel.savedDrafts().GENERATOR).toEqual({ principal: null, backups: [] });
-    expect(host.querySelectorAll('app-llm-function-card').length).toBe(7);
+    expect(host.querySelectorAll('app-llm-function-card').length).toBe(9);
+    expect(host.textContent).not.toContain('No se pudieron cargar los modelos');
+  });
+
+  it('aTutorWithoutModel_isEmpty_andNeverBreaksTheScreenOrDuplicatesTheChatModerator', () => {
+    const host = render();
+    // Like the real httpResource of Angular 22, value() throws while the resource is in error.
+    const failedRead = (name: string): void => {
+      resources[name].error.set(problem(409));
+      (resources[name] as unknown as { value: () => never }).value = (): never => {
+        throw new Error(`ResourceValueError: ${name}`);
+      };
+    };
+    failedRead('tutor');
+    failedRead('active');
+    failedRead('candidate');
+    failedRead('overrides');
+    resources['practical_grader'].isLoading.set(true);
+    resources['practical_grader'].value.set(undefined);
+    fixture.detectChanges();
+    // The practical grader answers later: the chat moderator moves before it.
+    resources['practical_grader'].isLoading.set(false);
+    failedRead('practical_grader');
+
+    expect(() => fixture.detectChanges()).not.toThrow();
+    expect(panel.savedDrafts().TUTOR).toEqual({ principal: null, backups: [] });
+    expect(panel.evaluatorState().activeLabel).toBeNull();
+    expect(panel.overridesOf('TUTOR')).toBe(0);
+    expect(host.querySelectorAll('app-chat-moderation-card').length).toBe(1);
     expect(host.textContent).not.toContain('No se pudieron cargar los modelos');
   });
 
@@ -293,14 +558,14 @@ describe('LlmFunctionsPanelComponent', () => {
 
     expect(host.textContent).toContain('Moderador del chat');
     expect(host.querySelectorAll('app-chat-moderation-card').length).toBe(1);
-    expect(host.querySelectorAll('app-llm-function-card').length).toBe(7);
+    expect(host.querySelectorAll('app-llm-function-card').length).toBe(9);
   });
 
   it('aCourseHidesThePlatformOnlyCards', () => {
     const host = render(COURSE);
 
     expect(panel.functions().map(fn => fn.key)).not.toContain('GENERATOR');
-    expect(host.querySelectorAll('app-llm-function-card').length).toBe(6);
+    expect(host.querySelectorAll('app-llm-function-card').length).toBe(4);
     expect(host.querySelectorAll('app-chat-moderation-card').length).toBe(0);
   });
 
@@ -327,6 +592,323 @@ describe('LlmFunctionsPanelComponent', () => {
       'Tutor actualizado',
       'Se usa desde la próxima respuesta.',
     );
+  });
+
+  describe('theChatProbeOfAFunction', () => {
+    it('registersADiscoveredModelFirst_andStreamsTheReplyWithItsTokens', () => {
+      render();
+
+      panel.openChat('GENERATOR', 'p1|llama-3.1-8b-instant');
+      expect(panel.chatStates().GENERATOR?.modelLabel).toBe('Groq · llama-3.1-8b-instant');
+
+      panel.sendChat('Hola');
+
+      expect(providers['registerModel']).toHaveBeenCalledWith(
+        GLOBAL_SCOPE,
+        'p1',
+        'llama-3.1-8b-instant',
+        'chat',
+      );
+      expect(models['chatStream']).toHaveBeenCalledWith('d9', 'Hola');
+      const state = panel.chatStates().GENERATOR;
+      expect(state?.messages().map(message => [message.from, message.text])).toEqual([
+        ['me', 'Hola'],
+        ['them', 'Hola mundo'],
+      ]);
+      expect(state?.sending()).toBe(false);
+      expect(state?.tokens()).toEqual({ inputTokens: 3, outputTokens: 2 });
+      expect(state?.error()).toBeNull();
+    });
+
+    it('usesARegisteredModelWithoutRegisteringItAgain', () => {
+      render();
+
+      panel.openChat('GENERATOR', 'p1|llama-3.3-70b-versatile');
+      panel.sendChat('Hola');
+
+      expect(providers['registerModel']).not.toHaveBeenCalled();
+      expect(models['chatStream']).toHaveBeenCalledWith('d1', 'Hola');
+    });
+
+    it('registersADiscoveredModelOnlyOnce_acrossTurns', () => {
+      render();
+
+      panel.openChat('GENERATOR', 'p1|llama-3.1-8b-instant');
+      panel.sendChat('Hola');
+      panel.sendChat('Otra pregunta');
+
+      expect(providers['registerModel']).toHaveBeenCalledTimes(1);
+      expect(models['chatStream']).toHaveBeenNthCalledWith(1, 'd9', 'Hola');
+      expect(models['chatStream']).toHaveBeenNthCalledWith(2, 'd9', 'Otra pregunta');
+      const ids =
+        panel
+          .chatStates()
+          .GENERATOR?.messages()
+          .map(message => message.id) ?? [];
+      expect(new Set(ids).size).toBe(ids.length);
+    });
+
+    it('ignoresAnEmptyMessage', () => {
+      render();
+
+      panel.openChat('GENERATOR', 'p1|llama-3.3-70b-versatile');
+      panel.sendChat('   ');
+
+      expect(models['chatStream']).not.toHaveBeenCalled();
+      expect(panel.chatStates().GENERATOR?.messages()).toEqual([]);
+    });
+
+    it('showsAProviderErrorEventAsABanner_withoutFreezingTheChat', () => {
+      render();
+      models['chatStream'].mockReturnValue(
+        of({ type: 'error' as const, message: 'No se pudo completar la respuesta del proveedor.' }),
+      );
+
+      panel.openChat('GENERATOR', 'p1|llama-3.3-70b-versatile');
+      panel.sendChat('Hola');
+
+      const state = panel.chatStates().GENERATOR;
+      expect(state?.error()).toBe(
+        'No se pudo completar la respuesta del modelo. Reintentá la operación.',
+      );
+      expect(state?.sending()).toBe(false);
+      // The empty reply bubble is removed; the question stays.
+      expect(state?.messages().map(message => message.text)).toEqual(['Hola']);
+      // The provider message is generic, so it is logged and never shown to the administrator.
+      expect(logger.warn).toHaveBeenCalledWith('The provider ended the test chat with an error', {
+        message: 'No se pudo completar la respuesta del proveedor.',
+      });
+    });
+
+    it('stopsAtDone_andIgnoresWhatArrivesAfterwards', () => {
+      render();
+      const stream = new Subject<ChatStreamEvent>();
+      models['chatStream'].mockReturnValue(stream);
+
+      panel.openChat('GENERATOR', 'p1|llama-3.3-70b-versatile');
+      panel.sendChat('Hola');
+      stream.next({ type: 'delta', text: 'Hola ' });
+      stream.next({ type: 'done' });
+      stream.next({ type: 'delta', text: 'tarde' });
+
+      const state = panel.chatStates().GENERATOR;
+      expect(state?.messages().map(message => message.text)).toEqual(['Hola', 'Hola ']);
+      expect(state?.sending()).toBe(false);
+    });
+
+    it('stopsAtTheProviderError_andIgnoresWhatArrivesAfterwards', () => {
+      render();
+      const stream = new Subject<ChatStreamEvent>();
+      models['chatStream'].mockReturnValue(stream);
+
+      panel.openChat('GENERATOR', 'p1|llama-3.3-70b-versatile');
+      panel.sendChat('Hola');
+      stream.next({ type: 'delta', text: 'parcial' });
+      stream.next({ type: 'error', message: 'No se pudo completar la respuesta del proveedor.' });
+      stream.next({ type: 'delta', text: 'tarde' });
+
+      const state = panel.chatStates().GENERATOR;
+      expect(state?.messages().map(message => message.text)).toEqual(['Hola', 'parcial']);
+      expect(state?.sending()).toBe(false);
+    });
+
+    it('showsAnHttpFailureAsABanner_andLetsTheAdminTryAgain', () => {
+      render();
+      models['chatStream'].mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 500 })),
+      );
+
+      panel.openChat('GENERATOR', 'p1|llama-3.3-70b-versatile');
+      panel.sendChat('Hola');
+
+      const state = panel.chatStates().GENERATOR;
+      expect(state?.error()).toBe(
+        'El servicio de IA no está disponible en este momento. Probá de nuevo en unos minutos.',
+      );
+      expect(state?.sending()).toBe(false);
+    });
+
+    it('explainsTheProviderLimitLikeSavingDoes', () => {
+      render();
+      providers['registerModel'].mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 409, error: { error: 'model_limit' } })),
+      );
+
+      panel.openChat('GENERATOR', 'p1|llama-3.1-8b-instant');
+      panel.sendChat('Hola');
+
+      expect(panel.chatStates().GENERATOR?.error()).toBe(
+        'Ese proveedor ya tiene 3 modelos registrados. Quitá uno que no se use o elegí otro proveedor.',
+      );
+    });
+
+    it('explainsTheRateLimitLikeSavingDoes', () => {
+      render();
+      models['chatStream'].mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 429 })),
+      );
+
+      panel.openChat('GENERATOR', 'p1|llama-3.3-70b-versatile');
+      panel.sendChat('Hola');
+
+      expect(panel.chatStates().GENERATOR?.error()).toBe(
+        'Hiciste muchas solicitudes seguidas. Esperá un momento y probá de nuevo.',
+      );
+    });
+
+    it('saysSoWhenTheModelEndsWithoutText', () => {
+      render();
+      models['chatStream'].mockReturnValue(of({ type: 'done' as const }));
+
+      panel.openChat('GENERATOR', 'p1|llama-3.3-70b-versatile');
+      panel.sendChat('Hola');
+
+      const texts = panel
+        .chatStates()
+        .GENERATOR?.messages()
+        .map(message => message.text);
+      expect(texts).toEqual(['Hola', 'El modelo no devolvió texto.']);
+    });
+
+    it('saysSoWhenTheStreamClosesWithoutDoneOrError', () => {
+      render();
+      models['chatStream'].mockReturnValue(of());
+
+      panel.openChat('GENERATOR', 'p1|llama-3.3-70b-versatile');
+      panel.sendChat('Hola');
+
+      const state = panel.chatStates().GENERATOR;
+      expect(state?.sending()).toBe(false);
+      expect(state?.messages().map(message => message.text)).toEqual([
+        'Hola',
+        'El modelo no devolvió texto.',
+      ]);
+    });
+
+    it('endsTheChatWhenTheScopeChanges', () => {
+      render();
+
+      panel.openChat('GENERATOR', 'p1|llama-3.3-70b-versatile');
+      expect(panel.chatStates().GENERATOR).toBeTruthy();
+
+      // Platform ↔ course: the next message must not go to the previous deployment.
+      fixture.componentRef.setInput('scope', COURSE);
+      fixture.detectChanges();
+      TestBed.tick();
+
+      expect(panel.chatStates()).toEqual({});
+    });
+
+    it('doesNotBlameTheProviderForAnEmptyMessage', () => {
+      render();
+      models['chatStream'].mockReturnValue(throwError(() => new EmptyChatMessageError()));
+
+      panel.openChat('GENERATOR', 'p1|llama-3.3-70b-versatile');
+      panel.sendChat('Hola');
+
+      expect(panel.chatStates().GENERATOR?.error()).toBe('Escribí un mensaje antes de enviarlo.');
+    });
+
+    it('doesNotBlameTheProviderForATooLongMessage', () => {
+      render();
+      models['chatStream'].mockReturnValue(
+        throwError(() => new LongChatMessageError(MAX_CHAT_MESSAGE_LENGTH)),
+      );
+
+      panel.openChat('GENERATOR', 'p1|llama-3.3-70b-versatile');
+      panel.sendChat('Hola');
+
+      expect(panel.chatStates().GENERATOR?.error()).toBe(
+        'El mensaje es demasiado largo (máximo 2000 caracteres).',
+      );
+    });
+
+    it('neverOpensTheChatInACourse', () => {
+      render(COURSE, [GROQ_CARD], {
+        deployments: [
+          { id: 'pd1', provider: 'groq', modelId: 'llama-3.3-70b-versatile', state: 'ENABLED' },
+        ],
+      });
+
+      // The test chat talks to the platform administration route: a course deployment has no
+      // place there, so the button is hidden and a stray request opens nothing.
+      panel.openChat('TUTOR', 'platform|pd1');
+      expect(panel.chatStates()).toEqual({});
+
+      panel.sendChat('Hola');
+      expect(models['chatStream']).not.toHaveBeenCalled();
+    });
+
+    it('closingTheChatDropsItsConversation', () => {
+      render();
+
+      panel.openChat('GENERATOR', 'p1|llama-3.3-70b-versatile');
+      panel.sendChat('Hola');
+      panel.closeChat('GENERATOR');
+
+      expect(panel.chatStates()).toEqual({});
+    });
+
+    it('closingTheChatCancelsTheRunningStream', () => {
+      render();
+      const stream = new Subject<unknown>();
+      models['chatStream'].mockReturnValue(stream);
+
+      panel.openChat('GENERATOR', 'p1|llama-3.3-70b-versatile');
+      panel.sendChat('Hola');
+      expect(stream.observed).toBe(true);
+
+      panel.closeChat('GENERATOR');
+
+      expect(stream.observed).toBe(false);
+    });
+
+    it('aStaleCloseDoesNotDropAnotherFunctionsChat', () => {
+      render();
+
+      panel.openChat('GENERATOR', 'p1|llama-3.3-70b-versatile');
+      panel.openChat('TUTOR', 'p1|llama-3.1-8b-instant');
+      panel.closeChat('GENERATOR');
+
+      expect(panel.chatStates().TUTOR?.ref).toBe('p1|llama-3.1-8b-instant');
+    });
+  });
+
+  it('aGlobalAssignmentFailureUsesOperationSpecificCopyWithoutTheBackendDetail', () => {
+    render();
+    models['saveSingle'].mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 500,
+            error: { detail: 'SQL failure: credentials table password=secret' },
+          }),
+      ),
+    );
+
+    panel.save('GENERATOR', { principal: 'p1|meta-llama/llama-guard-4-12b', backups: [] });
+
+    expect(models['saveSingle']).toHaveBeenCalledWith('GENERATOR', 'd2', expect.any(String));
+    expect(toast.error).toHaveBeenCalledWith(
+      'No se pudo completar la operación',
+      'No se pudo actualizar la asignación de modelos para la función seleccionada. Reintentá la operación.',
+    );
+    expect(toast.error.mock.calls[0]?.[1]).not.toContain('password=secret');
+  });
+
+  it('aGlobalAssignmentRateLimitKeepsItsRecognizedGuidance', () => {
+    render();
+    models['saveSingle'].mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 429, error: { detail: 'worker secret' } })),
+    );
+
+    panel.save('GENERATOR', { principal: 'p1|meta-llama/llama-guard-4-12b', backups: [] });
+
+    expect(toast.error).toHaveBeenCalledWith(
+      'No se pudo completar la operación',
+      'Hiciste muchas solicitudes seguidas. Esperá un momento y probá de nuevo.',
+    );
+    expect(toast.error.mock.calls[0]?.[1]).not.toContain('worker secret');
   });
 
   it('theChatModeratorSavesItsClassifiers_registeringTheDiscoveredOneAsModeration', () => {
@@ -419,6 +1001,191 @@ describe('LlmFunctionsPanelComponent', () => {
     });
   });
 
+  describe('proposingThePlatformEvaluator', () => {
+    const slotted = (id: string, candidateSlot: number, modelId = id): EvaluatorDeployment => ({
+      id,
+      credentialId: 'p1',
+      credentialName: 'Groq',
+      modelId,
+      state: 'ENABLED',
+      createdAt: '2026-10-20T00:00:00Z',
+      candidateSlot,
+    });
+
+    it('aNewModel_isRegisteredInTheFirstFreeSlot_thenProposedWithTheReturnedId', () => {
+      render();
+
+      panel.save('EVALUATOR', { principal: 'p1|llama-3.1-8b-instant', backups: [] });
+
+      expect(providers['registerModel']).not.toHaveBeenCalled();
+      expect(models['createEvaluatorCandidate']).toHaveBeenCalledWith(
+        'p1',
+        'llama-3.1-8b-instant',
+        1,
+      );
+      expect(models['proposeEvaluator']).toHaveBeenCalledWith('d10');
+      expect(toast.success).toHaveBeenCalledWith(
+        'Candidato guardado',
+        'Calibralo para que empiece a evaluar.',
+      );
+      expect(resources['candidate'].reload).toHaveBeenCalled();
+      expect(panel.busy().EVALUATOR).toBe(false);
+    });
+
+    it('aModelRegisteredWithoutSlot_getsANewDeploymentInAFreeSlot', () => {
+      render();
+      models['listEvaluatorCandidates'].mockReturnValue(
+        of([slotted('d7', 1, 'other'), slotted('d3', 3, 'claude')]),
+      );
+
+      // d1 was registered through /models: it holds no slot, so it cannot be proposed as it is.
+      panel.save('EVALUATOR', { principal: 'p1|llama-3.3-70b-versatile', backups: [] });
+
+      expect(models['createEvaluatorCandidate']).toHaveBeenCalledWith(
+        'p1',
+        'llama-3.3-70b-versatile',
+        2,
+      );
+      expect(models['proposeEvaluator']).toHaveBeenCalledWith('d10');
+      expect(models['proposeEvaluator']).not.toHaveBeenCalledWith('d1');
+    });
+
+    it('aModelThatAlreadyHoldsASlot_isProposedDirectly', () => {
+      render();
+      models['listEvaluatorCandidates'].mockReturnValue(
+        of([slotted('d7', 2, 'llama-3.1-8b-instant')]),
+      );
+
+      panel.save('EVALUATOR', { principal: 'p1|llama-3.1-8b-instant', backups: [] });
+
+      expect(models['createEvaluatorCandidate']).not.toHaveBeenCalled();
+      expect(providers['registerModel']).not.toHaveBeenCalled();
+      expect(models['proposeEvaluator']).toHaveBeenCalledWith('d7');
+    });
+
+    it('withoutAFreeSlot_registersNothing_andAsksToDropACandidate', () => {
+      const host = render();
+      models['listEvaluatorCandidates'].mockReturnValue(
+        of([slotted('d7', 1), slotted('d8', 2), slotted('d3', 3)]),
+      );
+
+      panel.save('EVALUATOR', { principal: 'p1|llama-3.1-8b-instant', backups: [] });
+      fixture.detectChanges();
+
+      expect(models['createEvaluatorCandidate']).not.toHaveBeenCalled();
+      expect(models['proposeEvaluator']).not.toHaveBeenCalled();
+      expect(toast.error).not.toHaveBeenCalled();
+      expect(panel.busy().EVALUATOR).toBe(false);
+      const banner = host.querySelector('generic-callout[role="alert"]');
+      expect(banner?.textContent).toContain('Las 3 tarjetas de candidato están ocupadas');
+      expect(banner?.textContent).toContain('descartá uno de los candidatos');
+      // Every slot holder can be dropped from the banner, not only the calibration target; d3 is
+      // the evaluator in use, so it is left out.
+      const rows = banner?.querySelectorAll('.slot-holder') ?? [];
+      expect(rows.length).toBe(2);
+      expect(rows[1]?.textContent).toContain('d8 · Groq');
+
+      const drop = rows[1]?.querySelector('button');
+      expect(drop).toBeTruthy();
+      drop?.click();
+      fixture.detectChanges();
+
+      expect(models['dropEvaluatorCandidate']).toHaveBeenCalledWith('d8');
+
+      expect(panel.evaluatorSlotsFull()).toBe(false);
+      expect(host.querySelector('generic-callout[role="alert"]')).toBeNull();
+    });
+
+    it('withoutAFreeSlot_neverOffersToDropTheEvaluatorInUse', () => {
+      const host = render();
+      resources['active'].value.set({ ...slotted('d3', 3), state: 'ACTIVE' });
+      models['listEvaluatorCandidates'].mockReturnValue(
+        of([slotted('d7', 1), slotted('d8', 2), { ...slotted('d3', 3), state: 'ACTIVE' }]),
+      );
+
+      panel.save('EVALUATOR', { principal: 'p1|llama-3.1-8b-instant', backups: [] });
+      fixture.detectChanges();
+
+      expect(panel.slotHolders().map(holder => holder.id)).toEqual(['d7', 'd8']);
+      const banner = host.querySelector('generic-callout[role="alert"]');
+      expect(banner?.querySelectorAll('.slot-holder').length).toBe(2);
+    });
+
+    it('aDisabledCandidateOfTheSameModel_isNotReused_aFreeSlotIsTakenInstead', () => {
+      render();
+      models['listEvaluatorCandidates'].mockReturnValue(
+        of([{ ...slotted('d7', 1, 'llama-3.1-8b-instant'), state: 'DISABLED' }]),
+      );
+
+      panel.save('EVALUATOR', { principal: 'p1|llama-3.1-8b-instant', backups: [] });
+
+      expect(models['createEvaluatorCandidate']).toHaveBeenCalledWith(
+        'p1',
+        'llama-3.1-8b-instant',
+        2,
+      );
+      expect(models['proposeEvaluator']).not.toHaveBeenCalledWith('d7');
+    });
+
+    it('neverPicksTheSlotOfTheEvaluatorInUse_evenWhenTheListMissesIt', () => {
+      render();
+      resources['active'].value.set({ ...slotted('d3', 1, 'claude-haiku-5-5'), state: 'ACTIVE' });
+      models['listEvaluatorCandidates'].mockReturnValue(of([]));
+
+      panel.save('EVALUATOR', { principal: 'p1|llama-3.1-8b-instant', backups: [] });
+
+      expect(models['createEvaluatorCandidate']).toHaveBeenCalledTimes(1);
+      expect(models['createEvaluatorCandidate']).toHaveBeenCalledWith(
+        'p1',
+        'llama-3.1-8b-instant',
+        2,
+      );
+    });
+
+    it('aFailedCandidateRead_registersNothing_andExplainsTheFailure', () => {
+      render();
+      models['listEvaluatorCandidates'].mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 503 })),
+      );
+
+      panel.save('EVALUATOR', { principal: 'p1|llama-3.1-8b-instant', backups: [] });
+
+      expect(models['createEvaluatorCandidate']).not.toHaveBeenCalled();
+      expect(models['proposeEvaluator']).not.toHaveBeenCalled();
+      expect(toast.error).toHaveBeenCalledWith(
+        'No se pudo completar la operación',
+        'No se pudo actualizar la asignación de modelos para la función seleccionada. Reintentá la operación.',
+      );
+      expect(panel.evaluatorSlotsFull()).toBe(false);
+      expect(panel.busy().EVALUATOR).toBe(false);
+    });
+
+    it('theOtherFunctions_stillRegisterThroughModels', () => {
+      render();
+
+      panel.save('TUTOR', { principal: 'p1|llama-3.1-8b-instant', backups: [] });
+      panel.save('MODERATOR', { principal: 'p1|llama-3.1-8b-instant', backups: [] });
+
+      expect(providers['registerModel']).toHaveBeenCalledTimes(2);
+      expect(models['saveTutor']).toHaveBeenCalledWith('d9', [], expect.any(String));
+      expect(models['saveSingle']).toHaveBeenCalledWith('MODERATOR', 'd9', expect.any(String));
+      expect(models['listEvaluatorCandidates']).not.toHaveBeenCalled();
+      expect(models['createEvaluatorCandidate']).not.toHaveBeenCalled();
+    });
+
+    it('aCourseEvaluator_staysOnTheCourseAssignment', () => {
+      render(COURSE);
+
+      panel.save('EVALUATOR', { principal: 'p1|llama-3.1-8b-instant', backups: [] });
+
+      expect(providers['registerModel']).toHaveBeenCalled();
+      expect(models['saveForCourse']).toHaveBeenCalledWith('c1', 'EVALUATOR', 'd9', []);
+      expect(models['listEvaluatorCandidates']).not.toHaveBeenCalled();
+      expect(models['createEvaluatorCandidate']).not.toHaveBeenCalled();
+      expect(models['proposeEvaluator']).not.toHaveBeenCalled();
+    });
+  });
+
   it('theProviderLimitIsExplained', () => {
     render();
     providers['registerModel'].mockReturnValue(
@@ -435,7 +1202,7 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(panel.busy().MODERATOR).toBe(false);
   });
 
-  it('aProviderDetailReachesTheToastWithoutTheIdsItNames', () => {
+  it('aProviderDetailIsSuppressedAndTheAssignmentFailureIsLocalized', () => {
     render();
     providers['registerModel'].mockReturnValue(
       throwError(
@@ -451,7 +1218,7 @@ describe('LlmFunctionsPanelComponent', () => {
 
     expect(toast.error).toHaveBeenCalledWith(
       'No se pudo completar la operación',
-      'Model is not served',
+      'No se pudo actualizar la asignación de modelos para la función seleccionada. Reintentá la operación.',
     );
   });
 
@@ -466,6 +1233,27 @@ describe('LlmFunctionsPanelComponent', () => {
 
     panel.test('p1|llama-3.1-8b-instant');
     expect(panel.tests()['p1|llama-3.1-8b-instant']).toEqual({ status: 'ok', latencyMs: 50 });
+    expect(providers['testExisting']).toHaveBeenCalledWith(GLOBAL_SCOPE, 'p1', { quiet: true });
+  });
+
+  it('aProviderTestFailureUsesSafeLocalizedCopy', () => {
+    render();
+    providers['testExisting'].mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 500,
+            error: { detail: 'worker failure: credentials=password=secret' },
+          }),
+      ),
+    );
+
+    panel.test('p1|llama-3.1-8b-instant');
+
+    expect(panel.tests()['p1|llama-3.1-8b-instant']).toEqual({
+      status: 'error',
+      message: 'No responde',
+    });
   });
 
   it('dropsTheEvaluatorCandidate', () => {
@@ -518,6 +1306,9 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(panel.courseState('TUTOR')).toEqual({
       source: 'COURSE',
       pending: false,
+      currentModel: 'claude-haiku-5-5',
+      currentProvider: 'Anthropic del curso',
+      currentRef: 'c-key|claude-haiku-5-5',
       currentLabel: 'Anthropic del curso · claude-haiku-5-5',
       assignedLabel: '',
     });
@@ -535,6 +1326,44 @@ describe('LlmFunctionsPanelComponent', () => {
       status: 'error',
       message: 'Lo prueba la administración',
     });
+  });
+
+  it('inACourse_hidesServerDetailsWhenSavingAModelAssignmentFails', () => {
+    renderCourseWithModel();
+    models['saveForCourse'].mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 500,
+            error: { detail: 'SQL connection failed: database_password=secret' },
+          }),
+      ),
+    );
+
+    panel.save('TUTOR', { principal: 'c-key|claude-haiku-5-5', backups: [] });
+
+    expect(toast.error).toHaveBeenCalledWith(
+      'No se pudo completar la operación',
+      'No pudimos configurar el modelo en este curso. Comprobá que las credenciales sigan vigentes.',
+    );
+    expect(toast.error.mock.calls[0]?.[1]).not.toContain('database_password=secret');
+  });
+
+  it('inACourse_keepsTheRecognizedRateLimitGuidanceWhenSavingFails', () => {
+    renderCourseWithModel();
+    models['saveForCourse'].mockReturnValue(
+      throwError(
+        () => new HttpErrorResponse({ status: 429, error: { detail: 'worker detail=secret' } }),
+      ),
+    );
+
+    panel.save('TUTOR', { principal: 'c-key|claude-haiku-5-5', backups: [] });
+
+    expect(toast.error).toHaveBeenCalledWith(
+      'No se pudo completar la operación',
+      'Hiciste muchas solicitudes seguidas. Esperá un momento y probá de nuevo.',
+    );
+    expect(toast.error.mock.calls[0]?.[1]).not.toContain('worker detail=secret');
   });
 
   // Decision of 2026-10-21: the course functions never offer a personal key.
@@ -606,7 +1435,7 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(panel.courseState('EVALUATOR')?.pending).toBe(true);
     panel.save('EVALUATOR', { principal: 'platform|d1', backups: [] });
     expect(toast.success).toHaveBeenCalledWith(
-      'Evaluador actualizado',
+      'Evaluador Tutor actualizado',
       'Queda pendiente de la calibración del curso.',
     );
   });
@@ -635,7 +1464,7 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(providers['testExisting']).toHaveBeenCalledWith(GLOBAL_SCOPE, 'p1', { quiet: true });
   });
 
-  it('theModelsOfEachProviderAreAskedAgainOnlyOnRetry', () => {
+  it('refreshAndRetryReuseRecentProviderDiscovery', () => {
     render();
     expect(providers['testExisting']).toHaveBeenCalledTimes(2);
 
@@ -647,7 +1476,7 @@ describe('LlmFunctionsPanelComponent', () => {
     resources['cards'].value.set([GROQ_CARD, ANTHROPIC_CARD]);
     TestBed.tick();
     expect(resources['cards'].reload).toHaveBeenCalled();
-    expect(providers['testExisting']).toHaveBeenCalledTimes(4);
+    expect(providers['testExisting']).toHaveBeenCalledTimes(2);
   });
 
   it('aFailedLoadOffersRetry', () => {
@@ -658,5 +1487,41 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(host.textContent).toContain('No se pudieron cargar los modelos');
     panel.retry();
     expect(resources['cards'].reload).toHaveBeenCalled();
+  });
+  it('reopeningTheModelsPanelReusesRecentDiscovery', () => {
+    render();
+    fixture.destroy();
+    fixture = TestBed.createComponent(LlmFunctionsPanelComponent);
+    fixture.componentRef.setInput('scope', GLOBAL_SCOPE);
+    fixture.detectChanges();
+    TestBed.tick();
+    expect(providers['testExisting']).toHaveBeenCalledTimes(2);
+    expect(fixture.componentInstance.discovered()['p1']).toHaveLength(1);
+  });
+
+  it('aCredentialRotationRefreshesOnlyThatProvidersDiscovery', () => {
+    render();
+    resources['cards'].value.set([
+      { ...GROQ_CARD, rotatedAt: '2026-10-24T12:00:01Z' },
+      ANTHROPIC_CARD,
+    ]);
+    TestBed.tick();
+    expect(providers['testExisting']).toHaveBeenCalledTimes(3);
+    expect(providers['testExisting']).toHaveBeenLastCalledWith(GLOBAL_SCOPE, 'p1', { quiet: true });
+  });
+
+  it('anEarlierScopesLateResponseDoesNotPopulateCurrentSelectors', () => {
+    render();
+    const pending = new Subject<ConnectionTest>();
+    providers['testExisting'].mockReturnValue(pending);
+    resources['cards'].value.set([{ ...GROQ_CARD, id: 'late' }]);
+    TestBed.tick();
+    fixture.componentRef.setInput('scope', COURSE);
+    resources['cards'].value.set([]);
+    fixture.detectChanges();
+    TestBed.tick();
+    pending.next({ latencyMs: 1, models: [{ modelId: 'old', displayName: 'Old', kind: 'chat' }] });
+    pending.complete();
+    expect(panel.discovered()).toEqual({});
   });
 });

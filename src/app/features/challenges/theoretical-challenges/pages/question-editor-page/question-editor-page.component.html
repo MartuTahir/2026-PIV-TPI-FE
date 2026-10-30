@@ -1,42 +1,39 @@
-<section class="question-editor-container" [style.height.px]="frameHeight()">
-  <!-- One line: back, title, version and the delete action. -->
-  <header class="editor-header">
-    <h1 class="page-title">
-      @if (isEditMode()) {
-        {{ 'theoryBankUi.editor.editTitle' | t }}
-      } @else {
-        {{ 'theoryBankUi.editor.newTitle' | t }}
-      }
-    </h1>
-    @if (isEditMode() && activeItem(); as item) {
-      <generic-badge tone="primary" appearance="outline" size="sm">
-        {{
-          'theoryBankUi.editor.version'
-            | t: { number: item.versionNumber, total: item.totalVersions }
-        }}
-      </generic-badge>
-    }
-    @if (isEditMode()) {
-      <generic-button
-        class="delete-action"
-        variant="danger"
-        size="sm"
-        [disabled]="isDeleting()"
-        (click)="openDeleteModal()"
-      >
-        {{ (isDeleting() ? 'theoryBankUi.editor.discarding' : 'theoryBankUi.editor.discard') | t }}
-      </generic-button>
-    }
-  </header>
-
+<!-- The question is written in the panel below; the page only holds what the panel cannot show. -->
+<section class="page-state">
   <generic-page-loading
     [title]="'theoryBankUi.editor.loading' | t"
     [level]="2"
     [loading]="isLoading()"
   />
-  @if (!isLoading()) {
+  <!-- A question that failed to load has nothing to write: the panel stays shut and this says why. -->
+  @if (loadFailed()) {
+    <generic-callout tone="danger" [live]="true" [title]="'theoryBankUi.editor.attention' | t">
+      <p>{{ generalError() }}</p>
+    </generic-callout>
+    <a genericButton variant="ghost" [routerLink]="bankLink()">
+      {{ 'theoryBankUi.editor.backToBank' | t }}
+    </a>
+  }
+</section>
+
+<!-- HU122: the same panel as inside a quiz. Closing it goes back to the bank (the guard asks first). -->
+<app-question-workspace
+  [open]="workspaceOpen()"
+  [title]="editorTitle()"
+  [subtitle]="editorSubtitle()"
+  [closeLabel]="'theoryBankUi.editor.close' | t"
+  [typesLabel]="'theoryBankUi.editor.typeLabel' | t"
+  [typesNoun]="'theoryBankUi.editor.typesNoun' | t"
+  [editorLabel]="editorTitle()"
+  [choices]="typeChoices()"
+  [value]="selectedType()"
+  [locked]="isEditMode()"
+  (picked)="chooseType($event)"
+  (closed)="close()"
+>
+  <ng-container ngProjectAs="[editor]">
     <!-- A problem with the question takes the focus, so it is never missed above a long form. -->
-    @if (generalError()) {
+    @if (generalError() && !loadFailed()) {
       <div #errorBox class="alert-container" tabindex="-1">
         <generic-callout tone="danger" [live]="true" [title]="'theoryBankUi.editor.attention' | t">
           <p>{{ generalError() }}</p>
@@ -44,111 +41,94 @@
       </div>
     }
 
-    @if (sourceItem(); as source) {
-      <p class="copy-note">{{ 'theoryBankUi.editor.copyOf' | t }}</p>
-    }
-
-    <!-- Main Editor Form -->
-    <form #editorForm class="editor-form" (submit)="$event.preventDefault(); saveQuestion()">
-      <!-- Header above and actions below stay in sight; the categories go under the statement so the whole question fits. -->
-      <div class="editor-body">
-        <!-- One round per question created in a row: a new round builds the form again, blank. -->
-        @for (round of [formRound()]; track round) {
-          <app-theory-item-form
-            [columns]="true"
-            [type]="selectedType()"
-            [item]="activeItem() ?? sourceItem()"
-            [fieldErrors]="fieldErrors()"
-          >
-            <!-- What each type is, beside its select; the help follows the chosen type. -->
-            <div formLead class="type-row">
-              <generic-select
-                [label]="'theoryBankUi.editor.typeLabel' | t"
-                [options]="typeOptions()"
-                [value]="selectedType()"
-                (valueChange)="selectedType.set($any($event))"
-                [disabled]="isEditMode()"
-                [hint]="isEditMode() ? ('theoryBankUi.editor.typeLocked' | t) : ''"
-                [error]="fieldErrors()['type'] ?? ''"
-              />
-              @if (typeHelp(); as topic) {
-                <app-help-hint [topic]="topic" [iconSize]="20" />
-              }
-            </div>
-            <!-- HU110: the categories belong to the question, not to its content: saving only them keeps the version. -->
-            <section formTrail class="editor-categories">
-              <app-item-category-picker
-                [heading]="'theoryBankUi.categories.editorTitle' | t"
-                [categories]="categories()"
-                [label]="'theoryBankUi.categories.pickerLabel' | t"
-                [(selected)]="selectedCategoryIds"
-              />
-            </section>
-          </app-theory-item-form>
-        }
+    <!-- One form per type visited: the ones the professor left keep what was written, out of sight. -->
+    @for (type of visitedTypes(); track type) {
+      <div class="editor-slot" [hidden]="type !== selectedType()">
+        <app-theory-item-form
+          class="editor-form"
+          [columns]="true"
+          [courseHasAi]="courseHasAi()"
+          [type]="type"
+          [item]="seedFor(type)"
+          [fieldErrors]="type === selectedType() ? fieldErrors() : {}"
+          [key]="'bank-' + type"
+        >
+          <!-- HU110: the categories belong to the question, not to its content: saving only them keeps the version. -->
+          <section formTrail class="editor-categories">
+            <app-item-category-picker
+              [heading]="'theoryBankUi.categories.editorTitle' | t"
+              [categories]="categories()"
+              [label]="'theoryBankUi.categories.pickerLabel' | t"
+              [(selected)]="selectedCategoryIds"
+            />
+          </section>
+        </app-theory-item-form>
       </div>
+    }
+  </ng-container>
 
-      <!-- Form Submission Controls -->
-      <footer class="form-actions-footer">
-        <a genericButton class="cancel-action" variant="ghost" [routerLink]="bankLink()">
-          {{ 'theoryBankUi.editor.cancel' | t }}
-        </a>
-
-        <!-- To load several questions in a row without going back to the bank each time. -->
-        @if (!isEditMode()) {
-          <p class="created-note" role="status">{{ createdNote() }}</p>
-          <generic-button
-            variant="secondary"
-            size="md"
-            [disabled]="isSaving()"
-            (click)="saveQuestion(true)"
-          >
-            {{ 'theoryBankUi.editor.createAnother' | t }}
-          </generic-button>
-        }
-
-        <generic-button variant="primary" size="md" [type]="'submit'" [disabled]="isSaving()">
-          @if (isSaving()) {
-            {{ 'theoryBankUi.editor.saving' | t }}
-          } @else if (isEditMode()) {
-            {{ 'theoryBankUi.editor.saveAs' | t: { number: nextVersion() } }}
-          } @else {
-            {{ 'theoryBankUi.editor.create' | t }}
-          }
+  <ng-container ngProjectAs="[editorActions]">
+    <div class="foot-start">
+      <generic-button variant="quiet" (click)="close()">
+        {{ 'theoryBankUi.editor.cancel' | t }}
+      </generic-button>
+      @if (isEditMode()) {
+        <generic-button
+          class="delete-action"
+          variant="danger"
+          [disabled]="isDeleting()"
+          (click)="openDeleteModal()"
+        >
+          {{
+            (isDeleting() ? 'theoryBankUi.editor.discarding' : 'theoryBankUi.editor.discard') | t
+          }}
         </generic-button>
-      </footer>
-    </form>
-  }
+      }
+    </div>
+    <generic-button
+      variant="primary"
+      [disabled]="isSaving() || courseLoading()"
+      (click)="saveQuestion()"
+    >
+      @if (isSaving()) {
+        {{ 'theoryBankUi.editor.saving' | t }}
+      } @else if (isEditMode()) {
+        {{ 'theoryBankUi.editor.saveAs' | t: { number: nextVersion() } }}
+      } @else {
+        {{ 'theoryBankUi.editor.create' | t }}
+      }
+    </generic-button>
+  </ng-container>
+</app-question-workspace>
 
-  <!-- Logical deletion (HU59 #3023): it closes before the request runs, the trigger shows it. -->
+<!-- Logical deletion (HU59 #3023): it closes before the request runs, the trigger shows it. -->
+<generic-confirm-modal
+  destructive
+  [(open)]="isDeleteModalOpen"
+  [title]="'theoryBankUi.editor.discardConfirm.title' | t"
+  [message]="'theoryBankUi.editor.discardConfirm.message' | t"
+  [confirmLabel]="'theoryBankUi.editor.discardConfirm.confirm' | t"
+  [cancelLabel]="'theoryBankUi.editor.cancel' | t"
+  (confirmed)="confirmDelete()"
+>
+  @if (activeItem(); as item) {
+    <blockquote class="question-preview">{{ item.statement }}</blockquote>
+  }
+</generic-confirm-modal>
+
+<!-- Unsaved edits: any way out of the page asks first (canDeactivate). -->
+@if (pendingNavigation() !== null) {
   <generic-confirm-modal
     destructive
-    [(open)]="isDeleteModalOpen"
-    [title]="'theoryBankUi.editor.discardConfirm.title' | t"
-    [message]="'theoryBankUi.editor.discardConfirm.message' | t"
-    [confirmLabel]="'theoryBankUi.editor.discardConfirm.confirm' | t"
-    [cancelLabel]="'theoryBankUi.editor.cancel' | t"
-    (confirmed)="confirmDelete()"
-  >
-    @if (activeItem(); as item) {
-      <blockquote class="question-preview">{{ item.statement }}</blockquote>
-    }
-  </generic-confirm-modal>
-
-  <!-- Unsaved edits: any way out of the page asks first (canDeactivate). -->
-  @if (pendingNavigation() !== null) {
-    <generic-confirm-modal
-      destructive
-      [open]="true"
-      [title]="'challengeForm.unsavedLeave.title' | t"
-      [message]="'challengeForm.unsavedLeave.description' | t"
-      [confirmLabel]="'challengeForm.unsavedLeave.confirm' | t"
-      [cancelLabel]="'challengeForm.unsavedLeave.stay' | t"
-      (confirmed)="confirmLeave()"
-      (cancelled)="cancelLeave()"
-    />
-  }
-</section>
+    [open]="true"
+    [title]="'challengeForm.unsavedLeave.title' | t"
+    [message]="'challengeForm.unsavedLeave.description' | t"
+    [confirmLabel]="'challengeForm.unsavedLeave.confirm' | t"
+    [cancelLabel]="'challengeForm.unsavedLeave.stay' | t"
+    (confirmed)="confirmLeave()"
+    (cancelled)="cancelLeave()"
+  />
+}
 
 <!-- HU51 (CI-66): confirm an edit that recalculates grades before saving it. -->
 @if (impact(); as summary) {

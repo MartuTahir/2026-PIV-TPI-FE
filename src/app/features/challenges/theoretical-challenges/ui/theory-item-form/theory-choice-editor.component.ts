@@ -1,11 +1,26 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import {
-  GenericBadge,
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  effect,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  output,
+  untracked,
+  viewChild,
+} from '@angular/core';
+import {
   GenericButton,
   GenericCallout,
   GenericCheckbox,
+  GenericIcon,
+  GenericButtonStyle,
+  GenericIconButton,
   GenericInput,
-  GenericSelect,
+  GenericProgress,
+  GenericSegmented,
   GenericSelectOption,
 } from '@2026-p4-fe/ui';
 import { MultipleChoiceScoringMode } from '../../data-access/theory-bank.models';
@@ -13,21 +28,27 @@ import type { McKind } from './theory-item-form.component';
 
 import { TPipe } from '../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
+/** What the right options of a weighted question add up to. */
+const FULL_WEIGHT = 100;
+
 /** Multiple-choice editor view; scoring state and validation stay in the form. */
 @Component({
   selector: 'app-theory-choice-editor',
   imports: [
-    GenericBadge,
     GenericButton,
     GenericCallout,
     GenericCheckbox,
+    GenericIcon,
+    GenericButtonStyle,
+    GenericIconButton,
     GenericInput,
-    GenericSelect,
+    GenericProgress,
+    GenericSegmented,
     HelpHintComponent,
     TPipe,
   ],
   templateUrl: './theory-choice-editor.component.html',
-  styleUrl: './theory-choice-editor.component.css',
+  styleUrls: ['./editor-shared.css', './theory-choice-editor.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TheoryChoiceEditorComponent {
@@ -51,8 +72,6 @@ export class TheoryChoiceEditorComponent {
   readonly invalidWeightRange = input.required<boolean>();
   readonly weightsValid = input.required<boolean>();
   readonly weights = input.required<readonly number[]>();
-  /** The correct options whose weight is fixed; the rest share what is left of the 100 %. */
-  readonly weightLocks = input<readonly number[]>([]);
   readonly correctIndexes = input.required<readonly number[]>();
   readonly correctIndex = input.required<number>();
   readonly errors = input.required<Readonly<Record<string, string>>>();
@@ -63,9 +82,42 @@ export class TheoryChoiceEditorComponent {
   readonly correctToggled = output<number>();
   readonly optionChanged = output<{ index: number; value: string }>();
   readonly weightChanged = output<{ index: number; value: number }>();
-  readonly weightLockToggled = output<number>();
   readonly optionRemoved = output<number>();
   readonly optionAdded = output<void>();
+
+  private readonly injector = inject(Injector);
+  private readonly optionsList = viewChild<ElementRef<HTMLElement>>('optionsList');
+  private readonly addOption = viewChild<ElementRef<HTMLElement>>('addOption');
+
+  constructor() {
+    // HU122: a new option is written right away; the column scrolls to show it and the add row.
+    let previous = 0;
+    effect(() => {
+      const count = this.options().length;
+      const grew = previous > 0 && count > previous;
+      previous = count;
+      if (!grew) return;
+      untracked(() =>
+        afterNextRender(
+          () => {
+            const inputs = this.optionsList()?.nativeElement.querySelectorAll<HTMLInputElement>(
+              '.option-input-wrapper input',
+            );
+            const last = inputs?.[inputs.length - 1];
+            last?.focus({ preventScroll: true });
+            this.addOption()?.nativeElement.scrollIntoView({ block: 'nearest' });
+          },
+          { injector: this.injector },
+        ),
+      );
+    });
+  }
+
+  /** Green once the right options add up to 100 %, red past it or with a wrong weight. */
+  weightsTone(): 'success' | 'gold' | 'danger' {
+    if (this.weightsValid()) return 'success';
+    return this.invalidWeightRange() || this.positiveWeightsSum() > FULL_WEIGHT ? 'danger' : 'gold';
+  }
 
   onKindChange(value: string): void {
     if (value === 'SINGLE' || value === 'MULTIPLE' || value === 'WEIGHTED') {
@@ -86,10 +138,6 @@ export class TheoryChoiceEditorComponent {
       default:
         return this.correctIndexes().includes(index);
     }
-  }
-
-  isWeightLocked(index: number): boolean {
-    return this.weightLocks().includes(index);
   }
 
   weight(index: number): string {

@@ -46,14 +46,9 @@
 }
 
 .propose-actions,
-.row-actions,
 .modal-actions {
   display: flex;
   gap: 0.5rem;
-}
-
-.row-actions {
-  justify-content: flex-end;
 }
 
 .modal-actions {
@@ -80,133 +75,25 @@
   color: var(--tpi-text, #1a1a2e);
 }
 
-/* List first, pagination right below it. Rows have a fixed height and the list always holds a
-   full page (header + 10 rows), so the pagination never moves up on a short last page or search. */
+/* Role filter under the field, only in the enabled view. */
+.filters {
+  display: block;
+  margin-bottom: 0.75rem;
+}
+
+/* List first, pagination right below it. */
 .results {
   display: flex;
   flex-direction: column;
-}
-
-.results .list {
-  --row-height: 3.5rem;
-
-  flex: 0 1 auto;
-  min-height: calc(11 * var(--row-height) + 0.5rem);
-}
-
-.results .list tr {
-  height: var(--row-height);
 }
 
 .results .pager-row {
   margin-top: 0.75rem;
 }
 
-/* Fixed proportions per view: no single column swallows the spare width. */
-table {
-  table-layout: fixed;
-}
-
-.t-enabled col:nth-child(1) {
-  width: 44%;
-}
-
-.t-enabled col:nth-child(2) {
-  width: 18%;
-}
-
-.t-enabled col:nth-child(3) {
-  width: 22%;
-}
-
-.t-enabled col:nth-child(4) {
-  width: 16%;
-}
-
-.t-pending col:nth-child(1) {
-  width: 26%;
-}
-
-.t-pending col:nth-child(2) {
-  width: 30%;
-}
-
-.t-pending col:nth-child(3) {
-  width: 12%;
-}
-
-.t-pending col:nth-child(4) {
-  width: 10%;
-}
-
-.t-pending col:nth-child(5) {
-  width: 22%;
-}
-
-.t-done col:nth-child(1) {
-  width: 32%;
-}
-
-.t-done col:nth-child(2) {
-  width: 16%;
-}
-
-.t-done col:nth-child(3) {
-  width: 36%;
-}
-
-.t-done col:nth-child(4) {
-  width: 16%;
-}
-
-th,
-td {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-td.wrap {
-  white-space: normal;
-}
-
-td.actions-cell {
-  overflow: visible;
-}
-
-.end {
-  text-align: right;
-}
-
-.muted {
-  color: var(--tpi-text-secondary, #666);
-}
-
 .date {
   color: var(--tpi-text-secondary, #666);
   font-variant-numeric: tabular-nums;
-}
-
-/* Reject and approve weigh the same: one variant, one width; the label tells them apart. */
-.pair {
-  min-width: 6.5rem;
-}
-
-@media (width < 760px) {
-  table {
-    table-layout: auto;
-  }
-
-  .t-enabled col,
-  .t-pending col,
-  .t-done col {
-    width: auto;
-  }
-
-  td {
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
 }
 
 .visually-hidden {

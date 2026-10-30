@@ -1,12 +1,15 @@
 import { signal } from '@angular/core';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 
 import { BehaviorSubject, NEVER, Observable, of, throwError } from 'rxjs';
-import { vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../../core/services/toast.service';
+import { tooltipOf } from '../../../../../testing/tooltip.testing';
 
 import {
   AUTHORING_DRAFT_VERSION,
@@ -28,8 +31,12 @@ import {
   TemplateRefExpectation,
 } from '../../data-access/challenge-authoring.models';
 import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
+import { PracticalAuthoringService } from '../../data-access/practical-authoring.service';
+import { PracticalAuthoringPoller } from '../../data-access/practical-authoring.poller';
+import { ChallengeProvisioningPoller } from '../../data-access/challenge-provisioning.poller';
 import { RubricAuthoringService } from '../../data-access/rubric-authoring.service';
 import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-draft.store';
+import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 import { TemplateAuthoringV2PageComponent } from './template-authoring-v2-page.component';
 
 describe('TemplateAuthoringV2PageComponent provisioning', () => {
@@ -81,6 +88,12 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     contentStatus: resource(),
     bugFixBaseline: resource(),
     bugFixPreview: resource(),
+    refactoringBaseline: resource(),
+    refactoringPreview: resource(),
+    hasRefactoringPreview: (): boolean => false,
+    clearRefactoringPreview: vi.fn(),
+    retryStoredRefactoringBaseline: vi.fn(),
+    rerunRefactoringBaseline: vi.fn(),
     select: vi.fn(),
     reload: vi.fn(),
     templateSource: (): TemplateSource => 'REPOSITORY',
@@ -90,6 +103,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     readTemplateBaseline: vi.fn(),
     adoptBaselineRefs: vi.fn(),
     templateResourceRefs: vi.fn((): TemplateRefExpectation[] => []),
+    holdsRepositoryRefs: vi.fn((): boolean => true),
     syncTemplate: vi.fn(),
   };
   /** A template read: the files and the refs they were served at. */
@@ -106,8 +120,53 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     });
   const rubricApi = { profiles: resource(), rubric: resource(), select: vi.fn(), reload: vi.fn() };
   const toast = { info: vi.fn(), error: vi.fn() };
+  // A settled 204 (`null`) is the discovery answer: no actionable pending proposal.
+  const pendingProposal = {
+    ...resource(),
+    hasValue: (): boolean => true,
+    value: (): unknown => null,
+  };
+  const copilotApi = {
+    proposal: resource(),
+    pendingProposal,
+    operation: resource(),
+    snapshot: resource(),
+    selectProposal: vi.fn(),
+    clearProposal: vi.fn(),
+    reloadProposal: vi.fn(),
+    selectPendingProposal: vi.fn(),
+    clearPendingProposal: vi.fn(),
+    reloadPendingProposal: vi.fn(),
+    selectOperation: vi.fn(),
+    clearOperation: vi.fn(),
+    reloadOperation: vi.fn(),
+    selectSnapshot: vi.fn(),
+    clearSnapshot: vi.fn(),
+    reloadSnapshot: vi.fn(),
+    createOperation: vi.fn(),
+    decideProposal: vi.fn(),
+  };
+  const copilotPoller = {
+    operation: signal(undefined),
+    polling: signal(false),
+    lastError: signal(undefined),
+    proposalId: signal(undefined),
+    observe: vi.fn(),
+    stop: vi.fn(),
+  };
   let fixture: ComponentFixture<TemplateAuthoringV2PageComponent>;
   let storage: MemoryDraftStorage;
+  let originalScrollIntoView: PropertyDescriptor | undefined;
+  let originalMatchMedia: PropertyDescriptor | undefined;
+
+  /** Puts a global back exactly as it was so later specs in the same worker see the real one. */
+  function restoreProperty(target: object, key: string, original?: PropertyDescriptor): void {
+    if (original) {
+      Object.defineProperty(target, key, original);
+    } else {
+      Reflect.deleteProperty(target, key);
+    }
+  }
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const banner = (): HTMLElement | null => host().querySelector('#provisioning-banner');
@@ -124,10 +183,14 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     errorCode?: string;
     hint?: ChallengeProvisioningHint;
     hasDetail?: boolean;
+    type?: string;
+    language?: string;
   }): void => {
     api.challenge.hasValue = (): boolean => options.hasDetail ?? true;
     api.challenge.value = (): unknown => ({
       ...detail,
+      type: options.type ?? detail.type,
+      language: options.language ?? detail.language,
       ...(options.status
         ? { provisioningStatus: options.status, provisioningErrorCode: options.errorCode ?? null }
         : {}),
@@ -138,6 +201,14 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     api.provisioningHint = (): ChallengeProvisioningHint | undefined => options.hint;
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+  };
+
+  const saveWithPrompt = (message = 'test: commit message'): void => {
+    fixture.componentInstance.saveHeader();
+    fixture.detectChanges();
+    fixture.componentInstance.commitMessage.set(message);
+    fixture.componentInstance.confirmSave();
     fixture.detectChanges();
   };
 
@@ -156,8 +227,15 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     api.adoptBaselineRefs.mockReset();
     api.templateResourceRefs.mockReset();
     api.templateResourceRefs.mockReturnValue([]);
+    api.holdsRepositoryRefs.mockReset();
+    api.holdsRepositoryRefs.mockReturnValue(true);
     api.syncTemplate.mockReset();
     storage = new MemoryDraftStorage();
+    originalScrollIntoView = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      'scrollIntoView',
+    );
+    originalMatchMedia = Object.getOwnPropertyDescriptor(window, 'matchMedia');
     Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
       configurable: true,
       writable: true,
@@ -174,12 +252,26 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
         removeListener: vi.fn(),
       })),
     });
+    TestBed.overrideComponent(TemplateAuthoringV2PageComponent, {
+      set: {
+        providers: [
+          ChallengeProvisioningPoller,
+          { provide: PracticalAuthoringPoller, useValue: copilotPoller },
+        ],
+      },
+    });
+    // jsdom cannot run Monaco; the empty template keeps the component inputs available
+    // without creating an editor that installs a window-level clipboard listener.
+    TestBed.overrideComponent(MonacoEditorComponent, { set: { template: '', imports: [] } });
     TestBed.configureTestingModule({
       imports: [TemplateAuthoringV2PageComponent],
       providers: [
         { provide: ToastService, useValue: toast },
         { provide: ChallengeAuthoringService, useValue: api },
+        { provide: PracticalAuthoringService, useValue: copilotApi },
         { provide: RubricAuthoringService, useValue: rubricApi },
+        provideHttpClient(),
+        provideHttpClientTesting(),
         { provide: DRAFT_STORAGE, useValue: storage },
         provideRouter([]),
         provideSpanishI18n(),
@@ -195,9 +287,23 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
   });
 
   afterEach(() => {
+    restoreProperty(HTMLElement.prototype, 'scrollIntoView', originalScrollIntoView);
+    restoreProperty(window, 'matchMedia', originalMatchMedia);
     vi.useRealTimers();
   });
 
+  it('hands a legacy SQL editor link to setup once without starting Git polling', () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    render({ type: 'SQL_QUERY', language: 'SQL', status: 'PROVISIONING', files: [] });
+    vi.advanceTimersByTime(10000);
+    fixture.detectChanges();
+
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledWith(['/challenges/practical/setup', 'challenge-1'], {
+      replaceUrl: true,
+    });
+    expect(api.provisioningStatus).not.toHaveBeenCalled();
+  });
   it('tolerates a backend that reports no provisioning fields: no banner, no polling, save enabled', () => {
     render({});
     fixture.componentInstance.editContent('class Main { int a; }', MAIN);
@@ -209,6 +315,18 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     expect(saveDisabled()).toBe(false);
   });
 
+  it('blocks saving while the challenge status has not been verified', () => {
+    render({ hasDetail: false, source: 'REPOSITORY' });
+    fixture.componentInstance.editContent('class Main { int a; }', MAIN);
+    fixture.detectChanges();
+
+    expect(saveDisabled()).toBe(true);
+    expect(host().querySelector('#save-hint')).toBeNull();
+    saveControl().focus();
+    fixture.detectChanges();
+    expect(tooltipOf(saveControl())?.textContent).toContain('verificando');
+  });
+
   it('shows the banner and gates Save while PROVISIONING, keeping the draft local', () => {
     api.provisioningStatus.mockReturnValue(of(reply('PROVISIONING')));
     render({ source: 'SNAPSHOT' });
@@ -216,13 +334,17 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     fixture.detectChanges();
 
     expect(banner()?.textContent).toContain('Creando el repositorio en GitHub…');
-    // The blocked Save stays keyboard reachable and points at its persistent reason.
+    // The blocked Save stays keyboard reachable and explains itself in a tooltip on focus.
     expect(saveControl().disabled).toBe(false);
     expect(saveControl().getAttribute('aria-disabled')).toBe('true');
-    expect(saveControl().getAttribute('aria-describedby')).toBe('save-hint');
-    const hint = host().querySelector<HTMLElement>('#save-hint');
-    expect(hint?.textContent).toContain('cuando termine de crearse');
+    expect(saveControl().hasAttribute('aria-describedby')).toBe(false);
+    expect(host().querySelector('#save-hint')).toBeNull();
     saveControl().focus();
+    fixture.detectChanges();
+    const tooltip = tooltipOf(saveControl());
+    expect(tooltip).not.toBeNull();
+    expect(tooltip?.textContent).toContain('cuando termine de crearse');
+    expect(saveControl().getAttribute('aria-describedby')).toBe(tooltip!.id);
     expect(document.activeElement).toBe(saveControl());
     expect(saveButton().hasAttribute('title')).toBe(false);
     saveControl().click();
@@ -318,7 +440,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
         { path: UTIL, content: 'class Util { /* from repo */ }' },
       ]),
     );
-    fixture.componentInstance.save();
+    saveWithPrompt();
     fixture.detectChanges();
 
     expect(host().querySelector('#baseline-notice')).toBeNull();
@@ -408,7 +530,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     fixture.componentInstance.editContent('class Main { int a; }', MAIN);
     fixture.detectChanges();
 
-    fixture.componentInstance.save();
+    saveWithPrompt();
     fixture.detectChanges();
 
     expect(banner()?.textContent).toContain('Creando el repositorio en GitHub…');
@@ -811,9 +933,9 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
     it('announces a creation failure that arrives while another tab is open', () => {
       api.provisioningStatus.mockReturnValue(of(reply('FAILED', { errorCode: 'GITHUB_DOWN' })));
       render({ status: 'PROVISIONING' });
-      fixture.componentInstance.selectTab('calibration');
+      fixture.componentInstance.activeTab.set('preview');
       fixture.detectChanges();
-      expect(fixture.componentInstance.activeTab()).toBe('calibration');
+      expect(fixture.componentInstance.activeTab()).toBe('preview');
       expect(
         host()
           .querySelector<HTMLElement>('.provisioning-banners')
@@ -825,6 +947,32 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
 
       expect(host().querySelector('.sr-status')?.textContent).toContain(
         'No pudimos crear el repositorio',
+      );
+    });
+
+    it('announces a missing challenge when provisioning fails while another tab is open', () => {
+      api.provisioningStatus.mockReturnValue(throwError(() => ({ status: 404 })));
+      render({ status: 'PROVISIONING' });
+      fixture.componentInstance.activeTab.set('preview');
+      fixture.detectChanges();
+
+      vi.advanceTimersByTime(1000);
+      fixture.detectChanges();
+
+      expect(host().querySelector('.sr-status')?.textContent).toContain('El desafío ya no existe');
+    });
+
+    it('announces denied access when provisioning fails while another tab is open', () => {
+      api.provisioningStatus.mockReturnValue(throwError(() => ({ status: 403 })));
+      render({ status: 'PROVISIONING' });
+      fixture.componentInstance.activeTab.set('preview');
+      fixture.detectChanges();
+
+      vi.advanceTimersByTime(1000);
+      fixture.detectChanges();
+
+      expect(host().querySelector('.sr-status')?.textContent).toContain(
+        'No tenés permisos sobre este desafío',
       );
     });
 
@@ -858,33 +1006,38 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
       );
     });
 
-    it('keeps the blocked Save reason associated even before there is something to save', () => {
+    it('keeps the blocked Save reason available on focus even before there is something to save', () => {
       render({ status: 'PROVISIONING' });
 
-      expect(host().querySelector('.challenge-actions #save-hint')?.textContent).toContain(
-        'cuando termine de crearse',
-      );
-      expect(saveControl().getAttribute('aria-describedby')).toBe('save-hint');
+      expect(host().querySelector('.challenge-actions #save-hint')).toBeNull();
       expect(saveControl().getAttribute('aria-disabled')).toBe('true');
+      saveControl().focus();
+      fixture.detectChanges();
+      let tooltip = tooltipOf(saveControl());
+      expect(tooltip).not.toBeNull();
+      expect(tooltip?.textContent).toContain('cuando termine de crearse');
+      expect(saveControl().getAttribute('aria-describedby')).toBe(tooltip!.id);
 
       fixture.componentInstance.editContent('class Main { int a; }', MAIN);
       fixture.detectChanges();
 
-      expect(host().querySelector('.challenge-actions #save-hint')?.textContent).toContain(
-        'cuando termine de crearse',
-      );
-      expect(saveControl().getAttribute('aria-describedby')).toBe('save-hint');
+      tooltip = tooltipOf(saveControl());
+      expect(tooltip).not.toBeNull();
+      expect(tooltip?.textContent).toContain('cuando termine de crearse');
+      expect(saveControl().getAttribute('aria-describedby')).toBe(tooltip!.id);
     });
 
-    it('keeps the failed creation reason associated with Save while there is nothing to save', () => {
+    it('keeps the failed creation reason available on focus while there is nothing to save', () => {
       render({ status: 'FAILED', errorCode: 'GITHUB_DOWN' });
 
-      expect(host().querySelector('.challenge-actions #save-hint')?.textContent).toContain(
-        'Reintentá la creación del repositorio',
-      );
-      expect(saveControl().getAttribute('aria-describedby')).toBe('save-hint');
+      expect(host().querySelector('.challenge-actions #save-hint')).toBeNull();
       expect(saveControl().getAttribute('aria-disabled')).toBe('true');
       saveControl().focus();
+      fixture.detectChanges();
+      const tooltip = tooltipOf(saveControl());
+      expect(tooltip).not.toBeNull();
+      expect(tooltip?.textContent).toContain('Reintentá la creación del repositorio');
+      expect(saveControl().getAttribute('aria-describedby')).toBe(tooltip!.id);
       expect(document.activeElement).toBe(saveControl());
       expect(saveDisabled()).toBe(true);
     });
@@ -945,10 +1098,175 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
       api.adoptBaselineRefs.mockImplementation((refs: readonly TemplateRefExpectation[]) => {
         adopted = refs;
       });
+      api.holdsRepositoryRefs.mockImplementation(
+        () => !!adopted?.some(ref => ref.ref === 'refs/heads/main' && ref.sha),
+      );
       api.syncTemplate.mockImplementation((files: readonly WorkspaceFileDto[]) => {
         sent.push({ files, refs: adopted });
         return of({ commitSha: 'sha-1', branch: 'main', timestamp: '' });
       });
+    });
+
+    /** Makes the next syncs fail with the given errors, recording what they carried. */
+    const failSyncs = (...errors: unknown[]): void => {
+      api.syncTemplate.mockImplementation((files: readonly WorkspaceFileDto[]) => {
+        sent.push({ files, refs: adopted });
+        const error = errors.shift();
+        return error
+          ? throwError(() => error)
+          : of({ commitSha: 'sha-1', branch: 'main', timestamp: '' });
+      });
+    };
+    const saveConfirmed = (): void => {
+      fixture.componentInstance.save();
+      fixture.componentInstance.commitMessage.set('fix: save template');
+      fixture.componentInstance.confirmSave();
+    };
+    const staleRefs = (): ChallengeAuthoringWriteError =>
+      new ChallengeAuthoringWriteError(409, 'The editor did not read the current refs/heads/main', {
+        code: 'PRACTICAL_REPOSITORY_CONFLICT',
+        type: undefined,
+        title: undefined,
+        detail: undefined,
+        retryAfter: undefined,
+      });
+    const edited: WorkspaceFileDto[] = [
+      { path: MAIN, content: 'class Main { int a; }' },
+      { path: UTIL, content: 'class Util {}' },
+    ];
+
+    it('reads the current refs before saving a READY template seeded without them', () => {
+      api.templateResourceRefs.mockReturnValue(refsAt(null));
+      api.readTemplateBaseline.mockReturnValue(readOf(snapshot, 'main-sha-2'));
+      render({});
+      fixture.componentInstance.editContent('class Main { int a; }', MAIN);
+
+      saveConfirmed();
+
+      expect(sent.length).toBe(1);
+      expect(mainShaOf(0)).toBe('main-sha-2');
+    });
+
+    it('never saves with null refs when the template read still carries none', () => {
+      api.templateResourceRefs.mockReturnValue(refsAt(null));
+      api.readTemplateBaseline.mockReturnValue(readOf(snapshot, null));
+      render({});
+      fixture.componentInstance.editContent('class Main { int a; }', MAIN);
+
+      saveConfirmed();
+
+      expect(sent.length).toBe(0);
+      expect(fixture.componentInstance.saveError()).toContain(
+        'No pudimos leer la versión actual de la plantilla',
+      );
+      expect(fixture.componentInstance.saving()).toBe(false);
+      expect(fixture.componentInstance.isDirty()).toBe(true);
+    });
+
+    it('lets the professor review a template that changed before the first save', () => {
+      api.templateResourceRefs.mockReturnValue(refsAt(null));
+      api.readTemplateBaseline.mockReturnValue(
+        readOf([snapshot[0], { path: UTIL, content: 'class Util { int b; }' }], 'main-sha-2'),
+      );
+      render({});
+      fixture.componentInstance.editContent('class Main { int a; }', MAIN);
+
+      saveConfirmed();
+
+      expect(sent.length).toBe(0);
+      expect(fixture.componentInstance.draftFiles()).toEqual([
+        { path: MAIN, content: 'class Main { int a; }' },
+        { path: UTIL, content: 'class Util { int b; }' },
+      ]);
+      expect(fixture.componentInstance.baselineNotice()).toBe(true);
+    });
+
+    it('adopts the current refs and resends once after a stale-refs 409 on an unchanged template', () => {
+      api.templateResourceRefs.mockReturnValue(refsAt('main-sha-0'));
+      api.readTemplateBaseline.mockReturnValue(readOf(snapshot, 'main-sha-1'));
+      failSyncs(staleRefs());
+      render({});
+      fixture.componentInstance.editContent('class Main { int a; }', MAIN);
+
+      saveConfirmed();
+
+      expect(sent.length).toBe(2);
+      expect(mainShaOf(0)).toBe('main-sha-0');
+      expect(mainShaOf(1)).toBe('main-sha-1');
+      expect(fixture.componentInstance.isDirty()).toBe(false);
+      expect(fixture.componentInstance.saveError()).toBe('');
+    });
+
+    it('does not loop when the resent save is rejected as stale again', () => {
+      api.templateResourceRefs.mockReturnValue(refsAt('main-sha-0'));
+      api.readTemplateBaseline.mockReturnValue(readOf(snapshot, 'main-sha-1'));
+      failSyncs(staleRefs(), staleRefs());
+      render({});
+      fixture.componentInstance.editContent('class Main { int a; }', MAIN);
+
+      saveConfirmed();
+
+      expect(sent.length).toBe(2);
+      expect(fixture.componentInstance.saveError()).toContain(
+        'La plantilla cambió en el repositorio',
+      );
+      expect(fixture.componentInstance.isDirty()).toBe(true);
+    });
+
+    it('keeps both versions in review when a 409 comes from another writer on the same file', () => {
+      api.templateResourceRefs.mockReturnValue(refsAt('main-sha-0'));
+      api.readTemplateBaseline.mockReturnValue(
+        readOf([{ path: MAIN, content: 'class Main { /* other */ }' }, snapshot[1]], 'main-sha-1'),
+      );
+      failSyncs(staleRefs());
+      render({});
+      fixture.componentInstance.editContent('class Main { int a; }', MAIN);
+
+      saveConfirmed();
+
+      expect(sent.length).toBe(1);
+      expect(fixture.componentInstance.conflictPaths()).toEqual([MAIN]);
+      expect(fixture.componentInstance.draftFiles().find(f => f.path === MAIN)?.content).toBe(
+        'class Main { int a; }',
+      );
+      expect(fixture.componentInstance.saveError()).toContain(
+        'La plantilla cambió en el repositorio',
+      );
+      expect(readAuthoringDraft(storage, 'challenge-1')?.conflictPaths).toEqual([MAIN]);
+    });
+
+    it('treats a save the gateway answered 503 as saved when the repository holds the working copy', () => {
+      api.templateResourceRefs.mockReturnValue(refsAt('main-sha-0'));
+      api.readTemplateBaseline
+        .mockReturnValueOnce(readOf(edited, 'main-sha-1'))
+        .mockReturnValue(
+          readOf([{ path: MAIN, content: 'class Main { int b; }' }, snapshot[1]], 'main-sha-2'),
+        );
+      failSyncs(new ChallengeAuthoringWriteError(503, 'Service Unavailable'));
+      render({});
+      fixture.componentInstance.editContent('class Main { int a; }', MAIN);
+
+      saveConfirmed();
+      fixture.componentInstance.editContent('class Main { int b; }', MAIN);
+      saveConfirmed();
+
+      expect(sent.length).toBe(2);
+      expect(mainShaOf(1)).toBe('main-sha-1');
+      expect(readAuthoringDraft(storage, 'challenge-1')).toBeNull();
+    });
+
+    it('keeps the draft and adopts the unchanged refs when a 503 save did not land', () => {
+      api.templateResourceRefs.mockReturnValue(refsAt('main-sha-0'));
+      api.readTemplateBaseline.mockReturnValue(readOf(snapshot, 'main-sha-0'));
+      failSyncs(new ChallengeAuthoringWriteError(503, 'Service Unavailable'));
+      render({});
+      fixture.componentInstance.editContent('class Main { int a; }', MAIN);
+
+      saveConfirmed();
+
+      expect(sent.length).toBe(1);
+      expect(fixture.componentInstance.isDirty()).toBe(true);
+      expect(fixture.componentInstance.saveError()).toBe('No se pudieron guardar los cambios');
     });
 
     it('saves against the refs of the repository read after a SNAPSHOT turns READY', () => {
@@ -960,7 +1278,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
       vi.advanceTimersByTime(1000);
       fixture.detectChanges();
 
-      fixture.componentInstance.save();
+      saveWithPrompt();
 
       expect(sent.length).toBe(1);
       expect(mainShaOf(0)).toBe('main-sha-ready');
@@ -981,14 +1299,14 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
         ),
       );
 
-      fixture.componentInstance.save();
+      saveWithPrompt();
 
       expect(mainShaOf(0)).toBe('main-sha-0');
       expect(fixture.componentInstance.draftFiles().find(f => f.path === UTIL)?.content).toBe(
         'class Util { /* other writer */ }',
       );
       fixture.componentInstance.editContent('class Main { int b; }', MAIN);
-      fixture.componentInstance.save();
+      saveWithPrompt();
 
       expect(sent.length).toBe(2);
       expect(mainShaOf(1)).toBe('main-sha-1');
@@ -1003,9 +1321,9 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
       fixture.componentInstance.editContent('class Main { int a; }', MAIN);
       api.readTemplateBaseline.mockReturnValue(throwError(() => ({ status: 503 })));
 
-      fixture.componentInstance.save();
+      saveWithPrompt();
       fixture.componentInstance.editContent('class Main { int b; }', MAIN);
-      fixture.componentInstance.save();
+      saveWithPrompt();
 
       expect(sent.length).toBe(2);
       expect(mainShaOf(1)).toBe('main-sha-0');

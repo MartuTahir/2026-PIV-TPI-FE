@@ -1,12 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
-import {
-  GenericBadge,
-  GenericButton,
-  GenericIcon,
-  GenericSpinner,
-  GenericTooltip,
-} from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButton, GenericIcon, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import { isContentStretch } from '../../domain/world-gen/from-nodes';
@@ -15,16 +9,24 @@ import type { Section } from '../../domain/world-gen/world-types';
 /** Glass card of an island of the archipelago (dark: it floats over the sea scene). */
 @Component({
   selector: 'app-island-dock-card',
-  imports: [GenericBadge, GenericButton, GenericIcon, GenericSpinner, GenericTooltip, TPipe],
+  imports: [GenericBadge, GenericButton, GenericIcon, GenericSpinner, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <aside class="island-card" aria-live="polite">
+      @if (lockedMessage()) {
+        <!-- Fog veil of a unit the student cannot enter yet: a token-built layer, never plain
+             opacity, so it disappears the moment the unit unlocks. -->
+        <span class="island-fog" aria-hidden="true"></span>
+      }
       <div class="island-row">
         <span class="emoji-tile island-emoji">{{ emoji() }}</span>
 
         <div class="island-info">
           <div class="island-head">
             <h2 class="island-title">{{ section().title }}</h2>
+            @if (orderLabel(); as label) {
+              <span class="island-order">{{ label }}</span>
+            }
             @if (complete()) {
               <generic-badge tone="success" size="sm">
                 {{ 'islandCard.complete' | t }}
@@ -65,35 +67,49 @@ import type { Section } from '../../domain/world-gen/world-types';
             <generic-badge tone="primary" size="sm">
               {{ 'islandCard.stars' | t: { visited: visited(), total: total() } }}
             </generic-badge>
+            <!-- A zone says whose it is; a unit, how many zones float around it (HU-58) -->
+            @if (section().parentTitle; as unit) {
+              <generic-badge tone="primary" size="sm">
+                {{ 'islandCard.zoneOf' | t: { name: unit } }}
+              </generic-badge>
+            } @else if (section().zoneCount; as zones) {
+              <generic-badge tone="primary" size="sm">
+                {{ (zones === 1 ? 'islandCard.zoneOne' : 'islandCard.zoneMany') | t: { n: zones } }}
+              </generic-badge>
+            }
           </div>
           @if (lockedMessage(); as message) {
-            <!-- The unit waits for others: the student is told which before trying to enter. -->
-            <p class="island-lock" role="status">
-              <generic-icon name="lock" [size]="16" />
-              {{ message }}
-            </p>
+            <!-- The unit waits for others: the student is told why and what to do before trying. -->
+            <div class="island-lock" role="status">
+              <p class="island-lock-reason">
+                <generic-icon name="lock" [size]="16" />
+                {{ message }}
+              </p>
+              @if (nextStep(); as step) {
+                <p class="island-lock-next">
+                  <span class="island-lock-label">{{ 'islandCard.nextStepLabel' | t }}</span>
+                  {{ step }}
+                </p>
+              }
+            </div>
           }
         </div>
 
-        <generic-tooltip
-          [text]="(lockedMessage() ? 'islandCard.lockedTitle' : 'islandCard.enterTitle') | t"
+        <generic-button
+          class="island-enter"
+          variant="primary"
+          [disabled]="docking() || !!lockedMessage()"
+          (click)="enter.emit()"
         >
-          <generic-button
-            class="island-enter"
-            variant="primary"
-            [disabled]="docking() || !!lockedMessage()"
-            (click)="enter.emit()"
-          >
-            @if (docking()) {
-              <generic-spinner size="sm" />
-              <span>{{ 'islandCard.docking' | t }}</span>
-            } @else if (lockedMessage()) {
-              <span>{{ 'islandCard.locked' | t }}</span>
-            } @else {
-              <span>{{ label() }}</span>
-            }
-          </generic-button>
-        </generic-tooltip>
+          @if (docking()) {
+            <generic-spinner [label]="'kit.loading' | t" size="sm" />
+            <span>{{ 'islandCard.docking' | t }}</span>
+          } @else if (lockedMessage()) {
+            <span>{{ 'islandCard.locked' | t }}</span>
+          } @else {
+            <span>{{ label() }}</span>
+          }
+        </generic-button>
       </div>
     </aside>
   `,
@@ -112,7 +128,11 @@ export class IslandDockCardComponent {
   readonly total = input(0);
   readonly docking = input(false);
   readonly label = input('');
+  /** Place on the route, e.g. "Unit 3 of 5": the number the path shows over the island. */
+  readonly orderLabel = input<string | null>(null);
   /** Set when the unit cannot be entered yet: says which units to complete and blocks entering. */
   readonly lockedMessage = input<string | null>(null);
+  /** What the student has to do to unlock it, shown under the reason (never colour-only). */
+  readonly nextStep = input<string | null>(null);
   readonly enter = output<void>();
 }

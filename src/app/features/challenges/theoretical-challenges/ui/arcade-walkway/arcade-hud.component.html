@@ -17,8 +17,9 @@
     </span>
   </div>
   <p class="tour-status" aria-live="polite" [hidden]="!tourStatus()">{{ tourStatus() }}</p>
-  @if (!submitted()) {
-    <button type="button" class="pixel-button" [disabled]="busy()" (click)="goToNext.emit()">
+  <!-- Gone while a pad or a dialog is open: it would lie over the "Entregar" of the machine. -->
+  @if (!submitted() && !busy()) {
+    <button type="button" class="pixel-button" (click)="goToNext.emit()">
       {{ nextLabel() }}
     </button>
   }

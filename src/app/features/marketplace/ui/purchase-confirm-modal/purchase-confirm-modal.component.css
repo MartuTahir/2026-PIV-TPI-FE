@@ -1,27 +1,82 @@
+.coin-rain {
+  position: fixed;
+  z-index: calc(var(--z-modal, 1000) + 1);
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  perspective: 600px;
+}
+
+.falling-coin {
+  position: absolute;
+  top: -3rem;
+  animation: coin-fall 1.25s linear var(--coin-delay) both;
+}
+
+.falling-coin generic-item-icon {
+  display: block;
+  animation: coin-turn 0.65s linear var(--coin-delay) 3;
+}
+
+@keyframes coin-fall {
+  from {
+    transform: translate3d(0, 0, 0) rotate(-20deg);
+  }
+
+  to {
+    transform: translate3d(var(--coin-drift), calc(100dvh + 6rem), 0) rotate(150deg);
+  }
+}
+
+@keyframes coin-turn {
+  to {
+    transform: rotateY(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coin-rain {
+    display: none;
+  }
+}
+
 .detail {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-3);
   color: var(--text-muted);
   font-size: var(--fs-body);
 }
 
-/* Login staging, scaled down: the card hides the lower edge of the mascot. */
+/*
+ * Stage above the modal box: `.tpi-modal-body`, `.detail`, and `.rig` stay `position: static`,
+ * so `.panel` (`[role="dialog"]`, `position: relative`) is the containing block of `app-mascot`.
+ * That places the mascot peeking over the top edge of the dialog panel, outside `.tpi-modal-body`'s
+ * scroll clipping and clear of the dialog header title.
+ */
 .rig {
-  position: relative;
-  padding-top: 80px;
+  display: block;
 }
 
 app-mascot {
   position: absolute;
-  top: 0;
+  bottom: calc(100% - var(--space-3));
   left: 50%;
-  width: 120px;
+  z-index: 2;
+  width: 8.5rem;
+  clip-path: inset(
+    calc(var(--space-4) * -1) calc(var(--space-4) * -1) var(--space-3) calc(var(--space-4) * -1)
+  );
   transform: translateX(-50%);
 }
 
-.rig generic-card {
-  position: relative;
-  z-index: 1;
+@media (width <= 480px) {
+  app-mascot {
+    bottom: calc(100% - var(--space-2));
+    width: 7rem;
+    clip-path: inset(
+      calc(var(--space-4) * -1) calc(var(--space-4) * -1) var(--space-2) calc(var(--space-4) * -1)
+    );
+  }
 }
 
 /* Success step: the check, the item and where it went, centred under the mascot. */

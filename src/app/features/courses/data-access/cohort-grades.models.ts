@@ -110,6 +110,10 @@ export interface CourseGradeChallenge extends CourseGradeMatrixChallenge {
   attemptsLeft: number | null;
   pendingCorrection: boolean | null;
   attempts: CourseGradeAttempt[];
+  xp?: number | null;
+  coins?: number | null;
+  xpReward?: number | null;
+  coinsReward?: number | null;
 }
 
 /** `GET /engine-challenge/courses/{courseId}/students/{studentId}/grade/breakdown` response. */
@@ -125,6 +129,7 @@ export interface CourseGradeBreakdown {
 
 /** Roadmap node fields the gradebook needs; the rest of the editor contract is ignored. */
 export interface GradebookRoadmapNodeDto {
+  type?: string | null;
   name?: string | null;
   sortOrder?: number | null;
   mandatory?: boolean | null;
@@ -153,6 +158,7 @@ export interface GradebookColumn {
   sectionName: string;
   mandatory: boolean;
   approvalThreshold: number | null;
+  contentType?: GradeContentType | null;
 }
 
 /** A student row source: a validated student of the cohort. */
@@ -192,19 +198,20 @@ export interface GradebookRow {
   pendingCorrections: number;
 }
 
-/** Gradebook filters; every one narrows the visible rows only. */
+/** Gradebook filters that narrow the visible students. Challenge selection narrows grade columns. */
 export interface GradebookFilters {
   /** Free text matched against the student name and file number. */
   search: string;
   groupId: string | null;
-  status: CourseGradeStatus | null;
+  /** Selected challenge id; empty string means all challenges. */
+  challengeId: string;
 }
 
 /** Filters that show every student. */
 export const NO_GRADEBOOK_FILTERS: GradebookFilters = {
   search: '',
   groupId: null,
-  status: null,
+  challengeId: '',
 };
 
 /** Inputs of the gradebook load. */

@@ -92,6 +92,7 @@ function normalize(text: string): string {
                 <app-help-hint [topic]="help.attendanceRanking" />
               </div>
               <generic-search-field
+                [clearLabel]="'kit.search.clear' | t"
                 class="search"
                 [placeholder]="'courses.attendance.ranking.search' | t"
                 [label]="'courses.attendance.ranking.search' | t"

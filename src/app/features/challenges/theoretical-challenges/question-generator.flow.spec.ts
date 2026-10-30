@@ -28,6 +28,8 @@ const DRAFT_URL = `${REQUEST_URL}/draft`;
 const ITEMS_URL = `${API}/theoretical-challenge/items`;
 const GENERATOR_PAGE = '/challenges/theoretical/generator';
 const REVIEW_PAGE = `${GENERATOR_PAGE}/${COHORT}/requests/${REQUEST}`;
+const COHORT_MEMBERSHIP_URL = `${API}/course/course-cohorts/${COHORT}/membership`;
+const COHORT_URL = `${API}/course/course-cohorts/${COHORT}`;
 
 /** What llm-service answers, on the wire (snake_case). */
 const wireRequest = (status: string): Record<string, unknown> => ({
@@ -86,6 +88,7 @@ const LAZY_PAGES_WARM_UP_MS = 60_000;
 describe('Question generator, from the request to the bank (HU92)', () => {
   let http: HttpTestingController;
   let harness: RouterTestingHarness;
+  const originalScrollIntoView = Element.prototype.scrollIntoView;
 
   // The router imports each lazy page on its first navigation. Done here, the scenarios
   // only time their own flow and do not depend on running first or on the suite's load.
@@ -96,6 +99,8 @@ describe('Question generator, from the request to the bank (HU92)', () => {
   }, LAZY_PAGES_WARM_UP_MS);
 
   beforeEach(() => {
+    // jsdom has no layout; the flow still exercises the real navigation and HTTP contract.
+    Element.prototype.scrollIntoView = vi.fn();
     // Only the timers: Angular and the router rely on promises, which stay real.
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
     TestBed.configureTestingModule({
@@ -112,9 +117,14 @@ describe('Question generator, from the request to the bank (HU92)', () => {
           ],
           withComponentInputBinding(),
         ),
-        { provide: TokenStoreService, useValue: { hasAnyRole: (): boolean => true } },
+        TokenStoreService,
       ],
     });
+    // Keep the real session contract (organization storage and remote cleanup), faking only the identity boundary.
+    const tokenStore = TestBed.inject(TokenStoreService);
+    vi.spyOn(tokenStore, 'hasAnyRole').mockReturnValue(true);
+    vi.spyOn(tokenStore, 'isAuthenticated').mockReturnValue(true);
+    vi.spyOn(tokenStore, 'organizationId').mockReturnValue('00000000-0000-4000-8000-000000000092');
     http = TestBed.inject(HttpTestingController);
   });
 
@@ -123,6 +133,8 @@ describe('Question generator, from the request to the bank (HU92)', () => {
       http.verify();
     } finally {
       vi.useRealTimers();
+      vi.restoreAllMocks();
+      Element.prototype.scrollIntoView = originalScrollIntoView;
     }
   });
 
@@ -147,6 +159,35 @@ describe('Question generator, from the request to the bank (HU92)', () => {
     http.expectOne(request => request.method === 'GET' && request.url === url).flush(body);
   };
 
+  /** Resolves the real professor guards used by the review route before it loads. */
+  const answerReviewRoute = async (): Promise<void> => {
+    const membershipRequest = await vi.waitFor(() => http.expectOne(COHORT_MEMBERSHIP_URL));
+    membershipRequest.flush({
+      courseCohortId: COHORT,
+      role: 'PROFESSOR',
+      canRead: true,
+      canWrite: true,
+    });
+    await settle();
+
+    const cohortRequest = http.expectOne(COHORT_URL);
+    cohortRequest.flush({
+      id: COHORT,
+      courseBaseId: 'course-1',
+      courseBaseName: 'Test course',
+      status: 'ACTIVE',
+      startDate: '2026-01-01',
+      endDate: '2026-12-31',
+    });
+    await settle();
+
+    http.expectOne(`${COHORT_URL}/participants?role=PROFESSOR&size=50`).flush({ content: [] });
+    http
+      .expectOne(`${COHORT_URL}/participants?role=PROFESSOR_READ_ONLY&size=50`)
+      .flush({ content: [] });
+    await settle();
+  };
+
   /** The list of requests is read again when the followed status changes. */
   const answerRequestList = (items: unknown[] = []): void => {
     for (const match of http.match(
@@ -164,6 +205,16 @@ describe('Question generator, from the request to the bank (HU92)', () => {
       throw new Error(`There is no button "${label}"`);
     }
     return button;
+  };
+
+  const tabByText = (label: string): HTMLButtonElement => {
+    const tab = Array.from(page().querySelectorAll<HTMLButtonElement>('[role="tab"]')).find(
+      candidate => candidate.textContent?.trim().startsWith(label),
+    );
+    if (!tab) {
+      throw new Error(`There is no tab "${label}"`);
+    }
+    return tab;
   };
 
   /** Presses a button of the confirmation that a bulk action opens (develop asks before it runs). */
@@ -211,7 +262,8 @@ describe('Question generator, from the request to the bank (HU92)', () => {
     pastRequests: unknown[] = [],
   ): Promise<void> => {
     harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl(GENERATOR_PAGE);
+    // From the bank of the course, as the professor opens it: the course travels in `?course=`.
+    await harness.navigateByUrl(`${GENERATOR_PAGE}?course=${COHORT}`);
     await settle();
     answerGet(`${API}/course/course-cohorts/me`, {
       content: [
@@ -233,7 +285,9 @@ describe('Question generator, from the request to the bank (HU92)', () => {
 
   const openReview = async (): Promise<void> => {
     harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl(REVIEW_PAGE);
+    const navigation = harness.navigateByUrl(REVIEW_PAGE);
+    await answerReviewRoute();
+    await navigation;
     await settle();
   };
 
@@ -243,8 +297,8 @@ describe('Question generator, from the request to the bank (HU92)', () => {
     // The professor asks for 5 multiple choice questions about one document.
     page().querySelector<HTMLInputElement>('generic-checkbox input')?.click();
     await settle();
-    await typeInto('Preguntas a generar', '5');
-    await typeInto('Opción múltiple', '100');
+    // HU120: questions by type; the total is their sum.
+    await typeInto('Opción múltiple', '5');
     await typeInto('Verdadero o falso', '0');
     await typeInto('Respuesta corta', '0');
     await typeInto('Respuesta abierta', '0');
@@ -260,7 +314,8 @@ describe('Question generator, from the request to the bank (HU92)', () => {
       kind: 'THEORY',
       total_questions: 5,
       type_percent: { multiple_choice: 100, true_false: 0, short_answer: 0, open_answer: 0 },
-      difficulty_percent: { easy: 30, medium: 50, hard: 20 },
+      // HU120: the 5 questions keep the 3/5/2 of the difficulty as 2/2/1 (largest remainder).
+      difficulty_percent: { easy: 40, medium: 40, hard: 20 },
       documents: [{ document_id: 'doc-1' }],
     });
     create.flush(wireRequest('PENDING'), { status: 202, statusText: 'Accepted' });
@@ -298,11 +353,10 @@ describe('Question generator, from the request to the bank (HU92)', () => {
       page().querySelector('[aria-labelledby="followed-heading"]')!,
     ).click();
     // The review page is lazy: wait for the router to get there.
+    await answerReviewRoute();
     await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe(REVIEW_PAGE));
     await settle();
     answerGet(DRAFT_URL, wireDraft(['PENDING', 'PENDING', 'PENDING', 'PENDING', 'PENDING']));
-    // HU110: the review page also reads the professor's categories, to choose them on import.
-    answerGet(`${API}/theoretical-challenge/item-categories`, []);
     await settle();
 
     expect(page().querySelectorAll('article')).toHaveLength(5);
@@ -332,7 +386,10 @@ describe('Question generator, from the request to the bank (HU92)', () => {
       [failed],
     );
 
-    // The professor opens the failed request: the page says what happened and offers to adjust it.
+    // The professor opens the failed request from "Tus pedidos" (HU120): the page says what
+    // happened and offers to adjust it.
+    tabByText('Tus pedidos').click();
+    await settle();
     buttonByText('Ver estado').click();
     await settle();
     answerGet(REQUEST_URL, failed);
@@ -345,7 +402,7 @@ describe('Question generator, from the request to the bank (HU92)', () => {
     buttonByText('Ajustar el pedido').click();
     await settle();
     expect(pending(GENERATION_REQUESTS, 'POST')).toHaveLength(0);
-    expect(inputOf('Preguntas a generar').value).toBe('5');
+    expect(inputOf('Opción múltiple').value).toBe('5');
     expect(text()).toContain('El material no alcanzó: sumá documentos o páginas');
     expect(document.activeElement?.id).toBe('request-heading');
 
@@ -362,7 +419,8 @@ describe('Question generator, from the request to the bank (HU92)', () => {
       kind: 'THEORY',
       total_questions: 5,
       type_percent: { multiple_choice: 100, true_false: 0, short_answer: 0, open_answer: 0 },
-      difficulty_percent: { easy: 30, medium: 50, hard: 20 },
+      // HU120: 30/50/20 % of 5 questions is 2/2/1 in the form, sent back as 40/40/20 %.
+      difficulty_percent: { easy: 40, medium: 40, hard: 20 },
       documents: [{ document_id: 'doc-1', page_from: 2, page_to: 3 }, { document_id: 'doc-2' }],
       instructions: 'Preguntas cortas.',
     });
@@ -381,6 +439,8 @@ describe('Question generator, from the request to the bank (HU92)', () => {
     await settle();
     answerRequestList([{ ...wireRequest('READY'), id: NEW_REQUEST }, failed]);
     expect(text()).toContain('Las preguntas están listas para revisar.');
+    tabByText('Tus pedidos').click();
+    await settle();
     expect(text()).toContain('Falló');
     expect(text()).not.toContain('El material no alcanzó: sumá');
   });
@@ -388,8 +448,6 @@ describe('Question generator, from the request to the bank (HU92)', () => {
   it('Scenario 2 - approving 3 and discarding 2 sends exactly 3 items to the bank', async () => {
     await openReview();
     answerGet(DRAFT_URL, wireDraft(['PENDING', 'PENDING', 'PENDING', 'PENDING', 'PENDING']));
-    // HU110: the review page also reads the professor's categories, to choose them on import.
-    answerGet(`${API}/theoretical-challenge/item-categories`, []);
     await settle();
 
     // E6: three questions approved and two discarded, one request each.

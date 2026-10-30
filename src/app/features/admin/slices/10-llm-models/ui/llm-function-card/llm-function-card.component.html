@@ -1,196 +1,562 @@
 <generic-card class="function" [class.dirty]="dirty()" padding="none">
   <section [attr.aria-labelledby]="'function-' + key()">
     <div class="head">
-      <div class="title">
+      <div class="title-row">
         <h3 [id]="'function-' + key()">
-          {{ name() }}
+          <button
+            type="button"
+            genericButton
+            variant="link"
+            class="title-btn"
+            aria-haspopup="dialog"
+            [attr.aria-expanded]="drawerOpen()"
+            (click)="openDrawer()"
+          >
+            {{ name() }}
+          </button>
         </h3>
-        <generic-badge [tone]="status().tone">{{ status().text }}</generic-badge>
+        <generic-popover
+          [triggerLabel]="name()"
+          [panelLabel]="name()"
+          placement="bottom"
+          [width]="320"
+          [(open)]="helpOpen"
+        >
+          <span popoverTrigger class="glyph">
+            <generic-status-icon tone="info" [size]="16" />
+          </span>
+
+          <div class="hint-popover-content">
+            <p class="hint-text">{{ description() }}</p>
+          </div>
+        </generic-popover>
       </div>
-      <p>{{ description() }}</p>
-      @if (!isCourse() && overrides() > 0) {
-        <p class="overrides">{{ 'admin.llm.functions.overrides' | t: { count: overrides() } }}</p>
-      }
     </div>
 
-    <div class="body">
+    <div class="body card-summary">
       @if (course(); as state) {
-        <div class="current">
-          @if (state.source === 'COURSE') {
-            <span class="muted">{{ 'admin.llm.functions.customized' | t }}</span>
+        <div class="model-row">
+          @if (courseModelInfo(); as info) {
+            @if (info.provider) {
+              <generic-badge tone="neutral" size="sm" class="provider-badge">
+                {{ info.provider }}
+              </generic-badge>
+            }
+            <span class="mono model-name" [title]="info.model">{{ info.model }}</span>
           } @else {
+            <span class="muted-empty">{{ 'admin.llm.functions.none' | t }}</span>
+          }
+        </div>
+        <div class="meta-row">
+          @if (state.source === 'COURSE') {
+            <generic-badge tone="primary" size="sm">
+              {{ 'admin.llm.functions.customized' | t }}
+            </generic-badge>
+          } @else if (!readOnly()) {
             <span class="muted">{{ 'admin.llm.functions.usesGlobal' | t }}</span>
           }
-          <span class="mono">{{ state.currentLabel || ('admin.llm.functions.none' | t) }}</span>
+          @if (state.assignedLabel) {
+            <span class="muted assigned">{{ state.assignedLabel }}</span>
+          }
         </div>
-        @if (state.assignedLabel) {
-          <p class="muted assigned">{{ state.assignedLabel }}</p>
-        }
-        @if (state.pending) {
-          <generic-callout tone="warning" [title]="'admin.llm.functions.pendingCalibration' | t">
-            {{ 'admin.llm.functions.pendingCalibrationBody' | t }}
-            <generic-button variant="link" size="sm" (click)="goToCalibration.emit()">
-              {{ 'courses.calibration.goFromEvaluator' | t }}
-            </generic-button>
-          </generic-callout>
-        }
-      }
-
-      @if (isEvaluator() && !isCourse()) {
-        @if (evaluator(); as state) {
-          <div class="current">
-            <span class="muted">{{ 'admin.llm.functions.inUse' | t }}</span>
-            <span class="mono">{{ state.activeLabel || ('admin.llm.functions.none' | t) }}</span>
-          </div>
+      } @else if (isEvaluator() && !isCourse() && evaluator(); as state) {
+        <div class="model-row">
+          @if (evaluatorModelInfo(); as info) {
+            @if (info.provider) {
+              <generic-badge tone="neutral" size="sm" class="provider-badge">
+                {{ info.provider }}
+              </generic-badge>
+            }
+            <span class="mono model-name" [title]="info.model">{{ info.model }}</span>
+          } @else {
+            <span class="muted-empty">{{ 'admin.llm.functions.noModelAssigned' | t }}</span>
+          }
+        </div>
+        <div class="meta-row">
           @if (state.candidateId) {
-            <generic-callout
-              tone="warning"
-              [title]="('admin.llm.functions.candidate' | t) + ' ' + state.candidateLabel"
-            >
-              {{ 'admin.llm.functions.candidateBody' | t }}
-              <div class="row">
-                <generic-button variant="primary" size="sm" (click)="goToCalibration.emit()">
-                  {{ 'admin.llm.functions.goToCalibration' | t }}
-                </generic-button>
-                <generic-button
-                  variant="ghost"
-                  size="sm"
-                  [disabled]="busy()"
-                  (click)="dropCandidate.emit(state.candidateId)"
-                >
-                  {{ 'admin.llm.functions.dropCandidate' | t }}
-                </generic-button>
-              </div>
-            </generic-callout>
+            <generic-badge tone="gold" size="sm">
+              {{ 'admin.llm.functions.candidatePending' | t }}
+            </generic-badge>
           }
-        }
-      }
-
-      @if (showSelectors()) {
-        @for (slot of slots(); track slot.index) {
-          <div class="slot">
-            <generic-select
-              variant="listbox"
-              [label]="slot.label"
-              [placeholder]="'admin.llm.functions.pickModel' | t"
-              [options]="slot.options"
-              [value]="slot.ref ?? ''"
-              (valueChange)="pick(slot.index, $event)"
-            />
-            @if (slot.ref || slot.removable) {
-              <div class="slot-meta" aria-live="polite">
-                @if (slot.ref) {
-                  <generic-button
-                    variant="secondary"
-                    size="sm"
-                    [disabled]="testOf(slot.ref)?.status === 'running'"
-                    [ariaLabel]="'admin.llm.functions.testSlot' | t: { slot: slot.label }"
-                    (click)="testRequested.emit(slot.ref)"
-                  >
-                    {{ 'admin.llm.functions.test' | t }}
-                  </generic-button>
-                  @if (testOf(slot.ref); as result) {
-                    @if (result.status === 'running') {
-                      <generic-spinner
-                        size="sm"
-                        aria-hidden="true"
-                        [label]="'admin.llm.common.testing' | t"
-                      />
-                      <span class="muted">{{ 'admin.llm.common.testing' | t }}</span>
-                    } @else {
-                      <generic-badge [tone]="result.status === 'ok' ? 'success' : 'danger'">
-                        {{ testText(result) }}
-                      </generic-badge>
-                    }
-                  }
-                }
-                @if (slot.removable) {
-                  <generic-button variant="ghost" size="sm" (click)="removeBackup(slot.index)">
-                    {{ 'admin.llm.functions.removeBackup' | t: { n: slot.index } }}
-                  </generic-button>
-                }
-              </div>
-            }
-          </div>
-        }
-
-        @if (isTutor()) {
-          <generic-button
-            variant="link"
-            size="sm"
-            [disabled]="draft().backups.length >= maxBackups"
-            (click)="addBackup()"
-          >
-            <span aria-hidden="true">+</span>
-            {{ 'admin.llm.functions.addBackup' | t }}
-            @if (draft().backups.length >= maxBackups) {
-              {{ 'admin.llm.functions.maxBackups' | t }}
-            }
-          </generic-button>
-          <span class="hint">
-            {{
-              (isCourse()
-                ? 'admin.llm.functions.courseFallbackHint'
-                : 'admin.llm.functions.fallbackHint'
-              ) | t
-            }}
-          </span>
-          @if (dirty() && problem() === 'sameProvider') {
-            <generic-callout tone="danger" [title]="'admin.llm.functions.cannotSave' | t">
-              {{ 'admin.llm.functions.sameProvider' | t }}
-            </generic-callout>
+        </div>
+      } @else {
+        <div class="model-row">
+          @if (principalModelInfo(); as info) {
+            <generic-badge tone="neutral" size="sm" class="provider-badge">
+              {{ info.provider }}
+            </generic-badge>
+            <span class="mono model-name" [title]="info.model">{{ info.model }}</span>
+          } @else if (inheritsFrom()) {
+            <span class="muted">{{ 'admin.llm.functions.inheritsTutor' | t }}</span>
+          } @else {
+            <span class="muted-empty">{{ 'admin.llm.functions.noModelAssigned' | t }}</span>
           }
-        }
-
-        @if (isEmbedding() && dirty()) {
-          <generic-callout tone="info" [title]="'admin.llm.functions.reindexTitle' | t">
-            {{ 'admin.llm.functions.reindexBody' | t }}
-          </generic-callout>
-        }
-      } @else if (isCourse() && !hasCandidate()) {
-        <generic-button variant="secondary" size="sm" (click)="personalize()">
-          {{ 'admin.llm.functions.personalize' | t }}
-        </generic-button>
+        </div>
+        <div class="meta-row">
+          @if (backupCount() > 0) {
+            <span class="muted meta-backup">
+              ↳
+              {{
+                (backupCount() === 1
+                  ? 'admin.llm.functions.backupCountOne'
+                  : 'admin.llm.functions.backupCountMany'
+                ) | t: { count: backupCount() }
+              }}
+            </span>
+          }
+        </div>
       }
     </div>
 
     @if (dirty()) {
       <div class="foot">
-        <span class="hint">{{ 'admin.llm.functions.notApplied' | t }}</span>
-        <span class="row">
-          <generic-button variant="ghost" size="sm" [disabled]="busy()" (click)="discard()">
-            {{ 'admin.llm.functions.discard' | t }}
-          </generic-button>
-          <!-- ui-review: one primary per region; "Ir a Calibración" lives in the candidate callout -->
-          <generic-button
-            variant="primary"
-            size="sm"
-            [disabled]="busy() || !!problem()"
-            (click)="save()"
-          >
-            {{ saveLabel() }}
-          </generic-button>
-        </span>
+        <span class="hint">{{ 'admin.llm.functions.unsaved' | t }}</span>
       </div>
-    } @else if (course()?.source === 'COURSE') {
-      <div class="foot">
-        <span class="hint"></span>
-        <generic-button
-          variant="ghost"
-          size="sm"
-          [disabled]="busy()"
-          (click)="resetRequested.emit()"
-        >
-          {{ 'admin.llm.functions.reset' | t }}
-        </generic-button>
-      </div>
-    } @else if (customizing()) {
-      <div class="foot">
-        <span class="hint"></span>
-        <generic-button variant="ghost" size="sm" (click)="discard()">
-          {{ 'admin.llm.common.cancel' | t }}
+    } @else if (readOnly() && drawerExtra()) {
+      <div class="foot foot-key">
+        <generic-button variant="link" size="sm" (click)="openDrawer()">
+          {{ 'admin.llm.functions.keyAction' | t }}
         </generic-button>
       </div>
     }
   </section>
 </generic-card>
+
+<generic-drawer
+  [(open)]="drawerOpen"
+  size="md"
+  [closeLabel]="'admin.llm.common.close' | t"
+  [ariaLabel]="name()"
+  (closed)="closeDrawer()"
+>
+  <div class="drawer-body">
+    <div class="drawer-head-custom">
+      <div class="drawer-title-row">
+        <h2 class="drawer-title">{{ name() }}</h2>
+        <generic-popover
+          [triggerLabel]="name()"
+          [panelLabel]="name()"
+          placement="bottom"
+          alignment="start"
+          [width]="320"
+          [(open)]="drawerHelpOpen"
+        >
+          <span popoverTrigger class="glyph">
+            <generic-status-icon tone="info" [size]="16" />
+          </span>
+
+          <div class="hint-popover-content">
+            <p class="hint-text">{{ description() }}</p>
+          </div>
+        </generic-popover>
+      </div>
+    </div>
+
+    @if (!isCourse() && overrides() > 0) {
+      <p class="overrides">{{ 'admin.llm.functions.overrides' | t: { count: overrides() } }}</p>
+    }
+    @if (!isTutor() || readOnly()) {
+      <div class="active-card">
+        <div class="active-card-content">
+          <div class="active-card-meta">
+            <span class="active-card-tag">
+              {{
+                isCourse()
+                  ? course()?.source === 'COURSE'
+                    ? ('admin.llm.functions.customized' | t)
+                    : ('admin.llm.functions.usesGlobal' | t)
+                  : inheritsFrom()
+                    ? ('admin.llm.functions.inheritsTutor' | t)
+                    : ('admin.llm.functions.inUse' | t)
+              }}
+            </span>
+          </div>
+          <div class="active-card-name mono">
+            {{ activeModelLabel() }}
+          </div>
+          @if (course()?.assignedLabel; as assigned) {
+            <p class="active-card-sub">{{ assigned }}</p>
+          }
+        </div>
+        @if (!readOnly() && activeModelRef(); as activeRef) {
+          <div class="active-card-action" aria-live="polite">
+            <div class="slot-actions">
+              <generic-button
+                class="tier-test-btn"
+                [variant]="testButtonVariant(activeRef)"
+                size="sm"
+                [disabled]="testOf(activeRef)?.status === 'running'"
+                [ariaLabel]="'admin.llm.functions.testSlot' | t: { slot: activeModelLabel() }"
+                (click)="testRequested.emit(activeRef)"
+              >
+                @if (testOf(activeRef); as result) {
+                  @if (result.status === 'running') {
+                    <span class="btn-spinner-row">
+                      <generic-spinner
+                        size="sm"
+                        aria-hidden="true"
+                        [label]="'admin.llm.common.testing' | t"
+                      />
+                      <span>{{ 'admin.llm.common.testing' | t }}</span>
+                    </span>
+                  } @else if (result.status === 'ok') {
+                    <span>{{ testText(result) }}</span>
+                  } @else if (result.status === 'error') {
+                    <span>{{ testText(result) }}</span>
+                  }
+                } @else {
+                  <span>{{ 'admin.llm.functions.test' | t }}</span>
+                }
+              </generic-button>
+              <ng-container
+                [ngTemplateOutlet]="chatButton"
+                [ngTemplateOutletContext]="{ ref: activeRef, label: activeModelLabel() }"
+              />
+            </div>
+          </div>
+        }
+      </div>
+
+      @if (isEvaluator() && !isCourse() && evaluator()?.candidateId; as candidateId) {
+        <generic-callout
+          tone="warning"
+          [title]="('admin.llm.functions.candidate' | t) + ' ' + evaluator()?.candidateLabel"
+        >
+          <p class="candidate-text">{{ 'admin.llm.functions.candidateBody' | t }}</p>
+          <div class="callout-actions">
+            <generic-button variant="primary" size="sm" (click)="goToCalibration.emit()">
+              {{ 'admin.llm.functions.goToCalibration' | t }}
+            </generic-button>
+            @if (editable()) {
+              <generic-button
+                variant="ghost"
+                size="sm"
+                [disabled]="busy()"
+                (click)="dropCandidate.emit(candidateId)"
+              >
+                {{ 'admin.llm.functions.dropCandidate' | t }}
+              </generic-button>
+            }
+          </div>
+        </generic-callout>
+      }
+
+      @if (course()?.pending) {
+        <generic-callout tone="warning" [title]="'admin.llm.functions.pendingCalibration' | t">
+          {{ 'admin.llm.functions.pendingCalibrationBody' | t }}
+          @if (!readOnly()) {
+            <generic-button variant="link" size="sm" (click)="goToCalibration.emit()">
+              {{ 'courses.calibration.goFromEvaluator' | t }}
+            </generic-button>
+          }
+        </generic-callout>
+      }
+    }
+
+    @if (readOnly()) {
+      <generic-callout tone="info" density="compact">
+        {{
+          (drawerExtra()
+            ? 'admin.llm.functions.readOnlyNoteWithKey'
+            : 'admin.llm.functions.readOnlyNote'
+          ) | t
+        }}
+      </generic-callout>
+      @if (drawerExtra(); as extra) {
+        <ng-container [ngTemplateOutlet]="extra" />
+      }
+    }
+
+    @if (showSelectors()) {
+      @if (isTutor()) {
+        <div class="pipeline">
+          <div class="pipeline-header">
+            <span class="pipeline-title">{{ 'admin.llm.functions.pipelineTitle' | t }}</span>
+            <generic-popover
+              [triggerLabel]="'admin.llm.functions.pipelineTitle' | t"
+              [panelLabel]="'admin.llm.functions.pipelineTitle' | t"
+              placement="bottom"
+              alignment="start"
+              [width]="320"
+              [(open)]="pipelineHelpOpen"
+            >
+              <span popoverTrigger class="glyph">
+                <generic-status-icon tone="info" [size]="14" />
+              </span>
+
+              <div class="hint-popover-content">
+                <p class="hint-text">
+                  {{
+                    (isCourse()
+                      ? 'admin.llm.functions.courseFallbackHint'
+                      : 'admin.llm.functions.fallbackHint'
+                    ) | t
+                  }}
+                </p>
+              </div>
+            </generic-popover>
+          </div>
+
+          <div class="pipeline-tiers">
+            @for (slot of slots(); track slot.index; let last = $last) {
+              <div
+                class="tier-card"
+                [class.tier-primary]="slot.index === 0"
+                [class.tier-backup]="slot.index > 0"
+              >
+                <div class="tier-card-head">
+                  <div class="tier-badge-label">
+                    <generic-badge [tone]="slot.index === 0 ? 'primary' : 'neutral'" size="sm">
+                      {{ slot.index + 1 }}
+                    </generic-badge>
+                    <span class="tier-label">{{ slot.label }}</span>
+                  </div>
+                  @if (slot.removable) {
+                    <generic-button
+                      variant="ghost"
+                      size="sm"
+                      class="tier-remove-btn"
+                      [ariaLabel]="'admin.llm.functions.removeBackup' | t: { n: slot.index }"
+                      (click)="removeBackup(slot.index)"
+                    >
+                      {{ 'admin.llm.functions.remove' | t }}
+                    </generic-button>
+                  }
+                </div>
+
+                <div class="tier-card-body">
+                  <generic-select
+                    variant="listbox"
+                    [placeholder]="'admin.llm.functions.pickModel' | t"
+                    [options]="slot.options"
+                    [value]="slot.ref ?? ''"
+                    (valueChange)="pick(slot.index, $event)"
+                  />
+                </div>
+
+                @if (slot.ref) {
+                  <div class="tier-card-foot" aria-live="polite">
+                    <div class="slot-actions">
+                      <generic-button
+                        class="tier-test-btn"
+                        [variant]="testButtonVariant(slot.ref)"
+                        size="sm"
+                        [disabled]="testOf(slot.ref)?.status === 'running'"
+                        [ariaLabel]="'admin.llm.functions.testSlot' | t: { slot: slot.label }"
+                        (click)="testRequested.emit(slot.ref)"
+                      >
+                        @if (testOf(slot.ref); as result) {
+                          @if (result.status === 'running') {
+                            <span class="btn-spinner-row">
+                              <generic-spinner
+                                size="sm"
+                                aria-hidden="true"
+                                [label]="'admin.llm.common.testing' | t"
+                              />
+                              <span>{{ 'admin.llm.common.testing' | t }}</span>
+                            </span>
+                          } @else if (result.status === 'ok') {
+                            <span>{{ testText(result) }}</span>
+                          } @else if (result.status === 'error') {
+                            <span>{{ testText(result) }}</span>
+                          }
+                        } @else {
+                          <span>{{ 'admin.llm.functions.test' | t }}</span>
+                        }
+                      </generic-button>
+                      <ng-container
+                        [ngTemplateOutlet]="chatButton"
+                        [ngTemplateOutletContext]="{ ref: slot.ref, label: slot.label }"
+                      />
+                    </div>
+                  </div>
+                }
+              </div>
+
+              @if (!last || draft().backups.length < maxBackups) {
+                <div class="tier-connector" aria-hidden="true">
+                  <div class="connector-line"></div>
+                  <div class="connector-badge">
+                    <span class="connector-arrow">↓</span>
+                    <span class="connector-text">{{ 'admin.llm.functions.failoverStep' | t }}</span>
+                  </div>
+                  <div class="connector-line"></div>
+                </div>
+              }
+            }
+
+            @if (draft().backups.length < maxBackups) {
+              <button
+                type="button"
+                genericButton
+                variant="ghost"
+                class="tier-add-btn"
+                (click)="addBackup()"
+              >
+                <span class="tier-add-icon" aria-hidden="true">+</span>
+                <span>
+                  {{ 'admin.llm.functions.addBackup' | t }} ({{ draft().backups.length }} /
+                  {{ maxBackups }})
+                </span>
+              </button>
+            }
+          </div>
+
+          @if (dirty() && problem() === 'sameProvider') {
+            <generic-callout tone="danger" [title]="'admin.llm.functions.cannotSave' | t">
+              {{ 'admin.llm.functions.sameProvider' | t }}
+            </generic-callout>
+          }
+        </div>
+      } @else {
+        <div class="single-model-flow">
+          <div class="single-model-head">
+            <span class="single-model-title">
+              {{ slots()[0].label }}
+            </span>
+          </div>
+          <div class="single-model-body">
+            <generic-select
+              variant="listbox"
+              [placeholder]="'admin.llm.functions.pickModel' | t"
+              [options]="slots()[0].options"
+              [value]="pickedRef() ?? ''"
+              (valueChange)="pick(0, $event)"
+            />
+          </div>
+
+          <!-- the model in use already has its Probar above: this one is for what is being picked -->
+          @if (pickedRef(); as ref) {
+            @if (dirty() || !activeModelRef()) {
+              <div class="single-model-foot" aria-live="polite">
+                <div class="slot-actions">
+                  <generic-button
+                    class="tier-test-btn"
+                    [variant]="testButtonVariant(ref)"
+                    size="sm"
+                    [disabled]="testOf(ref)?.status === 'running'"
+                    [ariaLabel]="'admin.llm.functions.testSlot' | t: { slot: slots()[0].label }"
+                    (click)="testRequested.emit(ref)"
+                  >
+                    @if (testOf(ref); as result) {
+                      @if (result.status === 'running') {
+                        <span class="btn-spinner-row">
+                          <generic-spinner
+                            size="sm"
+                            aria-hidden="true"
+                            [label]="'admin.llm.common.testing' | t"
+                          />
+                          <span>{{ 'admin.llm.common.testing' | t }}</span>
+                        </span>
+                      } @else if (result.status === 'ok') {
+                        <span>{{ testText(result) }}</span>
+                      } @else if (result.status === 'error') {
+                        <span>{{ testText(result) }}</span>
+                      }
+                    } @else {
+                      <span>{{ 'admin.llm.functions.test' | t }}</span>
+                    }
+                  </generic-button>
+                  <ng-container
+                    [ngTemplateOutlet]="chatButton"
+                    [ngTemplateOutletContext]="{ ref: ref, label: slots()[0].label }"
+                  />
+                </div>
+              </div>
+            }
+          }
+
+          @if (isEmbedding() && dirty()) {
+            <generic-callout tone="info" [title]="'admin.llm.functions.reindexTitle' | t">
+              {{ 'admin.llm.functions.reindexBody' | t }}
+            </generic-callout>
+          }
+        </div>
+      }
+    } @else if (isCourse() && !hasCandidate() && !readOnly()) {
+      <generic-button variant="secondary" size="sm" (click)="personalize()">
+        {{ 'admin.llm.functions.personalize' | t }}
+      </generic-button>
+    }
+
+    @if (chat(); as state) {
+      <app-llm-chat-probe
+        [chat]="state"
+        (send)="chatSent.emit($event)"
+        (closeRequested)="closeChat()"
+      />
+    }
+  </div>
+
+  <div footer class="drawer-actions">
+    @if (dirty()) {
+      @if ((course()?.source === 'COURSE' || canInherit()) && !readOnly()) {
+        <generic-button
+          variant="ghost"
+          size="sm"
+          [disabled]="busy() || saving()"
+          (click)="resetRequested.emit()"
+        >
+          {{
+            (canInherit() ? 'admin.llm.functions.inheritTutor' : 'admin.llm.functions.reset') | t
+          }}
+        </generic-button>
+      }
+      <generic-button
+        variant="ghost"
+        size="sm"
+        [disabled]="busy() || saving()"
+        (click)="closeDrawer()"
+      >
+        {{ 'admin.llm.functions.discard' | t }}
+      </generic-button>
+      @if (editable()) {
+        <generic-button
+          variant="primary"
+          size="sm"
+          [disabled]="busy() || saving() || !!problem()"
+          (click)="save()"
+        >
+          {{ saveLabel() }}
+        </generic-button>
+      }
+    } @else {
+      @if ((course()?.source === 'COURSE' || canInherit()) && !readOnly()) {
+        <generic-button
+          variant="ghost"
+          size="sm"
+          [disabled]="busy() || saving()"
+          (click)="resetRequested.emit()"
+        >
+          {{
+            (canInherit() ? 'admin.llm.functions.inheritTutor' : 'admin.llm.functions.reset') | t
+          }}
+        </generic-button>
+      }
+      <generic-button
+        variant="secondary"
+        size="sm"
+        [disabled]="busy() || saving()"
+        (click)="closeDrawer()"
+      >
+        {{ 'admin.llm.common.exit' | t }}
+      </generic-button>
+    }
+  </div>
+</generic-drawer>
+
+<!-- "Probar en chat" over the model shown in the card, in a backup slot or in the picker: the same
+     button everywhere, with the model it probes as its context. A course never offers it: the test
+     chat talks to the platform administration route. -->
+<ng-template #chatButton let-ref="ref" let-label="label">
+  @if (!isEmbedding() && !isCourse()) {
+    <generic-button
+      variant="secondary"
+      size="sm"
+      [ariaLabel]="'admin.llm.functions.chat.openSlot' | t: { slot: label }"
+      (click)="openChat($event, ref)"
+    >
+      {{ 'admin.llm.functions.chat.open' | t }}
+    </generic-button>
+  }
+</ng-template>

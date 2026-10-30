@@ -141,6 +141,59 @@ describe('GoalDetailManagePageComponent', () => {
     expect(textOf(fixture)).toContain('Alice');
   });
 
+  it('heads the benefit section one level under the page title', async () => {
+    await renderAs('PROFESSOR');
+    http.expectOne(GOAL_DETAIL_URL).flush(sampleGoal);
+    http.expectOne(CONTRIBUTORS_URL).flush(sampleContributors);
+    await settle();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const benefit = Array.from(root.querySelectorAll('h2, h3, h4')).find(
+      heading => heading.textContent?.trim() === 'Beneficio',
+    );
+    expect(benefit?.tagName).toBe('H2');
+  });
+
+  it('links Editar to the goal form instead of navigating from a button', async () => {
+    await renderAs('PROFESSOR');
+    http.expectOne(GOAL_DETAIL_URL).flush(sampleGoal);
+    http.expectOne(CONTRIBUTORS_URL).flush(sampleContributors);
+    await settle();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const edit = Array.from(root.querySelectorAll('.head-tools a')).find(
+      link => link.textContent?.trim() === 'Editar',
+    );
+    expect(edit?.getAttribute('href')).toBe('/courses/C1/market/goals/10/edit');
+  });
+
+  it('names the goal, not the catalog, when the goal cannot load', async () => {
+    await renderAs('PROFESSOR');
+    http.expectOne(GOAL_DETAIL_URL).flush('Internal error', {
+      status: 500,
+      statusText: 'Internal Server Error',
+    });
+    http.expectOne(CONTRIBUTORS_URL).flush(sampleContributors);
+    await settle();
+
+    expect(textOf(fixture)).toContain('No pudimos cargar la meta');
+    expect(textOf(fixture)).not.toContain('catálogo');
+  });
+
+  it('announces the contributors while they load', async () => {
+    await renderAs('PROFESSOR');
+    http.expectOne(GOAL_DETAIL_URL).flush(sampleGoal);
+    // whenStable would wait for the contributors request this test keeps pending.
+    await new Promise(resolve => setTimeout(resolve));
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const status = root.querySelector('.contributors-loading [role="status"]');
+    expect(status?.textContent?.trim()).toBe('Cargando aportes...');
+
+    http.expectOne(CONTRIBUTORS_URL).flush(sampleContributors);
+  });
+
   it.each([
     [{ minContribution: 1000, maxPerStudent: 2000000 }, ['Mín: 1.000', 'Máx: 2.000.000']],
     [{ contributionMode: 'FIXED', fixedAmount: 5000 } as const, ['Cuota: 5.000']],
@@ -253,7 +306,7 @@ describe('GoalDetailManagePageComponent', () => {
     fixture.detectChanges();
 
     expect(successSpy).toHaveBeenCalledWith('Borrador descartado.');
-    expect(navigateSpy).toHaveBeenCalledWith(['/marketplace/manage', 'C1', 'goals']);
+    expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'C1', 'market', 'goals']);
   });
 
   it('displays the exact cancellation modal text when opened', async () => {
@@ -363,6 +416,17 @@ describe('GoalDetailManagePageComponent', () => {
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('app-goal-contributors-table'),
     ).toBeNull();
+  });
+
+  it('does not ask a GESTOR for the contributors its pack cannot read', async () => {
+    await renderAs('GESTOR');
+
+    http.expectOne(GOAL_DETAIL_URL).flush(sampleGoal);
+    http.expectNone(CONTRIBUTORS_URL);
+    await settle();
+
+    expect(textOf(fixture)).toContain('Meta grupal de escudos');
+    expect(textOf(fixture)).toContain('No podés ver los aportantes de esta meta');
   });
 
   describe('time left (issue #11153)', () => {

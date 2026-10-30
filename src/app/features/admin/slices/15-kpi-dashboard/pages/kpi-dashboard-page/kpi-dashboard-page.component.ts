@@ -26,15 +26,16 @@ import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
 import {
+  MAX_PERIOD_DAYS,
   MIN_PERIOD_DAYS,
   defaultPeriodStartIsoDate,
   periodDays as countPeriodDays,
   todayIsoDate,
 } from '../../../../utils/date-range.util';
-import { formatCount, formatPercent } from '../../../../utils/kpi-format.util';
+import { formatCount, formatNps, formatPercent } from '../../../../utils/kpi-format.util';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { ExportService } from '../../../../../../core/services/export.service';
-import { REPORT_CONFIG_ERROR_MESSAGES } from '../../../15-report-builder/data-access/report-config.validation';
+import { REPORT_CONFIG_ERROR_KEYS } from '../../../15-report-builder/data-access/report-config.validation';
 import { CsatKpi, CsatKpiStatus, csatKpiStatus } from '../../data-access/csat-kpi.models';
 import {
   KpiDashboardService,
@@ -102,6 +103,7 @@ export class KpiDashboardPageComponent {
   /** Formatters of the KPI values, shared with the course cards. */
   readonly formatPercent = formatPercent;
   readonly formatCount = formatCount;
+  readonly formatNps = formatNps;
 
   /** Tabs of the page, named in the language on screen. */
   readonly tabs = computed<GenericTabItem[]>(() =>
@@ -152,15 +154,23 @@ export class KpiDashboardPageComponent {
 
   /** Validation error message for the selected period, or null when valid. */
   readonly periodError = computed<string | null>(() => {
+    this.i18n.lang();
     if (!this.fromDate() || !this.toDate()) {
-      return 'Debe ingresar las fechas Desde y Hasta.';
+      return this.i18n.t('admin.kpiDashboard.period.missing');
     }
     if (this.toDate() < this.fromDate()) {
       // ISO dates (yyyy-MM-dd) order lexicographically like the calendar.
-      return 'La fecha Desde no puede ser posterior a la fecha Hasta.';
+      return this.i18n.t('admin.kpiDashboard.period.reversed');
     }
     if (this.periodDays() < MIN_PERIOD_DAYS) {
-      return REPORT_CONFIG_ERROR_MESSAGES.PERIOD_TOO_SHORT;
+      return this.i18n.t(REPORT_CONFIG_ERROR_KEYS.PERIOD_TOO_SHORT, {
+        min: MIN_PERIOD_DAYS,
+      });
+    }
+    if (this.periodDays() > MAX_PERIOD_DAYS) {
+      return this.i18n.t(REPORT_CONFIG_ERROR_KEYS.PERIOD_TOO_LONG, {
+        max: MAX_PERIOD_DAYS,
+      });
     }
     return null;
   });

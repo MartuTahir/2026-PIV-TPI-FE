@@ -1,9 +1,9 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { elementOf, textOf } from '../../../../../testing/dom.testing';
@@ -33,19 +33,20 @@ const CHALLENGE: PracticalChallengeDetail = {
 describe('AttemptPreparingPageComponent', () => {
   let fixture: ComponentFixture<AttemptPreparingPageComponent>;
   let handoff: PracticalLaunchHandoff;
-  let navigate: ReturnType<typeof vi.fn>;
+  let navigate: MockInstance<Router['navigate']>;
   const isDesktop = signal(true);
   let requested: () => string | undefined;
+  let challenge: PracticalChallengeDetail;
 
   beforeEach(() => {
     isDesktop.set(true);
-    navigate = vi.fn().mockResolvedValue(true);
+    challenge = CHALLENGE;
     TestBed.configureTestingModule({
       imports: [AttemptPreparingPageComponent],
       providers: [
         provideSpanishI18n(),
         provideFakeLanguageCatalog(),
-        { provide: Router, useValue: { navigate } },
+        provideRouter([]),
         {
           provide: ActivatedRoute,
           useValue: {
@@ -64,7 +65,7 @@ describe('AttemptPreparingPageComponent', () => {
               requested = id;
               return {
                 hasValue: () => id() !== undefined,
-                value: () => (id() === undefined ? undefined : CHALLENGE),
+                value: () => (id() === undefined ? undefined : challenge),
                 isLoading: () => false,
                 error: () => undefined,
               } as unknown as HttpResourceRef<unknown>;
@@ -75,6 +76,7 @@ describe('AttemptPreparingPageComponent', () => {
       ],
     });
     handoff = TestBed.inject(PracticalLaunchHandoff);
+    navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
   });
 
   afterEach(() => fixture?.destroy());
@@ -101,6 +103,30 @@ describe('AttemptPreparingPageComponent', () => {
     expect(query('[data-testid="preparing-retry"]')).toBeNull();
   });
 
+  it('renders the statement as Markdown for the algorithms type, whose statement is a README', () => {
+    challenge = { ...CHALLENGE, statement: '# Plantilla\n\nUsá **Node 22**.' };
+    handoff.begin('chal-1', { retry: vi.fn(), leave: vi.fn() });
+    render();
+
+    const statement = query('[data-testid="statement"]');
+    expect(statement?.querySelector('h1')?.textContent).toBe('Plantilla');
+    expect(statement?.querySelector('strong')?.textContent).toBe('Node 22');
+  });
+
+  it('keeps the statement as typed for a type that does not author Markdown', () => {
+    challenge = {
+      ...CHALLENGE,
+      type: ChallengeType.Refactoring,
+      statement: '# Plantilla\n\nUsá **Node 22**.',
+    };
+    handoff.begin('chal-1', { retry: vi.fn(), leave: vi.fn() });
+    render();
+
+    const statement = query('[data-testid="statement"]');
+    expect(statement?.querySelector('h1')).toBeNull();
+    expect(statement?.textContent).toBe('# Plantilla\n\nUsá **Node 22**.');
+  });
+
   it('shows the refusal with a retry that asks the starter to try again', () => {
     const retry = vi.fn();
     handoff.begin('chal-1', { retry, leave: vi.fn() });
@@ -114,13 +140,48 @@ describe('AttemptPreparingPageComponent', () => {
     expect(retry).toHaveBeenCalledTimes(1);
   });
 
-  it('offers the way back to the unit', () => {
+  it('sends a student without a linked Git account to link it, and keeps the retry', () => {
+    const retry = vi.fn();
+    handoff.begin('chal-1', { retry, leave: vi.fn() });
+    handoff.fail('Debés configurar tu cuenta de GitHub primero.', true);
+    render();
+
+    query('[data-testid="preparing-link-git"] button')?.click();
+    expect(navigate).toHaveBeenCalledWith(['/profile'], { queryParams: { tab: 'account' } });
+    expect(query('[data-testid="preparing-retry"]')).not.toBeNull();
+  });
+
+  it('offers no Git link for any other refusal, nor after a retry', () => {
+    handoff.begin('chal-1', { retry: vi.fn(), leave: vi.fn() });
+    handoff.fail('Ya usaste todos tus intentos');
+    render();
+    expect(query('[data-testid="preparing-link-git"]')).toBeNull();
+
+    handoff.fail('Debés configurar tu cuenta de GitHub primero.', true);
+    handoff.resume();
+    expect(handoff.progress()?.gitLinkRequired).toBe(false);
+  });
+
+  it('leads back to the unit and to the courses through the trail', () => {
+    handoff.begin('chal-1', { retry: vi.fn(), leave: vi.fn() });
+    render();
+    const crumbs = Array.from(
+      elementOf(fixture).querySelectorAll<HTMLButtonElement>('generic-breadcrumb button'),
+    );
+
+    crumbs.find(crumb => crumb.textContent?.includes('Unidad del roadmap'))?.click();
+    crumbs.find(crumb => crumb.textContent?.includes('Mis cursos'))?.click();
+
+    expect(navigate).toHaveBeenNthCalledWith(1, ['/roadmap/play', 'c-1', 's-1']);
+    expect(navigate).toHaveBeenNthCalledWith(2, ['/courses']);
+  });
+
+  it('keeps the help next to the command that is being prepared', () => {
     handoff.begin('chal-1', { retry: vi.fn(), leave: vi.fn() });
     render();
 
-    query('[data-testid="preparing-back"]')?.click();
-
-    expect(navigate).toHaveBeenCalledWith(['/roadmap/play', 'c-1', 's-1']);
+    expect(textOf(fixture)).toContain('Si la terminal muestra un error');
+    expect(query('app-launch-help [data-testid="pair-code-pending"]')).not.toBeNull();
   });
 
   it('tells the starter the page was left, without dropping anything', () => {
@@ -155,6 +216,27 @@ describe('AttemptPreparingPageComponent', () => {
     render();
 
     expect(textOf(fixture)).toContain('Requiere una computadora');
+  });
+
+  it('shows a loading state, never the desktop launch, while an inline attempt is created', () => {
+    challenge = { ...CHALLENGE, type: ChallengeType.BugHunting };
+    handoff.begin('chal-1', { retry: vi.fn(), leave: vi.fn() });
+    render();
+
+    expect(query('[data-testid="preparing-inline"]')).not.toBeNull();
+    expect(query('[data-testid="preparing-command"]')).toBeNull();
+    expect(query('app-launch-flow')).toBeNull();
+    expect(textOf(fixture)).not.toContain('app de escritorio');
+  });
+
+  it('does not show the desktop-only notice on a phone for an inline challenge', () => {
+    challenge = { ...CHALLENGE, type: ChallengeType.CodeCompletion };
+    isDesktop.set(false);
+    handoff.begin('chal-1', { retry: vi.fn(), leave: vi.fn() });
+    render();
+
+    expect(query('[data-testid="preparing-inline"]')).not.toBeNull();
+    expect(textOf(fixture)).not.toContain('Requiere una computadora');
   });
 
   it('offers a way out to the courses when opened directly, with no request behind it', () => {

@@ -1,4 +1,4 @@
-import { CohortRole, MembershipRole } from './course-cohort.models';
+import { CohortRole, isCohortAuthoringAvailable, MembershipRole } from './course-cohort.models';
 
 describe('cohort role contract', () => {
   // The courses service keeps its institutional roles in Spanish, so these
@@ -29,5 +29,20 @@ describe('cohort role contract', () => {
     expect(MembershipRole.Professor).toBe(CohortRole.Professor);
     expect(MembershipRole.ReadOnlyProfessor).toBe(CohortRole.ReadOnlyProfessor);
     expect(MembershipRole.Student).toBe('STUDENT');
+  });
+});
+
+describe('cohort authoring gate', () => {
+  it('requires both flags to be explicitly true', () => {
+    expect(isCohortAuthoringAvailable({ aiEnabled: true, authoringEnabled: true })).toBe(true);
+    expect(isCohortAuthoringAvailable({ aiEnabled: false, authoringEnabled: true })).toBe(false);
+    expect(isCohortAuthoringAvailable({ aiEnabled: true, authoringEnabled: false })).toBe(false);
+    expect(isCohortAuthoringAvailable({ aiEnabled: true })).toBe(false);
+    expect(isCohortAuthoringAvailable({ authoringEnabled: true })).toBe(false);
+    expect(isCohortAuthoringAvailable({ aiEnabled: null, authoringEnabled: true })).toBe(false);
+    expect(isCohortAuthoringAvailable({ aiEnabled: true, authoringEnabled: null })).toBe(false);
+    expect(isCohortAuthoringAvailable({})).toBe(false);
+    expect(isCohortAuthoringAvailable(null)).toBe(false);
+    expect(isCohortAuthoringAvailable(undefined)).toBe(false);
   });
 });

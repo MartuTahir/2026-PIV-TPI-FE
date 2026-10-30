@@ -1,18 +1,37 @@
 <section class="panel" [attr.aria-labelledby]="'functions-title-' + scope().kind">
   <div class="intro">
-    <h2 class="title" [id]="'functions-title-' + scope().kind">
-      {{ (isCourse() ? 'admin.llm.functions.courseTitle' : 'admin.llm.functions.title') | t }}
-    </h2>
-    <p class="lede">
-      {{ (isCourse() ? 'admin.llm.functions.courseLede' : 'admin.llm.functions.lede') | t }}
-      @if (isCourse()) {
-        <b>{{ 'admin.llm.functions.courseScope' | t }}</b>
-        {{ 'admin.llm.functions.courseScopeBody' | t }}
-      } @else {
-        <b>{{ 'admin.llm.functions.globalScope' | t }}</b>
-        {{ 'admin.llm.functions.globalScopeBody' | t }}
-      }
-    </p>
+    <div class="title-row">
+      <h2 class="title" [id]="'functions-title-' + scope().kind">
+        {{ (isCourse() ? 'admin.llm.functions.courseTitle' : 'admin.llm.functions.title') | t }}
+      </h2>
+      <generic-popover
+        [triggerLabel]="
+          (isCourse() ? 'admin.llm.functions.courseTitle' : 'admin.llm.functions.title') | t
+        "
+        [panelLabel]="
+          (isCourse() ? 'admin.llm.functions.courseTitle' : 'admin.llm.functions.title') | t
+        "
+        placement="bottom"
+        [width]="360"
+        [(open)]="introHelpOpen"
+      >
+        <span popoverTrigger class="glyph">
+          <generic-status-icon tone="info" [size]="16" />
+        </span>
+
+        <div class="hint-popover-content">
+          <p class="hint-text">
+            {{ (isCourse() ? 'admin.llm.functions.courseLede' : 'admin.llm.functions.lede') | t }}
+            {{
+              (isCourse()
+                ? 'admin.llm.functions.courseScopeBody'
+                : 'admin.llm.functions.globalScopeBody'
+              ) | t
+            }}
+          </p>
+        </div>
+      </generic-popover>
+    </div>
   </div>
 
   @if (loading()) {
@@ -31,6 +50,28 @@
       </generic-button>
     </generic-empty-state>
   } @else {
+    @if (evaluatorSlotsFull() && !isCourse()) {
+      <generic-callout
+        tone="danger"
+        role="alert"
+        [title]="'admin.llm.functions.noFreeSlot.title' | t"
+      >
+        <p>{{ 'admin.llm.functions.noFreeSlot.body' | t }}</p>
+        @for (holder of slotHolders(); track holder.id) {
+          <div class="slot-holder">
+            <span>{{ holder.modelId }} · {{ holder.credentialName }}</span>
+            <generic-button
+              variant="ghost"
+              size="sm"
+              [disabled]="!!busy().EVALUATOR"
+              (click)="dropCandidate(holder.id)"
+            >
+              {{ 'admin.llm.functions.dropCandidate' | t }}
+            </generic-button>
+          </div>
+        }
+      </generic-callout>
+    }
     <div class="grid">
       @for (fn of functions(); track fn.key) {
         <!-- the chat moderator goes right before the practical grader, side by side -->
@@ -59,8 +100,16 @@
           [overrides]="overridesOf(fn.key)"
           [evaluator]="fn.key === 'EVALUATOR' && !isCourse() ? evaluatorState() : null"
           [course]="courseState(fn.key)"
+          [editable]="editable(fn.key)"
+          [inheritsFrom]="fn.key === 'AGENT' && !isCourse() ? agentInheritedFrom() : null"
+          [inheritedLabel]="fn.key === 'AGENT' ? agentInheritedLabel() : ''"
+          [canInherit]="fn.key === 'AGENT' && !isCourse() && agentHasOwnModel()"
+          [chat]="chatStates()[fn.key] ?? null"
           (saveRequested)="save(fn.key, $event)"
           (testRequested)="test($event)"
+          (chatRequested)="openChat(fn.key, $event)"
+          (chatSent)="sendChat($event)"
+          (chatClosed)="closeChat(fn.key)"
           (resetRequested)="reset(fn.key)"
           (dropCandidate)="dropCandidate($event)"
           (goToCalibration)="goToCalibration.emit()"

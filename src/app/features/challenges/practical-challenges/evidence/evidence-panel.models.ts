@@ -30,7 +30,11 @@ export type KnownFlagCode =
   | 'UNEXPLAINED_DIFF_LINES'
   | 'IMAGE_DIGEST_MISMATCH'
   | 'DEVICE_CHANGED'
-  | 'EGRESS_BLOCKED';
+  | 'EGRESS_BLOCKED'
+  | 'EXTERNAL_PASTE'
+  | 'PASTE_AFTER_FOCUS_LOSS'
+  | 'SUDDEN_COMPLETION'
+  | 'TYPING_PACE_EXCEEDED';
 
 /**
  * The known codes plus any future string. The `(string & {})` member keeps
@@ -77,6 +81,8 @@ export interface EvidenceGap {
 export interface EvidenceFlag {
   readonly code: FlagCode;
   readonly severity: string;
+  /** REVIEW_SIGNAL, EVIDENCE_INTEGRITY or TECHNICAL_NOTE; absent on an older backend. */
+  readonly category?: string;
   readonly evidenceEventIds: readonly string[];
   readonly detail: unknown;
 }

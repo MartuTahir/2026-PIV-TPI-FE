@@ -1,5 +1,21 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { GenericButton, GenericCard, GenericEmptyState, GenericSkeleton } from '@2026-p4-fe/ui';
+import { NgTemplateOutlet } from '@angular/common';
+import { injectStudentMarketLink } from '../../data-access/student-market-link';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  viewChild,
+} from '@angular/core';
+import { RouterLink } from '@angular/router';
+import {
+  GenericButton,
+  GenericButtonStyle,
+  GenericCard,
+  GenericEmptyState,
+  GenericSkeleton,
+} from '@2026-p4-fe/ui';
 
 import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
 import { TPipe } from '../../../../core/i18n';
@@ -15,11 +31,14 @@ import { CatalogPageComponent } from '../catalog-page/catalog-page.component';
   selector: 'app-market-dashboard-page',
   host: { 'data-market-viewport': '' },
   imports: [
+    NgTemplateOutlet,
     TPipe,
     GenericButton,
+    GenericButtonStyle,
     GenericCard,
     GenericEmptyState,
     GenericSkeleton,
+    RouterLink,
     MarketResourcesBarComponent,
     CatalogPageComponent,
     MarketHeaderComponent,
@@ -31,7 +50,9 @@ import { CatalogPageComponent } from '../catalog-page/catalog-page.component';
         [courseId]="courseId()"
         [courseName]="courseName()"
         [showInventory]="showInventory()"
-      />
+      >
+        <ng-container [ngTemplateOutlet]="catalog()?.purchaseTracking() ?? null" />
+      </app-market-header>
       @if (showInventory()) {
         <section
           class="resources"
@@ -61,25 +82,46 @@ import { CatalogPageComponent } from '../catalog-page/catalog-page.component';
           }
         </section>
       }
-      <div class="dashboard">
-        <generic-card class="shop-widget" padding="md">
-          <app-catalog-page
-            [courseId]="courseId()"
-            [showcase]="true"
-            (resourcesChanged)="retryResources()"
-          />
-        </generic-card>
+      <div class="dashboard" [class.no-shop]="!showInventory() && !canManageCatalog()">
+        @if (showInventory()) {
+          <generic-card class="shop-widget" padding="md">
+            <app-catalog-page
+              [courseId]="courseId()"
+              [showcase]="true"
+              (resourcesChanged)="retryResources()"
+            />
+          </generic-card>
+        } @else if (canManageCatalog()) {
+          <generic-card class="shop-widget manage-widget" padding="md">
+            <generic-empty-state
+              [title]="'marketplace.manage.heading' | t"
+              [description]="'marketplace.manage.subtitle' | t"
+            >
+              <a
+                genericButton
+                action
+                variant="gold"
+                size="sm"
+                [routerLink]="['/marketplace/manage', courseId()]"
+              >
+                {{ 'marketplace.misc.vitrina.manage' | t }}
+              </a>
+            </generic-empty-state>
+          </generic-card>
+        }
 
         <app-market-section-card
           icon="clock"
           [heading]="'marketplace.dashboard.teasers.auction' | t"
           [description]="'marketplace.dashboard.auctionDescription' | t"
+          [link]="marketLink(courseId(), 'auctions')"
+          [linkLabel]="'marketplace.dashboard.viewAuctions' | t"
         />
         <app-market-section-card
           icon="users"
           [heading]="'marketplace.dashboard.teasers.community' | t"
           [description]="'marketplace.dashboard.communityDescription' | t"
-          [link]="['/marketplace/course', courseId() ?? '', 'goals']"
+          [link]="marketLink(courseId(), 'goals')"
           [linkLabel]="'marketplace.dashboard.viewGoals' | t"
         />
         <app-market-section-card
@@ -94,12 +136,15 @@ import { CatalogPageComponent } from '../catalog-page/catalog-page.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MarketDashboardPageComponent {
+  protected readonly catalog = viewChild(CatalogPageComponent);
+  readonly marketLink = injectStudentMarketLink();
   private readonly headerData = inject(MarketHeaderDataService);
   private readonly context = inject(CourseMarketContextService);
 
   readonly courseId = input.required<string>();
   readonly courseName = this.context.courseName(() => this.courseId());
   readonly showInventory = this.context.canSeeOwnInventory;
+  readonly canManageCatalog = this.context.canManageCatalog;
   private readonly ownCourse = (): string | undefined =>
     this.showInventory() ? this.courseId() : undefined;
   readonly account = computed(() => this.headerData.accountOf(this.ownCourse()));

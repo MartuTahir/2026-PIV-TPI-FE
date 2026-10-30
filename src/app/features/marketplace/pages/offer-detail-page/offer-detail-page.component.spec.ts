@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+import { BackendAccountState } from '../../../accounting/data-access/accounting-http/backend-accounting.dto';
 import { provideMarketHeaderTesting } from '../../../../testing/market-header.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
@@ -70,13 +72,18 @@ describe('OfferDetailPageComponent', () => {
   let fixture: ComponentFixture<OfferDetailPageComponent>;
   let host: HTMLElement;
   let service: OfferDetailServiceStub;
+  const accountState = signal<BackendAccountState | undefined>(undefined);
 
   beforeEach(async () => {
     service = new OfferDetailServiceStub();
     await TestBed.configureTestingModule({
       imports: [OfferDetailPageComponent],
       providers: [
-        provideMarketHeaderTesting(),
+        provideMarketHeaderTesting(signal(undefined), vi.fn(), {
+          value: accountState,
+          isLoading: signal(false),
+          error: signal(undefined),
+        }),
         provideSpanishI18n(),
         provideRouter([]),
         { provide: OfferDetailService, useValue: service },
@@ -222,7 +229,7 @@ describe('OfferDetailPageComponent', () => {
 
     const emptyStateDe = fixture.debugElement.query(By.css('generic-empty-state'));
     const routerLink = emptyStateDe?.query(By.directive(RouterLink))?.injector.get(RouterLink);
-    expect(routerLink?.urlTree?.toString()).toBe('/marketplace/course/COURSE_PROG4_2026');
+    expect(routerLink?.urlTree?.toString()).toBe('/courses/COURSE_PROG4_2026/market/catalog');
 
     expect(host.querySelector('app-offer-detail')).toBeNull();
   });
@@ -314,5 +321,64 @@ describe('OfferDetailPageComponent', () => {
     render();
 
     expect(host.querySelectorAll('[title]').length).toBe(0);
+  });
+  describe('life purchase limits (issue #180)', () => {
+    const LIFE_STOREFRONT_OFFER: StorefrontOffer = {
+      ...OFFER,
+      id: 99,
+      itemType: 'LIFE',
+      configuration: { charges: 1, applicableChallenges: 'ALL', livesGranted: 2 },
+    };
+
+    it('passes maxLivesReached true to app-offer-detail when at capacity', () => {
+      service.offer.set(LIFE_STOREFRONT_OFFER);
+      accountState.set({
+        availableBalance: 500,
+        totalBalance: 500,
+        reservedBalance: 0,
+        currentLives: 5,
+        maxLives: 5,
+        reservedLives: 0,
+        totalLivesLost: 0,
+        isActive: true,
+      });
+      fixture.componentRef.setInput('courseId', LIFE_STOREFRONT_OFFER.courseId);
+      render();
+
+      const detailEl = host.querySelector('app-offer-detail');
+      expect(detailEl).not.toBeNull();
+      expect(host.querySelector('generic-callout[tone="warning"]')).not.toBeNull();
+    });
+
+    it('warns when the offer grants more lives than are left to the maximum', () => {
+      service.offer.set(LIFE_STOREFRONT_OFFER);
+      accountState.set({
+        availableBalance: 500,
+        totalBalance: 500,
+        reservedBalance: 0,
+        currentLives: 4,
+        maxLives: 5,
+        reservedLives: 0,
+        totalLivesLost: 0,
+        isActive: true,
+      });
+      fixture.componentRef.setInput('courseId', LIFE_STOREFRONT_OFFER.courseId);
+      render();
+
+      const detailEl = host.querySelector('app-offer-detail');
+      expect(detailEl).not.toBeNull();
+      expect(host.querySelector('generic-callout[tone="warning"]')?.textContent).toContain(
+        'no podés comprarla',
+      );
+    });
+
+    it('does not show any callout when account is unavailable or error', () => {
+      service.offer.set(LIFE_STOREFRONT_OFFER);
+      accountState.set(undefined);
+      render();
+
+      expect(host.querySelector('generic-callout[tone="warning"]')).toBeNull();
+      expect(host.querySelector('generic-callout[tone="info"]')).toBeNull();
+    });
   });
 });

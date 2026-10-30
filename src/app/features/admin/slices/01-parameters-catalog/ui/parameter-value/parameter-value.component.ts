@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
 import { GenericDisclosure } from '@2026-p4-fe/ui';
 
+import { I18nPort } from '../../../../../../core/i18n';
 import { buildParameterValueView } from '../../data-access/parameter-value-view';
 
 /**
@@ -24,5 +25,11 @@ export class ParameterValueComponent {
   /** Key of the parameter, e.g. "PAR-01"; selects the labels and units to apply. */
   readonly parameterKey = input<string | null>(null);
 
-  readonly view = computed(() => buildParameterValueView(this.parameterKey(), this.value()));
+  private readonly i18n = inject(I18nPort);
+
+  readonly view = computed(() => {
+    // Read the language so the labels, units and numbers are built again when it changes.
+    this.i18n.lang();
+    return buildParameterValueView(this.parameterKey(), this.value(), this.i18n);
+  });
 }

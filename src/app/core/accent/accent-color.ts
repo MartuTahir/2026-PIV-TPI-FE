@@ -1,7 +1,8 @@
 /** A recommended accent colour, as in the redesign mock. */
 export interface AccentPreset {
   readonly id: string;
-  readonly label: string;
+  /** i18n key of the palette name. */
+  readonly labelKey: string;
   readonly hex: string;
   /** Second stop of the swatch gradient. */
   readonly to: string;
@@ -9,12 +10,12 @@ export interface AccentPreset {
 
 /** The mock's "Paletas recomendadas". The first one is the default accent. */
 export const ACCENT_PRESETS: readonly AccentPreset[] = [
-  { id: 'cyber', label: 'Cyber Clan', hex: '#0284c7', to: '#38bdf8' },
-  { id: 'neon', label: 'Neón', hex: '#8f1f7c', to: '#f43f5e' },
-  { id: 'hacker', label: 'Hacker', hex: '#10b981', to: '#047857' },
-  { id: 'gold', label: 'Oro Épico', hex: '#f59e0b', to: '#d97706' },
-  { id: 'violet', label: 'Violeta', hex: '#8b5cf6', to: '#6d28d9' },
-  { id: 'crimson', label: 'Carmesí', hex: '#ef4444', to: '#b91c1c' },
+  { id: 'cyber', labelKey: 'core.accentPresets.cyber', hex: '#0284c7', to: '#38bdf8' },
+  { id: 'neon', labelKey: 'core.accentPresets.neon', hex: '#8f1f7c', to: '#f43f5e' },
+  { id: 'hacker', labelKey: 'core.accentPresets.hacker', hex: '#10b981', to: '#047857' },
+  { id: 'gold', labelKey: 'core.accentPresets.gold', hex: '#f59e0b', to: '#d97706' },
+  { id: 'violet', labelKey: 'core.accentPresets.violet', hex: '#8b5cf6', to: '#6d28d9' },
+  { id: 'crimson', labelKey: 'core.accentPresets.crimson', hex: '#ef4444', to: '#b91c1c' },
 ];
 
 export const DEFAULT_ACCENT = ACCENT_PRESETS[0].hex;

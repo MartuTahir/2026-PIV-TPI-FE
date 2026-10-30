@@ -21,14 +21,21 @@ export type HelpField =
   | 'countedAttempt'
   | 'retryPenaltyPercent'
   | 'coins'
-  | 'xpMultiplier'
+  | 'xp'
   | 'qualityVariationEnabled'
   | 'aiAdjustmentEnabled'
   | 'itemsAllowed'
   | 'allowedItemEffects'
   | 'maxItemsPerAttempt'
   | 'llmAllowed'
-  | 'resultsVisibility';
+  | 'resultsVisibility'
+  | 'modality'
+  | 'language'
+  | 'frontend'
+  | 'description'
+  | 'challengeCard'
+  | 'rulesCard'
+  | 'hiddenFormat';
 
 /** Dictionary key of the label each field already shows, used to name its help button. */
 const LABEL_KEYS: Record<HelpField, string> = {
@@ -48,7 +55,7 @@ const LABEL_KEYS: Record<HelpField, string> = {
   countedAttempt: 'challengeSettings.grading.countedAttempt',
   retryPenaltyPercent: 'challengeSettings.grading.retryPenaltyPercent',
   coins: 'challengeSettings.rewards.coins',
-  xpMultiplier: 'challengeSettings.rewards.xpMultiplier',
+  xp: 'challengeSettings.rewards.xpHelpName',
   qualityVariationEnabled: 'challengeSettings.rewards.qualityVariationEnabled',
   aiAdjustmentEnabled: 'challengeSettings.rewards.aiAdjustmentEnabled',
   itemsAllowed: 'challengeSettings.items.itemsAllowed',
@@ -56,6 +63,13 @@ const LABEL_KEYS: Record<HelpField, string> = {
   maxItemsPerAttempt: 'challengeSettings.items.maxItemsPerAttempt',
   llmAllowed: 'challengeSettings.lives.llmAllowed',
   resultsVisibility: 'challengeSettings.visibility.resultsVisibility',
+  modality: 'challengeCreate.ui.definition.modality',
+  language: 'contentPage.language',
+  frontend: 'practicalFrontend.label',
+  description: 'challengeCreate.richText.descriptionLabel',
+  challengeCard: 'challengeCreate.ui.definition.title',
+  rulesCard: 'challengeCreate.rules.title',
+  hiddenFormat: 'challengeCreate.richText.hiddenFormat',
 };
 
 /**
@@ -99,7 +113,10 @@ export class FieldHelpService {
     return this.i18n.t('challengeHelp.ariaLabel', { field: this.i18n.t(LABEL_KEYS[field]) });
   }
 
-  /** The Backoffice figure behind the field, or an empty text when it is not available. */
+  /**
+   * The Backoffice figure behind the field, or an empty text when it is not available. A table the
+   * engine leaves out shows "—" instead of breaking every help of the screen.
+   */
   private liveLine(field: HelpField): string {
     const parameters = this.parameters.parameters();
     if (!parameters) {
@@ -112,9 +129,9 @@ export class FieldHelpService {
         return t('retries', { max: parameters.maxRetries });
       case 'difficulty':
         return t('xp', {
-          easy: parameters.xpByDifficulty['easy'] ?? '—',
-          medium: parameters.xpByDifficulty['medium'] ?? '—',
-          hard: parameters.xpByDifficulty['hard'] ?? '—',
+          easy: parameters.xpByDifficulty?.['easy'] ?? '—',
+          medium: parameters.xpByDifficulty?.['medium'] ?? '—',
+          hard: parameters.xpByDifficulty?.['hard'] ?? '—',
         });
       case 'qualityVariationEnabled':
         return t('quality', { percent: parameters.qualityVariationPercent });
@@ -122,9 +139,9 @@ export class FieldHelpService {
         return t('ai', { percent: parameters.aiAdjustmentPercent });
       case 'llmAllowed':
         return t('llm', {
-          low: parameters.xpByComplexity['low'] ?? '—',
-          medium: parameters.xpByComplexity['medium'] ?? '—',
-          high: parameters.xpByComplexity['high'] ?? '—',
+          low: parameters.xpByComplexity?.['low'] ?? '—',
+          medium: parameters.xpByComplexity?.['medium'] ?? '—',
+          high: parameters.xpByComplexity?.['high'] ?? '—',
         });
       default:
         return '';

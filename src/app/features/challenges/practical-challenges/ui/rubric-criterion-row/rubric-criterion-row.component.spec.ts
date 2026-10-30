@@ -46,6 +46,13 @@ describe('RubricCriterionRowComponent', () => {
     );
   });
 
+  it('uses the platform help popover for the full criterion description', () => {
+    render();
+
+    expect(host().querySelector('app-help-hint')).not.toBeNull();
+    expect(host().querySelector('generic-tooltip')).toBeNull();
+  });
+
   it('offers to adjust only a criterion that has parameters, and unfolds them on demand', () => {
     render();
     expect(host().querySelector('app-rubric-param-field')).toBeNull();

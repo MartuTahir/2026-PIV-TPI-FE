@@ -12,11 +12,15 @@ import {
   LlmGradingRubricService,
   LlmRubricWriteError,
   attemptLlmCriteriaEndpoint,
+  isPromptApprovalRequired,
   llmEvaluatorEndpoint,
+  llmPromptApprovalEndpoint,
+  llmPromptEndpoint,
   llmRubricEndpoint,
 } from './llm-grading-rubric.service';
+import { LlmGradingPrompt, PROMPT_APPROVAL_REQUIRED_CODE } from './llm-grading-prompt.models';
 import { LlmGradingRubric, LlmGradingRubricRequest } from './llm-grading-rubric.models';
-import { WriteHttpResponseError } from './write-http-error';
+import { WriteHttpError, WriteHttpResponseError } from './write-http-error';
 
 describe('LlmGradingRubricService', () => {
   interface CapturedPut {
@@ -196,5 +200,117 @@ describe('LlmGradingRubricService', () => {
     putResult$ = of(null);
     const failure = await failureOf(service().selectEvaluator('c-1', 'INTERNAL'));
     expect(failure).toBeInstanceOf(WriteHttpResponseError);
+  });
+
+  describe('grading prompt approval', () => {
+    const prompt: LlmGradingPrompt = {
+      rubricVersionId: 'version-1',
+      promptTemplateVersion: 'practical-grading-v2',
+      previewSha256: 'a'.repeat(64),
+      systemInstructions: 'policy',
+      inputJson: '{}',
+      outputSchemaJson: '{}',
+      approvalStatus: 'PENDING',
+      approvedBy: null,
+      approvedAt: null,
+    };
+
+    it('builds the endpoints of the preview and of its approval', () => {
+      expect(llmPromptEndpoint('c-1')).toBe(
+        '/practical-challenge/challenges/c-1/llm-grading-rubric/prompt',
+      );
+      expect(llmPromptApprovalEndpoint('c-1')).toBe(
+        '/practical-challenge/challenges/c-1/llm-grading-rubric/prompt/approval',
+      );
+    });
+
+    it('reads the preview now, without the global toast', async () => {
+      getResult$ = of(prompt);
+      const result = await firstValueFrom(service().readPrompt('c-1'));
+      expect(lastGet?.path).toBe('/practical-challenge/challenges/c-1/llm-grading-rubric/prompt');
+      expect(lastGet?.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+      expect(result).toEqual(prompt);
+    });
+
+    it('treats a 204 as no saved rubric yet', async () => {
+      getResult$ = of(null);
+      expect(await firstValueFrom(service().readPrompt('c-1'))).toBeNull();
+    });
+
+    it('maps a rejected preview read to an error with its status', async () => {
+      getResult$ = throwError(() => problem(403, 'Only the creator can read it'));
+      const failure = (await failureOf(service().readPrompt('c-1'))) as LlmRubricWriteError;
+      expect(failure).toBeInstanceOf(LlmRubricWriteError);
+      expect(failure.status).toBe(403);
+    });
+
+    it('approves exactly the version and fingerprint it is given', async () => {
+      putResult$ = of({ ...prompt, approvalStatus: 'APPROVED' });
+      const approval = { rubricVersionId: 'version-1', previewSha256: 'a'.repeat(64) };
+
+      const result = await firstValueFrom(service().approvePrompt('c-1', approval));
+
+      expect(lastPut?.path).toBe(
+        '/practical-challenge/challenges/c-1/llm-grading-rubric/prompt/approval',
+      );
+      expect(lastPut?.body).toEqual(approval);
+      expect(lastPut?.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+      expect(result.approvalStatus).toBe('APPROVED');
+    });
+
+    it('maps an outdated preview to a 409 error and an empty answer to a protocol failure', async () => {
+      const approval = { rubricVersionId: 'version-1', previewSha256: 'a'.repeat(64) };
+      putResult$ = throwError(() => problem(409, 'Preview is stale'));
+      const stale = (await failureOf(
+        service().approvePrompt('c-1', approval),
+      )) as LlmRubricWriteError;
+      expect(stale.status).toBe(409);
+
+      putResult$ = of(null);
+      expect(await failureOf(service().approvePrompt('c-1', approval))).toBeInstanceOf(
+        WriteHttpResponseError,
+      );
+    });
+  });
+
+  describe('isPromptApprovalRequired', () => {
+    const details = (
+      overrides: Partial<ConstructorParameters<typeof WriteHttpError>[2]> = {},
+    ): NonNullable<ConstructorParameters<typeof WriteHttpError>[2]> => ({
+      type: undefined,
+      title: undefined,
+      detail: undefined,
+      retryAfter: undefined,
+      ...overrides,
+    });
+
+    it('recognizes the conflict by its code', () => {
+      const failure = new LlmRubricWriteError(
+        409,
+        'x',
+        details({ code: PROMPT_APPROVAL_REQUIRED_CODE }),
+      );
+      expect(isPromptApprovalRequired(failure)).toBe(true);
+    });
+
+    it('recognizes the conflict by the slug of its type when the code is missing', () => {
+      const failure = new LlmRubricWriteError(
+        409,
+        'x',
+        details({ type: 'https://tpi.utn.frc/errors/grading-prompt-approval-required' }),
+      );
+      expect(isPromptApprovalRequired(failure)).toBe(true);
+    });
+
+    it('ignores any other conflict, any other status and anything that is not an HTTP failure', () => {
+      expect(isPromptApprovalRequired(new LlmRubricWriteError(409, 'x', details()))).toBe(false);
+      expect(
+        isPromptApprovalRequired(
+          new LlmRubricWriteError(400, 'x', details({ code: PROMPT_APPROVAL_REQUIRED_CODE })),
+        ),
+      ).toBe(false);
+      expect(isPromptApprovalRequired(new Error('x'))).toBe(false);
+      expect(isPromptApprovalRequired(undefined)).toBe(false);
+    });
   });
 });

@@ -1,15 +1,36 @@
 import { TestBed } from '@angular/core/testing';
+import { HttpContext } from '@angular/common/http';
 import { of } from 'rxjs';
-import { describe, expect, it, vi } from 'vitest';
+import { Mock, describe, expect, it, vi } from 'vitest';
 
 import { HttpGenericService } from '../../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import {
   ManualCorrectionService,
   PENDING_BY_CONTENT_PATH,
   PENDING_CORRECTIONS_PATH,
+  QUEUE_WITH_GRADED_PATH,
+  acceptSuggestionEndpoint,
   correctionHistoryEndpoint,
   settleCorrectionEndpoint,
 } from './manual-correction.service';
+
+/**
+ * Builds the service over a fake HTTP whose `post` answers a settled grade.
+ * @returns the service and the `post` spy
+ */
+const serviceWithPost = (): { service: ManualCorrectionService; postSpy: Mock } => {
+  const postSpy = vi
+    .fn()
+    .mockReturnValue(of({ correctionId: 'c-1', pointsObtained: 25, challengeGraded: false }));
+  TestBed.configureTestingModule({
+    providers: [
+      ManualCorrectionService,
+      { provide: HttpGenericService, useValue: { post: postSpy, resource: vi.fn() } },
+    ],
+  });
+  return { service: TestBed.inject(ManualCorrectionService), postSpy };
+};
 
 describe('manual correction endpoints (HU36)', () => {
   it('reads the queue and the counts from the professor-only paths', () => {
@@ -17,9 +38,21 @@ describe('manual correction endpoints (HU36)', () => {
     expect(PENDING_BY_CONTENT_PATH).toBe('/theoretical-challenge/corrections/pending/count');
   });
 
+  it('asks the queue with the graded answers, so each keeps its place after a reload (HU123)', () => {
+    expect(QUEUE_WITH_GRADED_PATH).toBe(
+      '/theoretical-challenge/corrections/pending?include_graded=true',
+    );
+  });
+
   it('settles an answer by its correctionId alone, with nothing about the student (HU56 CA2)', () => {
     expect(settleCorrectionEndpoint('5b1f0c2e')).toBe(
       '/theoretical-challenge/corrections/5b1f0c2e',
+    );
+  });
+
+  it('accepts the suggestion of an answer by its correctionId alone (HU123)', () => {
+    expect(acceptSuggestionEndpoint('5b1f0c2e')).toBe(
+      '/theoretical-challenge/corrections/5b1f0c2e/accept-suggestion',
     );
   });
 
@@ -44,7 +77,11 @@ describe('ManualCorrectionService.settle (HU34)', () => {
     const service = TestBed.inject(ManualCorrectionService);
     service.settle('c-1', 80).subscribe();
 
-    expect(postSpy).toHaveBeenCalledWith('/theoretical-challenge/corrections/c-1', { points: 80 });
+    expect(postSpy).toHaveBeenCalledWith(
+      '/theoretical-challenge/corrections/c-1',
+      { points: 80 },
+      expect.anything(),
+    );
   });
 
   it('posts points and trimmed reason when modifying an already settled grade', () => {
@@ -60,10 +97,115 @@ describe('ManualCorrectionService.settle (HU34)', () => {
     const service = TestBed.inject(ManualCorrectionService);
     service.settle('c-1', 75, '   se contempló el punto 3   ').subscribe();
 
-    expect(postSpy).toHaveBeenCalledWith('/theoretical-challenge/corrections/c-1', {
-      points: 75,
-      reason: 'se contempló el punto 3',
+    expect(postSpy).toHaveBeenCalledWith(
+      '/theoretical-challenge/corrections/c-1',
+      { points: 75, reason: 'se contempló el punto 3' },
+      expect.anything(),
+    );
+  });
+
+  it('keeps the global toast quiet on a failed grade: the page shows its own error', () => {
+    const postSpy = vi
+      .fn()
+      .mockReturnValue(of({ correctionId: 'c-1', pointsObtained: 80, challengeGraded: false }));
+    TestBed.configureTestingModule({
+      providers: [
+        ManualCorrectionService,
+        { provide: HttpGenericService, useValue: { post: postSpy, resource: vi.fn() } },
+      ],
     });
+
+    TestBed.inject(ManualCorrectionService).settle('c-1', 80).subscribe();
+
+    const options = postSpy.mock.calls[0][2] as
+      { context: import('@angular/common/http').HttpContext } | undefined;
+    expect(options?.context.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+});
+
+describe('ManualCorrectionService teacher feedback (HU123)', () => {
+  it('sends the trimmed feedback along with the grade', () => {
+    const { service, postSpy } = serviceWithPost();
+
+    service.settle('c-1', 25, null, '  Muy bien explicado.  ').subscribe();
+
+    expect(postSpy).toHaveBeenCalledWith(
+      '/theoretical-challenge/corrections/c-1',
+      { points: 25, teacherFeedback: 'Muy bien explicado.' },
+      expect.anything(),
+    );
+  });
+
+  it('sends the feedback together with the reason of a re-grade', () => {
+    const { service, postSpy } = serviceWithPost();
+
+    service.settle('c-1', 25, 'otro criterio', 'Revisá el punto 2.').subscribe();
+
+    expect(postSpy).toHaveBeenCalledWith(
+      '/theoretical-challenge/corrections/c-1',
+      { points: 25, reason: 'otro criterio', teacherFeedback: 'Revisá el punto 2.' },
+      expect.anything(),
+    );
+  });
+
+  it('leaves out a blank feedback, so a re-grade keeps the previous one', () => {
+    const { service, postSpy } = serviceWithPost();
+
+    service.settle('c-1', 25, null, '   ').subscribe();
+
+    expect(postSpy).toHaveBeenCalledWith(
+      '/theoretical-challenge/corrections/c-1',
+      { points: 25 },
+      expect.anything(),
+    );
+  });
+});
+
+describe('ManualCorrectionService.acceptSuggestion (HU123)', () => {
+  it('accepts the suggestion with the trimmed feedback', () => {
+    const { service, postSpy } = serviceWithPost();
+    let settled: unknown;
+
+    service
+      .acceptSuggestion('c-1', '  Bien, faltó un ejemplo.  ')
+      .subscribe(res => (settled = res));
+
+    expect(postSpy).toHaveBeenCalledWith(
+      '/theoretical-challenge/corrections/c-1/accept-suggestion',
+      { teacherFeedback: 'Bien, faltó un ejemplo.' },
+      expect.anything(),
+    );
+    expect(settled).toEqual({ correctionId: 'c-1', pointsObtained: 25, challengeGraded: false });
+  });
+
+  it('accepts it with an empty body when there is no feedback: the student sees no text', () => {
+    const { service, postSpy } = serviceWithPost();
+
+    service.acceptSuggestion('c-1').subscribe();
+    service.acceptSuggestion('c-1', '  ').subscribe();
+
+    expect(postSpy).toHaveBeenNthCalledWith(
+      1,
+      '/theoretical-challenge/corrections/c-1/accept-suggestion',
+      {},
+      expect.anything(),
+    );
+    expect(postSpy).toHaveBeenNthCalledWith(
+      2,
+      '/theoretical-challenge/corrections/c-1/accept-suggestion',
+      {},
+      expect.anything(),
+    );
+  });
+
+  it('keeps the global toast quiet when accepting fails: the page shows its own error', () => {
+    const { service, postSpy } = serviceWithPost();
+
+    service.acceptSuggestion('c-1').subscribe();
+
+    const options = postSpy.mock.calls[0][2] as
+      { context: import('@angular/common/http').HttpContext } | undefined;
+    expect(options?.context.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 });
 
@@ -90,7 +232,12 @@ describe('ManualCorrectionService.history (HU34)', () => {
     let result: unknown;
     service.history('c-1').subscribe(res => (result = res));
 
-    expect(getSpy).toHaveBeenCalledWith('/theoretical-challenge/corrections/c-1/history');
+    expect(getSpy).toHaveBeenCalledWith(
+      '/theoretical-challenge/corrections/c-1/history',
+      expect.anything(),
+    );
+    const options = getSpy.mock.calls[0][1] as { context: HttpContext };
+    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(result).toEqual(historyEntries);
   });
 });

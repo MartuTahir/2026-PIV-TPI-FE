@@ -3,8 +3,7 @@
 }
 
 .editor-card {
-  max-width: 48rem;
-  margin: var(--space-4, 1rem) auto;
+  margin: var(--space-4, 1rem) 0;
   width: 100%;
 }
 
@@ -79,12 +78,6 @@
   font-size: var(--fs-small);
   font-style: italic;
   margin: 0;
-}
-
-.challenge-mode-toggle {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: calc(-1 * var(--space-1, 0.25rem));
 }
 
 .tabpanel-content {

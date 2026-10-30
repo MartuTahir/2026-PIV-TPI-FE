@@ -14,6 +14,7 @@ const columns: GradebookColumn[] = [
     sectionName: 'Unit 1',
     mandatory: true,
     approvalThreshold: 60,
+    contentType: 'PRACTICAL',
   },
   {
     challengeId: 'c2',
@@ -22,6 +23,7 @@ const columns: GradebookColumn[] = [
     sectionName: 'Unit 1',
     mandatory: false,
     approvalThreshold: 60,
+    contentType: 'THEORETICAL',
   },
 ];
 
@@ -69,62 +71,66 @@ describe('CohortGradesTableComponent', () => {
   const text = (element: Element | null | undefined): string =>
     (element?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
-  it('renders a captioned table with a column per challenge, marking only the optional ones', () => {
+  it('renders a fixed 4-column table without horizontal scroll wrapper or extra breakdown column', () => {
+    expect(host.querySelector('.table-scroll')).toBeNull();
     expect(text(host.querySelector('caption'))).toBe('Calificaciones de los alumnos por desafío');
     const headers = Array.from(host.querySelectorAll('th')).map(text);
-    expect(headers).toEqual(
-      expect.arrayContaining([
-        expect.stringContaining('Alumno'),
-        expect.stringContaining('Loops TP'),
-        expect.stringContaining('Extra quiz (optativo)'),
-        expect.stringContaining('Nota final'),
-        expect.stringContaining('Desglose'),
-      ]),
-    );
-    expect(headers.some(header => header.includes('Loops TP ('))).toBe(false);
+    expect(headers).toEqual([
+      expect.stringContaining('Alumno'),
+      expect.stringContaining('Nota actual'),
+      expect.stringContaining('Prácticos'),
+      expect.stringContaining('Teóricos'),
+    ]);
   });
 
-  it('shows the score in the active locale and spells the state for screen readers', () => {
+  it('colors the score by threshold, reserves at most one badge per row for actionable items, and spells each challenge for screen readers', () => {
     const firstRow = host.querySelectorAll('tbody tr')[0];
     expect(text(firstRow)).toContain('Pérez, Ana');
     expect(text(firstRow)).toContain('Legajo 41200');
-    expect(text(firstRow)).toContain('75,5');
+    expect(text(firstRow.querySelector('.final'))).toBe('75,5 Aprobado');
+    expect(firstRow.querySelector('.final-score')?.classList.contains('passed')).toBe(true);
+    expect(text(firstRow)).toContain('1/1 aprobados');
+    expect(text(firstRow)).toContain('0/1 aprobados');
+    expect(text(firstRow)).toContain('1 pendiente');
+    expect(firstRow.querySelectorAll('generic-badge')).toHaveLength(1);
     const spoken = Array.from(firstRow.querySelectorAll('.visually-hidden')).map(text);
     expect(spoken).toEqual(['Loops TP: 75,5, Aprobado', 'Extra quiz: Pendiente de corrección']);
-    expect(text(firstRow.querySelector('.final'))).toBe('75,5 Aprobado');
   });
 
-  it('shows short states and a missing grade, and no placeholder for a missing file number', () => {
+  it('uses plain text without badges or duplicate Sin nota / Sin empezar on normal rows', () => {
     const secondRow = host.querySelectorAll('tbody tr')[1];
     expect(text(secondRow)).not.toContain('Sin legajo');
-    expect(text(secondRow)).toContain('Sin nota');
-    expect(text(secondRow)).toContain('Sin empezar');
+    expect(text(secondRow.querySelector('.final'))).toBe('Sin empezar');
+    expect(secondRow.querySelectorAll('generic-badge')).toHaveLength(0);
     expect(Array.from(secondRow.querySelectorAll('.visually-hidden')).map(text)).toEqual([
       'Loops TP: Sin empezar',
       'Extra quiz: Sin empezar',
     ]);
   });
 
-  it('opens the breakdown under the row from its action, and a second click closes it', () => {
-    const picked: (string | null)[] = [];
+  it('asks for the drawer from the row or its discrete detail action, and never expands in place', () => {
+    const picked: string[] = [];
+    const bodyRows = (): HTMLTableRowElement[] =>
+      Array.from(host.querySelectorAll<HTMLTableRowElement>('tbody tr'));
     fixture.componentInstance.selectionChange.subscribe(id => picked.push(id));
-    const eye = (): HTMLButtonElement | null =>
+    const action = (): HTMLButtonElement | null =>
       host.querySelector<HTMLButtonElement>('button[data-student="u2"]');
-    expect(text(eye())).toBe('Ver desglose');
-    expect(eye()?.getAttribute('aria-label')).toBe('Ver desglose de Gómez, Luis');
-    expect(eye()?.getAttribute('aria-expanded')).toBe('false');
-    eye()?.click();
+    expect(action()?.getAttribute('aria-label')).toBe('Ver desglose de Gómez, Luis');
+    expect(action()?.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(action()?.hasAttribute('aria-expanded')).toBe(false);
+
+    bodyRows()[1]?.click();
     expect(picked).toEqual(['u2']);
 
-    fixture.componentRef.setInput('selectedStudentId', 'u2');
-    fixture.componentRef.setInput('breakdownState', 'loading');
-    fixture.detectChanges();
-    expect(host.querySelector('app-cohort-grade-breakdown')).not.toBeNull();
-    expect(eye()?.getAttribute('aria-expanded')).toBe('true');
-    expect(eye()?.getAttribute('aria-label')).toBe('Ocultar desglose de Gómez, Luis');
+    picked.length = 0;
+    action()?.click();
+    expect(picked).toContain('u2');
 
-    eye()?.click();
-    expect(picked).toEqual(['u2', null]);
+    fixture.componentRef.setInput('selectedStudentId', 'u2');
+    fixture.detectChanges();
+    expect(bodyRows()[1]?.getAttribute('aria-current')).toBe('true');
+    expect(host.querySelector('app-cohort-grade-breakdown')).toBeNull();
+    expect(host.querySelector('.tpi-table-detail-row')).toBeNull();
   });
 
   it('never paginates inside the table: the page owns pagination', () => {

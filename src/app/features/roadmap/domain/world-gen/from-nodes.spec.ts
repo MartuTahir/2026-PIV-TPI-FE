@@ -51,7 +51,7 @@ describe('worldSectionOf (nodes → towers and chests)', () => {
         node('a', 'theory'),
         node('b', 'theory'),
         node('d1', 'theoretical-challenge'),
-        node('c', 'theory'),
+        node('c', 'theory', { isMandatory: false }),
         node('ex', 'boss'),
       ]),
     );
@@ -94,11 +94,29 @@ describe('worldSectionOf (nodes → towers and chests)', () => {
     expect(world.modules[0].title).toBe('Nodo d1');
   });
 
-  it('gives the contents after the last challenge to the last tower', () => {
-    const world = worldSectionOf(section([node('d1', 'practical-challenge'), node('a', 'theory')]));
+  it('gives optional content after the last challenge to the last tower', () => {
+    const world = worldSectionOf(
+      section([
+        node('d1', 'practical-challenge'),
+        node('d2', 'practical-challenge'),
+        node('a', 'theory', { isMandatory: false }),
+      ]),
+    );
 
-    expect(world.modules).toHaveLength(1);
-    expect(world.modules[0].attachments.map(x => x.id)).toEqual(['a']);
+    expect(world.modules[1].attachments.map(x => x.id)).toEqual(['a']);
+  });
+
+  it('places mandatory and optional content using the same node order', () => {
+    const world = worldSectionOf(
+      section([
+        node('d1', 'practical-challenge'),
+        node('d2', 'practical-challenge'),
+        node('a', 'theory'),
+      ]),
+    );
+
+    expect(world.modules[1].attachments.map(x => x.id)).toEqual(['a']);
+    expect(world.modules[0].attachments).toEqual([]);
   });
 
   it('puts the chests of a section without challenges in one tower-less content stretch', () => {
@@ -283,7 +301,7 @@ describe('worldSectionOf (prerequisite graph)', () => {
     const b = chests.find(x => x.id === 'b')!;
 
     expect(a.prerequisites).toBeUndefined();
-    expect(fogNodeOf(a, 't')).toBe('t');
+    expect(fogNodeOf(a, 't')).toBe('a');
     expect(b.prerequisites).toEqual(['a']);
     expect(fogNodeOf(b, 't')).toBe('b');
     // The fog of the chest follows its own rule, not its tower: open once 'a' is completed.

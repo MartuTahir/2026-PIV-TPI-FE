@@ -16,6 +16,7 @@ export const SYSTEM_SETTING_KEYS = {
   reportLimits: 'SYS-05',
   institutionalDomain: 'SYS-06',
   organizationLogo: 'SYS-07',
+  organizationFavicon: 'SYS-08',
 } as const;
 
 export type SystemSettingKey = (typeof SYSTEM_SETTING_KEYS)[keyof typeof SYSTEM_SETTING_KEYS];
@@ -30,6 +31,23 @@ export const MAX_ORGANIZATION_LOGO_BYTES = 512 * 1024;
 
 /** `accept` of the logo picker: the MIME types plus their extensions for the file dialog. */
 export const ORGANIZATION_LOGO_ACCEPT = `${ORGANIZATION_LOGO_TYPES.join(',')},.svg,.png,.webp`;
+
+/** Image types accepted for the organization favicon (SYS-08). */
+export const ORGANIZATION_FAVICON_TYPES = [
+  'image/svg+xml',
+  'image/png',
+  'image/webp',
+  'image/x-icon',
+  'image/vnd.microsoft.icon',
+] as const;
+
+export type OrganizationFaviconType = (typeof ORGANIZATION_FAVICON_TYPES)[number];
+
+/** Largest organization favicon the platform accepts, in bytes (512 KB). */
+export const MAX_ORGANIZATION_FAVICON_BYTES = 512 * 1024;
+
+/** `accept` of the favicon picker: the MIME types plus their extensions for the file dialog. */
+export const ORGANIZATION_FAVICON_ACCEPT = `${ORGANIZATION_FAVICON_TYPES.join(',')},.ico,.svg,.png,.webp`;
 
 /** Languages the platform ships dictionaries for (SYS-01). */
 export const SUPPORTED_LANGUAGES = ['es', 'en'] as const;
@@ -92,6 +110,11 @@ export interface SystemSettings {
    * configured, or a base64 data URL of an accepted image type.
    */
   organizationLogo: string | null;
+  /**
+   * Favicon of the active organization, shown in the browser tab (SYS-08): null when none is
+   * configured, or a base64 data URL of an accepted image type.
+   */
+  organizationFavicon: string | null;
 }
 
 /** The value type each key accepts in `PUT /system-settings/{key}`. */
@@ -103,6 +126,7 @@ export interface SystemSettingValueMap {
   'SYS-05': ReportLimits;
   'SYS-06': string[];
   'SYS-07': string | null;
+  'SYS-08': string | null;
 }
 
 /**
@@ -118,6 +142,7 @@ export const DEFAULT_SYSTEM_SETTINGS: SystemSettings = {
   institutionalDomains: ['institucion.edu'],
   institutionalDomain: 'institucion.edu',
   organizationLogo: null,
+  organizationFavicon: null,
 };
 
 const isNonBlankString = (value: unknown): value is string =>
@@ -177,6 +202,21 @@ export const isOrganizationLogo = (value: unknown): value is string | null => {
   if (typeof value !== 'string') return false;
   // No trimming: the guard vouches for the exact value it lets through.
   return ORGANIZATION_LOGO_PATTERN.test(value) && base64Bytes(value) <= MAX_ORGANIZATION_LOGO_BYTES;
+};
+
+const ORGANIZATION_FAVICON_PATTERN =
+  /^data:image\/(?:svg\+xml|png|webp|x-icon|vnd\.microsoft\.icon);base64,[A-Za-z0-9+/]+={0,2}$/;
+
+/**
+ * An organization favicon (SYS-08): null when none is configured, or a base64 data URL of an
+ * accepted image type (SVG, PNG, WebP, ICO) no larger than `MAX_ORGANIZATION_FAVICON_BYTES`.
+ */
+export const isOrganizationFavicon = (value: unknown): value is string | null => {
+  if (value === null) return true;
+  if (typeof value !== 'string') return false;
+  return (
+    ORGANIZATION_FAVICON_PATTERN.test(value) && base64Bytes(value) <= MAX_ORGANIZATION_FAVICON_BYTES
+  );
 };
 
 const isPositiveInteger = (value: unknown): value is number =>
@@ -306,6 +346,11 @@ export function toSystemSettings(entries: readonly SystemSetting[] | undefined):
       SYSTEM_SETTING_KEYS.organizationLogo,
       isOrganizationLogo,
       DEFAULT_SYSTEM_SETTINGS.organizationLogo,
+    ),
+    organizationFavicon: pick(
+      SYSTEM_SETTING_KEYS.organizationFavicon,
+      isOrganizationFavicon,
+      DEFAULT_SYSTEM_SETTINGS.organizationFavicon,
     ),
   };
 }

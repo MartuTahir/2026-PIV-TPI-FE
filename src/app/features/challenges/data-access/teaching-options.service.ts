@@ -11,6 +11,8 @@ import {
 } from '@angular/core';
 
 import { HttpGenericService } from '../../../core/http';
+import { I18nPort } from '../../../core/i18n';
+import { ToastService } from '../../../core/services/toast.service';
 import { PermissionsService } from '../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../core/services/token-store.service';
 
@@ -25,6 +27,9 @@ export class TeachingOptionsService {
   private readonly injector = inject(Injector);
   private readonly session = inject(TokenStoreService);
   private readonly permissions = inject(PermissionsService);
+  private readonly toast = inject(ToastService, { optional: true });
+  private readonly i18n = inject(I18nPort, { optional: true });
+  private partialWarned = false;
   private readonly requested = signal(false);
   readonly enabled = computed(() => this.permissions.can('listOwnCohorts'));
   private readonly owner = computed(() =>
@@ -76,10 +81,24 @@ export class TeachingOptionsService {
             ]
           : [];
       }),
+      this.i18n?.locale(),
     );
   });
 
   constructor() {
+    effect(() => {
+      const owner = this.owner();
+      if (!owner || this.loading() || this.first.error()) return;
+      const pagesFailed = this.pages().some(p => !!p.error());
+      const detailsFailed = this.details().some(d => !!d.error());
+      if ((pagesFailed || detailsFailed) && !this.partialWarned) {
+        this.partialWarned = true;
+        const msg =
+          this.i18n?.t('errors.teachingOptionsPartial') ??
+          'No se pudieron cargar todas tus comisiones. Es posible que la lista esté incompleta.';
+        this.toast?.warning(msg);
+      }
+    });
     effect(() => {
       const owner = this.owner();
       if (owner !== this.loadedOwner) {
@@ -89,6 +108,7 @@ export class TeachingOptionsService {
           this.details.set([]);
           this.detailIds.clear();
           this.loadedOwner = owner;
+          this.partialWarned = false;
         });
       }
       if (!owner || this.first.isLoading() || this.first.error() || !this.first.hasValue()) return;
@@ -147,6 +167,7 @@ export class TeachingOptionsService {
     this.pages.set([]);
     this.details.set([]);
     this.detailIds.clear();
+    this.partialWarned = false;
     this.first.reload();
   }
 }

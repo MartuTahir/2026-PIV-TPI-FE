@@ -1,3 +1,6 @@
+import { I18nPort } from '../../../../../core/i18n';
+
+import { translatedOr } from '../../../data-access/risk-labels';
 import {
   ReportConfig,
   ReportDimension,
@@ -65,6 +68,37 @@ export const DIMENSION_LABELS: Record<ReportDimension, string> = {
 /** UI label of every risk level; it lives with the shared report contracts. */
 export { RISK_LEVEL_LABELS } from '../../../data-access/risk-labels';
 
+/** Metric name in the active language, with a neutral label for an unknown code. */
+export function metricLabel(metric: ReportMetric, i18n?: I18nPort): string {
+  const fallback = Object.hasOwn(METRIC_LABELS, metric) ? METRIC_LABELS[metric] : 'Otra métrica';
+  const key = Object.hasOwn(METRIC_LABELS, metric) ? translationKey(metric) : 'unknown';
+  return translatedOr(i18n, `admin.reportBuilder.metrics.${key}`, fallback);
+}
+
+/** Name of a grouping dimension in the active language. */
+export function dimensionLabel(dimension: ReportDimension, i18n?: I18nPort): string {
+  return translatedOr(
+    i18n,
+    `admin.reportBuilder.dimensions.${translationKey(dimension)}`,
+    DIMENSION_LABELS[dimension],
+  );
+}
+
+/** Known source name; unknown source codes never become user-facing labels. */
+export function reportSourceLabel(code: string, i18n?: I18nPort): string | undefined {
+  if (!Object.hasOwn(METRIC_SOURCE_NAMES, code)) return undefined;
+  return translatedOr(
+    i18n,
+    `admin.reportBuilder.sources.${code.toLowerCase()}`,
+    METRIC_SOURCE_NAMES[code] ?? '',
+  );
+}
+
+/** Maps the closed wire enums to the camelCase keys used by the dictionaries. */
+function translationKey(value: string): string {
+  return value.toLowerCase().replace(/_([a-z])/g, (_match, letter: string) => letter.toUpperCase());
+}
+
 /**
  * Builds the request that runs an inline config. The backend accepts either a
  * template or a config, never both, so the template is always null here.
@@ -125,6 +159,11 @@ export function sortTemplates(templates: readonly ReportTemplate[]): ReportTempl
  *
  * @param count number of rows
  */
-export function rowsLabel(count: number): string {
-  return count === 1 ? '1 fila' : `${count} filas`;
+export function rowsLabel(count: number, i18n?: I18nPort): string {
+  return translatedOr(
+    i18n,
+    `admin.reportBuilder.${count === 1 ? 'oneRow' : 'manyRows'}`,
+    count === 1 ? '1 fila' : `${count} filas`,
+    { count },
+  );
 }

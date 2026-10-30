@@ -61,8 +61,10 @@ import {
   ZOMBIE_WASTELAND,
   zombieThin,
 } from './zombie-assets';
-import { CYBER, cyberDeckY } from './cyberpunk-kit';
+import { CYBER } from './cyberpunk-kit';
 import { JAPAN_KIT } from './japan-kit';
+import { DESERT_KIT } from './desert-kit';
+import { desertExtraDecor } from './desert-decor';
 
 // Space (moon) biome: Quaternius' Ultimate Space Kit (CC0), lowercased into gltf/decoration/space/.
 // The kit is 4-8x bigger than the hexagon pack: world-3d.service.ts normalizes it (SPACE_SCALE).
@@ -151,6 +153,12 @@ export interface BiomeBuildings {
 }
 
 export const BIOME_BUILDINGS: Partial<Record<Biome, BiomeBuildings>> = {
+  desert: {
+    tower: { model: DESERT_KIT.tower },
+    annexes: [DESERT_KIT.annex],
+    castle: DESERT_KIT.castle,
+    castleScale: 1,
+  },
   // Radar tower: stilts + module + roof radar, which the kit makes to stack
   space: {
     tower: {
@@ -166,10 +174,11 @@ export const BIOME_BUILDINGS: Partial<Record<Biome, BiomeBuildings>> = {
     castle: `${SPACE_DIR}/rocket_ship.glb`,
     castleScale: 1.5,
   },
-  // Floating platform in the section's colour (the engine scales it, cyberFitOf) and kit machinery
+  // Commercial skyscrapers for challenges and smaller city buildings for annexes.
   cyberpunk: {
     tower: { model: CYBER.towers.blue, byColor: CYBER.towers },
     annexes: [...CYBER.homes],
+    castleScale: 1.5,
   },
   japan: {
     tower: {
@@ -250,6 +259,19 @@ export interface NpcSpot extends TileRef {
 
 /** Id of the librarian's stretch: starts with `__`, so it lives in the always-open start stretch. */
 export const LIBRARY_ID = '__library';
+/** Tiles between two portals of the same island (HU-58), so they never touch. */
+const PORTAL_GAP = 3;
+/**
+ * Portal of the island (HU-58): it stands at the end of a short road from the spawn, facing it. On
+ * a unit it takes the student to a zone's small island; on a zone (`back`), back to its unit.
+ */
+export interface PortalPlaced extends TileRef {
+  /** Island the portal leads to: a zone, or the unit for the way back. */
+  zoneId: string;
+  title: string;
+  rotY: number;
+  back?: boolean;
+}
 export interface Cloud {
   x: number;
   z: number;
@@ -271,6 +293,8 @@ export interface WorldLayout {
   streets: Placed[]; // road pieces laid over the field (zombie only)
   volcanoes: TileRef[]; // ring mountains with an active crater (lava only)
   npcs: NpcSpot[]; // the librarian, the only character in every biome
+  /** Portals to the unit's zones (HU-58); absent or empty for a unit without zones. */
+  portals?: PortalPlaced[];
   /**
    * Space used to hand the annexes through keeper characters, with the chests as scenery and no
    * theoretical towers. Every biome now uses the chests, so this is always false; the flag stays
@@ -427,10 +451,39 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
             : `${G}/buildings/${color}/building_market_${color}.gltf`,
     ox: 0,
     oz: 0,
-    rotY: faceDoor(mkSpot.q, mkSpot.r, mkDoor.q, mkDoor.r),
+    rotY: faceDoor(mkSpot.q, mkSpot.r, mkDoor.q, mkDoor.r) + (cyber ? Math.PI : 0),
     sectionId: u.id,
     moduleId: `__market_${u.id}`,
     title: 'Mercado',
+  });
+
+  // 2b. The way back of a zone's island (HU-58): next to the spawn, so leaving the zone never means
+  // walking all of it. A road south of the spawn turns west and leaves a spur to the portal. The
+  // portals to a unit's zones go forward on the main road instead (step 3b).
+  const portals: PortalPlaced[] = [];
+  const backPortals = (u.portals ?? []).filter(portal => portal.back);
+  if (backPortals.length) connect(spawn.q, spawn.r, spawn.q, spawn.r + 1, '__start');
+  backPortals.forEach((zone, i) => {
+    const door = { q: spawn.q - PORTAL_GAP * (i + 1), r: spawn.r + 1 };
+    for (let step = 0; step < PORTAL_GAP; step++) {
+      connect(
+        door.q + PORTAL_GAP - step,
+        door.r,
+        door.q + PORTAL_GAP - step - 1,
+        door.r,
+        '__start',
+      );
+    }
+    const spot = { q: door.q, r: door.r + 1 };
+    connect(door.q, door.r, spot.q, spot.r, '__start');
+    taken.add(key(spot.q, spot.r));
+    portals.push({
+      ...spot,
+      zoneId: zone.id,
+      title: zone.title,
+      rotY: faceDoor(spot.q, spot.r, door.q, door.r),
+      ...(zone.back ? { back: true } : {}),
+    });
   });
 
   // Shuffled building deck
@@ -600,6 +653,32 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
       }
     }
   });
+
+  // 3b. Portals to the unit's zones (HU-58): forward on the main road, after the unit's own
+  // challenges and before the castle. The road goes on PORTAL_GAP tiles per zone and leaves a spur
+  // to one side, alternating, so the student meets them while advancing and none touches a tower
+  // or another portal. Always open road: the fog of a locked zone is its own portal's.
+  (u.portals ?? [])
+    .filter(portal => !portal.back)
+    .forEach((zone, i) => {
+      for (let step = 0; step < PORTAL_GAP; step++) {
+        connect(curQ, curR, curQ + 1, curR, '__portals');
+        curQ += 1;
+      }
+      const preferred = i % 2 === 0 ? 1 : -1;
+      const side = taken.has(key(curQ, curR + preferred * 2)) ? -preferred : preferred;
+      const door = { q: curQ, r: curR + side };
+      const spot = { q: curQ, r: curR + side * 2 };
+      connect(curQ, curR, door.q, door.r, '__portals');
+      connect(door.q, door.r, spot.q, spot.r, '__portals');
+      taken.add(key(spot.q, spot.r));
+      portals.push({
+        ...spot,
+        zoneId: zone.id,
+        title: zone.title,
+        rotY: faceDoor(spot.q, spot.r, door.q, door.r),
+      });
+    });
 
   // 4. Final castle: on an hex_road_M finishing tile (Photo 2), with a complete preceding connector (Photo 1)
   connect(curQ, curR, curQ + 1, curR, '__end');
@@ -1150,7 +1229,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     }
   }
 
-  // Desert bones: 2 skeletons on random free tiles (deterministic, without filling)
+  // Desert bones, campfire, windmill and ranch fences (Wild West immersion)
   if (desert) {
     for (let i = 0; i < 2; i++) {
       const boneSpot = free.find(t => !decor.some(d => d.q === t.q && d.r === t.r));
@@ -1164,7 +1243,9 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
         s: 0.9 + rand() * 0.3,
       });
     }
+    decor.push(...desertExtraDecor(free, roads, decor, `${subjectId}:${u.id}`));
   }
+
   // Moon craters: 3 on free tiles spread along the seeded order (not the first ones in a row);
   // procedural and flat, so the student walks over them
   if (space) {
@@ -1182,7 +1263,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     }
   }
   // Props only next to the market: barrels and crates (desert, snow, lava and zombie), supply
-  // crates (space), a coffin and urns (cemetery), loot and cables (cyberpunk)
+  // crates (space), a coffin and urns (cemetery), supplies and street security (cyberpunk)
   if (desert || snow || lava || space || zombie || cemetery || cyber) {
     const marketProps = zombie
       ? [ZOMBIE_MODELS.barrel, ZOMBIE_MODELS.trafficCone, ZOMBIE_MODELS.trashBags]
@@ -1266,7 +1347,9 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
         !busy.has(k) &&
         !decorKeys.has(k) &&
         !npcTaken.has(k) &&
-        buildings.every(b => dist(t.q - b.q, t.r - b.r) >= gap)
+        buildings.every(b => dist(t.q - b.q, t.r - b.r) >= gap) &&
+        // Never next to a zone's portal (HU-58): the guide and the portal would hide each other
+        portals.every(p => dist(t.q - p.q, t.r - p.r) >= 2)
       );
     };
     /**
@@ -1383,8 +1466,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     if (reserved.has(key(decor[i].q, decor[i].r))) decor.splice(i, 1);
   }
 
-  // Cyberpunk: each challenge tower is a platform guarded by robots (around it, one hovering and
-  // one standing on its deck).
+  // Cyberpunk: guard each skyscraper from nearby tiles; do not place a robot on its roof/spire.
   if (cyber) {
     const pick = <T>(a: readonly T[]): T => a[Math.floor(rand() * a.length)];
     const used = new Set(decor.map(d => key(d.q, d.r)));
@@ -1400,16 +1482,6 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
       near.slice(0, guards.length).forEach((t, i) => {
         used.add(key(t.q, t.r));
         decor.push({ ...t, model: guards[i], ox: 0, oz: 0, rotY: faceDoor(t.q, t.r, m.q, m.r) });
-      });
-      decor.push({
-        q: m.q,
-        r: m.r,
-        model: pick(CYBER.robots.ground),
-        ox: 0.12,
-        oz: 0,
-        rotY: rand() * Math.PI * 2,
-        s: 0.4,
-        y: cyberDeckY(m.model),
       });
     }
   }
@@ -1521,6 +1593,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     streets,
     volcanoes,
     npcs,
+    portals,
     annexesByNpc: false,
     spawn,
     boundR: boundTiles + 2,

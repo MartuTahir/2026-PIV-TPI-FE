@@ -13,28 +13,59 @@ import {
 import { formatDate } from '@angular/common';
 import { HttpResourceRef } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { concatMap, from, map, Observable, of, switchMap, toArray } from 'rxjs';
+import {
+  concatMap,
+  from,
+  map,
+  Observable,
+  of,
+  Subscription,
+  switchMap,
+  throwError,
+  toArray,
+} from 'rxjs';
 
-import { GenericButton, GenericEmptyState, GenericSkeleton } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericChatMessage,
+  GenericEmptyState,
+  GenericPopover,
+  GenericSkeleton,
+  GenericStatusIcon,
+} from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
+import { LoggerService } from '../../../../../../core/logger/logger.service';
 import { ToastService } from '../../../../../../core/services/toast.service';
-import { redactTechnicalIds } from '../../../../utils/redact-technical-ids.util';
 import {
   DiscoveredModel,
   LlmScope,
   ProviderProblem,
+  ProviderCard,
   toProviderProblem,
 } from '../../../09-llm-providers/data-access/llm-provider.models';
 import { LlmProvidersService } from '../../../09-llm-providers/data-access/llm-providers.service';
+import { ProviderModelDiscoveryService } from '../../../09-llm-providers/data-access/provider-model-discovery.service';
 import { ProviderTestState } from '../../../09-llm-providers/ui/llm-provider-card/llm-provider-card.component';
+import {
+  ChatStreamEvent,
+  ChatTokens,
+  EmptyChatMessageError,
+  LongChatMessageError,
+  MAX_CHAT_MESSAGE_LENGTH,
+} from '../../data-access/chat-stream';
 import {
   choicesOf,
   courseChoicesOf,
   CourseAssignment,
   COURSE_FUNCTIONS,
+  DISABLED_EVALUATOR_STATE,
   EMPTY_DRAFT,
+  EvaluatorDeployment,
+  freeEvaluatorSlot,
   FunctionDraft,
   isGraderUnassigned,
   isModerationUnassigned,
@@ -44,10 +75,12 @@ import {
   LlmFunction,
   MAX_MODELS_PER_PROVIDER,
   ModelChoice,
+  NoFreeEvaluatorSlotError,
   SingleAssignment,
 } from '../../data-access/function-models.models';
 import { FunctionModelsService } from '../../data-access/function-models.service';
 import { ChatModerationCardComponent } from '../../ui/chat-moderation-card/chat-moderation-card.component';
+import { FunctionChatState } from '../../ui/llm-chat-probe/llm-chat-probe.component';
 import {
   CourseFunctionState,
   EvaluatorState,
@@ -73,6 +106,15 @@ function readable(
   return !resource.isLoading() || resource.value() !== undefined;
 }
 
+/** The function whose test chat is open, and the model it is probing. */
+interface OpenFunctionChat {
+  readonly fn: LlmFunction;
+  readonly ref: string;
+  readonly modelLabel: string;
+  /** Null until a discovered model is registered on the first message; then it is reused. */
+  readonly deploymentId: string | null;
+}
+
 /**
  * Which model each AI function uses, for the platform or a course (ADMIN only since 2026-10-21; a
  * teacher sees the course functions read only), as the approved mockup shows it. The selectors offer the registered and the discovered
@@ -83,8 +125,11 @@ function readable(
   imports: [
     ChatModerationCardComponent,
     GenericButton,
+    GenericCallout,
     GenericEmptyState,
     GenericSkeleton,
+    GenericPopover,
+    GenericStatusIcon,
     LlmFunctionCardComponent,
     TPipe,
   ],
@@ -93,12 +138,17 @@ function readable(
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LlmFunctionsPanelComponent {
+  readonly introHelpOpen = signal(false);
+
   private readonly providers = inject(LlmProvidersService);
+  private readonly discovery = inject(ProviderModelDiscoveryService);
   private readonly models = inject(FunctionModelsService);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
+  private readonly logger = inject(LoggerService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly auth = inject(AuthService);
+  private readonly permissions = inject(PermissionsService);
 
   /** Its keys are the ones whose models can be picked: never a personal key (2026-10-21). */
   readonly scope = input.required<LlmScope>();
@@ -112,15 +162,11 @@ export class LlmFunctionsPanelComponent {
   readonly isCourse = computed(() => this.scope().kind === 'course');
   /**
    * A course only shows the functions it may override; the theory generator is platform only. The
-   * practical grader and generator show only while llm-service can read them.
+   * practical grader and authoring show only while llm-service knows them: globally they are read,
+   * in a course they must come in the course assignments (a teacher cannot read the global ones).
    */
   readonly functions = computed<readonly FunctionSpec[]>(() =>
-    (this.isCourse() ? COURSE_FUNCTIONS : FUNCTIONS).filter(fn => {
-      if (fn.key === 'PRACTICAL_GRADER') {
-        return readable(this.practicalGrader, isGraderUnassigned);
-      }
-      return fn.key !== 'AUTHORING' || readable(this.authoring);
-    }),
+    (this.isCourse() ? COURSE_FUNCTIONS : FUNCTIONS).filter(fn => this.visible(fn.key)),
   );
   /** The chat moderator shares a row with the practical grader, or goes before Embeddings. */
   readonly chatModerationBefore = computed<LlmFunction>(() =>
@@ -134,24 +180,46 @@ export class LlmFunctionsPanelComponent {
   readonly tutor = this.models.tutorResource(this.isGlobal);
   readonly moderator = this.models.singleResource('MODERATOR', this.isGlobal);
   /**
-   * The practical grader and generator are read in a course too: an llm-service that cannot read
-   * them (does not know AUTHORING) hides their card instead of failing the screen, so they stay out
-   * of `singles`. The grader's 503 means "no model" (see `isGraderUnassigned`).
+   * The practical grader and authoring are read only globally; an llm-service that cannot read
+   * them hides their card instead of failing the screen, so they stay out of `singles`. The
+   * grader's 503 means "no model" (see `isGraderUnassigned`). In a course both come from the
+   * course assignments.
    */
-  readonly practicalGrader = this.models.singleResource(
-    'PRACTICAL_GRADER',
-    () => this.scope().kind !== 'mine',
-  );
+  readonly practicalGrader = this.models.singleResource('PRACTICAL_GRADER', this.isGlobal);
   readonly generator = this.models.singleResource('GENERATOR', this.isGlobal);
-  readonly authoring = this.models.singleResource('AUTHORING', () => this.scope().kind !== 'mine');
+  readonly authoring = this.models.singleResource('AUTHORING', this.isGlobal);
+  /** Like the practical grader: shown only while llm-service knows the function. */
+  readonly openAnswerGrader = this.models.singleResource('OPEN_ANSWER_GRADER', this.isGlobal);
+  /** Without a model of its own the Agent uses the Tutor's (`inheritedFrom`). */
+  readonly agent = this.models.singleResource('AGENT', this.isGlobal);
   readonly embedding = this.models.singleResource('EMBEDDING', this.isGlobal);
   private readonly singles = (): readonly HttpResourceRef<SingleAssignment | undefined>[] => [
     this.moderator,
     this.generator,
     this.embedding,
   ];
+  /** The platform Agent uses the Tutor's model until an admin gives it one. */
+  readonly agentInheritedFrom = computed(() =>
+    this.agent.error() ? null : (this.agent.value()?.inheritedFrom ?? null),
+  );
+  /** The model the Agent uses while it inherits (the Tutor's), readable; empty if unknown. */
+  readonly agentInheritedLabel = computed(() => {
+    if (!this.agentInheritedFrom()) {
+      return '';
+    }
+    const ref = this.refOf(this.agent.value()?.modelDeploymentId ?? null);
+    const choice = this.choices().find(item => item.ref === ref);
+    return choice ? `${choice.providerName} · ${choice.modelId}` : '';
+  });
+  /** The platform Agent has a model of its own: it can go back to the Tutor's. */
+  readonly agentHasOwnModel = computed(
+    () => !this.agent.error() && !!this.agent.value() && !this.agentInheritedFrom(),
+  );
   readonly activeEvaluator = this.models.activeEvaluatorResource(this.isGlobal);
-  readonly evaluatorCandidate = this.models.evaluatorCandidateResource(this.isGlobal);
+  /** The calibration target asks `llm.calibrations.read`; without it the card shows no candidate. */
+  readonly evaluatorCandidate = this.models.evaluatorCandidateResource(
+    () => this.isGlobal() && this.permissions.can('viewAiCalibration'),
+  );
   readonly overrides = this.models.overridesResource(this.isGlobal);
   /** The classifiers assigned to the chat moderation; none until an admin picks them. */
   readonly chatModerationChain = this.models.chatModerationChainResource(this.isGlobal);
@@ -173,7 +241,45 @@ export class LlmFunctionsPanelComponent {
   readonly discovered = signal<Readonly<Record<string, readonly DiscoveredModel[]>>>({});
   readonly tests = signal<Readonly<Record<string, ProviderTestState>>>({});
   readonly busy = signal<Partial<Record<LlmFunction, boolean>>>({});
-  private readonly asked = new Set<string>();
+  /**
+   * The candidates the last evaluator proposal found holding the three slots, the one in use left
+   * out: the banner lets each be dropped, since only the calibration target has a card of its own.
+   */
+  readonly slotHolders = signal<readonly EvaluatorDeployment[]>([]);
+  /** The last evaluator proposal found the three candidate slots taken. */
+  readonly evaluatorSlotsFull = computed(() => this.slotHolders().length > 0);
+
+  /** The administrator chat: one function at a time, opened from "Probar en chat". */
+  private readonly chatTarget = signal<OpenFunctionChat | null>(null);
+  private readonly chatMessages = signal<GenericChatMessage[]>([]);
+  private readonly chatSending = signal(false);
+  private readonly chatError = signal<string | null>(null);
+  private readonly chatTokens = signal<ChatTokens | null>(null);
+  private chatSubscription: Subscription | null = null;
+  /** Turn counter: every question and reply gets its own id, and late events from an old one are ignored. */
+  private chatTurn = 0;
+  /** `done` and `error` end the turn: nothing that arrives afterwards may change the answer. */
+  private chatFinished = true;
+  readonly chatStates = computed<Partial<Record<LlmFunction, FunctionChatState>>>(() => {
+    const target = this.chatTarget();
+    if (!target) {
+      return {};
+    }
+    return {
+      [target.fn]: {
+        ref: target.ref,
+        modelLabel: target.modelLabel,
+        // The state travels as signals: streaming an answer changes them without changing this
+        // object, so the card that holds the chat is not re-rendered on every delta.
+        messages: this.chatMessages.asReadonly(),
+        sending: this.chatSending.asReadonly(),
+        error: this.chatError.asReadonly(),
+        tokens: this.chatTokens.asReadonly(),
+      },
+    };
+  });
+  private discoveryContext = '';
+  private readonly discoveryRequests = new Map<string, symbol>();
 
   readonly choices = computed<ModelChoice[]>(() =>
     this.isCourse()
@@ -203,10 +309,21 @@ export class LlmFunctionsPanelComponent {
   );
 
   readonly evaluatorState = computed<EvaluatorState>(() => {
-    const active = this.activeEvaluator.value();
-    const candidate = this.evaluatorCandidate.value();
+    // value() of a failed resource throws: a failed read shows no evaluator instead.
+    const active = this.activeEvaluator.error() ? undefined : this.activeEvaluator.value();
+    const candidate = this.evaluatorCandidate.error() ? undefined : this.evaluatorCandidate.value();
     const isCandidate = !!candidate && candidate.id !== active?.id;
+    const activeRef = active
+      ? (this.refOf(active.id) ??
+        this.choices().find(
+          c => c.credentialId === active.credentialId && c.modelId === active.modelId,
+        )?.ref ??
+        null)
+      : null;
     return {
+      activeModel: active?.modelId ?? null,
+      activeProvider: active?.credentialName ?? null,
+      activeRef,
       activeLabel: active ? `${active.modelId} · ${active.credentialName}` : null,
       candidateId: isCandidate ? candidate.id : null,
       candidateLabel: isCandidate ? `${candidate.modelId} · ${candidate.credentialName}` : null,
@@ -216,10 +333,34 @@ export class LlmFunctionsPanelComponent {
   constructor() {
     effect(() => {
       const scope = this.keys();
+      const context = JSON.stringify([
+        this.auth.currentUser()?.id,
+        LlmProvidersService.basePath(scope),
+      ]);
+      if (context !== this.discoveryContext) {
+        this.discoveryContext = context;
+        untracked(() => {
+          this.discovered.set({});
+          this.tests.set({});
+        });
+      }
+      if (this.cards.isLoading()) {
+        return;
+      }
       // A disabled key cannot be tested (404): it only offers what it already registered.
       for (const card of this.cards.value().filter(item => item.state === 'ACTIVE')) {
-        untracked(() => this.discover(scope, card.id));
+        untracked(() => this.discover(scope, card, context));
       }
+    });
+
+    // The open chat belongs to the scope it was opened in: switching between the platform and a
+    // course must not send the next message to the model of the previous one.
+    effect(() => {
+      this.scope();
+      untracked(() => {
+        this.cancelChat();
+        this.slotHolders.set([]);
+      });
     });
   }
 
@@ -227,13 +368,59 @@ export class LlmFunctionsPanelComponent {
    * What is saved today for every function, as selector values. A computed, so each card gets the
    * same object between change detection passes and its draft is not reset under the user.
    */
+  private readonly localSavedDrafts = signal<Partial<Record<LlmFunction, FunctionDraft>>>({});
+
+  /**
+   * What is saved today for every function, as selector values. A computed, so each card gets the
+   * same object between change detection passes and its draft is not reset under the user.
+   */
   readonly savedDrafts = computed<Record<LlmFunction, FunctionDraft>>(() => {
     const drafts = {} as Record<LlmFunction, FunctionDraft>;
+    const local = this.localSavedDrafts();
     for (const fn of FUNCTIONS) {
-      drafts[fn.key] = this.savedOf(fn.key);
+      drafts[fn.key] = local[fn.key] ?? this.savedOf(fn.key);
     }
     return drafts;
   });
+
+  /**
+   * Whether the card may save. The platform evaluator is proposed and dropped on
+   * `/admin/evaluator-models`, which asks `llm.catalog.write`: a code only the platform pack holds,
+   * so an organization ADMIN reads it only. The other functions keep their assignment rules.
+   *
+   * @param fn the function of the card
+   */
+  editable(fn: LlmFunction): boolean {
+    return fn !== 'EVALUATOR' || this.isCourse() || this.permissions.can('manageAiModels');
+  }
+
+  /** Whether the function's card shows in this scope (see `functions`). */
+  private visible(fn: LlmFunction): boolean {
+    if (
+      fn !== 'PRACTICAL_GRADER' &&
+      fn !== 'AUTHORING' &&
+      fn !== 'OPEN_ANSWER_GRADER' &&
+      fn !== 'AGENT'
+    ) {
+      return true;
+    }
+    if (this.isCourse()) {
+      return !!this.assignmentOf(fn);
+    }
+    if (!this.isGlobal()) {
+      return false;
+    }
+    switch (fn) {
+      case 'AUTHORING':
+        return readable(this.authoring);
+      case 'OPEN_ANSWER_GRADER':
+        return readable(this.openAnswerGrader);
+      case 'AGENT':
+        return readable(this.agent);
+      default:
+        return readable(this.practicalGrader, isGraderUnassigned);
+    }
+  }
 
   private savedOf(fn: LlmFunction): FunctionDraft {
     if (this.isCourse()) {
@@ -243,12 +430,14 @@ export class LlmFunctionsPanelComponent {
       }
       return {
         principal: this.refOf(assignment.principalModelDeploymentId),
-        backups: assignment.backups.map(backup => this.refOf(backup.modelDeploymentId)),
+        backups: (assignment.backups ?? []).map(backup => this.refOf(backup.modelDeploymentId)),
       };
     }
     switch (fn) {
       case 'TUTOR': {
-        const chain = this.tutor.value();
+        // Without a model the Tutor answers 409, and value() of a failed resource throws: that
+        // would break change detection (a stale card and the global "unexpected error" toast).
+        const chain = this.tutor.error() ? undefined : this.tutor.value();
         return chain
           ? {
               principal: this.refOf(chain.principalModelDeploymentId),
@@ -264,6 +453,11 @@ export class LlmFunctionsPanelComponent {
         return this.singleDraft(this.generator);
       case 'AUTHORING':
         return this.singleDraft(this.authoring);
+      case 'OPEN_ANSWER_GRADER':
+        return this.singleDraft(this.openAnswerGrader);
+      case 'AGENT':
+        // Inheriting the Tutor's model is not a model of its own: the draft stays empty.
+        return this.agentInheritedFrom() ? EMPTY_DRAFT : this.singleDraft(this.agent);
       case 'EMBEDDING':
         return this.singleDraft(this.embedding);
       case 'EVALUATOR': {
@@ -302,6 +496,9 @@ export class LlmFunctionsPanelComponent {
     return {
       source: assignment?.source ?? 'GLOBAL',
       pending: assignment?.activationState === 'PENDING_CALIBRATION',
+      currentModel: choice?.modelId ?? null,
+      currentProvider: choice?.providerName ?? null,
+      currentRef: choice?.ref ?? null,
       currentLabel: choice ? `${choice.providerName} · ${choice.modelId}` : '',
       assignedLabel: assignment?.source === 'COURSE' ? this.assignedLabelOf(assignment) : '',
     };
@@ -312,7 +509,8 @@ export class LlmFunctionsPanelComponent {
    * @returns how many courses override it
    */
   overridesOf(fn: LlmFunction): number {
-    return this.isCourse() ? 0 : this.overrides.value().filter(item => item.function === fn).length;
+    if (this.isCourse() || this.overrides.error()) return 0;
+    return this.overrides.value().filter(item => item.function === fn).length;
   }
 
   /**
@@ -334,7 +532,7 @@ export class LlmFunctionsPanelComponent {
     }
     this.tests.update(current => ({ ...current, [ref]: { status: 'running' } }));
     this.providers
-      .testExisting(this.keys(), choice.credentialId)
+      .testExisting(this.keys(), choice.credentialId, { quiet: true })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: result => {
@@ -358,6 +556,200 @@ export class LlmFunctionsPanelComponent {
   }
 
   /**
+   * "Probar en chat": opens the test chat of a function and model. The model is registered on the
+   * first message if it only came from discovery.
+   *
+   * @param fn the function whose card is open
+   * @param ref selector value
+   */
+  openChat(fn: LlmFunction, ref: string): void {
+    // The test chat talks to the administration route with a model registered on the platform.
+    // A course deployment is not documented there, so a course never offers it.
+    if (this.isCourse()) {
+      return;
+    }
+    const choice = this.choices().find(item => item.ref === ref);
+    if (!choice) {
+      return;
+    }
+    this.cancelChat();
+    this.chatTarget.set({
+      fn,
+      ref,
+      modelLabel: `${choice.providerName} · ${choice.modelId}`,
+      deploymentId: choice.deploymentId ?? null,
+    });
+    this.chatError.set(null);
+  }
+
+  /** Closes the test chat of a function and drops its conversation. */
+  closeChat(fn: LlmFunction): void {
+    // Another function's chat may be the open one: a stale close must not cancel it.
+    if (this.chatTarget()?.fn !== fn) {
+      return;
+    }
+    this.cancelChat();
+  }
+
+  /**
+   * Sends one test message: registers the model if needed, then streams the provider answer.
+   * Failures stay in the chat as a banner; the rest of the screen keeps working.
+   *
+   * @param message what to ask the model
+   */
+  sendChat(message: string): void {
+    const target = this.chatTarget();
+    const text = message.trim();
+    if (!target || !text || this.chatSending()) {
+      return;
+    }
+    this.chatSending.set(true);
+    this.chatError.set(null);
+    this.chatTokens.set(null);
+    // Every turn owns its ids: GenericChat tracks by id, and a repeated one would break the log.
+    this.chatTurn += 1;
+    const turn = this.chatTurn;
+    this.chatFinished = false;
+    this.chatMessages.update(current => [
+      ...current,
+      { id: `chat-question-${turn}`, text, from: 'me' },
+      { id: `chat-reply-${turn}`, text: '', from: 'them' },
+    ]);
+    this.chatSubscription?.unsubscribe();
+    this.chatSubscription = this.deploymentFor(target)
+      .pipe(
+        switchMap(deploymentId => this.models.chatStream(deploymentId, text)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: event => this.applyChatEvent(event, turn),
+        error: (failure: unknown) => {
+          if (turn !== this.chatTurn || this.chatFinished) {
+            return;
+          }
+          this.chatFinished = true;
+          this.chatSending.set(false);
+          this.chatError.set(this.chatErrorMessage(failure));
+          this.removeEmptyReply();
+        },
+        complete: () => {
+          if (turn !== this.chatTurn || this.chatFinished) {
+            return;
+          }
+          // A stream can close without `done` (a proxy timeout, llm-service ending early): the
+          // reply must say so instead of leaving an empty bubble forever.
+          this.fillEmptyReply();
+          this.chatFinished = true;
+          this.chatSending.set(false);
+        },
+      });
+  }
+
+  /**
+   * @param target the open chat
+   * @returns the deployment to talk to, registering the model the first time when it only came
+   *          from discovery so later turns reuse it instead of registering it again
+   */
+  private deploymentFor(target: OpenFunctionChat): Observable<string> {
+    if (target.deploymentId) {
+      return of(target.deploymentId);
+    }
+    return this.registered([target.ref]).pipe(
+      map(([deploymentId]) => {
+        this.chatTarget.update(current =>
+          current?.fn === target.fn && current.ref === target.ref
+            ? { ...current, deploymentId }
+            : current,
+        );
+        // The pickers still show the model as discovered: refresh them so saving after a test
+        // chat reuses this deployment instead of registering the model again.
+        this.cards.reload();
+        return deploymentId;
+      }),
+    );
+  }
+
+  private applyChatEvent(event: ChatStreamEvent, turn: number): void {
+    if (turn !== this.chatTurn || this.chatFinished) {
+      return;
+    }
+    switch (event.type) {
+      case 'delta':
+        this.chatMessages.update(current => {
+          const last = current[current.length - 1];
+          if (last?.from !== 'them') {
+            return current;
+          }
+          return [...current.slice(0, -1), { ...last, text: last.text + event.text }];
+        });
+        return;
+      case 'done':
+        if (event.tokens) {
+          this.chatTokens.set(event.tokens);
+        }
+        this.fillEmptyReply();
+        this.chatFinished = true;
+        this.chatSending.set(false);
+        return;
+      case 'error':
+        // The provider message is generic and the backend's text is never shown to a person: it is
+        // logged for diagnosis and the screen keeps the agreed text of the failure.
+        this.logger.warn('The provider ended the test chat with an error', {
+          message: event.message,
+        });
+        this.chatFinished = true;
+        this.chatSending.set(false);
+        this.chatError.set(this.i18n.t('admin.llm.functions.chat.error'));
+        this.removeEmptyReply();
+        return;
+    }
+  }
+
+  /** A failed reply with no text left must not keep an empty bubble. */
+  private removeEmptyReply(): void {
+    this.chatMessages.update(current => {
+      const last = current[current.length - 1];
+      return last?.from === 'them' && !last.text ? current.slice(0, -1) : current;
+    });
+  }
+
+  /** A stream that ended without text says so, instead of leaving an empty reply. */
+  private fillEmptyReply(): void {
+    const empty = this.i18n.t('admin.llm.functions.chat.empty');
+    this.chatMessages.update(current => {
+      const last = current[current.length - 1];
+      return last?.from === 'them' && !last.text
+        ? [...current.slice(0, -1), { ...last, text: empty }]
+        : current;
+    });
+  }
+
+  private chatErrorMessage(failure: unknown): string {
+    // The empty message never reaches the network (the composer checks it), but if another caller
+    // sends one the banner must not blame the provider for it.
+    if (failure instanceof EmptyChatMessageError) {
+      return this.i18n.t('admin.llm.functions.chat.emptyMessage');
+    }
+    if (failure instanceof LongChatMessageError) {
+      return this.i18n.t('admin.llm.functions.chat.tooLong', { max: MAX_CHAT_MESSAGE_LENGTH });
+    }
+    return this.problemText(toProviderProblem(failure));
+  }
+
+  private cancelChat(): void {
+    // A new turn invalidates anything still in flight: a late delta must not reach the next chat.
+    this.chatTurn += 1;
+    this.chatFinished = true;
+    this.chatSubscription?.unsubscribe();
+    this.chatSubscription = null;
+    this.chatSending.set(false);
+    this.chatTarget.set(null);
+    this.chatMessages.set([]);
+    this.chatError.set(null);
+    this.chatTokens.set(null);
+  }
+
+  /**
    * Registers the models that are only discovered, then saves the function.
    *
    * @param fn the function
@@ -365,30 +757,48 @@ export class LlmFunctionsPanelComponent {
    */
   save(fn: LlmFunction, draft: FunctionDraft): void {
     const refs = [draft.principal, ...draft.backups].filter((ref): ref is string => !!ref);
+    const proposesEvaluator = fn === 'EVALUATOR' && !this.isCourse() && !!draft.principal;
     this.setBusy(fn, true);
-    this.registered(refs)
-      .pipe(
-        switchMap(([principal, ...backups]) => this.persist(fn, principal, backups)),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe({
-        next: () => {
-          this.setBusy(fn, false);
-          this.toast.success(this.savedTitle(fn), this.savedBody(fn));
-          this.reload(fn);
-        },
-        error: (failure: unknown) => {
-          this.setBusy(fn, false);
-          this.toastProblem(toProviderProblem(failure));
-          this.cards.reload();
-        },
-      });
+    if (proposesEvaluator) {
+      this.slotHolders.set([]);
+    }
+    const saved = proposesEvaluator
+      ? this.proposedEvaluator(refs[0])
+      : this.registered(refs).pipe(
+          switchMap(([principal, ...backups]) => this.persist(fn, principal, backups)),
+        );
+    saved.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.localSavedDrafts.update(current => ({ ...current, [fn]: draft }));
+        this.setBusy(fn, false);
+        this.toast.success(this.savedTitle(fn), this.savedBody(fn));
+        this.reload(fn);
+      },
+      error: (failure: unknown) => {
+        this.setBusy(fn, false);
+        if (failure instanceof NoFreeEvaluatorSlotError) {
+          // Nothing was registered: the banner asks to drop a candidate instead of a toast.
+          this.slotHolders.set(failure.droppable);
+          return;
+        }
+        this.toastProblem(
+          toProviderProblem(failure),
+          this.isCourse()
+            ? 'admin.llm.functions.toast.courseConfigurationFailed'
+            : 'admin.llm.functions.toast.assignmentFailed',
+        );
+        this.cards.reload();
+      },
+    });
   }
 
   /** @param fn function to give back to the platform configuration */
   reset(fn: LlmFunction): void {
     const courseId = this.courseId();
     if (!courseId) {
+      if (fn === 'AGENT') {
+        this.inheritAgent();
+      }
       return;
     }
     this.setBusy(fn, true);
@@ -410,6 +820,28 @@ export class LlmFunctionsPanelComponent {
       });
   }
 
+  /** "Volver a heredar del Tutor": the platform Agent drops its own model. */
+  private inheritAgent(): void {
+    this.setBusy('AGENT', true);
+    this.models
+      .inheritAgentFromTutor()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.localSavedDrafts.update(current =>
+            Object.fromEntries(Object.entries(current).filter(([key]) => key !== 'AGENT')),
+          );
+          this.setBusy('AGENT', false);
+          this.toast.success(this.i18n.t('admin.llm.functions.toast.agentInherited'));
+          this.agent.reload();
+        },
+        error: (failure: unknown) => {
+          this.setBusy('AGENT', false);
+          this.toastProblem(toProviderProblem(failure));
+        },
+      });
+  }
+
   /** @param candidateId evaluator candidate to drop */
   dropCandidate(candidateId: string): void {
     this.setBusy('EVALUATOR', true);
@@ -419,6 +851,7 @@ export class LlmFunctionsPanelComponent {
       .subscribe({
         next: () => {
           this.setBusy('EVALUATOR', false);
+          this.slotHolders.set([]);
           this.toast.success(this.i18n.t('admin.llm.functions.toast.candidateDropped'));
           this.evaluatorCandidate.reload();
         },
@@ -431,7 +864,6 @@ export class LlmFunctionsPanelComponent {
 
   /** Retry after the screen failed to load. */
   retry(): void {
-    this.rediscover();
     this.cards.reload();
     if (this.isCourse()) {
       this.courseAssignments.reload();
@@ -445,25 +877,17 @@ export class LlmFunctionsPanelComponent {
     }
   }
 
-  /** The next load of the keys asks each provider for its models again. */
-  private rediscover(): void {
-    this.asked.clear();
-  }
-
-  private discover(scope: LlmScope, credentialId: string): void {
-    const key = `${scope.kind === 'course' ? scope.courseId : scope.kind}:${credentialId}`;
-    if (this.asked.has(key)) {
-      return;
-    }
-    this.asked.add(key);
-    this.providers
-      .testExisting(scope, credentialId, { quiet: true })
+  private discover(scope: LlmScope, card: ProviderCard, context: string): void {
+    const request = Symbol();
+    this.discoveryRequests.set(card.id, request);
+    this.discovery
+      .discover(scope, card)
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: result =>
-          this.discovered.update(current => ({ ...current, [credentialId]: result.models })),
-        // A provider that does not answer only offers its registered models.
-        error: () => undefined,
+      .subscribe(models => {
+        // An earlier course's response must not populate the current course's selectors.
+        if (context === this.discoveryContext && this.discoveryRequests.get(card.id) === request) {
+          this.discovered.update(current => ({ ...current, [card.id]: models }));
+        }
       });
   }
 
@@ -485,7 +909,14 @@ export class LlmFunctionsPanelComponent {
   }
 
   /** What is assigned to the chat moderation as selector values; empty before any assignment. */
+  private readonly localChatModerationSaved = signal<FunctionDraft | null>(null);
+
+  /** What is assigned to the chat moderation as selector values; empty before any assignment. */
   readonly chatModerationSaved = computed<FunctionDraft>(() => {
+    const local = this.localChatModerationSaved();
+    if (local) {
+      return local;
+    }
     const chain = this.chatModerationChain.error() ? undefined : this.chatModerationChain.value();
     return chain
       ? {
@@ -512,6 +943,7 @@ export class LlmFunctionsPanelComponent {
       )
       .subscribe({
         next: () => {
+          this.localChatModerationSaved.set(draft);
           this.chatModerationBusy.set(false);
           this.toast.success(
             this.i18n.t('admin.llm.chatModeration.toast.saved'),
@@ -551,6 +983,50 @@ export class LlmFunctionsPanelComponent {
           .pipe(map(model => model.id));
       }),
       toArray(),
+    );
+  }
+
+  /**
+   * Proposes a platform evaluator. llm-service only calibrates a deployment that holds a candidate
+   * slot, which a model registered through `/models` never does: a model already in a slot is
+   * reused, any other one is registered in a free slot, never in a held one (that would archive
+   * its candidate, maybe the evaluator in use).
+   *
+   * @param ref selector value of the model
+   * @returns the proposed candidate; `NoFreeEvaluatorSlotError` when the three slots are taken
+   */
+  private proposedEvaluator(ref: string): Observable<EvaluatorDeployment> {
+    const choice = this.choices().find(item => item.ref === ref);
+    if (!choice) {
+      return throwError(() => new Error(`Unknown model ${ref}`));
+    }
+    const active = this.activeEvaluator.error() ? null : (this.activeEvaluator.value() ?? null);
+    return this.models.listEvaluatorCandidates().pipe(
+      switchMap(candidates => {
+        const held = candidates.find(
+          candidate =>
+            candidate.candidateSlot !== null &&
+            candidate.candidateSlot !== undefined &&
+            candidate.state !== DISABLED_EVALUATOR_STATE &&
+            (candidate.id === choice.deploymentId ||
+              (candidate.credentialId === choice.credentialId &&
+                candidate.modelId === choice.modelId)),
+        );
+        if (held) {
+          return of(held.id);
+        }
+        const slot = freeEvaluatorSlot(candidates, active);
+        if (slot === null) {
+          const droppable = candidates.filter(
+            candidate => candidate.id !== active?.id && candidate.state !== 'ACTIVE',
+          );
+          return throwError(() => new NoFreeEvaluatorSlotError(droppable));
+        }
+        return this.models
+          .createEvaluatorCandidate(choice.credentialId, choice.modelId, slot)
+          .pipe(map(candidate => candidate.id));
+      }),
+      switchMap(deploymentId => this.models.proposeEvaluator(deploymentId)),
     );
   }
 
@@ -597,6 +1073,12 @@ export class LlmFunctionsPanelComponent {
       case 'AUTHORING':
         this.authoring.reload();
         return;
+      case 'OPEN_ANSWER_GRADER':
+        this.openAnswerGrader.reload();
+        return;
+      case 'AGENT':
+        this.agent.reload();
+        return;
       case 'EMBEDDING':
         this.embedding.reload();
         return;
@@ -633,18 +1115,33 @@ export class LlmFunctionsPanelComponent {
     return this.i18n.t('admin.llm.functions.toast.savedBody');
   }
 
-  private toastProblem(problem: ProviderProblem): void {
-    const detail =
-      problem.error === 'model_limit'
-        ? this.i18n.t('admin.llm.functions.limitBody')
-        : problem.status === 429
-          ? this.i18n.t('admin.llm.common.rateLimited')
-          : (problem.detail ? redactTechnicalIds(problem.detail) : '') ||
-            this.i18n.t(
-              problem.status === 0 || problem.status >= 500
-                ? 'admin.llm.common.unavailable'
-                : 'admin.llm.common.unexpected',
-            );
-    this.toast.error(this.i18n.t('admin.llm.common.failedTitle'), detail);
+  private toastProblem(problem: ProviderProblem, fallbackKey?: string): void {
+    this.toast.error(
+      this.i18n.t('admin.llm.common.failedTitle'),
+      this.problemText(problem, fallbackKey),
+    );
+  }
+
+  /**
+   * The text of a failed call, shared by the toast and the chat banner so both explain the same
+   * failure the same way (the provider limit and the rate limit have their own copy).
+   *
+   * @param problem what failed
+   * @param fallbackKey key to use when nothing more specific applies
+   * @returns the translated message
+   */
+  private problemText(problem: ProviderProblem, fallbackKey?: string): string {
+    if (problem.error === 'model_limit') {
+      return this.i18n.t('admin.llm.functions.limitBody');
+    }
+    if (problem.status === 429) {
+      return this.i18n.t('admin.llm.common.rateLimited');
+    }
+    const fallback =
+      fallbackKey ??
+      (problem.status === 0 || problem.status >= 500
+        ? 'admin.llm.common.unavailable'
+        : 'admin.llm.common.unexpected');
+    return this.i18n.t(fallback);
   }
 }

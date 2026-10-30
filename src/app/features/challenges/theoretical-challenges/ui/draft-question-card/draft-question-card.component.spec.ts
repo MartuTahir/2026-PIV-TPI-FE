@@ -4,7 +4,16 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
-import { GenericButton, GenericConfirmModal, GenericInput, GenericTextarea } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericButton,
+  GenericCheckbox,
+  GenericConfirmModal,
+  GenericInput,
+  GenericSelect,
+  GenericSwitch,
+  GenericTextarea,
+} from '@2026-p4-fe/ui';
 
 import { DraftQuestion } from '../../data-access/question-generator.models';
 import { DraftQuestionAction, DraftQuestionCardComponent } from './draft-question-card.component';
@@ -106,11 +115,99 @@ describe('DraftQuestionCardComponent (HU86)', () => {
     expect(text()).toContain('Media');
     expect(text()).toContain('LIFO');
     expect(text()).toContain('(correcta)');
-    expect(text()).toContain('Apuntes.pdf, página 4');
+    expect(text()).toContain('Fuente: Apuntes.pdf, pág. 4');
     expect(text()).toContain('Pendiente');
   });
 
-  it('CA8 - shows a fragment with HTML as literal text', () => {
+  describe('the fragment of the material, a quiet footnote (HU120)', () => {
+    const sourceButton = (): HTMLButtonElement =>
+      [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].find(candidate =>
+        candidate.textContent?.includes('Fuente:'),
+      )!;
+    const quote = (): HTMLElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('blockquote.source');
+
+    it('starts folded, as a link that says the document and the page', () => {
+      render(question());
+
+      expect(sourceButton().textContent?.trim()).toBe('Fuente: Apuntes.pdf, pág. 4');
+      expect(sourceButton().getAttribute('aria-expanded')).toBe('false');
+      expect(quote()).toBeNull();
+    });
+
+    it('opens the quote it controls, and folds it again', () => {
+      render(question());
+
+      sourceButton().click();
+      fixture.detectChanges();
+
+      expect(sourceButton().getAttribute('aria-expanded')).toBe('true');
+      expect(quote()?.textContent).toBe('Una pila sigue la política LIFO');
+      expect(sourceButton().getAttribute('aria-controls')).toBe(quote()?.id);
+
+      sourceButton().click();
+      fixture.detectChanges();
+      expect(quote()).toBeNull();
+    });
+
+    it('CA8 - shows a fragment with HTML as literal text', () => {
+      render(
+        question({
+          source: { ...question().source!, text: '<img src=x onerror=alert(1)> LIFO' },
+        }),
+      );
+
+      sourceButton().click();
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('img')).toBeNull();
+      expect(quote()?.textContent).toBe('<img src=x onerror=alert(1)> LIFO');
+    });
+
+    it('keeps the warning of a suspect fragment in sight without opening it', () => {
+      render(question({ source: { ...question().source!, instructionSuspect: true } }));
+
+      const badges = fixture.debugElement
+        .queryAll(By.directive(GenericBadge))
+        .map(element => (element.nativeElement as HTMLElement).textContent?.trim());
+      expect(badges).toContain('Fragmento sospechoso');
+    });
+  });
+
+  describe('picking it for an action on several questions (HU120)', () => {
+    const pick = (): GenericCheckbox | undefined =>
+      fixture.debugElement.query(By.directive(GenericCheckbox))?.componentInstance as
+        GenericCheckbox | undefined;
+
+    it('has no checkbox unless the page lets questions be picked', () => {
+      render(question());
+
+      expect(pick()).toBeUndefined();
+    });
+
+    it('names the checkbox by its question and says when it is picked', () => {
+      render(question());
+      fixture.componentRef.setInput('selectable', true);
+      fixture.detectChanges();
+
+      pick()!.checked.set(true);
+      fixture.detectChanges();
+
+      expect(pick()!.label()).toBe('Seleccionar la pregunta 2');
+      expect(fixture.componentInstance.selected()).toBe(true);
+    });
+
+    it('cannot be picked while an action on it is in flight', () => {
+      render(question());
+      fixture.componentRef.setInput('selectable', true);
+      fixture.componentRef.setInput('busy', true);
+      fixture.detectChanges();
+
+      expect(pick()!.disabled()).toBe(true);
+    });
+  });
+
+  it('CA8 - shows a statement with HTML as literal text', () => {
     render(question({ statement: '<img src=x onerror=alert(1)> ¿Qué es?' }));
 
     expect((fixture.nativeElement as HTMLElement).querySelector('img')).toBeNull();
@@ -219,5 +316,352 @@ describe('DraftQuestionCardComponent (HU86)', () => {
 
     expect(button('Descartar')).toBeUndefined();
     expect(button('Editar')).toBeUndefined();
+  });
+});
+
+describe('DraftQuestionCardComponent, the types that use the course material (T07)', () => {
+  let fixture: ComponentFixture<DraftQuestionCardComponent>;
+  let actions: DraftQuestionAction[];
+
+  const material = (overrides: Partial<DraftQuestion>): DraftQuestion =>
+    question({ options: undefined, correctOptionIndex: undefined, ...overrides });
+
+  const render = (value: DraftQuestion): void => {
+    fixture = TestBed.createComponent(DraftQuestionCardComponent);
+    fixture.componentRef.setInput('question', value);
+    fixture.componentRef.setInput('editable', true);
+    actions = [];
+    fixture.componentInstance.action.subscribe(action => actions.push(action));
+    fixture.detectChanges();
+  };
+
+  const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const text = (): string => host().textContent ?? '';
+
+  /** Clicks the button whose text, or whose accessible name, is the label. */
+  const click = (label: string): void => {
+    const element = fixture.debugElement
+      .queryAll(By.directive(GenericButton))
+      .find(
+        candidate =>
+          (candidate.componentInstance as GenericButton).ariaLabel() === label ||
+          (candidate.nativeElement as HTMLElement).textContent?.trim() === label,
+      );
+    (element?.nativeElement as HTMLElement).dispatchEvent(new Event('click'));
+    fixture.detectChanges();
+  };
+
+  const inputs = (): GenericInput[] =>
+    fixture.debugElement
+      .queryAll(By.directive(GenericInput))
+      .map(element => element.componentInstance as GenericInput);
+
+  const input = (label: string): GenericInput => inputs().find(item => item.label() === label)!;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideSpanishI18n()],
+      imports: [DraftQuestionCardComponent],
+    });
+  });
+
+  it('MATCHING shows every pair and its type label', () => {
+    render(
+      material({
+        type: 'MATCHING',
+        pairs: [
+          { left: 'Pila', right: 'LIFO' },
+          { left: 'Cola', right: 'FIFO' },
+        ],
+      }),
+    );
+
+    expect(text()).toContain('Emparejamiento');
+    expect(text()).toContain('Pila → LIFO');
+    expect(text()).toContain('Cola → FIFO');
+  });
+
+  it('ORDERING shows the items in the right order as an ordered list', () => {
+    render(material({ type: 'ORDERING', orderedItems: ['Uno', 'Dos', 'Tres'] }));
+
+    const items = Array.from(host().querySelectorAll('ol li')).map(li => li.textContent?.trim());
+    expect(items).toEqual(['Uno', 'Dos', 'Tres']);
+  });
+
+  it('MISSING_WORD marks the correct option of each gap with text', () => {
+    render(
+      material({
+        type: 'MISSING_WORD',
+        text: 'Apilar y ___ son básicas.',
+        gaps: [{ options: ['desapilar', 'encolar'], correctIndex: 0 }],
+      }),
+    );
+
+    expect(text()).toContain('Apilar y ___ son básicas.');
+    expect(text()).toContain('Hueco 1');
+    expect(host().querySelector('li.correct')?.textContent).toContain('desapilar');
+    expect(host().querySelector('li.correct')?.textContent).toContain('(correcta)');
+  });
+
+  it('NUMERIC says the value and that it is exact without a margin', () => {
+    render(material({ type: 'NUMERIC', expectedValue: 2, tolerance: 0 }));
+
+    expect(text()).toContain('Valor esperado: 2');
+    expect(text()).toContain('Valor exacto, sin margen');
+  });
+
+  it('CLOZE shows each blank with its type, its points and the total', () => {
+    render(
+      material({
+        type: 'CLOZE',
+        text: 'Se ___ cuando supera ___.',
+        blanks: [
+          { type: 'SHORT_ANSWER', points: 1, expectedAnswer: 'redimensiona' },
+          { type: 'NUMERIC', points: 1.5, expectedValue: 0.75, tolerance: 0.05 },
+        ],
+      }),
+    );
+
+    expect(text()).toContain('Respuesta corta · Puntos: 1');
+    expect(text()).toContain('redimensiona');
+    expect(text()).toContain('Numérica · Puntos: 1.5');
+    expect(text()).toContain('Margen: ± 0.05');
+    expect(text()).toContain('Total de puntos: 2.5');
+  });
+
+  it('a failed question without its fields still renders', () => {
+    render(material({ type: 'CLOZE', generationFailed: true, failureReasons: ['sin números'] }));
+
+    expect(text()).toContain('No se pudo generar esta pregunta');
+    expect(text()).not.toContain('Total de puntos');
+  });
+
+  it('a failed numeric question does not show an empty value as if it were exact', () => {
+    render(material({ type: 'NUMERIC', generationFailed: true, failureReasons: ['sin números'] }));
+
+    expect(text()).not.toContain('Valor esperado');
+    expect(text()).not.toContain('Valor exacto');
+  });
+
+  it('MATCHING edits, adds and removes pairs and sends them (E5)', () => {
+    render(
+      material({
+        type: 'MATCHING',
+        pairs: [
+          { left: 'Pila', right: 'LIFO' },
+          { left: 'Cola', right: 'FIFO' },
+        ],
+      }),
+    );
+    click('Editar');
+
+    input('Par del elemento 2').value.set(' FIFO estricto ');
+    fixture.detectChanges();
+    click('Agregar par');
+    expect(inputs().filter(item => item.label().startsWith('Elemento'))).toHaveLength(3);
+
+    click('Guardar cambios');
+    expect(actions).toEqual([]);
+    expect(text()).toContain('Completá los dos lados de cada par.');
+
+    click('Quitar el par 3');
+    click('Guardar cambios');
+    expect(actions).toEqual([
+      {
+        kind: 'edit',
+        edit: {
+          statement: '¿Qué política sigue una pila?',
+          pairs: [
+            { left: 'Pila', right: 'LIFO' },
+            { left: 'Cola', right: 'FIFO estricto' },
+          ],
+        },
+      },
+    ]);
+  });
+
+  it('ORDERING moves an item and says where it went', () => {
+    render(material({ type: 'ORDERING', orderedItems: ['Uno', 'Dos', 'Tres'] }));
+    click('Editar');
+
+    click('Bajar el elemento de la posición 1');
+
+    expect(input('Posición 1').value()).toBe('Dos');
+    expect(input('Posición 2').value()).toBe('Uno');
+    expect(host().querySelector('[role="status"].tpi-sr-only')?.textContent).toContain(
+      'Elemento movido a la posición 2.',
+    );
+
+    click('Guardar cambios');
+    expect(actions).toEqual([
+      {
+        kind: 'edit',
+        edit: { statement: '¿Qué política sigue una pila?', orderedItems: ['Dos', 'Uno', 'Tres'] },
+      },
+    ]);
+  });
+
+  it('NUMERIC keeps what is typed and sends the number read with a comma', () => {
+    render(material({ type: 'NUMERIC', expectedValue: 2, tolerance: 0 }));
+    click('Editar');
+
+    input('Valor esperado').value.set('0,');
+    fixture.detectChanges();
+    expect(input('Valor esperado').value()).toBe('0,');
+
+    input('Valor esperado').value.set('0,75');
+    fixture.detectChanges();
+    click('Guardar cambios');
+
+    expect(actions).toEqual([
+      {
+        kind: 'edit',
+        edit: { statement: '¿Qué política sigue una pila?', expectedValue: 0.75, tolerance: 0 },
+      },
+    ]);
+  });
+
+  it('CLOZE changes the type of a blank, keeps its points and sends every blank', () => {
+    render(
+      material({
+        type: 'CLOZE',
+        text: 'Se ___ cuando supera ___.',
+        blanks: [
+          { type: 'SHORT_ANSWER', points: 1, expectedAnswer: 'redimensiona' },
+          { type: 'SHORT_ANSWER', points: 2, expectedAnswer: 'tres' },
+        ],
+      }),
+    );
+    click('Editar');
+
+    const type = fixture.debugElement
+      .queryAll(By.directive(GenericSelect))
+      .map(element => element.componentInstance as GenericSelect)
+      .find(select => select.label() === 'Tipo del hueco 2')!;
+    type.value.set('NUMERIC');
+    fixture.detectChanges();
+
+    expect(input('Puntos del hueco 2').value()).toBe('2');
+    input('Valor esperado del hueco 2').value.set('0.75');
+    fixture.detectChanges();
+    expect(text()).toContain('Total de puntos: 3');
+    click('Guardar cambios');
+
+    expect(actions).toEqual([
+      {
+        kind: 'edit',
+        edit: {
+          statement: '¿Qué política sigue una pila?',
+          text: 'Se ___ cuando supera ___.',
+          blanks: [
+            { type: 'SHORT_ANSWER', points: 1, expectedAnswer: 'redimensiona' },
+            { type: 'NUMERIC', points: 2, expectedValue: 0.75, tolerance: 0 },
+          ],
+        },
+      },
+    ]);
+  });
+
+  it('CLOZE adds a blank when the text gets one more ___', () => {
+    render(
+      material({
+        type: 'CLOZE',
+        text: 'Se ___ cuando supera ___.',
+        blanks: [
+          { type: 'SHORT_ANSWER', points: 1, expectedAnswer: 'redimensiona' },
+          { type: 'SHORT_ANSWER', points: 1, expectedAnswer: 'tres' },
+        ],
+      }),
+    );
+    click('Editar');
+
+    const textArea = fixture.debugElement
+      .queryAll(By.directive(GenericTextarea))
+      .map(element => element.componentInstance as GenericTextarea)
+      .find(area => area.label() === 'Texto con huecos')!;
+    textArea.value.set('Se ___ cuando supera ___ y usa ___.');
+    fixture.detectChanges();
+
+    expect(inputs().filter(item => item.label().startsWith('Puntos del hueco'))).toHaveLength(3);
+  });
+});
+
+describe('DraftQuestionCardComponent AI correction switch', () => {
+  let fixture: ComponentFixture<DraftQuestionCardComponent>;
+
+  const OPEN = { type: 'OPEN_ANSWER', options: undefined, expectedAnswer: 'Una estructura LIFO' };
+
+  const render = (value: DraftQuestion, inputs: Record<string, unknown> = {}): void => {
+    fixture = TestBed.createComponent(DraftQuestionCardComponent);
+    fixture.componentRef.setInput('question', value);
+    fixture.componentRef.setInput('courseHasAi', true);
+    for (const [name, input] of Object.entries(inputs)) {
+      fixture.componentRef.setInput(name, input);
+    }
+    fixture.detectChanges();
+  };
+
+  const aiSwitch = (): GenericSwitch | undefined =>
+    fixture.debugElement.query(By.directive(GenericSwitch))?.componentInstance as
+      GenericSwitch | undefined;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideSpanishI18n()],
+      imports: [DraftQuestionCardComponent],
+    });
+  });
+
+  it('offers the switch on an open question, on by default', () => {
+    render(question(OPEN as Partial<DraftQuestion>));
+
+    expect(aiSwitch()?.checked()).toBe(true);
+  });
+
+  it('shows the switch as the page says', () => {
+    render(question(OPEN as Partial<DraftQuestion>), { aiCorrection: false });
+
+    expect(aiSwitch()?.checked()).toBe(false);
+  });
+
+  it('does not offer the switch when the course has no AI', () => {
+    render(question(OPEN as Partial<DraftQuestion>), { courseHasAi: false });
+
+    expect(aiSwitch()).toBeUndefined();
+  });
+
+  it('does not offer the switch on the other types', () => {
+    render(question());
+
+    expect(aiSwitch()).toBeUndefined();
+  });
+
+  it('does not offer the switch on a discarded question: it is not imported', () => {
+    render(question({ ...OPEN, reviewStatus: 'DISCARDED' } as Partial<DraftQuestion>));
+
+    expect(aiSwitch()).toBeUndefined();
+  });
+
+  it('tells the page when the professor toggles it', () => {
+    render(question(OPEN as Partial<DraftQuestion>));
+    const changes: boolean[] = [];
+    fixture.componentInstance.aiCorrectionChange.subscribe(value => changes.push(value));
+
+    aiSwitch()?.checked.set(false);
+    fixture.detectChanges();
+
+    expect(changes).toEqual([false]);
+  });
+
+  it('keeps the switch usable once the version is approved, and locks it while busy', () => {
+    render(question({ ...OPEN, reviewStatus: 'APPROVED' } as Partial<DraftQuestion>), {
+      editable: false,
+    });
+    expect(aiSwitch()?.disabled()).toBe(false);
+
+    fixture.componentRef.setInput('busy', true);
+    fixture.detectChanges();
+
+    expect(aiSwitch()?.disabled()).toBe(true);
   });
 });

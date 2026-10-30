@@ -10,10 +10,14 @@ const NULL_BYTE = '\x00';
 const LINE_FEED = '\n';
 /** Default STOMP WebSocket endpoint path relative to the current host. */
 const DEFAULT_WS_PATH = '/api/notifications/chat/ws';
-/** Reconnection delay in milliseconds with linear backoff cap. */
+/** Base reconnection delay in milliseconds; the wait grows with each attempt up to the cap. */
 const RECONNECT_INTERVAL_MS = 3000;
-/** Max reconnect attempts before transitioning to terminal ERROR state. */
-const MAX_RECONNECT_ATTEMPTS = 5;
+/** Upper bound of the reconnection backoff: a long outage retries at most this often. */
+const MAX_RECONNECT_DELAY_MS = 30000;
+/** Attempts before the status is surfaced as ERROR. Reconnection never stops: a dropped
+ * socket keeps retrying with capped backoff so the chat recovers on its own when the
+ * server comes back (e.g. after a gateway redeploy), instead of staying stuck forever. */
+const ATTEMPTS_BEFORE_ERROR = 5;
 
 /** Internal registry entry for an active STOMP subscription. */
 interface ActiveSubscription {
@@ -54,11 +58,41 @@ export class ChatStompService {
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   /** Flag preventing reconnect loops when disconnect() is explicitly invoked. */
   private intentionallyDisconnected = false;
+  /** Path of the last connect() call, reused by every reconnection. */
+  private wsPath = DEFAULT_WS_PATH;
+
+  /** Bound handler for tab-foreground / network-back, so it can be removed on destroy. */
+  private readonly wake = (): void => this.reconnectNow();
 
   constructor() {
+    // A reconnect that backed off stays idle until something wakes it: coming back to the tab
+    // or regaining network are the moments the user expects the chat to catch up at once.
+    document.addEventListener('visibilitychange', this.wake);
+    window.addEventListener('online', this.wake);
     this.destroyRef.onDestroy(() => {
+      document.removeEventListener('visibilitychange', this.wake);
+      window.removeEventListener('online', this.wake);
       this.disconnect();
     });
+  }
+
+  /**
+   * Reconnects straight away when a retry is waiting out its backoff, skipping the wait. Does
+   * nothing otherwise: a chat that was never started, a live socket or a handshake in flight
+   * keep their state. Used when the tab regains focus or the network returns, so a message
+   * queued while offline is flushed as soon as possible.
+   */
+  reconnectNow(): void {
+    if (
+      this.reconnectTimer === null ||
+      this.intentionallyDisconnected ||
+      document.visibilityState === 'hidden'
+    ) {
+      return;
+    }
+    this.clearReconnectTimer();
+    this.reconnectAttempts = 0;
+    this.connect(this.wsPath);
   }
 
   /**
@@ -76,7 +110,8 @@ export class ChatStompService {
     }
 
     this.intentionallyDisconnected = false;
-    this.status.set(this.reconnectAttempts > 0 ? 'RECONNECTING' : 'CONNECTING');
+    this.wsPath = customPath;
+    this.status.set(this.reconnectAttempts > 0 ? this.retryStatus() : 'CONNECTING');
 
     const targetUrl = this.resolveWebSocketUrl(customPath);
 
@@ -354,24 +389,31 @@ export class ChatStompService {
       return;
     }
 
-    if (this.reconnectAttempts < MAX_RECONNECT_ATTEMPTS) {
-      this.scheduleReconnect();
-    } else {
-      this.status.set('ERROR');
-    }
+    // Past the threshold the status reads ERROR so the UI can show "offline", but retries never
+    // stop: the socket keeps trying with capped backoff and recovers when the server returns.
+    this.scheduleReconnect(this.wsPath);
   }
 
   /**
-   * Schedules a reconnection attempt with exponential/capped backoff.
+   * Schedules a reconnection attempt with capped linear backoff that never gives up.
+   *
+   * @param path WebSocket path to reconnect to.
    */
-  private scheduleReconnect(path: string = DEFAULT_WS_PATH): void {
+  private scheduleReconnect(path: string): void {
     this.clearReconnectTimer();
     this.reconnectAttempts++;
-    this.status.set('RECONNECTING');
+    this.status.set(this.retryStatus());
 
+    const delay = Math.min(RECONNECT_INTERVAL_MS * this.reconnectAttempts, MAX_RECONNECT_DELAY_MS);
     this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null;
       this.connect(path);
-    }, RECONNECT_INTERVAL_MS);
+    }, delay);
+  }
+
+  /** Status while retrying: ERROR once past the threshold, so "offline" does not flicker per retry. */
+  private retryStatus(): StompConnectionStatus {
+    return this.reconnectAttempts > ATTEMPTS_BEFORE_ERROR ? 'ERROR' : 'RECONNECTING';
   }
 
   /**

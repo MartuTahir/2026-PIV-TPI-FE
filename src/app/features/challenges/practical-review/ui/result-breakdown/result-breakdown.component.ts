@@ -1,0 +1,426 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  afterRenderEffect,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  output,
+  signal,
+  viewChildren,
+} from '@angular/core';
+
+import {
+  GenericBadge,
+  GenericButton,
+  GenericCallout,
+  GenericDataList,
+  GenericDataValue,
+  GenericIcon,
+  type GenericDataItem,
+} from '@2026-p4-fe/ui';
+
+import { RegionalFormatService } from '../../../../../core/format';
+import { I18nParams, I18nPort, TPipe } from '../../../../../core/i18n';
+
+import {
+  BreakdownRow,
+  BreakdownRowState,
+  ResultBreakdown,
+} from '../../data-access/attempt-feedback.rules';
+import { FeedbackSeverity } from '../../data-access/attempt-feedback.models';
+import { breakdownRowName } from '../../data-access/breakdown-row-name';
+import { findingLocation, findingText } from '../../data-access/finding-text';
+import { breakdownColor } from './breakdown-colors';
+
+/** Lines of evidence a row shows before "show more"; the rest stays one click away. */
+const VISIBLE_LINES = 4;
+
+/** Prefix of every text of the breakdown. */
+const KEY = 'practicalReview.resultBreakdown';
+
+/** Columns of the table, in order; the numeric ones are right-aligned. */
+const COLUMNS = ['name', 'weight', 'score', 'contribution'] as const;
+const NUMERIC_COLUMNS: ReadonlySet<string> = new Set(['weight', 'contribution']);
+
+const SEVERITY_TONES: Readonly<Record<string, 'danger' | 'gold' | 'primary'>> = {
+  ERROR: 'danger',
+  WARNING: 'gold',
+  INFO: 'primary',
+};
+
+/** One line of "what we found": a measurement, a published explanation or a finding. */
+interface LineView {
+  readonly key: string;
+  readonly text: string;
+  readonly location: string | null;
+  /** Severity of a finding; null for measurements. */
+  readonly severity: FeedbackSeverity | null;
+  readonly tone: 'danger' | 'gold' | 'primary' | null;
+}
+
+/** Whether a row met its minimum (`success`), stayed under it (`danger`), or has none. */
+type RowTone = 'success' | 'danger' | null;
+
+/** One column header of the table. */
+interface ColumnView {
+  readonly key: string;
+  readonly header: string;
+  readonly numeric: boolean;
+}
+
+interface RowView {
+  readonly id: string;
+  readonly name: string;
+  readonly row: BreakdownRow;
+  readonly tone: RowTone;
+  /** Colour of the row: its dot here and its segment in the summary bar. */
+  readonly color: string;
+  readonly stateText: string | null;
+  readonly scoreText: string | null;
+  readonly weightText: string | null;
+  readonly contributionText: string | null;
+  readonly experienceText: string | null;
+  readonly lines: readonly LineView[];
+  readonly facts: GenericDataItem[];
+  readonly graderText: string | null;
+  readonly graderHelp: string | null;
+}
+
+/**
+ * How the result of the attempt was computed: one row per evaluation with its weight, what it
+ * scored and the points it added, and under each row the evidence the correction reported and the
+ * account that turns the score into points. Every number comes from the back as is.
+ *
+ * The table is drawn here, as in the mock, because `GenericTable` has no footer row, row dot nor
+ * in-place detail yet (ui-kit#270).
+ */
+@Component({
+  selector: 'app-result-breakdown',
+  imports: [
+    GenericBadge,
+    GenericButton,
+    GenericCallout,
+    GenericDataList,
+    GenericDataValue,
+    GenericIcon,
+    TPipe,
+  ],
+  templateUrl: './result-breakdown.component.html',
+  styleUrl: './result-breakdown.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class ResultBreakdownComponent {
+  private readonly i18n = inject(I18nPort);
+  private readonly regional = inject(RegionalFormatService);
+
+  readonly breakdown = input.required<ResultBreakdown>();
+  readonly selectedRowId = input<string | null>(null);
+  readonly activeRowId = input<string | null>(null);
+  readonly hoveredBarRowId = input<string | null>(null);
+  readonly selectionControlled = input(false);
+  readonly rowToggled = output<string | null>();
+  readonly rowHovered = output<string | null>();
+  /** Whether the grade was rectified after this correction, so the rows no longer add up to it. */
+  readonly rectified = input(false);
+  /** Total XP awarded by Motor; the row amounts are an estimated proportional split. */
+  readonly experienceRows = input<readonly { rowId: string; xpAwarded: number }[] | null>(null);
+  /**
+   * What the rows are: the correction of the code (`result`, the default) or the evaluation of the
+   * student's use of the AI tutor (`aiUse`), which has its own texts and weighted point account.
+   */
+  readonly variant = input<'result' | 'aiUse'>('result');
+
+  /** Prefix of the texts that change with the variant. */
+  readonly textKey = computed(() => (this.variant() === 'aiUse' ? `${KEY}.aiUse` : `${KEY}`));
+
+  /** A column nobody has a value for would only repeat "not available" on every row. */
+  private readonly visibleRows = computed(() =>
+    this.breakdown().rows.filter(row => row.state !== 'notApplicable' && row.weight !== 0),
+  );
+
+  readonly showWeight = computed(() => this.visibleRows().some(row => row.weight !== null));
+  readonly showContribution = computed(() =>
+    this.visibleRows().some(
+      row =>
+        row.contribution !== null || row.cappedByCorrectness || this.experienceRow(row) !== null,
+    ),
+  );
+
+  readonly columns = computed<ColumnView[]>(() => {
+    this.i18n.lang();
+    return COLUMNS.filter(
+      key =>
+        (key !== 'weight' || this.showWeight()) &&
+        (key !== 'contribution' || this.showContribution()),
+    ).map(key => ({
+      key,
+      header: this.t(`columns.${key}`),
+      numeric: NUMERIC_COLUMNS.has(key),
+    }));
+  });
+
+  readonly views = computed<RowView[]>(() => {
+    this.i18n.lang();
+    const rows = this.breakdown().rows;
+    return rows.flatMap((row, index) =>
+      row.state === 'notApplicable' || row.weight === 0 ? [] : [this.viewOf(row, index)],
+    );
+  });
+
+  /** Non-linked breakdowns retain their original first-row-open behavior. */
+  readonly defaultOpenId = linkedSignal<RowView[], string | null>({
+    source: () => this.views(),
+    computation: views =>
+      (
+        views.find(view => view.row.belowMinimum) ??
+        views.find(view => view.lines.length > 0) ??
+        views[0]
+      )?.id ?? null,
+  });
+
+  private readonly criterionRows = viewChildren<ElementRef<HTMLTableRowElement>>('criterionRow');
+  private readonly scrollToSelectedRow = afterRenderEffect(() => {
+    const selected = this.selectedRowId();
+    if (!selected) return;
+    this.criterionRows()
+      .find(row => row.nativeElement.dataset['rowId'] === selected)
+      ?.nativeElement.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+  });
+
+  /** Rows whose whole evidence list is open. */
+  readonly showingAll = signal<ReadonlySet<string>>(new Set());
+
+  readonly totalText = computed(() => {
+    const total = this.breakdown().total;
+    return total === null ? null : this.regional.number(total, '1.0-1');
+  });
+
+  readonly totalLabelKey = computed(() => {
+    if (this.variant() === 'aiUse') return `${KEY}.aiUse.total`;
+    return this.breakdown().kind === 'dimensions'
+      ? `${KEY}.total.quality`
+      : `${KEY}.total.criteria`;
+  });
+
+  isOpen(id: string): boolean {
+    return this.selectionControlled()
+      ? this.selectedRowId() === id || this.hoveredBarRowId() === id
+      : this.defaultOpenId() === id || this.hoveredBarRowId() === id;
+  }
+
+  /** Opens a row and closes the one that was open; a second click closes it. */
+  toggle(id: string): void {
+    const currentSelection = this.selectionControlled()
+      ? this.selectedRowId()
+      : this.defaultOpenId();
+    const selected = currentSelection === id ? null : id;
+    if (!this.selectionControlled()) this.defaultOpenId.set(selected);
+    this.rowToggled.emit(selected);
+  }
+
+  /** The whole row can be clicked; its name button handles its own clicks and the keyboard. */
+  onRowClick(event: MouseEvent, id: string): void {
+    if ((event.target as HTMLElement | null)?.closest('button, a')) return;
+    this.toggle(id);
+  }
+
+  visibleLines(view: RowView): readonly LineView[] {
+    return this.showingAll().has(view.id) ? view.lines : view.lines.slice(0, VISIBLE_LINES);
+  }
+
+  hiddenCount(view: RowView): number {
+    return this.showingAll().has(view.id) ? 0 : Math.max(0, view.lines.length - VISIBLE_LINES);
+  }
+
+  showAll(id: string): void {
+    this.showingAll.update(ids => new Set([...ids, id]));
+  }
+
+  private viewOf(row: BreakdownRow, index: number): RowView {
+    const name = breakdownRowName(row, dimension =>
+      this.i18n.t(`practicalReview.dimension.${dimension}`),
+    );
+    const graded = row.state === 'graded' && row.score !== null;
+    const number = (value: number | null): string | null =>
+      value === null ? null : this.regional.number(value, '1.0-1');
+    const graderText = row.grader ? this.t(`grader.${row.grader}`) : null;
+    const rowExperience = this.experienceRow(row)?.xpAwarded;
+    return {
+      id: row.id,
+      name,
+      row,
+      tone: row.minimum === null ? null : row.belowMinimum ? 'danger' : graded ? 'success' : null,
+      color: breakdownColor(index),
+      stateText: graded ? null : this.stateText(row.state),
+      scoreText: graded
+        ? this.t('scoreOf', { score: number(row.score) ?? '' })
+        : this.stateText(row.state),
+      weightText:
+        row.weight === null ? null : this.t('percent', { value: number(row.weight) ?? '' }),
+      contributionText: number(row.contribution),
+      experienceText:
+        rowExperience === undefined ? null : this.regional.number(rowExperience, '1.0-1'),
+      lines: this.linesOf(row),
+      facts: this.factsOf(row, name),
+      graderText,
+      graderHelp: row.grader ? this.t(`grader.${row.grader}Help`) : null,
+    };
+  }
+
+  private stateText(state: BreakdownRowState): string {
+    return this.t(`state.${state}`);
+  }
+
+  /** Accept the documented criterion/dimension IDs and their raw equivalents. */
+  private experienceRow(row: BreakdownRow): { rowId: string; xpAwarded: number } | null {
+    const prefixedId =
+      row.dimension === null ? `criterion-${row.id}` : `dimension-${row.dimension}`;
+    return (
+      this.experienceRows()?.find(item => item.rowId === prefixedId || item.rowId === row.id) ??
+      null
+    );
+  }
+
+  private linesOf(row: BreakdownRow): LineView[] {
+    const lines: LineView[] = [];
+    const add = (key: string, text: string): void => {
+      lines.push({ key, text, location: null, severity: null, tone: null });
+    };
+    const whole = (value: number): string => this.regional.number(value, '1.0-0');
+    if (row.feedback) add('feedback', row.feedback);
+    if (row.testsPassed !== null && row.testsTotal !== null) {
+      add(
+        'tests',
+        this.t('lines.tests', { passed: whole(row.testsPassed), total: whole(row.testsTotal) }),
+      );
+    }
+    if (row.failedCases.length > 0) {
+      add('failed', this.t('lines.failedCases', { cases: row.failedCases.join(', ') }));
+    }
+    row.suites.forEach((suite, index) => {
+      const parts: string[] = [];
+      if (suite.earned !== null && suite.max !== null) {
+        parts.push(
+          this.t('lines.suitePoints', {
+            earned: this.regional.number(suite.earned, '1.0-1'),
+            max: this.regional.number(suite.max, '1.0-1'),
+          }),
+        );
+      }
+      if (suite.approved !== null) {
+        parts.push(this.t(suite.approved ? 'lines.suiteApproved' : 'lines.suiteNotApproved'));
+      }
+      if (parts.length > 0) {
+        add(`suite-${index}`, this.t('lines.suite', { id: suite.id, detail: parts.join(' · ') }));
+      }
+    });
+    if (row.avgExecutionTimeMs !== null) {
+      add(
+        'time',
+        this.t('lines.avgTime', { value: this.regional.number(row.avgExecutionTimeMs, '1.0-2') }),
+      );
+    }
+    if (row.avgRamKb !== null) {
+      const memory =
+        row.avgRamKb >= 1024
+          ? this.i18n.t('practicalReview.telemetry.megabytes', {
+              value: this.regional.number(row.avgRamKb / 1024, '1.0-2'),
+            })
+          : this.i18n.t('practicalReview.telemetry.kilobytes', {
+              value: this.regional.number(row.avgRamKb, '1.0-2'),
+            });
+      add('ram', this.t('lines.avgRam', { value: memory }));
+    }
+    if (row.timedOutCount !== null && row.timedOutCount > 0) {
+      add('timeouts', this.t('lines.timeouts', { count: whole(row.timedOutCount) }));
+    }
+    row.summaries.forEach((summary, index) => add(`summary-${index}`, summary));
+    row.findings.forEach((item, index) => {
+      const severity = (item.severity ?? 'INFO').toUpperCase() as FeedbackSeverity;
+      lines.push({
+        key: `finding-${index}`,
+        text: findingText(this.i18n, item),
+        location: findingLocation(this.i18n, item),
+        severity: SEVERITY_TONES[severity] ? severity : 'INFO',
+        tone: SEVERITY_TONES[severity] ?? 'primary',
+      });
+    });
+    return lines;
+  }
+
+  private factsOf(row: BreakdownRow, name: string): GenericDataItem[] {
+    const facts: GenericDataItem[] = [];
+    if (row.grader) facts.push({ key: 'grader', label: this.t('facts.grader'), value: name });
+    if (row.measuredBy) {
+      const key = `${KEY}.measuredBy.${row.measuredBy}`;
+      if (this.i18n.has(key)) {
+        facts.push({ label: this.t('facts.measuredBy'), value: this.i18n.t(key) });
+      }
+    }
+    const description =
+      row.description ??
+      (row.dimension ? this.i18n.t(`${KEY}.description.${row.dimension}`) : null);
+    if (description) {
+      facts.push({ label: this.t('facts.criterion'), value: description, wide: true });
+    }
+    if (row.minimum !== null) {
+      facts.push({
+        label: this.t('facts.minimum'),
+        value: this.t(
+          row.dimension === 'CORRECTNESS' ? 'facts.minimumCorrectness' : 'facts.minimumValue',
+          {
+            value: this.regional.number(row.minimum, '1.0-1'),
+          },
+        ),
+      });
+    }
+    if (row.configuredWeight !== null) {
+      facts.push({
+        label: this.t('facts.configuredWeight'),
+        value: this.t('percent', { value: this.regional.number(row.configuredWeight, '1.0-1') }),
+      });
+    }
+    if (row.styleChecks !== null) {
+      facts.push({
+        label: this.t('facts.styleChecks'),
+        value:
+          row.styleChecks.length === 0
+            ? this.i18n.t('practicalReview.rubric.styleChecksNone')
+            : row.styleChecks.map(check => this.styleCheckLabel(check)).join(', '),
+        wide: true,
+      });
+    }
+    if (this.variant() === 'result' || row.contribution !== null) {
+      facts.push({ label: this.t('facts.contribution'), value: this.accountOf(row), wide: true });
+    }
+    return facts;
+  }
+
+  /** "80 × 30 % = 24 points", or why the row does not add anything yet. */
+  private accountOf(row: BreakdownRow): string {
+    const weight = row.weight === null ? null : this.regional.number(row.weight, '1.0-1');
+    if (row.cappedByCorrectness) return this.t('account.capped');
+    if (row.state !== 'graded' || row.score === null || row.contribution === null) {
+      return weight === null
+        ? this.stateText(row.state)
+        : this.t('account.notGraded', { state: this.stateText(row.state), weight });
+    }
+    return this.t('account.graded', {
+      score: this.regional.number(row.score, '1.0-1'),
+      weight: weight ?? '',
+      contribution: this.regional.number(row.contribution, '1.0-1'),
+    });
+  }
+
+  private styleCheckLabel(check: string): string {
+    const key = `rubricAuthoring.style.criteria.${check}.title`;
+    return this.i18n.has(key) ? this.i18n.t(key) : check;
+  }
+
+  private t(key: string, params?: I18nParams): string {
+    return this.i18n.t(`${KEY}.${key}`, params);
+  }
+}

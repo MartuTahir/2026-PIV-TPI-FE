@@ -103,6 +103,20 @@ describe('CommunityMarkdownComponent', () => {
     expect(host.querySelector('h3')?.textContent).toBe('Respuesta');
   });
 
+  it('keeps a typed line break as a post, and flows it as a document', () => {
+    const post = hostOf(render('uno\ndos'));
+    expect(post.querySelectorAll('br')).toHaveLength(1);
+    expect(post.querySelector('.is-document')).toBeNull();
+
+    const fixture = TestBed.createComponent(CommunityMarkdownComponent);
+    fixture.componentRef.setInput('source', 'uno\ndos\n\n# Título');
+    fixture.componentRef.setInput('asDocument', true);
+    fixture.detectChanges();
+    const document = hostOf(fixture);
+    expect(document.querySelectorAll('br')).toHaveLength(0);
+    expect(document.querySelector('.markdown-html')?.classList.contains('is-document')).toBe(true);
+  });
+
   it('shows a fenced block with the kit code block and its copy button, not as HTML', () => {
     const fixture = render('Mirá:\n\n```java\nint x = 1;\n```');
     const host = hostOf(fixture);

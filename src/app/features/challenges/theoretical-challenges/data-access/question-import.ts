@@ -1,21 +1,24 @@
-import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, map, of, switchMap } from 'rxjs';
 
-import { environment } from '../../../../../environments/environment';
+import { HttpGenericService, errorBody } from '../../../../core/http';
+import { ProblemFieldError } from '../../../../core/models/problem-details.model';
 
 import { TheoryTranslate } from './theory-translate';
-import { DraftQuestion, DraftView } from './question-generator.models';
+import { DraftQuestion, DraftQuestionBlank, DraftView } from './question-generator.models';
+import { sumPoints } from './draft-review.rules';
 import { httpFailureOf } from './question-generator.rules';
 import {
   TheoryItem,
   TheoryItemRequest,
   TheoryItemType,
   translateProblemCodes,
+  hasBackendProblem,
 } from './theory-bank.models';
 import { COHORT_PARAM } from './course-bank';
 import { ITEMS_PATH } from './theory-bank.service';
 import { MAX_CATEGORIES_PER_ITEM } from './item-category.models';
+import { shuffledCopy } from './shuffled-copy';
 
 /**
  * Which generated question an imported item comes from (HU84). The request and
@@ -55,21 +58,72 @@ export interface ImportedItem {
   categoriesApplied?: boolean;
 }
 
+/** The key of one blank of a `CLOZE` question in the bank: its type, its points and its own key. */
+interface ClozeBlankKey {
+  type: DraftQuestionBlank['type'];
+  points: number;
+  criterion: unknown;
+}
+
+/** One blank of a `CLOZE` question as the bank holds it: what the student sees and its key. */
+const toClozeBlank = (blank: DraftQuestionBlank): { payload: unknown; key: ClozeBlankKey } => {
+  const key = (criterion: unknown): ClozeBlankKey => ({
+    type: blank.type,
+    points: blank.points,
+    criterion,
+  });
+  switch (blank.type) {
+    case 'MULTIPLE_CHOICE':
+      return {
+        payload: { options: [...(blank.options ?? [])] },
+        key: key({ correctIndex: blank.correctOptionIndex }),
+      };
+    case 'SHORT_ANSWER':
+      return {
+        payload: {},
+        key: key({ answers: blank.expectedAnswer ? [blank.expectedAnswer] : [] }),
+      };
+    case 'NUMERIC':
+      return {
+        payload: {},
+        key: key({ expectedValue: blank.expectedValue, tolerance: blank.tolerance }),
+      };
+  }
+};
+
+/** What {@link toImportedItem} needs besides the question; every field is optional. */
+export interface ImportedItemOptions {
+  /** The cohort the request belongs to (HU91). */
+  courseCohortId?: string;
+  /** HU110: the professor's categories for the question; none is the default. */
+  categoryIds?: readonly number[];
+  /** Where the shuffle of `MATCHING` and `ORDERING` draws from. */
+  random?: () => number;
+  /**
+   * HU123: whether an `OPEN_ANSWER` asks for the AI correction. Left out, the field is not sent and
+   * the backend applies its default (on for generated questions). Other types ignore it.
+   */
+  aiCorrection?: boolean;
+}
+
 /**
  * Converts a generated question into an item of the bank (contract with Tema
  * 07, section 9). The answer goes only in the `criterion`, which students never
  * see; the difficulty and the source fragment are not imported.
  * @param question an approved question of an approved draft
  * @param generationRequestId the request the draft belongs to
- * @param courseCohortId the cohort the request belongs to (HU91)
- * @param categoryIds HU110: the professor's categories for the question; none is the default
+ * @param options the course, categories, shuffle and AI correction of the item
  * @returns the body of `POST /items`, or undefined for a type the bank cannot hold
  */
 export const toImportedItem = (
   question: DraftQuestion,
   generationRequestId: string,
-  courseCohortId?: string,
-  categoryIds: readonly number[] = [],
+  {
+    courseCohortId,
+    categoryIds = [],
+    random = Math.random,
+    aiCorrection,
+  }: ImportedItemOptions = {},
 ): ImportedItemRequest | undefined => {
   const origin: ItemOrigin = { generationRequestId, position: question.position, courseCohortId };
   const item = (
@@ -103,11 +157,59 @@ export const toImportedItem = (
     case 'OPEN_ANSWER':
       // OPEN_ANSWER needs a prompt: the generator only writes the statement, so it is also the
       // prompt, and the guide answer stays as the professor's rubric.
+      return {
+        ...item(
+          'OPEN_ANSWER',
+          { instructions: question.statement },
+          { rubric: question.expectedAnswer },
+        ),
+        ...(aiCorrection !== undefined ? { aiCorrection } : {}),
+      };
+    case 'MATCHING': {
+      // The right side goes shuffled: in order, each concept would sit next to its definition.
+      const pairs = (question.pairs ?? []).map(pair => ({ ...pair }));
       return item(
-        'OPEN_ANSWER',
-        { instructions: question.statement },
-        { rubric: question.expectedAnswer },
+        'MATCHING',
+        {
+          left: pairs.map(pair => pair.left),
+          right: shuffledCopy(
+            pairs.map(pair => pair.right),
+            random,
+          ),
+        },
+        { pairs },
       );
+    }
+    case 'ORDERING': {
+      const order = [...(question.orderedItems ?? [])];
+      return item('ORDERING', { items: shuffledCopy(order, random) }, { order });
+    }
+    case 'MISSING_WORD': {
+      const gaps = question.gaps ?? [];
+      return item(
+        'MISSING_WORD',
+        { text: question.text, gaps: gaps.map(gap => ({ options: [...gap.options] })) },
+        { gaps: gaps.map(gap => ({ correctIndex: gap.correctIndex })) },
+      );
+    }
+    case 'NUMERIC':
+      return item(
+        'NUMERIC',
+        {},
+        { expectedValue: question.expectedValue, tolerance: question.tolerance },
+      );
+    case 'CLOZE': {
+      // The bank checks that the total is the sum of the blanks (points_sum_mismatch).
+      const blanks = (question.blanks ?? []).map(toClozeBlank);
+      return item(
+        'CLOZE',
+        { text: question.text, blanks: blanks.map(blank => ({ payload: blank.payload })) },
+        {
+          totalPoints: sumPoints(blanks.map(blank => blank.key.points)),
+          blanks: blanks.map(blank => blank.key),
+        },
+      );
+    }
     default:
       return undefined;
   }
@@ -158,12 +260,36 @@ export const importFailureReason = (error: unknown, t: TheoryTranslate = key => 
     case 0:
       return t('theoretical.draftReview.importErrors.offline');
     case 400: {
-      if (message.includes('item.origin.course_mismatch')) {
+      if (hasBackendProblem(error, 'origin.course_cohort_id', 'item.origin.course_mismatch')) {
         return t('theoretical.draftReview.importErrors.courseMismatch');
       }
       // UUID-015: only cataloged rejection codes are shown, translated; an arbitrary
       // server string falls back to a generic localized copy instead of being interpolated.
-      const rejection = message !== '' ? translateProblemCodes(t, message) : null;
+      const errors = errorBody(error)?.['errors'];
+      const structured = Array.isArray(errors)
+        ? (errors as readonly Partial<ProblemFieldError>[]).flatMap(entry => {
+            const rule = entry?.params?.['rule'] ?? entry?.code;
+            const params =
+              entry?.params && typeof entry.params === 'object'
+                ? Object.fromEntries(
+                    Object.entries(entry.params).filter(
+                      (part): part is [string, string | number] =>
+                        typeof part[1] === 'string' || typeof part[1] === 'number',
+                    ),
+                  )
+                : {};
+            const translated =
+              typeof rule === 'string' ? translateProblemCodes(t, rule, params) : null;
+            return translated ? [translated] : [];
+          })
+        : [];
+      const rejection = structured.length
+        ? [...new Set(structured)].join('; ')
+        : Array.isArray(errors) && errors.length
+          ? null
+          : message !== ''
+            ? translateProblemCodes(t, message)
+            : null;
       return rejection !== null
         ? t('theoretical.draftReview.importErrors.rejected', { message: rejection })
         : t('theoretical.draftReview.importErrors.rejectedGeneric');
@@ -175,13 +301,18 @@ export const importFailureReason = (error: unknown, t: TheoryTranslate = key => 
       // The bank answers 404 to a category that is not the professor's, as to one removed.
       return t('theoretical.draftReview.importErrors.categoryMissing');
     case 422:
-      return message.includes('item.category.too_many')
+      return hasBackendProblem(error, 'category_ids', 'item.category.too_many')
         ? t('theoretical.draftReview.importErrors.tooManyCategories', {
             max: MAX_CATEGORIES_PER_ITEM,
           })
         : t('theoretical.draftReview.importErrors.failed');
     case 503:
-      return t('theoretical.draftReview.importErrors.coursesUnavailable');
+      return t(
+        errorBody(error)?.['params'] &&
+          (errorBody(error)?.['params'] as Record<string, unknown>)['dependency'] === 'courses'
+          ? 'theoretical.draftReview.importErrors.coursesUnavailable'
+          : 'theoretical.draftReview.importErrors.failed',
+      );
     default:
       return t('theoretical.draftReview.importErrors.failed');
   }
@@ -219,7 +350,7 @@ export const summarizeImport = (results: ImportResult[]): ImportSummary => ({
  */
 @Injectable({ providedIn: 'root' })
 export class QuestionImportService {
-  private readonly http = inject(HttpClient);
+  private readonly http = inject(HttpGenericService);
 
   /**
    * Imports one question.
@@ -229,8 +360,7 @@ export class QuestionImportService {
    */
   importItem(request: ImportedItemRequest, cohortId: string): Observable<ImportedItem> {
     return this.http
-      .post<ImportedTheoryItem>(`${environment.apiUrl}${ITEMS_PATH}`, request, {
-        observe: 'response',
+      .postResponse<ImportedTheoryItem>(ITEMS_PATH, request, {
         params: { [COHORT_PARAM]: cohortId },
       })
       .pipe(
@@ -268,11 +398,9 @@ export class QuestionImportService {
     if (wanted.length === current.length) {
       return of(true);
     }
-    return this.http
-      .put(`${environment.apiUrl}${ITEMS_PATH}/${item.itemId}/categories`, { categoryIds: wanted })
-      .pipe(
-        map(() => true),
-        catchError(() => of(false)),
-      );
+    return this.http.put(`${ITEMS_PATH}/${item.itemId}/categories`, { categoryIds: wanted }).pipe(
+      map(() => true),
+      catchError(() => of(false)),
+    );
   }
 }

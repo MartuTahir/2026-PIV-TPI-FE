@@ -10,7 +10,7 @@ import { AUTO_GRADING_HELP_TOPICS } from '../../help-topics';
 
 /**
  * Presentational "Visibilidad para el alumno" field of a test card (HU-8.4-T3): a kit radio group with one
- * option per `VISIBILITY_VALUES`, each with its description, and the Sandbox error of
+ * option per `VISIBILITY_VALUES`, and the Sandbox error of
  * `suites[i].visibility`. It only emits: the container stores the value.
  */
 @Component({
@@ -40,7 +40,6 @@ export class VisibilitySelectorComponent {
     return VISIBILITY_VALUES.map(value => ({
       value,
       label: this.i18n.t(`grading.visibility.options.${value}`),
-      description: this.i18n.t(`grading.visibility.help.${value}`),
     }));
   });
 

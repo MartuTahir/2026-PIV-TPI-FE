@@ -1,12 +1,11 @@
+import { I18nPort } from '../../../../../core/i18n';
 import {
-  humanizeEntryKey,
+  entryLabelOf,
   ownValue,
   PARAMETER_VALUE_DISPLAY,
   ParameterValueDisplay,
+  unitOf,
 } from './parameter-value-labels';
-
-/** Locale used to format numbers, so 10000 reads as "10.000". */
-const NUMBER_LOCALE = 'es-AR';
 
 /** Shown in place of a value that is missing. */
 const EMPTY_TEXT = '—';
@@ -40,10 +39,12 @@ export type ParameterValueView =
  *
  * @param parameterKey key of the parameter, e.g. "PAR-01"; `null` when unknown
  * @param value the value as the backend sends it
+ * @param i18n translation port: labels, units and numbers follow the active language
  */
 export function buildParameterValueView(
   parameterKey: string | null,
   value: unknown,
+  i18n: I18nPort,
 ): ParameterValueView {
   if (value === null || value === undefined) {
     return { kind: 'empty' };
@@ -52,10 +53,10 @@ export function buildParameterValueView(
     (parameterKey ? ownValue(PARAMETER_VALUE_DISPLAY, parameterKey) : undefined) ?? {};
 
   if (isPrimitive(value)) {
-    return { kind: 'scalar', ...formatPrimitive(value, display) };
+    return { kind: 'scalar', ...formatPrimitive(value, display, i18n) };
   }
   if (isFlatRecord(value)) {
-    return { kind: 'entries', entries: buildEntries(value, display) };
+    return { kind: 'entries', entries: buildEntries(value, display, i18n) };
   }
   return { kind: 'raw', json: JSON.stringify(withoutTechnicalIds(value), null, 2) };
 }
@@ -92,20 +93,35 @@ export function withoutTechnicalIds(value: unknown): unknown {
 function buildEntries(
   record: Readonly<Record<string, Primitive>>,
   display: ParameterValueDisplay,
+  i18n: I18nPort,
 ): ParameterValueEntry[] {
-  return orderKeys(Object.keys(record), display).map(key => ({
+  return orderKeys(Object.keys(record), display, record).map(key => ({
     key,
-    label: (display.entryLabels && ownValue(display.entryLabels, key)) ?? humanizeEntryKey(key),
-    ...formatPrimitive(record[key], display),
+    label: entryLabelOf(i18n, display, key),
+    ...formatPrimitive(record[key], display, i18n),
   }));
 }
 
 /**
- * Known keys first, in dictionary order; unknown ones keep the order they came in.
+ * Known keys first, in dictionary order; unknown ones keep the order they came in. When the
+ * display sorts by value (difficulties go by the XP they grant) and the record is given, the
+ * entries go from the lowest number to the highest instead, so a new difficulty lands where its
+ * XP puts it. An entry without a number goes last.
  * Shared by the value view and the edit modal so both list an object parameter the same way.
  */
-export function orderKeys(keys: string[], display: ParameterValueDisplay): string[] {
-  const dictionaryOrder = display.entryLabels ? Object.keys(display.entryLabels) : [];
+export function orderKeys(
+  keys: string[],
+  display: ParameterValueDisplay,
+  record?: Readonly<Record<string, unknown>>,
+): string[] {
+  if (display.sortByValue && record) {
+    const rank = (key: string): number => {
+      const value = record[key];
+      return typeof value === 'number' ? value : Number.POSITIVE_INFINITY;
+    };
+    return [...keys].sort((a, b) => (rank(a) === rank(b) ? 0 : rank(a) < rank(b) ? -1 : 1));
+  }
+  const dictionaryOrder = display.entryLabelKeys ? Object.keys(display.entryLabelKeys) : [];
   if (dictionaryOrder.length === 0) {
     return keys;
   }
@@ -120,18 +136,20 @@ export function orderKeys(keys: string[], display: ParameterValueDisplay): strin
 function formatPrimitive(
   value: Primitive,
   display: ParameterValueDisplay,
+  i18n: I18nPort,
 ): { text: string; unit?: string } {
   if (value === null) {
     return { text: EMPTY_TEXT };
   }
   if (typeof value === 'boolean') {
-    return { text: value ? 'Sí' : 'No' };
+    return { text: i18n.t(value ? 'admin.parameterValues.yes' : 'admin.parameterValues.no') };
   }
   if (typeof value === 'string') {
     return { text: value };
   }
-  const text = `${display.prefix ?? ''}${value.toLocaleString(NUMBER_LOCALE)}`;
-  return display.unit ? { text, unit: display.unit } : { text };
+  const text = `${display.prefix ?? ''}${value.toLocaleString(i18n.locale())}`;
+  const unit = unitOf(i18n, display);
+  return unit ? { text, unit } : { text };
 }
 
 function isPrimitive(value: unknown): value is string | number | boolean {

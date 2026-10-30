@@ -26,7 +26,7 @@ function cohort(overrides: Partial<CourseCohortItem> = {}): CourseCohortItem {
 
 describe('VitrinaCardComponent', () => {
   function actionOf(el: HTMLElement): { text: string; describes: boolean } {
-    const action = el.querySelector('.vit-action');
+    const action = el.querySelector('.vit-action, .vit-button');
     const link = el.querySelector('.vit-name a');
     return {
       text: action?.textContent?.trim() ?? '',
@@ -60,14 +60,27 @@ describe('VitrinaCardComponent', () => {
     vi.unstubAllGlobals();
   });
 
-  it('links the name to the cohort catalog and shows an Activa badge', () => {
+  it('links the name to the cohort catalog and shows the same Activo badge as /courses', () => {
     const el = render(cohort());
+    const badge = fixture.debugElement.query(By.directive(GenericBadge)).injector.get(GenericBadge);
 
-    expect(el.querySelector('.vit-name a')?.getAttribute('href')).toBe('/marketplace/manage/c-1');
-    expect(el.querySelector('generic-badge')?.textContent).toContain('Activa');
-    expect(
-      fixture.debugElement.query(By.directive(GenericBadge)).injector.get(GenericBadge).tone(),
-    ).toBe('success');
+    expect(el.querySelector('.vit-name a')?.getAttribute('href')).toBe('/courses/c-1/market');
+    expect(el.querySelector('generic-badge')?.textContent).toContain('Activo');
+    expect(el.querySelector('generic-badge')?.getAttribute('aria-label')).toBe(
+      'Estado del curso: Activo',
+    );
+    // The kit normalizes the course card's `green` tone; the Courses card passes the same one.
+    expect(String(badge.tone())).toBe('success');
+  });
+
+  it('paints the card with the course color, as the course card does', () => {
+    const el = render(cohort({ settings: { color: '#ff5500' } }));
+    const card = el.querySelector<HTMLElement>('.vit-card')!;
+
+    expect(card.classList).toContain('has-color');
+    expect(card.style.getPropertyValue('--cohort-color')).not.toBe('');
+    expect(el.querySelector('.vit-name .color-mark')).not.toBeNull();
+    expect(render(cohort()).querySelector('.vit-name .color-mark')).toBeNull();
   });
 
   it('offers the full name in a tooltip only once the title is clamped', () => {
@@ -120,7 +133,10 @@ describe('VitrinaCardComponent', () => {
 
     expect(
       Array.from(el.querySelector('.vit-card')!.children).map(child => child.className),
-    ).toEqual(['vit-head', 'vit-stock', 'vit-meta', 'vit-cta']);
+    ).toEqual(['vit-head', 'vit-body', 'vit-foot']);
+    expect(
+      Array.from(el.querySelector('.vit-body')!.children).map(child => child.className),
+    ).toEqual(['vit-stock', 'vit-meta']);
   });
 
   it('shows the period with an en dash and the professor role on the meta line', () => {
@@ -149,9 +165,9 @@ describe('VitrinaCardComponent', () => {
     });
 
     expect(el.querySelectorAll('a').length).toBe(1);
-    expect(el.querySelector('.vit-name a')?.getAttribute('href')).toBe('/marketplace/manage/c-1');
+    expect(el.querySelector('.vit-name a')?.getAttribute('href')).toBe('/courses/c-1/market');
     expect(actionOf(el)).toEqual({ text: 'Gestionar vitrina', describes: true });
-    expect(el.querySelector('.vit-action generic-icon')).not.toBeNull();
+    expect(el.querySelector('.vit-button .arrow-icon')).not.toBeNull();
   });
 
   it('bolds only the numbers of the offers summary', () => {
@@ -249,8 +265,18 @@ describe('VitrinaCardComponent', () => {
       expect(el.querySelector('.vit-tags')?.textContent).toContain('Solo lectura');
       expect(actionOf(el)).toEqual({ text: 'Ver vitrina', describes: true });
       expect(el.querySelectorAll('a').length).toBe(1);
-      expect(el.querySelector('.vit-name a')?.getAttribute('href')).toBe('/marketplace/manage/c-1');
+      expect(el.querySelector('.vit-name a')?.getAttribute('href')).toBe('/courses/c-1/market');
     }
+  });
+
+  it('fills the footer with one primary button, out of the tab order', () => {
+    const el = render(cohort());
+    const button = el.querySelector<HTMLButtonElement>('.vit-foot .vit-button')!;
+
+    expect(button.classList).toContain('tpi-btn');
+    expect(button.getAttribute('tabindex')).toBe('-1');
+    expect(button.getAttribute('aria-hidden')).toBe('true');
+    expect(el.querySelectorAll('.vit-foot button').length).toBe(1);
   });
 
   it('marks the list layout', () => {

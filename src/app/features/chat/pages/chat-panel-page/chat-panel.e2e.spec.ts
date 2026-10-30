@@ -23,10 +23,14 @@ import type { MyCohortSummary } from '../../../courses/data-access/course-cohort
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import type {
   ChannelMuteState,
+  ChatRoom,
   ChatUnreadBreakdown,
   Conversation,
   ConversationOffer,
   CourseChannel,
+  CreateMessageRequest,
+  GroupInvitation,
+  MessageRequestOutcome,
   OpenConversationRequest,
 } from '../../data-access/chat.models';
 import { ChatService } from '../../data-access/chat.service';
@@ -110,16 +114,33 @@ class ChatServiceStub {
   readonly markReadCalls: string[] = [];
   readonly muteCalls: { channelId: string; muted: boolean }[] = [];
   readonly openRequests: OpenConversationRequest[] = [];
+  readonly messageRequestCreates: CreateMessageRequest[] = [];
 
   private readonly rows = signal<readonly Conversation[]>([
     conversation('conv-1', 'c-1', ['me', 'ana']),
   ]);
   readonly conversations = {
     value: this.rows.asReadonly(),
+    hasValue: (): boolean => true,
     error: signal<Error | undefined>(undefined).asReadonly(),
     isLoading: signal(false).asReadonly(),
     reload: (): void => undefined,
   };
+
+  readonly rooms = {
+    value: signal<readonly ChatRoom[]>([]).asReadonly(),
+    error: signal<Error | undefined>(undefined).asReadonly(),
+    isLoading: signal(false).asReadonly(),
+    reload: (): void => undefined,
+  };
+
+  groupInvitations(): Observable<GroupInvitation[]> {
+    return of([]);
+  }
+
+  messageRequests(): Observable<{ content: never[]; totalElements: number }> {
+    return of({ content: [], totalElements: 0 });
+  }
 
   fetchCourseChannel(courseId: string): Observable<CourseChannel> {
     return of({
@@ -160,6 +181,11 @@ class ChatServiceStub {
   openConversation(request: OpenConversationRequest): Observable<Conversation> {
     this.openRequests.push(request);
     return of(conversation('conv-9', 'c-1', ['me', 'bruno']));
+  }
+
+  createMessageRequest(request: CreateMessageRequest): Observable<MessageRequestOutcome> {
+    this.messageRequestCreates.push(request);
+    return of({ requestId: 'req-1', channelId: 'conv-9', status: 'PENDING', messageId: null });
   }
 }
 
@@ -233,9 +259,19 @@ describe('Chat panel (student, end to end)', () => {
         { provide: AuthService, useValue: { currentUser: signal({ id: 'me' }) } },
         {
           provide: TokenStoreService,
-          useValue: { userId: signal('me'), roles: actorRoles },
+          useValue: {
+            userId: signal('me'),
+            roles: actorRoles,
+            isAuthenticated: signal(true),
+            mustChangePassword: signal(false),
+            onboardingPending: signal(false),
+            termsReacceptanceRequired: signal(false),
+          },
         },
-        { provide: ToastService, useValue: { error: vi.fn() } },
+        {
+          provide: ToastService,
+          useValue: { error: vi.fn(), success: vi.fn(), warning: vi.fn(), info: vi.fn() },
+        },
       ],
     })
       .overrideComponent(ChatPanelPageComponent, {
@@ -281,11 +317,13 @@ describe('Chat panel (student, end to end)', () => {
   it('loads the course, lists the conversation with its unread count and badges the total', async () => {
     await openAndLoad();
 
-    expect(element.textContent).toContain('Matemática');
-    expect(rows()).toHaveLength(2);
+    // No course picker: each row carries its course as a chip.
+    expect(
+      rows().every(row => row.querySelector('.conv-course')?.textContent?.trim() === 'MAT'),
+    ).toBe(true);
+    expect(rows()).toHaveLength(1);
     const ana = rows().find(row => row.textContent?.includes('Ana'));
     expect(ana?.textContent).toContain('3');
-    expect(element.textContent).toContain('Bruno');
     expect(element.textContent).not.toContain('Luis');
     expect(TestBed.inject(ChatPanelStateService).tab()).toBe('individual');
     expect(polling.total()).toBe(3);
@@ -324,10 +362,10 @@ describe('Chat panel (student, end to end)', () => {
     await settle();
 
     expect(state.view()).toBe('list');
-    expect(rows()).toHaveLength(2);
+    expect(rows()).toHaveLength(1);
   });
 
-  it('finds a classmate with no chat yet and opens a new conversation with them', async () => {
+  it('finds a classmate with no chat yet and sends them a message request', async () => {
     await openAndLoad();
 
     state.setQuery('bruno');
@@ -338,9 +376,21 @@ describe('Chat panel (student, end to end)', () => {
     result?.click();
     await settle();
 
-    expect(chat.openRequests).toHaveLength(1);
-    expect(state.target()).toEqual({ kind: 'direct', conversationId: 'conv-9' });
-    expect(element.querySelector('.stub-direct')?.textContent).toContain('conv-9');
+    // The request needs its first line, so the form opens before anything is sent.
+    expect(chat.openRequests).toHaveLength(0);
+    expect(chat.messageRequestCreates).toHaveLength(0);
+    expect(element.querySelector('app-chat-first-message')).not.toBeNull();
+
+    fixture.componentInstance.sendFirstMessage('Hola Bruno');
+    await settle();
+
+    expect(chat.messageRequestCreates).toHaveLength(1);
+    expect(chat.messageRequestCreates[0]).toMatchObject({
+      peerId: 'bruno',
+      courseId: 'c-1',
+      preview: 'Hola Bruno',
+    });
+    expect(state.target()).toBeNull();
   });
 
   it('opens the existing conversation instead of creating another one', async () => {
@@ -566,19 +616,12 @@ describe('Chat panel (student, end to end)', () => {
       expect(unnamedControls()).toEqual([]);
     });
 
-    it('exposes the tabs as a tablist with one selected tab and its panel', async () => {
+    it('exposes the three tabs as toggle buttons with exactly one pressed', async () => {
       await openAndLoad();
 
-      const tablist = element.querySelector('[role="tablist"]');
-      const tabs = Array.from(element.querySelectorAll('[role="tab"]'));
-      expect(tablist).not.toBeNull();
-      expect(tabs).toHaveLength(2);
-      expect(tabs.filter(tab => tab.getAttribute('aria-selected') === 'true')).toHaveLength(1);
-
-      const selected = tabs.find(tab => tab.getAttribute('aria-selected') === 'true')!;
-      const panel = element.querySelector(`#${selected.getAttribute('aria-controls')}`);
-      expect(panel?.getAttribute('role')).toBe('tabpanel');
-      expect(panel?.getAttribute('aria-labelledby')).toBe(selected.id);
+      const tabs = Array.from(element.querySelectorAll<HTMLButtonElement>('.panel-tabs button'));
+      expect(tabs).toHaveLength(3);
+      expect(tabs.filter(tab => tab.getAttribute('aria-pressed') === 'true')).toHaveLength(1);
     });
 
     it('never forces a custom tab order', async () => {

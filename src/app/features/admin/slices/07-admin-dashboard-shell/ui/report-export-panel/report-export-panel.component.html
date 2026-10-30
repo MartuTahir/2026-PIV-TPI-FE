@@ -112,17 +112,13 @@
                 {{ job.expiresAt | appDateTime }}
               </small>
             }
-            <!--
-              A failed export is announced by the error toast of the tracker, so its detail is plain
-              text. A follow-up message of any other job has no toast: it keeps the only live region
-              of the row, rendered empty beforehand so a message that arrives later is announced.
-            -->
+            <!-- Worker details may contain SQL or internal errors, so only translated copy is shown. -->
             @if (job.status === 'FAILED') {
               <small class="job-detail job-error">
                 {{ 'admin.reportExport.failedDetail' | t }}
               </small>
             } @else {
-              <small role="status" class="job-detail job-note">{{ job.errorMessage }}</small>
+              <small role="status" class="job-detail job-note">{{ jobNotice(job) }}</small>
             }
           </div>
           <div class="job-actions">

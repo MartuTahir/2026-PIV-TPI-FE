@@ -35,9 +35,11 @@
   <div class="editor">
     <ng-content select="[editor]" />
     <div class="editor-actions">
-      <generic-button variant="ghost" size="sm" (click)="onCancel()">Cancelar</generic-button>
+      <generic-button variant="ghost" size="sm" (click)="onCancel()">
+        {{ 'common.actions.cancel' | t }}
+      </generic-button>
       <generic-button variant="primary" size="sm" [disabled]="busy()" (click)="save.emit()">
-        {{ busy() ? 'Guardando…' : 'Guardar' }}
+        {{ (busy() ? 'common.actions.saving' : 'common.actions.save') | t }}
       </generic-button>
     </div>
   </div>

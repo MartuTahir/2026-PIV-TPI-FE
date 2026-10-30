@@ -4,7 +4,14 @@
  * `docs/app_doc/student-feedback-contract.md` and its DTOs; Motor types from its attempt DTOs.
  */
 
-export const DIMENSION_TYPES = ['CORRECTNESS', 'PERFORMANCE', 'COMPLEXITY', 'STYLE'] as const;
+/** The engine's dimensions; `CUSTOM_CRITERIA` only exists for rubrics with a criteria block. */
+export const DIMENSION_TYPES = [
+  'CORRECTNESS',
+  'PERFORMANCE',
+  'COMPLEXITY',
+  'STYLE',
+  'CUSTOM_CRITERIA',
+] as const;
 export type DimensionType = (typeof DIMENSION_TYPES)[number];
 
 export const FEEDBACK_SEVERITIES = ['ERROR', 'WARNING', 'INFO'] as const;
@@ -36,7 +43,20 @@ export interface FeedbackItem {
   params?: Record<string, unknown> | null;
 }
 
+/**
+ * Outcome of one test suite of the run. `approved` is absent when the suite only shows its score,
+ * and `earned`/`max` when the run reported no amounts.
+ */
+export interface SuiteOutcome {
+  id: string;
+  approved?: boolean | null;
+  earned?: number | string | null;
+  max?: number | string | null;
+}
+
 export interface DimensionEvidence {
+  /** One summary line per criterion; only the criteria block (`CUSTOM_CRITERIA`) sends them. */
+  findings?: string[] | null;
   issues?: FeedbackItem[] | null;
   testsPassed?: number | null;
   testsTotal?: number | null;
@@ -44,10 +64,12 @@ export interface DimensionEvidence {
   avgExecutionTimeMs?: number | string | null;
   avgRamKb?: number | string | null;
   timedOutCount?: number | null;
+  suites?: SuiteOutcome[] | null;
 }
 
 export interface DimensionResult {
   dimension: string;
+  /** `SANDBOX` (the code was run) or `STATIC` (the code was read without running it). */
   source?: string | null;
   state: string;
   /** 0-100. */
@@ -56,6 +78,95 @@ export interface DimensionResult {
   weight: number | string | null;
   contribution: number | string | null;
   evidence?: DimensionEvidence | null;
+}
+
+/**
+ * Deterministic maintainability metrics of a refactoring attempt, as the correction reports them.
+ * Scores are 0-100 (higher is better); the counts explain them.
+ */
+export interface RefactoringMetricsSnapshot {
+  complexityScore?: number | string | null;
+  styleScore?: number | string | null;
+  cyclomaticComplexity?: number | string | null;
+  maxNestingDepth?: number | string | null;
+}
+
+/** Behavior gate of a refactoring correction: every hidden regression test must pass. */
+export interface RefactoringBehavior {
+  preserved?: boolean | null;
+  testsPassed?: number | string | null;
+  testsTotal?: number | string | null;
+}
+
+/** Percentage comparison of the submitted metrics against the frozen baseline. */
+export interface RefactoringDelta {
+  complexityImprovementPct?: number | string | null;
+  styleRegressionPct?: number | string | null;
+}
+
+/** Policy thresholds the submitted refactoring solution must meet. */
+export interface RefactoringThresholds {
+  minComplexityImprovementPct?: number | string | null;
+  maxStyleRegressionPct?: number | string | null;
+}
+
+/** Maintainability gate of a refactoring correction, compared with the pinned baseline. */
+export interface RefactoringMaintainability {
+  baseline?: RefactoringMetricsSnapshot | null;
+  submitted?: RefactoringMetricsSnapshot | null;
+  delta?: RefactoringDelta | null;
+  thresholds?: RefactoringThresholds | null;
+  improved?: boolean | null;
+}
+
+/**
+ * Deterministic refactoring evidence carried by the correction, absent for other modalities.
+ * The block never exposes hidden test code, inputs or expected outputs.
+ */
+export interface RefactoringEvidence {
+  behavior?: RefactoringBehavior | null;
+  maintainability?: RefactoringMaintainability | null;
+  policyVersion?: number | string | null;
+  testsSha?: string | null;
+}
+
+/**
+ * One item of the grading plan as the correction resolved it. `label` and `description` are the
+ * public texts of the item; backends that do not send them yet leave the item without a name.
+ */
+export interface GradingPlanItemResult {
+  itemId: string;
+  /** `DETERMINISTIC` (fixed rules) or `NON_DETERMINISTIC` (an LLM). */
+  source?: string | null;
+  label?: string | null;
+  description?: string | null;
+  /** Percentage the teacher configured. */
+  weight?: number | string | null;
+  /** Percentage applied after redistributing the items that did not apply. */
+  effectiveWeight?: number | string | null;
+  notApplicable?: boolean | null;
+  priority?: number | null;
+  /** Score the item has to reach; null when it has no minimum. */
+  minimum?: number | string | null;
+  /** 0-100; null while the item is not graded. */
+  score?: number | string | null;
+  exactContribution?: number | string | null;
+  contribution?: number | string | null;
+}
+
+/** Global breakdown of a correction graded with a grading plan. */
+export interface GradingPlanResult {
+  planVersionId?: string | null;
+  /** Grade the plan computed, 0-100. */
+  automaticGrade?: number | string | null;
+  /** The plan's reading; the academic verdict is Motor's. */
+  suggestedPass?: boolean | null;
+  /** Grade the plan asks to pass; backends that do not send it yet leave it absent. */
+  passingThreshold?: number | string | null;
+  /** Whether a grade equal to the threshold passes. */
+  thresholdInclusive?: boolean | null;
+  failedMinimumItemIds?: string[] | null;
+  items?: GradingPlanItemResult[] | null;
 }
 
 /** Rubric snapshot of a correction. Absent (`null`) on corrections made before it existed. */
@@ -72,6 +183,8 @@ export interface CorrectionRubric {
     performance: number;
     complexity: number;
     style: number;
+    /** Only rubrics with a criteria block send it. */
+    customCriteria?: number | null;
   } | null;
   styleChecks?: string[] | null;
 }
@@ -89,6 +202,14 @@ export interface Correction {
   feedback?: string[] | null;
   feedbackItems?: FeedbackItem[] | null;
   dimensions?: DimensionResult[] | null;
+  /** Deterministic refactoring evidence, absent for other modalities. */
+  refactoring?: RefactoringEvidence | null;
+  /** Published LLM feedback; present when the final grade is the LLM one. */
+  gradingFeedback?: unknown;
+  /** Breakdown of the grading plan the attempt was graded with, absent for legacy corrections. */
+  gradingPlan?: GradingPlanResult | null;
+  /** Whether every minimum of the grading plan was met, as the back computed it. */
+  requiredMinimumsMet?: boolean | null;
   profileVersion?: number | null;
   rubric?: CorrectionRubric | null;
   engineVersion?: string | null;
@@ -172,6 +293,73 @@ export interface MotorAttemptResult {
   correctionId?: string | null;
   /** Roadmap node the attempt was opened from; null for attempts opened without one. */
   nodeId?: string | null;
+  /** Experience the engine awarded; null while the correction is pending or the score is hidden. */
+  experience?: number | null;
+  /** Exact XP credited to each result row, plus the modifiers Motor applied. */
+  experienceBreakdown?: MotorExperienceBreakdown | null;
+  /** Coins the engine awarded; null while the correction is pending or the score is hidden. */
+  coins?: number | string | null;
+  /** Base XP maximum before post-calculation XP item multipliers; optional on older backends. */
+  maxExperience?: number | null;
+  /** Score that passes, on the `maxScore` scale; absent on backends that do not send it yet. */
+  approvalThreshold?: number | string | null;
+  maxScore?: number | string | null;
+  /** Whether a score equal to the threshold passes. */
+  thresholdInclusive?: boolean | null;
+  /** Whether every criterion minimum was met, as the back computed it. */
+  requiredMinimumsMet?: boolean | null;
+  /** Original rubric breakdown of the correction, 0-100; empty when absent or hidden. */
+  criteria?: MotorAttemptCriterion[] | null;
+  /** Revision of a rectified result; null when it was never rectified. */
+  rectification?: MotorRectification | null;
+}
+
+/** Authoritative XP award ledger returned by Motor with a completed attempt review. */
+export interface MotorExperienceBreakdown {
+  /** Final XP awarded; must match `MotorAttemptResult.experience`. */
+  totalAwarded: number;
+  /** Base XP credited to each rubric criterion before reward modifiers are applied. */
+  rows: readonly { rowId: string; xpAwarded: number }[];
+  /** Adjustments applied after rubric XP is split into rows. */
+  modifiers: readonly ExperienceModifier[];
+}
+
+export type ExperienceModifier =
+  | { type: 'AI_ADJUSTMENT'; aiUsageScore: number; bonusXp: number }
+  | { type: 'CAP'; bonusXp: number }
+  | { type: 'ITEM_XP_BOOST'; effect: string; multiplier: number; bonusXp: number };
+
+/** One criterion of the correction that set a practical result, as Motor keeps it. */
+export interface MotorAttemptCriterion {
+  criterionId: string;
+  /** Readable name; null when the corrector sent none. */
+  label?: string | null;
+  /** Public expectations of the criterion. */
+  description?: string | null;
+  /** `DETERMINISTIC` (fixed rules) or `NON_DETERMINISTIC` (an LLM). */
+  source?: string | null;
+  weight?: number | string | null;
+  /** Percentage applied after redistributing the criteria that did not apply. */
+  effectiveWeight?: number | string | null;
+  notApplicable?: boolean | null;
+  /** Score the criterion has to reach; null when it has no minimum. */
+  minimum?: number | string | null;
+  /** Whether the minimum was met, as the back computed it; null without a minimum. */
+  minimumMet?: boolean | null;
+  score?: number | string | null;
+  contribution?: number | string | null;
+  /** Published explanation of the criterion; null when there is none. */
+  feedback?: string | null;
+}
+
+/** Revision of a rectified academic result. */
+export interface MotorRectification {
+  resultRevision?: number | null;
+  source?: string | null;
+  sourceRevision?: number | null;
+  /** Grade of the authority, 0-100, before the late policy and rounding. */
+  sourceQuality?: number | string | null;
+  rectifiedAt?: string | null;
 }
 
 /**
@@ -247,6 +435,8 @@ export interface CountedAttemptRef {
   courseId: string;
   nodeId: string;
   challengeId: string;
+  /** The reviewed student, for a teacher review; absent reads the caller's own (`students/me`). */
+  studentId?: string;
 }
 
 /** One attempt of the challenge, taken from the student's own attempt list. */

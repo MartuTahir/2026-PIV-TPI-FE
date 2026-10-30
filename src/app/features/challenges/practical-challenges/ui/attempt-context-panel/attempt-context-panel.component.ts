@@ -8,6 +8,7 @@ import {
   PROGRAMMING_LANGUAGE_LABELS,
   ProgrammingLanguage,
 } from '../../data-access/practical-challenges.models';
+import { MarkdownViewerComponent } from '../markdown-viewer/markdown-viewer.component';
 
 /**
  * Presentational panel with the statement, modality, language and the workspace
@@ -17,11 +18,11 @@ import {
  */
 @Component({
   selector: 'app-attempt-context-panel',
-  imports: [TPipe],
+  imports: [MarkdownViewerComponent, TPipe],
   template: `
     <section class="context-panel">
       <h2 class="context-panel__title">{{ 'practicalLabels.contextTitle' | t }}</h2>
-      <p class="context-panel__statement">{{ statement() }}</p>
+      <app-markdown-viewer class="context-panel__statement" [source]="statement()" />
 
       <dl class="context-panel__meta">
         <div class="context-panel__item">
@@ -70,11 +71,6 @@ import {
       .context-panel__title,
       .context-panel__subtitle {
         margin: 0;
-      }
-
-      .context-panel__statement {
-        margin: 0;
-        white-space: pre-wrap;
       }
 
       .context-panel__meta {

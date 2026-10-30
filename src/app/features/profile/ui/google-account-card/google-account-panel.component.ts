@@ -23,6 +23,8 @@ const ERROR_KEYS: Record<string, string> = {
  * Owns the Google account requests. The card stays free of HTTP. Google only
  * links after the institutional code is confirmed, so `code_required` is a
  * step, not an outcome: the profile is read again only once the code is right.
+ * It does not read the profile on creation: the profile page seeds the shared
+ * state with the `/me` it already loaded.
  */
 @Component({
   selector: 'app-google-account-panel',
@@ -56,10 +58,6 @@ export class GoogleAccountPanelComponent {
   protected readonly codeStep = signal(false);
   protected readonly replacementOpen = signal(false);
   private credential = '';
-
-  constructor() {
-    this.state.reload();
-  }
 
   /**
    * The address in the token is read only to decide whether to warn first: the

@@ -1,14 +1,16 @@
 import { Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { CanMatchFn, provideRouter, Route, UrlTree } from '@angular/router';
+import { ActivatedRouteSnapshot, CanMatchFn, provideRouter, Route, UrlTree } from '@angular/router';
 
 import { spanishI18n } from '../../core/i18n/i18n-testing';
 import { TokenStoreService } from '../../core/services/token-store.service';
 import { meWithRole } from '../../testing/me-with-role.testing';
+import { COMMUNITY_ROUTES } from '../community/community.routes';
 import { COURSES_ROUTES } from './courses.routes';
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
 import { cohortAiEnabledGuard } from './data-access/cohort-ai-enabled.guard';
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
+import { cohortStudentGuard } from './data-access/cohort-student.guard';
 import { pendingSurveyGuard } from './data-access/pending-survey.guard';
 import { unsavedChangesGuard } from '../challenges/data-access/unsaved-changes.guard';
 import { AccessDeniedPageComponent } from './pages/access-denied-page/access-denied-page.component';
@@ -27,7 +29,9 @@ import { CohortSettingsPageComponent } from './pages/cohort-settings-page/cohort
 import { CohortGradesPageComponent } from './pages/cohort-grades-page/cohort-grades-page.component';
 import { SectionSettingsPageComponent } from './pages/section-settings-page/section-settings-page.component';
 import { OfferDetailPageComponent } from '../marketplace/pages/offer-detail-page/offer-detail-page.component';
+import { AppealQueuePageComponent } from '../challenges/theoretical-challenges/pages/appeal-queue-page/appeal-queue-page.component';
 import { ManualCorrectionPageComponent } from '../challenges/theoretical-challenges/pages/manual-correction-page/manual-correction-page.component';
+import { WellbeingPageComponent } from '../notifications/wellbeing/pages/wellbeing-page/wellbeing-page.component';
 
 const es = spanishI18n();
 
@@ -54,11 +58,24 @@ describe('COURSES_ROUTES', () => {
       'parameters',
     ]) {
       const child = children.find(c => c.path === subroute);
+      if (subroute === 'attendance' || subroute === 'parameters') {
+        // The second guard is the cohortCapabilityGuard of the tab, built per route.
+        expect(child?.canActivate?.[0]).toBe(cohortProfessorGuard);
+        expect(child?.canActivate?.length).toBe(2);
+        continue;
+      }
       expect(child?.canActivate).toEqual(
         subroute === 'ai-consumption'
           ? [cohortProfessorGuard, cohortAiEnabledGuard]
           : [cohortProfessorGuard],
       );
+    }
+  });
+
+  it('guards the content tabs with the content permission instead of the membership alone', () => {
+    const children = routeAt(':cohortId').children ?? [];
+    for (const subroute of ['general', 'sections/:sectionId']) {
+      expect(children.find(c => c.path === subroute)?.canActivate?.length).toBe(1);
     }
   });
 
@@ -76,9 +93,22 @@ describe('COURSES_ROUTES', () => {
       'settings',
       'ai-consumption',
       'parameters',
+      'wellbeing',
     ]) {
       expect(childPaths).toContain(section);
     }
+  });
+
+  it('mounts the community as its own full page, outside the cohort layout', async () => {
+    const childPaths = (routeAt(':cohortId').children ?? []).map(child => child.path);
+    const community = routeAt(':cohortId/community');
+    const paths = COURSES_ROUTES.map(route => route.path);
+
+    expect(childPaths).not.toContain('community');
+    expect(community.component).toBeUndefined();
+    expect(community.canActivate).toEqual([cohortMembershipGuard, pendingSurveyGuard]);
+    expect(paths.indexOf(':cohortId/community')).toBeLessThan(paths.indexOf(':cohortId'));
+    expect(await community.loadChildren?.()).toBe(COMMUNITY_ROUTES);
   });
 
   it('lazy loads AI consumption inside the professor-only cohort context', async () => {
@@ -90,6 +120,17 @@ describe('COURSES_ROUTES', () => {
       await import('./pages/cohort-ai-consumption-page/cohort-ai-consumption-page.component');
     expect(await route.loadComponent()).toBe(CohortAiConsumptionPageComponent);
     expect(es.t(String(route.data?.['title']))).toBe('Consumo y presupuesto de IA');
+  });
+
+  it('lazy loads the student wellbeing dashboard next to attendance', async () => {
+    const children = routeAt(':cohortId').children ?? [];
+    const wellbeing = children.find(child => child.path === 'wellbeing');
+    if (!wellbeing?.loadComponent) {
+      throw new Error('wellbeing is not lazy loaded');
+    }
+
+    expect(wellbeing.canActivate).toEqual([cohortStudentGuard]);
+    expect((await wellbeing.loadComponent()) as Type<unknown>).toBe(WellbeingPageComponent);
   });
 
   it('redirects the retired sections tab to the integrated general page', () => {
@@ -106,6 +147,14 @@ describe('COURSES_ROUTES', () => {
     if (!settings?.loadComponent) throw new Error('section settings is not lazy loaded');
 
     expect((await settings.loadComponent()) as Type<unknown>).toBe(SectionSettingsPageComponent);
+  });
+
+  it('guards cohort-level material creation as a professor route', () => {
+    const route = (routeAt(':cohortId').children ?? []).find(
+      child => child.path === 'general/resources/new',
+    );
+
+    expect(route?.canActivate).toEqual([cohortProfessorGuard]);
   });
 
   it('leaves the course list and the access denied page unguarded', () => {
@@ -215,7 +264,7 @@ describe('COURSES_ROUTES', () => {
     expect((await corrections.loadComponent()) as Type<unknown>).toBe(
       ManualCorrectionPageComponent,
     );
-    expect(es.t(String(corrections.data?.['title']))).toBe('Corrección pendiente');
+    expect(es.t(String(corrections.data?.['title']))).toBe('Corrección de preguntas abiertas');
     expect(corrections.data?.['showTheoryNav']).toBe(false);
   });
 
@@ -233,6 +282,18 @@ describe('COURSES_ROUTES', () => {
 
     expect(result).toBeInstanceOf(UrlTree);
     expect((result as UrlTree).toString()).toBe('/dashboard');
+  });
+
+  it('mounts the professor appeals next to the correction queue, for the same roles (HU122)', async () => {
+    const children = routeAt(':cohortId').children ?? [];
+    const appeals = children.find(child => child.path === 'grades/appeals');
+    if (!appeals?.loadComponent) {
+      throw new Error('grades/appeals is not lazy loaded');
+    }
+    expect(appeals.canActivate).toEqual([cohortProfessorGuard]);
+    expect(appeals.canMatch?.length).toBe(1);
+    expect((await appeals.loadComponent()) as Type<unknown>).toBe(AppealQueuePageComponent);
+    expect(es.t(String(appeals.data?.['title']))).toBe('Apelaciones');
   });
 
   it('redirects roster, import, and pending-requests to participants', () => {
@@ -306,6 +367,19 @@ describe('COURSES_ROUTES', () => {
     expect(editor('')?.canDeactivate).toBeUndefined();
   });
 
+  it('embeds the course market under a professor guard, handing it the cohort id as courseId', () => {
+    const market = (routeAt(':cohortId').children ?? []).find(child => child.path === 'market');
+    const resolveCourseId = market?.resolve?.['courseId'] as (
+      route: ActivatedRouteSnapshot,
+    ) => string;
+    const route = {
+      pathFromRoot: [{ params: {} }, { params: { cohortId: 'c-7' } }, { params: {} }],
+    } as unknown as ActivatedRouteSnapshot;
+
+    expect(market?.canActivate).toEqual([cohortProfessorGuard]);
+    expect(resolveCourseId(route)).toBe('c-7');
+  });
+
   it('hangs every calibration screen from Configuración › Calibración, under one professor guard', () => {
     const settings = (routeAt(':cohortId').children ?? []).find(child => child.path === 'settings');
     const calibration = settings?.children?.find(child => child.path === 'calibration');
@@ -358,5 +432,12 @@ describe('COURSES_ROUTES', () => {
     }
 
     expect((await loadComponent()) as Type<unknown>).toBe(AccessDeniedPageComponent);
+  });
+  it('guards professor credit pages including the agreed student detail URL', async () => {
+    for (const path of ['ai-consumption/credits', 'ai-consumption/credits/students/:studentId']) {
+      const route = (routeAt(':cohortId').children ?? []).find(item => item.path === path);
+      expect(route?.canActivate).toEqual([cohortProfessorGuard, cohortAiEnabledGuard]);
+      expect(await route?.loadComponent?.()).toBeDefined();
+    }
   });
 });

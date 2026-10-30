@@ -3,7 +3,8 @@ import { RouterLink } from '@angular/router';
 
 import { GenericCallout } from '@2026-p4-fe/ui';
 
-import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { RegionalFormatService } from '../../../../../core/format';
+import { TPipe } from '../../../../../core/i18n';
 import { CountedAttemptView } from '../../data-access/attempt-feedback.rules';
 
 /**
@@ -49,7 +50,7 @@ import { CountedAttemptView } from '../../data-access/attempt-feedback.rules';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CountedAttemptCardComponent {
-  private readonly i18n = inject(I18nPort);
+  private readonly regional = inject(RegionalFormatService);
 
   /** Motor's counted attempt of the node, already read for the reviewed attempt. */
   readonly counted = input<CountedAttemptView | null>(null);
@@ -61,8 +62,6 @@ export class CountedAttemptCardComponent {
 
   readonly score = computed(() => {
     const value = this.counted()?.countedScore;
-    return value === null || value === undefined
-      ? null
-      : new Intl.NumberFormat(this.i18n.locale(), { maximumFractionDigits: 2 }).format(value);
+    return value === null || value === undefined ? null : this.regional.number(value, '1.0-2');
   });
 }

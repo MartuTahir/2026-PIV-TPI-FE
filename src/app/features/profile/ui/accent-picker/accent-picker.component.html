@@ -13,7 +13,7 @@
             class="swatch"
             [style.background]="'linear-gradient(135deg, ' + preset.hex + ', ' + preset.to + ')'"
           ></span>
-          <span class="palette-name">{{ preset.label }}</span>
+          <span class="palette-name">{{ preset.labelKey | t }}</span>
         </button>
       }
     </div>

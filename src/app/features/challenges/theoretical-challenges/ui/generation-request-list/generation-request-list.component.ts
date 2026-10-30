@@ -1,8 +1,8 @@
-import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 
 import { GenericBadge, GenericButton } from '@2026-p4-fe/ui';
 
+import { LocalDateTimePipe } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 import {
@@ -36,7 +36,7 @@ export const GENERATION_STATUS_TONES: Record<
  */
 @Component({
   selector: 'app-generation-request-list',
-  imports: [DatePipe, GenericBadge, GenericButton, TPipe],
+  imports: [GenericBadge, GenericButton, LocalDateTimePipe, TPipe],
   template: `
     <ul class="requests" [attr.aria-label]="'theoretical.generator.list.label' | t">
       @for (request of requests(); track request.id) {
@@ -52,8 +52,7 @@ export const GENERATION_STATUS_TONES: Record<
             </span>
             <span class="date">
               {{
-                'theoretical.generator.list.date'
-                  | t: { date: (request.createdAt | date: 'dd/MM/yyyy HH:mm') ?? '' }
+                'theoretical.generator.list.date' | t: { date: request.createdAt | localDateTime }
               }}
             </span>
             <generic-badge [tone]="tones[request.status]" appearance="outline" size="sm">
@@ -73,8 +72,7 @@ export const GENERATION_STATUS_TONES: Record<
               variant="ghost"
               size="sm"
               [ariaLabel]="
-                'theoretical.generator.list.follow'
-                  | t: { date: (request.createdAt | date: 'dd/MM/yyyy HH:mm') ?? '' }
+                'theoretical.generator.list.follow' | t: { date: request.createdAt | localDateTime }
               "
               (click)="followed.emit(request)"
             >

@@ -55,7 +55,7 @@
               }
             </div>
           }
-          @if (state() !== 'denied') {
+          @if (state() !== 'denied' && showRangeControls()) {
             <div class="telemetry-context-range">
               <p class="telemetry-context-label">
                 {{ 'evidencePanel.charts.localRangeTitle' | t: { zone: localTimeZone } }}
@@ -71,7 +71,7 @@
         </div>
       </header>
       <ng-template #rangeControls>
-        @if (state() !== 'denied') {
+        @if (state() !== 'denied' && showRangeControls()) {
           <div class="range-selector">
             <generic-segmented
               [label]="'evidencePanel.charts.presets' | t"

@@ -1,8 +1,9 @@
-import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, Injector, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Observable, Subscription, catchError, forkJoin, map, of, timer } from 'rxjs';
+import { Observable, catchError, finalize, forkJoin, map, of } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http/http-generic.service';
+import { pollEvery } from '../../../core/utils/poll-every';
 import {
   PRESENCE_REFRESH_MS,
   channelPresenceCount,
@@ -43,6 +44,7 @@ const CHAT_API = '/notifications/chat';
 export class PresenceService {
   private readonly http = inject(HttpGenericService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
 
   /** User ids each owner is interested in. */
   private readonly watchedUsers = signal<ReadonlyMap<string, readonly string[]>>(new Map());
@@ -52,7 +54,11 @@ export class PresenceService {
   private readonly presenceState = signal<ReadonlyMap<string, PresenceStatus>>(new Map());
   private readonly countsState = signal<ReadonlyMap<string, ChannelPresenceCount>>(new Map());
 
-  private poll: Subscription | null = null;
+  /** Stops the shared timer; `null` while nothing is watched. */
+  private stopPoll: (() => void) | null = null;
+
+  /** Reads still in flight; while any is, a timer tick is skipped so rounds never pile up. */
+  private pendingReads = 0;
 
   /**
    * Generation of the latest people round, and of the latest round per channel.
@@ -191,19 +197,23 @@ export class PresenceService {
     this.forgetUnwatched();
     const watching = this.trackedUsers().length > 0 || this.trackedChannels().length > 0;
     if (!watching) {
-      this.poll?.unsubscribe();
-      this.poll = null;
+      this.stopPoll?.();
+      this.stopPoll = null;
       return;
     }
     // Read what is watched now, so a view that just opened does not wait a
     // whole window before it can show anything.
     this.refresh();
-    if (this.poll) {
+    if (this.stopPoll) {
       return;
     }
-    this.poll = timer(PRESENCE_REFRESH_MS, PRESENCE_REFRESH_MS)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.refresh());
+    // Paused while the tab is hidden (read again when it comes back), and a tick that finds the
+    // previous round still in flight is skipped.
+    this.stopPoll = pollEvery(() => this.refresh(), {
+      intervalMs: PRESENCE_REFRESH_MS,
+      isBusy: () => this.pendingReads > 0,
+      injector: this.injector,
+    });
   }
 
   /**
@@ -217,8 +227,12 @@ export class PresenceService {
       this.setPresence(new Map());
       return;
     }
+    this.pendingReads++;
     this.presenceOf(userIds)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(
+        finalize(() => this.pendingReads--),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe(loaded => {
         if (round !== this.usersRound) {
           return;
@@ -276,8 +290,12 @@ export class PresenceService {
   private loadChannelCount(channelId: string): void {
     const round = (this.channelRounds.get(channelId) ?? 0) + 1;
     this.channelRounds.set(channelId, round);
+    this.pendingReads++;
     this.channelCountOf(channelId)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(
+        finalize(() => this.pendingReads--),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe(count => {
         if (round !== this.channelRounds.get(channelId)) {
           return;

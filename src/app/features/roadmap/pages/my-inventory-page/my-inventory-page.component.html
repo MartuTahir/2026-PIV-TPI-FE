@@ -5,7 +5,18 @@
   </a>
 </div>
 
-@if (loading()) {
+@if (blocked() === 'no-course') {
+  <generic-callout tone="info" [title]="'inventoryRm.blocked.noCourseTitle' | t">
+    <p>{{ 'inventoryRm.blocked.noCourseBody' | t }}</p>
+    <a genericButton action variant="secondary" size="sm" routerLink="/courses">
+      {{ 'inventoryRm.blocked.chooseCourse' | t }}
+    </a>
+  </generic-callout>
+} @else if (blocked() === 'not-student') {
+  <generic-callout tone="info" [title]="'inventoryRm.blocked.notStudentTitle' | t">
+    <p>{{ 'inventoryRm.blocked.notStudentBody' | t }}</p>
+  </generic-callout>
+} @else if (loading()) {
   <div class="loading" aria-busy="true">
     <generic-spinner size="lg" [label]="'inventoryRm.loading' | t" />
   </div>
@@ -19,5 +30,13 @@
     }
   </generic-callout>
 } @else if (view(); as v) {
-  <app-inventory-hud [view]="v" (refresh)="load()" />
+  <app-inventory-hud
+    [view]="v"
+    [maxLives]="maxLives()"
+    [saving]="saving()"
+    [savesEnded]="savesEnded()"
+    [equipError]="equipError()"
+    (refresh)="load()"
+    (equip)="equip($event)"
+  />
 }

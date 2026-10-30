@@ -1,7 +1,21 @@
 <section class="grades" aria-labelledby="grades-heading">
   <header class="page-header">
-    <h2 class="page-title" id="grades-heading">{{ 'courses.grades.heading' | t }}</h2>
-    <p class="page-subtitle">{{ 'courses.grades.intro' | t }} {{ policy() }}</p>
+    <div class="title-row">
+      <h2 class="page-title" id="grades-heading">{{ 'courses.grades.heading' | t }}</h2>
+      <generic-tooltip [text]="helpText()" position="right">
+        <button
+          type="button"
+          genericButton
+          variant="quiet"
+          size="sm"
+          iconOnly
+          class="help-trigger"
+          [attr.aria-label]="'courses.grades.helpAria' | t"
+        >
+          <generic-status-icon tone="info" [size]="18" />
+        </button>
+      </generic-tooltip>
+    </div>
   </header>
 
   <p class="visually-hidden" aria-live="polite">{{ liveStatus() }}</p>
@@ -39,16 +53,15 @@
     @default {
       <app-cohort-grades-toolbar
         [groupOptions]="groupOptions()"
-        [statusOptions]="statusOptions()"
+        [challengeOptions]="challengeOptions()"
         [(search)]="search"
         [(groupId)]="groupId"
-        [(status)]="status"
-        [sectionOptions]="sectionOptions()"
-        [(sectionId)]="sectionId"
+        [challengeId]="challengeFilter()"
         [(viewMode)]="viewMode"
         [canExport]="visibleRows().length > 0"
         [correctionsLink]="correctionsLink()"
         [submissionItems]="submissionItems()"
+        (challengeChange)="setChallengeFilter($event)"
         (submissionsRequested)="openSubmissions($event)"
         (exportRequested)="exportCsv()"
       />
@@ -64,32 +77,24 @@
               {{ 'courses.grades.states.clearFilters' | t }}
             </generic-button>
           </div>
-        } @else if (viewMode() === 'cards') {
-          <app-cohort-grades-cards
-            [cohortId]="cohortId()"
-            [expandedChallengeId]="challengeId() ?? null"
-            [rows]="pageRows()"
-            [challengeCount]="columns().length"
-            [columns]="columns()"
-            [selectedStudentId]="selectedStudentId()"
-            [breakdownState]="breakdownState()"
-            [breakdown]="breakdownData()"
-            (selectionChange)="selectStudent($event)"
-            (retry)="retryBreakdown()"
-          />
         } @else {
-          <app-cohort-grades-table
-            [cohortId]="cohortId()"
-            [expandedChallengeId]="challengeId() ?? null"
-            [columns]="shownColumns()"
-            [rows]="shownPageRows()"
-            [breakdownColumns]="columns()"
-            [selectedStudentId]="selectedStudentId()"
-            [breakdownState]="breakdownState()"
-            [breakdown]="breakdownData()"
-            (selectionChange)="selectStudent($event)"
-            (retry)="retryBreakdown()"
-          />
+          <div class="grade-table-view" [class.is-selected]="viewMode() === 'list'">
+            <app-cohort-grades-table
+              [columns]="shownColumns()"
+              [rows]="shownPageRows()"
+              [approvalThreshold]="approvalThreshold()"
+              [selectedStudentId]="selectedStudentId()"
+              (selectionChange)="selectStudent($event)"
+            />
+          </div>
+          <div class="grade-card-view" [class.is-selected]="viewMode() === 'cards'">
+            <app-cohort-grades-cards
+              [rows]="shownPageRows()"
+              [challengeCount]="shownColumns().length"
+              [approvalThreshold]="approvalThreshold()"
+              (selectionChange)="selectStudent($event)"
+            />
+          </div>
         }
       </div>
 
@@ -99,6 +104,7 @@
             appAnnouncePagination
             [(page)]="page"
             [pageSize]="pageSize"
+            [pageSizeOptions]="[]"
             (pageChange)="focusResults()"
             [total]="visibleRows().length"
             [noun]="'courses.grades.pagination.noun' | t"
@@ -112,6 +118,51 @@
           />
         </div>
       }
+
+      <generic-drawer
+        side="right"
+        size="xl"
+        [open]="selectedStudentId() !== null"
+        [title]="selectedStudent()?.student.fullName ?? ''"
+        [subtitle]="selectedStudentSubtitle()"
+        [closeLabel]="'courses.grades.breakdown.close' | t"
+        (closed)="selectStudent(null)"
+      >
+        <div class="drawer-nav">
+          <generic-button
+            type="button"
+            variant="quiet"
+            size="sm"
+            iconOnly
+            [disabled]="!hasPreviousStudent()"
+            [ariaLabel]="'courses.grades.drawer.previousStudent' | t"
+            (click)="selectPreviousStudent()"
+          >
+            <generic-icon name="arrow-left" [size]="18" aria-hidden="true" />
+          </generic-button>
+          <p class="drawer-counter" aria-live="polite">{{ selectedStudentPosition() }}</p>
+          <generic-button
+            type="button"
+            variant="quiet"
+            size="sm"
+            iconOnly
+            [disabled]="!hasNextStudent()"
+            [ariaLabel]="'courses.grades.drawer.nextStudent' | t"
+            (click)="selectNextStudent()"
+          >
+            <generic-icon name="arrow-right" [size]="18" aria-hidden="true" />
+          </generic-button>
+        </div>
+
+        <app-cohort-grade-breakdown
+          [state]="breakdownState()"
+          [breakdown]="breakdownData()"
+          [columns]="columns()"
+          [cohortId]="cohortId()"
+          [expandedChallengeId]="challengeFilter() || null"
+          (retry)="retryBreakdown()"
+        />
+      </generic-drawer>
     }
   }
 </section>

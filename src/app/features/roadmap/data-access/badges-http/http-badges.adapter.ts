@@ -1,10 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, type ResourceRef } from '@angular/core';
 
 import { Observable, catchError, map, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http/http-generic.service';
 import { ApiResponse } from '../../../../core/models/api-response.model';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { BadgesDataPort } from '../badges/badges-data.port';
 import type { BadgeCatalog, NewBadge, StudentBadges } from '../badges/badges.models';
 import type { BackendBadgeResponse, BackendStudentBadges } from './backend-badges.dto';
@@ -38,7 +39,8 @@ const PROBLEM_TYPE_PREFIX = 'https://tpi.utn.frc/errors/';
 
 function problemBody(
   error: unknown,
-): { type?: unknown; title?: unknown; detail?: unknown } | undefined {
+): { type?: unknown; title?: unknown; detail?: unknown; code?: unknown } | undefined {
+  if (error instanceof ApiError) return error.problem;
   if (error instanceof HttpErrorResponse) {
     const body: unknown = error.error;
     if (typeof body === 'object' && body !== null) {
@@ -49,23 +51,28 @@ function problemBody(
 }
 
 function toBadgesApiError(operation: string, error: unknown): BadgesApiError {
-  const status = error instanceof HttpErrorResponse ? error.status : 0;
+  const status =
+    error instanceof HttpErrorResponse
+      ? error.status
+      : error instanceof ApiError
+        ? error.problem.status
+        : 0;
   const body = problemBody(error);
   const rawType = typeof body?.type === 'string' ? body.type : '';
   const code = rawType.startsWith(PROBLEM_TYPE_PREFIX)
     ? rawType.slice(PROBLEM_TYPE_PREFIX.length)
-    : rawType && rawType !== 'about:blank'
-      ? rawType
-      : status === 409
-        ? 'badge.duplicate-name'
-        : status === 403
-          ? 'course.not-owner'
-          : status === 400
-            ? 'badge.invalid'
-            : 'unknown';
-  const detail = typeof body?.detail === 'string' ? body.detail : undefined;
-  const title = typeof body?.title === 'string' ? body.title : undefined;
-  const message = detail ?? title ?? (error instanceof Error ? error.message : 'Unknown error');
+    : typeof body?.code === 'string' && body.code
+      ? body.code
+      : rawType && rawType !== 'about:blank'
+        ? rawType
+        : status === 409
+          ? 'badge.duplicate-name'
+          : status === 403
+            ? 'course.not-owner'
+            : status === 400
+              ? 'badge.invalid'
+              : 'unknown';
+  const message = 'The badge request could not be completed';
   return new BadgesApiError(operation, status, code, message);
 }
 
@@ -81,6 +88,23 @@ export class HttpBadgesAdapter extends BadgesDataPort {
       source.pipe(
         catchError((error: unknown) => throwError(() => toBadgesApiError(operation, error))),
       );
+  }
+
+  override catalogResource(
+    courseId: () => string | undefined,
+  ): ResourceRef<BadgeCatalog[] | undefined> {
+    return this.http.resource<BadgeCatalog[]>(
+      () => {
+        const id = courseId();
+        return id ? `${ROADMAP_API_PREFIX}/courses/${encodeURIComponent(id)}/badges` : undefined;
+      },
+      {
+        parse: body =>
+          ((body as ApiResponse<BackendBadgeResponse[]>).data ?? []).map(
+            backendBadgeToBadgeCatalog,
+          ),
+      },
+    );
   }
 
   override getCatalog(courseCohortId: string): Observable<BadgeCatalog[]> {

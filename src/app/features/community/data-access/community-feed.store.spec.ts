@@ -9,13 +9,27 @@ import { Router, provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../core/i18n/i18n-testing';
-import { CommunityFeedStore, FEED_VIEW_KEY } from './community-feed.store';
+import { CommunityFeedStore } from './community-feed.store';
+import { ToastService } from '../../../core/services/toast.service';
+import { CohortMe } from './community.models';
 import { CommunityStore } from './community.store';
 import { FeedPage } from './feed.models';
 
 const COHORT = 'c1';
 const FORUM = 'f1';
 const FEED_URL = `/api/community/cohorts/${COHORT}/posts`;
+const VOTE_URL = '/api/community/posts/p1/vote';
+
+const me = (overrides: Partial<CohortMe> = {}, canVote = true): CohortMe =>
+  ({
+    userId: 'viewer',
+    cohortId: COHORT,
+    cohortRole: 'STUDENT',
+    isCohortModerator: false,
+    isReadOnly: false,
+    permissions: { canVote },
+    ...overrides,
+  }) as CohortMe;
 
 const page = (overrides: Partial<FeedPage> = {}): FeedPage => ({
   items: [
@@ -48,7 +62,8 @@ describe('CommunityFeedStore', () => {
     url = '/',
     forumId: string | null = FORUM,
   ): Promise<CommunityFeedStore> {
-    await router.navigateByUrl(url);
+    // The default state shows the discovery sections and requests no list: these tests need it.
+    await router.navigateByUrl(url.includes('?') ? `${url}&browse=1` : `${url}?browse=1`);
     const community = TestBed.inject(CommunityStore);
     community.setCohortId(COHORT);
     if (forumId) {
@@ -65,6 +80,8 @@ describe('CommunityFeedStore', () => {
           createdAt: '2026-10-01T00:00:00Z',
         },
       ]);
+      // No forum is selected by default (the «All forums» view): these tests pick one.
+      community.setSelectedForumId(forumId);
     }
     const store = TestBed.runInInjectionContext(() => new CommunityFeedStore());
     TestBed.tick();
@@ -100,7 +117,6 @@ describe('CommunityFeedStore', () => {
   }
 
   beforeEach(() => {
-    localStorage.removeItem(FEED_VIEW_KEY);
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
@@ -142,12 +158,6 @@ describe('CommunityFeedStore', () => {
       expect(params.get('tag')).toBe('spring');
       expect(params.get('page')).toBe('2');
       expect(params.get('size')).toBe('12');
-    });
-
-    it('asks nothing until a forum is selected', async () => {
-      await createStore('/', null);
-
-      http.expectNone(request => request.url === FEED_URL);
     });
 
     it('turns the page into cards and keeps the total of every match', async () => {
@@ -281,48 +291,22 @@ describe('CommunityFeedStore', () => {
     });
   });
 
-  describe('view mode', () => {
-    it('starts in cards and remembers the choice per person', async () => {
-      const store = await createStore();
-      feedRequest().flush(page());
-
-      expect(store.viewMode()).toBe('cards');
-      store.setViewMode('list');
-
-      expect(store.viewMode()).toBe('list');
-      expect(localStorage.getItem(FEED_VIEW_KEY)).toBe('list');
+  describe('all forums and cards', () => {
+    it('requests without forum_id when in All Forums view', async () => {
+      const store = await createStore('/', null);
+      const request = feedRequest();
+      expect(request.request.params.has('forum_id')).toBe(false);
+      request.flush(page());
+      await settle();
+      expect(store.cards()).toHaveLength(1);
     });
 
-    it('reads the remembered choice', async () => {
-      localStorage.setItem(FEED_VIEW_KEY, 'list');
-
-      expect((await createStore()).viewMode()).toBe('list');
-      feedRequest().flush(page());
-    });
-
-    it('ignores an unknown remembered choice', async () => {
-      localStorage.setItem(FEED_VIEW_KEY, 'grid');
-
-      expect((await createStore()).viewMode()).toBe('cards');
-      feedRequest().flush(page());
-    });
-
-    it('keeps working when the browser blocks storage', async () => {
-      const blocked = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
-        throw new Error('SecurityError');
-      });
-      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-        throw new Error('SecurityError');
-      });
-
-      const store = await createStore();
-      feedRequest().flush(page());
-
-      expect(store.viewMode()).toBe('cards');
-      expect(() => store.setViewMode('list')).not.toThrow();
-      expect(store.viewMode()).toBe('list');
-      blocked.mockRestore();
-      vi.restoreAllMocks();
+    it('maps forumTitle on cards when forum exists', async () => {
+      const store = await createStore('/', FORUM);
+      const request = feedRequest();
+      request.flush(page());
+      await settle();
+      expect(store.cards()[0]?.forumTitle).toBe('General');
     });
   });
 
@@ -348,6 +332,113 @@ describe('CommunityFeedStore', () => {
 
       expect(store.lockedCount()).toBe(4);
       expect(store.unlocksAt()).toBe('2026-10-25T18:00:00Z');
+    });
+  });
+
+  describe('vote', () => {
+    async function votingStore(viewer: CohortMe = me()): Promise<CommunityFeedStore> {
+      const store = await createStore();
+      TestBed.inject(CommunityStore).setMe(viewer);
+      feedRequest().flush(page());
+      await settle();
+      return store;
+    }
+
+    it('moves the score and the pressed state at once, then keeps what the backend says', async () => {
+      const store = await votingStore();
+
+      store.vote('p1', 1);
+
+      expect(store.cards()[0]).toMatchObject({ score: 4, myVote: 1 });
+      expect(store.votingIds().has('p1')).toBe(true);
+      const request = http.expectOne(VOTE_URL);
+      expect(request.request.method).toBe('PUT');
+      expect(request.request.body).toEqual({ value: 1 });
+
+      request.flush({ score: 9, upvotesCount: 9, downvotesCount: 0, myVote: 1 });
+
+      expect(store.cards()[0]).toMatchObject({ score: 9, myVote: 1 });
+      expect(store.votingIds().has('p1')).toBe(false);
+    });
+
+    it('rolls back and says so when the vote fails', async () => {
+      const store = await votingStore();
+      const toast = vi.spyOn(TestBed.inject(ToastService), 'error');
+
+      store.vote('p1', -1);
+      expect(store.cards()[0]).toMatchObject({ score: 2, myVote: -1 });
+
+      http.expectOne(VOTE_URL).flush({}, { status: 500, statusText: 'Error' });
+
+      expect(store.cards()[0]).toMatchObject({ score: 3, myVote: 0 });
+      expect(store.votingIds().has('p1')).toBe(false);
+      expect(toast).toHaveBeenCalledWith('community.votes.errors.generic');
+    });
+
+    it('ignores a second click while the first vote is on its way', async () => {
+      const store = await votingStore();
+
+      store.vote('p1', 1);
+      store.vote('p1', 1);
+
+      http.expectOne(VOTE_URL).flush({ score: 4, upvotesCount: 4, downvotesCount: 0, myVote: 1 });
+      expect(store.cards()[0]).toMatchObject({ score: 4, myVote: 1 });
+    });
+
+    it.each([
+      ['without the vote permission', me({}, false)],
+      ['in a read-only community', me({ isReadOnly: true })],
+      ['on the own post', me({ userId: 'u1' })],
+    ])('sends nothing %s', async (_case, viewer) => {
+      const store = await votingStore(viewer);
+
+      store.vote('p1', 1);
+
+      http.expectNone(VOTE_URL);
+      expect(store.cards()[0]).toMatchObject({ score: 3, myVote: 0 });
+    });
+
+    it('sends nothing on a locked post', async () => {
+      const store = await createStore();
+      TestBed.inject(CommunityStore).setMe(me());
+      const locked = page();
+      locked.items[0].status = 'LOCKED';
+      feedRequest().flush(locked);
+      await settle();
+
+      store.vote('p1', 1);
+
+      http.expectNone(VOTE_URL);
+    });
+  });
+
+  describe('removePost', () => {
+    async function twoPostStore(): Promise<CommunityFeedStore> {
+      const store = await createStore();
+      const two = page({ total: 2 });
+      two.items.push({ ...two.items[0], id: 'p2', title: 'Segunda publicación del foro' });
+      feedRequest().flush(two);
+      await settle();
+      return store;
+    }
+
+    it('drops the post from the page and from the total, without asking again', async () => {
+      const store = await twoPostStore();
+
+      store.removePost('p1');
+
+      expect(store.cards().map(card => card.id)).toEqual(['p2']);
+      expect(store.total()).toBe(1);
+      http.expectNone(request => request.url === FEED_URL);
+    });
+
+    it('does nothing for a post that is not in the page', async () => {
+      const store = await twoPostStore();
+
+      store.removePost('unknown');
+
+      expect(store.cards().map(card => card.id)).toEqual(['p1', 'p2']);
+      expect(store.total()).toBe(2);
     });
   });
 });

@@ -11,6 +11,8 @@ export interface AdminUser {
   accountStatus: AccountStatus;
   legajo?: string;
   createdAt?: string;
+  /** Presigned GET url (valid ~1h), or null when the account has no avatar. */
+  avatarUrl?: string | null;
 }
 
 /** Body of `PATCH /api/users/{id}/role` (users-service `RoleChangeRequest`, one role per account). */
@@ -38,6 +40,18 @@ export interface WhitelistRequest {
   expiresAt?: string;
 }
 
+/**
+ * Matches the backend `RequestSummaryResponse` (`GET /whitelist/requests/summary`): counts of the
+ * whole review queue by persisted status. Overdue requests stay `pending` until the expiration job runs.
+ */
+export interface WhitelistRequestsSummary {
+  totalElements: number;
+  pending: number;
+  approved: number;
+  rejected: number;
+  expired: number;
+}
+
 export interface CreateWhitelistRequest {
   email: string;
   reason?: string;
@@ -45,6 +59,16 @@ export interface CreateWhitelistRequest {
 
 /** Role a whitelist entry can grant. An ADMIN may invite ADMIN, GESTOR, or PROFESSOR. */
 export type WhitelistableRole = 'ADMIN' | 'GESTOR' | 'PROFESSOR';
+
+/** Filters and order the whitelist listing accepts (`GET /whitelist`). */
+export interface WhitelistListQuery {
+  /** Literal contains over the whole whitelist. */
+  email?: string;
+  /** Keeps the entries of any of these roles. */
+  roles?: readonly WhitelistableRole[];
+  sort?: 'createdAt' | 'email';
+  direction?: 'asc' | 'desc';
+}
 
 /** Matches the backend `AddEmailRequest` record (ADMIN/GESTOR direct add). */
 export interface AddEmailRequest {
@@ -76,6 +100,15 @@ export interface WhitelistEntry {
 /** One server-side page of active whitelist entries. */
 export interface WhitelistPageResponse {
   content: WhitelistEntry[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}
+
+/** One server-side page of the review queue (`GET /whitelist/requests/paged`). */
+export interface WhitelistRequestPageResponse {
+  content: WhitelistRequest[];
   page: number;
   size: number;
   totalElements: number;

@@ -15,6 +15,10 @@ const ESTIMATED_OWNER = 'defined by Luciano Paz (Group 06, Backoffice), 2026-10-
 /** The definitions of the providers and domains screens were written and approved here. */
 const SCREENS_OWNER = 'defined by Máximo Cerquatti (Group 06, Backoffice), 2026-10-22';
 
+/** The definitions of the courses and professors screen were written and approved here. */
+const COURSES_OWNER =
+  'defined by Valentina Maldonado, reviewed and approved by Damián Baigorria (Group 06, Backoffice), 2026-10-24';
+
 /** Contract of the llm-service at the commit the providers and domains definitions were read. */
 const CURRENT_CONTRACT = 'tpi-llm@81dedd07:docs/contracts/llm-service.openapi.yaml';
 
@@ -29,6 +33,13 @@ const CURRENT_QUERIES =
 /** Funds of a provider: declaring them sets the current total, it does not add to it. */
 const CURRENT_FUNDS_SERVICE =
   'tpi-llm@81dedd07:app/src/main/java/ar/edu/utn/frc/tup/piv/llm/application/service/AiProviderFundsService.java';
+
+/**
+ * Balance per key (4.17.0): a key carries its balance, a correction fixes it and a top-up adds to
+ * it, and a provider is the sum of its keys. Asked by the Backoffice on 2026-10-23.
+ */
+const KEY_FUNDS_CONTRACT =
+  'tpi-llm@42dab3dc5:docs/contracts/llm-service.openapi.yaml (Cambios de la 4.17.0)';
 
 /** Screens of providers and domains, at the commit the definitions were checked against. */
 const CURRENT_SLICE = '2026-PIV-TPI-FE@76a79545a:src/app/features/admin';
@@ -72,16 +83,36 @@ const CONSUMPTION_QUERIES = `${LLM}/java/ar/edu/utn/frc/tup/piv/llm/adapter/out/
 /** Configuration of the ceiling: the amount the summary measures the spending against. */
 const LLM_CONFIG = `${LLM}/resources/application.yml`;
 
+/** The definitions of the "Systems" tab were written and approved here. */
+const SYSTEMS_OWNER = 'defined by Bruno Gianoli (Group 06, Backoffice), 2026-10-23';
+
+/** Code of the llm-service at the commit the "Systems" definitions were read. */
+const SYSTEMS_LLM = 'tpi-llm@cd1a9a6a:app/src/main/java/ar/edu/utn/frc/tup/piv/llm';
+
+/** Commit of the "Systems" tab, where the screen the definitions describe lives. */
+const SYSTEMS_SLICE = '2026-PIV-TPI-FE@357c69334:src/app/features/admin/slices/17-ai-consumption';
+
 /**
  * Evidence behind the text of each help. Only the spec and the documentation read this file, so
  * nothing here travels in the bundle. The type asks for one entry per topic of
  * `AI_CONSUMPTION_HELP_TOPICS` and each entry for at least one source: a help without evidence
  * does not compile.
  */
+/** Contract of the course credits (CREDITS_V1) of the llm-service, at the commit it was read. */
+const CREDITS_CONTRACT = 'tpi-llm@876c06d53:docs/contracts/equipos/creditos-estudiantes.md';
+
+/** OpenAPI of the course credit summary (ProfessorCreditSummary, read by ADMIN for any course). */
+const CREDITS_OPENAPI = 'tpi-llm@876c06d53:docs/contracts/llm-service.openapi.yaml';
+
+/** The definitions of the course credits screen, approved by the Tema 07 developer. */
+const CREDITS_OWNER = 'defined and approved by 412252-Chapeta (Tema 07, llm-service), 2026-10-26';
+
 export const AI_CONSUMPTION_HELP_SOURCES: Readonly<
   Record<keyof typeof AI_CONSUMPTION_HELP_TOPICS, HelpSources>
 > = {
   balanceByProvider: [
+    KEY_FUNDS_CONTRACT,
+    'tpi-llm@42dab3dc5:app/src/main/java/ar/edu/utn/frc/tup/piv/llm/application/service/AiCredentialFundsService.java',
     `${CURRENT_CONTRACT} (L184-190, L2497-2504, L6172-6179)`,
     `${CURRENT_SLICE}/slices/17-ai-consumption/pages/consumption-providers-page/consumption-providers-page.component.ts (L93-94, L460)`,
     `${CURRENT_FUNDS_SERVICE} (L97-102, L126-128)`,
@@ -89,6 +120,13 @@ export const AI_CONSUMPTION_HELP_SOURCES: Readonly<
     ESTIMATED_NOTE,
     ESTIMATED_OWNER,
     SCREENS_OWNER,
+  ],
+  courseUsage: [
+    '2026-PIV-TPI-FE@8530d1ff4:src/app/features/admin/slices/17-ai-consumption/pages/ai-consumption-users-page/ai-consumption-users-page.component.ts',
+    MODELS,
+    ESTIMATED_NOTE,
+    ESTIMATED_OWNER,
+    COURSES_OWNER,
   ],
   domainUsage: [
     `${AI_CALL_DOMAIN} (L5-30)`,
@@ -122,5 +160,24 @@ export const AI_CONSUMPTION_HELP_SOURCES: Readonly<
     `${FUNDS_SERVICE} (L85-95, L126-129)`,
     `${CONSUMPTION_QUERIES} (L160-166)`,
     SUMMARY_OWNER,
+  ],
+  creditsBalance: [
+    `${CREDITS_CONTRACT} (Resumen: campos y ecuaciones)`,
+    CREDITS_OPENAPI,
+    CREDITS_OWNER,
+  ],
+  creditsCourse: [`${CREDITS_CONTRACT} (API y roles)`, CREDITS_OPENAPI, CREDITS_OWNER],
+  creditsUsage: [
+    `${CREDITS_CONTRACT} (Tokens físicos, costo y calidad)`,
+    CREDITS_OPENAPI,
+    CREDITS_OWNER,
+  ],
+  systems: [
+    'tpi-llm@cd1a9a6a:docs/contracts/llm-service.openapi.yaml (L2607-2611, L6621-6633)',
+    `${SYSTEMS_LLM}/adapter/out/persistence/AiConsumptionRepository.java (L31-41, L62-63, L99-133)`,
+    `${SYSTEMS_SLICE}/data-access/systems-aggregate.ts`,
+    `${SYSTEMS_SLICE}/pages/ai-consumption-systems-page/ai-consumption-systems-page.component.ts`,
+    `${CURRENT_SLICE}/utils/date-range.util.ts (L27-31)`,
+    SYSTEMS_OWNER,
   ],
 };

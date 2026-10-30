@@ -10,7 +10,7 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { GenericButton, GenericIcon, GenericInput } from '@2026-p4-fe/ui';
+import { GenericIcon, GenericItemIcon, GenericButton, GenericInput } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
@@ -34,7 +34,7 @@ const CONTRIBUTE = 'marketplace.goals.student.contribute';
  */
 @Component({
   selector: 'app-goal-contribution-form',
-  imports: [GenericButton, GenericIcon, GenericInput, TPipe],
+  imports: [GenericIcon, GenericItemIcon, GenericButton, GenericInput, TPipe],
   template: `
     @if (blockReason(); as reason) {
       <p class="blocked">
@@ -69,7 +69,7 @@ const CONTRIBUTE = 'marketplace.goals.student.contribute';
           />
         } @else if (fixed(); as quota) {
           <p class="fixed-amount">
-            <generic-icon name="coin" [size]="16" />
+            <generic-item-icon kind="coin" [size]="16" aria-hidden="true" />
             {{
               (quota.isRemainder
                 ? 'marketplace.goals.student.contribute.fixedRemainder'
@@ -80,6 +80,7 @@ const CONTRIBUTE = 'marketplace.goals.student.contribute';
         }
         <div class="submit">
           <generic-button type="submit" variant="primary" [disabled]="busy()">
+            <generic-item-icon kind="coin" [size]="16" aria-hidden="true" />
             {{ submitLabel() }}
           </generic-button>
         </div>

@@ -38,6 +38,8 @@ const CASES: readonly (readonly [string, ValidationTarget])[] = [
   ['limits', { kind: 'general' }],
   ['limits.cpus', { kind: 'general' }],
   ['extra', { kind: 'general' }],
+  ['retiredIds', { kind: 'general' }],
+  ['retiredIds[0]', { kind: 'general' }],
   ['UNSPECIFIED', { kind: 'general' }],
   ['totally[weird].path', { kind: 'general' }],
 ];
@@ -137,5 +139,13 @@ describe('mapServerErrors', () => {
     ]);
     expect(mapped[2].target).toEqual({ kind: 'general' });
     expect(mapped[2].field).toBe('');
+  });
+
+  it('maps ID_RETIRED rule on suites[i].id to the card id control', () => {
+    const [mapped] = mapServerErrors([wire('suites[0].id', 'ID_RETIRED')], CARD_UIDS);
+
+    expect(mapped.field).toBe('suites[0].id');
+    expect(mapped.rule).toBe('ID_RETIRED');
+    expect(mapped.target).toEqual({ kind: 'card', cardUid: 'uid-a', field: 'id' });
   });
 });

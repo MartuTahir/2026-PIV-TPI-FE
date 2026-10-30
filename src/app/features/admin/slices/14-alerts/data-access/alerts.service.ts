@@ -1,13 +1,18 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, Signal, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { TeacherPanelResponse } from '../../../data-access/reports.models';
+import { SKIP_ADMIN_ERROR_NOTIFICATION } from '../../08-resilience-error-api';
 import {
   ALERT_THRESHOLDS_ENDPOINT,
   ALERTS_ENDPOINT,
   Alert,
+  AlertPage,
+  AlertPageQuery,
+  AlertSummary,
   AlertNotificationRequest,
   AlertStatus,
   AlertThreshold,
@@ -29,11 +34,14 @@ export class AlertsService {
    * Reactive resource to list alert thresholds, optionally filtered by course identifier.
    *
    * @param courseId optional signal providing the course filter.
+   * @param enabled false when the account cannot read the thresholds: nothing is requested.
    */
   thresholdsResource(
     courseId?: Signal<string | null>,
+    enabled = true,
   ): HttpResourceRef<AlertThreshold[] | undefined> {
     return this.http.resource<AlertThreshold[]>(() => {
+      if (!enabled) return undefined;
       const course = courseId?.();
       return course
         ? `${ALERT_THRESHOLDS_ENDPOINT}?courseId=${encodeURIComponent(course)}`
@@ -65,6 +73,47 @@ export class AlertsService {
 
       const query = params.toString();
       return query ? `${ALERTS_ENDPOINT}?${query}` : ALERTS_ENDPOINT;
+    });
+  }
+
+  /** Reads only the visible history window; hidden tabs do not issue requests. */
+  alertsPage(
+    query: Signal<AlertPageQuery>,
+    enabled: Signal<boolean>,
+  ): HttpResourceRef<AlertPage<Alert> | undefined> {
+    return this.historyPage<Alert>(ALERTS_ENDPOINT, query, enabled);
+  }
+
+  /** Reads a bounded manual history window. */
+  manualAlertsPage(
+    query: Signal<AlertPageQuery>,
+    enabled: Signal<boolean>,
+  ): HttpResourceRef<AlertPage<ManualAlert> | undefined> {
+    return this.historyPage<ManualAlert>(MANUAL_ALERTS_ENDPOINT, query, enabled);
+  }
+
+  /** Database counts, independent of the current page or filters. */
+  summaryResource(): HttpResourceRef<AlertSummary | undefined> {
+    return this.http.resource<AlertSummary>(() => `${ALERTS_ENDPOINT}/summary`);
+  }
+
+  private historyPage<T>(
+    endpoint: string,
+    query: Signal<AlertPageQuery>,
+    enabled: Signal<boolean>,
+  ): HttpResourceRef<AlertPage<T> | undefined> {
+    return this.http.resource<AlertPage<T>>(() => {
+      if (!enabled()) return undefined;
+      const value = query();
+      const params = new URLSearchParams({ page: String(value.page), size: String(value.size) });
+      if (value.status) params.set('status', value.status);
+      if (value.courseId) params.set('courseId', value.courseId);
+      if (value.platform) params.set('platform', 'true');
+      if (value.q) params.set('q', value.q);
+      value.indicators?.forEach(indicator => params.append('indicators', indicator));
+      value.courses?.forEach(course => params.append('courses', course));
+      if (value.globalMatch) params.set('globalMatch', 'true');
+      return `${endpoint}/page?${params}`;
     });
   }
 
@@ -102,6 +151,15 @@ export class AlertsService {
     return this.http.delete<void>(`${ALERT_THRESHOLDS_ENDPOINT}/${id}`);
   }
 
+  /** Logically removes a monitoring alert, preserving its record on the server. */
+  deleteAlert(id: string): Observable<void> {
+    return this.http.delete<void>(`${ALERTS_ENDPOINT}/${encodeURIComponent(id)}`, {
+      context: new HttpContext()
+        .set(SKIP_ERROR_TOAST, true)
+        .set(SKIP_ADMIN_ERROR_NOTIFICATION, true),
+    });
+  }
+
   /**
    * Dispatches manual notification to students affected by an active alert (HU23 / S3-28 / S3-30).
    *
@@ -112,6 +170,7 @@ export class AlertsService {
     return this.http.post<Alert, AlertNotificationRequest>(
       `${ALERTS_ENDPOINT}/${id}/notify`,
       request ?? {},
+      { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
     );
   }
 

@@ -91,7 +91,27 @@ const PREVIEW_ERRORS: Record<number, string> = {
   403: 'forbidden',
   404: 'gone',
   409: 'noContent',
+  500: 'unavailable',
+  502: 'unavailable',
   503: 'unavailable',
+  504: 'unavailable',
+};
+
+const COPY_ERROR_REASONS: Readonly<Record<string, string>> = {
+  COPY_FORBIDDEN: 'forbidden',
+  FORBIDDEN: 'forbidden',
+  UNAUTHENTICATED: 'forbidden',
+  COPY_NOT_FOUND: 'notFound',
+  NOT_FOUND: 'notFound',
+  MARKETPLACE_COPY_NOT_FOUND: 'notFound',
+  THEORETICAL_COPY_ORIGIN_INVALID: 'notFound',
+  COPY_CONFLICT: 'conflict',
+  MARKETPLACE_COPY_KEY_CONFLICT: 'conflict',
+  MARKETPLACE_COPY_INCONSISTENT_PUBLICATION: 'conflict',
+  MARKETPLACE_COPY_NOT_SUPPORTED: 'conflict',
+  THEORETICAL_COPY_CONFLICT: 'conflict',
+  COPY_UNAVAILABLE: 'unavailable',
+  SERVICE_UNAVAILABLE: 'unavailable',
 };
 
 /** Pause between polls of a pending copy operation (G09-HU46, slice F3). */
@@ -297,11 +317,14 @@ export class ChallengeMarketplacePageComponent {
     const date = new Date(value);
     return Number.isNaN(date.getTime())
       ? '—'
-      : new Intl.DateTimeFormat(this.i18n.lang() === 'es' ? 'es-AR' : 'en-GB', {
-          day: '2-digit',
-          month: '2-digit',
-          year: 'numeric',
-        }).format(date);
+      : new Intl.DateTimeFormat(
+          this.i18n.lang() === 'es' ? 'es-AR' : this.i18n.lang() === 'pt' ? 'pt-BR' : 'en-GB',
+          {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+          },
+        ).format(date);
   }
 
   /** Debounces the title search and restarts from the first page once it is applied. */
@@ -468,44 +491,35 @@ export class ChallengeMarketplacePageComponent {
     }, MARKETPLACE_COPY_POLL_MS);
   }
 
-  /** Ends the flow with the sanitized problem+json code, or `http_<status>`. */
+  /** Ends the flow with a functional reason, never an HTTP-code placeholder. */
   private failCopy(challengeId: string, error: unknown): void {
     clearTimeout(this.copyTimer);
-    let errorCode = 'COPY_FAILED';
     const status = challengeErrorStatus(error);
-    if (status !== 0) {
-      errorCode = readProblemCode(problemBody(error)) ?? `http_${status}`;
-    }
+    const fallback =
+      status === 401 || status === 403
+        ? 'COPY_FORBIDDEN'
+        : status === 404
+          ? 'COPY_NOT_FOUND'
+          : status === 409
+            ? 'COPY_CONFLICT'
+            : status >= 500
+              ? 'COPY_UNAVAILABLE'
+              : 'COPY_FAILED';
+    const code = readProblemCode(problemBody(error));
+    const errorCode =
+      code && (code in COPY_ERROR_REASONS || code.startsWith('THEORETICAL_COPY_'))
+        ? code
+        : fallback;
     this.copyState.set({ challengeId, phase: 'failed', errorCode });
   }
 
-  /** Translation key of the copy failure, derived from the sanitized code. */
+  /** Known contract reasons map to approved copy; unknown reasons stay generic. */
   readonly copyErrorKey = computed(() => {
     const code = this.copyState()?.errorCode ?? '';
-    if (code.startsWith('http_401') || code.startsWith('http_403')) {
-      return 'challengeMarketplace.copy.forbidden';
-    }
-    if (
-      code === 'MARKETPLACE_COPY_NOT_FOUND' ||
-      code === 'THEORETICAL_COPY_ORIGIN_INVALID' ||
-      code.startsWith('http_404')
-    ) {
-      return 'challengeMarketplace.copy.notFound';
-    }
-    if (
-      code === 'MARKETPLACE_COPY_KEY_CONFLICT' ||
-      code === 'MARKETPLACE_COPY_INCONSISTENT_PUBLICATION' ||
-      code === 'MARKETPLACE_COPY_NOT_SUPPORTED' ||
-      code === 'THEORETICAL_COPY_CONFLICT' ||
-      code.startsWith('http_400') ||
-      code.startsWith('http_409')
-    ) {
-      return 'challengeMarketplace.copy.conflict';
-    }
-    if (code.startsWith('http_5') || code.startsWith('THEORETICAL_COPY_')) {
-      return 'challengeMarketplace.copy.unavailable';
-    }
-    return 'challengeMarketplace.copy.generic';
+    const reason =
+      COPY_ERROR_REASONS[code] ??
+      (code.startsWith('THEORETICAL_COPY_') ? 'unavailable' : 'generic');
+    return 'challengeMarketplace.copy.' + reason;
   });
 
   /** Opens the read-only preview for the selected marketplace item. */

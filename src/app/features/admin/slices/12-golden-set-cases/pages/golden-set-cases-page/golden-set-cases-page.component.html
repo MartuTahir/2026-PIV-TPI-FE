@@ -1,0 +1,140 @@
+<section class="page" aria-labelledby="golden-set-cases-title">
+  <header class="page-head">
+    <!-- The help sits beside the heading, never inside it, so the page keeps its own name. -->
+    <div class="title-row">
+      <generic-title [level]="1" id="golden-set-cases-title">
+        {{ 'admin.goldenSetCases.title' | t }}
+      </generic-title>
+      <app-help-hint [topic]="help.institutionalGoldenSet" />
+    </div>
+    <p class="page-subtitle">{{ 'admin.goldenSetCases.subtitle' | t }}</p>
+  </header>
+
+  <generic-disclosure
+    [title]="'admin.goldenSetCases.create.title' | t"
+    [summary]="'admin.goldenSetCases.create.summary' | t"
+    [(open)]="createOpen"
+  >
+    <form class="create" novalidate (submit)="$event.preventDefault(); create()">
+      <generic-input
+        [label]="'admin.goldenSetCases.create.name' | t"
+        [hint]="'admin.goldenSetCases.create.hint' | t"
+        [required]="true"
+        [maxlength]="nameMax"
+        [value]="name()"
+        (valueChange)="setName($event)"
+        [error]="nameError()"
+      />
+      <div class="actions">
+        <generic-button type="submit" variant="primary" [disabled]="busy()">
+          {{
+            (busy() ? 'admin.goldenSetCases.create.creating' : 'admin.goldenSetCases.create.submit')
+              | t
+          }}
+        </generic-button>
+      </div>
+    </form>
+  </generic-disclosure>
+
+  @if (error(); as message) {
+    <generic-callout tone="danger" [live]="true">{{ message }}</generic-callout>
+  }
+
+  <div class="bar">
+    <p class="muted">{{ 'admin.goldenSetCases.rule' | t }}</p>
+    <generic-view-toggle
+      size="control"
+      [mode]="mode()"
+      (modeChange)="setMode($event)"
+      [groupLabel]="'admin.goldenSetCases.view.label' | t"
+      [cardsLabel]="'admin.goldenSetCases.view.cards' | t"
+      [cardsTitle]="'admin.goldenSetCases.view.cards' | t"
+      [listLabel]="'admin.goldenSetCases.view.list' | t"
+      [listTitle]="'admin.goldenSetCases.view.list' | t"
+    />
+  </div>
+
+  <!-- Always mounted, so the start of a load is announced; only its text comes and goes. -->
+  <p class="visually-hidden" role="status">
+    @if (goldenSets.isLoading() && total() === 0) {
+      {{ 'admin.goldenSetCases.loading' | t }}
+    }
+  </p>
+  @if (goldenSets.isLoading() && total() === 0) {
+    <div class="list" aria-busy="true">
+      <generic-skeleton variant="card" />
+      <generic-skeleton variant="card" />
+    </div>
+  } @else if (goldenSets.error()) {
+    <generic-empty-state
+      role="status"
+      [title]="'admin.goldenSetCases.loadError' | t"
+      [description]="'admin.goldenSetCases.loadErrorBody' | t"
+    >
+      <generic-button action variant="ghost" size="sm" (click)="goldenSets.reload()">
+        {{ 'admin.goldenSetCases.retry' | t }}
+      </generic-button>
+    </generic-empty-state>
+  } @else if (total() === 0) {
+    <generic-empty-state
+      [title]="'admin.goldenSetCases.empty' | t"
+      [description]="'admin.goldenSetCases.emptyBody' | t"
+    />
+  } @else {
+    <ul class="list" [class.cards]="mode() === 'cards'" role="list">
+      @for (version of visible(); track version.id) {
+        <li>
+          <generic-content-card
+            [layout]="mode() === 'list' ? 'row' : 'card'"
+            [headingLevel]="2"
+            [title]="version.name"
+            [subtitle]="subtitleOf(version)"
+            [muted]="version.state !== 'PUBLISHED'"
+            [href]="hrefOf(version)"
+            [actions]="actionsOf(version)"
+            [actionsLabel]="'admin.goldenSetCases.actionsLabel' | t: { name: version.name }"
+            (opened)="open($event, version)"
+            (actionSelect)="onAction(version, $event)"
+          >
+            <span detail>
+              <generic-badge size="sm" [tone]="toneOf(version)">
+                {{ 'courses.calibration.states.' + version.state | t }}
+              </generic-badge>
+            </span>
+          </generic-content-card>
+        </li>
+      }
+    </ul>
+    @if (total() > pageSize()) {
+      <div class="pagination">
+        <generic-pagination
+          appAnnouncePagination
+          [(page)]="page"
+          [pageSize]="pageSize()"
+          [pageSizeOptions]="[]"
+          [total]="total()"
+          [noun]="'admin.goldenSetCases.noun' | t"
+          [showingLabel]="'admin.llm.common.pagination.showing' | t"
+          [ofLabel]="'admin.llm.common.pagination.of' | t"
+          [pageSizeLabel]="'admin.llm.common.pagination.pageSize' | t"
+          [navLabel]="'admin.llm.common.pagination.nav' | t"
+          [previousLabel]="'admin.llm.common.pagination.previous' | t"
+          [nextLabel]="'admin.llm.common.pagination.next' | t"
+          [pageLabel]="'admin.llm.common.pagination.page' | t"
+        />
+      </div>
+    }
+  }
+
+  <!-- Deleting a draft is irreversible: the dialog names it and starts on cancel. -->
+  <generic-confirm-modal
+    [open]="deleteOpen()"
+    [title]="'admin.goldenSetCases.delete.title' | t: { name: deleting()?.name ?? '' }"
+    [message]="'admin.goldenSetCases.delete.body' | t"
+    [confirmLabel]="'admin.goldenSetCases.delete.confirm' | t"
+    [cancelLabel]="'admin.goldenSetCases.delete.cancel' | t"
+    destructive
+    (confirmed)="confirmDelete()"
+    (cancelled)="cancelDelete()"
+  />
+</section>

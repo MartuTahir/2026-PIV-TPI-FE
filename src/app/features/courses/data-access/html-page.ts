@@ -135,6 +135,8 @@ export function sanitizeHtmlPage(fragment: string): SanitizedHtmlPage {
       } else if (URL_ATTRIBUTES.includes(name) && isUnsafeUrl(name, element, attribute.value)) {
         element.removeAttribute(attribute.name);
         removed.unsafeUrls++;
+      } else if (name === 'href' && (element.localName === 'a' || element.localName === 'area')) {
+        keepLinkInsidePage(element, attribute.value);
       } else if (name === 'srcset' && /(javascript|vbscript):/i.test(attribute.value)) {
         element.removeAttribute(attribute.name);
         removed.unsafeUrls++;
@@ -149,6 +151,24 @@ export function sanitizeHtmlPage(fragment: string): SanitizedHtmlPage {
     }
   }
   return { html: root.innerHTML.trim(), removed };
+}
+
+/** Addresses a link may still open, in a new tab: the web, mail and phone. */
+const OPENABLE_LINK = /^\s*(https?:|mailto:|tel:)/i;
+
+/**
+ * A page shown in a `srcdoc` frame resolves its relative links against the app, so a placeholder
+ * `href="#"` or a relative path would open the platform itself. A jump to a part of the page stays
+ * in the frame; any other link that is not to the web, mail or phone stops being a link (its text
+ * and styles stay).
+ */
+function keepLinkInsidePage(element: Element, href: string): void {
+  const value = href.trim();
+  if (value.startsWith('#') && value.length > 1) {
+    element.setAttribute('target', '_self');
+  } else if (!OPENABLE_LINK.test(value)) {
+    element.removeAttribute('href');
+  }
 }
 
 /** An image may come inline as `data:image/...`; any other `data:` or script URL may not. */

@@ -49,7 +49,7 @@ describe('TheoryClozeEditorComponent', () => {
 
   it('renders a separate editor for each subtype and preserves the author values', () => {
     expect(
-      (fixture.nativeElement as HTMLElement).querySelectorAll('.cloze-blank-card'),
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.row-list > .sub-card'),
     ).toHaveLength(4);
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('generic-segmented'),
@@ -65,7 +65,7 @@ describe('TheoryClozeEditorComponent', () => {
     const changed = vi.fn();
     component.blankChanged.subscribe(changed);
     fixture.debugElement
-      .queryAll(By.css('.cloze-blank-type generic-select'))[1]
+      .queryAll(By.css('generic-select.cloze-blank-type'))[1]
       .triggerEventHandler('valueChange', type);
     expect(changed).toHaveBeenCalledExactlyOnceWith({ index: 1, patch: { type } });
     expect(component.blanks()[1].type).toBe('TRUE_FALSE');
@@ -75,7 +75,7 @@ describe('TheoryClozeEditorComponent', () => {
     const changed = vi.fn();
     component.blankChanged.subscribe(changed);
     fixture.debugElement
-      .query(By.css('.cloze-blank-type generic-select'))
+      .query(By.css('generic-select.cloze-blank-type'))
       .triggerEventHandler('valueChange', type);
     expect(changed).not.toHaveBeenCalled();
   });
@@ -94,7 +94,7 @@ describe('TheoryClozeEditorComponent', () => {
     const changed = vi.fn();
     component.blankChanged.subscribe(changed);
     fixture.debugElement
-      .queryAll(By.css('.cloze-blank-points generic-input'))[2]
+      .queryAll(By.css('generic-input.cloze-blank-points'))[2]
       .triggerEventHandler('valueChange', '30');
     expect(changed).toHaveBeenCalledExactlyOnceWith({ index: 2, patch: { points: '30' } });
     expect(blanks[2].points).toBe('25');
@@ -103,7 +103,7 @@ describe('TheoryClozeEditorComponent', () => {
   it('forwards the selected correct option with both blank and option indexes', () => {
     const selected = vi.fn();
     component.correctOptionSet.subscribe(selected);
-    fixture.debugElement.queryAll(By.css('.correct-selector-btn'))[2].triggerEventHandler('click');
+    fixture.debugElement.queryAll(By.css('.correct-mark'))[2].triggerEventHandler('click');
     expect(selected).toHaveBeenCalledExactlyOnceWith({ blankIndex: 0, optionIndex: 2 });
     expect(blanks[0].correctIndex).toBe(0);
   });
@@ -112,7 +112,7 @@ describe('TheoryClozeEditorComponent', () => {
     const changed = vi.fn();
     component.optionChanged.subscribe(changed);
     fixture.debugElement
-      .queryAll(By.css('.option-input-wrapper generic-input'))[1]
+      .queryAll(By.css('.row generic-input'))[1]
       .triggerEventHandler('valueChange', 'Dalvik');
     expect(changed).toHaveBeenCalledExactlyOnceWith({
       blankIndex: 0,
@@ -127,9 +127,9 @@ describe('TheoryClozeEditorComponent', () => {
     const removed = vi.fn();
     component.optionAdded.subscribe(added);
     component.optionRemoved.subscribe(removed);
-    const card = fixture.debugElement.queryAll(By.css('.cloze-blank-card'))[0];
-    card.query(By.css('.section-actions generic-button')).triggerEventHandler('click');
-    card.queryAll(By.css('.option-row generic-button'))[1].triggerEventHandler('click');
+    const card = fixture.debugElement.queryAll(By.css('.row-list > .sub-card'))[0];
+    card.query(By.css('button.add-row')).triggerEventHandler('click');
+    card.queryAll(By.css('button.remove-row'))[1].triggerEventHandler('click');
     expect(added).toHaveBeenCalledExactlyOnceWith(0);
     expect(removed).toHaveBeenCalledExactlyOnceWith({ blankIndex: 0, optionIndex: 1 });
     expect(blanks[0].options).toHaveLength(3);
@@ -151,7 +151,8 @@ describe('TheoryClozeEditorComponent', () => {
     const changed = vi.fn();
     component.answerChanged.subscribe(changed);
     fixture.debugElement
-      .queryAll(By.css('.ordering-input generic-input'))[1]
+      .queryAll(By.css('.row-list > .sub-card'))[2]
+      .queryAll(By.css('.row generic-input'))[1]
       .triggerEventHandler('valueChange', 'Virtual machine');
     expect(changed).toHaveBeenCalledExactlyOnceWith({
       blankIndex: 2,
@@ -166,9 +167,9 @@ describe('TheoryClozeEditorComponent', () => {
     const removed = vi.fn();
     component.answerAdded.subscribe(added);
     component.answerRemoved.subscribe(removed);
-    const card = fixture.debugElement.queryAll(By.css('.cloze-blank-card'))[2];
-    card.query(By.css('.section-actions generic-button')).triggerEventHandler('click');
-    card.queryAll(By.css('.ordering-item-row generic-button'))[1].triggerEventHandler('click');
+    const card = fixture.debugElement.queryAll(By.css('.row-list > .sub-card'))[2];
+    card.query(By.css('button.add-row')).triggerEventHandler('click');
+    card.queryAll(By.css('button.remove-row'))[1].triggerEventHandler('click');
     expect(added).toHaveBeenCalledExactlyOnceWith(2);
     expect(removed).toHaveBeenCalledExactlyOnceWith({ blankIndex: 2, answerIndex: 1 });
     expect(blanks[2].answers).toHaveLength(2);
@@ -189,14 +190,12 @@ describe('TheoryClozeEditorComponent', () => {
   it('offers splitting points only while the draft has blanks', () => {
     const split = vi.fn();
     component.splitPoints.subscribe(split);
-    fixture.debugElement
-      .query(By.css('.weights-summary generic-button'))
-      .triggerEventHandler('click');
+    fixture.debugElement.query(By.css('.cloze-points generic-button')).triggerEventHandler('click');
     expect(split).toHaveBeenCalledOnce();
     fixture.componentRef.setInput('blanks', []);
     fixture.detectChanges();
     expect(
-      (fixture.nativeElement as HTMLElement).querySelector('.weights-summary generic-button'),
+      (fixture.nativeElement as HTMLElement).querySelector('.cloze-points generic-button'),
     ).toBeNull();
   });
 
@@ -205,7 +204,7 @@ describe('TheoryClozeEditorComponent', () => {
     fixture.componentRef.setInput('errors', { 'payload.text': 'Text needs a marker' });
     fixture.detectChanges();
     const cards = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
-      '.cloze-blank-card',
+      '.row-list > .sub-card',
     );
     expect(cards[0].querySelector('.field-error-banner')).toBeNull();
     expect(cards[1].querySelector('.field-error-banner')?.textContent).toContain(

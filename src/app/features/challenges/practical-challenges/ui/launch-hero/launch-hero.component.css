@@ -1,0 +1,88 @@
+:host {
+  display: grid;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-6);
+}
+
+.hero-text {
+  display: grid;
+  min-width: 0;
+}
+
+.hero-eyebrow {
+  margin: 0;
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--tpi-text-secondary);
+}
+
+/* Display size of the mock: one and a half times the largest title of the kit.
+   ui-kit#230: a display step in the type scale would replace the calc. */
+.hero-title {
+  margin: var(--space-3) 0;
+  font-family: var(--font-body);
+  font-size: calc(var(--fs-title-1) * 1.5);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+  color: var(--tpi-text);
+}
+
+.launch-intro {
+  margin: 0;
+  max-width: 65ch;
+  font-size: var(--fs-ui);
+  line-height: 1.7;
+  color: var(--tpi-text-secondary);
+}
+
+.brief-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.brief-chip-skeleton {
+  width: 5.5rem;
+}
+
+/* Category 1 (sky) is the challenge and the app it is solved in, on every launch screen: tint and
+   glyph follow the recipe of the kit (categories.md), 22 % and 45 %. */
+.hero-tile {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 4.5rem;
+  height: 4.5rem;
+  border-radius: calc(var(--radius-card) * 2);
+  background: color-mix(in srgb, var(--category-1) 22%, var(--bg-surface));
+  color: color-mix(in srgb, var(--category-1) 45%, var(--text-primary));
+  rotate: -5deg;
+}
+
+.hero-tile generic-icon {
+  rotate: 5deg;
+}
+
+@media (width <= 40rem) {
+  .hero-tile {
+    display: none;
+  }
+
+  .hero-title {
+    font-size: calc(var(--fs-title-1) * 1.15);
+  }
+}

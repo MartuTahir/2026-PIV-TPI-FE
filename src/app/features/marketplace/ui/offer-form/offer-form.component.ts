@@ -21,6 +21,7 @@ import {
   GenericButton,
   GenericCard,
   GenericCallout,
+  GenericIcon,
   GenericInput,
   GenericRadioGroup,
   GenericRadioOption,
@@ -30,6 +31,7 @@ import {
   GenericStepper,
   GenericSwitch,
   GenericTextarea,
+  ItemIconVariant,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -44,6 +46,7 @@ import {
   ShieldConfiguration,
   TemplateParameter,
 } from '../../data-access/catalog-manage.models';
+import { MAX_ICON_SHAPE, pickableIconVariants } from '../../data-access/item-icon';
 import { describeItemType } from '../../data-access/offer-effect.text';
 import {
   isLegacyOfferPrice,
@@ -63,11 +66,9 @@ import {
   CatalogOfferView,
   TYPE_KINDS,
   TYPE_TONES,
-  spriteTier,
   toCatalogOfferView,
 } from '../catalog-offer/catalog-offer-view';
 import { ItemIconPickerComponent } from '../item-icon-picker/item-icon-picker.component';
-import { defaultIconVariant } from '../item-icon-picker/item-icon-variants';
 import { OfferPreviewComponent } from '../offer-preview/offer-preview.component';
 import {
   TemplateCard,
@@ -137,23 +138,6 @@ const STEP_FIELDS: Record<StepId, readonly string[]> = {
 const FOCUS_INVALID = '.offer-pane [aria-invalid="true"], .offer-pane input[type="radio"]';
 const FOCUS_FIRST = '.offer-pane input:not(:disabled), .offer-pane textarea, .offer-pane select';
 
-/** A template's default configuration as the offer configuration it would publish, to pick its art. */
-function defaultsOf(template: BaseTemplate): CatalogOfferConfiguration {
-  const config = template.defaultConfiguration;
-  switch (template.itemType) {
-    case 'SHIELD':
-      return { itemType: 'SHIELD', charges: config.charges ?? 1, applicableChallenges: 'ALL' };
-    case 'LIFE':
-      return { itemType: 'LIFE', livesGranted: config.livesGranted ?? 1 };
-    default:
-      return {
-        itemType: template.itemType,
-        multiplier: config.multiplier ?? 1,
-        boostMode: 'TTL',
-      };
-  }
-}
-
 /** Radio card of a template (or, editing, of the offer's type) as the type step draws it. */
 function cardOf(
   i18n: I18nPort,
@@ -198,6 +182,7 @@ function cardOf(
     GenericCard,
     GenericStepper,
     GenericCallout,
+    GenericIcon,
     ItemIconPickerComponent,
     OfferPreviewComponent,
     TemplatePickerComponent,
@@ -233,8 +218,11 @@ function cardOf(
               <app-item-icon-picker
                 class="pane-aside"
                 [kind]="itemKind()"
-                [tier]="previewView()?.tier ?? 1"
-                [selected]="iconVariant()"
+                [maxShape]="maxIconShape()"
+                [variants]="iconVariants()"
+                [shape]="iconShape()"
+                [variant]="iconVariant()"
+                (shapeSelect)="iconShape.set($event)"
                 (variantSelect)="iconVariant.set($event)"
               />
               <p class="pane-sub beside-aside">{{ 'marketplace.offerForm.generalSub' | t }}</p>
@@ -256,7 +244,7 @@ function cardOf(
                   class="tpi-full"
                   [label]="'marketplace.offerForm.descriptionLabel' | t"
                   [placeholder]="'marketplace.offerForm.descriptionPlaceholder' | t"
-                  [required]="!isEdit()"
+                  [hint]="'marketplace.offerForm.optional' | t"
                   [rows]="4"
                   [maxLength]="500"
                   [showCount]="true"
@@ -311,6 +299,7 @@ function cardOf(
                   <legend class="duration-heading">
                     <span>{{ 'marketplace.offerForm.duration.title' | t }}</span>
                   </legend>
+                  <p class="duration-hint">{{ 'marketplace.offerForm.duration.hint' | t }}</p>
                   <div class="duration-row">
                     <div class="duration-grid">
                       @for (unit of durationUnits; track unit) {
@@ -330,11 +319,18 @@ function cardOf(
                         />
                       }
                     </div>
+                    <!-- What the typed time means, first, and the cohort limit it has to fit in. -->
                     <div class="duration-context">
-                      <p class="cohort-context">{{ cohortDeadlineText() }}</p>
                       @if (durationPreview(); as preview) {
-                        <p class="duration-preview">{{ preview }}</p>
+                        <p class="duration-preview">
+                          <generic-icon name="clock" [size]="16" />
+                          <span>{{ preview }}</span>
+                        </p>
                       }
+                      <p class="cohort-context">
+                        <generic-icon name="calendar" [size]="14" />
+                        <span>{{ cohortDeadlineText() }}</span>
+                      </p>
                     </div>
                   </div>
                   <!-- TODO(ui-kit#153): link each input to shared rejection feedback when external describedby is supported. -->
@@ -619,7 +615,6 @@ function cardOf(
       <app-offer-preview
         [offer]="previewView()"
         [paused]="!active()"
-        [iconVariant]="iconVariant()"
         [description]="customDescription().trim()"
       >
         @if (isEdit() && initialValue(); as offer) {
@@ -753,13 +748,14 @@ export class OfferFormComponent {
               describeItemType(this.i18n, offer.itemType),
               undefined,
               offer.itemType,
-              spriteTier(offer.configuration),
+              offer.icon.shape,
             ),
           ]
         : [];
     }
+    // A new offer starts on shape 1, so every template is drawn with it.
     return this.templates().map(t =>
-      cardOf(this.i18n, t.templateId, t.name, t.description, t.itemType, spriteTier(defaultsOf(t))),
+      cardOf(this.i18n, t.templateId, t.name, t.description, t.itemType, 1),
     );
   });
 
@@ -798,10 +794,20 @@ export class OfferFormComponent {
 
   readonly templateId = signal('');
   readonly itemType = signal<ItemType>('SHIELD');
-  /** Kit sprite of the item type, whose colour variants the icon picker offers. */
+  /** Kit sprite of the item type, whose shapes and colours the icon picker offers. */
   readonly itemKind = computed(() => TYPE_KINDS[this.itemType()]);
-  /** Picked icon variant; back to the kit colours whenever the item type changes. */
-  readonly iconVariant = linkedSignal(() => defaultIconVariant(this.itemKind()));
+  protected readonly maxIconShape = computed(() => MAX_ICON_SHAPE[this.itemType()]);
+  protected readonly iconVariants = computed(() => pickableIconVariants(this.itemType()));
+  /** Picked icon shape (the kit `tier`); back to 1 whenever the item type changes. */
+  readonly iconShape = linkedSignal<ItemType, number>({
+    source: this.itemType,
+    computation: () => 1,
+  });
+  /** Picked icon colour; back to `default` whenever the item type changes. */
+  readonly iconVariant = linkedSignal<ItemType, ItemIconVariant>({
+    source: this.itemType,
+    computation: () => 'default',
+  });
   readonly customName = signal('');
   /** Native cap on the name field, so typing and paste stop at the backend maximum. */
   protected readonly maxNameLength = MAX_NAME_LENGTH;
@@ -1059,6 +1065,7 @@ export class OfferFormComponent {
         availableStock: totalStock === undefined ? undefined : Math.max(0, totalStock - unitsSold),
         active: true,
         configuration: this.buildConfiguration(),
+        icon: { shape: this.iconShape(), variant: this.iconVariant() },
         effectSummary: this.previewEffectSummary(),
       },
       'ACTIVE',
@@ -1147,9 +1154,6 @@ export class OfferFormComponent {
   readonly customDescriptionRawError = computed(() => {
     this.i18n.lang();
     const value = this.customDescription().trim();
-    // Required only on create: offers published before it became mandatory may have none.
-    if (!value && !this.isEdit())
-      return this.i18n.t('marketplace.offerForm.error.descriptionRequired');
     if (value.length > 500) return this.i18n.t('marketplace.offerForm.error.descriptionTooLong');
     return '';
   });
@@ -1341,6 +1345,7 @@ export class OfferFormComponent {
     JSON.stringify([
       this.templateId(),
       this.itemType(),
+      this.iconShape(),
       this.iconVariant(),
       this.customName(),
       this.customDescription(),
@@ -1902,6 +1907,8 @@ export class OfferFormComponent {
   private applyInitialValue(offer: CourseCatalogManageOffer): void {
     this.templateId.set(offer.templateId);
     this.itemType.set(offer.itemType);
+    this.iconShape.set(offer.icon.shape);
+    this.iconVariant.set(offer.icon.variant);
     this.customName.set(offer.customName);
     this.customDescription.set(offer.customDescription ?? '');
     this.coinPrice.set(String(offer.coinPrice));
@@ -1974,6 +1981,8 @@ export class OfferFormComponent {
       active: this.active(),
       publicationDurationMinutes: this.publicationDuration(),
       configuration: this.buildConfiguration(),
+      iconShape: this.iconShape(),
+      iconVariant: this.iconVariant(),
     };
   }
 
@@ -2000,6 +2009,9 @@ export class OfferFormComponent {
       isPublicationExpired(this.initialValue()?.publicationExpiresAt)
         ? {}
         : { active: this.active() }),
+      // Always sent: the icon can change even after sales.
+      iconShape: this.iconShape(),
+      iconVariant: this.iconVariant(),
     };
   }
 }

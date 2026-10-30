@@ -50,13 +50,14 @@
     box-shadow 0.15s ease;
 }
 
-/* ui-review: UI-004; the kit card draws its box in an inner div, pending ui-kit#47. */
+/* TODO(ui-kit#205): drop these ::ng-deep rules once GenericCard fills its cell and takes an
+   outline color. ui-review: UI-004; the kit card draws its box in an inner div. */
 .alert-card ::ng-deep .tpi-card {
   flex: 1 1 auto;
   border-left: 4px solid var(--tpi-success);
 }
 
-/* ui-review: UI-004; the kit card draws its box in an inner div, pending ui-kit#47. */
+/* ui-review: UI-004; the kit card draws its box in an inner div, pending ui-kit#205. */
 .alert-card.alert-inactive ::ng-deep .tpi-card {
   border-left-color: var(--tpi-text-secondary);
 }

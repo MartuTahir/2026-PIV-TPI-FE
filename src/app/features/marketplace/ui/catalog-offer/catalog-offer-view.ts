@@ -1,11 +1,7 @@
-import { GenericOfferFact, ItemKind, Tone } from '@2026-p4-fe/ui';
+import { GenericOfferFact, ItemIconVariant, ItemKind, Tone } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../core/i18n';
-import {
-  CatalogOfferConfiguration,
-  CourseCatalogManageOffer,
-  ItemType,
-} from '../../data-access/catalog-manage.models';
+import { CourseCatalogManageOffer, ItemType } from '../../data-access/catalog-manage.models';
 import { describeItemType } from '../../data-access/offer-effect.text';
 import { OfferPublicationState } from '../../data-access/offer-publication';
 
@@ -32,7 +28,10 @@ export interface CatalogOfferView<Price extends number | null = number> {
   readonly price: Price;
   readonly tone: Tone;
   readonly kind: ItemKind;
+  /** Icon shape the professor picked, as the kit's `tier`. */
   readonly tier: number;
+  /** Icon colour the professor picked. */
+  readonly variant: ItemIconVariant;
   readonly state: OfferPublicationState;
   readonly statusLabel: string;
   /** Greys the art out: anything that is not on sale. */
@@ -57,23 +56,6 @@ export function lackWords(i18n: I18nPort, lack: number): { verb: string; unit: s
     verb: i18n.t(`marketplace.shop.${one ? 'lackOne' : 'lackMany'}`),
     unit: i18n.t(`marketplace.shop.${one ? 'coinOne' : 'coinMany'}`),
   };
-}
-
-export function clamp(value: number, max: number): number {
-  return Math.min(max, Math.max(1, Math.round(value) || 1));
-}
-
-/** Sprite tier of an offer: it grows with how strong the item is. */
-export function spriteTier(config: CatalogOfferConfiguration): number {
-  switch (config.itemType) {
-    case 'SHIELD':
-      return clamp(config.charges, 4);
-    case 'LIFE':
-      return clamp(config.livesGranted, 3);
-    case 'BOOST_XP':
-    case 'BOOST_COINS':
-      return config.multiplier <= 1.25 ? 1 : config.multiplier <= 1.75 ? 2 : 3;
-  }
 }
 
 function stockOf(
@@ -114,7 +96,8 @@ export function toCatalogOfferView<Price extends number | null>(
     price: offer.coinPrice,
     tone: TYPE_TONES[offer.itemType],
     kind: TYPE_KINDS[offer.itemType],
-    tier: spriteTier(offer.configuration),
+    tier: offer.icon.shape,
+    variant: offer.icon.variant,
     state,
     statusLabel: i18n.t(`marketplace.shop.status.${state}`),
     paused: state !== 'ACTIVE',

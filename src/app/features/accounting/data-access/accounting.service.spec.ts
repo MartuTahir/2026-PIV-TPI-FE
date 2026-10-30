@@ -6,6 +6,7 @@ import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { AuthService } from '../../../core/auth/auth.service';
+import { LoggerService } from '../../../core/logger/logger.service';
 import { User } from '../../auth/data-access/auth.models';
 import { AccountingApiService } from './accounting-http/accounting-api.service';
 import { BackendAccountState } from './accounting-http/backend-accounting.dto';
@@ -50,6 +51,7 @@ const account = (courseId: string): Observable<BackendAccountState> =>
 describe('AccountingService', () => {
   const currentUser = signal<User | null>(null);
   const getMyAccount = vi.fn(account);
+  const logger = { warn: vi.fn() };
 
   const load = async (
     getMyEnrollments: () => Observable<BackendCourseEnrollment[]>,
@@ -58,6 +60,7 @@ describe('AccountingService', () => {
       providers: [
         { provide: AccountingApiService, useValue: { getMyAccount } },
         { provide: AuthService, useValue: { currentUser } },
+        { provide: LoggerService, useValue: logger },
         { provide: CourseEnrollmentsApiService, useValue: { getMyEnrollments } },
       ],
     });
@@ -70,6 +73,7 @@ describe('AccountingService', () => {
   beforeEach(() => {
     currentUser.set(STUDENT);
     getMyAccount.mockClear();
+    logger.warn.mockClear();
   });
 
   it('stays idle while nobody is signed in', async () => {
@@ -110,6 +114,35 @@ describe('AccountingService', () => {
     const service = await load(() => of([enrollment('c-1', 'MSI'), enrollment('c-2', 'Java')]));
 
     expect(service.userAccounting.value()?.courses.map(c => c.courseId)).toEqual(['c-1']);
+    expect(logger.warn).toHaveBeenCalledWith('Accounting account unavailable, course left out', {
+      courseId: 'c-2',
+      status: 404,
+    });
+  });
+
+  it('reads again when the signed in user changes', async () => {
+    const getMyEnrollments = vi.fn(() => of([enrollment('c-1', 'MSI')]));
+    const service = await load(getMyEnrollments);
+    expect(service.userAccounting.value()?.userId).toBe('s-1');
+
+    currentUser.set({ ...STUDENT, id: 's-2' });
+    TestBed.tick();
+    await new Promise(resolve => setTimeout(resolve));
+
+    expect(getMyEnrollments).toHaveBeenCalledTimes(2);
+    expect(service.userAccounting.value()?.userId).toBe('s-2');
+  });
+
+  it('reads again on reload', async () => {
+    const getMyEnrollments = vi.fn(() => of([enrollment('c-1', 'MSI')]));
+    const service = await load(getMyEnrollments);
+
+    service.userAccounting.reload();
+    TestBed.tick();
+    await new Promise(resolve => setTimeout(resolve));
+
+    expect(getMyEnrollments).toHaveBeenCalledTimes(2);
+    expect(service.userAccounting.hasValue()).toBe(true);
   });
 
   it('shows no courses when the student has no enrollments', async () => {

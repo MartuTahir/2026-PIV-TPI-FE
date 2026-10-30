@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { outputToObservable } from '@angular/core/rxjs-interop';
 import { describe, expect, it } from 'vitest';
 
+import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { MultiSelectDropdownComponent } from './multi-select-dropdown.component';
 
 describe('MultiSelectDropdownComponent', () => {
@@ -10,6 +11,7 @@ describe('MultiSelectDropdownComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [MultiSelectDropdownComponent],
+      providers: [provideSpanishI18n()],
     });
     fixture = TestBed.createComponent(MultiSelectDropdownComponent);
   });

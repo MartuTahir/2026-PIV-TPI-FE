@@ -30,12 +30,13 @@ kit `@2026-p4-fe/ui` 0.10.0. Every visible text goes through `t`. Shared texts l
   `narrow` 64rem and `form` 32rem widths are gone; plan lines that still say "ancho `narrow`"
   (CC-06, PR-08) predate this decision. A standalone form may cap the form element (not the page)
   at 32rem.
-- One page root: `section.page` (or `<app-page>` from `core/layout/page` once T-06 lands) with
+- One page root: `<app-page>` from `core/layout/page` (T-06) with
   `display: grid; gap: var(--page-gap)` (1.25rem, declared by the shell). Maps, the IDE and 3D views
   go edge to edge with `data-shell-mode="fullbleed"`.
-- Header: `GenericBackLink [link]` (one parent) or `GenericBreadcrumb` (3+ levels), never both;
+- Header: handled by `<app-page>`: automatic back link to parent crumb (or explicit `[backLink]`),
   `GenericTitle` level 1 (level 2 only under a layout that already has the `h1`); optional
-  `GenericSubtitle`; actions on the right with `flex-wrap`.
+  `GenericSubtitle`; actions on the right in `<div actions>` with `flex-wrap`.
+  Tabs that change the URL use `<app-route-tabs>`.
 - Sections: `GenericSectionCard` when titled, `GenericCard padding="md"` otherwise. Never a card made
   of border + radius + surface + padding in feature CSS.
 - Spacing only with `var(--space-*)`, plus `var(--page-gap)` between top-level blocks.

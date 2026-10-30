@@ -21,8 +21,15 @@ body {
   max-width: 100vw;
 }
 
+/* The room of the scrollbar is always kept, so the content does not move sideways when a short
+   page (a list still loading) and a long one follow each other. */
 html {
-  overflow-x: hidden;
+  scrollbar-gutter: stable;
+}
+
+/* Full-screen pages (the roadmap worlds) never scroll: a kept gutter would be a bare strip there. */
+html:has([data-shell-mode='fullbleed'], [data-shell-fullbleed]) {
+  scrollbar-gutter: auto;
 }
 
 /* The virtual scroll content wrapper must fill the viewport: left to its
@@ -103,6 +110,39 @@ select {
   border: 1px solid var(--border-control);
 }
 
+/* The search bar is a fixed-height flex row and the input used to fill that height.
+   Body line-height (1.6) then left the caret sitting on the top of the box. The bar
+   already centers its children, so the input only needs to be as tall as its text. */
+generic-search-field .tpi-search-bar .tpi-search-input {
+  height: auto;
+  line-height: 1.2;
+}
+
+/* TODO(ui-kit#275): the whole header of a disclosure is clickable through a transparent layer over the
+   title button, but the chevron is rotated (a transform), so it paints above that layer and takes
+   the click instead of passing it on: pressing the arrow did nothing. The chevron is only a
+   decoration (aria-hidden), so it lets the click through to the button. */
+generic-disclosure .chevron {
+  pointer-events: none;
+}
+
+/* TODO(ui-kit): a dropdown trigger is as wide as its label and the menu that matches it is as wide
+   as the trigger, so a column filter changed size with its choice and cut the longer options
+   ("Avanzada"). The component cannot reach the trigger (no ::ng-deep), so the filters of a list
+   header get a fixed width, enough for their longest option, with the label left and the arrow
+   right; the matched menu then has that same width. */
+.column-filter .tpi-btn {
+  justify-content: space-between;
+  inline-size: 7rem;
+}
+
+/* The full-screen chat is a modal owned by the dropdown. Hide that dropdown
+   without detaching it, or the dialog goes with it. Message menus stay. */
+.cdk-overlay-pane.chat-dropdown-hidden {
+  visibility: hidden;
+  pointer-events: none;
+}
+
 /* Links that no component styles: underlined, so colour is not the only cue (WCAG 1.4.1). */
 a {
   color: var(--link-color);
@@ -138,6 +178,18 @@ generic-title[tabindex='-1'] {
     transition-duration: 0.01ms;
     scroll-behavior: auto;
   }
+}
+
+/* The kit rounds the modal (dialog or confirm panel) but not its head and foot, so the foot's tinted background showed square
+   corners inside the rounded frame (most visible in the sober appearance). */
+.tpi-modal-head:first-child {
+  border-top-left-radius: calc(var(--radius-card) - var(--border-width));
+  border-top-right-radius: calc(var(--radius-card) - var(--border-width));
+}
+
+.tpi-modal-foot:last-child {
+  border-bottom-left-radius: calc(var(--radius-card) - var(--border-width));
+  border-bottom-right-radius: calc(var(--radius-card) - var(--border-width));
 }
 
 /* Read-only restriction summaries shown in the cohort's General section list. */
@@ -214,6 +266,21 @@ generic-tabs .tpi-tabs {
   justify-content: safe center;
 }
 
+/* A tab list that asks for `align="start"` keeps its tabs on the left, as its mock draws them. */
+generic-tabs[align='start'] .tpi-tabs {
+  justify-content: flex-start;
+}
+
+/* ui-kit#273: a horizontal radio group with `radio-columns` gives each option an equal column of
+   one row that fills the width, until GenericRadioGroup offers it. Below a phone width the host
+   switches the group to vertical, where this rule no longer applies. */
+generic-radio-group.radio-columns .tpi-radio-group.is-horizontal {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: var(--space-3) var(--space-5);
+}
+
 /* Every tooltip speaks in the UI face (Chakra Petch in arcade, Inter in sober): the kit only sets
    it on the rail ones, and the general tooltip would otherwise inherit its container's font. */
 .tpi-ui-tooltip,
@@ -252,4 +319,10 @@ generic-tabs .tpi-tabs {
 :root[data-dyslexia='on'] :is(#dyslexia-boost, *):not(.monaco-editor, .monaco-editor *)::after {
   font-family: var(--font-dyslexic);
   font-size-adjust: var(--font-dyslexic-adjust);
+}
+
+/* GenericSelect: move selection checkmark to the left and tone it green */
+.tpi-select-option .tpi-select-check {
+  order: -1;
+  color: var(--accent-success);
 }

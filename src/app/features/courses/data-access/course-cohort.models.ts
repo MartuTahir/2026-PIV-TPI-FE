@@ -48,6 +48,7 @@ export interface CourseCohortItem {
   invitationCode?: string;
   settings?: Record<string, unknown>;
   aiEnabled?: boolean;
+  authoringEnabled?: boolean;
   calibrationStatus?: CalibrationStatus;
   shortDescription?: string;
   longDescription?: string;
@@ -133,5 +134,24 @@ export interface CourseCohortResponse {
   createdAt?: string;
   settings?: Record<string, unknown>;
   aiEnabled?: boolean;
+  authoringEnabled?: boolean;
   calibrationStatus?: CalibrationStatus;
+  /** Moment the teacher asked for AI while there was no active calibration; AI stays off. */
+  aiRequestedAt?: string | null;
+}
+
+/** The two cohort flags the authoring policy reads; either may be missing on older responses. */
+export interface CohortAuthoringFlags {
+  readonly aiEnabled?: boolean | null;
+  readonly authoringEnabled?: boolean | null;
+}
+
+/**
+ * Whether the cohort may use practical authoring. The backend authorizes it only when both
+ * flags are explicitly `true`; an omitted, null or unknown value never enables it.
+ */
+export function isCohortAuthoringAvailable(
+  cohort: CohortAuthoringFlags | null | undefined,
+): boolean {
+  return cohort?.aiEnabled === true && cohort?.authoringEnabled === true;
 }

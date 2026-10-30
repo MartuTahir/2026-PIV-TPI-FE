@@ -19,14 +19,36 @@ import type { Section } from '../../domain/world-gen/world-types';
       [style.left.px]="x()"
       [style.top.px]="y()"
     >
+      @if (lockMessage()) {
+        <!-- Same fog veil as the unit's card, so a locked island looks closed at a glance. -->
+        <span class="hover-fog" aria-hidden="true"></span>
+      }
       <div class="hover-head">
         <span class="emoji-tile">{{ emoji() }}</span>
         <div class="hover-body">
           <h3 class="hover-title">{{ section().title }}</h3>
           <div class="hover-tags">
+            @if (orderLabel(); as label) {
+              <generic-badge tone="primary" size="sm">{{ label }}</generic-badge>
+            }
             @if (complete()) {
               <generic-badge tone="success" size="sm">
                 {{ 'islandCard.completeShort' | t }}
+              </generic-badge>
+            }
+            @if (lockMessage()) {
+              <generic-badge tone="danger" size="sm">
+                {{ 'islandCard.locked' | t }}
+              </generic-badge>
+            }
+            <!-- A zone says whose it is; a unit, how many zones float around it (HU-58) -->
+            @if (section().parentTitle; as unit) {
+              <generic-badge tone="primary" size="sm">
+                {{ 'islandCard.zoneOf' | t: { name: unit } }}
+              </generic-badge>
+            } @else if (section().zoneCount; as zones) {
+              <generic-badge tone="primary" size="sm">
+                {{ (zones === 1 ? 'islandCard.zoneOne' : 'islandCard.zoneMany') | t: { n: zones } }}
               </generic-badge>
             }
           </div>
@@ -35,6 +57,10 @@ import type { Section } from '../../domain/world-gen/world-types';
 
       @if (section().description) {
         <p class="hover-desc">{{ section().description }}</p>
+      }
+
+      @if (lockMessage(); as message) {
+        <p class="hover-lock" role="status">🔒 {{ message }}</p>
       }
 
       <div class="hover-stats">
@@ -88,4 +114,8 @@ export class IslandHoverCardComponent {
   readonly x = input(0);
   readonly y = input(0);
   readonly above = input(true);
+  /** Place on the route, e.g. "Unit 3 of 5": the number the path shows over the island. */
+  readonly orderLabel = input<string | null>(null);
+  /** Set when the unit cannot be entered yet: shown as a lock badge and the reason in words. */
+  readonly lockMessage = input<string | null>(null);
 }

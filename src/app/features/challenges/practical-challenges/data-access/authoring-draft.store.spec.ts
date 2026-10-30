@@ -2,6 +2,7 @@ import {
   AUTHORING_DRAFT_VERSION,
   authoringDraftKey,
   clearAuthoringDraft,
+  draftFilesSignature,
   parseAuthoringDraft,
   readAuthoringDraft,
   writeAuthoringDraft,
@@ -117,5 +118,23 @@ describe('authoring draft store', () => {
   it('returns null for an empty or unparseable payload', () => {
     expect(parseAuthoringDraft(null)).toBeNull();
     expect(parseAuthoringDraft('not json')).toBeNull();
+  });
+
+  it('signs the draft by path and content, regardless of file order', () => {
+    const first = draftFilesSignature([
+      { path: 'b/Main.java', content: 'class B {}' },
+      { path: 'a/Main.java', content: 'class A {}' },
+    ]);
+    const reordered = draftFilesSignature([
+      { path: 'a/Main.java', content: 'class A {}' },
+      { path: 'b/Main.java', content: 'class B {}' },
+    ]);
+    const changed = draftFilesSignature([
+      { path: 'a/Main.java', content: 'class A { int x; }' },
+      { path: 'b/Main.java', content: 'class B {}' },
+    ]);
+
+    expect(first).toBe(reordered);
+    expect(first).not.toBe(changed);
   });
 });

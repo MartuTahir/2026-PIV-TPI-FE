@@ -9,9 +9,58 @@ import { Role } from '../../../../core/models/auth.model';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { elementOf, textOf } from '../../../../testing/dom.testing';
 import { meWithRole } from '../../../../testing/me-with-role.testing';
+import { courseMarketContextDouble } from '../../../../testing/course-market-context.testing';
+import { wireCatalogPage } from '../../data-access/catalog-page.testing';
 import { SalesSummaryPageComponent } from './sales-summary-page.component';
 
 const SUMMARY_URL = '/api/market/courses/C1/sales/summary';
+const CATALOG_URL = '/api/market/courses/C1/catalog/manage?page=0&size=100';
+
+/** The catalog of today (Catálogo stats, item types): offers 1 and 2 of the summary plus a life. */
+const WIRE_CATALOG = [
+  {
+    id: 1,
+    course_id: 'C1',
+    template_id: 'shield',
+    item_type: 'SHIELD',
+    name: 'Escudo Arcano',
+    coin_price: 350,
+    total_stock: 10,
+    available_stock: 4,
+    units_sold: 6,
+    limited_stock: true,
+    active: true,
+    configuration: { charges: 1, applicable_challenges: 'ALL' },
+  },
+  {
+    id: 2,
+    course_id: 'C1',
+    template_id: 'boost-xp',
+    item_type: 'BOOST_XP',
+    name: null,
+    coin_price: 50,
+    total_stock: null,
+    available_stock: null,
+    units_sold: 1,
+    limited_stock: false,
+    active: false,
+    configuration: { multiplier: 1.5, boost_mode: 'TTL', duration_minutes: 60 },
+  },
+  {
+    id: 3,
+    course_id: 'C1',
+    template_id: 'life',
+    item_type: 'LIFE',
+    name: 'Vida extra',
+    coin_price: 150,
+    total_stock: null,
+    available_stock: null,
+    units_sold: 2,
+    limited_stock: false,
+    active: true,
+    configuration: { lives_granted: 1 },
+  },
+];
 
 const WIRE_SUMMARY = {
   course_id: 'C1',
@@ -64,6 +113,7 @@ describe('SalesSummaryPageComponent', () => {
         provideSpanishI18n(),
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
+        courseMarketContextDouble(),
       ],
     }).compileComponents();
 
@@ -73,6 +123,11 @@ describe('SalesSummaryPageComponent', () => {
     fixture = TestBed.createComponent(SalesSummaryPageComponent);
     fixture.componentRef.setInput('courseId', 'C1');
     fixture.detectChanges();
+    TestBed.tick();
+    // The Catálogo stats read the catalog of today, apart from the period.
+    http
+      .match(r => r.url === CATALOG_URL)
+      .forEach(request => request.flush(wireCatalogPage(WIRE_CATALOG)));
   }
 
   afterEach(() => {
@@ -92,7 +147,19 @@ describe('SalesSummaryPageComponent', () => {
     return new Promise(resolve => setTimeout(resolve, ms));
   }
 
+  /** Picks a period preset in the "Período" select. */
+  function pickPeriod(value: 'week' | 'month' | 'course' | 'custom'): void {
+    const select = elementOf(fixture).querySelector<HTMLSelectElement>('.period select');
+    if (!select) throw new Error('No period select');
+    select.value = value;
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+  }
+
   function dateInput(label: string): HTMLInputElement {
+    if (!elementOf(fixture).querySelector('.period generic-date-field')) {
+      pickPeriod('custom');
+    }
     const labelElement = Array.from(elementOf(fixture).querySelectorAll('label')).find(
       candidate => candidate.textContent?.trim() === label,
     );
@@ -105,8 +172,10 @@ describe('SalesSummaryPageComponent', () => {
     return input;
   }
 
+  /** Types an ISO day the way a person does in the date field: dd/mm/yyyy. */
   function type(input: HTMLInputElement, value: string): void {
-    input.value = value;
+    const [year, month, day] = value.split('-');
+    input.value = `${day}/${month}/${year}`;
     input.dispatchEvent(new Event('input'));
   }
 
@@ -171,7 +240,11 @@ describe('SalesSummaryPageComponent', () => {
     await settle();
 
     const element = elementOf(fixture);
-    expect(element.querySelector('generic-title, h1')?.textContent).toContain('Resumen de ventas');
+    expect(element.querySelector('h1')?.textContent?.trim()).toContain('Análisis ·');
+    expect(
+      element.querySelector('app-manage-market-header a[aria-current="page"]')?.textContent,
+    ).toContain('Análisis');
+    expect(element.querySelector('h2')?.textContent?.trim()).toBe('Análisis de ventas');
     expect(textOf(element.querySelector('app-sales-summary-stats')!)).toContain(
       'Pedidos fallidos 3',
     );
@@ -238,8 +311,57 @@ describe('SalesSummaryPageComponent', () => {
     cleared.flush(WIRE_SUMMARY);
     await settle();
 
-    expect(dateInput('Desde').value).toBe('');
-    expect(button('Quitar período')).toBeUndefined();
+    // Clearing goes back to the whole course.
+    expect(elementOf(fixture).querySelector('.period generic-date-field')).toBeNull();
+    expect(elementOf(fixture).querySelector<HTMLSelectElement>('.period select')?.value).toBe(
+      'course',
+    );
+  });
+
+  it('requests the last seven days from the preset, ending today', async () => {
+    await renderAs('PROFESSOR');
+    http.expectOne(SUMMARY_URL).flush(WIRE_SUMMARY);
+    await settle();
+
+    pickPeriod('week');
+    TestBed.tick();
+    const iso = (date: Date): string =>
+      `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(
+        date.getDate(),
+      ).padStart(2, '0')}`;
+    const today = new Date();
+    const weekAgo = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 6);
+    const request = http.expectOne(r => r.url === SUMMARY_URL);
+    expect(request.request.params.get('from')).toBe(iso(weekAgo));
+    expect(request.request.params.get('to')).toBe(iso(today));
+    request.flush(WIRE_EMPTY);
+    await settle();
+  });
+
+  it('shows the catalog of today apart from the period, and the units sold by item type', async () => {
+    await renderAs('PROFESSOR');
+    http.expectOne(SUMMARY_URL).flush(WIRE_SUMMARY);
+    await settle();
+
+    const catalog = Array.from(
+      elementOf(fixture).querySelectorAll('section.catalog-stats dl > div'),
+    ).map(stat => textOf(stat).trim());
+    expect(catalog).toEqual([
+      'Ofertas 3',
+      'Activas 2',
+      'Unidades vendidas 9',
+      // 6 x 350 + 1 x 50 + 2 x 150: units sold at the current price, an approximation.
+      'Monedas gastadas 2.450',
+    ]);
+    // 2.150 coins over 7 confirmed orders.
+    expect(textOf(fixture)).toContain('Promedio por pedido 307');
+    const types = Array.from(elementOf(fixture).querySelectorAll('.type-row')).map(row =>
+      textOf(row).trim(),
+    );
+    expect(types[0]).toContain('Escudo');
+    expect(types[0]).toContain('6');
+    expect(types[1]).toContain('Potenciador de XP');
+    expect(types[1]).toContain('1');
   });
 
   it('waits until typing pauses before requesting the period', async () => {
@@ -275,6 +397,20 @@ describe('SalesSummaryPageComponent', () => {
     expect(elementOf(fixture).querySelector('generic-callout')).not.toBeNull();
     expect(textOf(fixture)).toContain('La fecha “Desde” no puede ser posterior a “Hasta”.');
     expect(dateInput('Hasta').getAttribute('aria-invalid')).toBe('true');
+    // The field error already says it: the callout stands in for the figures without
+    // announcing the same sentence a second time.
+    const callout = elementOf(fixture).querySelector('generic-callout');
+    expect(callout?.querySelector('[role="status"], [role="alert"]')).toBeNull();
+  });
+
+  it('names the period once, on its select, not again on a wrapping group', async () => {
+    await renderAs('PROFESSOR');
+    http.expectOne(SUMMARY_URL).flush(WIRE_SUMMARY);
+    await settle();
+
+    const period = elementOf(fixture).querySelector('.period');
+    expect(period?.getAttribute('aria-label')).toBeNull();
+    expect(period?.getAttribute('role')).toBeNull();
   });
 
   it('has no back link of its own: the breadcrumb goes up to the catalog', async () => {

@@ -6,8 +6,31 @@
 }
 
 .card {
+  position: relative;
   height: 100%;
   overflow-wrap: anywhere;
+}
+
+/* The name of a buyable offer opens the purchase; its hit area covers the whole card, so a click
+   anywhere on the item opens it. The other controls stay above that area. */
+.open-buy::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.card:has(.open-buy) {
+  cursor: pointer;
+}
+
+.card:has(.open-buy):hover {
+  border-color: var(--border-highlight);
+}
+
+.tpi-offer-cta,
+.tpi-offer-name a {
+  position: relative;
+  z-index: 1;
 }
 
 .is-deal {
@@ -38,14 +61,17 @@
 
 /* The name as a link to the detail page keeps the heading's type: the kit link is semibold, which
    would fake-bold the pixel font. */
-.tpi-offer-name a {
-  padding-block: 0;
+.tpi-offer-name a,
+.tpi-offer-name button {
+  padding: 0;
   font-weight: inherit;
+  text-align: start;
 }
 
 /* The compact name is clamped with overflow: hidden, which would clip an outer focus ring: draw it
    inside the link instead. */
-.tpi-offer-name a:focus-visible {
+.tpi-offer-name a:focus-visible,
+.tpi-offer-name button:focus-visible {
   outline-offset: calc(-1 * var(--focus-ring-width));
 }
 
@@ -121,126 +147,290 @@
   color: var(--urgent);
 }
 
-/* List row: the body becomes a grid; the bottom block opens up into fixed columns. */
+/* Fixed list tracks isolate long names and amounts from neighbouring columns; the action track
+   grows to its label ("Supera el máximo") so a blocked button is never clipped. */
+.is-row.tpi-offer-card {
+  --offer-art-size: 40px;
+
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  min-height: 5.75rem;
+  overflow: hidden;
+  border-color: var(--border-subtle);
+  box-shadow: none;
+}
+
+.is-row:hover,
+.is-row:focus-within {
+  border-color: var(--border-highlight);
+  background: var(--bg-surface-alt);
+}
+
+.is-row .art {
+  align-self: stretch;
+}
+
 .is-row .tpi-offer-body {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 11rem 11rem 10rem max-content;
+  grid-template-columns: minmax(0, 1fr) 15rem 14.5rem minmax(6rem, max-content);
+  grid-template-rows: auto auto auto;
   gap: var(--space-1) var(--space-4);
+  align-content: center;
   align-items: center;
-  padding-block: var(--space-1);
+  min-width: 0;
+  padding: var(--space-2) var(--space-4);
 }
 
 .is-row .tpi-offer-meta,
 .is-row .tpi-offer-name,
 .is-row .tpi-offer-effect {
   grid-column: 1;
-}
-
-.is-row .bottom,
-.is-row .notes {
-  display: contents;
-}
-
-.is-row .prices,
-.is-row .info,
-.is-row .lack,
-.is-row .tpi-offer-cta {
-  grid-row: 1 / span 3;
-  margin: 0;
-  padding: 0;
-}
-
-.is-row .prices {
-  grid-column: 2;
-}
-
-/* One line: "Termina en 24 h" must not push the unit to a second line. */
-.is-row .info {
-  grid-column: 4;
-  white-space: nowrap;
-}
-
-.is-row .lack {
-  grid-column: 3;
-  min-height: 0;
-}
-
-.is-row .tpi-offer-cta {
-  grid-column: 5;
-}
-
-/* Compact card: long titles get a second line; the full text stays in the title tooltip. */
-.is-compact .tpi-offer-name {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  white-space: normal;
-}
-
-.is-compact .tpi-offer-effect {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-/* Compact: notes first, then the full price and buy action aligned on one row. */
-.is-compact .bottom {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) max-content;
-  grid-template-rows: minmax(1lh, auto) auto;
-  gap: var(--space-1) var(--space-2);
-  align-items: end;
-}
-
-.is-compact.tpi-offer-card {
-  grid-template-columns: 6rem minmax(0, 1fr);
-}
-
-.is-compact .tpi-offer-price {
-  font-size: var(--fs-h2);
-}
-
-/* Keep a discounted price beside its original price on the dedicated price row. */
-.is-compact .prices {
-  grid-row: 2;
-  grid-column: 1;
-  flex-direction: column;
-  align-items: start;
-  gap: 0;
-  white-space: nowrap;
   min-width: 0;
 }
 
-.is-compact .notes {
-  display: flex;
-  grid-row: 1;
-  grid-column: 1 / -1;
-  flex-direction: column;
-  min-width: 0;
-  align-self: start;
-}
-
-.is-compact .info {
+.is-row .tpi-offer-name,
+.is-row .tpi-offer-name a,
+.is-row .tpi-offer-effect {
+  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.is-compact .tpi-offer-cta {
-  grid-row: 2;
+.is-row .bottom {
+  display: contents;
+}
+
+.row-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: center;
+  gap: var(--space-2);
   grid-column: 2;
-  min-height: 2rem;
+  grid-row: 1 / 4;
+  min-width: 0;
+}
+
+.row-status .info {
+  margin: 0;
+}
+
+.row-lack,
+.row-deadline {
+  flex-basis: 100%;
+}
+
+.is-row .prices,
+.is-row .expiry {
+  grid-column: 3;
+  min-width: 0;
+  padding-left: var(--space-4);
+  border-left: var(--border-width) solid var(--border-subtle);
+}
+
+.is-row .prices {
+  grid-row: 1 / 3;
+  flex-flow: row-reverse wrap;
+  justify-content: flex-end;
+  align-self: stretch;
+}
+
+.is-row .expiry {
+  grid-row: 3;
+  margin: 0;
+}
+
+.is-row .tpi-offer-cta {
+  grid-column: 4;
+  grid-row: 1 / 4;
   margin: 0;
   padding: 0;
 }
 
-/* Narrower than a grouped seven-digit price ("2.000.000") beside the button, 348px (a phone): the
-   art column hugs its 64px object and the button drops below the price instead of covering it. */
-@container (width < 21.75rem) {
+.is-row .tpi-offer-cta generic-button {
+  width: 100%;
+}
+
+@container (width < 70rem) {
+  .is-row .tpi-offer-body {
+    grid-template-columns: minmax(0, 1fr) 12rem minmax(6rem, max-content);
+    column-gap: var(--space-3);
+  }
+
+  .row-status {
+    grid-column: 1;
+    grid-row: 4;
+  }
+
+  .is-row .prices,
+  .is-row .expiry {
+    grid-column: 2;
+  }
+
+  .is-row .tpi-offer-cta {
+    grid-column: 3;
+    grid-row: 1 / 5;
+  }
+}
+
+@container (width < 40rem) {
+  .is-row.tpi-offer-card {
+    grid-template-columns: 4rem minmax(0, 1fr);
+  }
+
+  .is-row .tpi-offer-body {
+    grid-template-columns: minmax(0, 1fr) minmax(6rem, max-content);
+    padding: var(--space-2);
+  }
+
+  .is-row .tpi-offer-meta,
+  .is-row .tpi-offer-name,
+  .is-row .tpi-offer-effect,
+  .row-status {
+    grid-column: 1 / -1;
+  }
+
+  .is-row .prices,
+  .is-row .expiry {
+    grid-column: 1;
+    grid-row: auto;
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .is-row .tpi-offer-cta {
+    grid-column: 2;
+    grid-row: 5 / 7;
+  }
+}
+
+/* A narrow art strip: the object reads at 48px and leaves the width to the name and the price. */
+.is-compact.tpi-offer-card {
+  --offer-art-size: 48px;
+
+  grid-template-columns: 5rem minmax(0, 1fr);
+}
+
+.is-compact .type {
+  align-self: flex-start;
+}
+
+.is-compact .tpi-offer-body {
+  gap: var(--space-2);
+  padding: var(--space-3);
+}
+
+.is-compact .tpi-offer-name,
+.is-compact .tpi-offer-effect {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  flex-shrink: 0;
+}
+
+/* A plain heading, not a coloured link: the name reads as the title of the item. Two lines of
+   body type instead of the large pixel font, which made long names hard to scan. */
+.is-compact .tpi-offer-name {
+  min-height: 2lh;
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui);
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.is-compact .tpi-offer-effect {
+  font-size: var(--fs-small);
+}
+
+.is-compact .tpi-offer-name a,
+.is-compact .tpi-offer-name button {
+  display: inline;
+  color: var(--text-primary);
+  text-decoration: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.is-compact:hover .tpi-offer-name a,
+.is-compact:hover .tpi-offer-name button,
+.is-compact .tpi-offer-name a:focus-visible,
+.is-compact .tpi-offer-name button:focus-visible {
+  color: var(--accent-primary);
+  text-decoration: underline;
+}
+
+.card-notes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+.card-notes .info {
+  margin: 0;
+}
+
+.card-notes .lack-short,
+.card-notes .ends {
+  flex-basis: 100%;
+  color: var(--urgent);
+  font-size: var(--fs-small);
+}
+
+.is-compact .bottom {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  gap: var(--space-2);
+  align-items: center;
+  padding-top: var(--space-2);
+  border-top: var(--border-width) solid var(--border-subtle);
+}
+
+.is-compact .prices {
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+}
+
+.is-compact .tpi-offer-price {
+  color: var(--accent-gold);
+  font-size: var(--fs-h2);
+}
+
+.is-compact .expiry {
+  grid-row: 2;
+  grid-column: 1;
+  margin: 0;
+  align-items: start;
+}
+
+.expiry generic-icon {
+  flex: none;
+}
+
+.is-compact .tpi-offer-cta {
+  grid-row: 2;
+  grid-column: 2;
+  justify-self: end;
+  margin: 0;
+  padding: 0;
+  min-width: 6rem;
+}
+
+.is-compact .tpi-offer-cta generic-button {
+  width: 100%;
+}
+
+@container (width < 20rem) {
   .is-compact.tpi-offer-card {
-    grid-template-columns: 4.5rem minmax(0, 1fr);
+    --offer-art-size: 40px;
+
+    grid-template-columns: 4rem minmax(0, 1fr);
+  }
+
+  .is-compact .tpi-offer-body {
+    padding: var(--space-2);
   }
 
   .is-compact .bottom {
@@ -250,23 +440,5 @@
   .is-compact .tpi-offer-cta {
     grid-row: 3;
     grid-column: 1;
-    justify-self: end;
   }
-}
-
-/* Why the buy button is off: the coins missing. */
-.lack-short {
-  color: var(--text-secondary);
-  font-size: var(--fs-small);
-  white-space: nowrap;
-}
-
-.is-compact .lack-short {
-  overflow: visible;
-  text-overflow: clip;
-  white-space: normal;
-}
-
-.lack-short b {
-  color: var(--urgent);
 }

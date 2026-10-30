@@ -1,7 +1,11 @@
+import { registerLocaleData } from '@angular/common';
+import localeEsAr from '@angular/common/locales/es-AR';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { SystemSettingsService } from '../../../../core/config/system-settings';
+import { provideSystemSettingsTesting } from '../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
 import type {
   MissingRule,
@@ -39,10 +43,24 @@ describe('UnitNodeListComponent', () => {
     type: UnitNodeEntry['type'] = 'theory',
   ): UnitNodeEntry => ({ id, type, status: 'locked', isMandatory: true, blockReason });
 
+  it('reacts to the system clock and zone without changing the unlock instant', () => {
+    const el = render([
+      { ...locked('exam', 'exam_date_restricted', 'boss'), availableAt: '2026-10-25T01:30:00Z' },
+    ]);
+    expect(el.textContent).toContain('24/10/2026 a las 22:30');
+    const settings = TestBed.inject(SystemSettingsService);
+    settings.update('SYS-03', 'yyyy-MM-dd hh:mm a').subscribe();
+    fixtures.get(el)!.detectChanges();
+    expect(el.textContent).toContain('2026-10-24 a las 10:30');
+    expect(el.textContent).not.toContain('22:30');
+    settings.update('SYS-02', 'UTC').subscribe();
+    fixtures.get(el)!.detectChanges();
+    expect(el.textContent).toContain('2026-10-25 a las 01:30');
+  });
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [UnitNodeListComponent],
-      providers: [provideSpanishI18n(), provideRouter([])],
+      providers: [provideSystemSettingsTesting(), provideSpanishI18n(), provideRouter([])],
     }).compileComponents();
   });
 
@@ -73,6 +91,85 @@ describe('UnitNodeListComponent', () => {
     fixtures.get(el)?.detectChanges();
   }
 
+  it('uses the prerequisite action as the compact navigation destination', () => {
+    const el = render([pending, locked('target', 'prerequisite_pending')]);
+    const fixture = fixtures.get(el)!;
+    fixture.componentRef.setInput('compact', true);
+    fixture.componentRef.setInput('prerequisiteIds', new Map([['target', [pending.id]]]));
+    fixture.detectChanges();
+    const row = fixture.componentInstance as unknown as {
+      rows(): { id: string; action?: { targetId: string } }[];
+    };
+    const action = row.rows().find(r => r.id === 'target')?.action;
+    expect(action?.targetId).toBe(pending.id);
+    const picked = vi.fn();
+    fixture.componentInstance.picked.subscribe(picked);
+    vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    el.querySelector<HTMLElement>('[data-node-id="target"] .node-go')!.click();
+    expect(picked).toHaveBeenCalledWith(pending.id);
+  });
+
+  it('shows all compact rows and separates navigation from details', () => {
+    vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const el = render([read, pending, locked('n-3', 'no_lives')]);
+    const fixture = fixtures.get(el)!;
+    fixture.componentRef.setInput('compact', true);
+    fixture.detectChanges();
+    const picked: string[] = [];
+    const details: string[] = [];
+    fixture.componentInstance.picked.subscribe(id => picked.push(id));
+    fixture.componentInstance.detailsRequested.subscribe(row => details.push(row.id));
+    expect(el.querySelectorAll('.compact-node').length).toBe(3);
+    expect(el.querySelector('generic-card')).toBeNull();
+    expect(el.textContent).not.toContain('Obligatorio');
+    expect(el.querySelector('[data-node-id="n-3"] .node-go')).toBeNull();
+    el.querySelector<HTMLElement>('[data-node-id="n-2"] .node-go')!.click();
+    expect(picked).toEqual(['n-2']);
+    el.querySelector<HTMLElement>('[data-node-id="n-3"] .node-details')!.click();
+    expect(details).toEqual(['n-3']);
+    expect(picked).toEqual(['n-2']);
+  });
+
+  it('keeps an empty compact list empty and includes every item in a long list', () => {
+    const el = render([]);
+    const fixture = fixtures.get(el)!;
+    fixture.componentRef.setInput('compact', true);
+    fixture.detectChanges();
+    expect(el.querySelectorAll('.compact-node')).toHaveLength(0);
+    fixture.componentRef.setInput(
+      'nodes',
+      Array.from({ length: 40 }, (_, i) => ({
+        ...pending,
+        id: 'node-' + i,
+        title: 'Nombre largo '.repeat(20) + i,
+      })),
+    );
+    fixture.detectChanges();
+    expect(el.querySelectorAll('.compact-node')).toHaveLength(40);
+    expect(el.querySelector('.node-details')?.getAttribute('aria-label')).toContain(
+      'Nombre largo '.repeat(20),
+    );
+  });
+
+  it('does not reveal a locked prerequisite title through the requested detail', () => {
+    const hidden = { ...locked('secret', 'no_lives'), title: 'PRIVATE MATERIAL TITLE' };
+    const target: UnitNodeEntry = {
+      ...locked('target', 'prerequisite_pending'),
+      missing: { op: 'AND', missingElements: ['secret'], missingGroups: [], missingXp: 0 },
+    };
+    const el = render([hidden, target]);
+    const fixture = fixtures.get(el)!;
+    fixture.componentRef.setInput('compact', true);
+    fixture.detectChanges();
+    let notes: string[] = [];
+    fixture.componentInstance.detailsRequested.subscribe(row => {
+      notes = row.notes;
+    });
+    el.querySelector<HTMLElement>('[data-node-id="target"] .node-details')!.click();
+    expect(notes.join(' ')).not.toContain('PRIVATE MATERIAL TITLE');
+    expect(el.textContent).not.toContain('PRIVATE MATERIAL TITLE');
+  });
+
   it('writes title, type, obligation and status in text for visible content nodes (HU-05)', () => {
     const el = render([read, pending]);
     showCompletedNodes(el);
@@ -85,6 +182,20 @@ describe('UnitNodeListComponent', () => {
     expect(text).toContain('Pendiente');
     expect(text).toContain('Opcional');
     expect(text).toContain('Contenido');
+  });
+
+  it('marks the next node with words only, inside the kit card and with no frame of its own', () => {
+    const fixture = TestBed.createComponent(UnitNodeListComponent);
+    fixture.componentRef.setInput('nodes', [pending]);
+    fixture.componentRef.setInput('courseCohortId', 'course-1');
+    fixture.componentRef.setInput('sectionId', 'u1');
+    fixture.componentRef.setInput('nextNodeId', pending.id);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.querySelector('.node-next')?.textContent).toContain('Siguiente paso');
+    expect(el.querySelector('.node-card-next')).toBeNull();
+    expect(el.querySelector('generic-card .node-card')).toBeTruthy();
   });
 
   it('groups nodes into named semantic lists', () => {
@@ -169,7 +280,7 @@ describe('UnitNodeListComponent', () => {
     expect(text).toContain('Desafío teórico');
     expect(text).toContain('Disponible');
     expect(text).toContain('Ejercicio');
-    expect(text).toContain('Completado');
+    expect(text).toContain('Aprobado');
     expect(text).not.toContain('Motivo');
   });
 
@@ -180,6 +291,80 @@ describe('UnitNodeListComponent', () => {
     expect(el.textContent).toContain('Bloqueado');
     expect(el.textContent).toContain(reasonText('prerequisite_pending'));
     expect(el.querySelector('a')).toBeNull();
+  });
+
+  it('keeps a hidden blocker unnamed when its id is known from the fog', () => {
+    const fixture = TestBed.createComponent(UnitNodeListComponent);
+    fixture.componentRef.setInput('nodes', [
+      locked('hidden', 'prerequisite_pending'),
+      locked('waiting', 'prerequisite_pending'),
+    ]);
+    fixture.componentRef.setInput('courseCohortId', 'course-1');
+    fixture.componentRef.setInput('sectionId', 'u1');
+    fixture.componentRef.setInput(
+      'fogged',
+      new Map([['waiting', { blockerId: 'hidden', blockerName: 'Título privado' }]]),
+    );
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Contenido 1');
+    expect(el.textContent).toContain('Contenido 2');
+    expect(el.textContent).not.toContain('Título privado');
+    expect(el.querySelector('a')).toBeNull();
+  });
+
+  it('says in which unit the blocker is when it is not this one, in the text and in the button', () => {
+    const fixture = TestBed.createComponent(UnitNodeListComponent);
+    fixture.componentRef.setInput('nodes', [
+      {
+        id: 'waiting',
+        type: 'theoretical-challenge',
+        status: 'available',
+        title: 'Quiz',
+        isMandatory: true,
+      },
+    ]);
+    fixture.componentRef.setInput('courseCohortId', 'course-1');
+    fixture.componentRef.setInput('sectionId', 'u1');
+    fixture.componentRef.setInput(
+      'fogged',
+      new Map([
+        ['waiting', { blockerId: 'far', blockerName: 'aaa', blockerUnit: 'Unidad VI - Japon' }],
+      ]),
+    );
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+    expect(text).toContain('completá primero «aaa», en Unidad VI - Japon, para llegar');
+    expect(text).toContain('Ir a aaa (Unidad VI - Japon)');
+  });
+
+  it('keeps the plain text when the blocker is in this same unit', () => {
+    const fixture = TestBed.createComponent(UnitNodeListComponent);
+    fixture.componentRef.setInput('nodes', [
+      {
+        id: 'waiting',
+        type: 'theoretical-challenge',
+        status: 'available',
+        title: 'Quiz',
+        isMandatory: true,
+      },
+    ]);
+    fixture.componentRef.setInput('courseCohortId', 'course-1');
+    fixture.componentRef.setInput('sectionId', 'u1');
+    fixture.componentRef.setInput(
+      'fogged',
+      new Map([['waiting', { blockerId: 'near', blockerName: 'aaa' }]]),
+    );
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+    expect(text).toContain('completá primero «aaa» para llegar');
+    expect(text).toContain('Ir a aaa');
+    expect(text).not.toContain('(');
   });
 
   const reasons: NodeBlockReason[] = [
@@ -277,7 +462,9 @@ describe('UnitNodeListComponent', () => {
 
       expect(items).toHaveLength(3);
       for (const item of items) {
-        expect(item.textContent).toMatch(/Leído|Pendiente|Disponible|Completado|Fallido|Bloqueado/);
+        expect(item.textContent).toMatch(
+          /Leído|Pendiente|Disponible|Completado|Aprobado|Fallido|Rehacer|Para corregir|Visto|Bloqueado/,
+        );
       }
     });
 
@@ -480,3 +667,6 @@ describe('UnitNodeListComponent', () => {
     });
   });
 });
+
+// Register the locale used by the real regional formatter.
+beforeEach(() => registerLocaleData(localeEsAr, 'es-AR'));

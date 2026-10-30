@@ -5,6 +5,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { describe, expect, it } from 'vitest';
 
 import {
+  alignRowsToTypedBlanks,
   countClozeBlanks,
   countTypedBlanks,
   ERROR_CODES,
@@ -417,7 +418,7 @@ describe('parseBackendError of a CLOZE blank', () => {
     });
 
     expect(parseBackendError(i18n, error)).toEqual({
-      fieldErrors: { 'payload.blanks[1].options': 'Debe ingresar al menos 2 opciones' },
+      fieldErrors: { 'payload.blanks[1].options': 'Ingresá al menos 2 opciones.' },
     });
   });
 
@@ -469,6 +470,56 @@ describe('summarizeImpacts (HU51)', () => {
     expect(summary.contents).toEqual([
       { contentId: 'b', courseCohortId: null, submissions: 5 },
       { contentId: 'a', courseCohortId: 'cohort-a', submissions: 2 },
+    ]);
+  });
+});
+
+describe('HU122: rows that follow their own blank when the text changes', () => {
+  const fresh = (): string => 'nuevo';
+  const align = (before: string, after: string, rows: string[]): string[] =>
+    alignRowsToTypedBlanks(before, after, rows, fresh);
+
+  it('brings a new row for a blank typed before the others, and the rest keep theirs', () => {
+    expect(
+      align('La ___ corre sobre la ___.', '___ La ___ corre sobre la ___.', ['JVM', 'CLR']),
+    ).toEqual(['nuevo', 'JVM', 'CLR']);
+  });
+
+  it('brings the new row between the two rows of the blanks around it', () => {
+    expect(
+      align('La ___ corre sobre la ___.', 'La ___ corre sobre ___ la ___.', ['JVM', 'CLR']),
+    ).toEqual(['JVM', 'nuevo', 'CLR']);
+  });
+
+  it('adds the row at the end when the blank is typed at the end', () => {
+    expect(align('uno ___ dos', 'uno ___ dos ___', ['JVM'])).toEqual(['JVM', 'nuevo']);
+  });
+
+  it('drops the row of the blank that is deleted, not the last one', () => {
+    expect(align('a ___ b ___ c ___', 'a b ___ c ___', ['uno', 'dos', 'tres'])).toEqual([
+      'dos',
+      'tres',
+    ]);
+    expect(align('a ___ b ___ c ___', 'a ___ b c ___', ['uno', 'dos', 'tres'])).toEqual([
+      'uno',
+      'tres',
+    ]);
+  });
+
+  it('keeps the row while a blank grows from one underscore to three', () => {
+    expect(align('la _', 'la __', ['JVM'])).toEqual(['JVM']);
+    expect(align('la __', 'la ___', ['JVM'])).toEqual(['JVM']);
+  });
+
+  it('empties every row when the text has no blank left', () => {
+    expect(align('a ___ b', 'a b', ['JVM'])).toEqual([]);
+  });
+
+  it('goes by position when the rows were not written for the text', () => {
+    expect(align('a ___ b ___ c', '___ a ___ b ___ c', ['solo'])).toEqual([
+      'solo',
+      'nuevo',
+      'nuevo',
     ]);
   });
 });

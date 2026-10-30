@@ -39,16 +39,14 @@ describe('InlineKeyEditorComponent', () => {
     fixture.componentInstance.pickLine(3);
 
     expect(fixture.componentInstance.pendingStart()).toBeNull();
-    expect(emitted.at(-1)?.bugs).toEqual([
-      { id: 'bug-1', lines: { from: 2, to: 3 }, description: '' },
-    ]);
+    expect(emitted.at(-1)?.bugs).toEqual([{ id: 'bug-1', lines: { from: 2, to: 3 } }]);
   });
 
   it('marks the selected lines as a bug and tags them in the code editor', () => {
     const source = 'a\nb\nc\nd\n';
     const key = {
       ...emptyAnswerKey(ChallengeType.BugHunting),
-      bugs: [{ id: 'bug-1', lines: { from: 1, to: 1 }, description: '' }],
+      bugs: [{ id: 'bug-1', lines: { from: 1, to: 1 } }],
     };
     render(source, key);
 
@@ -66,34 +64,32 @@ describe('InlineKeyEditorComponent', () => {
   it('follows the bugs an edit of the code moved', () => {
     const key = {
       ...emptyAnswerKey(ChallengeType.BugHunting),
-      bugs: [{ id: 'bug-1', lines: { from: 2, to: 3 }, description: 'Off by one' }],
+      bugs: [{ id: 'bug-1', lines: { from: 2, to: 3 } }],
     };
     render('a\nb\nc\n', key);
 
     fixture.componentInstance.moveBugs([{ from: 4, to: 5 }]);
-    expect(emitted.at(-1)?.bugs).toEqual([
-      { id: 'bug-1', lines: { from: 4, to: 5 }, description: 'Off by one' },
-    ]);
+    expect(emitted.at(-1)?.bugs).toEqual([{ id: 'bug-1', lines: { from: 4, to: 5 } }]);
     fixture.componentInstance.moveBugs([]);
     expect(emitted).toHaveLength(1);
   });
 
-  it('describes and removes bugs, renumbering them', () => {
+  it('lists each bug with its lines and no description field, and removes them renumbering', () => {
     const key = {
       ...emptyAnswerKey(ChallengeType.BugHunting),
       bugs: [
-        { id: 'bug-1', lines: { from: 1, to: 1 }, description: '' },
-        { id: 'bug-2', lines: { from: 3, to: 3 }, description: '' },
+        { id: 'bug-1', lines: { from: 1, to: 1 } },
+        { id: 'bug-2', lines: { from: 3, to: 3 } },
       ],
     };
     render('a\nb\nc\n', key);
 
-    fixture.componentInstance.describeBug(1, 'Off by one');
-    expect(emitted.at(-1)?.bugs[1].description).toBe('Off by one');
+    const rows = elementOf(fixture).querySelectorAll('.items-row');
+    expect(rows).toHaveLength(2);
+    expect(rows[1].textContent).toContain('Bug 2 (líneas 3)');
+    expect(elementOf(fixture).querySelector('.items-row generic-input')).toBeNull();
     fixture.componentInstance.removeBug(0);
-    expect(emitted.at(-1)?.bugs).toEqual([
-      { id: 'bug-1', lines: { from: 3, to: 3 }, description: '' },
-    ]);
+    expect(emitted.at(-1)?.bugs).toEqual([{ id: 'bug-1', lines: { from: 3, to: 3 } }]);
   });
 
   it('edits the options of a blank and keeps the correct one in sync', () => {
@@ -120,8 +116,6 @@ describe('InlineKeyEditorComponent', () => {
       correct: '',
       accepted: [],
     });
-    fixture.componentInstance.setCorrect(0, 'i <= n');
-    expect(emitted.at(-1)?.blanks[0].correct).toBe('i <= n');
     fixture.componentInstance.setScoringMode('PROPORTIONAL');
     expect(emitted.at(-1)?.scoringMode).toBe('PROPORTIONAL');
     fixture.componentInstance.setScoringMode('SOMETHING');
@@ -197,11 +191,68 @@ describe('InlineKeyEditorComponent', () => {
     const sources: string[] = [];
     fixture.componentInstance.sourceChange.subscribe(next => sources.push(next));
 
-    expect(textOf(fixture)).toContain('Quitar hueco');
+    const trash = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      '.blank-remove',
+    );
+    expect(trash?.getAttribute('aria-label')).toBe('Quitar el hueco 1');
     fixture.componentInstance.removeBlank(0);
 
     expect(emitted.at(-1)?.blanks).toEqual([]);
     expect(sources.at(-1)).toBe('if (i < n) {}');
+  });
+
+  it('asks before removing a blank with more than one option written', () => {
+    render('if (/*@blank id=blank-1@*/) {}', {
+      ...emptyAnswerKey(ChallengeType.CodeCompletion),
+      blanks: [{ id: 'blank-1', options: ['i < n', 'i <= n'], correct: 'i < n', accepted: [] }],
+    });
+    const page = fixture.componentInstance;
+
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('.blank-remove')
+      ?.click();
+    fixture.detectChanges();
+
+    expect(page.pendingBlankRemoval()).toBe(0);
+    // Nothing is removed until it is confirmed.
+    expect(emitted.some(key => key.blanks.length === 0)).toBe(false);
+    expect(textOf(fixture)).toContain('¿Quitar el hueco 1?');
+
+    page.confirmRemoveBlank();
+    expect(page.pendingBlankRemoval()).toBeNull();
+    expect(emitted.at(-1)?.blanks).toEqual([]);
+  });
+
+  it('removes a blank right away when at most one option is written', () => {
+    render('if (/*@blank id=blank-1@*/) {}', {
+      ...emptyAnswerKey(ChallengeType.CodeCompletion),
+      blanks: [{ id: 'blank-1', options: ['i < n', '  '], correct: 'i < n', accepted: [] }],
+    });
+
+    fixture.componentInstance.requestRemoveBlank(0);
+
+    expect(fixture.componentInstance.pendingBlankRemoval()).toBeNull();
+    expect(emitted.at(-1)?.blanks).toEqual([]);
+  });
+
+  it('names the marked code the correct option and every other one wrong, with no picking', () => {
+    render('if (/*@blank id=blank-1@*/) {}', {
+      ...emptyAnswerKey(ChallengeType.CodeCompletion),
+      blanks: [
+        { id: 'blank-1', options: ['i < n', 'i <= n', 'i > n'], correct: 'i < n', accepted: [] },
+      ],
+    });
+    const root = fixture.nativeElement as HTMLElement;
+    const removable = Array.from(root.querySelectorAll<HTMLButtonElement>('.option button')).map(
+      button => button.getAttribute('aria-label'),
+    );
+
+    expect(textOf(fixture)).toContain('Correcta');
+    expect(textOf(fixture)).toContain('Incorrecta 1');
+    expect(textOf(fixture)).toContain('Incorrecta 2');
+    expect(root.querySelectorAll('.option input[type=radio]')).toHaveLength(0);
+    // Only the wrong options can be removed: the correct one is the code of the blank.
+    expect(removable).toEqual(['Quitar Incorrecta 1', 'Quitar Incorrecta 2']);
   });
 
   it('keeps the correct option linked through spaces and clears it when removed', () => {
@@ -230,29 +281,29 @@ describe('InlineKeyEditorComponent', () => {
     expect(emitted.at(-1)?.blanks[0].correct).toBe('');
   });
 
-  it('preserves every overlapped description when replacing bug ranges', () => {
+  it('merges the bugs a new mark overlaps into one', () => {
     render('x\n'.repeat(10), {
       ...emptyAnswerKey(ChallengeType.BugHunting),
       bugs: [
-        { id: 'bug-1', lines: { from: 1, to: 1 }, description: 'Keep me' },
-        { id: 'bug-2', lines: { from: 5, to: 7 }, description: 'Off by one' },
-        { id: 'bug-3', lines: { from: 9, to: 9 }, description: 'Wrong value' },
+        { id: 'bug-1', lines: { from: 1, to: 1 } },
+        { id: 'bug-2', lines: { from: 5, to: 7 } },
+        { id: 'bug-3', lines: { from: 9, to: 9 } },
       ],
     });
     fixture.componentInstance.pickLine(5);
     fixture.componentInstance.pickLine(9);
     expect(emitted.at(-1)?.bugs).toEqual([
-      { id: 'bug-1', lines: { from: 1, to: 1 }, description: 'Keep me' },
-      { id: 'bug-2', lines: { from: 5, to: 9 }, description: 'Off by one\n\nWrong value' },
+      { id: 'bug-1', lines: { from: 1, to: 1 } },
+      { id: 'bug-2', lines: { from: 5, to: 9 } },
     ]);
   });
 
-  it('reports colliding tracked bugs without discarding their descriptions', () => {
+  it('reports colliding tracked bugs without discarding them', () => {
     render('a\nb\nc', {
       ...emptyAnswerKey(ChallengeType.BugHunting),
       bugs: [
-        { id: 'bug-1', lines: { from: 1, to: 1 }, description: 'First' },
-        { id: 'bug-2', lines: { from: 3, to: 3 }, description: 'Second' },
+        { id: 'bug-1', lines: { from: 1, to: 1 } },
+        { id: 'bug-2', lines: { from: 3, to: 3 } },
       ],
     });
     fixture.componentInstance.moveBugs([
@@ -261,9 +312,9 @@ describe('InlineKeyEditorComponent', () => {
     ]);
     render('a', emitted.at(-1)!);
     expect(fixture.componentInstance.problems()).toContain('inlineAuthoring.problems.bugOverlap');
-    expect(fixture.componentInstance.keyDraft().bugs.map(bug => bug.description)).toEqual([
-      'First',
-      'Second',
+    expect(fixture.componentInstance.keyDraft().bugs.map(bug => bug.id)).toEqual([
+      'bug-1',
+      'bug-2',
     ]);
   });
 });

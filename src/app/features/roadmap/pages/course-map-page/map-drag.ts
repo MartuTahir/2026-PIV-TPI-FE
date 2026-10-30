@@ -1,15 +1,9 @@
 /**
  * Decisions of the drag and drop of the teacher's map, kept pure so they can be tested without a
  * browser: where a node was dropped, whether that swaps it with a sibling or moves it to another
- * unit, and how the rules of two swapped siblings travel crossed.
+ * unit. A swap exchanges display order only: rules never travel with it (R05).
  */
 
-import type {
-  PrerequisiteMode,
-  RuleGroup,
-  RuleSaveRequest,
-} from '../../data-access/roadmap/roadmap.models';
-import { flatRule, needsRuleTree, ruleLeaves, withoutElement } from '../../domain/rule-tree';
 import { NODE_SLOT_HEIGHT, NODE_SLOT_WIDTH, type Point } from './map-layout';
 
 /** Node the teacher is dragging. */
@@ -30,7 +24,7 @@ export interface DropUnit {
 
 /** What dropping a node on a point does. */
 export type DropPlan =
-  /** Dropped on a sibling of its own unit: swap places and rules. */
+  /** Dropped on a sibling of its own unit: swap places. */
   | { kind: 'swap'; sectionId: string; targetNodeId: string }
   /** Dropped inside another unit: move the node there. */
   | { kind: 'move'; sectionId: string; targetSectionId: string }
@@ -111,54 +105,4 @@ export function planNodeDrop(
   return target
     ? { kind: 'swap', sectionId: dragged.sectionId, targetNodeId: target.id }
     : { kind: 'none' };
-}
-
-/** Rules of a node as the swap reads them: the tree when it has one, else mode plus edges. */
-export interface NodeRuleState {
-  id: string;
-  /** Tree of the rule, when the node has groups or a minimum XP. */
-  rule?: RuleGroup;
-  mode: PrerequisiteMode;
-  prerequisiteIds: readonly string[];
-}
-
-/** What `saveRules` needs to store the rule a swap produced. */
-export type RuleSaveChoice = RuleSaveRequest;
-
-/** The tree of a node state, flat rules included. */
-function ruleOf(state: NodeRuleState): RuleGroup {
-  return state.rule ?? flatRule(state.mode, state.prerequisiteIds);
-}
-
-/** Turns an internal tree into the payload the store saves; an empty rule clears the node's rules. */
-function choiceOf(rule: RuleGroup): RuleSaveChoice {
-  const prerequisiteIds = ruleLeaves(rule);
-  if (prerequisiteIds.length === 0 && rule.minXp === undefined) {
-    // An empty tree clears the rule: the flat body with no prerequisites is how the backend reads it.
-    return { mode: 'AND', prerequisiteIds: [] };
-  }
-  if (!needsRuleTree(rule)) return { mode: rule.op, prerequisiteIds };
-  return { mode: rule.op, prerequisiteIds, rule };
-}
-
-/**
- * Crosses the rules of two siblings: the first receives what the second required and vice versa.
- * Before saving, each destination drops the two nodes that traded places from its new rule, so a
- * chain between them can never become a self loop or a cycle. A node that had no rule receives an
- * empty one, which clears whatever it had.
- *
- * @param first sibling dropped on the other one.
- * @param second sibling it was dropped on.
- * @returns the rule to save for each node, the first's choice first.
- */
-export function swapRuleChoices(
-  first: NodeRuleState,
-  second: NodeRuleState,
-): { first: RuleSaveChoice; second: RuleSaveChoice } {
-  const firstRule = ruleOf(first);
-  const secondRule = ruleOf(second);
-  const traded = [first.id, second.id] as const;
-  const forFirst = traded.reduce((rule, id) => withoutElement(rule, id), secondRule);
-  const forSecond = traded.reduce((rule, id) => withoutElement(rule, id), firstRule);
-  return { first: choiceOf(forFirst), second: choiceOf(forSecond) };
 }

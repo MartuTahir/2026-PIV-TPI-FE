@@ -1,159 +1,325 @@
-<div class="community-page-container">
-  <!-- Back navigation without full page reload -->
-  <div class="navigation-bar">
-    <a
-      genericButton
-      variant="ghost"
-      size="sm"
-      [routerLink]="['/courses', cohortId(), 'general']"
-      [attr.aria-label]="'community.backToCohort' | t"
-    >
-      <generic-icon name="arrow-left" [size]="16" />
-      <span>{{ 'community.backToCohort' | t }}</span>
-    </a>
-  </div>
-
-  <!-- Header with title and contextual help button -->
+<section class="page" [attr.data-layout]="layout()">
   <header class="header-row">
     <div class="title-with-help">
       <generic-title [level]="1" id="community-page-title">
         {{ community()?.name || ('community.title' | t) }}
+        @if (!isLoading() && selectedForum(); as forum) {
+          <span class="title-forum">- {{ forum.title }}</span>
+        }
       </generic-title>
       <app-help-hint [topic]="helpTopic" />
     </div>
-    @if (canCreatePosts()) {
-      <div class="primary-action">
-        <a
-          genericButton
-          variant="primary"
-          size="md"
-          [routerLink]="['new']"
-          [queryParams]="editorReturnParams()"
-        >
-          <generic-icon name="plus" [size]="16" />
-          <span>{{ 'community.postEditor.titleQuestion' | t }}</span>
-        </a>
-      </div>
-    }
   </header>
 
-  <!-- Archived / Read-Only Callout -->
   @if (isReadOnly()) {
-    <div class="callout-section">
-      <generic-callout tone="warning">
-        <strong>{{ 'community.readOnlyTitle' | t }}:</strong>
-        {{ 'community.readOnlyBody' | t }}
-      </generic-callout>
-    </div>
+    <generic-callout tone="warning">
+      <strong>{{ 'community.readOnlyTitle' | t }}:</strong>
+      {{ 'community.readOnlyBody' | t }}
+    </generic-callout>
   }
 
-  <!-- Forums selector and management actions -->
-  @if (!error()) {
-    <section class="forums-section" [attr.aria-label]="'community.forums.sectionLabel' | t">
-      <app-community-forum-selector
-        class="forums-selector"
-        [forums]="forums()"
-        [selectedForumId]="selectedForumId()"
-        (forumSelected)="onForumSelected($event)"
-      />
-      <app-community-forum-actions
-        class="forums-actions"
-        [canManage]="canManageForums()"
-        [readOnly]="isReadOnly()"
-        [forum]="selectedForum()"
-        (createRequested)="openCreateForm()"
-        (editRequested)="openEditForm()"
-        (archiveRequested)="requestArchive()"
-        (restoreRequested)="restoreForum()"
-      />
-    </section>
-  }
-
-  <!-- Content / Feed Area -->
-  <section
-    class="content-area"
-    [attr.role]="selectedForum() && !isLoading() && !error() ? 'tabpanel' : null"
-    [attr.id]="selectedPanelId()"
-    [attr.aria-labelledby]="selectedTabId() ?? 'community-page-title'"
-  >
-    @if (isLoading()) {
-      <generic-card>
-        <generic-skeleton [lines]="4" />
-      </generic-card>
-    } @else if (error()) {
-      <generic-card>
-        <generic-empty-state
-          [title]="'community.errorState.title' | t"
-          [description]="'community.errorState.description' | t"
-          iconType="error"
-        >
-          <button genericButton action variant="primary" size="md" type="button" (click)="retry()">
-            {{ 'community.errorState.retry' | t }}
-          </button>
-        </generic-empty-state>
-      </generic-card>
-    } @else if (forums().length === 0) {
-      <generic-card>
-        <generic-empty-state
-          [title]="'community.emptyForums.title' | t"
-          [description]="
-            (canManageForums() && !isReadOnly()
-              ? 'community.forums.emptyManageDescription'
-              : 'community.emptyForums.description'
-            ) | t
-          "
-        />
-      </generic-card>
-    } @else {
-      @if (selectedForum(); as forum) {
-        @if (forum.isArchived) {
-          <generic-callout tone="info">
-            {{ 'community.forums.archivedNotice' | t }}
-          </generic-callout>
-        }
-        <section class="forum-feed" aria-labelledby="selected-forum-title">
-          <header class="forum-header">
-            <div class="forum-heading">
-              <h2 id="selected-forum-title" class="forum-title">{{ forum.title }}</h2>
-              @if (forum.isArchived) {
-                <generic-badge tone="neutral">
-                  {{ 'community.forums.archivedBadge' | t }}
-                </generic-badge>
+  @if (error()) {
+    <app-error-state
+      [title]="'community.errorState.title' | t"
+      [description]="'community.errorState.description' | t"
+      [retryLabel]="'community.errorState.retry' | t"
+      (retry)="retry()"
+    />
+  } @else {
+    <!-- The hero spans the page; the three columns start below it. -->
+    @if (!isLoading() && forums().length > 0) {
+      <!-- The cohort color only paints the top strip, as on the feed cards. -->
+      <div
+        class="forum-hero"
+        [class.has-color]="!!cohortColor()"
+        [style.--cohort-color]="cohortColor() | visionColor"
+      >
+        <generic-card padding="md">
+          <div class="hero-content">
+            <div class="hero-body">
+              <div class="hero-text">
+                <div class="hero-heading">
+                  <h2 id="selected-forum-title" class="hero-title">
+                    {{ selectedForum()?.title || ('community.forums.allForums' | t) }}
+                  </h2>
+                  @if (selectedForum()?.isArchived) {
+                    <generic-badge tone="neutral">
+                      {{ 'community.forums.archivedBadge' | t }}
+                    </generic-badge>
+                  }
+                </div>
+                @if (selectedForum()?.description) {
+                  <p class="hero-description">{{ selectedForum()?.description }}</p>
+                }
+              </div>
+              @if (selectedForum(); as forum) {
+                <app-community-forum-actions
+                  class="hero-actions"
+                  part="forum"
+                  [canManage]="canManageForums()"
+                  [readOnly]="isReadOnly()"
+                  [forum]="forum"
+                  (editRequested)="openEditForm()"
+                  (archiveRequested)="requestArchive()"
+                  (restoreRequested)="restoreForum()"
+                />
               }
             </div>
-            @if (forum.description) {
-              <p class="forum-description">{{ forum.description }}</p>
-            }
-          </header>
-          <app-community-feed
-            [cohortId]="cohortId()"
-            [query]="feed.query()"
-            [cards]="feed.cards()"
-            [total]="feed.total()"
-            [lockedCount]="feed.lockedCount()"
-            [unlocksAt]="feed.unlocksAt()"
-            [isLoading]="feed.feed.isLoading()"
-            [hasError]="!!feed.feed.error()"
-            [viewMode]="feed.viewMode()"
-            [canAskQuestion]="canAskInForum()"
-            [accentColor]="cohortColor()"
-            [(searchText)]="feed.searchText"
-            (tabChange)="feed.setTab($event)"
-            (tagSelected)="feed.setTag($event)"
-            (tagCleared)="feed.clearTag()"
-            (clearFilters)="feed.clearFilters()"
-            (viewModeChange)="feed.setViewMode($event)"
-            (pageChange)="feed.setPage($event)"
-            (pageSizeChange)="feed.setPageSize($event)"
-            (retry)="feed.reload()"
-            (askQuestion)="onAskQuestion()"
-            (publishResolution)="onPublishResolution()"
-          />
-        </section>
-      }
+
+            <app-community-hero-search
+              [(searchText)]="feed.searchText"
+              [forums]="forums()"
+              [forumId]="selectedForumId()"
+              [tag]="feed.query().tag"
+              [status]="status()"
+              [suggestedTags]="side.tagItems()"
+              [recentSearches]="recentSearches()"
+              [filters]="activeFilters()"
+              (forumSelected)="onForumSelected($event)"
+              (tagSelected)="$event ? feed.setTag($event) : feed.clearTag()"
+              (statusSelected)="feed.setStatus($event)"
+              (searchPicked)="feed.setSearch($event)"
+              (recentsCleared)="clearRecentSearches()"
+              (filterRemoved)="removeFilter($event)"
+              (filtersCleared)="feed.resetAll()"
+            />
+          </div>
+        </generic-card>
+      </div>
     }
-  </section>
-</div>
+
+    <!-- Three areas: forums, feed and aside. The columns come from container queries (CSS). -->
+    <div class="community-layout">
+      <!-- One column: the views and the forum list fold into «Explorar» and «Foros (N)», so the
+           feed is not pushed down. -->
+      <div class="community-forums">
+        @if (isNarrow()) {
+          <generic-disclosure [title]="'community.explore.title' | t">
+            <ng-container [ngTemplateOutlet]="viewsNav" />
+          </generic-disclosure>
+          <generic-disclosure [title]="'community.forums.listTitle' | t" [count]="forums().length">
+            <ng-container [ngTemplateOutlet]="forumList" />
+          </generic-disclosure>
+        } @else {
+          <generic-card padding="md">
+            <ng-container [ngTemplateOutlet]="viewsNav" />
+          </generic-card>
+          <generic-card padding="md">
+            <ng-container [ngTemplateOutlet]="forumList" />
+          </generic-card>
+        }
+
+        <!-- Popular tags: left column, below the forums. -->
+        <app-community-side-blocks
+          [cohortId]="cohortId()"
+          [tags]="side.tagItems()"
+          [showActivity]="false"
+          (tagSelected)="feed.setTag($event)"
+        />
+      </div>
+
+      <ng-template #viewsNav>
+        <app-community-views-nav
+          [accent]="cohortColor()"
+          [tab]="feed.query().tab"
+          (tabSelected)="feed.setTab($event)"
+        />
+      </ng-template>
+
+      <ng-template #forumList>
+        <app-community-forum-selector
+          [accent]="cohortColor()"
+          [forums]="forums()"
+          [selectedForumId]="selectedForumId()"
+          (forumSelected)="onForumSelected($event)"
+        >
+          <app-community-forum-actions
+            actions
+            part="create"
+            [canManage]="canManageForums()"
+            [readOnly]="isReadOnly()"
+            [forum]="selectedForum()"
+            (createRequested)="openCreateForm()"
+          />
+        </app-community-forum-selector>
+
+        <!-- Moderation tools: each link only with the permission its page asks for. -->
+        @if (managementLinks().length > 0) {
+          <nav class="management-nav" aria-labelledby="community-management-title">
+            <h2 id="community-management-title" class="management-title">
+              <generic-icon name="sliders" [size]="20" aria-hidden="true" />
+              {{ 'community.management.title' | t }}
+            </h2>
+            <div role="list">
+              @for (item of managementLinks(); track item.key) {
+                <generic-list-item
+                  [title]="'community.management.' + item.key | t"
+                  [icon]="item.icon"
+                  [link]="item.link"
+                >
+                  <!-- The work waiting in the tray, so a moderator sees it without opening it. -->
+                  @if (pendingReportsCount() > 0) {
+                    <generic-badge
+                      trailing
+                      tone="danger"
+                      size="sm"
+                      [attr.aria-label]="
+                        'community.management.pendingAria' | t: { count: pendingReportsCount() }
+                      "
+                    >
+                      {{ pendingReportsCount() }}
+                    </generic-badge>
+                  }
+                </generic-list-item>
+              }
+            </div>
+          </nav>
+        }
+      </ng-template>
+
+      <div class="community-main">
+        @if (canCompose()) {
+          <generic-card class="composer" padding="md">
+            <div class="composer-row">
+              <!-- Decorative: the prompt button carries the name of the action. -->
+              <span class="composer-avatar" aria-hidden="true">
+                @if (composerUser(); as user) {
+                  <generic-avatar [name]="user.name" [src]="user.avatarUrl" size="md" />
+                } @else {
+                  <generic-icon name="user" [size]="24" />
+                }
+              </span>
+              <button
+                genericButton
+                class="composer-prompt"
+                variant="secondary"
+                block
+                type="button"
+                (click)="openQuestionDrawer()"
+              >
+                {{ 'community.composer.prompt' | t }}
+              </button>
+            </div>
+          </generic-card>
+        }
+
+        @if (isLoading()) {
+          <generic-card>
+            <generic-skeleton [lines]="4" />
+          </generic-card>
+        } @else if (forums().length === 0) {
+          <generic-card>
+            <generic-empty-state
+              [title]="'community.emptyForums.title' | t"
+              [description]="
+                (canManageForums() && !isReadOnly()
+                  ? 'community.forums.emptyManageDescription'
+                  : 'community.emptyForums.description'
+                ) | t
+              "
+            >
+              @if (canManageForums() && !isReadOnly()) {
+                <button
+                  genericButton
+                  action
+                  variant="primary"
+                  size="sm"
+                  type="button"
+                  (click)="openCreateForm()"
+                >
+                  {{ 'community.forums.actions.create' | t }}
+                </button>
+              }
+            </generic-empty-state>
+          </generic-card>
+        } @else {
+          <!-- No forum selected is the «All forums» view: the feed lists every forum. -->
+          @if (selectedForum()?.isArchived) {
+            <generic-callout tone="info">
+              {{ 'community.forums.archivedNotice' | t }}
+            </generic-callout>
+          }
+          @if (feed.isDiscovery()) {
+            <section class="forum-feed" aria-labelledby="selected-forum-title">
+              <app-community-discovery
+                [cohortId]="cohortId()"
+                [trending]="side.tagItems()"
+                [trendingLoading]="side.tagsLoading()"
+                [trendingFailed]="side.tagsFailed()"
+                [news]="discovery.news()"
+                [mostRated]="discovery.mostRated()"
+                [accentColor]="cohortColor()"
+                [canVote]="feed.canVote()"
+                [currentUserId]="feed.currentUserId()"
+                [votingIds]="feed.votingIds()"
+                [canFeature]="canFeature()"
+                [viewer]="viewer()"
+                (vote)="voteInDiscovery($event)"
+                (editRequested)="editPost($event)"
+                (deleteRequested)="requestDelete($event)"
+                (featureRequested)="openFeature($event)"
+                (tagSelected)="feed.setTag($event)"
+                (seeAll)="feed.browseTab($event)"
+                (retryNews)="discovery.reloadNews()"
+                (retryMostRated)="discovery.reloadMostRated()"
+              />
+            </section>
+          } @else {
+            <section class="forum-feed" aria-labelledby="selected-forum-title">
+              <app-community-feed
+                [cohortId]="cohortId()"
+                [query]="feed.query()"
+                [cards]="feed.cards()"
+                [total]="feed.total()"
+                [lockedCount]="feed.lockedCount()"
+                [unlocksAt]="feed.unlocksAt()"
+                [isLoading]="feed.feed.isLoading()"
+                [hasError]="!!feed.feed.error()"
+                [canAskQuestion]="canAskInForum()"
+                [accentColor]="cohortColor()"
+                [canVote]="feed.canVote()"
+                [currentUserId]="feed.currentUserId()"
+                [votingIds]="feed.votingIds()"
+                [canFeature]="canFeature()"
+                [viewer]="viewer()"
+                (vote)="feed.vote($event.postId, $event.value)"
+                (editRequested)="editPost($event)"
+                (deleteRequested)="requestDelete($event)"
+                (featureRequested)="openFeature($event)"
+                (sortChange)="feed.setTab($event)"
+                (tagSelected)="feed.setTag($event)"
+                (tagCleared)="feed.clearTag()"
+                (clearFilters)="feed.clearFilters()"
+                (pageChange)="feed.setPage($event)"
+                (pageSizeChange)="feed.setPageSize($event)"
+                (retry)="feed.reload()"
+                (askQuestion)="openQuestionDrawer()"
+                (publishResolution)="onPublishResolution()"
+              ></app-community-feed>
+            </section>
+          }
+        }
+      </div>
+
+      <aside class="community-aside" [attr.aria-label]="'community.about.title' | t">
+        <app-community-about
+          [name]="community()?.name ?? null"
+          [stats]="side.stats()"
+          [statsLoading]="side.statsLoading()"
+          [statsFailed]="side.statsFailed()"
+        />
+        <app-community-side-blocks
+          [cohortId]="cohortId()"
+          [tags]="side.tagItems()"
+          [showTags]="false"
+          [unanswered]="side.unanswered()"
+          [featured]="side.featured()"
+          (tagSelected)="feed.setTag($event)"
+        />
+      </aside>
+    </div>
+  }
+</section>
 
 <!-- Create / edit drawer. The form is rendered only while open, so it always starts fresh. -->
 <generic-drawer
@@ -187,6 +353,28 @@
   }
 </generic-drawer>
 
+<!-- Question editor drawer. The editor is rendered only while open, so it always starts fresh. -->
+<generic-drawer
+  #questionDrawer
+  class="question-drawer"
+  [open]="isQuestionDrawerOpen()"
+  side="right"
+  size="lg"
+  [title]="'community.questionDrawer.title' | t"
+  [subtitle]="'community.questionDrawer.subtitle' | t"
+  [closeLabel]="'community.questionDrawer.close' | t"
+  [dismissable]="isQuestionDrawerDismissable()"
+  (closed)="onQuestionDrawerClosed()"
+>
+  @if (isQuestionDrawerOpen()) {
+    <app-post-editor-page
+      [embedded]="true"
+      (closeRequested)="requestCloseQuestionDrawer()"
+      (published)="onQuestionPublished()"
+    />
+  }
+</generic-drawer>
+
 <!-- Archiving blocks new questions for everybody in the forum, so it is always confirmed. -->
 <generic-confirm-modal
   [open]="isArchiveConfirmOpen()"
@@ -199,3 +387,36 @@
   (confirmed)="confirmArchive()"
   (cancelled)="cancelArchive()"
 />
+
+<!-- Deleting hides the content of the post, so it is always confirmed. -->
+<generic-confirm-modal
+  [open]="isDeleteConfirmOpen()"
+  (openChange)="isDeleteConfirmOpen.set($event)"
+  [title]="'community.thread.deleteConfirm.postTitle' | t"
+  [message]="'community.thread.deleteConfirm.postMessage' | t"
+  [confirmLabel]="'community.thread.deleteConfirm.confirm' | t"
+  [cancelLabel]="'community.thread.deleteConfirm.cancel' | t"
+  [destructive]="true"
+  (confirmed)="confirmDelete()"
+  (cancelled)="cancelDelete()"
+/>
+
+<!-- Featuring is audited: the backend requires a reason, written in the moderation panel. -->
+@if (featureTarget()) {
+  <generic-modal
+    [open]="true"
+    size="md"
+    [ariaLabel]="'community.postModeration.title.' + featureAction() | t"
+    [closeLabel]="'community.postModeration.cancel' | t"
+    [dismissable]="!isFeaturing()"
+    (closed)="closeFeature()"
+  >
+    <app-community-post-moderation-panel
+      [action]="featureAction()"
+      [submitting]="isFeaturing()"
+      [errorKey]="featureErrorKey()"
+      (confirmed)="confirmFeature($event)"
+      (cancelled)="closeFeature()"
+    />
+  </generic-modal>
+}

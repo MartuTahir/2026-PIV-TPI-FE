@@ -6,7 +6,6 @@
       [me]="me"
       [photoAccept]="photoAccept"
       [photoBusy]="photoBusy()"
-      [photoError]="photoError()"
       [bannerAccept]="bannerAccept"
       [bannerBusy]="bannerBusy()"
       [bannerError]="bannerError()"
@@ -29,12 +28,28 @@
     </app-profile-identity>
 
     @if (bannerDraft(); as draft) {
-      <app-banner-crop-dialog
+      <app-image-crop-dialog
         [source]="draft"
         [uploading]="bannerBusy()"
         [uploadError]="bannerUploadError()"
         (applied)="applyBanner($event)"
         (cancelled)="cancelBannerAdjust()"
+      />
+    }
+
+    @if (photoDraft(); as draft) {
+      <app-image-crop-dialog
+        [source]="draft"
+        [aspectRatio]="1"
+        [outputWidth]="512"
+        [maxFrameWidth]="360"
+        [round]="true"
+        fileName="avatar.jpg"
+        keyPrefix="profile.photo"
+        [uploading]="photoBusy()"
+        [uploadError]="photoUploadError()"
+        (applied)="applyPhoto($event)"
+        (cancelled)="cancelPhotoAdjust()"
       />
     }
 
@@ -65,30 +80,36 @@
               [enrollments]="enrollments()"
               [loading]="enrollmentsLoading()"
               (enter)="openCourse($event)"
+              (retry)="retryEnrollments()"
             />
-          }
-
-          @if (me.role === 'PROFESSOR') {
-            <app-profile-students-panel />
           }
 
           @if (permissions.can('requestWhitelist')) {
             <generic-card>
               <section class="panel" aria-labelledby="profile-whitelist-title">
-                <h2 id="profile-whitelist-title">{{ 'profile.professor.title' | t }}</h2>
+                <div class="title-row start">
+                  <h2 id="profile-whitelist-title">{{ 'profile.professor.title' | t }}</h2>
+                  <app-help-hint [topic]="help.whitelistRequest" />
+                </div>
                 <p class="lead">{{ 'profile.professor.lead' | t }}</p>
                 <div class="row end">
                   <generic-button
                     [block]="true"
                     variant="primary"
                     size="md"
-                    (click)="navigate('/profile/whitelist-request')"
+                    (click)="openWhitelistRequest()"
                   >
                     {{ 'profile.professor.action' | t }}
                   </generic-button>
                 </div>
               </section>
             </generic-card>
+            <app-whitelist-request-drawer
+              [(open)]="whitelistRequestOpen"
+              [saving]="whitelistSaving()"
+              [errorMessage]="whitelistError()"
+              (submitted)="sendWhitelistRequest($event)"
+            />
           }
 
           @if (permissions.can('manageWhitelist')) {
@@ -96,6 +117,18 @@
               <section class="panel" aria-labelledby="profile-access-title">
                 <h2 id="profile-access-title">{{ 'profile.admin.title' | t }}</h2>
                 <p class="lead">{{ 'profile.admin.lead' | t }}</p>
+                @if (pendingRequestsFailed()) {
+                  <generic-callout tone="danger" [title]="'profile.admin.pendingError' | t">
+                    <generic-button
+                      action
+                      variant="ghost"
+                      size="sm"
+                      (click)="retryPendingRequests()"
+                    >
+                      {{ 'profile.admin.pendingRetry' | t }}
+                    </generic-button>
+                  </generic-callout>
+                }
                 <div class="row">
                   <span class="who">
                     @if (pendingRequests(); as pending) {
@@ -352,7 +385,7 @@
                         'profile.terms.graceBody'
                           | t
                             : {
-                                date: (current.enforcementDate | date: 'dd/MM/yyyy' : 'UTC') ?? '',
+                                date: (current.enforcementDate | localDay: 'UTC'),
                                 summary: current.changeSummary,
                               }
                       }}
@@ -382,8 +415,8 @@
                 }
                 @if (upcomingTerms(); as upcoming) {
                   <!-- ui-review: @let declarations, not visible text; dates in UTC like the rest here -->
-                  @let effective = upcoming.effectiveFrom | date: 'dd/MM/yyyy' : 'UTC';
-                  @let deadline = upcoming.enforcementDate | date: 'dd/MM/yyyy' : 'UTC';
+                  @let effective = upcoming.effectiveFrom | localDay: 'UTC';
+                  @let deadline = upcoming.enforcementDate | localDay: 'UTC';
                   <generic-callout
                     tone="info"
                     [title]="
@@ -596,5 +629,9 @@
   <generic-empty-state
     [title]="'profile.error.title' | t"
     [description]="'profile.error.description' | t"
-  />
+  >
+    <generic-button action variant="secondary" size="sm" (click)="retryMe()">
+      {{ 'profile.error.retry' | t }}
+    </generic-button>
+  </generic-empty-state>
 }

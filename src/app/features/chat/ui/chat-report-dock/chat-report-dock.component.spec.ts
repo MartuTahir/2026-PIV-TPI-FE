@@ -12,6 +12,7 @@ try {
 }
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ChatReportCreatedResponse } from '../../data-access/chat-reports.models';
 import { ChatReportsService } from '../../data-access/chat-reports.service';
@@ -117,6 +118,34 @@ describe('ChatReportDockComponent', () => {
       'Este mensaje ya fue reportado previamente y se encuentra en revisión.',
     );
     expect(component.isReported('msg-102')).toBe(true);
+    expect(component.submitting()).toBe(false);
+  });
+
+  it('handles ApiError 409 conflict correctly', () => {
+    const apiError = new ApiError(
+      {
+        type: 'https://api.example.com/errors/conflict',
+        title: 'Conflict',
+        status: 409,
+        detail: 'Already reported',
+        instance: '/messages/msg-102/report',
+        requestId: 'req-1',
+      },
+      'conflict',
+    );
+    mockReportsService.createReport.mockReturnValue(throwError(() => apiError));
+
+    component.open('msg-102');
+    component.submit({
+      messageId: 'msg-102',
+      payload: { reason: 'SPAM' },
+    });
+
+    expect(component.error()).toBe(
+      'Este mensaje ya fue reportado previamente y se encuentra en revisión.',
+    );
+    expect(component.isReported('msg-102')).toBe(true);
+    expect(component.submitting()).toBe(false);
     expect(component.submitting()).toBe(false);
   });
 

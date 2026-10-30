@@ -100,6 +100,18 @@ describe('RubricTemplateEditorPageComponent', () => {
     expect(api.save).toHaveBeenCalled();
     expect(api.publish).toHaveBeenCalledWith('t1');
     expect(toast.success).toHaveBeenCalledWith('admin.rubricTemplates.editor.published');
+    expect(navigate).toHaveBeenCalledWith('/admin/llm/golden-set/rubric-templates');
+    expect(resource.reload).not.toHaveBeenCalled();
+  });
+
+  it('reloads the version when the router refuses to go back to the list', async () => {
+    render(template('DRAFT', [20, 20, 20, 20, 20]));
+    navigate.mockResolvedValue(false);
+
+    page.publish();
+    await Promise.resolve();
+    await Promise.resolve();
+
     expect(resource.reload).toHaveBeenCalled();
   });
 

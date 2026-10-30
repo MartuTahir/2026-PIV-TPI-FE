@@ -8,6 +8,13 @@
   gap: var(--page-gap);
 }
 
+/* First load of the page: the kit's loading sits in the middle of the content area, not on top. */
+generic-page-loading {
+  display: grid;
+  align-content: center;
+  min-block-size: 50vh;
+}
+
 .page-header {
   display: flex;
   flex-direction: column;
@@ -27,10 +34,43 @@
   max-width: 75ch;
 }
 
-/* The way back to the wallet, above the full list of movements. */
-.back {
-  align-self: flex-start;
-  gap: var(--space-1);
+/*
+ * The way back to the wallet shares one cell with the title, and only one of them is seen: the
+ * link in the full list of movements, the title elsewhere. Both stay in the flow of every view, so
+ * the slot always takes the wider of the two (the link never runs over the course picker, also
+ * with the dyslexia font) and the row wraps at the same width in every view. The height is the
+ * title's alone: the link, taller, hangs centred from a box of no height, so the header does not
+ * grow when the course picker wraps to its own line on phones.
+ */
+.title-slot {
+  display: grid;
+  align-items: center;
+}
+
+.title-slot > * {
+  grid-area: 1 / 1;
+}
+
+.title-slot > app-back-link {
+  display: flex;
+  align-items: center;
+  block-size: 0;
+}
+
+/*
+ * Kept in place and for screen readers, only not painted, so the header does not change size. Not
+ * selectable either, so a drag over the back link does not pick up the hidden text. Its opacity
+ * paints it over the back link that shares its cell, so it lets the pointer through to the link.
+ */
+.unseen {
+  opacity: 0;
+  user-select: none;
+  pointer-events: none;
+}
+
+/* Room kept and nothing else: not seen, not focused, not read. */
+.reserved {
+  visibility: hidden;
 }
 
 /*
@@ -105,10 +145,14 @@
   white-space: nowrap;
 }
 
+/* A challenge title can be long (and wider with OpenDyslexic): the name wraps instead of being cut. */
 .recent-name {
+  overflow: visible;
   color: var(--text-primary);
   font-size: var(--fs-ui);
   font-weight: 600;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .recent-meta {
@@ -125,15 +169,36 @@
 }
 
 .recent-empty {
-  margin: var(--space-3) 0 0;
-  color: var(--text-muted);
-  font-size: var(--fs-small);
+  margin-top: var(--space-3);
+}
+
+/* The foot of the latest auctions: "Ver más" on the left and the button to the active auctions on
+   the right, pinned to the bottom like the buttons of the equipment card beside it. */
+.card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: auto;
+  padding-top: var(--space-2);
 }
 
 .see-more {
   display: flex;
   width: fit-content;
   margin: var(--space-2) 0 0 auto;
+}
+
+.card-foot .see-more {
+  margin: 0;
+}
+
+/* Held at the bottom of the screen, centered on the page, while the second row is below it. */
+.more-below {
+  position: sticky;
+  bottom: var(--space-4);
+  z-index: var(--z-sticky);
+  align-self: center;
 }
 
 @media (width < 1100px) {

@@ -1,3 +1,5 @@
+import type { StoredItemIcon } from './item-icon';
+
 export type MarketplaceItemType = 'SHIELD' | 'BOOST_XP' | 'BOOST_COINS' | 'LIFE';
 
 export type MarketplaceBoostMode = 'TTL' | 'PER_EXAM';
@@ -20,8 +22,8 @@ export interface MarketplaceOfferConfiguration {
   readonly effectSummary?: string | null;
 }
 
-/** Public storefront contract exposed to enrolled students. */
-export interface MarketplaceOffer {
+/** Public storefront contract exposed to enrolled students; its icon fields come with DEC-046. */
+export interface MarketplaceOffer extends StoredItemIcon {
   readonly id: number;
   readonly courseId: string;
   readonly templateId: string;
@@ -34,6 +36,7 @@ export interface MarketplaceOffer {
   readonly limitedStock: boolean;
   readonly active?: boolean | null;
   readonly status?: string | null;
+  /** Deprecated by tpi-market: a fixed text per type. The icon is `iconShape` + `iconVariant`. */
   readonly icon?: string | null;
   readonly badgeLabel?: string | null;
   readonly configuration?: MarketplaceOfferConfiguration | null;

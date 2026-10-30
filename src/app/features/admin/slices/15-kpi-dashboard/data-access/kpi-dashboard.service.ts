@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
+import { TokenStoreService } from '../../../../../core/services/token-store.service';
 import { ReportExportFormat } from '../../07-admin-dashboard-shell/services/report-export.models';
 
 import { CsatKpi } from './csat-kpi.models';
@@ -68,28 +69,45 @@ export function kpiExportFileName(
 @Injectable({ providedIn: 'root' })
 export class KpiDashboardService {
   private readonly httpService = inject(HttpGenericService);
+  private readonly session = inject(TokenStoreService);
 
   /**
    * Platform KPIs: consolidated first, then one entry per course. Both screens that read them (the
    * KPI dashboard and the overview) tell a failure themselves, so no global toast repeats it.
+   *
+   * The service is a root singleton that outlives a sign-out, so the request follows the session:
+   * nothing is asked while nobody is signed in, and a new account or organization (a new scope
+   * revision) starts over instead of showing the previous person's KPIs.
    */
   readonly platformKpis: HttpResourceRef<CsatKpi[] | undefined> = this.httpService.resource<
     CsatKpi[]
-  >(() => ({ url: KPI_ENDPOINT, context: new HttpContext().set(SKIP_ERROR_TOAST, true) }));
+  >(() => {
+    this.session.scopeRevision();
+    if (!this.session.isAuthenticated()) {
+      return undefined;
+    }
+    return { url: KPI_ENDPOINT, context: new HttpContext().set(SKIP_ERROR_TOAST, true) };
+  });
 
   /** The KPIs of each course: the platform view without its consolidated entry. */
-  readonly courseKpis = computed<CsatKpi[]>(() =>
-    (this.platformKpis.value() ?? []).filter(
+  readonly courseKpis = computed<CsatKpi[]>(() => {
+    if (!this.platformKpis.hasValue()) {
+      return [];
+    }
+    return (this.platformKpis.value() ?? []).filter(
       (entry): entry is CsatKpi & { courseId: string } =>
         entry.courseId !== null && entry.courseId !== 'ALL',
-    ),
-  );
+    );
+  });
 
   /**
    * Consolidated CSAT KPIs of the whole platform: the first entry of the
    * platform view, whose course id "ALL" is the platform marker.
    */
   readonly kpi = computed<CsatKpi | null>(() => {
+    if (!this.platformKpis.hasValue()) {
+      return null;
+    }
     const list = this.platformKpis.value() ?? [];
     const consolidated =
       list.find(entry => entry.courseId === null || entry.courseId === 'ALL') ?? list[0] ?? null;

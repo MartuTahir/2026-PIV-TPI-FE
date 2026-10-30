@@ -1,19 +1,6 @@
 <section class="page" aria-labelledby="course-ai-title">
   <header class="header">
-    <div class="title-row">
-      <h2 id="course-ai-title">{{ 'courses.aiSettings.title' | t }}</h2>
-      @if (!isAdmin()) {
-        <a
-          class="keys-link"
-          genericButton
-          variant="primary"
-          size="sm"
-          routerLink="/profile/ai-keys"
-        >
-          {{ 'navbar.account.aiKeys' | t }}
-        </a>
-      }
-    </div>
+    <h2 id="course-ai-title">{{ 'courses.aiSettings.title' | t }}</h2>
     <p class="intro">{{ 'courses.aiSettings.intro' | t }}</p>
   </header>
 
@@ -21,16 +8,36 @@
     @if (isAdmin()) {
       <app-llm-functions-panel [scope]="courseScope" (goToCalibration)="goToCalibration()" />
     } @else if (courseScope.kind === 'course') {
-      <app-course-agent-panel [courseId]="courseScope.courseId" />
-      <app-personal-keys-panel [courseId]="courseScope.courseId" (changed)="reloadSummary()" />
-      <app-course-ai-functions-summary
-        [assignments]="assignments.value()"
-        [deployments]="deployments.value()"
-        [personalTutor]="personalTutor()"
-        [loading]="summaryLoading()"
-        [failed]="!!assignments.error()"
-        (retry)="retrySummary()"
+      <generic-tabs
+        class="tabs"
+        idPrefix="course-ai"
+        align="center"
+        [tabs]="tabs()"
+        [activeId]="activeTab()"
+        (activeIdChange)="selectTab($event)"
       />
+
+      <!-- Both panels stay mounted: a key added in "Proveedores" refreshes the models to turn on. -->
+      <section
+        class="tab-panel"
+        role="tabpanel"
+        id="course-ai-panel-providers"
+        aria-labelledby="course-ai-tab-providers"
+        [hidden]="activeTab() !== 'providers'"
+      >
+        <app-llm-providers-panel [scope]="mine" (changed)="refreshPersonalKeys()" />
+        <app-my-keys-consumption />
+      </section>
+
+      <section
+        class="tab-panel"
+        role="tabpanel"
+        id="course-ai-panel-models"
+        aria-labelledby="course-ai-tab-models"
+        [hidden]="activeTab() !== 'models'"
+      >
+        <app-course-ai-panel [courseId]="courseScope.courseId" />
+      </section>
     }
   } @else {
     <div class="loading" role="status" [attr.aria-label]="'courses.aiSettings.loading' | t">

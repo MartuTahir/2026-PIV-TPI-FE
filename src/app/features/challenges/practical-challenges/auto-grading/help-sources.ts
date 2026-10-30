@@ -59,8 +59,4 @@ export const AUTO_GRADING_HELP_SOURCES: Readonly<
     `${DOC} (section 3.3 and section 4, row "Destino de Ejecución (CI)": the assignment locks once real student submissions exist)`,
     OWNER_LATER,
   ],
-  dryRun: [
-    `${DOC} (section 3.2: dry-run is asynchronous, limited per challenge, and publishing needs 100/100)`,
-    OWNER_LATER,
-  ],
 };

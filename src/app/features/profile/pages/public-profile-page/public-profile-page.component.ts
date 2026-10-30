@@ -9,11 +9,13 @@ import {
 } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
-import { catchError, forkJoin, map, of, switchMap } from 'rxjs';
+import { catchError, forkJoin, map, Observable, of, startWith, switchMap } from 'rxjs';
 
 import {
   GenericAvatar,
   GenericBadge,
+  GenericButton,
+  GenericCallout,
   GenericCard,
   GenericEmptyState,
   GenericPageLoading,
@@ -22,6 +24,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { ApiError, httpStatusOf } from '../../../../core/models/problem-details.model';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { MiniProfile } from '../../../../core/models/mini-profile.model';
@@ -29,16 +32,16 @@ import { PublicProfile } from '../../../../core/models/auth.model';
 import { MiniProfileService } from '../../../../core/services/mini-profile.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { AdminUsersService } from '../../../admin/data-access/admin-users.service';
-import { countryLabel, timeZoneLabel } from '../../data-access/profile-details.options';
+import { OtherProfileDetails } from '../../data-access/profile-details.models';
 import { ProfileService } from '../../data-access/profile.service';
+import {
+  ProfileActivityViewComponent,
+  hasAccessActivity,
+} from '../../ui/profile-activity-view/profile-activity-view.component';
+import { ProfileDetailsViewComponent } from '../../ui/profile-details-view/profile-details-view.component';
 
 interface IdentityFact {
   readonly labelKey: string;
-  readonly value: string;
-}
-
-interface DetailRow {
-  readonly label: string;
   readonly value: string;
 }
 
@@ -61,12 +64,25 @@ function publicProfileFromMini(mini: MiniProfile): PublicProfile {
   };
 }
 
-function formatDateTime(value: string | null | undefined): string | null {
-  if (!value) return null;
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? null
-    : date.toLocaleString('es-AR', { dateStyle: 'medium', timeStyle: 'short' });
+/**
+ * What the page could read of the account: the profile (`partial` when part of it could not be
+ * read), or why there is none. `missing` is an account that does not exist or is closed to the
+ * viewer; `unavailable` is a request that got no answer (offline, server down), worth retrying.
+ */
+type ProfileState =
+  | {
+      readonly status: 'ready';
+      readonly profile: PublicProfile;
+      readonly details: OtherProfileDetails | null;
+      readonly partial: boolean;
+    }
+  | { readonly status: 'missing' }
+  | { readonly status: 'unavailable' };
+
+/** No answer at all, or a server failure: the account may well exist, so it is not "not found". */
+function isUnavailable(error: unknown): boolean {
+  const status = httpStatusOf(error);
+  return status === 0 || (status !== null && status >= 500);
 }
 
 @Component({
@@ -76,11 +92,15 @@ function formatDateTime(value: string | null | undefined): string | null {
     GenericIcon,
     GenericAvatar,
     GenericBadge,
+    GenericButton,
+    GenericCallout,
     GenericCard,
     GenericEmptyState,
     GenericPageLoading,
     GenericTitle,
     TPipe,
+    ProfileActivityViewComponent,
+    ProfileDetailsViewComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './public-profile-page.component.html',
@@ -100,48 +120,121 @@ export class PublicProfilePageComponent {
 
   protected readonly avatarError = signal(false);
   protected readonly bannerError = signal(false);
+  /** The administrative data (role, student number) could not be read, so the profile is partial. */
+  protected readonly adminDataFailed = signal(false);
 
   // `currentUser().role` keeps the legacy spelling ('student', 'teacher'), not the API's `STUDENT`.
   private readonly viewerIsStudent = computed(
     () => (this.auth.currentUser()?.role ?? '').toUpperCase() === 'STUDENT',
   );
 
-  protected readonly profile = toSignal(
-    toObservable(this.ref).pipe(
-      switchMap(ref => {
+  /** Bumped by "Reintentar" to read the account again. */
+  private readonly attempt = signal(0);
+  private readonly request = computed(() => ({ ref: this.ref(), attempt: this.attempt() }));
+
+  /** `undefined` while the account is being read. */
+  protected readonly state = toSignal(
+    toObservable(this.request).pipe(
+      switchMap(({ ref }) => {
         this.avatarError.set(false);
         this.bannerError.set(false);
+        this.adminDataFailed.set(false);
+        // A failed read stays out of the page, but a request with no answer is remembered so the
+        // page does not claim the account does not exist when it simply could not be reached.
+        let unreachable = false;
+        const orElse =
+          <F>(fallback: F) =>
+          <S>(source: Observable<S>): Observable<S | F> =>
+            source.pipe(
+              catchError((error: unknown) => {
+                if (isUnavailable(error)) unreachable = true;
+                return of(fallback);
+              }),
+            );
         // Staff get the full profile; a STUDENT is refused it by design, so it is not even asked.
+        // Quiet, like the mini profile: the page itself says what could not be read.
         const publicReq = this.viewerIsStudent()
           ? of(null)
-          : this.profileService.getPublicProfile(ref).pipe(catchError(() => of(null)));
-        const miniReq = this.miniProfiles.get(ref).pipe(catchError(() => of(null)));
+          : this.profileService.getPublicProfile(ref, { quiet: true }).pipe(orElse(null));
+        // What this role may see of the optional profile; the backend decides, the page draws it.
+        const detailsReq = this.viewerIsStudent()
+          ? of(null)
+          : this.profileService.getOtherProfileDetails(ref, { quiet: true }).pipe(orElse(null));
+        const miniReq = this.miniProfiles.get(ref).pipe(orElse(null));
         const adminReq =
           this.adminUsersService && !this.viewerIsStudent()
-            ? this.adminUsersService.listUsers().pipe(catchError(() => of([])))
+            ? this.adminUsersService.listUsers({ quiet: true }).pipe(
+                catchError((error: unknown) => {
+                  // 401/403/404: this viewer is not an administrator, which is expected.
+                  const status = error instanceof ApiError ? error.problem.status : 0;
+                  this.adminDataFailed.set(![401, 403, 404].includes(status));
+                  return of([]);
+                }),
+              )
             : of([]);
 
-        return forkJoin({ publicProfile: publicReq, mini: miniReq, adminUsers: adminReq }).pipe(
-          map(({ publicProfile, mini, adminUsers }) => {
+        return forkJoin({
+          publicProfile: publicReq,
+          mini: miniReq,
+          details: detailsReq,
+          adminUsers: adminReq,
+        }).pipe(
+          map(({ publicProfile, mini, details, adminUsers }): ProfileState => {
             const base = publicProfile ?? (mini ? publicProfileFromMini(mini) : null);
-            if (!base) return null;
+            if (!base) return { status: unreachable ? 'unavailable' : 'missing' };
             const adminUser = adminUsers.find(u => u.publicRef === ref || u.id === ref);
             return {
-              ...base,
-              bannerUrl: mini?.bannerUrl ?? null,
-              description: base.description ?? mini?.description ?? null,
-              role: base.role ?? adminUser?.role,
-              createdAt: base.createdAt ?? adminUser?.createdAt,
-              legajo: base.legajo ?? adminUser?.legajo ?? null,
-              accountStatus: base.accountStatus ?? adminUser?.accountStatus ?? null,
+              status: 'ready',
+              partial: unreachable,
+              details,
+              profile: {
+                ...base,
+                email: base.email ?? details?.email ?? null,
+                bannerUrl: mini?.bannerUrl ?? null,
+                description: base.description ?? mini?.description ?? null,
+                role: base.role ?? adminUser?.role,
+                createdAt: base.createdAt ?? adminUser?.createdAt,
+                legajo: base.legajo ?? adminUser?.legajo ?? null,
+                accountStatus: base.accountStatus ?? adminUser?.accountStatus ?? null,
+              },
             };
           }),
-          catchError(() => of(null)),
+          catchError(() => of<ProfileState>({ status: 'unavailable' })),
+          startWith(undefined),
         );
       }),
     ),
     { initialValue: undefined },
   );
+
+  /** The profile to show; `null` when there is none (see `state` for why). */
+  protected readonly profile = computed(() => {
+    const state = this.state();
+    if (state === undefined) return undefined;
+    return state.status === 'ready' ? state.profile : null;
+  });
+
+  /** The optional profile data this role may see, as the backend scoped it; `null` when there is none. */
+  protected readonly details = computed(() => {
+    const state = this.state();
+    return state?.status === 'ready' ? state.details : null;
+  });
+
+  protected readonly hasActivity = computed(() => {
+    const details = this.details();
+    return details !== null && hasAccessActivity(details);
+  });
+
+  /** Part of the profile could not be read (no answer): the page shows the rest and says so. */
+  protected readonly partial = computed(() => {
+    const state = this.state();
+    return state?.status === 'ready' && state.partial;
+  });
+
+  /** Reads the account again after it could not be reached. */
+  protected retry(): void {
+    this.attempt.update(n => n + 1);
+  }
 
   protected readonly fullName = computed(() => {
     const p = this.profile();
@@ -160,38 +253,11 @@ export class PublicProfilePageComponent {
     if (p.createdAt) {
       facts.push({
         labelKey: 'profile.identity.memberSince',
-        value: new Date(p.createdAt).toLocaleDateString('es-AR'),
+        value: new Date(p.createdAt).toLocaleDateString(this.i18n.locale()),
       });
     }
     return facts;
   });
-
-  protected readonly detailsRows = computed<DetailRow[]>(() => {
-    const p = this.profile();
-    if (!p) return [];
-    // Labels and values go through i18n together, so a row never mixes two languages.
-    const t = (key: string): string => this.i18n.t(key);
-    const notSet = t('profile.details.notSet');
-    const textOrNotSet = (value: string | null | undefined): string =>
-      value !== null && value !== undefined && value.trim() !== '' ? value : notSet;
-    // Named in the language of the page each time, so a language switch reaches it too.
-    const country = p.country ? countryLabel(p.country, this.i18n.locale()) : notSet;
-    return [
-      { label: t('profile.details.country'), value: country },
-      { label: t('profile.details.city'), value: textOrNotSet(p.city) },
-      {
-        label: t('profile.details.timeZone'),
-        value: p.timeZone ? timeZoneLabel(p.timeZone, this.i18n) : notSet,
-      },
-      {
-        label: t('profile.details.emailVisibleToCourse'),
-        value: t(p.emailVisibleToCourse ? 'profile.details.yes' : 'profile.details.no'),
-      },
-    ];
-  });
-
-  protected readonly firstAccess = computed(() => formatDateTime(this.profile()?.firstAccessAt));
-  protected readonly lastAccess = computed(() => formatDateTime(this.profile()?.lastAccessAt));
 
   constructor() {
     inject(BreadcrumbService).bindPageCrumbs(() => {

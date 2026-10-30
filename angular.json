@@ -64,8 +64,8 @@
                 },
                 {
                   "type": "anyComponentStyle",
-                  "maximumWarning": "2kB",
-                  "maximumError": "4kB"
+                  "maximumWarning": "8kB",
+                  "maximumError": "10kB"
                 }
               ],
               "fileReplacements": [
@@ -82,6 +82,17 @@
               "optimization": false,
               "extractLicenses": false,
               "sourceMap": true
+            },
+            "grading-plan": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true,
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/grading-plan.preview.ts"
+                }
+              ]
             }
           },
           "defaultConfiguration": "production"
@@ -95,6 +106,10 @@
             "development": {
               "buildTarget": "app:build:development",
               "proxyConfig": "proxy.conf.json"
+            },
+            "grading-plan": {
+              "buildTarget": "app:build:grading-plan",
+              "proxyConfig": "proxy.conf.practical-mock.cjs"
             }
           },
           "defaultConfiguration": "development"

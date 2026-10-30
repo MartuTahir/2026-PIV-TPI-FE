@@ -1,33 +1,8 @@
-<generic-tabs
-  #tabs
-  class="tabs"
-  [idPrefix]="tabsIdPrefix"
-  [tabs]="[
-    { id: 'popular', label: 'community.feed.tabs.popular' | t },
-    { id: 'recent', label: 'community.feed.tabs.recent' | t },
-    { id: 'unanswered', label: 'community.feed.tabs.unanswered' | t },
-    { id: 'featured', label: 'community.feed.tabs.featured' | t },
-    { id: 'resolutions', label: 'community.feed.tabs.resolutions' | t },
-  ]"
-  [activeId]="query().tab"
-  (tabChange)="onTabChange($event.id)"
-/>
+<!-- The page projects its search here, above the sort and the posts. -->
+<ng-content select="[feedSearch]" />
 
-<div
-  class="panel"
-  role="tabpanel"
-  [id]="tabs.panelId(query().tab)"
-  [attr.aria-labelledby]="tabs.tabId(query().tab)"
->
+<div class="panel">
   <div class="toolbar">
-    <generic-search-field
-      class="search"
-      [(value)]="searchText"
-      [label]="'community.feed.search.label' | t"
-      [placeholder]="'community.feed.search.placeholder' | t"
-      [clearLabel]="'community.feed.search.clear' | t"
-    />
-
     @if (query().tag; as tag) {
       <p class="active-tag">
         <span>{{ 'community.feed.activeTag' | t }}</span>
@@ -45,16 +20,16 @@
       </p>
     }
 
-    <generic-view-toggle
-      class="view-toggle"
-      [mode]="viewMode()"
-      (modeChange)="viewModeChange.emit($event)"
-      [groupLabel]="'community.feed.view.group' | t"
-      [cardsLabel]="'community.feed.view.cards' | t"
-      [cardsTitle]="'community.feed.view.cards' | t"
-      [listLabel]="'community.feed.view.list' | t"
-      [listTitle]="'community.feed.view.list' | t"
-    />
+    <!-- Only «Todas» has a sort: the other views keep the order of the backend. -->
+    @if (isAllView()) {
+      <generic-segmented
+        size="sm"
+        [options]="sortOptions()"
+        [value]="query().tab"
+        (valueChange)="onSort($event)"
+        [label]="'community.feed.tabs.sort' | t"
+      />
+    }
   </div>
   @if (hasLockedResolutions()) {
     <div class="locked-banner" role="status">
@@ -84,7 +59,7 @@
   <div class="results" #results tabindex="-1" [attr.aria-busy]="isLoading()">
     @if (isLoading() && !hasPosts()) {
       <p class="visually-hidden" role="status">{{ 'community.feed.loading' | t }}</p>
-      <ul class="skeleton-grid" aria-hidden="true">
+      <ul class="list" aria-hidden="true">
         @for (skeleton of skeletons; track skeleton) {
           <li><generic-skeleton variant="card" /></li>
         }
@@ -113,7 +88,13 @@
         [description]="'community.feed.filteredOut.description' | t"
       >
         <div class="state-action" action>
-          <button genericButton variant="secondary" type="button" (click)="clearFilters.emit()">
+          <button
+            genericButton
+            variant="ghost"
+            size="sm"
+            type="button"
+            (click)="clearFilters.emit()"
+          >
             {{ 'community.feed.filteredOut.clear' | t }}
           </button>
         </div>
@@ -139,13 +120,20 @@
               <button
                 genericButton
                 variant="primary"
+                size="sm"
                 type="button"
                 (click)="publishResolution.emit()"
               >
                 {{ 'community.feed.publishResolution' | t }}
               </button>
             } @else {
-              <button genericButton variant="primary" type="button" (click)="askQuestion.emit()">
+              <button
+                genericButton
+                variant="primary"
+                size="sm"
+                type="button"
+                (click)="askQuestion.emit()"
+              >
                 {{ 'community.askQuestion' | t }}
               </button>
             }
@@ -153,14 +141,24 @@
         }
       </generic-empty-state>
     } @else {
-      <ul [class]="viewMode() === 'list' ? 'list' : 'cards'" role="list">
+      <ul class="list" role="list">
         @for (card of cards(); track card.id) {
           <li>
             <app-community-post-card
               [card]="card"
               [cohortId]="cohortId()"
               [accentColor]="accentColor()"
+              [showForumName]="showForumName()"
+              [canVote]="canVote()"
+              [currentUserId]="currentUserId()"
+              [voting]="votingIds().has(card.id)"
+              [canFeature]="canFeature()"
               (tagSelected)="tagSelected.emit($event)"
+              (vote)="vote.emit({ postId: card.id, value: $event })"
+              (featureRequested)="featureRequested.emit(card)"
+              [viewer]="viewer()"
+              (editRequested)="editRequested.emit($event)"
+              (deleteRequested)="deleteRequested.emit($event)"
             />
           </li>
         }

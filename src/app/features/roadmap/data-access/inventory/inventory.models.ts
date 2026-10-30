@@ -26,23 +26,6 @@ export type KnownInventoryStatus = (typeof KNOWN_INVENTORY_STATUSES)[number];
  */
 export type InventoryStatus = KnownInventoryStatus | (string & {});
 
-/** True when the backend sent one of the statuses the UI can label specially. */
-export function isKnownInventoryStatus(status: InventoryStatus): status is KnownInventoryStatus {
-  return (KNOWN_INVENTORY_STATUSES as readonly string[]).includes(status);
-}
-
-/** Dictionary key of the label per known status; unknown values fall back to the raw string. */
-export const INVENTORY_STATUS_LABEL: Record<KnownInventoryStatus, string> = {
-  AVAILABLE: 'inventoryRm.status.AVAILABLE',
-  EQUIPPED: 'inventoryRm.status.EQUIPPED',
-  RESERVED: 'inventoryRm.status.RESERVED',
-  CONSUMED: 'inventoryRm.status.CONSUMED',
-};
-
-export function inventoryStatusLabel(status: InventoryStatus): string {
-  return isKnownInventoryStatus(status) ? INVENTORY_STATUS_LABEL[status] : status;
-}
-
 /** An item owned by the student, as Accounting reports it. */
 export interface InventoryItemView {
   /** Instance being equipped/unequipped (never the catalog id). */

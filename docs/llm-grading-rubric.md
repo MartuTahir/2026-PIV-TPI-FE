@@ -18,10 +18,13 @@ Entry point: `/challenges/practical/edit/:challengeId`, tab `Rúbrica`
   while the rubric tab is open and the course has AI enabled. Neither editor is shown until it
   answers, so no edit is lost when the tab swaps editors.
 - Selecting `LLM` opens a confirmation with the cost notice. After confirming:
-  - With a stored LLM rubric, the selection is saved with `PUT .../llm-grading-evaluator`.
+  - With a stored LLM rubric, the selection is saved with `PUT .../llm-grading-evaluator`. If the
+    saved prompt is not approved yet, the backend answers `409`
+    (`PRACTICAL_GRADING_PROMPT_APPROVAL_REQUIRED`): the approval pop-up opens and, once the teacher
+    approves, the selection is sent again.
   - Without one, nothing is written: the LLM editor opens on the template so the teacher reviews
-    it, and only the teacher's own save of the rubric writes the evaluator. Choosing `INTERNAL`
-    before that save leaves everything as it was.
+    it, and only the teacher's own save of the rubric starts the activation (after the prompt is
+    approved, see below). Choosing `INTERNAL` before that leaves everything as it was.
 - A rejected selection (`400`, `403`, ...) is explained next to the control and the control goes
   back to the evaluator in force; a rubric the teacher already saved stays stored.
 - The template is never stored on the teacher's behalf.
@@ -42,6 +45,36 @@ Entry point: `/challenges/practical/edit/:challengeId`, tab `Rúbrica`
 - A criterion or section the teacher adds is identified after its label or title (lowercase
   snake_case, made unique with `_2`, `_3`, ...). One that comes from the stored rubric or the
   template keeps its identifier when it is renamed, so published feedback keeps pointing at it.
+
+### Prompt approval (required before the LLM evaluator is used)
+
+Every saved rubric is a new version whose prompt the creator must approve. Until then the backend
+refuses to select `LLM` and to start new LLM attempts (`409`,
+`PRACTICAL_GRADING_PROMPT_APPROVAL_REQUIRED`); attempts that already started are not affected.
+
+- Saving the LLM rubric opens `LlmPromptApprovalModalComponent`. It reads
+  `GET .../challenges/{id}/llm-grading-rubric/prompt` (`204`: no rubric saved yet) every time it
+  opens, so it always shows the version about to be approved.
+- The pop-up shows the preview as one readable document, in the order the model reads it: the
+  fixed platform rules (`system_instructions`), the criteria with their weight, the private
+  guidance (never shown to students) and the data each correction adds. The `{{attempt.*}}` /
+  `{{sandbox.*}}` markers of `input_json` are shown by name in plain words ("Código de cada
+  archivo"), and the text wraps to the dialog width, so it never scrolls sideways. The response
+  schema (`output_schema_json`) is not shown: the product decision is that the teacher approves
+  what the model is asked to evaluate, not its output format. If the input does not have the
+  expected shape, the raw text is shown instead of hiding what is approved.
+- The approve button is disabled until the teacher ticks that they read it. It then sends
+  `PUT .../prompt/approval` with `rubric_version_id` and `preview_sha256` exactly as read; nothing
+  is sent without that action.
+- A `409` on the approval means the rubric changed meanwhile: the preview is read again and the
+  teacher reviews the new one. A prompt that is already approved closes the pop-up at once.
+- Leaving with "Ahora no" writes nothing. The tab keeps a warning with a "review and approve"
+  button, and a pending activation stays pending (the evaluator in force does not change).
+- The pop-up is a modal on purpose: it is a blocking decision (the evaluator cannot be used
+  without it) that must show the exact text being acknowledged. See `overlays-and-disclosure` §1.1.
+- A student who starts an attempt meanwhile reads, from the shared error dictionary
+  (`errors.byCode.PRACTICAL_GRADING_PROMPT_APPROVAL_REQUIRED`), that the challenge is not enabled
+  yet because its author still has to approve the automatic grading.
 
 ## Automatic feedback
 

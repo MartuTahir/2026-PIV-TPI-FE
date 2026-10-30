@@ -16,6 +16,8 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { inlineErrors } from '../../../data-access/challenge-error-message';
+import { challengeLoadErrorKey } from '../../../data-access/challenge-page-errors';
 import { ChallengesService } from '../../../data-access/challenges.service';
 import { Challenge } from '../../../types/challenge-response';
 import { formatChallengeDate } from '../../../utils/challenge-authoring.util';
@@ -65,7 +67,7 @@ const PAGE_SIZE = 20;
         </div>
       } @else if (resource.error()) {
         <generic-callout tone="danger" [title]="'myQuizzes.loadFailedTitle' | t">
-          <p>{{ 'myQuizzes.loadFailedBody' | t }}</p>
+          <p>{{ loadErrorKey() | t }}</p>
           <generic-button variant="ghost" size="sm" (click)="resource.reload()">
             {{ 'myQuizzes.retry' | t }}
           </generic-button>
@@ -126,6 +128,9 @@ const PAGE_SIZE = 20;
               [previousLabel]="'teacherCatalog.previous' | t"
               [nextLabel]="'teacherCatalog.next' | t"
               [pageLabel]="'teacherCatalog.page' | t"
+              [showingLabel]="'common.pagination.showing' | t"
+              [ofLabel]="'common.pagination.of' | t"
+              [pageSizeLabel]="'common.pagination.pageSize' | t"
             />
           }
         </div>
@@ -188,11 +193,22 @@ export class MyQuizzesPageComponent {
   readonly page = signal(0);
 
   /** The professor's own theoretical challenges, one page at a time. */
-  readonly resource = this.service.getChallengesResource(() => ({
-    page: this.page(),
-    size: PAGE_SIZE,
-    type: 'THEORETICAL',
-  }));
+  readonly resource = this.service.getChallengesResource(
+    () => ({
+      page: this.page(),
+      size: PAGE_SIZE,
+      type: 'THEORETICAL',
+    }),
+    // The callout below reports the failure, so the interceptor does not toast it as well.
+    inlineErrors(),
+  );
+
+  /**
+   * Key of the text the callout shows when the listing fails: one per cause, as the challenge
+   * catalog and library do, so an expired session, a refusal, a service that is down and a
+   * connection that dropped each say what happened and what to do next.
+   */
+  readonly loadErrorKey = computed(() => challengeLoadErrorKey(this.resource.error(), 'myQuizzes'));
 
   /** Challenges currently listed. */
   readonly rows = computed<Challenge[]>(() =>

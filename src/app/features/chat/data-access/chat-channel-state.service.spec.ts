@@ -119,6 +119,20 @@ describe('ChatChannelStateService (HU 4/4 & RF-CHT-12 Correlation)', () => {
     });
   });
 
+  describe('Clearing the channel on screen', () => {
+    it('drops the local lines but keeps the channel open and listening', () => {
+      service.initializeChannel('channel-101');
+      service.sendMessage('user-99', 'Hola');
+
+      service.clearLocalMessages();
+
+      expect(service.messages()).toEqual([]);
+      expect(service.currentChannelId()).toBe('channel-101');
+      expect(stompMock.isListening('/topic/channels/channel-101')).toBe(true);
+      expect(stompMock.isListening(CHAT_FEEDBACK_DESTINATION)).toBe(true);
+    });
+  });
+
   describe('Optimistic Message Sending & STOMP Dispatch', () => {
     it('appends optimistic message with SENDING status and unique clientMessageId', () => {
       service.initializeChannel('channel-101');

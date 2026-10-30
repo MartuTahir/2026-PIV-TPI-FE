@@ -7,7 +7,7 @@ import { I18nPort } from '../../../../core/i18n';
 
 /**
  * Course backpack illustration. Uses `backpack.imageUrl` when a definitive asset
- * exists; otherwise draws a pixel-art placeholder in the accent the user picked
+ * exists; otherwise draws an open pixel-art backpack in the accent the user picked
  * (`--accent-primary-fill`), with the course emblem (library icon or short text)
  * on the front pocket.
  */

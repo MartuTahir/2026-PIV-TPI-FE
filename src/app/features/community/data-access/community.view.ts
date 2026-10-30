@@ -6,6 +6,29 @@ import type { ReportReason, ReportStatus, ReportTargetType } from './community.m
 export type ModerationDecision = 'hide' | 'dismiss' | 'restore';
 
 /**
+ * Moderation steps that undo a sanction or feature a question: the backend takes them
+ * without a reason and records «Sin motivo». Hiding, rejecting a report, closing, locking and
+ * marking a duplicate still ask for one.
+ */
+const REASON_OPTIONAL: ReadonlySet<string> = new Set([
+  'restore',
+  'REOPEN',
+  'UNLOCK',
+  'FEATURE',
+  'UNFEATURE',
+]);
+
+/**
+ * Whether a moderation step can go without a written reason.
+ *
+ * @param step A decision of the reports tray or an action of the thread panel.
+ * @returns `true` when the reason is optional.
+ */
+export function reasonIsOptional(step: string): boolean {
+  return REASON_OPTIONAL.has(step);
+}
+
+/**
  * Palette tone of the badge that labels a reason. Each reason keeps a distinct word
  * too, so colour is never the only carrier of the meaning.
  *

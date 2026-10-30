@@ -1,24 +1,4 @@
-<header class="head">
-  <h2 class="title title-font">{{ 'inventoryRm.title' | t }}</h2>
-  <div class="lives-block">
-    <app-lives [current]="view().currentLives" [max]="maxLives" [size]="18" />
-    <span class="lives-label ui-font">
-      {{ 'inventoryRm.lives' | t: { current: view().currentLives, max: maxLives } }}
-    </span>
-  </div>
-</header>
-
-<p class="tally ui-font">
-  {{
-    'inventoryRm.tally'
-      | t
-        : {
-            free: view().freeLives,
-            reserved: view().reservedLives,
-            coins: view().availableBalance,
-          }
-  }}
-</p>
+<h2 class="title title-font">{{ 'inventoryRm.title' | t }}</h2>
 
 @if (view().stale) {
   <generic-callout class="stale" tone="warning" [title]="'inventoryRm.staleTitle' | t">
@@ -34,17 +14,44 @@
   </generic-callout>
 }
 
-@if (view().items.length === 0) {
-  <generic-empty-state
-    [title]="'inventoryRm.emptyTitle' | t"
-    [description]="'inventoryRm.emptyBody' | t"
-  />
-} @else {
-  <ul class="items">
-    @for (item of view().items; track item.itemInstanceId) {
-      <li>
-        <app-inventory-item-card [item]="item" />
-      </li>
-    }
-  </ul>
+@if (equipError(); as key) {
+  <generic-callout class="stale" tone="danger" [title]="'inventoryRm.equipErrorTitle' | t">
+    <p>{{ key | t }}</p>
+  </generic-callout>
 }
+
+<div class="stage">
+  @if (hasItems()) {
+    <app-inventory-board
+      [stacks]="visible()"
+      [selection]="selection()"
+      [blocked]="blocked()"
+      [removing]="removing()"
+      [locked]="locked() || saving()"
+      [(query)]="query"
+      [(filter)]="filter"
+      (pressed)="pick($event)"
+    />
+  } @else {
+    <generic-empty-state
+      [title]="
+        (view().items.length === 0 ? 'inventoryRm.emptyTitle' : 'inventoryRm.noneToEquipTitle') | t
+      "
+      [description]="
+        (view().items.length === 0 ? 'inventoryRm.emptyBody' : 'inventoryRm.noneToEquipBody') | t
+      "
+    />
+  }
+  <app-inventory-dock
+    [view]="view()"
+    [maxLives]="maxLives()"
+    [chosen]="chosen()"
+    [total]="total()"
+    [full]="full()"
+    [locked]="locked()"
+    [dirty]="dirty()"
+    [saving]="saving()"
+    (dropped)="drop($event)"
+    (equip)="save()"
+  />
+</div>

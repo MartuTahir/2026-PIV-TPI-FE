@@ -13,8 +13,6 @@ const CONTENT = 'var(--color-base-content)';
 export interface GenericIcon {
   grid: PixelGrid;
   colors: Record<number, string>;
-  /** true = pixel-grids.md marks it "redo" — still offered in the picker, labeled. */
-  needsRework: boolean;
 }
 
 export const GENERIC_ICONS: Record<string, GenericIcon> = {
@@ -31,7 +29,6 @@ export const GENERIC_ICONS: Record<string, GenericIcon> = {
       [0, 0, 0, 0, 0, 0, 0, 0, 0],
     ],
     colors: { 1: NEUTRAL, 2: WARNING },
-    needsRework: true,
   },
   generic_gem: {
     grid: [
@@ -46,7 +43,6 @@ export const GENERIC_ICONS: Record<string, GenericIcon> = {
       [0, 0, 0, 0, 0, 0, 0, 0, 0],
     ],
     colors: { 1: NEUTRAL, 2: PRIMARY, 3: CONTENT },
-    needsRework: false,
   },
   generic_sword: {
     grid: [
@@ -61,7 +57,6 @@ export const GENERIC_ICONS: Record<string, GenericIcon> = {
       [0, 0, 0, 0, 1, 0, 0, 0, 0],
     ],
     colors: { 1: NEUTRAL, 2: CONTENT, 3: SECONDARY },
-    needsRework: true,
   },
   generic_book: {
     grid: [
@@ -76,7 +71,6 @@ export const GENERIC_ICONS: Record<string, GenericIcon> = {
       [0, 0, 0, 0, 0, 0, 0, 0, 0],
     ],
     colors: { 1: NEUTRAL, 2: SECONDARY, 3: PRIMARY },
-    needsRework: false,
   },
   generic_lightning: {
     grid: [
@@ -91,7 +85,6 @@ export const GENERIC_ICONS: Record<string, GenericIcon> = {
       [0, 0, 0, 0, 0, 0, 0, 0, 0],
     ],
     colors: { 1: NEUTRAL, 2: WARNING },
-    needsRework: false,
   },
   generic_medal: {
     grid: [
@@ -106,7 +99,6 @@ export const GENERIC_ICONS: Record<string, GenericIcon> = {
       [0, 0, 1, 1, 1, 1, 1, 0, 0],
     ],
     colors: { 1: NEUTRAL, 2: SECONDARY, 3: CONTENT },
-    needsRework: true,
   },
   generic_key: {
     grid: [
@@ -121,7 +113,6 @@ export const GENERIC_ICONS: Record<string, GenericIcon> = {
       [0, 0, 0, 0, 0, 0, 0, 0, 0],
     ],
     colors: { 1: NEUTRAL, 2: WARNING, 3: CONTENT },
-    needsRework: true,
   },
   // Keys must match the backend IconKey enum (same list as roadmap.models.ts IconKey).
   generic_skull: {
@@ -137,6 +128,5 @@ export const GENERIC_ICONS: Record<string, GenericIcon> = {
       [0, 0, 0, 1, 1, 1, 0, 0, 0],
     ],
     colors: { 1: NEUTRAL, 2: CONTENT, 3: NEUTRAL },
-    needsRework: false,
   },
 };

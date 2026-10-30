@@ -15,6 +15,7 @@ const OFFER: CourseCatalogManageOffer = {
   customDescription: 'Protection',
   coinPrice: 350,
   unitsSold: 0,
+  icon: { shape: 1, variant: 'default' },
   active: true,
   configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'ALL' },
 };

@@ -6,6 +6,7 @@ import { PairingCode } from '../../data-access/assessment-pairing.models';
 import { LaunchState } from '../../data-access/launch-state';
 
 import { LaunchFlowComponent } from './launch-flow.component';
+import { disclosureToggle, isDisclosureOpen } from '../../../../../testing/disclosure.testing';
 
 const BASE_CODE: PairingCode = {
   code: 'ABCD-EFGH',
@@ -70,8 +71,8 @@ describe('LaunchFlowComponent short command', () => {
       shortCommand: short(host) !== null,
       osSelector: osGroup(host) !== null,
       fullCommandDisclosure: disclosure(host) !== null,
-      terminalSelectorInHeader:
-        host.querySelector('.flow-head')?.contains(terminalGroup(host)) ?? false,
+      terminalSelectorInPicker:
+        host.querySelector('.terminal-picker')?.contains(terminalGroup(host)) ?? false,
       stepIds: Array.from(host.querySelectorAll('ol.steps > li')).map(step =>
         step.getAttribute('data-step'),
       ),
@@ -84,17 +85,17 @@ describe('LaunchFlowComponent short command', () => {
   }
 
   describe('without a short command', () => {
-    it('shows the long flow: terminal selector in the header, steps visible, no wrapper', () => {
+    it('shows the long flow: terminal selector above the steps, steps visible, no wrapper', () => {
       const host = render('live', BASE_CODE);
 
       expect(short(host)).toBeNull();
       expect(osGroup(host)).toBeNull();
       expect(disclosure(host)).toBeNull();
-      expect(host.querySelector('.flow-head')?.contains(terminalGroup(host))).toBe(true);
+      expect(host.querySelector('.terminal-picker')?.contains(terminalGroup(host))).toBe(true);
       expect(host.querySelector('ol.steps')).not.toBeNull();
       expect(host.querySelector('[data-testid="pull-command"]')).not.toBeNull();
       expect(host.querySelector('[data-testid="run-command"]')).not.toBeNull();
-      expect(host.querySelectorAll('details').length).toBe(1);
+      expect(host.querySelectorAll('generic-disclosure').length).toBe(0);
     });
 
     it('keeps the long flow structure of the launch screen', () => {
@@ -111,10 +112,11 @@ describe('LaunchFlowComponent short command', () => {
       expect(host.querySelector('[data-step="run"] .step-validity')).not.toBeNull();
       expect(host.querySelectorAll('[data-testid="waiting"]').length).toBe(1);
       expect(host.querySelector('[data-step="consent"] [data-testid="waiting"]')).not.toBeNull();
-      expect(host.querySelectorAll('[data-testid="pair-code"]').length).toBe(1);
-      expect(host.querySelector('.flow-head')?.contains(terminalGroup(host))).toBe(true);
+      // The code to type in an open app lives in the help, not in the flow.
+      expect(host.querySelectorAll('[data-testid="pair-code"]').length).toBe(0);
+      expect(host.querySelector('.terminal-picker')?.contains(terminalGroup(host))).toBe(true);
       expect(host.querySelector('.flow > .flow-text')).not.toBeNull();
-      expect(host.querySelector('details [role="group"]')).toBeNull();
+      expect(host.querySelector('generic-disclosure [role="group"]')).toBeNull();
     });
 
     it('renders the same markup for absent, null and empty commands', () => {
@@ -154,7 +156,7 @@ describe('LaunchFlowComponent short command', () => {
       const full = disclosure(host);
 
       expect(full?.textContent).toContain(i18n.t('attemptLaunch.fullCommand.title'));
-      expect(full?.querySelector('details')?.open).toBe(false);
+      expect(isDisclosureOpen(full)).toBe(false);
       expect(full?.contains(terminalGroup(host))).toBe(true);
       expect(host.querySelector('.flow-head')?.contains(terminalGroup(host))).toBe(false);
       expect(full?.querySelector('ol.steps')).not.toBeNull();
@@ -163,16 +165,11 @@ describe('LaunchFlowComponent short command', () => {
       expect(short(host)?.contains(full)).toBe(false);
     });
 
-    it('explains when to use the full command, before the disclosure', () => {
+    it('explains when to use the full command in the closed disclosure', () => {
       const host = render('live', withBoth);
-      const hint = Array.from(host.querySelectorAll('p')).find(
-        p => p.textContent?.trim() === i18n.t('attemptLaunch.fullCommand.hint'),
-      );
 
-      expect(hint).toBeDefined();
-      expect(
-        hint!.compareDocumentPosition(disclosure(host)!) & Node.DOCUMENT_POSITION_FOLLOWING,
-      ).toBeTruthy();
+      expect(isDisclosureOpen(disclosure(host))).toBe(false);
+      expect(disclosure(host)?.textContent).toContain(i18n.t('attemptLaunch.fullCommand.hint'));
     });
 
     it('keeps the code validity and a way to ask for another code outside the disclosure', () => {
@@ -196,7 +193,7 @@ describe('LaunchFlowComponent short command', () => {
 
     it('links the hint to the disclosure', () => {
       const host = render('live', withBoth);
-      const hintId = disclosure(host)?.getAttribute('aria-describedby');
+      const hintId = disclosureToggle(disclosure(host))?.getAttribute('aria-describedby');
 
       expect(hintId).toBeTruthy();
       expect(host.querySelector(`#${hintId}`)?.textContent?.trim()).toBe(
@@ -216,7 +213,7 @@ describe('LaunchFlowComponent short command', () => {
 
       expect(short(host)).toBeNull();
       expect(disclosure(host)).toBeNull();
-      expect(host.querySelector('.flow-head')?.contains(terminalGroup(host))).toBe(true);
+      expect(host.querySelector('.terminal-picker')?.contains(terminalGroup(host))).toBe(true);
       expect(host.querySelector('[data-testid="request-command"]')).not.toBeNull();
     });
 
@@ -241,14 +238,13 @@ describe('LaunchFlowComponent short command', () => {
           .click();
         fixture.detectChanges();
       };
-      const details = (fixture: ComponentFixture<LaunchFlowComponent>): HTMLDetailsElement =>
-        el(fixture).querySelector<HTMLDetailsElement>('[data-testid="full-command"] details')!;
+      const fullCommand = (fixture: ComponentFixture<LaunchFlowComponent>): HTMLElement =>
+        el(fixture).querySelector<HTMLElement>('[data-testid="full-command"]')!;
 
       it('keeps the picked system and the open disclosure through live, expired and live', () => {
         const fixture = mount(withBoth);
         choose(fixture, i18n.t('attemptLaunch.shortCommand.os.linux'));
-        details(fixture).open = true;
-        details(fixture).dispatchEvent(new Event('toggle'));
+        disclosureToggle(fullCommand(fixture))!.click();
         fixture.detectChanges();
 
         fixture.componentRef.setInput('state', 'expired');
@@ -262,7 +258,7 @@ describe('LaunchFlowComponent short command', () => {
         expect(
           el(fixture).querySelector('[data-testid="short-command-code"]')?.textContent,
         ).toContain(UNIX);
-        expect(details(fixture).open).toBe(true);
+        expect(isDisclosureOpen(fullCommand(fixture))).toBe(true);
       });
 
       it('shows the new command when the code is replaced while live', () => {

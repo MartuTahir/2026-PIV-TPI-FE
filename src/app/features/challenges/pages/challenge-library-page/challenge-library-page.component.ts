@@ -34,7 +34,8 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { challengeErrorStatus } from '../../data-access/challenge-error-message';
+import { inlineErrors } from '../../data-access/challenge-error-message';
+import { challengeLoadErrorKey } from '../../data-access/challenge-page-errors';
 import { ChallengesService } from '../../data-access/challenges.service';
 import { Challenge, ChallengeResponse } from '../../types/challenge-response';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
@@ -44,6 +45,7 @@ import {
 } from '../../../../core/utils/persisted-view-mode.util';
 import { debouncedText } from '../../utils/debounced-text.util';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
+import { ChallengeDescriptionComponent } from '../../ui/challenge-description/challenge-description.component';
 
 /** `localStorage` key of the cards/list preference of this screen (list-views skill). */
 export const LIBRARY_VIEW_KEY = 'tpi.view.challenges.library';
@@ -56,6 +58,7 @@ export const LIBRARY_VIEW_KEY = 'tpi.view.challenges.library';
 @Component({
   selector: 'app-challenge-library-page',
   imports: [
+    ChallengeDescriptionComponent,
     AnnouncePaginationDirective,
     OverlayFocusDirective,
     TPipe,
@@ -96,12 +99,15 @@ export class ChallengeLibraryPageComponent {
   /** Cards by default; the teacher's last choice survives later visits. */
   readonly viewMode = signal<ViewMode>(readPersistedViewMode(LIBRARY_VIEW_KEY, 'cards'));
   readonly selected = signal<Challenge | null>(null);
-  readonly resource = this.service.getChallengesResource(() => ({
-    status: 'PUBLISHED',
-    page: this.page(),
-    size: this.pageSize,
-    search: this.appliedQuery(),
-  }));
+  readonly resource = this.service.getChallengesResource(
+    () => ({
+      status: 'PUBLISHED',
+      page: this.page(),
+      size: this.pageSize,
+      search: this.appliedQuery(),
+    }),
+    inlineErrors(),
+  );
   readonly snapshot = signal<ChallengeResponse | undefined>(undefined);
   /** Challenges of the page Motor returned for the applied search. */
   readonly rows = computed(() => this.snapshot()?.content ?? []);
@@ -118,9 +124,7 @@ export class ChallengeLibraryPageComponent {
   });
   /** Motor's 403 arrives as `ApiError` through the interceptor, a raw one as `HttpErrorResponse`. */
   readonly errorKey = computed(() =>
-    challengeErrorStatus(this.resource.error()) === 403
-      ? 'challengeLibrary.forbidden'
-      : 'challengeLibrary.loadError',
+    challengeLoadErrorKey(this.resource.error(), 'challengeLibrary'),
   );
 
   constructor() {

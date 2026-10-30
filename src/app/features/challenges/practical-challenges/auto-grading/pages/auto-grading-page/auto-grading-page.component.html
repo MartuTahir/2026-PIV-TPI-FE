@@ -7,7 +7,9 @@
   @switch (store.profilesStatus()) {
     @case ('loading') {
       <div class="auto-grading-page-loading" role="status" aria-live="polite">
-        <p class="auto-grading-page-loading-text">{{ 'autoGrading.loading' | t }}</p>
+        <p class="auto-grading-page-loading-text">
+          {{ 'autoGrading.loading' | t }}
+        </p>
         <div class="auto-grading-skeleton" aria-hidden="true">
           <div class="auto-grading-skeleton-field">
             <generic-skeleton variant="text" [lines]="1" class="auto-grading-skeleton-label" />
@@ -33,7 +35,9 @@
     }
     @case ('error') {
       <generic-callout tone="danger" [title]="'autoGrading.errorTitle' | t">
-        <p class="auto-grading-page-error-text">{{ 'autoGrading.errorDescription' | t }}</p>
+        <p class="auto-grading-page-error-text">
+          {{ 'autoGrading.errorDescription' | t }}
+        </p>
         <generic-button action variant="secondary" size="sm" (click)="store.loadProfiles()">
           {{ 'autoGrading.retry' | t }}
         </generic-button>
@@ -42,7 +46,7 @@
     @case ('loaded') {
       @if (isYamlInvalid()) {
         <generic-callout tone="danger" [title]="'autoGrading.invalidYamlTitle' | t">
-          <p class="auto-grading-page-error-text">{{ 'autoGrading.invalidYamlDescription' | t }}</p>
+          <p class="auto-grading-page-error-text">{{ invalidYamlText() }}</p>
         </generic-callout>
       } @else if (store.profiles().length === 0) {
         <div class="auto-grading-page-empty" role="status" aria-live="polite">
@@ -144,6 +148,8 @@
               [memoryMb]="store.memoryMb()"
               [timeoutOptions]="store.timeoutOptions()"
               [memoryOptions]="store.memoryOptions()"
+              [timeoutMax]="timeoutMax()"
+              [memoryMax]="memoryMax()"
               [profileServerError]="executionErrorTexts().profile"
               [timeoutServerError]="executionErrorTexts().timeoutSec"
               [memoryServerError]="executionErrorTexts().memoryMb"
@@ -156,10 +162,25 @@
               (timeoutChange)="onTimeoutChange($event)"
               (memoryChange)="onMemoryChange($event)"
             />
+
+            @if (profileNote(); as note) {
+              <generic-callout tone="info" class="auto-grading-profile-note-callout">
+                @if (note.lines.length === 1) {
+                  <p class="auto-grading-profile-note">{{ note.lines[0] }}</p>
+                } @else {
+                  <ul class="auto-grading-profile-note-list">
+                    @for (line of note.lines; track line) {
+                      <li>{{ line }}</li>
+                    }
+                  </ul>
+                }
+              </generic-callout>
+            }
           </generic-edit-view>
         }
 
         <generic-drawer
+          [closeLabel]="'common.actions.close' | t"
           [open]="yamlDrawerOpen()"
           side="right"
           size="xl"
@@ -170,6 +191,11 @@
           <app-grading-yaml-panel
             [compiledYaml]="store.compiledYaml()"
             [publishedYaml]="publishedGradingYaml()"
+            [cardsCount]="store.cards().length"
+            [pointsTotal]="pointsTotal()"
+            [cardErrors]="cardErrorsSummary()"
+            [targetChange]="targetChange()"
+            (review)="reviewFirstError()"
           />
           <div footer>
             <generic-button variant="secondary" (click)="yamlDrawerOpen.set(false)">
@@ -180,14 +206,21 @@
 
         @if (javaTestSelectors()) {
           <app-test-cards-section [testFiles]="testFiles()" />
-          <app-dry-run-section
-            [testFiles]="testFiles()"
-            [publishState]="publishState()"
-            (publish)="requestPublish()"
-          />
         } @else {
           <p>{{ 'autoGrading.languageFileTests' | t }}</p>
         }
+
+        <app-save-bar
+          [status]="saveBarStatus()"
+          [dirty]="isDirty()"
+          [blockerKey]="saveBlocker()?.key ?? null"
+          [blockerText]="saveBlocker()?.text ?? ''"
+          [showToTop]="showToTop()"
+          (save)="onSave()"
+          (blockedSave)="onBlockedSave()"
+          (review)="reviewFirstError()"
+          (toTop)="scrollToTop()"
+        />
       }
     }
   }

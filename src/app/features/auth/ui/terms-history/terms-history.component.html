@@ -27,6 +27,12 @@
         <generic-empty-state [description]="'termsHistory.empty' | t" />
       } @else if (historyPage.totalElements > pageSize) {
         <generic-pagination
+          [navLabel]="'kit.pagination.nav' | t"
+          [previousLabel]="'kit.pagination.previous' | t"
+          [nextLabel]="'kit.pagination.next' | t"
+          [pageLabel]="'kit.pagination.page' | t"
+          [pageSizeLabel]="'kit.pagination.pageSize' | t"
+          [showingLabel]="'kit.pagination.showing' | t"
           appAnnouncePagination
           [page]="page()"
           (pageChange)="page.set($event)"

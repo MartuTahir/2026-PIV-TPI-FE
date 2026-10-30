@@ -50,15 +50,27 @@
         }
       </div>
     } @else if (resource.error()) {
-      <generic-empty-state
-        role="status"
-        [title]="'myAttempts.errorTitle' | t"
-        [description]="'myAttempts.errorBody' | t"
-      >
-        <generic-button action variant="secondary" (click)="resource.reload()">
-          {{ 'myAttempts.retry' | t }}
-        </generic-button>
-      </generic-empty-state>
+      @if (isAuthError()) {
+        <generic-empty-state
+          role="status"
+          [title]="'myAttempts.authErrorTitle' | t"
+          [description]="'myAttempts.authErrorBody' | t"
+        >
+          <a action genericButton variant="secondary" routerLink="/login">
+            {{ 'myAttempts.relogin' | t }}
+          </a>
+        </generic-empty-state>
+      } @else {
+        <generic-empty-state
+          role="status"
+          [title]="'myAttempts.errorTitle' | t"
+          [description]="'myAttempts.errorBody' | t"
+        >
+          <generic-button action variant="secondary" (click)="resource.reload()">
+            {{ 'myAttempts.retry' | t }}
+          </generic-button>
+        </generic-empty-state>
+      }
     } @else if (outOfRange()) {
       <generic-empty-state
         [title]="'myAttempts.outOfRangeTitle' | t"

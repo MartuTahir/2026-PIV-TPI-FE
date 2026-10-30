@@ -116,6 +116,8 @@ export interface BackendSectionResponse {
   rule?: BackendRuleNode | null;
   /** Hidden for the student (mirror of Courses `is_visible`); absent means visible. */
   visible?: boolean;
+  /** Visibility of an OWN section; recent backend versions use `is_visible`. */
+  isVisible?: boolean;
   /**
    * Availability window start (`available_from` on the wire), as an ISO-8601 instant the backend
    * normalizes to UTC. Null or absent means the unit has no lower bound.
@@ -126,6 +128,10 @@ export interface BackendSectionResponse {
   nodes: BackendNodeResponse[];
   /** Subsections of the unit (HU-58), nested; empty or absent for a subsection and older backends. */
   subsections?: BackendSectionResponse[] | null;
+  /** Unit that holds this subsection (HU-58); null or absent on a unit. */
+  parentSectionId?: string | null;
+  /** Courses section it mirrors (HU-36, HU-58); null or absent when it is the roadmap's own. */
+  courseSectionId?: string | null;
 }
 
 /**
@@ -154,6 +160,8 @@ export interface BackendSectionRequest {
    * meadow, so every section write (rename, reorder) sends it.
    */
   biome: BackendBiome | null;
+  /** Unit the new section goes into as a subsection (HU-58); only on create, the PUT ignores it. */
+  parentSectionId?: string;
   /**
    * Availability window to keep, as ISO-8601 instants. The PUT replaces it too: a body without
    * them clears the window, so every section write sends what the front knows.
@@ -183,15 +191,14 @@ export interface BackendNodeRequest {
   /** Availability window end, ISO-8601 instant; absent means no upper bound. */
   availableUntil?: string;
   /** Attempts the node's challenge allows; absent means no override (the Motor decides). */
-  allowedRetries?: number;
-  /** Time limit of the node's challenge in minutes; absent means none. */
-  timeLimitMinutes?: number;
+  allowedRetries?: number | null;
+  /** Time limit of the node's challenge in minutes; null clears the saved limit. */
+  timeLimitMinutes?: number | null;
 }
 
 /**
- * Body for `PATCH /nodes/{nodeId}` (T-41.1): partial, absent fields are preserved.
- * The backend's `NodePatch` carries no availability window, attempts or time limit: those are
- * written by the full `PUT /nodes/{nodeId}` body only.
+ * Body for `PATCH /nodes/{nodeId}`: partial update of the fields accepted by `NodePatch`.
+ * Availability bounds and time limits are only accepted by the full `PUT /nodes/{nodeId}` body.
  */
 export interface BackendNodePatch {
   type?: BackendNodeType;
@@ -208,6 +215,7 @@ export interface BackendNodePatch {
   positionX?: number;
   positionY?: number;
   biome?: Biome;
+  allowedRetries?: number | null;
 }
 
 /** `GET /courses/{courseId}/students/me/level` (HU-38). Both next-level fields are null at the max level. */
@@ -243,6 +251,8 @@ export interface BackendPrerequisiteModeRequest {
 /** A node required by a rule tree (`element_id` on the wire). */
 export interface BackendRuleLeaf {
   elementId: string;
+  /** element_type on the wire; absent means the owner's type. */
+  elementType?: 'NODE' | 'SECTION';
 }
 
 /** Operands combined with `AND` / `OR`; operands may be groups. */

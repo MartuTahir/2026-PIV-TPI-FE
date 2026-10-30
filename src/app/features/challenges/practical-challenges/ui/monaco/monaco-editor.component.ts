@@ -14,6 +14,7 @@ import {
 
 import { GenericButton, GenericEmptyState } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../../core/i18n';
 import monaco from './monaco-setup';
 
 /** A text selection of the editor, as offsets of the whole text. */
@@ -47,6 +48,12 @@ export interface EditorErrorMarker {
   readonly line?: number;
   readonly column?: number;
   readonly message: string;
+}
+
+/** Whether the edits of the text can be undone and redone, for undo and redo buttons. */
+export interface EditorHistory {
+  readonly canUndo: boolean;
+  readonly canRedo: boolean;
 }
 
 /** Owner of the error markers the parent asks for. */
@@ -101,12 +108,12 @@ const readDomTheme = (): 'vs' | 'vs-dark' =>
   selector: 'app-monaco-editor',
   standalone: true,
   host: { '[class.pick-lines]': 'pickLineNumbers()' },
-  imports: [GenericButton, GenericEmptyState],
+  imports: [GenericButton, GenericEmptyState, TPipe],
   template: `
     @if (editorUnavailable()) {
       <generic-empty-state
-        title="No se pudo cargar el editor"
-        description="Refrescá la página y volvé a intentar. La resolución se habilita únicamente en el IDE embebido."
+        [title]="'monaco.unavailableTitle' | t"
+        [description]="'monaco.unavailableBody' | t"
       />
     } @else {
       <div class="monaco-host" #editorHost [style.height.px]="hostHeight()"></div>
@@ -195,6 +202,15 @@ const readDomTheme = (): 'vs' | 'vs-dark' =>
         background: color-mix(in srgb, var(--tpi-primary) 16%, transparent);
       }
 
+      /* The line whose number the pointer is over: lighter than a pending or a marked line. */
+      :host ::ng-deep .monaco-line-hover {
+        background: color-mix(in srgb, var(--tpi-primary) 12%, transparent);
+      }
+
+      :host ::ng-deep .monaco-line-hover-gutter {
+        border-left: 4px solid color-mix(in srgb, var(--tpi-primary) 70%, transparent);
+      }
+
       /* Size and line height come from the editor font, so the tag zooms with the code. */
       :host ::ng-deep .monaco-line-mark-label {
         padding: 0 var(--space-2);
@@ -243,6 +259,9 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
    * Whether the editor must be read-only.
    */
   readonly readOnly = input(false);
+
+  /** Whether long source lines wrap inside the editor instead of requiring horizontal scrolling. */
+  readonly wordWrap = input(false);
 
   /**
    * Label of the action offered on a selection; null turns the action off.
@@ -346,6 +365,12 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
   readonly lineMarksChange = output<LineSpan[]>();
 
   /**
+   * Emits whether the edits can be undone and redone after every change of the text, so undo and
+   * redo buttons outside the editor know when to turn on.
+   */
+  readonly historyChange = output<EditorHistory>();
+
+  /**
    * Selection the action can run on now, or null when the menu is hidden.
    */
   readonly actionSelection = signal<EditorSelection | null>(null);
@@ -375,10 +400,13 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
   private markRanges?: monaco.editor.IEditorDecorationsCollection;
   /** The pending line. */
   private markTags?: monaco.editor.IEditorDecorationsCollection;
+  /** The line whose number the pointer is over, when picking line numbers. */
+  private hoveredLine?: monaco.editor.IEditorDecorationsCollection;
   /** One tag per line mark, at the right edge of its first line. */
   private tagWidgets: monaco.editor.IOverlayWidget[] = [];
   private menuWidget?: monaco.editor.IContentWidget;
   private menuPosition: monaco.IPosition | null = null;
+  private resizeAutoHeight?: () => void;
 
   private readonly highlightSync = effect(() => {
     this.highlightPattern();
@@ -420,6 +448,22 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
   private readonly readOnlySync = effect(() => {
     const readOnly = this.readOnly();
     this.editor?.updateOptions({ readOnly });
+  });
+
+  private readonly wordWrapSync = effect(() => {
+    const wordWrap = this.wordWrap();
+    this.editor?.updateOptions({ wordWrap: wordWrap ? 'on' : 'off' });
+  });
+
+  private readonly autoHeightSync = effect(() => {
+    const limits = this.autoHeight();
+    if (!this.editor) return;
+    if (!limits) {
+      this.hostHeight.set(null);
+      this.editor.layout();
+      return;
+    }
+    this.resizeAutoHeight?.();
   });
 
   ngAfterViewInit(): void {
@@ -478,8 +522,30 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
         if (change.isFlush) {
           this.refreshLineMarks();
         }
+        this.emitHistory();
       }),
     );
+  }
+
+  /** Undoes the last edit, as Ctrl+Z does, and leaves the focus in the text. */
+  undo(): void {
+    if (this.readOnly() || !this.model?.canUndo()) return;
+    void this.model.undo();
+    this.editor?.focus();
+    this.emitHistory();
+  }
+
+  /** Redoes the last undone edit, as Ctrl+Shift+Z does, and leaves the focus in the text. */
+  redo(): void {
+    if (this.readOnly() || !this.model?.canRedo()) return;
+    void this.model.redo();
+    this.editor?.focus();
+    this.emitHistory();
+  }
+
+  private emitHistory(): void {
+    if (!this.model) return;
+    this.historyChange.emit({ canUndo: this.model.canUndo(), canRedo: this.model.canRedo() });
   }
 
   /**
@@ -499,6 +565,7 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
     this.highlights = undefined;
     this.markRanges = undefined;
     this.markTags = undefined;
+    this.hoveredLine = undefined;
     this.tagWidgets = [];
     this.menuWidget = undefined;
     this.editor?.dispose();
@@ -506,6 +573,7 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
       model,
       theme: readDomTheme(),
       readOnly: this.readOnly(),
+      wordWrap: this.wordWrap() ? 'on' : 'off',
       ...(this.ariaLabel() ? { ariaLabel: this.ariaLabel() } : {}),
       minimap: { enabled: false },
       // A growing editor is as tall as its lines: no empty page under the last one.
@@ -553,16 +621,17 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
    * @param editor the editor just created
    */
   private wireAutoHeight(editor: monaco.editor.IStandaloneCodeEditor): void {
-    if (!this.autoHeight()) {
-      this.hostHeight.set(null);
-      return;
-    }
     const fit = (): void => {
       const limits = this.autoHeight();
-      if (!limits) return;
+      if (!limits) {
+        this.hostHeight.set(null);
+        editor.layout();
+        return;
+      }
       this.hostHeight.set(Math.min(Math.max(this.textHeight(editor), limits.min), limits.max));
       editor.layout();
     };
+    this.resizeAutoHeight = fit;
     this.editorDisposables.push(editor.onDidContentSizeChange(fit));
     fit();
   }
@@ -621,13 +690,16 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
   }
 
   /**
-   * Emits the line number clicked in the gutter, when picking line numbers.
+   * Emits the line number clicked in the gutter, when picking line numbers, and highlights the
+   * line whose number the pointer is over, so it reads as something that can be picked.
    * @param editor the editor just created
    */
   private wireLineNumberPicking(editor: monaco.editor.IStandaloneCodeEditor): void {
     if (!this.pickLineNumbers()) {
       return;
     }
+    this.hoveredLine = editor.createDecorationsCollection();
+    const hovered = this.hoveredLine;
     this.editorDisposables.push(
       editor.onMouseDown(event => {
         const line = event.target.position?.lineNumber;
@@ -635,6 +707,24 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
           this.lineNumberClick.emit(line);
         }
       }),
+      editor.onMouseMove(event => {
+        const line = event.target.position?.lineNumber;
+        hovered.set(
+          event.target.type === monaco.editor.MouseTargetType.GUTTER_LINE_NUMBERS && line
+            ? [
+                {
+                  range: new monaco.Range(line, 1, line, 1),
+                  options: {
+                    isWholeLine: true,
+                    className: 'monaco-line-hover',
+                    linesDecorationsClassName: 'monaco-line-hover-gutter',
+                  },
+                },
+              ]
+            : [],
+        );
+      }),
+      editor.onMouseLeave(() => hovered.clear()),
     );
   }
 
@@ -743,13 +833,19 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
         model.getLineCount(),
       );
       const top = editor.getTopForLineNumber(line) - editor.getScrollTop();
+      // Hidden only once its line is fully out of view: the editor clips a partly visible one.
+      if (top <= -font.lineHeight || top >= layout.height) {
+        tag.style.display = 'none';
+        return;
+      }
+      tag.style.display = '';
       tag.style.position = 'absolute';
       tag.style.fontFamily = font.fontFamily;
       tag.style.fontSize = `${font.fontSize}px`;
       tag.style.lineHeight = `${font.lineHeight}px`;
       tag.style.top = `${top}px`;
+      // Measured once shown: a hidden tag is 0 wide and would be placed past the right edge.
       tag.style.left = `${layout.width - layout.verticalScrollbarWidth - tag.offsetWidth - TAG_GAP}px`;
-      tag.style.display = top < 0 || top > layout.height - font.lineHeight ? 'none' : '';
       editor.layoutOverlayWidget(widget);
     });
   }

@@ -609,7 +609,7 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
     expect(text()).toContain('Importes estimados');
     expect(text()).toContain('tabla de precios');
     expect(text()).toContain('Fecha en UTC.');
-    expect(text()).toContain('Dominio: Todos los dominios');
+    expect(text()).toContain('Funcionalidad: Todas las funcionalidades');
   });
 
   it('keeps the last answer on screen, marked as stale, while new filters load', async () => {
@@ -818,7 +818,7 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
     expect(tutor.request.params.get('domain')).toBe('tutor');
     tutor.flush({ ...WEEK_BODY, domain: 'tutor' });
     await afterResponse();
-    expect(text()).toContain('Dominio: Tutor');
+    expect(text()).toContain('Funcionalidad: Tutor');
 
     pickDomain('');
     await settle();
@@ -1013,12 +1013,12 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
     pickDomain('tutor');
     await settle();
     expect(host().querySelector('.scope-item')?.textContent).toContain(
-      'Dominio: Todos los dominios',
+      'Funcionalidad: Todas las funcionalidades',
     );
 
     lastRequest().flush({ ...WEEK_BODY, domain: 'tutor' });
     await afterResponse();
-    expect(host().querySelector('.scope-item')?.textContent).toContain('Dominio: Tutor');
+    expect(host().querySelector('.scope-item')?.textContent).toContain('Funcionalidad: Tutor');
   });
 
   it('reads today again with every answer, so a screen left open past midnight catches up', async () => {

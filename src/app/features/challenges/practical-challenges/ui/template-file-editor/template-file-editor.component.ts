@@ -26,17 +26,6 @@ interface TemplateFolder {
 }
 
 /**
- * Monaco language identifier of each supported template file extension. Unknown
- * extensions fall back to plain text.
- */
-
-/**
- * Resolves the Monaco language identifier of a template file from its path.
- * @param path repository relative path of the file
- * @returns the Monaco language identifier
- */
-
-/**
  * Repository directory of a path, i.e. everything before the last separator.
  * @param path repository relative path of the file
  * @returns the containing directory

@@ -1,0 +1,79 @@
+import { EvidenceFlag } from '../evidence-panel.models';
+
+export type EvidenceFlagFactParams = Readonly<Record<string, string | number>>;
+
+const SECONDS_PER_MINUTE = 60;
+const PERCENT = 100;
+
+function field(flag: EvidenceFlag, name: string): unknown {
+  const detail = flag.detail;
+  return detail && typeof detail === 'object'
+    ? (detail as Record<string, unknown>)[name]
+    : undefined;
+}
+
+function num(flag: EvidenceFlag, name: string): number | null {
+  const value = field(flag, name);
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+function text(flag: EvidenceFlag, name: string): string | null {
+  const value = field(flag, name);
+  return typeof value === 'string' && value.length > 0 ? value : null;
+}
+
+function allPresent(params: Record<string, string | number | null>): EvidenceFlagFactParams | null {
+  return Object.values(params).some(value => value === null)
+    ? null
+    : (params as EvidenceFlagFactParams);
+}
+
+/**
+ * The concrete numbers of one signal, to fill the sentence that says why it was raised.
+ * Returns null when the backend did not send what the sentence needs, so the panel shows
+ * the explanation without a half-empty line.
+ */
+export function evidenceFlagFacts(flag: EvidenceFlag): EvidenceFlagFactParams | null {
+  switch (flag.code) {
+    case 'PASTE_BURST_VS_AI': {
+      const similarity = num(flag, 'similarity');
+      return allPresent({
+        chars: num(flag, 'pasteChars'),
+        similarity: similarity === null ? null : Math.round(similarity * PERCENT),
+        window: num(flag, 'windowSeconds'),
+      });
+    }
+    case 'EXTERNAL_PASTE':
+      return allPresent({ chars: num(flag, 'chars'), file: text(flag, 'file') });
+    case 'PASTE_AFTER_FOCUS_LOSS':
+      return allPresent({
+        chars: num(flag, 'chars'),
+        absence: num(flag, 'absenceSeconds'),
+        after: num(flag, 'secondsAfterReturn'),
+      });
+    case 'SUDDEN_COMPLETION':
+      return allPresent({ chars: num(flag, 'chars'), file: text(flag, 'path') });
+    case 'TYPING_PACE_EXCEEDED':
+      return allPresent({
+        chars: num(flag, 'chars'),
+        edits: num(flag, 'edits'),
+        rate: num(flag, 'charsPerMinute'),
+        max: num(flag, 'maxCharsPerMinute'),
+      });
+    case 'UNEXPLAINED_DIFF_LINES':
+      return allPresent({
+        added: num(flag, 'unexplainedAddedLines'),
+        removed: num(flag, 'unexplainedRemovedLines'),
+      });
+    case 'PUSH_WITHOUT_TELEMETRY': {
+      const seconds = num(flag, 'windowSeconds');
+      return allPresent({
+        minutes: seconds === null ? null : Math.max(1, Math.round(seconds / SECONDS_PER_MINUTE)),
+      });
+    }
+    case 'EGRESS_BLOCKED':
+      return allPresent({ count: num(flag, 'count'), host: text(flag, 'host') });
+    default:
+      return null;
+  }
+}

@@ -1,11 +1,21 @@
-import { HttpContext, HttpResourceRef } from '@angular/common/http';
-import { signal } from '@angular/core';
+// @vitest-environment jsdom
+import '@angular/compiler';
+import { HttpContext, HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
+import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { Observable, of } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+try {
+  TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
+} catch {
+  // Already initialized
+}
 
 import { HttpGenericService } from '../../../../../core/http/http-generic.service';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
+import { TokenStoreService } from '../../../../../core/services/token-store.service';
 
 import { CsatKpi } from './csat-kpi.models';
 import {
@@ -42,16 +52,28 @@ const COURSE_KPI: CsatKpi = {
 
 class HttpGenericServiceStub {
   readonly value = signal<CsatKpi[] | undefined>(undefined);
-  capturedRequestFn?: () => string;
+  readonly hasValue = signal<boolean>(true);
+  readonly isLoading = signal(false);
+  readonly error = signal<unknown>(undefined);
+  capturedRequestFn?: () => string | { url: string; context: HttpContext } | undefined;
   getBlobMock = vi.fn();
+  reloadMock = vi.fn(() => true);
 
-  resource<T>(urlOrRequestFn: () => string): HttpResourceRef<T | undefined> {
+  resource<T>(
+    urlOrRequestFn: () => string | { url: string; context: HttpContext } | undefined,
+  ): HttpResourceRef<T | undefined> {
     this.capturedRequestFn = urlOrRequestFn;
     return {
-      value: this.value as unknown as ReturnType<typeof signal<T | undefined>>,
-      isLoading: signal(false),
-      error: signal<unknown>(undefined),
-      reload: () => true,
+      value: (() => {
+        if (!this.hasValue()) {
+          throw new Error('ResourceValueError: Resource is currently in an error state');
+        }
+        return this.value();
+      }) as unknown as ReturnType<typeof signal<T | undefined>>,
+      hasValue: this.hasValue,
+      isLoading: this.isLoading,
+      error: this.error,
+      reload: this.reloadMock,
     } as unknown as HttpResourceRef<T | undefined>;
   }
 
@@ -63,13 +85,30 @@ class HttpGenericServiceStub {
 describe('KpiDashboardService', () => {
   let httpService: HttpGenericServiceStub;
   let service: KpiDashboardService;
+  let authenticated: ReturnType<typeof signal<boolean>>;
+  let scopeRevision: ReturnType<typeof signal<number>>;
 
   beforeEach(() => {
     httpService = new HttpGenericServiceStub();
+    authenticated = signal(true);
+    scopeRevision = signal(0);
     TestBed.configureTestingModule({
-      providers: [{ provide: HttpGenericService, useValue: httpService }],
+      providers: [
+        { provide: HttpGenericService, useValue: httpService },
+        {
+          provide: TokenStoreService,
+          useValue: {
+            isAuthenticated: authenticated.asReadonly(),
+            scopeRevision: scopeRevision.asReadonly(),
+          },
+        },
+      ],
     });
     service = TestBed.inject(KpiDashboardService);
+  });
+
+  afterEach(() => {
+    TestBed.resetTestingModule();
   });
 
   it('queries the platform KPIs through HttpGenericService, without the global toast', () => {
@@ -81,6 +120,21 @@ describe('KpiDashboardService', () => {
     expect(request.url).toBe(KPI_ENDPOINT);
     expect(request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(KPI_ENDPOINT).toBe('/backoffice/reports/platform');
+  });
+
+  it('asks nothing while nobody is signed in', () => {
+    authenticated.set(false);
+
+    expect(httpService.capturedRequestFn?.()).toBeUndefined();
+  });
+
+  it('asks again when the session scope changes, so the next account never sees old KPIs', () => {
+    const request = computed(() => httpService.capturedRequestFn?.());
+    const first = request();
+
+    scopeRevision.update(revision => revision + 1);
+
+    expect(request()).not.toBe(first);
   });
 
   it('exposes no KPI while the platform view is empty', () => {
@@ -115,6 +169,16 @@ describe('KpiDashboardService', () => {
 
     expect(service.kpi()?.courseId).toBeNull();
     expect(service.kpi()?.responses).toBe(COURSE_KPI.responses);
+  });
+
+  it('does not throw ResourceValueError when platformKpis is in error and has no value (#984)', () => {
+    httpService.hasValue.set(false);
+    httpService.error.set(new HttpErrorResponse({ status: 502, statusText: 'Bad Gateway' }));
+
+    expect(() => service.kpi()).not.toThrow();
+    expect(service.kpi()).toBeNull();
+    expect(() => service.courseKpis()).not.toThrow();
+    expect(service.courseKpis()).toEqual([]);
   });
 
   describe('KPI export (HU22)', () => {

@@ -13,11 +13,9 @@ import { finalize } from 'rxjs';
 import { GenericCallout } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ToastService } from '../../../../core/services/toast.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
-import {
-  CohortParametersPatchRequest,
-  CourseParameterKey,
-} from '../../data-access/cohort-parameters.models';
+import { CohortParametersPatchRequest } from '../../data-access/cohort-parameters.models';
 import { cohortReadOnlyReasonKey } from '../../data-access/cohort-read-only';
 import { CoursesService } from '../../data-access/courses.service';
 import { CohortParametersEditorComponent } from '../../ui/cohort-parameters-editor/cohort-parameters-editor.component';
@@ -48,6 +46,7 @@ const STALE_REVISION_STATUSES = new Set([409, 428]);
           [error]="parametersError()"
           [readOnly]="readOnlyReason() !== ''"
           [saving]="isSavingParameters()"
+          [mutationSuccessVersion]="mutationSuccessVersion()"
           (saveRequested)="saveParameters($event)"
           (restoreRequested)="restoreParameter($event)"
           (retryRequested)="parametersResource.reload()"
@@ -62,6 +61,7 @@ export class CohortParametersPageComponent {
   private readonly facade = inject(CohortContextFacade);
   private readonly service = inject(CoursesService);
   private readonly i18n = inject(I18nPort);
+  private readonly toast = inject(ToastService);
 
   readonly cohort = this.facade.cohort;
 
@@ -71,6 +71,8 @@ export class CohortParametersPageComponent {
     this.parametersResource.hasValue() ? this.parametersResource.value() : undefined,
   );
   readonly isSavingParameters = signal(false);
+  /** Closes the child editor after a successful save or restore without remounting its table. */
+  readonly mutationSuccessVersion = signal(0);
   readonly parametersMutationError = signal<string | null>(null);
   readonly parametersError = computed(
     () =>
@@ -98,13 +100,14 @@ export class CohortParametersPageComponent {
       .subscribe({
         next: configuration => {
           this.parametersConfiguration.set(configuration);
-          this.parametersResource.reload();
+          this.mutationSuccessVersion.update(version => version + 1);
+          this.toast.success(this.i18n.t('courses.parameters.saveSuccessToast'));
         },
         error: (error: HttpErrorResponse) => this.onMutationError(error),
       });
   }
 
-  restoreParameter(key: CourseParameterKey): void {
+  restoreParameter(key: string): void {
     const cohortId = this.cohort()?.id;
     const revision = this.parametersConfiguration()?.revision;
     if (!cohortId || revision === undefined || this.readOnlyReason() || this.isSavingParameters())
@@ -118,7 +121,8 @@ export class CohortParametersPageComponent {
       .subscribe({
         next: configuration => {
           this.parametersConfiguration.set(configuration);
-          this.parametersResource.reload();
+          this.mutationSuccessVersion.update(version => version + 1);
+          this.toast.success(this.i18n.t('courses.parameters.restoreSuccessToast'));
         },
         error: (error: HttpErrorResponse) => this.onMutationError(error),
       });

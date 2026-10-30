@@ -1,3 +1,4 @@
+import { untracked } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 
@@ -8,11 +9,13 @@ import {
   HttpGenericService,
   type RequestOptions,
 } from '../../../../core/http/http-generic.service';
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { I18nPort } from '../../../../core/i18n';
+import { provideSpanishI18n, provideSwitchableI18n } from '../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../core/services/toast.service';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { ChatPanelStateService } from '../../../chat/data-access/chat-panel-state.service';
+import { ExternalInvitationsService } from '../../data-access/services/external-invitations.service';
 import type {
-  ExecuteActionResponse,
   NotificationCategoriesResponse,
   UnreadCountResponse,
   UserNotification,
@@ -73,13 +76,6 @@ class HttpStub {
 
   post<T>(endpoint: string): Observable<T> {
     this.posts.push(endpoint);
-    if (endpoint.endsWith('/execute-action')) {
-      return of({
-        success: true,
-        message: 'Acción ejecutada correctamente',
-        executedAt: '2026-10-19T00:00:00Z',
-      } as T & ExecuteActionResponse);
-    }
     return of(undefined as T);
   }
 }
@@ -164,6 +160,18 @@ describe('NotificationBellComponent', () => {
           },
         },
         { provide: ToastService, useValue: toastSpy },
+        { provide: TokenStoreService, useValue: { roles: (): string[] => [] } },
+        {
+          provide: ExternalInvitationsService,
+          useValue: {
+            pending: (): Record<string, unknown> => ({
+              value: (): unknown[] => [],
+              isLoading: (): boolean => false,
+              error: (): undefined => undefined,
+              reload: (): void => undefined,
+            }),
+          },
+        },
         provideSpanishI18n(),
       ],
     }).compileComponents();
@@ -174,6 +182,22 @@ describe('NotificationBellComponent', () => {
 
     const badge = host().querySelector('generic-badge');
     expect(badge?.textContent).toContain('3');
+  });
+
+  it('renames the bell when the language changes', async () => {
+    // Like Transloco, `t()` answers for the current language without subscribing to it.
+    const switchable = (provideSwitchableI18n() as { useValue: I18nPort }).useValue;
+    const port = Object.create(switchable) as I18nPort;
+    port.t = (key, params): string => untracked(() => switchable.t(key, params));
+    TestBed.overrideProvider(I18nPort, { useValue: port });
+    await create();
+    expect(host().querySelector('[aria-label^="Centro de notificaciones"]')).not.toBeNull();
+
+    await port.setLang('en');
+    fixture.detectChanges();
+
+    expect(host().querySelector('[aria-label^="Notification center"]')).not.toBeNull();
+    expect(host().querySelector('[aria-label^="Centro de notificaciones"]')).toBeNull();
   });
 
   it('hides the badge when nothing is unread', async () => {
@@ -207,23 +231,78 @@ describe('NotificationBellComponent', () => {
     );
   });
 
-  it('lists a notification and asks for the next page', async () => {
+  it('lists the latest notices only, with no "load more"', async () => {
     http.items = [notification('n1')];
     http.hasNext = true;
     await create();
     await clickTrigger();
 
     expect(panel().textContent).toContain('Nuevo desafio');
+    expect(http.params.at(-1)).toEqual({ page: 0, size: 10 });
     const loadMore = [...panel().querySelectorAll('button, generic-button')].find(element =>
       element.textContent?.includes('Cargar más'),
     );
-    expect(loadMore).toBeTruthy();
-    (loadMore as HTMLElement).click();
+    expect(loadMore).toBeUndefined();
+  });
+
+  it('shows the header of the design with the count of new notices', async () => {
+    await create();
+    await clickTrigger();
+
+    expect(panel().querySelector('.bell-eyebrow')).toBeNull();
+    expect(panel().querySelector('.bell-title')?.textContent).toContain('Notificaciones');
+    expect(panel().querySelector('.bell-new')?.textContent).toContain('3 nuevas');
+  });
+
+  it('closes the panel from its close button', async () => {
+    await create();
+    await clickTrigger();
+
+    panel().querySelector<HTMLButtonElement>('button[aria-label="Cerrar notificaciones"]')?.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(TestBed.inject(NotificationsService).isPanelOpen()).toBe(false);
+  });
+
+  it('closes the chat panel when the bell opens, and the bell when the chat opens', async () => {
+    const chatPanel = TestBed.inject(ChatPanelStateService);
+    chatPanel.open();
+    await create();
+    await clickTrigger();
+
+    expect(chatPanel.isOpen()).toBe(false);
+    expect(TestBed.inject(NotificationsService).isPanelOpen()).toBe(true);
+
+    chatPanel.open();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(TestBed.inject(NotificationsService).isPanelOpen()).toBe(false);
+  });
+
+  it('opens the chat panel on its list for a message request', async () => {
+    http.items = [
+      {
+        ...notification('request-1'),
+        title: 'Ana Gómez quiere enviarte un mensaje',
+        body: 'Nuevo mensaje',
+        category: 'CHAT',
+        notificationType: 'CHAT_MESSAGE_REQUEST',
+        targetUrl: '/chat/requests',
+      },
+    ];
+    await create();
+    const chatPanel = TestBed.inject(ChatPanelStateService);
+    chatPanel.setAvailable(true);
+    await clickTrigger();
+
+    panel().querySelector<HTMLButtonElement>('.bell-item')?.click();
     fixture.detectChanges();
 
-    expect(http.gets.filter(endpoint => endpoint === '/api/notifications').length).toBeGreaterThan(
-      1,
-    );
+    expect(chatPanel.isOpen()).toBe(true);
+    expect(chatPanel.pendingTarget()).toBeNull();
+    expect(navigated).toEqual([]);
   });
 
   it('renders a market notification from title, body and target url', async () => {
@@ -347,7 +426,11 @@ describe('NotificationBellComponent', () => {
     await clickTrigger();
 
     expect(http.gets).toContain('/api/notifications/categories');
-    expect(panel().querySelector('.bell-item-category')?.textContent).toContain('Mensajes');
+    const item = panel().querySelector('.bell-item');
+    expect(item?.textContent).toContain('Mensajes');
+    expect(item?.querySelector('app-notification-icon .tile')?.getAttribute('data-tone')).toBe(
+      'info',
+    );
   });
 
   it('reloads the panel with the filters picked in it', async () => {
@@ -365,7 +448,7 @@ describe('NotificationBellComponent', () => {
 
     expect(http.params.at(-1)).toEqual({
       page: 0,
-      size: 20,
+      size: 10,
       categories: ['CHAT'],
       unreadOnly: true,
     });
@@ -383,14 +466,12 @@ describe('NotificationBellComponent', () => {
     });
     fixture.detectChanges();
 
-    expect(panel().textContent).toContain('Ninguna notificación coincide');
-    const clear = [...panel().querySelectorAll('generic-empty-state generic-button[action]')].find(
-      element => element.textContent?.includes('Limpiar filtros'),
-    );
-    (clear as HTMLElement).click();
+    expect(panel().textContent).toContain('No tienen notificaciones sin leer');
+    expect(panel().textContent).not.toContain('Limpiar filtros');
+    fixture.componentInstance.clearFilters();
     fixture.detectChanges();
 
-    expect(http.params.at(-1)).toEqual({ page: 0, size: 20 });
+    expect(http.params.at(-1)).toEqual({ page: 0, size: 10 });
   });
 
   it('shows a failed load as a danger callout with a retry', async () => {
@@ -462,7 +543,7 @@ describe('NotificationBellComponent', () => {
     await clickTrigger();
 
     const seeAll = [...panel().querySelectorAll('generic-button')].find(element =>
-      element.textContent?.includes('Ver todas'),
+      element.textContent?.includes('Ver todo en pantalla completa'),
     );
     (seeAll as HTMLElement).click();
     fixture.detectChanges();
@@ -471,89 +552,45 @@ describe('NotificationBellComponent', () => {
     expect(TestBed.inject(NotificationsService).isPanelOpen()).toBe(false);
   });
 
-  it('navigates to /profile from the preferences button in the footer', async () => {
+  it('opens the channel settings of the history page from the settings button', async () => {
     await create();
     await clickTrigger();
 
-    const preferencesBtn = [...panel().querySelectorAll('generic-button')].find(element =>
-      element.textContent?.includes('Preferencias'),
-    );
-    expect(preferencesBtn).toBeTruthy();
-    (preferencesBtn as HTMLElement).click();
+    panel()
+      .querySelector<HTMLButtonElement>('button[aria-label="Configuración de canales"]')
+      ?.click();
     fixture.detectChanges();
 
-    expect(navigated).toEqual(['/profile']);
     expect(navigatedCommands[0]).toEqual({
-      commands: ['/profile'],
-      extras: { queryParams: { tab: 'security' } },
+      commands: ['/notifications'],
+      extras: { queryParams: { tab: 'channels' } },
     });
     expect(TestBed.inject(NotificationsService).isPanelOpen()).toBe(false);
   });
 
-  describe('Actionable notifications in bell', () => {
-    it('renders the action button when isActionable is true', async () => {
-      http.items = [actionableNotification('act-1')];
-      await create();
-      await clickTrigger();
+  it('keeps invitation navigation within the active organization namespace', async () => {
+    await create();
+    fixture.componentRef.setInput('routePrefix', '/o/utn');
+    fixture.detectChanges();
 
-      const actionBtn = panel().querySelector<HTMLElement>('.bell-item-actions generic-button');
-      expect(actionBtn).toBeTruthy();
-      expect(actionBtn?.textContent).toContain('Confirmar asistencia');
+    fixture.componentInstance.openInvitations();
+
+    expect(navigatedCommands[0]).toEqual({
+      commands: ['/o/utn/notifications'],
+      extras: { queryParams: { tab: 'invitations' } },
     });
+  });
 
-    it('executes action on click, calls executeAction, and stops event propagation', async () => {
-      http.items = [actionableNotification('act-1')];
-      await create();
-      await clickTrigger();
+  it('renders no direct action for a legacy actionable notification', async () => {
+    // notifications-service dropped `POST /{id}/execute-action` on develop: an old row still
+    // flagged as actionable must not offer a button that can only answer 404.
+    http.items = [actionableNotification('act-1')];
+    await create();
+    await clickTrigger();
 
-      const service = TestBed.inject(NotificationsService);
-      const executeSpy = vi.spyOn(service, 'executeAction');
-      const markSpy = vi.spyOn(service, 'markAsRead');
-
-      const actionBtn = panel().querySelector<HTMLElement>('.bell-item-actions generic-button');
-      actionBtn?.click();
-      fixture.detectChanges();
-
-      expect(executeSpy).toHaveBeenCalledWith('act-1');
-      expect(toastSpy.success).toHaveBeenCalledWith('Acción ejecutada correctamente');
-      expect(markSpy).toHaveBeenCalledWith('act-1');
-      // Navigation to the notification's targetUrl should NOT have been triggered
-      expect(navigated).not.toContain('/challenges/1');
-    });
-
-    it('shows spinner when notification is in executing state', async () => {
-      http.items = [actionableNotification('act-1')];
-      await create();
-      await clickTrigger();
-
-      const component = fixture.componentInstance;
-      (
-        component as unknown as { executingActionId: { set: (id: string) => void } }
-      ).executingActionId.set('act-1');
-      fixture.detectChanges();
-
-      const spinner = panel().querySelector('.bell-item-actions generic-spinner');
-      expect(spinner).toBeTruthy();
-    });
-
-    it('disables action button and displays executed label when action was already executed', async () => {
-      http.items = [
-        {
-          ...actionableNotification('act-1'),
-          actionExecutedAt: '2026-10-18T10:00:00Z',
-        },
-      ];
-      await create();
-      await clickTrigger();
-
-      const actionBtn = panel().querySelector<HTMLButtonElement>(
-        '.bell-item-actions generic-button button',
-      );
-      expect(actionBtn?.disabled).toBe(true);
-      expect(panel().querySelector('.bell-item-actions generic-button')?.textContent).toContain(
-        'Acción ejecutada',
-      );
-    });
+    expect(panel().querySelector('.bell-item-actions')).toBeNull();
+    expect(panel().textContent).not.toContain('Confirmar asistencia');
+    expect(http.posts.some(endpoint => endpoint.endsWith('/execute-action'))).toBe(false);
   });
 
   function host(): HTMLElement {

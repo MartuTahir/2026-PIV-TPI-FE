@@ -1,7 +1,10 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  HostListener,
   OnDestroy,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -35,13 +38,16 @@ import { AutoGradingStore } from '../../data-access/auto-grading.store';
 import { TestCard } from '../../data-access/cards/test-card.model';
 import {
   compileGradingYaml,
+  compileRetiredIdsYaml,
   compileSuitesYaml,
 } from '../../data-access/compile/compile-grading-yaml';
 import {
   GradingYamlParseError,
   patchGradingExecution,
+  patchGradingRetiredIds,
   patchGradingSuites,
 } from '../../data-access/grading-yaml.util';
+import { computeTotals } from '../../data-access/totals/grading-totals';
 import { errorsForTarget } from '../../data-access/validation/field-error-map';
 import {
   ExecutionServerErrorField,
@@ -52,14 +58,16 @@ import { ExecutionLimitsFormComponent } from '../../ui/execution-limits-form/exe
 import { TestsScope } from '../../data-access/execution-target/execution-target.models';
 import { ExecutionTargetKind } from '../../data-access/execution-target/execution-target.models';
 import { ExecutionTargetStore } from '../../data-access/execution-target/execution-target.store';
-import { PublishState } from '../../data-access/publish-state';
-import { DryRunSectionComponent } from '../dry-run-section/dry-run-section.component';
 import { ValidationErrorsComponent } from '../../ui/validation-errors/validation-errors.component';
-import { GradingYamlPanelComponent } from '../../ui/grading-yaml-panel/grading-yaml-panel.component';
+import {
+  CardErrorSummary,
+  GradingYamlPanelComponent,
+  TargetChangeSummary,
+} from '../../ui/grading-yaml-panel/grading-yaml-panel.component';
+import { SaveBarComponent } from '../../ui/save-bar/save-bar.component';
 import { TestCardsSectionComponent } from '../test-cards-section/test-cards-section.component';
 
 /** Profile and limits of the form at the moment it was opened. */
-/** The CIs the Sandbox can send a grading job to. */
 const TARGET_KINDS: readonly ExecutionTargetKind[] = ['JENKINS', 'GITHUB_ACTIONS'];
 
 interface LimitsSnapshot {
@@ -70,10 +78,11 @@ interface LimitsSnapshot {
 }
 
 /**
- * Container page for the "Ejecución y límites" step of practical challenge authoring (HU-8.1).
+ * Container page for the "Ejecución y límites" step of practical challenge authoring (HU-8.1, HU-8.3, E6).
  *
  * Coordinates loading and error states from `AutoGradingStore` and passes domain data
- * down to the presentational `ExecutionLimitsFormComponent` and the test cards section (HU-8.3).
+ * down to the presentational `ExecutionLimitsFormComponent`, test cards section,
+ * YAML side drawer panel, and the fixed bottom save bar.
  */
 @Component({
   selector: 'app-auto-grading-page',
@@ -87,10 +96,10 @@ interface LimitsSnapshot {
     GenericSkeleton,
     GenericTitle,
     HelpHintComponent,
-    DryRunSectionComponent,
     ExecutionLimitsFormComponent,
     GradingYamlPanelComponent,
     OverlayFocusDirective,
+    SaveBarComponent,
     TestCardsSectionComponent,
     TPipe,
     ValidationErrorsComponent,
@@ -121,15 +130,19 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   readonly publishedGradingYaml = input<string | null>(null);
   /** Working copy of the template files; the tests section reads its test classes from them. */
   readonly testFiles = input<readonly WorkspaceFileDto[]>([]);
-  /** Outcome of the last publish, which the authoring page owns and writes back. */
-  readonly publishState = input<PublishState>('idle');
   /** Repository and path of the tests of the challenge; without it there is no target to pick. */
   readonly testsScope = input<TestsScope | null>(null);
   readonly gradingYamlChange = output<string>();
-  /** Asks the authoring page to publish the correction, once a full-score dry-run unlocked it. */
-  readonly publish = output<void>();
 
-  readonly patchError = signal(false);
+  /**
+   * The teacher pressed Guardar: the editor saves the whole draft (this screen has just written its
+   * YAML into it) and answers with `done(true)` or `done(false)`. Only a successful answer makes the
+   * screen read "Guardado".
+   */
+  readonly saveRequested = output<(saved: boolean) => void>();
+
+  /** Parse error the last limits patch hit, or `null` when it applied. */
+  readonly patchError = signal<GradingYamlParseError | null>(null);
   /** Values of the limits form when it was opened; `null` while the form is closed. */
   private readonly limitsSnapshot = signal<LimitsSnapshot | null>(null);
   /** CI chosen in the form, saved with the rest when the teacher presses Guardar. */
@@ -157,7 +170,9 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
     const assigned = this.executionTarget.assignment()?.assignedTargetId != null;
     return assigned
       ? effective.name
-      : this.i18n.t('autoGrading.target.summaryDefault', { name: effective.name });
+      : this.i18n.t('autoGrading.target.summaryDefault', {
+          name: effective.name,
+        });
   });
   readonly targetLockedReason = computed(() =>
     this.executionTarget.locked() ? this.i18n.t('autoGrading.target.locked') : '',
@@ -187,18 +202,39 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
     );
   });
   readonly yamlDrawerOpen = signal(false);
+  readonly selectedProfile = computed(
+    () => this.store.profiles().find(p => p.id === this.store.selectedProfileId()) ?? null,
+  );
+  readonly timeoutMax = computed(() => this.selectedProfile()?.limits.maxTimeoutSec ?? null);
+  readonly memoryMax = computed(() => this.selectedProfile()?.limits.maxMemoryMb ?? null);
   readonly selectedProfileName = computed(
     () =>
       this.store.profiles().find(p => p.id === this.store.selectedProfileId())?.displayName ?? null,
   );
-  readonly isYamlInvalid = computed(() => this.store.yamlInvalid() || this.patchError());
+  readonly isYamlInvalid = computed(() => this.store.yamlInvalid() || this.patchError() !== null);
+  /**
+   * What the invalid-YAML callout says: the line of the first syntax error when it has one, the
+   * generic text otherwise. Never the parser message, which is English and technical.
+   */
+  readonly invalidYamlText = computed(() => {
+    this.i18n.lang();
+    const patchError = this.patchError();
+    const line = patchError ? patchError.line : this.store.yamlErrorLine();
+    return line === null
+      ? this.i18n.t('autoGrading.invalidYamlDescription')
+      : this.i18n.t('autoGrading.invalidYamlAtLine', { line });
+  });
 
   /** Sandbox errors of each control of section 1 (HU-8.3-T9). */
   readonly executionErrors = computed(() => {
     const errors = this.store.validation().errors;
     const of = (field: ExecutionServerErrorField): ServerFieldError[] =>
       errorsForTarget(errors, { kind: 'execution', field });
-    return { profile: of('profile'), timeoutSec: of('timeoutSec'), memoryMb: of('memoryMb') };
+    return {
+      profile: of('profile'),
+      timeoutSec: of('timeoutSec'),
+      memoryMb: of('memoryMb'),
+    };
   });
 
   /** The same errors as text, for the controls of the limits form. */
@@ -219,6 +255,214 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
    */
   private writtenSuites: string | null = null;
 
+  // --- E6: Save Bar, Unsaved Changes, Scroll and Notifications State ---
+  readonly isSaving = signal(false);
+  readonly justSaved = signal(false);
+  readonly showToTop = signal(false);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private scroller: HTMLElement | null = null;
+  private stopListening: (() => void) | null = null;
+  /**
+   * Compiled YAML of what is saved: captured once the profiles load (so a fresh page reads "Sin
+   * cambios") and renewed on every save. `null` until then, so nothing is dirty before the load.
+   */
+  private readonly savedYaml = signal<string | null>(null);
+
+  /** Whether working copy has unsaved changes. */
+  readonly isDirty = computed(() => {
+    if (this.limitsDirty()) {
+      return true;
+    }
+    const saved = this.savedYaml();
+    if (saved !== null && this.store.compiledYaml().trim() !== saved.trim()) {
+      return true;
+    }
+    const snapshot = this.limitsSnapshot();
+    if (snapshot !== null && snapshot.target !== this.draftTarget()) {
+      return true;
+    }
+    return false;
+  });
+
+  /** Summary of card validation errors for yaml panel and save blocker. */
+  readonly cardErrorsSummary = computed<readonly CardErrorSummary[]>(() => {
+    this.i18n.lang();
+    const cards = this.store.cards();
+    const errorsByUid = this.store.cardErrors();
+    const result: CardErrorSummary[] = [];
+
+    for (const card of cards) {
+      const errors = errorsByUid[card.uid];
+      if (errors && Object.keys(errors).length > 0) {
+        const firstKey = Object.keys(errors)[0];
+        const rule = errors[firstKey as keyof typeof errors];
+        let errorMsg = this.i18n.t('autoGrading.cards.errors.generic');
+        if (firstKey === 'name') {
+          errorMsg = this.i18n.t('autoGrading.cards.errors.nameRequired');
+        } else if (firstKey === 'id') {
+          if (rule === 'duplicate') {
+            errorMsg = this.i18n.t('autoGrading.cards.errors.idDuplicate');
+          } else if (rule === 'tooLong') {
+            errorMsg = this.i18n.t('autoGrading.cards.errors.idTooLong');
+          } else if (rule === 'format') {
+            errorMsg = this.i18n.t('autoGrading.cards.errors.idFormat');
+          } else if (rule === 'trailingDot') {
+            errorMsg = this.i18n.t('autoGrading.cards.errors.idTrailingDot');
+          } else if (rule === 'retired') {
+            errorMsg = this.i18n.t('autoGrading.cards.errors.idRetired');
+          } else {
+            errorMsg = this.i18n.t('autoGrading.cards.errors.idRequired');
+          }
+        } else if (firstKey === 'points') {
+          if (rule === 'notInteger') {
+            errorMsg = this.i18n.t('autoGrading.cards.errors.pointsNotInteger');
+          } else if (rule === 'min') {
+            errorMsg = this.i18n.t('autoGrading.cards.errors.pointsMin');
+          } else {
+            errorMsg = this.i18n.t('autoGrading.cards.errors.pointsRequired');
+          }
+        } else if (firstKey === 'scoring') {
+          errorMsg = this.i18n.t('autoGrading.cards.errors.scoringRequired');
+        } else if (firstKey === 'typeId') {
+          errorMsg = this.i18n.t('autoGrading.cards.errors.typeUnavailable');
+        }
+        result.push({
+          name:
+            card.name.trim() ||
+            this.i18n.t('autoGrading.cards.defaultName', {
+              n: result.length + 1,
+            }),
+          error: errorMsg,
+        });
+      }
+    }
+    return result;
+  });
+
+  /** Total points across cards. */
+  readonly pointsTotal = computed(() => computeTotals(this.store.cards()).points);
+
+  /** Execution target diff notice for YAML panel. */
+  readonly targetChange = computed<TargetChangeSummary | null>(() => {
+    this.i18n.lang();
+    const effective = this.executionTarget.effectiveKind();
+    const draft = this.draftTarget();
+    if (draft && effective && draft !== effective) {
+      return {
+        from: this.i18n.t(`autoGrading.target.kind.${effective}`),
+        to: this.i18n.t(`autoGrading.target.kind.${draft}`),
+      };
+    }
+    return null;
+  });
+
+  /** Unified note in section 1 when the user changes execution profile. */
+  readonly profileNote = computed<{ lines: string[] } | null>(() => {
+    this.i18n.lang();
+    const snapshot = this.limitsSnapshot();
+    if (snapshot === null) {
+      return null;
+    }
+    const currentProfileId = this.store.selectedProfileId();
+    if (!currentProfileId || currentProfileId === snapshot.profileId) {
+      return null;
+    }
+    const profile = this.selectedProfile();
+    if (!profile) {
+      return null;
+    }
+    // The store keeps the limits that still fit the new profile, so say what really happened.
+    const limitsChanged =
+      snapshot.timeoutSec !== this.store.timeoutSec() ||
+      snapshot.memoryMb !== this.store.memoryMb();
+    const line1 = this.i18n.t(
+      limitsChanged
+        ? 'autoGrading.saveBar.profileResetLimits'
+        : 'autoGrading.saveBar.profileKeptLimits',
+      {
+        profile: profile.displayName,
+        timeout: this.store.timeoutSec() ?? profile.limits.defaultTimeoutSec,
+        memory: this.store.memoryMb() ?? profile.limits.defaultMemoryMb,
+      },
+    );
+    const lines = [line1];
+    if (this.store.cards().length > 0) {
+      const line2 = this.javaTestSelectors()
+        ? this.i18n.t('autoGrading.saveBar.profileAvailableClasses')
+        : this.i18n.t('autoGrading.saveBar.profileAvailableFiles');
+      lines.push(line2);
+    }
+    return { lines };
+  });
+
+  /** Save blocker key and human-readable explanation when saving cannot proceed. */
+  readonly saveBlocker = computed<{
+    key: 's1' | 'errors' | 'empty' | 'points' | 'unsupported' | 'profile';
+    text: string;
+  } | null>(() => {
+    this.i18n.lang();
+    if (this.limitsDirty()) {
+      return {
+        key: 's1',
+        text: this.i18n.t('autoGrading.saveBar.blockedLimits'),
+      };
+    }
+    if (this.isYamlInvalid() || this.store.suitesUnsupported()) {
+      return {
+        key: 'unsupported',
+        text: this.i18n.t('autoGrading.saveDisabled.yamlInvalid'),
+      };
+    }
+    if (!this.store.selectedProfileId()) {
+      return {
+        key: 'profile',
+        text: this.i18n.t('autoGrading.saveDisabled.needsProfile'),
+      };
+    }
+    const errorsCount = this.cardErrorsSummary().length;
+    if (errorsCount > 0) {
+      return {
+        key: 'errors',
+        text:
+          errorsCount === 1
+            ? this.i18n.t('autoGrading.saveBar.blockedErrorsOne')
+            : this.i18n.t('autoGrading.saveBar.blockedErrorsMany', {
+                count: errorsCount,
+              }),
+      };
+    }
+    if (this.store.cards().length === 0) {
+      return {
+        key: 'empty',
+        text: this.i18n.t('autoGrading.saveBar.blockedEmpty'),
+      };
+    }
+    const points = this.pointsTotal();
+    if (points !== 100) {
+      return {
+        key: 'points',
+        text: this.i18n.t('autoGrading.saveBar.blockedPoints', {
+          total: points,
+        }),
+      };
+    }
+    return null;
+  });
+
+  /** Save bar status category. */
+  readonly saveBarStatus = computed<'none' | 'saving' | 'saved' | 'ready' | 'blocked'>(() => {
+    if (this.isSaving()) {
+      return 'saving';
+    }
+    if (!this.isDirty()) {
+      return this.justSaved() ? 'saved' : 'none';
+    }
+    if (this.saveBlocker() !== null) {
+      return 'blocked';
+    }
+    return 'ready';
+  });
+
   constructor() {
     let previousId: string | null | undefined = undefined;
 
@@ -229,9 +473,9 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
       }
       previousId = currentId;
       untracked(() => {
-        this.patchError.set(false);
+        this.patchError.set(null);
+        this.savedYaml.set(null);
         this.store.reset();
-        this.store.setChallengeId(currentId);
         this.store.setLanguage(this.languageCode());
         this.applyGradingYaml(this.gradingYaml());
         this.store.loadProfiles();
@@ -243,11 +487,15 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
       const yaml = this.gradingYaml();
       if (previousYaml === undefined) {
         previousYaml = yaml;
+        // The text the tab opens with is validated too, so the Sandbox line is there from the start.
+        if (yaml !== null) {
+          untracked(() => this.store.gradingYamlChanged(yaml));
+        }
         return;
       }
       if (yaml !== previousYaml) {
         previousYaml = yaml;
-        this.patchError.set(false);
+        this.patchError.set(null);
         // The echo of our own emit is consumed once, so a later return to that text reloads.
         const isEcho = yaml === this.lastEmittedYaml;
         this.lastEmittedYaml = null;
@@ -263,6 +511,8 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
 
     effect(() => {
       const cards = this.store.cards();
+      // Also when only the retired ids change: a save can retire the id of a card edited meanwhile.
+      this.store.retiredIds();
       untracked(() => this.emitCards(cards));
     });
 
@@ -272,11 +522,74 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
         scope === null ? this.executionTarget.reset() : this.executionTarget.load(scope),
       );
     });
+
+    // The saved baseline is the canonical YAML the store compiles right after the profiles load.
+    effect(() => {
+      if (this.store.profilesStatus() === 'loaded' && this.savedYaml() === null) {
+        const compiled = this.store.compiledYaml();
+        untracked(() => this.savedYaml.set(compiled));
+      }
+    });
+
+    afterNextRender(() => this.listenToScroller());
+
+    // Reset justSaved whenever unsaved changes are introduced
+    effect(() => {
+      if (this.isDirty()) {
+        untracked(() => this.justSaved.set(false));
+      }
+    });
   }
 
   ngOnDestroy(): void {
-    this.patchError.set(false);
+    this.stopListening?.();
+    this.patchError.set(null);
     this.store.reset();
+  }
+
+  /** Shows the "back to top" button once the container has scrolled past 500px. */
+  updateToTop(scrollTop: number): void {
+    this.showToTop.set(scrollTop >= 500);
+  }
+
+  /**
+   * Listens to the nearest scrolling ancestor: the page lives in a tab panel with its own scroll,
+   * so the window never scrolls and a window listener would never fire.
+   */
+  listenToScroller(): void {
+    this.stopListening?.();
+    const scroller = this.findScroller();
+    if (scroller === null) {
+      return;
+    }
+    const onScroll = (): void => this.updateToTop(scroller.scrollTop);
+    scroller.addEventListener('scroll', onScroll, { passive: true });
+    this.scroller = scroller;
+    this.stopListening = (): void => scroller.removeEventListener('scroll', onScroll);
+  }
+
+  private findScroller(): HTMLElement | null {
+    let element = this.host.nativeElement.parentElement;
+    while (element !== null) {
+      const { overflowY } = getComputedStyle(element);
+      if (overflowY === 'auto' || overflowY === 'scroll') {
+        return element;
+      }
+      element = element.parentElement;
+    }
+    return null;
+  }
+
+  @HostListener('window:beforeunload', ['$event'])
+  onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.isDirty()) {
+      event.preventDefault();
+      event.returnValue = true;
+    }
+  }
+
+  scrollToTop(): void {
+    this.scroller?.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   /** Opens the limits form below the summary, remembering the values Cancel puts back. */
@@ -314,15 +627,88 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   }
 
   /**
-   * Publishes the correction (HU-10.3-T6). A target picked in the form and not saved yet is
-   * assigned first, and the publish only goes on once the Sandbox accepted it: a refusal keeps the
-   * form open with its reason and publishes nothing.
+   * Handles save action from the bottom save bar.
+   * If blocked, triggers explanation and navigation to the error.
    */
-  requestPublish(): void {
+  onSave(): void {
+    if (this.isSaving()) {
+      return;
+    }
+    const blocker = this.saveBlocker();
+    if (blocker !== null) {
+      this.onBlockedSave();
+      return;
+    }
+    this.isSaving.set(true);
     this.applyTarget(() => {
       this.limitsSnapshot.set(null);
-      this.publish.emit();
+      const compiled = this.yamlToSave();
+      // What the page compares against is the canonical YAML of the form at this moment, not the
+      // patched text that is written: a file with comments or `image` never equals the compiled one.
+      const baseline = this.store.compiledYaml();
+      const sentIds = this.store.cards().map(card => card.id);
+      this.lastEmittedYaml = compiled;
+      this.gradingYamlChange.emit(compiled);
+      this.saveRequested.emit(saved => {
+        this.isSaving.set(false);
+        if (saved) {
+          // What was sent is the base to retire ids from, also for cards added this session.
+          this.store.markSaved(sentIds);
+          this.savedYaml.set(baseline);
+          this.justSaved.set(true);
+        }
+      });
     });
+  }
+
+  /**
+   * Explains why saving is blocked and focuses/scrolls to the appropriate element.
+   */
+  onBlockedSave(): void {
+    const blocker = this.saveBlocker();
+    if (!blocker) {
+      return;
+    }
+    if (blocker.key === 'errors') {
+      this.reviewFirstError();
+    } else if (blocker.key === 's1') {
+      if (typeof document !== 'undefined') {
+        const editView = document.querySelector<HTMLElement>('generic-edit-view');
+        editView?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    } else if (blocker.key === 'points' || blocker.key === 'empty') {
+      if (typeof document !== 'undefined') {
+        const section = document.querySelector<HTMLElement>('app-test-cards-section');
+        section?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }
+  }
+
+  /**
+   * Closes the YAML drawer if open, marks all controls touched in store,
+   * and focuses the first invalid element in DOM.
+   */
+  reviewFirstError(): void {
+    this.yamlDrawerOpen.set(false);
+    this.store.markAllTouched();
+    if (typeof document !== 'undefined') {
+      setTimeout(() => {
+        const firstInvalid = document.querySelector<HTMLElement>(
+          'app-test-cards-section generic-input:not([error=""])[error] input, ' +
+            'app-test-cards-section generic-select:not([error=""])[error] button, ' +
+            'app-test-cards-section generic-select:not([error=""])[error] select, ' +
+            'app-test-cards-section [aria-invalid="true"], ' +
+            'app-test-cards-section .is-invalid',
+        );
+        if (firstInvalid) {
+          firstInvalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          firstInvalid.focus();
+        } else {
+          const section = document.querySelector<HTMLElement>('app-test-cards-section');
+          section?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }, 50);
+    }
   }
 
   /**
@@ -394,9 +780,37 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
     }
   }
 
+  /**
+   * The text to save: the current file with the execution, the suites and the retired ids written
+   * into it, so comments, order and keys the form does not edit (like `image`) stay. A file that
+   * does not exist or cannot be patched is compiled whole.
+   * @returns the `grading.yml` text
+   */
+  private yamlToSave(): string {
+    const current = this.gradingYaml();
+    if (current === null || current.trim() === '') {
+      return this.store.compiledYaml();
+    }
+    try {
+      const profile = this.store.selectedProfileId();
+      const timeoutSec = this.store.timeoutSec();
+      const memoryMb = this.store.memoryMb();
+      const withExecution =
+        profile && timeoutSec !== null && memoryMb !== null
+          ? patchGradingExecution(current, { profile, timeoutSec, memoryMb })
+          : current;
+      return patchCardsAndRetiredIds(withExecution, this.store.cards(), this.store.retiredIds());
+    } catch (error) {
+      if (error instanceof GradingYamlParseError) {
+        return this.store.compiledYaml();
+      }
+      throw error;
+    }
+  }
+
   private applyGradingYaml(yaml: string | null): void {
     this.store.applyGradingYaml(yaml);
-    this.writtenSuites = suitesOf(this.store.cards());
+    this.writtenSuites = suitesOf(this.store.cards(), this.store.retiredIds());
   }
 
   /**
@@ -408,20 +822,22 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
    */
   private emitCards(cards: readonly TestCard[]): void {
     const profileId = this.store.selectedProfileId();
-    const suites = suitesOf(cards);
+    const retiredIds = this.store.retiredIds();
+    const suites = suitesOf(cards, retiredIds);
     if (suites === this.writtenSuites || this.isYamlInvalid() || this.store.suitesUnsupported()) {
       return;
     }
     const current = this.gradingYaml();
     let compiled: string;
     if (current !== null && current.trim() !== '') {
-      compiled = patchGradingSuites(current, compileSuitesYaml(cards));
+      compiled = patchCardsAndRetiredIds(current, cards, retiredIds);
     } else if (profileId) {
       compiled = compileGradingYaml({
         profileId,
         timeoutSec: this.store.timeoutSec(),
         memoryMb: this.store.memoryMb(),
         cards,
+        retiredIds,
       });
     } else {
       // Compiling a new file needs a profile; patching an existing one does not.
@@ -450,12 +866,12 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
         memoryMb,
       });
       this.lastEmittedYaml = patched;
-      this.patchError.set(false);
+      this.patchError.set(null);
       this.gradingYamlChange.emit(patched);
     } catch (error) {
       if (error instanceof GradingYamlParseError) {
         revert();
-        this.patchError.set(true);
+        this.patchError.set(error);
         return;
       }
       throw error;
@@ -463,21 +879,23 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   }
 
   /**
-   * Always true: every change is emitted through `gradingYamlChange` into the draft of the
-   * authoring page, whose leave guard and "Guardar" own the unsaved changes (HU-8.3-T13).
+   * Prevents navigation when there are unsaved changes (HU-8.3-T13 & E6).
    */
   canLeave(_targetUrl?: string): boolean {
-    return true;
+    return !this.isDirty();
   }
 }
 
 /**
- * The fields of the cards that `grading.yml` stores, in card order; client-only state is left out.
+ * The fields of the cards and the retired ids that `grading.yml` stores, in card order; client-only
+ * state is left out.
  * @param cards cards of the store
- * @returns a comparable text of their suites
+ * @param retiredIds ids that cannot be reused
+ * @returns a comparable text of what the file keeps of them
  */
-function suitesOf(cards: readonly TestCard[]): string {
-  return JSON.stringify(
+function suitesOf(cards: readonly TestCard[], retiredIds: readonly string[]): string {
+  return JSON.stringify([
+    retiredIds,
     cards.map(card => [
       card.typeId,
       card.name,
@@ -488,5 +906,24 @@ function suitesOf(cards: readonly TestCard[]): string {
       card.className,
       card.methods,
     ]),
+  ]);
+}
+
+/**
+ * Writes the suites and the retired ids into the text of the file and keeps the rest of it.
+ * @param text current `grading.yml` text
+ * @param cards cards of the store
+ * @param retiredIds ids that cannot be reused
+ * @returns the patched text
+ * @throws GradingYamlParseError when the text is not a valid YAML mapping
+ */
+function patchCardsAndRetiredIds(
+  text: string,
+  cards: readonly TestCard[],
+  retiredIds: readonly string[],
+): string {
+  return patchGradingRetiredIds(
+    patchGradingSuites(text, compileSuitesYaml(cards)),
+    compileRetiredIdsYaml(retiredIds),
   );
 }

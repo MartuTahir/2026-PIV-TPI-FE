@@ -64,6 +64,19 @@ export function isoToLocalDateTime(value: string | undefined): string {
 }
 
 /**
+ * A local date and time for a `datetime-local` field, with the current time and an optional
+ * number of days added. New nodes open now and close a week later by default.
+ */
+export function dateTimeFieldValue(now: Date = new Date(), addDays = 0): string {
+  const date = new Date(now.getTime() + addDays * 24 * 60 * 60 * 1000);
+  const pad = (part: number): string => String(part).padStart(2, '0');
+  return (
+    `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` +
+    `T${pad(date.getHours())}:${pad(date.getMinutes())}`
+  );
+}
+
+/**
  * Whether the availability window closes before it opens, as the backend refuses it. Both ends
  * are ISO-8601 instants; a missing end means no bound, so it never conflicts.
  */
@@ -78,16 +91,57 @@ export function windowClosesBeforeItOpens(
   return until <= from;
 }
 
-/** Attempts or time limit typed in a field: blank means the node sets none. */
-export function countOf(value: string): number | undefined {
+/** Attempts or time limit typed in a field: blank means clear the saved value. */
+export function countOf(value: string): number | null {
   const trimmed = value.trim();
-  return /^\d+$/.test(trimmed) ? Number(trimmed) : undefined;
+  return /^\d+$/.test(trimmed) ? Number(trimmed) : null;
 }
 
 /** Whether a count field holds something the backend rejects (not a whole number of 0 or more). */
 export function countIsInvalid(value: string): boolean {
   const trimmed = value.trim();
   return trimmed !== '' && !/^\d+$/.test(trimmed);
+}
+
+/** Whether two availability bounds say the same: both missing, or the same instant. */
+function sameBound(left: string | undefined, right: string | undefined): boolean {
+  const a = left?.trim();
+  const b = right?.trim();
+  if (!a || !b) return !a && !b;
+  const timeA = new Date(a).getTime();
+  const timeB = new Date(b).getTime();
+  if (Number.isNaN(timeA) || Number.isNaN(timeB)) return a === b;
+  return timeA === timeB;
+}
+
+/** Whether two counters say the same; `null` and `undefined` both mean "no override". */
+function sameCount(left: number | null | undefined, right: number | null | undefined): boolean {
+  return (left ?? null) === (right ?? null);
+}
+
+/**
+ * Whether saving this edit has to replace the node as a whole instead of patching it.
+ *
+ * A PATCH only writes the fields it carries, so it can neither empty the availability window nor
+ * the challenge limits, and it cannot drop the challenge or the icon of a node that stops being a
+ * challenge. Those edits go through the full PUT, where an omitted side means «sin límite».
+ */
+export function nodeEditNeedsFullReplace(r: EditorResult, current: EditableActivity): boolean {
+  if (!sameBound(r.availableFrom, current.availableFrom)) return true;
+  if (!sameBound(r.availableUntil, current.availableUntil)) return true;
+  const type = r.nodeType ?? current.type;
+  if (!isChallengeType(type)) {
+    // Leaving the challenge type drops the limits and the challenge: only the PUT can clear them.
+    if (current.allowedRetries !== undefined) return true;
+    if ((current.timeLimitMinutes ?? null) !== null) return true;
+    if (current.challengeId !== undefined) return true;
+    if (current.iconKey !== undefined) return true;
+    return false;
+  }
+  if (!sameCount(r.allowedRetries, current.allowedRetries)) return true;
+  if (!sameCount(r.timeLimitMinutes, current.timeLimitMinutes)) return true;
+  // An icon only exists on a challenge, so it never goes away while the node stays one.
+  return false;
 }
 
 /** Trims a dialog field and normalizes a blank input to `undefined`. */
@@ -98,7 +152,7 @@ function trimmedOrUndefined(value: string | undefined): string | undefined {
 }
 
 /** Types whose "mandatory" the dialog edits: a reading (HU-11) and a challenge. */
-function hasMandatoryChoice(type: NodeType): boolean {
+export function hasMandatoryChoice(type: NodeType): boolean {
   return type === 'theory' || isChallengeType(type);
 }
 
@@ -122,14 +176,19 @@ function windowOf(r: EditorResult): Pick<NewActivity, 'availableFrom' | 'availab
 function limitsOf(
   type: NodeType,
   r: EditorResult,
+  clearBlank = false,
 ): Pick<NewActivity, 'allowedRetries' | 'timeLimitMinutes'> {
   const limits: Pick<NewActivity, 'allowedRetries' | 'timeLimitMinutes'> = {};
   if (!isChallengeType(type)) return limits;
   if (typeof r.allowedRetries === 'number' && r.allowedRetries >= 0) {
     limits.allowedRetries = Math.floor(r.allowedRetries);
+  } else if (clearBlank) {
+    limits.allowedRetries = null;
   }
   if (typeof r.timeLimitMinutes === 'number' && r.timeLimitMinutes >= 0) {
     limits.timeLimitMinutes = Math.floor(r.timeLimitMinutes);
+  } else if (clearBlank) {
+    limits.timeLimitMinutes = null;
   }
   return limits;
 }
@@ -169,6 +228,9 @@ export function newNodeFromEditor(r: EditorResult): NewActivity {
  * window and, for a challenge, its attempts, time limit and difficulty; the rest is kept.
  * Only an {@link EditableActivity} can be edited — a start/end boundary (HU-64) is owned by the
  * system and the dialog never opens on one.
+ *
+ * `replaceBoundaries` tells the port whether the window and the limits were touched: those are
+ * only writable as a whole, so that edit goes through the full PUT and the rest through a PATCH.
  */
 export function editedNodeFromEditor(r: EditorResult, current: EditableActivity): NewActivity {
   const nodeType = r.nodeType ?? current.type;
@@ -199,6 +261,37 @@ export function editedNodeFromEditor(r: EditorResult, current: EditableActivity)
     // Only reading nodes link a Courses material (HU-04); absent keeps the current one.
     contentId: nodeType === 'theory' ? r.contentId : undefined,
     ...windowOf(r),
-    ...limitsOf(nodeType, r),
+    ...limitsOf(nodeType, r, true),
+    replaceBoundaries: nodeEditNeedsFullReplace(r, current),
   };
+}
+
+/**
+ * Edited node with only its name and mandatory flag changed: the rest of the node is sent as it
+ * is saved, seeded the same way the entity editor seeds itself, so the full PUT clears nothing.
+ */
+export function editedNodeWith(
+  current: EditableActivity,
+  change: { readonly name: string; readonly isMandatory: boolean },
+): NewActivity {
+  return editedNodeFromEditor(
+    {
+      title: change.name,
+      description: current.description ?? '',
+      nodeType: current.type,
+      url: current.resourceUrl ?? '',
+      challengeId: current.challengeId,
+      iconKey: current.iconKey,
+      contentId: current.contentId,
+      isMandatory: change.isMandatory,
+      difficulty: current.difficulty,
+      availableFrom: current.availableFrom,
+      availableUntil: current.availableUntil,
+      allowedRetries: current.allowedRetries,
+      timeLimitMinutes: current.timeLimitMinutes,
+      livesPolicy: current.livesPolicy,
+      available: current.available,
+    },
+    current,
+  );
 }

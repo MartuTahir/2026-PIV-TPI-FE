@@ -1,0 +1,29 @@
+<section class="dashboard" aria-labelledby="cohort-dashboard-title">
+  <app-course-tab-header
+    headingId="cohort-dashboard-title"
+    [heading]="'courses.routes.dashboard.title' | t"
+    [description]="'courses.routes.dashboard.description' | t"
+  >
+    <app-help-hint titleExtra [topic]="help.dashboardSummary" />
+  </app-course-tab-header>
+  <div class="sections">
+    <app-cohort-courses-summary
+      [state]="courses.state()"
+      [summary]="courses.data()"
+      [forbidden]="courses.forbidden()"
+      (retry)="courses.reload()"
+    />
+    <app-cohort-progress-summary
+      [state]="progress.state()"
+      [progress]="progress.data()"
+      [forbidden]="progress.forbidden()"
+      (retry)="progress.reload()"
+    />
+    <app-cohort-xp-timeline
+      [state]="xpTimeline.state()"
+      [timeline]="xpTimeline.data()"
+      [forbidden]="xpTimeline.forbidden()"
+      (retry)="xpTimeline.reload()"
+    />
+  </div>
+</section>

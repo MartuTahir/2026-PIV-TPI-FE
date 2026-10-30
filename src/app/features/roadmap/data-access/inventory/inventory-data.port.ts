@@ -1,3 +1,5 @@
+import { type ResourceRef } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { Observable } from 'rxjs';
 
 import { InventoryView } from './inventory.models';
@@ -10,6 +12,11 @@ import { InventoryView } from './inventory.models';
  *   { provide: InventoryDataPort, useClass: InMemoryInventoryAdapter }  // → HttpInventoryAdapter
  */
 export abstract class InventoryDataPort {
+  /** Reactive query for the in-memory adapter; the HTTP adapter uses httpResource. */
+  inventoryResource(courseId: () => string | undefined): ResourceRef<InventoryView | undefined> {
+    return rxResource({ params: courseId, stream: ({ params }) => this.getInventory(params) });
+  }
+
   /** GET /api/roadmap/courses/{courseId}/inventory */
   abstract getInventory(courseId: string): Observable<InventoryView>;
 }

@@ -265,4 +265,33 @@ describe('readGradingSuites', () => {
       compileGradingYaml({ profileId: 'java21-junit', timeoutSec: 20, memoryMb: 512, cards }),
     ).toBe(FORM_CANONICAL_V1_YAML);
   });
+
+  it('readsRetiredIdsWhenPresent', () => {
+    const text = `${HEADER}suites: []\nretiredIds:\n  - old-one\n  - old-two\n`;
+    expect(readGradingSuites(text)).toEqual({
+      unsupported: false,
+      cards: [],
+      retiredIds: ['old-one', 'old-two'],
+    });
+  });
+
+  it('toleratesInvalidRetiredIdsWithoutMarkingUnsupported', () => {
+    const nonList = `${HEADER}suites: []\nretiredIds: "not-a-list"\n`;
+    expect(readGradingSuites(nonList)).toEqual({
+      unsupported: false,
+      cards: [],
+    });
+
+    const nonStringItems = `${HEADER}suites: []\nretiredIds:\n  - 123\n  - true\n`;
+    expect(readGradingSuites(nonStringItems)).toEqual({
+      unsupported: false,
+      cards: [],
+    });
+
+    const mappingRetired = `${HEADER}suites: []\nretiredIds:\n  foo: bar\n`;
+    expect(readGradingSuites(mappingRetired)).toEqual({
+      unsupported: false,
+      cards: [],
+    });
+  });
 });

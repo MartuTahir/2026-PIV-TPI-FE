@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 
-import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { I18nPort } from '../../../../../../core/i18n';
+import { provideSwitchableI18n } from '../../../../../../core/i18n/i18n-testing';
 
 import { ReportRunResponse } from '../../../../data-access/reports.models';
 import { MISSING_VALUE, ReportResultsComponent } from './report-results.component';
@@ -28,9 +30,11 @@ describe('ReportResultsComponent', () => {
   async function render(value: ReportRunResponse): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [ReportResultsComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSwitchableI18n()],
     }).compileComponents();
     fixture = TestBed.createComponent(ReportResultsComponent);
+    const i18n = TestBed.inject(I18nPort);
+    vi.spyOn(i18n, 'has').mockImplementation(key => i18n.t(key) !== key);
     component = fixture.componentInstance;
     fixture.componentRef.setInput('response', value);
     requestedPages = [];
@@ -39,6 +43,29 @@ describe('ReportResultsComponent', () => {
   }
 
   const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+  it('language_changed_translatesHeadersRiskAndCoursePlaceholders', async () => {
+    // GIVEN
+    await render(
+      response({
+        groupBy: ['RISK_LEVEL', 'COURSE'],
+        rows: [
+          { dimensions: { RISK_LEVEL: 'RED', COURSE: 'unknown-course' }, values: {} },
+          { dimensions: { RISK_LEVEL: 'GREEN', COURSE: 'ALL' }, values: {} },
+        ],
+      }),
+    );
+
+    // WHEN
+    await TestBed.inject(I18nPort).setLang('en');
+
+    // THEN
+    expect(component.columns()[0].header).toBe('Risk level');
+    expect(component.columns()[2].header).toBe('Pass rate');
+    expect(component.rows()[0]['RISK_LEVEL']).toBe('High risk');
+    expect(component.rows()[0]['COURSE']).toBe('Unnamed course');
+    expect(component.rows()[1]['COURSE']).toBe('All courses');
+  });
 
   it('columns_dimensionsThenMetrics_useTheUiLabels', async () => {
     // GIVEN / WHEN

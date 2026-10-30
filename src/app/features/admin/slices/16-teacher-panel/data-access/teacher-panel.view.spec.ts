@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { GenericTableRow } from '@2026-p4-fe/ui';
 
-import { FakeI18nPort } from '../../../../../core/i18n/i18n-testing';
+import { FakeI18nPort, englishI18n } from '../../../../../core/i18n/i18n-testing';
 import { MyCohortSummary } from '../../../../courses/data-access/course-cohort.models';
 import {
   LivesConfig,
@@ -1594,5 +1594,67 @@ describe('buildStudentActions', () => {
     const sessionAction = actions.find(a => a.id === 'act-session-stu-en');
     expect(sessionAction?.action).toBe('Last activity in the course');
     expect(sessionAction?.detail).toBe('Record for student John Doe.');
+  });
+});
+
+describe('teacher panel in English', () => {
+  it('riskWords_english_namesEveryLevelAndTheMissingOne', () => {
+    // GIVEN
+    const i18n = englishI18n();
+
+    // WHEN
+    const words = [riskWords('RED', i18n), riskWords('YELLOW', i18n), riskWords(null, i18n)];
+
+    // THEN
+    expect(words).toEqual(['High risk', 'Medium risk', 'Not computed']);
+  });
+
+  it('filterItems_english_translatesTheMenusOfBothFilters', () => {
+    // GIVEN
+    const i18n = englishI18n();
+
+    // WHEN
+    const risk = riskFilterItems([], i18n).map(item => item.label);
+    const trend = trendFilterItems([], i18n).map(item => item.label);
+
+    // THEN
+    expect(risk).toEqual(['All (0)', 'High risk (0)', 'Medium risk (0)', 'Low risk (0)']);
+    expect(trend).toEqual([
+      'All (0)',
+      'Got worse (0)',
+      'Got better (0)',
+      'No change (0)',
+      'First measurement (0)',
+    ]);
+  });
+
+  it('describePanelFailure_englishForbidden_saysSoInEnglishAndCannotBeRetried', () => {
+    // GIVEN
+    const i18n = englishI18n();
+    const error = new HttpErrorResponse({ status: 403 });
+
+    // WHEN
+    const failure = describePanelFailure(error, i18n);
+
+    // THEN
+    expect(failure).toEqual({
+      title: 'No access to this course',
+      message: 'You are not allowed to see the panel of this course.',
+      retryable: false,
+    });
+  });
+
+  it('toCourseHeading_englishWithoutCohort_namesTheCourseAsUnnamed', () => {
+    // GIVEN
+    const i18n = englishI18n();
+
+    // WHEN
+    const heading = toCourseHeading(undefined, 'en-US', i18n);
+
+    // THEN
+    expect(heading).toEqual({
+      name: 'Unnamed course',
+      detail: 'The course name could not be read.',
+    });
   });
 });

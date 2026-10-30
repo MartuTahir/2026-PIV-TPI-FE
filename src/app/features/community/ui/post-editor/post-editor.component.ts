@@ -11,6 +11,7 @@ import {
   input,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 
@@ -19,6 +20,7 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericCard,
+  GenericEmptyState,
   GenericInput,
   GenericSegmented,
   GenericSegmentedOption,
@@ -36,7 +38,9 @@ import {
   AttachmentUploadItem,
   CreatePostRequest,
   Forum,
+  PostDetail,
   PostType,
+  UpdatePostRequest,
 } from '../../data-access/community.models';
 import {
   QuestionDraft,
@@ -52,7 +56,12 @@ import {
   validateQuestion,
 } from '../../data-access/question-editor.validation';
 import { CommunityMarkdownComponent } from '../community-markdown/community-markdown.component';
+import { MarkdownToolbarComponent } from '../markdown-toolbar/markdown-toolbar.component';
+import { CommunityTagInputComponent } from '../community-tag-input/community-tag-input.component';
 import { PostAttachmentUploadComponent } from '../post-attachment-upload/post-attachment-upload.component';
+import { tagTone } from '../community-post-card/community-post-card.component';
+
+const REASON_MAX_LENGTH = 500;
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -76,6 +85,7 @@ export interface SubmitPostEvent extends CreatePostRequest {
   standalone: true,
   imports: [
     GenericCard,
+    GenericEmptyState,
     GenericTitle,
     GenericSegmented,
     GenericSelect,
@@ -86,6 +96,8 @@ export interface SubmitPostEvent extends CreatePostRequest {
     GenericCallout,
     GenericButtonStyle,
     CommunityMarkdownComponent,
+    MarkdownToolbarComponent,
+    CommunityTagInputComponent,
     PostAttachmentUploadComponent,
     TPipe,
   ],
@@ -94,6 +106,9 @@ export interface SubmitPostEvent extends CreatePostRequest {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PostEditorComponent {
+  /** Kit tone of a tag, the same one the feed cards give it. */
+  readonly tagTone = tagTone;
+
   readonly titleMaxLength = QUESTION_TITLE_MAX_LENGTH;
   readonly contentMaxLength = QUESTION_CONTENT_MAX_LENGTH;
 
@@ -102,12 +117,15 @@ export class PostEditorComponent {
   private readonly document = inject(DOCUMENT);
   private readonly titleInput = viewChild<GenericInput>('titleInput');
   private readonly bodyInput = viewChild(GenericTextarea);
-  private readonly tagsField = viewChild<GenericInput>('tagsField');
+  private readonly tagsField = viewChild<CommunityTagInputComponent>('tagsField');
 
   readonly errorSummary = viewChild<ElementRef<HTMLElement>>('errorSummaryRef');
 
   /** Active forums available for post submission in this cohort. */
   readonly forums = input.required<Forum[]>();
+
+  /** Off when the host already shows the heading, as the feed drawer does. */
+  readonly showHeader = input(true);
 
   /** Preferred forum preselected on entry, if any. */
   readonly selectedForumId = input<string>('');
@@ -117,12 +135,19 @@ export class PostEditorComponent {
 
   /** List of available challenges for selection in resolution posts. */
   readonly challenges = input<ChallengeOption[]>([]);
-  readonly attemptsLoading = input(false);
-  readonly attemptsFailed = input(false);
-  readonly retryAttempts = output<void>();
+  readonly challengesLoading = input(false);
+  readonly challengesFailed = input(false);
+  readonly retryChallenges = output<void>();
 
   /** Initial challenge identifier if pre-selected via navigation. */
   readonly initialChallengeId = input<string>('');
+
+  /** Existing post to edit; `null` creates a new one. */
+  readonly post = input<PostDetail | null>(null);
+  /** Edit mode only: the person may change the Markdown body (author or staff). */
+  readonly canEditBody = input(true);
+  /** Edit mode only: the person edits a post of someone else, so an edit reason is required. */
+  readonly reasonRequired = input(false);
 
   /** Whether the creation request is currently in-flight. */
   readonly loading = input(false);
@@ -151,6 +176,9 @@ export class PostEditorComponent {
   /** Emitted with validated post payload upon submission. */
   readonly submitted = output<SubmitPostEvent>();
 
+  /** Edit mode: emitted with the PATCH payload once the form is valid. */
+  readonly updated = output<UpdatePostRequest>();
+
   /** Emitted when the user chooses to cancel editing. */
   readonly cancelled = output<void>();
 
@@ -167,8 +195,8 @@ export class PostEditorComponent {
   readonly title = signal<string>('');
   readonly content = signal<string>('');
   readonly activeTab = signal<string>('write');
+  readonly tags = signal<string[]>([]);
   readonly tagsInput = signal<string>('');
-  readonly manualChallengeInput = signal(false);
 
   /** Tracks whether submit was triggered at least once. */
   readonly hasAttemptedSubmit = signal(false);
@@ -179,18 +207,22 @@ export class PostEditorComponent {
       {
         value: 'QUESTION',
         label: this.i18n.t('community.postEditor.typeQuestion'),
-        disabled: this.isFormDisabled(),
+        disabled: this.isFormDisabled() || this.isEditMode(),
       },
       {
         value: 'CHALLENGE_RESOLUTION',
         label: this.i18n.t('community.postEditor.typeResolution'),
-        disabled: this.isFormDisabled(),
+        disabled: this.isFormDisabled() || this.isEditMode(),
       },
     ];
   });
 
   readonly forumOptions = computed<GenericSelectOption[]>(() =>
-    this.forums().map(f => ({ value: f.id, label: f.title })),
+    // An archived forum is read only (the backend answers 409), so it is never offered, except
+    // as the fixed forum of a post that is being edited.
+    this.forums()
+      .filter(f => !f.isArchived || f.id === this.post()?.forumId)
+      .map(f => ({ value: f.id, label: f.title })),
   );
 
   readonly challengeOptions = computed<GenericSelectOption[]>(() =>
@@ -207,6 +239,20 @@ export class PostEditorComponent {
     ];
   });
 
+  /** Id of the body textarea, which the formatting toolbar edits. */
+  readonly bodyTextareaId = computed(() => this.bodyInput()?.textareaId ?? '');
+
+  /** Editing an existing post: forum, type and challenge are fixed and nothing is attached. */
+  readonly isEditMode = computed(() => this.post() !== null);
+
+  /** Why the post is edited; required when it belongs to someone else. */
+  readonly reason = signal('');
+  readonly reasonMaxLength = REASON_MAX_LENGTH;
+
+  /** The body cannot be typed in: edit mode of a person who may not change it. */
+  readonly bodyLocked = computed(() => this.isEditMode() && !this.canEditBody());
+  readonly isBodyDisabled = computed(() => this.isFormDisabled() || this.bodyLocked());
+
   readonly isResolution = computed(() => this.selectedType() === 'CHALLENGE_RESOLUTION');
 
   /** Adds "@agente" to the post, so the course agent answers it with the course material. */
@@ -215,13 +261,19 @@ export class PostEditorComponent {
     this.edit('contentMarkdown', appendAgentMention(this.content()));
   }
 
-  readonly parsedTags = computed<string[]>(() =>
-    Array.from(new Set(parseQuestionTags(this.tagsInput()).map(tag => tag.toLowerCase()))),
-  );
+  readonly parsedTags = computed<string[]>(() => {
+    const list = this.tags();
+    if (list.length > 0) {
+      return Array.from(new Set(list.map(tag => tag.toLowerCase()).filter(Boolean)));
+    }
+    return Array.from(new Set(parseQuestionTags(this.tagsInput()).map(tag => tag.toLowerCase())));
+  });
 
-  private readonly completedTags = computed(() =>
-    parseQuestionTags(this.tagsInput().split(',').slice(0, -1).join(',')),
-  );
+  private readonly completedTags = computed(() => {
+    const list = this.tags();
+    if (list.length > 0) return list;
+    return parseQuestionTags(this.tagsInput().split(',').slice(0, -1).join(','));
+  });
   readonly canSuggest = computed(() => this.completedTags().length < 5);
 
   private readonly draft = computed<QuestionDraft>(() => ({
@@ -229,7 +281,12 @@ export class PostEditorComponent {
     contentMarkdown: this.content().trim(),
     tags: this.parsedTags(),
   }));
-  private readonly validationErrors = computed(() => validateQuestion(this.draft()));
+  private readonly validationErrors = computed(() => {
+    const errors = validateQuestion(this.draft());
+    // A body that may not be edited is not sent, so it is not validated either.
+    if (this.bodyLocked()) delete errors.contentMarkdown;
+    return errors;
+  });
 
   readonly challengeError = computed<string | null>(() => {
     if (!this.isResolution()) return null;
@@ -247,6 +304,15 @@ export class PostEditorComponent {
     if (!this.forumId()) {
       return this.i18n.t('community.errors.field.forumId');
     }
+    return null;
+  });
+
+  readonly reasonError = computed<string | null>(() => {
+    if (!this.isEditMode() || !this.reasonRequired() || !this.hasAttemptedSubmit()) return null;
+    this.i18n.lang();
+    const length = this.reason().trim().length;
+    if (length === 0) return this.i18n.t('community.thread.edit.errors.reasonRequired');
+    if (length > REASON_MAX_LENGTH) return this.i18n.t('community.thread.edit.errors.reasonLength');
     return null;
   });
 
@@ -275,7 +341,24 @@ export class PostEditorComponent {
       const message = this.fieldError(field);
       if (message) errors.push(message);
     }
+    if (this.reasonError()) errors.push(this.reasonError()!);
     return [...new Set(errors)];
+  });
+
+  /** Edit mode: whether the form differs from the post as it was loaded. */
+  readonly editDirty = computed(() => {
+    const post = this.post();
+    if (!post) return false;
+    const original = post.tags
+      .map(tag => tag.name.toLowerCase())
+      .sort()
+      .join(',');
+    return (
+      this.title() !== post.title ||
+      this.content() !== (post.contentMarkdown ?? '') ||
+      [...this.parsedTags()].sort().join(',') !== original ||
+      this.reason().trim() !== ''
+    );
   });
 
   fieldError(field: QuestionField): string {
@@ -297,16 +380,34 @@ export class PostEditorComponent {
     if (this.isFormDisabled()) return;
     if (field === 'title') this.title.set(value);
     if (field === 'contentMarkdown') this.content.set(value);
-    if (field === 'tags') this.tagsInput.set(value);
+    if (field === 'tags') {
+      this.tagsInput.set(value);
+      const parsed = Array.from(new Set(parseQuestionTags(value).map(t => t.toLowerCase())));
+      this.tags.set(parsed);
+    }
     this.fieldChanged.emit(field);
+  }
+
+  onTagsChange(newTags: string[]): void {
+    if (this.isFormDisabled()) return;
+    const normalized = Array.from(new Set(newTags.map(t => t.toLowerCase()).filter(Boolean)));
+    this.tags.set(normalized);
+    this.tagsInput.set(normalized.join(', '));
+    this.fieldChanged.emit('tags');
+  }
+
+  onTagQueryChange(query: string): void {
+    this.tagsQueryChanged.emit(query);
   }
 
   chooseTag(tag: QuestionTag): void {
     if (this.isFormDisabled() || !this.canSuggest()) return;
-    const completed = [...this.completedTags()];
-    if (!completed.some(value => normalizeQuestionTag(value) === tag.normalizedName))
-      completed.push(tag.name);
-    this.edit('tags', `${completed.join(', ')}, `);
+    const current = [...this.tags()];
+    const normalized = normalizeQuestionTag(tag.normalizedName || tag.name);
+    if (!current.some(value => normalizeQuestionTag(value) === normalized) && current.length < 5) {
+      current.push(normalized);
+      this.onTagsChange(current);
+    }
     this.document.getElementById(this.tagsField()?.inputId ?? '')?.focus();
   }
 
@@ -348,20 +449,24 @@ export class PostEditorComponent {
 
   constructor() {
     effect(() => {
-      const prefix = this.tagsInput().split(',').at(-1) ?? '';
-      this.tagsQueryChanged.emit(normalizeQuestionTag(prefix));
+      const input = this.tagsInput();
+      const current = this.tags();
+      const parsed = Array.from(new Set(parseQuestionTags(input).map(t => t.toLowerCase())));
+      if (parsed.join(',') !== current.join(',')) {
+        this.tags.set(parsed);
+      }
     });
 
     effect(() => {
       const initial = this.initialType();
-      if (initial) {
+      if (initial && !this.isEditMode()) {
         this.selectedType.set(initial);
       }
     });
 
     effect(() => {
       const initialChal = this.initialChallengeId();
-      if (initialChal) {
+      if (initialChal && !this.isEditMode()) {
         this.challengeId.set(initialChal);
       }
     });
@@ -369,6 +474,7 @@ export class PostEditorComponent {
     effect(() => {
       const preferred = this.selectedForumId();
       const available = this.forums();
+      if (this.isEditMode()) return;
       if (preferred && available.some(f => f.id === preferred)) {
         this.forumId.set(preferred);
       } else if (
@@ -380,6 +486,18 @@ export class PostEditorComponent {
     });
 
     effect(() => {
+      // The values of the post being edited are the baseline of its changes.
+      const post = this.post();
+      if (post) {
+        untracked(() => this.loadPost(post));
+      }
+    });
+
+    effect(() => {
+      if (this.isEditMode()) {
+        this.dirtyChanged.emit(this.editDirty());
+        return;
+      }
       const available = this.forums();
       const preferred = this.selectedForumId();
       const initialForumId = available.some(forum => forum.id === preferred)
@@ -418,6 +536,11 @@ export class PostEditorComponent {
       return;
     }
 
+    if (this.isEditMode()) {
+      this.updated.emit(this.updatePayload());
+      return;
+    }
+
     const payload: SubmitPostEvent = {
       forumId: this.forumId(),
       postType: this.selectedType(),
@@ -428,6 +551,31 @@ export class PostEditorComponent {
     };
 
     this.submitted.emit(payload);
+  }
+
+  /** PATCH body: the body only when it may be edited and changed, the reason only when given. */
+  private updatePayload(): UpdatePostRequest {
+    const post = this.post()!;
+    const request: UpdatePostRequest = { title: this.title().trim(), tags: this.parsedTags() };
+    const content = this.content().trim();
+    if (this.canEditBody() && content !== (post.contentMarkdown ?? '').trim()) {
+      request.contentMarkdown = content;
+    }
+    const reason = this.reason().trim();
+    if (this.reasonRequired() && reason) request.reason = reason;
+    return request;
+  }
+
+  private loadPost(post: PostDetail): void {
+    const tags = post.tags.map(tag => tag.name.toLowerCase());
+    this.selectedType.set(post.postType);
+    this.challengeId.set(post.challengeId ?? '');
+    this.forumId.set(post.forumId);
+    this.title.set(post.title);
+    this.content.set(post.contentMarkdown ?? '');
+    this.tags.set(tags);
+    this.tagsInput.set(tags.join(', '));
+    this.reason.set('');
   }
 
   onCancel(): void {

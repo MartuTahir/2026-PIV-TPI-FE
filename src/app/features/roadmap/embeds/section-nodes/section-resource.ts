@@ -1,12 +1,15 @@
 /**
  * A resource of a Courses section as the roadmap nodes list shows it. Every resource is a reading
- * node of the unit: a file is linked to its node by `contentId`, a link or video by its URL.
+ * node of the unit: resources are linked to their node by `contentId`; the URL remains available
+ * for opening external resources.
  * The page that embeds the list builds these from its own content, so the roadmap does not depend
  * on the Courses contracts.
  */
 export interface SectionResource {
-  /** Courses content id: the `contentId` of the reading node of a file. */
+  /** Courses content id used by the reading node for files, links, and external videos. */
   readonly id: string;
+  /** Courses section that owns this content; absent for course-level content. */
+  readonly courseSectionId?: string | null;
   readonly title: string;
   readonly kind: 'FILE' | 'LINK' | 'VIDEO';
   /** Icon of the UI kit for the kind of resource. */
@@ -15,6 +18,16 @@ export interface SectionResource {
   readonly detail: string;
   /** Address of a link or video; null for a file, which is opened through Courses. */
   readonly url: string | null;
-  /** An HTML page written in the platform: its code is edited apart, not in the node dialog. */
-  readonly htmlPage?: boolean;
+  /** Source format a teacher can edit in the node drawer. */
+  readonly richContentFormat?: 'html' | 'markdown';
+  /**
+   * Its title opens and closes what the embedding page draws under the row (`resourceDetail`),
+   * instead of asking the page to open it, e.g. the folders of a repository.
+   */
+  readonly expandable?: boolean;
+  /**
+   * What the resource is, written under its title like the type of a node: «Repositorio de
+   * GitHub». Courses writes it already translated.
+   */
+  readonly kindLabel?: string;
 }

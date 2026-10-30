@@ -43,6 +43,7 @@
         [label]="'challengeSettings.items.itemsAllowed' | t"
         [checked]="settings().itemsAllowed"
         (checkedChange)="setBoolean('itemsAllowed', $event)"
+        [error]="itemsError()"
         [disabled]="disabled()"
       />
       <app-field-help class="field-help-slot" field="itemsAllowed" />
@@ -84,17 +85,17 @@
       <generic-input
         type="number"
         inputmode="numeric"
-        [min]="0"
-        [max]="maxXpPoints() ?? undefined"
+        [min]="xpRange().min"
+        [max]="xpRange().max"
         [step]="1"
-        [label]="'challengeSettings.rewards.xpMultiplier' | t"
-        [placeholder]="'challengeSettings.placeholders.xpMultiplier' | t"
+        [label]="xpLabel()"
+        [placeholder]="xpPlaceholder()"
         [value]="xpPoints()"
         (valueChange)="setXpPoints($event)"
-        [error]="errorFor('xpMultiplier')"
+        [error]="errorFor('xp')"
         [disabled]="disabled() || baseXp() === null"
       />
-      <app-field-help class="field-help-slot" field="xpMultiplier" />
+      <app-field-help class="field-help-slot" field="xp" />
     </div>
   </div>
 </generic-card>

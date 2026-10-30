@@ -27,13 +27,29 @@ describe('LlmProviderStatusComponent', () => {
       (badge.textContent ?? '').trim(),
     );
 
-  it('compactShowsTheStateWithoutATest', () => {
+  it('compactLeavesOutTheStateOfAnActiveProvider', () => {
     const host = render({ state: 'ACTIVE', compact: true });
 
-    expect(badges(host)).toEqual(['Activo']);
+    expect(badges(host)).toEqual([]);
   });
 
-  it('compactShowsTheTestInsteadOfTheState', () => {
+  it('compactShowsTheStateWhenItIsNotActive', () => {
+    const host = render({ state: 'DISABLED', compact: true });
+
+    expect(badges(host)).toEqual(['Deshabilitado']);
+  });
+
+  it('compactKeepsTheStateOfADisabledProviderBesideTheTest', () => {
+    const host = render({
+      state: 'DISABLED',
+      compact: true,
+      test: { status: 'ok', latencyMs: 80 } satisfies ProviderTestState,
+    });
+
+    expect(badges(host)).toEqual(['Deshabilitado', 'OK · 80 ms']);
+  });
+
+  it('compactShowsOnlyTheTestOfAnActiveProvider', () => {
     const host = render({
       state: 'ACTIVE',
       compact: true,

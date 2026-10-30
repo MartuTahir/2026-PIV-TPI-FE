@@ -2,7 +2,8 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { provideSwitchableI18n } from '../../../../../../core/i18n/i18n-testing';
+import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { statusView } from '../../../../../../core/ui/status/status-tone';
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { ReportExportJob, ReportExportRequest } from '../../services/report-export.models';
@@ -34,7 +35,7 @@ describe('ReportExportPanelComponent', () => {
     await TestBed.configureTestingModule({
       imports: [ReportExportPanelComponent],
       providers: [
-        provideSpanishI18n(),
+        provideSwitchableI18n(),
         {
           provide: AdminCourseCatalogService,
           useValue: {
@@ -225,9 +226,19 @@ describe('ReportExportPanelComponent', () => {
 
   it('lists each job with its report, course, format and status', () => {
     fixture.componentRef.setInput('jobs', [
-      job({ jobId: 'a', status: 'PENDING', format: 'PDF' }),
-      job({ jobId: 'b', status: 'PROCESSING', exportType: 'TEACHER_PANEL', format: 'XLSX' }),
-      job({ jobId: 'c', status: 'FAILED', errorMessage: 'Export failed' }),
+      job({ jobId: 'a', status: 'PENDING', format: 'PDF', errorMessage: 'sql secret' }),
+      job({
+        jobId: 'b',
+        status: 'PROCESSING',
+        exportType: 'TEACHER_PANEL',
+        format: 'XLSX',
+        errorMessage: 'worker secret',
+      }),
+      job({
+        jobId: 'c',
+        status: 'FAILED',
+        errorMessage: 'Export failed: database password leaked',
+      }),
       job({ jobId: 'd', status: 'EXPIRED', exportType: 'DYNAMIC_METRICS', courseId: null }),
     ]);
     fixture.detectChanges();
@@ -237,7 +248,12 @@ describe('ReportExportPanelComponent', () => {
     expect(text).toContain('Pendiente');
     expect(text).toContain('Procesando');
     expect(text).toContain('Falló');
-    expect(text).toContain('No pudimos generar el archivo. Probá de nuevo en unos segundos.');
+    expect(text).toContain(
+      'La exportación del reporte no pudo completarse. Por favor, solicitá una nueva descarga.',
+    );
+    expect(text).not.toContain('sql secret');
+    expect(text).not.toContain('worker secret');
+    expect(text).not.toContain('database password leaked');
     expect(text).not.toContain('Export failed');
     expect(text).toContain('Vencido');
     expect(text).toContain('Métricas dinámicas · Toda la plataforma (CSV)');
@@ -245,28 +261,45 @@ describe('ReportExportPanelComponent', () => {
     expect(button('Descargar')).toBeUndefined();
   });
 
-  it('shows a follow-up message of a pending job as a neutral detail, not as an error', () => {
+  it('does not show a pending job detail supplied by the worker', () => {
     fixture.componentRef.setInput('jobs', [
       job({
         status: 'PENDING',
-        errorMessage: 'El export sigue en proceso. Volvé a generarlo en unos minutos.',
+        errorMessage: 'worker detail: sql secret',
       }),
     ]);
     fixture.detectChanges();
 
     const detail = host().querySelector('li.job .job-detail');
-    expect(detail?.textContent).toContain('El export sigue en proceso.');
+    expect(detail?.textContent?.trim()).toBe('');
+    expect(host().textContent).not.toContain('sql secret');
     expect(detail?.classList.contains('job-error')).toBe(false);
     expect(host().querySelector('li.job .job-error')).toBeNull();
   });
 
   it('keeps the failed detail of a failed job in the error style', () => {
-    fixture.componentRef.setInput('jobs', [job({ status: 'FAILED' })]);
+    fixture.componentRef.setInput('jobs', [
+      job({ status: 'FAILED', errorMessage: 'SQL statement failed: password=secret' }),
+    ]);
     fixture.detectChanges();
 
     expect(host().querySelector('li.job .job-error')?.textContent).toContain(
-      'No pudimos generar el archivo.',
+      'La exportación del reporte no pudo completarse. Por favor, solicitá una nueva descarga.',
     );
+    expect(host().textContent).not.toContain('password=secret');
+  });
+
+  it('shows the failed detail in English without exposing the worker message', async () => {
+    await TestBed.inject(I18nPort).setLang('en');
+    fixture.componentRef.setInput('jobs', [
+      job({ status: 'FAILED', errorMessage: 'worker detail: secret' }),
+    ]);
+    fixture.detectChanges();
+
+    expect(host().querySelector('li.job .job-error')?.textContent).toContain(
+      'The report export could not be completed. Please request a new download.',
+    );
+    expect(host().textContent).not.toContain('worker detail: secret');
   });
 
   it('renders every status as a small badge from the shared status map, with its icon', () => {
@@ -319,12 +352,14 @@ describe('ReportExportPanelComponent', () => {
     fixture.detectChanges();
 
     const detail = host().querySelector('li.job .job-error');
-    expect(detail?.textContent).toContain('No pudimos generar el archivo.');
+    expect(detail?.textContent).toContain(
+      'La exportación del reporte no pudo completarse. Por favor, solicitá una nueva descarga.',
+    );
     expect(detail?.getAttribute('role')).toBeNull();
     expect(host().querySelector('li.job [role="status"]')).toBeNull();
   });
 
-  it('keeps one empty live region per job that is not failed, so a later message is announced', () => {
+  it('keeps an empty live region but suppresses a later raw worker message', () => {
     fixture.componentRef.setInput('jobs', [job({ status: 'PENDING' })]);
     fixture.detectChanges();
 
@@ -333,12 +368,38 @@ describe('ReportExportPanelComponent', () => {
     expect(note?.textContent?.trim()).toBe('');
 
     fixture.componentRef.setInput('jobs', [
-      job({ status: 'PENDING', errorMessage: 'El export sigue en proceso.' }),
+      job({ status: 'PENDING', errorMessage: 'worker detail: secret' }),
     ]);
     fixture.detectChanges();
 
     expect(host().querySelector('li.job [role="status"]')).toBe(note);
-    expect(note?.textContent).toContain('El export sigue en proceso.');
+    expect(note?.textContent?.trim()).toBe('');
+    expect(host().textContent).not.toContain('worker detail: secret');
+  });
+
+  it('announces trusted expiry and tracking-timeout copy without rendering worker details', async () => {
+    fixture.componentRef.setInput('jobs', [
+      job({ jobId: 'expired', status: 'EXPIRED', errorMessage: 'worker detail: private' }),
+      job({ jobId: 'timeout', status: 'PROCESSING', errorMessage: 'worker detail: sql secret' }),
+    ]);
+    fixture.componentRef.setInput('jobNotices', new Map([['timeout', 'stillRunning']]));
+    fixture.detectChanges();
+
+    const notes = Array.from(host().querySelectorAll('li.job [role="status"]'));
+    expect(notes.map(note => note.textContent?.trim())).toEqual([
+      'El enlace de descarga venció. Volvé a generar el archivo.',
+      'El export sigue en proceso. Volvé a generarlo en unos minutos.',
+    ]);
+    expect(host().textContent).not.toContain('worker detail: private');
+    expect(host().textContent).not.toContain('sql secret');
+
+    await TestBed.inject(I18nPort).setLang('en');
+    fixture.detectChanges();
+
+    expect(notes.map(note => note.textContent?.trim())).toEqual([
+      'The download link has expired. Generate the file again.',
+      'The export is still running. Generate it again in a few minutes.',
+    ]);
   });
 
   it('names each download button with its report and course, never with the course id', () => {

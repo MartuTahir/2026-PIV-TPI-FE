@@ -1,7 +1,6 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  computed,
   effect,
   input,
   output,
@@ -14,12 +13,10 @@ import { PROFILE_HELP_TOPICS } from '../../help-topics';
 import {
   GenericBadge,
   GenericButton,
-  GenericCallout,
   GenericCard,
   GenericConfirmModal,
   GenericDrawer,
   GenericInput,
-  GenericText,
   GenericIcon,
 } from '@2026-p4-fe/ui';
 
@@ -37,12 +34,10 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
     OverlayFocusDirective,
     GenericBadge,
     GenericButton,
-    GenericCallout,
     GenericCard,
     GenericConfirmModal,
     GenericDrawer,
     GenericInput,
-    GenericText,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -61,11 +56,6 @@ export class SecondaryEmailCardComponent {
   readonly googleEmail = input<string | null>(null);
   /** The backend asked for the unlink to be accepted first. */
   readonly unlinkRequired = input(false);
-  /** Set after the verification link is sent. A new object opens the notice again. */
-  readonly sentNotice = input<{ email: string; id: number } | null>(null);
-
-  readonly noticeClosed = output<void>();
-
   readonly emailSubmit = output<string>();
   /** The address, once the person accepted that saving it unlinks Google. */
   readonly unlinkAccepted = output<string>();
@@ -79,24 +69,13 @@ export class SecondaryEmailCardComponent {
   protected readonly draft = signal('');
   protected readonly code = signal('');
   protected readonly unlinkNoticeOpen = signal(false);
-  protected readonly noticeOpen = signal(false);
   private pendingEmail = '';
-
-  /** The stored address is the one Google reported. */
-  protected readonly fromGoogle = computed(
-    () => this.googleLinked() && !!this.email() && this.email() === this.googleEmail(),
-  );
 
   constructor() {
     effect(() => {
       if (this.outcome() === 'verification_resent') {
         this.formOpen.set(false);
       }
-    });
-    effect(() => {
-      if (!this.sentNotice()) return;
-      this.formOpen.set(false);
-      this.noticeOpen.set(true);
     });
     effect(() => {
       if (this.unlinkRequired()) this.openUnlinkNotice(untracked(() => this.draft().trim()));
@@ -152,10 +131,5 @@ export class SecondaryEmailCardComponent {
   protected confirmRemove(): void {
     this.confirmOpen.set(false);
     this.remove.emit();
-  }
-
-  protected onNoticeOpen(open: boolean): void {
-    this.noticeOpen.set(open);
-    if (!open) this.noticeClosed.emit();
   }
 }

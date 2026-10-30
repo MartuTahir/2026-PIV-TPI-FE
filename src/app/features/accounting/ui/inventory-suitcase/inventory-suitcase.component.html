@@ -1,0 +1,89 @@
+<div class="suitcase-body" [class.horizontal]="horizontal()">
+  <header class="pack-head">
+    <app-item-viewer-3d
+      class="pack-art"
+      [label]="label()"
+      [modelUrl]="backpack().modelUrl ?? null"
+      [model]="model()"
+      [stashMove]="stashMove()"
+    >
+      <app-accounting-backpack [backpack]="backpack()" [label]="label()" />
+    </app-item-viewer-3d>
+    <div class="pack-meta">
+      <div class="title-row">
+        <h2 class="pack-title">{{ 'accounting.inventory.equippedTitle' | t }}</h2>
+        <!-- Which equipped items a challenge uses, beside the title. -->
+        <app-help-hint [topic]="help.itemUse" />
+      </div>
+      <div class="title-row">
+        <span class="slot-meter" aria-hidden="true">
+          @for (n of marks(); track n) {
+            <i [class.on]="n < used()"></i>
+          }
+        </span>
+        <app-help-hint [topic]="help.equip" />
+      </div>
+      <p class="meta">{{ usedLabel() }}</p>
+    </div>
+  </header>
+
+  <div class="compartments">
+    @for (row of rows(); track row.row) {
+      <div class="compartment" [class.equipped]="row.filled">
+        <div class="comp-label">
+          <generic-badge [tone]="row.section.tone" [appearance]="row.section.appearance" size="sm">
+            {{ row.section.labelKey | t }}
+          </generic-badge>
+          <small>{{ 'accounting.inventory.scopeHints.' + row.section.scope | t }}</small>
+        </div>
+        <div class="slots">
+          @for (cell of row.cells; track $index) {
+            <div
+              class="drop"
+              [class.chosen]="cell.chosen"
+              cdkDropList
+              cdkDropListSortingDisabled
+              [cdkDropListData]="{ row: row.row, index: $index }"
+              [cdkDropListEnterPredicate]="canEnter()"
+              (cdkDropListDropped)="dropped.emit($event)"
+            >
+              @if (cell.item && cell.id) {
+                <!-- ui-kit#249: generic-item-slot "filled" always draws a remove button;
+                     this slot uses its kit classes without it, removal is "Quitar" or a drag. -->
+                <div class="tpi-slot tpi-filled" role="group" [attr.aria-label]="cell.label">
+                  <div
+                    class="drag"
+                    [appPickTile]="'slot:' + cell.id"
+                    cdkDrag
+                    [cdkDragData]="{ from: 'slot', instanceId: cell.id, scope: cell.item.scope }"
+                    [cdkDragStartDelay]="{ touch: 250, mouse: 0 }"
+                    [cdkDragDisabled]="saving()"
+                    (cdkDragStarted)="dragStarted.emit(cell.item.scope)"
+                    (cdkDragEnded)="dragEnded.emit()"
+                  >
+                    <app-accounting-item-slot
+                      [item]="cell.item"
+                      [selected]="cell.picked"
+                      (picked)="picked.emit(cell.id)"
+                      (dblclick)="removed.emit(cell.id)"
+                    />
+                  </div>
+                </div>
+              } @else {
+                <generic-item-slot
+                  [removeLabel]="'kit.slotRemove' | t"
+                  [state]="cell.state"
+                  [label]="cell.label"
+                  (placed)="placed.emit({ row: row.row, index: $index })"
+                  (click)="chosen.emit({ row: row.row, index: $index })"
+                />
+              }
+            </div>
+          }
+        </div>
+      </div>
+    }
+  </div>
+
+  <p class="target" role="status">{{ status() }}</p>
+</div>

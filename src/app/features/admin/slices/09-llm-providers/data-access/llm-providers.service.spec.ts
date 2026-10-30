@@ -1,11 +1,26 @@
-import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
+import {
+  HttpErrorResponse,
+  HttpHeaders,
+  provideHttpClient,
+  withInterceptors,
+} from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { Router } from '@angular/router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { AuthService } from '../../../../../core/auth/auth.service';
 import { HttpGenericService } from '../../../../../core/http/http-generic.service';
+import { provideFakeI18n } from '../../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../../core/models/problem-details.model';
+import {
+  authInterceptor,
+  SKIP_ERROR_TOAST,
+} from '../../../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
+import { ToastService } from '../../../../../core/services/toast.service';
+import { TokenStoreService } from '../../../../../core/services/token-store.service';
 
 import { GLOBAL_SCOPE, MINE_SCOPE, LlmScope, ProviderCard } from './llm-provider.models';
 import { LlmProvidersService } from './llm-providers.service';
@@ -36,14 +51,28 @@ const CARD_WIRE = {
 describe('LlmProvidersService', () => {
   let service: LlmProvidersService;
   let http: HttpTestingController;
+  let toast: { error: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
+    toast = { error: vi.fn() };
     TestBed.configureTestingModule({
       providers: [
-        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClient(withInterceptors([authInterceptor, caseConverterInterceptor])),
         provideHttpClientTesting(),
         HttpGenericService,
         LlmProvidersService,
+        provideFakeI18n(),
+        { provide: AuthService, useValue: { clearLocalSession: vi.fn() } },
+        {
+          provide: Router,
+          useValue: {
+            url: '/admin/llm/providers',
+            navigate: vi.fn().mockResolvedValue(true),
+            navigateByUrl: vi.fn().mockResolvedValue(true),
+          },
+        },
+        { provide: TokenStoreService, useValue: { patchClaims: vi.fn() } },
+        { provide: ToastService, useValue: toast },
       ],
     });
     service = TestBed.inject(LlmProvidersService);
@@ -64,7 +93,9 @@ describe('LlmProvidersService', () => {
     const cards = TestBed.runInInjectionContext(() => service.cardsResource(scope));
     TestBed.tick();
 
-    http.expectOne('/api/llm/admin/provider-credentials').flush({ items: [CARD_WIRE] });
+    const request = http.expectOne('/api/llm/admin/provider-credentials');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({ items: [CARD_WIRE] });
     await TestBed.inject(ApplicationRef).whenStable();
 
     const card: ProviderCard = cards.value()[0];
@@ -75,16 +106,18 @@ describe('LlmProvidersService', () => {
 
     scope.set(COURSE);
     TestBed.tick();
-    http.expectOne('/api/llm/courses/c%201/provider-credentials').flush({ items: [] });
+    const courseRequest = http.expectOne('/api/llm/courses/c%201/provider-credentials');
+    expect(courseRequest.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    courseRequest.flush({ items: [] });
   });
 
   it('cardsResource_hidesRemovedProviders', async () => {
     const cards = TestBed.runInInjectionContext(() => service.cardsResource(() => GLOBAL_SCOPE));
     TestBed.tick();
 
-    http
-      .expectOne('/api/llm/admin/provider-credentials')
-      .flush({ items: [CARD_WIRE, { ...CARD_WIRE, id: 'gone', state: 'DISABLED' }] });
+    const request = http.expectOne('/api/llm/admin/provider-credentials');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({ items: [CARD_WIRE, { ...CARD_WIRE, id: 'gone', state: 'DISABLED' }] });
     await TestBed.inject(ApplicationRef).whenStable();
 
     expect(cards.value().map(card => card.id)).toEqual([CARD_WIRE.id]);
@@ -108,7 +141,16 @@ describe('LlmProvidersService', () => {
     const courseStatus = TestBed.runInInjectionContext(() => service.statusResource(() => COURSE));
     TestBed.tick();
 
-    http.expectOne('/api/llm/admin/providers').flush({
+    const providersRequest = http.expectOne('/api/llm/admin/providers');
+    const statusRequest = http.expectOne('/api/llm/admin/secret-store/status');
+    const courseProvidersRequest = http.expectOne('/api/llm/courses/c%201/providers');
+    const courseStatusRequest = http.expectOne('/api/llm/courses/c%201/secret-store/status');
+    expect(providersRequest.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(statusRequest.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(courseProvidersRequest.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(courseStatusRequest.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+
+    providersRequest.flush({
       items: [
         {
           key: 'anthropic',
@@ -117,11 +159,9 @@ describe('LlmProvidersService', () => {
         },
       ],
     });
-    http.expectOne('/api/llm/admin/secret-store/status').flush({ store: 'VAULT', reachable: true });
-    http.expectOne('/api/llm/courses/c%201/providers').flush({ items: [] });
-    http
-      .expectOne('/api/llm/courses/c%201/secret-store/status')
-      .flush({ store: 'VAULT', reachable: false });
+    statusRequest.flush({ store: 'VAULT', reachable: true });
+    courseProvidersRequest.flush({ items: [] });
+    courseStatusRequest.flush({ store: 'VAULT', reachable: false });
     await TestBed.inject(ApplicationRef).whenStable();
 
     expect(protocols.value()[0].credentialFields[0].key).toBe('apiKey');
@@ -144,6 +184,7 @@ describe('LlmProvidersService', () => {
 
     const req = http.expectOne('/api/llm/courses/c%201/provider-credentials');
     expect(req.request.method).toBe('POST');
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(req.request.body).toEqual({
       provider_key: 'gemini',
       display_name: 'Gemini del curso',
@@ -167,6 +208,7 @@ describe('LlmProvidersService', () => {
       .subscribe(test => (latency = test.latencyMs));
 
     const req = http.expectOne('/api/llm/admin/provider-credentials/connection-test');
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(req.request.body).toEqual({
       provider_key: 'openai-compatible',
       configuration: { baseUrl: 'https://x/v1' },
@@ -216,18 +258,22 @@ describe('LlmProvidersService', () => {
 
     service.update(GLOBAL_SCOPE, 'p1', { displayName: 'Otro' }).subscribe();
     const patch = http.expectOne(r => r.method === 'PATCH');
+    expect(patch.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(patch.request.body).toEqual({ display_name: 'Otro', configuration: undefined });
     patch.flush(CARD_WIRE);
 
     service.rotate(COURSE, 'p1', { apiKey: 'nueva' }).subscribe();
     const put = http.expectOne('/api/llm/courses/c%201/provider-credentials/p1/secret');
+    expect(put.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(put.request.body).toEqual({ secrets: { apiKey: 'nueva' } });
     put.flush(CARD_WIRE);
 
     service.remove(GLOBAL_SCOPE, 'p1').subscribe();
-    http
-      .expectOne(r => r.method === 'DELETE' && r.url === '/api/llm/admin/provider-credentials/p1')
-      .flush(null);
+    const removed = http.expectOne(
+      r => r.method === 'DELETE' && r.url === '/api/llm/admin/provider-credentials/p1',
+    );
+    expect(removed.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    removed.flush(null);
 
     service.registerModel(GLOBAL_SCOPE, 'p1', 'gpt-4.1-mini').subscribe();
     const register = http.expectOne('/api/llm/admin/provider-credentials/p1/models');
@@ -236,6 +282,116 @@ describe('LlmProvidersService', () => {
 
     service.removeModel(COURSE, 'd2').subscribe();
     http.expectOne('/api/llm/courses/c%201/model-deployments/d2').flush(null);
+  });
+
+  it('cardsResource_doesNotToastUnknownProblemDetailBeforeThePanelCanRenderSafeState', async () => {
+    const cards = TestBed.runInInjectionContext(() => service.cardsResource(() => GLOBAL_SCOPE));
+    TestBed.tick();
+
+    const request = http.expectOne('/api/llm/admin/provider-credentials');
+    request.flush(
+      {
+        type: 'about:blank',
+        status: 503,
+        title: 'Service Unavailable',
+        detail: 'SECRET: provider catalogue diagnostics',
+      },
+      { status: 503, statusText: 'Service Unavailable' },
+    );
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(cards.error()).toBeInstanceOf(ApiError);
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('mineCardsResource_exposesQuietFailureAndCanRecoverOnRetry', async () => {
+    const cards = TestBed.runInInjectionContext(() => service.cardsResource(() => MINE_SCOPE));
+    TestBed.tick();
+
+    const firstRequest = http.expectOne('/api/llm/me/provider-credentials');
+    firstRequest.flush(
+      {
+        type: 'about:blank',
+        status: 422,
+        title: 'Unprocessable Entity',
+        detail: 'SECRET: personal key catalogue diagnostics',
+      },
+      { status: 422, statusText: 'Unprocessable Entity' },
+    );
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(firstRequest.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(cards.error()).toBeInstanceOf(ApiError);
+    expect(toast.error).not.toHaveBeenCalled();
+
+    cards.reload();
+    TestBed.tick();
+    http.expectOne('/api/llm/me/provider-credentials').flush({ items: [CARD_WIRE] });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(cards.error()).toBeUndefined();
+    expect(cards.value()).toHaveLength(1);
+  });
+
+  it('registerModel_doesNotToastUnknownProblemDetailBeforeTheFunctionsPanelCanRenderSafeCopy', () => {
+    let failure: unknown;
+
+    service.registerModel(GLOBAL_SCOPE, 'p1', 'model-x').subscribe({
+      error: (error: unknown) => (failure = error),
+    });
+
+    const request = http.expectOne('/api/llm/admin/provider-credentials/p1/models');
+    request.flush(
+      {
+        type: 'about:blank',
+        status: 422,
+        title: 'Unprocessable Entity',
+        detail: 'SECRET: model registration diagnostics',
+      },
+      { status: 422, statusText: 'Unprocessable Entity' },
+    );
+
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(failure).toBeInstanceOf(ApiError);
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('a503OnAConnectionTest_isNotResent_andTheNextRequestStartsWithAFreshContext', async () => {
+    // A 503 resends only safe methods: the connection test is a POST, so it fails to its caller.
+    const failures: unknown[] = [];
+    const testConnection = (): void => {
+      service
+        .testNew(GLOBAL_SCOPE, {
+          providerKey: 'openai-compatible',
+          configuration: {},
+          secrets: {},
+        })
+        .subscribe({ error: (e: unknown) => failures.push(e) });
+    };
+    const retryAfterZero = {
+      status: 503,
+      statusText: 'Service Unavailable',
+      headers: new HttpHeaders({ 'Retry-After': '0' }),
+    };
+    const unavailable = {
+      type: 'https://api.example/errors/service-unavailable',
+      status: 503,
+      detail: 'SECRET: temporary provider diagnostics',
+    };
+
+    testConnection();
+    const first = http.expectOne('/api/llm/admin/provider-credentials/connection-test');
+    first.flush(unavailable, retryAfterZero);
+    await new Promise<void>(resolve => setTimeout(resolve, 0));
+    http.expectNone('/api/llm/admin/provider-credentials/connection-test');
+    expect(failures).toHaveLength(1);
+
+    testConnection();
+    const second = http.expectOne('/api/llm/admin/provider-credentials/connection-test');
+    expect(second.request.context).not.toBe(first.request.context);
+    second.flush({ latency_ms: 1, models: [] });
+    expect(failures).toHaveLength(1);
   });
 
   it('errorsKeepTheProblemBodyForTheScreen', () => {
@@ -250,5 +406,33 @@ describe('LlmProvidersService', () => {
       );
 
     expect(failure).toBeInstanceOf(HttpErrorResponse);
+  });
+
+  it('create_doesNotToastRawProblemDetailBeforeThePanelCanRenderSafeCopy', () => {
+    let failure: unknown;
+
+    service
+      .create(GLOBAL_SCOPE, {
+        providerKey: 'openai-compatible',
+        displayName: 'Groq',
+        configuration: {},
+        secrets: { apiKey: 'secret' },
+      })
+      .subscribe({ error: (error: unknown) => (failure = error) });
+
+    const req = http.expectOne('/api/llm/admin/provider-credentials');
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    req.flush(
+      {
+        type: 'about:blank',
+        status: 422,
+        title: 'Unprocessable Entity',
+        detail: 'SECRET: provider authentication diagnostics',
+      },
+      { status: 422, statusText: 'Unprocessable Entity' },
+    );
+
+    expect(failure).toBeInstanceOf(ApiError);
+    expect(toast.error).not.toHaveBeenCalled();
   });
 });

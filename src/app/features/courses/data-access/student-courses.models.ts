@@ -1,7 +1,9 @@
+import { formatIsoDay } from '../../../core/format';
 import { CourseStats } from '../../../core/ui/course-card/course-card.component';
 import { readCohortSettings } from './cohort-settings.models';
 import { CurrentUserIdentity, extractTutorsList } from './cohort-tutors.util';
 import { CohortStatus, MyCohortSummary } from './course-cohort.models';
+import { compareText } from '../../../core/format';
 
 /**
  * View models for the student "Mis Cursos" redesign
@@ -96,9 +98,8 @@ export interface StudentCourse {
   readonly sections?: readonly StudentSectionPreview[];
 }
 
-function formatDate(value: string): string {
-  const date = new Date(`${value}T00:00:00`);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString('es-AR');
+function formatDate(value: string, locale: string): string {
+  return formatIsoDay(value, locale) ?? value;
 }
 
 /** Source accounting contract for mapping stats. Level/XP are optional as CourseBalance only guarantees coins and lives. */
@@ -119,6 +120,7 @@ export function toStudentCourse(
   professors?: readonly StudentProfessor[],
   sections?: readonly StudentSectionPreview[],
   currentUser?: CurrentUserIdentity | null,
+  locale = 'es-AR',
 ): StudentCourse {
   const parsedSettings = readCohortSettings(cohort.settings);
   const rawCohort: Record<string, unknown> = cohort;
@@ -182,7 +184,7 @@ export function toStudentCourse(
     id: cohort.id,
     name: displayName,
     description,
-    period: `${formatDate(cohort.startDate)} – ${formatDate(cohort.endDate)}`,
+    period: `${formatDate(cohort.startDate, locale)} – ${formatDate(cohort.endDate, locale)}`,
     active: cohort.status === 'ACTIVE',
     status: cohort.status,
     color,
@@ -208,6 +210,7 @@ export function filterStudentCourses(
   sort: StudentCourseSort,
   query: string,
   accessTimestamps?: Record<string, number>,
+  locale?: string,
 ): StudentCourse[] {
   let visible = courses.filter(course => {
     if (tab === 'active' && !course.active) return false;
@@ -221,7 +224,7 @@ export function filterStudentCourses(
   }
 
   if (sort === 'name') {
-    return [...visible].sort((left, right) => left.name.localeCompare(right.name));
+    return [...visible].sort((left, right) => compareText(left.name, right.name, locale));
   }
   if (sort === 'recent' && accessTimestamps) {
     const hasAnyTimestamp = visible.some(c => (accessTimestamps[c.id] ?? 0) > 0);

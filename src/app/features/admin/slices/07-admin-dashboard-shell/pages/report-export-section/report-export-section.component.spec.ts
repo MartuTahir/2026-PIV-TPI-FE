@@ -11,13 +11,17 @@ import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { ExportService } from '../../../../../../core/services/export.service';
 import { ReportExportJob } from '../../services/report-export.models';
-import { ReportExportService } from '../../services/report-export.service';
+import {
+  ExportFollowTimeoutError,
+  ReportExportService,
+} from '../../services/report-export.service';
 import { ReportExportPanelComponent } from '../../ui/report-export-panel/report-export-panel.component';
 import { ReportExportSectionComponent } from './report-export-section.component';
 
 describe('ReportExportSectionComponent', () => {
   let fixture: ComponentFixture<ReportExportSectionComponent>;
   let requests: Subject<ReportExportJob>;
+  let tracking: Subject<ReportExportJob>;
   let api: {
     request: ReturnType<typeof vi.fn>;
     track: ReturnType<typeof vi.fn>;
@@ -26,9 +30,10 @@ describe('ReportExportSectionComponent', () => {
 
   beforeEach(async () => {
     requests = new Subject<ReportExportJob>();
+    tracking = new Subject<ReportExportJob>();
     api = {
       request: vi.fn((): Observable<ReportExportJob> => requests.asObservable()),
-      track: vi.fn((): Observable<ReportExportJob> => new Subject<ReportExportJob>()),
+      track: vi.fn((): Observable<ReportExportJob> => tracking.asObservable()),
       download: vi.fn(),
     };
     await TestBed.configureTestingModule({
@@ -86,7 +91,7 @@ describe('ReportExportSectionComponent', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Pendiente');
   });
 
-  it('names the course of every export it lists, instead of showing its identifier', () => {
+  it('announces a safe localized tracking timeout through the panel', () => {
     panel().exportRequested.emit({ exportType: 'COHORT_SUMMARY', courseId: 'CURS-2W2' });
     requests.next({
       jobId: 'job-1',
@@ -100,15 +105,42 @@ describe('ReportExportSectionComponent', () => {
       completedAt: null,
       errorMessage: null,
     });
+
+    tracking.error(new ExportFollowTimeoutError());
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('li.job [role="status"]')?.textContent?.trim()).toBe(
+      'El export sigue en proceso. Volvé a generarlo en unos minutos.',
+    );
+    expect(host.textContent).not.toContain('after the follow-up timeout');
+  });
+
+  it('names the course of every export it lists, instead of showing its identifier', () => {
+    // Only a cohort UUID is looked up in T02; a course code keeps the unnamed-course label.
+    const cohortId = '0b9e3c1a-6f2d-4c8e-9a7b-2d5f1e3c4a6b';
+    panel().exportRequested.emit({ exportType: 'COHORT_SUMMARY', courseId: cohortId });
+    requests.next({
+      jobId: 'job-1',
+      status: 'PENDING',
+      exportType: 'COHORT_SUMMARY',
+      format: 'CSV',
+      courseId: cohortId,
+      downloadUrl: null,
+      expiresAt: null,
+      createdAt: null,
+      completedAt: null,
+      errorMessage: null,
+    });
     fixture.detectChanges();
 
     TestBed.inject(HttpTestingController)
-      .expectOne('/api/course/course-cohorts/CURS-2W2')
+      .expectOne(`/api/course/course-cohorts/${cohortId}`)
       .flush({ courseBaseName: 'Programación IV' });
     fixture.detectChanges();
 
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('Programación IV');
-    expect(text).not.toContain('CURS-2W2');
+    expect(text).not.toContain(cohortId);
   });
 });

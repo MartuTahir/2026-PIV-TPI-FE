@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import { GenericCard, GenericTitle } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../../core/i18n';
-import { formatCount, formatPercent } from '../../../../utils/kpi-format.util';
+import { formatCount, formatNps, formatPercent } from '../../../../utils/kpi-format.util';
 import { CsatKpi, csatKpiStatus } from '../../data-access/csat-kpi.models';
 import { KpiExportRequest } from '../../data-access/kpi-dashboard.service';
 import { KpiExportMenuComponent } from '../kpi-export-menu/kpi-export-menu.component';
@@ -64,7 +64,7 @@ export class CourseKpiCardComponent {
   /** The four KPIs, in the order of the "General" tab. */
   readonly items = computed<KpiItem[]>(() => {
     const kpi = this.kpi();
-    return [
+    const result: KpiItem[] = [
       {
         labelKey: 'admin.kpiDashboard.kpi.satisfaction.label',
         value: formatPercent(kpi.satisfiedPct),
@@ -86,5 +86,23 @@ export class CourseKpiCardComponent {
         hintKey: 'admin.kpiDashboard.kpi.abstentions.hint',
       },
     ];
+
+    if (kpi.nps) {
+      result.push({
+        labelKey: 'admin.kpiDashboard.kpi.nps.label',
+        value: formatNps(kpi.nps.score),
+        hintKey: 'admin.kpiDashboard.kpi.nps.hint',
+      });
+    }
+
+    if (kpi.participation) {
+      result.push({
+        labelKey: 'admin.kpiDashboard.kpi.participation.label',
+        value: formatPercent(kpi.participation.ratePct),
+        hintKey: 'admin.kpiDashboard.kpi.participation.hint',
+      });
+    }
+
+    return result;
   });
 }

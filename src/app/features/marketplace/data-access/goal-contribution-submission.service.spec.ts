@@ -135,6 +135,32 @@ describe('GoalContributionSubmissionService', () => {
     expect(reload).toHaveBeenCalledTimes(3);
   });
 
+  it('skips a polling tick while the goal is still loading', () => {
+    let loading = false;
+    service.submit('C1', goal, 100, { reload, isLoading: () => loading });
+    responses[0].next(accepted);
+    expect(reload).toHaveBeenCalledOnce();
+
+    loading = true;
+    vi.advanceTimersByTime(CONTRIBUTION_POLL_INTERVAL_MS * 3);
+    expect(reload).toHaveBeenCalledOnce();
+
+    loading = false;
+    vi.advanceTimersByTime(CONTRIBUTION_POLL_INTERVAL_MS);
+    expect(reload).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not poll nor give up while the tab is hidden', () => {
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    service.submit('C1', goal, 100, { reload });
+    responses[0].next(accepted);
+
+    vi.advanceTimersByTime(CONTRIBUTION_POLL_INTERVAL_MS * CONTRIBUTION_POLL_LIMIT * 2);
+    expect(reload).toHaveBeenCalledOnce();
+    expect(service.state()?.phase).toBe('tracking');
+    visibility.mockRestore();
+  });
+
   it('ignores the outdated goal shown when the 202 arrived', () => {
     service.submit('C1', goal, 100, { reload });
     responses[0].next(accepted);

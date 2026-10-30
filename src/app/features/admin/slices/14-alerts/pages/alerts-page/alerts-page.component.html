@@ -1,4 +1,4 @@
-<section class="alerts-page page" aria-labelledby="alerts-page-title">
+<section class="alerts-page" aria-labelledby="alerts-page-title">
   <header class="page-head">
     <div class="title-row">
       <generic-title id="alerts-page-title" [level]="1">
@@ -8,17 +8,16 @@
     </div>
 
     <div class="header-actions">
-      <!-- Secondary: one primary per zone, and the thresholds stay the main task of the page. -->
-      <generic-button variant="secondary" size="md" (click)="openManualAlert()">
-        {{ 'admin.alerts.manual.create' | t }}
+      <!-- One entry point: a drawer asks whether to create an alert or a threshold. -->
+      <generic-button variant="primary" size="md" (click)="openNewItem()">
+        {{ 'admin.alerts.new' | t }}
       </generic-button>
-      @if (activeTab() === 'thresholds') {
-        <generic-button variant="primary" size="md" (click)="openCreateModal()">
-          {{ 'admin.alerts.createThreshold' | t }}
-        </generic-button>
-      }
     </div>
   </header>
+
+  <p class="tpi-sr-only" role="status" aria-live="polite" aria-atomic="true">
+    {{ isDeletingAlert() ? ('common.actions.deleting' | t) : '' }}
+  </p>
 
   @if (feedbackSuccess(); as success) {
     <generic-callout tone="success">
@@ -45,7 +44,12 @@
     role="tabpanel"
     [id]="'alerts-tabs-panel-' + activeTab()"
     [attr.aria-labelledby]="'alerts-tabs-tab-' + activeTab()"
-    [attr.aria-busy]="isLoading()"
+    [attr.aria-busy]="
+      isDeletingAlert() ||
+      isLoading() ||
+      (activeTab() === 'alerts' && alertsResource.isLoading()) ||
+      (activeTab() === 'manual' && manualAlertsResource.isLoading())
+    "
   >
     @if (isLoading()) {
       <div class="loading-state" role="status">
@@ -75,8 +79,13 @@
       } @else if (activeTab() === 'alerts') {
         <app-active-alerts-list
           [alerts]="alerts()"
+          [total]="alertsTotal()"
+          [loading]="alertsResource.isLoading()"
+          (queryChange)="alertQuery.set($event)"
           [courseNames]="courses.names()"
           (notify)="openNotifyModal($event)"
+          [deleting]="isDeletingAlert()"
+          (delete)="requestDeleteAlert($event)"
         />
       } @else if (manualAlertsResource.error()) {
         <generic-callout tone="danger" [title]="'admin.alerts.manual.list.loadErrorTitle' | t">
@@ -88,6 +97,8 @@
       } @else {
         <app-manual-alerts-list
           [alerts]="manualAlerts()"
+          [total]="manualTotal()"
+          [(page)]="manualPage"
           [courseNames]="courses.names()"
           [authorNames]="manualAlertAuthors()"
           (create)="openManualAlert()"
@@ -98,13 +109,30 @@
 
   <generic-confirm-modal
     destructive
-    [title]="'Confirmar eliminación'"
-    message="¿Estás seguro de que querés eliminar este umbral de alerta? Esta acción no se puede deshacer."
-    confirmLabel="Eliminar umbral"
-    cancelLabel="Cancelar"
+    [title]="'admin.alerts.deleteDialog.title' | t"
+    [message]="'admin.alerts.deleteDialog.message' | t"
+    [confirmLabel]="'admin.alerts.deleteDialog.confirm' | t"
+    [cancelLabel]="'common.actions.cancel' | t"
     [(open)]="isDeleteModalOpen"
     (confirmed)="confirmDeleteThreshold()"
     (cancelled)="cancelDeleteThreshold()"
+  />
+
+  <generic-confirm-modal
+    destructive
+    [title]="'admin.alerts.removeDialog.title' | t"
+    [message]="'admin.alerts.removeDialog.message' | t"
+    [confirmLabel]="'admin.alerts.list.delete' | t"
+    [cancelLabel]="'common.actions.cancel' | t"
+    [(open)]="isDeleteAlertOpen"
+    (confirmed)="confirmDeleteAlert()"
+    (cancelled)="cancelDeleteAlert()"
+  />
+
+  <app-new-alert-item-drawer
+    [open]="isNewItemOpen()"
+    (chosen)="startNewItem($event)"
+    (closed)="closeNewItem()"
   />
 
   <!-- A manual alert (#11865): a notice the admin writes, with no threshold behind it. -->

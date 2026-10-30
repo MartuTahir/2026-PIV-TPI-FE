@@ -4,6 +4,7 @@ import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import {
   ApiError,
   ErrorTypeSlug,
@@ -57,6 +58,7 @@ describe('GitLinkCallbackPageComponent', () => {
     TestBed.configureTestingModule({
       imports: [GitLinkCallbackPageComponent],
       providers: [
+        provideSpanishI18n(),
         {
           provide: ActivatedRoute,
           useValue: {

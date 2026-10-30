@@ -73,6 +73,16 @@ describe('cohort archive models', () => {
     expect(message).toContain('desde el 08/10/2026');
   });
 
+  it('writes the date of the oldest pending attempt in the order of the locale', () => {
+    const error = problem(409, {
+      code: 'PENDING_LLM_EVALUATIONS',
+      pendingCount: 3,
+      oldestPendingAt: '2026-10-08T14:30:00Z',
+    });
+    expect(toMessage(error, 'es-AR').params?.['date']).toBe('08/10/2026');
+    expect(toMessage(error, 'en').params?.['date']).toBe('10/08/2026');
+  });
+
   it('tells how many evaluations wait for a grade when the evaluator gives no date', () => {
     const message = archiveErrorMessage(
       problem(409, { code: 'PENDING_LLM_EVALUATIONS', pendingCount: 1 }),

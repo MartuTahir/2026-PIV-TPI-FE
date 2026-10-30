@@ -23,7 +23,7 @@ export const HISTORY_POSITION = new InjectionToken<() => number | undefined>('HI
 });
 
 /**
- * Leave protection shared by the pages that hold a form (goals, offers). Create it as a field of the page
+ * Leave protection shared by the pages that hold a form (goals, offers, auctions). Create it as a field of the page
  * (it needs an injection context). The page supplies whether the form is dirty, shows the
  * confirmation while `pendingUrl()` is set, and calls `leaveAfterSave` once a save succeeds.
  *

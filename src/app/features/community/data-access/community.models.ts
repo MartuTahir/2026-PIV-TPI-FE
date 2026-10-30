@@ -113,6 +113,14 @@ export interface PostTag {
   slug: string;
 }
 
+/** Cohort-scoped autocomplete suggestion returned by GET /cohorts/{cohortId}/tags. */
+export interface TagResponse {
+  id: string;
+  name: string;
+  normalizedName: string;
+  usageCount: number;
+}
+
 /** Body of `POST /forums/{forumId}/posts` (HU-C2.2, HU-C7.1). */
 export interface CreatePostRequest {
   title: string;
@@ -147,6 +155,11 @@ export interface PostAttachment {
   contentType: string;
   uploadedByUserId: string;
   createdAt?: string;
+  /**
+   * Presigned GET for one hour, only for images (png, jpg) and text files (java, sql, json, txt);
+   * null or missing otherwise, and on the upload answer.
+   */
+  previewUrl?: string | null;
 }
 
 export interface AttachmentDownloadUrl {
@@ -197,18 +210,6 @@ export interface AttachmentUploadProgress {
  */
 export function getAttachmentDisplayName(attachment: PostAttachment): string {
   return attachment.filename || 'file';
-}
-
-/**
- * Determines whether an attachment represents an image based on MIME type or filename extension.
- */
-export function isImageAttachment(attachment: PostAttachment): boolean {
-  const type = attachment.contentType?.toLowerCase() ?? '';
-  if (type.startsWith('image/')) {
-    return true;
-  }
-  const name = getAttachmentDisplayName(attachment).toLowerCase();
-  return /\.(png|jpe?g|webp|gif)$/i.test(name);
 }
 
 /**
@@ -470,7 +471,8 @@ export interface ResolveReportRequest {
 /** Body of `POST /{posts|answers|comments}/{id}/moderation`. */
 export interface ModerationActionRequest {
   readonly action: ModerationAction;
-  readonly reason: string;
+  /** Optional for the reversible actions; the backend then records «Sin motivo». */
+  readonly reason?: string;
   /** Report the action closes, or `null` when the action is not tied to one. */
   readonly reportId: string | null;
   /** Original question; mandatory for `DUPLICATE`, ignored by the other actions. */
@@ -498,6 +500,80 @@ export const MAX_RESOLUTION_NOTES_LENGTH = 500;
 
 /** Reports shown per page of the tray. */
 export const MODERATION_PAGE_SIZE = 10;
+
+/** Audit records shown per page of the moderation audit table. */
+export const MODERATION_AUDIT_PAGE_SIZE = 10;
+
+// --- Moderation audit (HU-C6.6) ----------------------------------------------------
+
+/**
+ * Moderation actions the backend records in the immutable audit log, with the codes it
+ * sends (`ModerationAuditLogEntity.ACTION_*`), in the order the action filter offers them.
+ */
+export const MODERATION_AUDIT_ACTIONS = [
+  'HIDE_CONTENT',
+  'RESTORE_CONTENT',
+  'CLOSE_POST',
+  'REOPEN_POST',
+  'LOCK_POST',
+  'UNLOCK_POST',
+  'MARK_DUPLICATE',
+  'FEATURE_POST',
+  'EDIT_TITLE',
+  'EDIT_BODY',
+  'EDIT_TAGS',
+] as const;
+
+/** One of the audited moderation actions. */
+export type ModerationAuditAction = (typeof MODERATION_AUDIT_ACTIONS)[number];
+
+/** Platform roles the backend stores as `moderator_system_role` of an audit entry. */
+export const MODERATION_AUDIT_ROLES = [
+  'ADMIN',
+  'GESTOR',
+  'PROFESSOR',
+  'PROFESSOR_READ_ONLY',
+  'STUDENT',
+] as const;
+
+/** One entry in the cohort moderation audit log. */
+export interface ModerationAuditItem {
+  readonly id: string;
+  readonly cohortId?: string;
+  readonly createdAt: string;
+  readonly moderatorUserId: string;
+  readonly moderatorDisplayName?: string | null;
+  /** Platform role of the moderator when acting (`moderator_system_role`), not a cohort role. */
+  readonly moderatorRole: string | null;
+  /** Whether the moderator acted as a student moderator (`is_cohort_moderator_delegation`). */
+  readonly isDelegated: boolean;
+  /** One of {@link MODERATION_AUDIT_ACTIONS}; kept as a string so unknown codes still render. */
+  readonly action: string;
+  readonly targetType: ReportTargetType;
+  readonly targetId: string;
+  readonly targetPostId?: string | null;
+  readonly targetExcerpt?: string | null;
+  readonly reason: string | null;
+}
+
+/** One page of moderation audit records. */
+export interface ModerationAuditPage {
+  readonly items: readonly ModerationAuditItem[];
+  readonly page: number;
+  readonly size: number;
+  readonly total: number;
+}
+
+/** Query parameters for moderation audit logs. */
+export interface ModerationAuditQuery {
+  readonly cohortId: string;
+  readonly action?: string;
+  readonly moderatorUserId?: string;
+  /** Free-text term matched against any field of an entry; omitted when not searching. */
+  readonly search?: string;
+  readonly page: number;
+  readonly size: number;
+}
 
 /**
  * Body of POST /api/community/cohorts/{cohortId}/forums (serialized as snake_case by the
@@ -528,15 +604,49 @@ export interface UpdateForumRequest {
 export interface CohortModerator {
   readonly id: string;
   readonly studentUserId: string;
+  /** Display name of the student; absent until the backend sends it. */
+  readonly studentName?: string | null;
   readonly assignedByUserId: string;
   readonly assignedAt: string;
   /** End of the assignment, or `null` when it does not expire. */
   readonly expiresAt: string | null;
   readonly revokedAt: string | null;
   readonly revokedByUserId: string | null;
+  /** Display name of who assigned; absent from backends that do not send it yet. */
+  readonly assignedByName?: string | null;
+  /** Display name of who revoked, `null` while not revoked. */
+  readonly revokedByName?: string | null;
   readonly reason: string | null;
   readonly revocationReason: string | null;
   readonly active: boolean;
+}
+
+/** Status of an assignment as the backend filters it. */
+export type ModeratorStatusCode = 'ACTIVE' | 'REVOKED' | 'EXPIRED';
+
+/** Columns the backend can order the moderators history by. */
+export type ModeratorSortColumn =
+  'ASSIGNED_AT' | 'STUDENT' | 'ASSIGNED_BY' | 'STATUS' | 'EXPIRES_AT' | 'REASON';
+
+/** Query of `GET /cohorts/{cohortId}/moderators`. */
+export interface ModeratorQuery {
+  readonly status?: ModeratorStatusCode;
+  /** Free-text term; the backend matches names, reasons, status and dates as shown. */
+  readonly search?: string;
+  readonly sort: ModeratorSortColumn;
+  readonly direction: 'ASC' | 'DESC';
+  readonly page: number;
+  readonly size: number;
+}
+
+/** One page of the moderators history. */
+export interface ModeratorPage {
+  readonly items: readonly CohortModerator[];
+  readonly page: number;
+  readonly size: number;
+  readonly total: number;
+  /** Students with a valid assignment in the whole cohort, whatever the filters. */
+  readonly activeStudentIds: readonly string[];
 }
 
 /** Body of `POST /cohorts/{cohortId}/moderators`. */
@@ -549,4 +659,27 @@ export interface AssignModeratorRequest {
 /** Body of `DELETE /cohorts/{cohortId}/moderators/{studentUserId}`. */
 export interface RevokeModeratorRequest {
   readonly revocationReason: string;
+}
+
+/**
+ * Activity numbers of a community (`GET /community/cohorts/{id}/summary`, open to any member). The case converter leaves
+ * `_7d` as it is, so the active participants arrive as `activeParticipants_7d`.
+ */
+export interface CohortStats {
+  /** Counts are never null from `/summary` (0 when empty); null is tolerated defensively. */
+  posts: number | null;
+  questionsUnanswered: number | null;
+  activeParticipants_7d?: number;
+  activeParticipants7d?: number;
+  /** Median seconds to the first answer, or null while there is no answer yet. */
+  medianFirstResponseSeconds: number | null;
+}
+
+/**
+ * A published challenge of a cohort, as Roadmap lists it for the resolution picker.
+ * `title` is `null` when the challenge engine could not provide it.
+ */
+export interface CohortChallenge {
+  challengeId: string;
+  title: string | null;
 }

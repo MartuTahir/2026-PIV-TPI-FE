@@ -3,7 +3,6 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
 import { GenericNavTabItem, GenericNavTabLink, GenericNavTabs } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
-import { GENERATOR_ENABLED } from '../../generator-flag';
 
 /**
  * The professor's entry points of the theoretical slice, shown on top of
@@ -46,23 +45,13 @@ import { GENERATOR_ENABLED } from '../../generator-flag';
 export class TheoryNavComponent {
   private readonly i18n = inject(I18nPort);
 
-  /** Whether the AI generator tab shows, like its route (HU85: hidden until it works). */
-  readonly generatorEnabled = GENERATOR_ENABLED;
-
-  /** The entry points, in the order the professor walks them. */
+  /**
+   * The entry points, in the order the professor walks them. The AI generator is not one of them
+   * (HU120): it works on one course, so it opens from the bank of that course.
+   */
   readonly items = computed<GenericNavTabItem[]>(() => {
     this.i18n.lang();
-    const generator: GenericNavTabItem[] = this.generatorEnabled
-      ? [
-          {
-            id: 'generate',
-            label: this.i18n.t('theoryNav.generate'),
-            href: '/challenges/theoretical/generator',
-          },
-        ]
-      : [];
     return [
-      ...generator,
       {
         id: 'corrections',
         label: this.i18n.t('theoryNav.corrections'),

@@ -21,7 +21,7 @@ describe('TheoryNavComponent', () => {
     });
   });
 
-  it('renders correction and integrity review while Generar con IA (HU85) is hidden', () => {
+  it('renders correction and integrity review, without the generator of one course (HU120)', () => {
     const { fixture } = render();
     const root = fixture.nativeElement as HTMLElement;
     const links = root.querySelectorAll('nav a');

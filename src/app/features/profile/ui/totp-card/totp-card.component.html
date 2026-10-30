@@ -15,7 +15,7 @@
     </div>
 
     @if (loadFailed() && !status()) {
-      <generic-callout tone="danger" [title]="'profile.totp.loadErrorTitle' | t">
+      <generic-callout tone="danger" density="compact">
         {{ 'profile.totp.loadErrorText' | t }}
       </generic-callout>
       <generic-button [block]="true" variant="ghost" size="md" (click)="retry.emit()">
@@ -24,15 +24,14 @@
     } @else if (!status()) {
       <generic-spinner size="sm" [label]="'profile.totp.loading' | t" />
     } @else if (status()?.enabled) {
-      <generic-text size="md">{{ 'profile.totp.onHint' | t }}</generic-text>
-      <generic-text size="md">
-        {{ 'profile.totp.codesLeft' | t: { count: status()?.recoveryCodesRemaining ?? 0 } }}
-      </generic-text>
-      @if (lowOnCodes()) {
-        <generic-callout tone="warning" [title]="'profile.totp.lowTitle' | t">
-          {{ 'profile.totp.lowText' | t }}
-        </generic-callout>
-      }
+      <p class="codes">
+        <span>
+          {{ 'profile.totp.codesLeft' | t: { count: status()?.recoveryCodesRemaining ?? 0 } }}
+        </span>
+        @if (lowOnCodes()) {
+          <generic-badge tone="gold">{{ 'profile.totp.lowBadge' | t }}</generic-badge>
+        }
+      </p>
       <div class="actions">
         <generic-button
           [block]="true"

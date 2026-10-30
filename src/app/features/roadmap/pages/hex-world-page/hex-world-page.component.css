@@ -6,7 +6,13 @@
   min-height: 0;
 }
 
+/* The HUD bar has a known place and height, so every floating panel starts below it instead of
+   guessing a `top` that the bar outgrows. */
 .hex {
+  --hex-hud-top: 0.5rem;
+  --hex-hud-height: 2.75rem;
+  --hex-panel-top: calc(var(--hex-hud-top) + var(--hex-hud-height) + var(--space-2));
+
   position: relative;
   width: 100%;
   height: 100%;
@@ -20,17 +26,21 @@
   touch-action: none;
 }
 
+/* Above the panels, so none of them covers it, and below the dialogue, the prompts and the shop
+   interior, which take over the screen on purpose. */
 .hex-hud {
   position: absolute;
-  top: 0.5rem;
+  top: var(--hex-hud-top);
   right: 0.5rem;
   left: 0.5rem;
+  z-index: 28;
+  box-sizing: border-box;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 16rem minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-2) var(--space-4);
-  padding: calc(var(--space-1) * 1.5) var(--space-3);
+  min-height: var(--hex-hud-height);
+  padding: var(--space-1) var(--space-3);
   border: 1px solid color-mix(in srgb, var(--tpi-text) 10%, transparent);
   border-radius: var(--radius-card);
   background: color-mix(in srgb, var(--tpi-bg) 60%, transparent);
@@ -48,14 +58,23 @@
   min-width: 0;
 }
 
+/* No overflow clipping here: the tooltip of the progress count opens below this group. */
 .hud-where {
   grid-column: 1;
-  overflow: hidden;
 }
 
 .hud-actions {
   grid-column: 3;
   margin-left: auto;
+}
+
+/* Failures of the progress requests, in the middle of the bar; empty otherwise. */
+.hud-progress-secondary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
 }
 
 .hud-help {
@@ -97,23 +116,6 @@
   font-weight: 700;
 }
 
-.hud-help-trigger {
-  cursor: pointer;
-  font-weight: 700;
-}
-
-.hex-name {
-  overflow: hidden;
-  font-weight: 700;
-  color: var(--accent-gold-fill);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.spacer {
-  flex: 1;
-}
-
 .hex-hint {
   position: absolute;
   bottom: 0.5rem;
@@ -127,14 +129,14 @@
 
 .hud-panel {
   position: absolute;
-  top: 4rem;
+  top: var(--hex-panel-top);
   right: 0.5rem;
   width: 18rem;
-  max-height: calc(100% - 5rem);
+  max-height: calc(100% - var(--hex-panel-top) - 0.5rem);
   padding: var(--space-4);
   overflow: hidden auto;
   overflow-wrap: anywhere;
-  border: 1px solid color-mix(in srgb, var(--accent-primary-fill) 40%, transparent);
+  border: 1px solid var(--tpi-border);
   border-radius: var(--radius-card);
   background: var(--tpi-surface);
   box-shadow: var(--shadow-card);
@@ -149,16 +151,22 @@
   margin-inline: auto;
 }
 
-/* Three columns so the title is centered on the panel and the close button stays on the right */
+/* The title on the left and the close button on the right, on one row. */
 .hud-contents-head {
   display: grid;
-  grid-template-columns: 2.25rem 1fr 2.25rem;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-2);
 }
 
-.hud-contents-head::before {
-  content: '';
+/* HU-58: links to the zones of the island and back to the section that holds it */
+.hud-zones-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
 }
 
 .hud-contents-close {
@@ -171,41 +179,24 @@
   color: var(--tpi-text);
 }
 
-/* Progress shares the HUD grid instead of floating in a second card. */
-.hud-unit-progress-tooltip {
-  grid-column: 2;
-  display: block;
-  width: 100%;
-}
-
+/* Under the title of the node list: the bar over the done/total count. */
 .hud-unit-progress {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  width: 100%;
-  padding: var(--space-1) 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  box-shadow: none;
-}
-
-.hud-unit-progress:hover {
-  background: transparent;
 }
 
 .hud-unit-progress generic-progress {
   width: 100%;
 }
 
-.hud-unit-progress:focus-visible {
-  outline: 2px solid var(--tpi-primary);
-  outline-offset: 2px;
+.hud-unit-progress-count {
+  margin: 0;
+  font-size: var(--fs-ui);
+  color: var(--tpi-text-secondary);
 }
 
-/* On narrow screens progress gets its own row below the unit name. */
+/* On narrow screens the failures get their own row below; the bar keeps its single row. */
 @media (width <= 60rem) {
   .hex-hud {
     grid-template-columns: minmax(0, 1fr) auto;
@@ -215,71 +206,32 @@
     grid-column: 2;
   }
 
-  .hud-unit-progress-tooltip {
+  .hud-progress-secondary {
     grid-area: 2 / 1 / 3 / -1;
-    justify-self: center;
-    max-width: 20rem;
+  }
+
+  .hud-progress-secondary:empty {
+    display: none;
   }
 }
 
-.hud-unit-progress-text {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-1);
-  font-size: var(--fs-small);
-  width: 100%;
-}
-
-.hud-unit-progress-count {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-/* The arrow says the progress unfolds a list; it turns up while the list is open. */
-.hud-unit-progress-arrow {
+/* The arrow says "Contenidos" unfolds a list; it turns up while the list is open. */
+.hud-contents-arrow {
   display: inline-flex;
 }
 
-.hud-unit-progress-arrow-open {
+.hud-contents-arrow-open {
   transform: rotate(180deg);
 }
 
 .hud-panel-contents {
-  top: 6rem;
   right: auto;
   left: 0.5rem;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
   width: 20rem;
-  max-height: calc(100% - 8rem);
   overflow-y: auto;
-}
-
-/* T-40.3: the inventory takes the right-hand slot of the contextual panels. It never covers
-   the world: it is a side panel with its own scroll, like the node list on the left. */
-.hud-panel-inventory {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  max-height: calc(100% - 8rem);
-  overflow-y: auto;
-  z-index: 25;
-}
-
-.hud-panel-inventory p {
-  margin: 0;
-  font-size: var(--fs-ui);
-}
-
-/* Text, not only a colour: the bar marks that the reading is out of date. */
-.inventory-stale-mark {
-  font-size: var(--fs-micro);
-  color: var(--accent-gold-fill);
 }
 
 .hud-title {
@@ -287,14 +239,21 @@
   margin-top: var(--space-1);
 }
 
+/* The contents list stays open while talking: on screens wide enough for both, the dialogue
+   box moves to the right of it (panel, its 0.5rem margin and the portrait that sticks out of
+   the box's left edge) instead of covering it. Narrower screens keep the full-width box. */
+@media (width >= 64rem) {
+  .hud-dialogue-beside-contents {
+    --npc-dialogue-inset-start: calc(20rem + 0.5rem + 2.25rem);
+  }
+}
+
 .hud-panel-contents .hud-title {
   margin: 0;
   font-size: var(--fs-h2);
-  text-align: center;
 }
 
 .hud-panel-reading {
-  bottom: 0.5rem;
   display: flex;
   flex-direction: column;
   width: 20rem;
@@ -425,12 +384,6 @@
   justify-content: center;
 }
 
-.hud-btn ::ng-deep .btn {
-  flex: 1;
-  justify-content: center;
-  text-align: center;
-}
-
 .hud-btn-lg {
   margin-top: var(--space-3);
 }
@@ -451,11 +404,6 @@
   margin-top: 0;
 }
 
-.hud-answer ::ng-deep .btn {
-  font-family: var(--font-ui);
-  font-size: var(--fs-lead);
-}
-
 .hud-castle-actions {
   display: flex;
   flex-direction: column;
@@ -470,4 +418,56 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* A temporary index anchored below the HUD leaves the island visible while exploring. */
+.node-menu-toggle {
+  position: absolute;
+  top: var(--hex-panel-top);
+  left: var(--space-2);
+  z-index: 5;
+}
+
+.node-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--border-control);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: var(--fs-small);
+}
+
+.node-menu-surface {
+  --bg-surface: color-mix(in srgb, var(--bg-app) 72%, var(--accent-secondary));
+  --bg-surface-alt: color-mix(in srgb, var(--bg-app) 82%, var(--accent-secondary));
+  --accent-primary: var(--accent-success);
+  --accent-primary-fill: var(--accent-success-fill);
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  max-height: min(28rem, 60dvh);
+  overflow-y: auto;
+  color: var(--text-primary);
+  background: var(--bg-surface);
+}
+
+.node-menu-surface .hud-title {
+  margin: 0;
+  font-size: var(--fs-ui);
+}
+
+.node-menu-surface .hud-unit-progress-count {
+  margin: var(--space-1) 0 0;
+  font-size: var(--fs-small);
+}
+
+@media (width <= 40rem) {
+  .node-menu-surface {
+    max-height: 55dvh;
+  }
 }

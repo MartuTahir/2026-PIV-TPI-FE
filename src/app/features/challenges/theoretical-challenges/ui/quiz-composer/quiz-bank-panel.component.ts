@@ -1,4 +1,14 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  inject,
+  input,
+  output,
+  viewChild,
+} from '@angular/core';
 
 import {
   GenericButton,
@@ -15,11 +25,21 @@ import {
 
 import { TPipe } from '../../../../../core/i18n';
 import { GradeScale } from '../../data-access/grade-scale';
+import { QuestionTypeIconComponent } from '../question-type-icon/question-type-icon.component';
 import { TheoryItemSummary } from '../../data-access/theory-bank.models';
 import { StatementTextPipe } from '../statement-view/statement-view.component';
 import { TheoryQuestionViewComponent } from '../theory-question-view/theory-question-view.component';
 import { QuizBankRow } from './quiz-composer.models';
 import { AnnouncePaginationDirective } from '../../../../../core/a11y/pagination-announcer.directive';
+
+/** Natural height of a row with a one-line statement, in rem, and the gap between rows. */
+const ROW_HEIGHT_REM = 6;
+const ROW_GAP_REM = 0.4;
+/** Vertical padding of the list (top and bottom together), in rem. */
+const LIST_PADDING_REM = 1;
+/** Fewest rows worth a page, and the most the backend serves per page. */
+const MIN_FIT_ROWS = 3;
+const MAX_FIT_ROWS = 50;
 
 /**
  * The professor's bank, inside the side drawer of the composer: search as you type, filter by
@@ -39,6 +59,7 @@ import { AnnouncePaginationDirective } from '../../../../../core/a11y/pagination
     GenericSelect,
     GenericSkeleton,
     GenericSpinner,
+    QuestionTypeIconComponent,
     StatementTextPipe,
     TheoryQuestionViewComponent,
     TPipe,
@@ -48,6 +69,10 @@ import { AnnouncePaginationDirective } from '../../../../../core/a11y/pagination
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class QuizBankPanelComponent {
+  private readonly resultsRef = viewChild<ElementRef<HTMLElement>>('results');
+  private lastFit = 0;
+  private readonly destroyRef = inject(DestroyRef);
+
   readonly rows = input.required<readonly QuizBankRow[]>();
   readonly searchInput = input('');
   readonly typeOptions = input.required<GenericSelectOption[]>();
@@ -84,9 +109,36 @@ export class QuizBankPanelComponent {
   readonly addChecked = output<void>();
   readonly previewChange = output<{ item: TheoryItemSummary; open: boolean }>();
   readonly pageChange = output<number>();
+  /** How many rows fit the list at their natural height: the page asks the bank for that many. */
+  readonly fitChange = output<number>();
   readonly retry = output<void>();
   readonly clearFilters = output<void>();
   readonly create = output<void>();
   /** Closes the bank and goes back to the quiz. */
   readonly back = output<void>();
+
+  constructor() {
+    afterNextRender(() => {
+      const results = this.resultsRef()?.nativeElement;
+      if (!results || typeof ResizeObserver === 'undefined') return;
+      const observer = new ResizeObserver(() => this.measure(results));
+      observer.observe(results);
+      this.destroyRef.onDestroy(() => observer.disconnect());
+      this.measure(results);
+    });
+  }
+
+  /** Rows per page = the ones that fit the list's height at their natural height. */
+  protected measure(results: HTMLElement): void {
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    const height = results.clientHeight;
+    // A closed drawer has no height: nothing to measure yet.
+    if (height <= 0) return;
+    const available = height / rem - LIST_PADDING_REM;
+    const fit = Math.floor((available + ROW_GAP_REM) / (ROW_HEIGHT_REM + ROW_GAP_REM));
+    const rows = Math.min(MAX_FIT_ROWS, Math.max(MIN_FIT_ROWS, fit));
+    if (rows === this.lastFit) return;
+    this.lastFit = rows;
+    this.fitChange.emit(rows);
+  }
 }

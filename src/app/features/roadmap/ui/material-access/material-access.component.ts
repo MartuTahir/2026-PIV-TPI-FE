@@ -4,13 +4,13 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   inject,
   input,
   linkedSignal,
   output,
   resource,
 } from '@angular/core';
-import { DomSanitizer, type SafeResourceUrl } from '@angular/platform-browser';
 
 import {
   GenericBadge,
@@ -20,23 +20,28 @@ import {
   GenericDrawer,
   GenericSkeleton,
   GenericSpinner,
-  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
-import { renderHtmlPage } from '../../../courses/data-access/html-page';
-import { HtmlPageFrameComponent } from '../../../courses/ui/html-page-frame/html-page-frame.component';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { CourseContentService } from '../../../courses/data-access/course-content.service';
+import {
+  CONTENT_PREVIEW_LOADER,
+  contentPreviewKindOf,
+  type ContentPreview,
+  type ContentPreviewKind,
+} from '../../../courses/data-access/content-preview';
+import { isHtmlPage, renderHtmlPage } from '../../../courses/data-access/html-page';
+import { ContentPreviewComponent } from '../../../courses/ui/content-preview/content-preview.component';
+import { HtmlPageFrameComponent } from '../../../courses/ui/html-page-frame/html-page-frame.component';
 import type { NodeMaterial } from '../../data-access/roadmap/roadmap.models';
 import {
   embeddedViewerOf,
   isMaterialUrlExpired,
-  isSameOriginUrl,
   loadMaterialHtml,
-  loadMaterialPdf,
   openableUrlOf,
-  probeMaterialDisposition,
-  type MaterialDisposition,
+  probeStorageFile,
+  type StorageFileInfo,
 } from '../../domain/material-access';
 import { materialTypeLabel } from '../labels';
 
@@ -48,14 +53,10 @@ type MaterialMode = 'view' | 'download' | 'external';
  * written in text, never only as color: published shows title, type and its action; a draft and
  * an unavailable material say so; no material shows nothing.
  *
- * A file served from the app's own origin (the `/_s3` rewrite of the front edge) adapts to how
- * Courses signed its URL (T-33.4, CA3 of HU-46): signed `inline`, a PDF, video or image opens in a
- * viewer inside the page (`generic-drawer`); signed `attachment` (or unknown), it downloads at once.
- * The page asks the storage on its own, so the viewer turns on when Courses signs `inline` with no
- * change here. A URL on another origin (an external link) opens in a NEW TAB: it may refuse to be
- * framed. An HTML page written by the professor always opens in the viewer, as a web page in a
- * sandbox with no scripts, and is never linked as a file: on the app's origin it would run with
- * the student's session. Only absolute
+ * Courses metadata determines whether a file can be previewed, because its signed Storage URL may
+ * have no extension. The metadata-free extension fallback preserves preview behavior for older
+ * nodes and mocks. HTML pages are rendered from fetched text in a sandbox with no scripts, never
+ * framed directly. Only absolute
  * `https://` or `http://` URLs are linked (the platform storage signs plain http over the tailnet).
  *
  * It is reusable (T-46.3 listens to `opened` to mark the reading). When the URL is expired, or
@@ -72,8 +73,8 @@ type MaterialMode = 'view' | 'download' | 'external';
     GenericDrawer,
     GenericSkeleton,
     GenericSpinner,
-    GenericTooltip,
     HtmlPageFrameComponent,
+    ContentPreviewComponent,
     OverlayFocusDirective,
     TPipe,
   ],
@@ -84,9 +85,7 @@ type MaterialMode = 'view' | 'download' | 'external';
         @switch (view()) {
           @case ('published') {
             <div class="material-head">
-              <generic-tooltip [text]="m.title ?? ('materialAccess.material' | t)">
-                <p class="material-title">{{ m.title }}</p>
-              </generic-tooltip>
+              <p class="material-title">{{ m.title }}</p>
               @if (m.type; as type) {
                 <generic-badge tone="primary" size="sm">{{ typeLabel(type) }}</generic-badge>
               }
@@ -97,7 +96,7 @@ type MaterialMode = 'view' | 'download' | 'external';
                   <generic-button variant="primary" size="sm" block (click)="openViewer()">
                     {{ 'materialAccess.view' | t }}
                   </generic-button>
-                  @if (viewer() !== 'html') {
+                  @if (viewer() === 'image' || viewer() === 'video') {
                     <a
                       genericButton
                       variant="secondary"
@@ -153,55 +152,36 @@ type MaterialMode = 'view' | 'download' | 'external';
                 [closeLabel]="'materialAccess.closeViewer' | t"
                 (closed)="viewerOpen.set(false)"
               >
-                @switch (viewer()) {
-                  @case ('pdf') {
-                    @if (frameUrl(); as frame) {
-                      <iframe
-                        class="viewer viewer-frame"
-                        [src]="frame"
-                        [title]="m.title ?? ('materialAccess.material' | t)"
-                      ></iframe>
-                    } @else if (pdf.error()) {
-                      <p class="material-error" role="alert">
-                        {{ 'materialAccess.pdfFailed' | t }}
-                      </p>
-                    } @else {
-                      <div class="material-loading" aria-busy="true">
-                        <generic-spinner size="lg" [label]="'materialAccess.pdfLoading' | t" />
-                      </div>
-                    }
-                  }
-                  @case ('video') {
-                    <video class="viewer" controls preload="metadata" [src]="url()">
-                      {{ 'materialAccess.videoUnsupported' | t }}
-                    </video>
-                  }
-                  @case ('image') {
-                    <img
-                      class="viewer"
-                      [src]="url()"
-                      [alt]="m.title ?? ('materialAccess.material' | t)"
+                @if (viewer() === 'html') {
+                  @if (htmlPage.hasValue()) {
+                    <app-html-page-frame
+                      [document]="htmlPage.value()"
+                      [label]="m.title ?? ('materialAccess.material' | t)"
                     />
+                  } @else if (htmlPage.error()) {
+                    <p class="material-error" role="alert">
+                      {{ 'materialAccess.htmlFailed' | t }}
+                    </p>
+                  } @else {
+                    <div role="status" aria-busy="true">
+                      <span class="visually-hidden">{{ 'materialAccess.htmlLoading' | t }}</span>
+                      <generic-skeleton variant="card" />
+                    </div>
                   }
-                  @case ('html') {
-                    @if (htmlPage.hasValue()) {
-                      <app-html-page-frame
-                        [document]="htmlPage.value()"
-                        [label]="m.title ?? ('materialAccess.material' | t)"
-                      />
-                    } @else if (htmlPage.error()) {
-                      <p class="material-error" role="alert">
-                        {{ 'materialAccess.htmlFailed' | t }}
-                      </p>
-                    } @else {
-                      <div role="status" aria-busy="true">
-                        <span class="visually-hidden">{{ 'materialAccess.htmlLoading' | t }}</span>
-                        <generic-skeleton variant="card" />
-                      </div>
-                    }
-                  }
+                } @else if (preview.hasValue()) {
+                  <app-content-preview
+                    [preview]="preview.value()"
+                    [title]="m.title ?? ('materialAccess.material' | t)"
+                    [fileName]="m.title ?? ''"
+                  />
+                } @else if (preview.error()) {
+                  <p class="material-error" role="alert">{{ 'materialAccess.viewFailed' | t }}</p>
+                } @else {
+                  <div class="material-loading" role="status" aria-busy="true">
+                    <generic-spinner size="lg" [label]="'materialAccess.viewLoading' | t" />
+                  </div>
                 }
-                @if (viewer() !== 'html') {
+                @if (viewer() === 'image' || viewer() === 'video') {
                   <p class="viewer-fallback">
                     <a
                       genericButton
@@ -239,18 +219,23 @@ type MaterialMode = 'view' | 'download' | 'external';
 })
 export class MaterialAccessComponent {
   private readonly i18n = inject(I18nPort);
-  private readonly sanitizer = inject(DomSanitizer);
   private readonly document = inject(DOCUMENT);
+  private readonly contentsService = inject(CourseContentService);
+  private readonly loadPreview = inject(CONTENT_PREVIEW_LOADER);
 
   /** Material of the node; absent when it has none linked, and then nothing is shown. */
   readonly material = input<NodeMaterial | undefined>();
+  /** Cohort whose Courses metadata determines the material's preview type. */
+  readonly courseCohortId = input<string | undefined>();
+  /** Courses sections the material may belong to (the unit and its zones). */
+  readonly courseSectionIds = input<readonly string[]>([]);
   /** Whether the last attempt to open it failed, so the message is shown. */
   readonly failed = input(false);
   /** Clock used to tell whether the URL expired; replaceable in tests. */
   readonly now = input<() => number>(() => Date.now());
-  /** Asks the storage how it serves a file; replaceable in tests. */
-  readonly probe = input<(url: string) => Promise<MaterialDisposition>>(url =>
-    probeMaterialDisposition(url),
+  /** Asks the storage what a file is when Courses does not say; replaceable in tests. */
+  readonly probe = input<(url: string, signal: AbortSignal) => Promise<StorageFileInfo>>(
+    (url, signal) => probeStorageFile(url, signal),
   );
 
   /** The student opened the material (viewer, download or new tab). */
@@ -260,50 +245,73 @@ export class MaterialAccessComponent {
 
   protected readonly url = computed(() => openableUrlOf(this.material()));
 
-  private readonly sameOrigin = computed(() =>
-    isSameOriginUrl(this.url(), this.document.location.origin),
+  // Per section, like the simple view: the platform answers `include_sections` with an empty list.
+  private readonly contents = this.contentsService.listContentsBySection(
+    () => (this.material() ? this.courseCohortId() : undefined),
+    () => this.courseSectionIds(),
   );
 
-  /** Viewer for the file inside the page, if the browser can render it. */
-  protected readonly viewer = computed(() =>
+  private readonly courseContent = computed(() =>
+    this.contents.hasValue()
+      ? Object.values(this.contents.value() ?? {})
+          .flat()
+          .find(content => content.id === this.material()?.contentId)
+      : undefined,
+  );
+
+  /** Viewer from the URL extension, for mocks and older nodes whose URL still has one. */
+  private readonly urlViewer = computed(() =>
     embeddedViewerOf(this.url(), this.document.location.origin),
   );
 
-  /** How the storage serves a file that has a viewer; only asked for those. */
-  private readonly disposition = resource({
-    params: () => (this.viewer() && this.viewer() !== 'html' ? this.url() : undefined),
-    loader: ({ params }) => this.probe()(params),
+  /**
+   * What the storage says about a file Courses did not describe (the list failed or does not hold
+   * it) and whose URL has no extension: asked only once the list settled.
+   */
+  private readonly storageFile = resource({
+    params: () =>
+      this.material()?.type === 'FILE' &&
+      !this.contents.isLoading() &&
+      !this.courseContent() &&
+      !this.urlViewer()
+        ? this.url()
+        : undefined,
+    loader: ({ params, abortSignal }) => this.probe()(params, abortSignal),
   });
 
-  /** Viewer only when the storage serves the file `inline`; any other own-origin file downloads. */
+  /** Viewer kind: Courses metadata first, then the URL extension, then what the storage says. */
+  protected readonly viewer = computed((): ContentPreviewKind | 'html' | undefined => {
+    const content =
+      this.courseContent() ??
+      (this.storageFile.hasValue()
+        ? { type: 'FILE' as const, externalUrl: null, ...this.storageFile.value() }
+        : undefined);
+    if (content) return isHtmlPage(content) ? 'html' : contentPreviewKindOf(content);
+    return this.urlViewer();
+  });
+
+  /** Files with a supported preview are viewable regardless of URL origin or response headers. */
   protected readonly mode = computed((): MaterialMode => {
-    if (!this.sameOrigin()) return 'external';
-    // A page is read as text and shown sanitized, whatever disposition the URL was signed with.
-    if (this.viewer() === 'html') return 'view';
-    return this.viewer() && this.disposition.value() === 'inline' ? 'view' : 'download';
+    if (this.material()?.type !== 'FILE') return 'external';
+    return this.viewer() && this.viewer() !== 'none' ? 'view' : 'download';
   });
 
   /**
-   * Whether the in-page viewer is showing. It closes when the mode changes: a URL renewed while
-   * the viewer is open may come back signed `attachment`, and then there is nothing to show.
+   * Whether the in-page viewer is showing.
    */
   protected readonly viewerOpen = linkedSignal({ source: this.mode, computation: () => false });
 
-  /**
-   * The PDF the viewer shows, read only while it is open. The storage may answer the iframe's own
-   * request with `Content-Disposition: attachment` even when a `fetch` of the same URL gets none
-   * (the probe above), and then the browser downloads it and leaves the viewer blank. So the bytes
-   * are fetched here and shown from a local copy typed `application/pdf`, which the browser always
-   * renders in its PDF viewer and never as a page.
-   */
-  protected readonly pdf = resource({
-    params: () => (this.viewerOpen() && this.viewer() === 'pdf' ? this.url() : undefined),
-    loader: async ({ params, abortSignal }) => {
-      const bytes = await this.loadPdf()(params, abortSignal);
-      return this.keepObjectUrl(
-        URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })),
-      );
+  /** Preview bytes are loaded only while the drawer is open. */
+  protected readonly preview = resource({
+    params: () => {
+      const kind = this.viewer();
+      const url = this.url();
+      return this.viewerOpen() && kind && kind !== 'html' && kind !== 'none' && url
+        ? { kind, url }
+        : undefined;
     },
+    loader: async ({ params, abortSignal }) =>
+      this.keepObjectUrl(await this.loadPreview(params.kind, params.url, abortSignal)),
   });
 
   /** The HTML page the viewer shows, read only while it is open, sanitized and wrapped. */
@@ -321,34 +329,28 @@ export class MaterialAccessComponent {
     loadMaterialHtml(url, signal),
   );
 
-  /** Reads the bytes of the PDF; replaceable in tests. */
-  readonly loadPdf = input<(url: string, signal: AbortSignal) => Promise<Blob>>((url, signal) =>
-    loadMaterialPdf(url, signal),
-  );
-
-  /** The local copy of the PDF on screen, released when replaced or when the page goes away. */
+  /** The local copy of a PDF preview, released when replaced or when the page goes away. */
   private objectUrl: string | undefined;
 
-  /**
-   * The local copy trusted for the iframe. Only built for a URL `embeddedViewerOf` accepted (an
-   * http(s) URL on the app's own origin whose file is a PDF) and always typed `application/pdf`.
-   */
-  protected readonly frameUrl = computed((): SafeResourceUrl | undefined => {
-    const local = this.pdf.hasValue() ? this.pdf.value() : undefined;
-    return local && this.viewerOpen()
-      ? this.sanitizer.bypassSecurityTrustResourceUrl(local)
-      : undefined;
-  });
-
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.keepObjectUrl(undefined));
+    effect(() => {
+      if (!this.viewerOpen()) this.releaseObjectUrl();
+    });
+    inject(DestroyRef).onDestroy(() => this.releaseObjectUrl());
   }
 
   /** Swaps the local copy on screen, releasing the previous one. */
-  private keepObjectUrl<T extends string | undefined>(next: T): T {
-    if (this.objectUrl && this.objectUrl !== next) URL.revokeObjectURL(this.objectUrl);
-    this.objectUrl = next;
+  private keepObjectUrl(next: ContentPreview): ContentPreview {
+    const nextUrl = next.kind === 'pdf' ? next.objectUrl : undefined;
+    if (this.objectUrl && this.objectUrl !== nextUrl) URL.revokeObjectURL(this.objectUrl);
+    this.objectUrl = nextUrl;
     return next;
+  }
+
+  /** Releases the local PDF copy when the drawer closes or the component is destroyed. */
+  private releaseObjectUrl(): void {
+    if (this.objectUrl) URL.revokeObjectURL(this.objectUrl);
+    this.objectUrl = undefined;
   }
 
   /** What to show: a published material without an openable URL reads as unavailable. */

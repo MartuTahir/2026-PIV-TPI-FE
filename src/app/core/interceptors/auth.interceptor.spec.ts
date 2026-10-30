@@ -1,14 +1,27 @@
 import { TestBed } from '@angular/core/testing';
-import { HttpClient, HttpContext, provideHttpClient, withInterceptors } from '@angular/common/http';
+import {
+  HttpClient,
+  HttpContext,
+  HttpErrorResponse,
+  provideHttpClient,
+  withInterceptors,
+} from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { Router } from '@angular/router';
+import { Router, UrlTree } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SILENT_AUTH_CHECK, SKIP_ERROR_TOAST, authInterceptor } from './auth.interceptor';
+import {
+  CONNECTION_NOTICE_WINDOW_MS,
+  SILENT_AUTH_CHECK,
+  SKIP_ERROR_TOAST,
+  SKIP_SERVICE_UNAVAILABLE_RETRY,
+  authInterceptor,
+} from './auth.interceptor';
+import { caseConverterInterceptor } from './case-converter.interceptor';
 import { AuthService } from '../auth/auth.service';
 import { provideFakeI18n } from '../i18n/i18n-testing';
 import { ToastService } from '../services/toast.service';
 import { TokenStoreService } from '../services/token-store.service';
-import { ApiError, ERROR_MESSAGES } from '../models/problem-details.model';
+import { ApiError, ERROR_MESSAGES, GENERIC_ERROR_MESSAGE } from '../models/problem-details.model';
 import { I18nPort } from '../i18n/i18n.port';
 import en from '../../../assets/i18n/en.json';
 import es from '../../../assets/i18n/es.json';
@@ -20,10 +33,16 @@ describe('authInterceptor', () => {
   let routerSpy: {
     navigate: ReturnType<typeof vi.fn>;
     navigateByUrl: ReturnType<typeof vi.fn>;
+    parseUrl: ReturnType<typeof vi.fn>;
+    createUrlTree: ReturnType<typeof vi.fn>;
     url: string;
   };
   let toastSpy: { error: ReturnType<typeof vi.fn> };
-  let tokenStoreSpy: { patchClaims: ReturnType<typeof vi.fn> };
+  let tokenStoreSpy: {
+    patchClaims: ReturnType<typeof vi.fn>;
+    organizationSlug: ReturnType<typeof vi.fn>;
+    rememberedOrganizationSlug: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(() => {
     authServiceSpy = {
@@ -32,6 +51,19 @@ describe('authInterceptor', () => {
     routerSpy = {
       navigate: vi.fn().mockResolvedValue(true),
       navigateByUrl: vi.fn().mockResolvedValue(true),
+      parseUrl: vi.fn((url: string) => {
+        const [urlWithoutFragment, fragment] = url.split('#');
+        const [path, query = ''] = (urlWithoutFragment ?? '').split('?');
+        return {
+          root: { children: { primary: { segments: path?.split('/').filter(Boolean) ?? [] } } },
+          queryParams: Object.fromEntries(new URLSearchParams(query)),
+          fragment: fragment ?? null,
+        } as unknown as UrlTree;
+      }),
+      createUrlTree: vi.fn(
+        (commands: string[], extras: Record<string, unknown> | undefined) =>
+          ({ commands, extras }) as unknown as UrlTree,
+      ),
       url: '/some-page',
     };
     toastSpy = {
@@ -39,6 +71,8 @@ describe('authInterceptor', () => {
     };
     tokenStoreSpy = {
       patchClaims: vi.fn(),
+      organizationSlug: vi.fn(() => null),
+      rememberedOrganizationSlug: vi.fn(() => null),
     };
 
     TestBed.configureTestingModule({
@@ -58,6 +92,7 @@ describe('authInterceptor', () => {
   });
 
   afterEach(() => {
+    window.history.replaceState({}, '', '/');
     httpTestingController.verify();
     TestBed.resetTestingModule();
     vi.restoreAllMocks();
@@ -92,7 +127,35 @@ describe('authInterceptor', () => {
       expect((errorResponse as ApiError).slug).toBe('not-authenticated');
     });
 
-    it('clears local session and navigates to /login when request does NOT have SILENT_AUTH_CHECK', () => {
+    it.each(['/verify-code', '/forgot-password', '/reset?token=abc', '/invitation/register'])(
+      'keeps the sign-in flow on %s: no session clearing and no redirect to /login',
+      flowUrl => {
+        routerSpy.url = flowUrl;
+        let errorResponse: unknown;
+
+        httpClient.get('/api/notifications/chat/unread').subscribe({
+          next: () => fail('should have failed'),
+          error: err => {
+            errorResponse = err;
+          },
+        });
+
+        httpTestingController.expectOne('/api/notifications/chat/unread').flush(
+          {
+            type: 'https://api.example.com/errors/not-authenticated',
+            status: 401,
+            title: 'Not Authenticated',
+          },
+          { status: 401, statusText: 'Unauthorized' },
+        );
+
+        expect(authServiceSpy.clearLocalSession).not.toHaveBeenCalled();
+        expect(routerSpy.navigate).not.toHaveBeenCalled();
+        expect((errorResponse as ApiError).slug).toBe('not-authenticated');
+      },
+    );
+
+    it('clears local session and sends an unscoped request to platform login', () => {
       let errorResponse: unknown;
 
       httpClient.get('/api/users/profile/123').subscribe({
@@ -114,10 +177,93 @@ describe('authInterceptor', () => {
       );
 
       expect(authServiceSpy.clearLocalSession).toHaveBeenCalledTimes(1);
-      expect(routerSpy.navigate).toHaveBeenCalledWith(['/login'], {
-        queryParams: { reason: 'not-authenticated' },
+      expect(routerSpy.createUrlTree).toHaveBeenCalledWith(['/platform', 'login'], {
+        queryParams: { reason: 'not-authenticated', returnUrl: '/some-page' },
+        fragment: undefined,
       });
+      expect(routerSpy.navigateByUrl).toHaveBeenCalledOnce();
       expect(errorResponse).toBeInstanceOf(ApiError);
+    });
+
+    it('sends a second 401 on an unscoped page to the organization login after the session was cleared', () => {
+      // The first 401 already cleared the claims: only the remembered slug is left.
+      tokenStoreSpy.organizationSlug = vi.fn(() => null);
+      tokenStoreSpy.rememberedOrganizationSlug = vi.fn(() => 'tup');
+      routerSpy.url = '/profile';
+
+      httpClient.get('/api/users/profile/123').subscribe({ error: () => undefined });
+      httpTestingController.expectOne('/api/users/profile/123').flush(
+        {
+          type: 'https://api.example.com/errors/not-authenticated',
+          status: 401,
+          title: 'Not Authenticated',
+        },
+        { status: 401, statusText: 'Unauthorized' },
+      );
+
+      expect(routerSpy.createUrlTree).toHaveBeenCalledWith(['/o', 'tup', 'login'], {
+        queryParams: { reason: 'not-authenticated', returnUrl: '/profile' },
+        fragment: undefined,
+      });
+    });
+
+    it('keeps the incoming organization when router startup has not left root and claims are stale', () => {
+      history.replaceState({}, '', '/o/tup/dashboard?tab=grades#top');
+      routerSpy.url = '/';
+      tokenStoreSpy.organizationSlug = vi.fn(() => 'old');
+
+      httpClient.get('/api/users/me').subscribe({ error: () => undefined });
+      httpTestingController.expectOne('/api/users/me').flush(
+        {
+          type: 'https://api.example.com/errors/not-authenticated',
+          status: 401,
+          title: 'Not Authenticated',
+        },
+        { status: 401, statusText: 'Unauthorized' },
+      );
+
+      expect(authServiceSpy.clearLocalSession).toHaveBeenCalledOnce();
+      expect(routerSpy.createUrlTree).toHaveBeenCalledWith(['/o', 'tup', 'login'], {
+        queryParams: {
+          tab: 'grades',
+          reason: 'not-authenticated',
+          returnUrl: '/o/tup/dashboard?tab=grades#top',
+        },
+        fragment: 'top',
+      });
+      expect(routerSpy.navigateByUrl).toHaveBeenCalledOnce();
+    });
+
+    it('reads a problem body that arrived as text, as a stream does', () => {
+      let errorResponse: unknown;
+
+      httpClient
+        .get('/api/llm/admin/evaluator-models/d1/chat/stream', { responseType: 'text' })
+        .subscribe({
+          next: () => fail('should have failed'),
+          error: err => {
+            errorResponse = err;
+          },
+        });
+
+      httpTestingController.expectOne('/api/llm/admin/evaluator-models/d1/chat/stream').flush(
+        JSON.stringify({
+          type: 'https://api.example.com/errors/not-authenticated',
+          status: 401,
+          title: 'Not Authenticated',
+          detail: 'Session expired',
+        }),
+        { status: 401, statusText: 'Unauthorized' },
+      );
+
+      expect(authServiceSpy.clearLocalSession).toHaveBeenCalledTimes(1);
+      expect(routerSpy.createUrlTree).toHaveBeenCalledWith(['/platform', 'login'], {
+        queryParams: { reason: 'not-authenticated', returnUrl: '/some-page' },
+        fragment: undefined,
+      });
+      expect(routerSpy.navigateByUrl).toHaveBeenCalledOnce();
+      expect(errorResponse).toBeInstanceOf(ApiError);
+      expect((errorResponse as ApiError).slug).toBe('not-authenticated');
     });
   });
 
@@ -150,6 +296,58 @@ describe('authInterceptor', () => {
       expect(routerSpy.navigateByUrl).not.toHaveBeenCalled();
       expect(routerSpy.navigate).not.toHaveBeenCalled();
       expect(errorResponse).toBeInstanceOf(ApiError);
+      expect((errorResponse as ApiError).slug).toBe('onboarding-pending');
+    });
+
+    it('does not navigate when the browser is on the callback and the router has not resolved it yet', () => {
+      routerSpy.url = '/';
+      window.history.pushState({}, '', '/vinculacion/callback?code=test-code&state=test-state');
+      let errorResponse: unknown;
+
+      httpClient.get('/api/notifications/unread-count').subscribe({
+        next: () => fail('should have failed'),
+        error: err => {
+          errorResponse = err;
+        },
+      });
+
+      httpTestingController.expectOne('/api/notifications/unread-count').flush(
+        {
+          type: 'https://api.example.com/errors/onboarding-pending',
+          status: 403,
+          title: 'Onboarding Pending',
+        },
+        { status: 403, statusText: 'Forbidden' },
+      );
+
+      expect(routerSpy.navigateByUrl).not.toHaveBeenCalled();
+      expect(routerSpy.navigate).not.toHaveBeenCalled();
+      expect(errorResponse).toBeInstanceOf(ApiError);
+      expect((errorResponse as ApiError).slug).toBe('onboarding-pending');
+    });
+
+    it('does not leave /accept-terms for /onboarding: the terms come first', () => {
+      routerSpy.url = '/accept-terms';
+      let errorResponse: unknown;
+
+      httpClient.get('/api/notifications/unread-count').subscribe({
+        next: () => fail('should have failed'),
+        error: err => {
+          errorResponse = err;
+        },
+      });
+
+      httpTestingController.expectOne('/api/notifications/unread-count').flush(
+        {
+          type: 'https://api.example.com/errors/onboarding-pending',
+          status: 403,
+          title: 'Onboarding Pending',
+        },
+        { status: 403, statusText: 'Forbidden' },
+      );
+
+      expect(routerSpy.navigateByUrl).not.toHaveBeenCalled();
+      expect(routerSpy.navigate).not.toHaveBeenCalled();
       expect((errorResponse as ApiError).slug).toBe('onboarding-pending');
     });
 
@@ -459,9 +657,11 @@ describe('authInterceptor', () => {
       );
 
       expect(authServiceSpy.clearLocalSession).toHaveBeenCalledTimes(1);
-      expect(routerSpy.navigate).toHaveBeenCalledWith(['/login'], {
-        queryParams: { reason: 'not-authenticated' },
+      expect(routerSpy.createUrlTree).toHaveBeenCalledWith(['/platform', 'login'], {
+        queryParams: { reason: 'not-authenticated', returnUrl: '/some-page' },
+        fragment: undefined,
       });
+      expect(routerSpy.navigateByUrl).toHaveBeenCalledOnce();
       expect(error).toBeInstanceOf(ApiError);
       expect((error as ApiError).code).toBe('UNAUTHENTICATED');
     });
@@ -487,7 +687,7 @@ describe('authInterceptor', () => {
       expect(routerSpy.navigateByUrl).toHaveBeenCalledWith('/change-password');
     });
 
-    it('shows the backend detail in a toast for a code it has no text for while no dictionary is loaded', () => {
+    it('never toasts the backend detail of a code it has no text for while no dictionary is loaded', () => {
       const error = flushError(
         '/api/orders',
         {
@@ -500,7 +700,7 @@ describe('authInterceptor', () => {
         409,
       );
 
-      expect(toastSpy.error).toHaveBeenCalledWith('La oferta no tiene stock disponible.');
+      expect(toastSpy.error).toHaveBeenCalledWith(GENERIC_ERROR_MESSAGE);
       expect((error as ApiError).code).toBe('MARKET_OFFER_OUT_OF_STOCK');
       expect((error as ApiError).slug).toBeNull();
     });
@@ -549,6 +749,179 @@ describe('authInterceptor', () => {
       httpTestingController.expectOne('/api/data').flush({ ok: true });
 
       expect(result).toEqual({ ok: true });
+    });
+  });
+
+  describe('a failure without ProblemDetails', () => {
+    const CONNECTION =
+      'No pudimos comunicarnos con el servidor. Revisá tu conexión a internet y volvé a intentar en unos segundos.';
+
+    it('tells the user the server could not be reached when there is no response', () => {
+      let received: unknown;
+      httpClient.get('/api/data').subscribe({ error: (error: unknown) => (received = error) });
+
+      httpTestingController.expectOne('/api/data').error(new ProgressEvent('error'));
+
+      expect(toastSpy.error).toHaveBeenCalledWith(CONNECTION);
+      expect(received).toBeInstanceOf(HttpErrorResponse);
+    });
+
+    it('also tells it for an HTML error page of the gateway', () => {
+      httpClient.get('/api/data').subscribe({ error: () => undefined });
+
+      httpTestingController
+        .expectOne('/api/data')
+        .flush('<html>502 Bad Gateway</html>', { status: 502, statusText: 'Bad Gateway' });
+
+      expect(toastSpy.error).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows a single toast for a burst of failed requests', () => {
+      httpClient.get('/api/a').subscribe({ error: () => undefined });
+      httpClient.get('/api/b').subscribe({ error: () => undefined });
+
+      httpTestingController.expectOne('/api/a').error(new ProgressEvent('error'));
+      httpTestingController.expectOne('/api/b').error(new ProgressEvent('error'));
+
+      expect(toastSpy.error).toHaveBeenCalledTimes(1);
+    });
+
+    it('stays silent for the requests that ask for it and leaves other bare errors to the screen', () => {
+      httpClient
+        .get('/api/a', { context: new HttpContext().set(SKIP_ERROR_TOAST, true) })
+        .subscribe({ error: () => undefined });
+      httpClient
+        .get('/api/b', { context: new HttpContext().set(SILENT_AUTH_CHECK, true) })
+        .subscribe({ error: () => undefined });
+      httpClient.get('/api/c').subscribe({ error: () => undefined });
+      httpClient.get('/api/d').subscribe({ error: () => undefined });
+
+      httpTestingController.expectOne('/api/a').error(new ProgressEvent('error'));
+      httpTestingController.expectOne('/api/b').error(new ProgressEvent('error'));
+      httpTestingController
+        .expectOne('/api/c')
+        .flush('not found', { status: 404, statusText: 'Not Found' });
+      httpTestingController
+        .expectOne('/api/d')
+        .flush(null, { status: 500, statusText: 'Server Error' });
+
+      expect(toastSpy.error).not.toHaveBeenCalled();
+    });
+
+    describe('over time', () => {
+      beforeEach(() => {
+        // Only the clock: the requests and the 503 retry keep their real timers.
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date('2026-10-24T10:00:00Z'));
+      });
+
+      afterEach(() => {
+        vi.useRealTimers();
+      });
+
+      function failOffline(url: string): void {
+        httpClient.get(url).subscribe({ error: () => undefined });
+        httpTestingController.expectOne(url).error(new ProgressEvent('error'));
+      }
+
+      function succeed(url: string): void {
+        httpClient.get(url).subscribe();
+        httpTestingController.expectOne(url).flush({ ok: true });
+      }
+
+      it('does not repeat the toast while the connection stays down, however long it lasts', () => {
+        failOffline('/api/poll');
+        vi.advanceTimersByTime(30_000);
+        failOffline('/api/poll');
+        vi.advanceTimersByTime(30_000);
+        failOffline('/api/poll');
+
+        expect(toastSpy.error).toHaveBeenCalledTimes(1);
+      });
+
+      it('warns again for a new outage once the server answered and 10 s have passed', () => {
+        failOffline('/api/a');
+        succeed('/api/b');
+        vi.advanceTimersByTime(CONNECTION_NOTICE_WINDOW_MS - 1);
+        failOffline('/api/c');
+        expect(toastSpy.error).toHaveBeenCalledTimes(1);
+
+        vi.advanceTimersByTime(1);
+        failOffline('/api/d');
+        expect(toastSpy.error).toHaveBeenCalledTimes(2);
+      });
+
+      it('counts an error answered by the server as the connection being back', () => {
+        failOffline('/api/a');
+        httpClient.get('/api/b').subscribe({ error: () => undefined });
+        httpTestingController.expectOne('/api/b').flush(null, { status: 404, statusText: 'Nope' });
+        vi.advanceTimersByTime(CONNECTION_NOTICE_WINDOW_MS);
+        failOffline('/api/c');
+
+        expect(toastSpy.error).toHaveBeenCalledTimes(2);
+      });
+    });
+
+    it('shows no toast when a 503 retry succeeds, and keeps the notice for a real outage', async () => {
+      let result: unknown;
+      httpClient.get('/api/data').subscribe(res => (result = res));
+      httpTestingController
+        .expectOne('/api/data')
+        .flush(
+          { type: 'https://api.example.com/errors/service-unavailable', status: 503 },
+          { status: 503, statusText: 'Service Unavailable', headers: { 'Retry-After': '0' } },
+        );
+      await new Promise(resolve => setTimeout(resolve, 10));
+      httpTestingController.expectOne('/api/data').flush({ success: true });
+
+      expect(result).toEqual({ success: true });
+      expect(toastSpy.error).not.toHaveBeenCalled();
+
+      httpClient.get('/api/other').subscribe({ error: () => undefined });
+      httpTestingController.expectOne('/api/other').error(new ProgressEvent('error'));
+      expect(toastSpy.error).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows a single toast when the 503 retry gets no answer', async () => {
+      httpClient.get('/api/data').subscribe({ error: () => undefined });
+      httpTestingController
+        .expectOne('/api/data')
+        .flush(
+          { type: 'https://api.example.com/errors/service-unavailable', status: 503 },
+          { status: 503, statusText: 'Service Unavailable', headers: { 'Retry-After': '0' } },
+        );
+      await new Promise(resolve => setTimeout(resolve, 10));
+      httpTestingController.expectOne('/api/data').error(new ProgressEvent('error'));
+
+      expect(toastSpy.error).toHaveBeenCalledExactlyOnceWith(CONNECTION);
+    });
+
+    it('stays silent for a request cancelled by leaving the screen', () => {
+      const subscription = httpClient.get('/api/data').subscribe({ error: () => undefined });
+      const request = httpTestingController.expectOne('/api/data');
+
+      // What a route change does to the requests of the screen it destroys.
+      subscription.unsubscribe();
+
+      expect(request.cancelled).toBe(true);
+      expect(toastSpy.error).not.toHaveBeenCalled();
+    });
+
+    it('stays silent for the requests the browser cuts while the page is reloaded or closed', () => {
+      // The app has been talking to the server before the person leaves.
+      httpClient.get('/api/boot').subscribe();
+      httpTestingController.expectOne('/api/boot').flush({ ok: true });
+
+      window.dispatchEvent(new Event('pagehide'));
+      httpClient.get('/api/a').subscribe({ error: () => undefined });
+      httpTestingController.expectOne('/api/a').error(new ProgressEvent('abort'));
+      expect(toastSpy.error).not.toHaveBeenCalled();
+
+      // Restored from the back/forward cache: the page is in use again.
+      window.dispatchEvent(new Event('pageshow'));
+      httpClient.get('/api/b').subscribe({ error: () => undefined });
+      httpTestingController.expectOne('/api/b').error(new ProgressEvent('error'));
+      expect(toastSpy.error).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -619,6 +992,33 @@ describe('authInterceptor', () => {
       httpTestingController.expectNone('/api/data');
     });
 
+    it('never resends a write on a 503: it may have been applied behind the timeout', async () => {
+      let errorResponse: unknown;
+
+      httpClient.patch('/api/course/course-cohorts/c-1/activate', {}).subscribe({
+        next: () => fail('should have failed'),
+        error: err => {
+          errorResponse = err;
+        },
+      });
+
+      httpTestingController.expectOne('/api/course/course-cohorts/c-1/activate').flush(
+        {
+          type: 'https://api.example.com/errors/service-unavailable',
+          status: 503,
+          title: 'Service Unavailable',
+        },
+        { status: 503, statusText: 'Service Unavailable', headers: { 'Retry-After': '0' } },
+      );
+
+      await new Promise(resolve => setTimeout(resolve, 10));
+
+      httpTestingController.expectNone('/api/course/course-cohorts/c-1/activate');
+      expect(errorResponse).toBeInstanceOf(ApiError);
+      expect((errorResponse as ApiError).slug).toBe('service-unavailable');
+      expect(toastSpy.error).toHaveBeenCalledWith(ERROR_MESSAGES['service-unavailable']);
+    });
+
     it('routes failed 503 retry returning 401 through handleHttpError', async () => {
       let errorResponse: unknown;
 
@@ -652,10 +1052,73 @@ describe('authInterceptor', () => {
       );
 
       expect(authServiceSpy.clearLocalSession).toHaveBeenCalledTimes(1);
-      expect(routerSpy.navigate).toHaveBeenCalledWith(['/login'], {
-        queryParams: { reason: 'not-authenticated' },
+      expect(routerSpy.createUrlTree).toHaveBeenCalledWith(['/platform', 'login'], {
+        queryParams: { reason: 'not-authenticated', returnUrl: '/some-page' },
+        fragment: undefined,
       });
+      expect(routerSpy.navigateByUrl).toHaveBeenCalledOnce();
       expect(errorResponse).toBeInstanceOf(ApiError);
+    });
+
+    it('does not resend a request that opts out of the automatic retry', async () => {
+      vi.useFakeTimers();
+      try {
+        const url =
+          '/api/practical-challenge/challenges/challenge-1/authoring/proposals/proposal-1/decision';
+        const context = new HttpContext().set(SKIP_SERVICE_UNAVAILABLE_RETRY, true);
+        let errorResponse: unknown;
+
+        httpClient.post(url, { decision: 'ACCEPT' }, { context }).subscribe({
+          next: () => fail('should have failed'),
+          error: err => {
+            errorResponse = err;
+          },
+        });
+
+        httpTestingController.expectOne(url).flush(
+          {
+            type: 'https://api.example.com/errors/service-unavailable',
+            status: 503,
+            title: 'Service Unavailable',
+          },
+          { status: 503, statusText: 'Service Unavailable', headers: { 'Retry-After': '30' } },
+        );
+
+        await vi.advanceTimersByTimeAsync(31_000);
+
+        httpTestingController.expectNone(url);
+        expect(errorResponse).toBeInstanceOf(ApiError);
+        expect((errorResponse as ApiError).slug).toBe('service-unavailable');
+        expect((errorResponse as ApiError).problem.retryAfterSeconds).toBe(30);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('preserves Retry-After on a silent authoring read', () => {
+      const url =
+        '/api/practical-challenge/challenges/challenge-1/authoring/operations/operation-1';
+      const context = new HttpContext().set(SKIP_ERROR_TOAST, true);
+      let errorResponse: unknown;
+
+      httpClient.get(url, { context }).subscribe({
+        next: () => fail('should have failed'),
+        error: err => {
+          errorResponse = err;
+        },
+      });
+
+      httpTestingController.expectOne(url).flush(
+        {
+          type: 'https://api.example.com/errors/too-many-attempts',
+          status: 429,
+          title: 'Too Many Requests',
+        },
+        { status: 429, statusText: 'Too Many Requests', headers: { 'Retry-After': '7' } },
+      );
+
+      expect(errorResponse).toBeInstanceOf(ApiError);
+      expect((errorResponse as ApiError).problem.retryAfterSeconds).toBe(7);
     });
 
     it('routes failed 503 retry returning pending-account through handleHttpError', async () => {
@@ -799,7 +1262,14 @@ describe('authInterceptor gate notices', () => {
         provideHttpClientTesting(),
         { provide: AuthService, useValue: { clearLocalSession: vi.fn() } },
         { provide: Router, useValue: router },
-        { provide: TokenStoreService, useValue: { patchClaims: vi.fn() } },
+        {
+          provide: TokenStoreService,
+          useValue: {
+            patchClaims: vi.fn(),
+            organizationSlug: vi.fn(() => null),
+            rememberedOrganizationSlug: vi.fn(() => null),
+          },
+        },
         provideFakeI18n(Object.fromEntries(gates.map(([, , key]) => [key, `notice ${key}`]))),
       ],
     });
@@ -840,5 +1310,140 @@ describe('authInterceptor gate notices', () => {
     const info = vi.spyOn(TestBed.inject(ToastService), 'info');
     failWith('terms-pending');
     expect(info).not.toHaveBeenCalled();
+  });
+});
+
+describe('authInterceptor with the case converter', () => {
+  let http: HttpClient;
+  let controller: HttpTestingController;
+  let toast: { error: ReturnType<typeof vi.fn> };
+
+  beforeEach(() => {
+    toast = { error: vi.fn() };
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([authInterceptor, caseConverterInterceptor])),
+        provideHttpClientTesting(),
+        { provide: AuthService, useValue: { clearLocalSession: vi.fn() } },
+        { provide: Router, useValue: { navigate: vi.fn(), navigateByUrl: vi.fn(), url: '/x' } },
+        { provide: ToastService, useValue: toast },
+        {
+          provide: TokenStoreService,
+          useValue: {
+            patchClaims: vi.fn(),
+            organizationSlug: vi.fn(() => null),
+            rememberedOrganizationSlug: vi.fn(() => null),
+          },
+        },
+        provideFakeI18n(),
+      ],
+    });
+    http = TestBed.inject(HttpClient);
+    controller = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    controller.verify();
+    TestBed.resetTestingModule();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    { decision: 'ACCEPT', acceptedPaths: ['src/main/a_B.java'] },
+    { decision: 'REJECT', acceptedPaths: [] },
+  ])(
+    'does not retry or toast a $decision decision 503 and preserves Retry-After',
+    async ({ decision, acceptedPaths }) => {
+      vi.useFakeTimers();
+      const url =
+        '/api/practical-challenge/challenges/challenge-1/authoring/proposals/proposal-1/decision';
+      const context = new HttpContext()
+        .set(SKIP_ERROR_TOAST, true)
+        .set(SKIP_SERVICE_UNAVAILABLE_RETRY, true);
+      let errorResponse: unknown;
+
+      http.post(url, { decision, accepted_paths: acceptedPaths }, { context }).subscribe({
+        next: () => fail('should have failed'),
+        error: err => {
+          errorResponse = err;
+        },
+      });
+
+      controller.expectOne(url).flush(
+        {
+          type: 'https://api.example.com/errors/service-unavailable',
+          status: 503,
+          title: 'Service Unavailable',
+        },
+        { status: 503, statusText: 'Service Unavailable', headers: { 'Retry-After': '30' } },
+      );
+
+      await vi.advanceTimersByTimeAsync(31_000);
+
+      controller.expectNone(url);
+      expect(errorResponse).toBeInstanceOf(ApiError);
+      expect((errorResponse as ApiError).problem.retryAfterSeconds).toBe(30);
+      expect(toast.error).not.toHaveBeenCalled();
+    },
+  );
+
+  it('keeps Retry-After on a silent polling GET', () => {
+    const url = '/api/practical-challenge/challenges/challenge-1/authoring/operations/operation-1';
+    const context = new HttpContext().set(SKIP_ERROR_TOAST, true);
+    let errorResponse: unknown;
+
+    http.get(url, { context }).subscribe({
+      next: () => fail('should have failed'),
+      error: err => {
+        errorResponse = err;
+      },
+    });
+
+    controller.expectOne(url).flush(
+      {
+        type: 'https://api.example.com/errors/too-many-attempts',
+        status: 429,
+        title: 'Too Many Requests',
+      },
+      { status: 429, statusText: 'Too Many Requests', headers: { 'Retry-After': '7' } },
+    );
+
+    expect(errorResponse).toBeInstanceOf(ApiError);
+    expect((errorResponse as ApiError).problem.retryAfterSeconds).toBe(7);
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('converts an HTTP-date Retry-After without lowering the delay', () => {
+    vi.useFakeTimers();
+    // The header has second precision: from .500, +7.5 s is 00:00:08, so the
+    // remaining delay is 7.5 s and must round up to 8, never down to 7.
+    vi.setSystemTime(new Date('2026-10-23T00:00:00.500Z'));
+    const url = '/api/practical-challenge/challenges/challenge-1/authoring/operations/operation-1';
+    const context = new HttpContext().set(SKIP_ERROR_TOAST, true);
+    let errorResponse: unknown;
+
+    http.get(url, { context }).subscribe({
+      next: () => fail('should have failed'),
+      error: err => {
+        errorResponse = err;
+      },
+    });
+
+    controller.expectOne(url).flush(
+      {
+        type: 'https://api.example.com/errors/too-many-attempts',
+        status: 429,
+        title: 'Too Many Requests',
+      },
+      {
+        status: 429,
+        statusText: 'Too Many Requests',
+        headers: { 'Retry-After': new Date(Date.now() + 7_500).toUTCString() },
+      },
+    );
+
+    expect(errorResponse).toBeInstanceOf(ApiError);
+    expect((errorResponse as ApiError).problem.retryAfterSeconds).toBe(8);
   });
 });

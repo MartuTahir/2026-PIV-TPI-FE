@@ -63,8 +63,7 @@ describe('GeneralSubsectionCardComponent', () => {
         {
           provide: CourseContentService,
           useValue: {
-            listSectionContents: (): HttpResourceRef<CourseContent[] | undefined> =>
-              contentsResource,
+            listContents: (): HttpResourceRef<CourseContent[] | undefined> => contentsResource,
           },
         },
       ],
@@ -109,18 +108,34 @@ describe('GeneralSubsectionCardComponent', () => {
 
     expect(component.contentActionItems(true).map(item => item.id)).toEqual([
       'add-resource',
+      'add-repository',
       'add-challenge',
       'add-subsection',
     ]);
     expect(component.contentActionItems(false)).toEqual([
       { id: 'add-resource', label: 'Actividad o recurso' },
+      { id: 'add-repository', label: 'Repositorio de GitHub' },
       { id: 'add-challenge', label: 'Desafío' },
     ]);
+  });
+
+  it('limits OWN subsection actions to its roadmap controls and hides Courses restrictions', () => {
+    fixture.componentRef.setInput('roadmapOnly', true);
+    fixture.componentRef.setInput('restrictions', {
+      [SUBSECTION_L2.id]: ['Restricción de Courses'],
+    });
+    fixture.detectChanges();
+
+    expect(
+      fixture.componentInstance.sectionActionItems(SUBSECTION_L2).map(item => item.id),
+    ).toEqual(['edit', 'unit-rules', 'visibility', 'delete']);
+    expect(host().textContent).not.toContain('Restricción de Courses');
   });
 
   it('offers no challenge entry while no roadmap unit carries the subsection name', () => {
     expect(fixture.componentInstance.contentActionItems(true, false).map(item => item.id)).toEqual([
       'add-resource',
+      'add-repository',
       'add-subsection',
     ]);
   });
@@ -186,10 +201,11 @@ describe('GeneralSubsectionCardComponent', () => {
     expect(text('.locked-message')).toContain('Completá primero: Unidad 1.');
   });
 
-  it('displays descriptive stats for subsection and fallback activities', () => {
+  it('displays descriptive stats for subsection published resources', () => {
+    fixture.componentRef.setInput('resourceCounts', new Map([[SUBSECTION_L2.id, 1]]));
     fixture.detectChanges();
 
     const stats = text('.subsection-stats');
-    expect(stats).toContain('1 actividad');
+    expect(stats).toContain('1 recurso');
   });
 });

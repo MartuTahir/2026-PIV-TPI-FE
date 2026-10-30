@@ -58,6 +58,18 @@ export function communityAttachmentContentType(file: File): string {
   return contentTypes[extension] ?? 'application/octet-stream';
 }
 
+const IMAGE_FILE_NAME = /\.(png|jpe?g|webp|gif|svg)$/iu;
+
+/**
+ * Whether a file to upload is an image the browser can preview (png, jpg, jpeg, gif, webp, svg),
+ * by MIME type or, when the browser leaves it empty, by extension.
+ * @param file the file the person selected
+ * @returns true when a thumbnail can be drawn from it
+ */
+export function isImageFile(file: Pick<File, 'name' | 'type'>): boolean {
+  return file.type.toLowerCase().startsWith('image/') || IMAGE_FILE_NAME.test(file.name);
+}
+
 /** Creates a fresh queued item so the UI never mutates a selected File object. */
 export function createAttachmentUploadItem(
   file: File,

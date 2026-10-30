@@ -26,13 +26,18 @@ export class HttpGroupProgressAdapter extends GroupProgressDataPort {
   override groupProgress(
     courseCohortId: () => string | undefined,
     groupId: () => string | undefined,
+    page: () => number,
+    pageSize: () => number,
   ): HttpResourceRef<GroupProgress | undefined> {
     return this.http.resource<GroupProgress>(
       () => {
         const course = courseCohortId();
         const group = groupId();
         return course && group
-          ? `${ROADMAP_API_PREFIX}/courses/${encodeURIComponent(course)}/groups/${encodeURIComponent(group)}/progress`
+          ? {
+              url: `${ROADMAP_API_PREFIX}/courses/${encodeURIComponent(course)}/groups/${encodeURIComponent(group)}/progress`,
+              params: { page: page(), size: pageSize() },
+            }
           : undefined;
       },
       { parse: (raw: unknown): GroupProgress => (raw as ApiResponse<GroupProgress>).data },

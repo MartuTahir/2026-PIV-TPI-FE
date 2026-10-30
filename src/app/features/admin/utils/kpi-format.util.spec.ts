@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { HIDDEN_VALUE, formatCount, formatPercent } from './kpi-format.util';
+import { HIDDEN_VALUE, formatCount, formatNps, formatPercent } from './kpi-format.util';
 
 describe('kpi-format.util', () => {
   describe('formatPercent', () => {
@@ -29,6 +29,19 @@ describe('kpi-format.util', () => {
     it('shows a dash while the count is hidden', () => {
       expect(formatCount(null)).toBe('–');
       expect(formatCount(undefined)).toBe('–');
+    });
+  });
+
+  describe('formatNps', () => {
+    it('shows one decimal', () => {
+      expect(formatNps(32.3)).toBe('32.3');
+      expect(formatNps(0)).toBe('0.0');
+      expect(formatNps(-15.4)).toBe('-15.4');
+    });
+
+    it('shows a dash while the score is hidden', () => {
+      expect(formatNps(null)).toBe('–');
+      expect(formatNps(undefined)).toBe('–');
     });
   });
 

@@ -554,6 +554,47 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
     );
     expect(toastInfo).not.toHaveBeenCalledWith(expect.stringContaining('No se pudo abrir'));
   });
+  it('tells the student that the teacher has not validated the challenge yet', () => {
+    service.open(theoretical);
+    skipTheGate();
+    const errorsBeforeMotor = toastError.mock.calls.length;
+
+    httpTesting.expectOne('/api/engine-challenge/challenges/chal-1/intentos').flush(
+      {
+        type: '/errors/refactoring-baseline-not-ready',
+        title: 'Baseline not ready',
+        status: 409,
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+
+    expect(toastError.mock.calls.length).toBe(errorsBeforeMotor + 1);
+    expect(toastError).toHaveBeenLastCalledWith(
+      'El docente todavía no terminó de validar este desafío. Volvé a intentarlo más tarde.',
+    );
+  });
+
+  it('tells the student that a challenge just saved is still being prepared', () => {
+    service.open(theoretical);
+    skipTheGate();
+    const errorsBeforeMotor = toastError.mock.calls.length;
+
+    httpTesting.expectOne('/api/engine-challenge/challenges/chal-1/intentos').flush(
+      {
+        type: 'https://tpi.utn.frc/errors/conflict',
+        title: 'Conflict',
+        status: 409,
+        code: 'ENGINE_CHALLENGE_UNAVAILABLE',
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+
+    expect(toastError.mock.calls.length).toBe(errorsBeforeMotor + 1);
+    expect(toastError).toHaveBeenLastCalledWith(
+      'Este desafío todavía se está preparando. Probá de nuevo en uno o dos minutos.',
+    );
+  });
+
   describe('instant launch screen (practical nodes)', () => {
     const intentos = '/api/engine-challenge/challenges/chal-1/intentos';
     const eligible = {
@@ -737,10 +778,11 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
 
       expect(handoff.progress()?.phase).toBe('failed');
       expect(handoff.progress()?.failure).toBe('Debés configurar tu cuenta de GitHub primero.');
+      expect(handoff.progress()?.gitLinkRequired).toBe(true);
       expect(toastError).not.toHaveBeenCalled();
     });
 
-    it('keeps the generic refusal when the legacy body carries no business code', () => {
+    it('uses HTTP validation guidance without inferring a Git refusal from a legacy body with no business code', () => {
       service.open(command);
       httpTesting.expectOne(gateUrl).flush(eligible);
       httpTesting.expectOne(intentos).flush(
@@ -754,8 +796,11 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       );
 
       expect(handoff.progress()?.failure).toBe(
-        'No pudimos abrir el intento. Probá de nuevo en unos segundos.',
+        'No pudimos preparar el intento con estos datos. Volvé al nodo del curso e intentá abrirlo desde ahí.',
       );
+      expect(handoff.progress()?.gitLinkRequired).toBe(false);
+      expect(handoff.progress()?.failure).not.toContain('GitHub');
+      expect(handoff.progress()?.failure).not.toContain('configurar tu cuenta');
     });
 
     it('explains a student-not-eligible refusal with the gate reason on the screen', () => {
@@ -829,6 +874,31 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       expect(handoff.lateAttempt()).toBeNull();
     });
 
+    it.each([
+      [403, 'permiso'],
+      [429, 'demasiadas solicitudes'],
+      [422, 'estos datos'],
+      [404, 'ya no está disponible'],
+      [500, 'no responde'],
+    ])(
+      'explains status %s when preparing an attempt without exposing server details',
+      (status, message) => {
+        service.open(command);
+        httpTesting.expectOne(gateUrl).flush(eligible);
+        httpTesting.expectOne(intentos).flush(
+          {
+            type: 'about:blank',
+            status: Number(status),
+            title: 'PRIVATE',
+            detail: 'PRIVATE DETAIL',
+          },
+          { status: Number(status), statusText: 'Error' },
+        );
+        expect(handoff.progress()?.failure).toContain(String(message));
+        expect(handoff.progress()?.failure).not.toContain('PRIVATE');
+      },
+    );
+
     it('tells apart an exhausted attempt count (409) from an unavailable service (503)', () => {
       service.open(command);
       httpTesting.expectOne(gateUrl).flush(eligible);
@@ -891,7 +961,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
         );
 
       expect(toastError).toHaveBeenCalledWith(
-        'No pudimos abrir el intento. Probá de nuevo en unos segundos.',
+        'Ocurrió un problema al preparar tu intento. Intentá de nuevo en unos instantes.',
       );
     });
 

@@ -47,9 +47,17 @@ export class CommunityMarkdownComponent {
    */
   readonly topHeadingLevel = input<MarkdownHeadingLevel>(2);
 
+  /**
+   * The body is a written document (a challenge statement), not a chat post: a line break inside
+   * a paragraph reads as a space, so text wrapped by hand in the editor flows to the width of the
+   * page, and the headings keep a visible hierarchy even when they sit deep in the page.
+   */
+  readonly asDocument = input(false);
+
   protected readonly segments = computed(() =>
     renderMarkdown(this.source(), {
       topHeadingLevel: this.topHeadingLevel(),
+      hardLineBreaks: !this.asDocument(),
       links: { baseUrl: this.document.baseURI, newTabLabel: this.newTabLabel() },
     }),
   );

@@ -8,13 +8,12 @@
   position: relative;
   display: grid;
   grid-template-areas: 'bag items ledger';
-  grid-template-columns: minmax(0, 27.5rem) minmax(0, 1fr) minmax(0, 22rem);
+  grid-template-columns: minmax(0, 28.7rem) minmax(0, 1fr) minmax(0, 22rem);
   gap: var(--space-4);
   align-items: start;
 }
 
-.muted,
-.meta {
+.muted {
   margin: 0;
   color: var(--text-muted);
   font-size: var(--fs-small);
@@ -42,121 +41,26 @@
   visibility: hidden;
 }
 
-.suitcase-body {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  background: var(--bg-surface);
-  border: var(--border-width) solid var(--border-subtle);
-  border-radius: var(--radius-card);
-}
-
-/* The backpack showcase on top, centered, with the slots in use under it. */
-.pack-head {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.pack-meta {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-/* The 3D showcase of the backpack, as large as the suitcase allows. */
-.pack-art {
-  width: min(100%, 20rem);
-}
-
-.slot-meter {
-  display: flex;
-  gap: var(--space-1);
-  margin-top: var(--space-1);
-}
-
-.slot-meter i {
-  width: 14px;
-  height: 6px;
-  background: var(--bg-surface-alt);
-  border: 1px solid var(--border-subtle);
-}
-
-.slot-meter i.on {
-  background: var(--accent-primary-fill);
-  border-color: var(--accent-primary-fill);
-}
-
-/* The title and its help button, side by side. */
-.title-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-width: 0;
-}
-
-.compartments {
-  display: flex;
-  flex-direction: column;
-  background: color-mix(in srgb, var(--bg-surface-alt) 70%, var(--bg-app));
-  border: var(--border-width) solid var(--border-subtle);
-  border-radius: var(--radius-control);
-}
-
-.compartment {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--space-2) var(--space-3);
-  align-items: center;
-  padding: var(--space-3);
-}
-
-.compartment + .compartment {
-  border-top: 2px dashed var(--border-subtle);
-}
-
-.comp-label {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-1);
-  min-width: 0;
-}
-
-.comp-label small {
-  color: var(--text-muted);
-  font-size: var(--fs-micro);
-}
-
-.slots {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--space-2);
-}
-
-.drop {
-  display: inline-flex;
-}
-
-/* Drop targets keep their own look while an item is dragged over them. */
-.drop .cdk-drag-placeholder,
+/* The list keeps its look while an item is dragged over it. */
 .pool .cdk-drag-placeholder {
   opacity: 0.35;
-}
-
-.drop:not(:has(.tpi-filled)) .cdk-drag-placeholder {
-  display: none;
 }
 
 .drag {
   display: inline-flex;
   touch-action: pan-y;
+}
+
+/* The placeholder of a list tile is a copy of it, so this component's styles reach it. Besides the
+   list, where it stays as the faded ghost of the tile, the CDK puts one straight into the slot the
+   tile is dragged over, and there it would show a square more than the slot has until the drop
+   animation ends. The slots draw in another component, so their own styles do not reach it. */
+.drag.cdk-drag-placeholder {
+  display: none;
+}
+
+.pool .drag.cdk-drag-placeholder {
+  display: inline-flex;
 }
 
 /* With a slot chosen, the items that cannot go in its row fade so the ones that can stand out. */
@@ -179,8 +83,9 @@
   --glow-color: var(--accent-danger-fill);
 }
 
+/* Green like the Teóricos badge, the same in every palette. */
 .drag[data-glow='theory'] {
-  --glow-color: var(--accent-primary-fill);
+  --glow-color: var(--accent-success-fill);
 }
 
 /* A ring in the scope colour with a soft halo that breathes, drawn behind the tile so the units
@@ -220,121 +125,6 @@
   opacity: 0.9;
 }
 
-/* The chosen slot keeps the kit "ready" glow and adds a solid ring, so it reads as picked. */
-.drop.chosen {
-  border-radius: var(--radius-control);
-  outline: 2px solid var(--tpi-primary);
-  outline-offset: 2px;
-}
-
-/* Room kept for the chosen-slot message, so choosing a slot does not grow the suitcase. */
-.target {
-  min-height: 2lh;
-  margin: 0;
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
-}
-
-/* Available items: the search with the menu of filters and order beside it, then the list. */
-.toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-  margin-top: var(--space-3);
-}
-
-/* The search takes the room the filters menu leaves. */
-.search {
-  flex: 1 1 14rem;
-  min-width: 0;
-}
-
-.results {
-  min-height: 1lh;
-  margin: var(--space-3) 0 0;
-}
-
-/* As wide as the panel it opens ([width]="288") and as high as the search beside it (the kit's
-   38px control height), so the menu keeps its size open and the toolbar lines up. */
-.filter-trigger {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  box-sizing: border-box;
-  inline-size: 18rem;
-  max-inline-size: 100%;
-  block-size: 2.375rem;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-control);
-  background: var(--tpi-surface);
-  color: var(--tpi-text);
-  text-align: start;
-}
-
-.toolbar generic-popover:hover .filter-trigger,
-.toolbar generic-popover:focus-within .filter-trigger {
-  border-color: var(--tpi-primary);
-}
-
-.filter-label {
-  flex: none;
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
-}
-
-.filter-value {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  min-inline-size: 0;
-  font-size: var(--fs-small);
-}
-
-.filter-value > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.filter-value generic-icon {
-  flex-shrink: 0;
-  transform: rotate(90deg);
-}
-
-/* The panel scrolls as a whole, so the search and "Limpiar filtros" stay at its end. */
-.filter-panel {
-  display: grid;
-  gap: var(--space-4);
-  max-height: min(32rem, 70vh);
-  padding: var(--space-3);
-  overflow-y: auto;
-}
-
-.filter-options {
-  display: grid;
-  gap: var(--space-3);
-  margin: 0;
-  padding: 0 0 var(--space-4);
-  border: 0;
-  border-bottom: 1px solid var(--tpi-border);
-}
-
-.filter-options legend {
-  margin-bottom: var(--space-3);
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
-  font-weight: 700;
-}
-
-.filter-sort {
-  padding-bottom: var(--space-4);
-  border-bottom: 1px solid var(--tpi-border);
-}
-
 .pool {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr));
@@ -366,92 +156,6 @@
   padding-top: var(--space-3);
 }
 
-/* The picked item with its "Equipar" or "Quitar" action, in a popup beside its tile. It does not
-   block the list, so a double click still works. */
-.popup {
-  --arrow-size: 0.75rem;
-  --arrow-left: 50%;
-
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  width: 23rem;
-  max-width: calc(100vw - 2 * var(--space-4));
-  padding: var(--space-4);
-  color: var(--text-primary);
-  font-size: var(--fs-small);
-  background: var(--tpi-surface);
-  border: 1px solid var(--tpi-primary);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-card);
-}
-
-/* The arrow points at the tile: centred, or over the tile when the popup lines up with an edge. */
-.popup[data-align='start'] {
-  --arrow-left: 2rem;
-}
-
-.popup[data-align='end'] {
-  --arrow-left: calc(100% - 2rem);
-}
-
-.popup::before {
-  position: absolute;
-  bottom: 100%;
-  left: var(--arrow-left);
-  width: var(--arrow-size);
-  height: var(--arrow-size);
-  background: var(--tpi-surface);
-  border-top: 1px solid var(--tpi-primary);
-  border-left: 1px solid var(--tpi-primary);
-  content: '';
-  transform: translate(-50%, 50%) rotate(45deg);
-}
-
-.popup.above::before {
-  top: 100%;
-  bottom: auto;
-  transform: translate(-50%, -50%) rotate(225deg);
-}
-
-.popup-body {
-  display: flex;
-  gap: var(--space-4);
-  align-items: flex-start;
-  padding-right: var(--space-6);
-}
-
-.popup-art {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 4rem;
-  height: 4rem;
-  background: var(--bg-surface-alt);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-control);
-}
-
-.popup-title {
-  margin: 0;
-  font-size: var(--fs-body);
-}
-
-.popup-close {
-  position: absolute;
-  top: var(--space-2);
-  right: var(--space-2);
-}
-
-.info-text {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 0;
-}
-
 .status {
   margin: var(--space-3) 0 0;
   color: var(--text-muted);
@@ -475,16 +179,6 @@
     top: 0;
     display: flex;
     flex-direction: column;
-  }
-
-  .suitcase-body {
-    flex: 1;
-  }
-
-  /* The square 3D backpack gives up the height the slots need, so the page fits the screen
-     instead of scrolling a little; it never goes below a readable size. */
-  .pack-art {
-    width: clamp(10rem, calc(100dvh - 42.5rem), 20rem);
   }
 
   .catalog {
@@ -516,19 +210,36 @@
   }
 }
 
-/* Narrower screens give the list a bit more room. */
-@media (width < 1400px) {
-  .inventory {
-    grid-template-columns: minmax(0, 22rem) minmax(0, 1fr) minmax(0, 20rem);
+/* Short windows (e.g. 1360x760) draw the list tiles closer to the smaller slots of the suitcase. */
+@media (width >= 900px) and (height < 840px) {
+  .pool app-accounting-item-slot {
+    zoom: 1.05;
   }
 }
 
+/* Narrower screens give the list a bit more room, while the suitcase keeps enough width for its
+   row hints to wrap in two lines and its slots in use to sit beside the backpack. */
+@media (width < 1400px) {
+  .inventory {
+    grid-template-columns: minmax(0, 25.2rem) minmax(0, 1fr) minmax(0, 20rem);
+  }
+}
+
+/* Below 1200px the ledger drops under the backpack and the list, across both columns. */
 @media (width < 1200px) {
   .inventory {
     grid-template:
       'bag items'
       'ledger ledger'
-      / minmax(0, 22rem) minmax(0, 1fr);
+      / minmax(0, 25.2rem) minmax(0, 1fr);
+  }
+}
+
+/* The half centimetre the suitcase gained goes back below 1100px, so the list does not get narrower
+   than it was. */
+@media (width < 1100px) {
+  .inventory {
+    grid-template-columns: minmax(0, 24rem) minmax(0, 1fr);
   }
 }
 
@@ -547,12 +258,38 @@
   }
 }
 
-@media (width < 620px) {
-  .compartment {
-    grid-template-columns: minmax(0, 1fr);
-  }
+/* The map menu reuses only the suitcase; the full inventory retains its catalog. */
+.inventory.menu-layout {
+  grid-template-areas: 'bag' 'items';
+  grid-template-columns: minmax(0, 1fr);
+}
 
-  .slots {
-    justify-content: flex-start;
-  }
+/* A compact available-items strip below the course backpack in the menu. */
+.menu-layout .pool {
+  flex: none;
+  min-height: 0;
+  max-height: 5rem;
+  contain: none;
+  overflow: auto;
+  grid-template-columns: repeat(auto-fill, minmax(4rem, 1fr));
+  padding: var(--space-2);
+  gap: var(--space-3);
+  justify-items: start;
+  border-top: 0;
+}
+
+.menu-layout .catalog-flat {
+  display: block;
+  min-width: 0;
+}
+
+.catalog-flat-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-weight: 600;
+}
+
+.menu-layout .pool app-accounting-item-slot {
+  zoom: 1;
 }

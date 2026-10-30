@@ -122,7 +122,7 @@ describe('StudentProgressViewComponent', () => {
   }
 
   function card(index: number): HTMLElement {
-    return (fixture.nativeElement as HTMLElement).querySelectorAll('generic-card')[
+    return (fixture.nativeElement as HTMLElement).querySelectorAll('generic-disclosure')[
       index
     ] as HTMLElement;
   }
@@ -150,9 +150,15 @@ describe('StudentProgressViewComponent', () => {
     expect(text()).toContain('Mejor racha: 7 días');
     expect(text()).toContain('1 nodos bloqueados');
     expect(text()).toContain('Faltan 50 XP para el siguiente nivel.');
-    expect(text()).toContain('Loops');
-    expect(text()).toContain('Desafío sin título');
-    expect(text()).toContain('Corrección pendiente');
+    expect(
+      (fixture.nativeElement as HTMLElement)
+        .querySelector('.level-xp [role="progressbar"]')
+        ?.getAttribute('aria-label'),
+    ).toBe('50 de 100 XP para completar el nivel.');
+    // The challenges are behind two buttons now, so the card keeps its size.
+    expect(text()).toContain('Corregidos (2)');
+    expect(text()).toContain('Sin corregir (2)');
+    expect(text()).not.toContain('Loops');
     expect(text()).toContain('Llega puntual.');
     expect(text()).toContain('Top 10%');
 
@@ -241,7 +247,9 @@ describe('StudentProgressViewComponent', () => {
       }),
     );
     expect(text()).toContain('Nivel máximo');
-    expect((fixture.nativeElement as HTMLElement).querySelector('generic-xp-bar')).toBeNull();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.level-xp generic-progress'),
+    ).toBeNull();
   });
 
   it('render_whenLevelHasNoNextLevel_showsNoHint', () => {
@@ -311,6 +319,49 @@ describe('StudentProgressViewComponent', () => {
       }),
     );
     expect(card(4).querySelector('generic-progress')).toBeNull();
+  });
+
+  it('render_whenSectionsAreClosed_showsOneLineOfNumbersUnderEachTitle', () => {
+    create(buildView());
+    const sections = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('generic-disclosure'),
+    ).map(section => (section.textContent ?? '').replace(/\s+/g, ' '));
+
+    expect(sections[0]).toContain('XP: 120 · Nodos: 2 / 4');
+    expect(sections[1]).toContain('Nivel 2 · XP: 50 / 100');
+    expect(sections[2]).toContain('Monedas: 30 · Vidas: 2 / 3');
+    expect(sections[3]).toContain('Nota: 75 · Aprobados: 1 · Desaprobados: 1');
+    expect(sections[4]).toContain('Asistencia: 80% · Faltas: 2');
+    expect(sections[5]).toContain('Posición: 2 / 20 · Percentil: 90');
+  });
+
+  it('render_whenTheTitleIsPressed_opensAndClosesTheSection', () => {
+    create(buildView());
+    const root = fixture.nativeElement as HTMLElement;
+    const toggle = card(2).querySelector<HTMLButtonElement>('button.toggle');
+    const body = card(2).querySelector<HTMLElement>('.body');
+
+    expect(toggle?.getAttribute('aria-expanded')).toBe('false');
+    expect(body?.hidden).toBe(true);
+
+    toggle?.click();
+    fixture.detectChanges();
+    expect(toggle?.getAttribute('aria-expanded')).toBe('true');
+    expect(
+      root.querySelector('#' + toggle?.getAttribute('aria-controls'))?.hasAttribute('hidden'),
+    ).toBe(false);
+
+    toggle?.click();
+    fixture.detectChanges();
+    expect(toggle?.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('render_whenASectionHasNoData_showsNoSummaryForIt', () => {
+    create(buildView({ states: { ...readyStates, account: 'error' }, account: null }));
+    const account = card(2);
+
+    expect(account.textContent).not.toContain('Monedas:');
+    expect(card(0).textContent).toContain('XP: 120');
   });
 
   it('gradeStatusKey_whenStatusChanges_returnsTheMatchingKey', () => {

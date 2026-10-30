@@ -1,0 +1,352 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: 100%;
+}
+
+:host:has(.is-row) {
+  display: block;
+  height: auto;
+}
+
+generic-card.auction-card {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  height: 100%;
+}
+
+generic-card.auction-card.is-row {
+  flex: none;
+  height: auto;
+}
+
+.auction {
+  --offer: var(--accent-primary-fill);
+
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.tone-secondary {
+  --offer: var(--accent-secondary-fill);
+}
+
+.tone-gold {
+  --offer: var(--accent-gold-fill);
+}
+
+.tone-danger {
+  --offer: var(--accent-danger-fill);
+}
+
+/* Typography reset */
+p,
+dl,
+dt,
+dd,
+h3 {
+  margin: 0;
+  padding: 0;
+}
+
+/* 1. Header band */
+.art {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-height: 4.5rem;
+  height: auto;
+  padding: var(--space-2) var(--space-3);
+  border-bottom: var(--border-width) solid var(--border-subtle);
+  background: color-mix(in srgb, var(--offer) 12%, var(--bg-surface-alt));
+  box-sizing: border-box;
+}
+
+.title {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.title-row {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.badge-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.mode {
+  flex-shrink: 0;
+}
+
+.detail-btn {
+  color: var(--text-secondary);
+}
+
+.detail-btn:hover {
+  color: var(--accent-gold);
+}
+
+h3 {
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui);
+  font-weight: 700;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.title-link {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  padding: 0;
+  overflow: hidden;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.title-link:hover,
+.title-link:focus-visible {
+  color: var(--accent-primary);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.title-link:focus-visible {
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+
+.muted {
+  color: var(--text-secondary);
+  font-size: var(--fs-small);
+  line-height: 1.2;
+}
+
+.effect {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  min-height: calc(2 * 1.25em);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: normal;
+  line-height: 1.25;
+}
+
+/* 2. Card body */
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  box-sizing: border-box;
+}
+
+/* 2.1 Figures */
+.figures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.figure-box {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 3.25rem;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface-alt);
+  border: var(--border-width) solid var(--border-subtle);
+  box-sizing: border-box;
+}
+
+.figure-box dt {
+  color: var(--text-secondary);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 1.1;
+  overflow-wrap: break-word;
+}
+
+.figure-box dd {
+  margin-top: var(--space-1);
+  line-height: 1.2;
+}
+
+.big,
+.time {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  font-size: var(--fs-body);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.time {
+  font-size: var(--fs-small);
+}
+
+.time.last {
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--urgent) 18%, transparent);
+}
+
+/* 2.2 Student state banner */
+.state {
+  --state: var(--text-secondary);
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-height: 2rem;
+  padding: var(--space-1) var(--space-2);
+  border-left: 3px solid var(--state);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--state) 12%, var(--bg-surface-alt));
+  font-size: var(--fs-small);
+  line-height: 1.2;
+  box-sizing: border-box;
+}
+
+.state-label {
+  color: var(--state);
+  font-weight: 700;
+}
+
+.my-amount {
+  font-size: var(--fs-small);
+}
+
+.state b {
+  color: var(--accent-gold);
+}
+
+.tone-state-success {
+  --state: var(--accent-success);
+}
+
+.tone-state-danger {
+  --state: var(--accent-danger);
+}
+
+.tone-state-primary {
+  --state: var(--accent-primary);
+}
+
+.gold {
+  color: var(--accent-gold);
+}
+
+.muted-big {
+  color: var(--text-secondary);
+  font-size: var(--fs-body);
+}
+
+.urgent {
+  color: var(--urgent);
+}
+
+/* 2.3 Mode block */
+.mode-block {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: 2.75rem;
+  height: auto;
+  padding: var(--space-1) var(--space-2);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--bg-surface-alt) 70%, transparent);
+  box-sizing: border-box;
+}
+
+.block-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--fs-small);
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.25;
+  word-break: normal;
+  overflow-wrap: break-word;
+}
+
+.final-notice {
+  font-size: var(--fs-small);
+  color: var(--urgent);
+  line-height: 1.25;
+  margin: 0;
+  word-break: normal;
+  overflow-wrap: break-word;
+}
+
+/* 2.4 Actions */
+.action {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  min-height: 5.25rem;
+  margin-top: auto;
+  box-sizing: border-box;
+}
+
+.give {
+  display: flex;
+  width: 100%;
+}
+
+.give generic-input {
+  width: 100%;
+}
+
+.btn-group {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  gap: var(--space-2);
+  width: 100%;
+}
+
+.btn-group.is-single {
+  grid-template-columns: 1fr;
+}
+
+.btn-group generic-button {
+  width: 100%;
+  min-width: 0;
+}

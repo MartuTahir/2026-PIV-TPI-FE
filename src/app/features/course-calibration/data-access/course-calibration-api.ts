@@ -455,7 +455,7 @@ export class CourseCalibrationRunsService {
     return this.http.post<CalibrationRun>(
       `${coursePath(courseId)}/calibrations`,
       { rubric_version_id: rubricVersionId, golden_set_version_id: goldenSetVersionId },
-      idempotent(idempotencyKey),
+      idempotent(idempotencyKey, QUIET_WIRE),
     );
   }
 
@@ -464,7 +464,7 @@ export class CourseCalibrationRunsService {
     return this.http.post<ActivationPreview>(
       `${coursePath(courseId)}/calibrations/${encodeURIComponent(runId)}/activate-preview`,
       null,
-      WIRE,
+      QUIET_WIRE,
     );
   }
 
@@ -478,7 +478,7 @@ export class CourseCalibrationRunsService {
     return this.http.post<ActiveCalibration>(
       `${coursePath(courseId)}/calibrations/${encodeURIComponent(runId)}/activate`,
       { preview_token: previewToken, challenge_ids: challengeIds },
-      WIRE,
+      QUIET_WIRE,
     );
   }
 }

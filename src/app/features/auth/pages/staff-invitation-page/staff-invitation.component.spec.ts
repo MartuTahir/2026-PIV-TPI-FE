@@ -4,7 +4,7 @@ import { ChangeDetectorRef } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -59,21 +59,31 @@ function stubTermsService(
 
 describe('StaffInvitationComponent', () => {
   let fixture: ComponentFixture<StaffInvitationComponent>;
-  let location: { replaceState: ReturnType<typeof vi.fn> };
+  let location: { path: ReturnType<typeof vi.fn>; replaceState: ReturnType<typeof vi.fn> };
   let adoptSession: ReturnType<typeof vi.fn>;
   let api: {
     peek: ReturnType<typeof vi.fn>;
     register: ReturnType<typeof vi.fn>;
     verifyOtp: ReturnType<typeof vi.fn>;
     resendOtp: ReturnType<typeof vi.fn>;
+    uploadAvatar: ReturnType<typeof vi.fn>;
   };
+
+  beforeEach(() => {
+    // Keep URL parsing intact without mutating read-only browser statics.
+    class MockUrl extends URL {
+      static override createObjectURL = vi.fn(() => 'blob:preview');
+      static override revokeObjectURL = vi.fn();
+    }
+    vi.stubGlobal('URL', MockUrl);
+  });
 
   function create(
     fragment = 'token=private-token',
     terms: TermsOfServiceDocument | undefined = CURRENT_TERMS,
     termsError: unknown = undefined,
   ): void {
-    location = { replaceState: vi.fn() };
+    location = { path: vi.fn(() => '/staff-invitation'), replaceState: vi.fn() };
     adoptSession = vi.fn(() => of({ expiresIn: 600 }));
     api = {
       peek: vi.fn(() =>
@@ -87,6 +97,7 @@ describe('StaffInvitationComponent', () => {
       register: vi.fn(() => of({ nextStep: 'verify_email' })),
       verifyOtp: vi.fn(() => of({ nextStep: 'portal', expiresIn: 600 })),
       resendOtp: vi.fn(() => of({ accepted: true })),
+      uploadAvatar: vi.fn(() => of('pending/invitation/hash/photo.png')),
     };
     TestBed.configureTestingModule({
       imports: [StaffInvitationComponent],
@@ -110,7 +121,24 @@ describe('StaffInvitationComponent', () => {
     fixture.detectChanges();
   }
 
-  afterEach(() => fixture?.destroy());
+  afterEach(() => {
+    fixture?.destroy();
+    vi.unstubAllGlobals();
+  });
+
+  function emailInput(): HTMLInputElement | null {
+    return (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      'input[type="email"]',
+    );
+  }
+
+  function selectPhoto(file: File): void {
+    const component = fixture.componentInstance as unknown as {
+      onPhotoSelected(files: File[]): void;
+    };
+    component.onPhotoSelected([file]);
+    fixture.detectChanges();
+  }
 
   function continueFromLink(): void {
     const component = fixture.componentInstance as unknown as { continueFromLink(): void };
@@ -132,7 +160,150 @@ describe('StaffInvitationComponent', () => {
       api.peek.mock.invocationCallOrder[0],
     );
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Gestor');
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('staff@example.edu');
+    expect(emailInput()?.value).toBe('staff@example.edu');
+  });
+
+  it('shows the invited email read-only, so it cannot be changed', () => {
+    create();
+    continueFromLink();
+
+    const input = emailInput();
+    expect(input?.disabled).toBe(true);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('no se puede cambiar');
+  });
+
+  it('rejects a picture that is not JPG, PNG or WebP', () => {
+    create();
+    continueFromLink();
+
+    selectPhoto(new File(['x'], 'doc.pdf', { type: 'application/pdf' }));
+
+    expect(api.uploadAvatar).not.toHaveBeenCalled();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Elegí una imagen JPG, PNG o WebP',
+    );
+  });
+
+  it('rejects a picture heavier than 5 MB', () => {
+    create();
+    continueFromLink();
+    const big = new File(['x'], 'big.png', { type: 'image/png' });
+    Object.defineProperty(big, 'size', { value: 6 * 1024 * 1024 });
+
+    selectPhoto(big);
+
+    expect(api.uploadAvatar).not.toHaveBeenCalled();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'no puede pesar más de 5 MB',
+    );
+  });
+
+  it('uploads a valid picture with the invitation token and sends its key on registration', () => {
+    create();
+    continueFromLink();
+    const file = new File(['x'], 'ana.png', { type: 'image/png' });
+
+    selectPhoto(file);
+
+    expect(api.uploadAvatar).toHaveBeenCalledWith('private-token', file);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Quitar');
+
+    const component = fixture.componentInstance as unknown as {
+      form: { setValue(value: unknown): void };
+      submitRegistration(): void;
+    };
+    component.form.setValue({
+      firstNames: 'Ana',
+      lastNames: 'Paz',
+      password: 'StrongPassword42',
+      passwordConfirmation: 'StrongPassword42',
+      acceptedTerms: true,
+    });
+    component.submitRegistration();
+
+    expect(api.register).toHaveBeenCalledWith(
+      expect.objectContaining({ avatarKey: 'pending/invitation/hash/photo.png' }),
+    );
+  });
+
+  it('drops the picture when it is removed and registers without a key', () => {
+    create();
+    continueFromLink();
+    selectPhoto(new File(['x'], 'ana.png', { type: 'image/png' }));
+
+    const component = fixture.componentInstance as unknown as {
+      removePhoto(): void;
+      form: { setValue(value: unknown): void };
+      submitRegistration(): void;
+    };
+    component.removePhoto();
+    fixture.detectChanges();
+    component.form.setValue({
+      firstNames: 'Ana',
+      lastNames: 'Paz',
+      password: 'StrongPassword42',
+      passwordConfirmation: 'StrongPassword42',
+      acceptedTerms: true,
+    });
+    component.submitRegistration();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Quitar');
+    expect(api.register.mock.calls[0][0]).not.toHaveProperty('avatarKey');
+  });
+
+  it('keeps the form and asks for another picture when the server refuses it at registration', () => {
+    create();
+    continueFromLink();
+    selectPhoto(new File(['x'], 'ana.png', { type: 'image/png' }));
+    api.register.mockReturnValueOnce(
+      throwError(
+        () =>
+          new ApiError(
+            {
+              type: 'https://tpi.utn.frc/errors/invalid-avatar',
+              title: 'Invalid avatar',
+              status: 400,
+              detail: 'The uploaded file is not an allowed image type.',
+              instance: '/staff-invitations/register',
+              requestId: 'req-1',
+            },
+            'invalid-avatar',
+          ),
+      ),
+    );
+    const component = fixture.componentInstance as unknown as {
+      form: { setValue(value: unknown): void };
+      submitRegistration(): void;
+    };
+    component.form.setValue({
+      firstNames: 'Ana',
+      lastNames: 'Paz',
+      password: 'StrongPassword42',
+      passwordConfirmation: 'StrongPassword42',
+      acceptedTerms: true,
+    });
+
+    component.submitRegistration();
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('form')).not.toBeNull();
+    expect(host.textContent).toContain('No pudimos usar esa imagen');
+    expect(host.textContent).not.toContain('no es válido o venció');
+    expect(host.textContent).not.toContain('Quitar');
+    expect(api.verifyOtp).not.toHaveBeenCalled();
+  });
+
+  it('shows a message when the picture upload fails', () => {
+    create();
+    continueFromLink();
+    api.uploadAvatar.mockReturnValueOnce(throwError(() => new Error('storage down')));
+
+    selectPhoto(new File(['x'], 'ana.png', { type: 'image/png' }));
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'No pudimos subir la foto',
+    );
   });
 
   it('words the acceptance as a sentence whose "Términos y Condiciones" open the current terms', () => {
@@ -296,12 +467,13 @@ describe('StaffInvitationComponent', () => {
   });
 
   it('uses the same invalid-link message when peek fails', () => {
-    location = { replaceState: vi.fn() };
+    location = { path: vi.fn(() => '/staff-invitation'), replaceState: vi.fn() };
     api = {
       peek: vi.fn(() => throwError(() => new Error('invalid'))),
       register: vi.fn(),
       verifyOtp: vi.fn(),
       resendOtp: vi.fn(),
+      uploadAvatar: vi.fn(),
     };
     TestBed.configureTestingModule({
       imports: [StaffInvitationComponent],
@@ -344,7 +516,7 @@ describe('StaffInvitationComponent', () => {
       }),
     );
     continueFromLink();
-    expect(host.textContent).toContain('staff@example.edu');
+    expect(emailInput()?.value).toBe('staff@example.edu');
     expect(host.textContent).not.toContain('problema de conexión o del servidor');
   });
 
@@ -400,7 +572,7 @@ describe('StaffInvitationComponent', () => {
       expect(host.textContent).toContain('Verificá tu correo');
       expect(host.textContent).toContain('No pudimos confirmar si se completó la verificación');
       expect(host.querySelector('a[href="/login"]')).not.toBeNull();
-      expect(host.querySelector<HTMLInputElement>('input')?.value).toBe('123456');
+      expect(host.querySelector<HTMLInputElement>('form input')?.value).toBe('123456');
 
       // The first request may have activated the account before losing its response.
       api.verifyOtp.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));

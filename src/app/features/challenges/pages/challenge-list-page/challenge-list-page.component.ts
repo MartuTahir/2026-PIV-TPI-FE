@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -39,7 +38,6 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
-import { ApiError } from '../../../../core/models/problem-details.model';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
@@ -55,12 +53,23 @@ import {
 } from '../../types/challenge-response';
 import { isSharingRefusal } from '../../types/challenge-marketplace';
 import {
-  challengeErrorMessage,
+  inlineErrors,
   challengeErrorReason,
   challengeErrorStatus,
 } from '../../data-access/challenge-error-message';
+import {
+  challengeLoadErrorKey,
+  challengeMutationErrorKey,
+  challengePublicationErrorKey,
+} from '../../data-access/challenge-page-errors';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { ChallengeFilters, DEFAULT_CHALLENGE_FILTERS } from '../../types/challenge-filters';
 import { canManageChallenge } from '../../utils/challenge-authoring.util';
+import {
+  QuizEditAvailability,
+  offersQuizEdit,
+  quizEditAvailability,
+} from '../../utils/quiz-edit-availability.util';
 import { TeachingDestination } from '../../data-access/teaching-options.models';
 import { TeachingOptionsService } from '../../data-access/teaching-options.service';
 import {
@@ -94,6 +103,7 @@ export const CATALOG_VIEW_KEY = 'tpi.view.challenges.catalog';
   standalone: true,
   imports: [
     AnnouncePaginationDirective,
+    ErrorStateComponent,
     GenericEmptyState,
     GenericCallout,
     GenericButton,
@@ -218,10 +228,26 @@ export class ChallengeListPageComponent {
     this.versionsResource.error() ? undefined : this.versionsResource.value(),
   );
 
+  /**
+   * State of the "Editar preguntas" action in the side panel; null hides it for the selection. Attempts
+   * do not close it: the composer tells how many there are, and they keep their version.
+   */
+  readonly selectedQuizEdit = computed<QuizEditAvailability | null>(() => {
+    const challenge = this.selectedChallenge();
+    if (!challenge || !this.offersQuizEditTo(challenge)) return null;
+    return quizEditAvailability(challenge);
+  });
+
   readonly selectedDeleteChallenge = signal<Challenge | null>(null);
   readonly isDeleteModalOpen = signal(false);
   /** Challenge whose archive request is in flight; another archive waits for it. */
   readonly archivingChallengeId = signal<string | null>(null);
+  /** A failed row lookup must not silently leave the teacher on the wrong page. */
+  readonly restoreWarning = signal(false);
+  readonly catalogErrorKey = computed(() =>
+    challengeLoadErrorKey(this.itemsResource.error(), 'teacherCatalog'),
+  );
+
   /** Outcome of the last archive request, announced above the catalog. */
   readonly archiveFeedback = signal<{ tone: 'success' | 'danger'; message: string } | null>(null);
   readonly publishingChallengeId = signal<string | null>(null);
@@ -300,6 +326,7 @@ export class ChallengeListPageComponent {
   readonly itemsResource = this.service.getCatalogResource(
     this.serverFilters,
     () => this.appliedSearch().length > 0,
+    inlineErrors(),
   );
   readonly isSearchLoading = computed(
     () => this.appliedSearch().length > 0 && this.itemsResource.isLoading(),
@@ -570,7 +597,7 @@ export class ChallengeListPageComponent {
     if (!id || this.panelSaving()) return;
     this.panelSaving.set(true);
     this.panelSaveError.set(null);
-    this.service.updateChallenge(id, payload).subscribe({
+    this.service.updateChallenge(id, payload, { context: inlineErrors() }).subscribe({
       // Another challenge may be open by the time the PUT returns: leave its panel alone.
       next: () => {
         this.panelSaving.set(false);
@@ -581,7 +608,7 @@ export class ChallengeListPageComponent {
         this.panelSaving.set(false);
         if (this.selectedChallengeId() !== id) return;
         this.panelSaveError.set(
-          challengeErrorMessage(err, this.i18n.t('challengeForm.errors.update')),
+          this.i18n.t(challengeMutationErrorKey(err, 'teacherCatalog.saveError')),
         );
       },
     });
@@ -643,6 +670,7 @@ export class ChallengeListPageComponent {
    * detached challenge; the lookup is bounded and best effort.
    */
   private seekPendingChallenge(challengeId: string): void {
+    this.restoreWarning.set(false);
     if (this.currentChallenges().some(item => item.id === challengeId)) {
       // Already loaded: the reveal effect opens it.
       return;
@@ -652,16 +680,19 @@ export class ChallengeListPageComponent {
     const hasContent = this.hasContentCriterion();
     const scan = (page: number): void => {
       this.service
-        .getOwnChallenges({
-          page,
-          size: CATALOG_RESTORE_PAGE_SIZE,
-          status: filters.status,
-          type: filters.type,
-          difficulty: filters.difficulty,
-          includeArchived: true,
-          mandatoryOnly: filters.mandatoryOnly,
-          hasContent,
-        })
+        .getOwnChallenges(
+          {
+            page,
+            size: CATALOG_RESTORE_PAGE_SIZE,
+            status: filters.status,
+            type: filters.type,
+            difficulty: filters.difficulty,
+            includeArchived: true,
+            mandatoryOnly: filters.mandatoryOnly,
+            hasContent,
+          },
+          { context: inlineErrors() },
+        )
         .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe({
           next: response => {
@@ -689,10 +720,11 @@ export class ChallengeListPageComponent {
             }
             this.pendingRestoreId.set(null);
           },
-          // Best effort: a failed lookup leaves the catalog exactly as it was.
+          // Keep the catalog usable and announce that the requested row could not be located.
           error: () => {
             if (this.pendingRestoreId() === challengeId) {
               this.pendingRestoreId.set(null);
+              this.restoreWarning.set(true);
             }
           },
         });
@@ -731,6 +763,23 @@ export class ChallengeListPageComponent {
   /** Opens the shared authoring form with the selected challenge loaded for editing. */
   openPanelEdit(challenge: Challenge): void {
     void this.router.navigate(['/challenges', challenge.id, 'edit'], { state: { challenge } });
+  }
+
+  /**
+   * Opens the quiz composer on the questions the challenge already has. Saving creates a new version: the
+   * attempts already open or submitted keep theirs, and the composer says how many there are.
+   */
+  openQuestionsEditor(challenge: Challenge): void {
+    void this.router.navigate(['/challenges/theoretical/authoring', challenge.id], {
+      queryParams: { edit: 1, returnUrl: '/challenges' },
+    });
+  }
+
+  private offersQuizEditTo(challenge: Challenge): boolean {
+    return offersQuizEdit(
+      challenge,
+      canManageChallenge(challenge, this.currentUserId(), this.isAdmin()),
+    );
   }
 
   /**
@@ -778,43 +827,45 @@ export class ChallengeListPageComponent {
 
     this.publishingChallengeId.set(challenge.id);
     this.publishFeedback.set(null);
-    this.service.updateChallengeStatus(challenge.id, 'PUBLISHED').subscribe({
-      next: published => {
-        const selectionLeavesResults =
-          this.selectedChallengeId() === challenge.id && this.activeFilters().status === 'DRAFT';
-        this.itemsResource.value.update(page =>
-          page
-            ? {
-                ...page,
-                content: page.content.map(item =>
-                  item.id === challenge.id ? { ...item, status: published.status } : item,
-                ),
-              }
-            : page,
-        );
-        this.publishFeedback.set({
-          tone: 'success',
-          message: this.i18n.t('teacherCatalog.publication.success', { title: challenge.title }),
-        });
-        this.publishingChallengeId.set(null);
-        if (selectionLeavesResults) {
-          // The published draft leaves the DRAFT tab and unmounts its panel:
-          // clear the dangling selection and move focus to the list top,
-          // while the success callout announces the outcome.
-          this.selectedChallengeId.set(null);
-          this.historyTargetId.set(null);
-          this.focusCatalogTop();
-        }
-        this.itemsResource.reload();
-      },
-      error: (failure: unknown) => {
-        this.publishFeedback.set({
-          tone: 'danger',
-          message: publicationErrorMessage(failure, this.i18n),
-        });
-        this.publishingChallengeId.set(null);
-      },
-    });
+    this.service
+      .updateChallengeStatus(challenge.id, 'PUBLISHED', undefined, { context: inlineErrors() })
+      .subscribe({
+        next: published => {
+          const selectionLeavesResults =
+            this.selectedChallengeId() === challenge.id && this.activeFilters().status === 'DRAFT';
+          this.itemsResource.value.update(page =>
+            page
+              ? {
+                  ...page,
+                  content: page.content.map(item =>
+                    item.id === challenge.id ? { ...item, status: published.status } : item,
+                  ),
+                }
+              : page,
+          );
+          this.publishFeedback.set({
+            tone: 'success',
+            message: this.i18n.t('teacherCatalog.publication.success', { title: challenge.title }),
+          });
+          this.publishingChallengeId.set(null);
+          if (selectionLeavesResults) {
+            // The published draft leaves the DRAFT tab and unmounts its panel:
+            // clear the dangling selection and move focus to the list top,
+            // while the success callout announces the outcome.
+            this.selectedChallengeId.set(null);
+            this.historyTargetId.set(null);
+            this.focusCatalogTop();
+          }
+          this.itemsResource.reload();
+        },
+        error: (failure: unknown) => {
+          this.publishFeedback.set({
+            tone: 'danger',
+            message: this.i18n.t(challengePublicationErrorKey(failure)),
+          });
+          this.publishingChallengeId.set(null);
+        },
+      });
   }
 
   openDetail(challenge: Challenge): void {
@@ -1055,25 +1106,6 @@ function sharingErrorKey(failure: unknown): string {
     return 'teacherCatalog.sharing.forbidden';
   }
   return 'teacherCatalog.sharing.error';
-}
-
-/** Explains the common publish failures where Motor's response is not actionable. */
-function publicationErrorMessage(failure: unknown, i18n: I18nPort): string {
-  if (failure instanceof ApiError && failure.slug === 'incomplete-challenge') {
-    return i18n.t('teacherCatalog.publication.incomplete');
-  }
-  if (failure instanceof HttpErrorResponse) {
-    if (failure.status === 409) return i18n.t('teacherCatalog.publication.incomplete');
-    if (
-      failure.status === 0 ||
-      failure.status === 502 ||
-      failure.status === 503 ||
-      (failure.status === 403 && failure.error === 'Invalid CORS request')
-    ) {
-      return i18n.t('teacherCatalog.publication.unavailable');
-    }
-  }
-  return challengeErrorMessage(failure, i18n.t('challengeForm.errors.publish'));
 }
 
 /** Whether the user asked to reduce motion; reveals and animations stay instant then. */

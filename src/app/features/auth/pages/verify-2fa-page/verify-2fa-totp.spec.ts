@@ -100,7 +100,9 @@ describe('Verify2faPageComponent with an authenticator app', () => {
   it('asks for the six digits of the app by default', () => {
     create();
 
-    expect(host.textContent).toContain('Código de tu app');
+    expect(host.querySelector('[role="group"]')?.getAttribute('aria-label')).toBe(
+      'Código de tu app',
+    );
     expect(host.querySelector('input')?.getAttribute('autocomplete')).toBe('one-time-code');
   });
 
@@ -137,7 +139,9 @@ describe('Verify2faPageComponent with an authenticator app', () => {
 
     button('Usar el código de mi app')?.click();
     fixture.detectChanges();
-    expect(host.textContent).toContain('Código de tu app');
+    expect(host.querySelector('[role="group"]')?.getAttribute('aria-label')).toBe(
+      'Código de tu app',
+    );
     expect(host.querySelector('[role="status"]')?.textContent).toContain('6 dígitos');
   });
 

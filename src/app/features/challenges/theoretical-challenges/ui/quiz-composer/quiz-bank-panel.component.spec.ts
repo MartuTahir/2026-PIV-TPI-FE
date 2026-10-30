@@ -21,10 +21,16 @@ const summary: TheoryItemSummary = {
   createdAt: '2026-10-01T10:00:00',
 };
 
+/** Exposes the protected measurement of the list to this spec alone. */
+class MeasuredQuizBankPanel extends QuizBankPanelComponent {
+  measureList(results: HTMLElement): void {
+    this.measure(results);
+  }
+}
+
 const row = (overrides: Partial<QuizBankRow> = {}): QuizBankRow => ({
   summary,
   typeLabel: 'Opción múltiple',
-  categoriesLabel: 'Sin categoría',
   added: false,
   checked: false,
   previewOpen: false,
@@ -235,12 +241,25 @@ describe('QuizBankPanelComponent', () => {
     expect(categoryChange).toHaveBeenCalledWith('7');
   });
 
-  it('HU110 CA4 - shows the categories of each question as text', () => {
-    set('rows', [row({ categoriesLabel: 'Signals, Subjects' })]);
+  it('shows the icon of the type in each row and no text of categories', () => {
+    const type = element.querySelector('.bank-row .row-type');
 
-    expect(element.querySelector('.bank-row .row-categories')?.textContent).toContain(
-      'Signals, Subjects',
-    );
+    expect(type?.querySelector('app-question-type-icon[aria-hidden="true"]')).not.toBeNull();
+    expect(type?.textContent).toContain('Opción múltiple');
+    expect(element.querySelector('.bank-row .row-categories')).toBeNull();
+  });
+
+  it('reports how many rows fit the list once it has a height', () => {
+    const results = element.querySelector<HTMLElement>('.bank-results')!;
+    Object.defineProperty(results, 'clientHeight', { configurable: true, value: 600 });
+    const measured = TestBed.runInInjectionContext(() => new MeasuredQuizBankPanel());
+    const fit = vi.fn();
+    measured.fitChange.subscribe(fit);
+
+    measured.measureList(results);
+
+    // (600 / 16 - 1 + 0.4) / (6 + 0.4) = 5.7 rows
+    expect(fit).toHaveBeenCalledWith(5);
   });
 
   it('HU110 extra - adds every question of the filter only while a category is chosen', () => {

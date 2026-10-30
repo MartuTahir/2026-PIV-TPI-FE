@@ -1,0 +1,568 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+
+import { switchMap } from 'rxjs';
+
+import {
+  GenericBadge,
+  GenericButton,
+  GenericButtonStyle,
+  GenericCallout,
+  GenericCard,
+  GenericConfirmModal,
+  GenericCountdownTimer,
+  GenericIcon,
+  GenericItemIcon,
+  GenericPageLoading,
+} from '@2026-p4-fe/ui';
+
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PermissionsService } from '../../../../core/services/permissions.service';
+import { ToastService } from '../../../../core/services/toast.service';
+import { ApiError } from '../../../../core/models/problem-details.model';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
+import { statusView } from '../../../../core/ui/status/status-tone';
+import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
+import { AuctionManageService } from '../../data-access/auction-manage.service';
+import {
+  formatAuctionDateTime,
+  formatAuctionDuration,
+  toAuctionCardView,
+} from '../../data-access/auction-manage-view';
+import { CourseMarketContextService } from '../../data-access/course-market-context.service';
+import {
+  extractMarketSlug,
+  isMarketForbidden,
+  marketErrorMessage,
+  marketProblemOf,
+} from '../../data-access/market-api-error';
+import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
+
+import { injectManageMarketLink } from '../../data-access/manage-market-link';
+
+/** Callout that tells how an auction ended (or that it has not yet). */
+interface AuctionResult {
+  readonly tone: 'info' | 'success' | 'warning' | 'danger';
+  readonly title: string;
+  readonly body: string;
+}
+
+/** Minutes before a local date-time, kept as a local date-time (`2026-10-22T17:30:00`). */
+function minutesBefore(iso: string, minutes: number): string {
+  const [date, time] = iso.split('T');
+  const [year, month, day] = date.split('-').map(Number);
+  const [hour, minute] = time.split(':').map(Number);
+  const moment = new Date(year, month - 1, day, hour, minute - minutes);
+  const pad = (value: number): string => String(value).padStart(2, '0');
+  return `${moment.getFullYear()}-${pad(moment.getMonth() + 1)}-${pad(moment.getDate())}T${pad(
+    moment.getHours(),
+  )}:${pad(moment.getMinutes())}:00`;
+}
+
+/** Slug and code of the 409 tpi-market sends while some bid confirmations are still in flight. */
+const PENDING_BIDS_SLUG = 'auction-close-pending-bids';
+const PENDING_BIDS_CODE = 'MARKET_AUCTION_CLOSE_PENDING_BIDS';
+
+function isPendingBidsConflict(error: unknown): boolean {
+  if (extractMarketSlug(error) === PENDING_BIDS_SLUG) return true;
+  if (error instanceof ApiError) return error.code === PENDING_BIDS_CODE;
+  const body =
+    error instanceof HttpErrorResponse ? (error.error as { code?: unknown } | null) : null;
+  return body?.code === PENDING_BIDS_CODE;
+}
+
+/**
+ * Detail of one auction for the professor: state and bidding badges with the time left, the lot,
+ * best bid, base, raise and final phase, the timeline and the result. A draft or a scheduled
+ * auction can be edited; a draft, scheduled or open one can be cancelled, and an open one can be
+ * closed now, each after a confirmation.
+ */
+@Component({
+  selector: 'app-auction-detail-manage-page',
+  imports: [
+    ErrorStateComponent,
+    GenericBadge,
+    GenericButton,
+    GenericButtonStyle,
+    GenericCallout,
+    GenericCard,
+    GenericConfirmModal,
+    GenericCountdownTimer,
+    GenericIcon,
+    GenericItemIcon,
+    GenericPageLoading,
+    BackLinkComponent,
+    ManageForbiddenStateComponent,
+    RouterLink,
+    TPipe,
+  ],
+  template: `
+    @if (forbidden()) {
+      <app-manage-forbidden-state />
+    } @else {
+      <section class="page">
+        <generic-page-loading
+          [loading]="detail.isLoading() && !detail.hasValue()"
+          [title]="'marketplace.professor.auctions.detail.loading' | t"
+        />
+        @if (notFound() || errorMessage()) {
+          <!-- The error state names no heading; the page still needs its h1. -->
+          <h1 class="tpi-sr-only">
+            {{ 'marketplace.professor.auctions.detail.titleFallback' | t }}
+          </h1>
+        }
+        @if (notFound()) {
+          <app-error-state
+            [title]="'marketplace.professor.auctions.detail.notFoundTitle' | t"
+            [description]="'marketplace.professor.auctions.detail.notFoundDescription' | t"
+          >
+            <a stateAction genericButton variant="primary" size="sm" [routerLink]="sectionLink()">
+              {{ 'marketplace.professor.auctions.backToSection' | t }}
+            </a>
+          </app-error-state>
+        } @else if (errorMessage(); as message) {
+          <app-error-state
+            [title]="'marketplace.professor.auctions.detail.loadFailedTitle' | t"
+            [description]="message"
+            [retryLabel]="'common.actions.retry' | t"
+            (retry)="detail.reload()"
+          />
+        } @else if (view(); as auction) {
+          <div class="head-block">
+            <header class="page-head">
+              <div class="head-text">
+                <app-back-link
+                  [to]="sectionLink()"
+                  [label]="'marketplace.professor.auctions.backToSection' | t"
+                />
+                <h1>{{ auction.name }}</h1>
+                <p class="subtitle">{{ courseName() ?? '' }}</p>
+              </div>
+              @if (!readOnly()) {
+                <div class="head-tools">
+                  @if (auction.canEdit) {
+                    <a genericButton variant="secondary" [routerLink]="editLink()">
+                      {{ 'marketplace.professor.auctions.actions.edit' | t }}
+                    </a>
+                  }
+                  @if (auction.canClose) {
+                    <generic-button variant="primary" [disabled]="locked()" (click)="askClose()">
+                      {{
+                        (closing()
+                          ? 'marketplace.professor.auctions.actions.closing'
+                          : 'marketplace.professor.auctions.actions.close'
+                        ) | t
+                      }}
+                    </generic-button>
+                  }
+                  @if (auction.canDiscard) {
+                    <generic-button variant="danger" [disabled]="locked()" (click)="askCancel()">
+                      {{ 'marketplace.professor.auctions.actions.discard' | t }}
+                    </generic-button>
+                  } @else if (auction.canCancel) {
+                    <generic-button variant="danger" [disabled]="locked()" (click)="askCancel()">
+                      {{ 'marketplace.professor.auctions.actions.cancel' | t }}
+                    </generic-button>
+                  }
+                </div>
+                <span class="tpi-sr-only" role="status">
+                  @if (closing()) {
+                    {{ 'marketplace.professor.auctions.actions.closingStatus' | t }}
+                  }
+                </span>
+              }
+            </header>
+          </div>
+
+          <generic-card class="summary-card">
+            <div class="summary">
+              <div class="badges">
+                <generic-badge size="md" [tone]="status().tone" [appearance]="status().appearance">
+                  @if (status().icon; as icon) {
+                    <generic-icon [name]="icon" [size]="14" />
+                  }
+                  {{ auction.statusLabel }}
+                </generic-badge>
+                <generic-badge size="md" tone="neutral" appearance="outline">
+                  <generic-icon [name]="auction.blind ? 'lock' : 'eye'" [size]="14" />
+                  {{ auction.modeLabel }}
+                </generic-badge>
+                @if (auction.inFinalPhase) {
+                  <generic-badge size="md" tone="gold">
+                    {{ 'marketplace.professor.auctions.finalPhase' | t }}
+                  </generic-badge>
+                }
+                @if (auction.endsAt; as endsAt) {
+                  <generic-countdown-timer
+                    [pauseLabel]="'kit.countdown.pause' | t"
+                    [resumeLabel]="'kit.countdown.resume' | t"
+                    format="compact"
+                    [endsAt]="endsAt"
+                    [label]="'marketplace.professor.auctions.countdown' | t"
+                    [expiredLabel]="'marketplace.professor.auctions.countdownEnded' | t"
+                    [dayUnit]="'marketplace.professor.time.dayUnit' | t"
+                    [hourUnit]="'marketplace.professor.time.hourUnit' | t"
+                    [minuteUnit]="'marketplace.professor.time.minuteUnit' | t"
+                  />
+                }
+              </div>
+
+              <section class="lot" aria-labelledby="auction-lot-title">
+                <h2 id="auction-lot-title" class="section-title">
+                  {{ 'marketplace.professor.auctions.detail.lot' | t }}
+                </h2>
+                <div class="lot-row">
+                  <generic-item-icon
+                    [kind]="auction.itemKind"
+                    [tier]="auction.itemIcon.shape"
+                    [variant]="auction.itemIcon.variant"
+                    [size]="44"
+                  />
+                  <div class="lot-info">
+                    <span class="lot-name">{{ auction.name }}</span>
+                    <span class="lot-meta">
+                      {{ auction.typeLabel }}
+                      @if (auction.lotSummary) {
+                        · {{ auction.lotSummary }}
+                      }
+                    </span>
+                    @if (description()) {
+                      <span class="lot-meta">{{ description() }}</span>
+                    }
+                  </div>
+                </div>
+              </section>
+
+              <dl class="stats tpi-stat-strip">
+                <div>
+                  <dt class="tpi-k">
+                    <generic-item-icon kind="coin" [size]="14" aria-hidden="true" />
+                    {{ auction.bidLabel }}
+                  </dt>
+                  <dd class="tpi-v tpi-num tpi-coin">{{ bidValue() }}</dd>
+                </div>
+                <div>
+                  <dt class="tpi-k">{{ 'marketplace.professor.auctions.detail.base' | t }}</dt>
+                  <dd class="tpi-v tpi-num">{{ baseValue() }}</dd>
+                </div>
+                <div>
+                  <dt class="tpi-k">
+                    {{ 'marketplace.professor.auctions.detail.increment' | t }}
+                  </dt>
+                  <dd class="tpi-v tpi-num">{{ incrementValue() }}</dd>
+                </div>
+                <div>
+                  <dt class="tpi-k">
+                    {{ 'marketplace.professor.auctions.detail.finalPhase' | t }}
+                  </dt>
+                  <dd class="tpi-v tpi-num">{{ finalPhaseValue() }}</dd>
+                </div>
+              </dl>
+
+              <dl class="timeline">
+                @for (row of timeline(); track row.label) {
+                  <div>
+                    <dt>{{ row.label }}</dt>
+                    <dd>{{ row.value }}</dd>
+                  </div>
+                }
+              </dl>
+
+              @if (result(); as outcome) {
+                <generic-callout [tone]="outcome.tone" [title]="outcome.title" [live]="false">
+                  <p>{{ outcome.body }}</p>
+                </generic-callout>
+              }
+            </div>
+          </generic-card>
+        }
+      </section>
+
+      <!-- Discarding a draft and cancelling a live auction are the same command, but only the
+           live one has bids to refund, so each keeps its own wording (as in the list). -->
+      <generic-confirm-modal
+        destructive
+        [(open)]="cancelOpen"
+        [title]="cancelCopy().title | t"
+        [message]="cancelCopy().body | t"
+        [confirmLabel]="cancelCopy().confirm | t"
+        [cancelLabel]="cancelCopy().keep | t"
+        (confirmed)="confirmCancel()"
+      />
+      <!-- Closing is irreversible: it stops the bidding and charges the winner. -->
+      <generic-confirm-modal
+        destructive
+        [(open)]="closeOpen"
+        [title]="'marketplace.professor.auctions.modals.closeTitle' | t"
+        [message]="'marketplace.professor.auctions.modals.closeBody' | t"
+        [confirmLabel]="'marketplace.professor.auctions.modals.closeConfirm' | t"
+        [cancelLabel]="'marketplace.professor.auctions.modals.back' | t"
+        (confirmed)="confirmClose()"
+      />
+    }
+  `,
+  styleUrl: './auction-detail-manage-page.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class AuctionDetailManagePageComponent {
+  private readonly i18n = inject(I18nPort);
+  private readonly service = inject(AuctionManageService);
+  private readonly permissions = inject(PermissionsService);
+  private readonly context = inject(CourseMarketContextService);
+  private readonly toast = inject(ToastService);
+
+  protected readonly link = injectManageMarketLink();
+
+  readonly courseId = input.required<string>();
+  readonly auctionId = input.required<string>();
+
+  protected readonly courseName = this.context.courseName(() => this.courseId());
+  private readonly canMutate = this.context.canMutate(() => this.courseId());
+  readonly readOnly = computed(() => !this.canMutate());
+  private readonly canEdit = computed(() => this.permissions.can('editCourseCatalog'));
+
+  readonly detail = this.service.detail(
+    () => (this.canEdit() ? this.courseId() : undefined),
+    () => this.auctionId(),
+  );
+
+  private readonly auction = computed(() =>
+    this.detail.error() ? undefined : this.detail.value(),
+  );
+
+  readonly view = computed(() => {
+    this.i18n.lang();
+    const auction = this.auction();
+    return auction ? toAuctionCardView(this.i18n, auction) : undefined;
+  });
+
+  protected readonly status = computed(() => statusView(this.view()?.family ?? 'idle'));
+
+  readonly forbidden = computed(() => !this.canEdit() || isMarketForbidden(this.detail.error()));
+
+  readonly notFound = computed(() => {
+    const error = this.detail.error();
+    return error instanceof HttpErrorResponse && error.status === 404;
+  });
+
+  readonly errorMessage = computed(() => {
+    const error = this.detail.error();
+    if (!error || isMarketForbidden(error) || this.notFound()) return undefined;
+    this.i18n.lang();
+    return marketErrorMessage(
+      this.i18n,
+      error,
+      this.i18n.t('marketplace.professor.auctions.loadFallback'),
+    );
+  });
+
+  protected readonly sectionLink = computed(() => this.link(this.courseId(), 'auctions'));
+  protected readonly editLink = computed(() => [...this.sectionLink(), this.auctionId(), 'edit']);
+
+  protected readonly description = computed(() => this.auction()?.lot?.description ?? '');
+
+  private readonly number = computed(() => new Intl.NumberFormat(this.i18n.locale()));
+
+  protected readonly bidValue = computed(() => {
+    const view = this.view();
+    if (!view) return '—';
+    if (view.bidAmount !== null) return this.number().format(view.bidAmount);
+    return view.bidHidden ? this.i18n.t('marketplace.professor.auctions.bid.hiddenShort') : '—';
+  });
+
+  protected readonly baseValue = computed(() => {
+    const base = this.auction()?.baseAmount;
+    return base != null ? this.number().format(base) : '—';
+  });
+
+  protected readonly incrementValue = computed(() => {
+    const increment = this.auction()?.minIncrement;
+    return increment ? `+${this.number().format(increment)}` : '—';
+  });
+
+  protected readonly finalPhaseValue = computed(() => {
+    this.i18n.lang();
+    const minutes = this.auction()?.finalPhaseMinutes;
+    return minutes
+      ? this.i18n.t('marketplace.professor.auctions.detail.minutes', { n: minutes })
+      : '—';
+  });
+
+  protected readonly timeline = computed(() => {
+    this.i18n.lang();
+    const auction = this.auction();
+    if (!auction) return [];
+    const label = (key: string): string =>
+      this.i18n.t(`marketplace.professor.auctions.detail.${key}`);
+    const opens = auction.startsAt ?? auction.scheduledStartAt;
+    const rows = [
+      {
+        label: label('opens'),
+        value: opens
+          ? formatAuctionDateTime(opens)
+          : this.i18n.t('marketplace.professor.auctions.notScheduled'),
+      },
+      {
+        label: label('duration'),
+        value: formatAuctionDuration(this.i18n, auction.durationMinutes) || '—',
+      },
+    ];
+    if (auction.finalPhaseMinutes && auction.endsAt) {
+      rows.push({
+        label: label('finalFrom'),
+        value: formatAuctionDateTime(minutesBefore(auction.endsAt, auction.finalPhaseMinutes)),
+      });
+    }
+    rows.push({ label: label('closes'), value: formatAuctionDateTime(auction.endsAt) || '—' });
+    return rows;
+  });
+
+  protected readonly result = computed((): AuctionResult | null => {
+    this.i18n.lang();
+    const view = this.view();
+    if (!view) return null;
+    const text = (key: string, tone: AuctionResult['tone']): AuctionResult => ({
+      tone,
+      title: this.i18n.t(`marketplace.professor.auctions.detail.result${key}Title`),
+      body: this.i18n.t(`marketplace.professor.auctions.detail.result${key}Body`),
+    });
+    switch (view.status) {
+      case 'CLOSED':
+        return text('Closed', 'success');
+      case 'MARKED_DESERTED':
+        return text('Deserted', 'info');
+      case 'CANCELLED':
+        return text('Cancelled', 'danger');
+      case 'FAILED_SETTLEMENT':
+        return text('Failed', 'danger');
+      case 'EVALUATING_WINNER':
+      case 'CREDITING_ITEM':
+      case 'CONFIRMING_LEDGER':
+      case 'RELEASING_LOSERS':
+        return text('Closing', 'warning');
+      default:
+        return text('Pending', 'info');
+    }
+  });
+
+  readonly cancelOpen = signal(false);
+  readonly cancelCopy = computed(() =>
+    this.auction()?.status === 'DRAFT'
+      ? {
+          title: 'marketplace.professor.auctions.modals.discardTitle',
+          body: 'marketplace.professor.auctions.modals.discardBody',
+          confirm: 'marketplace.professor.auctions.modals.discardConfirm',
+          keep: 'marketplace.professor.auctions.modals.keepDraft',
+        }
+      : {
+          title: 'marketplace.professor.auctions.modals.cancelTitle',
+          body: 'marketplace.professor.auctions.modals.cancelBody',
+          confirm: 'marketplace.professor.auctions.modals.cancelConfirm',
+          keep: 'marketplace.professor.auctions.modals.keep',
+        },
+  );
+  readonly busy = signal(false);
+  /** True while the close command is in flight (drives the label and the status message). */
+  readonly closing = signal(false);
+  /**
+   * Mutations stay locked while a command runs and while the detail reloads after it: until the
+   * reload lands the resource still holds the previous state and version.
+   */
+  readonly locked = computed(() => this.busy() || this.detail.isLoading());
+
+  readonly closeOpen = signal(false);
+
+  askClose(): void {
+    if (this.readOnly() || this.locked() || this.auction()?.status !== 'OPEN') return;
+    this.closeOpen.set(true);
+  }
+
+  confirmClose(): void {
+    const auction = this.auction();
+    if (auction?.status !== 'OPEN' || this.readOnly() || this.locked()) return;
+    this.busy.set(true);
+    this.closing.set(true);
+    const course = this.courseId();
+    this.service
+      .versionOf(course, auction.id, auction.version)
+      .pipe(switchMap(version => this.service.close(course, auction.id, { version })))
+      .subscribe({
+        next: closed => {
+          this.busy.set(false);
+          this.closing.set(false);
+          this.toast.success(
+            this.i18n.t(
+              closed.status === 'MARKED_DESERTED'
+                ? 'marketplace.professor.auctions.toasts.closedDeserted'
+                : 'marketplace.professor.auctions.toasts.closed',
+            ),
+          );
+          this.detail.reload();
+        },
+        error: (error: unknown) => {
+          this.busy.set(false);
+          this.closing.set(false);
+          if (marketProblemOf(error)?.status === 409) {
+            if (isPendingBidsConflict(error)) {
+              // The auction did not change: nothing to reload, the professor just retries.
+              this.toast.warning(
+                this.i18n.t('marketplace.professor.auctions.toasts.closePendingBids'),
+              );
+              return;
+            }
+            this.toast.error(this.i18n.t('marketplace.professor.auctions.toasts.closeConflict'));
+            this.detail.reload();
+            return;
+          }
+          this.toast.error(
+            marketErrorMessage(
+              this.i18n,
+              error,
+              this.i18n.t('marketplace.professor.auctions.toasts.error'),
+            ),
+          );
+        },
+      });
+  }
+
+  askCancel(): void {
+    if (this.readOnly() || this.locked()) return;
+    this.cancelOpen.set(true);
+  }
+
+  confirmCancel(): void {
+    const auction = this.auction();
+    if (!auction || this.readOnly() || this.locked()) return;
+    const draft = auction.status === 'DRAFT';
+    this.busy.set(true);
+    const course = this.courseId();
+    // `/detail` may come without the version: it is read from `GET /{id}` first, never guessed.
+    this.service
+      .versionOf(course, auction.id, auction.version)
+      .pipe(switchMap(version => this.service.cancel(course, auction.id, { version })))
+      .subscribe({
+        next: () => {
+          this.busy.set(false);
+          this.toast.success(
+            this.i18n.t(
+              draft
+                ? 'marketplace.professor.auctions.toasts.discarded'
+                : 'marketplace.professor.auctions.toasts.cancelled',
+            ),
+          );
+          this.detail.reload();
+        },
+        error: (error: unknown) => {
+          this.busy.set(false);
+          this.toast.error(
+            marketErrorMessage(
+              this.i18n,
+              error,
+              this.i18n.t('marketplace.professor.auctions.toasts.error'),
+            ),
+          );
+        },
+      });
+  }
+}

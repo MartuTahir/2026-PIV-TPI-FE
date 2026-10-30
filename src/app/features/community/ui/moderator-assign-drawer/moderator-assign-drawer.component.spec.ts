@@ -7,6 +7,11 @@ import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import type { AssignModeratorRequest } from '../../data-access/community.models';
 import { ModeratorAssignDrawerComponent } from './moderator-assign-drawer.component';
 
+const STUDENTS = [
+  { value: 'u-1', label: 'Ana Perez' },
+  { value: 'u-2', label: 'Luis Gomez' },
+];
+
 describe('ModeratorAssignDrawerComponent', () => {
   let fixture: ComponentFixture<ModeratorAssignDrawerComponent>;
   let host: HTMLElement;
@@ -17,15 +22,14 @@ describe('ModeratorAssignDrawerComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [ModeratorAssignDrawerComponent],
-      providers: [provideFakeI18n()],
+      providers: [
+        provideFakeI18n({ 'community.moderators.assign.studentNumber': 'Legajo {{ number }}' }),
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(ModeratorAssignDrawerComponent);
     host = fixture.nativeElement as HTMLElement;
-    fixture.componentRef.setInput('studentOptions', [
-      { value: 'u-1', label: 'Ana Perez' },
-      { value: 'u-2', label: 'Luis Gomez' },
-    ]);
+    fixture.componentRef.setInput('studentOptions', STUDENTS);
     fixture.componentRef.setInput('open', true);
     fixture.detectChanges();
 
@@ -37,8 +41,8 @@ describe('ModeratorAssignDrawerComponent', () => {
     fixture.componentInstance.edited.subscribe(() => edited++);
   });
 
-  const select = (): HTMLSelectElement =>
-    host.querySelector<HTMLSelectElement>('generic-select select')!;
+  const select = (): HTMLInputElement =>
+    host.querySelector<HTMLInputElement>('app-searchable-select input[role="combobox"]')!;
   const textarea = (): HTMLTextAreaElement =>
     host.querySelector<HTMLTextAreaElement>('generic-textarea textarea')!;
   const dateField = (): GenericDateTimeField =>
@@ -53,9 +57,23 @@ describe('ModeratorAssignDrawerComponent', () => {
     return found;
   }
 
+  /** Opens the list of the combobox and clicks the option with that value. */
   function pickStudent(value: string): void {
-    select().value = value;
-    select().dispatchEvent(new Event('change'));
+    const label = STUDENTS.find(student => student.value === value)!.label;
+    select().click();
+    fixture.detectChanges();
+    const option = Array.from(host.querySelectorAll<HTMLElement>('[role="option"]')).find(
+      // The option may carry a second line (student number or email) after the name.
+      candidate => candidate.firstChild?.textContent?.trim() === label,
+    );
+    if (!option) throw new Error(`Student "${label}" not listed`);
+    option.click();
+    fixture.detectChanges();
+  }
+
+  function typeSearch(term: string): void {
+    select().value = term;
+    select().dispatchEvent(new Event('input'));
     fixture.detectChanges();
   }
 
@@ -175,6 +193,43 @@ describe('ModeratorAssignDrawerComponent', () => {
     expect(submitted).toEqual([]);
   });
 
+  it('opens a reassignment with the student chosen and the reason written, ready to send', () => {
+    fixture.componentRef.setInput('open', false);
+    fixture.detectChanges();
+    fixture.componentRef.setInput('prefill', {
+      student: { value: 'u-old', label: 'Bruno Gomez' },
+      reason: 'Moderador del primer parcial.',
+    });
+    fixture.componentRef.setInput('open', true);
+    fixture.detectChanges();
+
+    expect(select().value).toBe('Bruno Gomez');
+    expect(textarea().value).toBe('Moderador del primer parcial.');
+    expect(text()).toContain('community.moderators.assign.reassignTitle');
+
+    submit();
+    expect(submitted).toEqual([
+      { studentUserId: 'u-old', reason: 'Moderador del primer parcial.' },
+    ]);
+  });
+
+  it('opens a new assignment empty after a reassignment was closed', () => {
+    fixture.componentRef.setInput('prefill', {
+      student: { value: 'u-old', label: 'Bruno' },
+      reason: 'x',
+    });
+    fixture.detectChanges();
+    fixture.componentRef.setInput('open', false);
+    fixture.componentRef.setInput('prefill', null);
+    fixture.detectChanges();
+    fixture.componentRef.setInput('open', true);
+    fixture.detectChanges();
+
+    expect(select().value).toBe('');
+    expect(textarea().value).toBe('');
+    expect(text()).toContain('community.moderators.assign.title');
+  });
+
   it('emits the request with only the filled optionals, ISO expiry', () => {
     pickStudent('u-2');
     submit();
@@ -218,7 +273,88 @@ describe('ModeratorAssignDrawerComponent', () => {
       'community.errors.assign.server',
     );
     expect(textarea().value).toBe('keep me');
-    expect(select().value).toBe('u-1');
+    expect(select().value).toBe('Ana Perez');
+  });
+
+  describe('student search', () => {
+    let searches: string[];
+
+    beforeEach(() => {
+      searches = [];
+      fixture.componentInstance.studentSearch.subscribe(term => searches.push(term));
+    });
+
+    it('tells the host what was typed and keeps the options the host sent', () => {
+      typeSearch('zzz');
+
+      expect(searches).toEqual(['zzz']);
+      expect(host.querySelectorAll('[role="option"]').length).toBe(2);
+    });
+
+    it('lets the host reset the search once a student is picked', () => {
+      typeSearch('ana');
+      searches.length = 0;
+
+      pickStudent('u-1');
+
+      expect(searches).toEqual(['']);
+      expect(select().value).toBe('Ana Perez');
+    });
+
+    it('keeps the picked student when a new search drops it from the options', () => {
+      pickStudent('u-1');
+      fixture.componentRef.setInput('studentOptions', [STUDENTS[1]]);
+      fixture.detectChanges();
+
+      expect(select().value).toBe('Ana Perez');
+      submit();
+      expect(submitted).toEqual([{ studentUserId: 'u-1' }]);
+    });
+
+    describe('what tells two students with the same name apart', () => {
+      const descriptions = (): (string | undefined)[] => {
+        select().click();
+        fixture.detectChanges();
+        return Array.from(host.querySelectorAll('[role="option"]')).map(option =>
+          option.querySelector('.option-description')?.textContent?.trim(),
+        );
+      };
+
+      it('shows the student number under the name, and the email when there is none', () => {
+        fixture.componentRef.setInput('studentOptions', [
+          { value: 'u-1', label: 'Ana Perez', studentNumber: '45678', email: 'ana@utn.test' },
+          { value: 'u-2', label: 'Ana Perez', studentNumber: null, email: 'ana2@utn.test' },
+        ]);
+        fixture.detectChanges();
+
+        expect(descriptions()).toEqual(['Legajo 45678', 'ana2@utn.test']);
+      });
+
+      it('shows nothing under the name when the student has neither', () => {
+        fixture.componentRef.setInput('studentOptions', [
+          { value: 'u-1', label: 'Ana Perez', studentNumber: null, email: null },
+        ]);
+        fixture.detectChanges();
+
+        expect(descriptions()).toEqual([undefined]);
+      });
+
+      it('keeps only the name in the field once the student is picked', () => {
+        fixture.componentRef.setInput('studentOptions', [
+          { value: 'u-1', label: 'Ana Perez', studentNumber: '45678', email: 'ana@utn.test' },
+        ]);
+        fixture.detectChanges();
+
+        pickStudent('u-1');
+
+        expect(select().value).toBe('Ana Perez');
+      });
+    });
+
+    it('has a single search field for the student, not a second one above the picker', () => {
+      expect(host.querySelectorAll('generic-input').length).toBe(0);
+      expect(host.querySelectorAll('app-searchable-select').length).toBe(1);
+    });
   });
 
   it('disables submit and swaps the label while saving, without closing', () => {

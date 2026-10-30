@@ -23,6 +23,19 @@ describe('code-syntax', () => {
   });
 
   it.each([
+    ['frontend/src/main.ts', 'typescript'],
+    ['frontend/src/styles.scss', 'scss'],
+    ['frontend/src/index.html', 'html'],
+    ['frontend/src/styles.css', 'css'],
+    ['frontend/package.json', 'json'],
+    ['frontend/README.md', 'markdown'],
+    ['frontend/config.yml', 'yaml'],
+    ['frontend/notes.xyz', 'plaintext'],
+  ])('resolves Java frontend file %s as %s', (path, expected) => {
+    expect(codeLanguageId(path, 'JAVA')).toBe(expected);
+  });
+
+  it.each([
     ['keyword.java', 'keyword'],
     ['string.escape.java', 'string'],
     ['comment.block.java', 'comment'],

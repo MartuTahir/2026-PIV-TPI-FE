@@ -1,0 +1,156 @@
+import { PendingByContent, PendingCorrection } from './manual-correction.models';
+
+/**
+ * An answer the professor graded in this visit (HU123). The service takes it
+ * out of the queue, so the page keeps it to show it as done until a reload.
+ */
+export interface GradedAnswer {
+  readonly item: PendingCorrection;
+  /** The settled grade, already on the content's scale, e.g. "2,50". */
+  readonly points: string;
+  /** What the professor wrote for the student, if anything. */
+  readonly feedback: string | null;
+  /** Whether it was the last open answer of its submission. */
+  readonly challengeGraded: boolean;
+}
+
+/** One answer of a group, in its fixed place: still to grade, or graded in this visit. */
+export interface QueueAnswer {
+  readonly item: PendingCorrection;
+  readonly graded: GradedAnswer | null;
+}
+
+/** The answers of one content, as the queue shows them (HU123). */
+export interface QueueGroup {
+  readonly contentId: string;
+  /** The engine challenge of the content, to name it; null until the service sends it. */
+  readonly challengeId: string | null;
+  /** 1-based, in the order the queue shows the groups: names a group without a title. */
+  readonly position: number;
+  /**
+   * HU96: the closest last moment to grade (ISO-8601 UTC), or null. Falls back
+   * to the HU82 deadline when the service does not send the HU96 cutoff.
+   */
+  readonly dueAt: string | null;
+  /** HU96: the closest professor's deadline (ISO-8601 UTC), or null. */
+  readonly teacherDueAt: string | null;
+  /** Every answer in the order the queue first showed it, so each keeps its number. */
+  readonly answers: readonly QueueAnswer[];
+  /** The answers still to grade, in the same order. */
+  readonly pending: readonly PendingCorrection[];
+  /** How many were graded in this visit. */
+  readonly gradedCount: number;
+}
+
+/**
+ * Groups the queue by content. Each answer keeps the place it had the first
+ * time the queue showed it, so a graded answer stays where it was instead of
+ * moving to the end. Each answer is identified only by its correctionId (HU56).
+ * @param items the pending answers, oldest first
+ * @param counts how many answers wait in each content, with its closest deadline
+ * @param graded the answers graded in this visit
+ * @param order every correctionId in the order the queue first showed it
+ * @returns one group per content, in the order of its first answer
+ */
+export const groupQueue = (
+  items: readonly PendingCorrection[],
+  counts: readonly PendingByContent[],
+  graded: readonly GradedAnswer[],
+  order: readonly string[],
+): QueueGroup[] => {
+  const gradedById = new Map(graded.map(answer => [answer.item.correctionId, answer]));
+  const byId = new Map<string, QueueAnswer>();
+  for (const item of items) {
+    byId.set(item.correctionId, { item, graded: gradedById.get(item.correctionId) ?? null });
+  }
+  for (const answer of graded) {
+    byId.set(answer.item.correctionId, { item: answer.item, graded: answer });
+  }
+  const rank = new Map(order.map((id, index) => [id, index]));
+  const sorted = [...byId.values()].sort(
+    (a, b) =>
+      (rank.get(a.item.correctionId) ?? Number.MAX_SAFE_INTEGER) -
+      (rank.get(b.item.correctionId) ?? Number.MAX_SAFE_INTEGER),
+  );
+
+  const contents: string[] = [];
+  const answersOf = new Map<string, QueueAnswer[]>();
+  for (const answer of sorted) {
+    const contentId = answer.item.contentId;
+    if (!answersOf.has(contentId)) {
+      contents.push(contentId);
+      answersOf.set(contentId, []);
+    }
+    answersOf.get(contentId)?.push(answer);
+  }
+
+  const countOf = new Map(counts.map(count => [count.contentId, count]));
+  return contents.map((contentId, index) => {
+    const answers = answersOf.get(contentId) ?? [];
+    const count = countOf.get(contentId);
+    const challengeId =
+      answers.find(answer => answer.item.challengeId)?.item.challengeId ??
+      count?.challengeId ??
+      null;
+    return {
+      contentId,
+      challengeId,
+      position: index + 1,
+      dueAt: count?.nextEditableUntil ?? count?.nextDueAt ?? null,
+      teacherDueAt: count?.nextTeacherDueAt ?? null,
+      answers,
+      pending: answers.filter(answer => !answer.graded).map(answer => answer.item),
+      gradedCount: answers.filter(answer => answer.graded).length,
+    };
+  });
+};
+
+/** A slot of the answer navigation: a 0-based answer index, or a gap of hidden numbers. */
+export type PageSlot = number | 'gap';
+
+/** Neighbours shown on each side of the current answer. */
+const PAGE_NEIGHBOURS = 1;
+
+/**
+ * Which numbers the answer navigation shows, so it never overflows with many
+ * answers: the first, the last, the current one and its neighbours, with a
+ * gap for each hidden run, e.g. 1 … 4 5 6 … 20 (HU123). A gap of a single
+ * number shows that number instead.
+ * @param total how many answers the group has
+ * @param current the 0-based index of the answer on screen, or -1 for none
+ * @returns the slots in order
+ */
+export const pageWindow = (total: number, current: number): PageSlot[] => {
+  const shown = new Set<number>([0, total - 1]);
+  for (let index = current - PAGE_NEIGHBOURS; index <= current + PAGE_NEIGHBOURS; index++) {
+    shown.add(index);
+  }
+  const indexes = [...shown].filter(index => index >= 0 && index < total).sort((a, b) => a - b);
+  const slots: PageSlot[] = [];
+  indexes.forEach((index, position) => {
+    const previous = indexes[position - 1];
+    if (previous !== undefined && index - previous === 2) {
+      slots.push(previous + 1);
+    } else if (previous !== undefined && index - previous > 2) {
+      slots.push('gap');
+    }
+    slots.push(index);
+  });
+  return slots;
+};
+
+/**
+ * The answer to show after grading one: the next one still to grade after it,
+ * or the first one before it, so the professor moves forward (HU123).
+ * @param group the group, as it was before grading
+ * @param gradedId the answer just graded
+ * @returns the next answer to grade, or null when every answer is graded
+ */
+export const nextToGrade = (group: QueueGroup, gradedId: string): string | null => {
+  const index = group.answers.findIndex(answer => answer.item.correctionId === gradedId);
+  const waiting = (answer: QueueAnswer): boolean =>
+    !answer.graded && answer.item.correctionId !== gradedId;
+  const after = group.answers.slice(index + 1).find(waiting);
+  const before = group.answers.slice(0, Math.max(index, 0)).find(waiting);
+  return (after ?? before)?.item.correctionId ?? null;
+};

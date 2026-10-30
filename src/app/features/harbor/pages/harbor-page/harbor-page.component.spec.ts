@@ -1,7 +1,13 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { ActivatedRoute, convertToParamMap, provideRouter, RouterLink } from '@angular/router';
+import {
+  ActivatedRoute,
+  convertToParamMap,
+  provideRouter,
+  Router,
+  RouterLink,
+} from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { GenericCallout } from '@2026-p4-fe/ui';
@@ -234,12 +240,31 @@ describe('HarborPageComponent', () => {
 
 describe('HarborPageComponent with ?editor=true', () => {
   it('deep-links straight into avatar edit mode', async () => {
-    const { harbor3d } = await createPage('true');
+    const { harbor3d, fixture, root } = await createPage('true');
     expect(harbor3d.startAvatarEditor).toHaveBeenCalledOnce();
+    expect(fixture.componentInstance.editorMode()).toBe(true);
+    expect(root.querySelector('app-harbor-avatar-hud')).not.toBeNull();
   });
 });
 
 describe('HarborPageComponent avatar HUD', () => {
+  it('keeps the harbor view open when the avatar edit is marked ready', async () => {
+    const { fixture, harbor3d, avatars, root } = await createPage('true');
+    const router = TestBed.inject(Router);
+    const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    const hud = fixture.debugElement.query(By.directive(HarborAvatarHudComponent))
+      ?.componentInstance as HarborAvatarHudComponent;
+
+    hud.ready.emit();
+    fixture.detectChanges();
+
+    expect(navigateByUrl).not.toHaveBeenCalled();
+    expect(harbor3d.endAvatarEditor).toHaveBeenCalledOnce();
+    expect(avatars.flush).toHaveBeenCalledOnce();
+    expect(root.querySelector('app-harbor-avatar-hud')).toBeNull();
+    expect(root.querySelector('.harbor-scene')).not.toBeNull();
+  });
+
   it('renders the HUD in editor mode and previews saved config changes', async () => {
     const { fixture, harbor3d, avatars, root } = await createPage();
 
@@ -265,7 +290,10 @@ describe('HarborPageComponent avatar HUD', () => {
     expect(harbor3d.focusCamera).toHaveBeenCalledWith('pet');
 
     hud.closed.emit();
+    fixture.detectChanges();
     expect(harbor3d.endAvatarEditor).toHaveBeenCalledOnce();
     expect(fixture.componentInstance.editorMode()).toBe(false);
+    expect(root.querySelector('app-harbor-avatar-hud')).toBeNull();
+    expect(root.querySelector('.harbor-scene')).not.toBeNull();
   });
 });

@@ -1,9 +1,17 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
-import { GenericButtonStyle, GenericCallout, GenericSkeleton, GenericTitle } from '@2026-p4-fe/ui';
+import {
+  GenericButtonStyle,
+  GenericCallout,
+  GenericNavTabLink,
+  type GenericNavTabItem,
+  GenericNavTabs,
+  GenericSkeleton,
+} from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { CourseTabHeaderComponent } from '../../../../../shared/ui/course-tab-header/course-tab-header.component';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { AttendanceSettingsStore } from '../../../data-access/attendance/attendance-settings.store';
 import { CohortContextFacade } from '../../../data-access/cohort-context.facade';
@@ -28,10 +36,12 @@ interface AttendanceTab {
     RouterLink,
     RouterLinkActive,
     RouterOutlet,
+    CourseTabHeaderComponent,
     GenericButtonStyle,
     GenericCallout,
+    GenericNavTabLink,
+    GenericNavTabs,
     GenericSkeleton,
-    GenericTitle,
     HelpHintComponent,
     TPipe,
   ],
@@ -39,27 +49,39 @@ interface AttendanceTab {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="attendance">
-      <header class="page-header">
-        <div class="title-row">
-          <generic-title [level]="2">{{ 'courses.attendance.title' | t }}</generic-title>
-          <app-help-hint [topic]="help.attendancePercent" />
-        </div>
-        <nav class="tabs" [attr.aria-label]="'courses.attendance.nav.aria' | t">
-          @for (tab of tabs; track tab.path) {
+      <!-- "Tomar asistencia" does something, so it is the header action; the other entries change
+           the view, so they are tabs under the header. -->
+      <app-course-tab-header
+        [heading]="'courses.attendance.title' | t"
+        [description]="'courses.attendance.description' | t"
+      >
+        <app-help-hint titleExtra [topic]="help.attendancePercent" />
+        <a
+          actions
+          genericButton
+          variant="primary"
+          size="sm"
+          routerLinkActive
+          ariaCurrentWhenActive="page"
+          [routerLinkActiveOptions]="{ exact: true }"
+          [routerLink]="tabLink(takeTab)"
+        >
+          {{ takeTab.label | t }}
+        </a>
+        <generic-nav-tabs [items]="navItems()" [navLabel]="'courses.attendance.nav.aria' | t">
+          <ng-template genericNavTabLink let-item>
             <a
-              genericButton
-              variant="quiet"
-              size="sm"
-              routerLinkActive="active"
-              ariaCurrentWhenActive="page"
-              [routerLinkActiveOptions]="{ exact: tab.exact }"
-              [routerLink]="tabLink(tab)"
+              class="tpi-tab"
+              [routerLink]="item.href"
+              routerLinkActive
+              #active="routerLinkActive"
+              [attr.aria-current]="active.isActive ? 'page' : null"
             >
-              {{ tab.label | t }}
+              {{ item.label }}
             </a>
-          }
-        </nav>
-      </header>
+          </ng-template>
+        </generic-nav-tabs>
+      </app-course-tab-header>
 
       @if (!canWrite()) {
         <generic-callout tone="info" [title]="'courses.attendance.readOnly.title' | t">
@@ -105,38 +127,12 @@ interface AttendanceTab {
       flex-direction: column;
       gap: var(--page-gap);
     }
-
-    .page-header {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-    }
-
-    .title-row {
-      display: flex;
-      flex-shrink: 0;
-      align-items: center;
-      gap: var(--space-1);
-      min-width: 0;
-    }
-
-    .tabs {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.5rem;
-    }
-
-    .tabs a.active {
-      background: var(--bg-surface-alt);
-      box-shadow: inset 0 0 0 2px var(--accent-primary);
-    }
   `,
 })
 export class AttendanceLayoutPageComponent {
   protected readonly store = inject(AttendanceSettingsStore);
   private readonly facade = inject(CohortContextFacade);
+  private readonly i18n = inject(I18nPort);
 
   /** Cohort bound from the route; the facade covers a router that does not inherit params. */
   readonly cohortId = input<string>();
@@ -148,12 +144,28 @@ export class AttendanceLayoutPageComponent {
 
   protected readonly activeCohortId = computed(() => this.cohortId() ?? this.facade.cohort()?.id);
 
+  /** The header action: taking attendance is the attendance route itself. */
+  protected readonly takeTab: AttendanceTab = {
+    label: 'courses.attendance.nav.take',
+    path: '',
+    exact: true,
+  };
+
+  /** Views of the module, shown as tabs under the header. */
   protected readonly tabs: readonly AttendanceTab[] = [
-    { label: 'courses.attendance.nav.take', path: '', exact: true },
     { label: 'courses.attendance.nav.history', path: 'history', exact: false },
     { label: 'courses.attendance.nav.ranking', path: 'ranking', exact: false },
     { label: 'courses.attendance.nav.settings', path: 'settings', exact: false },
   ];
+
+  protected readonly navItems = computed<GenericNavTabItem[]>(() => {
+    this.i18n.lang();
+    return this.tabs.map(tab => ({
+      id: tab.path,
+      label: this.i18n.t(tab.label),
+      href: this.tabLink(tab).join('/'),
+    }));
+  });
 
   protected tabLink(tab: AttendanceTab): string[] {
     const base = ['/courses', this.activeCohortId() ?? '', 'attendance'];

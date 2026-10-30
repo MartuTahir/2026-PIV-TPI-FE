@@ -42,13 +42,30 @@ describe('RubricEditorComponent', () => {
     TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
   });
 
-  it('shows the five areas, the split of the grade and the read-only threshold', () => {
+  it('shows the five areas and read-only threshold without duplicating their sidebar shares', () => {
     render();
 
     expect(host().querySelectorAll('app-rubric-weight-slider').length).toBe(5);
-    expect(host().querySelector('app-rubric-split-summary')?.textContent).toContain('100%');
+    expect(host().querySelector('app-rubric-split-summary')).toBeNull();
+    expect(host().querySelector('app-plan-total')?.textContent).toContain('100 % de 100 %');
     expect(host().textContent).toContain('Umbral de corrección');
     expect(host().textContent).toContain('50');
+  });
+
+  it('has no "Para aprobar" block: the threshold is a gate explained in the panels', () => {
+    render();
+
+    expect(host().querySelector('.approve')).toBeNull();
+    expect(host().textContent).not.toContain('Para aprobar');
+    expect(host().textContent).toContain('Si la solución no llega, las otras áreas no suman.');
+  });
+
+  it('puts the starting point in the heading row, with its help, not in the sidebar', () => {
+    render();
+
+    expect(host().querySelector('.rubric-heading .preset generic-select')).not.toBeNull();
+    expect(host().querySelector('.rubric-heading .preset app-help-hint')).not.toBeNull();
+    expect(host().querySelector('app-plan-nav generic-select')).toBeNull();
   });
 
   it('starts with nothing to save and rebuilds the stored document', () => {
@@ -191,6 +208,62 @@ describe('RubricEditorComponent', () => {
       editor().changeArea('correctness', 10);
 
       expect(editor().weightsOfTotal()).toEqual({});
+    });
+  });
+  describe('plan layout', () => {
+    const rows = (): HTMLElement[] =>
+      Array.from(host().querySelectorAll<HTMLElement>('app-plan-nav .row'));
+    const panel = (area: string): HTMLElement | null =>
+      Array.from(host().querySelectorAll<HTMLElement>('app-plan-area-panel')).find(
+        element =>
+          element.getAttribute('aria-label') === area ||
+          element.querySelector('section')?.getAttribute('aria-label') === area,
+      ) ?? null;
+
+    it('lists the five areas in the sidebar with their final share and opens Correctness first', () => {
+      render();
+
+      expect(rows().length).toBe(5);
+      expect(rows()[0].textContent).toContain('60 %');
+      expect(rows()[0].getAttribute('aria-current')).toBe('true');
+      expect(host().querySelector('app-plan-total')?.textContent).toContain('100 % de 100 %');
+    });
+
+    it('switching the open item keeps the draft and the pending changes', () => {
+      render();
+      editor().changeArea('performance', 100);
+      const pending = editor().pendingChanges();
+
+      rows()[3].click();
+      fixture.detectChanges();
+
+      expect(editor().selectedKey()).toBe('area:style');
+      expect(rows()[3].getAttribute('aria-current')).toBe('true');
+      expect(editor().pendingChanges()).toBe(pending);
+      expect(panel('Estilo')?.hasAttribute('hidden')).toBe(false);
+      expect(panel('Corrección')?.hasAttribute('hidden')).toBe(true);
+    });
+
+    it('marks the criteria row for review when a parameter has an issue', () => {
+      render();
+      fixture.componentRef.setInput('validation', {
+        status: 'invalid',
+        document: TEST_DOCUMENT_WITH_CRITERIA,
+        result: null,
+        issues: [{ field: 'criteria.items[0].params.max_statements', code: 'RUBRIC_OUT_OF_RANGE' }],
+      } satisfies RubricValidationState);
+      fixture.detectChanges();
+
+      expect(rows()[4].textContent).toContain('Revisar');
+      expect(rows()[0].textContent).not.toContain('Revisar');
+    });
+
+    it('shows an area the language cannot weigh with no share and its reason', () => {
+      render({ ...TEST_DOCUMENT_WITH_CRITERIA, language: 'JAVASCRIPT' }, javascript);
+
+      expect(rows()[2].getAttribute('data-applicable')).toBe('false');
+      expect(rows()[2].textContent).toContain('No aplica a este lenguaje');
+      expect(host().textContent).toContain('Este lenguaje no evalúa esta dimensión');
     });
   });
 });

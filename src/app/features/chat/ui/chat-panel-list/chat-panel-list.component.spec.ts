@@ -1,4 +1,5 @@
 import '@angular/compiler';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -11,6 +12,8 @@ try {
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { PanelRow } from '../../data-access/chat-panel.logic';
+import { ChatPeopleNamesService } from '../../data-access/chat-people-names.service';
+import type { PanelPersonRow } from '../../data-access/chat-panel.models';
 import type { PresenceStatus } from '../../data-access/presence.models';
 import { ChatPanelListComponent } from './chat-panel-list.component';
 
@@ -53,15 +56,44 @@ const GROUP_ROWS: readonly PanelRow[] = [
   },
 ];
 
+function person(userId: string, name: string, courseId: string, courseTag: string): PanelPersonRow {
+  return {
+    userId,
+    name,
+    legajo: null,
+    role: 'STUDENT',
+    kind: 'STUDENT_PAIR',
+    access: 'OPEN',
+    existingConversationId: null,
+    unread: 0,
+    muted: false,
+    courseId,
+    courseTag,
+  };
+}
+
 describe('ChatPanelListComponent', () => {
   let fixture: ComponentFixture<ChatPanelListComponent>;
   let element: HTMLElement;
+  let directoryNames: ReturnType<typeof signal<ReadonlyMap<string, string>>>;
+  let askedNames: string[];
 
   beforeEach(async () => {
+    directoryNames = signal<ReadonlyMap<string, string>>(new Map());
+    askedNames = [];
     TestBed.resetTestingModule();
     await TestBed.configureTestingModule({
       imports: [ChatPanelListComponent],
-      providers: [provideSpanishI18n()],
+      providers: [
+        provideSpanishI18n(),
+        {
+          provide: ChatPeopleNamesService,
+          useValue: {
+            request: (ids: Iterable<string>): number => askedNames.push(...ids),
+            nameOf: (id: string): string | null => directoryNames().get(id) ?? null,
+          },
+        },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(ChatPanelListComponent);
@@ -79,8 +111,6 @@ describe('ChatPanelListComponent', () => {
     fixture.componentRef.setInput('tab', 'individual');
     fixture.componentRef.setInput('individualRows', INDIVIDUAL_ROWS);
     fixture.componentRef.setInput('groupRows', GROUP_ROWS);
-    fixture.componentRef.setInput('individualUnread', 0);
-    fixture.componentRef.setInput('groupUnread', 0);
     fixture.componentRef.setInput('status', 'ready');
     fixture.detectChanges();
   }
@@ -89,28 +119,88 @@ describe('ChatPanelListComponent', () => {
     return Array.from(element.querySelectorAll<HTMLButtonElement>('.conv-item'));
   }
 
-  it('emits the tab id when a tab is selected', () => {
-    const emitted = vi.fn();
-    fixture.componentInstance.tabChange.subscribe(emitted);
-
-    element.querySelector<HTMLButtonElement>('[role="tab"][data-tab-id="group"]')?.click();
+  it('heads the list with the active contacts and how many of the people listed are online', () => {
+    fixture.componentRef.setInput('directory', [
+      person('u-ana', 'Ana Pérez', 'c-1', 'PIV'),
+      person('u-ana', 'Ana Pérez', 'c-2', 'AS'),
+      person('u-bruno', 'Bruno Gómez', 'c-1', 'PIV'),
+    ]);
+    fixture.componentRef.setInput('presence', new Map([['u-ana', 'ONLINE']]));
     fixture.detectChanges();
 
-    expect(emitted).toHaveBeenCalledWith('group');
+    expect(element.querySelector('.list-heading-label')?.textContent?.trim()).toBe(
+      'Contactos activos',
+    );
+    expect(element.querySelector('.list-heading-online')?.textContent?.trim()).toBe('1 online');
   });
 
-  it('shows the unread count on a tab when there is unread', () => {
-    fixture.componentRef.setInput('groupUnread', 4);
+  describe('online count without a directory', () => {
+    function onlineText(): string | undefined {
+      return element.querySelector('.list-heading-online')?.textContent?.trim();
+    }
+
+    it('counts the online counterparts of the direct conversations', () => {
+      fixture.componentRef.setInput(
+        'presence',
+        new Map([
+          ['u-ana', 'ONLINE'],
+          ['u-bruno', 'ONLINE'],
+        ]),
+      );
+      fixture.detectChanges();
+
+      expect(onlineText()).toBe('2 online');
+    });
+
+    it('counts a person with several conversations once and skips offline and unknown people', () => {
+      fixture.componentRef.setInput('individualRows', [
+        ...INDIVIDUAL_ROWS,
+        { ...INDIVIDUAL_ROWS[0], key: 'direct:3', target: { kind: 'direct', conversationId: '3' } },
+      ]);
+      fixture.componentRef.setInput(
+        'presence',
+        new Map([
+          ['u-ana', 'ONLINE'],
+          ['u-bruno', 'OFFLINE'],
+        ]),
+      );
+      fixture.detectChanges();
+
+      expect(onlineText()).toBe('1 online');
+    });
+
+    it('keeps the count on the group tab and never counts group rows', () => {
+      fixture.componentRef.setInput('tab', 'group');
+      fixture.componentRef.setInput('presence', new Map([['u-ana', 'ONLINE']]));
+      fixture.detectChanges();
+
+      expect(onlineText()).toBe('1 online');
+    });
+
+    it('shows 0 while nobody listed is online', () => {
+      fixture.componentRef.setInput('presence', new Map([['u-someone-else', 'ONLINE']]));
+      fixture.detectChanges();
+
+      expect(onlineText()).toBe('0 online');
+    });
+  });
+
+  it('tags each person with the course they were listed under', () => {
+    fixture.componentRef.setInput('directory', [
+      person('u-ana', 'Ana Pérez', 'c-1', 'PIV'),
+      person('u-ana', 'Ana Pérez', 'c-2', 'AS'),
+    ]);
     fixture.detectChanges();
 
-    expect(element.querySelector('[role="tab"][data-tab-id="group"]')?.textContent).toContain('4');
+    const chips = Array.from(element.querySelectorAll('.conv-course')).map(chip =>
+      chip.textContent?.trim(),
+    );
+    expect(chips).toEqual(['PIV', 'AS']);
+    expect(items()[0].querySelector('.conv-sub')?.textContent?.trim()).toBe('Alumno');
   });
 
   it('lists one row per conversation and no group row in the individual tab', () => {
     expect(items().length).toBe(2);
-    expect(element.querySelector('[role="tabpanel"]')?.getAttribute('id')).toBe(
-      'chat-panel-panel-individual',
-    );
   });
 
   it('hides the avatar from assistive technology because the name is already read', () => {
@@ -147,8 +237,8 @@ describe('ChatPanelListComponent', () => {
     expect(items()[1].classList.contains('conv-item-professor')).toBe(true);
     expect(items()[0].classList.contains('conv-item-professor')).toBe(false);
     expect(items()[1].querySelector('.conv-name')?.textContent?.trim()).toBe('Bruno Gómez');
-    expect(items()[1].querySelector('.visually-hidden')?.textContent?.trim()).toBe('Docente');
-    expect(items()[0].querySelector('.visually-hidden')).toBeNull();
+    expect(items()[1].querySelector('.conv-sub')?.textContent?.trim()).toBe('Docente');
+    expect(items()[0].querySelector('.conv-sub')).toBeNull();
   });
 
   it('shows the member count on a group row', () => {
@@ -157,6 +247,17 @@ describe('ChatPanelListComponent', () => {
 
     expect(element.textContent).toContain('5 miembros');
     expect(items().length).toBe(1);
+  });
+
+  it('names a group by its own title and tags it with its course', () => {
+    fixture.componentRef.setInput('tab', 'group');
+    fixture.componentRef.setInput('groupRows', [
+      { ...GROUP_ROWS[0], title: 'Programación IV', courseTag: 'PIV' },
+    ]);
+    fixture.detectChanges();
+
+    expect(items()[0].querySelector('.conv-name')?.textContent?.trim()).toBe('Programación IV');
+    expect(items()[0].querySelector('.conv-course')?.textContent?.trim()).toBe('PIV');
   });
 
   it('marks unread rows with the highlighted class', () => {
@@ -221,6 +322,21 @@ describe('ChatPanelListComponent', () => {
     fixture.detectChanges();
 
     expect(items()[0].textContent).toContain('Persona');
+  });
+
+  it('names an untitled direct row from the chat directory', () => {
+    fixture.componentRef.setInput('individualRows', [
+      { ...INDIVIDUAL_ROWS[0], key: 'direct:7', title: null, peerId: 'u-teacher' },
+    ]);
+    fixture.detectChanges();
+
+    expect(askedNames).toEqual(['u-teacher']);
+    expect(items()[0].textContent).toContain('Persona');
+
+    directoryNames.set(new Map([['u-teacher', 'Profesor 1 Demo']]));
+    fixture.detectChanges();
+
+    expect(items()[0].textContent).toContain('Profesor 1 Demo');
   });
 
   // ── Presence (HU3/18 T07) ──────────────────────────────────────────────────

@@ -1,12 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  input,
-  output,
-  signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import {
@@ -22,7 +14,11 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
-import { GoalBenefitType, GoalSummary } from '../../data-access/course-goals-manage.models';
+import {
+  GoalBenefitType,
+  GoalStatus,
+  GoalSummary,
+} from '../../data-access/course-goals-manage.models';
 import { goalDeadlineState, goalOverTargetPercent } from '../../data-access/goal-deadline';
 import {
   GOAL_STATUS_TONE,
@@ -31,6 +27,8 @@ import {
 } from '../../data-access/goal-manage-display';
 import { goalRemainingTimeText } from '../../data-access/goal-remaining-time';
 
+import { injectManageMarketLink } from '../../data-access/manage-market-link';
+
 /** Art of the benefit a goal grants: the summary carries no item image, only its kind. */
 export const GOAL_BENEFIT_ART: Record<GoalBenefitType, { kind: ItemKind; tone: Tone }> = {
   ITEM: { kind: 'chest', tone: 'primary' },
@@ -38,9 +36,19 @@ export const GOAL_BENEFIT_ART: Record<GoalBenefitType, { kind: ItemKind; tone: T
 };
 
 /**
+ * Goals that ended without granting their benefit: their art is dimmed like a paused offer.
+ * A funded goal ended well, and the settling ones are still moving, so they keep their colour.
+ */
+const INACTIVE_STATUSES: ReadonlySet<GoalStatus> = new Set<GoalStatus>(['CANCELLED', 'FAILED']);
+
+/**
  * One collective goal in the list view of the goals management page (Taiga #11466), drawn
- * like a row of the offers grid so every row lines up: benefit art, chips and title, facts
- * and actions. Presentational: the page handles the confirmations and the backend.
+ * like a row of the offers grid: benefit art, chips and title, facts and actions.
+ * Presentational: the page handles the confirmations and the backend.
+ *
+ * The four tracks belong to the list that holds the rows (`.goals-list` of the page): each
+ * row is a subgrid of it, so the facts and the actions take the width of the widest row of
+ * the page and every row lines up.
  */
 @Component({
   selector: 'app-goal-row',
@@ -55,12 +63,12 @@ export const GOAL_BENEFIT_ART: Record<GoalBenefitType, { kind: ItemKind; tone: T
     TPipe,
   ],
   template: `
-    <article class="row tpi-card tpi-studs" [class]="toneClass()">
-      <div class="art"><generic-item-icon [kind]="art().kind" [size]="32" /></div>
+    <article class="row tpi-card tpi-studs" [class]="toneClass()" [class.is-inactive]="inactive()">
+      <div class="art"><generic-item-icon [kind]="art().kind" [size]="36" /></div>
 
       <div class="main">
         <div class="meta">
-          <generic-badge size="sm" appearance="soft" [tone]="statusTone()">
+          <generic-badge size="sm" appearance="solid" [tone]="statusTone()">
             {{ 'marketplace.goals.manage.status.' + goal().status | t }}
           </generic-badge>
           @switch (deadlineState()) {
@@ -109,7 +117,7 @@ export const GOAL_BENEFIT_ART: Record<GoalBenefitType, { kind: ItemKind; tone: T
           <dt class="visually-hidden">{{ 'marketplace.goals.progress.label' | t }}</dt>
           <dd>
             <span class="amounts">
-              <generic-icon name="coin" [size]="14" />
+              <generic-item-icon kind="coin" [size]="14" aria-hidden="true" />
               <strong>{{ confirmedAmount() }}</strong>
               / {{ targetAmount() }} ({{ displayPercent() }}%)
             </span>
@@ -151,7 +159,7 @@ export const GOAL_BENEFIT_ART: Record<GoalBenefitType, { kind: ItemKind; tone: T
                 variant="ghost"
                 size="sm"
                 [attr.aria-label]="item.label"
-                [routerLink]="['/marketplace/manage', courseId(), 'goals', goal().goalId]"
+                [routerLink]="link(courseId(), 'goals', goal().goalId)"
               >
                 {{ 'marketplace.goals.manage.actions.viewDetail' | t }}
               </a>
@@ -162,7 +170,7 @@ export const GOAL_BENEFIT_ART: Record<GoalBenefitType, { kind: ItemKind; tone: T
                 variant="secondary"
                 size="sm"
                 [attr.aria-label]="item.label"
-                [routerLink]="['/marketplace/manage', courseId(), 'goals', goal().goalId, 'edit']"
+                [routerLink]="link(courseId(), 'goals', goal().goalId, 'edit')"
               >
                 <generic-icon name="edit" [size]="16" />
                 {{ 'marketplace.goals.manage.actions.edit' | t }}
@@ -213,6 +221,8 @@ export const GOAL_BENEFIT_ART: Record<GoalBenefitType, { kind: ItemKind; tone: T
 export class GoalRowComponent {
   private readonly i18n = inject(I18nPort);
 
+  protected readonly link = injectManageMarketLink();
+
   readonly courseId = input.required<string>();
   readonly goal = input.required<GoalSummary>();
   readonly readOnly = input(false);
@@ -225,21 +235,10 @@ export class GoalRowComponent {
   readonly cancelGoal = output<number>();
   readonly discard = output<number>();
 
-  /** Last action asked from this row: while the row is busy, its button shows the busy text. */
-  private readonly requested = signal<'publish' | 'discard' | 'cancel' | null>(null);
-  protected readonly running = computed(() => (this.busy() ? this.requested() : null));
-
-  /** @param action the button pressed @param goalId the goal of this row */
-  protected request(action: 'publish' | 'discard' | 'cancel', goalId: number): void {
-    this.requested.set(action);
-    if (action === 'publish') this.publish.emit(goalId);
-    else if (action === 'discard') this.discard.emit(goalId);
-    else this.cancelGoal.emit(goalId);
-  }
-
   protected readonly art = computed(() => GOAL_BENEFIT_ART[this.goal().benefitType]);
   protected readonly toneClass = computed(() => `tone-${this.art().tone}`);
   protected readonly statusTone = computed(() => GOAL_STATUS_TONE[this.goal().status]);
+  protected readonly inactive = computed(() => INACTIVE_STATUSES.has(this.goal().status));
   protected readonly deadlineState = computed(() => goalDeadlineState(this.goal(), this.now()));
   protected readonly overTargetPercent = computed(() => goalOverTargetPercent(this.goal()));
   /** The real percentage once the target is passed; tpi-market caps `progressPercent` at 100. */

@@ -2,6 +2,8 @@ import { Injectable } from '@angular/core';
 
 import {
   DIFFICULTIES,
+  ITEM_EFFECTS,
+  type ItemEffect,
   ICON_KEYS,
   LIVES_POLICIES,
   NODE_TYPES,
@@ -23,12 +25,42 @@ export interface NodeDraftForm {
   readonly heading: string;
   readonly nodeType: NodeType;
   readonly challengeId?: string;
+  readonly challengeTitle?: string;
   readonly difficulty?: Difficulty;
   readonly livesPolicy?: LivesPolicy;
   readonly available?: boolean;
   readonly iconKey?: IconKey;
   /** Whether the node uses the platform AI; absent means off (a draft saved before this field). */
   readonly usesAi?: boolean;
+  readonly availableFrom?: string;
+  readonly availableUntil?: string;
+  readonly allowedRetries?: number | null;
+  readonly timeLimitMinutes?: number | null;
+  readonly allowedItemEffects?: ItemEffect[];
+  readonly ruleIds?: string[];
+  readonly ruleMode?: 'AND' | 'OR';
+}
+
+/** Local assistant state, not an HTTP/Kafka contract. Raw fields survive authoring unchanged. */
+export interface NodeWizardDraft {
+  readonly sectionId: string;
+  readonly nodeType: NodeType;
+  readonly position: string;
+  readonly name: string;
+  readonly description: string;
+  readonly contentId: string;
+  readonly challengeId: string;
+  readonly difficulty: Difficulty;
+  readonly isMandatory: boolean;
+  readonly livesPolicy: 'STANDARD' | 'RECOVERY';
+  readonly usesAi: boolean;
+  readonly available: boolean;
+  readonly availableFromField: string;
+  readonly availableUntilField: string;
+  readonly allowedRetriesField: string;
+  readonly timeLimitField: string;
+  readonly ruleIds: string[];
+  readonly ruleMode: 'AND' | 'OR';
 }
 
 /**
@@ -43,7 +75,9 @@ export interface NodeDraft {
   readonly courseSectionId: string;
   /** What the dialog was doing when the teacher left it. */
   readonly intent: NodeDraftIntent;
+  readonly nodeId?: string;
   readonly form: NodeDraftForm;
+  readonly wizard?: NodeWizardDraft;
   readonly knownIds: readonly string[];
   /** Epoch millis of the moment the teacher left, to drop drafts nobody came back to. */
   readonly savedAt: number;
@@ -64,11 +98,13 @@ export const NODE_DRAFT_TTL_MS = 2 * 60 * 60 * 1000;
 @Injectable({ providedIn: 'root' })
 export class NodeDraftStorage {
   /** Keeps the draft, replacing any previous one. */
-  save(draft: NodeDraft): void {
+  save(draft: NodeDraft): boolean {
     try {
       sessionStorage.setItem(NODE_DRAFT_KEY, JSON.stringify(draft));
+      return true;
     } catch {
-      // Without storage the draft only lasts while the dialog is open.
+      // The caller keeps the editor open rather than navigating with an unsaved draft.
+      return false;
     }
   }
 
@@ -80,15 +116,20 @@ export class NodeDraftStorage {
    * @returns the draft of that unit, or null
    */
   take(unitId: string, now = Date.now()): NodeDraft | null {
+    const draft = this.peek(unitId, now);
+    if (draft) this.clear();
+    return draft;
+  }
+
+  /** Reads without consuming: challenge drafts survive section remounts until save/cancel. */
+  peek(unitId: string, now = Date.now()): NodeDraft | null {
     const draft = this.read();
     if (!draft) return null;
     if (now - draft.savedAt > NODE_DRAFT_TTL_MS) {
       this.clear();
       return null;
     }
-    if (draft.unitId !== unitId) return null;
-    this.clear();
-    return draft;
+    return draft.unitId === unitId ? draft : null;
   }
 
   /**
@@ -128,9 +169,12 @@ function isNodeDraft(value: unknown): value is NodeDraft {
   const form = draft['form'] as Record<string, unknown> | null | undefined;
   return (
     typeof draft['unitId'] === 'string' &&
+    optionalString(draft['nodeId']) &&
     typeof draft['courseSectionId'] === 'string' &&
     (draft['intent'] === 'resource' || draft['intent'] === 'challenge') &&
+    optionalString(draft['nodeId']) &&
     typeof draft['savedAt'] === 'number' &&
+    (draft['wizard'] === undefined || isWizardDraft(draft['wizard'])) &&
     Array.isArray(draft['knownIds']) &&
     (draft['knownIds'] as unknown[]).every(id => typeof id === 'string') &&
     typeof form === 'object' &&
@@ -142,11 +186,22 @@ function isNodeDraft(value: unknown): value is NodeDraft {
     typeof form['heading'] === 'string' &&
     isNodeType(form['nodeType']) &&
     optionalString(form['challengeId']) &&
+    optionalString(form['challengeTitle']) &&
     (form['difficulty'] === undefined || isDifficulty(form['difficulty'])) &&
     (form['livesPolicy'] === undefined || isLivesPolicy(form['livesPolicy'])) &&
     (form['iconKey'] === undefined || isIconKey(form['iconKey'])) &&
     (form['available'] === undefined || typeof form['available'] === 'boolean') &&
-    (form['usesAi'] === undefined || typeof form['usesAi'] === 'boolean')
+    (form['usesAi'] === undefined || typeof form['usesAi'] === 'boolean') &&
+    optionalString(form['availableFrom']) &&
+    optionalString(form['availableUntil']) &&
+    (form['ruleIds'] === undefined ||
+      (Array.isArray(form['ruleIds']) && form['ruleIds'].every(id => typeof id === 'string'))) &&
+    (form['ruleMode'] === undefined || form['ruleMode'] === 'AND' || form['ruleMode'] === 'OR') &&
+    optionalCount(form['allowedRetries']) &&
+    optionalCount(form['timeLimitMinutes']) &&
+    (form['allowedItemEffects'] === undefined ||
+      (Array.isArray(form['allowedItemEffects']) &&
+        form['allowedItemEffects'].every(effect => isOneOf(ITEM_EFFECTS, effect))))
   );
 }
 
@@ -172,4 +227,38 @@ function isIconKey(value: unknown): value is IconKey {
 
 function isOneOf<T extends string>(values: readonly T[], value: unknown): value is T {
   return typeof value === 'string' && (values as readonly string[]).includes(value);
+}
+
+function optionalCount(value: unknown): boolean {
+  return (
+    value === undefined ||
+    value === null ||
+    (typeof value === 'number' && Number.isInteger(value) && value >= 0)
+  );
+}
+
+function isWizardDraft(value: unknown): value is NodeWizardDraft {
+  if (typeof value !== 'object' || value === null) return false;
+  const draft = value as Record<string, unknown>;
+  return (
+    [
+      'sectionId',
+      'position',
+      'name',
+      'description',
+      'contentId',
+      'challengeId',
+      'availableFromField',
+      'availableUntilField',
+      'allowedRetriesField',
+      'timeLimitField',
+    ].every(key => typeof draft[key] === 'string') &&
+    isNodeType(draft['nodeType']) &&
+    isDifficulty(draft['difficulty']) &&
+    (draft['livesPolicy'] === 'STANDARD' || draft['livesPolicy'] === 'RECOVERY') &&
+    ['isMandatory', 'usesAi', 'available'].every(key => typeof draft[key] === 'boolean') &&
+    Array.isArray(draft['ruleIds']) &&
+    draft['ruleIds'].every(id => typeof id === 'string') &&
+    (draft['ruleMode'] === 'AND' || draft['ruleMode'] === 'OR')
+  );
 }

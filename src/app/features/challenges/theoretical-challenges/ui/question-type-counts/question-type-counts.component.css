@@ -1,0 +1,31 @@
+:host {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.hint {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+}
+
+.types {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.type {
+  padding-block-end: var(--space-3);
+  border-block-end: 1px solid var(--tpi-border);
+}
+
+/* The buttons on their own line, so the meter below takes the whole width. */
+.actions {
+  margin-block-start: var(--space-3);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}

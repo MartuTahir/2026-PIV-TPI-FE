@@ -1,0 +1,132 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { CredentialFunds } from '../../data-access/ai-consumption.models';
+import { KeyFundsRequest, KeyFundsTableComponent } from './key-funds-table.component';
+
+const GROQ_B: CredentialFunds = {
+  credentialId: 'b',
+  providerKey: 'openai-compatible',
+  displayName: 'Groq B',
+  scope: 'GLOBAL',
+  courseCohortId: null,
+  fundedUsd: '10.0000',
+  consumedUsd: '2.5000',
+  remainingUsd: '7.5000',
+  since: '2026-10-02T10:00:00Z',
+  lastMovement: { kind: 'TOP_UP', amountUsd: '10.0000', by: 'u', at: '2026-10-02T10:00:00Z' },
+};
+
+const GROQ_A: CredentialFunds = {
+  ...GROQ_B,
+  credentialId: 'a',
+  displayName: 'Groq A',
+  scope: 'COURSE',
+  courseCohortId: 'c-1',
+  remainingUsd: '-1.0000',
+  lastMovement: null,
+};
+
+const ANTHROPIC: CredentialFunds = { ...GROQ_B, credentialId: 'z', providerKey: 'anthropic' };
+
+describe('KeyFundsTableComponent', () => {
+  let fixture: ComponentFixture<KeyFundsTableComponent>;
+
+  function render(items: CredentialFunds[], editable = true): HTMLElement {
+    TestBed.configureTestingModule({
+      imports: [KeyFundsTableComponent],
+      providers: [provideSpanishI18n()],
+    });
+    fixture = TestBed.createComponent(KeyFundsTableComponent);
+    fixture.componentRef.setInput('items', items);
+    fixture.componentRef.setInput('editable', editable);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  afterEach(() => fixture.destroy());
+
+  it('readOnly_offersNoBalanceActions', () => {
+    render([GROQ_A], false);
+
+    expect(fixture.componentInstance.menuItems()).toEqual([]);
+  });
+
+  it('rows_orderedByProviderThenByName', () => {
+    render([GROQ_B, ANTHROPIC, GROQ_A]);
+
+    expect(fixture.componentInstance.rows().map(row => row['id'])).toEqual(['z', 'a', 'b']);
+  });
+
+  it('row_showsScopeAmountsAndTheLastLoad', () => {
+    const host = render([GROQ_B]);
+    const text = host.textContent?.replace(/\s+/g, ' ') ?? '';
+
+    expect(text).toContain('Groq B');
+    expect(text).toContain('Global');
+    expect(text).toMatch(/US\$\s?7,50/);
+    expect(text).toContain('25');
+    expect(text).toMatch(/Recarga de US\$\s?10,00/);
+  });
+
+  it('row_showsWhatTheKeySpentInThePeriod_orZeroWhenLlmServiceSendsNothing', () => {
+    render([{ ...GROQ_B, periodSpentUsd: '1.2500' }, ANTHROPIC]);
+
+    const rows = fixture.componentInstance.rows();
+    expect(fixture.componentInstance.columns().map(column => column.key)).toContain('periodSpent');
+    expect(rows.find(row => row['id'] === 'b')?.['periodSpent']).toMatch(/US\$\s?1,25/);
+    expect(rows.find(row => row['id'] === 'z')?.['periodSpent']).toMatch(/US\$\s?0,00/);
+  });
+
+  it('row_spentAndNeverLoaded_isRedAndSaysSo', () => {
+    const host = render([GROQ_A]);
+
+    expect(host.querySelector('.remaining.spent')).not.toBeNull();
+    expect(host.textContent).toContain('Sin cargar');
+    expect(host.textContent).toContain('Curso');
+  });
+
+  it('rowActions_areTheTablesOwnMenu_andAskForThatLoadOnThatKey', () => {
+    const host = render([GROQ_B]);
+    const asked: KeyFundsRequest[] = [];
+    fixture.componentInstance.loadRequest.subscribe(request => asked.push(request));
+
+    expect(host.querySelector('.actions-cell')).toBeNull();
+    expect(host.querySelectorAll('generic-dropdown').length).toBe(1);
+    expect(fixture.componentInstance.menuItems().map(action => action.id)).toEqual([
+      'TOP_UP',
+      'SET',
+    ]);
+    fixture.componentInstance.onAction(
+      fixture.componentInstance.rows()[0],
+      fixture.componentInstance.menuItems()[1],
+    );
+
+    expect(asked).toEqual([{ credential: GROQ_B, kind: 'SET' }]);
+  });
+
+  it('pick_topUpOrCorrect_asksForThatLoadOnThatKey', () => {
+    render([GROQ_B, GROQ_A]);
+    const asked: KeyFundsRequest[] = [];
+    fixture.componentInstance.loadRequest.subscribe(request => asked.push(request));
+
+    fixture.componentInstance.pick('a', 'TOP_UP');
+    fixture.componentInstance.pick('b', 'SET');
+    fixture.componentInstance.pick('b', 'other');
+    fixture.componentInstance.pick('missing', 'SET');
+
+    expect(asked).toEqual([
+      { credential: GROQ_A, kind: 'TOP_UP' },
+      { credential: GROQ_B, kind: 'SET' },
+    ]);
+  });
+
+  it('menu_offersAgregarAndCorregir', () => {
+    render([GROQ_B]);
+
+    expect(fixture.componentInstance.menuItems().map(item => item.label)).toEqual([
+      'Agregar saldo',
+      'Corregir saldo',
+    ]);
+  });
+});

@@ -217,7 +217,13 @@ export class HomeTimelineComponent {
   });
 
   readonly visible = computed(() =>
-    filterTimelineActivities(this.activities(), this.filter(), this.sort(), this.search()),
+    filterTimelineActivities(
+      this.activities(),
+      this.filter(),
+      this.sort(),
+      this.search(),
+      this.i18n.locale(),
+    ),
   );
 
   onFilterChange(value: string): void {

@@ -115,10 +115,14 @@ retryable: no change to the request makes the course use AI.
   them in `localStorage`/`sessionStorage`; prefilled instructions only live in the form. A spec
   of `question-generator-page` checks the page itself: it mocks the service and fails the request
   with an empty body, so it does not cover what the HTTP interceptors log (see the next point).
-- **Known gap:** the global `loggingInterceptor` logs every failed `HttpErrorResponse` with its
-  body, also in production. `LoggerService` only redacts keys like `password` or `token`, so the
-  `violations` of a 400, which may quote the instructions, reach the console. Fixing it changes
-  `core/`, which every team uses, so it goes in its own PR.
+- **A failed request never logs its body.** The global `loggingInterceptor` reduces every failure
+  to one summary line (`describeHttpError`): `METHOD /path status CODE` in development, only
+  `code` and `request_id` in production. `LoggerService` applies the same summary to any HTTP
+  error it receives, at any depth of a payload, so the `violations` of a 400, which may quote the
+  instructions, never reach the console. A 4xx is a `warn` (production only emits errors), a 5xx
+  or a network failure is an `error`. The browser's Network tab still shows the full response;
+  that cannot be hidden from the app. `logging.interceptor.spec.ts`, `logger.service.spec.ts` and
+  `describe-http-error.spec.ts` cover it.
 - llm-service returns `parameters` only to the author of the request (E2/E3 filter by requester),
   never logs `instructions`, and revalidates every re-sent request through E1, including the
   prompt-injection screen.

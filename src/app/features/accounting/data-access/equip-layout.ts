@@ -9,8 +9,19 @@ export type BagRow = 'PRACTICAL_ONLY' | 'THEORETICAL_ONLY' | 'NO_EXAMS';
 
 export const BAG_ROWS: readonly BagRow[] = ['PRACTICAL_ONLY', 'THEORETICAL_ONLY', 'NO_EXAMS'];
 
-/** Slots of each row; one unit of an item per slot. */
-export const SLOTS_PER_ROW = 3;
+/**
+ * Effects of the items a student can equip, as Mercado sends them in `item_effect`
+ * (`ItemConfirmedPayloadDto.effectCodeFor`; lives are credited, not equipped). No service a
+ * student can call lists them, so this is the one place to add a new effect.
+ */
+export const EQUIPPABLE_EFFECTS = ['ABSORB_FAILURE', 'BOOST_XP', 'BOOST_COINS'] as const;
+
+/**
+ * Slots of each row, one unit of an item per slot: one per effect, since a challenge reserves at
+ * most one equipped item of each effect (Accounting `ChallengeItemSelector`). The help of the
+ * suitcase reads it too, so a new effect grows both.
+ */
+export const SLOTS_PER_ROW = EQUIPPABLE_EFFECTS.length;
 
 /** Instance id in each slot of each row; `null` is a free slot. */
 export type BagLayout = Readonly<Record<BagRow, readonly (string | null)[]>>;
@@ -42,6 +53,30 @@ export function canEquipIn(scope: ItemScope, row: BagRow): boolean {
 /** True when an item of `scope` has some row of the backpack. */
 export function isEquippable(scope: ItemScope): boolean {
   return BAG_ROWS.some(row => canEquipIn(scope, row));
+}
+
+/**
+ * True when units of these scopes fit the backpack at once: a row holds `SLOTS_PER_ROW` units, a
+ * unit of a scope with a row goes only in it and a general one goes in any row with room, so the
+ * backpack takes 9 units at most. A unit whose scope has no row fits nowhere. It only
+ * asks whether some arrangement exists: where the student put each unit does not matter.
+ */
+export function fitsBackpack(scopes: readonly ItemScope[]): boolean {
+  const perRow = new Map<BagRow, number>(BAG_ROWS.map(row => [row, 0]));
+  let general = 0;
+  for (const scope of scopes) {
+    if (scope === 'ALL') {
+      general++;
+      continue;
+    }
+    const row = BAG_ROWS.find(candidate => candidate === scope);
+    if (!row) return false;
+    const used = (perRow.get(row) ?? 0) + 1;
+    if (used > SLOTS_PER_ROW) return false;
+    perRow.set(row, used);
+  }
+  const free = BAG_ROWS.reduce((sum, row) => sum + SLOTS_PER_ROW - (perRow.get(row) ?? 0), 0);
+  return general <= free;
 }
 
 function emptyLayout(): Record<BagRow, (string | null)[]> {

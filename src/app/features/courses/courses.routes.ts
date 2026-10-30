@@ -1,12 +1,15 @@
 import { inject } from '@angular/core';
-import { Routes } from '@angular/router';
+import { ActivatedRouteSnapshot, Routes } from '@angular/router';
 
 import { permissionGuard } from '../../core/guards/permission.guard';
+import { PermissionsService } from '../../core/services/permissions.service';
 import { unsavedChangesGuard as leaveConfirmationGuard } from '../../core/guards/unsaved-changes.guard';
 import { I18nPort } from '../../core/i18n';
 
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
 import { cohortAiEnabledGuard } from './data-access/cohort-ai-enabled.guard';
+import { cohortCapabilityGuard } from './data-access/cohort-capability.guard';
+import { cohortDashboardGuard } from './data-access/cohort-dashboard-access.guard';
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
 import { cohortStudentGuard } from './data-access/cohort-student.guard';
 import { pendingSurveyGuard } from './data-access/pending-survey.guard';
@@ -17,6 +20,7 @@ import { CourseListPageComponent } from './pages/course-list-page/course-list-pa
 import { pendingCorrectionsGuard } from '../course-calibration/data-access/pending-corrections.guard';
 import { provideRoadmapEditor } from '../roadmap/embeds';
 import { unsavedChangesGuard } from '../challenges/data-access/unsaved-changes.guard';
+import { IMPORT_QUESTIONS_PATH } from '../challenges/theoretical-challenges/data-access/course-bank';
 import { RANKING_PROVIDERS } from '../ranking/ranking.providers';
 
 /**
@@ -47,16 +51,19 @@ export const COURSES_ROUTES: Routes = [
       ),
   },
   {
+    // A full page of its own, not a tab inside the cohort layout.
+    path: ':cohortId/community',
+    canActivate: [cohortMembershipGuard, pendingSurveyGuard],
+    loadChildren: () => import('../community/community.routes').then(m => m.COMMUNITY_ROUTES),
+  },
+  {
     path: ':cohortId/chat',
     canActivate: [redirectChatGuard, pendingSurveyGuard],
     children: [],
   },
   {
-    path: ':cohortId/community',
-    loadChildren: () => import('../community/community.routes').then(m => m.COMMUNITY_ROUTES),
-  },
-  {
     path: 'surveys',
+    canMatch: [permissionGuard('respondSurveys')],
     loadComponent: () =>
       import('./pages/survey-list-page/survey-list-page.component').then(
         m => m.SurveyListPageComponent,
@@ -84,6 +91,15 @@ export const COURSES_ROUTES: Routes = [
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'general' },
       {
+        path: 'general/resources/new',
+        title: titleOf('courses.resourcesEditor.addTitle'),
+        canActivate: [cohortProfessorGuard],
+        loadComponent: () =>
+          import('./pages/cohort-material-create-page/cohort-material-create-page.component').then(
+            m => m.CohortMaterialCreatePageComponent,
+          ),
+      },
+      {
         path: 'general/sections/:sectionId/settings',
         canActivate: [cohortProfessorGuard],
         loadComponent: () =>
@@ -102,6 +118,39 @@ export const COURSES_ROUTES: Routes = [
             m => m.SectionHtmlPageEditorPageComponent,
           ),
       },
+      // The same page for a unit that exists only in its roadmap: the page belongs to the course.
+      {
+        path: 'general/html-page',
+        title: titleOf('courses.htmlPage.title'),
+        canActivate: [cohortProfessorGuard],
+        canDeactivate: [unsavedChangesGuard],
+        loadComponent: () =>
+          import('./pages/section-html-page-editor-page/section-html-page-editor-page.component').then(
+            m => m.SectionHtmlPageEditorPageComponent,
+          ),
+      },
+      // «Repositorio de GitHub»: the professor chooses what students see of a repository.
+      {
+        path: 'general/sections/:sectionId/repository',
+        title: titleOf('courses.repositorySelection.routeTitle'),
+        canActivate: [cohortProfessorGuard],
+        canDeactivate: [unsavedChangesGuard],
+        loadComponent: () =>
+          import('./pages/repository-selection-page/repository-selection-page.component').then(
+            m => m.RepositorySelectionPageComponent,
+          ),
+      },
+      // The same page for a unit that exists only in its roadmap: the repository belongs to the course.
+      {
+        path: 'general/repository',
+        title: titleOf('courses.repositorySelection.routeTitle'),
+        canActivate: [cohortProfessorGuard],
+        canDeactivate: [unsavedChangesGuard],
+        loadComponent: () =>
+          import('./pages/repository-selection-page/repository-selection-page.component').then(
+            m => m.RepositorySelectionPageComponent,
+          ),
+      },
       // An HTML page of the course, shown as a web page and never as source.
       {
         path: 'general/pages/:contentId',
@@ -115,16 +164,49 @@ export const COURSES_ROUTES: Routes = [
       {
         path: 'general',
         title: titleOf('courses.nav.general'),
+        // A member without content permission (an ADMIN) lands on the participants instead.
+        canActivate: [cohortCapabilityGuard('readCourseContent', 'participants')],
         component: CohortGeneralPageComponent,
         providers: provideRoadmapEditor(),
       },
       { path: 'sections', pathMatch: 'full', redirectTo: 'general' },
+      // The counters of the whole cohort. It has its own guard: Courses and Roadmap refuse the
+      // read-only professor that `cohortProfessorGuard` lets into the other professor tabs.
+      {
+        path: 'dashboard',
+        title: titleOf('courses.routes.dashboard.title'),
+        canActivate: [cohortProfessorGuard, cohortDashboardGuard],
+        loadComponent: () =>
+          import('./pages/cohort-dashboard-page/cohort-dashboard-page.component').then(
+            m => m.CohortDashboardPageComponent,
+          ),
+        data: {
+          title: 'courses.routes.dashboard.title',
+          description: 'courses.routes.dashboard.description',
+        },
+      },
       {
         path: 'files/:contentId',
         title: titleOf('courses.preview.routeTitle'),
         loadComponent: () =>
           import('./pages/content-preview-page/content-preview-page.component').then(
             m => m.ContentPreviewPageComponent,
+          ),
+      },
+      {
+        path: 'repositories/:contentId/file',
+        title: titleOf('courses.repository.routeTitle'),
+        loadComponent: () =>
+          import('./pages/repository-file-page/repository-file-page.component').then(
+            m => m.RepositoryFilePageComponent,
+          ),
+      },
+      {
+        path: 'repositories/:contentId',
+        title: titleOf('courses.repository.routeTitle'),
+        loadComponent: () =>
+          import('./pages/repository-viewer-page/repository-viewer-page.component').then(
+            m => m.RepositoryViewerPageComponent,
           ),
       },
       {
@@ -147,7 +229,20 @@ export const COURSES_ROUTES: Routes = [
           ),
       },
       {
+        // A professor, manager or admin of the course reads the progress of one student. The id is
+        // the user id of the student, the one Roadmap, Accounting and Motor call `studentId`.
+        path: 'students/:studentId/progress',
+        title: titleOf('dashboard.studentProgress.staff.routeTitle'),
+        canActivate: [cohortProfessorGuard],
+        providers: RANKING_PROVIDERS,
+        loadComponent: () =>
+          import('./pages/staff-student-progress-page/staff-student-progress-page.component').then(
+            m => m.StaffStudentProgressPageComponent,
+          ),
+      },
+      {
         path: 'sections/:sectionId',
+        canActivate: [cohortCapabilityGuard('readCourseContent', 'participants')],
         loadComponent: () =>
           import('./pages/cohort-section-detail-page/cohort-section-detail-page.component').then(
             m => m.CohortSectionDetailPageComponent,
@@ -199,7 +294,10 @@ export const COURSES_ROUTES: Routes = [
       {
         path: 'attendance',
         title: titleOf('courses.routes.attendance.title'),
-        canActivate: [cohortProfessorGuard],
+        canActivate: [
+          cohortProfessorGuard,
+          cohortCapabilityGuard('readCourseAttendance', 'participants'),
+        ],
         loadComponent: () =>
           import('./pages/attendance/attendance-layout-page/attendance-layout-page.component').then(
             m => m.AttendanceLayoutPageComponent,
@@ -293,6 +391,15 @@ export const COURSES_ROUTES: Routes = [
         ],
       },
       {
+        path: 'wellbeing',
+        title: () => inject(I18nPort).t('wellbeing.title'),
+        canActivate: [cohortStudentGuard],
+        loadComponent: () =>
+          import('../notifications/wellbeing/pages/wellbeing-page/wellbeing-page.component').then(
+            m => m.WellbeingPageComponent,
+          ),
+      },
+      {
         path: 'grades',
         title: titleOf('courses.routes.grades.title'),
         canActivate: [cohortProfessorGuard],
@@ -320,6 +427,22 @@ export const COURSES_ROUTES: Routes = [
           showTheoryNav: false,
           title: 'courses.routes.gradesCorrections.title',
           description: 'courses.routes.gradesCorrections.description',
+        },
+      },
+      {
+        // HU122: the appeals the professor has to resolve, next to the correction queue. This is
+        // the only route to them: the professor reaches theory from the course, not /challenges.
+        path: 'grades/appeals',
+        title: titleOf('courses.routes.gradesAppeals.title'),
+        canMatch: [permissionGuard('correctAttempts')],
+        canActivate: [cohortProfessorGuard],
+        loadComponent: () =>
+          import('../challenges/theoretical-challenges/pages/appeal-queue-page/appeal-queue-page.component').then(
+            m => m.AppealQueuePageComponent,
+          ),
+        data: {
+          title: 'courses.routes.gradesAppeals.title',
+          description: 'courses.routes.gradesAppeals.description',
         },
       },
       {
@@ -356,7 +479,96 @@ export const COURSES_ROUTES: Routes = [
                 m => m.QuestionEditorPageComponent,
               ),
           },
+          {
+            // HU108: import questions into this course's bank from a file. Same constant as the bank button.
+            path: IMPORT_QUESTIONS_PATH,
+            title: () => inject(I18nPort).t('theoryBankUi.import.title'),
+            loadComponent: () =>
+              import('../challenges/theoretical-challenges/pages/question-import-page/question-import-page.component').then(
+                m => m.QuestionImportPageComponent,
+              ),
+          },
         ],
+      },
+      {
+        path: 'market',
+        title: titleOf('courses.nav.market'),
+        canMatch: [() => !inject(PermissionsService).can('manageCourseCatalog')],
+        canActivate: [cohortStudentGuard],
+        data: { embedded: true },
+        resolve: {
+          courseId: (route: ActivatedRouteSnapshot) =>
+            route.pathFromRoot.find(r => r.params['cohortId'])?.params['cohortId'] as string,
+        },
+        children: [
+          {
+            path: '',
+            pathMatch: 'full',
+            loadComponent: () =>
+              import('../marketplace/pages/market-dashboard-page/market-dashboard-page.component').then(
+                m => m.MarketDashboardPageComponent,
+              ),
+          },
+          {
+            path: 'catalog',
+            loadComponent: () =>
+              import('../marketplace/pages/catalog-page/catalog-page.component').then(
+                m => m.CatalogPageComponent,
+              ),
+          },
+          {
+            path: 'auctions',
+            title: titleOf('marketplace.studentAuctions.title'),
+            loadComponent: () =>
+              import('../marketplace/pages/course-auctions-student-page/course-auctions-student-page.component').then(
+                m => m.CourseAuctionsStudentPageComponent,
+              ),
+          },
+          {
+            path: 'goals',
+            loadComponent: () =>
+              import('../marketplace/pages/course-goals-student-page/course-goals-student-page.component').then(
+                m => m.CourseGoalsStudentPageComponent,
+              ),
+          },
+          {
+            path: 'goals/:goalId',
+            title: titleOf('breadcrumb.goal'),
+            loadComponent: () =>
+              import('../marketplace/pages/goal-detail-student-page/goal-detail-student-page.component').then(
+                m => m.GoalDetailStudentPageComponent,
+              ),
+          },
+          {
+            path: 'offers/:offerId',
+            title: titleOf('breadcrumb.offer'),
+            loadComponent: () =>
+              import('../marketplace/pages/offer-detail-page/offer-detail-page.component').then(
+                m => m.OfferDetailPageComponent,
+              ),
+          },
+          {
+            path: 'chests',
+            title: titleOf('marketplace.chests.student.title'),
+            loadComponent: () =>
+              import('../marketplace/pages/course-chests-student-page/course-chests-student-page.component').then(
+                m => m.CourseChestsStudentPageComponent,
+              ),
+          },
+        ],
+      },
+      {
+        // The professor's course market (catalog, auctions, goals, sales), inside the course shell.
+        // The market pages read `courseId`, so it is handed over from this route's `:cohortId`.
+        path: 'market',
+        title: titleOf('courses.nav.market'),
+        canActivate: [cohortProfessorGuard],
+        resolve: {
+          courseId: (route: ActivatedRouteSnapshot) =>
+            route.pathFromRoot.find(r => r.params['cohortId'])?.params['cohortId'] as string,
+        },
+        loadChildren: () =>
+          import('../marketplace/marketplace.routes').then(m => m.MANAGE_COURSE_ROUTES),
       },
       {
         path: 'groups',
@@ -372,6 +584,29 @@ export const COURSES_ROUTES: Routes = [
         },
       },
       {
+        path: 'ai-consumption/credits/students/:studentId',
+        title: titleOf('courseAiCredits.studentTitle'),
+        canActivate: [cohortProfessorGuard, cohortAiEnabledGuard],
+        loadComponent: () =>
+          import('./pages/course-student-ai-credits-page/course-student-ai-credits-page.component').then(
+            m => m.CourseStudentAiCreditsPageComponent,
+          ),
+        data: {
+          title: 'courseAiCredits.studentTitle',
+          description: 'courseAiCredits.studentDescription',
+        },
+      },
+      {
+        path: 'ai-consumption/credits',
+        title: titleOf('courseAiCredits.title'),
+        canActivate: [cohortProfessorGuard, cohortAiEnabledGuard],
+        loadComponent: () =>
+          import('./pages/cohort-ai-credits-page/cohort-ai-credits-page.component').then(
+            m => m.CohortAiCreditsPageComponent,
+          ),
+        data: { title: 'courseAiCredits.title', description: 'courseAiCredits.description' },
+      },
+      {
         path: 'ai-consumption',
         title: titleOf('courses.routes.aiConsumption.title'),
         canActivate: [cohortProfessorGuard, cohortAiEnabledGuard],
@@ -384,11 +619,14 @@ export const COURSES_ROUTES: Routes = [
           description: 'courses.routes.aiConsumption.description',
         },
       },
-      // Course parameters, a nav tab next to Configuración; each parameter saves on its own.
+      // Course parameters remain a dedicated screen; each parameter saves on its own.
       {
         path: 'parameters',
         title: () => inject(I18nPort).t('courses.nav.parameters'),
-        canActivate: [cohortProfessorGuard],
+        canActivate: [
+          cohortProfessorGuard,
+          cohortCapabilityGuard('configureCohortParameters', 'participants'),
+        ],
         loadComponent: () =>
           import('./pages/cohort-parameters-page/cohort-parameters-page.component').then(
             m => m.CohortParametersPageComponent,

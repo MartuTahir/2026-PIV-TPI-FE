@@ -1,8 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
 
-import { catchError, finalize, forkJoin, of, switchMap } from 'rxjs';
+import { Observable, catchError, finalize, forkJoin, map, of, switchMap, throwError } from 'rxjs';
 
 import {
   GenericBadge,
@@ -10,6 +10,8 @@ import {
   GenericCallout,
   GenericIcon,
   GenericConfirmModal,
+  GenericDropdown,
+  type GenericMenuItem,
   GenericModal,
   GenericSpinner,
   GenericStatusIcon,
@@ -18,12 +20,14 @@ import {
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { httpStatusOf } from '../../../../core/interceptors/auth.interceptor';
 import {
   archiveErrorMessage,
   endsAfter,
   toLocalIsoDate,
 } from '../../data-access/cohort-archive.models';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
 import { CohortFacade } from '../../data-access/cohort.facade';
 import {
   UpdateCohortConfigurationRequest,
@@ -32,7 +36,12 @@ import {
 } from '../../data-access/cohort-settings.models';
 import { cohortReadOnlyReasonKey } from '../../data-access/cohort-read-only';
 import { CourseBaseResponse } from '../../data-access/course-base.models';
-import { CloneCourseCohortRequest, CourseCohortItem } from '../../data-access/course-cohort.models';
+import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
+import {
+  CloneCourseCohortRequest,
+  CourseCohortItem,
+  CourseCohortResponse,
+} from '../../data-access/course-cohort.models';
 import { CoursesService } from '../../data-access/courses.service';
 import { errorCodeMessageKey } from '../../../../core/models/problem-details.model';
 import {
@@ -42,10 +51,12 @@ import {
   nameConflictOf,
 } from '../../data-access/http-error.utils';
 import { CohortArchiveCardComponent } from '../../ui/cohort-archive-card/cohort-archive-card.component';
+import {
+  CohortGitIntegrationComponent,
+  GitLinkResult,
+} from '../../ui/cohort-git-integration/cohort-git-integration.component';
 import { LeaveConfirmable } from '../../../challenges/data-access/unsaved-changes.guard';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
-import { CourseAlertRulesComponent } from '../../../notifications/ui/course-alert-rules/course-alert-rules.component';
-import { ExternalGroupsPanelComponent } from '../../../notifications/ui/external-groups-panel/external-groups-panel.component';
 import { CohortSettingsFormComponent } from '../../ui/cohort-settings-form/cohort-settings-form.component';
 import {
   CourseCohortFormModalComponent,
@@ -65,37 +76,53 @@ const REQUIREMENT_TONES: Readonly<Record<RequirementState, GenericStatusTone>> =
   unknown: 'info',
 };
 
-/** Backend activation messages mapped to i18n keys. */
-const ACTIVATION_ERROR_KEYS: Readonly<Record<string, string>> = {
-  'Only a DRAFT Course Cohort can be activated': 'courses.settings.activationErrors.notDraft',
-  'Course Cohort requires at least one active roster entry':
-    'courses.settings.activationErrors.noRoster',
-  'Course Cohort calibration must be APPROVED': 'courses.settings.activationErrors.calibration',
-};
+/** i18n key of a failure to start the GitHub App installation. */
+function gitStartErrorKey(status: number): string {
+  if (status === 403) return 'courses.settingsForm.gitStartErrors.forbidden';
+  if (status === 409) return 'courses.settingsForm.gitStartErrors.conflict';
+  return 'courses.settingsForm.gitStartErrors.generic';
+}
 
-/** i18n key of the message for a failed activation. */
-function activationErrorKey(error: HttpErrorResponse): string {
-  const body: unknown = error.error;
-  let backendMessage = '';
-  if (typeof body === 'object' && body !== null) {
-    if ('message' in body && typeof body.message === 'string') {
-      backendMessage = body.message;
-    } else if ('detail' in body && typeof body.detail === 'string') {
-      backendMessage = body.detail;
-    }
+/** Reads the Git link result from the callback query; unknown values are ignored. */
+function gitLinkResultFrom(query: ParamMap): GitLinkResult | null {
+  const status = query.get('git');
+  if (status === 'error') {
+    return { status, code: query.get('code') ?? undefined };
   }
+  return status === 'linked' || status === 'cancelled' ? { status } : null;
+}
 
-  if (backendMessage in ACTIVATION_ERROR_KEYS) {
-    return ACTIVATION_ERROR_KEYS[backendMessage];
+/** The cohort id belongs to the layout route, which is an ancestor of settings. */
+function cohortIdFromRoute(route: ActivatedRoute): string | null {
+  for (const current of route.pathFromRoot) {
+    const id = current.snapshot.paramMap.get('cohortId');
+    if (id) return id;
   }
-  if (error.status === 403) {
-    return 'courses.settings.activationErrors.forbidden';
-  }
-  if (error.status === 409) {
-    return 'courses.settings.activationErrors.conflict';
-  }
+  return null;
+}
+
+/**
+ * Message for a failed activation: the text of the backend `code` when it has one, otherwise the
+ * screen text for its status. The backend text is never matched nor shown: it is English and may
+ * change wording. The agreed type is skipped on purpose: tpi-course sends the generic `conflict` and
+ * `access-denied` types on every 409 and 403, and their texts say less than the screen's.
+ */
+function activationErrorMessage(error: unknown, i18n: I18nPort): string {
+  return courseCodeMessage(error, i18n) ?? i18n.t(activationErrorKey(errorStatus(error)));
+}
+
+/** Screen text for an activation failure without a known code. */
+function activationErrorKey(status: number): string {
+  if (status === 403) return 'courses.settings.activationErrors.forbidden';
+  if (status === 409) return 'courses.settings.activationErrors.conflict';
   return 'courses.settings.activationErrors.generic';
 }
+
+/**
+ * Statuses after which an activation may still have finished: the Gateway gave up waiting (503,
+ * 504) or the answer never arrived (0). The cohort is read again to know.
+ */
+const UNCERTAIN_ACTIVATION_STATUSES: ReadonlySet<number> = new Set([0, 503, 504]);
 
 /**
  * Message for a failed configuration update. The backend `code` decides, through the shared
@@ -104,6 +131,11 @@ function activationErrorKey(error: HttpErrorResponse): string {
  */
 function configurationErrorMessage(error: unknown, i18n: I18nPort): string {
   return courseCodeMessage(error, i18n) ?? i18n.t(configurationErrorKey(error));
+}
+
+/** Message for a failed clone operation, distinct from saving configuration. */
+function cloneErrorMessage(error: unknown, i18n: I18nPort): string {
+  return courseCodeMessage(error, i18n) ?? i18n.t('courses.settings.cloneError');
 }
 
 /** Key for a configuration failure without a known code, by status and legacy detail wording. */
@@ -131,24 +163,20 @@ function configurationErrorKey(error: unknown): string {
   }
 }
 
-/** Backend message for a failed removal, or a translated fallback. */
-function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): string {
-  const body: unknown = error.error;
-  if (
-    typeof body === 'object' &&
-    body !== null &&
-    'message' in body &&
-    typeof body.message === 'string'
-  ) {
-    return body.message;
-  }
-  if (error.status === 403) {
-    return i18n.t('courses.settings.deleteErrors.forbidden');
-  }
-  if (error.status === 409) {
-    return i18n.t('courses.settings.deleteErrors.conflict');
-  }
-  return i18n.t('courses.settings.deleteErrors.generic');
+/**
+ * Message for a failed removal: the text of the backend `code` when it has one, otherwise the
+ * screen text for its status. Never the backend `message`/`detail`, and not the generic text of the
+ * agreed type, for the same reason as {@link activationErrorMessage}.
+ */
+function deleteCohortErrorMessage(error: unknown, i18n: I18nPort): string {
+  return courseCodeMessage(error, i18n) ?? i18n.t(deleteCohortErrorKey(errorStatus(error)));
+}
+
+/** Screen text for a removal failure without a known code. */
+function deleteCohortErrorKey(status: number): string {
+  if (status === 403) return 'courses.settings.deleteErrors.forbidden';
+  if (status === 409) return 'courses.settings.deleteErrors.conflict';
+  return 'courses.settings.deleteErrors.generic';
 }
 
 /** Settings container for lifecycle operations on the current Course Cohort. */
@@ -157,9 +185,8 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
   standalone: true,
   imports: [
     CohortArchiveCardComponent,
-    CourseAlertRulesComponent,
+    CohortGitIntegrationComponent,
     CourseCohortFormModalComponent,
-    ExternalGroupsPanelComponent,
     OverlayFocusDirective,
     RouterLink,
     CohortSettingsFormComponent,
@@ -168,6 +195,8 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
     GenericCallout,
     GenericIcon,
     GenericConfirmModal,
+    GenericDropdown,
+    CourseTabHeaderComponent,
     GenericModal,
     GenericSpinner,
     GenericStatusIcon,
@@ -175,47 +204,45 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
   ],
   template: `
     <section class="settings-page" aria-labelledby="settings-title">
-      <header class="page-header">
-        <div>
-          <div class="title-row">
-            <h2 id="settings-title">{{ 'courses.settings.title' | t }}</h2>
-            <generic-badge [tone]="statusTone()" appearance="soft" size="sm">
-              {{ statusLabel() | t }}
-            </generic-badge>
-          </div>
-          <p class="intro">{{ 'courses.settings.intro' | t }}</p>
-        </div>
-        <div class="header-actions">
-          <div class="header-buttons">
-            <generic-button
-              variant="ghost"
-              size="sm"
-              [disabled]="isCloning()"
-              (click)="openCloneModal()"
-            >
-              {{ 'courses.settings.clone' | t }}
-            </generic-button>
-            @if (isDraft()) {
-              <generic-button
-                variant="success"
-                size="sm"
-                [disabled]="activationDisabled()"
-                [attr.aria-label]="'courses.settings.activate' | t"
-                (click)="openConfirmation()"
-              >
-                {{ 'courses.settings.activate' | t }}
-              </generic-button>
-            }
-          </div>
+      <app-course-tab-header
+        headingId="settings-title"
+        [heading]="'courses.settings.title' | t"
+        [description]="'courses.settings.intro' | t"
+      >
+        <!-- An active course is the normal case: the status only shows when it is a draft or
+             archived, which changes what can be done here. -->
+        @if (!isActive()) {
+          <generic-badge titleExtra [tone]="statusTone()" appearance="soft" size="sm">
+            {{ statusLabel() | t }}
+          </generic-badge>
+        }
+        <ng-container ngProjectAs="[actions]">
           @if (isDraft()) {
-            @if (!canActivate()) {
-              <span class="action-hint">{{ 'courses.settings.activateNoPermission' | t }}</span>
-            } @else if (hasUnsavedChanges()) {
-              <span class="action-hint">{{ 'courses.settings.activateUnsaved' | t }}</span>
-            }
+            <generic-button
+              variant="success"
+              size="sm"
+              [disabled]="activationDisabled()"
+              (click)="openConfirmation()"
+            >
+              {{ 'courses.settings.activate' | t }}
+            </generic-button>
           }
-        </div>
-      </header>
+          <!-- Rare actions, such as cloning, wait in "Más acciones". -->
+          <generic-dropdown
+            [label]="'courses.general.moreActions' | t"
+            align="right"
+            [items]="headerMenuItems()"
+            (itemSelect)="onHeaderAction($event)"
+          />
+        </ng-container>
+        @if (isDraft()) {
+          @if (!canActivate()) {
+            <p class="action-hint">{{ 'courses.settings.activateNoPermission' | t }}</p>
+          } @else if (hasUnsavedChanges()) {
+            <p class="action-hint">{{ 'courses.settings.activateUnsaved' | t }}</p>
+          }
+        }
+      </app-course-tab-header>
 
       @if (readOnlyReason()) {
         <generic-callout tone="info" [title]="'courses.settings.readOnlyTitle' | t">
@@ -271,6 +298,55 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
         </generic-callout>
       }
 
+      @if (isDraft() && canActivate()) {
+        <generic-callout tone="info" [title]="'courses.settings.activationReadiness.title' | t">
+          <p class="activation-readiness-desc">
+            {{ 'courses.settings.activationReadiness.description' | t }}
+          </p>
+          <ul
+            class="activation-readiness-list"
+            [attr.aria-label]="'courses.settings.activationReadiness.title' | t"
+          >
+            <li class="readiness-item" [class.is-valid]="datesValid()">
+              <generic-status-icon [tone]="datesValid() ? 'success' : 'warning'" [size]="16" />
+              <span>
+                {{
+                  (datesValid()
+                    ? 'courses.settings.activationReadiness.datesValid'
+                    : 'courses.settings.activationReadiness.datesInvalid'
+                  ) | t
+                }}
+              </span>
+            </li>
+            @if (aiEnabled()) {
+              <li class="readiness-item" [class.is-valid]="calibrationRequirement() === 'met'">
+                <generic-status-icon
+                  [tone]="calibrationRequirement() === 'met' ? 'success' : 'warning'"
+                  [size]="16"
+                />
+                <span>
+                  {{
+                    (calibrationRequirement() === 'met'
+                      ? 'courses.settings.activationReadiness.calibrationApproved'
+                      : 'courses.settings.activationReadiness.calibrationPending'
+                    ) | t
+                  }}
+                </span>
+              </li>
+            } @else {
+              <li class="readiness-item is-valid">
+                <generic-status-icon tone="success" [size]="16" />
+                <span>{{ 'courses.settings.activationReadiness.calibrationNotRequired' | t }}</span>
+              </li>
+            }
+            <li class="readiness-item is-info">
+              <generic-status-icon tone="info" [size]="16" />
+              <span>{{ 'courses.settings.activationReadiness.rosterInfo' | t }}</span>
+            </li>
+          </ul>
+        </generic-callout>
+      }
+
       @if (cohort(); as current) {
         <app-cohort-settings-form
           [settings]="settings()"
@@ -281,22 +357,25 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
           [readOnly]="readOnlyReason() !== ''"
           [submitting]="isSaving()"
           [connectedGroups]="connectedGroups()"
-          [aiEnabled]="aiEnabled()"
+          [gitConnected]="gitConnected()"
+          [aiEnabled]="aiSwitchOn()"
+          [aiRequested]="aiRequested()"
+          [authoringEnabled]="authoringEnabled()"
           [aiCalibrationHint]="aiCalibrationHint()"
-          [aiTurnOnBlocked]="aiTurnOnBlocked()"
           [saveError]="saveError()"
           [saveSuccess]="saveSuccess()"
           (saved)="save($event)"
         >
-          <app-external-groups-panel
+          <app-cohort-git-integration
             settingsIntegrations
-            [courseId]="current.id"
-            [canConfigure]="readOnlyReason() === ''"
-          />
-          <app-course-alert-rules
-            settingsIntegrations
-            [courseId]="current.id"
-            [canConfigure]="readOnlyReason() === ''"
+            [cohortId]="current.id"
+            [readOnly]="readOnlyReason() !== ''"
+            [unsavedChanges]="hasUnsavedChanges()"
+            [result]="gitLinkResult()"
+            [linking]="gitLinking()"
+            [linkError]="gitLinkError()"
+            (linkedChange)="gitConnected.set($event)"
+            (linkRequested)="startGitLink(current.id)"
           />
 
           <div settingsAi class="slot-stack">
@@ -399,6 +478,11 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
                 <span class="tpi-sr-only">
                   ({{ 'courses.settings.requirementState.' + calibrationRequirement() | t }})
                 </span>
+                @if (calibrationRequirement() === 'checking') {
+                  <span class="requirement-note">
+                    {{ 'courses.settings.requirementState.' + calibrationRequirement() | t }}
+                  </span>
+                }
                 <a class="ai-link" routerLink="calibration">
                   {{ 'courses.calibration.settingsLink' | t }}
                 </a>
@@ -413,7 +497,7 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
               : 'courses.settings.activateQuestion'
             ) | t
           }}
-          <strong>{{ cohort()?.courseBaseName }}</strong>
+          <strong>{{ cohortName() }}</strong>
           ?
         </p>
 
@@ -476,6 +560,8 @@ function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): str
           [cloneOriginCohort]="cohortAsItem()"
           [submitting]="isCloning()"
           [requestError]="cloneError()"
+          [loadError]="cloneOptionsError()"
+          (loadRetried)="reloadCloneOptions()"
           (cloneSubmitted)="onCloneSubmitted($event)"
           (cancelled)="closeCloneModal()"
         />
@@ -491,6 +577,7 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   private readonly service = inject(CoursesService);
   private readonly cohortList = inject(CohortFacade);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly i18n = inject(I18nPort);
   private readonly externalGroups = inject(ExternalGroupsService);
 
@@ -501,7 +588,8 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   );
   /** Telegram and Discord groups that are ready to join. */
   readonly connectedGroups = computed(() => {
-    const view = this.groupsResource.value();
+    // A failed read (the user may not manage this course) counts as no groups, and never throws.
+    const view = this.groupsResource.hasValue() ? this.groupsResource.value() : undefined;
     if (!view) return 0;
     return (
       Number(view.telegram_ready && !!view.telegram_join_url) +
@@ -509,6 +597,12 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
     );
   });
   readonly settings = computed(() => readCohortSettings(this.cohort()?.settings));
+  /** Git link outcome from the callback redirect, shown once and then removed from the URL. */
+  readonly gitLinkResult = signal<GitLinkResult | null>(null);
+  /** Canonical linked state published by the Git panel, counted in the integrations summary. */
+  readonly gitConnected = signal(false);
+  readonly gitLinking = signal(false);
+  readonly gitLinkError = signal('');
   readonly isSaving = signal(false);
   readonly saveSuccess = signal(false);
   readonly saveError = signal('');
@@ -519,6 +613,12 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   readonly successMessage = signal('');
 
   readonly aiEnabled = computed(() => this.cohort()?.aiEnabled ?? true);
+  /** A saved request waits for calibration while effective AI remains off. */
+  readonly aiRequested = computed(() => !this.aiEnabled() && !!this.cohort()?.aiRequestedAt);
+  /** The switch represents the saved preference, including a request that is still pending. */
+  readonly aiSwitchOn = computed(() => this.aiEnabled() || this.aiRequested());
+  /** Persisted authoring preference; a missing value means off, never a default true. */
+  readonly authoringEnabled = computed(() => this.cohort()?.authoringEnabled === true);
   /**
    * One page of a single active roster entry, read only while the activation
    * confirmation is open: it tells whether the roster requirement is met.
@@ -538,9 +638,11 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
     return page.totalElements > 0 ? 'met' : 'unmet';
   });
   /** Approved calibration; only required when the cohort uses AI. */
-  readonly calibrationRequirement = computed<RequirementState>(() =>
-    this.cohort()?.calibrationStatus === 'APPROVED' ? 'met' : 'unmet',
-  );
+  readonly calibrationRequirement = computed<RequirementState>(() => {
+    // The cached status may be stale until the course has been reread.
+    if (this.facade.isLoading()) return 'checking';
+    return this.cohort()?.calibrationStatus === 'APPROVED' ? 'met' : 'unmet';
+  });
   /**
    * The confirmation waits for every requirement that is known to be missing. A roster
    * that could not be checked does not block it: the backend still decides.
@@ -550,7 +652,7 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
       this.isActivating() ||
       this.rosterRequirement() === 'unmet' ||
       this.rosterRequirement() === 'checking' ||
-      (this.aiEnabled() && this.calibrationRequirement() === 'unmet'),
+      (this.aiEnabled() && this.calibrationRequirement() !== 'met'),
   );
 
   /** Whether the cohort has a calibration that is not approved yet. */
@@ -558,20 +660,13 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
     const status = this.cohort()?.calibrationStatus;
     return !!status && status !== 'APPROVED';
   });
-  /**
-   * An active cohort cannot turn AI on until its calibration is approved; a draft can,
-   * since the calibration is checked again when it is activated.
-   */
-  readonly aiTurnOnBlocked = computed(
-    () => this.cohort()?.status === 'ACTIVE' && this.calibrationPending(),
-  );
-  /** Why AI needs the calibration in the current state, or an empty string when it is approved. */
+  /** Explains the saved AI request and the calibration it needs before becoming effective. */
   readonly aiCalibrationHint = computed(() => {
     this.i18n.lang();
+    if (this.facade.isLoading()) return '';
+    if (this.aiRequested()) return this.i18n.t('courses.settings.aiRequested');
     if (!this.calibrationPending()) return '';
-    return this.i18n.t(
-      this.aiTurnOnBlocked() ? 'courses.settings.aiBlockedActive' : 'courses.settings.aiBlocked',
-    );
+    return this.i18n.t('courses.settings.aiRequestOnSave');
   });
 
   readonly isArchiveConfirmationOpen = signal(false);
@@ -586,6 +681,8 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   readonly cloneSuccess = signal('');
   readonly availableCourseBases = signal<CourseBaseResponse[]>([]);
   readonly availableProfessors = signal<ProfessorOption[]>([]);
+  /** Shown in the clone form when its subject or professor list failed to load. */
+  readonly cloneOptionsError = signal('');
 
   // Deactivate Draft state
   readonly isDeleteModalOpen = signal(false);
@@ -613,6 +710,7 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
       longDescription: c.longDescription,
       calibrationStatus: c.calibrationStatus,
       aiEnabled: c.aiEnabled,
+      authoringEnabled: c.authoringEnabled,
     };
   });
 
@@ -621,6 +719,24 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   );
 
   readonly isDraft = computed(() => this.cohort()?.status === 'DRAFT');
+  readonly isActive = computed(() => this.cohort()?.status === 'ACTIVE');
+
+  readonly datesValid = computed(() => {
+    const c = this.cohort();
+    return !!c?.startDate && !!c?.endDate && endsAfter(c.endDate, c.startDate);
+  });
+
+  /** Entries of the header's "Más acciones" menu. */
+  readonly headerMenuItems = computed<GenericMenuItem[]>(() => {
+    this.i18n.lang();
+    return [
+      { id: 'clone', label: this.i18n.t('courses.settings.clone'), disabled: this.isCloning() },
+    ];
+  });
+
+  onHeaderAction(item: GenericMenuItem): void {
+    if (item.id === 'clone') this.openCloneModal();
+  }
   /** i18n key of the status badge label. */
   readonly statusLabel = computed(() => {
     const status = this.cohort()?.status;
@@ -664,6 +780,32 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   private readonly losesChangesOnLeave = computed(
     () => this.hasUnsavedChanges() && this.readOnlyReason() === '',
   );
+
+  constructor() {
+    // Settings needs a current calibration status even when the layout has cached the course.
+    // On a deep link or a different cohort, the layout owns the initial request instead.
+    const cohortId = cohortIdFromRoute(this.route);
+    if (cohortId && this.facade.cohort()?.id === cohortId) {
+      this.facade.reload();
+    }
+    const query = this.route.snapshot.queryParamMap;
+    this.gitLinkResult.set(gitLinkResultFrom(query));
+    if (this.gitLinkResult()) {
+      const queryParams: Record<string, string | string[]> = {};
+      for (const key of query.keys) {
+        const values = query.getAll(key);
+        if (key !== 'git' && key !== 'code') {
+          queryParams[key] = values.length === 1 ? values[0] : values;
+        }
+      }
+      void this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams,
+        preserveFragment: true,
+        replaceUrl: true,
+      });
+    }
+  }
 
   /** Holds a navigation back while the form has unsaved changes and asks first. */
   canLeave(targetUrl: string): boolean {
@@ -712,6 +854,28 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
     }
   }
 
+  /**
+   * Starts the GitHub App installation and navigates in the same tab; the backend callback
+   * returns to this screen with `?git=...`. Linking stays on until the browser leaves.
+   */
+  startGitLink(cohortId: string): void {
+    if (this.gitLinking()) return;
+    this.gitLinking.set(true);
+    this.gitLinkError.set('');
+    this.service.startCohortGithubInstallation(cohortId).subscribe({
+      next: response => this.redirect(response.redirectUrl),
+      error: (error: unknown) => {
+        this.gitLinking.set(false);
+        this.gitLinkError.set(gitStartErrorKey(errorStatus(error)));
+      },
+    });
+  }
+
+  /** Navigates in the same tab; kept apart so tests can replace the navigation. */
+  redirect(url: string): void {
+    window.location.assign(url);
+  }
+
   activateCohort(): void {
     const currentCohort = this.cohort();
     if (!currentCohort || this.activationDisabled()) return;
@@ -721,25 +885,50 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
     this.successMessage.set('');
 
     this.service
-      .activateCourseCohort(currentCohort.id, this.aiEnabled())
-      .pipe(finalize(() => this.isActivating.set(false)))
+      // Preserve the saved AI request when activating without an active calibration.
+      .activateCourseCohort(currentCohort.id, this.aiRequested() ? undefined : this.aiEnabled())
+      .pipe(
+        catchError((error: unknown) =>
+          UNCERTAIN_ACTIVATION_STATUSES.has(httpStatusOf(error) ?? -1)
+            ? this.activatedAfterTimeout(currentCohort.id, error)
+            : throwError(() => error),
+        ),
+        finalize(() => this.isActivating.set(false)),
+      )
       .subscribe({
-        next: activatedCohort => {
-          this.isConfirmationOpen.set(false);
-          this.successMessage.set(this.i18n.t('courses.settings.activatedBody'));
-          this.facade.setCohort({
-            ...currentCohort,
-            ...activatedCohort,
-            courseBaseName: activatedCohort.courseBaseName ?? currentCohort.courseBaseName,
-            professorRole: currentCohort.professorRole,
-          });
-          this.cohortList.reload();
-        },
+        next: activatedCohort => this.showActivated(currentCohort, activatedCohort),
         error: (error: HttpErrorResponse) => {
           this.isConfirmationOpen.set(false);
-          this.errorMessage.set(this.i18n.t(activationErrorKey(error)));
+          this.errorMessage.set(activationErrorMessage(error, this.i18n));
         },
       });
+  }
+
+  /**
+   * The activation is not idempotent, so it is never sent twice: after a timeout the cohort is
+   * read again, and if it is already active the activation did finish. Otherwise, or when the
+   * read fails too, the original error stands.
+   */
+  private activatedAfterTimeout(cohortId: string, error: unknown): Observable<CourseCohortDetail> {
+    return this.service.getCohortById(cohortId).pipe(
+      catchError(() => throwError(() => error)),
+      switchMap(cohort => (cohort.status === 'ACTIVE' ? of(cohort) : throwError(() => error))),
+    );
+  }
+
+  private showActivated(
+    currentCohort: CourseCohortDetail,
+    activatedCohort: CourseCohortResponse | CourseCohortDetail,
+  ): void {
+    this.isConfirmationOpen.set(false);
+    this.successMessage.set(this.i18n.t('courses.settings.activatedBody'));
+    this.facade.setCohort({
+      ...currentCohort,
+      ...activatedCohort,
+      courseBaseName: activatedCohort.courseBaseName ?? currentCohort.courseBaseName,
+      professorRole: currentCohort.professorRole,
+    });
+    this.cohortList.reload();
   }
 
   archiveCohort(): void {
@@ -767,7 +956,7 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
         },
         error: (error: unknown) => {
           this.isArchiveConfirmationOpen.set(false);
-          const message = archiveErrorMessage(error);
+          const message = archiveErrorMessage(error, this.i18n.locale());
           this.archiveError.set(this.i18n.t(message.key, message.params));
         },
       });
@@ -777,21 +966,39 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
     const current = this.cohort();
     if (!current) return;
     this.cloneError.set('');
+    this.loadCloneOptions().subscribe(() => this.isCloneModalOpen.set(true));
+  }
+
+  /** Asks for the clone form options again; the form stays open. */
+  reloadCloneOptions(): void {
+    this.loadCloneOptions().subscribe();
+  }
+
+  /**
+   * Subjects and professors for the clone form. A failure does not block the clone, which does
+   * not need them: the lists stay empty and `cloneOptionsError` says why.
+   */
+  private loadCloneOptions(): Observable<void> {
+    this.cloneOptionsError.set('');
+    const failed = (): Observable<never[]> => {
+      this.cloneOptionsError.set(this.i18n.t('courses.cohortForm.optionsLoadError'));
+      return of([]);
+    };
 
     const bases$ = this.service.getInstitutionByName(DEFAULT_INSTITUTION_NAME).pipe(
       switchMap((institution: { id: string }) =>
         this.service.getCourseBasesByInstitution(institution.id),
       ),
-      catchError(() => of([] as CourseBaseResponse[])),
+      catchError(failed),
     );
+    const profs$ = this.service.getAssignableProfessors().pipe(catchError(failed));
 
-    const profs$ = this.service.getProfessors().pipe(catchError(() => of([] as ProfessorOption[])));
-
-    forkJoin({ bases: bases$, profs: profs$ }).subscribe(({ bases, profs }) => {
-      this.availableCourseBases.set(bases);
-      this.availableProfessors.set(profs);
-      this.isCloneModalOpen.set(true);
-    });
+    return forkJoin({ bases: bases$, profs: profs$ }).pipe(
+      map(({ bases, profs }) => {
+        this.availableCourseBases.set(bases);
+        this.availableProfessors.set(profs);
+      }),
+    );
   }
 
   closeCloneModal(): void {
@@ -815,7 +1022,7 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
           void this.router.navigate(['/courses', cloned.id, 'general']);
         },
         error: (error: unknown) => {
-          this.cloneError.set(configurationErrorMessage(error, this.i18n));
+          this.cloneError.set(cloneErrorMessage(error, this.i18n));
         },
       });
   }

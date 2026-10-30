@@ -45,6 +45,8 @@ import {
   CourseCatalogManageOffer,
 } from '../../data-access/catalog-manage.models';
 
+import { injectManageMarketLink } from '../../data-access/manage-market-link';
+
 /**
  * Container for editing an existing catalog offer.
  * The backend has no GET-by-id endpoint, so this loads the course's full
@@ -75,6 +77,8 @@ import {
         <app-offer-editor-head
           [title]="'marketplace.manage.editTitle' | t"
           [subtitle]="subtitle()"
+          [backLink]="link(courseId())"
+          [backLabel]="'marketplace.professor.store.backToSection' | t"
         />
 
         @if (errorDetail(); as message) {
@@ -161,6 +165,8 @@ export class EditOfferPageComponent implements LeaveConfirmable {
   private readonly toast = inject(ToastService);
 
   /** Route params bound via `withComponentInputBinding`. */
+  protected readonly link = injectManageMarketLink();
+
   readonly courseId = input.required<string>();
 
   readonly offerId = input.required<string>();
@@ -251,7 +257,7 @@ export class EditOfferPageComponent implements LeaveConfirmable {
   }
 
   goBack(): void {
-    void this.router.navigate(['/marketplace/manage', this.courseId()]);
+    void this.router.navigate(this.link(this.courseId()));
   }
 
   readonly isSubmitting = signal(false);
@@ -286,7 +292,7 @@ export class EditOfferPageComponent implements LeaveConfirmable {
         this.isSubmitting.set(false);
         this.toast.success(this.i18n.t('marketplace.manage.saved', { name: updated.customName }));
         this.form()?.markSaved();
-        this.leave.leaveAfterSave(['/marketplace/manage', this.courseId()]);
+        this.leave.leaveAfterSave(this.link(this.courseId()));
       },
       error: (error: unknown) => {
         if (isCourseClosedError(error)) {

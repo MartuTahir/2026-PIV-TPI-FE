@@ -2,6 +2,7 @@ import { DOCUMENT } from '@angular/common';
 import { Injectable, inject } from '@angular/core';
 
 import { environment } from '../../../environments/environment';
+import { DEFAULT_LANG } from '../i18n/i18n.models';
 
 /** Text Google writes on its own button. */
 export type GoogleButtonText = 'continue_with' | 'signin_with';
@@ -50,11 +51,13 @@ export class GoogleIdentityService {
    * @param host element that receives the button
    * @param text what Google writes on it
    * @param onCredential called with the ID token when the person picks an account
+   * @param locale language Google writes its button in (the app's language code)
    */
   async render(
     host: HTMLElement,
     text: GoogleButtonText,
     onCredential: (credential: string) => void,
+    locale: string = DEFAULT_LANG,
   ): Promise<void> {
     const api = await this.load();
     api.initialize({
@@ -70,7 +73,7 @@ export class GoogleIdentityService {
         theme: 'outline',
         size: 'large',
         text,
-        locale: 'es',
+        locale,
         // Google's button is a fixed-width iframe: size it to the button it covers (400px at most).
         width: this.widthOf(host),
       });

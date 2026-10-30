@@ -17,6 +17,8 @@ try {
 
 interface ArchipelagoInternals {
   scene: THREE.Scene;
+  cloneShipScene(source: THREE.Group): THREE.Group;
+  disposeMeshes(root: THREE.Object3D): void;
   dolphins: {
     group: THREE.Group;
     progress: number;
@@ -61,6 +63,25 @@ describe('Archipelago3dService asset loading', () => {
   afterEach(() => {
     TestBed.resetTestingModule();
     vi.restoreAllMocks();
+  });
+
+  it('clones cached ship geometry and materials before disposing an instance', () => {
+    const sourceGeometry = new THREE.BoxGeometry();
+    const sourceMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff });
+    const source = new THREE.Group();
+    source.add(new THREE.Mesh(sourceGeometry, sourceMaterial));
+    const geometryDispose = vi.spyOn(sourceGeometry, 'dispose');
+    const materialDispose = vi.spyOn(sourceMaterial, 'dispose');
+
+    const instance = archipelago.cloneShipScene(source);
+    const instanceMesh = instance.children[0] as THREE.Mesh;
+    expect(instanceMesh.geometry).not.toBe(sourceGeometry);
+    expect(instanceMesh.material).not.toBe(sourceMaterial);
+
+    archipelago.disposeMeshes(instance);
+
+    expect(geometryDispose).not.toHaveBeenCalled();
+    expect(materialDispose).not.toHaveBeenCalled();
   });
 
   it('builds biome island previews without requesting biome models', () => {

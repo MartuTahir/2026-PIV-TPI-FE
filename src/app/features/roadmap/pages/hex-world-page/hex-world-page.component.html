@@ -4,9 +4,32 @@
       {{ 'hexWorld.backToClasses' | t }}
     </a>
   </generic-empty-state>
+} @else if (lookupFailed()) {
+  <app-error-state
+    [title]="'hexWorld.loadFailed' | t"
+    [description]="'hexWorld.lookupFailedHint' | t"
+    [retryLabel]="'hexWorld.lookupRetry' | t"
+    (retry)="retryWorld()"
+  >
+    <a stateAction genericButton variant="secondary" size="sm" routerLink="/courses">
+      {{ 'hexWorld.backToClasses' | t }}
+    </a>
+  </app-error-state>
 } @else if (unitRulesLock(); as lockText) {
-  <generic-empty-state [title]="'hexWorld.unitLockedTitle' | t" [description]="'ðŸ”’ ' + lockText">
-    <a genericButton action variant="primary" size="sm" [routerLink]="['/roadmap/play', aid()]">
+  <!-- The unit waits for others: why it is closed, where it sits in the course order
+       (edited in the course list) and what the student has to do next. -->
+  <generic-empty-state
+    [title]="'hexWorld.unitLockedTitle' | t"
+    [description]="unitLockDescription() || lockText"
+  >
+    <a
+      genericButton
+      action
+      variant="primary"
+      size="sm"
+      [routerLink]="['/roadmap/play', aid()]"
+      [queryParams]="unitQuery()"
+    >
       {{ 'hexWorld.backToArchipelago' | t }}
     </a>
   </generic-empty-state>
@@ -23,106 +46,60 @@
     <div class="hex-hud">
       <div class="hud-where">
         @if (aid()) {
-          <a genericButton variant="success" size="sm" [routerLink]="['/roadmap/play', aid()]">
-            {{ 'hexWorld.backToWorlds' | t }}
-          </a>
-        } @else {
-          <!-- Without an archipelago to go back to, the way out is My courses. -->
           <a
             genericButton
             variant="success"
             size="sm"
-            routerLink="/courses"
-            [title]="'hexWorld.backTitle' | t"
+            [routerLink]="['/roadmap/play', aid()]"
+            [queryParams]="unitQuery()"
           >
+            {{ 'hexWorld.backToWorlds' | t }}
+          </a>
+        } @else {
+          <!-- Without an archipelago to go back to, the way out is My courses. -->
+          <a genericButton variant="success" size="sm" routerLink="/courses">
             {{ 'hexWorld.myClasses' | t }}
           </a>
         }
-        <strong class="hex-name">{{ biomeEmoji() }} {{ title() }}</strong>
+        <!-- The kit's link button that shows or hides the list of the unit's nodes; the progress
+             lives in that list. The tooltip opens below: the bar touches the top of the world,
+             which clips above it. -->
       </div>
 
-      @if (unitProgress(); as progress) {
-        @if (progress.total > 0) {
-          <!-- How much of the unit is done, centered in the bar; pressing it shows or hides the
-               list of nodes it counts. -->
-          <generic-tooltip
-            class="hud-unit-progress-tooltip"
-            [text]="'hexWorld.listToggleTitle' | t"
-          >
-            <button
-              #contentsToggle
-              genericButton
-              variant="quiet"
-              size="sm"
-              type="button"
-              class="hud-unit-progress"
-              [attr.aria-expanded]="contentsOpen()"
-              aria-controls="unit-contents-panel"
-              [attr.aria-label]="'hexWorld.progressToggle' | t: { progress: unitProgressText() }"
-              (click)="contentsOpen.set(!contentsOpen())"
-            >
-              <span class="hud-unit-progress-text">
-                <span class="hud-unit-progress-count">
-                  {{ 'hexWorld.unitProgressCount' | t: progress }}
-                  <generic-icon
-                    class="hud-unit-progress-arrow"
-                    [class.hud-unit-progress-arrow-open]="contentsOpen()"
-                    name="chevron"
-                    [size]="14"
-                  />
-                </span>
-              </span>
-              <generic-progress
-                tone="success"
-                size="sm"
-                [value]="progress.done"
-                [max]="progress.total"
-                [showPercent]="true"
-              />
-            </button>
-          </generic-tooltip>
-        }
-      }
-
+      <!-- Only failures show in the middle of the bar. -->
       <div class="hud-progress hud-progress-secondary">
-        @if (levelFailed()) {
-          <generic-callout tone="warning" [title]="'roadmapStore.levelFailed' | t">
-            <generic-button variant="secondary" size="sm" (click)="retryLevel()">
+        @if (readingProgress.error()) {
+          <generic-callout tone="warning" role="status" [title]="'hexWorld.readingFailed' | t">
+            <generic-button
+              variant="ghost"
+              size="sm"
+              [disabled]="readingProgress.isLoading()"
+              (click)="retryReadingProgress()"
+            >
               {{ 'hexWorld.retry' | t }}
             </generic-button>
           </generic-callout>
-        } @else {
-          <app-level-hud class="hud-level" [level]="level()" />
         }
-        @if (isStudentSession()) {
-          <app-streak class="hud-streak" [current]="streak()" [max]="maxStreak()" />
+        @if (progressFailed()) {
+          <generic-callout tone="warning" [title]="'roadmapStore.progressLoadFailed' | t">
+            <generic-button variant="secondary" size="sm" (click)="retryProgress()">
+              {{ 'hexWorld.retry' | t }}
+            </generic-button>
+          </generic-callout>
         }
       </div>
 
+      <!-- Settings and help only: the camera changes with the keys listed under "?". -->
       <div class="hud-actions">
-        @if (isStudentSession()) {
-          <generic-button
-            #inventoryToggle
-            variant="ghost"
-            size="sm"
-            [attr.aria-expanded]="inventoryOpen()"
-            [attr.aria-controls]="'inventory-panel'"
-            [attr.aria-label]="'hexWorld.inventoryToggleTitle' | t"
-            (click)="inventoryOpen.set(!inventoryOpen())"
-            [title]="'hexWorld.inventoryToggleTitle' | t"
-          >
-            <span aria-hidden="true">🎒</span>
-            @if (inventoryView()?.stale) {
-              <span class="inventory-stale-mark">{{ 'hexWorld.stale' | t }}</span>
-            }
-          </generic-button>
-        }
-        <generic-dropdown
-          [label]="'hexWorld.settings' | t"
-          [items]="settingsItems()"
-          align="right"
-          (itemSelect)="onSetting($event)"
-        />
+        <generic-button
+          variant="secondary"
+          size="sm"
+          [ariaLabel]="'worldMenu.title' | t"
+          [ariaExpanded]="settingsOpen()"
+          (click)="openSettings()"
+        >
+          {{ 'worldMenu.title' | t }}
+        </generic-button>
         <generic-popover
           [triggerLabel]="'hexWorld.controlsHelp' | t"
           placement="bottom"
@@ -130,7 +107,7 @@
           [width]="320"
           [viewportMargin]="4"
         >
-          <span popoverTrigger class="hud-help-trigger" aria-hidden="true">?</span>
+          <span popoverTrigger aria-hidden="true">?</span>
           <div class="hud-help">
             <p class="hud-help-line">{{ 'hexWorld.hintLine' | t: { hint: hint() } }}</p>
             <strong class="hud-help-title">{{ 'hexWorld.cameraHelpTitle' | t }}</strong>
@@ -157,31 +134,6 @@
       </div>
     </div>
 
-    @if (isStudentSession() && inventoryOpen()) {
-      <aside
-        #inventoryPanel
-        id="inventory-panel"
-        class="hud-panel hud-panel-inventory"
-        [attr.aria-label]="'hexWorld.inventoryAria' | t"
-      >
-        @if (inventory.isLoading()) {
-          <div aria-busy="true">
-            <generic-spinner size="sm" [label]="'hexWorld.inventoryLoading' | t" />
-          </div>
-        } @else if (inventoryError(); as copy) {
-          <generic-callout [tone]="copy.retryable ? 'danger' : 'warning'" [title]="copy.title | t">
-            <p>{{ copy.body | t }}</p>
-          </generic-callout>
-          @if (copy.retryable) {
-            <generic-button variant="ghost" size="sm" class="hud-btn" (click)="inventory.reload()">
-              {{ 'hexWorld.retry' | t }}
-            </generic-button>
-          }
-        } @else if (inventoryView(); as view) {
-          <app-inventory-hud [view]="view" (refresh)="inventory.reload()" />
-        }
-      </aside>
-    }
     <!-- The controls show for a moment on arrival; then they live behind the "?" of the HUD. -->
     @if (hintVisible()) {
       <p class="hex-hint ui-font">{{ 'hexWorld.hintLine' | t: { hint: hint() } }}</p>
@@ -195,16 +147,41 @@
     <!-- HU-05/HU-14: every node of this unit with its status and, if locked, why; each visible
          one takes the character to it: a content to its chest (node detail and reading), a
          challenge to its tower and, on the moon, either one to the character that has it. -->
-    @if (contentsOpen()) {
+    <generic-popover
+      #contentsToggle
+      class="node-menu-toggle"
+      [open]="contentsOpen()"
+      (openChange)="contentsOpen.set($event)"
+      [triggerLabel]="'nodeMenu.toggle' | t: { count: unitEntries().length }"
+      [panelLabel]="'hexWorld.contentsTitle' | t"
+      placement="bottom"
+      alignment="start"
+      [width]="300"
+      [animateClose]="false"
+    >
+      <span popoverTrigger class="node-menu-trigger">
+        <generic-icon name="book" [size]="16" />
+        {{ 'nodeMenu.toggle' | t: { count: unitEntries().length } }}
+        <generic-icon name="chevron" [size]="12" />
+      </span>
+
       <aside
         #contentsPanel
         id="unit-contents-panel"
-        class="hud-panel hud-panel-contents"
-        [attr.aria-label]="'hexWorld.contents' | t"
+        class="node-menu-surface rm-dark"
+        [attr.aria-label]="'hexWorld.contentsTitle' | t"
       >
+        <!-- Titled like the toggle that opens it, with the close control on the same row. -->
         <div class="hud-contents-head">
-          <generic-title [level]="2" class="hud-title">{{ 'hexWorld.contents' | t }}</generic-title>
-          <generic-tooltip class="hud-contents-close" [text]="'hexWorld.hideList' | t">
+          <generic-title [level]="2" class="hud-title">
+            {{ 'hexWorld.contentsTitle' | t }}
+          </generic-title>
+          <!-- To the left, inside the panel: its own scroll clips anything that leaves it. -->
+          <generic-tooltip
+            class="hud-contents-close"
+            position="left"
+            [text]="'hexWorld.hideList' | t"
+          >
             <button
               genericIconButton
               size="sm"
@@ -216,6 +193,68 @@
             </button>
           </generic-tooltip>
         </div>
+        @if (unitProgress(); as progress) {
+          @if (progress.total > 0) {
+            <!-- Under the title: the bar over the done/total count of the unit's nodes. -->
+            <div class="hud-unit-progress">
+              <!-- ui-review: visual-only bar hidden with aria-hidden; the count below names it -->
+              <generic-progress
+                aria-hidden="true"
+                tone="success"
+                size="sm"
+                [value]="progress.done"
+                [max]="progress.total"
+              />
+              <p class="hud-unit-progress-count">
+                {{ 'hexWorld.unitProgressCount' | t: progress }}
+              </p>
+            </div>
+          }
+        }
+        @if (zoneLinks(); as links) {
+          <!-- HU-58: the portals as links, so a zone is reachable without the 3D or walking up to
+               its portal -->
+          <nav class="hud-zones" [attr.aria-label]="'hexWorld.zoneLinks' | t">
+            <ul class="hud-zones-list">
+              @if (links.parent; as parent) {
+                <li>
+                  <a
+                    genericButton
+                    variant="ghost"
+                    size="sm"
+                    [routerLink]="['/roadmap/play', aid(), parent.id]"
+                  >
+                    ↩ {{ 'hexWorld.zoneLinkBack' | t: { name: parent.name } }}
+                  </a>
+                </li>
+              }
+              @for (zone of links.zones; track zone.id) {
+                <li>
+                  @if (zone.lock; as lock) {
+                    <generic-button variant="ghost" size="sm" [disabled]="true">
+                      🔒 {{ 'hexWorld.zoneLinkLocked' | t: { name: zone.name } }}
+                    </generic-button>
+                    <p class="hud-hint">{{ lock }}</p>
+                  } @else {
+                    <a
+                      genericButton
+                      variant="ghost"
+                      size="sm"
+                      [routerLink]="['/roadmap/play', aid(), zone.id]"
+                    >
+                      🌀
+                      {{
+                        zone.state === 'complete'
+                          ? ('hexWorld.zoneLinkDone' | t: { name: zone.name })
+                          : zone.name
+                      }}
+                    </a>
+                  }
+                </li>
+              }
+            </ul>
+          </nav>
+        }
         @if (unitContent.isLoading()) {
           <div aria-busy="true">
             <generic-spinner size="sm" [label]="'hexWorld.contentsLoading' | t" />
@@ -224,29 +263,37 @@
           <generic-callout tone="danger" [title]="'hexWorld.contentsErrorTitle' | t">
             {{ 'hexWorld.tryAgainSoon' | t }}
           </generic-callout>
-          <generic-button variant="ghost" size="sm" class="hud-btn" (click)="unitContent.reload()">
+          <generic-button
+            block
+            variant="ghost"
+            size="sm"
+            class="hud-btn"
+            (click)="unitContent.reload()"
+          >
             {{ 'hexWorld.retry' | t }}
           </generic-button>
         } @else if (unitContent.hasValue()) {
           @if (unitLocked()) {
             <generic-callout tone="warning" [title]="'hexWorld.lockedTitle' | t">
-              {{
-                (unitOutOfLives() ? 'roadmapLabels.blockReason.no_lives' : 'hexWorld.lockedBody')
-                  | t
-              }}
+              <p>
+                {{
+                  (unitOutOfLives() ? 'roadmapLabels.blockReason.no_lives' : 'hexWorld.lockedBody')
+                    | t
+                }}
+              </p>
+              @if (unitLockedNextStep(); as nextStepText) {
+                <p class="hud-text">
+                  {{ 'worldsPage.unitOrder.nextStepLabel' | t }} {{ nextStepText }}
+                </p>
+              }
             </generic-callout>
-          } @else if (readingSummary().available > 0) {
-            <p class="hud-text">
-              {{
-                'hexWorld.readSummary'
-                  | t: { read: readingSummary().read, available: readingSummary().available }
-              }}
-            </p>
           }
           @if (unitEntries().length === 0) {
             <p class="hud-text">{{ 'hexWorld.noNodes' | t }}</p>
           } @else {
             <app-unit-node-list
+              [compact]="true"
+              (detailsRequested)="showNodeMenuDetail($event)"
               [nodes]="unitEntries()"
               [courseCohortId]="aid()"
               [sectionId]="activeUnitId()"
@@ -255,17 +302,27 @@
               [unitName]="title()"
               [unitLockReason]="unitLockText()"
               [nextNodeId]="nextObjective()?.nodeId ?? null"
+              [fogged]="foggedNodeInfo()"
+              [prerequisiteIds]="prerequisiteIdsByNode()"
+              [countedAttempts]="countedAttempts()"
               (picked)="pickNode($event)"
               (highlighted)="hoveredNode.set($event)"
             />
           }
         }
       </aside>
-    }
+    </generic-popover>
+    <app-node-menu-detail
+      [row]="nodeMenuDetail()"
+      [names]="visibleNodeNames()"
+      (dismissed)="closeNodeMenuDetail()"
+      (navigate)="navigateFromNodeMenu($event)"
+    />
 
     @if (dialogue(); as talk) {
       <!-- Talking to a character: the dialogue box replaces every other HUD panel -->
       <app-npc-dialogue
+        [class.hud-dialogue-beside-contents]="contentsOpen()"
         [speaker]="talk.character.displayName ?? (talk.character.name | t)"
         [character]="talk.character"
         [look]="currentLayout()?.mentorLook ?? null"
@@ -277,7 +334,7 @@
     } @else if (atCastle()) {
       <aside class="hud-panel hud-panel-center" aria-live="polite">
         @if (allComplete()) {
-          <p class="hud-icon hud-icon-bounce">ðŸ†</p>
+          <p class="hud-icon hud-icon-bounce">🏆</p>
           <generic-title [level]="2" class="hud-title">
             {{ 'hexWorld.completed' | t }}
           </generic-title>
@@ -295,6 +352,7 @@
                 size="sm"
                 class="hud-btn"
                 [routerLink]="['/roadmap/play', aid()]"
+                [queryParams]="unitQuery()"
               >
                 {{ 'hexWorld.castleBackWorlds' | t }}
               </a>
@@ -323,6 +381,7 @@
                 size="sm"
                 class="hud-btn"
                 [routerLink]="['/roadmap/play', aid()]"
+                [queryParams]="unitQuery()"
               >
                 {{ 'hexWorld.castleBackWorlds' | t }}
               </a>
@@ -345,6 +404,8 @@
         @if (unlockedNodeDetail(); as d) {
           <app-material-access
             [material]="d.material"
+            [courseCohortId]="aid()"
+            [courseSectionIds]="unitCourseSectionIds()"
             [failed]="materialOpenFailed()"
             (opened)="materialSeen.set(true)"
             (renewalRequested)="renewMaterial()"
@@ -356,6 +417,7 @@
         }
         <div class="hud-reading-footer">
           <generic-button
+            block
             variant="success"
             size="sm"
             class="hud-btn"
@@ -460,12 +522,23 @@
             @if (a.description) {
               <p class="hud-text">{{ a.description }}</p>
             }
+            @if (a.challengeId && canPreviewChallenges()) {
+              <generic-button
+                block
+                variant="primary"
+                size="sm"
+                class="hud-btn"
+                (click)="openChallengePreview(a)"
+              >
+                {{ 'hexWorld.viewChallenge' | t }}
+              </generic-button>
+            }
             <p class="hud-hint">
               @if (a.type) {
                 {{ NODE_TYPE_LABEL[a.type] | t }}
               }
               @if (a.difficulty) {
-                Â· {{ DIFFICULTY_LABEL[a.difficulty] | t }}
+                · {{ DIFFICULTY_LABEL[a.difficulty] | t }}
               }
             </p>
           }
@@ -496,6 +569,7 @@
             @if (unlockedNodeDetail(); as d) {
               <!-- One action per card: the material opens from the reading panel (T-33.4). -->
               <generic-button
+                block
                 [variant]="isStudentSession() && d.readByMe ? 'gold' : 'primary'"
                 size="sm"
                 class="hud-btn"
@@ -525,11 +599,18 @@
             <p class="hud-hint">{{ 'hexWorld.previewNotice' | t }}</p>
           } @else if (isVisited(annex.attachmentId)) {
             <p class="hud-ok">{{ 'hexWorld.alreadyRead' | t }}</p>
-            <generic-button variant="gold" size="sm" class="hud-btn" (click)="startReading(annex)">
+            <generic-button
+              block
+              variant="gold"
+              size="sm"
+              class="hud-btn"
+              (click)="startReading(annex)"
+            >
               {{ 'hexWorld.reread' | t }}
             </generic-button>
           } @else {
             <generic-button
+              block
               variant="primary"
               size="sm"
               class="hud-btn"
@@ -541,7 +622,7 @@
         }
         @if (handedAnnex(); as handed) {
           <!-- Space: a character handed this annex; reading it brings the student back to them -->
-          <generic-button variant="link" size="sm" class="hud-btn" (click)="backToTalk()">
+          <generic-button block variant="link" size="sm" class="hud-btn" (click)="backToTalk()">
             {{
               'hexWorld.backTo'
                 | t: { name: handed.from.character.displayName ?? (handed.from.character.name | t) }
@@ -562,6 +643,7 @@
         @if (towerDisplayState(nearTower()!.moduleId) !== 'passed') {
           @if (!isStudentSession()) {
             <generic-button
+              block
               variant="primary"
               size="sm"
               class="hud-btn"
@@ -576,23 +658,36 @@
                 {{ 'hexWorld.feedback.state.PENDING_CORRECTION' | t }}
               </generic-callout>
             </div>
-            <generic-button variant="secondary" size="sm" class="hud-btn" (click)="viewAttempts()">
+            <generic-button
+              block
+              variant="secondary"
+              size="sm"
+              class="hud-btn"
+              (click)="viewAttempts()"
+            >
               {{ 'hexWorld.viewAttempts' | t }}
             </generic-button>
           } @else if (towerDisplayState(nearTower()!.moduleId) === 'failed') {
             <generic-callout tone="warning">
               {{ 'hexWorld.failedScore' | t: { score: countedScore(nearTower()!) ?? '—' } }}
             </generic-callout>
-            <generic-button variant="secondary" size="sm" class="hud-btn" (click)="viewAttempts()">
+            <generic-button
+              block
+              variant="secondary"
+              size="sm"
+              class="hud-btn"
+              (click)="viewAttempts()"
+            >
               {{ 'hexWorld.viewAttempts' | t }}
             </generic-button>
             @if (attemptsLeft(nearTower()!) === 0) {
-              <generic-button class="hud-btn" size="sm" [disabled]="true">
+              <generic-button block class="hud-btn" size="sm" [disabled]="true">
                 {{ 'hexWorld.challengeBtn' | t }}
               </generic-button>
               <p class="hud-hint">{{ 'hexWorld.noAttemptsLeft' | t }}</p>
             } @else {
               <generic-button
+                block
                 variant="primary"
                 size="sm"
                 class="hud-btn"
@@ -602,8 +697,9 @@
                 {{ 'hexWorld.repeat' | t }}
               </generic-button>
             }
-          } @else if (canChallenge(nearTower()!.moduleId)) {
+          } @else {
             <generic-button
+              block
               variant="primary"
               size="sm"
               class="hud-btn"
@@ -612,27 +708,6 @@
             >
               {{ 'hexWorld.challengeBtn' | t }}
             </generic-button>
-          } @else {
-            <generic-button class="hud-btn" size="sm" [disabled]="true">
-              {{ 'hexWorld.challengeLockedBtn' | t }}
-            </generic-button>
-            @if (towerHint(); as hint) {
-              <p class="hud-hint">{{ hint }}</p>
-              <generic-button variant="link" size="sm" (click)="showHolder()">
-                {{ 'hexWorld.whereIs' | t }}
-              </generic-button>
-            } @else {
-              <p class="hud-hint">
-                {{
-                  'hexWorld.readChests'
-                    | t
-                      : {
-                          done: attachmentsRead(nearTower()!.moduleId).done,
-                          total: attachmentsRead(nearTower()!.moduleId).total,
-                        }
-                }}
-              </p>
-            }
           }
         } @else {
           <p class="hud-ok">{{ 'hexWorld.towerPassed' | t }}</p>
@@ -641,6 +716,7 @@
               activity.type === 'practical-challenge' && activity.challengeId && isStudentSession()
             ) {
               <generic-button
+                block
                 variant="primary"
                 size="sm"
                 class="hud-btn"
@@ -650,10 +726,11 @@
               </generic-button>
               @if (attemptsLeft(nearTower()!) !== 0) {
                 <generic-button
+                  block
                   variant="gold"
                   size="sm"
                   class="hud-btn"
-                  (click)="openChallenge(nearTower()!, true)"
+                  (click)="openChallenge(nearTower()!)"
                 >
                   {{ 'hexWorld.repeat' | t }}
                 </generic-button>
@@ -665,6 +742,7 @@
             ) {
               @if (hasCountedAttemptId(nearTower()!)) {
                 <generic-button
+                  block
                   variant="primary"
                   size="sm"
                   class="hud-btn"
@@ -678,6 +756,7 @@
                 countedAttemptState(nearTower()!) === 'COUNTED'
               ) {
                 <generic-button
+                  block
                   variant="secondary"
                   size="sm"
                   class="hud-btn"
@@ -688,25 +767,27 @@
               }
               @if (attemptsLeft(nearTower()!) !== 0) {
                 <generic-button
+                  block
                   variant="gold"
                   size="sm"
                   class="hud-btn"
-                  (click)="openChallenge(nearTower()!, true)"
+                  (click)="openChallenge(nearTower()!)"
                 >
                   {{ 'hexWorld.repeat' | t }}
                 </generic-button>
               } @else {
-                <generic-button class="hud-btn" size="sm" [disabled]="true">
+                <generic-button block class="hud-btn" size="sm" [disabled]="true">
                   {{ 'hexWorld.repeat' | t }}
                 </generic-button>
                 <p class="hud-hint">{{ 'hexWorld.noAttemptsLeft' | t }}</p>
               }
             } @else {
               <generic-button
+                block
                 variant="gold"
                 size="sm"
                 class="hud-btn"
-                (click)="openChallenge(nearTower()!, true)"
+                (click)="openChallenge(nearTower()!)"
               >
                 {{ 'hexWorld.repeat' | t }}
               </generic-button>
@@ -722,6 +803,43 @@
       />
     } @else if (nearMarket()) {
       <app-market-access mode="enter-shop" (enterShop)="enterShop()" />
+    } @else if (nearPortal(); as portal) {
+      <!-- The portal to a zone of the unit (HU-58): its small island, or what it still waits for -->
+      <aside class="hud-panel hud-panel-center" aria-live="polite">
+        <p class="hud-icon">🌀</p>
+        <generic-title [level]="2" class="hud-title">
+          {{ portal.back ? '↩ ' + portal.title : portal.title }}
+        </generic-title>
+        @if (portal.back) {
+          <!-- The way back to the unit, the same portal the student came through -->
+          <generic-button
+            block
+            variant="primary"
+            size="sm"
+            class="hud-btn"
+            (click)="enterPortal(portal)"
+          >
+            {{ 'hexWorld.portalBack' | t }}
+          </generic-button>
+          <p class="hud-hint">{{ 'hexWorld.portalBackHint' | t }}</p>
+        } @else if (portalLockText(portal.zoneId); as lock) {
+          <generic-button block class="hud-btn" size="sm" [disabled]="true">
+            {{ 'hexWorld.portalLocked' | t }}
+          </generic-button>
+          <p class="hud-hint">{{ lock }}</p>
+        } @else {
+          <generic-button
+            block
+            variant="primary"
+            size="sm"
+            class="hud-btn"
+            (click)="enterPortal(portal)"
+          >
+            {{ 'hexWorld.portalEnter' | t }}
+          </generic-button>
+          <p class="hud-hint">{{ 'hexWorld.portalHint' | t }}</p>
+        }
+      </aside>
     }
 
     @if (inShop()) {
@@ -744,10 +862,37 @@
         <generic-callout tone="danger" [title]="'hexWorld.worldErrorTitle' | t">
           {{ error() }}
         </generic-callout>
-        <generic-button variant="ghost" size="sm" (click)="reload()">
+        <generic-button variant="ghost" size="sm" (click)="retryWorld()">
           {{ 'hexWorld.retry' | t }}
         </generic-button>
       </div>
     }
+
+    <!-- Unlock celebration: the readable sign of the camera trip and the green ring. -->
+    @if (celebrationBanner(); as banner) {
+      <app-unlock-banner
+        [kind]="banner.kind"
+        [name]="banner.name"
+        [unitName]="banner.unitName"
+        [x]="banner.x"
+        [y]="banner.y"
+        (closed)="closeCelebration()"
+      />
+    }
   </div>
+}
+
+@if (settingsOpen()) {
+  <app-world-settings
+    [(open)]="settingsOpen"
+    [courseId]="aid()"
+    [roadmapId]="menuRoadmapId()"
+    [xpTotal]="menuXpTotal()"
+    [level]="menuLevel()"
+    [camera]="view()"
+    [effects]="theme.effects()"
+    (cameraChange)="setView($event)"
+    (effectsChange)="changeEffects($event)"
+    (avatarChanged)="refreshMenuAvatar()"
+  />
 }

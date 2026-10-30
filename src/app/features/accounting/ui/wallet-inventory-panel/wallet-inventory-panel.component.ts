@@ -5,26 +5,22 @@ import {
   GenericButton,
   GenericCard,
   GenericIcon,
-  GenericItemSlot,
+  GenericItemIcon,
 } from '@2026-p4-fe/ui';
 
 import { loadRowPreferences } from '../../data-access/bag-row-preferences';
 import { countUnits } from '../../data-access/accounting-stock';
 import { BAG_ROWS, buildLayout, unitIds } from '../../data-access/equip-layout';
-import { ITEM_SCOPE_SECTIONS } from '../../data-access/accounting.models';
-import type {
-  AccountingItem,
-  CourseAccounting,
-  ItemScopeSection,
-} from '../../data-access/accounting.models';
-import { AccountingItemSlotComponent } from '../accounting-item-slot/accounting-item-slot.component';
+import { tileScope } from '../../data-access/item-art';
+import { sectionOfScope } from '../../data-access/accounting.models';
+import type { AccountingItem, CourseAccounting } from '../../data-access/accounting.models';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
 
 /**
  * Glance at what the student has equipped in one course, for the wallet view: the backpack
- * with its practical, theoretical and accessory rows (free slots included, as the inventory
+ * with its practical, theoretical and exercises-only rows (free slots included, as the inventory
  * draws them) and how many a challenge in progress reserved. The available items and the detail
  * of each one live in the inventory tab.
  */
@@ -36,15 +32,14 @@ import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
     GenericButton,
     GenericCard,
     GenericIcon,
-    GenericItemSlot,
-    AccountingItemSlotComponent,
+    GenericItemIcon,
     HelpHintComponent,
   ],
   template: `
     <!-- The kit card, so the panel has the same frame as the cards beside it in every appearance. -->
-    <generic-card>
+    <generic-card [stack]="true">
       <section class="panel" aria-labelledby="wallet-inventory-title">
-        <header class="head">
+        <header>
           <div class="title-row">
             <h2 id="wallet-inventory-title" class="title">
               <generic-icon name="bag" [size]="18" />
@@ -52,9 +47,6 @@ import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
             </h2>
             <app-help-hint [topic]="help.items" />
           </div>
-          <generic-badge class="count" tone="neutral" appearance="outline" size="sm">
-            {{ 'accounting.panel.items' | t: { count: totalItems() } }}
-          </generic-badge>
         </header>
 
         <div class="block">
@@ -75,20 +67,28 @@ import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
                   >
                     {{ row.section.labelKey | t }}
                   </generic-badge>
-                  <small>
-                    {{ 'accounting.inventory.rowHint' | t: { scope: (row.section.labelKey | t) } }}
-                  </small>
+                  <small>{{ row.section.descriptionKey | t }}</small>
                 </div>
+                <!-- ui-kit#250: generic-item-slot is always a button (a "+" when free, a remove
+                     button when filled) and generic-item-tile a pressable tile; this glance only
+                     shows, so its slots use the kit classes as plain images. -->
                 <div class="bag-slots">
                   @for (cell of row.cells; track $index) {
                     @if (cell.item; as item) {
-                      <!-- ui-kit: generic-item-slot "filled" always draws a remove button;
-                         this slot uses its kit classes without it, as the inventory does. -->
-                      <div class="tpi-slot tpi-filled" role="group" [attr.aria-label]="item.name">
-                        <app-accounting-item-slot [item]="item" />
+                      <div
+                        class="tpi-slot tpi-filled glow"
+                        role="img"
+                        [attr.data-glow]="cell.glow"
+                        [attr.aria-label]="cell.label"
+                      >
+                        <generic-item-icon
+                          [kind]="item.art.kind"
+                          [tier]="item.art.tier"
+                          [size]="36"
+                        />
                       </div>
                     } @else {
-                      <generic-item-slot state="empty" [label]="row.freeLabel" />
+                      <div class="tpi-slot" role="img" [attr.aria-label]="row.freeLabel"></div>
                     }
                   }
                 </div>
@@ -132,15 +132,10 @@ export class WalletInventoryPanelComponent {
   /** A computed so the row preferences are only read again when the course changes. */
   private readonly courseId = computed(() => this.course().courseId);
 
-  /** Every unit the student owns in the course, in any state but consumed. */
-  protected readonly totalItems = computed(() => {
-    const { unlockedItems, equippedItems, reservedItems } = this.course();
-    return countUnits(unlockedItems) + countUnits(equippedItems) + countUnits(reservedItems);
-  });
-
   /**
    * Rows of the backpack with their slots, laid out like the inventory does (same row
-   * preferences), so a free slot shows as free and every equipped unit as its item.
+   * preferences), so a free slot shows as free and every equipped unit as its item, glowing in
+   * the colour of its scope, as the inventory marks them.
    */
   protected readonly bagRows = computed(() => {
     const { equippedItems } = this.course();
@@ -151,25 +146,20 @@ export class WalletInventoryPanelComponent {
     }
     this.i18n.lang();
     return BAG_ROWS.map(row => {
-      const section = this.sectionOfScope(row);
+      const section = sectionOfScope(row);
       return {
         row,
         section,
         freeLabel: this.i18n.t('accounting.inventory.emptySlot', {
           scope: this.i18n.t(section.labelKey),
         }),
-        cells: layout[row].map(id => ({ item: id === null ? null : (byUnit.get(id) ?? null) })),
+        cells: layout[row].map(id => {
+          const item = id === null ? null : (byUnit.get(id) ?? null);
+          return { item, label: item?.name ?? '', glow: item ? tileScope(item.scope) : null };
+        }),
       };
     });
   });
   protected readonly equippedCount = computed(() => countUnits(this.course().equippedItems));
   protected readonly reservedCount = computed(() => countUnits(this.course().reservedItems));
-
-  /** How a scope is named; an unknown scope reads as the last, "other" one. */
-  private sectionOfScope(scope: string): ItemScopeSection {
-    return (
-      ITEM_SCOPE_SECTIONS.find(section => section.scope === scope) ??
-      ITEM_SCOPE_SECTIONS[ITEM_SCOPE_SECTIONS.length - 1]
-    );
-  }
 }

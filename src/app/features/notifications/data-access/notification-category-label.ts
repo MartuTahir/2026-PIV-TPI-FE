@@ -1,4 +1,5 @@
 import type { I18nPort } from '../../../core/i18n';
+import { tabForCategory } from './notification-filter-tabs';
 
 /** Dictionary prefix of the category names: `notifications.categories.<CODE>`. */
 export const CATEGORY_KEY_PREFIX = 'notifications.categories.';
@@ -13,4 +14,10 @@ export function categoryLabel(i18n: I18nPort, code: string, defaultLabel: string
   i18n.lang();
   const key = `${CATEGORY_KEY_PREFIX}${code}`;
   return i18n.has(key) ? i18n.t(key) : defaultLabel;
+}
+
+/** One of the six short names: Calificaciones, Desafíos, Alertas, Mensajes, Mercado, Sistema. */
+export function filterTabLabel(i18n: I18nPort, code: string | null | undefined): string {
+  i18n.lang();
+  return i18n.t(`notifications.filters.tabs.${tabForCategory(code)}`);
 }

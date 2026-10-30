@@ -7,10 +7,10 @@ export type BadgeAppearance = 'solid' | 'outline';
 
 /**
  * Challenges an item applies to, as Accounting reports it (`applicable_challenge_scope`).
- * A null scope means the item applies to any challenge, so it is read as `ALL`. `OTHER`
- * stands for a value this screen does not know yet, so the item is still shown and counted.
+ * Accounting stores it as a closed set; a null scope means the item applies to any challenge,
+ * so it is read as `ALL`.
  */
-export type ItemScope = 'ALL' | 'PRACTICAL_ONLY' | 'THEORETICAL_ONLY' | 'NO_EXAMS' | 'OTHER';
+export type ItemScope = 'ALL' | 'PRACTICAL_ONLY' | 'THEORETICAL_ONLY' | 'NO_EXAMS';
 
 /**
  * How one item scope is rendered with `generic-badge`, wherever it appears. Label and
@@ -22,18 +22,14 @@ export interface ItemScopeSection {
   tone: ArcadeTone;
   appearance: BadgeAppearance;
   descriptionKey: string;
-  /**
-   * `true` when Accounting does not apply this scope to any challenge yet, so an item of it
-   * is never used even if equipped.
-   */
-  unsupported?: boolean;
 }
 
 /**
  * Item scopes in display order. Prácticos takes the red of the kit item tile marker for
  * practical items (`scope-practice`, `--accent-danger-fill`), so its badge and the marker on
- * each tile match. No other category is red, and `secondary` paints like the `primary` of
- * Teóricos in `@2026-p4-fe/ui`, while every `outline` badge is grey.
+ * each tile match. No other category is red. Teóricos is green (`success`): `primary` and
+ * `secondary` change hue with the palette and carry white text in the dark theme, while the
+ * success fill stays green with dark text like the red and gold ones. Every `outline` badge is grey.
  */
 export const ITEM_SCOPE_SECTIONS: readonly ItemScopeSection[] = [
   {
@@ -53,7 +49,7 @@ export const ITEM_SCOPE_SECTIONS: readonly ItemScopeSection[] = [
   {
     scope: 'THEORETICAL_ONLY',
     labelKey: 'accounting.scopes.THEORETICAL_ONLY.label',
-    tone: 'primary',
+    tone: 'success',
     appearance: 'solid',
     descriptionKey: 'accounting.scopes.THEORETICAL_ONLY.description',
   },
@@ -63,16 +59,17 @@ export const ITEM_SCOPE_SECTIONS: readonly ItemScopeSection[] = [
     tone: 'gold',
     appearance: 'solid',
     descriptionKey: 'accounting.scopes.NO_EXAMS.description',
-    unsupported: true,
-  },
-  {
-    scope: 'OTHER',
-    labelKey: 'accounting.scopes.OTHER.label',
-    tone: 'neutral',
-    appearance: 'outline',
-    descriptionKey: 'accounting.scopes.OTHER.description',
   },
 ];
+
+/**
+ * How a scope is rendered; every scope has exactly one section.
+ * @param scope scope of an item or a backpack row
+ * @returns its section
+ */
+export function sectionOfScope(scope: ItemScope): ItemScopeSection {
+  return ITEM_SCOPE_SECTIONS.find(section => section.scope === scope)!;
+}
 
 /** Items of one scope, in accounting order. */
 export interface ScopedItems {
@@ -132,6 +129,11 @@ export interface AccountingItem {
   maxCharges?: number;
   /** Accounting item instances grouped into this item, one per unit. */
   instanceIds?: string[];
+  /**
+   * When each unit was bought (Accounting `created_datetime`), by instance id. A challenge
+   * reserves the oldest unit of each effect first, so the backpack can tell which ones wait.
+   */
+  instanceCreated?: Record<string, string>;
 }
 
 /**

@@ -1,0 +1,197 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+} from '@angular/core';
+
+import {
+  GenericChart,
+  GenericChartPoint,
+  GenericEmptyState,
+  GenericProgress,
+  GenericSegmented,
+  GenericSegmentedOption,
+  GenericTable,
+  GenericTableColumn,
+  GenericTableRow,
+  GenericTitle,
+  ViewMode,
+} from '@2026-p4-fe/ui';
+
+import { I18nPort, TPipe } from '../../../../core/i18n';
+
+/**
+ * Chart for the dashboards that always comes with its text alternative: a required `caption`
+ * (the accessible name of the chart and of the table) and a table with the same data, reachable
+ * with the view selector and with the keyboard. A chart alone is not enough for a screen reader
+ * user, and the series must not rely on color alone.
+ *
+ * Supports switching between Donut, Vertical Bar, Horizontal Bar, and Accessible Table views.
+ */
+export interface DashboardAccessibleChartTableData {
+  readonly columns: GenericTableColumn[];
+  readonly rows: GenericTableRow[];
+}
+
+export type DashboardChartView = 'donut' | 'bar' | 'bar-horizontal' | 'line' | 'table';
+
+@Component({
+  selector: 'app-dashboard-accessible-chart',
+  imports: [
+    GenericChart,
+    GenericEmptyState,
+    GenericProgress,
+    GenericSegmented,
+    GenericTable,
+    GenericTitle,
+    TPipe,
+  ],
+  templateUrl: './dashboard-accessible-chart.component.html',
+  styleUrl: './dashboard-accessible-chart.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class DashboardAccessibleChartComponent {
+  /** Chart type drawn by the kit as initial default. */
+  readonly chartType = input.required<'bar' | 'line' | 'donut' | 'bar-horizontal'>();
+
+  /** Accessible name of the chart and of its table: what the data is and for which period. */
+  readonly caption = input.required<string>();
+
+  /** Points drawn in the chart, and the source of the default table. */
+  readonly chartData = input.required<GenericChartPoint[]>();
+
+  /** Heading of the block; omit it when the page already names the chart. */
+  readonly heading = input<string>();
+
+  /** Level of the heading, so it fits the outline of the page. */
+  readonly headingLevel = input<1 | 2 | 3>(3);
+
+  /** Formats the values of the chart and of the default table. */
+  readonly valueFormat = input<((value: number) => string) | null>(null);
+
+  /** Fixed chart height in pixels; the kit keeps its aspect ratio when omitted. */
+  readonly height = input<number | undefined>(undefined);
+
+  /** Optional table alternative with matching columns and rows. */
+  readonly tableData = input<DashboardAccessibleChartTableData | null>(null);
+
+  private readonly i18n = inject(I18nPort);
+
+  /** Active view mode: donut, bar, bar-horizontal, line, or table. */
+  protected readonly activeView = linkedSignal<DashboardChartView>(() => this.chartType());
+
+  protected readonly isTableView = computed<boolean>(() => this.activeView() === 'table');
+  protected readonly isHorizontalBarView = computed<boolean>(
+    () => this.activeView() === 'bar-horizontal',
+  );
+
+  /** Backward-compatible viewMode indicator. */
+  protected readonly viewMode = computed<ViewMode>(() =>
+    this.activeView() === 'table' ? 'list' : 'cards',
+  );
+
+  protected readonly hasData = computed<boolean>(() => this.chartData().length > 0);
+
+  // `translate()` is the reactive API: these follow the language, `t()` alone would not.
+  protected readonly toggleLabel = this.i18n.translate('dashboards.common.toggleViewLabel');
+  protected readonly emptyTitle = this.i18n.translate('dashboards.common.empty');
+  private readonly labelHeader = this.i18n.translate('dashboards.common.labelColumn');
+  private readonly valueHeader = this.i18n.translate('dashboards.common.valueColumn');
+
+  protected readonly viewOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    const isLine = this.chartType() === 'line';
+    const chartOptions: GenericSegmentedOption[] = isLine
+      ? [
+          { value: 'line', label: this.i18n.t('dashboards.common.views.line') },
+          { value: 'donut', label: this.i18n.t('dashboards.common.views.donut') },
+          { value: 'bar', label: this.i18n.t('dashboards.common.views.barVertical') },
+          { value: 'bar-horizontal', label: this.i18n.t('dashboards.common.views.barHorizontal') },
+        ]
+      : [
+          { value: 'donut', label: this.i18n.t('dashboards.common.views.donut') },
+          { value: 'bar', label: this.i18n.t('dashboards.common.views.barVertical') },
+          { value: 'bar-horizontal', label: this.i18n.t('dashboards.common.views.barHorizontal') },
+        ];
+
+    return [
+      ...chartOptions,
+      { value: 'table', label: this.i18n.t('dashboards.common.views.table') },
+    ];
+  });
+
+  protected readonly currentKitChartType = computed<'bar' | 'line' | 'donut'>(() => {
+    const view = this.activeView();
+    if (view === 'donut' || view === 'line' || view === 'bar') {
+      return view;
+    }
+    return 'bar';
+  });
+
+  protected readonly formattedValue = computed<(value: number) => string>(() => {
+    const format = this.valueFormat();
+    return (value: number): string => (format ? format(value) : String(value));
+  });
+
+  protected readonly scaleMax = computed<number>(() => {
+    const data = this.chartData();
+    if (data.length === 0) {
+      return 1;
+    }
+    return Math.max(1, ...data.map(d => d.value));
+  });
+
+  protected readonly horizontalChartAriaLabel = computed<string>(() => {
+    const data = this.chartData();
+    const format = this.formattedValue();
+    const pointsStr = data.map(d => `${d.label} ${format(d.value)}`).join(', ');
+    const caption = this.caption();
+    return caption ? `${caption}, ${pointsStr}` : pointsStr;
+  });
+
+  /** Wording of the kit's accessible name for a chart with more than 24 points. */
+  protected readonly summaryText = computed<(count: number, max: string) => string>(() => {
+    this.i18n.lang();
+    return (count: number, max: string): string =>
+      this.i18n.t('dashboards.common.chartSummary', { count, max });
+  });
+
+  protected readonly resolvedColumns = computed<GenericTableColumn[]>(
+    () =>
+      this.tableData()?.columns ?? [
+        { key: 'label', header: this.labelHeader() },
+        { key: 'value', header: this.valueHeader(), align: 'right' },
+      ],
+  );
+
+  protected readonly resolvedRows = computed<GenericTableRow[]>(() => {
+    const custom = this.tableData()?.rows;
+    if (custom) {
+      return custom;
+    }
+    const format = this.valueFormat();
+    return this.chartData().map(point => ({
+      label: point.label,
+      value: format ? format(point.value) : point.value,
+    }));
+  });
+
+  protected readonly effectivePageSize = computed<number>(() => {
+    return Math.max(this.resolvedRows().length, 1);
+  });
+
+  protected setActiveView(view: string): void {
+    this.activeView.set(view as DashboardChartView);
+  }
+
+  protected setViewMode(mode: ViewMode): void {
+    if (mode === 'list') {
+      this.activeView.set('table');
+    } else {
+      this.activeView.set(this.chartType());
+    }
+  }
+}

@@ -29,6 +29,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
+import { ItemIcon, itemIconOf } from '../../data-access/item-icon';
 import { GoalStudentView } from '../../data-access/course-goals-student.models';
 import { CourseGoalsStudentService } from '../../data-access/course-goals-student.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
@@ -155,7 +156,12 @@ const LONG_TITLE_LENGTH = 60;
               </h3>
               @if (g.benefitType === 'ITEM' && g.rewardItem; as item) {
                 <div class="reward-item">
-                  <generic-item-icon [kind]="rewardItemKind()" [size]="28" />
+                  <generic-item-icon
+                    [kind]="rewardItemKind()"
+                    [tier]="rewardItemIcon().shape"
+                    [variant]="rewardItemIcon().variant"
+                    [size]="28"
+                  />
                   <div class="reward-info">
                     <span class="reward-name">{{ item.customName }}</span>
                     @if (item.configuration?.charges; as charges) {
@@ -206,7 +212,7 @@ const LONG_TITLE_LENGTH = 60;
               </h3>
               <div class="progress-head">
                 <span class="amounts">
-                  <generic-icon name="coin" [size]="16" />
+                  <generic-item-icon kind="coin" [size]="16" aria-hidden="true" />
                   {{
                     'marketplace.goals.student.progress'
                       | t: { confirmed: coins(g.confirmedAmount), target: coins(g.targetAmount) }
@@ -393,6 +399,7 @@ export class GoalDetailStudentPageComponent {
 
   private readonly contributionTarget: ContributionTarget = {
     reload: () => this.goalResource.reload(),
+    isLoading: () => this.goalResource.isLoading(),
   };
 
   constructor() {
@@ -444,6 +451,12 @@ export class GoalDetailStudentPageComponent {
     if (type === 'BOOST_XP') return 'xp-boost';
     if (type === 'BOOST_COINS') return 'coins-boost';
     return 'trophy';
+  });
+
+  /** The icon copied from the source offer when the goal was created. */
+  readonly rewardItemIcon = computed<ItemIcon>(() => {
+    const item = this.goal()?.rewardItem;
+    return itemIconOf(item?.itemType, item, item?.configuration);
   });
 
   /** A coin amount grouped by thousands in the active language ("10.000"). */

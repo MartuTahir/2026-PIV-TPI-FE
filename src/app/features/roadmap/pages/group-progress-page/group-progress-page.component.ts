@@ -3,8 +3,10 @@ import {
   Component,
   ElementRef,
   computed,
+  effect,
   inject,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -35,6 +37,9 @@ import {
 import { GroupComparisonTableComponent } from '../../ui/group-comparison-table/group-comparison-table.component';
 
 /** One row of the table, ready to render. */
+/** Rows per page requested from the server (`page`/`size`, tpi-roadmap#340). */
+const PROGRESS_PAGE_SIZE = 10;
+
 interface ProgressLine {
   studentId: string;
   /** Name from Courses; null when the roster does not bring this student. */
@@ -96,6 +101,8 @@ interface ProgressLine {
         @if (comparisonRows().length >= 2) {
           <app-group-comparison-table
             [summaries]="comparisonRows()"
+            [retrying]="cohortProgress.isLoading()"
+            (retryRequested)="cohortProgress.reload()"
             (groupSelected)="selectGroupFromComparison($event)"
           />
         }
@@ -106,7 +113,7 @@ interface ProgressLine {
             [placeholder]="'groupProgress.groupPlaceholder' | t"
             [options]="groupOptions()"
             [value]="groupId()"
-            (valueChange)="groupId.set($event)"
+            (valueChange)="selectGroup($event)"
           />
         </div>
 
@@ -125,14 +132,14 @@ interface ProgressLine {
                 {{ 'groupProgress.retry' | t }}
               </generic-button>
             </generic-empty-state>
-          } @else if (lines().length === 0) {
+          } @else if (totalStudents() === 0) {
             <generic-empty-state
               [title]="'groupProgress.emptyTitle' | t"
               [description]="'groupProgress.emptyDescription' | t"
             />
           } @else {
             <p class="summary" aria-live="polite">
-              {{ 'groupProgress.summary' | t: { count: lines().length, group: groupName() } }}
+              {{ 'groupProgress.summary' | t: { count: totalStudents(), group: groupName() } }}
             </p>
             <!-- The kit table has no caption input yet: the region names it for assistive tech. -->
             <div
@@ -144,7 +151,10 @@ interface ProgressLine {
                 [columns]="columns()"
                 [rows]="rows()"
                 [searchable]="false"
-                [pageSize]="rows().length"
+                [pageSize]="pageSize"
+                [total]="externalTotal()"
+                [page]="page()"
+                (pageChange)="page.set($event)"
               >
                 <ng-template genericTableCell="name" let-row>
                   @let line = lineOf(row);
@@ -196,6 +206,11 @@ export class GroupProgressPageComponent {
   /** Group chosen in the selector; empty until the teacher picks one. */
   protected readonly groupId = signal('');
 
+  /** Rows per page requested from the server; it never downloads the whole roster. */
+  protected readonly pageSize = PROGRESS_PAGE_SIZE;
+  /** Zero-based page of the student table; a signal so the request follows it. */
+  protected readonly page = signal(0);
+
   /** Groups of the cohort, from Courses. */
   protected readonly groups = this.courses.listGroups(() => this.courseId || undefined);
 
@@ -209,6 +224,8 @@ export class GroupProgressPageComponent {
   protected readonly progress = this.data.groupProgress(
     () => this.courseId || undefined,
     () => this.groupId() || undefined,
+    () => this.page(),
+    () => this.pageSize,
   );
 
   protected readonly groupOptions = computed<GenericSelectOption[]>(() =>
@@ -258,9 +275,41 @@ export class GroupProgressPageComponent {
     () => this.groupOptions().find(option => option.value === this.groupId())?.label ?? '',
   );
 
+  /** Total students of the group, not of the page on screen. */
+  protected readonly totalStudents = computed(() => {
+    const progress = this.progress.value();
+    return progress?.totalElements ?? progress?.totalStudents ?? 0;
+  });
+
+  /**
+   * Total for the table's external pagination. An older backend ignores `page`/`size` and sends
+   * no metadata: the table then pages the full roster on the client instead of showing all rows.
+   */
+  protected readonly externalTotal = computed(() =>
+    this.progress.value()?.totalPages === undefined ? undefined : this.totalStudents(),
+  );
+
+  constructor() {
+    // A group that shrinks (or a stale page after a reload) never leaves the table on an empty
+    // page: when the server reports fewer pages, the last one is requested again.
+    effect(() => {
+      const totalPages = this.progress.value()?.totalPages ?? 0;
+      if (totalPages > 0 && this.page() >= totalPages) {
+        untracked(() => this.page.set(totalPages - 1));
+      }
+    });
+  }
+
   protected selectGroupFromComparison(groupId: string): void {
+    this.page.set(0);
     this.groupId.set(groupId);
     this.detailContainer()?.nativeElement.focus();
+  }
+
+  /** Changes the group and goes back to its first page. */
+  protected selectGroup(groupId: string): void {
+    this.page.set(0);
+    this.groupId.set(groupId);
   }
 
   protected readonly lines = computed<ProgressLine[]>(() => {

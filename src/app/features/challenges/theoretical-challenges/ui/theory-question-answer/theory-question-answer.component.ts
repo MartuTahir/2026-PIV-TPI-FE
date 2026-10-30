@@ -102,7 +102,7 @@ import {
 
       @if (!answerable()) {
         <generic-callout tone="warning" [title]="'theoryQuestion.unsupportedTitle' | t">
-          <p>{{ 'theoryQuestion.unsupportedBody' | t: { type: type() } }}</p>
+          <p>{{ 'theoryQuestion.unsupportedBody' | t }}</p>
         </generic-callout>
       } @else {
         @if (isCalculated() && calculatedValues().length > 0) {
@@ -133,6 +133,8 @@ import {
             } @else {
               <!-- The statement names the radio group; the card header already shows it. -->
               <generic-multiple-choice
+                [correctLabel]="'kit.choice.correct' | t"
+                [incorrectLabel]="'kit.choice.incorrect' | t"
                 class="named-choice"
                 [question]="statement() | statementText"
                 [options]="choiceOptions()"
@@ -205,6 +207,8 @@ import {
           @case ('CALCULATED_MULTIPLE_CHOICE') {
             <!-- Las opciones llegan ya sorteadas, como numeros: se muestran con dos decimales. -->
             <generic-multiple-choice
+              [correctLabel]="'kit.choice.correct' | t"
+              [incorrectLabel]="'kit.choice.incorrect' | t"
               class="named-choice"
               [question]="statement() | statementText"
               [options]="calculatedChoices()"
@@ -491,11 +495,15 @@ export class TheoryQuestionAnswerComponent {
   /** User-facing label of {@link type}. */
   protected readonly typeLabel = computed(() => {
     this.i18n.lang();
-    return theoryItemTypeLabel(this.i18n, this.type());
+    return this.i18n.has(`theoryBank.type.${this.type()}`)
+      ? theoryItemTypeLabel(this.i18n, this.type())
+      : this.i18n.t('theoryQuestion.unsupportedType');
   });
 
   /** The points in the scale of the content, e.g. "2,50" for 25 on a scale of 10. */
-  protected readonly pointsLabel = computed(() => formatInScale(this.points(), this.gradeScale()));
+  protected readonly pointsLabel = computed(() =>
+    formatInScale(this.points(), this.gradeScale(), this.i18n.locale()),
+  );
 
   /** `MULTIPLE_CHOICE` options, identified by their index. */
   protected readonly choiceOptions = computed<GenericChoiceOption[]>(() =>

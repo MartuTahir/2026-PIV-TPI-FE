@@ -214,6 +214,91 @@ describe('ChannelMessageItemComponent', () => {
     expect(icon?.textContent?.trim()).toBe('🕒');
   });
 
+  it('renders blocked notice when status is BLOCKED for own message', () => {
+    const element = render({
+      id: '6',
+      text: 'Mensaje indebido',
+      from: 'me',
+      authorRole: 'STUDENT',
+      status: 'BLOCKED',
+    });
+
+    const article = element.querySelector('article');
+    expect(article?.classList.contains('message--blocked')).toBe(true);
+    expect(element.textContent).toContain('Tu mensaje no fue enviado porque incumple las normas.');
+    expect(element.textContent).not.toContain('Mensaje indebido');
+  });
+
+  it('renders neutral moderation notice when status is BLOCKED for third-party message', () => {
+    const element = render({
+      id: '6',
+      text: 'Mensaje indebido de otro',
+      from: 'them',
+      authorRole: 'STUDENT',
+      status: 'BLOCKED',
+    });
+
+    const article = element.querySelector('article');
+    expect(article?.classList.contains('message--blocked')).toBe(true);
+    expect(element.textContent).toContain('Este mensaje fue eliminado por moderación.');
+    expect(element.textContent).not.toContain('Mensaje indebido de otro');
+  });
+
+  it('keeps a reported block red with the conduct notice', () => {
+    const element = render({
+      id: '6',
+      text: 'Mensaje indebido',
+      from: 'them',
+      authorRole: 'STUDENT',
+      status: 'BLOCKED',
+      reported: true,
+      conductBlock: true,
+      displayMessage: 'Contenido censurado por el moderador.',
+    });
+
+    const article = element.querySelector('article');
+    expect(article?.classList.contains('message--blocked')).toBe(true);
+    expect(element.textContent).toContain(
+      'Mensaje bloqueado por incumplir las normas de convivencia',
+    );
+    expect(element.textContent).not.toContain('Mensaje indebido');
+    expect(element.textContent).not.toContain('Contenido censurado');
+  });
+
+  it('keeps a cleared report as the original bubble, with a check and no report action', () => {
+    const element = render({
+      id: '550e8400-e29b-41d4-a716-446655440000',
+      text: 'Sigue en pie',
+      from: 'them',
+      authorRole: 'STUDENT',
+      status: 'DELIVERED',
+      reported: true,
+      review: 'cleared',
+    });
+
+    const article = element.querySelector('article');
+    expect(article?.classList.contains('message--blocked')).toBe(false);
+    expect(article?.classList.contains('message--review')).toBe(false);
+    expect(article?.textContent).toContain('Sigue en pie');
+    const mark = element.querySelector('.message__reviewed');
+    expect(mark?.getAttribute('title')).toContain('revisado');
+    expect(article?.contains(mark)).toBe(false);
+    expect(fixture.componentInstance.canReport()).toBe(false);
+  });
+
+  it('renders custom displayMessage when present on BLOCKED message', () => {
+    const element = render({
+      id: '6',
+      text: 'Mensaje indebido',
+      from: 'them',
+      authorRole: 'STUDENT',
+      status: 'BLOCKED',
+      displayMessage: 'Contenido censurado por el moderador.',
+    });
+
+    expect(element.textContent).toContain('Contenido censurado por el moderador.');
+  });
+
   describe('profile card of the author', () => {
     const base: CourseChannelMessage = {
       id: '1',
@@ -235,6 +320,17 @@ describe('ChannelMessageItemComponent', () => {
       const element = render(base);
       expect(element.querySelector('app-user-mini-profile')).toBeNull();
       expect(element.querySelector('.message__name')?.textContent).toContain('Ana Torres');
+    });
+
+    it('calls the viewer "Vos" when the roster has no name for them', () => {
+      const element = render({
+        ...base,
+        from: 'me',
+        authorId: 'u-1',
+        authorName: 'Estudiante sin nombre',
+      });
+      expect(element.querySelector('.message__name')?.textContent).toContain('Vos');
+      expect(element.textContent).not.toContain('Estudiante sin nombre');
     });
 
     it("does not offer the viewer's own line", () => {
@@ -383,6 +479,8 @@ describe('ChannelMessageItemComponent', () => {
         expect(trigger()).toBeNull();
       }
       render(delivered({ status: 'BLOCKED', from: 'me' }));
+      expect(trigger()).toBeNull();
+      render(delivered({ status: 'BLOCKED', from: 'them' }));
       expect(trigger()).toBeNull();
     });
 

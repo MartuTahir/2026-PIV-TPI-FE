@@ -2,13 +2,12 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   input,
   output,
   signal,
 } from '@angular/core';
-
-import { finalize } from 'rxjs';
 
 import {
   GenericButton,
@@ -23,7 +22,6 @@ import {
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
-import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
   CSV_FILE_EXTENSION,
   CSV_MAX_SIZE_BYTES,
@@ -33,23 +31,18 @@ import {
 import {
   ManualEnrollmentResult,
   RosterUploadChannel,
-  RosterUploadOutcome,
   isValidInstitutionalEmail,
 } from '../../data-access/roster-upload.models';
-import { RosterUploadError, RosterUploadService } from '../../data-access/roster-upload.service';
 import { CsvImportSummaryComponent } from '../csv-import-summary/csv-import-summary.component';
-
-/**
- * Outcome of a channel attempt, kept apart from its loading flag: a `finalize`
- * that reset a single state would wipe the success or error the handler just
- * set, so busy-ness lives in its own signal.
- */
-type ChannelState = 'idle' | 'success' | 'error';
 
 /**
  * Shared roster upload modal: lets the professor alternate between manual
  * enrollment (one institutional email at a time) and CSV import (whole file),
  * keeping the two channels' validation and feedback independent.
+ *
+ * Presentational only: it validates the form and the file, then emits what the
+ * professor submitted. The owning page performs the request and passes the
+ * busy flag, the error and the result back down as inputs.
  */
 @Component({
   selector: 'app-roster-upload-modal',
@@ -67,11 +60,12 @@ type ChannelState = 'idle' | 'success' | 'error';
   ],
   template: `
     <generic-modal
+      [closeLabel]="'common.actions.close' | t"
       [open]="true"
       [title]="'courses.rosterUpload.title' | t"
       [subtitle]="'courses.rosterUpload.subtitle' | t"
       size="lg"
-      [dismissable]="!isAnyLoading()"
+      [dismissable]="!isAnySubmitting()"
       (closed)="cancelled.emit()"
     >
       <div class="upload-body">
@@ -84,25 +78,27 @@ type ChannelState = 'idle' | 'success' | 'error';
         @switch (channel()) {
           @case ('MANUAL') {
             <form class="panel" (submit)="submitManual($event)" novalidate>
-              @if (manualState() === 'error' && manualError()) {
+              @if (manualError() || manualBlocked()) {
                 <generic-callout
                   tone="danger"
                   [title]="'courses.rosterUpload.manualErrorTitle' | t"
                 >
-                  <p>{{ manualError() }}</p>
+                  <p>
+                    {{
+                      manualBlocked() ? ('courses.rosterUpload.noPermission' | t) : manualError()
+                    }}
+                  </p>
                 </generic-callout>
               }
-              @if (manualState() === 'success') {
+              @if (manualResult(); as result) {
                 <generic-callout [tone]="manualCalloutTone()" [title]="manualCalloutTitle() | t">
                   <p>{{ manualSuccess() }}</p>
-                  @if (manualResult(); as result) {
-                    @if (result.errors.length > 0) {
-                      <ul class="detail-list">
-                        @for (error of result.errors; track error.rowNumber) {
-                          <li>{{ error.message }}</li>
-                        }
-                      </ul>
-                    }
+                  @if (result.errors.length > 0) {
+                    <ul class="detail-list">
+                      @for (error of result.errors; track error.rowNumber) {
+                        <li>{{ error.message }}</li>
+                      }
+                    </ul>
                   }
                 </generic-callout>
               }
@@ -110,10 +106,10 @@ type ChannelState = 'idle' | 'success' | 'error';
               <generic-input
                 [label]="'courses.rosterUpload.email' | t"
                 type="email"
-                placeholder="nombre.apellido@academia.utn.edu.ar"
+                [placeholder]="'courses.rosterUpload.emailPlaceholder' | t"
                 [value]="email()"
                 [error]="emailError()"
-                [disabled]="isManualLoading()"
+                [disabled]="manualSubmitting()"
                 (valueChange)="setEmail($event)"
               />
 
@@ -121,15 +117,17 @@ type ChannelState = 'idle' | 'success' | 'error';
                 <generic-button
                   type="button"
                   variant="ghost"
-                  [disabled]="isManualLoading()"
+                  [disabled]="isAnySubmitting()"
                   (click)="cancelled.emit()"
                 >
                   {{ 'courses.common.cancel' | t }}
                 </generic-button>
-                <generic-button type="submit" variant="primary" [disabled]="isManualLoading()">
+                <generic-button type="submit" variant="primary" [disabled]="manualSubmitting()">
                   {{
-                    (isManualLoading() ? 'courses.rosterUpload.adding' : 'courses.rosterUpload.add')
-                      | t
+                    (manualSubmitting()
+                      ? 'courses.rosterUpload.adding'
+                      : 'courses.rosterUpload.add'
+                    ) | t
                   }}
                 </generic-button>
               </div>
@@ -138,12 +136,12 @@ type ChannelState = 'idle' | 'success' | 'error';
 
           @case ('CSV') {
             <div class="panel">
-              @if (csvState() === 'error' && csvError()) {
+              @if (csvError() || csvBlocked()) {
                 <generic-callout tone="danger" [title]="'courses.rosterUpload.csvErrorTitle' | t">
-                  <p>{{ csvError() }}</p>
+                  <p>{{ csvBlocked() ? ('courses.rosterUpload.noPermission' | t) : csvError() }}</p>
                 </generic-callout>
               }
-              @if (csvState() === 'success') {
+              @if (csvSuccess() && !csvSummary()) {
                 <generic-callout
                   tone="success"
                   [title]="'courses.rosterUpload.csvSuccessTitle' | t"
@@ -164,7 +162,7 @@ type ChannelState = 'idle' | 'success' | 'error';
                   class="sr-only"
                   type="file"
                   [accept]="csvAccept"
-                  [disabled]="isCsvLoading()"
+                  [disabled]="csvSubmitting()"
                   (change)="onFilePicked($event)"
                 />
                 @if (selectedFile(); as file) {
@@ -186,18 +184,18 @@ type ChannelState = 'idle' | 'success' | 'error';
                 <generic-button
                   type="button"
                   variant="ghost"
-                  [disabled]="isCsvLoading()"
+                  [disabled]="isAnySubmitting()"
                   (click)="cancelled.emit()"
                 >
                   {{ 'courses.common.cancel' | t }}
                 </generic-button>
                 <generic-button
                   variant="primary"
-                  [disabled]="isCsvLoading() || !selectedFile()"
+                  [disabled]="csvSubmitting() || !selectedFile()"
                   (click)="submitCsv()"
                 >
                   {{
-                    (isCsvLoading()
+                    (csvSubmitting()
                       ? 'courses.rosterUpload.processing'
                       : 'courses.rosterUpload.upload'
                     ) | t
@@ -208,7 +206,7 @@ type ChannelState = 'idle' | 'success' | 'error';
           }
         }
 
-        @if (channel() === 'CSV' && isCsvLoading()) {
+        @if (channel() === 'CSV' && csvSubmitting()) {
           <div class="busy" aria-live="polite">
             <generic-spinner size="sm" [label]="'courses.rosterUpload.processingCsv' | t" />
           </div>
@@ -216,8 +214,8 @@ type ChannelState = 'idle' | 'success' | 'error';
       </div>
     </generic-modal>
 
-    @if (csvSummary(); as summary) {
-      <app-csv-import-summary [result]="summary" [open]="true" (closed)="closeCsvSummary()" />
+    @if (csvSummary(); as result) {
+      <app-csv-import-summary [result]="result" [open]="true" (closed)="summaryDismissed.emit()" />
     }
   `,
   styles: `
@@ -286,15 +284,51 @@ type ChannelState = 'idle' | 'success' | 'error';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RosterUploadModalComponent {
-  private readonly uploadService = inject(RosterUploadService);
-  private readonly facade = inject(CohortContextFacade);
   private readonly i18n = inject(I18nPort);
 
-  /** Cohort the students will be added to; falls back to the active context. */
-  readonly cohortId = input<string>();
+  /**
+   * Whether the professor may write in this cohort.
+   *
+   * The page resolves the permission; the modal only renders the refusal
+   * instead of emitting a request the backend would reject.
+   */
+  readonly readOnly = input(false);
 
-  /** Emitted once a channel succeeds, so the roster can reload. */
-  readonly completed = output<RosterUploadOutcome>();
+  /** Whether the page has a manual enrollment in flight. */
+  readonly manualSubmitting = input(false);
+
+  /** Message the page received when the manual enrollment failed. */
+  readonly manualError = input('');
+
+  /** Confirmation the page wrote once the manual enrollment was stored or skipped. */
+  readonly manualSuccess = input('');
+
+  /** Metrics of the last manual enrollment; null until the page reports one. */
+  readonly manualResult = input<ManualEnrollmentResult | null>(null);
+
+  /** Whether the page has a CSV import in flight. */
+  readonly csvSubmitting = input(false);
+
+  /** Message the page received when the CSV import failed. */
+  readonly csvError = input('');
+
+  /** Confirmation the page wrote once the CSV import completed. */
+  readonly csvSuccess = input('');
+
+  /** Metrics of the last CSV import; also gates the summary modal. */
+  readonly csvSummary = input<CsvImportResult | null>(null);
+
+  /** Emitted with the validated email; the page owns the enrollment call. */
+  readonly manualSubmitted = output<string>();
+
+  /** Emitted with the validated file; the page owns the import call. */
+  readonly csvSubmitted = output<File>();
+
+  /** Emitted when the professor dismisses the metrics summary. */
+  readonly summaryDismissed = output<void>();
+
+  /** Emitted when the professor picks a new file; the page clears the CSV feedback. */
+  readonly fileChanged = output<void>();
 
   /** Emitted when the professor dismisses the modal. */
   readonly cancelled = output<void>();
@@ -310,44 +344,21 @@ export class RosterUploadModalComponent {
   readonly channel = signal<RosterUploadChannel>('CSV');
   readonly email = signal('');
   readonly emailError = signal('');
-  readonly manualState = signal<ChannelState>('idle');
-  readonly isManualLoading = signal(false);
-  readonly manualError = signal('');
-  readonly manualSuccess = signal('');
-
-  /**
-   * Metrics of the last manual enrollment, kept so a duplicate can be told
-   * apart from an actual alta: the backend answers 200 for both.
-   */
-  readonly manualResult = signal<ManualEnrollmentResult | null>(null);
-
   readonly selectedFile = signal<File | null>(null);
   readonly fileError = signal('');
-  readonly csvState = signal<ChannelState>('idle');
-  readonly isCsvLoading = signal(false);
-  readonly csvError = signal('');
-  readonly csvSuccess = signal('');
   readonly isDragging = signal(false);
 
   /**
-   * Metrics of the last completed CSV import, shown in the summary modal.
-   *
-   * Stays null while idle so the summary never renders for the manual channel,
-   * which has no processing metrics to report.
+   * Whether a submit was attempted while the cohort is read-only, so the
+   * refusal appears on the same channel the professor was using.
    */
-  readonly csvSummary = signal<CsvImportResult | null>(null);
+  readonly manualBlocked = signal(false);
+  readonly csvBlocked = signal(false);
 
-  /**
-   * Whether a completed import added students, which is the only case where the
-   * roster listing behind this modal needs to be refetched.
-   */
-  readonly hasAddedStudents = computed(() => (this.csvSummary()?.addedCount ?? 0) > 0);
+  readonly isAnySubmitting = computed(() => this.manualSubmitting() || this.csvSubmitting());
 
   /** Restricts the picker to CSV files, as the DoD requires. */
   readonly csvAccept = CSV_MIME_TYPES;
-
-  readonly isReadOnly = this.facade.isReadOnly;
-  readonly isAnyLoading = computed(() => this.isManualLoading() || this.isCsvLoading());
 
   /** Whether the last manual enrollment was skipped as a duplicate. */
   readonly wasManualDuplicate = computed(() => (this.manualResult()?.duplicateCount ?? 0) > 0);
@@ -364,24 +375,30 @@ export class RosterUploadModalComponent {
       : 'courses.rosterUpload.addedTitle',
   );
 
-  private get effectiveCohortId(): string {
-    return this.cohortId() ?? this.facade.cohort()?.id ?? '';
+  constructor() {
+    // The input is cleared only once the page reports the backend stored the student.
+    effect(() => {
+      if (this.manualResult()) this.email.set('');
+    });
   }
 
   setChannel(channel: string): void {
     if (channel !== 'MANUAL' && channel !== 'CSV') return;
+    this.manualBlocked.set(false);
+    this.csvBlocked.set(false);
     this.channel.set(channel);
   }
 
   setEmail(value: string): void {
     this.email.set(value);
     if (this.emailError()) this.emailError.set('');
+    if (this.manualBlocked()) this.manualBlocked.set(false);
   }
 
   /** Client-side guard so an obvious typo never becomes a request. */
   submitManual(event: Event): void {
     event.preventDefault();
-    if (this.isManualLoading()) return;
+    if (this.manualSubmitting()) return;
 
     const email = this.email().trim();
     if (!email) {
@@ -392,45 +409,14 @@ export class RosterUploadModalComponent {
       this.emailError.set(this.i18n.t('courses.rosterUpload.emailInvalid'));
       return;
     }
-    if (this.isReadOnly()) {
-      this.manualState.set('error');
-      this.manualError.set(this.i18n.t('courses.rosterUpload.noPermission'));
+    if (this.readOnly()) {
+      this.manualBlocked.set(true);
       return;
     }
 
     this.emailError.set('');
-    this.manualState.set('idle');
-    this.isManualLoading.set(true);
-    this.manualError.set('');
-    this.manualSuccess.set('');
-    this.manualResult.set(null);
-
-    this.uploadService
-      .enrollManually(this.effectiveCohortId, { institutionalEmail: email })
-      .pipe(finalize(() => this.isManualLoading.set(false)))
-      .subscribe({
-        next: result => {
-          this.manualResult.set(result);
-          this.manualState.set('success');
-          this.email.set('');
-          if ((result.duplicateCount ?? 0) > 0) {
-            this.manualSuccess.set(this.i18n.t('courses.rosterUpload.duplicate', { email }));
-          } else {
-            this.manualSuccess.set(this.i18n.t('courses.rosterUpload.added', { email }));
-          }
-          // Emitted for duplicates too: the counters travel with it so the page
-          // can skip the refetch when nothing was actually written.
-          this.completed.emit({ channel: 'MANUAL', email, result });
-        },
-        error: (error: unknown) => {
-          this.manualState.set('error');
-          this.manualError.set(
-            error instanceof RosterUploadError
-              ? error.message
-              : this.i18n.t('courses.rosterErrors.addStudent'),
-          );
-        },
-      });
+    this.manualBlocked.set(false);
+    this.manualSubmitted.emit(email);
   }
 
   onFilePicked(event: Event): void {
@@ -460,9 +446,8 @@ export class RosterUploadModalComponent {
    */
   acceptFile(file: File): void {
     this.fileError.set('');
-    this.csvState.set('idle');
-    this.csvSuccess.set('');
-    this.csvError.set('');
+    this.csvBlocked.set(false);
+    this.fileChanged.emit();
 
     if (!file.name.toLowerCase().endsWith(CSV_FILE_EXTENSION)) {
       this.selectedFile.set(null);
@@ -479,56 +464,18 @@ export class RosterUploadModalComponent {
 
   submitCsv(): void {
     const file = this.selectedFile();
-    if (!file || this.isCsvLoading()) return;
+    if (!file || this.csvSubmitting()) return;
 
-    if (this.isReadOnly()) {
-      this.csvState.set('error');
-      this.csvError.set(this.i18n.t('courses.rosterUpload.noPermission'));
+    if (this.readOnly()) {
+      this.csvBlocked.set(true);
       return;
     }
 
-    this.csvState.set('idle');
-    this.isCsvLoading.set(true);
-    this.csvError.set('');
-    this.csvSuccess.set('');
-
-    this.uploadService
-      .importCsv(this.effectiveCohortId, file)
-      .pipe(finalize(() => this.isCsvLoading.set(false)))
-      .subscribe({
-        next: result => {
-          this.csvState.set('success');
-          this.csvSummary.set(result);
-          this.csvSuccess.set(
-            this.i18n.t('courses.rosterUpload.processed', {
-              processed: result.processedCount,
-              added: result.addedCount,
-            }),
-          );
-          this.completed.emit({ channel: 'CSV', result });
-        },
-        error: (error: unknown) => {
-          this.csvState.set('error');
-          this.csvError.set(
-            error instanceof RosterUploadError
-              ? error.message
-              : this.i18n.t('courses.rosterUpload.csvFailed'),
-          );
-        },
-      });
+    this.csvBlocked.set(false);
+    this.csvSubmitted.emit(file);
   }
 
   fileSizeLabel(file: File): string {
     return `${(file.size / 1024).toFixed(1)} KB`;
-  }
-
-  /**
-   * Dismisses the metrics summary.
-   *
-   * The import itself already emitted `completed`, so closing the summary only
-   * hides the numbers; it must not re-notify the roster.
-   */
-  closeCsvSummary(): void {
-    this.csvSummary.set(null);
   }
 }

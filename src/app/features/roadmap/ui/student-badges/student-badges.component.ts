@@ -6,12 +6,18 @@ import {
   GenericEmptyState,
   GenericSpinner,
   GenericSubtitle,
+  ThemeService as UiThemeService,
 } from '@2026-p4-fe/ui';
 
+import { AccentService } from '../../../../core/accent/accent.service';
+import { VisionService } from '../../../../core/a11y/vision.service';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { BadgesDataPort } from '../../data-access/badges/badges-data.port';
 import { badgeShowcaseItem } from '../../data-access/badges/badge-showcase';
+import { ThemeService as RoadmapThemeService } from '../../data-access/theme/theme.service';
+import { insignia3dImageOf } from '../badge-icons/insignia-3d';
 
 /**
  * «Mis insignias» of a course for the student: the earned ones, saying why each was earned and
@@ -39,6 +45,20 @@ export class StudentBadgesComponent {
   private readonly data = inject(BadgesDataPort);
   private readonly auth = inject(AuthService);
   private readonly i18n = inject(I18nPort);
+  private readonly regional = inject(RegionalFormatService);
+  private readonly uiTheme = inject(UiThemeService);
+  private readonly accent = inject(AccentService);
+  private readonly vision = inject(VisionService);
+  private readonly roadmapTheme = inject(RoadmapThemeService);
+
+  private insigniaThemeKey(): string {
+    return [
+      this.uiTheme.theme(),
+      this.accent.active(),
+      this.vision.mode(),
+      this.roadmapTheme.environment(),
+    ].join('|');
+  }
 
   /** The signed-in student's badges of the course (never another student's). */
   protected readonly badges = rxResource({
@@ -52,11 +72,17 @@ export class StudentBadgesComponent {
 
   protected readonly earned = computed(() => {
     this.i18n.lang(); // re-translate when the language changes
-    return (this.badges.value()?.earned ?? []).map(b => badgeShowcaseItem(this.i18n, b, true));
+    const themeKey = this.insigniaThemeKey();
+    return (this.badges.value()?.earned ?? []).map(b =>
+      badgeShowcaseItem(this.i18n, this.regional, b, true, insignia3dImageOf(b.code, themeKey)),
+    );
   });
 
   protected readonly pending = computed(() => {
     this.i18n.lang();
-    return (this.badges.value()?.pending ?? []).map(b => badgeShowcaseItem(this.i18n, b, false));
+    const themeKey = this.insigniaThemeKey();
+    return (this.badges.value()?.pending ?? []).map(b =>
+      badgeShowcaseItem(this.i18n, this.regional, b, false, insignia3dImageOf(b.code, themeKey)),
+    );
   });
 }

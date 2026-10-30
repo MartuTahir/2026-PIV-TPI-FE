@@ -1,24 +1,44 @@
 <section class="panel" [attr.aria-labelledby]="'providers-title-' + scope().kind">
   <div class="head">
     <div class="intro">
-      <h2 class="title" [id]="'providers-title-' + scope().kind">
-        {{ copy().title | t }}
-      </h2>
-      <p class="lede">
-        {{ copy().lede | t }}
-        <span class="note">{{ copy().note | t }}</span>
-      </p>
+      <div class="title-row">
+        <h2 class="title" [id]="'providers-title-' + scope().kind">
+          {{ copy().title | t }}
+        </h2>
+        <app-help-hint [topic]="introHelp()" />
+      </div>
+      <p class="note">{{ copy().note | t }}</p>
     </div>
-    <generic-button
-      variant="primary"
-      [disabled]="vaultDown() || protocols.isLoading()"
-      [attr.title]="vaultDown() ? ('admin.llm.providers.vault.downShort' | t) : null"
-      (click)="openAdd()"
-    >
-      <span aria-hidden="true">+</span>
-      {{ 'admin.llm.providers.add' | t }}
-    </generic-button>
+    @if (canEdit()) {
+      <generic-button
+        variant="primary"
+        [disabled]="vaultDown() || protocols.isLoading() || protocols.error()"
+        [attr.title]="vaultDown() ? ('admin.llm.providers.vault.downShort' | t) : null"
+        (click)="openAdd()"
+      >
+        <span aria-hidden="true">+</span>
+        {{ 'admin.llm.providers.add' | t }}
+      </generic-button>
+    }
   </div>
+
+  @if (protocols.error()) {
+    <generic-callout tone="danger" [title]="'admin.llm.providers.protocolsLoadFailedTitle' | t">
+      <p>{{ 'admin.llm.providers.protocolsLoadFailedBody' | t }}</p>
+      <generic-button action variant="ghost" size="sm" (click)="protocols.reload()">
+        {{ 'admin.llm.common.retry' | t }}
+      </generic-button>
+    </generic-callout>
+  }
+
+  @if (status.error()) {
+    <generic-callout tone="warning" [title]="'admin.llm.providers.vaultStatusLoadFailedTitle' | t">
+      <p>{{ 'admin.llm.providers.vaultStatusLoadFailedBody' | t }}</p>
+      <generic-button action variant="ghost" size="sm" (click)="status.reload()">
+        {{ 'admin.llm.common.retry' | t }}
+      </generic-button>
+    </generic-callout>
+  }
 
   <div class="bar">
     <div class="strip" [class.down]="vaultDown()" role="status">
@@ -28,12 +48,12 @@
           <b>{{ 'admin.llm.providers.vault.down' | t }}</b>
         </span>
         <span class="muted">{{ 'admin.llm.providers.vault.downBody' | t }}</span>
-      } @else if (status.value()) {
+      } @else if (status.value() && !status.error()) {
         <span>
           <span class="dot ok" aria-hidden="true"></span>
           <b>{{ 'admin.llm.providers.vault.up' | t }}</b>
         </span>
-        <span class="muted">{{ 'admin.llm.providers.vault.upBody' | t }}</span>
+        <app-help-hint [topic]="vaultHelp" />
       }
       <span class="muted count">
         {{ 'admin.llm.providers.vault.counts' | t: { providers: total(), keys: keyCount() } }}
@@ -81,6 +101,8 @@
             [test]="tests()[card.id] ?? null"
             [layout]="mode() === 'list' ? 'row' : 'card'"
             [detailOpen]="detailId() === card.id"
+            [editable]="canEdit()"
+            [fundsEditable]="canEditFunds()"
             (action)="onAction(card, $event)"
           />
         </li>
@@ -149,3 +171,5 @@
     />
   }
 }
+
+<app-key-funds-drawer (fundsUpdated)="onFundsUpdated()" />

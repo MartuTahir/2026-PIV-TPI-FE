@@ -1,3 +1,4 @@
+import { provideSystemSettingsTesting } from '../../../../../core/config/system-settings/system-settings.testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { I18nPort } from '../../../../../core/i18n';
@@ -14,7 +15,7 @@ describe('ReviewMetricsComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [ReviewMetricsComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSystemSettingsTesting(), provideSpanishI18n()],
     }).compileComponents();
 
     fixture = TestBed.createComponent(ReviewMetricsComponent);
@@ -61,6 +62,12 @@ describe('ReviewMetricsComponent', () => {
       'quality',
       'delivery',
     ]);
+  });
+
+  it('omits nonexistent technical quality while preserving delivery information', () => {
+    render({ mode: 'details', showTechnicalQuality: false, quality: null, late: false });
+    expect(component.visibleMetrics().map(metric => metric.id)).toEqual(['delivery']);
+    expect(host.querySelector('[data-metric="quality"]')).toBeNull();
   });
 
   it('labels the original score when the penalized score is missing', () => {

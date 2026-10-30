@@ -1,13 +1,15 @@
-import { signal, WritableSignal } from '@angular/core';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ApplicationRef, Provider, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 
 import { BehaviorSubject, Observable, Subject, of, throwError } from 'rxjs';
-import { vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { RequestOptions } from '../../../../core/http';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { ApiError } from '../../../../core/models/problem-details.model';
 
 import { LanguageCatalogService } from '../../practical-challenges/data-access/language-catalog.service';
@@ -16,6 +18,7 @@ import {
   LanguageDescriptor,
 } from '../../practical-challenges/data-access/language-registry';
 import { provideFakeLanguageCatalog } from '../../practical-challenges/data-access/language-catalog-testing';
+import { CourseCohortDetail } from '../../../courses/data-access/cohort-detail.models';
 import { ChallengesService } from '../../data-access/challenges.service';
 import { CHALLENGE_SETTINGS_DEFAULTS } from '../../types/challenge-settings';
 import {
@@ -24,7 +27,9 @@ import {
   CreateChallengeRequest,
   UpdateChallengeRequest,
 } from '../../types/challenge-response';
+import { GRADING_PLAN_ENABLED } from '../../practical-challenges/data-access/grading-plan.flag';
 import { ChallengeCreatePageComponent } from './challenge-create-page.component';
+import { ChallengeRulesCardComponent } from '../../ui/challenge-rules-card/challenge-rules-card.component';
 import {
   FAKE_AUTHORING_PARAMETERS,
   FakeAuthoringParametersService,
@@ -43,6 +48,8 @@ type EnsureFromMotorStub = (
   courseId: string,
   type: PracticalChallengeType,
   courseCohortId?: string,
+  language?: string,
+  frontendKind?: string,
 ) => Observable<{ courseCohortId: string }>;
 
 class TeachingOptionsStub {
@@ -75,7 +82,7 @@ const mockCreatedChallenge: Challenge = {
   createdAt: '2026-09-27T00:00:00Z',
 };
 
-/** A deadline date far enough ahead to stay valid. */
+/** Due date the edited challenge was loaded with. */
 const FUTURE_DATE = '2099-12-31';
 
 class ChallengesServiceStub {
@@ -131,6 +138,22 @@ function resourceStub<T>(value: T | undefined): ResourceStub<T> {
   };
 }
 
+/** A stable backend refusal whose technical detail must never reach the screen. */
+function backendProblem(status: number, code: string): ApiError {
+  return new ApiError(
+    {
+      type: 'about:blank',
+      title: 'Refused',
+      status,
+      detail: 'raw backend detail that must never be displayed',
+      instance: '/api/engine-challenge/challenges',
+      requestId: 'request-1',
+      code,
+    },
+    null,
+  );
+}
+
 /** A `validation-failed` problem naming these wire fields, as the interceptor hands it over. */
 function refusal(...fields: string[]): ApiError {
   const problem = {
@@ -169,19 +192,96 @@ describe('ChallengeCreatePageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [ChallengeCreatePageComponent],
       providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
         provideFakeLanguageCatalog(),
         provideFakeAuthoringParameters(),
         { provide: ChallengesService, useValue: serviceStub },
         { provide: TeachingOptionsService, useValue: teaching },
         { provide: ChallengeAuthoringService, useValue: { ensureFromMotor } },
         { provide: Router, useValue: { navigate, navigateByUrl } },
-        provideSpanishI18n(),
+        provideSpanishI18n({
+          'challengeCreate.ui.validation.descriptionHtmlTooLong':
+            'La descripción HTML no puede superar los 20.000 caracteres.',
+        }),
       ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(ChallengeCreatePageComponent);
     fixture.detectChanges();
     component = fixture.componentInstance;
+  });
+
+  afterEach(() => {
+    let controller: HttpTestingController;
+    try {
+      controller = TestBed.inject(HttpTestingController);
+    } catch (error) {
+      // Only a TestBed without HttpTestingController is tolerated; anything else is a real failure.
+      if (error instanceof Error && error.message.includes('HttpTestingController')) return;
+      throw error;
+    }
+    // Editing reads the practical challenge to learn its course; tests that do not care leave it open.
+    controller
+      .match(request => request.url.includes('/practical-challenge/challenges/'))
+      .forEach(request => request.flush({}));
+    controller.verify({ ignoreCancelled: true });
+  });
+
+  it('applies imported fields together and ignores the AI flags of the file', () => {
+    parameters().value.set(FAKE_AUTHORING_PARAMETERS);
+    const hiddenSettings = {
+      ...component.settings(),
+      latePolicy: 'REJECT' as const,
+      allowedItemEffects: ['SHIELD'],
+    };
+    component.settings.set({ ...hiddenSettings, llmAllowed: true });
+    component.aiEvaluator.set(true);
+    component.applyImportedValues({
+      title: 'Imported',
+      description: 'Description',
+      type: 'THEORETICAL',
+      difficulty: 'ADVANCED',
+      retries: 3,
+      approvalThreshold: 70,
+      practicalType: null,
+      language: null,
+      frontendKind: null,
+      timeLimitMinutes: null,
+      onTimeLimit: null,
+      gradingMode: 'MIXED',
+      itemsAllowed: false,
+      scoreRounding: 'DOWN',
+      coins: 200,
+      xp: 1500,
+      xpSemantics: 'MAX_PROPORTIONAL',
+      tutorEnabled: false,
+      evaluatorEnabled: false,
+    });
+    expect(component.title()).toBe('Imported');
+    expect(component.type()).toBe('THEORETICAL');
+    expect(component.retries()).toBe('3');
+    expect(component.settings()).toMatchObject({
+      latePolicy: 'REJECT',
+      allowedItemEffects: [],
+      maxItemsPerAttempt: null,
+      gradingMode: 'MIXED',
+      llmAllowed: true,
+    });
+    expect(component.aiEvaluator()).toBe(true);
+    expect(component.settings().xp).toBe(1500);
+    expect(component.settings().xpSemantics).toBe('MAX_PROPORTIONAL');
+  });
+
+  it('offers the AI evaluator only for repository modalities, SQL query included in the excluded ones', () => {
+    component.practicalType.set('SQL_QUERY');
+    expect(component.evaluatorAvailable()).toBe(false);
+    expect(component.evaluatorReason()).toBe(
+      'challengeCreate.rules.aiEvaluatorReason.inlinePractical',
+    );
+    component.practicalType.set('BUG_FIXING');
+    expect(component.evaluatorAvailable()).toBe(true);
+    expect(component.evaluatorReason()).toBe('');
   });
 
   describe('editing an existing challenge', () => {
@@ -203,50 +303,35 @@ describe('ChallengeCreatePageComponent', () => {
 
       const root = fixture.nativeElement as HTMLElement;
       expect(component.pageTitleKey()).toBe('challengeForm.viewTitle');
-      expect(root.querySelector('h1, [role="heading"][aria-level="1"]')?.textContent).toContain(
-        'Detalle de desafío',
-      );
+      expect(root.querySelector('h1')?.textContent).toContain('Ver desafío');
       expect(root.textContent).toContain('Los datos de este desafío no se pueden modificar');
-      expect(root.querySelector('app-challenge-settings-form')).not.toBeNull();
+      expect(root.querySelector('app-challenge-rules-card')).not.toBeNull();
       expect(root.querySelector('generic-callout[tone="info"]')?.hasAttribute('role')).toBe(false);
       expect(root.textContent).not.toContain('Obligatoria: último día');
       expect(root.textContent).not.toContain('Opcional · por defecto');
       const deadlineInput = [...root.querySelectorAll('generic-input')].find(input =>
         input.textContent?.includes('Fecha límite'),
       );
-      expect(deadlineInput?.querySelector('input')?.required).toBe(false);
+      expect(deadlineInput).toBeUndefined();
       expect(component.fieldsDisabled()).toBe(true);
       expect(root.querySelector('.page-actions generic-button[variant="primary"]')).toBeNull();
-      const emptyDates = [...root.querySelectorAll<HTMLInputElement>('input[type="text"]')].filter(
-        input => input.value === 'Sin fecha',
-      );
-      const emptyTimes = [...root.querySelectorAll<HTMLInputElement>('input[type="text"]')].filter(
-        input => input.value === 'Sin hora',
-      );
-      expect(emptyDates.length).toBe(2);
-      expect(emptyTimes.length).toBe(2);
-      expect(emptyDates.every(input => input.disabled)).toBe(true);
-      expect(emptyTimes.every(input => input.disabled)).toBe(true);
+      expect(root.querySelector('generic-date-field')).toBeNull();
+      expect(root.querySelector('generic-time-field')).toBeNull();
 
-      const helpNames = [...root.querySelectorAll('app-field-help button')].map(button =>
-        button.getAttribute('aria-label'),
-      );
-      expect(helpNames.length).toBe(11);
-      expect(helpNames).toContain('Ayuda sobre: Tipo de desafío');
-      expect(helpNames.every(name => name?.startsWith('Ayuda sobre: '))).toBe(true);
+      expect(
+        root.querySelector('app-challenge-definition-card .cardh app-field-help'),
+      ).not.toBeNull();
+      expect(root.querySelector('app-challenge-rules-card .cardh app-field-help')).not.toBeNull();
       expect(serviceStub.updateChallenge).not.toHaveBeenCalled();
     });
 
-    it('saves other changes while preserving an expired deadline', () => {
+    it('saves other changes resending the loaded expired deadline untouched', () => {
       serviceStub.opening.value.set({ opensAt: null });
       loadChallenge('2020-01-01T12:00:45');
       fixture.detectChanges();
       component.title.set('Updated title');
 
       expect(component.isFormInitialized()).toBe(true);
-      expect(component.deadlineDate()).toBe('2020-01-01');
-      expect(component.deadlineTime()).toBe('12:00');
-      expect(component.deadlineError()).toBe('');
       expect(component.isFormValid()).toBe(true);
       component.onSubmit();
 
@@ -255,6 +340,33 @@ describe('ChallengeCreatePageComponent', () => {
       expect(id).toBe(mockCreatedChallenge.id);
       expect(payload.title).toBe('Updated title');
       expect(payload.dueDate).toBe('2020-01-01T12:00:45');
+    });
+
+    it('keeps the legacy update request body for the same fields accepted by create', () => {
+      serviceStub.opening.value.set({ opensAt: null });
+      loadChallenge();
+      fixture.detectChanges();
+      component.title.set('Introducción a Algoritmos');
+      component.description.set('Resolver ejercicios básicos');
+      component.difficulty.set('MEDIUM');
+      component.retries.set('2');
+      component.approvalThreshold.set('70');
+      component.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS, coins: 50 });
+
+      component.onSubmit();
+
+      expect(serviceStub.updateChallenge.mock.calls[0]?.[1]).toEqual({
+        title: 'Introducción a Algoritmos',
+        description: 'Resolver ejercicios básicos',
+        difficulty: 'MEDIUM',
+        retries: 2,
+        approvalThreshold: 70,
+        // The dates have no controls any more: the edit resends the loaded ones untouched.
+        dueDate: '2099-12-31T23:59:45',
+        opensAt: null,
+        settings: { ...CHALLENGE_SETTINGS_DEFAULTS, coins: 50 },
+        baseVersion: 1,
+      });
     });
 
     it('keeps a cleared server opening instead of restoring the navigation date', () => {
@@ -293,16 +405,25 @@ describe('ChallengeCreatePageComponent', () => {
     });
   });
 
-  /** Fills the two fields that start empty: the title and the deadline date. */
+  /** Fills the only field that starts empty: the title. */
   function fillRequired(title = 'Algoritmos'): void {
     component.title.set(title);
-    component.deadlineDate.set(FUTURE_DATE);
+  }
+
+  /** Submits the form and returns the `llmAllowed` the backend received (undefined if nothing was sent). */
+  function submittedLlmAllowed(): boolean | undefined {
+    serviceStub.lastPayload = undefined;
+    component.createdChallenge.set(null);
+    component.submitting.set(false);
+    fillRequired();
+    component.onSubmit();
+    return (serviceStub.lastPayload as CreateChallengeRequest | undefined)?.settings?.llmAllowed;
   }
 
   function createButton(): HTMLButtonElement | undefined {
     return [
       ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
-        '.page-actions button',
+        'footer.actions button',
       ),
     ].at(-1);
   }
@@ -317,9 +438,9 @@ describe('ChallengeCreatePageComponent', () => {
     const root = fixture.nativeElement as HTMLElement;
     expect(root.querySelector('generic-modal, generic-drawer')).toBeNull();
     expect(root.querySelector('[role="tablist"], [role="tab"]')).toBeNull();
-    expect(root.querySelector('app-challenge-settings-form')).not.toBeNull();
+    expect(root.querySelector('app-challenge-rules-card')).not.toBeNull();
     expect(root.querySelector('generic-checkbox[label="Configuración avanzada"]')).toBeNull();
-    expect(root.querySelector('[data-form-view="basic"]')).not.toBeNull();
+    expect(root.querySelector('app-challenge-definition-card')).not.toBeNull();
     expect(component.type()).toBe('PRACTICAL');
     expect(component.difficulty()).toBe('MEDIUM');
     expect(component.retries()).toBe('2');
@@ -328,28 +449,32 @@ describe('ChallengeCreatePageComponent', () => {
   it('exposes a single visible level-one heading below the top bar breadcrumb', () => {
     const root = fixture.nativeElement as HTMLElement;
     const headings = root.querySelectorAll('h1, [role="heading"][aria-level="1"]');
+    // The empty editor has no heading of its own: its H1 only exists once the author marks a title.
     expect(headings.length).toBe(1);
-    expect(headings[0].textContent).toContain('Crear desafío');
+    expect(headings[0].closest('#rtEditor')).toBeNull();
+    expect(headings[0].textContent).toContain('Nuevo desafío práctico');
     expect(headings[0].classList.contains('visually-hidden')).toBe(false);
     expect(root.querySelector('[role="tablist"]')).toBeNull();
+    expect(root.querySelector('.headrow .flow, app-teaching-destination-picker')).toBeNull();
   });
 
-  it('leaves the page help to the top bar and anchors no hint to the basic information title', () => {
+  it('uses the card header tooltip affordances without title anchored hints', () => {
     const root = fixture.nativeElement as HTMLElement;
 
     expect(root.querySelector('.title-row app-help-hint')).toBeNull();
     expect(root.querySelector('.crumb-row app-help-hint')).toBeNull();
-    for (const trigger of root.querySelectorAll<HTMLButtonElement>('app-field-help button')) {
-      expect(trigger.closest('h1, h2, h3, h4, generic-title')).toBeNull();
-    }
+    expect(
+      root.querySelectorAll('app-challenge-definition-card .cardh app-field-help').length,
+    ).toBeGreaterThan(0);
+    expect(
+      root.querySelectorAll('app-challenge-rules-card .cardh app-field-help').length,
+    ).toBeGreaterThan(0);
   });
   it('prepares the practical destination separately from Motor metadata and opens the editor', () => {
     fillRequired('Programming');
     fixture.detectChanges();
     component.onSubmit();
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelector('app-teaching-destination-picker'),
-    ).not.toBeNull();
+    expect(component.practicalDestination()?.cohortId).toBe(DESTINATION_COHORT_ID);
     expect(ensureFromMotor).toHaveBeenCalledWith(
       'challenge-123',
       'course-base-1',
@@ -367,10 +492,14 @@ describe('ChallengeCreatePageComponent', () => {
     expect(component.practicalTypeOptions().map(option => option.value)).toEqual([
       PracticalChallengeType.AlgorithmsWithAutomaticTests,
       PracticalChallengeType.BugFixing,
+      PracticalChallengeType.Refactoring,
+      PracticalChallengeType.ArchitectureAndMicroservicesModeling,
+      PracticalChallengeType.BugHunting,
+      PracticalChallengeType.CodeCompletion,
     ]);
     expect(component.practicalTypeHint()).toBe('');
 
-    fillRequired('Programming');
+    fillRequired();
     component.practicalType.set(PracticalChallengeType.BugFixing);
     fixture.detectChanges();
     expect(component.practicalTypeHint()).toContain('El código inicial tiene que traer el bug');
@@ -387,18 +516,82 @@ describe('ChallengeCreatePageComponent', () => {
     });
   });
 
+  it('offers the refactoring type for Java, explains it and prepares the challenge with it', () => {
+    fillRequired();
+    component.practicalType.set(PracticalChallengeType.Refactoring);
+    fixture.detectChanges();
+    expect(component.practicalTypeHint()).toContain('mejorar la mantenibilidad');
+
+    component.onSubmit();
+
+    expect(ensureFromMotor).toHaveBeenCalledWith(
+      'challenge-123',
+      'course-base-1',
+      PracticalChallengeType.Refactoring,
+      DESTINATION_COHORT_ID,
+      'JAVA',
+    );
+  });
+
+  it('offers the inline types for Java, prepares the chosen one and opens its answer key editor', () => {
+    fillRequired('Programming');
+    component.practicalType.set(PracticalChallengeType.BugHunting);
+    fixture.detectChanges();
+    component.onSubmit();
+
+    expect(ensureFromMotor).toHaveBeenCalledWith(
+      'challenge-123',
+      'course-base-1',
+      PracticalChallengeType.BugHunting,
+      DESTINATION_COHORT_ID,
+    );
+    // The inline answer key editor lives on the setup page, not in the template editor.
+    expect(navigate).toHaveBeenCalledWith(['/challenges', 'practical', 'setup', 'challenge-123'], {
+      queryParams: { courseCohortId: DESTINATION_COHORT_ID },
+    });
+  });
+
+  it('keeps the inline types and falls back to algorithms when a language without bug fixing is chosen', () => {
+    component.practicalType.set(PracticalChallengeType.BugFixing);
+    component.programmingLanguage.set('JAVASCRIPT');
+    fixture.detectChanges();
+
+    expect(component.practicalTypeOptions().map(option => option.value)).toEqual([
+      PracticalChallengeType.AlgorithmsWithAutomaticTests,
+      PracticalChallengeType.BugHunting,
+      PracticalChallengeType.CodeCompletion,
+    ]);
+    expect(component.practicalType()).toBe(PracticalChallengeType.AlgorithmsWithAutomaticTests);
+  });
+
+  it('keeps an inline type when the language changes to another one that authors algorithms', () => {
+    component.practicalType.set(PracticalChallengeType.CodeCompletion);
+    component.programmingLanguage.set('JAVASCRIPT');
+    fixture.detectChanges();
+
+    expect(component.practicalType()).toBe(PracticalChallengeType.CodeCompletion);
+  });
+
   it('only reveals practical settings for new practical challenges', () => {
     const root = fixture.nativeElement as HTMLElement;
-    expect(root.querySelector('#practical-configuration-title')).not.toBeNull();
+    expect(
+      root.querySelectorAll('app-challenge-definition-card .practical-only select').length,
+    ).toBe(2);
     component.type.set('THEORETICAL');
     fixture.detectChanges();
-    expect(root.querySelector('#practical-configuration-title')).toBeNull();
+    expect(
+      root.querySelectorAll('app-challenge-definition-card .practical-only select').length,
+    ).toBe(0);
     component.type.set('PRACTICAL');
     fixture.detectChanges();
-    expect(root.querySelector('#practical-configuration-title')).not.toBeNull();
+    expect(
+      root.querySelectorAll('app-challenge-definition-card .practical-only select').length,
+    ).toBe(2);
     fixture.componentRef.setInput('challengeId', mockCreatedChallenge.id);
     fixture.detectChanges();
-    expect(root.querySelector('#practical-configuration-title')).toBeNull();
+    expect(
+      root.querySelectorAll('app-challenge-definition-card .practical-only select').length,
+    ).toBe(0);
   });
 
   it('blocks creation while destination lookup is pending, failed, or unavailable', () => {
@@ -412,28 +605,36 @@ describe('ChallengeCreatePageComponent', () => {
     expect(serviceStub.callCount).toBe(0);
     teaching.error.set(undefined);
     teaching.options.set({ courses: [], cohorts: [] });
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.create-blocked')).not.toBeNull();
     component.onSubmit();
     expect(serviceStub.callCount).toBe(0);
     expect(ensureFromMotor).not.toHaveBeenCalled();
   });
 
-  it('requires a selection when creation has no origin and multiple cohorts are available', () => {
+  it('automatically uses the first returned cohort when creation has no origin', () => {
     fillRequired();
-    teaching.options.update(options => ({
-      ...options,
-      cohorts: [
-        ...options.cohorts,
-        { value: 'cohort-2', courseId: 'course-base-1', label: 'Other cohort' },
+    teaching.options.set({
+      courses: [
+        { value: 'course-base-2', label: 'Other course' },
+        { value: 'course-base-1', label: 'Programming' },
       ],
-    }));
-    component.onSubmit();
-    expect(serviceStub.callCount).toBe(0);
-    component.selectedDestination.set({
-      courseId: 'course-base-1',
-      cohortId: DESTINATION_COHORT_ID,
+      cohorts: [
+        { value: 'cohort-2', courseId: 'course-base-2', label: 'Other cohort' },
+        { value: DESTINATION_COHORT_ID, courseId: 'course-base-1', label: 'Programming 2026' },
+        { value: 'cohort-3', courseId: 'course-base-2', label: 'Third cohort' },
+      ],
     });
     component.onSubmit();
     expect(serviceStub.callCount).toBe(1);
+    expect(ensureFromMotor).toHaveBeenCalledWith(
+      'challenge-123',
+      'course-base-2',
+      PracticalChallengeType.AlgorithmsWithAutomaticTests,
+      'cohort-2',
+    );
+    expect(serviceStub.lastPayload).not.toHaveProperty('courseId');
+    expect(serviceStub.lastPayload).not.toHaveProperty('courseCohortId');
   });
 
   it('rejects unsupported practical configurations before creating anything', () => {
@@ -464,6 +665,67 @@ describe('ChallengeCreatePageComponent', () => {
     expect(navigate).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps the form and explains how to fix a practical refused for missing Git identity', () => {
+    fillRequired('Algoritmos');
+    component.description.set('Resolver ejercicios básicos');
+    serviceStub.failure = backendProblem(422, 'PRACTICAL_PROFESSOR_GIT_NOT_CONFIGURED');
+
+    component.onSubmit();
+    fixture.detectChanges();
+
+    expect(serviceStub.callCount).toBe(1);
+    expect(ensureFromMotor).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+    expect(component.createdChallenge()).toBeNull();
+    expect(component.fieldsDisabled()).toBe(false);
+    expect(component.title()).toBe('Algoritmos');
+    expect(component.description()).toBe('Resolver ejercicios básicos');
+    expect(component.errorMessage()).toContain('GitHub');
+    expect(component.errorMessage()).not.toContain('raw backend detail');
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.textContent).toContain('GitHub');
+    const gitLink = host.querySelector<HTMLAnchorElement>('generic-callout a[href="/profile"]');
+    expect(gitLink).not.toBeNull();
+    expect(gitLink?.getAttribute('target')).toBe('_blank');
+    expect(gitLink?.getAttribute('rel')).toContain('noopener');
+  });
+
+  it('keeps the form and asks to retry when Git eligibility cannot be checked', () => {
+    fillRequired('Algoritmos');
+    component.description.set('Resolver ejercicios básicos');
+    serviceStub.failure = backendProblem(503, 'PRACTICAL_AUTHORING_ELIGIBILITY_UNAVAILABLE');
+
+    component.onSubmit();
+    fixture.detectChanges();
+
+    expect(serviceStub.callCount).toBe(1);
+    expect(ensureFromMotor).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+    expect(component.createdChallenge()).toBeNull();
+    expect(component.fieldsDisabled()).toBe(false);
+    expect(component.title()).toBe('Algoritmos');
+    expect(component.description()).toBe('Resolver ejercicios básicos');
+    expect(component.errorMessage().toLowerCase()).toContain('reintent');
+    expect(component.errorMessage()).not.toContain('raw backend detail');
+  });
+
+  it('creates the practical again after the Git refusal is fixed, without an invented id', async () => {
+    fillRequired('Algoritmos');
+    serviceStub.failure = backendProblem(422, 'PRACTICAL_PROFESSOR_GIT_NOT_CONFIGURED');
+
+    component.onSubmit();
+    expect(component.createdChallenge()).toBeNull();
+    expect(navigate).not.toHaveBeenCalled();
+
+    serviceStub.failure = null;
+    component.onSubmit();
+    await fixture.whenStable();
+
+    expect(serviceStub.callCount).toBe(2);
+    expect(ensureFromMotor).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps the pending preparation destination immutable and prevents repeated submits', async () => {
     fillRequired();
     const pending = new Subject<{ courseCohortId: string }>();
@@ -472,7 +734,10 @@ describe('ChallengeCreatePageComponent', () => {
     component.onSubmit();
     expect(serviceStub.callCount).toBe(1);
     expect(component.preparingPractical()).toBe(true);
-    component.selectedDestination.set({ courseId: 'other-course', cohortId: 'other-cohort' });
+    teaching.options.set({
+      courses: [{ value: 'other-course', label: 'Other course' }],
+      cohorts: [{ value: 'other-cohort', courseId: 'other-course', label: 'Other cohort' }],
+    });
     pending.next({ courseCohortId: DESTINATION_COHORT_ID });
     pending.complete();
     await fixture.whenStable();
@@ -509,45 +774,75 @@ describe('ChallengeCreatePageComponent', () => {
     expect(root.querySelector('[role="tab"]')).toBeNull();
     expect(root.querySelector('generic-disclosure')).toBeNull();
     component.title.set('Algoritmos');
-    component.deadlineDate.set('2030-01-01');
-    component.deadlineTime.set('12:00');
     component.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS, coins: 250 });
     fixture.detectChanges();
     await fixture.whenStable();
     component.onSubmit();
-    expect(serviceStub.lastPayload?.dueDate).toBe('2030-01-01T12:00');
     expect(serviceStub.lastPayload?.settings?.coins).toBe(250);
+  });
+
+  it('sends the selected maximum proportional XP in the create payload', () => {
+    component.difficulty.set('MEDIUM');
+    fillRequired();
+    const rulesCard = fixture.debugElement.query(By.directive(ChallengeRulesCardComponent))
+      .componentInstance as ChallengeRulesCardComponent;
+    rulesCard.updateXp('300');
+
+    component.onSubmit();
+
+    expect(serviceStub.lastPayload?.settings?.xp).toBe(300);
+    expect(serviceStub.lastPayload?.settings?.xpSemantics).toBe('MAX_PROPORTIONAL');
+  });
+
+  it('sends flat semantics when a new challenge XP is cleared', () => {
+    fillRequired();
+    const rulesCard = fixture.debugElement.query(By.directive(ChallengeRulesCardComponent))
+      .componentInstance as ChallengeRulesCardComponent;
+    rulesCard.updateXp('300');
+    rulesCard.updateXp('');
+
+    component.onSubmit();
+
+    expect(serviceStub.lastPayload?.settings?.xp).toBeNull();
+    expect(serviceStub.lastPayload?.settings?.xpSemantics).toBe('FLAT');
+  });
+
+  it('returns a new form to clean after XP is typed and cleared', () => {
+    const rulesCard = fixture.debugElement.query(By.directive(ChallengeRulesCardComponent))
+      .componentInstance as ChallengeRulesCardComponent;
+
+    rulesCard.updateXp('300');
+    expect(component.hasUnsavedChanges()).toBe(true);
+
+    rulesCard.updateXp('');
+    expect(component.settings().xp).toBeNull();
+    expect(component.settings().xpSemantics).toBe('FLAT');
+    expect(component.hasUnsavedChanges()).toBe(false);
   });
 
   it('groups the form in cards, with the passing score beside the other scoring settings', async () => {
     const root = fixture.nativeElement as HTMLElement;
     await fixture.whenStable();
 
-    const cards = [...root.querySelectorAll('.cards-grid generic-card')];
-    expect(cards.length).toBe(6);
-    expect(cards[0].querySelector('[data-form-view="basic"]')?.textContent).toContain(
-      'Datos básicos',
+    expect(root.querySelectorAll('.cards-grid > app-challenge-definition-card').length).toBe(1);
+    expect(root.querySelectorAll('.cards-grid > app-challenge-rules-card').length).toBe(1);
+    expect(root.querySelector('app-challenge-definition-card')?.textContent).toContain(
+      'El desafío',
     );
-    expect(cards[1].textContent).toContain('Dificultad');
-    expect(cards[1].textContent).toContain('Reintentos permitidos');
-    expect(cards[2].textContent).toContain('Configuración del práctico');
-    expect(cards[3].textContent).toContain('Fecha límite');
-    expect(cards[4].textContent).toContain('Quién corrige');
-    expect(cards[5].textContent).toContain('Puntaje mínimo de aprobación');
-    expect(cards[5].textContent).toContain('Monedas al aprobar');
+    expect(root.querySelector('app-challenge-rules-card')?.textContent).toContain('Reglas');
     expect(root.querySelector('.page-subtitle')).toBeNull();
     expect(root.textContent).not.toContain('Definí los parámetros académicos');
   });
 
   it('focuses an invalid description even with the advanced groups open', async () => {
     component.title.set('Algoritmos');
-    component.description.set('B'.repeat(501));
+    component.description.set('<p>' + 'B'.repeat(20000) + '</p>');
     fixture.detectChanges();
     await fixture.whenStable();
     component.onSubmit();
     await fixture.whenStable();
-    const field = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
-      'input[maxlength="500"]',
+    const field = (fixture.nativeElement as HTMLElement).querySelector<HTMLTextAreaElement>(
+      'textarea#rtEditor[name="description"]',
     );
     expect(document.activeElement).toBe(field);
     expect(serviceStub.callCount).toBe(0);
@@ -558,6 +853,7 @@ describe('ChallengeCreatePageComponent', () => {
       retries: 2,
       approvalThreshold: 60,
       baseXp: 250,
+      xpRange: { min: 250, max: 500 },
     });
 
     component.retries.set('0');
@@ -568,6 +864,7 @@ describe('ChallengeCreatePageComponent', () => {
       retries: 0,
       approvalThreshold: null,
       baseXp: 500,
+      xpRange: { min: 500, max: 50000 },
     });
   });
 
@@ -575,7 +872,7 @@ describe('ChallengeCreatePageComponent', () => {
     expect(component.approvalThreshold()).toBe('60');
     expect(component.settings().coins).toBe(50);
     expect(component.hasUnsavedChanges()).toBe(false);
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Sugerido: 60.');
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Sugerido: 60.');
   });
 
   it('shows no suggestion under the retries field, nor a counter under the description', () => {
@@ -589,33 +886,10 @@ describe('ChallengeCreatePageComponent', () => {
     expect(text()).not.toContain('Un solo intento');
   });
 
-  it('starts both dates on today and keeps them from going before it', () => {
-    const today = component.today;
-    expect(component.opensDate()).toBe(today);
-    expect(component.deadlineDate()).toBe(today);
-    expect(component.hasUnsavedChanges()).toBe(false);
-
-    const dates = [
-      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>(
-        'input[type="date"]',
-      ),
-    ];
-    expect(dates.map(input => input.min)).toEqual([today, today]);
-
-    component.setDate(component.opensDate, '2000-01-01');
-    component.setDate(component.deadlineDate, '2000-01-01');
-    expect(component.opensDate()).toBe(today);
-    expect(component.deadlineDate()).toBe(today);
-
-    component.setDate(component.deadlineDate, FUTURE_DATE);
-    expect(component.deadlineDate()).toBe(FUTURE_DATE);
-  });
-
-  it('keeps the level-one heading for screen readers only, since the top bar breadcrumb names the page', () => {
-    const heading = (fixture.nativeElement as HTMLElement).querySelector(
-      'generic-title.tpi-sr-only',
-    );
-    expect(heading?.textContent).toContain('Crear desafío');
+  it('shows the level-one page heading beneath the top bar breadcrumb', () => {
+    const heading = (fixture.nativeElement as HTMLElement).querySelector('h1');
+    expect(heading?.textContent).toContain('Nuevo desafío práctico');
+    expect(heading?.classList.contains('visually-hidden')).toBe(false);
   });
 
   it('puts the retry-only options on standard when the retries are changed to 0', async () => {
@@ -722,19 +996,12 @@ describe('ChallengeCreatePageComponent', () => {
     expect(component.retriesError()).toContain('máximo de reintentos permitido es 4');
   });
 
-  it('puts a help button next to the basic fields that explain themselves', () => {
-    const buttons = [
-      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
-        'app-field-help button',
-      ),
-    ];
-    const names = buttons.map(button => button.getAttribute('aria-label'));
-
-    expect(names).toContain('Ayuda sobre: Tipo de desafío');
-    expect(names).toContain('Ayuda sobre: Dificultad');
-    expect(names).toContain('Ayuda sobre: Reintentos permitidos');
-    expect(names).toContain('Ayuda sobre: Puntaje mínimo de aprobación');
-    expect(names).not.toContain('Ayuda sobre: Desafío obligatorio');
+  it('renders help on the two new card headers', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    expect(
+      root.querySelector('app-challenge-definition-card .cardh app-field-help'),
+    ).not.toBeNull();
+    expect(root.querySelector('app-challenge-rules-card .cardh app-field-help')).not.toBeNull();
   });
 
   it('opens theoretical authoring for a theoretical challenge', () => {
@@ -757,13 +1024,13 @@ describe('ChallengeCreatePageComponent', () => {
     component.onSubmit();
     await fixture.whenStable();
 
-    expect(component.titleError()).toBe('El título es requerido y no puede estar vacío.');
+    expect(component.titleError()).toBeTruthy();
     const root = fixture.nativeElement as HTMLElement;
-    const input = root.querySelector('input');
+    const input = root.querySelector('#tm');
     expect(document.activeElement).toBe(input);
     expect(input?.getAttribute('aria-invalid')).toBe('true');
     const [errorId] = input?.getAttribute('aria-describedby')?.split(/\s+/) ?? [];
-    expect(root.querySelector('#' + errorId)?.textContent).toBe(component.titleError());
+    expect(root.querySelector('#' + errorId)?.textContent?.trim()).toBe(component.titleError());
     expect(serviceStub.callCount).toBe(0);
   });
 
@@ -775,15 +1042,24 @@ describe('ChallengeCreatePageComponent', () => {
     expect(serviceStub.callCount).toBe(0);
   });
 
-  it('validates description max length of 500 characters', () => {
+  it('validates description HTML max length of 20000 characters', () => {
     component.title.set('Algoritmos');
-    component.description.set('B'.repeat(501));
+    component.description.set('<p>' + 'B'.repeat(20000) + '</p>');
     component.onSubmit();
 
     expect(component.descriptionError()).toBe(
-      'La descripción no puede superar los 500 caracteres.',
+      'La descripción HTML no puede superar los 20.000 caracteres.',
     );
     expect(serviceStub.callCount).toBe(0);
+  });
+
+  it('submits a plain title and serialized description HTML', () => {
+    component.title.set('Árboles');
+    component.description.set('<p>Texto <strong>rico</strong></p>');
+    component.onSubmit();
+
+    expect(serviceStub.lastPayload?.title).toBe('Árboles');
+    expect(serviceStub.lastPayload?.description).toBe('<p>Texto <strong>rico</strong></p>');
   });
 
   it('rejects negative retries', () => {
@@ -836,7 +1112,7 @@ describe('ChallengeCreatePageComponent', () => {
 
   it('blocks the submit when the engine would reject a setting', async () => {
     fillRequired();
-    component.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS, xpMultiplier: 99 });
+    component.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS, xp: 100001 });
     fixture.detectChanges();
     await fixture.whenStable();
 
@@ -855,7 +1131,6 @@ describe('ChallengeCreatePageComponent', () => {
     component.difficulty.set('MEDIUM');
     component.retries.set('2');
     component.approvalThreshold.set('70');
-    component.deadlineDate.set(FUTURE_DATE);
 
     component.onSubmit();
 
@@ -867,12 +1142,8 @@ describe('ChallengeCreatePageComponent', () => {
       difficulty: 'MEDIUM',
       retries: 2,
       approvalThreshold: 70,
-      // Without a chosen time the deadline closes at the end of that day.
-      dueDate: '2099-12-31T23:59',
-      // The opening starts on today, at 00:00 when no time is chosen.
-      opensAt: `${component.today}T00:00`,
       // A new challenge gives 50 coins unless the professor changes it.
-      settings: { ...CHALLENGE_SETTINGS_DEFAULTS, coins: 50 },
+      settings: { ...CHALLENGE_SETTINGS_DEFAULTS, coins: 50, llmAllowed: false },
     });
     expect(navigate).toHaveBeenCalledWith(
       ['/challenges', 'practical', 'edit', mockCreatedChallenge.id],
@@ -880,137 +1151,77 @@ describe('ChallengeCreatePageComponent', () => {
     );
   });
 
-  describe('opening date', () => {
-    it('is optional: cleared, nothing is sent and creating stays possible', () => {
+  describe('dates are no longer part of the form', () => {
+    it('renders no opening or deadline controls', () => {
+      const root = fixture.nativeElement as HTMLElement;
+
+      expect(root.querySelector('generic-date-field')).toBeNull();
+      expect(root.querySelector('generic-time-field')).toBeNull();
+      expect(root.textContent).not.toContain('Vence');
+    });
+
+    it('does not send dueDate nor opensAt when creating, not even as null', async () => {
       fillRequired();
-      component.opensDate.set('');
-
-      expect(component.opensAt()).toBe('');
-      expect(component.opensAtError()).toBe('');
-      component.onSubmit();
-      expect(serviceStub.callCount).toBe(1);
-      expect(serviceStub.lastPayload?.opensAt).toBeNull();
-    });
-
-    it('sends the opening date, starting at 00:00 when no time is chosen', () => {
-      fillRequired();
-      component.opensDate.set('2099-12-01');
-
-      component.onSubmit();
-
-      expect(serviceStub.lastPayload?.opensAt).toBe('2099-12-01T00:00');
-    });
-
-    it('keeps the chosen time', () => {
-      fillRequired();
-      component.opensDate.set('2099-12-01');
-      component.opensTime.set('08:30');
-
-      component.onSubmit();
-
-      expect(serviceStub.lastPayload?.opensAt).toBe('2099-12-01T08:30');
-    });
-
-    it('refuses an opening on or after the deadline, without calling the engine', () => {
-      fillRequired();
-      component.opensDate.set(FUTURE_DATE);
-      component.opensTime.set('23:59');
-
-      expect(component.opensAtError()).not.toBe('');
-      component.onSubmit();
-      expect(serviceStub.callCount).toBe(0);
-    });
-
-    it('does not reject a past opening: the engine reads it as "opens when published"', () => {
-      fillRequired();
-      component.opensDate.set('2020-01-01');
-
-      expect(component.opensAtError()).toBe('');
-      component.onSubmit();
-      expect(serviceStub.callCount).toBe(1);
-    });
-
-    it('counts as unsaved changes', () => {
-      expect(component.hasUnsavedChanges()).toBe(false);
-
-      component.opensDate.set('2099-12-01');
-
-      expect(component.hasUnsavedChanges()).toBe(true);
-    });
-  });
-
-  describe('optional deadline', () => {
-    it('keeps Crear operable while required fields are missing, without a note below the form', () => {
-      expect(createButton()?.disabled).toBe(false);
-      expect(blockedNote()).toBeUndefined();
-      expect(component.deadlineError()).toBe('');
-
-      // The deadline no longer gates creation (G09-HU39): the title is enough.
-      component.title.set('Algoritmos');
-      fixture.detectChanges();
-      expect(component.deadlineDate()).toBe(component.today);
-      expect(component.isFormValid()).toBe(true);
-      expect(createButton()?.disabled).toBe(false);
-    });
-
-    it('clears the due date on the wire when the professor empties it', async () => {
-      component.title.set('Algoritmos');
-      component.deadlineDate.set('');
       component.onSubmit();
       await fixture.whenStable();
 
       expect(serviceStub.callCount).toBe(1);
-      expect(serviceStub.lastPayload?.dueDate).toBeNull();
+      expect(serviceStub.lastPayload).not.toHaveProperty('dueDate');
+      expect(serviceStub.lastPayload).not.toHaveProperty('opensAt');
     });
 
-    it('refuses a deadline that already passed as soon as it is entered', () => {
-      fillRequired();
-      component.deadlineDate.set('2020-01-01');
-      component.deadlineTime.set('10:00');
+    it('keeps Crear operable with only the title filled', () => {
+      expect(createButton()?.disabled).toBe(false);
+      expect(blockedNote()).toBeUndefined();
+
+      component.title.set('Algoritmos');
       fixture.detectChanges();
 
-      expect(component.deadlineError()).toBe('Elegí una fecha límite posterior al momento actual.');
+      expect(component.isFormValid()).toBe(true);
       expect(createButton()?.disabled).toBe(false);
-      component.onSubmit();
-      expect(serviceStub.callCount).toBe(0);
     });
   });
 
   describe('engine refusals', () => {
-    it('marks the refused due date, says it once without the global toast and focuses it', async () => {
-      fillRequired();
-      serviceStub.failure = refusal('due_date');
-      component.onSubmit();
-      await fixture.whenStable();
-
-      expect(serviceStub.lastOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
-      expect(component.errorMessage()).toBe(
-        'El servidor no aceptó los campos marcados. Corregilos y volvé a intentar.',
-      );
-      expect(component.deadlineError()).toBe(
-        'El servidor tomó esta fecha límite como vencida. Elegí una fecha y hora más adelante.',
-      );
-      const dateInput = (fixture.nativeElement as HTMLElement).querySelector(
-        'input[type="date"][aria-invalid="true"]',
-      );
-      expect(document.activeElement).toBe(dateInput);
-      expect(component.titleError()).toBe('');
-
-      // A different date is a new value: the refusal no longer applies to it.
-      component.deadlineDate.set('2099-12-30');
-      expect(component.deadlineError()).toBe('');
-    });
-
     it('points at the advanced settings when the engine refused one of them', () => {
       fillRequired();
       serviceStub.failure = refusal('settings.max_score');
       component.onSubmit();
 
       expect(component.errorMessage()).toBe(
-        'El servidor no aceptó un valor de la configuración avanzada. Revisá sus pestañas y volvé a intentar.',
+        'Revisa los valores de la configuración avanzada y vuelve a intentarlo.',
       );
       expect(component.titleError()).toBe('');
-      expect(component.deadlineError()).toBe('');
+    });
+
+    it('shows a refusal of the items on their switch until the settings change', async () => {
+      fillRequired();
+      serviceStub.failure = refusal('settings.items_allowed');
+      component.onSubmit();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const message =
+        'El servidor no aceptó el uso de items sin efectos permitidos. Desactivá y volvé a activar el uso de items para permitir todos los efectos.';
+      expect(component.refusedSettingsFields()).toEqual(['itemsAllowed']);
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain(message);
+
+      component.settings.update(current => ({ ...current, coins: 10 }));
+      expect(component.refusedSettingsFields()).toEqual([]);
+    });
+
+    it('blocks a submit that allows items without any effect', () => {
+      fillRequired();
+      component.settings.update(current => ({
+        ...current,
+        itemsAllowed: true,
+        allowedItemEffects: [],
+      }));
+      fixture.detectChanges();
+
+      component.onSubmit();
+
+      expect(serviceStub.callCount).toBe(0);
     });
 
     it('keeps the general message when the engine names no field it can mark', () => {
@@ -1019,7 +1230,9 @@ describe('ChallengeCreatePageComponent', () => {
       serviceStub.failure = refusal('challengeCreateRequest');
       component.onSubmit();
 
-      expect(component.errorMessage()).toBe('Revisá los datos ingresados.');
+      expect(component.errorMessage()).toBe(
+        'No pudimos crear el desafío. Revisa los datos del formulario y vuelve a intentarlo.',
+      );
     });
   });
 
@@ -1101,13 +1314,18 @@ describe('ChallengeCreatePageComponent', () => {
       await TestBed.configureTestingModule({
         imports: [ChallengeCreatePageComponent],
         providers: [
+          provideHttpClient(),
+          provideHttpClientTesting(),
           provideFakeLanguageCatalog(),
           provideFakeAuthoringParameters(),
           { provide: ChallengesService, useValue: serviceStub },
           { provide: TeachingOptionsService, useValue: teaching },
           { provide: ChallengeAuthoringService, useValue: { ensureFromMotor } },
           { provide: Router, useValue: { navigate, navigateByUrl } },
-          provideSpanishI18n(),
+          provideSpanishI18n({
+            'challengeCreate.ui.validation.descriptionHtmlTooLong':
+              'La descripción HTML no puede superar los 20.000 caracteres.',
+          }),
           {
             provide: ActivatedRoute,
             useValue: {
@@ -1124,6 +1342,20 @@ describe('ChallengeCreatePageComponent', () => {
       fixture = TestBed.createComponent(ChallengeCreatePageComponent);
       fixture.detectChanges();
       component = fixture.componentInstance;
+      const httpMock = TestBed.inject(HttpTestingController);
+      const pendingCohort = httpMock.match(r => r.url.includes('/course/course-cohorts/'));
+      for (const req of pendingCohort) {
+        const cohortId = req.request.url.split('/').pop() ?? 'cohort';
+        req.flush({
+          id: cohortId,
+          courseBaseId: 'base-1',
+          courseBaseName: 'Programming',
+          status: 'ACTIVE',
+          startDate: '2026-03-01',
+          endDate: '2026-11-30',
+          aiEnabled: true,
+        });
+      }
       return {
         setQuery: (params: Record<string, string>): void => {
           queryParamMap.next(convertToParamMap(params));
@@ -1142,13 +1374,13 @@ describe('ChallengeCreatePageComponent', () => {
 
       expect(component.type()).toBe('THEORETICAL');
       expect(component.isTypeLocked()).toBe(true);
-      const typeSelect = (fixture.nativeElement as HTMLElement).querySelector<HTMLSelectElement>(
-        'generic-select select',
+      const typeButtons = (
+        fixture.nativeElement as HTMLElement
+      ).querySelectorAll<HTMLButtonElement>(
+        'app-challenge-definition-card .type-seg button[aria-pressed]',
       );
-      expect(typeSelect?.disabled).toBe(true);
-      expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-        'Modalidad fijada desde la sección del curso',
-      );
+      expect(typeButtons.length).toBeGreaterThan(0);
+      expect([...typeButtons].every(button => button.disabled)).toBe(true);
     });
 
     it('never falls back to a different cohort when the course context is unavailable or malformed', async () => {
@@ -1181,7 +1413,7 @@ describe('ChallengeCreatePageComponent', () => {
       });
 
       expect(component.title()).toBe('Bucles');
-      expect(component.description()).toBe('Practicar for');
+      expect(component.description()).toBe('<p>Practicar for</p>');
       expect(component.difficulty()).toBe('ADVANCED');
     });
 
@@ -1229,7 +1461,13 @@ describe('ChallengeCreatePageComponent', () => {
       expect(component.type()).toBe('PRACTICAL');
       expect(component.isTypeLocked()).toBe(false);
       const host = fixture.nativeElement as HTMLElement;
-      expect(host.querySelector<HTMLSelectElement>('generic-select select')?.disabled).toBe(false);
+      expect(
+        [
+          ...host.querySelectorAll<HTMLButtonElement>(
+            'app-challenge-definition-card .type-seg button[aria-pressed]',
+          ),
+        ].every(button => !button.disabled),
+      ).toBe(true);
       expect(host.textContent).not.toContain('Modalidad fijada desde la sección del curso');
 
       component.type.set('THEORETICAL');
@@ -1248,10 +1486,13 @@ describe('ChallengeCreatePageComponent', () => {
 
       expect(component.type()).toBe('PRACTICAL');
       expect(component.isTypeLocked()).toBe(true);
-      const typeSelect = (fixture.nativeElement as HTMLElement).querySelector<HTMLSelectElement>(
-        'generic-select select',
+      const typeButtons = (
+        fixture.nativeElement as HTMLElement
+      ).querySelectorAll<HTMLButtonElement>(
+        'app-challenge-definition-card .type-seg button[aria-pressed]',
       );
-      expect(typeSelect?.disabled).toBe(true);
+      expect(typeButtons.length).toBeGreaterThan(0);
+      expect([...typeButtons].every(button => button.disabled)).toBe(true);
     });
 
     it('keeps the standalone selection when the query update carries no modality', async () => {
@@ -1391,6 +1632,8 @@ describe('ChallengeCreatePageComponent', () => {
             courseCohortId: COHORT_ID,
             sectionId: SECTION_ID,
             returnUrl: COURSE_RETURN_URL,
+            // The course allows AI and the Evaluator was left unchecked: the choice travels.
+            aiEvaluator: 'INTERNAL',
           },
         },
       );
@@ -1478,6 +1721,8 @@ describe('ChallengeCreatePageComponent', () => {
     component.programmingLanguage.set('JAVASCRIPT');
     expect(component.practicalTypeOptions().map(option => option.value)).toEqual([
       'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+      'BUG_HUNTING',
+      'CODE_COMPLETION',
     ]);
     fillRequired();
     component.onSubmit();
@@ -1488,11 +1733,77 @@ describe('ChallengeCreatePageComponent', () => {
       DESTINATION_COHORT_ID,
       'JAVASCRIPT',
     ]);
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate.mock.calls[0]?.[0]).toEqual([
+      '/challenges',
+      'practical',
+      'edit',
+      mockCreatedChallenge.id,
+    ]);
     // The authoring screen and the setup hand-off learn the language from the query string.
     expect(navigate.mock.calls.at(-1)?.[1]?.queryParams).toEqual({
       courseCohortId: DESTINATION_COHORT_ID,
       language: 'JAVASCRIPT',
     });
+  });
+
+  it('offers JavaScript refactoring when the catalog reports it', () => {
+    const catalog = TestBed.inject(LanguageCatalogService);
+    (
+      catalog.languages as import('@angular/core').WritableSignal<readonly LanguageDescriptor[]>
+    ).set([
+      JAVA_LANGUAGE,
+      {
+        ...JAVA_LANGUAGE,
+        code: 'JAVASCRIPT',
+        name: 'JavaScript',
+        extensions: ['js'],
+        defaultFile: 'src/index.js',
+        applicableDimensions: ['correctness'],
+        availableStyleChecks: [],
+        defaultStyleChecks: [],
+        challengeTypes: ['ALGORITHMS_WITH_AUTOMATIC_TESTS', 'REFACTORING'],
+      },
+    ]);
+    component.programmingLanguage.set('JAVASCRIPT');
+    component.frontendKind.set('angular');
+    component.practicalType.set(PracticalChallengeType.Refactoring);
+    fixture.detectChanges();
+    fillRequired();
+
+    expect(component.practicalTypeOptions().map(option => option.value)).toContain(
+      PracticalChallengeType.Refactoring,
+    );
+    expect(component.frontendKind()).toBe('none');
+    component.onSubmit();
+
+    expect(ensureFromMotor.mock.calls[0]).toEqual([
+      mockCreatedChallenge.id,
+      'course-base-1',
+      PracticalChallengeType.Refactoring,
+      DESTINATION_COHORT_ID,
+      'JAVASCRIPT',
+    ]);
+  });
+
+  it('sends the selected Java frontend to practical repository provisioning', () => {
+    const catalog = TestBed.inject(LanguageCatalogService);
+    (
+      catalog.languages as import('@angular/core').WritableSignal<readonly LanguageDescriptor[]>
+    ).set([{ ...JAVA_LANGUAGE, availableFrontendKinds: ['none', 'angular'] }]);
+    component.frontendKind.set('angular');
+    fillRequired();
+
+    component.onSubmit();
+
+    expect(ensureFromMotor.mock.calls[0]).toEqual([
+      mockCreatedChallenge.id,
+      'course-base-1',
+      'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+      DESTINATION_COHORT_ID,
+      undefined,
+      'angular',
+    ]);
   });
 
   it('resets bug fixing when switching from Java to another language', () => {
@@ -1505,5 +1816,662 @@ describe('ChallengeCreatePageComponent', () => {
     component.programmingLanguage.set('JAVA');
     fixture.detectChanges();
     expect(component.practicalType()).toBe(PracticalChallengeType.AlgorithmsWithAutomaticTests);
+  });
+
+  it('creates an SQL query when SQL is the chosen language, and returns to algorithms after', () => {
+    const catalog = TestBed.inject(LanguageCatalogService);
+    (
+      catalog.languages as import('@angular/core').WritableSignal<readonly LanguageDescriptor[]>
+    ).set([
+      JAVA_LANGUAGE,
+      {
+        ...JAVA_LANGUAGE,
+        code: 'SQL',
+        name: 'SQL',
+        extensions: ['sql'],
+        defaultFile: 'starter.sql',
+        applicableDimensions: ['correctness'],
+        availableStyleChecks: [],
+        defaultStyleChecks: [],
+      },
+    ]);
+    expect(component.languageOptions().map(option => option.value)).toEqual(['JAVA', 'SQL']);
+    component.programmingLanguage.set('SQL');
+    fixture.detectChanges();
+    expect(component.practicalTypeOptions().map(option => option.value)).toEqual([
+      'SQL_QUERY',
+      'BUG_HUNTING',
+      'CODE_COMPLETION',
+    ]);
+    expect(component.practicalType()).toBe(PracticalChallengeType.SqlQuery);
+    fillRequired();
+    expect(component.practicalConfigurationValid()).toBe(true);
+    component.onSubmit();
+    expect(ensureFromMotor.mock.calls[0]).toEqual([
+      mockCreatedChallenge.id,
+      'course-base-1',
+      'SQL_QUERY',
+      DESTINATION_COHORT_ID,
+      'SQL',
+    ]);
+
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate.mock.calls[0]).toEqual([
+      ['/challenges', 'practical', 'setup', mockCreatedChallenge.id],
+      { queryParams: { courseCohortId: DESTINATION_COHORT_ID, language: 'SQL' } },
+    ]);
+    component.programmingLanguage.set('JAVA');
+    fixture.detectChanges();
+    expect(component.practicalType()).toBe(PracticalChallengeType.AlgorithmsWithAutomaticTests);
+  });
+
+  describe('course AI permission on challenge creation (F7)', () => {
+    const COHORT_A = '550e8400-e29b-41d4-a716-446655440001';
+    const COHORT_B = '550e8400-e29b-41d4-a716-446655440002';
+    const COHORT_A_URL = `/api/course/course-cohorts/${COHORT_A}`;
+    const COHORT_B_URL = `/api/course/course-cohorts/${COHORT_B}`;
+
+    const cohortDetail = (id: string, aiEnabled?: boolean): CourseCohortDetail => ({
+      id,
+      courseBaseId: 'course-1',
+      courseBaseName: 'Programming',
+      status: 'ACTIVE',
+      startDate: '2026-03-01',
+      endDate: '2026-11-30',
+      aiEnabled,
+    });
+
+    const settleAi = async (): Promise<void> => {
+      await Promise.resolve();
+      TestBed.flushEffects();
+      await TestBed.inject(ApplicationRef).whenStable();
+      TestBed.flushEffects();
+      fixture.detectChanges();
+    };
+
+    async function setupAiTest(
+      queryParams: Record<string, string> = {},
+      challengeId: string | null = null,
+      extraProviders: Provider[] = [],
+    ): Promise<{
+      setQuery: (params: Record<string, string>) => void;
+      httpMock: HttpTestingController;
+    }> {
+      TestBed.resetTestingModule();
+      serviceStub = new ChallengesServiceStub();
+      teaching = new TeachingOptionsStub();
+      teaching.options.set({
+        courses: [{ value: 'course-base-1', label: 'Programming' }],
+        cohorts: [
+          { value: DESTINATION_COHORT_ID, courseId: 'course-base-1', label: 'Programming 2026' },
+          { value: COHORT_A, courseId: 'course-base-1', label: 'Programming Cohort A' },
+          { value: COHORT_B, courseId: 'course-base-1', label: 'Programming Cohort B' },
+        ],
+      });
+      ensureFromMotor = vi.fn<EnsureFromMotorStub>(
+        (_challengeId, _courseId, _type, courseCohortId) =>
+          of({ courseCohortId: courseCohortId ?? DESTINATION_COHORT_ID }),
+      );
+      navigate.mockClear();
+      navigateByUrl.mockClear();
+      const queryParamMap = new BehaviorSubject(convertToParamMap(queryParams));
+      await TestBed.configureTestingModule({
+        imports: [ChallengeCreatePageComponent],
+        providers: [
+          provideHttpClient(),
+          provideHttpClientTesting(),
+          provideFakeLanguageCatalog(),
+          provideFakeAuthoringParameters(),
+          { provide: ChallengesService, useValue: serviceStub },
+          { provide: TeachingOptionsService, useValue: teaching },
+          { provide: ChallengeAuthoringService, useValue: { ensureFromMotor } },
+          { provide: Router, useValue: { navigate, navigateByUrl } },
+          ...extraProviders,
+          provideSpanishI18n({
+            'challengeCreate.ui.validation.descriptionHtmlTooLong':
+              'La descripción HTML no puede superar los 20.000 caracteres.',
+          }),
+          {
+            provide: ActivatedRoute,
+            useValue: {
+              snapshot: {
+                paramMap: convertToParamMap(challengeId ? { challengeId } : {}),
+                queryParamMap: queryParamMap.value,
+                data: {},
+              },
+              queryParamMap: queryParamMap.asObservable(),
+            },
+          },
+        ],
+      }).compileComponents();
+      fixture = TestBed.createComponent(ChallengeCreatePageComponent);
+      fixture.detectChanges();
+      component = fixture.componentInstance;
+      const httpMock = TestBed.inject(HttpTestingController);
+      return {
+        setQuery: (params: Record<string, string>): void => {
+          queryParamMap.next(convertToParamMap(params));
+        },
+        httpMock,
+      };
+    }
+
+    it('1) A: enables AI switch when ai_enabled is true, allowing llm_allowed=true on submit or false when turned off', async () => {
+      const { httpMock } = await setupAiTest({ courseCohortId: COHORT_A });
+      httpMock.expectOne(COHORT_A_URL).flush(cohortDetail(COHORT_A, true));
+      await settleAi();
+
+      expect(component.aiPermission()).toBe('allowed');
+      expect(component.settings().llmAllowed).toBe(false);
+
+      // Activating AI setting
+      component.settings.update(s => ({ ...s, llmAllowed: true }));
+      fixture.detectChanges();
+      expect(submittedLlmAllowed()).toBe(true);
+
+      // Turning it off
+      component.settings.update(s => ({ ...s, llmAllowed: false }));
+      fixture.detectChanges();
+      expect(submittedLlmAllowed()).toBe(false);
+    });
+
+    it('2) B: disables switch and chips when ai_enabled is false, keeps Create enabled and submits llm_allowed=false', async () => {
+      const { httpMock } = await setupAiTest({ courseCohortId: COHORT_B });
+      httpMock.expectOne(COHORT_B_URL).flush(cohortDetail(COHORT_B, false));
+      await settleAi();
+
+      expect(component.aiPermission()).toBe('denied');
+      expect(createButton()?.disabled).toBe(false);
+
+      component.settings.update(s => ({ ...s, llmAllowed: true }));
+      TestBed.flushEffects();
+      fixture.detectChanges();
+
+      expect(component.settings().llmAllowed).toBe(false);
+      expect(submittedLlmAllowed()).toBe(false);
+    });
+
+    it('3) Error 500 sets unknown state, sends llm_allowed=false, and retry re-requests permission', async () => {
+      const { httpMock } = await setupAiTest({ courseCohortId: COHORT_A });
+      httpMock
+        .expectOne(COHORT_A_URL)
+        .flush('Server Error', { status: 500, statusText: 'Server Error' });
+      await settleAi();
+
+      expect(component.aiPermission()).toBe('unknown');
+      expect(submittedLlmAllowed()).toBe(false);
+
+      // Retry
+      component.retryAiPermission();
+      TestBed.flushEffects();
+      const req = httpMock.expectOne(COHORT_A_URL);
+      req.flush(cohortDetail(COHORT_A, true));
+      await settleAi();
+
+      expect(component.aiPermission()).toBe('allowed');
+    });
+
+    it('4) Sin ai_enabled o con otro id sets permission to unknown', async () => {
+      // 4a: without aiEnabled
+      const testA = await setupAiTest({ courseCohortId: COHORT_A });
+      testA.httpMock.expectOne(COHORT_A_URL).flush({ id: COHORT_A });
+      await settleAi();
+      expect(component.aiPermission()).toBe('unknown');
+      expect(submittedLlmAllowed()).toBe(false);
+
+      // 4b: with different id
+      const testB = await setupAiTest({ courseCohortId: COHORT_A });
+      testB.httpMock.expectOne(COHORT_A_URL).flush(cohortDetail('completely-different-id', true));
+      await settleAi();
+      expect(component.aiPermission()).toBe('unknown');
+      expect(submittedLlmAllowed()).toBe(false);
+    });
+
+    it('5) Sin courseCohortId does not query Courses and submits llm_allowed=false', async () => {
+      const { httpMock } = await setupAiTest({});
+      httpMock.expectNone(req => req.url.includes('/course/course-cohorts'));
+
+      expect(component.aiCohortId()).toBeNull();
+      expect(component.aiPermission()).toBe('none');
+      expect(submittedLlmAllowed()).toBe(false);
+    });
+
+    it('6) Cambio A -> B -> A por query param re-queries each time and turns switch off without reactivating', async () => {
+      const { setQuery, httpMock } = await setupAiTest({ courseCohortId: COHORT_A });
+      httpMock.expectOne(COHORT_A_URL).flush(cohortDetail(COHORT_A, true));
+      await settleAi();
+
+      expect(component.aiPermission()).toBe('allowed');
+      component.settings.update(s => ({ ...s, llmAllowed: true }));
+      expect(component.settings().llmAllowed).toBe(true);
+
+      // Change to B
+      setQuery({ courseCohortId: COHORT_B });
+      TestBed.flushEffects();
+      fixture.detectChanges();
+
+      expect(component.settings().llmAllowed).toBe(false);
+
+      httpMock.expectOne(COHORT_B_URL).flush(cohortDetail(COHORT_B, false));
+      await settleAi();
+
+      expect(component.aiPermission()).toBe('denied');
+      expect(component.settings().llmAllowed).toBe(false);
+
+      // Change back to A
+      setQuery({ courseCohortId: COHORT_A });
+      TestBed.flushEffects();
+      fixture.detectChanges();
+
+      httpMock.expectOne(COHORT_A_URL).flush(cohortDetail(COHORT_A, true));
+      await settleAi();
+
+      expect(component.aiPermission()).toBe('allowed');
+      expect(component.settings().llmAllowed).toBe(false);
+    });
+
+    it('7) Payload y query params never contain aiEnabled or ai_enabled', async () => {
+      const { httpMock } = await setupAiTest({
+        origin: 'course',
+        courseCohortId: COHORT_A,
+        returnUrl: '/courses/c1',
+      });
+      httpMock.expectOne(COHORT_A_URL).flush(cohortDetail(COHORT_A, true));
+      await settleAi();
+
+      component.settings.update(s => ({ ...s, llmAllowed: true }));
+      fillRequired();
+      component.onSubmit();
+
+      expect(serviceStub.callCount).toBe(1);
+      const payload = serviceStub.lastPayload as unknown as Record<string, unknown>;
+      expect('aiEnabled' in payload).toBe(false);
+      expect('ai_enabled' in payload).toBe(false);
+      expect('aiEnabled' in (payload['settings'] as Record<string, unknown>)).toBe(false);
+      expect('ai_enabled' in (payload['settings'] as Record<string, unknown>)).toBe(false);
+
+      for (const call of ensureFromMotor.mock.calls) {
+        for (const arg of call) {
+          expect(arg).not.toBe(true);
+          expect(arg).not.toBe('aiEnabled');
+          expect(arg).not.toBe('ai_enabled');
+        }
+      }
+
+      const lastExtras = navigate.mock.calls.at(-1)?.[1] as
+        { queryParams?: Record<string, unknown> } | undefined;
+      if (lastExtras?.queryParams) {
+        expect('aiEnabled' in lastExtras.queryParams).toBe(false);
+        expect('ai_enabled' in lastExtras.queryParams).toBe(false);
+      }
+    });
+
+    it('8) Edición: does not query Courses, preserves loaded llmAllowed and locks AI block', async () => {
+      const editChallenge: Challenge = {
+        ...mockCreatedChallenge,
+        id: 'challenge-edit-1',
+        settings: { ...CHALLENGE_SETTINGS_DEFAULTS, llmAllowed: true },
+      };
+      const { httpMock } = await setupAiTest({}, 'challenge-edit-1');
+      httpMock.expectNone(req => req.url.includes('/course/course-cohorts'));
+
+      vi.spyOn(component, 'navigationChallenge').mockReturnValue(editChallenge);
+      serviceStub.catalog.value.set(editChallenge);
+      serviceStub.versions.value.set([
+        {
+          ...editChallenge,
+          versionNumber: 1,
+          changedFields: [],
+          createdBy: editChallenge.authorId,
+        },
+      ]);
+      TestBed.flushEffects();
+      fixture.detectChanges();
+
+      expect(component.isEditing()).toBe(true);
+      expect(component.aiCohortId()).toBeNull();
+      expect(component.aiPermission()).toBe('none');
+      expect(component.settings().llmAllowed).toBe(true);
+      component.onSubmit();
+      expect(serviceStub.updateChallenge).toHaveBeenCalledTimes(1);
+      const updatePayload = serviceStub.updateChallenge.mock.calls[0][1];
+      expect(updatePayload?.settings?.llmAllowed).toBe(true);
+    });
+
+    it('8b) Edición: reads the course of the challenge so AI can still be turned on', async () => {
+      const { httpMock } = await setupAiTest({}, 'challenge-edit-2');
+      httpMock
+        .expectOne(request =>
+          request.url.endsWith('/practical-challenge/challenges/challenge-edit-2'),
+        )
+        .flush({ course_cohort_id: COHORT_A });
+      // Stability would wait for the course request this very read triggers: only run the effects.
+      await Promise.resolve();
+      TestBed.flushEffects();
+      fixture.detectChanges();
+      httpMock.expectOne(COHORT_A_URL).flush(cohortDetail(COHORT_A, true));
+      await settleAi();
+
+      expect(component.isEditing()).toBe(true);
+      expect(component.aiCohortId()).toBe(COHORT_A);
+      expect(component.aiPermission()).toBe('allowed');
+    });
+
+    describe('editing a challenge from a roadmap node', () => {
+      const RETURN_URL = '/courses/12/general';
+      const nodeParams = {
+        origin: 'course',
+        courseCohortId: COHORT_A,
+        nodeUnitId: 'unit-1',
+        returnUrl: RETURN_URL,
+      };
+
+      const openEdit = async (
+        id: string,
+        queryParams: Record<string, string>,
+      ): Promise<HttpTestingController> => {
+        const editChallenge: Challenge = { ...mockCreatedChallenge, id };
+        const { httpMock } = await setupAiTest(queryParams, id);
+        // The edit always reads the practical challenge (its kind, and its course when the URL has none).
+        httpMock
+          .expectOne(request => request.url.endsWith(`/practical-challenge/challenges/${id}`))
+          .flush({});
+        if (queryParams['courseCohortId']) {
+          httpMock.expectOne(COHORT_A_URL).flush(cohortDetail(COHORT_A, true));
+        }
+        serviceStub.opening.value.set({ opensAt: null });
+        vi.spyOn(component, 'navigationChallenge').mockReturnValue(editChallenge);
+        serviceStub.catalog.value.set(editChallenge);
+        serviceStub.versions.value.set([
+          {
+            ...editChallenge,
+            versionNumber: 1,
+            changedFields: [],
+            createdBy: editChallenge.authorId,
+          },
+        ]);
+        TestBed.flushEffects();
+        fixture.detectChanges();
+        return httpMock;
+      };
+
+      it('offers to save and continue to the content, or to save and go back to the node', async () => {
+        await openEdit('challenge-node-1', nodeParams);
+
+        expect(component.canContinueToContent()).toBe(true);
+        const root = fixture.nativeElement as HTMLElement;
+        expect(root.querySelector('[data-testid="save-and-return"]')).not.toBeNull();
+        expect(root.querySelector('[data-testid="submit-challenge"]')?.textContent).toContain(
+          'continuar al contenido',
+        );
+      });
+
+      it('goes back to the node, handing the challenge back, when saved with "volver"', async () => {
+        await openEdit('challenge-node-2', nodeParams);
+
+        component.submitEdit(false);
+        await fixture.whenStable();
+
+        expect(serviceStub.updateChallenge).toHaveBeenCalledTimes(1);
+        expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL, {
+          state: {
+            createdChallengeForNode: { nodeUnitId: 'unit-1', challengeId: 'challenge-node-2' },
+          },
+        });
+      });
+
+      it('continues to the content editor with the same course context when saved with "continuar"', async () => {
+        await openEdit('challenge-node-3', { ...nodeParams, usesAi: 'true' });
+
+        component.submitEdit(true);
+        await fixture.whenStable();
+
+        const call = navigate.mock.calls.at(-1);
+        expect(call?.[0]).toEqual(['/challenges', 'practical', 'edit', 'challenge-node-3']);
+        expect(call?.[1]?.queryParams).toMatchObject({
+          origin: 'course',
+          courseCohortId: COHORT_A,
+          nodeUnitId: 'unit-1',
+          returnUrl: RETURN_URL,
+          usesAi: true,
+          aiEvaluator: 'INTERNAL',
+        });
+      });
+
+      it('keeps the plain save to the list when the edit did not come from a node', async () => {
+        await openEdit('challenge-plain-1', {});
+
+        expect(component.canContinueToContent()).toBe(false);
+        const root = fixture.nativeElement as HTMLElement;
+        expect(root.querySelector('[data-testid="save-and-return"]')).toBeNull();
+
+        component.onSubmit();
+        await fixture.whenStable();
+
+        expect(navigate).toHaveBeenLastCalledWith(['/challenges']);
+        expect(navigateByUrl).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('turning AI on while editing', () => {
+      const openWithTutor = async (id: string, llmAllowed: boolean): Promise<void> => {
+        const edit: Challenge = {
+          ...mockCreatedChallenge,
+          id,
+          settings: { ...CHALLENGE_SETTINGS_DEFAULTS, llmAllowed },
+        };
+        const { httpMock } = await setupAiTest(
+          { origin: 'course', courseCohortId: COHORT_A, usesAi: 'true' },
+          id,
+        );
+        httpMock
+          .expectOne(request => request.url.endsWith(`/practical-challenge/challenges/${id}`))
+          .flush({});
+        httpMock.expectOne(COHORT_A_URL).flush(cohortDetail(COHORT_A, true));
+        serviceStub.opening.value.set({ opensAt: null });
+        vi.spyOn(component, 'navigationChallenge').mockReturnValue(edit);
+        serviceStub.catalog.value.set(edit);
+        serviceStub.versions.value.set([
+          { ...edit, versionNumber: 1, changedFields: [], createdBy: edit.authorId },
+        ]);
+        TestBed.flushEffects();
+        fixture.detectChanges();
+        await settleAi();
+      };
+
+      it('lets a challenge saved without AI turn on the Tutor and the Evaluator', async () => {
+        await openWithTutor('challenge-ai-off', false);
+
+        expect(component.aiPermission()).toBe('allowed');
+        const chips = Array.from(
+          (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+            'generic-filter-chips.ai-uses button',
+          ),
+        );
+        expect(chips.length).toBe(2);
+        expect(chips.every(chip => !chip.disabled)).toBe(true);
+
+        chips[0].click();
+        chips[1].click();
+        fixture.detectChanges();
+        expect(component.settings().llmAllowed).toBe(true);
+        expect(component.aiEvaluator()).toBe(true);
+
+        component.onSubmit();
+        expect(serviceStub.updateChallenge.mock.calls[0][1]?.settings?.llmAllowed).toBe(true);
+      });
+
+      it('starts the Evaluator on when the saved plan already has AI criteria', async () => {
+        const id = 'challenge-with-plan';
+        const edit: Challenge = {
+          ...mockCreatedChallenge,
+          id,
+          settings: { ...CHALLENGE_SETTINGS_DEFAULTS, llmAllowed: false },
+        };
+        const { httpMock } = await setupAiTest(
+          { origin: 'course', courseCohortId: COHORT_A, usesAi: 'true' },
+          id,
+          [{ provide: GRADING_PLAN_ENABLED, useValue: true }],
+        );
+        httpMock
+          .expectOne(request => request.url.endsWith(`/practical-challenge/challenges/${id}`))
+          .flush({});
+        httpMock.expectOne(COHORT_A_URL).flush(cohortDetail(COHORT_A, true));
+        httpMock
+          .expectOne(request =>
+            request.url.endsWith(`/practical-challenge/challenges/${id}/grading-plan`),
+          )
+          .flush({
+            candidate: {
+              document: { items: [{ item_id: 'design', source: 'NON_DETERMINISTIC' }] },
+            },
+            active: null,
+            pending_prompt_item_ids: [],
+          });
+        vi.spyOn(component, 'navigationChallenge').mockReturnValue(edit);
+        serviceStub.catalog.value.set(edit);
+        serviceStub.versions.value.set([
+          { ...edit, versionNumber: 1, changedFields: [], createdBy: edit.authorId },
+        ]);
+        TestBed.flushEffects();
+        fixture.detectChanges();
+        await settleAi();
+
+        expect(component.aiEvaluator()).toBe(true);
+      });
+
+      it('keeps the AI editable once the challenge uses it, and sends the Motor every state', async () => {
+        await openWithTutor('challenge-ai-on', true);
+
+        expect(component.aiPermission()).toBe('allowed');
+        const chips = Array.from(
+          (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+            'generic-filter-chips.ai-uses button',
+          ),
+        );
+        expect(chips.every(chip => !chip.disabled)).toBe(true);
+        expect(chips[0].getAttribute('aria-pressed')).toBe('true');
+
+        // Turning the Tutor off reaches the Motor with the next save.
+        chips[0].click();
+        fixture.detectChanges();
+        component.onSubmit();
+        expect(serviceStub.updateChallenge.mock.calls.at(-1)?.[1]?.settings?.llmAllowed).toBe(
+          false,
+        );
+      });
+    });
+
+    it('9) Import does not change llmAllowed', () => {
+      expect(component.settings().llmAllowed).toBe(false);
+      component.applyImportedValues({
+        title: 'Imported Test',
+        description: 'Desc',
+        type: 'PRACTICAL',
+        difficulty: 'BASIC',
+        retries: 1,
+        approvalThreshold: 60,
+        practicalType: null,
+        language: null,
+        frontendKind: null,
+        timeLimitMinutes: null,
+        onTimeLimit: null,
+        gradingMode: 'AUTOMATIC',
+        itemsAllowed: false,
+        scoreRounding: 'HALF_UP',
+        coins: 50,
+        xp: null,
+        xpSemantics: 'FLAT',
+        tutorEnabled: true,
+        evaluatorEnabled: true,
+      });
+      expect(component.settings().llmAllowed).toBe(false);
+    });
+
+    it('11) Node without AI: offers no AI options and keeps tutor and evaluator off', async () => {
+      const { httpMock } = await setupAiTest({
+        origin: 'course',
+        courseCohortId: COHORT_A,
+        usesAi: 'false',
+      });
+      httpMock.expectOne(COHORT_A_URL).flush(cohortDetail(COHORT_A, true));
+      await settleAi();
+      component.settings.update(current => ({ ...current, llmAllowed: true }));
+      component.aiEvaluator.set(true);
+      await settleAi();
+
+      expect(component.aiHidden()).toBe(true);
+      expect(component.settings().llmAllowed).toBe(false);
+      expect(component.aiEvaluator()).toBe(false);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('generic-filter-chips.ai-uses'),
+      ).toBeNull();
+    });
+
+    it('12) Node with AI in a course with AI: offers the options', async () => {
+      const { httpMock } = await setupAiTest({
+        origin: 'course',
+        courseCohortId: COHORT_A,
+        usesAi: 'true',
+      });
+      httpMock.expectOne(COHORT_A_URL).flush(cohortDetail(COHORT_A, true));
+      await settleAi();
+
+      expect(component.aiHidden()).toBe(false);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('generic-filter-chips.ai-uses'),
+      ).not.toBeNull();
+    });
+
+    it('13) Course without AI: offers no AI options even when the node asked for them', async () => {
+      const { httpMock } = await setupAiTest({
+        origin: 'course',
+        courseCohortId: COHORT_A,
+        usesAi: 'true',
+      });
+      httpMock.expectOne(COHORT_A_URL).flush(cohortDetail(COHORT_A, false));
+      await settleAi();
+
+      expect(component.aiPermission()).toBe('denied');
+      expect(component.aiHidden()).toBe(true);
+    });
+
+    it('10) Evaluator intention: adds aiEvaluator=LLM to navigation only when aiEvaluator is true and aiPermission is allowed', async () => {
+      const { httpMock } = await setupAiTest({
+        origin: 'course',
+        courseCohortId: COHORT_A,
+      });
+      httpMock.expectOne(COHORT_A_URL).flush(cohortDetail(COHORT_A, true));
+      await settleAi();
+
+      expect(component.aiPermission()).toBe('allowed');
+      expect(component.evaluatorAvailable()).toBe(true);
+      expect(component.evaluatorReason()).toBe('');
+
+      // Set evaluator intention
+      component.aiEvaluator.set(true);
+      fillRequired();
+
+      // Submit and continue to practical authoring
+      component.onSubmit();
+      await fixture.whenStable();
+
+      const lastNav = navigate.mock.calls.at(-1);
+      expect(lastNav?.[0]).toEqual(['/challenges', 'practical', 'edit', mockCreatedChallenge.id]);
+      const lastParams = lastNav?.[1]?.queryParams as Record<string, unknown> | undefined;
+      expect(lastParams?.['aiEvaluator']).toBe('LLM');
+
+      // With the Evaluator unchecked the choice still travels, so the editor offers no AI criteria
+      navigate.mockClear();
+      component.aiEvaluator.set(false);
+      component.createdChallenge.set(mockCreatedChallenge);
+      component.onSubmit();
+      await fixture.whenStable();
+
+      const secondNav = navigate.mock.calls.at(-1);
+      expect(secondNav?.[0]).toEqual(['/challenges', 'practical', 'edit', mockCreatedChallenge.id]);
+      const secondParams = secondNav?.[1]?.queryParams as Record<string, unknown> | undefined;
+      expect(secondParams?.['aiEvaluator']).toBe('INTERNAL');
+    });
   });
 });

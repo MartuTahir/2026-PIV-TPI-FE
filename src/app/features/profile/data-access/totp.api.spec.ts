@@ -1,8 +1,10 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { TotpApi } from './totp.api';
 
 describe('TotpApi', () => {
@@ -19,12 +21,25 @@ describe('TotpApi', () => {
 
   afterEach(() => http.verify());
 
-  it('reads the status', () => {
-    api.status().subscribe();
+  it('reads the status without the global error toast, because the panel shows the failure', async () => {
+    const status = TestBed.runInInjectionContext(() => api.statusResource());
+    TestBed.tick();
 
     const req = http.expectOne('/api/users/me/totp');
     expect(req.request.method).toBe('GET');
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     req.flush({ enabled: false, pending: false, recoveryCodesRemaining: 0 });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(status.value()).toEqual({ enabled: false, pending: false, recoveryCodesRemaining: 0 });
+    status.destroy();
+  });
+
+  it('keeps the global error toast for the commands', () => {
+    api.setup('secret').subscribe();
+
+    expect(http.expectOne('/api/users/me/totp/setup').request.context.get(SKIP_ERROR_TOAST)).toBe(
+      false,
+    );
   });
 
   it('starts the setup with the password', () => {

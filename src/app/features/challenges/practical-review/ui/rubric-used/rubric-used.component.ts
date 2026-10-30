@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 
 import { GenericBadge } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 import { RubricView } from '../../data-access/attempt-feedback.rules';
@@ -20,6 +21,7 @@ import { RubricView } from '../../data-access/attempt-feedback.rules';
 })
 export class RubricUsedComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regional = inject(RegionalFormatService);
 
   readonly rubric = input.required<RubricView>();
 
@@ -42,9 +44,7 @@ export class RubricUsedComponent {
 
   readonly threshold = computed(() => {
     const value = this.rubric().correctnessThreshold;
-    return value === null
-      ? null
-      : new Intl.NumberFormat(this.i18n.locale(), { maximumFractionDigits: 1 }).format(value);
+    return value === null ? null : this.regional.number(value, '1.0-1');
   });
 
   /** Title of each active style criterion; an id the dictionary does not know shows as it came. */

@@ -1,4 +1,16 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  inject,
+  linkedSignal,
+  signal,
+  untracked,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Observable } from 'rxjs';
 
 import { I18nPort } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
@@ -46,57 +58,62 @@ export class TotpPanelComponent {
   private readonly api = inject(TotpApi);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
+  private readonly destroyRef = inject(DestroyRef);
 
-  protected readonly status = signal<TotpStatus | null>(null);
+  /** The read of the status: once when the panel opens, again after every change. */
+  private readonly statusResource = this.api.statusResource();
+
+  /**
+   * What the card shows. A mutation answer writes it right away, and each successful read
+   * replaces it. A failed read keeps what was already known and warns with a toast.
+   */
+  protected readonly status = linkedSignal<TotpStatus | undefined, TotpStatus | null>({
+    source: () => (this.statusResource.hasValue() ? this.statusResource.value() : undefined),
+    computation: (fresh, previous) => fresh ?? previous?.value ?? null,
+  });
   protected readonly busy = signal(false);
   protected readonly setup = signal<TotpSetup | null>(null);
   protected readonly recoveryCodes = signal<string[] | null>(null);
   protected readonly error = signal<string | null>(null);
-  /** The first read of the status failed: nothing to show yet, so the card offers to retry. */
-  protected readonly loadFailed = signal(false);
+  /** The read of the status failed and there is nothing to show yet, so the card offers to retry. */
+  protected readonly loadFailed = computed(
+    () => this.statusResource.status() === 'error' && !this.status(),
+  );
 
   constructor() {
-    this.reload();
+    // A failed refresh keeps the last known status on screen, so it warns that it may be out of
+    // date. With nothing to show yet the card offers to retry instead.
+    effect(() => {
+      if (this.statusResource.status() === 'error' && untracked(() => this.status())) {
+        this.toast.warning(this.i18n.t('profile.totp.refreshFailed'));
+      }
+    });
   }
 
   protected startSetup(password: string): void {
-    this.begin();
-    this.api.setup(password).subscribe({
-      next: setup => {
-        this.busy.set(false);
-        this.setup.set(setup);
-      },
-      error: (error: unknown) => this.fail(error),
+    this.run(this.api.setup(password), setup => {
+      this.busy.set(false);
+      this.setup.set(setup);
     });
   }
 
   protected confirm(code: string): void {
-    this.begin();
-    this.api.confirm(code).subscribe({
-      next: ({ recoveryCodes }) => this.showCodes(recoveryCodes),
-      error: (error: unknown) => this.fail(error),
-    });
+    this.run(this.api.confirm(code), ({ recoveryCodes }) => this.showCodes(recoveryCodes));
   }
 
   protected regenerate(code: string): void {
-    this.begin();
-    this.api.regenerateRecoveryCodes(code).subscribe({
-      next: ({ recoveryCodes }) => this.showCodes(recoveryCodes),
-      error: (error: unknown) => this.fail(error),
-    });
+    this.run(this.api.regenerateRecoveryCodes(code), ({ recoveryCodes }) =>
+      this.showCodes(recoveryCodes),
+    );
   }
 
   protected disable(password: string, code: string): void {
-    this.begin();
-    this.api.disable(password, code).subscribe({
-      next: () => {
-        this.busy.set(false);
-        // The answer is enough to know it is off: the card does not wait for the read below.
-        this.status.set({ enabled: false, pending: false, recoveryCodesRemaining: 0 });
-        this.toast.success(this.i18n.t('profile.totp.disabled'));
-        this.reload();
-      },
-      error: (error: unknown) => this.fail(error),
+    this.run(this.api.disable(password, code), () => {
+      this.busy.set(false);
+      // The answer is enough to know it is off: the card does not wait for the read below.
+      this.status.set({ enabled: false, pending: false, recoveryCodesRemaining: 0 });
+      this.toast.success(this.i18n.t('profile.totp.disabled'));
+      this.statusResource.reload();
     });
   }
 
@@ -107,36 +124,26 @@ export class TotpPanelComponent {
     this.error.set(null);
   }
 
+  protected retry(): void {
+    this.statusResource.reload();
+  }
+
   /** Shows the new codes. The status is set from the answer, and the read only refreshes it. */
   private showCodes(codes: string[]): void {
     this.busy.set(false);
     this.setup.set(null);
     this.recoveryCodes.set(codes);
     this.status.set({ enabled: true, pending: false, recoveryCodesRemaining: codes.length });
-    this.reload();
+    this.statusResource.reload();
   }
 
-  protected retry(): void {
-    this.loadFailed.set(false);
-    this.reload();
-  }
-
-  private begin(): void {
+  /** Runs one command: clears the last error, marks the card busy and stops if the panel closes. */
+  private run<T>(request: Observable<T>, onSuccess: (answer: T) => void): void {
     this.error.set(null);
     this.busy.set(true);
-  }
-
-  private reload(): void {
-    this.api.status().subscribe({
-      next: status => {
-        this.loadFailed.set(false);
-        this.status.set(status);
-      },
-      // With nothing to show the card says so and offers to retry. With something already
-      // there (set from an answer) it keeps it: no toast on every visit for a read that failed.
-      error: () => {
-        if (!this.status()) this.loadFailed.set(true);
-      },
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: onSuccess,
+      error: (error: unknown) => this.fail(error),
     });
   }
 

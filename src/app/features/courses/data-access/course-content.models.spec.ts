@@ -10,8 +10,12 @@ import {
   externalHost,
   formatFileSize,
   mimeTypeFor,
+  isPrivateRepository,
+  repositoryName,
   validateContentFile,
   validateExternalUrl,
+  validateGithubRepositoryUrl,
+  validateGithubToken,
 } from './course-content.models';
 
 const es = spanishI18n();
@@ -56,6 +60,8 @@ describe('course-content.models', () => {
       expect(mimeTypeFor('a.pdf')).toBe('application/pdf');
       expect(mimeTypeFor('a.csv')).toBe('text/csv');
       expect(mimeTypeFor('a.txt')).toBe('text/plain');
+      expect(mimeTypeFor('guia.md')).toBe('text/markdown');
+      expect(mimeTypeFor('guia.markdown')).toBe('text/markdown');
       expect(mimeTypeFor('a.docx')).toContain('wordprocessingml');
       expect(mimeTypeFor('a.xlsx')).toContain('spreadsheetml');
       expect(mimeTypeFor('a.pptx')).toContain('presentationml');
@@ -78,7 +84,9 @@ describe('course-content.models', () => {
 
   describe('CONTENT_FILE_ACCEPT', () => {
     it('lists every accepted extension for the file picker', () => {
-      expect(CONTENT_FILE_ACCEPT).toBe('.pdf,.docx,.xlsx,.pptx,.csv,.txt,.png,.jpg,.jpeg,.webp');
+      expect(CONTENT_FILE_ACCEPT).toBe(
+        '.pdf,.docx,.xlsx,.pptx,.csv,.txt,.md,.markdown,.png,.jpg,.jpeg,.webp',
+      );
     });
   });
 
@@ -89,6 +97,10 @@ describe('course-content.models', () => {
           maxMb: MAX_CONTENT_FILE_BYTES / (1024 * 1024),
         }),
       ).toBe('');
+    });
+
+    it('accepts a valid markdown file', () => {
+      expect(validateContentFile(fileOfSize('guia.md', 100))).toBe('');
     });
 
     it('accepts a file of exactly 20 MB', () => {
@@ -116,6 +128,9 @@ describe('course-content.models', () => {
     });
 
     it('rejects a type that is not allowed', () => {
+      expect(validateContentFile(fileOfSize('guia.exe', 10))).toBe(
+        'courses.content.errors.fileType',
+      );
       expect(
         es.t(validateContentFile(fileOfSize('virus.exe', 10)), {
           maxMb: MAX_CONTENT_FILE_BYTES / (1024 * 1024),
@@ -195,16 +210,82 @@ describe('course-content.models', () => {
     });
   });
 
+  describe('validateGithubRepositoryUrl', () => {
+    const check = (raw: string): string =>
+      es.t(validateGithubRepositoryUrl(raw), { maxLength: CONTENT_URL_MAX_LENGTH });
+
+    it('accepts a repository, with or without a branch', () => {
+      expect(check('https://github.com/utn/tp-final')).toBe('');
+      expect(check('https://github.com/utn/tp-final/tree/develop')).toBe('');
+      expect(check('  https://www.github.com/utn/tp-final.git  ')).toBe('');
+    });
+
+    it('rejects another host or an address without owner and repository', () => {
+      expect(check('https://gitlab.com/utn/tp-final')).toContain('repositorio de GitHub');
+      expect(check('https://github.com/utn')).toContain('repositorio de GitHub');
+      expect(check('https://github.com/')).toContain('repositorio de GitHub');
+    });
+
+    it('applies the checks of any address first', () => {
+      expect(check('')).toContain('obligatoria');
+      expect(check('javascript:alert(1)')).toContain('http');
+    });
+  });
+
   describe('presentation helpers', () => {
     it('labels each content type', () => {
       expect(es.t(contentTypeLabel('FILE'))).toBe('Archivo');
       expect(es.t(contentTypeLabel('LINK'))).toBe('Enlace');
       expect(es.t(contentTypeLabel('VIDEO_EXTERNAL'))).toBe('Video externo');
+      expect(es.t(contentTypeLabel('GITHUB_REPO'))).toBe('Repositorio de GitHub');
+    });
+
+    it('names a repository by its owner and name', () => {
+      const repository = {
+        owner: 'utn',
+        name: 'tp-final',
+        ref: 'main',
+        commitSha: 'abc',
+        description: null,
+        treeTruncated: false,
+      };
+      expect(repositoryName(content({ type: 'GITHUB_REPO', repository }))).toBe('utn/tp-final');
+      expect(repositoryName(content({ type: 'GITHUB_REPO', repository: null }))).toBeNull();
+      expect(repositoryName(content({ type: 'LINK' }))).toBeNull();
+    });
+
+    it('tells a private repository by the visibility the backend returns', () => {
+      const repository = {
+        owner: 'utn',
+        name: 'tp-final',
+        ref: 'main',
+        commitSha: 'abc',
+        description: null,
+        treeTruncated: false,
+      };
+      expect(
+        isPrivateRepository(
+          content({ type: 'GITHUB_REPO', repository: { ...repository, visibility: 'PRIVATE' } }),
+        ),
+      ).toBe(true);
+      expect(isPrivateRepository(content({ type: 'GITHUB_REPO', repository }))).toBe(false);
+      expect(isPrivateRepository(content({ type: 'LINK' }))).toBe(false);
+    });
+
+    it('accepts a blank token, a fine-grained or a classic one, and nothing else', () => {
+      expect(validateGithubToken('  ')).toBe('');
+      expect(validateGithubToken(` github_pat_${'a'.repeat(40)} `)).toBe('');
+      expect(validateGithubToken(`ghp_${'A1b2'.repeat(9)}`)).toBe('');
+      expect(validateGithubToken('mi-clave')).toBe('courses.content.errors.repositoryToken');
+      expect(validateGithubToken('github_pat_corto')).toBe(
+        'courses.content.errors.repositoryToken',
+      );
     });
 
     it('picks an icon by type, with a PDF icon for PDF files', () => {
       expect(contentIconName(content({ type: 'VIDEO_EXTERNAL' }))).toBe('video');
       expect(contentIconName(content({ type: 'LINK' }))).toBe('link');
+      expect(contentIconName(content({ type: 'GITHUB_REPO' }))).toBe('folder');
       expect(contentIconName(content({ contentType: 'application/pdf' }))).toBe('pdf');
       expect(contentIconName(content({ contentType: 'text/csv' }))).toBe('folder');
     });

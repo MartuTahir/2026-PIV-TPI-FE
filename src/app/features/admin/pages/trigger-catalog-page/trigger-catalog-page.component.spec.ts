@@ -4,6 +4,11 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Observable, of, throwError } from 'rxjs';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import {
+  ApiError,
+  ProblemDetails,
+  problemSlug,
+} from '../../../../core/models/problem-details.model';
 
 import {
   NotificationTrigger,
@@ -59,7 +64,11 @@ class NotificationTriggerServiceStub {
   updatePayload: UpdateNotificationTriggerRequest | undefined;
   shouldFail = false;
   failureCode?: string;
+  /** When set, thrown as is (instead of the legacy-shaped failure). */
+  failureError: unknown = null;
   failureMessage?: string;
+  /** When set, the failure the interceptor would hand over (an `ApiError`). */
+  failure?: unknown;
 
   createTrigger(_payload: unknown): Observable<NotificationTrigger> {
     return of({} as NotificationTrigger);
@@ -71,7 +80,11 @@ class NotificationTriggerServiceStub {
   ): Observable<NotificationTrigger> {
     this.updateCalledWithId = triggerId;
     this.updatePayload = payload;
+    if (this.failure) {
+      return throwError(() => this.failure);
+    }
     if (this.shouldFail) {
+      if (this.failureError) return throwError(() => this.failureError);
       return throwError(() => ({
         error: { code: this.failureCode, message: this.failureMessage },
         status: 400,
@@ -86,6 +99,20 @@ class NotificationTriggerServiceStub {
       systemRequired: false,
     });
   }
+}
+
+/** The failure as the auth interceptor hands it over for a `problem+json` answer. */
+function apiError(status: number, type: string, code?: string): ApiError {
+  const problem: ProblemDetails = {
+    type: `https://tpi.utn.edu.ar/errors/${type}`,
+    title: 'Backend title',
+    status,
+    detail: 'Trigger 3fa85f64-5717-4562-b3fc-2c963f66afa6 not found',
+    instance: '/api/admin/notification-triggers/CURSO_NUEVO',
+    requestId: 'req-1',
+    ...(code ? { code } : {}),
+  };
+  return new ApiError(problem, problemSlug(problem));
 }
 
 describe('TriggerCatalogPageComponent', () => {
@@ -119,12 +146,12 @@ describe('TriggerCatalogPageComponent', () => {
     expect(firstRowText).toContain('Nuevo Curso Creado');
     expect(firstRowText).not.toContain('CURSO_NUEVO');
     expect(firstRowText).toContain('Asignada');
-    expect(firstRowText).toContain('ACTIVO');
+    expect(firstRowText).toContain('Activo');
     expect(firstRowText).toContain('Configurable');
 
     const secondRowText = rows[1]?.textContent ?? '';
     expect(secondRowText).not.toContain('RANKING_P10_ALERTA');
-    expect(secondRowText).toContain('INACTIVO');
+    expect(secondRowText).toContain('Inactivo');
     expect(secondRowText).toContain('Protegido');
   });
 
@@ -272,27 +299,30 @@ describe('TriggerCatalogPageComponent', () => {
 
     it('never shows the raw message of the backend when the status update fails', () => {
       const trigger = serviceStub.triggersSignal()![0];
-      serviceStub.shouldFail = true;
-      serviceStub.failureCode = 'UNEXPECTED';
-      serviceStub.failureMessage = 'Trigger 3fa85f64-5717-4562-b3fc-2c963f66afa6 not found';
-
-      component.onOpenStatusDialog(trigger);
-      component.onConfirmStatusChange('Intento desactivar');
-
-      expect(component.operationError()).toBe('Revisá los datos ingresados.');
-      expect(component.operationError()).not.toContain('3fa85f64');
-    });
-
-    it('sets operationError banner when status update fails with SYSTEM_TRIGGER_CANNOT_BE_DISABLED', () => {
-      const trigger = serviceStub.triggersSignal()![0];
-      serviceStub.shouldFail = true;
-      serviceStub.failureCode = 'SYSTEM_TRIGGER_CANNOT_BE_DISABLED';
+      serviceStub.failure = apiError(400, 'unexpected-error');
 
       component.onOpenStatusDialog(trigger);
       component.onConfirmStatusChange('Intento desactivar');
 
       expect(component.operationError()).toBe(
-        'El disparador es obligatorio para el sistema y no puede ser desactivado.',
+        'No pudimos cambiar el estado del disparador. Actualizá la lista y volvé a intentar.',
+      );
+      expect(component.operationError()).not.toContain('3fa85f64');
+    });
+
+    it('sets operationError banner when status update fails with NOTIFICATIONS_SYSTEM_TRIGGER_CANNOT_BE_DISABLED', () => {
+      const trigger = serviceStub.triggersSignal()![0];
+      serviceStub.failure = apiError(
+        409,
+        'conflict',
+        'NOTIFICATIONS_SYSTEM_TRIGGER_CANNOT_BE_DISABLED',
+      );
+
+      component.onOpenStatusDialog(trigger);
+      component.onConfirmStatusChange('Intento desactivar');
+
+      expect(component.operationError()).toBe(
+        'Este disparador es obligatorio para el funcionamiento de la plataforma y no se puede desactivar.',
       );
       expect(component.statusDialogTrigger()).toBeNull();
       expect(serviceStub.reloadCalled).toBe(true);

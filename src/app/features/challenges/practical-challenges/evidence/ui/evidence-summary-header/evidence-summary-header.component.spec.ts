@@ -60,7 +60,7 @@ describe('EvidenceSummaryHeaderComponent', () => {
     expect(button?.closest('h1, h2, h3, [role="heading"], generic-title')).toBeNull();
     expect(
       button?.closest('.summary__title-row')?.querySelector('[role="heading"]')?.textContent,
-    ).toContain('Evidencia de la sesión');
+    ).toContain('Proceso de resolución');
   });
 
   it('leaves confidence aggregates and capturer health to the charts', () => {
@@ -71,13 +71,37 @@ describe('EvidenceSummaryHeaderComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('.summary__grid')).toBeNull();
   });
 
-  it('shows the sessions of the attempt', () => {
+  it('shows the state of each session and the hours they span, without raw ids', () => {
     const text = render(summary);
-    expect(text).toContain('Sesión 1');
-    expect(text).toContain('Dispositivo no informado');
+    expect(text).toContain('Sesión cerrada');
+    expect(text).not.toContain('Sesión 1');
+    expect(text).not.toContain('Dispositivo no informado');
     expect(text).not.toContain('s-1');
     expect(text).not.toContain('intento-1');
     expect(text).toContain('Nombre del alumno no disponible');
+    const range = new Intl.DateTimeFormat('es-AR', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    }).formatRange(Date.parse('2026-01-01T00:00:00Z'), Date.parse('2026-01-01T01:00:00Z'));
+    expect(text).toContain(range);
+  });
+
+  it('numbers the sessions only when there is more than one', () => {
+    const text = render({
+      ...summary,
+      sessions: [
+        ...summary.sessions,
+        { ...summary.sessions[0], sessionId: 's-2', state: 'ACTIVE', endedAt: null },
+      ],
+    });
+    expect(text).toContain('Sesión 1');
+    expect(text).toContain('Sesión 2');
+    expect(text).toContain('en curso');
+  });
+
+  it('names the challenge and the attempt when the grades provide them', () => {
+    fixture.componentRef.setInput('attemptLabel', 'Loops TP · Intento 2');
+    expect(render(summary)).toContain('Loops TP · Intento 2');
   });
 
   it('uses authorized human-readable identity inputs when available', () => {

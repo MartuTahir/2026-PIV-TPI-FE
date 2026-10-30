@@ -33,6 +33,28 @@ describe('AttemptContextPanelComponent', () => {
     expect(content).toContain('Java');
   });
 
+  it('renders the statement as markdown through the viewer', () => {
+    fixture.componentRef.setInput('statement', '# Arquitectura\n\n**Capas** del sistema');
+    fixture.componentRef.setInput('modality', ChallengeType.ArchitectureAndMicroservicesModeling);
+    fixture.componentRef.setInput('language', ProgrammingLanguage.Java);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('app-markdown-viewer h1')?.textContent).toBe('Arquitectura');
+    expect(host.querySelector('app-markdown-viewer strong')?.textContent).toBe('Capas');
+  });
+
+  it('keeps the line breaks of a plain-text statement', () => {
+    fixture.componentRef.setInput('statement', 'Primera línea\nSegunda línea');
+    fixture.componentRef.setInput('modality', ChallengeType.AlgorithmsWithAutomaticTests);
+    fixture.componentRef.setInput('language', ProgrammingLanguage.Java);
+    fixture.detectChanges();
+
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-markdown-viewer br'),
+    ).not.toBeNull();
+  });
+
   it('labels every modality of the domain, not only the hostable one', () => {
     fixture.componentRef.setInput('statement', 'Refactorizá el código');
     fixture.componentRef.setInput('modality', ChallengeType.Refactoring);

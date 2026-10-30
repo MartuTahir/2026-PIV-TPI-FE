@@ -26,7 +26,7 @@ describe('SalesFailuresTableComponent', () => {
   it('labels the section and the column headers', () => {
     const element = render([]);
 
-    expect(element.querySelector('h2')?.textContent).toContain('Pedidos fallidos por motivo');
+    expect(element.querySelector('h4')?.textContent).toContain('Pedidos fallidos por motivo');
     const headers = Array.from(element.querySelectorAll('th')).map(th => th.textContent?.trim());
     expect(headers).toEqual(['Motivo', 'Pedidos']);
   });

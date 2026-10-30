@@ -291,6 +291,14 @@ describe('ReportConfigFormComponent keyboard', () => {
   }
 
   /**
+   * The chevron that opens a course list is a mouse shortcut of its combobox, left out of the tab
+   * sequence on purpose: from the keyboard the list opens with the arrow keys on the input.
+   */
+  function isListToggle(control: HTMLElement): boolean {
+    return control.matches('app-searchable-select button.chevron-btn');
+  }
+
+  /**
    * Tabbable elements in DOM order: the order Tab follows when no tabindex is
    * positive. Leaves out what a browser never focuses: disabled controls,
    * negative tabindex, and anything that is, or sits inside, `[hidden]` or
@@ -311,7 +319,7 @@ describe('ReportConfigFormComponent keyboard', () => {
     it('render_form_hasGenerateReportAsItsOnlySubmitButton', () => {
       // GIVEN / WHEN
       const buttons = Array.from(query('form.report-config').querySelectorAll('button')).filter(
-        button => button.getAttribute('role') !== 'tab',
+        button => button.getAttribute('role') !== 'tab' && !isListToggle(button),
       );
 
       // THEN: implicit submission needs a submit button, and Enter must not open the save dialog
@@ -585,7 +593,9 @@ describe('ReportConfigFormComponent keyboard', () => {
     it('focusOrder_form_hasNoPositiveTabindexAndRemovesNoFieldFromTheTabSequence', () => {
       // GIVEN / WHEN: the tabs are left out, their tabindex belongs to the kit (roving tabindex)
       const controls = controlsOf(query('form.report-config'));
-      const ours = controls.filter(control => control.getAttribute('role') !== 'tab');
+      const ours = controls.filter(
+        control => control.getAttribute('role') !== 'tab' && !isListToggle(control),
+      );
 
       // THEN
       expect(controls.filter(control => control.tabIndex > 0)).toEqual([]);

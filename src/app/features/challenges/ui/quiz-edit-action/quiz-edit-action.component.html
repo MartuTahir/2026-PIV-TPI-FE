@@ -1,0 +1,14 @@
+@if (available()) {
+  <generic-button variant="secondary" size="sm" (click)="edit.emit()">
+    {{ 'teacherCatalog.quizEdit.action' | t }}
+  </generic-button>
+} @else {
+  <generic-tooltip [text]="reasonKey() | t" position="top">
+    <!-- A disabled button cannot be hovered nor focused: this anchor lets the tooltip open by mouse and keyboard. -->
+    <span class="blocked" tabindex="0" role="group" [attr.aria-label]="reasonKey() | t">
+      <generic-button variant="secondary" size="sm" [disabled]="true">
+        {{ 'teacherCatalog.quizEdit.action' | t }}
+      </generic-button>
+    </span>
+  </generic-tooltip>
+}

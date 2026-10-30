@@ -1,0 +1,64 @@
+:host {
+  display: block;
+}
+
+.page {
+  display: grid;
+  gap: var(--page-gap);
+}
+
+/* The header runs to the edges of the shell padding so the content scrolls under a full strip. */
+.head {
+  display: grid;
+  gap: var(--space-2);
+  margin-inline: calc(-1 * var(--shell-pad-inline));
+  padding: 0 var(--shell-pad-inline) var(--space-2);
+  background: var(--bg-app);
+}
+
+.title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.titles {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.actions:empty {
+  display: none;
+}
+
+/* Kept in view only where it leaves room to read: at 200% zoom or on a short screen it scrolls away. */
+@media (height > 40rem) {
+  .head {
+    position: sticky;
+    top: var(--shell-header-height);
+    z-index: 20;
+    container-type: scroll-state;
+  }
+
+  @container scroll-state(stuck: top) {
+    .title-row {
+      padding-bottom: var(--space-2);
+      border-bottom: var(--border-width) solid var(--border-subtle);
+    }
+  }
+}
+
+generic-title:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 4px;
+}

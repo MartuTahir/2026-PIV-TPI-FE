@@ -13,7 +13,7 @@
 
 .review-panel:not([hidden]) {
   display: grid;
-  gap: var(--page-gap);
+  gap: var(--space-4);
   min-width: 0;
 }
 
@@ -27,10 +27,9 @@
   font-size: var(--fs-h2);
 }
 
-.tab-intro p {
-  margin: var(--space-2) 0 0;
-  max-width: 70ch;
-  color: var(--tpi-text-secondary);
+.tab-intro .title-row h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .tab-actions {
@@ -42,8 +41,39 @@
 .head {
   display: grid;
   justify-items: start;
-  gap: var(--space-3);
+  gap: var(--space-2);
   min-width: 0;
+}
+
+/* Title and challenge on the left, attempt facts and the refresh on the right. */
+.head-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-5);
+  width: 100%;
+  min-width: 0;
+}
+
+.head-id {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.head-subtitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+}
+
+.head-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
 }
 
 .title-row {
@@ -142,4 +172,16 @@ generic-tabs,
   clip-path: inset(50%);
   white-space: nowrap;
   border: 0;
+}
+
+/* The breakdown box: the rows first, then the rubric and the AI-use evaluation, each set apart by a rule. */
+.card-body {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.subsection {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--tpi-border);
 }

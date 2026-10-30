@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ViewEncapsulation,
+  computed,
+  inject,
+  input,
+} from '@angular/core';
 import { DomSanitizer, type SafeResourceUrl } from '@angular/platform-browser';
 
 import {
@@ -11,6 +19,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { renderMarkdown } from '../../../community/data-access/markdown-renderer';
 
 import {
   PREVIEW_TABLE_MAX_ROWS,
@@ -68,6 +77,28 @@ const TABLE_PAGE_SIZE = 25;
           [showCopyButton]="false"
         />
       }
+      @case ('markdown') {
+        @if (truncated()) {
+          <generic-callout tone="info" [title]="'courses.preview.truncatedTitle' | t">
+            {{ 'courses.preview.textTruncated' | t }}
+          </generic-callout>
+        }
+        <div class="viewer viewer-markdown">
+          @for (segment of markdownSegments(); track $index) {
+            @if (segment.kind === 'code') {
+              <generic-code-block
+                [code]="segment.code"
+                [language]="segment.language"
+                [showCopyButton]="true"
+              />
+            } @else if (segment.kind === 'text') {
+              <p class="markdown-plain">{{ segment.text }}</p>
+            } @else {
+              <div class="markdown-html" [innerHTML]="segment.html"></div>
+            }
+          }
+        </div>
+      }
       @case ('table') {
         @if (truncated()) {
           <generic-callout tone="info" [title]="'courses.preview.truncatedTitle' | t">
@@ -93,11 +124,14 @@ const TABLE_PAGE_SIZE = 25;
     }
   `,
   styleUrl: './content-preview.component.css',
+  encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ContentPreviewComponent {
+  private readonly document = inject(DOCUMENT);
   private readonly sanitizer = inject(DomSanitizer);
   private readonly i18n = inject(I18nPort);
+  private readonly newTabLabel = this.i18n.translate('community.markdown.opensInNewTab');
 
   /** The file, read and parsed for its viewer. */
   readonly preview = input.required<ContentPreview>();
@@ -142,9 +176,21 @@ export class ContentPreviewComponent {
     return preview.kind === 'text' ? preview.text : '';
   });
 
+  protected readonly markdownSegments = computed(() => {
+    const preview = this.preview();
+    if (preview.kind !== 'markdown') return [];
+    return renderMarkdown(preview.text, {
+      hardLineBreaks: false,
+      links: { baseUrl: this.document.baseURI, newTabLabel: this.newTabLabel() },
+    });
+  });
+
   protected readonly truncated = computed(() => {
     const preview = this.preview();
-    return (preview.kind === 'text' || preview.kind === 'table') && preview.truncated;
+    return (
+      (preview.kind === 'text' || preview.kind === 'markdown' || preview.kind === 'table') &&
+      preview.truncated
+    );
   });
 
   /** One column per cell of the widest row; a column without a header is named by its number. */

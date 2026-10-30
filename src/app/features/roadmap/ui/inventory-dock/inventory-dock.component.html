@@ -1,0 +1,86 @@
+<section class="sec">
+  <h2 class="label ui-font">{{ 'inventoryRm.dock.lives' | t }}</h2>
+  <div class="lives">
+    @if (maxLives(); as max) {
+      <!-- Lowering the maximum keeps the lives an account already has: draw them all, say why. -->
+      <app-lives
+        [current]="view().currentLives"
+        [max]="max < view().currentLives ? view().currentLives : max"
+        [size]="18"
+      />
+      <span class="lives-label ui-font">
+        {{
+          (max < view().currentLives ? 'inventoryRm.livesOver' : 'inventoryRm.lives')
+            | t: { current: view().currentLives, max }
+        }}
+      </span>
+    } @else {
+      <app-lives [current]="view().currentLives" [max]="view().currentLives" [size]="18" />
+      <span class="lives-label ui-font">
+        {{ 'inventoryRm.livesCurrent' | t: { current: view().currentLives } }}
+      </span>
+    }
+  </div>
+  <p class="tally ui-font">
+    {{
+      'inventoryRm.tally'
+        | t
+          : {
+              free: view().freeLives,
+              reserved: view().reservedLives,
+              coins: view().availableBalance,
+            }
+    }}
+  </p>
+</section>
+
+<section class="sec">
+  <h2 class="label ui-font">{{ 'inventoryRm.dock.team' | t: { count: teamUnits() } }}</h2>
+  @if (groups().length > 0) {
+    @for (group of groups(); track group.section.scope) {
+      <div class="group">
+        <div class="group-head">
+          <generic-badge
+            [tone]="group.section.tone"
+            [appearance]="group.section.appearance"
+            size="sm"
+          >
+            {{ group.section.labelKey | t }}
+          </generic-badge>
+          <span class="group-count tabular ui-font">{{ group.units }}</span>
+        </div>
+        <ul class="team" [class.saving]="saving()" [attr.inert]="saving() ? '' : null">
+          @for (entry of group.entries; track entry.stack.id) {
+            <li>
+              <app-accounting-item-slot
+                [item]="entry.stack"
+                [quantity]="entry.count"
+                (picked)="dropped.emit(entry.stack)"
+              />
+            </li>
+          }
+        </ul>
+      </div>
+    }
+    <p class="note ui-font">{{ 'inventoryRm.dock.teamHint' | t }}</p>
+  } @else {
+    <p class="note ui-font">{{ 'inventoryRm.dock.teamEmpty' | t }}</p>
+  }
+</section>
+
+<div class="action">
+  @if (locked()) {
+    <p class="note alert ui-font" role="status">{{ 'inventoryRm.dock.stale' | t }}</p>
+  } @else if (full()) {
+    <p class="note alert ui-font" role="status">{{ 'inventoryRm.dock.full' | t }}</p>
+  }
+  <generic-button
+    variant="gold"
+    size="md"
+    [block]="true"
+    [disabled]="!canEquip()"
+    (click)="pressEquip()"
+  >
+    {{ equipLabel() }}
+  </generic-button>
+</div>

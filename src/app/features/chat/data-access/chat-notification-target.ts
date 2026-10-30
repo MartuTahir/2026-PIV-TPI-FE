@@ -8,12 +8,19 @@ const COURSE_CHAT_URL = /^\/courses\/[0-9a-f-]{36}\/chat(?:\/|$)/i;
 const DIRECT_URL = /^\/chat\/(?:direct\/)?([0-9a-f-]{36})$/i;
 const COURSE_URL = /^\/chat\/courses\/([0-9a-f-]{36})$/i;
 const MESSAGE_ID = /^[0-9a-f-]{36}$/i;
+// Where the bell sends an invitation to a friend group (HU-06): the pending invitations.
+const INVITATIONS_URL = /^\/chat\/invitations$/i;
 
 /** Where the chat panel has to land to show a notification target. */
 export interface ResolvedPanelTarget {
   readonly courseId: string;
   readonly tab: ChatPanelTab;
   readonly target: ChatPanelTarget;
+}
+
+/** True when the url is the pending invitations to friend groups, which live in the panel list. */
+export function isGroupInvitationsUrl(url: string | null): boolean {
+  return INVITATIONS_URL.test((url ?? '').split(/[?#]/)[0]);
 }
 
 /** True when the url is a chat route. Those routes no longer open a screen of their own. */

@@ -5,6 +5,7 @@
 
 .panel {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   gap: var(--space-4);
 }
@@ -13,15 +14,6 @@
   margin: 0;
   color: var(--text-muted);
   font-size: var(--fs-small);
-}
-
-.head,
-.subhead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  margin: 0;
 }
 
 /* The title and its help button, side by side. */
@@ -47,8 +39,12 @@
 }
 
 .subhead {
+  display: flex;
   align-items: baseline;
-  margin-block-end: var(--space-2);
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+  padding-inline: var(--space-1);
   color: var(--text-muted);
   font-size: var(--fs-micro);
   font-weight: 700;
@@ -103,13 +99,58 @@
   gap: var(--space-2);
 }
 
+/* Every equipped unit glows in the colour of its scope, as the available items of the inventory
+   tab do: a ring with a soft halo that breathes, behind the slot. */
+.glow[data-glow='general'] {
+  --glow-color: var(--accent-gold-fill);
+}
+
+.glow[data-glow='practice'] {
+  --glow-color: var(--accent-danger-fill);
+}
+
+.glow[data-glow='theory'] {
+  --glow-color: var(--accent-success-fill);
+}
+
+.glow {
+  position: relative;
+  isolation: isolate;
+}
+
+.glow::after {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: var(--radius-control);
+  box-shadow:
+    0 0 0 2px var(--glow-color),
+    0 0 8px 1px color-mix(in srgb, var(--glow-color) 55%, transparent);
+  pointer-events: none;
+  content: '';
+  animation: scope-glow 2s ease-in-out infinite;
+}
+
+@keyframes scope-glow {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glow::after {
+    animation: none;
+  }
+}
+
 .reserved {
   margin-top: var(--space-2);
 }
 
-/* Mercado on the left, Ver inventario on the right. */
+/* Mercado on the left, Ver inventario on the right, at the bottom of the card. */
 .actions {
   display: flex;
   justify-content: space-between;
   gap: var(--space-2);
+  margin-top: auto;
 }

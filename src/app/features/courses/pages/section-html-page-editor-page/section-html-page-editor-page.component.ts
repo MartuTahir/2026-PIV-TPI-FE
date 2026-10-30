@@ -1,7 +1,6 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  DestroyRef,
   computed,
   effect,
   inject,
@@ -15,12 +14,10 @@ import { EditorComponent, TINYMCE_SCRIPT_SRC } from '@tinymce/tinymce-angular';
 import { finalize } from 'rxjs';
 
 import {
-  GenericBadge,
   GenericButton,
   GenericCallout,
   GenericCard,
   GenericConfirmModal,
-  GenericEmptyState,
   GenericFileModal,
   GenericIcon,
   GenericInput,
@@ -39,10 +36,12 @@ import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.com
 import { LeaveConfirmable } from '../../../challenges/data-access/unsaved-changes.guard';
 import { MonacoEditorComponent } from '../../../challenges/practical-challenges/ui/monaco/monaco-editor.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
-import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import { CONTENT_TITLE_MAX_LENGTH } from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
-import { CourseHtmlPageService } from '../../data-access/course-html-page.service';
+import {
+  CourseHtmlPageService,
+  HtmlPageReplaceError,
+} from '../../data-access/course-html-page.service';
 import {
   HTML_PAGE_MAX_BYTES,
   HtmlPageRemovals,
@@ -50,22 +49,26 @@ import {
   htmlPageFragment,
   isHtmlPage,
   removalCount,
-  renderHtmlPage,
   sanitizeHtmlPage,
 } from '../../data-access/html-page';
 import { errorDetail, errorStatus } from '../../data-access/http-error.utils';
 import { SectionsService } from '../../data-access/sections.service';
-import { HtmlPageFrameComponent } from '../../ui/html-page-frame/html-page-frame.component';
 
-/** Pause after the last keystroke before the preview follows, so typing stays smooth. */
-const PREVIEW_DELAY_MS = 400;
+/**
+ * Height of the visual editor: 65% of the window, between 360 and 720 px, the same `clamp()` the
+ * stylesheet gives the code editor. TinyMCE only takes a fixed height.
+ */
+function workspaceHeightPx(): number {
+  return Math.min(720, Math.max(360, Math.round(window.innerHeight * 0.65)));
+}
 
 /**
  * "Código HTML" of a section: the professor writes or loads an HTML page with the same editor as
  * the section description (with its source code view), sees it as the students will while typing,
  * and saves it as an extra of the section, never a roadmap node. With `contentId` it edits a saved
  * page: its code comes already loaded, and saving replaces it with the new version in the same
- * section. No JavaScript: see `html-page.ts`.
+ * section. Without `sectionId` the page belongs to the course itself, as the materials of a unit
+ * that exists only in its roadmap. No JavaScript: see `html-page.ts`.
  */
 @Component({
   selector: 'app-section-html-page-editor-page',
@@ -74,12 +77,10 @@ const PREVIEW_DELAY_MS = 400;
     BackLinkComponent,
     EditorComponent,
     FormsModule,
-    GenericBadge,
     GenericButton,
     GenericCallout,
     GenericCard,
     GenericConfirmModal,
-    GenericEmptyState,
     GenericFileModal,
     GenericIcon,
     GenericInput,
@@ -87,7 +88,6 @@ const PREVIEW_DELAY_MS = 400;
     GenericSegmented,
     GenericSpinner,
     GenericTitle,
-    HtmlPageFrameComponent,
     MonacoEditorComponent,
     TPipe,
   ],
@@ -108,6 +108,7 @@ export class SectionHtmlPageEditorPageComponent implements LeaveConfirmable {
   private readonly theme = inject(ThemeService);
 
   readonly sectionId = input<string>();
+  readonly cohortId = input<string>();
   /** The saved page to edit; absent for a new one. */
   readonly contentId = input<string>();
   /** The page the professor came from, to go back to it. */
@@ -119,16 +120,22 @@ export class SectionHtmlPageEditorPageComponent implements LeaveConfirmable {
   protected readonly pickerMaxMb = Math.ceil((HTML_PAGE_MAX_BYTES * 2) / (1024 * 1024));
   protected readonly maxSizeHint = (mb: number): string =>
     this.i18n.t('courses.htmlPage.picker.maxSize', { mb });
+  protected readonly rejectionMessage = (name: string, mb: number): string =>
+    this.i18n.t('courses.htmlPage.picker.rejectionMessage', { name, mb });
 
   readonly resource = this.sectionsService.getSectionById(() => this.sectionId());
   readonly section = computed(() => (this.resource.hasValue() ? this.resource.value() : undefined));
+  /** Course the page is saved in: its section's, or the route's when it has no section. */
+  private readonly courseCohortId = computed(() =>
+    this.sectionId() ? this.section()?.courseCohortId : this.cohortId(),
+  );
   readonly canWrite = this.facade.canWrite;
   readonly backUrl = computed(() => safeReturnUrl(this.returnUrl() ?? null));
   readonly editing = computed(() => !!this.contentId());
 
-  /** The section's materials, only to find the title of the page being edited. */
-  private readonly sectionContents = this.contents.listSectionContents(
-    () => (this.editing() ? this.section()?.courseCohortId : undefined),
+  /** The materials where the page lives, only to find the title of the page being edited. */
+  private readonly sectionContents = this.contents.listContents(
+    () => (this.editing() ? this.courseCohortId() : undefined),
     () => this.section()?.id,
   );
   private readonly editedContent = computed(() => {
@@ -154,15 +161,8 @@ export class SectionHtmlPageEditorPageComponent implements LeaveConfirmable {
         this.savedSource.status() === 'error' ||
         (this.sectionContents.hasValue() && !this.editedContent())),
   );
-  readonly courseName = computed(() => {
-    this.i18n.lang();
-    const cohort = this.facade.cohort();
-    return cohort ? cohortDisplayName(cohort) : '';
-  });
-  /** Where the page goes: «Course · Section», above the title. */
-  readonly context = computed(() =>
-    [this.courseName(), this.section()?.title ?? ''].filter(part => !!part.trim()).join(' · '),
-  );
+  /** Where the page goes: its section, above the title (the course layout already names the course). */
+  readonly context = computed(() => (this.section()?.title ?? '').trim());
   /** The back link: the same place Cancel goes to, as a route without its query. */
   readonly backLink = computed(() => this.exitUrl().split(/[?#]/)[0]);
 
@@ -184,8 +184,6 @@ export class SectionHtmlPageEditorPageComponent implements LeaveConfirmable {
   );
   /** What the editor holds: the body of the page, as HTML. */
   readonly html = signal('');
-  /** The HTML the preview shows: it follows {@link html} after a short pause. */
-  readonly previewHtml = signal('');
   readonly saving = signal(false);
   readonly saveError = signal('');
   /** The title error shows once the professor tried to save. */
@@ -212,20 +210,10 @@ export class SectionHtmlPageEditorPageComponent implements LeaveConfirmable {
     Math.max(1, Math.ceil(htmlPageBytes(this.sanitized().html) / 1024)),
   );
 
-  readonly previewDocument = computed(() =>
-    renderHtmlPage(
-      this.previewHtml(),
-      this.title().trim() || this.i18n.t('courses.htmlPage.untitled'),
-    ),
-  );
-  readonly previewEmpty = computed(
-    () => !sanitizeHtmlPage(this.previewHtml()).html.replace(/<[^>]*>|&nbsp;|\s/g, ''),
-  );
-
   readonly canSave = computed(
     () =>
       this.canWrite() &&
-      !!this.section() &&
+      !!this.courseCohortId() &&
       !this.saving() &&
       !this.isEmpty() &&
       !this.tooLarge() &&
@@ -234,7 +222,7 @@ export class SectionHtmlPageEditorPageComponent implements LeaveConfirmable {
 
   /**
    * Editor events that hand its HTML over. Besides typing, pasting (`ExecCommand`), the «Código
-   * fuente» dialog (`SetContent`) and every new undo step, so the preview follows all of them.
+   * fuente» dialog (`SetContent`) and every new undo step, so the form follows all of them.
    */
   protected readonly modelEvents = 'change input undo redo keyup ExecCommand SetContent AddUndo';
 
@@ -243,7 +231,7 @@ export class SectionHtmlPageEditorPageComponent implements LeaveConfirmable {
     suffix: '.min',
     skin: 'oxide-dark',
     content_css: 'default',
-    height: 560,
+    height: workspaceHeightPx(),
     min_height: 360,
     menubar: 'edit view insert format tools table help',
     plugins: [
@@ -312,16 +300,7 @@ export class SectionHtmlPageEditorPageComponent implements LeaveConfirmable {
       this.original.set({ title: content.title, html });
       this.title.set(content.title);
       this.html.set(html);
-      this.previewHtml.set(html);
     });
-
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    effect(() => {
-      const html = this.html();
-      clearTimeout(timer);
-      timer = setTimeout(() => this.previewHtml.set(html), PREVIEW_DELAY_MS);
-    });
-    inject(DestroyRef).onDestroy(() => clearTimeout(timer));
   }
 
   setMode(value: string): void {
@@ -353,7 +332,6 @@ export class SectionHtmlPageEditorPageComponent implements LeaveConfirmable {
     }
     const text = await file.text();
     this.html.set(htmlPageFragment(text));
-    this.previewHtml.set(this.html());
     if (!this.title().trim()) {
       const named = new DOMParser().parseFromString(text, 'text/html').title.trim();
       this.title.set(
@@ -364,8 +342,9 @@ export class SectionHtmlPageEditorPageComponent implements LeaveConfirmable {
 
   save(): void {
     this.triedToSave.set(true);
-    const section = this.section();
-    if (!section || !this.canSave() || this.titleError()) return;
+    const cohortId = this.courseCohortId();
+    const sectionId = this.sectionId();
+    if (!cohortId || !this.canSave() || this.titleError()) return;
     this.saving.set(true);
     this.saveError.set('');
     const title = this.title().trim();
@@ -384,19 +363,29 @@ export class SectionHtmlPageEditorPageComponent implements LeaveConfirmable {
     const fail = (error: unknown): void => this.saveError.set(this.saveErrorMessage(error));
     if (previous) {
       this.pages
-        .replace(section.courseCohortId, section.id, previous, title, this.html())
+        .replace(cohortId, sectionId, previous, title, this.html())
         .pipe(finalize(() => this.saving.set(false)))
         .subscribe({ next: result => done(result.previousRemoved), error: fail });
       return;
     }
     this.pages
-      .publish(section.courseCohortId, section.id, title, this.html())
+      .publish(cohortId, sectionId, title, this.html())
       .pipe(finalize(() => this.saving.set(false)))
       .subscribe({ next: () => done(true), error: fail });
   }
 
-  /** Why the page was not saved, in the professor's words. */
+  /** Why the page was not saved, in the professor's words, and what a failed undo left behind. */
   private saveErrorMessage(error: unknown): string {
+    if (error instanceof HtmlPageReplaceError) {
+      const reason = this.saveErrorMessage(error.failure);
+      if (!error.nodesRestored) {
+        return `${reason} ${this.i18n.t('courses.htmlPage.errors.nodesNotRestored')}`;
+      }
+      if (!error.newVersionRemoved) {
+        return `${reason} ${this.i18n.t('courses.htmlPage.errors.newVersionNotRemoved')}`;
+      }
+      return reason;
+    }
     const status = errorStatus(error);
     if (status === 403) return this.i18n.t('courses.htmlPage.errors.forbidden');
     if (status === 400 || status === 415) {
@@ -418,7 +407,7 @@ export class SectionHtmlPageEditorPageComponent implements LeaveConfirmable {
   private exitUrl(): string {
     const back = this.backUrl();
     if (back) return back;
-    const cohortId = this.section()?.courseCohortId ?? this.facade.cohort()?.id;
+    const cohortId = this.courseCohortId() ?? this.facade.cohort()?.id;
     return cohortId ? `/courses/${cohortId}/general` : '/courses';
   }
 

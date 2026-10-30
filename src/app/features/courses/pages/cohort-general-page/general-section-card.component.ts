@@ -1,8 +1,10 @@
+import { CdkDragHandle } from '@angular/cdk/drag-drop';
 import {
   ChangeDetectionStrategy,
   Component,
   computed,
   effect,
+  ElementRef,
   inject,
   input,
   linkedSignal,
@@ -16,6 +18,8 @@ import { GenericBadge, GenericDropdown, GenericIcon, GenericMenuItem } from '@20
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { COURSES_HELP_TOPICS } from '../../help-topics';
 
 import {
   SectionBlockedBy,
@@ -26,7 +30,10 @@ import {
 import { NodeDraftStorage } from '../../../roadmap/data-access/node-draft/node-draft.storage';
 import { contentActionItems as buildContentActionItems } from '../../ui/section-content-actions/section-content-actions';
 import { RichContentComponent } from '../../ui/rich-content/rich-content.component';
+import { SectionMarkdownComponent } from '../../ui/section-markdown/section-markdown.component';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
+import { resourceCountOf } from '../../data-access/section-resource-counts';
+import { RoadmapUnitSettingsComponent } from '../../../roadmap/embeds';
 import { GeneralSubsectionCardComponent } from './general-subsection-card.component';
 import { SectionResourcesContainerComponent } from './section-resources-container.component';
 
@@ -46,11 +53,15 @@ export interface SectionCardAction {
   selector: 'app-general-section-card',
   standalone: true,
   imports: [
+    CdkDragHandle,
     GenericBadge,
     GenericDropdown,
     GenericIcon,
+    HelpHintComponent,
     RichContentComponent,
+    SectionMarkdownComponent,
     GeneralSubsectionCardComponent,
+    RoadmapUnitSettingsComponent,
     SectionResourcesContainerComponent,
     TPipe,
     VisionColorPipe,
@@ -60,6 +71,7 @@ export interface SectionCardAction {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GeneralSectionCardComponent {
+  protected readonly help = COURSES_HELP_TOPICS;
   readonly section = input.required<SectionResponse>();
   /** Zero-based position among the root sections, shown as "01", "02"... */
   readonly position = input.required<number>();
@@ -67,6 +79,7 @@ export class GeneralSectionCardComponent {
   readonly subsectionsByParent = input<(parentId: string) => readonly SectionResponse[]>(() => []);
   readonly canWrite = input(false);
   readonly studentView = input(false);
+  readonly roadmapOnly = input(false);
   /** The section or subsection whose completion request is in flight. */
   readonly completingSectionId = input<string | null>(null);
   /** Nodes identified by the backend as completion prerequisites. */
@@ -82,6 +95,10 @@ export class GeneralSectionCardComponent {
   readonly mutatingId = input<string | null>(null);
   /** Indicates a drag & drop reorder interaction is actively taking place. */
   readonly isDragging = input(false);
+  /** Published resources per section id, read once by the page; null while they load. */
+  readonly resourceCounts = input<ReadonlyMap<string, number> | null>(null);
+  /** Opens or closes all root sections when the overview page requests a bulk action. */
+  readonly bulkExpanded = input<boolean | null>(null);
 
   private pointerDownX = 0;
   private pointerDownY = 0;
@@ -97,19 +114,21 @@ export class GeneralSectionCardComponent {
 
   /** Roadmap editor of the section; missing while the section stays collapsed. */
   private readonly resources = viewChild(SectionResourcesContainerComponent);
-  /** Set while the section must open before its unit rules can be shown. */
-  private readonly pendingUnitRules = signal(false);
+  /** Native disclosure element of the section. */
+  private readonly disclosureRef = viewChild<ElementRef<HTMLDetailsElement>>('disclosure');
 
   constructor() {
-    // The roadmap editor only exists once the section is expanded, so the rules are opened as
-    // soon as the editor shows up on screen.
     effect(() => {
-      if (!this.pendingUnitRules()) return;
-      const resources = this.resources();
-      if (!resources) return;
+      const state = this.bulkExpanded();
+      if (state === null || state === undefined) return;
+      if (!this.section().settings.presentation.collapsible && state === false) return;
       untracked(() => {
-        this.pendingUnitRules.set(false);
-        resources.openUnitRules();
+        this.userOverrides.update(map => ({ ...map, [this.section().id]: state }));
+        this.sectionExpanded.set(state);
+        const el = this.disclosureRef()?.nativeElement;
+        if (el && el.open !== state) {
+          el.open = state;
+        }
       });
     });
   }
@@ -136,10 +155,18 @@ export class GeneralSectionCardComponent {
     return false;
   });
 
+  /** HTML or plain text body for the expanded section body. */
+  readonly sectionContent = computed(() => {
+    return this.section().settings.content.html || this.section().description || '';
+  });
+
   readonly sectionExpanded = linkedSignal({
     source: () => ({
       id: this.section().id,
-      defaultExpanded: this.holdsWaitingDraft(),
+      defaultExpanded:
+        !this.section().settings.presentation.collapsible ||
+        !this.section().settings.presentation.collapsedByDefault ||
+        this.holdsWaitingDraft(),
       manual: this.userOverrides()[this.section().id],
     }),
     computation: source => {
@@ -148,6 +175,13 @@ export class GeneralSectionCardComponent {
       }
       return source.defaultExpanded;
     },
+  });
+
+  private readonly applyBulkExpansion = effect(() => {
+    const expanded = this.bulkExpanded();
+    if (expanded === null) return;
+    this.userOverrides.update(map => ({ ...map, [this.section().id]: expanded }));
+    this.sectionExpanded.set(expanded);
   });
 
   isLocked(section: SectionResponse): boolean {
@@ -178,7 +212,9 @@ export class GeneralSectionCardComponent {
       );
     }
 
-    const unit = this.store?.unitOfCourseSection(this.section().title);
+    const unit = this.store?.unitOfCourseSection(this.section().title, this.section().id);
+    // Published resources of Courses, the ones the section lists; null while they load.
+    const readyResources = resourceCountOf(this.resourceCounts(), this.section().id);
     if (unit) {
       const theoryNodes = unit.activities.filter(a => a.type === 'theory');
       const linkedContentIds = new Set(theoryNodes.map(n => n.contentId).filter(Boolean));
@@ -187,7 +223,7 @@ export class GeneralSectionCardComponent {
         materials?.status === 'ready'
           ? materials.materials.filter(m => !linkedContentIds.has(m.contentId))
           : [];
-      const resourcesCount = theoryNodes.length + unlinkedMaterials.length;
+      const resourcesCount = readyResources ?? theoryNodes.length + unlinkedMaterials.length;
 
       const challengesCount = unit.activities.filter(
         a =>
@@ -217,12 +253,14 @@ export class GeneralSectionCardComponent {
           ),
         );
       }
-    } else if (this.section().activeActivityCount > 0) {
-      const count = this.section().activeActivityCount;
+    } else if (readyResources) {
+      // The backend activity count only holds Courses quizzes, which no screen lists any more.
       stats.push(
         this.i18n.t(
-          count === 1 ? 'courses.sectionCard.activitiesOne' : 'courses.sectionCard.activities',
-          { count },
+          readyResources === 1
+            ? 'courses.sectionCard.resourcesOne'
+            : 'courses.sectionCard.resourcesMany',
+          { count: readyResources },
         ),
       );
     }
@@ -236,6 +274,7 @@ export class GeneralSectionCardComponent {
 
   canToggleCompletion(section: SectionResponse): boolean {
     return (
+      !this.roadmapOnly() &&
       this.studentView() &&
       !this.isLocked(section) &&
       section.isCompletionPrerequisite === true &&
@@ -275,21 +314,40 @@ export class GeneralSectionCardComponent {
     }
   }
 
+  onSummaryPointerUp(): void {
+    // CDK emits pointerup before the browser's synthesized click. Keep the movement
+    // flag until that click is handled, then clear the gesture state there.
+    this.pointerDownTime = 0;
+  }
+
   onSummaryClick(event: MouseEvent): void {
+    if (!this.section().settings.presentation.collapsible) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+    // Only the handle starts a drag, so a press that did not move is a plain toggle, however long.
     const moved = this.wasDragged;
     const dragging = this.isDragging();
-    const heldDown = this.pointerDownTime > 0 && Date.now() - this.pointerDownTime > 250;
 
     this.pointerDownTime = 0;
     this.wasDragged = false;
 
-    if (moved || dragging || heldDown) {
+    if (moved || dragging) {
       event.preventDefault();
       event.stopPropagation();
     }
   }
 
   setSectionExpanded(event: Event): void {
+    if (!this.section().settings.presentation.collapsible) {
+      const target = event.currentTarget as HTMLDetailsElement;
+      if (!target.open) {
+        target.open = true;
+      }
+      this.sectionExpanded.set(true);
+      return;
+    }
     const open = (event.currentTarget as HTMLDetailsElement).open;
     this.userOverrides.update(map => ({ ...map, [this.section().id]: open }));
     this.sectionExpanded.set(open);
@@ -318,6 +376,7 @@ export class GeneralSectionCardComponent {
 
   contentActionItems(canAddSubsection: boolean): GenericMenuItem[] {
     this.i18n.lang();
+    // The guided assistant is offered here: its floating button was removed (E-12).
     return buildContentActionItems(canAddSubsection, key => this.i18n.t(key), true);
   }
 
@@ -335,31 +394,50 @@ export class GeneralSectionCardComponent {
       return;
     }
     // A resource opens the node dialog on a new reading; outside the roadmap, its resources page.
-    if (item.id === 'add-resource' && resources.addContent()) return;
+    if (item.id === 'add-resource') {
+      if (resources.addContent() || this.roadmapOnly()) return;
+    }
+    // A unit of its own roadmap has no Courses section: the repository is the course's.
+    if (item.id === 'add-repository' && this.roadmapOnly() && !section.linkedCourseSectionId) {
+      resources.addRepository();
+      return;
+    }
     this.action.emit({ section, item });
   }
 
   /**
-   * An entry of the section menu. The unit rules live in the roadmap editor of the section, which
-   * only exists while it is expanded, so the section opens first and the rules follow it; every
-   * other entry is the page's business.
+   * An entry of the section menu. Every entry is the page's business; the card only keeps the
+   * resource shortcuts that need the roadmap editor of the section.
    */
   onSectionAction(section: SectionResponse, item: GenericMenuItem): void {
-    if (item.id === 'unit-rules') {
-      this.userOverrides.update(map => ({ ...map, [section.id]: true }));
-      this.pendingUnitRules.set(true);
-      return;
-    }
     this.action.emit({ section, item });
   }
 
   sectionActionItems(section: SectionResponse): GenericMenuItem[] {
     this.i18n.lang();
     const disabled = this.mutatingId() === section.id;
+    if (this.roadmapOnly()) {
+      return [
+        { id: 'edit', label: this.i18n.t('courses.sectionCard.menu.edit'), disabled },
+        { id: 'unit-rules', label: this.i18n.t('courses.sectionCard.menu.unitRules'), disabled },
+        {
+          id: 'visibility',
+          label: this.i18n.t(
+            section.isVisible ? 'courses.sectionCard.menu.hide' : 'courses.sectionCard.menu.show',
+          ),
+          disabled,
+        },
+        {
+          id: 'delete',
+          label: this.i18n.t('courses.sectionCard.menu.delete'),
+          disabled,
+          danger: true,
+        },
+      ];
+    }
     return [
       { id: 'view', label: this.i18n.t('courses.sectionCard.menu.view'), disabled },
       { id: 'settings', label: this.i18n.t('courses.sectionCard.menu.settings'), disabled },
-      { id: 'unit-rules', label: this.i18n.t('courses.sectionCard.menu.unitRules'), disabled },
       {
         id: 'visibility',
         label: this.i18n.t(

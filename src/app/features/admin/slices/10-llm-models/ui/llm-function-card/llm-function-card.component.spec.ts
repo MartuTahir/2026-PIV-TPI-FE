@@ -1,6 +1,7 @@
+import { Component, signal, TemplateRef, viewChild } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { GenericSelectOption } from '@2026-p4-fe/ui';
+import { GenericChatMessage, GenericSelectOption } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import {
@@ -14,6 +15,7 @@ import {
   FUNCTIONS,
   FunctionSpec,
 } from '../../data-access/function-models.models';
+import { FunctionChatState } from '../llm-chat-probe/llm-chat-probe.component';
 import { LlmFunctionCardComponent } from './llm-function-card.component';
 
 const CHOICES = choicesOf(
@@ -21,7 +23,25 @@ const CHOICES = choicesOf(
   { p1: [{ modelId: 'llama-3.1-8b-instant', kind: 'chat' }] },
   'platform',
 );
+@Component({
+  template: '<ng-template #extra><p class="extra">Controles de tu key</p></ng-template>',
+})
+class ExtraHostComponent {
+  readonly extra = viewChild.required<TemplateRef<unknown>>('extra');
+}
+
 const spec = (key: FunctionSpec['key']): FunctionSpec => FUNCTIONS.find(fn => fn.key === key)!;
+
+/** The chat of a card, with its live state, as the panel hands it over. */
+const chatState = (overrides: Partial<FunctionChatState> = {}): FunctionChatState => ({
+  ref: 'p1|llama-3.3-70b-versatile',
+  modelLabel: 'Groq · llama-3.3-70b-versatile',
+  messages: signal<GenericChatMessage[]>([]),
+  sending: signal(false),
+  error: signal<string | null>(null),
+  tokens: signal(null),
+  ...overrides,
+});
 
 describe('LlmFunctionCardComponent', () => {
   let fixture: ComponentFixture<LlmFunctionCardComponent>;
@@ -29,7 +49,7 @@ describe('LlmFunctionCardComponent', () => {
 
   function render(key: FunctionSpec['key'], extra: Record<string, unknown> = {}): HTMLElement {
     TestBed.configureTestingModule({
-      imports: [LlmFunctionCardComponent],
+      imports: [LlmFunctionCardComponent, ExtraHostComponent],
       providers: [provideSpanishI18n()],
     });
     fixture = TestBed.createComponent(LlmFunctionCardComponent);
@@ -51,7 +71,8 @@ describe('LlmFunctionCardComponent', () => {
     });
 
     expect(text(host)).toContain('Tutor');
-    expect(text(host)).toContain('Responde a los alumnos en el chat del curso.');
+    expect(card.helpTopic().titleKey).toBe('admin.llm.functions.TUTOR.name');
+    expect(card.helpTopic().stepKeys).toEqual(['admin.llm.functions.TUTOR.description']);
     expect(card.options().map(option => option.label)).toContain('Groq · llama-3.3-70b-versatile');
     expect(card.options().some(option => option.label.includes('all-MiniLM'))).toBe(false);
     expect(card.status().text).toBe('Activo');
@@ -76,11 +97,117 @@ describe('LlmFunctionCardComponent', () => {
     const host = render('EMBEDDING', { saved: { principal: null, backups: [] } });
 
     expect(card.options().map(option => option.value)).toEqual(['p4|all-MiniLM-L6-v2']);
+    card.drawerOpen.set(true);
     card.pick(0, 'p4|all-MiniLM-L6-v2');
     fixture.detectChanges();
 
     expect(text(host)).toContain('Hay que reindexar');
     expect(card.saveLabel()).toBe('Guardar y reindexar');
+  });
+
+  it('probarEnChatSitsBesideProbar_andEmitsTheModelOfTheSlot', () => {
+    const host = render('GENERATOR', {
+      saved: { principal: 'p1|llama-3.3-70b-versatile', backups: [] },
+    });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+    const refs: string[] = [];
+    card.chatRequested.subscribe(ref => refs.push(ref));
+
+    const chat = Array.from(host.querySelectorAll('button')).find(button =>
+      button.textContent?.includes('Probar en chat'),
+    );
+    expect(chat).toBeTruthy();
+    chat?.click();
+
+    expect(refs).toEqual(['p1|llama-3.3-70b-versatile']);
+  });
+
+  it('embeddingsHaveNoChatProbe', () => {
+    const host = render('EMBEDDING', {
+      saved: { principal: 'p4|all-MiniLM-L6-v2', backups: [] },
+    });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+
+    expect(text(host)).not.toContain('Probar en chat');
+  });
+
+  it('aCourseFunctionHasNoChatProbe', () => {
+    const host = render('MODERATOR', {
+      scopeKind: 'course',
+      saved: { principal: 'p1|llama-3.3-70b-versatile', backups: [] },
+    });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+
+    // The test chat talks to the platform administration route, not to a course.
+    expect(text(host)).not.toContain('Probar en chat');
+  });
+
+  it('closingTheDrawerEndsTheChat', () => {
+    render('GENERATOR', {
+      saved: { principal: 'p1|llama-3.3-70b-versatile', backups: [] },
+      chat: chatState({ sending: signal(true) }),
+    });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+    let closed = 0;
+    card.chatClosed.subscribe(() => (closed += 1));
+
+    card.closeDrawer();
+
+    expect(closed).toBe(1);
+  });
+
+  it('closingTheDrawerWhileSavingKeepsTheConversation', () => {
+    render('GENERATOR', {
+      saved: { principal: 'p1|llama-3.3-70b-versatile', backups: [] },
+      chat: chatState({ sending: signal(true) }),
+    });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+    let closed = 0;
+    card.chatClosed.subscribe(() => (closed += 1));
+
+    card.saving.set(true);
+    card.closeDrawer();
+
+    // The drawer stays open until the save settles, so its conversation must stay with it.
+    expect(closed).toBe(0);
+    expect(card.drawerOpen()).toBe(true);
+  });
+
+  it('closingTheChatKeepsTheDrawerOpen', () => {
+    render('GENERATOR', {
+      saved: { principal: 'p1|llama-3.3-70b-versatile', backups: [] },
+      chat: chatState({ sending: signal(false) }),
+    });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+    const closed: string[] = [];
+    card.chatClosed.subscribe(fn => closed.push(fn));
+
+    card.closeChat();
+
+    expect(closed).toEqual(['GENERATOR']);
+    expect(card.drawerOpen()).toBe(true);
+  });
+
+  it('savingEndsTheChat_withoutLeavingItsStreamRunning', () => {
+    render('GENERATOR', {
+      saved: { principal: 'p1|llama-3.3-70b-versatile', backups: [] },
+      chat: chatState({ sending: signal(true) }),
+    });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+    let closed = 0;
+    card.chatClosed.subscribe(() => (closed += 1));
+
+    card.saving.set(true);
+    fixture.detectChanges();
+
+    expect(closed).toBe(1);
   });
 
   it('aFullProviderDisablesItsUnregisteredModels', () => {
@@ -97,6 +224,7 @@ describe('LlmFunctionCardComponent', () => {
     const host = render('TUTOR', {
       saved: { principal: 'p1|llama-3.3-70b-versatile', backups: [] },
     });
+    card.drawerOpen.set(true);
     const saved: FunctionDraft[] = [];
     card.saveRequested.subscribe(draft => saved.push(draft));
 
@@ -155,10 +283,12 @@ describe('LlmFunctionCardComponent', () => {
         candidateLabel: 'gpt-4.1 · OpenAI',
       },
     });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
     const dropped: string[] = [];
     card.dropCandidate.subscribe(id => dropped.push(id));
 
-    expect(text(host)).toContain('En uso:claude-sonnet-5-5 · Anthropic');
+    expect(text(host)).toContain('En uso: claude-sonnet-5-5 · Anthropic');
     expect(text(host)).toContain('Candidato: gpt-4.1 · OpenAI');
     expect(card.showSelectors()).toBe(false);
     expect(card.status().text).toBe('Candidato pendiente');
@@ -170,12 +300,32 @@ describe('LlmFunctionCardComponent', () => {
     expect(dropped).toEqual(['d9']);
   });
 
+  it('aReadOnlyViewerCannotDropTheCandidateOrSave', () => {
+    const host = render('EVALUATOR', {
+      evaluator: {
+        activeLabel: 'claude-sonnet-5-5 · Anthropic',
+        candidateId: 'd9',
+        candidateLabel: 'gpt-4.1 · OpenAI',
+      },
+      editable: false,
+    });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+    const labels = Array.from(host.querySelectorAll('button')).map(button => button.textContent);
+
+    expect(text(host)).toContain('Candidato: gpt-4.1 · OpenAI');
+    expect(labels.some(label => label?.includes('Descartar candidato'))).toBe(false);
+    expect(labels.some(label => label?.includes(card.saveLabel()))).toBe(false);
+  });
+
   it('platformEvaluatorWithoutActiveModelShowsNone', () => {
     const host = render('EVALUATOR', {
       evaluator: { activeLabel: '', candidateId: null, candidateLabel: null },
     });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
 
-    expect(text(host)).toContain('En uso:ninguno');
+    expect(text(host)).toContain('En uso: ninguno');
   });
 
   it('platformEvaluatorWithoutCandidateSavesAsCandidate', () => {
@@ -188,6 +338,8 @@ describe('LlmFunctionCardComponent', () => {
 
   it('showsHowManyCoursesOverrideIt', () => {
     const host = render('TUTOR', { overrides: 2 });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
     expect(text(host)).toContain('Cursos que la personalizan: 2');
   });
 
@@ -196,8 +348,11 @@ describe('LlmFunctionCardComponent', () => {
       scopeKind: 'course',
       course: { source: 'GLOBAL', pending: false, currentLabel: 'Groq · llama-guard' },
     });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
 
-    expect(text(host)).toContain('Usa la configuración global ·Groq · llama-guard');
+    expect(text(host)).toContain('Usa la configuración global');
+    expect(text(host)).toContain('Groq · llama-guard');
     expect(card.showSelectors()).toBe(false);
 
     card.personalize();
@@ -215,16 +370,81 @@ describe('LlmFunctionCardComponent', () => {
       saved: { principal: 'p2|claude-haiku-5-5', backups: [] },
       course: { source: 'COURSE', pending: true, currentLabel: 'Anthropic · claude-haiku-5-5' },
     });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
     let resets = 0;
     card.resetRequested.subscribe(() => resets++);
 
-    expect(text(host)).toContain('Personalizado ·Anthropic · claude-haiku-5-5');
+    expect(text(host)).toContain('Personalizado');
+    expect(text(host)).toContain('Anthropic · claude-haiku-5-5');
     expect(text(host)).toContain('Pendiente de calibración del curso');
-    const reset = Array.from(host.querySelectorAll('button')).find(button =>
+    const reset = Array.from(host.querySelectorAll('generic-button')).find(button =>
       button.textContent?.includes('Volver a la configuración global'),
     );
-    reset?.click();
+    (reset as HTMLElement)?.click();
     expect(resets).toBe(1);
+  });
+
+  it('platformAgentWithoutAModelOfItsOwn_saysItUsesTheTutorsAndOffersNoWayBack', () => {
+    const host = render('AGENT', { inheritsFrom: 'TUTOR' });
+
+    expect(text(host)).toContain('Agente');
+    expect(text(host)).toContain('Usa el modelo del Tutor');
+    expect(text(host)).not.toContain('Sin modelo asignado');
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+    expect(text(host)).not.toContain('Volver a usar el del Tutor');
+  });
+
+  it('platformAgentWithoutAModelOfItsOwn_showsTheTutorsModelInTheDrawer', () => {
+    const host = render('AGENT', {
+      inheritsFrom: 'TUTOR',
+      inheritedLabel: 'Groq · llama-3.3-70b-versatile',
+    });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+
+    expect(text(host)).toContain('Groq · llama-3.3-70b-versatile');
+    expect(text(host)).not.toContain('Sin modelo asignado');
+  });
+
+  it('platformAgentInheritingAModelNotInTheList_saysItIsUnknownNotThatThereIsNone', () => {
+    const host = render('AGENT', { inheritsFrom: 'TUTOR', inheritedLabel: '' });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+
+    expect(text(host)).toContain('Usa el modelo del Tutor');
+    expect(text(host)).toContain('El modelo del Tutor no figura en la lista');
+    expect(text(host)).not.toContain('Sin modelo asignado');
+  });
+
+  it('platformAgentWithAModelOfItsOwn_canGoBackToTheTutorsOne', () => {
+    const host = render('AGENT', {
+      saved: { principal: 'p2|claude-haiku-5-5', backups: [] },
+      canInherit: true,
+    });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+    let resets = 0;
+    card.resetRequested.subscribe(() => resets++);
+
+    const back = Array.from(host.querySelectorAll('generic-button')).find(button =>
+      button.textContent?.includes('Volver a usar el del Tutor'),
+    );
+    (back as HTMLElement)?.click();
+
+    expect(resets).toBe(1);
+    expect(text(host)).not.toContain('Volver a la configuración global');
+  });
+
+  it('theOpenAnswerGraderIsAChatFunctionWithItsOwnNameAndHelp', () => {
+    const host = render('OPEN_ANSWER_GRADER', {
+      saved: { principal: 'p2|claude-haiku-5-5', backups: [] },
+    });
+
+    expect(text(host)).toContain('Evaluador Teórico');
+    expect(text(host)).toContain('claude-haiku-5-5');
+    expect(card.helpTopic().id).toBe('openAnswerGrader');
   });
 
   it('showsTheTestOfEachSlot', () => {
@@ -232,7 +452,28 @@ describe('LlmFunctionCardComponent', () => {
       saved: { principal: 'p1|meta-llama/llama-guard-4-12b', backups: [] },
       tests: { 'p1|meta-llama/llama-guard-4-12b': { status: 'ok', latencyMs: 210 } },
     });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
     expect(text(host)).toContain('OK · 210 ms');
+  });
+
+  it('aSavedModelHasASingleProbar_andThePickedOneGetsItsOwnOnlyWhenItChanges', () => {
+    const probar = (host: HTMLElement): number =>
+      Array.from(host.querySelectorAll('generic-button.tier-test-btn')).filter(button =>
+        button.textContent?.includes('Probar'),
+      ).length;
+    const host = render('MODERATOR', {
+      saved: { principal: 'p1|meta-llama/llama-guard-4-12b', backups: [] },
+    });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+
+    expect(probar(host)).toBe(1);
+
+    card.pick(0, 'p2|claude-haiku-5-5');
+    fixture.detectChanges();
+
+    expect(probar(host)).toBe(2);
   });
 
   describe('recommended models', () => {
@@ -298,6 +539,92 @@ describe('LlmFunctionCardComponent', () => {
       expect(blocked?.disabled).toBe(true);
       expect(blocked?.label).toContain('(límite de 3 del proveedor)');
       expect(blocked?.badge?.ariaLabel).toBe('Recomendado');
+    });
+  });
+
+  describe('readOnly: a teacher looking at the course AI', () => {
+    const COURSE = {
+      source: 'GLOBAL',
+      pending: false,
+      currentModel: 'gpt-oss-120b',
+      currentProvider: 'Groq A',
+      currentLabel: 'Groq A · gpt-oss-120b',
+      currentRef: 'p1|gpt-oss-120b',
+      assignedLabel: '',
+    };
+
+    function renderReadOnly(key: FunctionSpec['key'], course = COURSE): HTMLElement {
+      const host = render(key, { scopeKind: 'course', course, readOnly: true });
+      card.drawerOpen.set(true);
+      fixture.detectChanges();
+      return host;
+    }
+
+    it('showsTheModelInUseAndOnlyTheNote_withoutSelectorsTestOrSave', () => {
+      const host = renderReadOnly('EVALUATOR');
+
+      expect(text(host)).toContain('Groq A · gpt-oss-120b');
+      expect(text(host)).toContain('Este modelo lo define la administración');
+      expect(card.showSelectors()).toBe(false);
+      expect(host.querySelector('generic-select')).toBeNull();
+      expect(text(host)).not.toContain('Probar');
+      expect(text(host)).not.toContain('Personalizar para este curso');
+      expect(text(host)).not.toContain('Guardar');
+    });
+
+    it('theCardSaysOnlyWhoSetsTheModel_withoutTheGlobalSentenceAndItsDanglingDot', () => {
+      const host = render('TUTOR', {
+        scopeKind: 'course',
+        readOnly: true,
+        course: { ...COURSE, assignedLabel: 'Definido por la administración' },
+      });
+
+      expect(text(host)).toContain('Definido por la administración');
+      expect(text(host)).not.toContain('Usa la configuración global');
+    });
+
+    it('aCardWithTheKeyControlsOffersThemInItsDrawer_andSaysTheKeyCanBeUsed', () => {
+      const host = render('TUTOR', { scopeKind: 'course', readOnly: true, course: COURSE });
+      const hostFixture = TestBed.createComponent(ExtraHostComponent);
+      hostFixture.detectChanges();
+      fixture.componentRef.setInput('drawerExtra', hostFixture.componentInstance.extra());
+      fixture.detectChanges();
+
+      expect(text(host)).toContain('Usar mi key');
+      expect(text(host)).not.toContain('Controles de tu key');
+      card.drawerOpen.set(true);
+      fixture.detectChanges();
+
+      expect(text(host)).toContain('Controles de tu key');
+      expect(text(host)).toContain('podés usar tu propia key en este curso');
+      expect(text(host)).not.toContain('Por ahora no se puede cambiar desde el curso');
+    });
+
+    it('aCardWithoutTheKeyControlsHasNoKeyLink', () => {
+      const host = render('EVALUATOR', { scopeKind: 'course', readOnly: true, course: COURSE });
+
+      expect(text(host)).not.toContain('Usar mi key');
+    });
+
+    it('theTutorShowsItsModelToo_notThePipelineOfSelectors', () => {
+      const host = renderReadOnly('TUTOR');
+
+      expect(text(host)).toContain('Groq A · gpt-oss-120b');
+      expect(host.querySelector('generic-select')).toBeNull();
+      expect(text(host)).not.toContain('Añadir respaldo');
+    });
+
+    it('aCoursePickedFunctionHasNoWayBackToTheGlobalOne', () => {
+      const host = renderReadOnly('MODERATOR', { ...COURSE, source: 'COURSE' });
+
+      expect(text(host)).not.toContain('Volver a la configuración global');
+    });
+
+    it('aPendingCalibrationIsExplainedWithoutOfferingTheCalibrationPage', () => {
+      const host = renderReadOnly('EVALUATOR', { ...COURSE, pending: true });
+
+      expect(text(host)).toContain('Pendiente de calibración del curso');
+      expect(text(host)).not.toContain('Ir a Calibración');
     });
   });
 });

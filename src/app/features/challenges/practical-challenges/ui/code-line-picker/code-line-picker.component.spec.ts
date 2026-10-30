@@ -54,10 +54,26 @@ describe('CodeLinePickerComponent', () => {
     expect(buttons()[0].getAttribute('aria-pressed')).toBe('false');
   });
 
+  it('picks a line clicked anywhere on it, and a number click only once', () => {
+    const picked: number[] = [];
+    fixture.componentInstance.pick.subscribe(line => picked.push(line));
+    fixture.detectChanges();
+    const texts = Array.from(elementOf(fixture).querySelectorAll<HTMLElement>('.code-text'));
+
+    texts[3].click();
+    buttons()[0].click();
+
+    expect(picked).toEqual([4, 1]);
+  });
+
   it('disables picking when read only', () => {
+    const picked: number[] = [];
+    fixture.componentInstance.pick.subscribe(line => picked.push(line));
     fixture.componentRef.setInput('readonly', true);
     fixture.detectChanges();
 
     expect(buttons().every(button => button.disabled)).toBe(true);
+    elementOf(fixture).querySelector<HTMLElement>('.code-text')?.click();
+    expect(picked).toEqual([]);
   });
 });

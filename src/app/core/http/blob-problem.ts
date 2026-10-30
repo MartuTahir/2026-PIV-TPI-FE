@@ -7,14 +7,15 @@ import {
   ApiError,
   problemSlug,
   ProblemDetails,
+  resolveErrorMessage,
   toProblemDetails,
-  translatedAgreedMessage,
 } from '../models/problem-details.model';
 
 /**
  * Blob downloads receive error bodies as a Blob, so the interceptor cannot read
- * the problem+json. Reads it here and rethrows an `ApiError`, with its agreed message in the
- * language of `i18n`; any other failure is rethrown untouched.
+ * the problem+json. Reads it here and rethrows an `ApiError` whose message is resolved like the
+ * interceptor's (`resolveErrorMessage`, in the language of `i18n`); any other failure is rethrown
+ * untouched.
  */
 export function mapBlobProblem<T>(
   source: Observable<T>,
@@ -31,7 +32,9 @@ export function mapBlobProblem<T>(
         switchMap(problem => {
           if (!problem) return throwError(() => error);
           const slug = problemSlug(problem);
-          return throwError(() => new ApiError(problem, slug, translatedAgreedMessage(i18n, slug)));
+          return throwError(
+            () => new ApiError(problem, slug, resolveErrorMessage(i18n, problem, slug)),
+          );
         }),
       );
     }),

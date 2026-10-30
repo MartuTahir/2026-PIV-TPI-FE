@@ -1,7 +1,10 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, from, map, of, switchMap, throwError } from 'rxjs';
 
-import { ContentRelinkService } from '../../roadmap/data-access/content-relink/content-relink.service';
+import {
+  ContentRelinkService,
+  LinkedNode,
+} from '../../roadmap/data-access/content-relink/content-relink.service';
 import { CourseContent } from './course-content.models';
 import { CourseContentService } from './course-content.service';
 import {
@@ -29,12 +32,12 @@ export class CourseHtmlPageService {
   fetchFn: HtmlPageFetch = (url, init) => fetch(url, init);
 
   /**
-   * Saves the page in the section. If the upload fails the pending record is deleted on a
-   * best-effort basis, as with any file.
+   * Saves the page in a section or at course level. If the upload fails the pending record is
+   * deleted on a best-effort basis, as with any file.
    */
   publish(
     courseCohortId: string,
-    courseSectionId: string,
+    courseSectionId: string | undefined,
     title: string,
     fragment: string,
   ): Observable<CourseContent> {
@@ -70,16 +73,17 @@ export class CourseHtmlPageService {
   }
 
   /**
-   * Replaces a saved page with a new version in the same section, and moves every reading node
+   * Replaces a saved page with a new version in the same location, and moves every reading node
    * that showed the old one to the new one:
    * 1. the new version is uploaded (nothing else changes if that fails);
    * 2. the nodes are pointed at it (if that fails they go back to the old one and the new version
-   *    is deleted, so the course stays as it was);
+   *    is deleted, so the course stays as it was; an {@link HtmlPageReplaceError} says what of
+   *    that undo did not work);
    * 3. the old version is deleted; if that fails the save still counts and it is reported.
    */
   replace(
     courseCohortId: string,
-    courseSectionId: string,
+    courseSectionId: string | undefined,
     previousContentId: string,
     title: string,
     fragment: string,
@@ -88,16 +92,13 @@ export class CourseHtmlPageService {
       switchMap(content =>
         this.relink.nodesLinking(courseCohortId, previousContentId).pipe(
           switchMap(nodes =>
-            this.relink.link(nodes, content.id).pipe(
-              catchError((error: unknown) =>
-                this.relink.link(nodes, previousContentId).pipe(
-                  catchError(() => of([])),
-                  switchMap(() => this.contents.deleteContent(content.id)),
-                  catchError(() => of(undefined)),
-                  switchMap(() => throwError(() => error)),
+            this.relink
+              .link(nodes, content.id)
+              .pipe(
+                catchError((error: unknown) =>
+                  this.undoRelink(nodes, previousContentId, content.id, error),
                 ),
               ),
-            ),
           ),
           switchMap(moved =>
             this.contents.deleteContent(previousContentId).pipe(
@@ -115,6 +116,34 @@ export class CourseHtmlPageService {
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  /**
+   * Puts the nodes back on the old page after moving them failed, then fails with what could not
+   * be undone. The new version is deleted only once every node is back: a node still on it would
+   * show a deleted page.
+   */
+  private undoRelink(
+    nodes: readonly LinkedNode[],
+    previousContentId: string,
+    newContentId: string,
+    failure: unknown,
+  ): Observable<never> {
+    return this.relink.link(nodes, previousContentId).pipe(
+      switchMap(() =>
+        this.contents.deleteContent(newContentId).pipe(
+          map(() => true),
+          catchError(() => of(false)),
+        ),
+      ),
+      map(newVersionRemoved => ({ nodesRestored: true, newVersionRemoved })),
+      catchError(() => of({ nodesRestored: false, newVersionRemoved: false })),
+      switchMap(undo =>
+        throwError(
+          () => new HtmlPageReplaceError(failure, undo.nodesRestored, undo.newVersionRemoved),
         ),
       ),
     );
@@ -159,4 +188,25 @@ export interface HtmlPageReplacement {
   relinkedNodes: number;
   /** False when the old version could not be deleted and still sits in the section. */
   previousRemoved: boolean;
+}
+
+/**
+ * Failure of {@link CourseHtmlPageService.replace} once the new version was saved: its nodes
+ * could not be moved to it. Says which part of the undo did not work, so the screen can tell the
+ * professor what was left behind.
+ */
+export class HtmlPageReplaceError extends Error {
+  constructor(
+    /** The error that stopped the nodes from moving. */
+    public readonly failure: unknown,
+    /** False when some nodes could not go back to the old page; the new version is then kept. */
+    public readonly nodesRestored: boolean,
+    /** False when the new version could not be deleted and still sits in the section. */
+    public readonly newVersionRemoved: boolean,
+  ) {
+    super('The reading nodes could not be moved to the new version of the page.', {
+      cause: failure,
+    });
+    this.name = 'HtmlPageReplaceError';
+  }
 }

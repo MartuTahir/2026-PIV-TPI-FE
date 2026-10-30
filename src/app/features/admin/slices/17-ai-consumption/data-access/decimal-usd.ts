@@ -24,6 +24,9 @@ const EMPTY_VALUE = '—';
 /** Highest number of decimals a percentage shows. */
 const PERCENT_DECIMALS = 2;
 
+/** Half a cent in 1/10^`USD_SCALE` dollars: below it an amount rounds to zero at two decimals. */
+const HALF_CENT_UNITS = 50n;
+
 /** Marker written before every amount. */
 const USD_PREFIX = 'US$ ';
 
@@ -67,6 +70,22 @@ export function formatUsd(amount: DecimalUsd, locale: string, fractionDigits?: n
   // An amount that rounds to zero carries no sign: `-0.001` reads `US$ 0,00`, not `-US$ 0,00`.
   const shownSign = /^0+$/.test(integer + decimals) ? '' : sign;
   return `${shownSign}${USD_PREFIX}${grouped}${separator}${decimals}`;
+}
+
+/**
+ * Writes an amount for a summary figure: two decimals, and "< US$ 0,01" for a cost that is not zero
+ * but would round to it, so a month with usage never reads as US$ 0,00.
+ *
+ * @param amount amount as the service sends it.
+ * @param locale locale of the active language.
+ * @returns the amount, or the input untouched when it cannot be read.
+ */
+export function formatUsdRounded(amount: DecimalUsd, locale: string): string {
+  const units = toUnits(amount);
+  if (units !== null && units > 0n && units < HALF_CENT_UNITS) {
+    return `< ${formatUsd('0.01', locale, 2)}`;
+  }
+  return formatUsd(amount, locale, 2);
 }
 
 /**

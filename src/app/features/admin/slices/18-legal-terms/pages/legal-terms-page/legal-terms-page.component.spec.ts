@@ -16,6 +16,7 @@ import {
 } from '../../data-access/admin-terms.model';
 import { AdminTermsService } from '../../data-access/admin-terms.service';
 import { LegalTermsPageComponent } from './legal-terms-page.component';
+import { disclosureStates } from '../../../../../../testing/disclosure.testing';
 
 interface FakeResource<T> {
   value: () => T | undefined;
@@ -255,7 +256,7 @@ describe('LegalTermsPageComponent', () => {
   });
 
   const openStates = (fixture: ComponentFixture<unknown>): boolean[] =>
-    Array.from(elementOf(fixture).querySelectorAll('details')).map(node => node.open);
+    disclosureStates(elementOf(fixture));
 
   it('opens the drafts collapsible only when there is exactly one draft, and never the others', async () => {
     const one = await createFixture([DRAFT, ACTIVE]);
@@ -843,9 +844,7 @@ describe('LegalTermsPageComponent', () => {
 
       const lit = elementOf(fixture).querySelectorAll('.draft-list .version-row.highlighted');
       expect(lit).toHaveLength(1);
-      expect(
-        Array.from(elementOf(fixture).querySelectorAll('details')).map(node => node.open)[0],
-      ).toBe(true);
+      expect(disclosureStates(elementOf(fixture))[0]).toBe(true);
     });
 
     it('lights nothing up when what was left was a new draft', async () => {
@@ -993,6 +992,7 @@ describe('LegalTermsPageComponent', () => {
     expect(instance.localeSelectOptions().map(option => option.label)).toEqual([
       'navbar.languages.es',
       'navbar.languages.en',
+      'navbar.languages.pt',
     ]);
   });
 

@@ -141,6 +141,20 @@ describe('SubmissionTrackingService', () => {
     expect(next).not.toHaveBeenCalled();
     expect(error).toHaveBeenCalledWith(expect.objectContaining({ status: 403 }));
   });
+  it('keeps the challenge, cohort and attempts reads out of the global toast', () => {
+    service.load(context).subscribe();
+    const catalog = http.expectOne(root);
+    const cohort = http.expectOne(courses);
+    // The page shows the load failure in its own callout, so the toast would repeat it.
+    expect(catalog.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(cohort.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    catalog.flush({ id: 'challenge-1', current_version: 2, type: 'PRACTICAL' });
+    http.expectOne(root + '/versiones').flush([]);
+    cohort.flush({ id: 'cohort-1' });
+    flushPage('students', []);
+    flushPage('enrollments', [enrolled('s1')]);
+    expect(http.expectOne(attempts).request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
   it('rejects a repeated pagination page instead of looping indefinitely', () => {
     const error = vi.fn();
     service.load(context).subscribe({ error });

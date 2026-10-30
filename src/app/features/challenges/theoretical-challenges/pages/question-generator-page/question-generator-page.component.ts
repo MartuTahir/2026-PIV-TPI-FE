@@ -13,17 +13,20 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericEmptyState,
+  GenericIcon,
+  GenericIconButton,
   GenericProgress,
-  GenericSelect,
-  GenericSelectOption,
   GenericSkeleton,
   GenericSubtitle,
+  GenericTabItem,
+  GenericTabs,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
@@ -64,7 +67,10 @@ import {
   GENERATION_STATUS_LABELS,
   GenerationRequestListComponent,
 } from '../../ui/generation-request-list/generation-request-list.component';
-import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
+import { bankUrl } from '../../data-access/course-bank';
+
+/** The tabs of the page: the form of a new request, and the professor's requests. */
+export type GeneratorTab = 'new' | 'history';
 
 /** The steps of a request that goes well; a `FAILED` one has none. */
 const FOLLOWED_STEPS: readonly GenerationRequestStatus[] = ['PENDING', 'GENERATING', 'READY'];
@@ -129,21 +135,26 @@ export const followedStatusMessage = (
     GenerationRequestFormComponent,
     GenerationRequestListComponent,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericEmptyState,
+    GenericIcon,
+    GenericIconButton,
     GenericProgress,
-    GenericSelect,
     GenericSkeleton,
     GenericSubtitle,
+    GenericTabs,
     GenericTitle,
     MascotComponent,
-    TheoryNavComponent,
+    RouterLink,
   ],
   template: `
-    <app-theory-nav />
     <section class="generator-page">
-      <header class="header">
-        <generic-title [level]="1">{{ 'theoretical.generator.title' | t }}</generic-title>
+      <header #pageHeader class="header">
+        <!-- HU120: the page is about one course, so it is named after it; the trail says "generator". -->
+        <generic-title [level]="1">
+          {{ cohort()?.label ?? ('theoretical.generator.title' | t) }}
+        </generic-title>
         <generic-subtitle>{{ 'theoretical.generator.subtitle' | t }}</generic-subtitle>
       </header>
 
@@ -168,137 +179,76 @@ export const followedStatusMessage = (
             {{ 'theoretical.generator.retry' | t }}
           </generic-button>
         </generic-empty-state>
-      } @else if (cohortOptions().length === 0) {
+      } @else if (!cohort()) {
+        <!-- HU120: no course picker, so without a course of its own the generator asks for one. -->
         <generic-empty-state
-          [title]="'theoretical.generator.cohortsEmpty' | t"
-          [description]="'theoretical.generator.cohortsHint' | t"
+          [title]="
+            (course() ? 'theoretical.generator.courseNotAllowed' : 'theoretical.generator.noCourse')
+              | t
+          "
+          [description]="
+            (course()
+              ? 'theoretical.generator.courseNotAllowedHint'
+              : 'theoretical.generator.noCourseHint'
+            ) | t
+          "
         >
           <app-mascot inline icon class="state-mascot" mood="idle" />
+          <a action genericButton variant="secondary" [routerLink]="coursesLink">
+            {{ 'theoretical.generator.goToCourses' | t }}
+          </a>
         </generic-empty-state>
       } @else {
-        <section class="section" aria-labelledby="cohort-heading">
-          <h2 id="cohort-heading" class="section-title">
-            {{ 'theoretical.generator.course' | t }}
-          </h2>
-          <generic-select
-            [label]="'theoretical.generator.courseLabel' | t"
-            [options]="cohortOptions()"
-            [disabled]="submitting()"
-            [value]="cohortId() ?? ''"
-            (valueChange)="selectCohort($event)"
-          />
-        </section>
-
-        <section class="section" aria-labelledby="request-heading">
-          <h2
-            #requestHeading
-            id="request-heading"
-            class="section-title"
-            tabindex="-1"
-            [attr.aria-describedby]="adjustmentNotice() ? 'adjust-notice' : null"
-          >
-            {{ 'theoretical.generator.newRequest' | t }}
-          </h2>
-          @if (material.isLoading()) {
-            <div aria-busy="true">
-              <generic-skeleton variant="card" />
-              <p class="visually-hidden" role="status">
-                {{ 'theoretical.generator.materialLoading' | t }}
-              </p>
-            </div>
-          } @else if (material.error()) {
-            <generic-empty-state
-              role="status"
-              [title]="'theoretical.generator.materialError' | t"
-              [description]="materialErrorMessage()"
-            >
-              <app-mascot inline icon class="state-mascot" mood="oops" />
-              <generic-button action variant="secondary" (click)="material.reload()">
-                {{ 'theoretical.generator.retry' | t }}
-              </generic-button>
-            </generic-empty-state>
-          } @else if (documents().length === 0) {
-            <generic-empty-state
-              [title]="'theoretical.generator.materialEmpty' | t"
-              [description]="'theoretical.generator.materialHint' | t"
-            >
-              <app-mascot inline icon class="state-mascot" mood="idle" />
-            </generic-empty-state>
-          } @else {
-            @if (adjustmentNotice(); as notice) {
-              <!-- Announced when the heading gets the focus (described by it), not as a live region. -->
-              <generic-callout
-                id="adjust-notice"
-                tone="info"
-                [title]="'theoretical.generator.adjust.title' | t"
-                [live]="false"
-              >
-                <p>{{ notice.hint }}</p>
-                @for (line of notice.removed; track line) {
-                  <p>{{ line }}</p>
-                }
-              </generic-callout>
-            }
-            @if (submitError(); as failure) {
-              <generic-callout
-                tone="danger"
-                [title]="'theoretical.generator.submitError' | t"
-                [live]="true"
-              >
-                <p>{{ failure.message }}</p>
-              </generic-callout>
-            }
-            <app-generation-request-form
-              [(value)]="form"
-              [material]="documents()"
-              [errors]="visibleErrors()"
-              [violations]="submitError()?.violations ?? []"
-              [submitting]="submitting()"
-              (submitted)="submit()"
-            />
-          }
-        </section>
-
-        @if (followedRequest() || followedError()) {
+        <!-- Above the tabs: the followed request stays in sight from the form and from the history. -->
+        @if (followedShown() || followedError() || (followedRequest() && retryError())) {
           <section class="section" aria-labelledby="followed-heading">
-            <h2 id="followed-heading" class="section-title">
+            <h2 #followedHeading id="followed-heading" class="section-title" tabindex="-1">
               {{ 'theoretical.generator.followedHeading' | t }}
             </h2>
-            @if (followedRequest(); as request) {
+            @if (followedShown() ? followedRequest() : undefined; as request) {
               <!-- Decorative: #followed-status already announces this message. -->
               <div class="followed">
-                <app-mascot inline class="followed-mascot" [mood]="followedMood()" />
                 <generic-callout
                   [tone]="followedTone()"
                   [title]="statusLabels[request.status] | t"
                   [live]="false"
                 >
                   <p>{{ followedMessage() }}</p>
-                  @if (request.status === 'READY') {
-                    <generic-button action variant="primary" (click)="review(request)">
-                      {{ 'theoretical.generator.review' | t }}
-                    </generic-button>
-                  }
-                  @if (retryPayload() && !retryError()?.rejected) {
-                    <generic-button
-                      action
-                      variant="secondary"
-                      [disabled]="submitting()"
-                      (click)="retry()"
+                  <!-- One cell of the callout grid: each [action] takes its own, so apart they wrap. -->
+                  <div action class="notice-actions">
+                    @if (request.status === 'READY') {
+                      <generic-button variant="primary" (click)="review(request)">
+                        {{ 'theoretical.generator.review' | t }}
+                      </generic-button>
+                    }
+                    @if (retryPayload() && !retryError()?.rejected) {
+                      <generic-button
+                        variant="secondary"
+                        [disabled]="submitting()"
+                        (click)="retry()"
+                      >
+                        {{ 'theoretical.generator.retryRequest' | t }}
+                      </generic-button>
+                    }
+                    @if (failureAdjustReason(); as reason) {
+                      <generic-button
+                        variant="secondary"
+                        [disabled]="submitting()"
+                        (click)="adjust(reason)"
+                      >
+                        {{ 'theoretical.generator.adjustRequest' | t }}
+                      </generic-button>
+                    }
+                    <!-- HU120: closed until the request changes status; it stays in "Tus pedidos". -->
+                    <button
+                      genericIconButton
+                      type="button"
+                      [attr.aria-label]="'theoretical.generator.dismiss' | t"
+                      (click)="dismissFollowed()"
                     >
-                      {{ 'theoretical.generator.retryRequest' | t }}
-                    </generic-button>
-                  }
-                  @if (failureAdjustReason(); as reason) {
-                    <generic-button
-                      action
-                      variant="secondary"
-                      [disabled]="submitting()"
-                      (click)="adjust(reason)"
-                    >
-                      {{ 'theoretical.generator.adjustRequest' | t }}
-                    </generic-button>
-                  }
+                      <generic-icon name="close" />
+                    </button>
+                  </div>
                 </generic-callout>
               </div>
               @if (followedStepIndex() >= 0) {
@@ -337,109 +287,147 @@ export const followedStatusMessage = (
           </section>
         }
 
-        <section class="section" aria-labelledby="history-heading">
-          <h2 id="history-heading" class="section-title">
-            {{ 'theoretical.generator.history' | t }}
-          </h2>
-          @if (requests.isLoading() && !requests.hasValue()) {
-            <div aria-busy="true">
-              <generic-skeleton variant="text" [lines]="3" />
-              <p class="visually-hidden" role="status">
-                {{ 'theoretical.generator.historyLoading' | t }}
-              </p>
-            </div>
-          } @else if (requests.error()) {
-            <generic-empty-state
-              role="status"
-              [title]="'theoretical.generator.historyError' | t"
-              [description]="'theoretical.generator.historyRetry' | t"
+        <generic-tabs
+          [idPrefix]="tabsId"
+          [tabs]="tabs()"
+          [activeId]="activeTab()"
+          (activeIdChange)="selectTab($event)"
+        />
+
+        @if (activeTab() === 'new') {
+          <section
+            class="section"
+            role="tabpanel"
+            [id]="tabsId + '-panel-new'"
+            [attr.aria-labelledby]="tabsId + '-tab-new'"
+          >
+            <!-- The tab names the panel; the heading stays for the focus of "Ajustar el pedido". -->
+            <h2
+              #requestHeading
+              id="request-heading"
+              class="visually-hidden"
+              tabindex="-1"
+              [attr.aria-describedby]="adjustmentNotice() ? 'adjust-notice' : null"
             >
-              <app-mascot inline icon class="state-mascot" mood="oops" />
-              <generic-button action variant="secondary" (click)="requests.reload()">
-                {{ 'theoretical.generator.retry' | t }}
-              </generic-button>
-            </generic-empty-state>
-          } @else if (requestList().length === 0) {
-            <generic-empty-state
-              [title]="'theoretical.generator.historyEmpty' | t"
-              [description]="'theoretical.generator.historyHint' | t"
-            >
-              <app-mascot inline icon class="state-mascot" mood="idle" />
-            </generic-empty-state>
-          } @else {
-            <app-generation-request-list
-              [requests]="requestList()"
-              [followedId]="followedId()"
-              (followed)="follow($event)"
-              (reviewed)="review($event)"
-            />
-          }
-        </section>
+              {{ 'theoretical.generator.newRequest' | t }}
+            </h2>
+            @if (material.isLoading()) {
+              <div aria-busy="true">
+                <generic-skeleton variant="card" />
+                <p class="visually-hidden" role="status">
+                  {{ 'theoretical.generator.materialLoading' | t }}
+                </p>
+              </div>
+            } @else if (material.error()) {
+              <generic-empty-state
+                role="status"
+                [title]="'theoretical.generator.materialError' | t"
+                [description]="materialErrorMessage()"
+              >
+                <app-mascot inline icon class="state-mascot" mood="oops" />
+                <generic-button action variant="secondary" (click)="material.reload()">
+                  {{ 'theoretical.generator.retry' | t }}
+                </generic-button>
+              </generic-empty-state>
+            } @else if (documents().length === 0) {
+              <generic-empty-state
+                [title]="'theoretical.generator.materialEmpty' | t"
+                [description]="'theoretical.generator.materialHint' | t"
+              >
+                <app-mascot inline icon class="state-mascot" mood="idle" />
+              </generic-empty-state>
+            } @else {
+              @if (adjustmentNotice(); as notice) {
+                <!-- Announced when the heading gets the focus (described by it), not as a live region. -->
+                <generic-callout
+                  id="adjust-notice"
+                  tone="info"
+                  [title]="'theoretical.generator.adjust.title' | t"
+                  [live]="false"
+                >
+                  <p>{{ notice.hint }}</p>
+                  @for (line of notice.removed; track line) {
+                    <p>{{ line }}</p>
+                  }
+                  <button
+                    action
+                    genericIconButton
+                    type="button"
+                    [attr.aria-label]="'theoretical.generator.dismiss' | t"
+                    (click)="dismissAdjustment()"
+                  >
+                    <generic-icon name="close" />
+                  </button>
+                </generic-callout>
+              }
+              @if (submitError(); as failure) {
+                <!-- Focused when it shows, so it is read from the top: no live region on top of that. -->
+                <div #submitErrorBox class="focus-target" tabindex="-1">
+                  <generic-callout
+                    tone="danger"
+                    [title]="'theoretical.generator.submitError' | t"
+                    [live]="false"
+                  >
+                    <p>{{ failure.message }}</p>
+                  </generic-callout>
+                </div>
+              }
+              <app-generation-request-form
+                [(value)]="form"
+                [material]="documents()"
+                [errors]="visibleErrors()"
+                [violations]="submitError()?.violations ?? []"
+                [submitting]="submitting()"
+                (submitted)="submit()"
+              />
+            }
+          </section>
+        } @else {
+          <section
+            class="section"
+            role="tabpanel"
+            [id]="tabsId + '-panel-history'"
+            [attr.aria-labelledby]="tabsId + '-tab-history'"
+          >
+            @if (requests.isLoading() && !requests.hasValue()) {
+              <div aria-busy="true">
+                <generic-skeleton variant="text" [lines]="3" />
+                <p class="visually-hidden" role="status">
+                  {{ 'theoretical.generator.historyLoading' | t }}
+                </p>
+              </div>
+            } @else if (requests.error()) {
+              <generic-empty-state
+                role="status"
+                [title]="'theoretical.generator.historyError' | t"
+                [description]="'theoretical.generator.historyRetry' | t"
+              >
+                <app-mascot inline icon class="state-mascot" mood="oops" />
+                <generic-button action variant="secondary" (click)="requests.reload()">
+                  {{ 'theoretical.generator.retry' | t }}
+                </generic-button>
+              </generic-empty-state>
+            } @else if (requestList().length === 0) {
+              <generic-empty-state
+                [title]="'theoretical.generator.historyEmpty' | t"
+                [description]="'theoretical.generator.historyHint' | t"
+              >
+                <app-mascot inline icon class="state-mascot" mood="idle" />
+              </generic-empty-state>
+            } @else {
+              <app-generation-request-list
+                [requests]="requestList()"
+                [followedId]="followedId()"
+                (followed)="follow($event)"
+                (reviewed)="review($event)"
+              />
+            }
+          </section>
+        }
       }
     </section>
   `,
-  styles: [
-    `
-      .generator-page {
-        display: grid;
-        /* One shrinkable column, so a long title wraps instead of widening the page at 320px. */
-        grid-template-columns: minmax(0, 1fr);
-        gap: var(--page-gap);
-      }
-
-      .header {
-        display: grid;
-        gap: 0.5rem;
-      }
-
-      .section {
-        display: grid;
-        gap: 0.75rem;
-      }
-
-      .followed {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: flex-end;
-        gap: 1rem;
-      }
-
-      .followed generic-callout {
-        flex: 1 1 18rem;
-        min-width: 0;
-      }
-
-      .state-mascot {
-        width: 4.75rem;
-        margin-inline: auto;
-      }
-
-      .followed-mascot {
-        width: 5.5rem;
-        flex: none;
-      }
-
-      .section-title {
-        margin: 0;
-        font-size: 1.125rem;
-        color: var(--tpi-text);
-      }
-
-      .section-title:focus-visible {
-        outline: 2px solid var(--tpi-primary);
-        outline-offset: 2px;
-      }
-
-      .visually-hidden {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-        white-space: nowrap;
-      }
-    `,
-  ],
+  styleUrl: './question-generator-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class QuestionGeneratorPageComponent {
@@ -458,30 +446,45 @@ export class QuestionGeneratorPageComponent {
   /** Cohorts where the user is a full professor. */
   protected readonly cohorts = this.generator.cohortsResource();
 
-  protected readonly cohortOptions = computed<GenericSelectOption[]>(() =>
-    generatorCohortsOf(this.cohorts.hasValue() ? this.cohorts.value() : undefined).map(cohort => ({
-      value: cohort.id,
-      label: this.t('theoretical.generator.cohortOption', {
-        name: cohort.courseBaseName,
-        date: cohort.startDate,
-      }),
-    })),
-  );
-
   /** HU111: the course whose bank opened the generator (`?course=`), so its questions land there. */
   readonly course = input<string | undefined>();
 
   /**
-   * The selected cohort: the course the bank came from, or the first one, until the professor picks
-   * another.
+   * HU120: the course of the generator, only the one of `?course=` and only if the user is a full
+   * professor there. There is no picker, so it never falls back to another course: without one,
+   * the page asks to open the generator from a course.
    */
-  protected readonly cohortId = linkedSignal<GenericSelectOption[], string | undefined>({
-    source: this.cohortOptions,
-    computation: (options, previous) => {
-      const wanted = previous?.value ?? this.course();
-      return options.some(option => option.value === wanted) ? wanted : options[0]?.value;
-    },
+  protected readonly cohort = computed(() => {
+    const found = generatorCohortsOf(
+      this.cohorts.hasValue() ? this.cohorts.value() : undefined,
+    ).find(candidate => candidate.id === this.course());
+    return found
+      ? {
+          id: found.id,
+          label: this.t('theoretical.generator.cohortOption', {
+            name: found.courseBaseName,
+            date: found.startDate,
+          }),
+        }
+      : undefined;
   });
+
+  protected readonly cohortId = computed(() => this.cohort()?.id);
+
+  /** Where the courses are listed, to open the generator from one of them. */
+  protected readonly coursesLink = bankUrl(undefined);
+
+  /** HU120: the open tab (`?tab=history`), so the history can be linked and survives a reload. */
+  readonly tab = input<string | undefined>();
+
+  protected readonly tabsId = 'generator-tabs';
+  protected readonly activeTab = linkedSignal<GeneratorTab>(() =>
+    this.tab() === 'history' ? 'history' : 'new',
+  );
+  protected readonly tabs = computed<GenericTabItem[]>(() => [
+    { id: 'new', label: this.t('theoretical.generator.newRequest') },
+    { id: 'history', label: this.t('theoretical.generator.history') },
+  ]);
 
   /** Documents the generator can read for the selected cohort (E10). */
   protected readonly material = this.generator.materialResource(() => this.cohortId());
@@ -554,6 +557,19 @@ export class QuestionGeneratorPageComponent {
     return error ? describeGeneratorError(error, this.t) : null;
   });
 
+  /**
+   * HU120: the request and status whose notice the professor closed. A new status is a new key,
+   * so the notice shows again when the request moves on (ready, failed).
+   */
+  private readonly dismissedFollowed = signal<string | undefined>(undefined);
+  private readonly followedKey = computed(() => {
+    const request = this.followedRequest();
+    return request ? `${request.id}:${request.status}` : undefined;
+  });
+  protected readonly followedShown = computed(
+    () => this.followedKey() !== undefined && this.followedKey() !== this.dismissedFollowed(),
+  );
+
   protected readonly followedMessage = computed(() => {
     const request = this.followedRequest();
     return request
@@ -573,11 +589,6 @@ export class QuestionGeneratorPageComponent {
   protected readonly followedStepIndex = computed(() => {
     const status = this.followedRequest()?.status;
     return status ? FOLLOWED_STEPS.indexOf(status) : -1;
-  });
-
-  protected readonly followedMood = computed<MascotMood>(() => {
-    const request = this.followedRequest();
-    return request ? generationMood(request.status, request.failureCode) : 'idle';
   });
 
   protected readonly followedTone = computed(() => {
@@ -643,6 +654,10 @@ export class QuestionGeneratorPageComponent {
   });
 
   private readonly requestHeading = viewChild<ElementRef<HTMLElement>>('requestHeading');
+  private readonly pageHeader = viewChild<ElementRef<HTMLElement>>('pageHeader');
+  private readonly followedHeading = viewChild<ElementRef<HTMLElement>>('followedHeading');
+  private readonly submitErrorBox = viewChild<ElementRef<HTMLElement>>('submitErrorBox');
+  private readonly requestForm = viewChild(GenerationRequestFormComponent);
 
   /**
    * The body to send again when the followed request failed and retrying makes
@@ -658,9 +673,13 @@ export class QuestionGeneratorPageComponent {
     return toRetryPayload(request);
   });
 
-  protected readonly materialErrorMessage = computed(
-    () => describeGeneratorError(this.material.error(), this.t).message,
-  );
+  protected readonly materialErrorMessage = computed(() => {
+    const error = this.material.error();
+    const status = httpFailureOf(error)?.status;
+    return status !== undefined && [403, 429, 503].includes(status)
+      ? describeGeneratorError(error, this.t).message
+      : this.i18n.t('theoretical.generator.materialLoadFailed');
+  });
 
   /**
    * The key of the submission being sent. It is reused while the same form is
@@ -704,11 +723,19 @@ export class QuestionGeneratorPageComponent {
     });
 
     // When the followed request changes status, the list shows the new one too.
+    // A request followed from its start that fails takes the professor back to the top, where
+    // its status says why; one already failed when picked from the history does not.
     effect(() => {
       const status = this.followedRequest()?.status;
       if (status && status !== this.lastStatus) {
+        const previous = this.lastStatus;
         this.lastStatus = status;
-        untracked(() => this.requests.reload());
+        untracked(() => {
+          this.requests.reload();
+          if (status === 'FAILED' && previous !== undefined) {
+            this.showFollowed();
+          }
+        });
       }
     });
 
@@ -725,8 +752,18 @@ export class QuestionGeneratorPageComponent {
     });
   }
 
-  protected selectCohort(cohortId: string): void {
-    this.cohortId.set(cohortId || undefined);
+  /**
+   * Opens a tab and writes it in the URL without a new history entry, so a reload or a shared
+   * link opens the same tab and the back button still leaves the page.
+   */
+  protected selectTab(id: string): void {
+    const tab: GeneratorTab = id === 'history' ? 'history' : 'new';
+    this.activeTab.set(tab);
+    void this.router.navigate([], {
+      queryParams: { tab: tab === 'history' ? 'history' : null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   /** Opens the review of a ready request (HU86). */
@@ -747,9 +784,27 @@ export class QuestionGeneratorPageComponent {
     this.followed.reload();
   }
 
+  /** Closes the notice of the followed request; the focus goes to the open tab, next in line. */
+  protected dismissFollowed(): void {
+    this.dismissedFollowed.set(this.followedKey());
+    this.focusAfterRender(`${this.tabsId}-tab-${this.activeTab()}`);
+  }
+
+  /** Closes the notice of "Ajustar el pedido"; the focus goes back to the heading of the form. */
+  protected dismissAdjustment(): void {
+    this.adjustment.set(null);
+    this.focusAfterRender('request-heading');
+  }
+
+  private focusAfterRender(id: string): void {
+    afterNextRender(() => document.getElementById(id)?.focus(), { injector: this.injector });
+  }
+
   protected follow(request: GenerationRequest): void {
     // What went wrong with the previous request does not belong to the one followed now.
     this.retryError.set(null);
+    // A request picked from the history shows its notice again, even if it was closed before.
+    this.dismissedFollowed.set(undefined);
     this.lastStatus = undefined;
     this.followStartedAt = Date.now();
     this.followedId.set(request.id);
@@ -763,6 +818,8 @@ export class QuestionGeneratorPageComponent {
     }
     this.attempted.set(true);
     if (Object.keys(this.errors()).length > 0) {
+      // HU120: the professor lands on what to fix, not on a button that did nothing.
+      this.requestForm()?.focusFirstError(this.errors());
       return;
     }
     const form = this.form();
@@ -811,10 +868,34 @@ export class QuestionGeneratorPageComponent {
     this.submitError.set(null);
     this.retryError.set(null);
     this.adjustment.set({ reason, removals: adjusted.removals });
+    // The adjusted request goes back to the form, wherever it was adjusted from.
+    this.selectTab('new');
     // After the render, so the heading already carries the description of the notice.
     afterNextRender(() => this.requestHeading()?.nativeElement.focus(), {
       injector: this.injector,
     });
+  }
+
+  /**
+   * Back to the top of the page, where the status of the new request is: the header comes into
+   * view and the focus goes to the status heading, so a screen reader starts there too.
+   */
+  private showFollowed(): void {
+    this.showFromTop(() => this.followedHeading());
+  }
+
+  /**
+   * Brings the top of the page into view and moves the focus to what has to be read first.
+   * @param target the element that takes the focus, read after the render
+   */
+  private showFromTop(target: () => ElementRef<HTMLElement> | undefined): void {
+    afterNextRender(
+      () => {
+        this.pageHeader()?.nativeElement.scrollIntoView({ block: 'start' });
+        target()?.nativeElement.focus({ preventScroll: true });
+      },
+      { injector: this.injector },
+    );
   }
 
   /**
@@ -845,7 +926,11 @@ export class QuestionGeneratorPageComponent {
         this.attempted.set(false);
         this.adjustment.set(null);
         this.follow(request);
+        // E1 already answers the new request: its status shows (and takes the focus) right away,
+        // instead of waiting for the first check of the followed request.
+        this.followedRequest.set(request);
         this.requests.reload();
+        this.showFollowed();
       },
       error: (error: unknown) => {
         this.submitting.set(false);
@@ -860,6 +945,12 @@ export class QuestionGeneratorPageComponent {
           );
         } else {
           this.submitError.set(describeGeneratorError(error, this.t));
+        }
+        // HU120: an error takes the professor back to the top of the page, to the message.
+        if (origin === 'retry') {
+          this.showFollowed();
+        } else {
+          this.showFromTop(() => this.submitErrorBox());
         }
         // 422 idempotency_key_reused: the key went with another body, so the next try needs a new one.
         // A rejected retry (400) created nothing and sends the same body, so it also starts over.

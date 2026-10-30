@@ -9,6 +9,16 @@ import type {
 } from '../data-access/roadmap/roadmap.models';
 import type { AttachmentType } from '../domain/world-gen/world-types';
 import type { Biome } from '../data-access/roadmap/biomes';
+import type { GenericIconName } from '@2026-p4-fe/ui';
+
+/** Never a decorative name (trophy, medal…): GenericIcon hides those in the sober appearance. */
+export const NODE_TYPE_LIST_ICON: Record<NodeType, GenericIconName> = {
+  theory: 'book',
+  'theoretical-challenge': 'quiz',
+  'practical-challenge': 'swords',
+  boss: 'survey',
+  milestone: 'star',
+};
 
 /** Biome of a section (3D world setting), as the teacher sees it in the list editor; the label is a dictionary key. */
 export const BIOME_LABEL: Record<Biome, { icon: string; label: string }> = {
@@ -99,12 +109,12 @@ export const NODE_BLOCK_REASON_LABEL: Record<NodeBlockReason, string> = {
 
 /**
  * Name of a material type Courses reports today (T-42.3). The type is an opaque text (it can be
- * any other), so an unknown one is shown as Courses sent it instead of being rejected.
+ * any other), so an unknown one gets a neutral name instead of the raw identifier.
  * @param i18n translation port
  * @param type the type Courses sent
- * @returns its name in the active language, or the type itself when it has none
+ * @returns its name in the active language, or a neutral one when the type is unknown
  */
 export function materialTypeLabel(i18n: I18nPort, type: string): string {
   const key = `roadmapLabels.material.${type}`;
-  return i18n.has(key) ? i18n.t(key) : type;
+  return i18n.t(i18n.has(key) ? key : 'roadmapLabels.material.other');
 }

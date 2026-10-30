@@ -1,3 +1,4 @@
+import { OverlayContainer } from '@angular/cdk/overlay';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
@@ -15,18 +16,27 @@ describe('CohortGradesToolbarComponent', () => {
       providers: [provideSpanishI18n(), provideRouter([])],
     }).compileComponents();
     fixture = TestBed.createComponent(CohortGradesToolbarComponent);
-    fixture.componentRef.setInput('statusOptions', [{ value: '', label: 'Todos los estados' }]);
+    fixture.componentRef.setInput('groupOptions', [{ value: '', label: 'Todos los grupos' }]);
+    fixture.componentRef.setInput('challengeOptions', [{ value: '', label: 'Todos los desafíos' }]);
   });
 
-  it('offers search, export and view on top, and the filters in a labelled group', () => {
-    fixture.componentRef.setInput('sectionOptions', [
-      { value: '', label: 'Todas las secciones' },
-      { value: 's1', label: 'Unidad 1' },
-      { value: 's2', label: 'Unidad 2' },
-    ]);
+  /** The filters live in the popover of the «Filtros» button, rendered in the overlay. */
+  async function openFilters(): Promise<HTMLElement | null> {
+    fixture.componentInstance.filtersOpen.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    return TestBed.inject(OverlayContainer).getContainerElement().querySelector('.filters');
+  }
+
+  it('offers search, export and view on top, and the group filter in a labelled group', async () => {
     fixture.componentRef.setInput('groupOptions', [
       { value: '', label: 'Todos los grupos' },
       { value: 'g1', label: 'Grupo A' },
+    ]);
+    fixture.componentRef.setInput('challengeOptions', [
+      { value: '', label: 'Todos los desafíos' },
+      { value: 'c1', label: 'Desafío 1' },
     ]);
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
@@ -34,14 +44,34 @@ describe('CohortGradesToolbarComponent', () => {
     expect(host.querySelector('section')?.getAttribute('aria-label')).toBe(
       'Filtros de calificaciones',
     );
-    expect(host.querySelector('.filters')?.getAttribute('aria-label')).toBe('Filtrar por');
     expect(host.querySelector('.primary-row generic-button')?.textContent).toContain(
       'Exportar CSV',
     );
     expect(host.querySelector('generic-search-field')).not.toBeNull();
-    expect(host.querySelectorAll('generic-select')).toHaveLength(3);
     expect(host.querySelector('generic-switch')).toBeNull();
     expect(host.querySelector('generic-view-toggle')).not.toBeNull();
+
+    const filters = await openFilters();
+    expect(filters?.getAttribute('aria-label')).toBe('Filtrar por');
+    expect(filters?.querySelectorAll('generic-select')).toHaveLength(1);
+  });
+
+  it('offers group and challenge filters when there are choices', async () => {
+    fixture.componentRef.setInput('groupOptions', [
+      { value: '', label: 'Todos los grupos' },
+      { value: 'g1', label: 'Grupo A' },
+    ]);
+    fixture.componentRef.setInput('challengeOptions', [
+      { value: '', label: 'Todos los desafíos' },
+      { value: 'c1', label: 'Desafío 1' },
+    ]);
+    fixture.detectChanges();
+    const filters = await openFilters();
+
+    expect(filters?.querySelectorAll('generic-select')).toHaveLength(1);
+    expect(filters?.querySelector('app-searchable-select')).not.toBeNull();
+    expect(filters?.textContent).toContain('Grupo');
+    expect(filters?.textContent).toContain('Desafío');
   });
 
   it('offers the correction shortcuts only when the page passes them', () => {
@@ -49,7 +79,7 @@ describe('CohortGradesToolbarComponent', () => {
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
     expect(host.querySelector('a[href]')).toBeNull();
-    expect(host.querySelector('generic-dropdown')).toBeNull();
+    expect(host.querySelector('.dropdown-trigger-btn')).toBeNull();
 
     fixture.componentRef.setInput('correctionsLink', '/challenges/theoretical/corrections');
     fixture.componentRef.setInput('submissionItems', [{ id: 'c1', label: 'Loops TP' }]);
@@ -58,7 +88,7 @@ describe('CohortGradesToolbarComponent', () => {
     const link = host.querySelector('a[href]');
     expect(link?.getAttribute('href')).toBe('/challenges/theoretical/corrections');
     expect(link?.textContent).toContain('Corregir pendientes');
-    expect(host.querySelector('generic-dropdown')?.textContent).toContain('Ver entregas');
+    expect(host.querySelector('.dropdown-trigger-btn')?.textContent).toContain('Ver entregas');
   });
 
   it('asks the page to export, and only when there is something to export', () => {
@@ -79,12 +109,12 @@ describe('CohortGradesToolbarComponent', () => {
     expect(requests).toBe(1);
   });
 
-  it('hides the group and section filters when there is nothing to choose', () => {
+  it('hides the group filter when there is nothing to choose', () => {
     fixture.componentRef.setInput('groupOptions', [{ value: '', label: 'Todos los grupos' }]);
     fixture.detectChanges();
 
     expect((fixture.nativeElement as HTMLElement).querySelectorAll('generic-select')).toHaveLength(
-      1,
+      0,
     );
   });
 });

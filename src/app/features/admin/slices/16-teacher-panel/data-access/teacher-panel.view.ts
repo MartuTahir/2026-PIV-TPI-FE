@@ -21,7 +21,7 @@ import {
   RiskLevel,
   StudentActivitySummary,
 } from '../../../data-access/reports.models';
-import { RISK_LEVEL_LABELS } from '../../../data-access/risk-labels';
+import { riskLevelLabel, translatedOr } from '../../../data-access/risk-labels';
 
 import {
   RISK_LEVELS_BY_SEVERITY,
@@ -89,8 +89,10 @@ const PROGRESS_TONES: Readonly<Record<RiskLevel, ProgressTone>> = {
  * screen reader reads as it is, so it carries the words and never the semaphore emoji; the
  * semaphore only lives where the component has its own markup to hide it.
  */
-export function riskWords(level: RiskLevel | null): string {
-  return (level ? RISK_LEVEL_LABELS[level] : undefined) ?? RISK_NOT_COMPUTED_WORDS;
+export function riskWords(level: RiskLevel | null, i18n?: I18nPort): string {
+  // A level the screen does not know has no words: it is shown as not computed.
+  const words: string | undefined = level ? riskLevelLabel(level, i18n) : undefined;
+  return words ?? translatedOr(i18n, 'admin.teacherPanel.riskNotComputed', RISK_NOT_COMPUTED_WORDS);
 }
 
 /**
@@ -98,9 +100,9 @@ export function riskWords(level: RiskLevel | null): string {
  * activity; one that cannot be read is shown as it arrived, because formatDate would throw and
  * take the whole table down with it.
  */
-export function activityText(instant: string | null): string {
+export function activityText(instant: string | null, i18n?: I18nPort): string {
   if (!instant) {
-    return NO_ACTIVITY_LABEL;
+    return translatedOr(i18n, 'admin.teacherPanel.noActivity', NO_ACTIVITY_LABEL);
   }
   try {
     return formatDate(instant, INSTANT_FORMAT, 'en-US');
@@ -136,14 +138,14 @@ export interface EvolutionView {
   to: string;
 }
 
-function evolutionOf(student: StudentActivitySummary): EvolutionView {
+function evolutionOf(student: StudentActivitySummary, i18n?: I18nPort): EvolutionView {
   const trend = riskTrendOf(student);
   return {
     trend,
-    words: RISK_TREND_LABELS[trend],
+    words: translatedOr(i18n, `admin.teacherPanel.trend.${trend}`, RISK_TREND_LABELS[trend]),
     symbol: TREND_SYMBOLS[trend],
-    from: trend === 'UNKNOWN' ? null : riskWords(student.previousRiskLevel),
-    to: riskWords(student.riskLevel),
+    from: trend === 'UNKNOWN' ? null : riskWords(student.previousRiskLevel, i18n),
+    to: riskWords(student.riskLevel, i18n),
   };
 }
 
@@ -370,7 +372,7 @@ export function buildStudentActions(
       action: actionText,
       category: 'session',
       badgeTone: 'neutral',
-      timestamp: activityText(student.lastActivityAt),
+      timestamp: activityText(student.lastActivityAt, i18n),
       detail: detailText,
     });
   }
@@ -392,7 +394,12 @@ export function toStudentRows(
   return students.map(student => {
     const identity = identities.get(student.studentId);
     const name = identity?.name ?? '';
-    const factorList = describeRiskFactors(student.riskFactors);
+    const factorList = describeRiskFactors(student.riskFactors, i18n);
+    const unknownName = translatedOr(
+      i18n,
+      'admin.teacherPanel.unknownStudent',
+      UNKNOWN_STUDENT_NAME,
+    );
     // Gamification fields: only use verified contract values provided by the backend.
     // Never fabricate arbitrary balances or fallback curves when omitted by the backend.
     // Lives: the balance of T08 and the maximum of the cohort PAR-12 (HU24); the older per-student
@@ -409,7 +416,7 @@ export function toStudentRows(
     const levelXp: number | null = student.levelXp ?? null;
 
     const coins = student.coins ?? null;
-    const actions = buildStudentActions(student, name === '' ? UNKNOWN_STUDENT_NAME : name, i18n);
+    const actions = buildStudentActions(student, name === '' ? unknownName : name, i18n);
     const passedText = i18n?.has('admin.teacherPanel.passedPlural')
       ? student.passed === 1
         ? i18n.t('admin.teacherPanel.passedSingle')
@@ -427,19 +434,19 @@ export function toStudentRows(
       : countedText(student.livesExhausted, 'vez', 'veces');
     return {
       studentId: student.studentId,
-      name: name === '' ? UNKNOWN_STUDENT_NAME : name,
+      name: name === '' ? unknownName : name,
       email: identity?.email ?? '',
       hasAccount: identity !== undefined,
       legajo: identity?.legajo ?? NO_LEGAJO_LABEL,
-      riskWords: riskWords(student.riskLevel),
+      riskWords: riskWords(student.riskLevel, i18n),
       riskTone: student.riskLevel ? (RISK_TONES[student.riskLevel] ?? 'neutral') : 'neutral',
       progressTone: student.riskLevel
         ? (PROGRESS_TONES[student.riskLevel] ?? 'primary')
         : 'primary',
       factorList,
-      evolution: evolutionOf(student),
-      computedAt: activityText(student.riskComputedAt),
-      lastActivity: activityText(student.lastActivityAt),
+      evolution: evolutionOf(student, i18n),
+      computedAt: activityText(student.riskComputedAt, i18n),
+      lastActivity: activityText(student.lastActivityAt, i18n),
       attempts: student.attempts,
       passed: student.passed,
       passedText,
@@ -465,11 +472,14 @@ export function toStudentRows(
  * with how many of the given students it holds. Pass the students the other filter lets through,
  * so the numbers match what the table would show if the item were picked.
  */
-export function riskFilterItems(students: readonly StudentActivitySummary[]): GenericMenuItem[] {
-  const all: GenericMenuItem = { id: 'ALL', label: `Todos (${students.length})` };
+export function riskFilterItems(
+  students: readonly StudentActivitySummary[],
+  i18n?: I18nPort,
+): GenericMenuItem[] {
+  const all: GenericMenuItem = { id: 'ALL', label: allItemLabel(students.length, i18n) };
   const levels = RISK_LEVELS_BY_SEVERITY.map(level => ({
     id: level,
-    label: `${riskWords(level)} (${students.filter(student => student.riskLevel === level).length})`,
+    label: `${riskWords(level, i18n)} (${students.filter(student => student.riskLevel === level).length})`,
   }));
   return [all, ...levels];
 }
@@ -478,14 +488,22 @@ export function riskFilterItems(students: readonly StudentActivitySummary[]): Ge
  * Items of the evolution filter menu: everyone first, then each way a risk can move, every one with
  * how many of the given students moved that way (the ones the risk filter lets through).
  */
-export function trendFilterItems(students: readonly StudentActivitySummary[]): GenericMenuItem[] {
+export function trendFilterItems(
+  students: readonly StudentActivitySummary[],
+  i18n?: I18nPort,
+): GenericMenuItem[] {
   const counts = countTrends(students);
-  const all: GenericMenuItem = { id: 'ALL', label: `Todos (${students.length})` };
+  const all: GenericMenuItem = { id: 'ALL', label: allItemLabel(students.length, i18n) };
   const groups = RISK_TRENDS.map(trend => ({
     id: trend,
-    label: `${TREND_GROUP_LABELS[trend]} (${counts[trend]})`,
+    label: `${translatedOr(i18n, `admin.teacherPanel.trendGroup.${trend}`, TREND_GROUP_LABELS[trend])} (${counts[trend]})`,
   }));
   return [all, ...groups];
+}
+
+/** "Todos (12)": the first item of both filter menus. */
+function allItemLabel(count: number, i18n?: I18nPort): string {
+  return translatedOr(i18n, 'admin.teacherPanel.filterAll', `Todos (${count})`, { count });
 }
 
 /** Reads the id of a menu item back as an evolution filter; anything unknown means everyone. */
@@ -552,6 +570,16 @@ export const DETAIL_ACTION = 'detail';
 export const STUDENT_TABLE_ACTIONS: GenericTableAction[] = [
   { id: DETAIL_ACTION, label: 'Detalle' },
 ];
+
+/** Row actions of the student table in the active language. */
+export function buildStudentTableActions(i18n?: I18nPort): GenericTableAction[] {
+  return [
+    {
+      id: DETAIL_ACTION,
+      label: translatedOr(i18n, 'admin.teacherPanel.detailAction', STUDENT_TABLE_ACTIONS[0].label),
+    },
+  ];
+}
 
 /**
  * Rows of the kit table, in the order given. The id travels in the row so the Detail action can say
@@ -633,9 +661,15 @@ export function cohortName(cohort: CohortNameSource): string {
 }
 
 /** Status and dates of a cohort, e.g. "En curso · 03/08/2026 – 27/11/2026". */
-export function cohortStatusAndDates(cohort: CohortNameSource, locale: string): string {
+export function cohortStatusAndDates(
+  cohort: CohortNameSource,
+  locale: string,
+  i18n?: I18nPort,
+): string {
+  const spanish: string = COHORT_STATUS_LABELS[cohort.status] ?? cohort.status;
+  const status = translatedOr(i18n, `admin.teacherPanel.cohortStatus.${cohort.status}`, spanish);
   return (
-    `${COHORT_STATUS_LABELS[cohort.status] ?? cohort.status} · ` +
+    `${status} · ` +
     `${courseDateText(cohort.startDate, locale)} – ${courseDateText(cohort.endDate, locale)}`
   );
 }
@@ -663,15 +697,21 @@ export interface CourseHeadingView {
  * @param cohort that cohort as T02 answered it, from the course catalog or read by its id;
  *   undefined when it could not be read
  * @param locale the app `LOCALE_ID` the dates are formatted with
+ * @param i18n translation port, when the caller has one
  */
 export function toCourseHeading(
   cohort: CohortNameSource | undefined,
   locale: string,
+  i18n?: I18nPort,
 ): CourseHeadingView {
   const name = cohort ? cohortName(cohort) : '';
-  return cohort && name !== ''
-    ? { name, detail: cohortStatusAndDates(cohort, locale) }
-    : { name: UNNAMED_COURSE, detail: COURSE_NAME_UNAVAILABLE };
+  if (cohort && name !== '') {
+    return { name, detail: cohortStatusAndDates(cohort, locale, i18n) };
+  }
+  return {
+    name: translatedOr(i18n, 'admin.courseCatalog.unnamed', UNNAMED_COURSE),
+    detail: translatedOr(i18n, 'admin.teacherPanel.courseNameUnavailable', COURSE_NAME_UNAVAILABLE),
+  };
 }
 
 /** What the screen says when the panel cannot be shown. */
@@ -690,7 +730,30 @@ const HTTP_NOT_FOUND = 404;
  * Turns a failed panel request into the message of the screen. A 403 never carries data and says
  * so plainly; the backend text is not shown because it can name the rule that denied access.
  */
-export function describePanelFailure(error: unknown): PanelFailure {
+export function describePanelFailure(error: unknown, i18n?: I18nPort): PanelFailure {
+  const failure = panelFailureOf(error);
+  const kind = failureKind(error);
+  return {
+    title: translatedOr(i18n, `admin.teacherPanel.failure.${kind}Title`, failure.title),
+    message: translatedOr(i18n, `admin.teacherPanel.failure.${kind}Message`, failure.message),
+    retryable: failure.retryable,
+  };
+}
+
+/** Which of the four messages a failed panel request gets. */
+function failureKind(error: unknown): 'forbidden' | 'notFound' | 'badRequest' | 'generic' {
+  const status = error instanceof HttpErrorResponse ? error.status : null;
+  if (status === HTTP_FORBIDDEN) {
+    return 'forbidden';
+  }
+  if (status === HTTP_NOT_FOUND) {
+    return 'notFound';
+  }
+  return status === HTTP_BAD_REQUEST ? 'badRequest' : 'generic';
+}
+
+/** The Spanish message of a failed panel request, for callers without the port. */
+function panelFailureOf(error: unknown): PanelFailure {
   const status = error instanceof HttpErrorResponse ? error.status : null;
   switch (status) {
     case HTTP_FORBIDDEN:

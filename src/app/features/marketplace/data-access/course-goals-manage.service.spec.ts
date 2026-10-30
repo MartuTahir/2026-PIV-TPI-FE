@@ -1,6 +1,6 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ApplicationRef } from '@angular/core';
+import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, beforeEach, afterEach } from 'vitest';
 
@@ -254,6 +254,39 @@ describe('CourseGoalsManageService', () => {
     expect(value?.content[0].goalId).toBe(1);
     expect(value?.content[0].progressPercent).toBe(50);
     expect(value?.page.totalElements).toBe(1);
+  });
+
+  it('sends filters with the requested page and cancels a stale search', async () => {
+    const filters = signal({ search: '  meta 121  ', benefitType: 'ITEM' as const });
+    const page = signal(20);
+    const resource = TestBed.runInInjectionContext(() =>
+      service.list(
+        () => COURSE_ID,
+        () => 'OPEN',
+        page,
+        () => 6,
+        filters,
+      ),
+    );
+    TestBed.tick();
+    const stale = http.expectOne(request => request.url === BASE_URL);
+    expect(stale.request.params.get('page')).toBe('20');
+    expect(stale.request.params.get('size')).toBe('6');
+    expect(stale.request.params.get('q')).toBe('meta 121');
+    expect(stale.request.params.get('benefit_type')).toBe('ITEM');
+    filters.set({ search: 'otra', benefitType: 'ITEM' });
+    page.set(0);
+    TestBed.tick();
+    expect(stale.cancelled).toBe(true);
+    const request = http.expectOne(request => request.url === BASE_URL);
+    expect(request.request.params.get('q')).toBe('otra');
+    expect(request.request.params.get('page')).toBe('0');
+    request.flush({
+      content: [],
+      page: { size: 6, number: 0, total_elements: 121, total_pages: 21 },
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(resource.value()?.page.totalElements).toBe(121);
   });
 
   it('queries goal detail via httpResource', async () => {

@@ -72,7 +72,7 @@ describe('RubricTemplatesPageComponent', () => {
     expect(page.items().map(item => item.id)).toEqual(['b1', 'a2', 'a1']);
   });
 
-  it('links each card to its editor and offers a new version only for a published one', () => {
+  it('links each card to its editor and offers new version or edit by state, never delete', () => {
     const host = render([template('t1', 'PUBLISHED'), template('t3', 'DRAFT', 2)]);
 
     expect(
@@ -81,34 +81,75 @@ describe('RubricTemplatesPageComponent', () => {
     expect(page.actionsOf(template('t1', 'PUBLISHED')).map(item => item.id)).toEqual([
       'next-version',
     ]);
-    expect(page.actionsOf(template('t3', 'DRAFT'))).toEqual([]);
+    // llm-service has no DELETE for templates, so a draft only offers its editor.
+    expect(page.actionsOf(template('t3', 'DRAFT', 2)).map(item => item.id)).toEqual(['edit']);
+    expect(page.actionsOf(template('t5', 'SUPERSEDED', 1))).toEqual([]);
   });
 
-  it('creates a draft with the five empty dimensions and opens it', () => {
+  it('opens the editor from the card menu', () => {
+    render([template('t3', 'DRAFT', 2)]);
+
+    page.onAction(template('t3', 'DRAFT', 2), { id: 'edit', label: '' });
+
+    expect(navigate).toHaveBeenCalledWith('/admin/llm/golden-set/rubric-templates/t3');
+  });
+
+  it('creates a draft with the name and opens it', () => {
     render();
     page.setName('  Nueva  ');
 
     page.create();
 
-    const sent = api.create.mock.calls[0][0] as { name: string; dimensions: { key: string }[] };
-    expect(sent.name).toBe('Nueva');
-    expect(sent.dimensions.map(dimension => dimension.key)).toEqual([
-      'AUTONOMY',
-      'CLARITY',
-      'PROGRESSION',
-      'COMPLIANCE',
-      'EFFICIENCY',
-    ]);
+    expect(api.create).toHaveBeenCalledWith('Nueva');
     expect(navigate).toHaveBeenCalledWith('/admin/llm/golden-set/rubric-templates/t9');
   });
 
-  it('asks for a name before creating', () => {
+  it('asks for a name before creating, clears an older failure and marks a repeated one', () => {
     render();
+    api.nextVersion.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    page.onAction(template('t1', 'PUBLISHED'), { id: 'next-version', label: '' });
+    expect(page.error()).not.toBeNull();
 
     page.create();
 
     expect(api.create).not.toHaveBeenCalled();
     expect(page.nameError()).toBe('admin.rubricTemplates.create.required');
+    expect(page.error()).toBeNull();
+
+    api.create.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    page.setName('Repetida');
+    page.create();
+
+    expect(page.nameError()).toBe('admin.rubricTemplates.create.duplicate');
+    expect(page.error()).toBeNull();
+  });
+
+  it('says the body was rejected, instead of a generic failure, on a 422', () => {
+    render();
+    api.create.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 422 })));
+    page.setName('Nueva');
+
+    page.create();
+
+    expect(page.error()).toBe('admin.rubricTemplates.create.invalid');
+  });
+
+  it('creates the draft with the name the person typed, from the form button', () => {
+    const host = render();
+    page.createOpen.set(true);
+    fixture.detectChanges();
+
+    const input = host.querySelector<HTMLInputElement>('form input');
+    input!.value = 'Desde el formulario';
+    input!.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    expect(page.name()).toBe('Desde el formulario');
+    expect(host.querySelector('form generic-button button')?.getAttribute('type')).toBe('submit');
+
+    host.querySelector('form')?.requestSubmit();
+
+    expect(api.create).toHaveBeenCalledWith('Desde el formulario');
   });
 
   it('starts the next version of a published template and opens the new draft', () => {
@@ -118,6 +159,15 @@ describe('RubricTemplatesPageComponent', () => {
 
     expect(api.nextVersion).toHaveBeenCalledWith('t1');
     expect(navigate).toHaveBeenCalledWith('/admin/llm/golden-set/rubric-templates/t2');
+  });
+
+  it('opens the draft the family already has instead of starting another one', () => {
+    render([template('t1', 'PUBLISHED'), template('t4', 'DRAFT', 2)]);
+
+    page.onAction(template('t1', 'PUBLISHED'), { id: 'next-version', label: '' });
+
+    expect(api.nextVersion).not.toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledWith('/admin/llm/golden-set/rubric-templates/t4');
   });
 
   it('explains a 409 on the next version and a 403 on create', () => {
@@ -132,6 +182,18 @@ describe('RubricTemplatesPageComponent', () => {
     expect(page.error()).toBe('admin.rubricTemplates.errors.forbidden');
   });
 
+  it('never shows backend detail or title from an ApiError on create', () => {
+    render();
+    const error = new HttpErrorResponse({
+      status: 500,
+      error: { detail: 'Internal server stacktrace', title: 'Error' },
+    });
+    api.create.mockReturnValue(throwError(() => error));
+    page.setName('Otra');
+    page.create();
+    expect(page.error()).toBe('admin.rubricTemplates.errors.generic');
+    expect(page.error()).not.toContain('stacktrace');
+  });
   it('shows the empty state and the load error with a retry', () => {
     const host = render([]);
     expect(host.textContent).toContain('admin.rubricTemplates.empty');

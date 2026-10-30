@@ -1,87 +1,29 @@
 <div class="item-form-lead">
   <ng-content select="[formLead]" />
-  @if (type() === 'TRUE_FALSE') {
-    <!-- TRUE / FALSE: one statement and its answer on a single row -->
-    <fieldset class="form-section">
-      <legend class="section-legend">{{ 'theoryForm.statementAndAnswer' | t }}</legend>
-      <div class="tf-row">
-        <div class="tf-statement">
-          <generic-input
-            [placeholder]="'theoryForm.tfStatementPlaceholder' | t"
-            [value]="statement()"
-            (valueChange)="statement.set($event)"
-            [error]="getFieldError('statement')"
-          />
-        </div>
-        <generic-segmented
-          size="sm"
-          [label]="'theoryForm.correctAnswer' | t"
-          [options]="[
-            { value: 'true', label: 'theoryForm.true' | t },
-            { value: 'false', label: 'theoryForm.false' | t },
-          ]"
-          [value]="tfCorrectValue() ? 'true' : 'false'"
-          (valueChange)="tfCorrectValue.set($event === 'true')"
-        />
-      </div>
-
-      @if (getFieldError('payload')) {
-        <generic-callout class="field-error-banner" tone="danger" density="compact">
-          <p>{{ getFieldError('payload') }}</p>
-        </generic-callout>
-      }
-
-      <div class="check-help-row">
-        <generic-checkbox
-          [label]="'theoryForm.penaltyShort' | t"
-          [checked]="penalty()"
-          (checkedChange)="penalty.set($event)"
-        />
-        <app-help-hint
-          [iconSize]="20"
-          [title]="'theoryForm.penaltyShort' | t"
-          [steps]="['theoryForm.penaltyLabel' | t, 'theoryForm.unansweredZero' | t]"
-        />
-      </div>
-
-      @if (
-        getFieldError('criterion.correct_value') ||
-        getFieldError('criterion.scoring.floor') ||
-        getFieldError('criterion')
-      ) {
-        <generic-callout class="field-error-banner" tone="danger" density="compact">
-          <p>
-            {{
-              getFieldError('criterion.correct_value') ||
-                getFieldError('criterion.scoring.floor') ||
-                getFieldError('criterion')
-            }}
-          </p>
-        </generic-callout>
-      }
-    </fieldset>
-  } @else {
-    <!-- In two columns the statement takes the free height: as many rows as fit, measured. -->
-    <fieldset
-      class="form-section statement-section"
-      genericFitPage
-      [itemWidth]="1"
-      [itemHeight]="statementLine"
-      [gap]="0"
-      [footerHeight]="statementChrome"
-      [maxColumns]="1"
-      (capacityChange)="statementFit.set($event.rows)"
-    >
-      <legend class="section-legend">{{ 'theoryForm.statement' | t }}</legend>
-      <generic-textarea
-        [placeholder]="'theoryForm.statementPlaceholder' | t"
-        [rows]="statementRows()"
-        [value]="statement()"
-        (valueChange)="statement.set($event)"
-        [error]="getFieldError('statement')"
-      />
-    </fieldset>
-  }
+  <!-- In two columns the statement takes the free height: as many rows as fit, measured. -->
+  <fieldset
+    class="form-section statement-section"
+    genericFitPage
+    [itemWidth]="1"
+    [itemHeight]="statementLine"
+    [gap]="0"
+    [footerHeight]="statementChrome"
+    [maxColumns]="1"
+    (capacityChange)="statementFit.set($event.rows)"
+  >
+    <legend class="section-legend">
+      <span class="legend-icon" aria-hidden="true"><generic-icon name="edit" [size]="16" /></span>
+      <span class="legend-text">{{ 'theoryForm.statement' | t }}</span>
+    </legend>
+    <generic-textarea
+      class="statement-input"
+      [placeholder]="'theoryForm.statementPlaceholder' | t"
+      [rows]="statementRows()"
+      [value]="statement()"
+      (valueChange)="statement.set($event)"
+      [error]="getFieldError('statement')"
+    />
+  </fieldset>
 
   <!--
     Code belongs to the practical challenges, so a theoretical question no longer adds it. A
@@ -135,7 +77,6 @@
         [invalidWeightRange]="mcHasInvalidWeightRange()"
         [weightsValid]="mcWeightsValid()"
         [weights]="mcWeights()"
-        [weightLocks]="mcWeightLocks()"
         [correctIndexes]="mcCorrectSet()"
         [correctIndex]="mcCorrectIndex()"
         [errors]="fieldErrors()"
@@ -146,10 +87,85 @@
         (correctToggled)="toggleMcCorrectOption($event)"
         (optionChanged)="updateMcOption($event.index, $event.value)"
         (weightChanged)="updateMcWeight($event.index, $event.value)"
-        (weightLockToggled)="toggleMcWeightLock($event)"
         (optionRemoved)="removeMcOption($event)"
         (optionAdded)="addMcOption()"
       />
+    }
+
+    <!-- 2. TRUE / FALSE: the statement is the claim; the answer is which one it is. -->
+    @case ('TRUE_FALSE') {
+      <!-- HU122: the same layout as multiple choice; the answer is one of two big choices. -->
+      <fieldset class="form-section answer-section">
+        <legend class="section-legend">
+          <span class="legend-icon" aria-hidden="true">
+            <app-question-type-icon [type]="type()" [size]="16" />
+          </span>
+          <span class="legend-text">{{ 'theoryForm.answers' | t }}</span>
+        </legend>
+        @if (getFieldError('payload')) {
+          <generic-callout class="field-error-banner" tone="danger" density="compact">
+            <p>{{ getFieldError('payload') }}</p>
+          </generic-callout>
+        }
+        <div
+          class="tf-choices"
+          role="radiogroup"
+          [attr.aria-label]="'theoryForm.correctAnswer' | t"
+        >
+          <button
+            genericButton
+            type="button"
+            role="radio"
+            class="tf-choice tf-true"
+            [variant]="tfCorrectValue() ? 'success' : 'ghost'"
+            [attr.aria-checked]="tfCorrectValue()"
+            (click)="tfCorrectValue.set(true)"
+          >
+            <generic-icon name="check" [size]="32" />
+            {{ 'theoryForm.true' | t }}
+          </button>
+          <button
+            genericButton
+            type="button"
+            role="radio"
+            class="tf-choice tf-false"
+            [variant]="tfCorrectValue() ? 'ghost' : 'danger'"
+            [attr.aria-checked]="!tfCorrectValue()"
+            (click)="tfCorrectValue.set(false)"
+          >
+            <generic-icon name="close" [size]="32" />
+            {{ 'theoryForm.false' | t }}
+          </button>
+        </div>
+        @if (
+          getFieldError('criterion.correct_value') ||
+          getFieldError('criterion.scoring.floor') ||
+          getFieldError('criterion')
+        ) {
+          <generic-callout class="field-error-banner" tone="danger" density="compact">
+            <p>
+              {{
+                getFieldError('criterion.correct_value') ||
+                  getFieldError('criterion.scoring.floor') ||
+                  getFieldError('criterion')
+              }}
+            </p>
+          </generic-callout>
+        }
+        <!-- The grading rule in the bottom right corner, as in every type. -->
+        <div class="check-help-row grading-rules">
+          <generic-checkbox
+            [label]="'theoryForm.penaltyShort' | t"
+            [checked]="penalty()"
+            (checkedChange)="penalty.set($event)"
+          />
+          <app-help-hint
+            [iconSize]="18"
+            [title]="'theoryForm.penaltyShort' | t"
+            [steps]="['theoryForm.penaltyLabel' | t, 'theoryForm.unansweredZero' | t]"
+          />
+        </div>
+      </fieldset>
     }
 
     <!-- 3. MATCHING -->
@@ -157,15 +173,14 @@
       <app-theory-matching-editor
         [left]="matchingLeft()"
         [right]="matchingRight()"
-        [pairs]="matchingPairs()"
         [errors]="fieldErrors()"
-        (addLeft)="addMatchingLeft()"
-        (removeLeft)="removeMatchingLeft($event)"
-        (updateLeft)="updateMatchingLeft($event.index, $event.value)"
-        (addRight)="addMatchingRight()"
-        (removeRight)="removeMatchingRight($event)"
-        (updateRight)="updateMatchingRight($event.index, $event.value)"
-        (pairChanged)="setMatchingPair($event.left, $event.right)"
+        (pairAdded)="addMatchingPair()"
+        (pairRemoved)="removeMatchingPair($event)"
+        (conceptChanged)="updateMatchingLeft($event.index, $event.value)"
+        (answerChanged)="updateMatchingRight($event.index, $event.value)"
+        (distractorAdded)="addMatchingDistractor()"
+        (distractorRemoved)="removeMatchingDistractor($event)"
+        (distractorChanged)="updateMatchingDistractor($event.index, $event.value)"
       />
     }
 
@@ -182,13 +197,16 @@
       />
     }
 
-    <!-- 5. SHORT_ANSWER -->
+    <!-- 5. SHORT_ANSWER: the answers it accepts, one per row -->
     @case ('SHORT_ANSWER') {
-      <fieldset class="form-section" aria-labelledby="theory-accepted-title">
+      <fieldset class="form-section answer-section">
         <legend class="section-legend">
-          <span id="theory-accepted-title">{{ 'theoryForm.acceptedAnswers' | t }}</span>
+          <span class="legend-icon" aria-hidden="true">
+            <app-question-type-icon [type]="type()" [size]="16" />
+          </span>
+          <span class="legend-text">{{ 'theoryForm.acceptedAnswers' | t }}</span>
           <app-help-hint
-            [iconSize]="20"
+            [iconSize]="18"
             [title]="'theoryForm.acceptedAnswers' | t"
             [steps]="['theoryForm.acceptedAny' | t]"
           />
@@ -198,53 +216,59 @@
             <p>{{ getFieldError('criterion.answers') || getFieldError('criterion') }}</p>
           </generic-callout>
         }
-
-        <div class="col-items-list">
+        <ol class="row-list">
           @for (answer of saAnswers(); track $index) {
-            <div class="matching-item-row">
-              <span class="item-badge">{{ $index + 1 }}</span>
-              <div class="item-input">
-                <generic-input
-                  [placeholder]="'theoryForm.variantN' | t: { n: $index + 1 }"
-                  [value]="answer"
-                  (valueChange)="updateSaAnswer($index, $event)"
-                />
-              </div>
+            <li class="row">
+              <span class="row-rank" aria-hidden="true">{{ $index + 1 }}</span>
+              <generic-input
+                [placeholder]="($index === 0 ? 'theoryForm.saFirst' : 'theoryForm.saOther') | t"
+                [value]="answer"
+                (valueChange)="updateSaAnswer($index, $event)"
+              />
               @if (saAnswers().length > 1) {
-                <generic-button
-                  variant="ghost"
-                  destructive
+                <button
+                  genericIconButton
                   size="sm"
-                  [ariaLabel]="'theoryForm.removeAnswer' | t: { n: $index + 1 }"
+                  type="button"
+                  class="remove-row"
+                  [attr.aria-label]="'theoryForm.removeAnswer' | t: { n: $index + 1 }"
                   (click)="removeSaAnswer($index)"
                 >
-                  {{ 'common.actions.delete' | t }}
-                </generic-button>
+                  <generic-icon name="trash" [size]="16" />
+                </button>
+              } @else {
+                <span class="remove-slot" aria-hidden="true"></span>
               }
-            </div>
+            </li>
           }
-        </div>
-
-        <div class="section-actions">
-          <generic-button variant="secondary" size="sm" (click)="addSaAnswer()">
-            {{ 'theoryForm.addVariant' | t }}
-          </generic-button>
-        </div>
+        </ol>
+        <button
+          genericButton
+          variant="ghost"
+          size="sm"
+          type="button"
+          class="add-row"
+          (click)="addSaAnswer()"
+        >
+          {{ 'theoryForm.addVariant' | t }}
+        </button>
       </fieldset>
     }
 
-    <!-- 6. NUMERIC -->
+    <!-- 6. NUMERIC: the number, big in the middle of the card, and its margin of error -->
     @case ('NUMERIC') {
-      <fieldset class="form-section" aria-labelledby="theory-numeric-title">
+      <fieldset class="form-section answer-section">
         <legend class="section-legend">
-          <span id="theory-numeric-title">{{ 'theoryForm.numericTitle' | t }}</span>
+          <span class="legend-icon" aria-hidden="true">
+            <app-question-type-icon [type]="type()" [size]="16" />
+          </span>
+          <span class="legend-text">{{ 'theoryForm.numericTitle' | t }}</span>
           <app-help-hint
-            [iconSize]="20"
+            [iconSize]="18"
             [title]="'theoryForm.numericTitle' | t"
             [steps]="['theoryForm.numericHelp' | t]"
           />
         </legend>
-
         @if (
           getFieldError('criterion.expected_value') ||
           getFieldError('criterion.tolerance') ||
@@ -260,44 +284,44 @@
             </p>
           </generic-callout>
         }
-
-        <div class="numeric-fields-row">
-          <div class="numeric-field-item">
-            <generic-input
-              [label]="'theoryForm.expectedNumeric' | t"
-              type="number"
-              [placeholder]="'theoryForm.numericPlaceholder' | t"
-              [value]="numExpectedValue()"
-              (valueChange)="numExpectedValue.set($event)"
-              [error]="getFieldError('criterion.expected_value')"
-            />
-          </div>
-          <div class="numeric-field-item">
-            <generic-input
-              [label]="'theoryForm.tolerance' | t"
-              type="number"
-              placeholder="0"
-              [value]="numTolerance()"
-              (valueChange)="numTolerance.set($event)"
-              [error]="getFieldError('criterion.tolerance')"
-            />
-          </div>
+        <div class="hero-answer numeric-hero">
+          <generic-input
+            class="numeric-value"
+            [label]="'theoryForm.expectedNumeric' | t"
+            type="number"
+            [placeholder]="'theoryForm.numericPlaceholder' | t"
+            [value]="numExpectedValue()"
+            (valueChange)="numExpectedValue.set($event)"
+            [error]="getFieldError('criterion.expected_value')"
+          />
+          <span class="numeric-plus-minus" aria-hidden="true">±</span>
+          <generic-input
+            class="numeric-tolerance"
+            [label]="'theoryForm.toleranceShort' | t"
+            type="number"
+            placeholder="0"
+            [value]="numTolerance()"
+            (valueChange)="numTolerance.set($event)"
+            [error]="getFieldError('criterion.tolerance')"
+          />
         </div>
       </fieldset>
     }
 
-    <!-- 7. MISSING_WORD -->
+    <!-- 7. MISSING_WORD: the paragraph with its gaps, then the options of each gap -->
     @case ('MISSING_WORD') {
-      <fieldset class="form-section" aria-labelledby="theory-mw-title">
+      <fieldset class="form-section answer-section">
         <legend class="section-legend">
-          <span id="theory-mw-title">{{ 'theoryForm.mwTitle' | t }}</span>
+          <span class="legend-icon" aria-hidden="true">
+            <app-question-type-icon [type]="type()" [size]="16" />
+          </span>
+          <span class="legend-text">{{ 'theoryForm.mwTitle' | t }}</span>
           <app-help-hint
-            [iconSize]="20"
+            [iconSize]="18"
             [title]="'theoryForm.mwTitle' | t"
             [steps]="['theoryForm.mwHelp' | t]"
           />
         </legend>
-
         @if (
           getFieldError('payload.text') ||
           getFieldError('payload.gaps') ||
@@ -317,130 +341,139 @@
             </p>
           </generic-callout>
         }
-
-        <div class="mw-toolbar">
-          <generic-button variant="secondary" size="sm" (click)="insertMwMarker()">
-            {{ 'theoryForm.insertMarker' | t }}
-          </generic-button>
-        </div>
-
         <generic-textarea
-          [label]="'theoryForm.paragraphLabel' | t"
           [placeholder]="'theoryForm.paragraphPlaceholder' | t"
-          [rows]="4"
+          [rows]="3"
           [value]="mwText()"
-          (valueChange)="mwText.set($event)"
+          (valueChange)="setMwText($event)"
           [error]="getFieldError('payload.text')"
         />
-
-        <div class="mw-gaps-section">
-          <h4 class="col-title">{{ 'theoryForm.gapsConfig' | t: { count: mwGaps().length } }}</h4>
-
-          <div class="mw-gaps-list">
-            @for (gap of mwGaps(); track $index; let gapIdx = $index) {
-              <div class="mw-gap-card">
-                <div class="mw-gap-header">
-                  <span class="order-rank">{{ 'theoryForm.gapN' | t: { n: gapIdx + 1 } }}</span>
-                  @if (mwGaps().length > 1) {
-                    <generic-button
-                      variant="ghost"
-                      destructive
-                      size="sm"
-                      (click)="removeMwGap(gapIdx)"
-                      [title]="'theoryForm.removeGapTitle' | t"
-                    >
-                      {{ 'theoryForm.removeGap' | t }}
-                    </generic-button>
-                  }
-                </div>
-
-                <div class="options-list">
-                  @for (opt of gap.options; track $index; let optIdx = $index) {
-                    <div class="option-row" [class.is-correct]="gap.correctIndex === optIdx">
-                      <button
-                        type="button"
-                        class="correct-selector-btn"
-                        [class.selected]="gap.correctIndex === optIdx"
-                        (click)="setMwGapCorrectIndex(gapIdx, optIdx)"
-                        [title]="'theoryForm.markCorrectForGap' | t"
-                      >
-                        @if (gap.correctIndex === optIdx) {
-                          ✓ {{ 'theoryForm.correctMarked' | t }}
-                        } @else {
-                          {{ 'theoryForm.markCorrectShort' | t }}
-                        }
-                      </button>
-
-                      <div class="option-input-wrapper">
-                        <generic-input
-                          [placeholder]="'theoryForm.optionN' | t: { n: optIdx + 1 }"
-                          [value]="opt"
-                          (valueChange)="updateMwGapOption(gapIdx, optIdx, $event)"
-                        />
-                      </div>
-
-                      @if (gap.options.length > 2) {
-                        <generic-button
-                          variant="ghost"
-                          destructive
-                          size="sm"
-                          [ariaLabel]="'theoryForm.removeOption' | t: { n: optIdx + 1 }"
-                          (click)="removeMwGapOption(gapIdx, optIdx)"
-                        >
-                          {{ 'common.actions.delete' | t }}
-                        </generic-button>
-                      }
-                    </div>
-                  }
-                </div>
-
-                <div class="section-actions">
-                  <generic-button variant="ghost" size="sm" (click)="addMwGapOption(gapIdx)">
-                    {{ 'theoryForm.addOptionLower' | t }}
-                  </generic-button>
-                </div>
+        <button
+          genericButton
+          variant="ghost"
+          size="sm"
+          type="button"
+          class="add-row"
+          (click)="insertMwMarker()"
+        >
+          {{ 'theoryForm.insertMarker' | t }}
+        </button>
+        <!-- One card per marker of the text, in its order: removing the marker removes the gap. -->
+        <ol class="row-list">
+          @for (gap of mwGaps(); track $index; let gapIdx = $index) {
+            <li class="sub-card">
+              <div class="sub-card-head">
+                <span class="row">
+                  <span class="row-rank">{{ gapIdx + 1 }}</span>
+                  {{ 'theoryForm.gapN' | t: { n: gapIdx + 1 } }}
+                </span>
               </div>
-            }
-          </div>
-
-          <div class="section-actions">
-            <generic-button variant="secondary" size="sm" (click)="addMwGap()">
-              {{ 'theoryForm.addAnotherGap' | t }}
-            </generic-button>
-          </div>
-        </div>
+              @for (opt of gap.options; track $index; let optIdx = $index) {
+                <div class="row">
+                  <button
+                    type="button"
+                    class="correct-mark"
+                    [class.selected]="gap.correctIndex === optIdx"
+                    [attr.aria-pressed]="gap.correctIndex === optIdx"
+                    [attr.aria-label]="'theoryForm.markCorrectForGap' | t"
+                    (click)="setMwGapCorrectIndex(gapIdx, optIdx)"
+                  >
+                    @if (gap.correctIndex === optIdx) {
+                      <generic-icon name="check" [size]="14" />
+                    }
+                  </button>
+                  <generic-input
+                    [placeholder]="'theoryForm.optionN' | t: { n: optIdx + 1 }"
+                    [value]="opt"
+                    (valueChange)="updateMwGapOption(gapIdx, optIdx, $event)"
+                  />
+                  @if (gap.options.length > 2) {
+                    <button
+                      genericIconButton
+                      size="sm"
+                      type="button"
+                      class="remove-row"
+                      [attr.aria-label]="'theoryForm.removeOption' | t: { n: optIdx + 1 }"
+                      (click)="removeMwGapOption(gapIdx, optIdx)"
+                    >
+                      <generic-icon name="trash" [size]="16" />
+                    </button>
+                  } @else {
+                    <span class="remove-slot" aria-hidden="true"></span>
+                  }
+                </div>
+              }
+              <button
+                genericButton
+                variant="ghost"
+                size="sm"
+                type="button"
+                class="add-row"
+                (click)="addMwGapOption(gapIdx)"
+              >
+                {{ 'theoryForm.addOptionLower' | t }}
+              </button>
+            </li>
+          }
+        </ol>
       </fieldset>
     }
 
-    <!-- 7. OPEN_ANSWER (HU13) -->
+    <!-- 8. OPEN_ANSWER (HU13): what the student has to do, and the rubric only the professor sees -->
     @case ('OPEN_ANSWER') {
-      <fieldset class="form-section" aria-labelledby="theory-open-title">
+      <fieldset class="form-section answer-section open-section">
         <legend class="section-legend">
-          <span id="theory-open-title">{{ 'theoryForm.openTitle' | t }}</span>
+          <span class="legend-icon" aria-hidden="true">
+            <app-question-type-icon [type]="type()" [size]="16" />
+          </span>
+          <span class="legend-text">{{ 'theoryForm.promptLabel' | t }}</span>
           <app-help-hint
-            [iconSize]="20"
+            [iconSize]="18"
             [title]="'theoryForm.openTitle' | t"
             [steps]="['theoryForm.openHelp' | t]"
           />
         </legend>
-
         <generic-textarea
-          [label]="'theoryForm.promptLabel' | t"
+          class="open-field"
           [placeholder]="'theoryForm.promptPlaceholder' | t"
           [rows]="3"
           [value]="openInstructions()"
           (valueChange)="openInstructions.set($event)"
           [error]="getFieldError('payload.instructions') || getFieldError('payload')"
         />
-
+        <div class="section-legend">
+          <span class="legend-icon tone-gold" aria-hidden="true">
+            <generic-icon name="eye" [size]="16" />
+          </span>
+          <span class="legend-text">{{ 'theoryForm.rubricLabel' | t }}</span>
+        </div>
         <generic-textarea
-          [label]="'theoryForm.rubricLabel' | t"
+          class="open-field"
           [placeholder]="'theoryForm.rubricPlaceholder' | t"
-          [rows]="4"
+          [rows]="3"
           [value]="openRubric()"
           (valueChange)="openRubric.set($event)"
           [error]="getFieldError('criterion.rubric') || getFieldError('criterion')"
         />
+        <app-open-answer-criterion
+          class="open-field"
+          [statement]="statement()"
+          [applyDefault]="item() === null"
+          [(text)]="openGradingInstructions"
+          [(rubricRef)]="openRubricRef"
+          (defaultApplied)="onDefaultCriterion()"
+          [error]="
+            getFieldError('criterion.grading_instructions') || getFieldError('criterion.rubric_ref')
+          "
+        />
+        <!-- Only a course with AI has a corrector to ask; a new question starts with it on. -->
+        @if (courseHasAi()) {
+          <generic-switch
+            [label]="'theoryForm.aiCorrectionLabel' | t"
+            [hint]="'theoryForm.aiCorrectionHint' | t"
+            [(checked)]="aiCorrection"
+          />
+        }
       </fieldset>
     }
 
@@ -470,11 +503,14 @@
 
   <!-- CALCULATED, CALCULATED_SIMPLE, CALCULATED_MULTIPLE_CHOICE (HU38): variables and a formula over them -->
   @if (isCalculatedType()) {
-    <fieldset class="form-section" aria-labelledby="theory-variables-title">
+    <fieldset class="form-section answer-section calc-section">
       <legend class="section-legend">
-        <span id="theory-variables-title">{{ 'theoryForm.variables' | t }}</span>
+        <span class="legend-icon tone-gold" aria-hidden="true">
+          <app-question-type-icon [type]="type()" [size]="16" />
+        </span>
+        <span class="legend-text">{{ 'theoryForm.variables' | t }}</span>
         <app-help-hint
-          [iconSize]="20"
+          [iconSize]="18"
           [title]="'theoryForm.variables' | t"
           [steps]="['theoryForm.variablesHelp' | t]"
         />
@@ -486,116 +522,125 @@
         </generic-callout>
       }
 
-      @for (variable of calcVariables(); track $index; let v = $index) {
-        <div class="calc-variable-row">
-          <generic-input
-            [label]="'theoryForm.varName' | t"
-            placeholder="b"
-            [value]="variable.name"
-            (valueChange)="updateCalcVariable(v, { name: $event })"
-            [error]="getCalcVariableError(v)"
-          />
-          <generic-input
-            [label]="'theoryForm.varMin' | t"
-            placeholder="1"
-            [value]="variable.min"
-            (valueChange)="updateCalcVariable(v, { min: $event })"
-          />
-          <generic-input
-            [label]="'theoryForm.varMax' | t"
-            placeholder="10"
-            [value]="variable.max"
-            (valueChange)="updateCalcVariable(v, { max: $event })"
-          />
-          <generic-select
-            [label]="'theoryForm.varType' | t"
-            [options]="calcVariableTypeOptions()"
-            [value]="variable.type"
-            (valueChange)="updateCalcVariable(v, { type: $any($event) })"
-          />
-          @if (calcVariables().length > 1) {
-            <generic-button
-              variant="ghost"
-              destructive
-              size="sm"
-              [ariaLabel]="'theoryForm.removeVariable' | t: { n: v + 1 }"
-              (click)="removeCalcVariable(v)"
-            >
-              {{ 'common.actions.delete' | t }}
-            </generic-button>
-          }
-        </div>
-      }
+      <!-- One row per variable; only the first one shows the names of the columns. -->
+      <ol class="row-list">
+        @for (variable of calcVariables(); track $index; let v = $index) {
+          <li class="row calc-variable-row">
+            @if (!isCalculatedSimple()) {
+              <span class="row-rank" aria-hidden="true">{{ v + 1 }}</span>
+            }
+            <generic-input
+              [label]="'theoryForm.varName' | t"
+              placeholder="b"
+              [value]="variable.name"
+              (valueChange)="updateCalcVariable(v, { name: $event })"
+              [error]="getCalcVariableError(v)"
+            />
+            <generic-input
+              [label]="'theoryForm.varMin' | t"
+              placeholder="1"
+              [value]="variable.min"
+              (valueChange)="updateCalcVariable(v, { min: $event })"
+            />
+            <generic-input
+              [label]="'theoryForm.varMax' | t"
+              placeholder="10"
+              [value]="variable.max"
+              (valueChange)="updateCalcVariable(v, { max: $event })"
+            />
+            <generic-select
+              [label]="'theoryForm.varType' | t"
+              [options]="calcVariableTypeOptions()"
+              [value]="variable.type"
+              (valueChange)="updateCalcVariable(v, { type: $any($event) })"
+            />
+            @if (calcVariables().length > 1) {
+              <button
+                genericIconButton
+                size="sm"
+                type="button"
+                class="remove-row"
+                [attr.aria-label]="'theoryForm.removeVariable' | t: { n: v + 1 }"
+                (click)="removeCalcVariable(v)"
+              >
+                <generic-icon name="trash" [size]="16" />
+              </button>
+            } @else if (!isCalculatedSimple()) {
+              <span class="remove-slot" aria-hidden="true"></span>
+            }
+          </li>
+        }
+      </ol>
 
       @if (!isCalculatedSimple() && calcVariables().length < calcMaxVariables) {
-        <div class="section-actions">
-          <generic-button variant="secondary" size="sm" (click)="addCalcVariable()">
-            {{ 'theoryForm.addVariable' | t }}
-          </generic-button>
-        </div>
-      }
-    </fieldset>
-
-    <fieldset class="form-section" aria-labelledby="theory-formula-title">
-      <legend class="section-legend">
-        <span id="theory-formula-title">{{ formulaTitle() }}</span>
-        <app-help-hint
-          [iconSize]="20"
-          [title]="formulaTitle()"
-          [steps]="['theoryForm.formulaHelp' | t]"
-        />
-      </legend>
-
-      @if (getFieldError('criterion') && !getFieldError('criterion.formula')) {
-        <generic-callout class="field-error-banner" tone="danger" density="compact">
-          <p>{{ getFieldError('criterion') }}</p>
-        </generic-callout>
+        <button
+          genericButton
+          variant="ghost"
+          size="sm"
+          type="button"
+          class="add-row"
+          (click)="addCalcVariable()"
+        >
+          {{ 'theoryForm.addVariable' | t }}
+        </button>
       }
 
-      <generic-input
-        [label]="'theoryForm.formula' | t"
-        placeholder="b * h"
-        [value]="calcFormula()"
-        (valueChange)="calcFormula.set($event)"
-        [error]="getFieldError('criterion.formula')"
-      />
-
-      @if (isCalculatedMultipleChoice()) {
-        <div class="field-help-row">
-          <generic-input
-            [label]="'theoryForm.distractorsCount' | t"
-            type="number"
-            placeholder="3"
-            [value]="calcDistractors()"
-            (valueChange)="calcDistractors.set($event)"
-            [error]="getFieldError('criterion.distractor_count')"
-          />
+      <!-- The formula and how it is graded stay at the foot, like the rules of every type. -->
+      <div class="calc-formula">
+        <div class="section-legend">
+          <span class="legend-icon tone-primary" aria-hidden="true">
+            <generic-icon name="sliders" [size]="16" />
+          </span>
+          <span class="legend-text">{{ 'theoryForm.numericTitle' | t }}</span>
           <app-help-hint
-            [iconSize]="20"
-            [title]="'theoryForm.distractorsCount' | t"
+            [iconSize]="18"
+            [title]="'theoryForm.numericTitle' | t"
             [steps]="[
-              'theoryForm.distractorsHelp'
-                | t: { min: calcDistractorRange.min, max: calcDistractorRange.max },
+              'theoryForm.formulaHelp' | t,
+              isCalculatedMultipleChoice()
+                ? ('theoryForm.distractorsHelp'
+                  | t: { min: calcDistractorRange.min, max: calcDistractorRange.max })
+                : ('theoryForm.toleranceHelp' | t),
             ]"
           />
         </div>
-      } @else {
-        <div class="field-help-row">
+
+        @if (getFieldError('criterion') && !getFieldError('criterion.formula')) {
+          <generic-callout class="field-error-banner" tone="danger" density="compact">
+            <p>{{ getFieldError('criterion') }}</p>
+          </generic-callout>
+        }
+
+        <div class="calc-formula-row">
           <generic-input
-            [label]="'theoryForm.tolerance' | t"
-            type="number"
-            placeholder="0"
-            [value]="calcTolerance()"
-            (valueChange)="calcTolerance.set($event)"
-            [error]="getFieldError('criterion.tolerance')"
+            class="calc-formula-input"
+            [label]="'theoryForm.formula' | t"
+            placeholder="b * h"
+            [value]="calcFormula()"
+            (valueChange)="calcFormula.set($event)"
+            [error]="getFieldError('criterion.formula')"
           />
-          <app-help-hint
-            [iconSize]="20"
-            [title]="'theoryForm.tolerance' | t"
-            [steps]="['theoryForm.toleranceHelp' | t]"
-          />
+          @if (isCalculatedMultipleChoice()) {
+            <generic-input
+              [label]="'theoryForm.distractorsCount' | t"
+              type="number"
+              placeholder="3"
+              [value]="calcDistractors()"
+              (valueChange)="calcDistractors.set($event)"
+              [error]="getFieldError('criterion.distractor_count')"
+            />
+          } @else {
+            <generic-input
+              [label]="'theoryForm.tolerance' | t"
+              type="number"
+              placeholder="0"
+              [value]="calcTolerance()"
+              (valueChange)="calcTolerance.set($event)"
+              [error]="getFieldError('criterion.tolerance')"
+            />
+          }
         </div>
-      }
+      </div>
     </fieldset>
   }
 </div>

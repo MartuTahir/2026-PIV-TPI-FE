@@ -77,17 +77,22 @@ export class CourseHtmlPageViewPageComponent {
   private readonly i18n = inject(I18nPort);
 
   readonly contentId = input<string>();
+  /**
+   * Section that holds the page, from the query: the page is then looked up in that section's list,
+   * the same one the course showed it from. Without it, every material of the course is listed.
+   */
+  readonly sectionId = input<string>();
 
   readonly cohortId = computed<string | undefined>(() => {
     const id = this.facade.cohort()?.id?.trim();
     return id?.length ? id : undefined;
   });
 
-  /** Every material of the course the user can open, to find this page and its title. */
+  /** The materials to find this page and its title in: its section's, or the whole course's. */
   private readonly list = this.contents.listContents(
     () => this.cohortId(),
-    () => undefined,
-    () => true,
+    () => this.sectionId(),
+    () => !this.sectionId(),
   );
 
   readonly content = computed(() => {

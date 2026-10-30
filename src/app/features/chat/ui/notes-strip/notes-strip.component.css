@@ -1,12 +1,18 @@
 :host {
   --note-tile-width: calc(var(--space-6) * 2.31);
-  --note-tile-height: calc(var(--space-6) * 3);
-  --note-bubble-height: calc(var(--space-6) * 1.5);
-  --note-overlap: calc(var(--space-2) * 2);
+  --note-tile-height: calc(var(--space-6) * 3.1);
+  --note-bubble-height: calc(var(--space-6) * 1.45);
+  --note-overlap: calc(var(--space-2) * 1.25);
 
   display: block;
   min-width: 0;
   max-width: 100%;
+
+  --note-bubble-fill: color-mix(in srgb, var(--accent-secondary) 58%, white);
+  --note-bubble-empty: color-mix(in srgb, var(--accent-secondary) 22%, white);
+
+  /* ui-kit#253: no kit token stays dark on a light fill in both themes. */
+  --note-bubble-ink: #111;
 }
 
 .notes-track {
@@ -63,16 +69,20 @@
   height: var(--note-bubble-height);
   padding: calc(var(--space-1) * 0.5) calc(var(--space-1) * 0.7);
   flex-shrink: 0;
-  border-radius: var(--radius-pill);
-  background: var(--bg-surface-alt);
-  color: var(--tpi-text);
+  border-radius: var(--radius-card);
+  background: var(--note-bubble-fill);
+  color: var(--note-bubble-ink);
   font-size: var(--fs-micro);
   line-height: 1.15;
 }
 
+:host-context([data-appearance='sober']) .note-preview {
+  border-radius: var(--radius-pill);
+}
+
 .note-preview.note-placeholder {
-  background: var(--tpi-surface);
-  color: var(--tpi-text-secondary);
+  background: var(--note-bubble-empty);
+  color: var(--note-bubble-ink);
 }
 
 .note-avatar {
@@ -88,9 +98,13 @@
   left: 50%;
   width: var(--space-2);
   height: var(--space-2);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-card);
   background: inherit;
   content: '';
+}
+
+:host-context([data-appearance='sober']) .note-preview::after {
+  border-radius: var(--radius-pill);
 }
 
 .note-preview-text {

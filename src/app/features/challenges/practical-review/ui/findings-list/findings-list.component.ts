@@ -2,10 +2,11 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 
 import { GenericBadge, GenericCallout, GenericTitle } from '@2026-p4-fe/ui';
 
-import { I18nParams, I18nPort, TPipe } from '../../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 import { FeedbackItem, FeedbackSeverity } from '../../data-access/attempt-feedback.models';
 import { FindingGroup } from '../../data-access/attempt-feedback.rules';
+import { findingLocation, findingText } from '../../data-access/finding-text';
 
 interface FindingView {
   key: string;
@@ -30,9 +31,6 @@ const TONES: Readonly<Record<FeedbackSeverity, BucketView['tone']>> = {
   WARNING: 'gold',
   INFO: 'primary',
 };
-
-/** Prefix of the dictionary entries of the stable finding codes. */
-const CODE_KEY_PREFIX = 'practicalReview.findingCodes.';
 
 /**
  * Findings grouped by dimension and severity. A finding that carries a stable `code` is written
@@ -85,32 +83,10 @@ export class FindingsListComponent {
   });
 
   private textOf(item: FeedbackItem): string {
-    if (item.code === 'PRACTICAL_FEEDBACK_ALL_CASES_PASSED' && item.params?.['total'] === 1) {
-      return this.i18n.t('practicalReview.findings.singleCasePassed');
-    }
-    const key = item.code ? `${CODE_KEY_PREFIX}${item.code}` : null;
-    if (key && this.i18n.has(key)) return this.i18n.t(key, this.paramsOf(item));
-    const message = item.message?.trim();
-    if (message) return message;
-    return this.i18n.t('practicalReview.findings.noText');
-  }
-
-  private paramsOf(item: FeedbackItem): I18nParams {
-    return Object.fromEntries(
-      Object.entries(item.params ?? {}).map(([name, value]) => [
-        name,
-        typeof value === 'number' ? value : String(value),
-      ]),
-    );
+    return findingText(this.i18n, item);
   }
 
   private locationOf(item: FeedbackItem): string | null {
-    const parts: string[] = [];
-    if (item.file) parts.push(item.file);
-    if (item.method) parts.push(`${item.method}()`);
-    if (item.line !== null && item.line !== undefined) {
-      parts.push(this.i18n.t('practicalReview.findings.line', { line: item.line }));
-    }
-    return parts.length > 0 ? parts.join(' · ') : null;
+    return findingLocation(this.i18n, item);
   }
 }

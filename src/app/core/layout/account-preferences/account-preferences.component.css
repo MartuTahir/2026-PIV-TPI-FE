@@ -26,6 +26,17 @@
   --language-switcher-width: 100%;
 }
 
+/* The column is as wide as the language select, so the segmented control stretches past its
+   buttons. Letting them share the width keeps the selected fill reaching the right border. */
+.pref-switches ::ng-deep .tpi-seg {
+  width: 100%;
+}
+
+.pref-switches ::ng-deep .tpi-seg button {
+  flex: 1 1 0;
+  justify-content: center;
+}
+
 .pref-label {
   font-size: var(--fs-micro);
   font-weight: 600;

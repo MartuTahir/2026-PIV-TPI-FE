@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 import {
   GenericButton,
   GenericCallout,
+  GenericChat,
   GenericCodeBlock,
   GenericDataList,
   GenericEmptyState,
@@ -23,6 +24,7 @@ import {
 import { EvidenceEventHelpComponent } from '../evidence-event-help/evidence-event-help.component';
 import { ConfidenceLabel, ErasureAuditPayload, TimelineItem } from '../../evidence-panel.models';
 import { formatEvidenceTimestamp } from '../../evidence-timestamps';
+import { cleanTerminalText } from '../../data-access/terminal-text';
 
 /** Translation key suffixes for confidence labels (same keys as the timeline). */
 const CONFIDENCE_LABEL_KEYS: Readonly<Record<ConfidenceLabel, string>> = {
@@ -134,6 +136,7 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
   imports: [
     GenericButton,
     GenericCallout,
+    GenericChat,
     GenericCodeBlock,
     GenericDataList,
     GenericEmptyState,
@@ -168,6 +171,8 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
       }
       @if (!contextual()) {
         <p>{{ eventSummary() }}</p>
+      } @else {
+        <p class="detail__explanation">{{ eventHelp() }}</p>
       }
       @switch (state()) {
         @case ('loading') {
@@ -230,12 +235,12 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
                   }
                 </dl>
                 @if (d.command; as command) {
-                  <generic-code-block [code]="command" />
+                  <generic-code-block [code]="terminalText(command)" />
                 }
               }
               @case ('terminal-output') {
                 @if (d.chunk; as chunk) {
-                  <generic-code-block [code]="chunk" />
+                  <generic-code-block [code]="terminalText(chunk)" />
                 }
                 @if (d.truncated) {
                   <p class="detail__note" role="note">
@@ -253,7 +258,7 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
                   }
                 </dl>
                 @if (d.command; as command) {
-                  <generic-code-block [code]="command" />
+                  <generic-code-block [code]="terminalText(command)" />
                 }
               }
               @case ('run-finished') {
@@ -309,12 +314,16 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
                   }
                 </dl>
                 @if (d.command; as command) {
-                  <generic-code-block [code]="command" />
+                  <generic-code-block [code]="terminalText(command)" />
                 }
               }
               @case ('ai-request') {
                 @if (d.message; as message) {
-                  <generic-code-block [code]="message" />
+                  <generic-chat
+                    [name]="'evidencePanel.detail.families.ai.tutorName' | t"
+                    [status]="'evidencePanel.detail.families.ai.question' | t"
+                    [messages]="[{ text: message, from: 'me' }]"
+                  />
                 }
                 <dl class="detail__fields">
                   @if (d.aiPolicy) {
@@ -327,7 +336,11 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
               }
               @case ('ai-response') {
                 @if (d.message; as message) {
-                  <generic-code-block [code]="message" />
+                  <generic-chat
+                    [name]="'evidencePanel.detail.families.ai.tutorName' | t"
+                    [status]="'evidencePanel.detail.families.ai.answer' | t"
+                    [messages]="[{ text: message, from: 'them' }]"
+                  />
                 }
                 <dl class="detail__fields">
                   @if (d.aiState) {
@@ -534,9 +547,7 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
         }
       }
 
-      @if (contextual()) {
-        <p class="detail__explanation">{{ eventHelp() }}</p>
-      } @else {
+      @if (!contextual()) {
         <app-evidence-event-help [type]="item().type" helpId="evidence-detail-help" />
       }
 
@@ -597,9 +608,19 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
     .detail--drawer .detail__field dd.detail__literal {
       font-family: var(--font-mono);
     }
+    /* What the record is, read before its content: the mock's context note. */
     .detail__explanation {
+      max-width: 65ch;
       margin: 0;
+      padding: var(--space-3) var(--space-4);
+      border-radius: var(--radius-control);
+      background: var(--bg-surface-alt);
       color: var(--tpi-text-secondary);
+      font-size: var(--fs-small);
+      line-height: 1.6;
+    }
+    .detail--drawer {
+      gap: var(--space-4);
     }
     .detail__heading {
       display: flex;
@@ -712,6 +733,9 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
 })
 export class EvidenceEventDetailComponent {
   private readonly i18n = inject(I18nPort);
+
+  /** What a terminal command or its output says, without the control sequences of the shell. */
+  protected readonly terminalText = cleanTerminalText;
 
   /** The timeline item whose detail is open. */
   readonly item = input.required<TimelineItem>();

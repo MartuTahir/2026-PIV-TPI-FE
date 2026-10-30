@@ -2,12 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideSpanishI18n, spanishI18n } from '../../../../../core/i18n/i18n-testing';
 
-import { AttemptLaunchBriefComponent, LaunchBriefChip } from './attempt-launch-brief.component';
-
-const CHIPS: readonly LaunchBriefChip[] = [
-  { label: 'Java', tone: 'neutral' },
-  { label: 'Básico', tone: 'success' },
-];
+import { AttemptLaunchBriefComponent } from './attempt-launch-brief.component';
 
 describe('AttemptLaunchBriefComponent', () => {
   const i18n = spanishI18n();
@@ -25,25 +20,23 @@ describe('AttemptLaunchBriefComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  it('shows the challenge facts as chips', () => {
-    fixture.componentRef.setInput('chips', CHIPS);
+  it('titles the statement section', () => {
     fixture.detectChanges();
 
-    const chips = Array.from(host().querySelectorAll('.brief__chips li'));
-    expect(chips.map(chip => chip.textContent?.trim())).toEqual(['Java', 'Básico']);
+    const section = host().querySelector('section');
+    expect(section?.getAttribute('aria-labelledby')).toBe('launch-brief-title');
+    expect(host().querySelector('#launch-brief-title')?.textContent?.trim()).toBe(
+      i18n.t('attemptLaunch.statementTitle'),
+    );
   });
 
-  it('shows chip skeletons while the facts load', () => {
-    fixture.componentRef.setInput('chipsLoading', true);
-    fixture.detectChanges();
-
-    expect(host().querySelector('[data-testid="chips-loading"]')).not.toBeNull();
-    expect(host().querySelectorAll('generic-badge').length).toBe(0);
-  });
-
-  it('shows the deadline as plain text, never truncated', () => {
+  it('shows the deadline as plain text, never truncated, after its label', () => {
     fixture.componentRef.setInput('deadlineText', 'Vence en 1 día');
     fixture.detectChanges();
+
+    expect(host().querySelector('.brief-deadline')?.textContent).toContain(
+      i18n.t('attemptLaunch.deadlineLabel'),
+    );
 
     expect(host().querySelector('[data-testid="deadline"]')?.textContent?.trim()).toBe(
       'Vence en 1 día',
@@ -56,6 +49,25 @@ describe('AttemptLaunchBriefComponent', () => {
     fixture.detectChanges();
 
     expect(host().querySelector('[data-testid="statement"]')?.textContent).toBe(statement);
+  });
+
+  it('renders the statement as Markdown when the challenge type authors it so', () => {
+    fixture.componentRef.setInput('statement', '# Capas\n\n**controller** usa al service');
+    fixture.componentRef.setInput('markdown', true);
+    fixture.detectChanges();
+
+    const statement = host().querySelector('[data-testid="statement"]');
+    expect(statement?.querySelector('h1')?.textContent).toBe('Capas');
+    expect(statement?.querySelector('strong')?.textContent).toBe('controller');
+  });
+
+  it('shows the Markdown markers untouched when the statement is not Markdown', () => {
+    fixture.componentRef.setInput('statement', '# Capas\n\n**controller**');
+    fixture.detectChanges();
+
+    const statement = host().querySelector('[data-testid="statement"]');
+    expect(statement?.querySelector('h1')).toBeNull();
+    expect(statement?.textContent).toBe('# Capas\n\n**controller**');
   });
 
   it('shows a statement skeleton while it loads', () => {
@@ -74,10 +86,10 @@ describe('AttemptLaunchBriefComponent', () => {
     expect(host().querySelector('[data-testid="statement"]')).toBeNull();
   });
 
-  it('omits the meta row when there are no facts and no deadline', () => {
+  it('omits the deadline and the statement when there are none', () => {
     fixture.detectChanges();
 
-    expect(host().querySelector('.brief__meta')).toBeNull();
+    expect(host().querySelector('[data-testid="deadline"]')).toBeNull();
     expect(host().querySelector('[data-testid="statement"]')).toBeNull();
   });
 });

@@ -21,7 +21,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
-import { TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { NotificationTrigger, TriggerStatus } from '../../data-access/notification-trigger.models';
 
 const NON_WHITESPACE_REGEX = /.*\S.*/;
@@ -74,11 +74,11 @@ interface StatusForm {
           </span>
           <div class="transition-flow">
             <generic-badge [tone]="statusTone(trigger().status)" size="sm">
-              {{ trigger().status }}
+              {{ statusLabel(trigger().status) }}
             </generic-badge>
             <span class="arrow" aria-hidden="true">&rarr;</span>
             <generic-badge [tone]="statusTone(targetStatus())" size="sm">
-              {{ targetStatus() }}
+              {{ statusLabel(targetStatus()) }}
             </generic-badge>
           </div>
         </div>
@@ -200,6 +200,7 @@ interface StatusForm {
 })
 export class TriggerStatusDialogComponent implements AfterViewInit {
   private readonly fb = inject(NonNullableFormBuilder);
+  private readonly i18n = inject(I18nPort);
 
   /** Trigger target of the status transition */
   readonly trigger = input.required<NotificationTrigger>();
@@ -248,6 +249,12 @@ export class TriggerStatusDialogComponent implements AfterViewInit {
   /** Badge tone of a trigger status, always next to its text. */
   statusTone(status: TriggerStatus): Tone {
     return status === 'ACTIVO' ? 'success' : 'neutral';
+  }
+
+  /** Label of a trigger status, same keys as the catalog; an unknown value shows as it came. */
+  statusLabel(status: string): string {
+    const key = `admin.triggers.catalog.statusValue.${status}`;
+    return this.i18n.has(key) ? this.i18n.t(key) : status;
   }
 
   /** Keeps the audit reason typed in the kit textarea in the form, which owns validation. */

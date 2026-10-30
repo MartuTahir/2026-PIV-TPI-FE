@@ -32,15 +32,13 @@ import {
   UpdateNotificationTriggerRequest,
 } from '../../data-access/notification-trigger.models';
 import { NotificationTriggerService } from '../../data-access/notification-trigger.service';
-import { userErrorMessage } from '../../utils/user-error-message.util';
+import { errorCode, userErrorMessage } from '../../../../core/http/user-error-message';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 
 /** Pattern for uppercase snake_case trigger identifiers */
 const UPPER_SNAKE_CASE_REGEX = /^[A-Z][A-Z0-9_]*$/;
 /** Non-whitespace character pattern */
 const NON_WHITESPACE_REGEX = /.*\S.*/;
-
-/** Channels a trigger can notify through; only the in-app one exists today. */
-const CHANNEL_OPTIONS: GenericSelectOption[] = [{ value: 'IN_APP', label: 'En la app' }];
 
 interface TriggerForm {
   triggerId: FormControl<string>;
@@ -70,13 +68,17 @@ interface TriggerForm {
     GenericSelect,
     GenericTextarea,
     OverlayFocusDirective,
+    TPipe,
   ],
   template: `
     <generic-modal
       [open]="true"
       size="md"
-      [title]="mode() === 'create' ? 'Nuevo Disparador de Notificación' : 'Editar Disparador'"
-      closeLabel="Cerrar formulario modal"
+      [title]="
+        (mode() === 'create' ? 'admin.triggers.form.titleCreate' : 'admin.triggers.form.titleEdit')
+          | t
+      "
+      [closeLabel]="'admin.triggers.form.close' | t"
       [dismissable]="!isSubmitting()"
       (closed)="onCancel()"
     >
@@ -91,7 +93,7 @@ interface TriggerForm {
             id="form-server-error"
             class="error-banner"
             tone="danger"
-            [title]="'Error en la operación'"
+            [title]="'admin.triggers.catalog.operationErrorTitle' | t"
           >
             {{ errorMessage() }}
           </generic-callout>
@@ -99,44 +101,51 @@ interface TriggerForm {
 
         <generic-input
           class="field-trigger-id"
-          label="Identificador (Trigger ID)"
-          placeholder="EJ: NUEVO_DESAFIO_PUBLICADO"
+          [label]="'admin.triggers.form.idLabel' | t"
+          [placeholder]="'admin.triggers.form.idPlaceholder' | t"
           [required]="true"
           [value]="form.controls.triggerId.value"
           [disabled]="form.controls.triggerId.disabled"
-          [hint]="mode() === 'edit' ? 'El identificador no puede modificarse una vez creado.' : ''"
+          [hint]="mode() === 'edit' ? ('admin.triggers.form.idHint' | t) : ''"
           [error]="triggerIdError()"
           (valueChange)="onFieldChange('triggerId', $event)"
         />
 
         <generic-input
           class="field-trigger-name"
-          label="Nombre Descriptivo"
-          placeholder="Ej: Aviso de nuevo desafío disponible"
+          [label]="'admin.triggers.form.nameLabel' | t"
+          [placeholder]="'admin.triggers.form.namePlaceholder' | t"
           [required]="true"
           [value]="form.controls.triggerName.value"
-          [error]="isFieldInvalid('triggerName') ? 'El nombre del disparador es obligatorio.' : ''"
+          [error]="isFieldInvalid('triggerName') ? ('admin.triggers.form.nameRequired' | t) : ''"
           (valueChange)="onFieldChange('triggerName', $event)"
         />
 
         <div class="template-field">
           @if (mode() === 'edit' && trigger()?.templateId) {
             <p class="current-template-box">
-              <span class="current-template-label">Plantilla actual:</span>
-              <span class="current-template-value">Asignada</span>
+              <span class="current-template-label">
+                {{ 'admin.triggers.form.currentTemplate' | t }}
+              </span>
+              <span class="current-template-value">
+                {{ 'admin.triggers.catalog.assigned' | t }}
+              </span>
             </p>
           }
           <generic-input
             class="field-template-id"
             [label]="
-              mode() === 'edit'
-                ? 'Reasignar Plantilla (Template ID)'
-                : 'Plantilla Asignada (Template ID)'
+              (mode() === 'edit'
+                ? 'admin.triggers.form.templateLabelEdit'
+                : 'admin.triggers.form.templateLabelCreate'
+              ) | t
             "
-            placeholder="Ej: TPL_DESAFIO_PUBLICADO"
+            [placeholder]="'admin.triggers.form.templatePlaceholder' | t"
             [required]="true"
             [value]="form.controls.templateId.value"
-            [error]="isFieldInvalid('templateId') ? 'La plantilla asociada es obligatoria.' : ''"
+            [error]="
+              isFieldInvalid('templateId') ? ('admin.triggers.form.templateRequired' | t) : ''
+            "
             (valueChange)="onFieldChange('templateId', $event)"
           />
         </div>
@@ -144,23 +153,19 @@ interface TriggerForm {
         <div class="form-row">
           <generic-select
             class="field-status"
-            label="Estado"
+            [label]="'admin.triggers.form.statusLabel' | t"
             [required]="true"
             [options]="statusOptions()"
             [value]="form.controls.status.value"
-            [hint]="
-              trigger()?.systemRequired
-                ? 'Disparador obligatorio del sistema: no puede desactivarse.'
-                : ''
-            "
+            [hint]="trigger()?.systemRequired ? ('admin.triggers.form.statusHintLocked' | t) : ''"
             (valueChange)="onFieldChange('status', $event)"
           />
 
           <generic-select
             class="field-channel"
-            label="Canal"
+            [label]="'admin.triggers.form.channelLabel' | t"
             [required]="true"
-            [options]="channelOptions"
+            [options]="channelOptions()"
             [value]="form.controls.channel.value"
             (valueChange)="onFieldChange('channel', $event)"
           />
@@ -168,15 +173,13 @@ interface TriggerForm {
 
         <generic-textarea
           class="field-reason"
-          label="Motivo de la Operación (Auditoría)"
-          placeholder="Describa el motivo por el cual se da de alta o modifica este disparador..."
+          [label]="'admin.triggers.form.reasonLabel' | t"
+          [placeholder]="'admin.triggers.form.reasonPlaceholder' | t"
           [required]="true"
           [rows]="3"
           [value]="form.controls.modificationReason.value"
           [error]="
-            isFieldInvalid('modificationReason')
-              ? 'El motivo de la operación es obligatorio para auditoría.'
-              : ''
+            isFieldInvalid('modificationReason') ? ('admin.triggers.form.reasonRequired' | t) : ''
           "
           (valueChange)="onFieldChange('modificationReason', $event)"
         />
@@ -184,7 +187,7 @@ interface TriggerForm {
 
       <div footer class="modal-footer">
         <generic-button variant="ghost" [disabled]="isSubmitting()" (click)="onCancel()">
-          Cancelar
+          {{ 'common.actions.cancel' | t }}
         </generic-button>
         <!-- The footer slot sits outside the <form>: a native submit button tied to it with
              form="trigger-form" keeps Enter in any field submitting the form. -->
@@ -195,13 +198,18 @@ interface TriggerForm {
           variant="primary"
           [disabled]="isSubmitting()"
           [attr.aria-label]="
-            mode() === 'create' ? 'Crear nuevo disparador' : 'Guardar cambios del disparador'
+            (mode() === 'create'
+              ? 'admin.triggers.form.createAria'
+              : 'admin.triggers.form.saveAria'
+            ) | t
           "
         >
           @if (isSubmitting()) {
-            Guardando...
+            {{ 'admin.triggers.form.saving' | t }}
           } @else {
-            {{ mode() === 'create' ? 'Crear Disparador' : 'Guardar Cambios' }}
+            {{
+              (mode() === 'create' ? 'admin.triggers.form.create' : 'admin.triggers.form.save') | t
+            }}
           }
         </button>
       </div>
@@ -255,6 +263,7 @@ interface TriggerForm {
 export class TriggerFormModalComponent implements AfterViewInit {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly triggerService = inject(NotificationTriggerService);
+  private readonly i18n = inject(I18nPort);
 
   /** Mode of operation: create new trigger or edit existing */
   readonly mode = input.required<'create' | 'edit'>();
@@ -272,21 +281,31 @@ export class TriggerFormModalComponent implements AfterViewInit {
   readonly isSubmitting = signal(false);
 
   /** Server error message banner */
-  readonly errorMessage = signal<string | null>(null);
+  /** Builds the banner text; read inside `errorMessage` so it follows the language. */
+  readonly errorSource = signal<(() => string) | null>(null);
+  readonly errorMessage = computed(() => this.errorSource()?.() ?? null);
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /** Options of the channel select. */
-  readonly channelOptions = CHANNEL_OPTIONS;
+  readonly channelOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [{ value: 'IN_APP', label: this.i18n.t('admin.triggers.catalog.channelInApp') }];
+  });
 
   /** Options of the status select: a mandatory trigger cannot be paused. */
   readonly statusOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
     const locked = this.trigger()?.systemRequired ?? false;
     return [
-      { value: 'ACTIVO', label: 'ACTIVO' },
+      { value: 'ACTIVO', label: this.i18n.t('admin.triggers.catalog.statusValue.ACTIVO') },
       {
         value: 'INACTIVO',
-        label: locked ? 'INACTIVO (Bloqueado por sistema)' : 'INACTIVO',
+        label: this.i18n.t(
+          locked
+            ? 'admin.triggers.form.statusInactiveLocked'
+            : 'admin.triggers.catalog.statusValue.INACTIVO',
+        ),
         disabled: locked,
       },
     ];
@@ -343,9 +362,11 @@ export class TriggerFormModalComponent implements AfterViewInit {
     if (!this.isFieldInvalid('triggerId')) {
       return '';
     }
-    return this.form.controls.triggerId.errors?.['required']
-      ? 'El identificador del disparador es obligatorio.'
-      : 'Debe respetar el formato UPPER_SNAKE_CASE (ej: NUEVO_DESAFIO).';
+    return this.i18n.t(
+      this.form.controls.triggerId.errors?.['required']
+        ? 'admin.triggers.form.idRequired'
+        : 'admin.triggers.form.idFormat',
+    );
   }
 
   /**
@@ -360,7 +381,7 @@ export class TriggerFormModalComponent implements AfterViewInit {
    * Handles user submission of the form.
    */
   onSubmit(): void {
-    this.errorMessage.set(null);
+    this.errorSource.set(null);
 
     if (this.form.invalid) {
       this.form.markAllAsTouched();
@@ -386,10 +407,8 @@ export class TriggerFormModalComponent implements AfterViewInit {
         },
         error: (err: unknown) => {
           this.isSubmitting.set(false);
-          this.errorMessage.set(
-            userErrorMessage(err, 'Ocurrió un error al intentar dar de alta el disparador.', {
-              409: 'El identificador de disparador ya existe.',
-            }),
+          this.errorSource.set(() =>
+            userErrorMessage(err, this.i18n, this.i18n.t('admin.triggers.form.createFailed')),
           );
         },
       });
@@ -397,9 +416,8 @@ export class TriggerFormModalComponent implements AfterViewInit {
       const current = this.trigger();
       if (current?.systemRequired && this.form.controls.status.value === 'INACTIVO') {
         this.isSubmitting.set(false);
-        this.errorMessage.set(
-          'Este disparador es obligatorio por política del sistema y no puede desactivarse.',
-        );
+        // Same text as NOTIFICATIONS_SYSTEM_TRIGGER_CANNOT_BE_DISABLED, so both paths read alike.
+        this.errorSource.set(() => this.i18n.t('admin.triggers.form.systemRequiredError'));
         return;
       }
 
@@ -419,26 +437,15 @@ export class TriggerFormModalComponent implements AfterViewInit {
         },
         error: (err: unknown) => {
           this.isSubmitting.set(false);
-          const errorPayload = err as { error?: { code?: string } } | undefined;
-          const serverCode = errorPayload?.error?.code;
-          const serverMsg =
-            serverCode === 'SYSTEM_TRIGGER_CANNOT_BE_DISABLED'
-              ? 'El disparador es obligatorio para el sistema y no puede ser desactivado.'
-              : serverCode === 'TEMPLATE_NOT_FOUND'
-                ? 'La plantilla especificada no existe en el catálogo.'
-                : serverCode === 'TEMPLATE_NOT_APPROVED'
-                  ? 'La plantilla asociada debe estar en estado APROBADA.'
-                  : serverCode === 'TEMPLATE_NOT_ACTIVE'
-                    ? 'La plantilla asociada no se encuentra activa.'
-                    : userErrorMessage(
-                        err,
-                        'Ocurrió un error al intentar actualizar el disparador.',
-                      );
-
-          if (serverCode === 'SYSTEM_TRIGGER_CANNOT_BE_DISABLED' || current?.systemRequired) {
+          if (
+            errorCode(err) === 'NOTIFICATIONS_SYSTEM_TRIGGER_CANNOT_BE_DISABLED' ||
+            current?.systemRequired
+          ) {
             this.form.controls.status.setValue('ACTIVO');
           }
-          this.errorMessage.set(serverMsg);
+          this.errorSource.set(() =>
+            userErrorMessage(err, this.i18n, this.i18n.t('admin.triggers.form.saveFailed')),
+          );
         },
       });
     }

@@ -11,12 +11,12 @@
 import type { RuleGroup } from '../../data-access/roadmap/roadmap.models';
 import { formatRule, isRuleGroup, type RuleWords } from '../../domain/rule-tree';
 
-/** Radius of the small circle that carries the type glyph. */
-export const NODE_RADIUS = 24;
+/** Radius of the circle that carries the type glyph. */
+export const NODE_RADIUS = 66;
 /** Width of the slot a node occupies: the circle plus the two title lines under it. */
-export const NODE_SLOT_WIDTH = 104;
+export const NODE_SLOT_WIDTH = 208;
 /** Height of the slot: the badges above the circle and the title below it. */
-export const NODE_SLOT_HEIGHT = 108;
+export const NODE_SLOT_HEIGHT = 196;
 /** Empty space the separation pass keeps between two slots of the same unit. */
 export const NODE_MIN_GAP = 12;
 /** Distance the edge keeps from the circle it leaves or reaches, so the arrow head stays clear. */
@@ -29,6 +29,8 @@ export const UNIT_GAP = 52;
 export const COLLAPSED_UNIT_RADIUS = 58;
 /** Separation between two parallel edges of the same pair of nodes. */
 export const PARALLEL_EDGE_GAP = 14;
+/** Empty space a parent keeps around the zones drawn inside it. */
+export const NESTED_UNIT_MARGIN = 28;
 
 /** Two nodes of one unit where the first has to be done before the second. */
 export interface NodePair {
@@ -68,15 +70,15 @@ export interface ForceLayoutOptions {
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 const DEFAULT_ITERATIONS = 260;
 /** Distance under which two nodes of a unit start repelling each other. */
-const REPULSION_RADIUS = 200;
+const REPULSION_RADIUS = 170;
 const REPULSION_STRENGTH = 3200;
 /** Rest length of the spring of a prerequisite. */
-const SPRING_REST = NODE_SLOT_WIDTH * 0.95;
+const SPRING_REST = NODE_SLOT_WIDTH * 0.85;
 const SPRING_STRENGTH = 0.035;
 /** Horizontal pull that makes a prerequisite read left to right. */
 const DIRECTION_BIAS = 0.055;
 /** Pull towards the centre of the unit, so the circle stays round instead of a sprawl. */
-const GRAVITY = 0.012;
+const GRAVITY = 0.02;
 const DAMPING = 0.55;
 const MAX_STEP = 32;
 
@@ -202,7 +204,7 @@ export function layoutForceNodes(
     }
   }
 
-  separateSlots(moving, local);
+  separateNodeSlots(moving, local);
 
   const result = new Map<string, Point>();
   for (const id of ids) {
@@ -218,7 +220,7 @@ export function layoutForceNodes(
  * Deterministic separation pass: while two slots of the unit overlap, the pair is pushed apart on
  * the axis with less penetration. Bounded, so a pathological input can never hang the map.
  */
-function separateSlots(ids: readonly string[], points: Map<string, Point>): void {
+export function separateNodeSlots(ids: readonly string[], points: Map<string, Point>): void {
   const width = NODE_SLOT_WIDTH + NODE_MIN_GAP;
   const height = NODE_SLOT_HEIGHT + NODE_MIN_GAP;
   for (let pass = 0; pass < 240; pass++) {
@@ -254,16 +256,50 @@ function separateSlots(ids: readonly string[], points: Map<string, Point>): void
 }
 
 /**
- * Radius of a unit circle: it grows with how many nodes the unit holds and with how far its
- * layout spread them, so a wide unit never clips its own children.
+ * Radius of a unit circle: it wraps the spread of its node slots, so a wide unit never clips its
+ * children. The node count alone never inflates the circle: a tight layout keeps its empty ring
+ * small, which leaves the nodes readable when the course has many units.
  *
- * @param nodeCount nodes the unit draws.
  * @param spread greatest distance from the centre of the layout to a node.
  */
-export function unitRadiusOf(nodeCount: number, spread: number): number {
-  const byCount = Math.sqrt(Math.max(nodeCount, 1)) * 54;
-  const bySpread = spread + NODE_SLOT_WIDTH / 2 + 16;
-  return Math.max(MIN_UNIT_RADIUS, byCount, bySpread);
+export function unitRadiusOf(spread: number): number {
+  return Math.max(MIN_UNIT_RADIUS, spread + NODE_SLOT_WIDTH / 2 + 16);
+}
+
+/**
+ * Places a unit's nodes as a grid in course order: columns fill first, so branches between
+ * consecutive nodes stay short and cross less than in a force layout. The spacing is the node
+ * slot, so two nodes can never overlap.
+ */
+export function layoutOrderedGrid(
+  ids: readonly string[],
+  center: Point = { x: 0, y: 0 },
+): Map<string, Point> {
+  const result = new Map<string, Point>();
+  if (ids.length === 0) return result;
+  const columns = Math.max(1, Math.ceil(Math.sqrt(ids.length)));
+  const rows = Math.ceil(ids.length / columns);
+  const dx = NODE_SLOT_WIDTH + NODE_MIN_GAP;
+  const dy = NODE_SLOT_HEIGHT + NODE_MIN_GAP;
+  ids.forEach((id, index) => {
+    const column = index % columns;
+    const row = Math.floor(index / columns);
+    result.set(id, {
+      x: center.x + (column - (columns - 1) / 2) * dx,
+      y: center.y + (row - (rows - 1) / 2) * dy,
+    });
+  });
+  return result;
+}
+
+/**
+ * Radius a unit of `count` nodes needs when they sit in a compact block: half the side of the
+ * smallest square grid that fits them. It never depends on the simulation, so a unit cannot start
+ * larger than its own nodes justify.
+ */
+export function compactSpread(count: number): number {
+  const columns = Math.max(1, Math.ceil(Math.sqrt(count)));
+  return (columns * (NODE_SLOT_WIDTH + NODE_MIN_GAP)) / 2;
 }
 
 /** Circle a unit is placed with, before its nodes are laid out. */
@@ -279,6 +315,86 @@ export interface UnitPlacementOptions {
   /** Fixed seed, so a reload never moves a unit. */
   seed?: number;
   iterations?: number;
+}
+
+/**
+ * Places the collapsed units in one ordered ring, evenly spaced in roadmap order. It is used only
+ * while every unit is collapsed, so expanding them can return to the normal layout unchanged.
+ *
+ * @param ids units in roadmap order.
+ * @param radius radius of each collapsed circle.
+ * @param gap empty space kept between two circles.
+ * @returns the centre of every collapsed unit.
+ */
+export function layoutCollapsedRing(
+  ids: readonly string[],
+  radius = COLLAPSED_UNIT_RADIUS,
+  gap = UNIT_GAP,
+): Map<string, Point> {
+  const centers = new Map<string, Point>();
+  if (ids.length === 0) return centers;
+  if (ids.length === 1) {
+    centers.set(ids[0], { x: 0, y: 0 });
+    return centers;
+  }
+  const perimeter = ids.length * (2 * radius + gap);
+  const ring = Math.max(MIN_UNIT_RADIUS, perimeter / (2 * Math.PI));
+  ids.forEach((id, index) => {
+    const angle = -Math.PI / 2 + (index / ids.length) * Math.PI * 2;
+    centers.set(id, { x: Math.cos(angle) * ring, y: Math.sin(angle) * ring });
+  });
+  return centers;
+}
+
+/**
+ * Places the zones of a unit around it, so a subzone reads as part of its parent instead of as
+ * another unit of the roadmap. The ring starts outside the nodes of the unit, so a zone never covers
+ * them, and the parent is then grown until it holds the whole ring.
+ *
+ * @param children zones of the unit, with the radius each one needs.
+ * @param parentRadius radius that already wraps the nodes of the unit, without its zones.
+ * @param gap empty space kept between two circles.
+ * @returns the centre of every zone, relative to the centre of its unit.
+ */
+export function layoutChildCircles(
+  children: readonly UnitSeed[],
+  parentRadius: number,
+  gap = UNIT_GAP,
+): Map<string, Point> {
+  const centers = new Map<string, Point>();
+  if (children.length === 0) return centers;
+  const widest = Math.max(...children.map(child => child.radius));
+  // Outside the nodes of the parent, and far enough from each other that the circles do not touch.
+  const perimeter = children.reduce((total, child) => total + 2 * child.radius + gap, 0);
+  const ring = Math.max(parentRadius + gap + widest, perimeter / (2 * Math.PI));
+  children.forEach((child, index) => {
+    // A single zone sits to the right of the nodes, the way its parent reads.
+    const angle =
+      children.length === 1 ? 0 : -Math.PI / 2 + (index / children.length) * Math.PI * 2;
+    centers.set(child.id, { x: Math.cos(angle) * ring, y: Math.sin(angle) * ring });
+  });
+  return centers;
+}
+
+/**
+ * Radius that wraps the circle of a unit and every zone drawn inside it, plus the margin that keeps
+ * a zone from touching the border of its parent.
+ *
+ * @param ownRadius radius that wraps the nodes of the unit, before its zones.
+ * @param children centre and radius of each zone, relative to the centre of the unit.
+ */
+export function nestedUnitRadius(
+  ownRadius: number,
+  children: readonly { offset: Point; radius: number }[],
+): number {
+  return children.reduce(
+    (radius, child) =>
+      Math.max(
+        radius,
+        Math.hypot(child.offset.x, child.offset.y) + child.radius + NESTED_UNIT_MARGIN,
+      ),
+    ownRadius,
+  );
 }
 
 /**

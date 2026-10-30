@@ -57,4 +57,15 @@ describe('ArcadeHudComponent', () => {
 
     expect((fixture.nativeElement as HTMLElement).querySelector('.hud > .pixel-button')).toBeNull();
   });
+
+  it('hides the next-character action while a machine or a dialog is open', () => {
+    const next = (): Element | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('.hud > .pixel-button');
+    fixture.detectChanges();
+    expect(next()).not.toBeNull();
+
+    fixture.componentRef.setInput('busy', true);
+    fixture.detectChanges();
+    expect(next()).toBeNull();
+  });
 });

@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom, throwError } from 'rxjs';
 import { describe, expect, it } from 'vitest';
 
+import { FakeI18nPort } from '../i18n/i18n-testing';
 import { ApiError } from '../models/problem-details.model';
 import { mapBlobProblem } from './blob-problem';
 
@@ -46,6 +47,26 @@ describe('mapBlobProblem', () => {
     expect(error).toBeInstanceOf(ApiError);
     expect((error as ApiError).problem.code).toBe('PRACTICAL_STUDENT_GIT_NOT_CONFIGURED');
     expect((error as ApiError).problem.params).toEqual({ provider: 'github' });
+  });
+
+  it('resolves the text like the interceptor and never shows the detail (ERR-333)', async () => {
+    const body = JSON.stringify({
+      status: 409,
+      code: 'MARKET_OFFER_OUT_OF_STOCK',
+      params: {},
+      detail: 'Offer 34 is out of stock.',
+      instance: '/api/v1/market/offers/34',
+    });
+    const i18n = new FakeI18nPort({
+      'errors.unexpected': 'Unexpected',
+      'errors.byStatus.409': 'Conflict text',
+    });
+
+    const error = await firstValueFrom(
+      throwError(() => blobError(body, 409)).pipe(source => mapBlobProblem(source, i18n)),
+    ).catch((e: unknown) => e);
+
+    expect((error as ApiError).message).toBe('Conflict text');
   });
 
   it('keeps the original error when the Blob is not a problem document', async () => {

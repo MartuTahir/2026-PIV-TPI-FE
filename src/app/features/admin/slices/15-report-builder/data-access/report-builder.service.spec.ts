@@ -2,10 +2,20 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { Router } from '@angular/router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { AuthService } from '../../../../../core/auth/auth.service';
 import { HttpGenericService } from '../../../../../core/http/http-generic.service';
+import { provideFakeI18n } from '../../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../../core/models/problem-details.model';
+import {
+  authInterceptor,
+  SKIP_ERROR_TOAST,
+} from '../../../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
+import { ToastService } from '../../../../../core/services/toast.service';
+import { TokenStoreService } from '../../../../../core/services/token-store.service';
 
 import {
   ReportConfig,
@@ -54,14 +64,28 @@ const SNAKE_RUN_RESPONSE = {
 describe('ReportBuilderService', () => {
   let service: ReportBuilderService;
   let httpTesting: HttpTestingController;
+  let toast: { error: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
+    toast = { error: vi.fn() };
     TestBed.configureTestingModule({
       providers: [
-        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClient(withInterceptors([authInterceptor, caseConverterInterceptor])),
         provideHttpClientTesting(),
         HttpGenericService,
         ReportBuilderService,
+        provideFakeI18n(),
+        { provide: AuthService, useValue: { clearLocalSession: vi.fn() } },
+        {
+          provide: Router,
+          useValue: {
+            url: '/admin/reports',
+            navigate: vi.fn().mockResolvedValue(true),
+            navigateByUrl: vi.fn().mockResolvedValue(true),
+          },
+        },
+        { provide: TokenStoreService, useValue: { patchClaims: vi.fn() } },
+        { provide: ToastService, useValue: toast },
       ],
     });
 
@@ -79,6 +103,7 @@ describe('ReportBuilderService', () => {
     // THEN
     const req = httpTesting.expectOne('/api/backoffice/reports/metrics');
     expect(req.request.method).toBe('GET');
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     req.flush([]);
   });
 
@@ -90,6 +115,7 @@ describe('ReportBuilderService', () => {
     // THEN
     const req = httpTesting.expectOne(API_TEMPLATES);
     expect(req.request.method).toBe('GET');
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     req.flush([]);
   });
 
@@ -115,6 +141,7 @@ describe('ReportBuilderService', () => {
     // THEN: the wire carries the names ReportRunRequestDto/ReportConfigDto read (Backoffice #115)
     const req = httpTesting.expectOne(API_RUN);
     expect(req.request.method).toBe('POST');
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(req.request.body).toEqual({
       template_id: null,
       config: {
@@ -145,7 +172,9 @@ describe('ReportBuilderService', () => {
     const request = signal<ReportRunRequest | undefined>(configRunRequest(CONFIG));
     TestBed.runInInjectionContext(() => service.runResource(request));
     TestBed.tick();
-    httpTesting.expectOne(API_RUN).flush(SNAKE_RUN_RESPONSE);
+    const initial = httpTesting.expectOne(API_RUN);
+    expect(initial.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    initial.flush(SNAKE_RUN_RESPONSE);
 
     // WHEN
     request.set(configRunRequest(CONFIG, 2));
@@ -153,6 +182,7 @@ describe('ReportBuilderService', () => {
 
     // THEN
     const req = httpTesting.expectOne(API_RUN);
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect((req.request.body as { page: number }).page).toBe(2);
     req.flush(SNAKE_RUN_RESPONSE);
   });
@@ -182,6 +212,7 @@ describe('ReportBuilderService', () => {
     // THEN
     const req = httpTesting.expectOne(API_TEMPLATES);
     expect(req.request.method).toBe('POST');
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(req.request.body).toEqual({
       id: null,
       name: 'Reporte semanal',
@@ -199,5 +230,35 @@ describe('ReportBuilderService', () => {
     });
     expect(saved?.id).toBe(7);
     expect(saved?.courseId).toBe('CURS-2W2');
+  });
+
+  it('saveTemplate_doesNotToastUnknownProblemDetailBeforeThePageShowsSafeCopy', () => {
+    let failure: unknown;
+    const template: ReportTemplate = {
+      id: null,
+      name: 'Reporte seguro',
+      courseId: 'CURS-2W2',
+      config: CONFIG,
+      favorite: false,
+    };
+
+    service.saveTemplate(template).subscribe({
+      error: (error: unknown) => (failure = error),
+    });
+
+    const req = httpTesting.expectOne(API_TEMPLATES);
+    req.flush(
+      {
+        type: 'about:blank',
+        status: 500,
+        title: 'Internal Server Error',
+        detail: 'SECRET: report database query details',
+      },
+      { status: 500, statusText: 'Internal Server Error' },
+    );
+
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(failure).toBeInstanceOf(ApiError);
+    expect(toast.error).not.toHaveBeenCalled();
   });
 });

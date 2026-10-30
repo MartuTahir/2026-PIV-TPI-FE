@@ -65,7 +65,7 @@
   transform: translateX(-50%);
 }
 
-/* Popover: a short heading and note, then every option as a small slot, the picked one lit. */
+/* Popover: a short heading and note, then a shape row and a colour row of small slots, the picked one lit. */
 .icon-panel {
   container-type: inline-size;
   display: grid;
@@ -86,14 +86,24 @@
   color: var(--text-muted);
 }
 
-/* Always four columns; three only when the panel cannot fit four 4.5rem slots (narrow viewports). */
-.icon-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-3);
+.row-title {
+  margin: var(--space-2) 0 0;
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  color: var(--text-primary);
 }
 
-@container (width < 20.25rem) {
+/*
+ * Five columns in both rows, so a shape and a colour line up (four shapes leave the last one empty);
+ * three only when the panel cannot fit five slots (narrow viewports).
+ */
+.icon-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+@container (width < 22rem) {
   .icon-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -133,8 +143,8 @@
 .choice-art {
   display: grid;
   place-items: center;
-  width: 4rem;
-  height: 4rem;
+  width: 3.5rem;
+  height: 3.5rem;
   background: var(--bg-surface-alt);
   border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--radius-control);

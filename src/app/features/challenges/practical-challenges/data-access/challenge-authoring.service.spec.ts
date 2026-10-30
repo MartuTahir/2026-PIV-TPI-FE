@@ -6,7 +6,8 @@ import {
   HttpResponse,
 } from '@angular/common/http';
 
-import { Observable, firstValueFrom, of, throwError } from 'rxjs';
+import { Observable, Subject, firstValueFrom, of, throwError } from 'rxjs';
+import { it, vi } from 'vitest';
 
 import { HttpGenericService, RequestOptions } from '../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
@@ -20,12 +21,14 @@ import {
   contentStatusEndpoint,
   provisioningRetryEndpoint,
   provisioningStatusEndpoint,
+  refactoringBaselineEndpoint,
   templateFilesEndpoint,
   templateRefsFromHeaders,
   templateSyncEndpoint,
 } from './challenge-authoring.service';
 import { ChallengeType } from './practical-challenges.models';
 import { WriteHttpResponseError } from './write-http-error';
+import { camelToSnake, transformKeys } from '../../../../core/utils/case-converter.util';
 
 describe('ChallengeAuthoringService', () => {
   interface HttpResourceStub {
@@ -113,9 +116,6 @@ describe('ChallengeAuthoringService', () => {
     );
     expect(templateSyncEndpoint('challenge-1')).toBe(
       '/practical-challenge/challenges/challenge-1/template/sync',
-    );
-    expect(templateSyncEndpoint('challenge-1', 'Fix the starter')).toBe(
-      '/practical-challenge/challenges/challenge-1/template/sync?message=Fix%20the%20starter',
     );
     expect(contentStatusEndpoint('challenge-1')).toBe(
       '/practical-challenge/challenges/challenge-1/content/status',
@@ -294,9 +294,12 @@ describe('ChallengeAuthoringService', () => {
       expect(lastPost?.path).toBe(
         '/practical-challenge/challenges/challenge-1/bug-fix-baseline/previews',
       );
-      expect(lastPost?.body).toEqual({ files: [{ path: 'Main.java', content: 'class Main {}' }] });
+      expect(lastPost?.body).toEqual({
+        files: [{ path: 'Main.java', content: 'class Main {}' }],
+        testSource: 'draft',
+      });
       expect(run.status).toBe('PENDING');
-      const previewRequest = resourceCallbacks.at(-1)?.();
+      const previewRequest = resourceCallbacks[4]?.();
       expect(
         previewRequest && typeof previewRequest !== 'string' ? previewRequest.url : previewRequest,
       ).toContain('/previews/preview-2');
@@ -308,7 +311,7 @@ describe('ChallengeAuthoringService', () => {
       postResult$ = of({ previewId: 'preview-3', status: 'PENDING' });
       service.rerunBugFixBaseline([]).subscribe();
 
-      const request = resourceCallbacks.at(-1)?.();
+      const request = resourceCallbacks[4]?.();
       expect(request && typeof request !== 'string' ? request.url : request).toContain(
         '/bug-fix-baseline/previews/preview-3',
       );
@@ -320,7 +323,7 @@ describe('ChallengeAuthoringService', () => {
       postResult$ = of({ previewId: 'preview-4', status: 'PENDING' });
       service.rerunBugFixBaseline([]).subscribe();
       const previewUrl = (): unknown => {
-        const request = resourceCallbacks.at(-1)?.();
+        const request = resourceCallbacks[4]?.();
         return request && typeof request !== 'string' ? request.url : request;
       };
       expect(previewUrl()).toContain('/previews/preview-4');
@@ -336,6 +339,168 @@ describe('ChallengeAuthoringService', () => {
       const service = TestBed.inject(ChallengeAuthoringService);
 
       const error = await firstValueFrom(service.rerunBugFixBaseline([])).catch(
+        (caught: unknown) => caught,
+      );
+
+      expect((error as Error).message).toContain('No challenge selected');
+    });
+  });
+
+  describe('refactoring baseline and preview', () => {
+    it('builds its endpoint', () => {
+      expect(refactoringBaselineEndpoint('challenge-1')).toBe(
+        '/practical-challenge/challenges/challenge-1/refactoring-baseline',
+      );
+    });
+
+    it('reads the baseline only for a refactoring challenge, without the error toast of a 404', () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      service.select('challenge-1');
+      challengePresent = true;
+
+      expect(resourceCallbacks[5]()).toBeUndefined();
+
+      challengeType = ChallengeType.Refactoring;
+      const request = resourceCallbacks[5]();
+      if (!request || typeof request === 'string') {
+        throw new Error('Expected a baseline request with an HTTP context');
+      }
+      expect(request.url).toBe('/practical-challenge/challenges/challenge-1/refactoring-baseline');
+      expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+    });
+
+    it('retries the saved baseline through the runs endpoint', async () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      service.select('challenge-1');
+      postResult$ = of({ baselineId: 'baseline-retry', status: 'PENDING' });
+      const result = await firstValueFrom(service.retryStoredRefactoringBaseline());
+      expect(lastPost?.path).toBe(
+        '/practical-challenge/challenges/challenge-1/refactoring-baseline/runs',
+      );
+      expect(lastPost?.body).toEqual({});
+      expect(result.status).toBe('PENDING');
+    });
+
+    it('posts a draft preview and reads its independent result', async () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      service.select('challenge-1');
+      postResult$ = of({ previewId: 'preview-refactoring', status: 'PENDING' });
+
+      const preview = await firstValueFrom(
+        service.rerunRefactoringBaseline(
+          [{ path: 'Main.java', content: 'class Main {}' }],
+          'draft-signature',
+        ),
+      );
+
+      expect(lastPost?.path).toBe(
+        '/practical-challenge/challenges/challenge-1/refactoring-baseline/previews',
+      );
+      expect(lastPost?.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+      expect(service.refactoringPreviewSignature()).toBe('draft-signature');
+      expect(lastPost?.body).toEqual({
+        files: [{ path: 'Main.java', content: 'class Main {}' }],
+      });
+      expect(preview.status).toBe('PENDING');
+      const previewRequest = resourceCallbacks[6]?.();
+      expect(
+        previewRequest && typeof previewRequest !== 'string' ? previewRequest.url : previewRequest,
+      ).toContain('/previews/preview-refactoring');
+    });
+
+    it('exposes and clears the preview that is currently shown', async () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      service.select('challenge-1');
+      expect(service.hasRefactoringPreview()).toBe(false);
+      postResult$ = of({ previewId: 'preview-refactoring', status: 'PENDING' });
+
+      await firstValueFrom(service.rerunRefactoringBaseline([]));
+      expect(service.hasRefactoringPreview()).toBe(true);
+
+      service.clearRefactoringPreview();
+      expect(service.hasRefactoringPreview()).toBe(false);
+      expect(resourceCallbacks[6]?.()).toBeUndefined();
+    });
+
+    it('keeps the previous preview when the new preview request fails', async () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      service.select('challenge-1');
+      postResult$ = of({ previewId: 'preview-old', status: 'PENDING' });
+      await firstValueFrom(service.rerunRefactoringBaseline([], 'old-signature'));
+
+      postResult$ = throwError(() => new Error('down'));
+      await firstValueFrom(service.rerunRefactoringBaseline([], 'new-signature')).catch(
+        () => undefined,
+      );
+
+      expect(service.hasRefactoringPreview()).toBe(true);
+      expect(service.refactoringPreviewSignature()).toBe('old-signature');
+    });
+
+    it('forgets the refactoring preview when another challenge is selected', () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      service.select('challenge-1');
+      postResult$ = of({ previewId: 'preview-refactoring', status: 'PENDING' });
+      service.rerunRefactoringBaseline([]).subscribe();
+      const previewUrl = (): unknown => {
+        const request = resourceCallbacks[6]?.();
+        return request && typeof request !== 'string' ? request.url : request;
+      };
+      expect(previewUrl()).toContain('/previews/preview-refactoring');
+
+      service.select('challenge-1');
+      expect(previewUrl()).toContain('/previews/preview-refactoring');
+
+      service.select('challenge-2');
+      expect(previewUrl()).toBeUndefined();
+    });
+
+    it('ignores a preview response from a challenge that is no longer selected', () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      service.select('challenge-1');
+      const result = new Subject<unknown>();
+      postResult$ = result;
+      service.rerunRefactoringBaseline([], 'draft-signature').subscribe();
+
+      service.select('challenge-2');
+      result.next({ previewId: 'preview-old', status: 'PENDING' });
+      result.complete();
+
+      expect(service.hasRefactoringPreview()).toBe(false);
+      expect(service.refactoringPreviewSignature()).toBeNull();
+    });
+
+    it('forgets the preview signature together with the preview of another challenge', async () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      service.select('challenge-1');
+      postResult$ = of({ previewId: 'preview-refactoring', status: 'PENDING' });
+      await firstValueFrom(service.rerunRefactoringBaseline([], 'draft-signature'));
+
+      service.select('challenge-1');
+      expect(service.refactoringPreviewSignature()).toBe('draft-signature');
+
+      service.select('challenge-2');
+      expect(service.refactoringPreviewSignature()).toBeNull();
+    });
+
+    it('fails the refactoring preview resource when its result request fails', () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      service.select('challenge-1');
+      postResult$ = of({ previewId: 'preview-refactoring', status: 'PENDING' });
+      service.rerunRefactoringBaseline([]).subscribe();
+
+      const request = resourceCallbacks[6]?.();
+      const target = request && typeof request !== 'string' ? request.url : request;
+      expect(target).toContain('/refactoring-baseline/previews/preview-refactoring');
+      expect(
+        request && typeof request !== 'string' ? request.context?.get(SKIP_ERROR_TOAST) : null,
+      ).toBe(true);
+    });
+
+    it('rejects a refactoring run when no challenge has been selected', async () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+
+      const error = await firstValueFrom(service.rerunRefactoringBaseline([])).catch(
         (caught: unknown) => caught,
       );
 
@@ -363,6 +528,163 @@ describe('ChallengeAuthoringService', () => {
         courseCohortId: 'cohort-1',
         language: 'JAVASCRIPT',
       });
+    });
+
+    it('sends the frontendKind when explicitly specified and distinct from none', async () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      postResult$ = of({ id: 'challenge-1' });
+      await firstValueFrom(
+        service.ensureFromMotor(
+          'challenge-1',
+          'course-1',
+          ChallengeType.AlgorithmsWithAutomaticTests,
+          'cohort-1',
+          'JAVA',
+          'angular',
+        ),
+      );
+      expect(lastPost?.body).toEqual({
+        challengeId: 'challenge-1',
+        courseId: 'course-1',
+        type: 'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+        courseCohortId: 'cohort-1',
+        language: 'JAVA',
+        frontendKind: 'ANGULAR',
+      });
+      expect(camelToSnake('frontendKind')).toBe('frontend_kind');
+    });
+
+    it.each([
+      ['angular', 'ANGULAR'],
+      ['typescript', 'TYPESCRIPT'],
+      ['javascript', 'JAVASCRIPT'],
+      ['static', 'STATIC'],
+    ])(
+      'sends catalog frontend %s as backend enum %s in snake_case JSON',
+      async (catalogKind, wireKind) => {
+        const service = TestBed.inject(ChallengeAuthoringService);
+        postResult$ = of({ id: 'challenge-1' });
+        await firstValueFrom(
+          service.ensureFromMotor(
+            'challenge-1',
+            'course-1',
+            ChallengeType.AlgorithmsWithAutomaticTests,
+            'cohort-1',
+            undefined,
+            catalogKind,
+          ),
+        );
+        expect(transformKeys(lastPost?.body, camelToSnake)).toEqual({
+          challenge_id: 'challenge-1',
+          course_id: 'course-1',
+          type: 'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+          course_cohort_id: 'cohort-1',
+          frontend_kind: wireKind,
+        });
+      },
+    );
+
+    it('also omits the current NONE enum to preserve legacy Java requests', async () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      postResult$ = of({ id: 'challenge-1' });
+      await firstValueFrom(
+        service.ensureFromMotor(
+          'challenge-1',
+          'course-1',
+          ChallengeType.AlgorithmsWithAutomaticTests,
+          undefined,
+          undefined,
+          'NONE',
+        ),
+      );
+      expect(lastPost?.body).toEqual({
+        challengeId: 'challenge-1',
+        courseId: 'course-1',
+        type: 'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+      });
+    });
+
+    it('omits the frontendKind when it is none', async () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      postResult$ = of({ id: 'challenge-1' });
+      await firstValueFrom(
+        service.ensureFromMotor(
+          'challenge-1',
+          'course-1',
+          ChallengeType.AlgorithmsWithAutomaticTests,
+          'cohort-1',
+          'JAVA',
+          'none',
+        ),
+      );
+      expect(lastPost?.body).toEqual({
+        challengeId: 'challenge-1',
+        courseId: 'course-1',
+        type: 'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+        courseCohortId: 'cohort-1',
+        language: 'JAVA',
+      });
+    });
+
+    it('omits the frontendKind when undefined', async () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      postResult$ = of({ id: 'challenge-1' });
+      await firstValueFrom(
+        service.ensureFromMotor(
+          'challenge-1',
+          'course-1',
+          ChallengeType.AlgorithmsWithAutomaticTests,
+          'cohort-1',
+          'JAVA',
+          undefined,
+        ),
+      );
+      expect(lastPost?.body).toEqual({
+        challengeId: 'challenge-1',
+        courseId: 'course-1',
+        type: 'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+        courseCohortId: 'cohort-1',
+        language: 'JAVA',
+      });
+    });
+
+    it('propagates 400 and 409 backend errors from ensureFromMotor without swallowing', async () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      postResult$ = throwError(
+        () => new HttpErrorResponse({ status: 400, statusText: 'Bad Request', url: '/challenges' }),
+      );
+
+      const err400 = await firstValueFrom(
+        service.ensureFromMotor(
+          'challenge-1',
+          'course-1',
+          ChallengeType.AlgorithmsWithAutomaticTests,
+          'cohort-1',
+          'JAVA',
+          'invalid-frontend',
+        ),
+      ).catch((caught: unknown) => caught);
+
+      expect(err400).toBeInstanceOf(ChallengeAuthoringWriteError);
+      expect((err400 as ChallengeAuthoringWriteError).status).toBe(400);
+
+      postResult$ = throwError(
+        () => new HttpErrorResponse({ status: 409, statusText: 'Conflict', url: '/challenges' }),
+      );
+
+      const err409 = await firstValueFrom(
+        service.ensureFromMotor(
+          'challenge-1',
+          'course-1',
+          ChallengeType.AlgorithmsWithAutomaticTests,
+          'cohort-1',
+          'JAVA',
+          'angular',
+        ),
+      ).catch((caught: unknown) => caught);
+
+      expect(err409).toBeInstanceOf(ChallengeAuthoringWriteError);
+      expect((err409 as ChallengeAuthoringWriteError).status).toBe(409);
     });
     it('posts the Motor hand-off to the challenge collection endpoint', async () => {
       const service = TestBed.inject(ChallengeAuthoringService);
@@ -421,6 +743,7 @@ describe('ChallengeAuthoringService', () => {
         service.syncTemplate(
           [{ path: 'template/starter/Main.java', content: 'x' }],
           ['template/tests/private/case-2.json'],
+          'Fix the starter',
         ),
       );
 
@@ -432,7 +755,213 @@ describe('ChallengeAuthoringService', () => {
           { ref: 'refs/heads/main', sha: null },
           { ref: 'refs/heads/tests', sha: null },
         ],
+        commitMessage: 'Fix the starter',
       });
+    });
+
+    it('refuses a blank commit message without sending the save', async () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      service.select('challenge-1');
+
+      const failure = await firstValueFrom(
+        service.syncTemplate([{ path: 'Main.java', content: 'draft' }], [], '   '),
+      ).catch((caught: unknown) => caught);
+
+      expect((failure as Error).message).toContain('commit message');
+      expect(lastPost).toBeUndefined();
+    });
+
+    it('sends the captured commit message intact, with no trim or clipping', async () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      service.select('challenge-1');
+      postResult$ = of({ commitSha: 'sha-1', branch: 'main', timestamp: 't' });
+
+      await firstValueFrom(
+        service.syncTemplate([{ path: 'Main.java', content: 'draft' }], [], '  Fix the starter  '),
+      );
+
+      expect((lastPost?.body as { commitMessage: string }).commitMessage).toBe(
+        '  Fix the starter  ',
+      );
+    });
+
+    it('keeps a deep snapshot of the save across the validation wait', async () => {
+      vi.useFakeTimers();
+      try {
+        const service = TestBed.inject(ChallengeAuthoringService);
+        service.select('challenge-1');
+        const files = [{ path: 'Main.java', content: 'original' }];
+        const deletedPaths = ['old.java'];
+        const refs = [{ ref: 'refs/heads/main', sha: 'sha-old' }];
+        service.adoptBaselineRefs(refs);
+        const post = vi
+          .spyOn(httpStub, 'post')
+          .mockReturnValueOnce(of({ operationId: 'save-1', validationId: 'execution-1' }))
+          .mockReturnValueOnce(of({ commitSha: 'new-commit', branch: 'main', timestamp: 't' }));
+        const get = vi.spyOn(httpStub, 'get').mockReturnValue(of({ status: 'PENDING' }));
+
+        service.syncTemplate(files, deletedPaths, 'Original message').subscribe();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(post).toHaveBeenCalledTimes(1);
+
+        files[0].content = 'changed after the request';
+        deletedPaths.push('late.java');
+        refs[0] = { ref: 'refs/heads/main', sha: 'sha-late' };
+
+        get.mockReturnValue(of({ status: 'READY' }));
+        await vi.advanceTimersByTimeAsync(4000);
+
+        expect(post.mock.calls[1][1]).toEqual({
+          files: [{ path: 'Main.java', content: 'original' }],
+          deletedPaths: ['old.java'],
+          expectedRefs: [{ ref: 'refs/heads/main', sha: 'sha-old' }],
+          commitMessage: 'Original message',
+          operationId: 'save-1',
+        });
+      } finally {
+        vi.restoreAllMocks();
+        vi.useRealTimers();
+      }
+    });
+
+    it('waits for the fresh save validation and only then resumes the captured save', async () => {
+      vi.useFakeTimers();
+      try {
+        const service = TestBed.inject(ChallengeAuthoringService);
+        service.select('challenge-1');
+        const post = vi
+          .spyOn(httpStub, 'post')
+          .mockReturnValueOnce(of({ operationId: 'save-1', validationId: 'execution-1' }))
+          .mockReturnValueOnce(of({ commitSha: 'new-commit', branch: 'main', timestamp: 't' }));
+        const get = vi.spyOn(httpStub, 'get').mockReturnValue(of({ status: 'PENDING' }));
+        const saved: string[] = [];
+        service
+          .syncTemplate([{ path: 'Main.java', content: 'draft' }], [], 'Fix the starter')
+          .subscribe(result => saved.push(result.commitSha));
+        await vi.advanceTimersByTimeAsync(0);
+        expect(saved).toEqual([]);
+        expect(post).toHaveBeenCalledTimes(1);
+        expect(get.mock.calls[0][0]).toContain('/previews/execution-1');
+        expect((post.mock.calls[0][1] as { commitMessage?: string }).commitMessage).toBe(
+          'Fix the starter',
+        );
+
+        get.mockReturnValue(of({ status: 'READY' }));
+        await vi.advanceTimersByTimeAsync(4000);
+        expect(saved).toEqual(['new-commit']);
+        expect(post.mock.calls[1][1]).toEqual({
+          ...(post.mock.calls[0][1] as object),
+          operationId: 'save-1',
+          commitMessage: 'Fix the starter',
+        });
+      } finally {
+        vi.restoreAllMocks();
+        vi.useRealTimers();
+      }
+    });
+
+    it('starts a new validation for each new save action', async () => {
+      vi.useFakeTimers();
+      try {
+        const service = TestBed.inject(ChallengeAuthoringService);
+        service.select('challenge-1');
+        const post = vi
+          .spyOn(httpStub, 'post')
+          .mockReturnValueOnce(of({ operationId: 'save-1', validationId: 'execution-1' }))
+          .mockReturnValueOnce(of({ commitSha: 'first', branch: 'main', timestamp: 't' }))
+          .mockReturnValueOnce(of({ operationId: 'save-2', validationId: 'execution-2' }))
+          .mockReturnValueOnce(of({ commitSha: 'second', branch: 'main', timestamp: 't' }));
+        vi.spyOn(httpStub, 'get').mockReturnValue(of({ status: 'READY' }));
+        service
+          .syncTemplate([{ path: 'Main.java', content: 'draft' }], [], 'Save content')
+          .subscribe();
+        await vi.advanceTimersByTimeAsync(0);
+        service
+          .syncTemplate([{ path: 'Main.java', content: 'draft' }], [], 'Save content')
+          .subscribe();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(
+          post.mock.calls.map(call => (call[1] as { operationId?: string }).operationId),
+        ).toEqual([undefined, 'save-1', undefined, 'save-2']);
+      } finally {
+        vi.restoreAllMocks();
+        vi.useRealTimers();
+      }
+    });
+
+    for (const status of ['INVALID', 'FAILED']) {
+      it(`reports a ${status} save execution without reporting a saved commit`, async () => {
+        vi.useFakeTimers();
+        try {
+          const service = TestBed.inject(ChallengeAuthoringService);
+          service.select('challenge-1');
+          vi.spyOn(httpStub, 'post')
+            .mockReturnValueOnce(of({ operationId: 'save-1', validationId: 'execution-1' }))
+            .mockReturnValueOnce(
+              throwError(
+                () =>
+                  new HttpErrorResponse({
+                    status: 409,
+                    error: {
+                      code: `PRACTICAL_BUG_FIX_PREVIEW_${status}`,
+                    },
+                  }),
+              ),
+            );
+          vi.spyOn(httpStub, 'get').mockReturnValue(of({ status }));
+          let saved = false;
+          let failure: unknown;
+          service
+            .syncTemplate([{ path: 'Main.java', content: 'draft' }], [], 'Save content')
+            .subscribe({
+              next: () => {
+                saved = true;
+              },
+              error: error => {
+                failure = error;
+              },
+            });
+          await vi.advanceTimersByTimeAsync(0);
+          expect(saved).toBe(false);
+          expect(failure).toBeInstanceOf(ChallengeAuthoringWriteError);
+          expect((failure as ChallengeAuthoringWriteError).code).toBe(
+            `PRACTICAL_BUG_FIX_PREVIEW_${status}`,
+          );
+        } finally {
+          vi.restoreAllMocks();
+          vi.useRealTimers();
+        }
+      });
+    }
+
+    it('stops a validation that never finishes without resuming the write', async () => {
+      vi.useFakeTimers();
+      try {
+        const service = TestBed.inject(ChallengeAuthoringService);
+        service.select('challenge-1');
+        const post = vi.spyOn(httpStub, 'post').mockReturnValue(
+          of({
+            operationId: 'save-1',
+            validationId: 'execution-1',
+          }),
+        );
+        vi.spyOn(httpStub, 'get').mockReturnValue(of({ status: 'PENDING' }));
+        let failure: unknown;
+        service
+          .syncTemplate([{ path: 'Main.java', content: 'draft' }], [], 'Save content')
+          .subscribe({
+            error: error => {
+              failure = error;
+            },
+          });
+        await vi.advanceTimersByTimeAsync(330_000);
+        expect(post).toHaveBeenCalledTimes(1);
+        expect(failure).toBeInstanceOf(ChallengeAuthoringWriteError);
+        expect((failure as ChallengeAuthoringWriteError).status).toBe(408);
+      } finally {
+        vi.restoreAllMocks();
+        vi.useRealTimers();
+      }
     });
 
     it('sends the adopted baseline refs, never the live headers of the resource', async () => {
@@ -449,7 +978,9 @@ describe('ChallengeAuthoringService', () => {
       ]);
       postResult$ = of({ commitSha: 'sha-1', branch: 'main', timestamp: 't' });
 
-      await firstValueFrom(service.syncTemplate([{ path: 'a.java', content: 'x' }]));
+      await firstValueFrom(
+        service.syncTemplate([{ path: 'a.java', content: 'x' }], [], 'Save content'),
+      );
 
       expect((lastPost?.body as { expectedRefs: unknown }).expectedRefs).toEqual([
         { ref: 'refs/heads/main', sha: 'adopted-main-sha' },
@@ -464,12 +995,32 @@ describe('ChallengeAuthoringService', () => {
       service.select('challenge-2');
       postResult$ = of({ commitSha: 'sha-1', branch: 'main', timestamp: 't' });
 
-      await firstValueFrom(service.syncTemplate([{ path: 'a.java', content: 'x' }]));
+      await firstValueFrom(
+        service.syncTemplate([{ path: 'a.java', content: 'x' }], [], 'Save content'),
+      );
 
       expect((lastPost?.body as { expectedRefs: unknown }).expectedRefs).toEqual([
         { ref: 'refs/heads/main', sha: null },
         { ref: 'refs/heads/tests', sha: null },
       ]);
+    });
+
+    it('holds repository refs only once a main commit was adopted', () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      service.select('challenge-1');
+      expect(service.holdsRepositoryRefs()).toBe(false);
+
+      service.adoptBaselineRefs([
+        { ref: 'refs/heads/main', sha: null },
+        { ref: 'refs/heads/tests', sha: 'tests-sha' },
+      ]);
+      expect(service.holdsRepositoryRefs()).toBe(false);
+
+      service.adoptBaselineRefs([{ ref: 'refs/heads/main', sha: 'main-sha' }]);
+      expect(service.holdsRepositoryRefs()).toBe(true);
+
+      service.select('challenge-2');
+      expect(service.holdsRepositoryRefs()).toBe(false);
     });
 
     it('reads the template files together with the refs they were served at', async () => {
@@ -519,7 +1070,7 @@ describe('ChallengeAuthoringService', () => {
       const updateError = await firstValueFrom(service.updateStatement('x')).catch(
         (caught: unknown) => caught,
       );
-      const syncError = await firstValueFrom(service.syncTemplate([])).catch(
+      const syncError = await firstValueFrom(service.syncTemplate([], [], 'Save content')).catch(
         (caught: unknown) => caught,
       );
 

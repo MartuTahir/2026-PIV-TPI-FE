@@ -35,6 +35,12 @@ export class CommunityForumActionsComponent {
   /** The community is archived: controls stay visible but disabled, with an explanation. */
   readonly readOnly = input<boolean>(false);
 
+  /**
+   * Which controls to render: `all`, only «Nuevo foro» (`create`, next to the forum list heading) or
+   * only the menu of the selected forum (`forum`, in the hero).
+   */
+  readonly part = input<'all' | 'create' | 'forum'>('all');
+
   /** Selected forum the overflow menu applies to; without one the menu is absent. */
   readonly forum = input<Forum | null>(null);
 

@@ -30,7 +30,7 @@ describe('GradeAdjustmentFormComponent', () => {
   it('shows no error while the section is empty', () => {
     expect(component().qualityError()).toBe('');
     expect(component().reasonError()).toBe('');
-    expect(text()).toContain('practicalReview.code.review.grade.held');
+    expect(text()).not.toContain('practicalReview.code.review.grade.held');
   });
 
   it('shows the grade in force, or that there is none', () => {
@@ -65,6 +65,24 @@ describe('GradeAdjustmentFormComponent', () => {
     expect(component().qualityError()).toBe(
       'practicalReview.code.review.grade.errors.quality.invalid',
     );
+  });
+
+  it('offers the waiver only for an attempt that failed its minimums, and explains it once checked', () => {
+    const box = (): HTMLInputElement | null => root.querySelector('generic-checkbox input');
+    expect(box()).toBeNull();
+    fixture.componentRef.setInput('requiredMinimumsMet', true);
+    flush();
+    expect(box()).toBeNull();
+
+    fixture.componentRef.setInput('requiredMinimumsMet', false);
+    flush();
+    expect(text()).toContain('practicalReview.code.review.grade.minimums.failedNotice');
+    expect(text()).not.toContain('practicalReview.code.review.grade.minimums.waiveNotice');
+
+    box()?.click();
+    flush();
+    expect(component().minimumsWaived()).toBe(true);
+    expect(text()).toContain('practicalReview.code.review.grade.minimums.waiveNotice');
   });
 
   it('offers the re-corrected grade only when there is one, and takes it as the final grade', () => {

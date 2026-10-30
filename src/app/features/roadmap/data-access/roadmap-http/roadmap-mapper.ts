@@ -21,6 +21,7 @@ import {
   NodeProgress,
   NodeRules,
   RuleGroup,
+  RuleLeaf,
   RuleNode,
   NodeType,
   PrerequisiteMode,
@@ -304,7 +305,9 @@ export function backendSectionToSection(section: BackendSectionResponse): Sectio
     xpThreshold: 0,
     order: section.sortOrder,
     biome: fromBackendBiome(section.biome),
-    visible: section.visible ?? true,
+    visible: section.isVisible ?? section.visible ?? true,
+    ...(section.parentSectionId ? { parentSectionId: section.parentSectionId } : {}),
+    ...(section.courseSectionId ? { courseSectionId: section.courseSectionId } : {}),
     ...(mode ? { prerequisiteMode: mode } : {}),
     ...(unitIds.length ? { prerequisiteSectionIds: [...unitIds] } : {}),
     ...(tree ? { rule: tree } : {}),
@@ -328,8 +331,8 @@ export function backendRoadmapToRoadmap(
 ): Roadmap {
   const sections = dto.sections.map(backendSectionToSection);
   const connections: Connection[] = [];
-  // The nodes of the subsections too (HU-58): their prerequisites are edges like any other
-  for (const section of dto.sections.flatMap(root => [root, ...(root.subsections ?? [])])) {
+  // The nodes of sections and zones at any depth (HU-58): prerequisites are edges like any other
+  for (const section of flattenBackendSections(dto.sections)) {
     for (const node of section.nodes) {
       const rule = fromBackendRule(node.rule);
       // A nested rule may list in its flat field only the top-level nodes: the graph draws every leaf.
@@ -366,6 +369,16 @@ export function backendRoadmapToRoadmap(
   };
 }
 
+/** Backend sections in depth-first order, including zones nested at any depth. */
+function flattenBackendSections(
+  sections: readonly BackendSectionResponse[],
+): BackendSectionResponse[] {
+  return sections.flatMap(section => [
+    section,
+    ...flattenBackendSections(section.subsections ?? []),
+  ]);
+}
+
 /**
  * Front section draft -> backend create/update body. Always carries the biome: the PUT is a full
  * replacement, so leaving it out would turn the section back to meadow. The availability window
@@ -376,6 +389,7 @@ export function toBackendSectionBody(
   sortOrder: number,
   biome: Biome | undefined,
   window: AvailabilityWindow = {},
+  parentSectionId?: string,
 ): BackendSectionRequest {
   return {
     name,
@@ -383,6 +397,8 @@ export function toBackendSectionBody(
     biome: toBackendBiome(biome),
     ...(window.availableFrom !== undefined ? { availableFrom: window.availableFrom } : {}),
     ...(window.availableUntil !== undefined ? { availableUntil: window.availableUntil } : {}),
+    // A zone of a unit (HU-58): the backend only reads it on create
+    ...(parentSectionId ? { parentSectionId } : {}),
   };
 }
 
@@ -427,6 +443,7 @@ export function toBackendNodePatchBody(changes: {
   positionX?: number;
   positionY?: number;
   biome?: Biome;
+  allowedRetries?: number | null;
 }): BackendNodePatch {
   const body: BackendNodePatch = {};
   if (changes.type !== undefined) body.type = frontNodeTypeToBackend(changes.type);
@@ -443,7 +460,76 @@ export function toBackendNodePatchBody(changes: {
   if (changes.positionX !== undefined) body.positionX = changes.positionX;
   if (changes.positionY !== undefined) body.positionY = changes.positionY;
   if (changes.biome !== undefined) body.biome = changes.biome;
+  if (changes.allowedRetries !== undefined) body.allowedRetries = changes.allowedRetries;
   return body;
+}
+
+/** Fields a partial node update can carry, with only the ones that differ from the saved node. */
+export type NodePatchChanges = Parameters<typeof toBackendNodePatchBody>[0];
+
+/** Lives policy of a challenge saved without one: absent means STANDARD (`Activity.livesPolicy`). */
+const DEFAULT_LIVES_POLICY: LivesPolicy = 'STANDARD';
+
+/**
+ * Node types that have a lives policy: the challenges (T-41.3). The backend rejects it on any other
+ * type, which is why `newNodeFromEditor` never sets one there.
+ */
+const TYPES_WITH_LIVES_POLICY: ReadonlySet<NodeType> = new Set<NodeType>([
+  'theoretical-challenge',
+  'practical-challenge',
+]);
+
+/** A free-text field as the node keeps it: a blank text and an absent one both mean «none». */
+function textOrNone(value: string | undefined): string | undefined {
+  return value?.trim() ? value : undefined;
+}
+
+/**
+ * What a PATCH /nodes/{id} has to change, computed against the saved node: an edit that only
+ * renames it or changes its difficulty travels alone, and an empty result means there is nothing
+ * to write. The window and the limits are absent on purpose — a partial update cannot empty them,
+ * so a change there goes through the full PUT (`replaceBoundaries`).
+ *
+ * Values are compared the way the backend reads them, so the defaults the editor seeds are not
+ * changes: a blank description or link is the same as none (clearing a saved one still goes, as
+ * `''`), STANDARD is the same as no lives policy, and a type without lives never sends one.
+ */
+export function nodePatchFor(dto: NewActivity, current: Activity): NodePatchChanges {
+  const patch: NodePatchChanges = {};
+  if (dto.name !== current.name) patch.name = dto.name;
+  if (dto.type !== current.type) patch.type = dto.type;
+  if (dto.isMandatory !== current.isMandatory) patch.mandatory = dto.isMandatory;
+  if (
+    dto.description !== undefined &&
+    textOrNone(dto.description) !== textOrNone(current.description)
+  ) {
+    patch.description = textOrNone(dto.description) ?? '';
+  }
+  if (dto.challengeId !== undefined && dto.challengeId !== current.challengeId) {
+    patch.challengeId = dto.challengeId;
+  }
+  if (
+    TYPES_WITH_LIVES_POLICY.has(dto.type) &&
+    dto.livesPolicy !== undefined &&
+    dto.livesPolicy !== (current.livesPolicy ?? DEFAULT_LIVES_POLICY)
+  ) {
+    patch.livesPolicy = dto.livesPolicy;
+  }
+  if (dto.iconKey !== undefined && dto.iconKey !== current.iconKey) patch.iconKey = dto.iconKey;
+  if (dto.difficulty !== undefined && dto.difficulty !== current.difficulty) {
+    patch.difficulty = dto.difficulty;
+  }
+  if (
+    dto.resourceUrl !== undefined &&
+    textOrNone(dto.resourceUrl) !== textOrNone(current.resourceUrl)
+  ) {
+    patch.resourceUrl = textOrNone(dto.resourceUrl) ?? '';
+  }
+  if (dto.resourceType !== undefined && dto.resourceType !== current.resourceType) {
+    patch.resourceType = dto.resourceType;
+  }
+  if (dto.biome !== undefined && dto.biome !== current.biome) patch.biome = dto.biome;
+  return patch;
 }
 
 /** Rules editor state -> backend `PATCH /rules` body. */
@@ -467,14 +553,18 @@ export function toBackendRule(rule: RuleNode): BackendRuleNode {
         operands: rule.operands.map(toBackendRule),
         ...(rule.minXp !== undefined ? { minXp: rule.minXp } : {}),
       }
-    : { elementId: rule.elementId };
+    : {
+        elementId: rule.elementId,
+        ...(rule.elementType ? { elementType: rule.elementType } : {}),
+      };
 }
 
 /**
  * Backend rule tree -> front rule tree, only for the shapes this editor knows (groups of nodes or
- * units, with an optional `min_xp` on a group). Anything else — a leaf asking for XP, a negative or
- * fractional `min_xp` — gives `undefined` so the caller falls back to the flat fields instead of
- * showing half a rule.
+ * units, with an optional `min_xp` on a group, and leaves optionally typed `NODE` / `SECTION`).
+ * Anything else — a leaf asking for XP or with another `element_type`, a negative or fractional
+ * `min_xp` — gives `undefined` so the caller falls back to the flat fields instead of showing half
+ * a rule.
  */
 export function fromBackendRule(dto: BackendRuleNode | null | undefined): RuleGroup | undefined {
   const rule = dto ? readRule(dto) : undefined;
@@ -489,7 +579,7 @@ function readRule(dto: unknown): RuleNode | undefined {
     !('operands' in candidate) &&
     !('minXp' in candidate)
   ) {
-    return { elementId: candidate['elementId'] };
+    return readLeaf(candidate['elementId'], candidate['elementType']);
   }
   const op = candidate['op'];
   const operands = candidate['operands'];
@@ -500,6 +590,18 @@ function readRule(dto: unknown): RuleNode | undefined {
   if (minXp === undefined || minXp === null) return { op, operands: read as RuleNode[] };
   if (typeof minXp !== 'number' || !isValidMinXp(minXp)) return undefined;
   return { op, operands: read as RuleNode[], minXp };
+}
+
+/**
+ * A leaf as `toBackendRule` writes it: untyped, or typed when it names another kind of element
+ * than the rule's owner (a unit required by a node). The type is kept, so the next save re-sends
+ * it; an unknown one makes the leaf unreadable rather than silently untyped.
+ */
+function readLeaf(elementId: string, elementType: unknown): RuleLeaf | undefined {
+  if (elementType === undefined || elementType === null) return { elementId };
+  return elementType === 'NODE' || elementType === 'SECTION'
+    ? { elementId, elementType }
+    : undefined;
 }
 
 /** `{ rule }` for an activity when the backend sent a readable tree, nothing otherwise. */

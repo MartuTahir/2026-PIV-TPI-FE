@@ -1,18 +1,16 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { afterEach, vi } from 'vitest';
+import { afterEach, expect, vi } from 'vitest';
 
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
-import { I18nPort } from '../../../../../../core/i18n';
-import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { provideEnglishI18n, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import { Alert } from '../../data-access/alerts.models';
 import {
   ALERTS_VIEW_KEY,
   ActiveAlertsListComponent,
-  CARDS_PAGE_SIZE,
   PLATFORM_ONLY,
 } from './active-alerts-list.component';
 
@@ -59,6 +57,7 @@ describe('ActiveAlertsListComponent', () => {
 
   function render(alerts: Alert[]): void {
     fixture.componentRef.setInput('alerts', alerts);
+    fixture.componentRef.setInput('total', alerts.length);
     fixture.componentRef.setInput('courseNames', new Map([['CURS-2W2', 'Programación IV']]));
     fixture.detectChanges();
   }
@@ -93,6 +92,7 @@ describe('ActiveAlertsListComponent', () => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
     localStorage.removeItem(ALERTS_VIEW_KEY);
+    TestBed.resetTestingModule();
   });
 
   it('renders empty state when there are no alerts', () => {
@@ -197,7 +197,7 @@ describe('ActiveAlertsListComponent', () => {
     // THEN: only the moment it fired takes the strong style
     const triggered = root().querySelectorAll('.timestamps-row .timestamp-triggered');
     expect(triggered.length).toBe(1);
-    expect(triggered[0].textContent).toContain('Disparada:');
+    expect(triggered[0].textContent).toContain('Fecha de Emisión:');
     expect(triggered[0].textContent).not.toContain('Inactiva desde');
   });
 
@@ -221,6 +221,8 @@ describe('ActiveAlertsListComponent', () => {
 
   it('says the course has no name, never shows its identifier, when it cannot be read', () => {
     fixture.componentRef.setInput('alerts', [mockAlerts[0]]);
+    fixture.componentRef.setInput('total', 1);
+    fixture.componentRef.setInput('courseNames', new Map());
     fixture.detectChanges();
 
     const card = root().querySelector('.alert-card');
@@ -234,156 +236,43 @@ describe('ActiveAlertsListComponent', () => {
     expect(root().querySelector('.duration-row')?.textContent).toContain('45 min');
   });
 
-  describe('search and status filter', () => {
-    beforeEach(() => render(mockAlerts));
-
-    it('filters alerts by indicator name or Spanish label', () => {
-      component.searchName.set('reprobación');
+  describe('server query', () => {
+    it('emits translated indicator and course candidates with the exact filters', () => {
+      render(mockAlerts);
+      const emit = vi.spyOn(component.queryChange, 'emit');
+      component.searchName.set('reprobacion');
+      component.statusFilter.set('ACTIVE');
+      component.courseFilter.set('CURS-2W2');
       fixture.detectChanges();
-
-      const cards = root().querySelectorAll('.alert-card');
-      expect(cards.length).toBe(1);
-      expect(cards[0].textContent).toContain('Tasa de reprobación');
-    });
-
-    it('search_courseName_findsTheAlertsOfThatCourse', () => {
-      // WHEN
-      component.searchName.set('programación iv');
-
-      // THEN
-      expect(component.filteredAlerts().map(alert => alert.id)).toEqual(['al-1']);
-    });
-
-    it('search_withoutAccents_stillFindsTheAlert', () => {
-      // WHEN
-      component.searchName.set('REPROBACION');
-
-      // THEN
-      expect(component.filteredAlerts().map(alert => alert.id)).toEqual(['al-1']);
-    });
-
-    it('search_friendlyDescription_isSearchedInsteadOfTheBackendText', () => {
-      // GIVEN
-      const backendAlert: Alert = {
-        ...mockAlerts[0],
-        id: 'al-3',
-        details:
-          'Indicator FAILURE_RATE breached threshold: current value=55 (boundaries: min=null, max=50)',
-      };
-      render([backendAlert]);
-
-      // WHEN / THEN
-      component.searchName.set('límite máximo');
-      expect(component.filteredAlerts().length).toBe(1);
-      component.searchName.set('breached');
-      expect(component.filteredAlerts().length).toBe(0);
-    });
-
-    it('search_global_findsTheAlertsWithoutCourse', () => {
-      component.searchName.set('global');
-
-      expect(component.filteredAlerts().map(alert => alert.id)).toEqual(['al-2']);
-    });
-
-    it('statusFilter_inactive_showsOnlyInactiveAlerts', () => {
-      // WHEN
-      component.setStatusFilter('RESOLVED');
-      fixture.detectChanges();
-
-      // THEN
-      expect(component.filteredAlerts().map(alert => alert.id)).toEqual(['al-2']);
-      expect(root().querySelector('generic-segmented')).not.toBeNull();
-    });
-
-    it('statusFilter_unknownValue_showsEveryAlert', () => {
-      component.setStatusFilter('SOMETHING');
-
-      expect(component.filteredAlerts().length).toBe(2);
-    });
-
-    it('renders empty state when search filters match no alerts', () => {
-      component.searchName.set('inexistente');
-      fixture.detectChanges();
-
-      const empty = root().querySelector('generic-empty-state');
-      expect(empty?.textContent).toContain('Sin resultados');
-      // Bound, not a static attribute: no native tooltip over the whole empty state.
-      expect(empty?.hasAttribute('title')).toBe(false);
-    });
-
-    it('clearFilters_filteredOutList_showsEveryAlertAgain', () => {
-      // GIVEN
-      component.searchName.set('inexistente');
-      component.setStatusFilter('ACTIVE');
-      component.courseFilter.set(PLATFORM_ONLY);
-      fixture.detectChanges();
-
-      // WHEN
-      root().querySelector<HTMLButtonElement>('generic-empty-state generic-button button')?.click();
-      fixture.detectChanges();
-
-      // THEN
-      expect(component.hasFilters()).toBe(false);
-      expect(root().querySelectorAll('.alert-card').length).toBe(2);
-    });
-  });
-
-  describe('course filter', () => {
-    function pickerOptions(): string[] {
-      root().querySelector<HTMLInputElement>('app-course-picker input')!.click();
-      fixture.detectChanges();
-      return Array.from(root().querySelectorAll('app-course-picker [role="option"]')).map(
-        option => option.textContent?.trim() ?? '',
+      expect(emit).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          page: 0,
+          size: 6,
+          status: 'ACTIVE',
+          courseId: 'CURS-2W2',
+          indicators: ['FAILURE_RATE'],
+        }),
       );
-    }
-
-    beforeEach(() => render(mockAlerts));
-
-    it('uses the shared course picker, not a text box', () => {
-      expect(root().querySelector('app-course-picker')).not.toBeNull();
-      // The only text box left is the search.
-      expect(root().querySelectorAll('generic-input').length).toBe(1);
-    });
-
-    it('offers every course, and the platform alone because some alert has no course', () => {
-      expect(pickerOptions()).toEqual([
-        'Todos los cursos',
-        'Solo plataforma (global)',
-        'Programación IV',
-      ]);
-    });
-
-    it('does not offer the platform alone when every alert belongs to a course', () => {
-      fixture.componentRef.setInput('alerts', [mockAlerts[0]]);
+      component.searchName.set('programacion');
       fixture.detectChanges();
-
-      expect(pickerOptions()).toEqual(['Todos los cursos', 'Programación IV']);
-    });
-
-    it('filters alerts by the course picked', () => {
-      component.courseFilter.set('CURS-2W2');
-      fixture.detectChanges();
-
-      const cards = root().querySelectorAll('.alert-card');
-      expect(cards.length).toBe(1);
-      expect(cards[0].textContent).toContain('Programación IV');
-    });
-
-    it('filters the alerts that belong to no course when only the platform is picked', () => {
+      expect(emit).toHaveBeenLastCalledWith(expect.objectContaining({ courses: ['CURS-2W2'] }));
       component.courseFilter.set(PLATFORM_ONLY);
       fixture.detectChanges();
-
-      const cards = root().querySelectorAll('.alert-card');
-      expect(cards.length).toBe(1);
-      expect(cards[0].textContent).toContain('Global');
+      expect(emit).toHaveBeenLastCalledWith(
+        expect.objectContaining({ platform: true, courseId: undefined }),
+      );
     });
 
-    it('shows every alert again when all the courses are picked', () => {
-      component.courseFilter.set('CURS-2W2');
-      component.courseFilter.set('');
+    it('keeps filters and the toolbar when a server search returns no rows', () => {
+      render(mockAlerts);
+      component.searchName.set('missing');
       fixture.detectChanges();
-
-      expect(root().querySelectorAll('.alert-card').length).toBe(2);
+      render([]);
+      expect(component.searchName()).toBe('missing');
+      expect(root().querySelector('generic-input')).not.toBeNull();
+      expect(root().textContent).toContain('Limpiar filtros');
+      component.clearFilters();
+      expect(component.hasFilters()).toBe(false);
     });
   });
 
@@ -452,6 +341,43 @@ describe('ActiveAlertsListComponent', () => {
   });
 
   describe('cards or table', () => {
+    it('disables notification in both views while deletion is pending', () => {
+      render(mockAlerts);
+      const notify = vi.fn();
+      component.notify.subscribe(notify);
+      fixture.componentRef.setInput('deleting', true);
+      for (const mode of ['cards', 'list'] as const) {
+        component.setMode(mode);
+        fixture.detectChanges();
+        const button = root().querySelector<HTMLButtonElement>('.notify-button button');
+        expect(button?.disabled).toBe(true);
+        button?.click();
+      }
+      expect(notify).not.toHaveBeenCalled();
+      expect(component.columns().find(column => column.key === 'actions')?.align).toBe('right');
+    });
+    it('offers labelled delete controls for active and inactive alerts in both views', () => {
+      const deleted = vi.fn();
+      component.delete.subscribe(deleted);
+      render(mockAlerts);
+      for (const mode of ['cards', 'list'] as const) {
+        component.setMode(mode);
+        fixture.detectChanges();
+        const buttons = root().querySelectorAll<HTMLButtonElement>('.delete-alert-button button');
+        expect(buttons.length).toBe(2);
+        expect(buttons[0].getAttribute('aria-label')).toContain('Programación IV');
+        expect(buttons[1].getAttribute('aria-label')).toContain('Global');
+        buttons[1].click();
+        expect(deleted).toHaveBeenLastCalledWith(mockAlerts[1]);
+      }
+      expect(root().querySelector('thead')?.textContent).toContain('Fecha de Emisión');
+      expect(root().querySelector('thead')?.textContent).toContain('Acciones');
+      fixture.componentRef.setInput('deleting', true);
+      fixture.detectChanges();
+      expect(root().querySelector<HTMLButtonElement>('.delete-alert-button button')?.disabled).toBe(
+        true,
+      );
+    });
     it('mode_noSavedChoice_startsWithCards', () => {
       render(mockAlerts);
 
@@ -540,146 +466,84 @@ describe('ActiveAlertsListComponent', () => {
     });
   });
 
-  describe('order', () => {
-    /** An inactive alert of the course, with the given id. */
-    function inactive(id: string): Alert {
-      return { ...mockAlerts[1], id, courseId: 'CURS-2W2' };
-    }
-
-    it('cards_inactiveSentFirst_showsTheActiveAlertsFirst', () => {
-      // GIVEN: the backend sends an inactive alert before the active ones
-      const alerts = [
-        inactive('al-old'),
-        { ...mockAlerts[0], id: 'al-a' },
-        { ...mockAlerts[0], id: 'al-b' },
-      ];
-
-      // WHEN
-      render(alerts);
-
-      // THEN: active first, each status in the order it arrived
-      expect(component.visible().map(alert => alert.id)).toEqual(['al-a', 'al-b', 'al-old']);
-      const badges = [...root().querySelectorAll('.alert-status-badge')].map(badge =>
-        badge.textContent?.trim(),
-      );
-      expect(badges).toEqual(['Activa', 'Activa', 'Inactiva']);
-    });
-
-    it('table_inactiveSentFirst_listsTheActiveAlertsFirst', () => {
-      // GIVEN
-      render([inactive('al-old'), mockAlerts[0]]);
-
-      // WHEN
-      component.setMode('list');
+  describe('server pagination', () => {
+    it('renders exactly the returned window and uses the server total', () => {
+      render(manyAlerts(2));
+      fixture.componentRef.setInput('total', 1000);
       fixture.detectChanges();
-
-      // THEN
-      expect(component.rows().map(row => [row['id'], row['status']])).toEqual([
-        ['al-1', 'Activa'],
-        ['al-old', 'Inactiva'],
-      ]);
+      component.page.set(4);
+      fixture.detectChanges();
+      expect(component.visible().length).toBe(2);
+      expect(root().querySelector('generic-pagination')).not.toBeNull();
+      expect(component.rangeLabel()).toBe('Mostrando 25–30 de 1000 alertas');
     });
 
-    it('page_aFullPageOfInactiveSentFirst_keepsTheActiveAlertsOnTheFirstPage', () => {
-      // GIVEN: more inactive alerts than fit in a page, then two active ones
-      const old = Array.from({ length: CARDS_PAGE_SIZE }, (_, index) =>
-        inactive(`al-old-${index}`),
-      );
-
-      // WHEN
-      render([...old, { ...mockAlerts[0], id: 'al-a' }, { ...mockAlerts[0], id: 'al-b' }]);
-
-      // THEN
-      expect(
-        component
-          .visible()
-          .slice(0, 2)
-          .map(alert => alert.id),
-      ).toEqual(['al-a', 'al-b']);
+    it('preserves server ordering instead of sorting the page in the browser', () => {
+      render([...mockAlerts].reverse());
+      expect(component.visible().map(row => row.id)).toEqual(['al-2', 'al-1']);
     });
 
-    it('statusFilter_inactive_keepsTheOrderTheBackendSent', () => {
-      // GIVEN
-      render([inactive('al-x'), mockAlerts[0], inactive('al-y')]);
-
-      // WHEN
-      component.setStatusFilter('RESOLVED');
-
-      // THEN
-      expect(component.filteredAlerts().map(alert => alert.id)).toEqual(['al-x', 'al-y']);
+    it('resets page on filter changes and clamps a completed shrinking result', () => {
+      render(manyAlerts(2));
+      fixture.componentRef.setInput('total', 1000);
+      fixture.detectChanges();
+      component.page.set(4);
+      component.searchName.set('reprobacion');
+      expect(component.page()).toBe(0);
+      component.page.set(4);
+      fixture.componentRef.setInput('total', 1);
+      fixture.detectChanges();
+      expect(component.page()).toBe(0);
     });
   });
+});
 
-  describe('pagination', () => {
-    it('page_moreAlertsThanACardPage_showsThePagerAndTheSecondPage', () => {
-      // GIVEN
-      render(manyAlerts(CARDS_PAGE_SIZE + 2));
+describe('ActiveAlertsListComponent in English', () => {
+  it('names the indicator, the value and the description in English, and searches in English', async () => {
+    localStorage.removeItem(ALERTS_VIEW_KEY);
+    await TestBed.configureTestingModule({
+      imports: [ActiveAlertsListComponent],
+      providers: [
+        provideEnglishI18n(),
+        provideSystemSettingsTesting(),
+        {
+          provide: AdminCourseCatalogService,
+          useValue: { entries: signal([]), ensureLoaded: vi.fn() },
+        },
+        {
+          provide: CourseLookupService,
+          useValue: { names: signal(new Map()), request: vi.fn() },
+        },
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(ActiveAlertsListComponent);
+    const alert: Alert = {
+      id: 'al-en',
+      thresholdId: 'th-en',
+      indicator: 'INACTIVITY_DAYS',
+      courseId: null,
+      currentValue: 12,
+      status: 'ACTIVE',
+      triggeredAt: '2026-10-15T10:00:00Z',
+      resolvedAt: null,
+      details: 'Value 12 breached threshold boundaries: min=null, max=7',
+    };
+    fixture.componentRef.setInput('alerts', [alert]);
+    fixture.componentRef.setInput('total', 1);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
 
-      // WHEN
-      component.page.set(1);
-      fixture.detectChanges();
+    expect(component.getIndicatorLabel(alert)).toBe('Days of inactivity');
+    expect(component.formatValue(alert)).toBe('12 days');
+    expect(text).toContain('Days of inactivity');
+    expect(text).toContain('The recorded value (12 days) went over the maximum allowed of 7 days.');
+    expect(text).not.toMatch(/Días de inactividad|días|El valor registrado/);
 
-      // THEN
-      expect(root().querySelector('generic-pagination')).not.toBeNull();
-      expect(component.visible().map(alert => alert.id)).toEqual(['al-6', 'al-7']);
-      expect(component.rangeLabel()).toBe('Mostrando 7–8 de 8 alertas');
-    });
-
-    it('rangeLabel_languageChanges_isTranslatedAgain', async () => {
-      // GIVEN
-      render(manyAlerts(CARDS_PAGE_SIZE + 2));
-      const i18n = TestBed.inject(I18nPort);
-      expect(component.rangeLabel()).toBe('Mostrando 1–6 de 8 alertas');
-      const translate = vi.spyOn(i18n, 't');
-
-      // WHEN
-      await i18n.setLang('en');
-      component.rangeLabel();
-
-      // THEN: the announced range follows the language, it does not stay in the one it was built in
-      expect(translate.mock.calls.map(([key]) => key)).toContain('admin.alerts.list.range');
-    });
-
-    it('page_allAlertsFitInOnePage_hidesThePager', () => {
-      render(mockAlerts);
-
-      expect(root().querySelector('generic-pagination')).toBeNull();
-    });
-
-    it('page_listRefreshedWithTheSameAlerts_staysOnThePageBeingRead', () => {
-      // GIVEN
-      render(manyAlerts(CARDS_PAGE_SIZE + 2));
-      component.page.set(1);
-
-      // WHEN: the page reads the alerts again every few seconds
-      render(manyAlerts(CARDS_PAGE_SIZE + 3));
-
-      // THEN
-      expect(component.page()).toBe(1);
-    });
-
-    it('page_newFilter_goesBackToTheFirstPage', () => {
-      // GIVEN
-      render(manyAlerts(CARDS_PAGE_SIZE + 2));
-      component.page.set(1);
-
-      // WHEN
-      component.searchName.set('reprobación');
-
-      // THEN
-      expect(component.page()).toBe(0);
-    });
-
-    it('page_fewerAlertsAfterARefresh_isClampedToTheLastPage', () => {
-      // GIVEN
-      render(manyAlerts(CARDS_PAGE_SIZE + 2));
-      component.page.set(1);
-
-      // WHEN
-      render(manyAlerts(3));
-
-      // THEN
-      expect(component.page()).toBe(0);
-    });
+    // The search compares the texts the admin reads, in their language.
+    component.searchName.set('inactivity');
+    fixture.detectChanges();
+    expect(component.visible().map(item => item.id)).toEqual(['al-en']);
+    localStorage.removeItem(ALERTS_VIEW_KEY);
   });
 });

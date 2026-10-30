@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 
-import { ComposedContent } from './content-catalog.models';
+import { ComposedContent, EditableContent } from './content-catalog.models';
 import { ContentCatalogService } from './content-catalog.service';
 import { ManualCorrectionService } from './manual-correction.service';
 import { AttemptResult, DraftSaved, StudentContent } from './student-attempt.models';
@@ -110,19 +110,22 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
     const corrections = TestBed.inject(ManualCorrectionService);
     TestBed.tick();
 
-    controller.expectOne('/api/theoretical-challenge/corrections/pending').flush([
-      {
-        correction_id: 'corr-1',
-        content_id: 'c-1',
-        statement: 'Explique la herencia',
-        instructions: null,
-        rubric: null,
-        points: 25,
-        answer: 'texto',
-        grade_scale: 100,
-        due_soon: true,
-      },
-    ]);
+    // HU123: the queue comes with the answers already graded, each in its place.
+    controller
+      .expectOne('/api/theoretical-challenge/corrections/pending?include_graded=true')
+      .flush([
+        {
+          correction_id: 'corr-1',
+          content_id: 'c-1',
+          statement: 'Explique la herencia',
+          instructions: null,
+          rubric: null,
+          points: 25,
+          answer: 'texto',
+          grade_scale: 100,
+          due_soon: true,
+        },
+      ]);
     controller
       .expectOne('/api/theoretical-challenge/corrections/pending/count')
       .flush([{ content_id: 'c-1', pending: 1, next_due_at: '2026-10-12T17:00:00Z' }]);
@@ -131,6 +134,52 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
     expect(corrections.pending.value()?.[0].dueSoon).toBe(true);
     expect(corrections.pendingByContent.value()).toEqual([
       { contentId: 'c-1', pending: 1, nextDueAt: '2026-10-12T17:00:00Z' },
+    ]);
+  });
+
+  it('HU96: reads the handoff of the queue and the cutoffs of the counts as camelCase', async () => {
+    const corrections = TestBed.inject(ManualCorrectionService);
+    TestBed.tick();
+
+    controller
+      .expectOne('/api/theoretical-challenge/corrections/pending?include_graded=true')
+      .flush([
+        {
+          correction_id: 'corr-1',
+          content_id: 'c-1',
+          statement: 'Explique la herencia',
+          instructions: null,
+          rubric: null,
+          points: 25,
+          answer: 'texto',
+          grade_scale: 100,
+          due_soon: false,
+          handed_to_ai: true,
+          suggestion_settleable: false,
+        },
+      ]);
+    controller.expectOne('/api/theoretical-challenge/corrections/pending/count').flush([
+      {
+        content_id: 'c-1',
+        pending: 1,
+        next_due_at: '2026-10-12T17:00:00Z',
+        next_teacher_due_at: '2026-10-11T18:00:00Z',
+        next_editable_until: '2026-10-12T16:50:00Z',
+      },
+    ]);
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(corrections.pending.value()?.[0]).toEqual(
+      expect.objectContaining({ handedToAi: true, suggestionSettleable: false }),
+    );
+    expect(corrections.pendingByContent.value()).toEqual([
+      {
+        contentId: 'c-1',
+        pending: 1,
+        nextDueAt: '2026-10-12T17:00:00Z',
+        nextTeacherDueAt: '2026-10-11T18:00:00Z',
+        nextEditableUntil: '2026-10-12T16:50:00Z',
+      },
     ]);
   });
 
@@ -371,7 +420,7 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
 
     const { fieldErrors } = parseBackendError(i18n, error);
     expect(Object.keys(fieldErrors)).toEqual(['criterion.correct_index']);
-    expect(fieldErrors['criterion.correct_index']).toBe('Debe marcar la opción correcta');
+    expect(fieldErrors['criterion.correct_index']).toBe('Marcá la opción correcta.');
   });
 
   // Riesgo: las claves de un JSON libre (payload, criterion, response) no son parte del contrato
@@ -556,6 +605,112 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
     );
 
     expect(hasBackendProblem(error, 'presentation_mode', WIZARD_ARCADE_KEY)).toBe(true);
+  });
+
+  describe('editing the quiz of a challenge', () => {
+    const CHALLENGE = '5b7e4f0a-8a53-4e0c-9c1f-0d1f6e3b7a21';
+    const CONTENT = '0c0f6a4e-2b52-4a68-8f0a-3f8a6f6f1b11';
+
+    it('reads the saved quiz with its item ids, the quiz mode and its attempts', () => {
+      let result: EditableContent | undefined;
+      TestBed.inject(ContentCatalogService)
+        .loadForEdit(CHALLENGE)
+        .subscribe(value => (result = value));
+
+      controller.expectOne(`/api/theoretical-challenge/contents/by-challenge/${CHALLENGE}`).flush({
+        challenge_id: CHALLENGE,
+        open_attempts: 2,
+        submitted_attempts: 5,
+        content: {
+          content_id: CONTENT,
+          grade_scale: 10,
+          quiz_mode: 'WIZARD',
+          presentation_mode: 'CLASSIC',
+          navigation: 'FORWARD_ONLY',
+          level_kind: 'WALKWAY',
+          shuffle_questions: true,
+          questions: [
+            {
+              item_version_id: 71,
+              item_id: 7,
+              statement: '¿Qué es un puerto?',
+              type: 'MULTIPLE_CHOICE',
+              points: 100,
+              payload: { options: ['a', 'b'] },
+              criterion: { correct_index: 0 },
+            },
+          ],
+        },
+      });
+
+      expect(result?.openAttempts).toBe(2);
+      expect(result?.submittedAttempts).toBe(5);
+      expect(result?.content.contentId).toBe(CONTENT);
+      expect(result?.content.quizMode).toBe('WIZARD');
+      expect(result?.content.gradeScale).toBe(10);
+      expect(result?.content.shuffleQuestions).toBe(true);
+      expect(result?.content.questions[0]?.itemVersionId).toBe(71);
+      expect(result?.content.questions[0]?.itemId).toBe(7);
+    });
+
+    it('replaces the quiz with PUT /contents/{id}: the quiz, its modes and the saved question edits in snake_case', () => {
+      TestBed.inject(ContentCatalogService)
+        .update(CONTENT, {
+          content: {
+            challengeId: CHALLENGE,
+            items: [{ itemVersionId: 71, order: 1, points: 100 }],
+            presentationMode: 'CLASSIC',
+            navigation: 'FORWARD_ONLY',
+            levelKind: 'WALKWAY',
+            shuffleQuestions: true,
+            gradeScale: 10,
+            quizMode: 'WIZARD',
+          },
+          questionEdits: [
+            {
+              itemId: 7,
+              question: {
+                statement: 'Que es un puerto TCP',
+                type: 'MULTIPLE_CHOICE',
+                payload: { options: ['a', 'b', 'c', 'd'] },
+                criterion: { correctIndex: 0 },
+                recalculationConfirmed: true,
+                reason: 'Errata',
+              },
+            },
+          ],
+        })
+        .subscribe();
+
+      const request = controller.expectOne(`/api/theoretical-challenge/contents/${CONTENT}`);
+      expect(request.request.method).toBe('PUT');
+      expect(request.request.body).toEqual({
+        content: {
+          challenge_id: CHALLENGE,
+          items: [{ item_version_id: 71, order: 1, points: 100 }],
+          presentation_mode: 'CLASSIC',
+          navigation: 'FORWARD_ONLY',
+          level_kind: 'WALKWAY',
+          shuffle_questions: true,
+          grade_scale: 10,
+          quiz_mode: 'WIZARD',
+        },
+        question_edits: [
+          {
+            item_id: 7,
+            question: {
+              statement: 'Que es un puerto TCP',
+              type: 'MULTIPLE_CHOICE',
+              payload: { options: ['a', 'b', 'c', 'd'] },
+              criterion: { correct_index: 0 },
+              recalculation_confirmed: true,
+              reason: 'Errata',
+            },
+          },
+        ],
+      });
+      request.flush({ content_id: 'new', total_points: 100, correction: 'IMMEDIATE' });
+    });
   });
 });
 

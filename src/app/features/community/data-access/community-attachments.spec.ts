@@ -4,6 +4,7 @@ import {
   COMMUNITY_ATTACHMENT_MAX_BYTES,
   COMMUNITY_ATTACHMENT_MAX_COUNT,
   communityAttachmentContentType,
+  isImageFile,
   createAttachmentUploadItem,
   revalidateAttachmentQueue,
   classifyAttachmentUploadError,
@@ -92,5 +93,22 @@ describe('community attachment validation', () => {
       errorKey: 'community.attachments.errors.uploadFailed',
       retryable: true,
     });
+  });
+});
+
+describe('isImageFile', () => {
+  it.each(['a.png', 'a.JPG', 'a.jpeg', 'a.gif', 'a.webp', 'a.svg'])(
+    'detects %s by extension',
+    name => {
+      expect(isImageFile({ name, type: '' })).toBe(true);
+    },
+  );
+
+  it('detects an image by MIME type even without a known extension', () => {
+    expect(isImageFile({ name: 'photo', type: 'image/avif' })).toBe(true);
+  });
+
+  it.each(['Main.java', 'doc.pdf', 'bundle.zip', 'pngnotes.txt'])('rejects %s', name => {
+    expect(isImageFile({ name, type: '' })).toBe(false);
   });
 });

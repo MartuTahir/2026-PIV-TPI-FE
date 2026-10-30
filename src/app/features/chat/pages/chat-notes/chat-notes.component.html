@@ -43,6 +43,7 @@
             size="sm"
             iconOnly
             [attr.aria-label]="'chat.notes.dismiss' | t"
+            [attr.title]="'chat.notes.dismiss' | t"
             [disabled]="pending()"
             (click)="dismiss()"
           >
@@ -86,23 +87,26 @@
         </div>
       </form>
     } @else if (viewer(); as tile) {
-      <article class="note-detail" data-note-viewer [id]="detailsId" aria-live="polite">
-        <header class="note-detail-heading">
-          <h4 data-note-heading tabindex="-1">{{ tile.name }}</h4>
-          <button
-            genericButton
-            type="button"
-            variant="quiet"
-            size="sm"
-            iconOnly
-            [attr.aria-label]="'chat.notes.dismiss' | t"
-            [disabled]="pending()"
-            (click)="dismiss()"
-          >
-            <generic-icon name="close" />
-          </button>
-        </header>
+      <article
+        class="note-detail note-detail-read"
+        data-note-viewer
+        [id]="detailsId"
+        aria-live="polite"
+      >
         <p class="note-full-text">{{ tile.note?.text }}</p>
+        <button
+          genericButton
+          type="button"
+          variant="quiet"
+          size="sm"
+          iconOnly
+          [attr.aria-label]="'chat.notes.dismiss' | t"
+          [attr.title]="'chat.notes.dismiss' | t"
+          [disabled]="pending()"
+          (click)="dismiss()"
+        >
+          <generic-icon name="close" />
+        </button>
       </article>
     }
     @if (pending()) {

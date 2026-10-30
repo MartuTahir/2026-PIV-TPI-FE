@@ -63,8 +63,10 @@ export class TrustedDevicesPanelComponent {
     this.api.list().subscribe({
       next: list => this.list.set(list),
       error: () => {
-        // A failed refresh keeps the list on screen; only the first read has nothing to show.
+        // A failed refresh keeps the list on screen, so it says the list may be out of date; only
+        // the first read has nothing to show.
         if (!this.list()) this.loadFailed.set(true);
+        else this.toast.warning(this.i18n.t('profile.trustedDevices.refreshFailed'));
       },
     });
   }

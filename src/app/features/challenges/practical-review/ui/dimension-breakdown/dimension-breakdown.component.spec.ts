@@ -1,3 +1,4 @@
+import { provideSystemSettingsTesting } from '../../../../../core/config/system-settings/system-settings.testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
@@ -24,7 +25,7 @@ describe('DimensionBreakdownComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [DimensionBreakdownComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSystemSettingsTesting(), provideSpanishI18n()],
     }).compileComponents();
 
     fixture = TestBed.createComponent(DimensionBreakdownComponent);

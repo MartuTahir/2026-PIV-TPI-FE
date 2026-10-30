@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
+import { GenericMenuItem } from '@2026-p4-fe/ui';
+
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { Challenge } from '../../types/challenge-response';
 import { CHALLENGE_SETTINGS_DEFAULTS } from '../../types/challenge-settings';
@@ -58,6 +60,29 @@ describe('TeacherCatalogTableComponent', () => {
     }
     expect(element.querySelector('generic-table')).not.toBeNull();
     expect(element.querySelector('.pips')?.getAttribute('data-level')).toBe('MEDIUM');
+  });
+
+  it('describes configured XP as a maximum reward', () => {
+    const challenge = {
+      ...draft,
+      settings: {
+        ...CHALLENGE_SETTINGS_DEFAULTS,
+        xp: 150,
+        xpSemantics: 'MAX_PROPORTIONAL' as const,
+      },
+    };
+    expect(component.rewardFacts(challenge).xp).toBe('hasta 150 XP');
+  });
+
+  it('describes flat XP as an amount and treats missing semantics as flat', () => {
+    const flat = {
+      ...draft,
+      settings: { ...CHALLENGE_SETTINGS_DEFAULTS, xp: 150, xpSemantics: 'FLAT' as const },
+    };
+    expect(component.rewardFacts(flat).xp).toBe('150 XP');
+
+    const unspecified = { ...draft, settings: { ...CHALLENGE_SETTINGS_DEFAULTS, xp: 150 } };
+    expect(component.rewardFacts(unspecified).xp).toBe('150 XP');
   });
 
   it('emits selectChallenge when the challenge title is clicked', () => {
@@ -197,13 +222,13 @@ describe('TeacherCatalogTableComponent', () => {
         ...draft,
         approvalThreshold: 7,
         dueDate: '2026-10-20T18:30:00',
-        settings: { ...CHALLENGE_SETTINGS_DEFAULTS, maxScore: 10, coins: 0, xpMultiplier: 0 },
+        settings: { ...CHALLENGE_SETTINGS_DEFAULTS, maxScore: 10, coins: 0, xp: 0 },
       },
     ]);
     await fixture.whenStable();
 
     expect(element.textContent).toContain('7 / 10');
-    expect(element.textContent).toContain('0×');
+    expect(element.textContent).toContain('0 XP');
     expect(element.querySelector('time[datetime="2026-10-20T18:30:00"]')?.textContent).toContain(
       '20/10/2026, 18:30',
     );
@@ -332,6 +357,42 @@ describe('TeacherCatalogTableComponent', () => {
       const items = component.rowActionsFor(theoretical);
       const shareItem = items.find(i => i.id === 'share');
       expect(shareItem?.disabled).toBe(true);
+    });
+  });
+
+  describe('edit questions action', () => {
+    const theoretical: Challenge = { ...draft, id: 'theory-1', type: 'THEORETICAL' };
+    const action = (item: Challenge): GenericMenuItem | undefined =>
+      component.rowActionsFor(item).find(entry => entry.id === 'editQuestions');
+
+    it('offers it enabled on a theoretical draft the viewer manages, and asks the page to open it', () => {
+      expect(action(theoretical)?.disabled).toBeFalsy();
+
+      let asked: Challenge | null = null;
+      component.editQuestions.subscribe(item => {
+        asked = item;
+      });
+      component.onActionSelect(theoretical, 'editQuestions');
+      expect(asked as Challenge | null).toEqual(theoretical);
+    });
+
+    it('offers it enabled on a published challenge too: its attempts keep their version', () => {
+      const published: Challenge = { ...theoretical, status: 'PUBLISHED' };
+
+      expect(action(published)).toBeDefined();
+      expect(action(published)?.disabled).toBeFalsy();
+    });
+
+    it('does not offer it for a practical challenge, which has no quiz', () => {
+      expect(action(draft)).toBeUndefined();
+    });
+
+    it('does not offer it for an archived challenge nor to someone who cannot manage it', async () => {
+      expect(action({ ...theoretical, status: 'ARCHIVED' })).toBeUndefined();
+
+      fixture.componentRef.setInput('currentUserId', 'someone-else');
+      await fixture.whenStable();
+      expect(action(theoretical)).toBeUndefined();
     });
   });
 });

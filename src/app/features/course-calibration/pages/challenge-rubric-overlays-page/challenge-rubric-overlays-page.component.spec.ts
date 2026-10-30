@@ -153,7 +153,8 @@ describe('ChallengeRubricOverlaysPageComponent', () => {
 
     page.create();
 
-    expect(page.createError()).toBe('courses.calibration.overlays.errors.invalid');
+    expect(page.createError()).toBe('courses.calibration.overlays.errors.createInvalid');
+    expect(page.createError()).not.toContain('rúbrica no publicada');
     expect(page.creating()).toBe(false);
   });
 

@@ -1,22 +1,30 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
 
 import { Observable, timeout } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { GoalPageResponse } from './course-goals-manage.models';
 import {
   GoalContributionRequest,
   GoalContributionResponse,
   GoalStudentView,
+  GoalStatus,
+  GoalBenefitType,
+  GoalContributionMode,
 } from './course-goals-student.models';
 
-/**
- * tpi-market's page size cap. The student list asks for one full page and splits it into
- * tabs on the client, because the backend status filter takes a single status and the
- * "Abiertas" tab groups three of them.
- */
-export const STUDENT_GOALS_FETCH_SIZE = 100;
+/** Zero-based page requested by the student list. */
+export interface StudentGoalsPageQuery {
+  page: number;
+  size: number;
+  statuses?: readonly GoalStatus[];
+  benefitType?: GoalBenefitType;
+  contributionModes?: readonly GoalContributionMode[];
+  search?: string;
+  sort?: 'CLOSES_AT' | 'PROGRESS' | 'NAME';
+}
 
 /**
  * Longest wait for tpi-market to accept a contribution (`202`). A timed out request may still
@@ -40,15 +48,31 @@ export class CourseGoalsStudentService {
    * Reactive query for the goals of a course, newest first. The backend leaves out drafts
    * for students.
    * @param courseId the course-cohort id; no request while it is undefined
-   * @returns the first page of up to {@link STUDENT_GOALS_FETCH_SIZE} goals
+   * @param query reactive page and size; changing either cancels the previous request
+   * @returns one server page with the totals needed to navigate beyond it
    */
-  list(courseId: () => string | undefined): HttpResourceRef<GoalPageResponse | undefined> {
+  list(
+    courseId: () => string | undefined,
+    query: () => StudentGoalsPageQuery = () => ({ page: 0, size: 20 }),
+  ): HttpResourceRef<GoalPageResponse | undefined> {
     return this.httpService.resource<GoalPageResponse>(() => {
       const id = courseId();
       if (!id) return undefined;
+      const current = query();
       return {
         url: this.goalsBasePath(id),
-        params: { page: '0', size: String(STUDENT_GOALS_FETCH_SIZE) },
+        context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+        params: {
+          page: String(current.page),
+          size: String(current.size),
+          ...(current.statuses?.length ? { statuses: current.statuses.join(',') } : {}),
+          ...(current.benefitType ? { benefit_type: current.benefitType } : {}),
+          ...(current.contributionModes?.length
+            ? { contribution_mode: current.contributionModes.join(',') }
+            : {}),
+          ...(current.search?.trim() ? { q: current.search.trim() } : {}),
+          ...(current.sort ? { sort: current.sort } : {}),
+        },
       };
     });
   }

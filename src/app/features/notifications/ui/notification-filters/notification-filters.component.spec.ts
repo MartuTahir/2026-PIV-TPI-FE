@@ -4,13 +4,7 @@ import { By } from '@angular/platform-browser';
 
 import { vi } from 'vitest';
 
-import {
-  GenericButton,
-  GenericCheckbox,
-  GenericInput,
-  GenericSearchField,
-  GenericSelect,
-} from '@2026-p4-fe/ui';
+import { GenericCheckbox, GenericInput, GenericSearchField } from '@2026-p4-fe/ui';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import type { NotificationCategorySummary } from '../../data-access/models/notification.model';
@@ -18,16 +12,16 @@ import {
   EMPTY_NOTIFICATION_FILTERS,
   type NotificationFilters,
 } from '../../data-access/notification-filters';
-import {
-  ALL_CATEGORIES,
-  NotificationFiltersComponent,
-  SEARCH_DEBOUNCE_MS,
-} from './notification-filters.component';
+import { NotificationFiltersComponent, SEARCH_DEBOUNCE_MS } from './notification-filters.component';
 
 const DICTIONARY = {
-  'notifications.categories.CHAT': 'Mensajes',
-  'notifications.filters.allCategories': 'Todas las categorías',
-  'notifications.filters.categoryWithUnread': '{{ name }} ({{ count }})',
+  'notifications.filters.tabs.GRADES': 'Calificaciones',
+  'notifications.filters.tabs.CHALLENGES': 'Desafíos',
+  'notifications.filters.tabs.ALERTS': 'Alertas',
+  'notifications.filters.tabs.CHAT': 'Mensajes',
+  'notifications.filters.tabs.MARKET': 'Mercado',
+  'notifications.filters.tabs.SYSTEM': 'Sistema',
+  'notifications.filters.unreadShort': 'No leídas',
   'notifications.filters.invalidRange': 'Rango inválido',
 };
 
@@ -72,13 +66,18 @@ describe('NotificationFiltersComponent', () => {
     child(type, index).triggerEventHandler(event, value);
   }
 
+  function tabs(): HTMLButtonElement[] {
+    const root = fixture.nativeElement as ParentNode;
+    return [...root.querySelectorAll<HTMLButtonElement>('.filters-tab')];
+  }
+
   afterEach(() => {
     vi.useRealTimers();
   });
 
   it('waits for the user to stop typing before searching', () => {
     vi.useFakeTimers();
-    create('compact');
+    create('full');
     fire(GenericSearchField, 'valueChange', 'par');
     fire(GenericSearchField, 'valueChange', 'parcial');
     expect(emitted).toEqual([]);
@@ -89,51 +88,68 @@ describe('NotificationFiltersComponent', () => {
 
   it('clears the search at once', () => {
     vi.useFakeTimers();
-    create('compact', { ...EMPTY_NOTIFICATION_FILTERS, q: 'parcial' });
+    create('full', { ...EMPTY_NOTIFICATION_FILTERS, q: 'parcial' });
 
     fire(GenericSearchField, 'valueChange', '');
 
     expect(emitted).toEqual([EMPTY_NOTIFICATION_FILTERS]);
   });
 
-  it('offers all categories plus each one, with translated names and unread counts', () => {
+  it('shows the six category tabs across the row', () => {
     create('compact');
 
-    const select = child(GenericSelect).componentInstance as {
-      options: () => { value: string; label: string }[];
-    };
-    const options = select.options();
-
-    expect(options).toEqual([
-      { value: ALL_CATEGORIES, label: 'Todas las categorías' },
-      { value: 'CHAT', label: 'Mensajes (2)' },
-      { value: 'CUSTOM', label: 'Personalizada' },
+    expect(tabs().map(tab => tab.textContent?.trim())).toEqual([
+      'Calificaciones',
+      'Desafíos',
+      'Alertas',
+      'Mensajes',
+      'Mercado',
+      'Sistema',
     ]);
+    expect((fixture.nativeElement as ParentNode).querySelector('generic-checkbox')).toBeNull();
   });
 
-  it('picks one category in the compact selector and goes back to all', () => {
+  it('has no search box or dates in the compact version', () => {
     create('compact');
-    fire(GenericSelect, 'valueChange', 'CHAT');
-    fire(GenericSelect, 'valueChange', ALL_CATEGORIES);
+
+    expect(fixture.debugElement.query(By.directive(GenericSearchField))).toBeNull();
+    expect(fixture.debugElement.query(By.directive(GenericInput))).toBeNull();
+  });
+
+  it('picks one category with a tab and goes back to all when pressed again', () => {
+    create('compact');
+    tabs()[3]?.click();
+    fixture.detectChanges();
+    tabs()[3]?.click();
 
     expect(emitted.map(filters => filters.categories)).toEqual([['CHAT'], []]);
   });
 
+  it('marks the tab whose codes are applied', () => {
+    create('full', { ...EMPTY_NOTIFICATION_FILTERS, categories: ['CHAT'] });
+    expect(tabs()[3]?.classList.contains('is-on')).toBe(true);
+    expect(tabs()[3]?.getAttribute('aria-selected')).toBe('true');
+
+    fixture.componentRef.setInput('filters', {
+      ...EMPTY_NOTIFICATION_FILTERS,
+      categories: ['CHAT', 'CUSTOM'],
+    });
+    fixture.detectChanges();
+
+    expect(tabs().some(tab => tab.classList.contains('is-on'))).toBe(false);
+  });
+
+  it('puts No leídas beside the tabs on the history page', () => {
+    create('full');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('No leídas');
+  });
+
   it('toggles unread-only', () => {
-    create('compact');
+    create('full');
 
     fire(GenericCheckbox, 'checkedChange', true);
 
     expect(emitted).toEqual([{ ...EMPTY_NOTIFICATION_FILTERS, unreadOnly: true }]);
-  });
-
-  it('adds and removes categories in the full version', () => {
-    create('full', { ...EMPTY_NOTIFICATION_FILTERS, categories: ['CUSTOM'] });
-
-    fire(GenericCheckbox, 'checkedChange', true, 0);
-    fire(GenericCheckbox, 'checkedChange', false, 1);
-
-    expect(emitted.map(filters => filters.categories)).toEqual([['CUSTOM', 'CHAT'], []]);
   });
 
   it('sends the date range and does not send an inverted one', () => {
@@ -153,15 +169,9 @@ describe('NotificationFiltersComponent', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Rango inválido');
   });
 
-  it('clears every filter, and offers it only while one is in use', () => {
-    create('full');
-    expect(fixture.debugElement.queryAll(By.directive(GenericButton)).length).toBe(0);
+  it('does not offer a clear button', () => {
+    create('full', { ...EMPTY_NOTIFICATION_FILTERS, unreadOnly: true });
 
-    fixture.componentRef.setInput('filters', { ...EMPTY_NOTIFICATION_FILTERS, unreadOnly: true });
-    fixture.detectChanges();
-    const clear = fixture.debugElement.query(By.directive(GenericButton));
-    (clear.nativeElement as HTMLElement).dispatchEvent(new Event('click'));
-
-    expect(emitted).toEqual([EMPTY_NOTIFICATION_FILTERS]);
+    expect((fixture.nativeElement as HTMLElement).querySelector('.filters-clear')).toBeNull();
   });
 });

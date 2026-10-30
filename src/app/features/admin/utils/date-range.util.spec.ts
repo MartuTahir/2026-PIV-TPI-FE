@@ -11,6 +11,14 @@ import {
 } from './date-range.util';
 
 describe('date-range.util', () => {
+  it('defaultPeriodStartIsoDate_customPeriod_countsBothEndsAcrossTheYear', () => {
+    // GIVEN / WHEN
+    const start = defaultPeriodStartIsoDate(new Date(2026, 0, 5, 12), 7);
+
+    // THEN
+    expect(start).toBe('2025-12-30');
+  });
+
   const sample = new Date(2026, 0, 5, 8, 7, 0);
 
   it('todayIsoDate_lateYearMonthDay_padsToTwoDigits', () => {

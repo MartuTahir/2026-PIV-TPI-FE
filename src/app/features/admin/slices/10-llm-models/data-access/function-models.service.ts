@@ -1,9 +1,16 @@
-import { HttpContext, HttpHeaders, HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpEventType, HttpHeaders, HttpResourceRef } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { Observable } from 'rxjs';
+import { map, Observable, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
+import {
+  ChatStreamEvent,
+  EmptyChatMessageError,
+  LongChatMessageError,
+  MAX_CHAT_MESSAGE_LENGTH,
+  parseSse,
+} from './chat-stream';
 import {
   BackupEntry,
   ChatModerationChain,
@@ -26,9 +33,16 @@ export const MODEL_ASSIGNMENTS_BASE = '/llm/model-assignments';
 export const EVALUATOR_MODELS_BASE = '/llm/admin/evaluator-models';
 
 /** Functions with a single platform model, without backups or calibration. */
-type SingleFunction = 'MODERATOR' | 'PRACTICAL_GRADER' | 'GENERATOR' | 'AUTHORING' | 'EMBEDDING';
+type SingleFunction =
+  | 'MODERATOR'
+  | 'PRACTICAL_GRADER'
+  | 'GENERATOR'
+  | 'AUTHORING'
+  | 'OPEN_ANSWER_GRADER'
+  | 'AGENT'
+  | 'EMBEDDING';
 
-/** The screen explains these read failures in place, so they raise no global toast. */
+/** The screen presents safe errors for these requests, so they raise no global toast. */
 const quiet = (): HttpContext => new HttpContext().set(SKIP_ERROR_TOAST, true);
 
 /** A list response of llm-service: `{ items: [...] }`. */
@@ -38,9 +52,13 @@ interface Page<T> {
 
 const itemsOf = <T>(raw: unknown): readonly T[] => (raw as Page<T> | null)?.items ?? [];
 
-const idempotent = (key: string): { headers: HttpHeaders } => ({
+const idempotent = (key: string): { headers: HttpHeaders; context: HttpContext } => ({
   headers: new HttpHeaders({ 'Idempotency-Key': key }),
+  context: quiet(),
 });
+
+/** Only the Tutor and the Evaluator chain backups; the other functions have a principal only. */
+const hasBackups = (fn: LlmFunction): boolean => fn === 'TUTOR' || fn === 'EVALUATOR';
 
 const coursePath = (courseId: string): string => `/llm/courses/${encodeURIComponent(courseId)}`;
 
@@ -58,7 +76,7 @@ export class FunctionModelsService {
    */
   tutorResource(when: () => boolean): HttpResourceRef<TutorChain | undefined> {
     return this.http.resource<TutorChain>(() =>
-      when() ? `${MODEL_ASSIGNMENTS_BASE}/tutor/candidates` : undefined,
+      when() ? { url: `${MODEL_ASSIGNMENTS_BASE}/tutor/candidates`, context: quiet() } : undefined,
     );
   }
 
@@ -205,8 +223,50 @@ export class FunctionModelsService {
   }
 
   /**
+   * "Volver a heredar": the platform Agent goes back to the Tutor's model.
+   *
+   * @returns completes when the Agent has no model of its own
+   */
+  inheritAgentFromTutor(): Observable<void> {
+    return this.http.delete<void>(`${MODEL_ASSIGNMENTS_BASE}/agent`, { context: quiet() });
+  }
+
+  /**
+   * Read when an evaluator is proposed, to find its slot or a free one; the screen explains a
+   * failure, so it raises no toast.
+   *
+   * @returns the evaluator candidates that hold a slot, the one in use included
+   */
+  listEvaluatorCandidates(): Observable<readonly EvaluatorDeployment[]> {
+    return this.http
+      .get<unknown>(EVALUATOR_MODELS_BASE, { context: quiet() })
+      .pipe(map(itemsOf<EvaluatorDeployment>));
+  }
+
+  /**
+   * Registers a model as an evaluator candidate in a slot. A held slot archives its candidate, so
+   * the caller must pass a free one (see `freeEvaluatorSlot`).
+   *
+   * @param credentialId the provider
+   * @param modelId the provider's model id
+   * @param slot the candidate slot (1..3), always explicit
+   * @returns the new candidate, with its `candidateSlot`
+   */
+  createEvaluatorCandidate(
+    credentialId: string,
+    modelId: string,
+    slot: number,
+  ): Observable<EvaluatorDeployment> {
+    return this.http.post<EvaluatorDeployment>(
+      `/llm/admin/provider-credentials/${encodeURIComponent(credentialId)}/deployments`,
+      { modelId, slot },
+      { context: quiet() },
+    );
+  }
+
+  /**
    * "Guardar como candidato": the evaluator in use keeps evaluating until the candidate passes
-   * the calibration.
+   * the calibration. llm-service only accepts a deployment that holds a candidate slot.
    *
    * @param deploymentId the model
    * @returns the candidate
@@ -215,6 +275,7 @@ export class FunctionModelsService {
     return this.http.post<EvaluatorDeployment>(
       `${EVALUATOR_MODELS_BASE}/${encodeURIComponent(deploymentId)}/select-for-calibration`,
       {},
+      { context: quiet() },
     );
   }
 
@@ -225,7 +286,107 @@ export class FunctionModelsService {
    * @returns completes when archived
    */
   dropEvaluatorCandidate(deploymentId: string): Observable<void> {
-    return this.http.delete<void>(`${EVALUATOR_MODELS_BASE}/${encodeURIComponent(deploymentId)}`);
+    return this.http.delete<void>(`${EVALUATOR_MODELS_BASE}/${encodeURIComponent(deploymentId)}`, {
+      context: quiet(),
+    });
+  }
+
+  /**
+   * Streams an administrator test prompt to any registered model deployment. The route says
+   * `evaluator-models`, but llm-service resolves any deployment id; a successful stream also marks
+   * the model as verified by chat.
+   *
+   * `done` and `error` end the turn: the request is closed there, so a late chunk cannot change an
+   * answer the screen already showed as finished.
+   *
+   * @param deploymentId the registered model
+   * @param message what to ask it; an empty or over-long message never reaches llm-service
+   * @returns the provider text as it arrives, then `done` (with token usage if the stream sends it)
+   *          or `error` when the provider fails
+   */
+  chatStream(deploymentId: string, message: string): Observable<ChatStreamEvent> {
+    const text = message.trim();
+    if (!text) {
+      return throwError(() => new EmptyChatMessageError());
+    }
+    if (text.length > MAX_CHAT_MESSAGE_LENGTH) {
+      return throwError(() => new LongChatMessageError(MAX_CHAT_MESSAGE_LENGTH));
+    }
+    return new Observable<ChatStreamEvent>(subscriber => {
+      let pending = '';
+      let consumed = 0;
+      let lastType: ChatStreamEvent['type'] | null = null;
+      let finished = false;
+      /** `done` and `error` end the turn: nothing that arrives afterwards may change the answer. */
+      const completeTurn = (): void => {
+        if (finished) {
+          return;
+        }
+        finished = true;
+        subscriber.complete();
+      };
+      const emit = (): void => {
+        const parsed = parseSse(pending, lastType);
+        pending = parsed.rest;
+        lastType = parsed.lastType;
+        for (const event of parsed.events) {
+          if (finished) {
+            return;
+          }
+          subscriber.next(event);
+          if (event.type !== 'delta') {
+            completeTurn();
+            return;
+          }
+        }
+      };
+      const subscription = this.http
+        .postTextStream(
+          `${EVALUATOR_MODELS_BASE}/${encodeURIComponent(deploymentId)}/chat/stream`,
+          { message: text },
+          { context: quiet(), headers: { Accept: 'text/event-stream' } },
+        )
+        .subscribe({
+          next: event => {
+            if (finished) {
+              return;
+            }
+            if (event.type === HttpEventType.DownloadProgress) {
+              // The progress carries the whole text decoded so far: only the new tail is parsed.
+              // A shorter report (a redirection, a re-decode) must not move the offset backwards,
+              // or the bytes in between would be read twice.
+              if (event.partialText !== undefined && event.partialText.length > consumed) {
+                pending += event.partialText.slice(consumed);
+                consumed = event.partialText.length;
+                emit();
+              }
+              return;
+            }
+            if (event.type === HttpEventType.Response) {
+              if (typeof event.body === 'string') {
+                const tail = event.body.slice(consumed);
+                consumed = event.body.length;
+                if (tail) {
+                  pending += tail;
+                }
+              }
+              // The last event may arrive without its closing blank line.
+              if (pending.trim()) {
+                pending += '\n\n';
+                emit();
+              }
+            }
+          },
+          error: error => {
+            if (!finished) {
+              finished = true;
+              subscriber.error(error);
+            }
+          },
+          complete: () => completeTurn(),
+        });
+      return () => subscription.unsubscribe();
+    });
   }
 
   /**
@@ -238,7 +399,7 @@ export class FunctionModelsService {
     return this.http.resource<readonly CourseAssignment[]>(
       () => {
         const id = courseId();
-        return id ? `${coursePath(id)}/model-assignments` : undefined;
+        return id ? { url: `${coursePath(id)}/model-assignments`, context: quiet() } : undefined;
       },
       { defaultValue: [], parse: itemsOf<CourseAssignment> },
     ) as HttpResourceRef<readonly CourseAssignment[]>;
@@ -266,7 +427,7 @@ export class FunctionModelsService {
    * @param courseId the course
    * @param fn the function
    * @param principal deployment of the principal
-   * @param backups deployments of the backups (Tutor only)
+   * @param backups deployments of the backups (sent for every function with backups, see `hasBackups`)
    * @returns the function as it stands
    */
   saveForCourse(
@@ -279,11 +440,14 @@ export class FunctionModelsService {
       `${coursePath(courseId)}/model-assignments/${fn.toLowerCase()}`,
       {
         principalModelDeploymentId: principal,
-        backups: backups.map((modelDeploymentId, index) => ({
-          modelDeploymentId,
-          priority: index + 1,
-        })),
+        ...(hasBackups(fn) && {
+          backups: backups.map((modelDeploymentId, index) => ({
+            modelDeploymentId,
+            priority: index + 1,
+          })),
+        }),
       },
+      { context: quiet() },
     );
   }
 
@@ -345,9 +509,11 @@ export class FunctionModelsService {
     use: PersonalKeyUse,
     modelDeploymentId: string,
   ): Observable<PersonalKeyActivation> {
-    return this.http.put<PersonalKeyActivation>(`${coursePath(courseId)}/personal-keys/${use}`, {
-      modelDeploymentId,
-    });
+    return this.http.put<PersonalKeyActivation>(
+      `${coursePath(courseId)}/personal-keys/${use}`,
+      { modelDeploymentId },
+      { context: quiet() },
+    );
   }
 
   /**
@@ -358,7 +524,25 @@ export class FunctionModelsService {
    * @returns completes when nothing is activated any more
    */
   deactivatePersonalKey(courseId: string, use: PersonalKeyUse): Observable<unknown> {
-    return this.http.delete<unknown>(`${coursePath(courseId)}/personal-keys/${use}`);
+    return this.http.delete<unknown>(`${coursePath(courseId)}/personal-keys/${use}`, {
+      context: quiet(),
+    });
+  }
+
+  /**
+   * "Probar": a real inference with my personal key that reopens it if it was suspended. If the
+   * provider fails its error comes back and the key stays as it was.
+   *
+   * @param courseId the course
+   * @param use the use of the key
+   * @returns the activation as it stays
+   */
+  probePersonalKey(courseId: string, use: PersonalKeyUse): Observable<PersonalKeyActivation> {
+    return this.http.post<PersonalKeyActivation>(
+      `${coursePath(courseId)}/personal-keys/${use}/probe`,
+      {},
+      { context: quiet() },
+    );
   }
 
   /**
@@ -371,6 +555,7 @@ export class FunctionModelsService {
   resetForCourse(courseId: string, fn: LlmFunction): Observable<CourseAssignment> {
     return this.http.delete<CourseAssignment>(
       `${coursePath(courseId)}/model-assignments/${fn.toLowerCase()}`,
+      { context: quiet() },
     );
   }
 }

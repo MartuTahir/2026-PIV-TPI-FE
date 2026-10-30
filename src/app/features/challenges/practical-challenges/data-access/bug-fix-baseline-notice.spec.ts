@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
 import { BugFixBaseline, BugFixBaselineStatus, BugFixPreview } from './challenge-authoring.models';
+import { WriteHttpError } from './write-http-error';
 import {
   bugFixBaselineNotice,
   bugFixPreviewNotice,
   bugFixPreviewProblem,
+  bugFixPreviewRequestProblem,
   bugFixPreviewStatus,
   bugFixRunStatus,
+  bugFixSaveRequestProblem,
+  bugFixSnapshotKey,
 } from './bug-fix-baseline-notice';
 
 const run = (
@@ -23,6 +27,24 @@ const run = (
   requestedAt: '2026-10-21T12:00:00Z',
   completedAt: null,
   ...overrides,
+});
+
+describe('bug-fixing save validation', () => {
+  it.each(['REQUIRED', 'STALE', 'PENDING', 'INVALID', 'FAILED'])(
+    'translates the authoritative %s save refusal without showing backend text',
+    reason => {
+      const failure = new WriteHttpError(409, 'Internal backend text', {
+        code: `PRACTICAL_BUG_FIX_PREVIEW_${reason}`,
+        type: undefined,
+        title: undefined,
+        detail: 'Internal backend text',
+        retryAfter: undefined,
+      });
+      expect(bugFixSaveRequestProblem(failure)).toBe(
+        `practicalAuthoringV2.bugFixBaseline.saveGate.${reason.toLowerCase()}`,
+      );
+    },
+  );
 });
 
 describe('bugFixBaselineNotice', () => {
@@ -158,9 +180,31 @@ describe('bugFixPreviewProblem', () => {
     path,
     content,
   });
+  const COMPLETE = [
+    file('src/main/java/ar/edu/utn/Main.java'),
+    file('src/test/java/ar/edu/utn/visible/MainVisibleTest.java'),
+    file('tests/src/test/java/ar/edu/utn/hidden/MainHiddenTest.java'),
+    file('tests/grading.yml', 'version: 1'),
+  ];
 
-  it('accepts Java sources within the backend limits', () => {
-    expect(bugFixPreviewProblem([file('src/A.java'), file('README.md')])).toBeNull();
+  it('accepts a complete draft within the backend limits', () => {
+    expect(bugFixPreviewProblem(COMPLETE)).toBeNull();
+  });
+
+  it('treats a production package named tests as production code', () => {
+    expect(
+      bugFixPreviewProblem([file('src/main/java/com/acme/tests/Main.java'), ...COMPLETE.slice(2)]),
+    ).toBeNull();
+  });
+
+  it('reads backslash separators like the backend', () => {
+    expect(
+      bugFixPreviewProblem([
+        file('src\\main\\java\\Main.java'),
+        file('tests\\src\\test\\java\\HiddenTest.java'),
+        file('tests\\grading.yml', 'version: 1'),
+      ]),
+    ).toBeNull();
   });
 
   it('rejects no files or more than 100', () => {
@@ -178,9 +222,108 @@ describe('bugFixPreviewProblem', () => {
     );
   });
 
-  it('rejects a draft without Java files', () => {
-    expect(bugFixPreviewProblem([file('README.md')])).toBe(
+  it('rejects a draft without production Java files', () => {
+    expect(bugFixPreviewProblem([file('README.md'), ...COMPLETE.slice(1)].slice(0, 1))).toBe(
       'practicalAuthoringV2.bugFixBaseline.previewLimits.java',
     );
+    expect(bugFixPreviewProblem(COMPLETE.slice(1))).toBe(
+      'practicalAuthoringV2.bugFixBaseline.previewLimits.java',
+    );
+  });
+
+  it('asks for a private test and a non-empty grading configuration', () => {
+    expect(bugFixPreviewProblem([COMPLETE[0], COMPLETE[1], COMPLETE[3]])).toBe(
+      'practicalAuthoringV2.bugFixBaseline.previewLimits.privateTests',
+    );
+    expect(bugFixPreviewProblem([COMPLETE[0], COMPLETE[2]])).toBe(
+      'practicalAuthoringV2.bugFixBaseline.previewLimits.grading',
+    );
+    expect(bugFixPreviewProblem([COMPLETE[0], COMPLETE[2], file('tests/grading.yml', '  ')])).toBe(
+      'practicalAuthoringV2.bugFixBaseline.previewLimits.grading',
+    );
+  });
+});
+
+describe('bugFixSnapshotKey', () => {
+  const a = { path: 'src/A.java', content: 'class A {}' };
+  const b = { path: 'tests/grading.yml', content: 'version: 1' };
+
+  it('ignores order and path separators but sees every edit', () => {
+    const key = bugFixSnapshotKey([a, b]);
+
+    expect(bugFixSnapshotKey([b, a])).toBe(key);
+    expect(bugFixSnapshotKey([a, { ...b, path: 'tests\\grading.yml' }])).toBe(key);
+    expect(bugFixSnapshotKey([a, { ...b, content: 'version: 2' }])).not.toBe(key);
+    expect(bugFixSnapshotKey([a])).not.toBe(key);
+  });
+});
+
+describe('bugFixPreviewNotice with visible and private tests', () => {
+  const preview = (overrides: Partial<BugFixPreview>): BugFixPreview => ({
+    previewId: 'p-1',
+    status: 'INVALID',
+    failingTests: [],
+    passingTests: [],
+    reason: null,
+    requestedAt: '2026-10-01T12:00:00Z',
+    completedAt: '2026-10-01T12:00:05Z',
+    ...overrides,
+  });
+
+  it('says that only visible tests fail when no private test detects the bug', () => {
+    const notice = bugFixPreviewNotice(
+      preview({
+        visibleTests: { failing: ['VisibleTest#a'], passing: [] },
+        privateTests: { failing: [], passing: ['HiddenTest#b'] },
+      }),
+    );
+
+    expect(notice?.detailKey).toBe('practicalAuthoringV2.bugFixBaseline.previewInvalidVisibleOnly');
+  });
+
+  it('keeps the generic message when every test passes', () => {
+    expect(
+      bugFixPreviewNotice(
+        preview({
+          visibleTests: { failing: [], passing: ['VisibleTest#a'] },
+          privateTests: { failing: [], passing: ['HiddenTest#b'] },
+        }),
+      )?.detailKey,
+    ).toBe('practicalAuthoringV2.bugFixBaseline.previewInvalid');
+  });
+
+  it.each([
+    [
+      'The original code or its tests do not compile: javac diagnostics',
+      'previewCompilationFailed',
+    ],
+    ['No private test ran; add at least one private test', 'previewNoPrivateTests'],
+    [
+      'Complete draft previews require Sandbox; local execution cannot apply grading.yml',
+      'previewLocalUnsupported',
+    ],
+  ])('explains the failed execution: %s', (reason, key) => {
+    expect(bugFixPreviewNotice(preview({ status: 'FAILED', reason }))?.detailKey).toBe(
+      `practicalAuthoringV2.bugFixBaseline.${key}`,
+    );
+  });
+});
+
+describe('bugFixPreviewRequestProblem', () => {
+  it.each([
+    [400, 'PRACTICAL_BUG_FIX_PREVIEW_GRADING_INVALID', 'previewGradingInvalid'],
+    [503, 'PRACTICAL_BUG_FIX_PREVIEW_GRADING_UNAVAILABLE', 'previewGradingUnavailable'],
+    [400, 'https://example.test/problems/bug-fix-preview-grading-invalid', 'previewGradingInvalid'],
+    [400, undefined, 'previewRejected'],
+    [500, undefined, 'previewRequestFailed'],
+  ])('maps status %s and code %s to recovery copy', (status, code, key) => {
+    const failure = new WriteHttpError(status, 'Untranslated server detail', {
+      code,
+      type: code,
+      title: undefined,
+      detail: undefined,
+      retryAfter: undefined,
+    });
+    expect(bugFixPreviewRequestProblem(failure)).toBe(`practicalAuthoringV2.bugFixBaseline.${key}`);
   });
 });

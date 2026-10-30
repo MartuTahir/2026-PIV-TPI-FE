@@ -50,16 +50,20 @@ describe('AttendanceLayoutPageComponent', () => {
     fixture.detectChanges();
   });
 
-  it('shows the title and the four tabs of the teaching staff', () => {
-    const links = Array.from(host().querySelectorAll('nav.tabs a'));
+  it('shows "Tomar asistencia" as the header action and the other views as tabs', () => {
+    const action = host().querySelector('.tab-header-actions a');
+    const tabs = Array.from(host().querySelectorAll('generic-nav-tabs a')).map(link =>
+      link.textContent?.trim(),
+    );
 
     expect(host().textContent).toContain('Asistencias');
-    expect(links.length).toBe(4);
+    expect(action?.textContent).toContain('Tomar asistencia');
+    expect(tabs).toEqual(['Historial y alertas', 'Ranking', 'Configuración']);
   });
 
   it('explains the attendance percentage next to the title, not inside it', () => {
-    const labels = [...host().querySelectorAll('.title-row app-help-hint button')].map(button =>
-      button.getAttribute('aria-label'),
+    const labels = [...host().querySelectorAll('.tab-header-title-row app-help-hint button')].map(
+      button => button.getAttribute('aria-label'),
     );
 
     expect(labels).toEqual(['Ayuda: Porcentaje de asistencia']);

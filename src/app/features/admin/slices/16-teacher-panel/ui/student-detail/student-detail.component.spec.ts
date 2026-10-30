@@ -198,6 +198,66 @@ describe('TeacherPanelStudentDetailComponent', () => {
     expect(text()).not.toContain('pasó a');
   });
 
+  it('should show Sin cambios on a neutral badge without repeating risk levels when there is no change', () => {
+    show(
+      student({
+        evolution: {
+          trend: 'SAME',
+          words: 'Sin cambios',
+          symbol: '=',
+          from: 'Riesgo bajo',
+          to: 'Riesgo bajo',
+        },
+      }),
+    );
+
+    const trend = dialog()?.querySelector('.trend');
+    expect(trend?.getAttribute('data-trend')).toBe('SAME');
+    expect(trend?.querySelector('generic-badge')?.textContent?.trim()).toBe('Sin cambios');
+    expect(trend?.textContent).not.toContain('pasó a');
+  });
+
+  describe('lives indicator', () => {
+    const partialLives: readonly [string, Partial<StudentRowView>][] = [
+      ['no balance and no maximum', { lives: null, maxLives: null }],
+      ['a balance but no maximum', { lives: 2, maxLives: null }],
+      ['a maximum but no balance', { lives: null, maxLives: 3 }],
+    ];
+
+    for (const [label, lives] of partialLives) {
+      it(`should say the balance was not reported, never that there is no policy, with ${label}`, () => {
+        show(student({ ...lives, livesSource: null, livesExhausted: 0 }));
+
+        expect(text()).toContain('Saldo de vidas no informado');
+        expect(text()).not.toContain('política');
+        expect(dialog()?.querySelector('.lives-unavailable')).not.toBeNull();
+        expect(dialog()?.querySelector('.lives-loss-indicator')).toBeNull();
+      });
+
+      it(`should keep the times the lives ran out as a danger badge with ${label}`, () => {
+        show(
+          student({
+            ...lives,
+            livesSource: null,
+            livesExhausted: 2,
+            livesExhaustedText: '2 veces',
+          }),
+        );
+
+        const badge = dialog()?.querySelector('.lives-loss-indicator generic-badge');
+        expect(badge?.textContent).toContain('Se quedó sin vidas 2 veces.');
+        expect(text()).not.toContain('Saldo de vidas no informado');
+      });
+    }
+
+    it('should draw a badge with the heart when the balance and the maximum are known', () => {
+      show(student({ lives: 3, maxLives: 3, livesExhausted: 0, livesExhaustedText: '0 veces' }));
+
+      expect(dialog()?.querySelector('.lives-loss-indicator generic-badge')).not.toBeNull();
+      expect(dialog()?.querySelector('.lives-unavailable')).toBeNull();
+    });
+  });
+
   it('should list the reasons of the status one by one', () => {
     show(student());
 
@@ -442,7 +502,10 @@ describe('TeacherPanelStudentDetailComponent', () => {
     const levelBadge = fixture.debugElement.query(By.directive(GenericLevelBadge));
     const coinCounter = fixture.debugElement.query(By.directive(GenericCoinCounter));
     const xpBar = fixture.debugElement.query(By.directive(GenericXpBar));
-    const icons = fixture.debugElement.queryAll(By.directive(GenericIcon));
+    // Only the hearts row: the lives badge above it carries its own heart icon.
+    const icons = fixture.debugElement
+      .query(By.css('app-teacher-panel-lives-hearts'))
+      .queryAll(By.directive(GenericIcon));
 
     // THEN
     expect(levelBadge).toBeTruthy();
@@ -466,6 +529,11 @@ describe('TeacherPanelStudentDetailComponent', () => {
       icon => (icon.componentInstance as GenericIcon).name() === 'heart',
     );
     expect(filledHearts.length).toBe(3);
+
+    // The lives badge above the row keeps its own heart, asserted apart from the hearts row.
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.lives-loss-indicator generic-icon'),
+    ).not.toBeNull();
   });
 
   it('inlineNotice_whenOpenClicked_showsTextareaAndControls', () => {
@@ -647,5 +715,34 @@ describe('TeacherPanelStudentDetailComponent', () => {
     // THEN
     expect(dialog()?.querySelectorAll('.action-item').length).toBe(0);
     expect(text()).toContain('Sin acciones recientes registradas.');
+  });
+
+  describe('full progress of the student', () => {
+    const openButton = (): HTMLElement | null =>
+      element().querySelector<HTMLElement>('.progress-link button');
+
+    it('does not offer it until the page says it can be opened', () => {
+      show(student());
+
+      expect(openButton()).toBeNull();
+    });
+
+    it('offers it, in words, when the page can open it', () => {
+      fixture.componentRef.setInput('canOpenProgress', true);
+      show(student());
+
+      expect(openButton()?.textContent?.trim()).toBe('Ver el progreso completo');
+    });
+
+    it('asks the page to open it when it is picked', () => {
+      let requested = 0;
+      fixture.componentInstance.openProgress.subscribe(() => (requested += 1));
+      fixture.componentRef.setInput('canOpenProgress', true);
+      show(student());
+
+      openButton()?.click();
+
+      expect(requested).toBe(1);
+    });
   });
 });

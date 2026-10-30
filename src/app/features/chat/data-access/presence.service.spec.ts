@@ -288,6 +288,37 @@ describe('PresenceService', () => {
       expect(service.statusOf('u-1')).toBe('OFFLINE');
     });
 
+    it('skips a refresh window while the previous round is still in flight', () => {
+      vi.useFakeTimers();
+      service.watchUsers('panel', ['u-1']);
+      const first = presenceRequests(controller);
+      expect(first).toHaveLength(1);
+
+      vi.advanceTimersByTime(PRESENCE_REFRESH_MS * 3);
+      expect(presenceRequests(controller)).toHaveLength(0);
+
+      first[0].flush([]);
+      vi.advanceTimersByTime(PRESENCE_REFRESH_MS);
+      presenceRequests(controller).forEach(request => request.flush([]));
+    });
+
+    it('does not poll while the tab is hidden and reads again when it comes back', () => {
+      vi.useFakeTimers();
+      const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+      service.watchUsers('panel', ['u-1']);
+      presenceRequests(controller).forEach(request => request.flush([]));
+
+      vi.advanceTimersByTime(PRESENCE_REFRESH_MS * 3);
+      expect(presenceRequests(controller)).toHaveLength(0);
+
+      visibility.mockReturnValue('visible');
+      document.dispatchEvent(new Event('visibilitychange'));
+      const requests = presenceRequests(controller);
+      expect(requests).toHaveLength(1);
+      requests[0].flush([]);
+      visibility.mockRestore();
+    });
+
     it('stops polling once nothing is watched any more', () => {
       vi.useFakeTimers();
       service.watchUsers('panel', ['u-1']);

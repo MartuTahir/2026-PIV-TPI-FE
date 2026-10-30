@@ -20,6 +20,7 @@
 
 .catalog-form {
   display: block;
+  width: 100%;
   margin-bottom: var(--space-5);
 }
 
@@ -35,22 +36,60 @@
   gap: var(--space-4);
 }
 
-.field {
+.catalog-form-columns {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.catalog-form-columns-create {
   display: flex;
   flex-direction: column;
+  gap: var(--space-4);
+}
+
+.catalog-form-columns-edit {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.catalog-form-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.catalog-form-columns-create .catalog-form-column {
+  display: contents;
+}
+
+.catalog-form-primary-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.catalog-form-icon {
+  min-width: 0;
+}
+
+.catalog-form-columns-create .catalog-form-icon {
+  grid-column: auto;
+  grid-row: auto;
+}
+
+.catalog-form-columns-create .catalog-form-primary-fields > :first-child,
+.catalog-form-columns-create .catalog-form-primary-fields > :last-child {
+  grid-column: auto;
+  grid-row: auto;
+}
+
+.field {
+  display: flex;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  flex-direction: column;
   gap: var(--space-1);
-}
-
-.field-md {
-  max-width: 24rem;
-}
-
-.field-sm {
-  max-width: 20rem;
-}
-
-.field-wide {
-  min-width: 16rem;
 }
 
 .field-label {
@@ -67,8 +106,8 @@
 }
 
 .field-row {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: flex-end;
   gap: var(--space-3);
 }
@@ -81,16 +120,26 @@
 
 .icon-option {
   position: relative;
+  box-sizing: border-box;
+  display: grid;
+  flex: 0 0 3.5rem;
+  place-items: center;
+  width: 3.5rem;
+  min-width: 3.5rem;
+  height: 3.5rem;
+  padding: 0;
 }
 
-.icon-option-flag {
-  position: absolute;
-  top: -0.5rem;
-  right: -0.5rem;
+.catalog-insignia-option {
+  display: block;
+  width: 2.75rem;
+  height: 2.75rem;
+  object-fit: contain;
 }
 
 .form-actions {
   display: flex;
+  justify-content: flex-end;
   gap: var(--space-3);
 }
 
@@ -121,11 +170,30 @@
   gap: var(--space-3);
 }
 
+.catalog-card-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.catalog-insignia {
+  display: block;
+  flex: 0 0 4.5rem;
+  width: 4.5rem;
+  height: 4.5rem;
+  object-fit: contain;
+}
+
 .catalog-tags {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
   gap: var(--space-2);
   margin-top: var(--space-1);
+
+  /* Keep teacher actions from making only editable cards taller. */
+  min-height: 2.5rem;
 }
 
 @media (width >= 640px) {
@@ -155,5 +223,26 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
-  align-self: flex-start;
+  align-items: center;
+  margin-left: auto;
+}
+
+@media (width < 720px) {
+  .catalog-form-columns-create,
+  .catalog-form-columns-edit {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .catalog-form-primary-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .catalog-form-columns-create .catalog-form-primary-fields > :first-child,
+  .catalog-form-columns-create .catalog-form-primary-fields > :last-child,
+  .catalog-form-columns-create .field-row,
+  .catalog-form-columns-create .catalog-form-icon,
+  .catalog-form-columns-create .catalog-form-column:nth-child(2) > .field {
+    grid-column: 1;
+    grid-row: auto;
+  }
 }

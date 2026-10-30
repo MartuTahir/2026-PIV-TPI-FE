@@ -3,6 +3,8 @@ import { defaultAvatar } from '../../roadmap/data-access/avatar/avatar.models';
 import { RankingRow } from '../data-access/ranking.models';
 import {
   activeCutoffs,
+  coursePlacement,
+  censorRow,
   inRiskRegularity,
   isCandidatePromotion,
   positionGap,
@@ -48,6 +50,10 @@ describe('promotion candidate / regularity risk', () => {
     expect(isCandidatePromotion(row({ zone: 'p90', lostLives: 1, mandatoryPassedPct: 100 }))).toBe(
       false,
     );
+    // A source that does not send lives does not turn a p90 student into a non-candidate.
+    expect(
+      isCandidatePromotion(row({ zone: 'p90', lostLives: null, mandatoryPassedPct: 100 })),
+    ).toBe(true);
     expect(isCandidatePromotion(row({ zone: 'none', lostLives: 0, mandatoryPassedPct: 100 }))).toBe(
       false,
     );
@@ -307,5 +313,30 @@ describe('rankGroups (ranking of groups)', () => {
       ['Alfa', 1],
       ['Zeta', 2],
     ]);
+  });
+});
+
+describe('censorRow', () => {
+  it('drops id, name, file number and photo, and keeps the stats under the pseudonym', () => {
+    const censored = censorRow(
+      row({ studentId: 'abc', name: 'Mateo', fileNumber: '123', photoUrl: 'u.png', xpTotal: 40 }),
+      'Lambda veloz',
+    );
+
+    expect(censored).toMatchObject({ pseudonym: 'Lambda veloz', xpTotal: 40 });
+    for (const key of ['studentId', 'name', 'lastName', 'fileNumber', 'photoUrl']) {
+      expect(censored).not.toHaveProperty(key);
+    }
+  });
+});
+
+describe('coursePlacement', () => {
+  it('shares consecutive course zones and percentiles at both cutoffs', () => {
+    expect(coursePlacement(1, 24)).toEqual({ zone: 'p90', percentile: 100 });
+    expect(coursePlacement(2, 24)).toEqual({ zone: 'p90', percentile: 96 });
+    expect(coursePlacement(3, 24)).toEqual({ zone: 'none', percentile: 92 });
+    expect(coursePlacement(23, 24)).toEqual({ zone: 'p10', percentile: 8 });
+    expect(coursePlacement(1, 9)).toEqual({ zone: 'none', percentile: 100 });
+    expect(coursePlacement(1, 0)).toEqual({ zone: 'none', percentile: 0 });
   });
 });

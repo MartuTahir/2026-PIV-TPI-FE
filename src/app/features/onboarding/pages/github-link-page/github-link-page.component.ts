@@ -16,7 +16,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { GitLinkProvider, GitLinkService } from '../../data-access/git-link.service';
-import { LinkedProvidersComponent } from '../../../profile/ui/linked-providers/linked-providers.component';
+import { LinkedProvidersPanelComponent } from '../../../profile/pages/linked-providers-panel/linked-providers-panel.component';
 
 interface TourStep {
   id: string;
@@ -83,7 +83,7 @@ type Phase = 'checking' | 'entering' | 'tour' | 'link';
     GenericSpinner,
     GenericStepper,
     GenericTitle,
-    LinkedProvidersComponent,
+    LinkedProvidersPanelComponent,
     NgTemplateOutlet,
     TPipe,
   ],
@@ -119,16 +119,17 @@ export class GithubLinkPageComponent {
       this.phase.set('tour');
       return;
     }
-    if (this.showingNotice) this.phase.set('link');
+    // With a notice the answer would be ignored: the providers list reads the links itself.
+    if (this.showingNotice) {
+      this.phase.set('link');
+      return;
+    }
     this.gitLinks.list().subscribe({
       next: links => {
-        if (this.showingNotice) return;
         if (links.length > 0) this.enter();
         else this.phase.set('tour');
       },
-      error: () => {
-        if (!this.showingNotice) this.phase.set('tour');
-      },
+      error: () => this.phase.set('tour'),
     });
   }
 
@@ -162,6 +163,17 @@ export class GithubLinkPageComponent {
     }
   }
 
+  /** One step back: from the provider list to the last tour step, or to the previous tour step. */
+  back(): void {
+    this.errorMessage.set(null);
+    if (this.phase() === 'link') {
+      this.phase.set('tour');
+      this.stepIndex.set(this.steps.length - 1);
+    } else if (this.stepIndex() > 0) {
+      this.stepIndex.update(i => i - 1);
+    }
+  }
+
   /** Records the tour. Alone it never clears first_login while a provider is on. */
   private submitTour(): void {
     if (this.loading()) return;
@@ -183,7 +195,7 @@ export class GithubLinkPageComponent {
               return;
             }
             // Without a confirmed first_login=false the gate stays: the button retries.
-            this.errorMessage.set('No pudimos confirmar el onboarding. Probá de nuevo.');
+            this.errorMessage.set(this.i18n.t('onboarding.errors.confirm'));
           },
         });
       },
@@ -191,8 +203,8 @@ export class GithubLinkPageComponent {
         this.loading.set(false);
         this.errorMessage.set(
           error instanceof ApiError && error.slug === 'validation'
-            ? 'No pudimos registrar el tour. Probá de nuevo.'
-            : 'No pudimos completar el onboarding. Probá de nuevo.',
+            ? this.i18n.t('onboarding.errors.tour')
+            : this.i18n.t('onboarding.errors.complete'),
         );
       },
     });

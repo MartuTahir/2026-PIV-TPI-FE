@@ -1,16 +1,15 @@
 :host {
   display: block;
-  box-sizing: border-box;
   min-width: 0;
 }
 
-.sales {
-  display: flex;
-  flex-direction: column;
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--page-gap);
 }
 
-.top {
+.analysis-head {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
@@ -18,51 +17,32 @@
   gap: var(--space-4);
 }
 
-/* Offers on the left, failures on the right once there is room for both. */
-.panels {
+.section-head {
   display: grid;
-  gap: var(--space-4);
-  min-height: 0;
+  gap: var(--space-1);
 }
 
-/*
- * Wide screens: the page fills exactly the area below the topbar and inside the
- * shell's padding (56px topbar + 22px top + 32px bottom), so it never scrolls the
- * page. Narrower screens flow naturally and scroll like any other page.
- */
-@media (width > 1100px) {
-  :host-context(main.content) {
-    --sales-shell-offset: 110px;
-
-    height: calc(100dvh - var(--sales-shell-offset));
-  }
-
-  .sales {
-    height: 100%;
-  }
-
-  .panels {
-    flex: 1;
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-    align-items: start;
-    overflow: auto; /* safety net for very short windows; normally nothing overflows */
-  }
-}
-
-.head-block {
-  display: grid;
-  gap: var(--space-2);
-}
-
-h1 {
+h2,
+h3,
+h4 {
   margin: 0;
   color: var(--tpi-text);
-  font-size: var(--fs-h1);
 }
 
-.subtitle {
-  max-width: 64ch;
-  margin: var(--space-1) 0 0;
+h2 {
+  font-size: var(--fs-h2);
+}
+
+h3 {
+  font-size: var(--fs-h3);
+}
+
+h4 {
+  font-size: var(--fs-body);
+}
+
+.muted {
+  margin: 0;
   color: var(--tpi-text-secondary);
 }
 
@@ -70,21 +50,61 @@ h1 {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: var(--space-4);
+  gap: var(--space-3);
   min-width: 0;
-  margin: 0;
-  padding: var(--space-1) var(--space-3) var(--space-3);
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-card);
 }
 
-.period legend {
-  padding: 0 var(--space-2);
-  color: var(--tpi-text);
-  font-weight: 600;
+.catalog-stats,
+.period-sales {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
 }
 
 .loading-shapes {
   display: grid;
   gap: var(--space-4);
+}
+
+/* Offers on the left, failures and item types on the right once there is room for both. */
+.panels {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.side {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.types {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.type-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+
+.type-name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.type-bar {
+  grid-column: 1 / -1;
+}
+
+@media (width > 1100px) {
+  .panels {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    align-items: start;
+  }
 }

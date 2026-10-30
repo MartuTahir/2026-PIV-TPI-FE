@@ -21,6 +21,8 @@ export interface ChallengeRefusal {
   fields: ChallengeFormField[];
   /** A value of the advanced settings (`settings.*`) was refused. */
   settings: boolean;
+  /** Settings fields the engine named, camelCase and without the `settings.` prefix. */
+  settingsFields: string[];
   /** Something the form cannot point at was refused, e.g. the request as a whole. */
   other: boolean;
 }
@@ -34,7 +36,12 @@ export function challengeRefusal(error: unknown): ChallengeRefusal | null {
     return null;
   }
   const violations: unknown = Reflect.get(error.problem, 'violations');
-  const refusal: ChallengeRefusal = { fields: [], settings: false, other: false };
+  const refusal: ChallengeRefusal = {
+    fields: [],
+    settings: false,
+    settingsFields: [],
+    other: false,
+  };
   for (const violation of Array.isArray(violations) ? (violations as unknown[]) : []) {
     const wire: unknown =
       violation && typeof violation === 'object' ? Reflect.get(violation, 'field') : undefined;
@@ -45,6 +52,10 @@ export function challengeRefusal(error: unknown): ChallengeRefusal | null {
       }
     } else if (typeof wire === 'string' && /^settings\b/.test(wire)) {
       refusal.settings = true;
+      const setting = settingsField(wire);
+      if (setting && !refusal.settingsFields.includes(setting)) {
+        refusal.settingsFields.push(setting);
+      }
     } else {
       refusal.other = true;
     }
@@ -53,6 +64,14 @@ export function challengeRefusal(error: unknown): ChallengeRefusal | null {
     refusal.other = true;
   }
   return refusal;
+}
+
+/** `settings.items_allowed` (or `settings.itemsAllowed`) as the settings field `itemsAllowed`. */
+function settingsField(wire: string): string | undefined {
+  const name = wire.replace(/^settings\.?/, '');
+  return name
+    ? name.replace(/_([a-z])/g, (_match, letter: string) => letter.toUpperCase())
+    : undefined;
 }
 
 /**
@@ -72,7 +91,7 @@ export type RefusedValues = Partial<Record<ChallengeFormField, string>>;
 /** Keeps the value each refused field had when the form was sent. */
 export function refusedValues(
   refusal: ChallengeRefusal | null,
-  sent: Record<ChallengeFormField, string>,
+  sent: Partial<Record<ChallengeFormField, string>>,
 ): RefusedValues {
   return Object.fromEntries((refusal?.fields ?? []).map(field => [field, sent[field]]));
 }

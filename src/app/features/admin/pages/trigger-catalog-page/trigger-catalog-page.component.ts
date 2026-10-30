@@ -16,7 +16,8 @@ import { NotificationTrigger } from '../../data-access/notification-trigger.mode
 import { NotificationTriggerService } from '../../data-access/notification-trigger.service';
 import { TriggerFormModalComponent } from '../../ui/trigger-form-modal/trigger-form-modal.component';
 import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/trigger-status-dialog.component';
-import { userErrorMessage } from '../../utils/user-error-message.util';
+import { userErrorMessage } from '../../../../core/http/user-error-message';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 
 /**
  * ADMIN page component for managing the Notification Trigger Catalog.
@@ -37,31 +38,30 @@ import { userErrorMessage } from '../../utils/user-error-message.util';
     GenericCallout,
     TriggerFormModalComponent,
     TriggerStatusDialogComponent,
+    TPipe,
   ],
   template: `
     <section class="catalog-page" aria-labelledby="catalog-heading">
       <header class="page-header">
         <div class="header-titles">
-          <h1 id="catalog-heading" class="page-title">Catálogo de Disparadores</h1>
-          <p class="page-subtitle">
-            Administración de disparadores de eventos vinculados a plantillas de notificación.
-          </p>
+          <h1 id="catalog-heading" class="page-title">{{ 'admin.triggers.catalog.title' | t }}</h1>
+          <p class="page-subtitle">{{ 'admin.triggers.catalog.subtitle' | t }}</p>
         </div>
         <div class="header-actions">
           <generic-button
             variant="primary"
             size="md"
             (click)="onCreateTrigger()"
-            aria-label="Crear nuevo disparador de notificación"
+            [attr.aria-label]="'admin.triggers.catalog.createAria' | t"
           >
-            + Nuevo Disparador
+            {{ 'admin.triggers.catalog.newTrigger' | t }}
           </generic-button>
         </div>
       </header>
 
       @if (operationError()) {
         <div class="state-container error-banner-container" role="alert" aria-live="assertive">
-          <generic-callout tone="danger" [title]="'Error en la operación'">
+          <generic-callout tone="danger" [title]="'admin.triggers.catalog.operationErrorTitle' | t">
             <p>{{ operationError() }}</p>
           </generic-callout>
         </div>
@@ -69,39 +69,43 @@ import { userErrorMessage } from '../../utils/user-error-message.util';
 
       @if (triggersResource.isLoading() && !triggersResource.hasValue()) {
         <div class="state-container loading-state" role="status" aria-busy="true">
-          <span class="tpi-sr-only">Cargando catálogo de disparadores...</span>
+          <span class="tpi-sr-only">{{ 'admin.triggers.catalog.loading' | t }}</span>
           <generic-skeleton variant="text" [lines]="5" aria-hidden="true" />
         </div>
       } @else if (triggersResource.error()) {
         <div class="state-container error-state" role="alert" aria-live="assertive">
-          <generic-callout tone="danger" [title]="'Error al cargar el catálogo'">
-            <p>No fue posible obtener el catálogo de disparadores desde el servidor.</p>
+          <generic-callout tone="danger" [title]="'admin.triggers.catalog.loadErrorTitle' | t">
+            <p>{{ 'admin.triggers.catalog.loadErrorText' | t }}</p>
             <div class="callout-actions">
               <generic-button
                 variant="ghost"
                 size="sm"
                 (click)="onRetry()"
-                aria-label="Reintentar carga del catálogo de disparadores"
+                [attr.aria-label]="'admin.triggers.catalog.retryAria' | t"
               >
-                Reintentar
+                {{ 'admin.triggers.catalog.retry' | t }}
               </generic-button>
             </div>
           </generic-callout>
         </div>
       } @else if (isEmpty()) {
-        <div class="state-container empty-state" role="region" aria-label="Catálogo sin elementos">
+        <div
+          class="state-container empty-state"
+          role="region"
+          [attr.aria-label]="'admin.triggers.catalog.emptyRegion' | t"
+        >
           <generic-empty-state
-            [title]="'No hay disparadores configurados'"
-            description="Aún no se han dado de alta disparadores de notificación en el catálogo del sistema."
+            [title]="'admin.triggers.catalog.emptyTitle' | t"
+            [description]="'admin.triggers.catalog.emptyText' | t"
           >
             <div action>
               <generic-button
                 variant="primary"
                 size="sm"
                 (click)="onCreateTrigger()"
-                aria-label="Crear el primer disparador del sistema"
+                [attr.aria-label]="'admin.triggers.catalog.createFirstAria' | t"
               >
-                + Nuevo Disparador
+                {{ 'admin.triggers.catalog.newTrigger' | t }}
               </generic-button>
             </div>
           </generic-empty-state>
@@ -109,12 +113,12 @@ import { userErrorMessage } from '../../utils/user-error-message.util';
       } @else {
         <generic-table
           rowKey="triggerId"
-          [columns]="columns"
+          [columns]="columns()"
           [rows]="rows()"
           [searchable]="false"
           [pageSize]="rows().length"
-          caption="Disparadores de notificación"
-          emptyMessage="No hay disparadores configurados"
+          [caption]="'admin.triggers.catalog.caption' | t"
+          [emptyMessage]="'admin.triggers.catalog.emptyTitle' | t"
         >
           <ng-template genericTableCell="triggerName" let-row>
             @let trigger = triggerOf(row);
@@ -125,17 +129,21 @@ import { userErrorMessage } from '../../utils/user-error-message.util';
 
           <ng-template genericTableCell="templateId" let-row>
             @if (triggerOf(row).templateId) {
-              <span class="template-state">Asignada</span>
+              <span class="template-state">{{ 'admin.triggers.catalog.assigned' | t }}</span>
             } @else {
-              <span class="template-state">Sin plantilla</span>
+              <span class="template-state">{{ 'admin.triggers.catalog.noTemplate' | t }}</span>
             }
           </ng-template>
 
           <ng-template genericTableCell="type" let-row>
             @if (triggerOf(row).systemRequired) {
-              <generic-badge tone="gold" appearance="soft" size="sm">Protegido</generic-badge>
+              <generic-badge tone="gold" appearance="soft" size="sm">
+                {{ 'admin.triggers.catalog.protected' | t }}
+              </generic-badge>
             } @else {
-              <span class="configurable-label">Configurable</span>
+              <span class="configurable-label">
+                {{ 'admin.triggers.catalog.configurable' | t }}
+              </span>
             }
           </ng-template>
 
@@ -146,7 +154,7 @@ import { userErrorMessage } from '../../utils/user-error-message.util';
               appearance="soft"
               size="sm"
             >
-              {{ trigger.status }}
+              {{ statusLabel(trigger.status) }}
             </generic-badge>
           </ng-template>
 
@@ -159,33 +167,34 @@ import { userErrorMessage } from '../../utils/user-error-message.util';
                   size="sm"
                   [disabled]="trigger.systemRequired"
                   [ariaLabel]="
-                    trigger.systemRequired
-                      ? 'Disparador obligatorio del sistema ' +
-                        trigger.triggerName +
-                        '; no puede pausarse'
-                      : 'Pausar disparador ' + trigger.triggerName
+                    (trigger.systemRequired
+                      ? 'admin.triggers.catalog.requiredAria'
+                      : 'admin.triggers.catalog.pauseAria'
+                    ) | t: { name: trigger.triggerName }
                   "
                   (click)="onOpenStatusDialog(trigger)"
                 >
-                  Pausar
+                  {{ 'admin.triggers.catalog.pause' | t }}
                 </generic-button>
               } @else {
                 <generic-button
                   variant="primary"
                   size="sm"
-                  [ariaLabel]="'Activar disparador ' + trigger.triggerName"
+                  [ariaLabel]="
+                    'admin.triggers.catalog.activateAria' | t: { name: trigger.triggerName }
+                  "
                   (click)="onOpenStatusDialog(trigger)"
                 >
-                  Activar
+                  {{ 'admin.triggers.catalog.activate' | t }}
                 </generic-button>
               }
               <generic-button
                 variant="ghost"
                 size="sm"
-                [ariaLabel]="'Editar disparador ' + trigger.triggerName"
+                [ariaLabel]="'admin.triggers.catalog.editAria' | t: { name: trigger.triggerName }"
                 (click)="onEditTrigger(trigger.triggerId)"
               >
-                Editar
+                {{ 'admin.triggers.catalog.edit' | t }}
               </generic-button>
             </div>
           </ng-template>
@@ -300,6 +309,7 @@ import { userErrorMessage } from '../../utils/user-error-message.util';
 })
 export class TriggerCatalogPageComponent {
   private readonly triggerService = inject(NotificationTriggerService);
+  private readonly i18n = inject(I18nPort);
 
   /** Stores previous active element for accessible focus restoration (A11Y-14) */
   private lastActiveElement: HTMLElement | null = null;
@@ -322,27 +332,45 @@ export class TriggerCatalogPageComponent {
   });
 
   /** Columns of the catalog; the cells render the trigger itself, looked up by its id. */
-  readonly columns: GenericTableColumn[] = [
-    { key: 'triggerName', header: 'Disparador (Trigger)' },
-    { key: 'templateId', header: 'Plantilla asignada', priority: 'secondary' },
-    { key: 'channel', header: 'Canal', priority: 'secondary' },
-    { key: 'type', header: 'Tipo', priority: 'secondary' },
-    { key: 'status', header: 'Estado' },
-    { key: 'actions', header: 'Acción', align: 'right' },
-  ];
+  readonly columns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
+    const header = (name: string): string => this.i18n.t(`admin.triggers.catalog.columns.${name}`);
+    return [
+      { key: 'triggerName', header: header('trigger') },
+      { key: 'templateId', header: header('template'), priority: 'secondary' },
+      { key: 'channel', header: header('channel'), priority: 'secondary' },
+      { key: 'type', header: header('type'), priority: 'secondary' },
+      { key: 'status', header: header('status') },
+      { key: 'actions', header: header('actions'), align: 'right' },
+    ];
+  });
+
+  /** Label of a trigger status; an unknown value is shown as the backend sent it. */
+  statusLabel(status: string): string {
+    const key = `admin.triggers.catalog.statusValue.${status}`;
+    return this.i18n.has(key) ? this.i18n.t(key) : status;
+  }
 
   /** Table rows: simple values, plus the id that finds the trigger behind each row. */
-  readonly rows = computed<GenericTableRow[]>(() =>
-    this.triggers().map(trigger => ({
+  readonly rows = computed<GenericTableRow[]>(() => {
+    this.i18n.lang();
+    return this.triggers().map(trigger => ({
       triggerId: trigger.triggerId,
       triggerName: trigger.triggerName,
       templateId: trigger.templateId,
-      channel: trigger.channel === 'IN_APP' ? 'En la app' : trigger.channel,
-      type: trigger.systemRequired ? 'Protegido' : 'Configurable',
+      channel:
+        trigger.channel === 'IN_APP'
+          ? this.i18n.t('admin.triggers.catalog.channelInApp')
+          : trigger.channel,
+      type: this.i18n.t(
+        trigger.systemRequired
+          ? 'admin.triggers.catalog.protected'
+          : 'admin.triggers.catalog.configurable',
+      ),
       status: trigger.status,
       actions: null,
-    })),
-  );
+    }));
+  });
 
   private readonly triggersById = computed(
     () => new Map(this.triggers().map(trigger => [trigger.triggerId, trigger])),
@@ -449,13 +477,13 @@ export class TriggerCatalogPageComponent {
         },
         error: (err: unknown) => {
           this.statusDialogTrigger.set(null);
-          const errorPayload = err as { error?: { code?: string } } | undefined;
-          const serverCode = errorPayload?.error?.code;
-          const msg =
-            serverCode === 'SYSTEM_TRIGGER_CANNOT_BE_DISABLED'
-              ? 'El disparador es obligatorio para el sistema y no puede ser desactivado.'
-              : userErrorMessage(err, 'Ocurrió un error al cambiar el estado del disparador.');
-          this.operationError.set(msg);
+          this.operationError.set(
+            userErrorMessage(
+              err,
+              this.i18n,
+              this.i18n.t('admin.triggers.catalog.statusChangeFailed'),
+            ),
+          );
           this.triggerService.reload();
           this.restoreActiveElement();
         },

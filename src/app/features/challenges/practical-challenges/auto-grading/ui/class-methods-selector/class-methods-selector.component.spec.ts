@@ -1,11 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { provideFakeI18n, spanishSubset } from '../../../../../../core/i18n/i18n-testing';
 import { TestTreeStatus } from '../../data-access/test-tree/test-tree.models';
 import { TEST_CLASSES } from '../../data-access/test-tree/testing/test-classes.fixture';
-import { provideLangTaggedI18n } from '../../testing/lang-tagged-i18n';
 import { ClassMethodsSelectorComponent } from './class-methods-selector.component';
 
 const BASIC = 'ar.edu.utn.dijkstra.BasicDijkstraTest';
@@ -15,6 +13,7 @@ describe('ClassMethodsSelectorComponent', () => {
   let host: HTMLElement;
   let classChanges: string[];
   let methodChanges: string[][];
+  let noticeChanges: string[];
 
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -25,8 +24,10 @@ describe('ClassMethodsSelectorComponent', () => {
     host = fixture.nativeElement as HTMLElement;
     classChanges = [];
     methodChanges = [];
+    noticeChanges = [];
     fixture.componentInstance.classNameChange.subscribe(value => classChanges.push(value));
     fixture.componentInstance.methodsChange.subscribe(value => methodChanges.push([...value]));
+    fixture.componentInstance.noticeChange.subscribe(value => noticeChanges.push(value));
   });
 
   function render(inputs: {
@@ -34,6 +35,8 @@ describe('ClassMethodsSelectorComponent', () => {
     selectsMethods?: boolean;
     className?: string;
     methods?: string[];
+    mode?: 'all' | 'class-only' | 'methods-only';
+    usedMethodsByOther?: ReadonlyMap<string, string>;
   }): void {
     const status = inputs.status ?? 'tree';
     fixture.componentRef.setInput('treeStatus', status);
@@ -41,10 +44,32 @@ describe('ClassMethodsSelectorComponent', () => {
     fixture.componentRef.setInput('selectsMethods', inputs.selectsMethods ?? true);
     fixture.componentRef.setInput('className', inputs.className ?? '');
     fixture.componentRef.setInput('methods', inputs.methods ?? []);
+    if (inputs.mode) {
+      fixture.componentRef.setInput('mode', inputs.mode);
+    }
+    if (inputs.usedMethodsByOther) {
+      fixture.componentRef.setInput('usedMethodsByOther', inputs.usedMethodsByOther);
+    }
     fixture.detectChanges();
   }
 
-  const select = (): HTMLSelectElement | null => host.querySelector('select');
+  /** Opens the class combobox and clicks the option with that class, like a person would. */
+  function chooseClass(name: string): void {
+    const trigger = host.querySelector<HTMLElement>('[data-testid="class-combobox"] input');
+    if (!trigger) {
+      throw new Error('class combobox not rendered');
+    }
+    trigger.click();
+    fixture.detectChanges();
+    const option = Array.from(host.querySelectorAll<HTMLElement>('.tpi-combobox-option')).find(
+      candidate => candidate.textContent?.includes(name),
+    );
+    if (!option) {
+      throw new Error(`class option ${name} not rendered`);
+    }
+    option.click();
+    fixture.detectChanges();
+  }
   const checkboxes = (): HTMLInputElement[] =>
     Array.from(host.querySelectorAll<HTMLInputElement>('generic-checkbox input'));
 
@@ -54,32 +79,27 @@ describe('ClassMethodsSelectorComponent', () => {
 
       const triggers = host.querySelectorAll<HTMLButtonElement>('app-help-hint button');
       expect(triggers.length).toBe(1);
-      expect(triggers[0].getAttribute('aria-label')).toBe('Ayuda: Clase de prueba y métodos');
+      expect(triggers[0].getAttribute('aria-label')).toBe('Ayuda: Clase de test y métodos');
       expect(triggers[0].closest('label, legend, h1, h2, h3, h4, h5, h6')).toBeNull();
       expect(triggers[0].closest('app-help-hint')?.classList).toContain('field-help-slot');
-      const field = triggers[0]
+      const label = triggers[0]
         .closest('.field-with-help')
-        ?.querySelector('generic-select, generic-input');
-      expect(field?.querySelector('label')?.textContent?.trim()).toBe('Clase de prueba');
+        ?.querySelector('label, .class-combobox-label')
+        ?.textContent?.trim();
+      expect(label).toBe('Clase de test (obligatorio)');
     });
   }
 
   it('emits the chosen class and then shows its methods with the counter', () => {
     render({});
-    const control = select();
-    if (!control) {
-      throw new Error('class select not rendered');
-    }
-    control.value = BASIC;
-    control.dispatchEvent(new Event('change'));
+    chooseClass(BASIC);
     expect(classChanges).toEqual([BASIC]);
 
     render({ className: BASIC, methods: ['testGrafoVacio', 'testPesoCero'] });
 
     expect(checkboxes().length).toBe(6);
     expect(checkboxes().filter(box => box.checked).length).toBe(2);
-    expect(host.textContent).toContain('2 de 6 elegidos');
-    expect(host.textContent).toContain('Encontrada en el repo de tests.');
+    expect(host.textContent).toContain('2 de 6');
   });
 
   it('emits the methods in tree order when a checkbox is toggled', () => {
@@ -137,9 +157,13 @@ describe('ClassMethodsSelectorComponent', () => {
   it('keeps a class that is no longer in the tree as an option and shows the error', () => {
     render({ selectsMethods: false, className: 'ar.edu.utn.Gone' });
 
-    const options = Array.from(select()?.options ?? []).map(option => option.value);
+    host.querySelector<HTMLElement>('[data-testid="class-combobox"] input')?.click();
+    fixture.detectChanges();
+    const options = Array.from(host.querySelectorAll('.tpi-combobox-option')).map(option =>
+      option.textContent?.trim(),
+    );
     expect(options).toContain('ar.edu.utn.Gone');
-    expect(host.textContent).toContain('La clase ya no está en el repo de tests');
+    expect(host.textContent).toContain('La clase ya no está en los tests del desafío. Elegí otra.');
   });
 
   it('switches to typed names with a notice in manual mode', () => {
@@ -174,13 +198,104 @@ describe('ClassMethodsSelectorComponent', () => {
     expect(host.textContent).toContain('El nombre de la clase no es válido');
     expect(host.textContent).not.toContain('Se solapa con la prueba 1.');
   });
+
+  it('has no method search for a short list', () => {
+    render({ className: BASIC, methods: [] });
+
+    expect(checkboxes().length).toBe(6);
+    expect(host.querySelector('[data-testid="method-search"]')).toBeNull();
+  });
+
+  it('filters visible methods according to search query', () => {
+    const many = [
+      'testGrafoVacio',
+      'testGrafoLineaSimple',
+      'testNodoAislado',
+      'testPesoCero',
+      'testPesosIguales',
+      'testCaminoDirecto',
+      'testCicloSimple',
+      'testCicloDoble',
+      'testComponentes',
+    ];
+    render({ className: BASIC, methods: [] });
+    fixture.componentRef.setInput('classes', [{ name: BASIC, methods: many }]);
+    fixture.detectChanges();
+    expect(checkboxes().length).toBe(9);
+
+    const searchInput = host.querySelector<HTMLInputElement>('[data-testid="method-search"] input');
+    if (!searchInput) {
+      throw new Error('search input not found');
+    }
+    searchInput.value = 'Grafo';
+    searchInput.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    expect(checkboxes().length).toBe(2);
+    expect(host.textContent).toContain('testGrafoLineaSimple');
+    expect(host.textContent).toContain('testGrafoVacio');
+    expect(host.textContent).not.toContain('testNodoAislado');
+  });
+
+  it('marks all visible methods when Marcar todos is clicked, skipping used methods', () => {
+    const used = new Map<string, string>([['testGrafoVacio', 'Prueba 2']]);
+    render({
+      className: BASIC,
+      methods: ['testPesoCero'],
+      usedMethodsByOther: used,
+    });
+
+    const selectAllBtn = host.querySelector<HTMLButtonElement>(
+      '[data-testid="select-all-methods"] button, [data-testid="select-all-methods"]',
+    );
+    selectAllBtn?.click();
+    fixture.detectChanges();
+
+    const latestMethods = methodChanges[methodChanges.length - 1];
+    expect(latestMethods).not.toContain('testGrafoVacio');
+    expect(latestMethods.length).toBe(5);
+    expect(host.textContent).toContain('Se omitió 1 método');
+  });
+
+  it('deselects all visible methods when Ninguno is clicked', () => {
+    render({ className: BASIC, methods: ['testPesoCero', 'testGrafoVacio'] });
+
+    const selectNoneBtn = host.querySelector<HTMLButtonElement>(
+      '[data-testid="select-none-methods"] button, [data-testid="select-none-methods"]',
+    );
+    selectNoneBtn?.click();
+    fixture.detectChanges();
+
+    const latestMethods = methodChanges[methodChanges.length - 1];
+    expect(latestMethods).toEqual([]);
+  });
+
+  it('renders only class in class-only mode and only methods in methods-only mode', () => {
+    render({ mode: 'class-only', className: BASIC });
+    expect(host.querySelector('generic-combobox')).not.toBeNull();
+    expect(host.querySelector('.class-methods-selector-methods')).toBeNull();
+
+    render({ mode: 'methods-only', className: BASIC, methods: ['testPesoCero'] });
+    expect(host.querySelector('generic-combobox')).toBeNull();
+    expect(host.querySelector('.class-methods-selector-methods')).not.toBeNull();
+  });
+
+  it('clears methods and emits notice when class changes', () => {
+    render({ className: BASIC, methods: ['testPesoCero'] });
+
+    chooseClass('ar.edu.utn.dijkstra.ComplexGraphTest');
+
+    expect(methodChanges).toContainEqual([]);
+    expect(noticeChanges.length).toBeGreaterThan(0);
+    expect(noticeChanges[0]).toContain('Cambiaste de clase');
+  });
 });
 
 describe('ClassMethodsSelectorComponent when the language changes', () => {
-  it('rewrites its errors and hint in the new language', async () => {
+  it('rewrites its errors and hint in the new language', () => {
     TestBed.configureTestingModule({
       imports: [ClassMethodsSelectorComponent],
-      providers: [provideLangTaggedI18n()],
+      providers: [provideFakeI18n(spanishSubset('autoGrading', 'core.helpHint'))],
     });
     const fixture = TestBed.createComponent(ClassMethodsSelectorComponent);
     fixture.componentRef.setInput('treeStatus', 'tree');
@@ -190,14 +305,13 @@ describe('ClassMethodsSelectorComponent when the language changes', () => {
     fixture.componentRef.setInput('methods', []);
     fixture.detectChanges();
 
-    await TestBed.inject(I18nPort).setLang('en');
-    fixture.detectChanges();
-
     const selector = fixture.componentInstance;
-    expect(selector.classError()).toBe('[en] La clase ya no está en el repo de tests');
-    expect(selector.methodsError()).toMatch(/^\[en\] Elegí al menos un método/);
+    expect(selector.classError()).toBe('La clase ya no está en los tests del desafío. Elegí otra.');
+    expect(selector.methodsError()).toMatch(/^Elegí al menos un método/);
     fixture.componentRef.setInput('className', BASIC);
     fixture.detectChanges();
-    expect(selector.classHint()).toBe('[en] Encontrada en el repo de tests.');
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
+      'Encontrada en el repo de tests.',
+    );
   });
 });

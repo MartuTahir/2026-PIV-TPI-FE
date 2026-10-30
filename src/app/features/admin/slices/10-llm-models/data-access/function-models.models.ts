@@ -11,6 +11,8 @@ export type LlmFunction =
   | 'PRACTICAL_GRADER'
   | 'GENERATOR'
   | 'AUTHORING'
+  | 'OPEN_ANSWER_GRADER'
+  | 'AGENT'
   | 'EMBEDDING';
 
 /**
@@ -30,8 +32,10 @@ export interface FunctionSpec {
 /** Same order as the approved mockup; the Generator goes after the Evaluator. */
 export const FUNCTIONS: readonly FunctionSpec[] = [
   { key: 'TUTOR', kind: 'chat' },
+  { key: 'AGENT', kind: 'chat' },
   { key: 'MODERATOR', kind: 'chat' },
   { key: 'EVALUATOR', kind: 'chat' },
+  { key: 'OPEN_ANSWER_GRADER', kind: 'chat' },
   { key: 'GENERATOR', kind: 'chat', platformOnly: true },
   { key: 'AUTHORING', kind: 'chat' },
   { key: 'PRACTICAL_GRADER', kind: 'chat' },
@@ -280,6 +284,8 @@ export const MAX_CHAT_MODERATION_BACKUPS = 1;
 /** `GET /llm/model-assignments/{function}`. */
 export interface SingleAssignment {
   readonly modelDeploymentId: string;
+  /** Only the Agent: `TUTOR` while it has no model of its own and uses the Tutor's. */
+  readonly inheritedFrom?: 'TUTOR' | null;
 }
 
 /** An evaluator deployment (`/llm/admin/evaluator-models/**`). */
@@ -290,6 +296,45 @@ export interface EvaluatorDeployment {
   readonly modelId: string;
   readonly state: string;
   readonly createdAt: string;
+  /** The candidate slot (1..3) it holds; absent for a model registered without one. */
+  readonly candidateSlot?: number | null;
+  /** When a test chat with it last succeeded. */
+  readonly chatVerifiedAt?: string | null;
+}
+
+/** llm-service keeps at most three evaluator candidates, one per slot. */
+export const EVALUATOR_CANDIDATE_SLOTS: readonly number[] = [1, 2, 3];
+
+/**
+ * A slot no candidate holds. Registering in a held slot archives its candidate, so the slot of the
+ * evaluator in use is never offered even when the list misses it.
+ *
+ * @param candidates the evaluator candidates (`GET /llm/admin/evaluator-models`)
+ * @param active the evaluator in use, if any
+ * @returns the first free slot, or null when the three are taken
+ */
+export function freeEvaluatorSlot(
+  candidates: readonly EvaluatorDeployment[],
+  active: EvaluatorDeployment | null,
+): number | null {
+  const taken = new Set(
+    [...candidates, ...(active ? [active] : [])]
+      .map(candidate => candidate.candidateSlot)
+      .filter((slot): slot is number => slot !== null && slot !== undefined),
+  );
+  return EVALUATOR_CANDIDATE_SLOTS.find(slot => !taken.has(slot)) ?? null;
+}
+
+/** llm-service refuses to calibrate a disabled candidate, so it is never reused. */
+export const DISABLED_EVALUATOR_STATE = 'DISABLED';
+
+/** The three candidate slots are taken: one must be dropped before proposing another model. */
+export class NoFreeEvaluatorSlotError extends Error {
+  /** @param droppable the candidates holding a slot, the evaluator in use left out */
+  constructor(readonly droppable: readonly EvaluatorDeployment[]) {
+    super('Every evaluator candidate slot is taken');
+    this.name = 'NoFreeEvaluatorSlotError';
+  }
 }
 
 /** What a course uses for a function (`GET /llm/courses/{id}/model-assignments`). */
@@ -305,8 +350,22 @@ export interface CourseAssignment {
   readonly assignedAt?: string | null;
 }
 
-/** What a personal key can be activated for in a course (decision of 2026-10-21). */
-export type PersonalKeyUse = 'generator' | 'tutor';
+/** Why the platform cut a personal key: no balance left at the provider, or repeated failures. */
+export type SuspendedReason = 'PROVIDER_ECONOMIC_QUOTA' | 'REPEATED_FAILURES';
+
+/**
+ * What a personal key can be activated for in a course. The generator is one per teacher; every
+ * other use is one per course.
+ */
+export type PersonalKeyUse =
+  | 'generator'
+  | 'tutor'
+  | 'moderator'
+  | 'authoring'
+  | 'practical_grader'
+  | 'open_answer_grader'
+  | 'agent'
+  | 'evaluator';
 
 /**
  * A personal key activated in a course (`GET /llm/courses/{id}/personal-keys`). The generator is
@@ -317,8 +376,17 @@ export interface PersonalKeyActivation {
   readonly function: PersonalKeyUse;
   readonly ownerUserId: string;
   readonly mine: boolean;
-  /** `UNAVAILABLE` when the key or the model was disabled or removed: the platform answers. */
-  readonly status: 'ACTIVE' | 'UNAVAILABLE';
+  /**
+   * `UNAVAILABLE` when the key or the model was disabled or removed; `SUSPENDED` when the platform
+   * cut the key (see `suspendedReason`). In both the platform answers meanwhile.
+   */
+  readonly status: 'ACTIVE' | 'UNAVAILABLE' | 'SUSPENDED';
+  /** Why the key is suspended; only for its owner. */
+  readonly suspendedReason?: SuspendedReason | null;
+  /** When it was suspended (ISO-8601); only for its owner. */
+  readonly suspendedAt?: string | null;
+  /** Only for `REPEATED_FAILURES`: when the suspension ends by itself (ISO-8601). */
+  readonly suspendedUntil?: string | null;
   /** Only for its owner. */
   readonly model?: {
     readonly modelDeploymentId: string;

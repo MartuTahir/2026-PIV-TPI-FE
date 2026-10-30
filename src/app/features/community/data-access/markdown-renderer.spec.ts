@@ -83,13 +83,43 @@ describe('renderMarkdown', () => {
     expect(doc.querySelectorAll('p br')).toHaveLength(1);
   });
 
-  it('shows a task list box as text, not as a native checkbox', () => {
+  it('uses soft line breaks when a Markdown document asks for them', () => {
+    const doc = renderHtml('primera línea\nsegunda línea', { hardLineBreaks: false });
+
+    expect(doc.querySelectorAll('p br')).toHaveLength(0);
+    expect(doc.querySelector('p')?.textContent).toBe('primera línea\nsegunda línea');
+  });
+
+  it('flows a hand-wrapped document: paragraphs and list items read as one line each', () => {
+    const doc = renderHtml(
+      [
+        'Proyecto de ejemplo en Java 21 para probar el',
+        'circuito completo.',
+        '',
+        'Otro párrafo.',
+        '',
+        '- un ítem',
+        '  que sigue',
+        '- otro',
+      ].join('\n'),
+      { hardLineBreaks: false },
+    );
+
+    expect(doc.querySelectorAll('br')).toHaveLength(0);
+    expect(Array.from(doc.querySelectorAll('p')).map(p => p.textContent)).toEqual([
+      'Proyecto de ejemplo en Java 21 para probar el\ncircuito completo.',
+      'Otro párrafo.',
+    ]);
+    expect(doc.querySelector('li')?.textContent).toBe('un ítem\nque sigue');
+  });
+
+  it('shows a task list as a read-only visual checkbox, not as a native control', () => {
     const doc = renderHtml('- [x] hecho\n- [ ] pendiente');
 
     expect(doc.querySelector('input')).toBeNull();
     expect(Array.from(doc.querySelectorAll('li')).map(li => li.textContent)).toEqual([
-      '[x] hecho',
-      '[ ] pendiente',
+      '☑hecho',
+      '☐pendiente',
     ]);
   });
 
@@ -142,14 +172,14 @@ describe('renderMarkdown', () => {
       ]);
     });
 
-    it('turns each leading tab into four spaces, as marked does', () => {
+    it('keeps leading tabs verbatim in a code block', () => {
       const [segment] = renderMarkdown(
         '```java\nclass A {\n\tvoid m() {\n\t\treturn;\n\t}\n}\n```',
       );
 
       expect(segment).toEqual({
         kind: 'code',
-        code: 'class A {\n    void m() {\n        return;\n    }\n}',
+        code: 'class A {\n\tvoid m() {\n\t\treturn;\n\t}\n}',
         language: 'java',
       });
     });

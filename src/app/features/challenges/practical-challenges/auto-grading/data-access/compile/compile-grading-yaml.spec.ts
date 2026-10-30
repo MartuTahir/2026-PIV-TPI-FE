@@ -193,4 +193,38 @@ describe('compileGradingYaml', () => {
       'schemaVersion: 1\nprofile: java21-junit\nlimits:\n  timeoutSec: 20\n  memoryMb: 512\nsuites: []\n',
     );
   });
+
+  it('omitsRetiredIdsWhenEmptyOrUndefined', () => {
+    expect(compileGradingYaml(model(MOCKUP_CARDS, { retiredIds: undefined }))).toBe(
+      FORM_CANONICAL_V1_YAML,
+    );
+    expect(compileGradingYaml(model(MOCKUP_CARDS, { retiredIds: [] }))).toBe(
+      FORM_CANONICAL_V1_YAML,
+    );
+  });
+
+  it('emitsRetiredIdsAtTheEndWhenPresent', () => {
+    const yaml = compileGradingYaml(model([], { retiredIds: ['old-suite', 'second-suite'] }));
+
+    expect(yaml).toBe(
+      [
+        'schemaVersion: 1',
+        'profile: java21-junit',
+        'limits:',
+        '  timeoutSec: 20',
+        '  memoryMb: 512',
+        'suites: []',
+        'retiredIds:',
+        '  - old-suite',
+        '  - second-suite',
+        '',
+      ].join('\n'),
+    );
+  });
+
+  it('quotesAmbiguousRetiredIds', () => {
+    const yaml = compileGradingYaml(model([], { retiredIds: ['1234', 'yes', 'valid-id'] }));
+
+    expect(yaml).toContain('retiredIds:\n  - "1234"\n  - "yes"\n  - valid-id\n');
+  });
 });

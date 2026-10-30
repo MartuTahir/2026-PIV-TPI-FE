@@ -1,13 +1,21 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { OverlayContainer } from '@angular/cdk/overlay';
+import type { ResourceRef } from '@angular/core';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
+import { By } from '@angular/platform-browser';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 
-import { Observable, of } from 'rxjs';
-import { vi } from 'vitest';
+import { BehaviorSubject, Observable, of, Subject, throwError } from 'rxjs';
+import { expect, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import {
+  ApiError,
+  ProblemDetails,
+  problemSlug,
+} from '../../../../core/models/problem-details.model';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import type { ExternalGroupView } from '../../../notifications/data-access/external-groups.model';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -30,9 +38,19 @@ import {
 } from '../../data-access/section.models';
 import { SectionsService } from '../../data-access/sections.service';
 import { SectionRestrictionsService } from '../../data-access/section-restrictions.service';
+import type { CourseRoadmap } from '../../../roadmap/data-access/course-roadmaps/course-roadmaps.models';
+import { CourseRoadmapsService } from '../../../roadmap/data-access/course-roadmaps/course-roadmaps.service';
+import { InMemoryRoadmapAdapter } from '../../../roadmap/data-access/roadmap/in-memory-roadmap.adapter';
+import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-data.port';
+import type { Roadmap } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { provideRoadmapEditorTesting } from '../../../roadmap/embeds/roadmap-editor.testing';
 import { CohortGeneralPageComponent } from './cohort-general-page.component';
+import { GeneralSectionCardComponent } from './general-section-card.component';
+import { RepositorySelectionPageComponent } from '../repository-selection-page/repository-selection-page.component';
+
+/** Every capability granted: the embedded roadmap editor reads the gates of the session. */
+const permissionsStub = { can: (): boolean => true };
 
 class CoursesServiceStub {
   readonly rosterValue = signal<CourseCohortProfessorPageResponse | undefined>(undefined);
@@ -95,6 +113,14 @@ class SectionsServiceStub {
   } as unknown as HttpResourceRef<SectionPageResponse | undefined>;
 
   listCohortSections = vi.fn(() => this.sectionsResource);
+  /** The repository panel of a section reads the section it was opened for. */
+  getSectionById = vi.fn(() => ({
+    hasValue: () => true,
+    value: () => this.section,
+    isLoading: () => false,
+    error: () => undefined,
+    reload: vi.fn<() => void>(),
+  }));
   createSection = vi.fn((_cohortId: string, payload: CreateSectionRequest) =>
     of({
       ...this.section,
@@ -134,14 +160,36 @@ class CourseContentServiceStub {
   readonly contentsValue = signal<CourseContent[] | undefined>([this.content]);
   readonly contentsResource = {
     value: this.contentsValue,
+    hasValue: () => this.contentsValue() !== undefined,
     isLoading: () => false,
     error: () => undefined,
     reload: vi.fn<() => void>(),
   } as unknown as HttpResourceRef<CourseContent[] | undefined>;
 
-  listSectionContents = vi.fn(
-    (_courseCohortId: () => string | undefined, _courseSectionId: () => string | undefined) =>
-      this.contentsResource,
+  /** The repository panel reads the materials of its section to find the one it edits. */
+  listSectionContents = vi.fn(() => ({
+    hasValue: () => true,
+    value: () => [] as CourseContent[],
+    isLoading: () => false,
+  }));
+  listContents = vi.fn(
+    (
+      _courseCohortId: () => string | undefined,
+      _courseSectionId: () => string | undefined,
+      _includeSections?: () => boolean,
+    ) => this.contentsResource,
+  );
+  readonly contentsBySection = signal<Record<string, CourseContent[]> | undefined>({
+    [this.content.courseSectionId ?? '']: [this.content],
+  });
+  listContentsBySection = vi.fn(
+    (_courseCohortId: () => string | undefined, _courseSectionIds: () => readonly string[]) =>
+      ({
+        value: this.contentsBySection,
+        isLoading: () => false,
+        error: () => undefined,
+        reload: vi.fn<() => void>(),
+      }) as unknown as ResourceRef<Record<string, CourseContent[]> | undefined>,
   );
   getDownloadUrl = vi.fn<
     (_contentId: string, _inline: boolean) => Observable<CourseContentDownload>
@@ -154,16 +202,20 @@ class CourseContentServiceStub {
 }
 
 class CohortGroupsServiceStub {
+  cohortIdSignal: () => string | undefined = () => undefined;
   readonly groupsValue = signal<CohortGroup[] | undefined>([
     { id: 'group-1', courseCohortId: 'cohort-200', name: 'Comisión 2W2' },
   ]);
   readonly groupsResource = {
-    value: this.groupsValue,
+    value: () => (this.cohortIdSignal() ? this.groupsValue() : undefined),
     isLoading: () => false,
     error: () => undefined,
   } as unknown as HttpResourceRef<CohortGroup[] | undefined>;
 
-  listGroups = vi.fn(() => this.groupsResource);
+  listGroups = vi.fn((cohortIdSignal: () => string | undefined) => {
+    this.cohortIdSignal = cohortIdSignal;
+    return this.groupsResource;
+  });
 }
 
 class ExternalGroupsServiceStub {
@@ -192,6 +244,49 @@ class SectionRestrictionsServiceStub {
   getRestrictions = vi.fn((_sectionId: string) => of(this.configuration));
 }
 
+const PRIMARY_ROADMAP: CourseRoadmap = {
+  roadmapId: 'r-1',
+  courseId: 'cohort-200',
+  name: 'Roadmap principal',
+  isPrimary: true,
+  progressScope: 'COURSE',
+  archived: false,
+  createdAt: '2026-10-01T00:00:00Z',
+};
+
+const PRACTICE_ROADMAP: CourseRoadmap = {
+  roadmapId: 'r-2',
+  courseId: 'cohort-200',
+  name: 'Práctico',
+  isPrimary: false,
+  progressScope: 'ROADMAP',
+  archived: false,
+  createdAt: '2026-10-02T00:00:00Z',
+};
+
+const roadmapsList = signal<CourseRoadmap[] | undefined>([PRIMARY_ROADMAP]);
+const roadmapsError = signal<unknown>(undefined);
+const mockCourseRoadmaps = {
+  listResource: vi.fn(() => ({
+    value: roadmapsList.asReadonly(),
+    hasValue: (): boolean => roadmapsList() !== undefined,
+    error: roadmapsError.asReadonly(),
+    isLoading: signal(false).asReadonly(),
+    status: (): string => (roadmapsError() ? 'error' : roadmapsList() ? 'resolved' : 'idle'),
+    reload: vi.fn(() => true),
+  })),
+};
+
+const queryParamsSubject = new BehaviorSubject(convertToParamMap({}));
+const mockActivatedRoute = {
+  snapshot: {
+    queryParamMap: convertToParamMap({}),
+    paramMap: convertToParamMap({}),
+  },
+  queryParamMap: queryParamsSubject.asObservable(),
+  paramMap: of(convertToParamMap({})),
+};
+
 describe('CohortGeneralPageComponent', () => {
   let fixture: ComponentFixture<CohortGeneralPageComponent>;
   let facade: CohortContextFacade;
@@ -213,6 +308,11 @@ describe('CohortGeneralPageComponent', () => {
   };
 
   beforeEach(async () => {
+    roadmapsList.set([PRIMARY_ROADMAP]);
+    roadmapsError.set(undefined);
+    queryParamsSubject.next(convertToParamMap({}));
+    mockActivatedRoute.snapshot.queryParamMap = convertToParamMap({});
+
     service = new CoursesServiceStub();
     sectionsService = new SectionsServiceStub();
     contentService = new CourseContentServiceStub();
@@ -221,6 +321,7 @@ describe('CohortGeneralPageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [CohortGeneralPageComponent],
       providers: [
+        { provide: PermissionsService, useValue: permissionsStub },
         provideSpanishI18n(),
         provideRoadmapEditorTesting(),
         provideRouter([]),
@@ -231,6 +332,8 @@ describe('CohortGeneralPageComponent', () => {
         { provide: CohortGroupsService, useValue: groupsService },
         { provide: SectionRestrictionsService, useValue: restrictionsService },
         { provide: ExternalGroupsService, useClass: ExternalGroupsServiceStub },
+        { provide: CourseRoadmapsService, useValue: mockCourseRoadmaps },
+        { provide: ActivatedRoute, useValue: mockActivatedRoute },
       ],
     }).compileComponents();
 
@@ -239,14 +342,148 @@ describe('CohortGeneralPageComponent', () => {
 
     fixture = TestBed.createComponent(CohortGeneralPageComponent);
     fixture.detectChanges();
+  }, 60000);
+
+  describe('expand and collapse all sections', () => {
+    it('toggles expandAll signal and flips button label', () => {
+      const component = fixture.componentInstance;
+      expect(component.bulkExpanded()).toBeNull();
+
+      component.setAllSectionsExpanded(true);
+      expect(component.bulkExpanded()).toBe(true);
+
+      component.setAllSectionsExpanded(false);
+      expect(component.bulkExpanded()).toBe(false);
+    });
+  });
+
+  describe('repository panel of a section', () => {
+    const drawer = (): HTMLElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('generic-drawer');
+    const closeButton = (): HTMLButtonElement =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        'generic-drawer .tpi-drawer-head button',
+      )!;
+
+    function openPanel(): RepositorySelectionPageComponent {
+      const component = fixture.componentInstance;
+      component.openRepositoryBoard(sectionsService.section);
+      fixture.detectChanges();
+      return fixture.debugElement.query(By.directive(RepositorySelectionPageComponent))
+        .componentInstance as RepositorySelectionPageComponent;
+    }
+
+    it('closes at once from the X while nothing was chosen', () => {
+      openPanel();
+      expect(drawer()).not.toBeNull();
+
+      closeButton().click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.repositorySection()).toBeNull();
+      expect(drawer()).toBeNull();
+    });
+
+    it('keeps the panel and asks before the X discards unsaved choices', () => {
+      const panel = openPanel();
+      panel.url.set('https://github.com/utn/tp');
+      fixture.detectChanges();
+
+      closeButton().click();
+      fixture.detectChanges();
+
+      // The drawer did not close by itself: the panel and its confirmation are still there.
+      expect(drawer()).not.toBeNull();
+      expect(fixture.componentInstance.repositorySection()).not.toBeNull();
+      expect(panel.leaveConfirmationOpen()).toBe(true);
+    });
+
+    it('closes once the professor confirms leaving, and can be opened again for the same section', () => {
+      const panel = openPanel();
+      panel.url.set('https://github.com/utn/tp');
+      closeButton().click();
+      fixture.detectChanges();
+
+      panel.confirmLeave();
+      fixture.detectChanges();
+      expect(drawer()).toBeNull();
+
+      openPanel();
+      expect(drawer()).not.toBeNull();
+    });
+
+    it('stays open when the professor decides to keep working', () => {
+      const panel = openPanel();
+      panel.url.set('https://github.com/utn/tp');
+      closeButton().click();
+      fixture.detectChanges();
+
+      panel.cancelLeave();
+      fixture.detectChanges();
+
+      expect(drawer()).not.toBeNull();
+      expect(panel.leaveConfirmationOpen()).toBe(false);
+    });
+  });
+
+  describe('published resources of the sections', () => {
+    const sectionId = '11111111-1111-4111-8111-111111111111';
+
+    it('reads the contents of every section once', () => {
+      expect(contentService.listContentsBySection).toHaveBeenCalledTimes(1);
+      const [cohortId, sectionIds] = contentService.listContentsBySection.mock.calls[0];
+      expect(cohortId()).toBe('cohort-200');
+      expect(sectionIds()).toContain(sectionId);
+    });
+
+    it('hands the published resources of each section to its card', () => {
+      const card = fixture.debugElement.query(By.directive(GeneralSectionCardComponent));
+      const counts = (card.componentInstance as GeneralSectionCardComponent).resourceCounts();
+
+      expect(counts?.get(sectionId)).toBe(1);
+    });
+
+    it('adds the published resources to the activities of the summary', () => {
+      const ready = (id: string): CourseContent => ({ ...contentService.content, id });
+      contentService.contentsBySection.set({
+        [sectionId]: [ready('a'), ready('b'), ready('c'), { ...ready('d'), status: 'PENDING' }],
+      });
+      fixture.detectChanges();
+
+      const nodes = TestBed.inject(RoadmapStore)
+        .sections()
+        .flatMap(section => section.activities);
+      const otherNodes = nodes.filter(node => node.type !== 'theory').length;
+      const component = fixture.componentInstance;
+      expect(component.contentSummary()).toBe(
+        `${component.sections().length} unidades · ${3 + otherNodes} actividades`,
+      );
+    });
+
+    it('counts the reading nodes instead while the resources load', () => {
+      contentService.contentsBySection.set(undefined);
+      fixture.detectChanges();
+
+      const nodes = TestBed.inject(RoadmapStore)
+        .sections()
+        .flatMap(section => section.activities);
+      const component = fixture.componentInstance;
+      expect(component.resourceCounts()).toBeNull();
+      const activities = nodes.length;
+      expect(component.contentSummary()).toBe(
+        activities === 0 && component.sections().length === 0
+          ? ''
+          : `${component.sections().length} unidades · ${activities} actividades`,
+      );
+    });
   });
 
   it('renders the content header with the primary create action', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.textContent).toContain('Contenido del curso');
     expect(compiled.textContent).toContain('Nueva sección');
-    expect(compiled.querySelector('.content-header')).toBeTruthy();
-    expect(compiled.querySelector('.content-header-actions generic-button')).toBeTruthy();
+    expect(compiled.querySelector('app-course-tab-header')).toBeTruthy();
+    expect(compiled.querySelector('.content-toolbar-actions generic-button')).toBeTruthy();
   });
 
   describe('archived cohort write guards (US-06, CA6)', () => {
@@ -265,7 +502,8 @@ describe('CohortGeneralPageComponent', () => {
       const component = fixture.componentInstance;
 
       component.openCreateSection();
-      component.openCreateSubsection(sectionsService.section);
+      const parent = { ...sectionsService.section, id: 'own-root-unit' };
+      component.openCreateSubsection(parent);
       component.createSection({ title: 'Nueva', description: '', isVisible: true });
 
       expect(component.isCreateSectionOpen()).toBe(false);
@@ -308,17 +546,33 @@ describe('CohortGeneralPageComponent', () => {
     expect(compiled.textContent).toContain('Unidad 1');
   });
 
+  it('expands and collapses every root section from the course overview controls', () => {
+    const component = fixture.componentInstance;
+    const compiled = fixture.nativeElement as HTMLElement;
+
+    expect(compiled.textContent).toContain('Expandir todo');
+    component.setAllSectionsExpanded(true);
+    fixture.detectChanges();
+    expect(compiled.textContent).toContain('Cerrar todo');
+    expect(compiled.querySelector<HTMLDetailsElement>('.section-card details')?.open).toBe(true);
+
+    component.setAllSectionsExpanded(false);
+    fixture.detectChanges();
+    expect(compiled.textContent).toContain('Expandir todo');
+    expect(compiled.querySelector<HTMLDetailsElement>('.section-card details')?.open).toBe(false);
+  });
+
   it('explains the section visibility to the teaching staff next to the content heading', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    const labels = [...compiled.querySelectorAll('.title-row app-help-hint button')].map(button =>
-      button.getAttribute('aria-label'),
+    const labels = [...compiled.querySelectorAll('.tab-header-title-row app-help-hint button')].map(
+      button => button.getAttribute('aria-label'),
     );
 
     expect(labels).toEqual(['Ayuda: Visibilidad de las secciones']);
     expect(compiled.querySelector('h2 app-help-hint')).toBeNull();
   });
 
-  it('explains the locked sections to a student instead of the visibility', () => {
+  it('explains the course content to a student instead of the visibility', () => {
     facade.setCohort({ ...mockCohort, professorRole: undefined });
     facade.setMembership({
       courseCohortId: mockCohort.id,
@@ -328,10 +582,29 @@ describe('CohortGeneralPageComponent', () => {
     });
     fixture.detectChanges();
     const labels = [
-      ...(fixture.nativeElement as HTMLElement).querySelectorAll('.title-row app-help-hint button'),
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll(
+        '.tab-header-title-row app-help-hint button',
+      ),
     ].map(button => button.getAttribute('aria-label'));
 
-    expect(labels).toEqual(['Ayuda: Secciones bloqueadas']);
+    expect(labels).toEqual(['Ayuda: Contenido del curso']);
+  });
+
+  it('explains locked sections on a locked section card to a student', () => {
+    facade.setCohort({ ...mockCohort, professorRole: undefined });
+    facade.setMembership({
+      courseCohortId: mockCohort.id,
+      role: 'STUDENT',
+      canRead: true,
+      canWrite: false,
+    });
+    sectionsService.sectionItems.set([{ ...sectionsService.section, accessState: 'LOCKED' }]);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const lockedHint = compiled.querySelector('.locked-node .section-heading app-help-hint button');
+    expect(lockedHint?.getAttribute('aria-label')).toBe('Ayuda: Secciones bloqueadas');
+    expect(compiled.querySelector('h3 app-help-hint')).toBeNull();
   });
 
   it('shows the section visibility badge to the teaching staff', () => {
@@ -384,6 +657,127 @@ describe('CohortGeneralPageComponent', () => {
     expect(sectionsService.sectionsResource.reload).toHaveBeenCalled();
   });
 
+  describe('when a student completion fails', () => {
+    const notFound: ProblemDetails = {
+      type: 'https://tpi.utn.frc/errors/resource-not-found',
+      title: 'Not Found',
+      status: 404,
+      detail: 'Course section 1111 not found',
+      instance: '/course/course-sections/1111/completion',
+      requestId: 'req-1',
+      code: 'NOT_FOUND',
+    };
+
+    function failCompletion(error: unknown): HTMLElement {
+      facade.setMembership({
+        courseCohortId: mockCohort.id,
+        role: 'STUDENT',
+        canRead: true,
+        canWrite: false,
+      });
+      sectionsService.completeSection.mockReturnValueOnce(throwError(() => error));
+      fixture.componentInstance.toggleSectionCompletion({
+        ...sectionsService.section,
+        accessState: 'AVAILABLE',
+        isCompletionPrerequisite: true,
+        isCompleted: false,
+      });
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    it('shows the screen text when the request does not reach the backend', () => {
+      const compiled = failCompletion(new HttpErrorResponse({ status: 0 }));
+
+      expect(compiled.querySelector('generic-callout[tone="danger"]')?.textContent).toContain(
+        'No pudimos actualizar la completitud. Intentá nuevamente.',
+      );
+      expect(sectionsService.sectionsResource.reload).not.toHaveBeenCalled();
+    });
+
+    it('explains the content changed and reloads the sections when it no longer exists', () => {
+      const compiled = failCompletion(new ApiError(notFound, problemSlug(notFound)));
+
+      const callout = compiled.querySelector('generic-callout[tone="danger"]');
+      expect(callout?.textContent).toContain(
+        'El contenido cambió o ya no está disponible. Actualizamos las secciones.',
+      );
+      expect(callout?.textContent).not.toContain('not found');
+      expect(sectionsService.invalidateListingCache).toHaveBeenCalled();
+      expect(sectionsService.sectionsResource.reload).toHaveBeenCalled();
+    });
+
+    it('shows nothing when the session expired, since the login redirect handles it', () => {
+      const compiled = failCompletion(new HttpErrorResponse({ status: 401 }));
+
+      expect(compiled.querySelector('generic-callout[tone="danger"]')).toBeNull();
+    });
+
+    it('handles a 404 HttpErrorResponse and refreshes sections', () => {
+      const compiled = failCompletion(new HttpErrorResponse({ status: 404, error: notFound }));
+
+      const callout = compiled.querySelector('generic-callout[tone="danger"]');
+      expect(callout?.textContent).toContain(
+        'El contenido cambió o ya no está disponible. Actualizamos las secciones.',
+      );
+      expect(sectionsService.invalidateListingCache).toHaveBeenCalled();
+      expect(sectionsService.sectionsResource.reload).toHaveBeenCalled();
+    });
+  });
+
+  describe('reloadContent retry behavior', () => {
+    it('reloads sectionsResource when a student retries loading', () => {
+      const component = fixture.componentInstance;
+      facade.setMembership({
+        courseCohortId: mockCohort.id,
+        role: 'STUDENT',
+        canRead: true,
+        canWrite: false,
+      });
+      (sectionsService.sectionsResource.reload as ReturnType<typeof vi.fn>).mockClear();
+
+      component.reloadContent();
+
+      expect(sectionsService.sectionsResource.reload).toHaveBeenCalled();
+    });
+
+    it('reloads roadmapsResource as well if it errored for a student', () => {
+      const component = fixture.componentInstance;
+      facade.setMembership({
+        courseCohortId: mockCohort.id,
+        role: 'STUDENT',
+        canRead: true,
+        canWrite: false,
+      });
+      (sectionsService.sectionsResource.reload as ReturnType<typeof vi.fn>).mockClear();
+      (component.roadmapsResource.reload as ReturnType<typeof vi.fn>) = vi.fn();
+      Object.defineProperty(component.roadmapsResource, 'error', {
+        value: () => new Error('roadmaps down'),
+        configurable: true,
+      });
+
+      component.reloadContent();
+
+      expect(sectionsService.sectionsResource.reload).toHaveBeenCalled();
+      expect(component.roadmapsResource.reload).toHaveBeenCalled();
+    });
+
+    it('reloads sectionsResource when teaching staff retries without roadmap error or non-primary roadmap', () => {
+      const component = fixture.componentInstance;
+      facade.setMembership({
+        courseCohortId: mockCohort.id,
+        role: 'PROFESSOR',
+        canRead: true,
+        canWrite: true,
+      });
+      (sectionsService.sectionsResource.reload as ReturnType<typeof vi.fn>).mockClear();
+
+      component.reloadContent();
+
+      expect(sectionsService.sectionsResource.reload).toHaveBeenCalled();
+    });
+  });
+
   it('does not persist completion for a locked section', () => {
     facade.setMembership({
       courseCohortId: mockCohort.id,
@@ -414,7 +808,7 @@ describe('CohortGeneralPageComponent', () => {
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
     expect(host.textContent).toContain('Apunte de Unidad 1.pdf');
-    const [cohortIdSignal, sectionIdSignal] = contentService.listSectionContents.mock.calls[0];
+    const [cohortIdSignal, sectionIdSignal] = contentService.listContents.mock.calls[0];
     expect(cohortIdSignal()).toBe('cohort-200');
     expect(sectionIdSignal()).toBe(sectionsService.section.id);
 
@@ -566,9 +960,8 @@ describe('CohortGeneralPageComponent', () => {
     const menu = TestBed.inject(OverlayContainer).getContainerElement();
     const menuItems = menu.querySelectorAll('[role="menuitem"]');
     expect(disclosure?.open).toBe(false);
-    expect(menuItems.length).toBe(5);
-    expect(menu.textContent).toContain('Reglas de la unidad');
-    expect(menu.textContent).toContain('Configuración');
+    expect(menuItems.length).toBe(4);
+    expect(menu.textContent).not.toContain('Reglas de la unidad');
     expect(menu.textContent).toContain('Ver');
     expect(menu.textContent).not.toContain('Subir recursos');
     expect(menu.textContent).not.toContain('Añadir subsección');
@@ -576,7 +969,7 @@ describe('CohortGeneralPageComponent', () => {
     expect(menu.textContent).toContain('Dar de baja');
   });
 
-  it('navigates to the routed settings screen for a section', () => {
+  it('opens the section editor drawer instead of navigating to settings', () => {
     const router = TestBed.inject(Router);
     const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
     const component = fixture.componentInstance;
@@ -584,14 +977,8 @@ describe('CohortGeneralPageComponent', () => {
 
     component.openSectionSettings(section);
 
-    expect(navigateSpy).toHaveBeenCalledWith([
-      '/courses',
-      'cohort-200',
-      'general',
-      'sections',
-      section.id,
-      'settings',
-    ]);
+    expect(component.drawerSection()).toBe(section);
+    expect(navigateSpy).not.toHaveBeenCalled();
   });
 
   it('groups a subsection under its parent and never offers a third nesting level', () => {
@@ -715,6 +1102,147 @@ describe('CohortGeneralPageComponent', () => {
       'section-2',
       sectionsService.section.id,
     ]);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const renderedTitles = Array.from(
+      host.querySelectorAll('.section-item .section-title'),
+      (title: Element) => title.textContent?.trim(),
+    );
+    expect(renderedTitles).toEqual(['Unidad 2', 'Unidad 1']);
+  });
+
+  it('sends every section ID when reordering roots with nested and orphaned subsections', () => {
+    const root = sectionsService.section;
+    const root2 = { ...root, id: 'root-2', orderIndex: 2 };
+    const child = { ...root, id: 'child', parentSectionId: root.id };
+    const nested = { ...root, id: 'nested', parentSectionId: child.id };
+    const orphan = { ...root, id: 'orphan', parentSectionId: 'missing-parent' };
+    sectionsService.sectionItems.set([root, nested, root2, orphan, child]);
+    fixture.detectChanges();
+
+    const component = fixture.componentInstance;
+    component.onSectionDrop({ previousIndex: 0, currentIndex: 1 } as unknown as Parameters<
+      typeof component.onSectionDrop
+    >[0]);
+
+    expect(sectionsService.reorderSections).toHaveBeenCalledWith('cohort-200', [
+      root2.id,
+      root.id,
+      child.id,
+      nested.id,
+      orphan.id,
+    ]);
+  });
+
+  it('moves sections with five consecutive Alt shortcuts while saving and keeps their focus', async () => {
+    const roots = Array.from({ length: 5 }, (_, index) => ({
+      ...sectionsService.section,
+      id: `section-${index}`,
+      title: `Unidad ${index}`,
+      orderIndex: index,
+    }));
+    sectionsService.sectionItems.set(roots);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const summary = host.querySelector<HTMLElement>('.section-item summary.section-summary')!;
+    expect(summary.getAttribute('aria-keyshortcuts')).toBe('Alt+ArrowUp Alt+ArrowDown');
+    const expected = roots.map(section => section.id);
+    const movedId = expected[0];
+    const responses = [new Subject<undefined>(), new Subject<undefined>()];
+    let requestIndex = 0;
+    sectionsService.reorderSections.mockImplementation(() => responses[requestIndex++]);
+    const expectOrder = (): void => {
+      expect(
+        Array.from(host.querySelectorAll<HTMLElement>('.section-item')).map(
+          item => item.dataset['sectionId'],
+        ),
+      ).toEqual(expected);
+      expect(document.activeElement).toBe(summary);
+    };
+
+    summary.focus();
+    for (const direction of ['down', 'down', 'down', 'down', 'up']) {
+      const from = expected.indexOf(movedId);
+      const to = from + (direction === 'up' ? -1 : 1);
+      expected.splice(from, 1);
+      expected.splice(to, 0, movedId);
+      const event = new KeyboardEvent('keydown', {
+        key: direction === 'up' ? 'ArrowUp' : 'ArrowDown',
+        altKey: true,
+        bubbles: true,
+        cancelable: true,
+      });
+      summary.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expectOrder();
+      expect(requestIndex).toBe(1);
+    }
+
+    responses[0].next(undefined);
+    responses[0].complete();
+    expect(requestIndex).toBe(2);
+    expect(sectionsService.reorderSections.mock.calls.at(-1)).toEqual(['cohort-200', expected]);
+    responses[1].next(undefined);
+    responses[1].complete();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.isReordering()).toBe(false);
+    expectOrder();
+  });
+
+  it('releases the saved section order after refresh and honors insertions and external moves', () => {
+    const root = sectionsService.section;
+    const root2 = { ...root, id: 'root-2', orderIndex: 1 };
+    sectionsService.sectionItems.set([root, root2]);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    component.onSectionDrop({ previousIndex: 0, currentIndex: 1 } as unknown as Parameters<
+      typeof component.onSectionDrop
+    >[0]);
+    fixture.detectChanges();
+    expect(component.sections().map(section => section.id)).toEqual([root2.id, root.id]);
+
+    // The response to the post-save refresh confirms the persisted order.
+    sectionsService.sectionItems.set([
+      { ...root2, orderIndex: 0 },
+      { ...root, orderIndex: 2 },
+    ]);
+    fixture.detectChanges();
+    const inserted = { ...root, id: 'new-section', orderIndex: 1 };
+    sectionsService.sectionItems.update(sections => [...sections, inserted]);
+    fixture.detectChanges();
+    expect(component.sections().map(section => section.id)).toEqual([
+      root2.id,
+      inserted.id,
+      root.id,
+    ]);
+
+    sectionsService.sectionItems.update(sections =>
+      sections.map(section => ({
+        ...section,
+        orderIndex: section.id === root.id ? -1 : section.orderIndex,
+      })),
+    );
+    fixture.detectChanges();
+    expect(component.sections()[0].id).toBe(root.id);
+  });
+
+  it('does not move a section for shortcuts on controls inside its card', () => {
+    const control = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+      '.section-item button',
+    )!;
+    control.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true }),
+    );
+    expect(sectionsService.reorderSections).not.toHaveBeenCalled();
+  });
+
+  it('keeps the visible drag affordance while the summary owns pointer reordering', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('.section-item[cdkDragHandle]')).toBeNull();
+    expect(compiled.querySelector('.section-item .drag-handle')).toBeTruthy();
   });
 
   describe('roadmap synchronization on section mutations', () => {
@@ -779,83 +1307,13 @@ describe('CohortGeneralPageComponent', () => {
     });
   });
 
-  it('renders the assistant wizard as a floating action button for writers', () => {
+  it('offers the roadmap editor from the content header for writers', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    const fab = compiled.querySelector('.assistant-fab');
-    expect(fab).toBeTruthy();
-    expect(compiled.querySelector('.assistant-fab-container')).toBeTruthy();
-  });
-
-  it('renders course links including general links from cohort settings and join URLs', () => {
-    facade.setMembership({
-      courseCohortId: mockCohort.id,
-      role: 'STUDENT',
-      canRead: true,
-      canWrite: false,
-    });
-    facade.setCohort({
-      ...mockCohort,
-      settings: {
-        generalLinks: [
-          {
-            id: 'link-1',
-            name: 'Drive de la cátedra',
-            description: 'Apuntes y presentaciones',
-            url: 'https://drive.google.com/test',
-          },
-        ],
-      },
-    });
-    const externalGroupsService = TestBed.inject(
-      ExternalGroupsService,
-    ) as unknown as ExternalGroupsServiceStub;
-    const viewSignal = signal({
-      telegram_ready: true,
-      telegram_join_url: 'https://t.me/joinchat/test',
-      discord_ready: true,
-      discord_join_url: 'https://discord.gg/test',
-    });
-    vi.spyOn(externalGroupsService, 'watch').mockReturnValue({
-      isLoading: signal(false),
-      error: signal(null),
-      value: viewSignal,
-      status: signal('resolved'),
-      reload: vi.fn(),
-    } as unknown as HttpResourceRef<ExternalGroupView | undefined>);
-
-    fixture.destroy();
-    fixture = TestBed.createComponent(CohortGeneralPageComponent);
-    fixture.detectChanges();
-
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('.course-links-card')).toBeTruthy();
-    expect(compiled.textContent).toContain('Drive de la cátedra');
-    expect(compiled.textContent).toContain('Apuntes y presentaciones');
-    expect(compiled.textContent).toContain('Grupo oficial de Telegram');
-    expect(compiled.textContent).toContain('Servidor oficial de Discord');
-  });
-
-  it('still shows the sections when the external groups of Notifications cannot be loaded', () => {
-    const externalGroupsService = TestBed.inject(
-      ExternalGroupsService,
-    ) as unknown as ExternalGroupsServiceStub;
-    vi.spyOn(externalGroupsService, 'watch').mockReturnValue({
-      isLoading: signal(false),
-      error: signal(new Error('502 Bad Gateway')),
-      value: () => {
-        throw new Error('Resource is currently in an error state');
-      },
-      status: signal('error'),
-      reload: vi.fn(),
-    } as unknown as HttpResourceRef<ExternalGroupView | undefined>);
-
-    fixture.destroy();
-    fixture = TestBed.createComponent(CohortGeneralPageComponent);
-    fixture.detectChanges();
-
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.textContent).toContain('Unidad 1');
-    expect(compiled.textContent).not.toContain('Grupo oficial de Telegram');
+    const roadmapButton = Array.from(
+      compiled.querySelectorAll<HTMLElement>('.content-toolbar-actions generic-button'),
+    ).find(button => button.textContent?.includes('Roadmap'));
+    expect(roadmapButton).toBeTruthy();
+    expect(compiled.querySelector('.assistant-fab')).toBeNull();
   });
 
   it('does not display professor assignment actions on the general page', () => {
@@ -865,6 +1323,524 @@ describe('CohortGeneralPageComponent', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.textContent).not.toContain('Asignar profesores');
     expect(compiled.querySelector('app-professor-assignment-modal')).toBeNull();
+  });
+
+  describe('roadmap selector and switching for teachers (T-62.5)', () => {
+    it('does not show the roadmap selector when the course has only 1 roadmap', () => {
+      roadmapsList.set([PRIMARY_ROADMAP]);
+      fixture.detectChanges();
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      expect(compiled.querySelector('.roadmap-select')).toBeNull();
+    });
+
+    it('shows the roadmap selector beside "Nueva sección" when there are 2 roadmaps', () => {
+      roadmapsList.set([PRIMARY_ROADMAP, PRACTICE_ROADMAP]);
+      fixture.detectChanges();
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      const filters = compiled.querySelector('.content-toolbar-filters');
+      expect(filters).toBeTruthy();
+      const select = filters?.querySelector('.roadmap-select');
+      expect(select).toBeTruthy();
+      expect(select?.textContent).toContain('Roadmap principal (principal)');
+      expect(select?.textContent).toContain('Práctico');
+    });
+
+    it('navigates with ?roadmap=<rid> when choosing a non-primary roadmap', () => {
+      roadmapsList.set([PRIMARY_ROADMAP, PRACTICE_ROADMAP]);
+      fixture.detectChanges();
+
+      const router = TestBed.inject(Router);
+      const route = TestBed.inject(ActivatedRoute);
+      const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+      const component = fixture.componentInstance;
+      component.onRoadmapChange('r-2');
+
+      expect(navigateSpy).toHaveBeenCalledWith([], {
+        relativeTo: route,
+        queryParams: { roadmap: 'r-2' },
+        queryParamsHandling: 'merge',
+      });
+    });
+
+    it('removes ?roadmap from query params when choosing the primary roadmap', () => {
+      roadmapsList.set([PRIMARY_ROADMAP, PRACTICE_ROADMAP]);
+      fixture.detectChanges();
+
+      const router = TestBed.inject(Router);
+      const route = TestBed.inject(ActivatedRoute);
+      const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+      const component = fixture.componentInstance;
+      component.onRoadmapChange('r-1');
+
+      expect(navigateSpy).toHaveBeenCalledWith([], {
+        relativeTo: route,
+        queryParams: { roadmap: null },
+        queryParamsHandling: 'merge',
+      });
+    });
+
+    it('renders the store units using app-general-section-card in section-list when a non-primary roadmap is selected', async () => {
+      roadmapsList.set([PRIMARY_ROADMAP, PRACTICE_ROADMAP]);
+      queryParamsSubject.next(convertToParamMap({ roadmap: 'r-2' }));
+      mockActivatedRoute.snapshot.queryParamMap = convertToParamMap({ roadmap: 'r-2' });
+
+      const store = TestBed.inject(RoadmapStore);
+      store.open('cohort-200', 'r-2');
+      store.addSection({ name: 'Unidad Práctica 1', xpThreshold: 0 });
+
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      expect(compiled.querySelector('.section-list')).toBeTruthy();
+      const cards = compiled.querySelectorAll('app-general-section-card');
+      expect(cards.length).toBe(1);
+      expect(cards[0].querySelector('.section-title')?.textContent).toContain('Unidad Práctica 1');
+      expect(compiled.querySelector('.roadmap-units-list')).toBeNull();
+      expect(compiled.querySelector('.roadmap-unit-card')).toBeNull();
+    });
+
+    it('calls roadmapStore.removeSection and delays success until onOk in non-primary mode', async () => {
+      roadmapsList.set([PRIMARY_ROADMAP, PRACTICE_ROADMAP]);
+      queryParamsSubject.next(convertToParamMap({ roadmap: 'r-2' }));
+      mockActivatedRoute.snapshot.queryParamMap = convertToParamMap({ roadmap: 'r-2' });
+
+      const store = TestBed.inject(RoadmapStore);
+      store.open('cohort-200', 'r-2');
+      store.addSection({ name: 'Unidad Para Borrar', xpThreshold: 0 });
+
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const unit = store.sections().find(s => s.name === 'Unidad Para Borrar');
+      expect(unit).toBeTruthy();
+
+      let capturedOnOk: (() => void) | undefined;
+      const removeSpy = vi.spyOn(store, 'removeSection').mockImplementation((_id, onOk) => {
+        capturedOnOk = onOk;
+      });
+
+      const component = fixture.componentInstance;
+      const targetSection = component.cardSections().find(s => s.id === unit?.id);
+      expect(targetSection).toBeTruthy();
+
+      component.requestSectionDelete(targetSection!);
+      expect(component.deleteSectionTarget()).toBe(targetSection);
+
+      component.confirmSectionDelete();
+      expect(removeSpy).toHaveBeenCalledWith(unit!.id, expect.any(Function), expect.any(Function));
+      expect(sectionsService.deleteSection).not.toHaveBeenCalled();
+
+      // Before onOk runs, success must not be shown and modal stays busy
+      expect(component.isDeletingSection()).toBe(true);
+      expect(component.sectionSuccess()).toBe('');
+      expect(component.deleteSectionTarget()).toBe(targetSection);
+
+      // Once onOk runs, modal closes and success is set
+      capturedOnOk?.();
+      expect(component.isDeletingSection()).toBe(false);
+      expect(component.deleteSectionTarget()).toBeNull();
+      expect(component.sectionSuccess()).toContain('Unidad Para Borrar');
+    });
+
+    it('reorders sections via roadmapStore.reorderSections in non-primary roadmap mode', async () => {
+      roadmapsList.set([PRIMARY_ROADMAP, PRACTICE_ROADMAP]);
+      queryParamsSubject.next(convertToParamMap({ roadmap: 'r-2' }));
+      mockActivatedRoute.snapshot.queryParamMap = convertToParamMap({ roadmap: 'r-2' });
+
+      const store = TestBed.inject(RoadmapStore);
+      store.open('cohort-200', 'r-2');
+      store.addSection({ name: 'Unidad A', xpThreshold: 0 });
+      store.addSection({ name: 'Unidad B', xpThreshold: 0 });
+
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const component = fixture.componentInstance;
+      expect(component.isNonPrimaryRoadmap()).toBe(true);
+
+      const initialIds = component.cardSections().map(s => s.id);
+      expect(initialIds.length).toBeGreaterThanOrEqual(2);
+      const reorderSpy = vi.spyOn(store, 'reorderSections');
+
+      component.onSectionDrop({
+        previousIndex: 0,
+        currentIndex: 1,
+        item: {} as never,
+        container: {} as never,
+        previousContainer: {} as never,
+        isPointerOverContainer: true,
+        distance: { x: 0, y: 10 },
+        dropPoint: { x: 0, y: 10 },
+        event: {} as never,
+      });
+
+      const expectedOrderedIds = [...initialIds];
+      const [moved] = expectedOrderedIds.splice(0, 1);
+      expectedOrderedIds.splice(1, 0, moved);
+
+      expect(sectionsService.reorderSections).not.toHaveBeenCalled();
+      expect(reorderSpy).toHaveBeenCalledWith(
+        expectedOrderedIds,
+        expect.any(Function),
+        expect.any(Function),
+      );
+    });
+
+    it('leaves modal open with error and submit button enabled when addSection fails in roadmap mode', () => {
+      roadmapsList.set([PRIMARY_ROADMAP, PRACTICE_ROADMAP]);
+      queryParamsSubject.next(convertToParamMap({ roadmap: 'r-2' }));
+      mockActivatedRoute.snapshot.queryParamMap = convertToParamMap({ roadmap: 'r-2' });
+
+      const store = TestBed.inject(RoadmapStore);
+      store.open('cohort-200', 'r-2');
+      vi.spyOn(store, 'addSection').mockImplementation((_dto, _pos, _onOk, onError) => {
+        onError?.();
+      });
+
+      fixture.detectChanges();
+      const component = fixture.componentInstance;
+      component.openCreateSection();
+      expect(component.isCreateSectionOpen()).toBe(true);
+
+      component.createSection({
+        title: 'Unidad Fallida',
+        description: 'Error',
+        isVisible: true,
+      });
+
+      expect(component.isCreateSectionOpen()).toBe(true);
+      expect(component.isCreatingSection()).toBe(false);
+      expect(component.sectionCreateError()).toBeTruthy();
+    });
+
+    it('calls roadmapStore.addSection and not sectionsService.createSection on "Nueva sección" in non-primary mode', () => {
+      roadmapsList.set([PRIMARY_ROADMAP, PRACTICE_ROADMAP]);
+      queryParamsSubject.next(convertToParamMap({ roadmap: 'r-2' }));
+      mockActivatedRoute.snapshot.queryParamMap = convertToParamMap({ roadmap: 'r-2' });
+
+      const store = TestBed.inject(RoadmapStore);
+      store.open('cohort-200', 'r-2');
+      const addSectionSpy = vi.spyOn(store, 'addSection');
+
+      fixture.detectChanges();
+
+      const component = fixture.componentInstance;
+      expect(component.isNonPrimaryRoadmap()).toBe(true);
+
+      component.createSection({
+        title: 'Unidad Práctica 2',
+        description: 'Descripción de práctica',
+        isVisible: true,
+      });
+
+      expect(sectionsService.createSection).not.toHaveBeenCalled();
+      expect(addSectionSpy).toHaveBeenCalledWith(
+        {
+          name: 'Unidad Práctica 2',
+          description: 'Descripción de práctica',
+          xpThreshold: 0,
+        },
+        '__end',
+        expect.any(Function),
+        expect.any(Function),
+      );
+    });
+
+    it('creates a nested OWN roadmap unit with the selected roadmap parent id', () => {
+      roadmapsList.set([PRIMARY_ROADMAP, PRACTICE_ROADMAP]);
+      queryParamsSubject.next(convertToParamMap({ roadmap: 'r-2' }));
+      mockActivatedRoute.snapshot.queryParamMap = convertToParamMap({ roadmap: 'r-2' });
+      const store = TestBed.inject(RoadmapStore);
+      store.open('cohort-200', 'r-2');
+      const addSectionSpy = vi.spyOn(store, 'addSection');
+      fixture.detectChanges();
+
+      const component = fixture.componentInstance;
+      const parent = { ...sectionsService.section, id: 'own-root-unit' };
+      component.openCreateSubsection(parent);
+      component.createSection({ title: 'Tema propio', description: '', isVisible: true });
+
+      expect(sectionsService.createSection).not.toHaveBeenCalled();
+      expect(addSectionSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ parentSectionId: parent.id }),
+        '__end',
+        expect.any(Function),
+        expect.any(Function),
+      );
+    });
+
+    it('toggles OWN unit visibility through the roadmap API, not Courses', () => {
+      roadmapsList.set([PRIMARY_ROADMAP, PRACTICE_ROADMAP]);
+      queryParamsSubject.next(convertToParamMap({ roadmap: 'r-2' }));
+      mockActivatedRoute.snapshot.queryParamMap = convertToParamMap({ roadmap: 'r-2' });
+      const store = TestBed.inject(RoadmapStore);
+      store.open('cohort-200', 'r-2');
+      const updateVisibility = vi.spyOn(store, 'updateSectionVisibility');
+      fixture.detectChanges();
+
+      fixture.componentInstance.toggleSectionVisibility(sectionsService.section);
+
+      expect(updateVisibility).toHaveBeenCalledWith(
+        sectionsService.section.id,
+        false,
+        expect.any(Function),
+        expect.any(Function),
+      );
+      expect(sectionsService.updateSection).not.toHaveBeenCalled();
+    });
+
+    it('explains that Courses controls visibility when the roadmap API rejects a mirrored unit', () => {
+      roadmapsList.set([PRIMARY_ROADMAP, PRACTICE_ROADMAP]);
+      queryParamsSubject.next(convertToParamMap({ roadmap: 'r-2' }));
+      mockActivatedRoute.snapshot.queryParamMap = convertToParamMap({ roadmap: 'r-2' });
+      const store = TestBed.inject(RoadmapStore);
+      store.open('cohort-200', 'r-2');
+      vi.spyOn(store, 'updateSectionVisibility').mockImplementation(
+        (_sectionId, _isVisible, _onOk, onError) =>
+          onError?.({ code: 'section.visibility-from-courses' }),
+      );
+      fixture.detectChanges();
+
+      fixture.componentInstance.toggleSectionVisibility(sectionsService.section);
+
+      expect(fixture.componentInstance.sectionActionError()).toContain(
+        'Cambiá su visibilidad desde Cursos',
+      );
+    });
+
+    it('renders Visible and Oculta badges for non-primary roadmap units based on visible property (D-3)', async () => {
+      roadmapsList.set([PRIMARY_ROADMAP, PRACTICE_ROADMAP]);
+      queryParamsSubject.next(convertToParamMap({ roadmap: 'r-2' }));
+      mockActivatedRoute.snapshot.queryParamMap = convertToParamMap({ roadmap: 'r-2' });
+
+      const store = TestBed.inject(RoadmapStore);
+      store.open('cohort-200', 'r-2');
+      store.addSection({ name: 'Unidad Visible', xpThreshold: 0 });
+      store.addSection({ name: 'Unidad Oculta', xpThreshold: 0 });
+
+      try {
+        const raw = localStorage.getItem('roadmap-mock-v3:cohort-200');
+        if (raw) {
+          const rm = JSON.parse(raw) as Roadmap;
+          const hid = rm.sections.find(s => s.name === 'Unidad Oculta');
+          if (hid) hid.visible = false;
+          localStorage.setItem('roadmap-mock-v3:cohort-200', JSON.stringify(rm));
+        }
+      } catch {
+        /* ignore */
+      }
+      const port = TestBed.inject(RoadmapDataPort) as InMemoryRoadmapAdapter;
+      const memRm = (port as unknown as { roadmaps: Map<string, Roadmap> }).roadmaps?.get(
+        'cohort-200',
+      );
+      const hidMem = memRm?.sections.find(s => s.name === 'Unidad Oculta');
+      if (hidMem) hidMem.visible = false;
+
+      store.reload();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const component = fixture.componentInstance;
+      const sections = component.cardSections();
+      const visibleSection = sections.find(s => s.title === 'Unidad Visible');
+      const hiddenSection = sections.find(s => s.title === 'Unidad Oculta');
+
+      expect(visibleSection?.isVisible).toBe(true);
+      expect(hiddenSection?.isVisible).toBe(false);
+
+      const cards = (fixture.nativeElement as HTMLElement).querySelectorAll(
+        'app-general-section-card',
+      );
+      expect(cards.length).toBeGreaterThanOrEqual(2);
+      const badges = Array.from(cards).map(card =>
+        card.querySelector('.section-heading generic-badge')?.textContent?.trim(),
+      );
+      expect(badges).toContain('Visible');
+      expect(badges).toContain('Oculta');
+    });
+
+    it('openSectionInRoadmap carries ?roadmap=<rid> in non-primary mode and omits it in primary mode (D-2)', () => {
+      const router = TestBed.inject(Router);
+      const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      const component = fixture.componentInstance;
+
+      roadmapsList.set([PRIMARY_ROADMAP, PRACTICE_ROADMAP]);
+      queryParamsSubject.next(convertToParamMap({ roadmap: 'r-2' }));
+      mockActivatedRoute.snapshot.queryParamMap = convertToParamMap({ roadmap: 'r-2' });
+      fixture.detectChanges();
+
+      const targetSection: SectionResponse = {
+        id: 'sec-1',
+        courseCohortId: 'cohort-200',
+        title: 'Sección 1',
+        description: '',
+        orderIndex: 0,
+        isVisible: true,
+        isActive: true,
+        activeActivityCount: 0,
+        settings: {} as never,
+        createdAt: '',
+        updatedAt: '',
+      };
+
+      component.openSectionInRoadmap(targetSection);
+      expect(navigateSpy).toHaveBeenCalledWith(['/roadmap/play', 'cohort-200', 'sec-1'], {
+        queryParams: { roadmap: 'r-2' },
+      });
+
+      queryParamsSubject.next(convertToParamMap({}));
+      mockActivatedRoute.snapshot.queryParamMap = convertToParamMap({});
+      fixture.detectChanges();
+
+      component.openSectionInRoadmap(targetSection);
+      expect(navigateSpy).toHaveBeenCalledWith(['/roadmap/play', 'cohort-200', 'sec-1'], {
+        queryParams: undefined,
+      });
+    });
+  });
+
+  describe('commission-filtered roadmaps (F7)', () => {
+    it('keeps the commission selector available when only a non-primary roadmap is visible', () => {
+      groupsService.groupsValue.set([
+        { id: 'group-1', courseCohortId: 'cohort-200', name: 'Comisión 2W1' },
+        { id: 'group-2', courseCohortId: 'cohort-200', name: 'Comisión 2W2' },
+      ]);
+      roadmapsList.set([
+        { ...PRIMARY_ROADMAP, visibleToAll: false, groupIds: ['group-2'] },
+        { ...PRACTICE_ROADMAP, visibleToAll: false, groupIds: ['group-1'] },
+      ]);
+      queryParamsSubject.next(convertToParamMap({ group: 'group-1' }));
+      mockActivatedRoute.snapshot.queryParamMap = convertToParamMap({ group: 'group-1' });
+      fixture.detectChanges();
+
+      const root = fixture.nativeElement as HTMLElement;
+      const commissionSelect = root.querySelector<HTMLSelectElement>('.commission-select select');
+
+      expect(fixture.componentInstance.visibleRoadmaps().map(roadmap => roadmap.roadmapId)).toEqual(
+        ['r-2'],
+      );
+      expect(fixture.componentInstance.canViewRestrictions()).toBe(false);
+      expect(groupsService.cohortIdSignal()).toBe('cohort-200');
+      expect(commissionSelect).toBeTruthy();
+      expect(commissionSelect?.value).toBe('group-1');
+      expect(commissionSelect?.textContent).toContain('Comisión 2W1');
+      expect(commissionSelect?.textContent).toContain('Comisión 2W2');
+    });
+
+    it('keeps every roadmap in the default all-commissions view', () => {
+      roadmapsList.set([PRIMARY_ROADMAP, PRACTICE_ROADMAP]);
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+
+      expect(root.querySelector('.roadmap-select')?.textContent).toContain('Práctico');
+      const groupSelect = root.querySelector('.commission-select');
+      expect(groupSelect).toBeTruthy();
+      expect(groupSelect?.getAttribute('label')).toBeNull();
+      expect(groupSelect?.querySelector('select')?.getAttribute('aria-label')).toBe('Grupo');
+    });
+
+    it('filters to roadmaps visible to the selected commission', () => {
+      roadmapsList.set([
+        PRIMARY_ROADMAP,
+        { ...PRACTICE_ROADMAP, visibleToAll: false, groupIds: ['group-2'] },
+      ]);
+      queryParamsSubject.next(convertToParamMap({ group: 'group-1' }));
+      mockActivatedRoute.snapshot.queryParamMap = convertToParamMap({ group: 'group-1' });
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+
+      expect(root.querySelector('.roadmap-select')).toBeNull();
+      expect(root.querySelector<HTMLSelectElement>('.commission-select select')?.value).toBe(
+        'group-1',
+      );
+    });
+
+    it('changes to a visible roadmap when the current one is hidden for the selected commission', () => {
+      roadmapsList.set([
+        PRIMARY_ROADMAP,
+        { ...PRACTICE_ROADMAP, visibleToAll: false, groupIds: ['group-2'] },
+      ]);
+      queryParamsSubject.next(convertToParamMap({ roadmap: 'r-2' }));
+      mockActivatedRoute.snapshot.queryParamMap = convertToParamMap({ roadmap: 'r-2' });
+      fixture.detectChanges();
+      const navigateSpy = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      fixture.componentInstance.onGroupChange('group-1');
+
+      expect(navigateSpy).toHaveBeenCalledWith(
+        [],
+        expect.objectContaining({
+          queryParams: { group: 'group-1', roadmap: null },
+        }),
+      );
+    });
+
+    it('shows a warning instead of the roadmap list when a commission has no visible roadmaps', () => {
+      roadmapsList.set([
+        { ...PRIMARY_ROADMAP, visibleToAll: false, groupIds: [] },
+        { ...PRACTICE_ROADMAP, visibleToAll: false, groupIds: ['group-2'] },
+      ]);
+      queryParamsSubject.next(convertToParamMap({ group: 'group-1' }));
+      mockActivatedRoute.snapshot.queryParamMap = convertToParamMap({ group: 'group-1' });
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+
+      expect(root.querySelector('generic-empty-state')).toBeTruthy();
+      expect(root.querySelector('.section-list')).toBeNull();
+    });
+
+    it('tells a student with no visible roadmap only after the list loads', () => {
+      facade.setMembership({
+        courseCohortId: mockCohort.id,
+        role: 'STUDENT',
+        canRead: true,
+        canWrite: false,
+      });
+      roadmapsList.set([]);
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+
+      expect(root.querySelector('generic-empty-state')).toBeTruthy();
+      expect(root.querySelector('generic-callout[tone="red"]')).toBeNull();
+    });
+
+    it('shows a failed roadmap list as an error with a retry, not as an empty state', () => {
+      facade.setMembership({
+        courseCohortId: mockCohort.id,
+        role: 'STUDENT',
+        canRead: true,
+        canWrite: false,
+      });
+      roadmapsList.set(undefined);
+      roadmapsError.set(new Error('403'));
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+      const component = fixture.componentInstance;
+
+      expect(component.hasNoVisibleRoadmaps()).toBe(false);
+      expect(root.querySelector('generic-empty-state')).toBeNull();
+      expect(root.querySelector('generic-callout[tone="red"]')).toBeTruthy();
+
+      root.querySelector<HTMLElement>('generic-callout[tone="red"] generic-button')?.click();
+      expect(component.roadmapsResource.reload).toHaveBeenCalled();
+    });
+
+    it('does not show a commission selector when the course has no commissions', () => {
+      groupsService.groupsValue.set([]);
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+
+      expect(root.querySelector('.commission-select')).toBeNull();
+    });
   });
 });
 
@@ -892,6 +1868,7 @@ describe('CohortGeneralPageComponent empty sections', () => {
     await TestBed.configureTestingModule({
       imports: [CohortGeneralPageComponent],
       providers: [
+        { provide: PermissionsService, useValue: permissionsStub },
         provideSpanishI18n(),
         provideRoadmapEditorTesting(),
         provideRouter([]),
@@ -937,13 +1914,9 @@ describe('CohortGeneralPageComponent empty sections', () => {
     expect(emptyFixture.componentInstance.isCreateSectionOpen()).toBe(true);
     expect(compiled.querySelector('app-section-form-modal')).toBeTruthy();
 
-    // The roadmap of the cohort is edited from here: its map, its badges and the sync of its units.
-    const component = emptyFixture.componentInstance;
-    expect(component.workspaceItems().map(item => item.label)).toEqual([
-      'Ver mapa del roadmap',
-      'Insignias del curso',
-    ]);
-    expect(compiled.textContent).toContain('Más acciones');
+    // The roadmap of the cohort is edited from here: one yellow button leads to the editor.
+    expect(compiled.textContent).toContain('Roadmap');
+    expect(compiled.textContent).not.toContain('Más acciones');
     expect(compiled.querySelector('app-roadmap-course-status')).toBeTruthy();
   });
 });

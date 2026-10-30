@@ -4,6 +4,7 @@ import {
   computed,
   effect,
   inject,
+  signal,
   input,
   model,
   untracked,
@@ -19,7 +20,9 @@ import {
 
 import { I18nParams, I18nPort, TPipe } from '../../../../core/i18n';
 import { FieldHelpComponent } from '../field-help/field-help.component';
+import { xpRangeOrProductDefault } from '../../utils/challenge-authoring.util';
 import {
+  CHALLENGE_ITEM_EFFECTS,
   CHALLENGE_SETTINGS_DEFAULTS,
   ChallengeGradingMode,
   ChallengeScoreRounding,
@@ -27,9 +30,14 @@ import {
   ChallengeTimeLimitAction,
   EMPTY_SETTINGS_CONTEXT,
   SettingsContext,
+  XpRange,
   allowsSingleAttempt,
+  parseXpInput,
+  trackLoadedXpRange,
+  xpValidationBounds,
   hasCustomRetryOptions,
   withoutRetryOptions,
+  withXp,
 } from '../../types/challenge-settings';
 
 /** Integer options the form offers; an empty input leaves the engine default. */
@@ -37,23 +45,28 @@ type IntegerField = 'timeLimitMinutes' | 'coins';
 
 type BooleanField = 'itemsAllowed';
 
-/** Engine limits mirrored so the form blocks what the backend would answer 400 for. */
-const MAX_XP_MULTIPLIER = 10;
-const XP_MULTIPLIER_DECIMALS = 2;
-
 /** Accepted range of every integer setting, as `SettingsValidation` enforces it. */
 const INTEGER_RANGES: Record<IntegerField, { min: number; max: number }> = {
   timeLimitMinutes: { min: 1, max: 10080 },
   coins: { min: 0, max: 100000 },
 };
 
-/** More decimals than the engine stores for the XP multiplier. */
-const exceedsXpDecimals = (value: number): boolean =>
-  Math.abs(value * 100 - Math.round(value * 100)) > 1e-9;
-
 /** Text of a control value, ignoring anything that is not a string or a number. */
 const asText = (value: unknown): string =>
   typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+
+/**
+ * Every effect, by its alias. The form offers no list of effects: allowing items allows all of
+ * them, since the engine refuses items without any effect.
+ */
+const ALL_ITEM_EFFECTS: string[] = CHALLENGE_ITEM_EFFECTS.map(effect => effect.alias);
+
+/** Settings fields whose engine refusal is shown on the items switch. */
+const ITEM_FIELDS: ReadonlySet<string> = new Set([
+  'itemsAllowed',
+  'allowedItemEffects',
+  'maxItemsPerAttempt',
+]);
 
 /** Label of the option holding `value`, or an empty text when none does. */
 const optionLabel = (list: GenericSelectOption[], value: string | null): string =>
@@ -74,26 +87,48 @@ const optionLabel = (list: GenericSelectOption[], value: string | null): string 
 export class ChallengeSettingsFormComponent {
   private readonly i18n = inject(I18nPort);
 
+  private readonly xpEdited = signal(false);
+  private readonly loadedXpRange = signal<XpRange | null>(null);
+  private readonly xpDraft = signal<string | null>(null);
+
   readonly settings = model<ChallengeSettings>({ ...CHALLENGE_SETTINGS_DEFAULTS });
   readonly disabled = input(false);
+  /** Key that changes when the loaded challenge changes, so XP edit state cannot leak across it. */
+  readonly challengeKey = input<string | number | null>(null);
   /** Values of the basic fields that some options below depend on. */
   readonly context = input<SettingsContext>(EMPTY_SETTINGS_CONTEXT);
+  /**
+   * Settings fields (camelCase, without the `settings.` prefix) the engine refused on the last
+   * save, while they still hold the refused values. The parent owns when they stop applying.
+   */
+  readonly refusedFields = input<readonly string[]>([]);
 
   /** Retries 0 means one attempt: there is no wait, penalty or choice of attempt to configure. */
   readonly singleAttempt = computed(() => allowsSingleAttempt(this.context()));
 
-  /**
-   * Experience Backoffice gives for the chosen difficulty. The engine stores a multiplier of it,
-   * so the form shows and takes points and converts them; without it the field stays blank.
-   */
+  /** Experience Backoffice gives for the chosen difficulty; without it the field stays disabled. */
   readonly baseXp = computed(() => this.context().baseXp);
-  /** Most points the engine accepts: the base experience times the highest multiplier. */
-  readonly maxXpPoints = computed(() => {
-    const base = this.baseXp();
-    return base === null ? null : base * MAX_XP_MULTIPLIER;
+  /** Experience the chosen difficulty allows, or the whole engine range while it is not known. */
+  readonly xpRange = computed<XpRange>(() => xpRangeOrProductDefault(this.context().xpRange));
+  /** Label the value according to the engine's award rule. */
+  readonly xpLabel = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(
+      this.settings().xpSemantics === 'MAX_PROPORTIONAL'
+        ? 'challengeSettings.rewards.xp'
+        : 'challengeSettings.rewards.xpFlat',
+    );
   });
 
   constructor() {
+    trackLoadedXpRange(
+      this.settings,
+      this.context,
+      this.xpEdited,
+      this.loadedXpRange,
+      this.challengeKey,
+      () => this.xpDraft.set(null),
+    );
     // Only a change to "one attempt" puts those options back on their standard value: an edited
     // challenge that already has them set keeps what it has until the retries are changed.
     let wasSingle: boolean | null = null;
@@ -163,25 +198,39 @@ export class ChallengeSettingsFormComponent {
       }
     }
 
-    const xpMultiplier = settings.xpMultiplier;
-    if (
-      xpMultiplier !== null &&
-      (!Number.isFinite(xpMultiplier) ||
-        xpMultiplier < 0 ||
-        xpMultiplier > MAX_XP_MULTIPLIER ||
-        exceedsXpDecimals(xpMultiplier))
-    ) {
-      const maxPoints = this.maxXpPoints();
-      errors['xpMultiplier'] =
-        maxPoints === null
-          ? t('challengeSettings.validation.xpMultiplier', {
-              maximum: MAX_XP_MULTIPLIER,
-              decimals: XP_MULTIPLIER_DECIMALS,
-            })
-          : t('challengeSettings.validation.xpPoints', { maximum: maxPoints });
+    const draft = this.xpDraft();
+    const invalidDraft = draft !== null && parseXpInput(draft) === undefined;
+    const xpBounds = invalidDraft
+      ? this.xpRange()
+      : xpValidationBounds(
+          settings.xp,
+          this.context().xpRange,
+          this.loadedXpRange(),
+          this.xpEdited(),
+          xpRangeOrProductDefault(null),
+        );
+    if (invalidDraft || xpBounds !== null)
+      errors['xp'] = t('challengeSettings.validation.xpPoints', {
+        min: xpBounds?.min ?? this.xpRange().min,
+        maximum: xpBounds?.max ?? this.xpRange().max,
+      });
+
+    // The engine refuses items without any allowed effect.
+    if (settings.itemsAllowed && settings.allowedItemEffects.length === 0) {
+      errors['allowedItemEffects'] = t('challengeSettings.validation.effectsRequired');
     }
 
     return errors;
+  });
+
+  /** Why the items cannot be saved, shown on their switch: the form's check, then the engine's. */
+  readonly itemsError = computed(() => {
+    this.i18n.lang();
+    const own = this.errors()['allowedItemEffects'];
+    if (own) return own;
+    return this.refusedFields().some(field => ITEM_FIELDS.has(field))
+      ? this.i18n.t('challengeSettings.validation.effectsRefused')
+      : '';
   });
 
   /** Whether any setting would be rejected on save. */
@@ -222,13 +271,18 @@ export class ChallengeSettingsFormComponent {
     return value === null ? '' : String(value);
   }
 
-  /** Experience points the challenge gives: the base of the difficulty unless one was chosen. */
+  /** Experience typed; empty while the challenge keeps the base of its difficulty. */
   xpPoints(): string {
+    const draft = this.xpDraft();
+    if (draft !== null) return draft;
+    const xp = this.settings().xp;
+    return xp === null ? '' : String(xp);
+  }
+
+  /** The base of the difficulty while the field is empty, since that is what the challenge gives. */
+  xpPlaceholder(): string {
     const base = this.baseXp();
-    if (base === null) {
-      return '';
-    }
-    return String(Math.round((this.settings().xpMultiplier ?? 1) * base));
+    return base === null ? this.i18n.t('challengeSettings.placeholders.xp') : String(base);
   }
 
   setInteger(field: IntegerField, value: unknown): void {
@@ -249,20 +303,20 @@ export class ChallengeSettingsFormComponent {
     });
   }
 
-  /**
-   * Takes experience points and stores the multiplier the engine expects. Empty, or the base
-   * itself, leaves the multiplier unset so the engine gives the base of the difficulty.
-   */
+  /** Stores the typed experience as is; empty goes back to the base of the difficulty. */
   setXpPoints(value: unknown): void {
-    const base = this.baseXp();
-    if (base === null) {
-      return;
-    }
-    const text = asText(value).replace(/[^0-9]/g, '');
-    const points = text === '' ? base : parseInt(text, 10);
-    const scale = 10 ** XP_MULTIPLIER_DECIMALS;
-    const multiplier = points === base ? null : Math.round((points / base) * scale) / scale;
-    this.settings.update(current => ({ ...current, xpMultiplier: multiplier }));
+    const text =
+      value === null
+        ? ''
+        : typeof value === 'string' || typeof value === 'number'
+          ? String(value)
+          : null;
+    if (text === null) return;
+    this.xpDraft.set(text);
+    const xp = parseXpInput(value);
+    this.xpEdited.set(true);
+    if (xp === undefined) return;
+    this.settings.update(current => withXp(current, xp));
   }
 
   /**
@@ -280,8 +334,15 @@ export class ChallengeSettingsFormComponent {
     this.settings.update(current => {
       switch (field) {
         case 'itemsAllowed':
+          // The engine refuses items without effects: allowing them allows every effect.
           return value
-            ? { ...current, itemsAllowed: value }
+            ? {
+                ...current,
+                itemsAllowed: value,
+                allowedItemEffects: current.allowedItemEffects.length
+                  ? current.allowedItemEffects
+                  : [...ALL_ITEM_EFFECTS],
+              }
             : { ...current, itemsAllowed: value, allowedItemEffects: [], maxItemsPerAttempt: null };
       }
     });

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ApiError, ErrorTypeSlug } from '../../../../core/models/problem-details.model';
+import { provideEnglishI18n, provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../core/services/toast.service';
 import { AdminUsersService } from '../../data-access/admin-users.service';
 import { UserDeleteDialogComponent } from './user-delete-dialog.component';
@@ -35,9 +36,10 @@ describe('UserDeleteDialogComponent', () => {
     TestBed.configureTestingModule({
       imports: [UserDeleteDialogComponent],
       providers: [
+        provideSpanishI18n(),
         {
           provide: AuthService,
-          useValue: { me: () => of({ email: 'admin@utn.edu.ar' }), login },
+          useValue: { me: (): Observable<unknown> => of({ email: 'admin@utn.edu.ar' }), login },
         },
         { provide: AdminUsersService, useValue: { deleteUser } },
         { provide: ToastService, useValue: { success: vi.fn() } },
@@ -170,5 +172,74 @@ describe('UserDeleteDialogComponent', () => {
 
     expect(host().textContent).toContain('Ese usuario ya no existe. Actualizá la lista.');
     expect(host().textContent).not.toContain('Probá de nuevo');
+  });
+});
+
+describe('UserDeleteDialogComponent in English', () => {
+  it('shows the dialog and its failure in English', () => {
+    TestBed.configureTestingModule({
+      imports: [UserDeleteDialogComponent],
+      providers: [
+        provideEnglishI18n(),
+        {
+          provide: AuthService,
+          useValue: {
+            me: (): Observable<unknown> => of({ email: 'admin@utn.edu.ar' }),
+            login: (): Observable<unknown> => of({ challengeId: 'c-1' }),
+          },
+        },
+        {
+          provide: AdminUsersService,
+          useValue: {
+            deleteUser: (): Observable<unknown> =>
+              throwError(
+                () =>
+                  new ApiError(
+                    {
+                      type: 'https://tpi.utn.frc/errors/last-admin',
+                      title: 'Conflict',
+                      status: 409,
+                      detail: 'raw backend text',
+                      instance: '/api/users/u-1',
+                      requestId: 'test-request',
+                    },
+                    'last-admin',
+                  ),
+              ),
+          },
+        },
+        { provide: ToastService, useValue: { success: vi.fn() } },
+      ],
+    });
+    const fixture = TestBed.createComponent(UserDeleteDialogComponent);
+    fixture.componentRef.setInput('user', {
+      id: 'u-1',
+      email: 'roman@frc.utn.edu.ar',
+      name: 'Roman',
+    });
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.textContent).toContain('Send code');
+    expect(host.textContent).toContain('This action cannot be undone');
+
+    const inputs = host.querySelectorAll<HTMLInputElement>('form input');
+    for (const [index, value] of ['roman@frc.utn.edu.ar', 'secret'].entries()) {
+      inputs[index].value = value;
+      inputs[index].dispatchEvent(new Event('input'));
+    }
+    fixture.detectChanges();
+    const button = (label: string): HTMLButtonElement =>
+      Array.from(host.querySelectorAll<HTMLButtonElement>('.actions button')).find(b =>
+        b.textContent?.includes(label),
+      )!;
+    button('Send code').click();
+    fixture.detectChanges();
+    (fixture.componentInstance as unknown as { code: { set(v: string): void } }).code.set('123456');
+    fixture.detectChanges();
+    button('Delete permanently').click();
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('The last administrator cannot be deleted.');
+    expect(host.textContent).not.toContain('raw backend text');
   });
 });

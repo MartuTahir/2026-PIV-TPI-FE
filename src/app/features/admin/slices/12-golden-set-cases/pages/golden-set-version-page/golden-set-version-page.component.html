@@ -1,0 +1,223 @@
+<section class="page" aria-labelledby="golden-set-version-title">
+  <span class="tpi-sr-only" role="status">
+    @if (detail.isLoading() && !detail.value()) {
+      {{ 'admin.goldenSetCases.loading' | t }}
+    }
+  </span>
+  <header class="header">
+    <app-back-link [to]="backHref" [label]="'admin.goldenSetCases.version.back' | t" />
+    @if (detail.value(); as version) {
+      <div class="title-row">
+        <h1 id="golden-set-version-title">{{ version.name }}</h1>
+        <generic-badge [tone]="tone()">
+          {{ 'courses.calibration.states.' + state() | t }} ·
+          {{ 'courses.calibration.goldenSetEditor.version' | t: { version: version.version } }}
+        </generic-badge>
+      </div>
+    } @else {
+      <h1 id="golden-set-version-title">{{ 'admin.goldenSetCases.version.title' | t }}</h1>
+    }
+    <p class="intro">{{ 'admin.goldenSetCases.version.intro' | t }}</p>
+  </header>
+
+  @if (detail.isLoading() && !detail.value()) {
+    <div class="loading" aria-busy="true">
+      <generic-skeleton variant="text" [lines]="2" />
+      <generic-skeleton variant="card" />
+    </div>
+  } @else if (missing()) {
+    <!-- A 404 never heals with a retry: the version was deleted or the link is old. -->
+    <generic-empty-state
+      role="status"
+      [title]="'admin.goldenSetCases.version.notFound' | t"
+      [description]="'admin.goldenSetCases.version.notFoundBody' | t"
+    >
+      <a action genericButton variant="ghost" size="sm" [routerLink]="backHref">
+        {{ 'admin.goldenSetCases.version.back' | t }}
+      </a>
+    </generic-empty-state>
+  } @else if (detail.error() && !detail.value()) {
+    <generic-empty-state
+      role="status"
+      [title]="'admin.goldenSetCases.version.loadError' | t"
+      [description]="'admin.goldenSetCases.loadErrorBody' | t"
+    >
+      <generic-button action variant="ghost" size="sm" (click)="reload()">
+        {{ 'admin.goldenSetCases.retry' | t }}
+      </generic-button>
+    </generic-empty-state>
+  } @else {
+    @if (!editable()) {
+      <generic-callout
+        tone="info"
+        [title]="'courses.calibration.goldenSetEditor.readOnlyTitle' | t"
+      >
+        {{
+          (state() === 'SUPERSEDED'
+            ? 'admin.goldenSetCases.version.readOnlySuperseded'
+            : 'courses.calibration.goldenSetEditor.readOnlyPublished'
+          ) | t
+        }}
+      </generic-callout>
+    }
+
+    <div class="rule" role="status" aria-live="polite">
+      <p class="rule-count" [class.rule-ok]="countOk()">
+        <generic-icon [name]="countOk() ? 'check' : 'alert'" [size]="14" />
+        {{
+          'courses.calibration.goldenSetEditor.caseCount'
+            | t: { count: cases().length, min: minCases, max: maxCases }
+        }}
+      </p>
+      @if (incomplete() > 0) {
+        <p>
+          {{ 'courses.calibration.goldenSetEditor.incomplete' | t: { count: incomplete() } }}
+        </p>
+      }
+    </div>
+
+    @if (cases().length === 0) {
+      <generic-empty-state
+        [title]="'courses.calibration.goldenSetEditor.emptyTitle' | t"
+        [description]="'courses.calibration.goldenSetEditor.emptyBody' | t: { min: minCases }"
+      >
+        @if (canAdd()) {
+          <a action genericButton variant="primary" size="sm" [routerLink]="casesBase() + '/new'">
+            {{ 'courses.calibration.goldenSetEditor.addCase' | t }}
+          </a>
+        }
+      </generic-empty-state>
+    } @else {
+      <ul class="cases" [attr.aria-label]="'courses.calibration.goldenSetEditor.casesLabel' | t">
+        @for (item of cases(); track item.id) {
+          <li class="case">
+            <div class="case-head">
+              <h2>
+                {{ 'courses.calibration.goldenSetEditor.caseTitle' | t: { order: item.order + 1 } }}
+              </h2>
+              <generic-badge [tone]="isComplete(item) ? 'success' : 'gold'">
+                {{
+                  (isComplete(item)
+                    ? 'courses.calibration.goldenSetEditor.scoresComplete'
+                    : 'courses.calibration.goldenSetEditor.scoresMissing'
+                  ) | t
+                }}
+              </generic-badge>
+            </div>
+            <p class="excerpt">
+              {{ excerptOf(item) || ('courses.calibration.goldenSetEditor.noMessages' | t) }}
+            </p>
+            <div class="case-actions">
+              <a
+                genericButton
+                variant="ghost"
+                size="sm"
+                [routerLink]="casesBase() + '/' + item.id"
+                [attr.aria-label]="
+                  (editable()
+                    ? 'courses.calibration.goldenSetEditor.editCase'
+                    : 'courses.calibration.goldenSetEditor.viewCase'
+                  ) | t: { order: item.order + 1 }
+                "
+              >
+                {{
+                  (editable()
+                    ? 'courses.calibration.goldenSetEditor.edit'
+                    : 'courses.calibration.goldenSetEditor.view'
+                  ) | t
+                }}
+              </a>
+              @if (editable()) {
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [disabled]="busy()"
+                  [ariaLabel]="
+                    'courses.calibration.goldenSetEditor.removeCase' | t: { order: item.order + 1 }
+                  "
+                  (click)="askRemove(item)"
+                >
+                  {{ 'courses.calibration.goldenSetEditor.remove' | t }}
+                </generic-button>
+              }
+            </div>
+          </li>
+        }
+      </ul>
+    }
+
+    <div class="feedback" aria-live="polite">
+      @if (problem(); as message) {
+        <generic-callout
+          tone="danger"
+          [live]="false"
+          [title]="'courses.calibration.goldenSetEditor.errors.title' | t"
+        >
+          <p>{{ message }}</p>
+        </generic-callout>
+      }
+    </div>
+
+    <div class="actions">
+      @if (editable()) {
+        <!-- The empty state already offers the first case: the bar repeats it only once there are cases. -->
+        @if (cases().length > 0) {
+          @if (canAdd()) {
+            <a genericButton variant="ghost" [routerLink]="casesBase() + '/new'">
+              {{ 'courses.calibration.goldenSetEditor.addCase' | t }}
+            </a>
+          } @else {
+            <span class="limit">
+              {{ 'courses.calibration.goldenSetEditor.limit' | t: { max: maxCases } }}
+            </span>
+          }
+        }
+        <generic-button variant="primary" [disabled]="busy()" (click)="requestPublish()">
+          {{
+            (busy()
+              ? 'courses.calibration.goldenSetEditor.publishing'
+              : 'courses.calibration.goldenSetEditor.publish'
+            ) | t
+          }}
+        </generic-button>
+      } @else if (canCreateNext()) {
+        <!-- ui-review: Publish and Create next version are exclusive branches; only one primary shows -->
+        <generic-button variant="primary" [disabled]="busy()" (click)="createNextVersion()">
+          {{
+            (busy()
+              ? 'courses.calibration.creating'
+              : 'courses.calibration.goldenSetEditor.createNext'
+            ) | t
+          }}
+        </generic-button>
+      }
+    </div>
+  }
+
+  <!-- One dialog for the two confirmations: removing a case (destructive) or publishing. -->
+  <generic-confirm-modal
+    [open]="confirmOpen()"
+    [title]="
+      removing()
+        ? ('courses.calibration.goldenSetEditor.removeTitle'
+          | t: { order: (removing()?.order ?? 0) + 1 })
+        : ('admin.goldenSetCases.publish.title' | t)
+    "
+    [message]="
+      (removing()
+        ? 'courses.calibration.goldenSetEditor.removeBody'
+        : 'admin.goldenSetCases.publish.body'
+      ) | t
+    "
+    [confirmLabel]="
+      (removing()
+        ? 'courses.calibration.goldenSetEditor.removeConfirm'
+        : 'courses.calibration.goldenSetEditor.publish'
+      ) | t
+    "
+    [cancelLabel]="'courses.calibration.goldenSetEditor.cancel' | t"
+    [destructive]="removing() !== null"
+    (confirmed)="confirmPending()"
+    (cancelled)="cancelPending()"
+  />
+</section>

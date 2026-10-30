@@ -1,15 +1,27 @@
-import { ChangeDetectionStrategy, Component, ElementRef, inject, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  input,
+} from '@angular/core';
 
 import {
   GenericButtonStyle,
+  GenericCheckbox,
   GenericIcon,
   GenericSelect,
   GenericSelectOption,
+  GenericTextarea,
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../../core/i18n';
-import { ParameterValueDraft } from '../../data-access/parameter-value-draft';
-import { MIN_LEVEL_CURVE_COUNT } from '../../data-access/parameter-value.validator';
+import { DeleteBlockReason, ParameterValueDraft } from '../../data-access/parameter-value-draft';
+import {
+  MAX_LEVEL_CURVE_COUNT,
+  MIN_LEVEL_CURVE_COUNT,
+} from '../../data-access/parameter-value.validator';
 
 const PAR_15_OPTIONS: GenericSelectOption[] = [
   { value: 'mensual', label: 'Mensual' },
@@ -18,6 +30,11 @@ const PAR_15_OPTIONS: GenericSelectOption[] = [
   { value: 'anual', label: 'Anual' },
   { value: 'ante_cambio_modelo', label: 'Ante cambio de modelo' },
 ];
+
+const DELETE_REASON_KEYS: Readonly<Record<DeleteBlockReason, string>> = {
+  'base-difficulty': 'admin.parameterEditor.deleteBlocked.baseDifficulty',
+  'first-level': 'admin.parameterEditor.deleteBlocked.firstLevel',
+};
 
 /**
  * Friendly controls for a new parameter value (select, number and grid inputs), with Spanish
@@ -30,9 +47,34 @@ const PAR_15_OPTIONS: GenericSelectOption[] = [
 @Component({
   selector: 'app-parameter-value-editor',
   standalone: true,
-  imports: [GenericButtonStyle, GenericIcon, GenericSelect, TPipe],
+  imports: [
+    GenericButtonStyle,
+    GenericCheckbox,
+    GenericIcon,
+    GenericSelect,
+    GenericTextarea,
+    TPipe,
+  ],
   template: `
-    @if (draft().isPar15()) {
+    @if (draft().isBooleanScalar()) {
+      <generic-checkbox
+        [label]="draft().parameterName()"
+        [checked]="draft().booleanScalarValue()"
+        [error]="draft().valueErrorKey() ? (draft().valueErrorKey() | t) : ''"
+        [disabled]="locked()"
+        (checkedChange)="draft().setBooleanValue($event)"
+      />
+    } @else if (draft().isJsonStructure()) {
+      <generic-textarea
+        [label]="draft().parameterName()"
+        [hint]="'courses.parameters.jsonHint' | t"
+        [rows]="8"
+        [value]="draft().jsonValueText()"
+        [error]="draft().valueErrorKey() ? (draft().valueErrorKey() | t) : ''"
+        [disabled]="locked()"
+        (valueChange)="draft().setJsonValueText($event)"
+      />
+    } @else if (draft().isPar15()) {
       <generic-select
         [label]="'admin.parameterEditor.frequencyLabel' | t"
         [options]="par15Options"
@@ -48,7 +90,7 @@ const PAR_15_OPTIONS: GenericSelectOption[] = [
               <label class="field-label" [htmlFor]="idPrefix() + 'field-' + field.key">
                 {{ field.label }}
               </label>
-              @if (draft().canDeleteField(field.key)) {
+              @if (draft().canAddOptions()) {
                 <button
                   genericButton
                   variant="ghost"
@@ -56,13 +98,17 @@ const PAR_15_OPTIONS: GenericSelectOption[] = [
                   destructive
                   type="button"
                   [attr.aria-label]="'admin.parameterEditor.removeAria' | t: { name: field.label }"
-                  [disabled]="locked() || draft().isDeleteDisabled()"
+                  [attr.aria-describedby]="
+                    draft().deleteBlockReason(field.key) ? idPrefix() + 'delete-reason' : null
+                  "
+                  [disabled]="locked() || draft().deleteBlockReason(field.key) !== null"
                   (click)="draft().removeExistingField(field.key)"
                 >
                   {{ 'common.actions.delete' | t }}
                 </button>
               }
             </div>
+
             <div class="input-with-unit">
               @if (draft().prefixLabel()) {
                 <span class="prefix-badge">{{ draft().prefixLabel() }}</span>
@@ -73,9 +119,9 @@ const PAR_15_OPTIONS: GenericSelectOption[] = [
                 type="number"
                 class="field-input"
                 [value]="field.value ?? ''"
-                [disabled]="locked()"
-                [attr.aria-invalid]="draft().valueError() ? true : null"
-                [attr.aria-describedby]="draft().valueError() ? idPrefix() + 'value-error' : null"
+                [disabled]="locked() || draft().isFixedField(field.key)"
+                [attr.aria-invalid]="draft().hasValueError() ? true : null"
+                [attr.aria-describedby]="fieldDescribedBy(field.key)"
                 (input)="onObjectPropertyChange(field.key, $event)"
               />
               @if (draft().unitLabel()) {
@@ -86,9 +132,24 @@ const PAR_15_OPTIONS: GenericSelectOption[] = [
         }
       </div>
 
+      <!-- One note for the whole grid, not one per row, so every row keeps the same height. -->
+      @if (deleteReason(); as reason) {
+        <div class="delete-reason" [id]="idPrefix() + 'delete-reason'">
+          {{ deleteReasonKey(reason) | t }}
+        </div>
+      }
+
       @if (draft().isLevelCurve()) {
         <div class="field-hint level-curve-hint">
-          {{ 'admin.parameterEditor.levelCurveHint' | t: { count: minLevelCount } }}
+          {{
+            'admin.parameterEditor.levelCurveHint' | t: { min: minLevelCount, max: maxLevelCount }
+          }}
+        </div>
+      }
+
+      @if (draft().sortsByValue()) {
+        <div class="field-hint level-curve-hint">
+          {{ 'admin.parameterEditor.sortedByValueHint' | t }}
         </div>
       }
 
@@ -172,11 +233,15 @@ const PAR_15_OPTIONS: GenericSelectOption[] = [
           <input
             type="number"
             class="field-input"
-            [attr.aria-label]="'admin.parameterEditor.newNumericValueLabel' | t"
+            [attr.aria-label]="
+              draft().isDynamic()
+                ? draft().parameterName()
+                : ('admin.parameterEditor.newNumericValueLabel' | t)
+            "
             [value]="draft().numericScalarValue()"
             [disabled]="locked()"
-            [attr.aria-invalid]="draft().valueError() ? true : null"
-            [attr.aria-describedby]="draft().valueError() ? idPrefix() + 'value-error' : null"
+            [attr.aria-invalid]="draft().hasValueError() ? true : null"
+            [attr.aria-describedby]="draft().hasValueError() ? idPrefix() + 'value-error' : null"
             (input)="onNumericChange($event)"
             [placeholder]="'admin.parameterEditor.newNumericValuePlaceholder' | t"
           />
@@ -191,19 +256,23 @@ const PAR_15_OPTIONS: GenericSelectOption[] = [
         <input
           type="text"
           class="field-input text-field"
-          [attr.aria-label]="'admin.parameterEditor.newTextValueLabel' | t"
+          [attr.aria-label]="
+            draft().isDynamic()
+              ? draft().parameterName()
+              : ('admin.parameterEditor.newTextValueLabel' | t)
+          "
           [value]="draft().stringScalarValue()"
           [disabled]="locked()"
-          [attr.aria-invalid]="draft().valueError() ? true : null"
-          [attr.aria-describedby]="draft().valueError() ? idPrefix() + 'value-error' : null"
+          [attr.aria-invalid]="draft().hasValueError() ? true : null"
+          [attr.aria-describedby]="draft().hasValueError() ? idPrefix() + 'value-error' : null"
           (input)="onStringChange($event)"
         />
       </div>
     }
 
-    @if (draft().valueError()) {
-      <div class="field-error-msg" [id]="idPrefix() + 'value-error'">
-        {{ draft().valueError() }}
+    @if (draft().hasValueError() && !draft().isBooleanScalar() && !draft().isJsonStructure()) {
+      <div class="field-error-msg" [id]="idPrefix() + 'value-error'" role="alert">
+        {{ draft().valueErrorKey() ? (draft().valueErrorKey() | t) : draft().valueError() }}
       </div>
     }
     @if (draft().extrasError()) {
@@ -230,6 +299,39 @@ export class ParameterValueEditorComponent {
 
   readonly par15Options = PAR_15_OPTIONS;
   readonly minLevelCount = MIN_LEVEL_CURVE_COUNT;
+  readonly maxLevelCount = MAX_LEVEL_CURVE_COUNT;
+
+  /** Why some entry of the grid cannot be deleted, or null when every one can. */
+  readonly deleteReason = computed<DeleteBlockReason | null>(() => {
+    const draft = this.draft();
+    for (const field of draft.objectFields()) {
+      const reason = draft.deleteBlockReason(field.key);
+      if (reason) {
+        return reason;
+      }
+    }
+    return null;
+  });
+
+  /**
+   * Ids of the messages that describe the number field of an entry: the note that tells why it is
+   * locked and the problem of the value, so a screen reader announces both when it reaches it.
+   */
+  fieldDescribedBy(key: string): string | null {
+    const ids: string[] = [];
+    if (this.draft().isFixedField(key)) {
+      ids.push(`${this.idPrefix()}delete-reason`);
+    }
+    if (this.draft().valueError()) {
+      ids.push(`${this.idPrefix()}value-error`);
+    }
+    return ids.length > 0 ? ids.join(' ') : null;
+  }
+
+  /** Translation key of the sentence for a reason. */
+  deleteReasonKey(reason: DeleteBlockReason): string {
+    return DELETE_REASON_KEYS[reason];
+  }
 
   /**
    * The number field of an option, whether it was just added or was already saved, so a container

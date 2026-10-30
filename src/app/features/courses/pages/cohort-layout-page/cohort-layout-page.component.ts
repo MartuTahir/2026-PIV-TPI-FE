@@ -18,6 +18,7 @@ import { GenericButton, GenericCallout, GenericPageLoading } from '@2026-p4-fe/u
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -92,10 +93,11 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
           [isStudent]="isStudent()"
           [isGestor]="isGestor()"
           [isArchived]="isArchived()"
-          [roleLabel]="roleLabel()"
           (assignProfessors)="openAssignModal()"
-          (manageVitrina)="openMarketplace(currentCohort.id)"
-          (manageInvitations)="goToInvitations(currentCohort.id)"
+          (openSettings)="goToCourseSection(currentCohort.id, 'settings')"
+          (openGroups)="goToCourseSection(currentCohort.id, 'groups')"
+          (openParameters)="goToCourseSection(currentCohort.id, 'parameters')"
+          (openQuestionBank)="goToCourseSection(currentCohort.id, 'question-bank')"
           (openRoadmap)="openRoadmap(currentCohort.id)"
         />
 
@@ -107,6 +109,9 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
           [canWrite]="canWrite()"
           [isStudent]="isStudent()"
           [aiEnabled]="currentCohort.aiEnabled === true"
+          [hiddenTabs]="hiddenTabs()"
+          [isArchived]="isArchived()"
+          [canViewDashboard]="canViewDashboard()"
         />
 
         <main class="cohort-main-body" id="cohort-main-content" tabindex="-1">
@@ -158,6 +163,12 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
       min-height: 0;
     }
 
+    /* A tab can ask for the whole window to work on one task (grading one challenge, HU123):
+       the course header steps aside and only the tabs stay. */
+    :host:has([data-hide-course-header]) app-cohort-professor-header {
+      display: none;
+    }
+
     .sticky-nav-sentinel {
       height: 1px;
       width: 100%;
@@ -204,6 +215,7 @@ export class CohortLayoutPageComponent {
   readonly facade = inject(CohortContextFacade);
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
+  private readonly permissions = inject(PermissionsService);
 
   /** Cohort ID input bound from route parameter `:cohortId` or `:courseId`. */
   readonly cohortId = input<string>();
@@ -213,10 +225,19 @@ export class CohortLayoutPageComponent {
   readonly isLoading = this.facade.isLoading;
   readonly error = this.facade.error;
   readonly canWrite = this.facade.canWrite;
+  readonly canViewDashboard = this.facade.canViewDashboard;
   readonly isStudent = this.facade.isStudent;
-  readonly roleLabel = this.facade.roleLabel;
   readonly isReadOnly = this.facade.isReadOnly;
   readonly isArchived = this.facade.isArchived;
+
+  /** The same permissions the tab routes check (cohortCapabilityGuard), so no tab opens on a 403. */
+  readonly hiddenTabs = computed(() => {
+    const hidden: string[] = [];
+    if (!this.permissions.can('readCourseContent')) hidden.push('general');
+    if (!this.permissions.can('readCourseAttendance')) hidden.push('attendance');
+    if (!this.permissions.can('configureCohortParameters')) hidden.push('parameters');
+    return hidden;
+  });
 
   readonly courseDisplayName = computed(() => {
     const current = this.cohort();
@@ -314,23 +335,26 @@ export class CohortLayoutPageComponent {
     void this.router.navigate(['/courses']);
   }
 
-  goToInvitations(cohortId: string): void {
+  goToCourseSection(
+    cohortId: string,
+    section: 'settings' | 'groups' | 'parameters' | 'question-bank',
+  ): void {
     if (!cohortId) return;
-    void this.router.navigate(['/courses', cohortId, 'participants'], {
-      queryParams: { tab: 'invitations' },
-    });
+    void this.router.navigate(['/courses', cohortId, section]);
   }
 
   /** Opens the course in Adventure Mode (the 3D roadmap) without going back to the list. */
   openRoadmap(cohortId: string): void {
     if (!cohortId) return;
-    void this.router.navigate(['/roadmap/play', cohortId]);
-  }
-
-  openMarketplace(cohortId: string): void {
-    if (cohortId && !this.isArchived()) {
-      void this.router.navigate(['/marketplace/manage', cohortId]);
-    }
+    const rawRoadmap: unknown = this.router.parseUrl(this.router.url).queryParams['roadmap'];
+    const roadmapId = typeof rawRoadmap === 'string' && rawRoadmap ? rawRoadmap : undefined;
+    const rawGroup: unknown = this.router.parseUrl(this.router.url).queryParams['group'];
+    const groupId = typeof rawGroup === 'string' && rawGroup ? rawGroup : undefined;
+    const queryParams = {
+      ...(roadmapId ? { roadmap: roadmapId } : {}),
+      ...(groupId ? { group: groupId } : {}),
+    };
+    void this.router.navigate(['/roadmap/play', cohortId], { queryParams });
   }
 
   openAssignModal(): void {

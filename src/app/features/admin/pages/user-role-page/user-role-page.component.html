@@ -1,23 +1,26 @@
 @if (embedded()) {
-  <app-side-panel
-    heading="Cambiar rol"
-    [subtitle]="userName()"
-    [closeDisabled]="loading()"
+  <generic-drawer
+    [open]="true"
+    side="right"
+    size="md"
+    [title]="'admin.userRole.title' | t"
+    [subtitle]="userName() ?? ''"
     [closeLabel]="'admin.userRole.closeLabel' | t"
+    [dismissable]="!loading()"
     (closed)="cancelled.emit()"
   >
     <ng-container [ngTemplateOutlet]="picker" />
-    <ng-container ngProjectAs="[panelActions]">
+    <div footer class="drawer-actions">
       <generic-button variant="ghost" [disabled]="loading()" (click)="cancelled.emit()">
-        Cancelar
+        {{ 'common.actions.cancel' | t }}
       </generic-button>
       <ng-container [ngTemplateOutlet]="saveButton" />
-    </ng-container>
-  </app-side-panel>
+    </div>
+  </generic-drawer>
 } @else {
   <div class="page">
     <generic-card padding="md" class="card">
-      <generic-title [level]="2">Cambiar rol</generic-title>
+      <generic-title [level]="2">{{ 'admin.userRole.title' | t }}</generic-title>
       <ng-container [ngTemplateOutlet]="picker" />
       <ng-container [ngTemplateOutlet]="saveButton" />
     </generic-card>
@@ -29,11 +32,13 @@
   <generic-radio-group
     class="roles"
     [name]="'user-role-' + id()"
-    label="Elegí el nuevo rol para este usuario."
+    [label]="'admin.userRole.pick' | t"
     [options]="roleOptions()"
     [value]="selectedRole() ?? undefined"
     (valueChange)="onRoleChange($event)"
   />
+
+  <generic-callout tone="info">{{ 'admin.userRole.capabilitiesNotice' | t }}</generic-callout>
 
   @if (errorMessage()) {
     <generic-callout tone="danger">{{ errorMessage() }}</generic-callout>

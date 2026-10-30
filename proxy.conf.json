@@ -231,6 +231,18 @@
     "changeOrigin": true,
     "logLevel": "debug"
   },
+  "/api/community": {
+    "_tema": "Tema 11 - Social y Notificaciones (tpi-community: foros, hilos, comentarios, votación y moderación en :8102). Va antes de /api. Headers de identidad son un demo solo para levantar el back sin el API Gateway en local; el código real nunca los envía.",
+    "target": "http://localhost:8102",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug",
+    "headers": {
+      "X-Principal-Type": "user",
+      "X-User-Id": "7b1d6c1e-4d7a-4f4e-9a55-0c2f1d3b8a10",
+      "X-User-Roles": "STUDENT"
+    }
+  },
 
   "/api/v1/admin": {
     "_tema": "Tema 12 - Backoffice (Panel de Administración y Proveedores LLM)",

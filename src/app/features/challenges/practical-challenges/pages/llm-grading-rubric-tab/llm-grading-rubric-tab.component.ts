@@ -2,12 +2,15 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  Injector,
+  afterNextRender,
   computed,
   inject,
   input,
   linkedSignal,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
@@ -22,9 +25,9 @@ import {
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
+import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 
 import {
-  LLM_RUBRIC_WEIGHT_TOTAL,
   LlmGradingRubric,
   LlmGradingRubricRequest,
   LlmRubricDraft,
@@ -42,8 +45,11 @@ import {
   LlmGradingRubricService,
   LlmRubricWriteError,
 } from '../../data-access/llm-grading-rubric.service';
+import { adjustLlmWeights, aiPlanItems } from '../../data-access/plan-items';
 import { RubricSaveOptions } from '../../data-access/rubric-save-options';
 import { WriteHttpError } from '../../data-access/write-http-error';
+import { PlanNavComponent } from '../../ui/plan-nav/plan-nav.component';
+import { PlanTotalComponent } from '../../ui/plan-total/plan-total.component';
 
 /**
  * Editor of the challenge-owned LLM grading rubric: public criteria with weights and private
@@ -65,200 +71,255 @@ import { WriteHttpError } from '../../data-access/write-http-error';
     GenericInput,
     GenericSkeleton,
     GenericTextarea,
+    HelpHintComponent,
+    PlanNavComponent,
+    PlanTotalComponent,
     TPipe,
   ],
   template: `
     <section class="llm-rubric" [attr.aria-busy]="loading()">
-      <header class="llm-heading">
-        <h2>{{ 'llmGradingRubric.title' | t }}</h2>
-        <p>{{ 'llmGradingRubric.intro' | t }}</p>
-        @if (savedRubric(); as saved) {
-          <p class="version">
-            <generic-badge tone="success" size="sm">
-              {{ 'llmGradingRubric.version' | t: { version: saved.rubricVersion } }}
-            </generic-badge>
-            <span class="muted">
-              {{ 'llmGradingRubric.templateVersion' | t: { version: saved.promptTemplateVersion } }}
-            </span>
-          </p>
-        }
-      </header>
-
-      @if (loading()) {
-        <generic-skeleton variant="card" [lines]="6" />
-      } @else if (loadFailed()) {
-        <generic-callout tone="danger" [title]="'llmGradingRubric.errors.load' | t">
-          <p>{{ 'llmGradingRubric.errors.loadBody' | t }}</p>
-          <generic-button action variant="secondary" size="sm" (click)="reload()">
-            {{ 'llmGradingRubric.errors.retry' | t }}
-          </generic-button>
-        </generic-callout>
-      } @else if (draft(); as form) {
-        @if (!configured()) {
-          <generic-callout tone="info" [title]="'llmGradingRubric.notConfiguredTitle' | t">
-            {{ 'llmGradingRubric.notConfiguredBody' | t }}
-          </generic-callout>
-        }
-
-        <form class="llm-form" novalidate (submit)="save($event)">
-          <fieldset class="criteria" [disabled]="saving()">
-            <legend>{{ 'llmGradingRubric.criteria.title' | t }}</legend>
-            <p class="hint">{{ 'llmGradingRubric.criteria.hint' | t }}</p>
-
-            @if (form.criteria.length === 0) {
-              <p class="muted">{{ 'llmGradingRubric.criteria.empty' | t }}</p>
-            }
-
-            @for (criterion of form.criteria; track criterion.criterionId; let index = $index) {
-              <article class="criterion" [attr.data-criterion]="criterion.criterionId">
-                <div class="criterion-grid">
-                  <generic-input
-                    [label]="'llmGradingRubric.criteria.label' | t"
-                    [placeholder]="'llmGradingRubric.criteria.labelPlaceholder' | t"
-                    [value]="criterion.label"
-                    [disabled]="saving()"
-                    [required]="true"
-                    [error]="messageFor('criteria', index)"
-                    (valueChange)="changeLabel(index, $event)"
-                  />
-                  <generic-input
-                    type="number"
-                    inputmode="decimal"
-                    [label]="'llmGradingRubric.criteria.weight' | t"
-                    [hint]="'llmGradingRubric.criteria.weightHint' | t"
-                    [value]="criterion.weight"
-                    [step]="0.01"
-                    [min]="0.01"
-                    [max]="100"
-                    [disabled]="saving()"
-                    [required]="true"
-                    [error]="messageFor('weights', index)"
-                    (valueChange)="changeWeight(index, $event)"
-                  />
-                </div>
-                <generic-textarea
-                  [label]="'llmGradingRubric.criteria.description' | t"
-                  [placeholder]="'llmGradingRubric.criteria.descriptionPlaceholder' | t"
-                  [hint]="'llmGradingRubric.criteria.descriptionHint' | t"
-                  [value]="criterion.description"
-                  [rows]="2"
-                  [disabled]="saving()"
-                  [required]="true"
-                  (valueChange)="changeDescription(index, $event)"
-                />
-                <div class="criterion-footer">
-                  <span class="criterion-id">
-                    {{ 'llmGradingRubric.criteria.id' | t: { id: criterionIdAt(index) } }}
-                  </span>
-                  <generic-button
-                    variant="quiet"
-                    size="sm"
-                    [disabled]="saving()"
-                    (click)="removeCriterion(index)"
-                  >
-                    {{ 'llmGradingRubric.criteria.remove' | t }}
-                  </generic-button>
-                </div>
-              </article>
-            }
-
-            <generic-button
-              variant="secondary"
-              size="sm"
-              [disabled]="saving()"
-              (click)="addCriterion()"
-            >
-              {{ 'llmGradingRubric.criteria.add' | t }}
-            </generic-button>
-
-            <p class="total" [class.total-wrong]="total() !== weightTotal">
-              {{ 'llmGradingRubric.weights.total' | t: { total: total(), expected: weightTotal } }}
-            </p>
-            @if (weightIssue(); as issue) {
-              <generic-callout tone="warning" density="compact" [title]="messageOf(issue)" />
-            }
-          </fieldset>
-
-          <fieldset class="sections" [disabled]="saving()">
-            <legend>{{ 'llmGradingRubric.sections.title' | t }}</legend>
-            <p class="hint">{{ 'llmGradingRubric.sections.hint' | t }}</p>
-            <generic-badge tone="gold" size="sm" appearance="outline">
-              {{ 'llmGradingRubric.sections.private' | t }}
-            </generic-badge>
-
-            @if (form.sections.length === 0) {
-              <p class="muted">{{ 'llmGradingRubric.sections.empty' | t }}</p>
-            }
-
-            @for (section of form.sections; track section.sectionId; let index = $index) {
-              <article class="section" [attr.data-section]="section.sectionId">
-                <generic-input
-                  [label]="'llmGradingRubric.sections.titleLabel' | t"
-                  [placeholder]="'llmGradingRubric.sections.titlePlaceholder' | t"
-                  [value]="section.title"
-                  [disabled]="saving()"
-                  [required]="true"
-                  [error]="messageFor('sections', index)"
-                  (valueChange)="changeSectionTitle(index, $event)"
-                />
-                <generic-textarea
-                  [label]="'llmGradingRubric.sections.content' | t"
-                  [placeholder]="'llmGradingRubric.sections.contentPlaceholder' | t"
-                  [value]="section.content"
-                  [rows]="4"
-                  [disabled]="saving()"
-                  [required]="true"
-                  (valueChange)="changeSectionContent(index, $event)"
-                />
-                <div class="section-footer">
-                  <span class="criterion-id">
-                    {{ 'llmGradingRubric.sections.id' | t: { id: sectionIdAt(index) } }}
-                  </span>
-                  <generic-button
-                    variant="quiet"
-                    size="sm"
-                    [disabled]="saving()"
-                    (click)="removeSection(index)"
-                  >
-                    {{ 'llmGradingRubric.sections.remove' | t }}
-                  </generic-button>
-                </div>
-              </article>
-            }
-
-            <generic-button
-              variant="secondary"
-              size="sm"
-              [disabled]="saving()"
-              (click)="addSection()"
-            >
-              {{ 'llmGradingRubric.sections.add' | t }}
-            </generic-button>
-          </fieldset>
-
-          <footer class="llm-actions">
-            <p class="pending">
-              @if (pendingChanges() > 0) {
-                {{ 'llmGradingRubric.pendingChanges' | t: { count: pendingChanges() } }}
-              } @else {
-                {{ 'llmGradingRubric.noChanges' | t }}
-              }
-            </p>
-            <div class="buttons">
+      <div
+        class="plan-layout"
+        [class.plan-layout-solo]="!draft()"
+        [class.plan-layout-rail]="navCollapsed()"
+      >
+        @if (draft(); as form) {
+          <app-plan-nav
+            [items]="planItems()"
+            [selected]="activeKey()"
+            [groupLabel]="'rubricAuthoring.plan.groupAi' | t"
+            (selectItem)="selectedKey.set($event)"
+          >
+            <app-plan-total
+              planNavTop
+              [total]="total()"
+              [adjustable]="!saving() && form.criteria.length > 0"
+              (adjust)="adjustWeights()"
+            />
+            <div planNavBottom class="side-bottom">
               <generic-button
-                variant="ghost"
-                [disabled]="saving() || pendingChanges() === 0"
-                (click)="reset()"
+                variant="secondary"
+                size="sm"
+                [disabled]="saving()"
+                (click)="addCriterion()"
               >
-                {{ 'llmGradingRubric.discard' | t }}
-              </generic-button>
-              <generic-button type="submit" variant="primary" [disabled]="!canSave()">
-                {{ (saving() ? 'llmGradingRubric.saving' : 'llmGradingRubric.save') | t }}
+                {{ 'llmGradingRubric.criteria.add' | t }}
               </generic-button>
             </div>
-          </footer>
-        </form>
-      }
+          </app-plan-nav>
+        }
+
+        <div class="plan-main">
+          <header class="llm-heading">
+            <h2>{{ 'llmGradingRubric.title' | t }}</h2>
+            <app-help-hint
+              [title]="'llmGradingRubric.title' | t"
+              [steps]="['llmGradingRubric.intro' | t]"
+            />
+            @if (savedRubric(); as saved) {
+              <p class="version">
+                <generic-badge tone="success" size="sm">
+                  {{ 'llmGradingRubric.version' | t: { version: saved.rubricVersion } }}
+                </generic-badge>
+                <span class="muted">
+                  {{
+                    'llmGradingRubric.templateVersion' | t: { version: saved.promptTemplateVersion }
+                  }}
+                </span>
+              </p>
+            }
+          </header>
+
+          @if (loading()) {
+            <generic-skeleton variant="card" [lines]="6" />
+          } @else if (loadFailed()) {
+            <generic-callout tone="danger" [title]="'llmGradingRubric.errors.load' | t">
+              <p>{{ 'llmGradingRubric.errors.loadBody' | t }}</p>
+              <generic-button action variant="secondary" size="sm" (click)="reload()">
+                {{ 'llmGradingRubric.errors.retry' | t }}
+              </generic-button>
+            </generic-callout>
+          } @else if (draft(); as form) {
+            @if (!configured()) {
+              <generic-callout tone="info" [title]="'llmGradingRubric.notConfiguredTitle' | t">
+                {{ 'llmGradingRubric.notConfiguredBody' | t }}
+              </generic-callout>
+            }
+
+            <!-- Outside the fieldsets: these reasons must stay visible whichever row is open. -->
+            @for (issue of blockingIssues(); track issue.key) {
+              <generic-callout
+                class="blocking"
+                tone="warning"
+                density="compact"
+                [title]="messageOf(issue)"
+              />
+            }
+
+            <form class="llm-form" novalidate (submit)="save($event)">
+              <!-- Every row stays mounted and the unselected ones are hidden: switching loses nothing. -->
+              <fieldset class="criteria" [hidden]="!criteriaVisible()" [disabled]="saving()">
+                <legend>{{ 'llmGradingRubric.criteria.title' | t }}</legend>
+                <generic-badge class="criteria-engine-badge" size="sm" tone="primary">
+                  {{ 'rubricAuthoring.plan.groupAi' | t }}
+                </generic-badge>
+                <p class="hint">{{ 'llmGradingRubric.criteria.hint' | t }}</p>
+
+                @if (form.criteria.length === 0) {
+                  <p class="muted">{{ 'llmGradingRubric.criteria.empty' | t }}</p>
+                }
+
+                @for (criterion of form.criteria; track criterion.criterionId; let index = $index) {
+                  <article
+                    class="criterion"
+                    [attr.data-criterion]="criterion.criterionId"
+                    [hidden]="activeKey() !== 'llm:' + criterion.criterionId"
+                  >
+                    <header class="criterion-head">
+                      <div class="criterion-title">
+                        <h2 class="criterion-name">
+                          {{ criterion.label || ('rubricAuthoring.plan.untitled' | t) }}
+                        </h2>
+                      </div>
+                      <generic-button
+                        class="remove-criterion"
+                        variant="quiet"
+                        size="sm"
+                        [disabled]="saving()"
+                        (click)="removeCriterion(index)"
+                      >
+                        {{ 'llmGradingRubric.criteria.remove' | t }}
+                      </generic-button>
+                    </header>
+                    <div class="criterion-grid">
+                      <generic-input
+                        [label]="'llmGradingRubric.criteria.label' | t"
+                        [placeholder]="'llmGradingRubric.criteria.labelPlaceholder' | t"
+                        [value]="criterion.label"
+                        [disabled]="saving()"
+                        [required]="true"
+                        [error]="messageFor('criteria', index)"
+                        (valueChange)="changeLabel(index, $event)"
+                      />
+                      <generic-input
+                        type="number"
+                        inputmode="decimal"
+                        [label]="'llmGradingRubric.criteria.weight' | t"
+                        [hint]="'llmGradingRubric.criteria.weightHint' | t"
+                        [value]="criterion.weight"
+                        [step]="0.01"
+                        [min]="0.01"
+                        [max]="100"
+                        [disabled]="saving()"
+                        [required]="true"
+                        [error]="messageFor('weights', index)"
+                        (valueChange)="changeWeight(index, $event)"
+                      />
+                    </div>
+                    <generic-textarea
+                      [label]="'llmGradingRubric.criteria.description' | t"
+                      [placeholder]="'llmGradingRubric.criteria.descriptionPlaceholder' | t"
+                      [hint]="'llmGradingRubric.criteria.descriptionHint' | t"
+                      [value]="criterion.description"
+                      [rows]="2"
+                      [disabled]="saving()"
+                      [required]="true"
+                      (valueChange)="changeDescription(index, $event)"
+                    />
+                    <div class="criterion-footer">
+                      <span class="criterion-id">
+                        {{ 'llmGradingRubric.criteria.id' | t: { id: criterionIdAt(index) } }}
+                      </span>
+                    </div>
+                  </article>
+                }
+              </fieldset>
+
+              <fieldset class="sections" [hidden]="!sectionsVisible()" [disabled]="saving()">
+                <legend>{{ 'llmGradingRubric.sections.title' | t }}</legend>
+                <app-help-hint
+                  [title]="'llmGradingRubric.sections.title' | t"
+                  [steps]="['llmGradingRubric.sections.hint' | t]"
+                />
+                <generic-badge tone="gold" size="sm" appearance="outline">
+                  {{ 'llmGradingRubric.sections.private' | t }}
+                </generic-badge>
+
+                @if (form.sections.length === 0) {
+                  <p class="muted">{{ 'llmGradingRubric.sections.empty' | t }}</p>
+                }
+
+                @for (section of form.sections; track section.sectionId; let index = $index) {
+                  <article class="section" [attr.data-section]="section.sectionId">
+                    <generic-input
+                      [label]="'llmGradingRubric.sections.titleLabel' | t"
+                      [placeholder]="'llmGradingRubric.sections.titlePlaceholder' | t"
+                      [value]="section.title"
+                      [disabled]="saving()"
+                      [required]="true"
+                      [error]="messageFor('sections', index)"
+                      (valueChange)="changeSectionTitle(index, $event)"
+                    />
+                    <generic-textarea
+                      [label]="'llmGradingRubric.sections.content' | t"
+                      [placeholder]="'llmGradingRubric.sections.contentPlaceholder' | t"
+                      [value]="section.content"
+                      [rows]="4"
+                      [disabled]="saving()"
+                      [required]="true"
+                      (valueChange)="changeSectionContent(index, $event)"
+                    />
+                    <div class="section-footer">
+                      <span class="criterion-id">
+                        {{ 'llmGradingRubric.sections.id' | t: { id: sectionIdAt(index) } }}
+                      </span>
+                      <generic-button
+                        variant="quiet"
+                        size="sm"
+                        [disabled]="saving()"
+                        (click)="removeSection(index)"
+                      >
+                        {{ 'llmGradingRubric.sections.remove' | t }}
+                      </generic-button>
+                    </div>
+                  </article>
+                }
+
+                <generic-button
+                  variant="secondary"
+                  size="sm"
+                  [disabled]="saving()"
+                  (click)="addSection()"
+                >
+                  {{ 'llmGradingRubric.sections.add' | t }}
+                </generic-button>
+              </fieldset>
+
+              <footer class="llm-actions">
+                <p class="pending">
+                  @if (pendingChanges() > 0) {
+                    {{ 'llmGradingRubric.pendingChanges' | t: { count: pendingChanges() } }}
+                  } @else {
+                    {{ 'llmGradingRubric.noChanges' | t }}
+                  }
+                </p>
+                <div class="buttons">
+                  <generic-button
+                    variant="ghost"
+                    [disabled]="saving() || pendingChanges() === 0"
+                    (click)="reset()"
+                  >
+                    {{ 'llmGradingRubric.discard' | t }}
+                  </generic-button>
+                  <generic-button type="submit" variant="primary" [disabled]="!canSave()">
+                    {{ (saving() ? 'llmGradingRubric.saving' : 'llmGradingRubric.save') | t }}
+                  </generic-button>
+                </div>
+              </footer>
+            </form>
+          }
+        </div>
+      </div>
     </section>
   `,
   styleUrl: './llm-grading-rubric-tab.component.css',
@@ -273,8 +334,8 @@ export class LlmGradingRubricTabComponent {
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
-
-  readonly weightTotal = LLM_RUBRIC_WEIGHT_TOTAL;
+  private readonly injector = inject(Injector);
+  private readonly nav = viewChild(PlanNavComponent);
 
   readonly rubric = this.service.rubric(() => this.challengeId());
   /** Only a challenge without a stored rubric (a 204) needs the template to start from. */
@@ -310,6 +371,8 @@ export class LlmGradingRubricTabComponent {
   });
 
   readonly saving = signal(false);
+  /** The plan is folded into its rail: the main panel gets the width back. */
+  readonly navCollapsed = signal(false);
 
   readonly total = computed(() => weightsTotal(this.draft()?.criteria ?? []));
 
@@ -329,10 +392,29 @@ export class LlmGradingRubricTabComponent {
     return resolved ? validateLlmRubric(resolved) : [];
   });
 
-  /** The issue that explains the running total, if any. */
-  readonly weightIssue = computed(
-    () => this.issues().find(issue => issue.field === 'weights' && issue.index === null) ?? null,
+  /** Key of the plan item the teacher picked; a stale one falls back to the first row. */
+  readonly selectedKey = signal<string | null>(null);
+
+  /** Rows of the sidebar: one per criterion plus the fixed instructions row. */
+  readonly planItems = computed(() => {
+    const draft = this.draft();
+    return draft ? aiPlanItems(draft, this.issues()) : [];
+  });
+
+  readonly activeKey = computed(() => {
+    const keys = this.planItems().map(item => item.key);
+    const picked = this.selectedKey();
+    return picked && keys.includes(picked) ? picked : (keys[0] ?? '');
+  });
+
+  /** Criteria are listed unless the instructions are open; an empty list always shows its hint. */
+  readonly criteriaVisible = computed(
+    () => this.activeKey() !== 'instructions' || (this.draft()?.criteria.length ?? 0) === 0,
   );
+  readonly sectionsVisible = computed(() => this.activeKey() === 'instructions');
+
+  /** Issues that belong to no row (no criteria, weights that do not add up): they block the save. */
+  readonly blockingIssues = computed(() => this.issues().filter(issue => issue.index === null));
 
   /** How many fields differ from the stored (or template) rubric. */
   readonly pendingChanges = computed(() => {
@@ -405,12 +487,14 @@ export class LlmGradingRubricTabComponent {
     const draft = this.draft();
     if (!draft || this.saving()) return;
     const used = draft.criteria.map(criterion => criterion.criterionId);
+    const placeholder = uniqueIdentifier(criterionIdFrom(''), used);
+    this.selectedKey.set(`llm:${placeholder}`);
     this.patch({
       criteria: [
         ...draft.criteria,
         {
           // A placeholder that tracks the row; the stored id comes from its label (`resolved`).
-          criterionId: uniqueIdentifier(criterionIdFrom(''), used),
+          criterionId: placeholder,
           label: '',
           description: '',
           weight: '0',
@@ -419,10 +503,26 @@ export class LlmGradingRubricTabComponent {
     });
   }
 
+  /** Scales the weights proportionally so they add up to exactly 100. */
+  adjustWeights(): void {
+    const draft = this.draft();
+    if (!draft || this.saving()) return;
+    this.patch({ criteria: adjustLlmWeights(draft.criteria) });
+  }
+
+  /** Removes a criterion; if it was the open one, its nearest neighbour opens and takes the focus. */
   removeCriterion(index: number): void {
     const draft = this.draft();
     if (!draft || this.saving()) return;
-    this.patch({ criteria: draft.criteria.filter((_, position) => position !== index) });
+    const wasOpen = this.activeKey() === `llm:${draft.criteria[index]?.criterionId}`;
+    const remaining = draft.criteria.filter((_, position) => position !== index);
+    this.patch({ criteria: remaining });
+    if (!wasOpen) return;
+    const neighbour = remaining[index] ?? remaining[index - 1];
+    const key = neighbour ? `llm:${neighbour.criterionId}` : 'instructions';
+    this.selectedKey.set(key);
+    // The button that had the focus is gone with its row: hand the focus to the new open row.
+    afterNextRender(() => this.nav()?.focusItem(key), { injector: this.injector });
   }
 
   changeLabel(index: number, label: string): void {

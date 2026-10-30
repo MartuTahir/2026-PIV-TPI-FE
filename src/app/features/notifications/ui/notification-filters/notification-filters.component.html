@@ -4,83 +4,61 @@
   role="group"
   [attr.aria-label]="'notifications.filters.label' | t"
 >
-  <generic-search-field
-    class="filters-search"
-    size="sm"
-    [label]="'notifications.filters.search' | t"
-    [placeholder]="'notifications.filters.searchPlaceholder' | t"
-    [clearLabel]="'notifications.filters.clearSearch' | t"
-    [value]="query()"
-    (valueChange)="setQuery($event)"
-  />
+  @if (variant() === 'full') {
+    <generic-search-field
+      class="filters-search"
+      [label]="'notifications.filters.search' | t"
+      [placeholder]="'notifications.filters.searchPlaceholder' | t"
+      [clearLabel]="'notifications.filters.clearSearch' | t"
+      [value]="query()"
+      (valueChange)="setQuery($event)"
+    />
+  }
 
-  @if (variant() === 'compact') {
-    <div class="filters-row">
-      @if (choices().length > 0) {
-        <generic-select
-          class="filters-category"
-          [label]="'notifications.filters.category' | t"
-          [options]="categoryOptions()"
-          [value]="selectedCategory()"
-          (valueChange)="selectCategory($event)"
-        />
-      }
-      <generic-checkbox
-        [label]="'notifications.filters.unreadOnly' | t"
-        [checked]="filters().unreadOnly"
-        (checkedChange)="setUnreadOnly($event)"
-      />
-    </div>
-  } @else {
-    @if (choices().length > 0) {
-      <fieldset class="filters-categories">
-        <legend class="filters-legend">{{ 'notifications.filters.categoriesLegend' | t }}</legend>
-        <div class="filters-choices">
-          @for (choice of choices(); track choice.code) {
-            <generic-checkbox
-              [label]="choice.label"
-              [checked]="isSelected(choice.code)"
-              (checkedChange)="toggleCategory(choice.code, $event)"
-            />
-          }
-        </div>
-      </fieldset>
+  <div class="filters-tabs" role="tablist" [attr.aria-label]="'notifications.filters.category' | t">
+    @for (tab of tabs; track tab.id) {
+      <button
+        genericButton
+        type="button"
+        class="filters-tab"
+        role="tab"
+        [style.--notice-accent]="tabAccent(tab.id)"
+        [attr.aria-selected]="activeTab() === tab.id"
+        [class.is-on]="activeTab() === tab.id"
+        (click)="selectTab(tab.id)"
+      >
+        {{ tabLabel(tab.id) }}
+      </button>
     }
+  </div>
 
-    <div class="filters-row">
+  @if (variant() === 'full') {
+    <generic-checkbox
+      class="filters-unread check-end"
+      [label]="'notifications.filters.unreadShort' | t"
+      [checked]="filters().unreadOnly"
+      (checkedChange)="setUnreadOnly($event)"
+    />
+
+    <div class="filters-dates">
       <generic-input
+        class="filters-date"
         type="date"
         [label]="'notifications.filters.from' | t"
         [value]="filters().from ?? ''"
         (valueChange)="setFrom($event)"
       />
       <generic-input
+        class="filters-date"
         type="date"
         [label]="'notifications.filters.to' | t"
         [value]="filters().to ?? ''"
         (valueChange)="setTo($event)"
       />
-      <generic-checkbox
-        [label]="'notifications.filters.unreadOnly' | t"
-        [checked]="filters().unreadOnly"
-        (checkedChange)="setUnreadOnly($event)"
-      />
     </div>
 
     @if (invalidRange()) {
       <p class="filters-error" role="alert">{{ 'notifications.filters.invalidRange' | t }}</p>
-    }
-
-    @if (showClear() && hasFilters()) {
-      <generic-button
-        class="filters-clear"
-        variant="ghost"
-        size="sm"
-        type="button"
-        (click)="clear()"
-      >
-        {{ 'notifications.filters.clear' | t }}
-      </generic-button>
     }
   }
 </div>

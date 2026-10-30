@@ -14,15 +14,19 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
+  flex: 1;
   gap: var(--space-2);
 
   /*
    * Lets the course switcher shrink and scroll instead of pushing the header off a phone; when
-   * it and the wallet chip do not fit side by side, the chip goes to the next line instead of
+   * it and the wallet chip do not fit side by side, the switcher goes to the next line instead of
    * squeezing the switcher.
    */
   min-width: 0;
+}
+
+.tools app-course-switcher {
+  margin-inline-start: auto;
 }
 
 .wallet {
@@ -60,6 +64,23 @@
 .tpi-tabs {
   justify-content: center;
   margin-bottom: 0;
+}
+
+.navigation-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.navigation-row .tpi-tabs {
+  flex: 1;
+  min-width: 0;
+}
+
+.purchase-tracking {
+  margin-inline-start: auto;
 }
 
 /* The kit styles the selected tab through aria-selected; a link marks the current page instead. */

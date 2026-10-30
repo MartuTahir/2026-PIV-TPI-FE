@@ -139,7 +139,7 @@ describe('LaunchShortCommandComponent', () => {
     expect(block?.textContent).toContain(WINDOWS);
     expect(block?.textContent).not.toContain(UNIX);
     expect(block?.querySelector('button')).not.toBeNull();
-    expect(text(fixture)).toContain(i18n.t('attemptLaunch.shortCommand.whatItDoes'));
+    expect(block?.textContent).toContain('PowerShell');
     expect(host(fixture).querySelector('[data-testid="short-linux-note"]')).toBeNull();
   });
 

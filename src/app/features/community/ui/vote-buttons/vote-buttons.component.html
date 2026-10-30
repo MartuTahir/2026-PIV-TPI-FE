@@ -1,7 +1,4 @@
-<div
-  class="community-vote-pill"
-  [attr.title]="ownContent() ? ('community.votes.ownContent' | t) : null"
->
+<div class="community-vote-pill" [class.is-vertical]="orientation() === 'vertical'">
   <button
     type="button"
     genericButton
@@ -44,4 +41,7 @@
   >
     <generic-icon name="arrow-down" [size]="16" />
   </button>
+  @if (ownContent()) {
+    <span class="community-vote-own tpi-sr-only">{{ 'community.votes.ownContent' | t }}</span>
+  }
 </div>

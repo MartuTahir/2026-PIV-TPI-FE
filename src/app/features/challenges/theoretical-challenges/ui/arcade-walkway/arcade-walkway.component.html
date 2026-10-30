@@ -556,7 +556,7 @@
       [grade]="gradeLabel()"
       [awaitingReview]="awaitingReview()"
       [pendingCount]="reviewPendingCount()"
-      [canGoBack]="canGoBack()"
+      [hasRoadmap]="hasRoadmap()"
       [style.--sign-board]="art().sign.board"
       [style.--sign-edge]="art().sign.edge"
       [style.--sign-ink]="art().sign.ink"
@@ -566,7 +566,7 @@
       [style.--sign-art-board]="signArt('board')"
       [style.--sign-art-ribbon]="signArt('ribbon')"
       (detail)="seeDetail()"
-      (back)="backToRoadmap.emit()"
+      (back)="leave.emit()"
     ></section>
   }
   @if (pixelPhase() !== 'idle') {

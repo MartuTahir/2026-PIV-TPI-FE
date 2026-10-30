@@ -323,6 +323,7 @@ export class CourseParametersEditorComponent {
   protected readonly draft = createParameterValueDraft(
     computed(() => ({ key: this.editing()?.key ?? '', value: this.editing()?.value })),
     this.showErrors,
+    this.i18n,
   );
 
   protected readonly modeOptions = computed<GenericSegmentedOption[]>(() => [

@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 
 import { GenericBadge, GenericButtonStyle, GenericTooltip, Tone } from '@2026-p4-fe/ui';
 
+import { I18nPort } from '../../../../../../core/i18n';
 import { SourceIngestionStats } from '../../data-access/ingestion-event.model';
 import { sourceLabel } from '../../data-access/ingestion-labels';
 
@@ -31,26 +32,29 @@ export interface FreshnessHeaderStatus {
  */
 export function summarizeFreshness(
   stats: SourceIngestionStats[],
+  i18n: I18nPort,
   refreshFailed = false,
 ): FreshnessHeaderStatus {
-  const status = summarizeStats(stats);
+  const status = summarizeStats(stats, i18n);
   if (!refreshFailed) {
     return status;
   }
   return {
     tone: 'neutral',
-    label: 'Sin actualizar',
-    detail: `No se pudo actualizar la frescura. Último estado conocido: ${status.label}.`,
+    label: i18n.t('admin.backoffice.ingestion.freshnessBadge.notUpdated'),
+    detail: i18n.t('admin.backoffice.ingestion.freshnessBadge.refreshFailed', {
+      status: status.label,
+    }),
   };
 }
 
 /** Status of the stats as they were received, regardless of the reload outcome. */
-function summarizeStats(stats: SourceIngestionStats[]): FreshnessHeaderStatus {
+function summarizeStats(stats: SourceIngestionStats[], i18n: I18nPort): FreshnessHeaderStatus {
   if (stats.length === 0) {
     return {
       tone: 'neutral',
-      label: 'Sin datos de frescura',
-      detail: 'Todavía no hay fuentes de ingesta registradas.',
+      label: i18n.t('admin.backoffice.ingestion.freshnessBadge.noData'),
+      detail: i18n.t('admin.backoffice.ingestion.freshnessBadge.noSources'),
     };
   }
 
@@ -61,20 +65,25 @@ function summarizeStats(stats: SourceIngestionStats[]): FreshnessHeaderStatus {
   if (staleSources.length === 0) {
     return {
       tone: 'success',
-      label: '✓ Datos sincronizados',
-      detail: `Todas las fuentes recibieron eventos en los últimos ${thresholdMinutes} min.`,
+      label: i18n.t('admin.backoffice.ingestion.freshnessBadge.synced'),
+      detail: i18n.t('admin.backoffice.ingestion.freshnessBadge.syncedDetail', {
+        minutes: thresholdMinutes,
+      }),
     };
   }
 
   const delays = staleSources.map(source => source.minutesSinceLastEvent).filter(isKnownMinutes);
   const label =
     delays.length > 0
-      ? `⚠ Datos desactualizados: hace ${Math.max(...delays)} min`
-      : '⚠ Datos desactualizados: sin eventos recibidos';
+      ? i18n.t('admin.backoffice.ingestion.freshnessBadge.stale', { minutes: Math.max(...delays) })
+      : i18n.t('admin.backoffice.ingestion.freshnessBadge.staleNoEvents');
   return {
     tone: 'gold',
     label,
-    detail: `Sin datos recientes de ${listDelayedSources(staleSources)}. Umbral: ${thresholdMinutes} min.`,
+    detail: i18n.t('admin.backoffice.ingestion.freshnessBadge.staleDetail', {
+      sources: listDelayedSources(staleSources, i18n),
+      minutes: thresholdMinutes,
+    }),
   };
 }
 
@@ -84,17 +93,26 @@ function isKnownMinutes(minutes: number | null | undefined): minutes is number {
 }
 
 /** Names the first delayed sources and summarizes the rest, so the tooltip stays short. */
-function listDelayedSources(sources: SourceIngestionStats[]): string {
-  const listed = sources.slice(0, MAX_LISTED_SOURCES).map(describeDelay).join(', ');
+function listDelayedSources(sources: SourceIngestionStats[], i18n: I18nPort): string {
+  const listed = sources
+    .slice(0, MAX_LISTED_SOURCES)
+    .map(source => describeDelay(source, i18n))
+    .join(', ');
   const remaining = sources.length - MAX_LISTED_SOURCES;
-  return remaining > 0 ? `${listed} y ${remaining} más` : listed;
+  return remaining > 0
+    ? i18n.t('admin.backoffice.ingestion.freshnessBadge.more', { listed, remaining })
+    : listed;
 }
 
 /** Describes how far behind a single stale source is. */
-function describeDelay(source: SourceIngestionStats): string {
+function describeDelay(source: SourceIngestionStats, i18n: I18nPort): string {
+  const name = sourceLabel(source.sourceTeam, i18n);
   return isKnownMinutes(source.minutesSinceLastEvent)
-    ? `${sourceLabel(source.sourceTeam)} (hace ${source.minutesSinceLastEvent} min)`
-    : `${sourceLabel(source.sourceTeam)} (sin eventos)`;
+    ? i18n.t('admin.backoffice.ingestion.freshnessBadge.delay', {
+        name,
+        minutes: source.minutesSinceLastEvent,
+      })
+    : i18n.t('admin.backoffice.ingestion.freshnessBadge.delayNoEvents', { name });
 }
 
 /**
@@ -143,7 +161,12 @@ export class FreshnessHeaderBadgeComponent {
   /** True when the latest reload failed and `stats` are the last ones that loaded. */
   readonly refreshFailed = input(false);
 
-  readonly status = computed(() => summarizeFreshness(this.stats(), this.refreshFailed()));
+  private readonly i18n = inject(I18nPort);
+
+  readonly status = computed(() => {
+    this.i18n.lang();
+    return summarizeFreshness(this.stats(), this.i18n, this.refreshFailed());
+  });
   /** True after Escape hides the tooltip; hovering or focusing again shows it. */
   readonly dismissed = signal(false);
   readonly detailId = `freshness-detail-${FreshnessHeaderBadgeComponent.nextId++}`;

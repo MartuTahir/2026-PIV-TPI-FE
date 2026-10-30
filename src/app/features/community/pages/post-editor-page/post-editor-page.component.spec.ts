@@ -1,23 +1,29 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Subject, of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { I18nPort } from '../../../../core/i18n';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
-import {
-  MyAttemptsPage,
-  MyAttemptsQuery,
-} from '../../../challenges/data-access/my-attempts.models';
+import { MyAttemptsPage } from '../../../challenges/data-access/my-attempts.models';
 import { MyAttemptsService } from '../../../challenges/data-access/my-attempts.service';
-import { CohortMe, Forum, PostResponse } from '../../data-access/community.models';
+import { CohortChallengesService } from '../../data-access/cohort-challenges.service';
+import {
+  CohortChallenge,
+  CohortMe,
+  Forum,
+  PostDetail,
+  PostResponse,
+} from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
-import { SubmitPostEvent } from '../../ui/post-editor/post-editor.component';
+import { PostEditorComponent, SubmitPostEvent } from '../../ui/post-editor/post-editor.component';
 import { PostEditorPageComponent } from './post-editor-page.component';
 
 describe('PostEditorPageComponent', () => {
@@ -27,8 +33,9 @@ describe('PostEditorPageComponent', () => {
     createPost: ReturnType<typeof vi.fn>;
     uploadAttachment: ReturnType<typeof vi.fn>;
   };
-  let myAttemptsServiceMock: { resource: ReturnType<typeof vi.fn> };
-  let lastAttemptsQuery: MyAttemptsQuery | null = null;
+  let myAttemptsServiceMock: { listAll: ReturnType<typeof vi.fn> };
+  let cohortChallengesMock: { list: ReturnType<typeof vi.fn> };
+  let permissionsMock: { can: ReturnType<typeof vi.fn> };
   let store: InstanceType<typeof CommunityStore>;
   let routerMock: { navigate: ReturnType<typeof vi.fn> };
   let toastMock: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
@@ -117,6 +124,17 @@ describe('PostEditorPageComponent', () => {
       },
       slug as never,
     );
+
+  const UUID_PATTERN = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+  const CHALLENGE_UUID = '123e4567-e89b-12d3-a456-426614174000';
+
+  /** Published challenges of the cohort, as Roadmap lists them. */
+  const mockCohortChallenges: CohortChallenge[] = [
+    { challengeId: 'chal-1', title: 'Desafío 1' },
+    { challengeId: 'chal-2', title: 'Desafío 2' },
+    { challengeId: 'chal-3', title: 'Desafío 3 (sin completar)' },
+    { challengeId: CHALLENGE_UUID, title: null },
+  ];
 
   const mockAttemptsData: MyAttemptsPage = {
     data: [
@@ -218,18 +236,11 @@ describe('PostEditorPageComponent', () => {
       ),
     };
 
-    myAttemptsServiceMock = {
-      resource: vi.fn().mockImplementation((queryFn: () => MyAttemptsQuery) => {
-        lastAttemptsQuery = queryFn();
-        return {
-          value: signal(mockAttemptsData),
-          hasValue: (): boolean => true,
-          isLoading: signal(false),
-          error: signal(undefined),
-          reload: vi.fn(),
-        };
-      }),
-    };
+    myAttemptsServiceMock = { listAll: vi.fn().mockReturnValue(of(mockAttemptsData.data)) };
+
+    cohortChallengesMock = { list: vi.fn().mockReturnValue(of(mockCohortChallenges)) };
+
+    permissionsMock = { can: vi.fn((c: string) => c !== 'previewChallenges') };
 
     routerMock = {
       navigate: vi.fn().mockResolvedValue(true),
@@ -265,6 +276,8 @@ describe('PostEditorPageComponent', () => {
         CommunityStore,
         { provide: CommunityService, useValue: communityServiceMock },
         { provide: MyAttemptsService, useValue: myAttemptsServiceMock },
+        { provide: CohortChallengesService, useValue: cohortChallengesMock },
+        { provide: PermissionsService, useValue: permissionsMock },
         { provide: Router, useValue: routerMock },
         { provide: ActivatedRoute, useValue: activatedRouteMock },
         { provide: ToastService, useValue: toastMock },
@@ -325,7 +338,7 @@ describe('PostEditorPageComponent', () => {
     expect(queryComponent.selectedForumId()).toBe('f-1');
   });
 
-  it('submits a valid QUESTION, invokes service, toasts success, and navigates to the created question', () => {
+  it('submits a valid QUESTION, invokes service, toasts success, and navigates to the forum feed', () => {
     const payload: SubmitPostEvent = {
       forumId: 'f-1',
       postType: 'QUESTION',
@@ -350,13 +363,9 @@ describe('PostEditorPageComponent', () => {
       expect.stringContaining('pregunta ha sido publicada'),
     );
 
-    expect(routerMock.navigate).toHaveBeenCalledWith([
-      '/courses',
-      'cohort-100',
-      'community',
-      'posts',
-      'post-1',
-    ]);
+    expect(routerMock.navigate).toHaveBeenCalledWith(['/courses', 'cohort-100', 'community'], {
+      queryParams: { foro: 'f-1' },
+    });
   });
 
   it('submits a valid CHALLENGE_RESOLUTION with challengeId, and toasts resolution message', () => {
@@ -535,6 +544,49 @@ describe('PostEditorPageComponent', () => {
     });
   });
 
+  describe('embedded in a drawer', () => {
+    beforeEach(() => {
+      fixture.componentRef.setInput('embedded', true);
+      fixture.detectChanges();
+    });
+
+    it('has no back link and no heading of its own: the drawer has them', () => {
+      const host = fixture.nativeElement as HTMLElement;
+
+      expect(host.querySelector('app-back-link')).toBeNull();
+      expect(host.querySelector('app-post-editor .form-header')).toBeNull();
+    });
+
+    it('asks the host to close on cancel instead of navigating', () => {
+      const closeRequested = vi.fn();
+      component.closeRequested.subscribe(closeRequested);
+
+      component.onCancel();
+
+      expect(closeRequested).toHaveBeenCalledTimes(1);
+      expect(routerMock.navigate).not.toHaveBeenCalled();
+    });
+
+    it('tells the host when the post is published, then opens the feed as on the page', () => {
+      const published = vi.fn();
+      component.published.subscribe(published);
+
+      component.onSubmit({
+        forumId: 'f-1',
+        postType: 'QUESTION',
+        challengeId: null,
+        title: '¿Cómo implementar DFS en Java?',
+        contentMarkdown: 'Tengo una duda con el algoritmo...',
+        tags: ['java'],
+      });
+
+      expect(published).toHaveBeenCalledTimes(1);
+      expect(routerMock.navigate).toHaveBeenCalledWith(['/courses', 'cohort-100', 'community'], {
+        queryParams: { foro: 'f-1' },
+      });
+    });
+  });
+
   it('shows a back link to the community above the editor', () => {
     const backLink = (fixture.nativeElement as HTMLElement).querySelector('app-back-link');
 
@@ -570,28 +622,162 @@ describe('PostEditorPageComponent', () => {
     expect(queryFixture.componentInstance.returnParams()['tab']).toBeNull();
   });
 
-  it('loads available challenges using MyAttemptsService, filters by cohort and COMPLETED status, and adds route challenge if present', () => {
-    expect(myAttemptsServiceMock.resource).toHaveBeenCalled();
-    expect(lastAttemptsQuery?.status).toBe('COMPLETED');
+  describe('challenge picker', () => {
+    const asStaff = (): void => {
+      permissionsMock.can.mockImplementation((c: string) => c === 'previewChallenges');
+      store.applyCohortData({
+        me: { ...mockMe, cohortRole: 'PROFESSOR' },
+        community: store.community()!,
+        forums: mockForums,
+      });
+    };
 
-    // Only chal-1 and chal-2 (cohort-100 + COMPLETED) are included.
-    // chal-other-cohort (cohort-other-999) and chal-open (STARTED) are filtered out.
-    // Note: community has courseBaseId: 'course-1' != cohortId: 'cohort-100', verifying that attempt.courseId is matched against cohortId.
-    expect(component.challengesList().length).toBe(2);
-    expect(component.challengesList().map(c => c.id)).toEqual(['chal-1', 'chal-2']);
+    const settled = async (): Promise<PostEditorPageComponent> => {
+      myAttemptsServiceMock.listAll.mockClear();
+      const created = TestBed.createComponent(PostEditorPageComponent);
+      created.detectChanges();
+      await created.whenStable();
+      created.detectChanges();
+      return created.componentInstance;
+    };
 
-    activatedRouteMock.snapshot.queryParamMap.get = vi.fn().mockImplementation((key: string) => {
-      if (key === 'desafio' || key === 'challengeId') return 'chal-999';
-      if (key === 'desafioTitulo' || key === 'challengeTitle') return 'Mi Desafío Favorito';
-      return null;
+    it('asks Roadmap for the challenges of the cohort', async () => {
+      await settled();
+      expect(cohortChallengesMock.list).toHaveBeenCalledWith('cohort-100');
     });
 
-    const newFixture = TestBed.createComponent(PostEditorPageComponent);
-    const newComponent = newFixture.componentInstance;
+    it('lets a student pick only the challenges he completed, with their titles', async () => {
+      const page = await settled();
 
-    expect(newComponent.routeChallengeId()).toBe('chal-999');
-    expect(newComponent.initialType()).toBe('CHALLENGE_RESOLUTION');
-    expect(newComponent.challengesList().some(c => c.id === 'chal-999')).toBe(true);
+      expect(myAttemptsServiceMock.listAll).toHaveBeenCalledOnce();
+      expect(myAttemptsServiceMock.listAll.mock.calls[0][0]).toMatchObject({ status: 'COMPLETED' });
+      // chal-3 is published but never completed, chal-open is STARTED, the UUID one has no attempt.
+      expect(page.challengesList()).toEqual([
+        { id: 'chal-1', title: 'Desafío 1' },
+        { id: 'chal-2', title: 'Desafío 2' },
+      ]);
+    });
+
+    it('lets staff pick every challenge of the cohort', async () => {
+      asStaff();
+      const page = await settled();
+
+      expect(page.challengesList().map(option => option.id)).toEqual([
+        'chal-1',
+        'chal-2',
+        'chal-3',
+        CHALLENGE_UUID,
+      ]);
+    });
+
+    it('lets a global admin without a cohort role pick every challenge', async () => {
+      permissionsMock.can.mockImplementation((c: string) => c === 'previewChallenges');
+      store.applyCohortData({
+        me: { ...mockMe, cohortRole: 'STUDENT' },
+        community: store.community()!,
+        forums: mockForums,
+      });
+      const page = await settled();
+
+      expect(page.challengesList().map(option => option.id)).toEqual([
+        'chal-1',
+        'chal-2',
+        'chal-3',
+        CHALLENGE_UUID,
+      ]);
+    });
+
+    it('labels a challenge without title with a neutral text, never with its UUID', async () => {
+      asStaff();
+      const page = await settled();
+
+      const untitled = page.challengesList().find(option => option.id === CHALLENGE_UUID);
+      expect(untitled?.title).toBe('Desafío sin título');
+      expect(page.challengesList().some(option => UUID_PATTERN.test(option.title))).toBe(false);
+    });
+
+    it('treats a blank title as untitled', async () => {
+      asStaff();
+      cohortChallengesMock.list.mockReturnValue(of([{ challengeId: 'chal-1', title: '   ' }]));
+      const page = await settled();
+
+      expect(page.challengesList()).toEqual([{ id: 'chal-1', title: 'Desafío sin título' }]);
+    });
+
+    it('offers nothing to a student who completed none of the challenges', async () => {
+      myAttemptsServiceMock.listAll.mockReturnValue(of([]));
+
+      const page = await settled();
+
+      expect(page.challengesList()).toEqual([]);
+      expect(page.challengesFailed()).toBe(false);
+      expect(page.challengesLoading()).toBe(false);
+    });
+
+    it.each([403, 503])('reports a %s from Roadmap as a failure with retry', async status => {
+      cohortChallengesMock.list.mockReturnValue(
+        throwError(() => createApiError(status, 'forbidden')),
+      );
+      const page = await settled();
+
+      expect(page.challengesFailed()).toBe(true);
+      expect(page.challengesList()).toEqual([]);
+
+      cohortChallengesMock.list.mockReturnValue(of(mockCohortChallenges));
+      page.retryChallenges();
+      await fixture.whenStable();
+      expect(page.challengesFailed()).toBe(false);
+      expect(page.challengesList().length).toBe(2);
+    });
+
+    it('also reports a failure of the attempts of a student and retries them', async () => {
+      myAttemptsServiceMock.listAll.mockReturnValue(throwError(() => new Error('down')));
+      const page = await settled();
+
+      expect(page.challengesFailed()).toBe(true);
+      expect(page.challengesList()).toEqual([]);
+
+      myAttemptsServiceMock.listAll.mockReturnValue(of(mockAttemptsData.data));
+      page.retryChallenges();
+      await fixture.whenStable();
+      expect(page.challengesFailed()).toBe(false);
+      expect(page.challengesList().length).toBe(2);
+    });
+
+    it('preselects the challenge of the route with the title of the list', async () => {
+      activatedRouteMock.snapshot.queryParamMap.get = vi.fn().mockImplementation((key: string) => {
+        if (key === 'desafio') return 'chal-2';
+        return null;
+      });
+      const page = await settled();
+
+      expect(page.routeChallengeId()).toBe('chal-2');
+      expect(page.initialType()).toBe('CHALLENGE_RESOLUTION');
+      expect(page.initialChallengeId()).toBe('chal-2');
+      expect(page.challengesList().find(option => option.id === 'chal-2')?.title).toBe('Desafío 2');
+    });
+
+    it('does not preselect nor list a route challenge the person may not resolve', async () => {
+      activatedRouteMock.snapshot.queryParamMap.get = vi.fn().mockImplementation((key: string) => {
+        if (key === 'desafio') return 'chal-999';
+        return null;
+      });
+      const page = await settled();
+
+      expect(page.initialType()).toBe('CHALLENGE_RESOLUTION');
+      expect(page.initialChallengeId()).toBe('');
+      expect(page.challengesList().some(option => option.id === 'chal-999')).toBe(false);
+    });
+  });
+
+  it('does not read own attempts for a role without them, such as a professor', () => {
+    myAttemptsServiceMock.listAll.mockClear();
+    permissionsMock.can.mockImplementation(
+      (capability: string) => capability !== 'viewOwnAttempts',
+    );
+    TestBed.createComponent(PostEditorPageComponent);
+    expect(permissionsMock.can).toHaveBeenCalledWith('viewOwnAttempts');
+    expect(myAttemptsServiceMock.listAll).not.toHaveBeenCalled();
   });
 
   it('does not create a second post while the first publication is pending', () => {
@@ -667,5 +853,255 @@ describe('PostEditorPageComponent', () => {
     fixture.detectChanges();
     expect(component.dirty()).toBe(false);
     expect(component.canLeave()).toBe(true);
+  });
+
+  describe('edit mode', () => {
+    const THREAD = ['/courses', 'cohort-100', 'community', 'posts', 'post-1'];
+    let getPostThread: ReturnType<typeof vi.fn>;
+    let updatePost: ReturnType<typeof vi.fn>;
+
+    const detail = (patch: Partial<PostDetail> = {}): PostDetail =>
+      ({
+        id: 'post-1',
+        cohortId: 'cohort-100',
+        forumId: 'f-1',
+        authorUserId: 'u-1',
+        postType: 'QUESTION',
+        challengeId: null,
+        title: 'Pregunta sobre grafos',
+        contentMarkdown: 'Explicación detallada...',
+        status: 'OPEN',
+        isDeleted: false,
+        tags: [{ id: 1, name: 'grafos', slug: 'grafos' }],
+        attachments: [],
+        comments: [],
+        answers: [],
+        ...patch,
+      }) as unknown as PostDetail;
+
+    const open = async (
+      post: PostDetail | Observable<PostDetail> = detail(),
+      role: CohortMe['cohortRole'] = 'STUDENT',
+      me: Partial<CohortMe> = {},
+      settle = true,
+    ): Promise<PostEditorPageComponent> => {
+      permissionsMock.can.mockImplementation((c: string) =>
+        c === 'previewChallenges'
+          ? role === 'PROFESSOR' || role === 'ADMIN' || role === 'GESTOR'
+          : c !== 'previewChallenges',
+      );
+      store.applyCohortData({
+        me: { ...mockMe, cohortRole: role, ...me },
+        community: store.community()!,
+        forums: mockForums,
+      });
+      getPostThread = vi.fn().mockReturnValue('pipe' in post ? post : of(post));
+      updatePost = vi.fn().mockReturnValue(of(detail()));
+      Object.assign(communityServiceMock, { getPostThread, updatePost });
+      activatedRouteMock.snapshot.paramMap.get = vi
+        .fn()
+        .mockImplementation((key: string) => (key === 'postId' ? 'post-1' : null));
+      fixture = TestBed.createComponent(PostEditorPageComponent);
+      fixture.detectChanges();
+      if (settle) await fixture.whenStable();
+      fixture.detectChanges();
+      component = fixture.componentInstance;
+      return component;
+    };
+
+    const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const editor = (): PostEditorComponent | undefined =>
+      fixture.debugElement.query(By.directive(PostEditorComponent))?.componentInstance as
+        PostEditorComponent | undefined;
+
+    it('loads the post of the route and opens the editor with its values', async () => {
+      await open();
+
+      expect(getPostThread).toHaveBeenCalledWith('post-1', 0, 1);
+      expect(editor()?.title()).toBe('Pregunta sobre grafos');
+      expect(editor()?.isEditMode()).toBe(true);
+      expect(root().textContent).toContain('Volver a la publicación');
+    });
+
+    it('does not ask for challenges nor attempts, which only a new post needs', async () => {
+      cohortChallengesMock.list.mockClear();
+      await open();
+
+      expect(cohortChallengesMock.list).not.toHaveBeenCalled();
+    });
+
+    it('shows the loading state while the post arrives', async () => {
+      const pending = new Subject<PostDetail>();
+      await open(pending, 'STUDENT', {}, false);
+
+      expect(editor()).toBeUndefined();
+      expect(root().querySelector('generic-page-loading')).not.toBeNull();
+    });
+
+    it('explains a failed load and retries it', async () => {
+      await open(throwError(() => createApiError(500, 'internal-error')));
+
+      expect(editor()).toBeUndefined();
+      expect(root().querySelector('app-error-state')).not.toBeNull();
+      getPostThread.mockClear();
+      getPostThread.mockReturnValue(of(detail()));
+      component.retryPost();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(getPostThread).toHaveBeenCalledOnce();
+      expect(editor()).toBeDefined();
+    });
+
+    it.each([
+      ['a student who is not the author', detail({ authorUserId: 'u-99' }), 'STUDENT'],
+      ['a locked post, even for its author', detail({ status: 'LOCKED' }), 'STUDENT'],
+      ['a deleted post', detail({ isDeleted: true }), 'PROFESSOR'],
+    ] as const)('does not open the editor for %s', async (_name, post, role) => {
+      await open(post, role);
+
+      expect(editor()).toBeUndefined();
+      expect(root().querySelector('generic-callout[tone="warning"]')?.textContent).toContain(
+        'No podés editar esta publicación',
+      );
+    });
+
+    it('says the community is read only instead', async () => {
+      await open(detail(), 'STUDENT', { isReadOnly: true });
+
+      expect(editor()).toBeUndefined();
+      expect(root().querySelector('generic-callout[tone="warning"]')?.textContent).toContain(
+        'solo lectura',
+      );
+    });
+
+    it('lets staff edit a post of someone else, asking for a reason', async () => {
+      await open(detail({ authorUserId: 'u-99' }), 'PROFESSOR');
+
+      expect(editor()).toBeDefined();
+      expect(editor()?.reasonRequired()).toBe(true);
+      expect(editor()?.canEditBody()).toBe(true);
+    });
+
+    it('lets a moderator who only edits titles and tags change them but not the text', async () => {
+      store.applyCohortData({
+        me: {
+          ...mockMe,
+          permissions: { ...mockMe.permissions, canEditTagsAndTitles: true },
+        },
+        community: store.community()!,
+        forums: mockForums,
+      });
+      getPostThread = vi.fn().mockReturnValue(of(detail({ authorUserId: 'u-99' })));
+      Object.assign(communityServiceMock, { getPostThread, updatePost: vi.fn() });
+      activatedRouteMock.snapshot.paramMap.get = vi
+        .fn()
+        .mockImplementation((key: string) => (key === 'postId' ? 'post-1' : null));
+      fixture = TestBed.createComponent(PostEditorPageComponent);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(editor()?.canEditBody()).toBe(false);
+      expect(editor()?.reasonRequired()).toBe(true);
+    });
+
+    it('lets the author edit without a reason and goes back to the thread', async () => {
+      await open();
+      expect(editor()?.reasonRequired()).toBe(false);
+
+      const form = editor()!;
+      form.edit('title', 'Pregunta sobre grafos dirigidos');
+      fixture.detectChanges();
+      root()
+        .querySelector('form')!
+        .dispatchEvent(new Event('submit', { cancelable: true }));
+
+      expect(updatePost).toHaveBeenCalledWith('post-1', {
+        title: 'Pregunta sobre grafos dirigidos',
+        tags: ['grafos'],
+      });
+      expect(toastMock.success).toHaveBeenCalledWith('Publicación actualizada correctamente.');
+      expect(routerMock.navigate).toHaveBeenCalledWith(THREAD);
+      expect(component.canLeave()).toBe(true);
+    });
+
+    it('stays on the editor with a message when the save fails', async () => {
+      await open();
+      updatePost.mockReturnValue(throwError(() => createApiError(409, 'conflict')));
+      component.onUpdate({ title: 'Pregunta sobre grafos dirigidos' });
+
+      expect(routerMock.navigate).not.toHaveBeenCalled();
+      expect(component.loading()).toBe(false);
+      expect(component.serverError()).toBe('Esta publicación está bloqueada.');
+    });
+
+    it.each([
+      [createApiError(409, 'community-read-only'), 'community.thread.errors.readOnly'],
+      [createApiError(409, 'conflict'), 'community.thread.errors.locked'],
+      [createApiError(403, 'access-denied'), 'community.thread.errors.accessDenied'],
+      [createApiError(500, 'internal-error'), 'community.thread.edit.error'],
+    ])('maps %# to its own message', async (error, key) => {
+      await open();
+      updatePost.mockReturnValue(throwError(() => error));
+      component.onUpdate({ title: 'Otro título más largo' });
+
+      const expected = TestBed.inject(I18nPort).t(key);
+      expect(component.serverError()).toBe(expected);
+      expect(expected).not.toBe(key);
+    });
+
+    it('marks the fields the backend rejected on a validation error', async () => {
+      await open();
+      const rejection = new ApiError(
+        {
+          type: 'https://api.tpi.com/errors/validation',
+          title: 'Validation',
+          status: 422,
+          detail: 'detail',
+          instance: '/community',
+          requestId: 'req-1',
+          errors: [{ field: 'title', code: 'TOO_SHORT' }],
+        } as never,
+        'validation',
+      );
+      updatePost.mockReturnValue(throwError(() => rejection));
+      component.onUpdate({ title: 'corto' });
+
+      expect(component.fieldErrors().title).toBeDefined();
+      expect(component.serverError()).toBe('Revisá los datos ingresados en la edición.');
+    });
+
+    it('does not send twice while a save is running', async () => {
+      await open();
+      updatePost.mockReturnValue(new Subject());
+      component.onUpdate({ title: 'Otro título más largo' });
+      component.onUpdate({ title: 'Otro título más largo' });
+
+      expect(updatePost).toHaveBeenCalledOnce();
+    });
+
+    it('goes back to the thread when the person cancels', async () => {
+      await open();
+      component.onCancel();
+
+      expect(routerMock.navigate).toHaveBeenCalledWith(THREAD);
+    });
+
+    it('asks before leaving with unsaved changes and not otherwise', async () => {
+      await open();
+      expect(component.canLeave()).toBe(true);
+
+      editor()!.edit('title', 'Pregunta sobre grafos dirigidos');
+      fixture.detectChanges();
+      const decision = component.canLeave();
+      expect(component.confirmLeave()).toBe(true);
+      component.resolveLeave(true);
+      await expect(decision).resolves.toBe(true);
+    });
+
+    it('keeps creating posts as before', () => {
+      expect(component.isEditMode).toBe(false);
+    });
   });
 });

@@ -69,7 +69,9 @@
         [caption]="'courses.calibration.assignments.caption' | t"
       >
         <ng-template genericTableCell="run" let-row>
-          <a class="detail-link" [routerLink]="runLink(row)">{{ row['run'] }}</a>
+          <a class="detail-link" [routerLink]="runLink(row)" [attr.aria-label]="row['run_label']">
+            {{ row['run'] }}
+          </a>
         </ng-template>
         <ng-template genericTableCell="locked" let-row>
           @if (row['locked']) {

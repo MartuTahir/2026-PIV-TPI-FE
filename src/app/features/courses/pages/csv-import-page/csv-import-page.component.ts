@@ -6,7 +6,7 @@ import { GenericButton, GenericCallout } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
-import { BLOB_SAVER } from '../../data-access/blob-saver';
+import { ExportService } from '../../../../core/services/export.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
   buildRosterTemplateCsv,
@@ -172,7 +172,8 @@ export class CsvImportPageComponent {
   private readonly importService = inject(CsvImportService);
   private readonly uploadService = inject(RosterUploadService);
   private readonly router = inject(Router);
-  private readonly persistBlob = inject(BLOB_SAVER);
+  /** Saves the generated files: the shared download of core (audit #1314, B-02). */
+  private readonly exportService = inject(ExportService);
   private readonly cohortFacade = inject(CohortContextFacade);
   private readonly i18n = inject(I18nPort);
 
@@ -218,7 +219,7 @@ export class CsvImportPageComponent {
   downloadTemplate(): void {
     this.errorMessage.set('');
     this.successMessage.set('');
-    this.persistBlob(buildRosterTemplateCsv(), CSV_TEMPLATE_FILE_NAME);
+    this.exportService.saveBlob(buildRosterTemplateCsv(), CSV_TEMPLATE_FILE_NAME);
   }
 
   submitRoster(file: File): void {

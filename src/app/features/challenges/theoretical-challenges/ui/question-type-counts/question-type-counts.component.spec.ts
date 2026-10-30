@@ -1,0 +1,175 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import { GenericDropdown, GenericProgress } from '@2026-p4-fe/ui';
+
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import {
+  DEFAULT_GENERATION_FORM,
+  EMPTY_TYPE_PERCENT,
+  TypeCount,
+} from '../../data-access/question-generator.rules';
+import { CountFieldComponent } from '../count-field/count-field.component';
+import { QuestionTypeCountsComponent } from './question-type-counts.component';
+
+describe('QuestionTypeCountsComponent (HU120)', () => {
+  let fixture: ComponentFixture<QuestionTypeCountsComponent>;
+
+  const render = (counts: TypeCount = DEFAULT_GENERATION_FORM.typeCount): void => {
+    fixture.componentRef.setInput('counts', counts);
+    fixture.detectChanges();
+  };
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideSpanishI18n()],
+      imports: [QuestionTypeCountsComponent],
+    });
+    fixture = TestBed.createComponent(QuestionTypeCountsComponent);
+  });
+
+  const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const counts = (): TypeCount => fixture.componentInstance.counts();
+  const fields = (): CountFieldComponent[] =>
+    fixture.debugElement
+      .queryAll(By.directive(CountFieldComponent))
+      .map(element => element.componentInstance as CountFieldComponent);
+  const field = (label: string): CountFieldComponent =>
+    fields().find(candidate => candidate.label() === label)!;
+  const dropdown = (): GenericDropdown | undefined =>
+    fixture.debugElement.query(By.directive(GenericDropdown))?.componentInstance as
+      GenericDropdown | undefined;
+  const button = (label: string): HTMLButtonElement =>
+    [...host().querySelectorAll<HTMLButtonElement>('button')].find(
+      candidate => candidate.textContent?.trim() === label,
+    )!;
+
+  it('lists only the types in use, each with its share of the request', () => {
+    render();
+
+    expect(fields().map(candidate => [candidate.label(), candidate.note()])).toEqual([
+      ['Opción múltiple', '50 %'],
+      ['Verdadero o falso', '20 %'],
+      ['Respuesta corta', '10 %'],
+      ['Respuesta abierta', '20 %'],
+    ]);
+  });
+
+  it('offers the other types in "Agregar tipo"', () => {
+    render();
+
+    expect(
+      dropdown()
+        ?.items()
+        .map(item => item.label),
+    ).toEqual([
+      'Emparejamiento',
+      'Ordenamiento',
+      'Palabra faltante',
+      'Numérica',
+      'Respuestas anidadas (Cloze)',
+    ]);
+  });
+
+  it('a new type starts with one question and takes the focus', async () => {
+    render();
+
+    dropdown()!.itemSelect.emit({ id: 'CLOZE', label: 'Respuestas anidadas (Cloze)' });
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(counts().cloze).toBe(1);
+    expect(fields().map(candidate => candidate.label())).toContain('Respuestas anidadas (Cloze)');
+    expect(document.activeElement).toBe(host().querySelector('[data-type="CLOZE"] input'));
+  });
+
+  it('removing a type asks for none of it and leaves it in "Agregar tipo"', () => {
+    render();
+
+    field('Respuesta corta').removed.emit();
+    fixture.detectChanges();
+
+    expect(counts().shortAnswer).toBe(0);
+    expect(fields().map(candidate => candidate.label())).not.toContain('Respuesta corta');
+    expect(
+      dropdown()
+        ?.items()
+        .map(item => item.label),
+    ).toContain('Respuesta corta');
+  });
+
+  it('removing the last type takes the focus to "Agregar tipo"', async () => {
+    render({ ...EMPTY_TYPE_PERCENT, multipleChoice: 3 });
+
+    field('Opción múltiple').removed.emit();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(document.activeElement).toBe(host().querySelector('.actions generic-dropdown button'));
+  });
+
+  it('turns "Agregar tipo" off while the request is being sent', () => {
+    fixture.componentRef.setInput('disabled', true);
+    render();
+
+    expect(
+      dropdown()
+        ?.items()
+        .every(item => item.disabled),
+    ).toBe(true);
+
+    dropdown()!.itemSelect.emit({ id: 'CLOZE', label: 'Respuestas anidadas (Cloze)' });
+    fixture.detectChanges();
+
+    expect(counts().cloze).toBe(0);
+  });
+
+  it('a type keeps its row at 0 until it is removed', () => {
+    render();
+
+    field('Respuesta corta').valueChange.emit(0);
+    fixture.detectChanges();
+
+    expect(fields().map(candidate => candidate.label())).toContain('Respuesta corta');
+  });
+
+  it('no type can ask for more than the room the request has left', () => {
+    render({ ...EMPTY_TYPE_PERCENT, multipleChoice: 20, trueFalse: 4 });
+
+    expect(field('Opción múltiple').max()).toBe(26);
+    expect(field('Verdadero o falso').max()).toBe(10);
+  });
+
+  it('splits the same total in equal parts among the types on screen', () => {
+    render();
+
+    button('Repartir en partes iguales').click();
+    fixture.detectChanges();
+
+    expect(counts()).toEqual({
+      ...EMPTY_TYPE_PERCENT,
+      multipleChoice: 3,
+      trueFalse: 3,
+      shortAnswer: 2,
+      openAnswer: 2,
+    });
+  });
+
+  it('shows the total against the limit of 30 in its meter', () => {
+    render();
+
+    const meter = fixture.debugElement.query(By.directive(GenericProgress))
+      .componentInstance as GenericProgress;
+
+    expect(meter.value()).toBe(10);
+    expect(meter.max()).toBe(30);
+    expect(meter.valueText()).toBe('10 de 30');
+  });
+
+  it('says so when no type is chosen', () => {
+    render(EMPTY_TYPE_PERCENT);
+
+    expect(host().textContent).toContain('Todavía no elegiste tipos de pregunta.');
+  });
+});

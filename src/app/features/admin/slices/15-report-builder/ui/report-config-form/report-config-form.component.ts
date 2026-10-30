@@ -4,6 +4,7 @@ import {
   computed,
   input,
   linkedSignal,
+  inject,
   output,
   signal,
 } from '@angular/core';
@@ -19,6 +20,13 @@ import {
   GenericTabs,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
+import {
+  DEFAULT_SYSTEM_SETTINGS,
+  ReportLimits,
+} from '../../../../../../core/config/system-settings';
+import { I18nPort, TPipe } from '../../../../../../core/i18n';
+
 import {
   ReportConfig,
   ReportDimension,
@@ -29,22 +37,19 @@ import {
   RiskLevel,
 } from '../../../../data-access/reports.models';
 import {
-  DIMENSION_LABELS,
-  METRIC_LABELS,
-  METRIC_SOURCE_NAMES,
+  dimensionLabel,
+  metricLabel,
+  reportSourceLabel,
   NOT_PROVIDED_REASONS,
-  RISK_LEVEL_LABELS,
-  TEMPLATE_NAME_REQUIRED_MESSAGE,
   TemplateSaveRequest,
   sortTemplates,
 } from '../../data-access/report-builder.models';
+import { riskLevelLabel, translatedOr } from '../../../../data-access/risk-labels';
 import {
-  REPORT_CONFIG_ERROR_MESSAGES,
+  REPORT_CONFIG_ERROR_KEYS,
   ReportConfigError,
   validateReportConfig,
 } from '../../data-access/report-config.validation';
-import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
-import { TPipe } from '../../../../../../core/i18n';
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
 import { defaultPeriodStartIsoDate, todayIsoDate } from '../../../../utils/date-range.util';
 
@@ -56,9 +61,6 @@ export const FUTURE_DATE_MESSAGE = 'No podés elegir una fecha futura.';
 
 /** Message shown on the start field when it is later than the end date. */
 export const START_AFTER_END_MESSAGE = 'La fecha de inicio no puede ser posterior a la de fin.';
-
-/** Message shown on the end field when the period is longer than the backend accepts. */
-const PERIOD_TOO_LONG_FIELD_MESSAGE = 'El período supera el máximo permitido.';
 
 /** Sections of the definition; only the active one is shown, to keep the form short. */
 export type FilterTab = 'metrics' | 'groupBy' | 'risk';
@@ -98,29 +100,45 @@ export const UNKNOWN_AVAILABILITY_REASON = 'Todavía no está disponible.';
  * @param info catalog entry
  * @returns the reason, or an empty string for an available metric
  */
-export function metricUnavailableReason(info: ReportMetricInfo): string {
+export function metricUnavailableReason(info: ReportMetricInfo, i18n?: I18nPort): string {
   // An own key only: a code like "toString" must not resolve to a prototype member.
-  const source = Object.hasOwn(METRIC_SOURCE_NAMES, info.sourceTeam)
-    ? METRIC_SOURCE_NAMES[info.sourceTeam]
-    : undefined;
+  const source = reportSourceLabel(info.sourceTeam, i18n);
   switch (info.availability) {
     case 'AVAILABLE':
       return '';
     case 'AWAITING_CONTRACT':
-      return source
-        ? `Se habilita cuando se complete la integración con el módulo de ${source}.`
-        : 'Se habilita cuando se complete la integración con su fuente de datos.';
+      return translatedOr(
+        i18n,
+        `admin.reportBuilder.availability.${source ? 'awaitingSource' : 'awaitingUnknown'}`,
+        source
+          ? `Se habilita cuando se complete la integración con el módulo de ${source}.`
+          : 'Se habilita cuando se complete la integración con su fuente de datos.',
+        { source: source ?? '' },
+      );
     case 'NOT_PROVIDED':
-      return (
-        NOT_PROVIDED_REASONS[info.metric] ??
-        (source
+      if (Object.hasOwn(NOT_PROVIDED_REASONS, info.metric)) {
+        return translatedOr(
+          i18n,
+          'admin.reportBuilder.availability.aiTutorUsage',
+          NOT_PROVIDED_REASONS[info.metric] ?? '',
+        );
+      }
+      return translatedOr(
+        i18n,
+        `admin.reportBuilder.availability.${source ? 'notProvidedSource' : 'notProvidedUnknown'}`,
+        source
           ? `El módulo de ${source} no informa este dato.`
-          : 'Su fuente de datos no informa este dato.')
+          : 'Su fuente de datos no informa este dato.',
+        { source: source ?? '' },
       );
     default: {
       // A new availability fails the build here; at runtime it still gets a neutral reason.
       const _unexpected: never = info.availability;
-      return UNKNOWN_AVAILABILITY_REASON;
+      return translatedOr(
+        i18n,
+        'admin.reportBuilder.availability.unknown',
+        UNKNOWN_AVAILABILITY_REASON,
+      );
     }
   }
 }
@@ -161,6 +179,8 @@ interface FilterTabItem {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ReportConfigFormComponent {
+  /** Active report limits supplied by the smart page; the seed covers an unavailable settings read. */
+  readonly reportLimits = input<ReportLimits>(DEFAULT_SYSTEM_SETTINGS.reportLimits);
   /** Metric catalog the backend offers (GET /reports/metrics), with each metric availability. */
   readonly metrics = input.required<ReportMetricInfo[]>();
 
@@ -175,6 +195,9 @@ export class ReportConfigFormComponent {
 
   /** True while a template is being saved, to block a second save. */
   readonly saving = input(false);
+
+  /** False hides "save as template": saving needs `backoffice.reports.write`, not only the read. */
+  readonly canSaveTemplates = input(true);
 
   /** Definition to load into the form (a template); a new object refills every field. */
   readonly preset = input<ReportConfig | null>(null);
@@ -197,16 +220,30 @@ export class ReportConfigFormComponent {
   /** Emitted when the user retries loading the templates. */
   readonly templatesReloadRequested = output<void>();
 
+  private readonly i18n = inject(I18nPort);
+
   readonly courseId = linkedSignal(() => this.preset()?.courseId ?? '');
   readonly selectedMetrics = linkedSignal<ReportMetric[]>(() => [
     ...(this.preset()?.metrics ?? []),
   ]);
   readonly groupBy = linkedSignal<ReportDimension[]>(() => [...(this.preset()?.groupBy ?? [])]);
   readonly riskLevels = linkedSignal<RiskLevel[]>(() => [...(this.preset()?.riskLevels ?? [])]);
-  /** `date` inputs: `yyyy-MM-dd`, so text order is chronological. Default to the last 30 days. */
-  readonly from = linkedSignal(() => {
-    const value = this.preset()?.from;
-    return value && value.trim() !== '' ? value : defaultPeriodStartIsoDate();
+  /** Settings may arrive later; refresh only an untouched default and preserve user/template dates. */
+  readonly from = linkedSignal<{ preset: ReportConfig | null; defaultFrom: string }, string>({
+    source: () => ({
+      preset: this.preset(),
+      defaultFrom: defaultPeriodStartIsoDate(new Date(), this.reportLimits().defaultDays),
+    }),
+    computation: (source, previous) => {
+      if (
+        previous?.source.preset === source.preset &&
+        previous.value !== previous.source.defaultFrom
+      ) {
+        return previous.value;
+      }
+      const value = source.preset?.from;
+      return value && value.trim() !== '' ? value : source.defaultFrom;
+    },
   });
   readonly to = linkedSignal(() => {
     const value = this.preset()?.to;
@@ -229,9 +266,12 @@ export class ReportConfigFormComponent {
   readonly templateFavorite = signal(false);
   readonly saveAttempted = signal(false);
 
-  readonly templateNameError = computed(() =>
-    this.saveAttempted() && this.templateName().trim() === '' ? TEMPLATE_NAME_REQUIRED_MESSAGE : '',
-  );
+  readonly templateNameError = computed(() => {
+    this.i18n.lang();
+    return this.saveAttempted() && this.templateName().trim() === ''
+      ? this.i18n.t('admin.reportBuilder.form.templateNameRequired')
+      : '';
+  });
 
   readonly sortedTemplates = computed(() => sortTemplates(this.templates()));
 
@@ -246,16 +286,16 @@ export class ReportConfigFormComponent {
   /** Changes after every pick, so the picker is recreated and shows its prompt again. */
   readonly pickerKey = signal(0);
 
-  readonly metricChoices = computed<Choice<ReportMetric>[]>(() =>
-    this.metrics().map(info => ({
+  readonly metricChoices = computed<Choice<ReportMetric>[]>(() => {
+    this.i18n.lang();
+    return this.metrics().map(info => ({
       value: info.metric,
-      // An unknown metric shows its code instead of an empty checkbox.
-      label: METRIC_LABELS[info.metric] ?? info.metric,
+      label: metricLabel(info.metric, this.i18n),
       disabled: info.availability !== 'AVAILABLE',
-      description: metricUnavailableReason(info),
+      description: metricUnavailableReason(info, this.i18n),
       availability: info.availability,
-    })),
-  );
+    }));
+  });
 
   /** Metrics currently supported and selectable in the builder. */
   readonly availableMetricChoices = computed<Choice<ReportMetric>[]>(() =>
@@ -289,22 +329,42 @@ export class ReportConfigFormComponent {
     return [...groups.values()];
   });
 
-  readonly dimensionChoices: Choice<ReportDimension>[] = DIMENSIONS.map(dimension => ({
-    value: dimension,
-    label: DIMENSION_LABELS[dimension],
-  }));
+  readonly dimensionChoices = computed<Choice<ReportDimension>[]>(() => {
+    this.i18n.lang();
+    return DIMENSIONS.map(dimension => ({
+      value: dimension,
+      label: dimensionLabel(dimension, this.i18n),
+    }));
+  });
 
-  readonly riskLevelChoices: Choice<RiskLevel>[] = RISK_LEVELS.map(level => ({
-    value: level,
-    label: RISK_LEVEL_LABELS[level],
-  }));
+  readonly riskLevelChoices = computed<Choice<RiskLevel>[]>(() => {
+    this.i18n.lang();
+    return RISK_LEVELS.map(level => ({ value: level, label: riskLevelLabel(level, this.i18n) }));
+  });
 
   /** Tab labels carry how much is chosen in each section, so nothing is hidden by surprise. */
-  readonly tabs = computed<FilterTabItem[]>(() => [
-    { id: 'metrics', label: `Métricas · ${this.selectedMetrics().length}` },
-    { id: 'groupBy', label: `Agrupar por · ${this.groupBy().length || 'ninguna'}` },
-    { id: 'risk', label: `Riesgo · ${this.riskLevels().length || 'todos'}` },
-  ]);
+  readonly tabs = computed<FilterTabItem[]>(() => {
+    this.i18n.lang();
+    const key = 'admin.reportBuilder.form.tabs';
+    return [
+      {
+        id: 'metrics',
+        label: this.i18n.t(`${key}.metrics`, { count: this.selectedMetrics().length }),
+      },
+      {
+        id: 'groupBy',
+        label: this.i18n.t(`${key}.groupBy`, {
+          count: this.groupBy().length || this.i18n.t(`${key}.none`),
+        }),
+      },
+      {
+        id: 'risk',
+        label: this.i18n.t(`${key}.risk`, {
+          count: this.riskLevels().length || this.i18n.t(`${key}.all`),
+        }),
+      },
+    ];
+  });
 
   /** Accessible name of the visible tab panel: the label of the active tab. */
   readonly activeTabLabel = computed(
@@ -315,25 +375,32 @@ export class ReportConfigFormComponent {
   private courseSummary(): string {
     const courseId = this.config().courseId;
     return courseId === null
-      ? 'toda la plataforma'
-      : (this.courseNames().get(courseId) ?? 'un curso sin nombre');
+      ? this.i18n.t('admin.reportBuilder.form.summaryPlatform')
+      : (this.courseNames().get(courseId) ??
+          this.i18n.t('admin.reportBuilder.form.summaryUnnamedCourse'));
   }
 
   /** Every choice in one line, also read by screen readers (aria-live). */
   readonly summary = computed(() => {
+    this.i18n.lang();
+    const key = 'admin.reportBuilder.form';
     const metrics = this.selectedMetrics().length;
     const parts = [
-      metrics === 1 ? '1 métrica' : `${metrics} métricas`,
+      this.i18n.t(`${key}.${metrics === 1 ? 'summaryOneMetric' : 'summaryManyMetrics'}`, {
+        count: metrics,
+      }),
       this.groupBy().length
-        ? `por ${this.groupBy()
-            .map(dimension => DIMENSION_LABELS[dimension].toLowerCase())
-            .join(' y ')}`
-        : 'sin agrupar',
+        ? this.i18n.t(`${key}.summaryGrouped`, {
+            dimensions: this.groupBy()
+              .map(dimension => dimensionLabel(dimension, this.i18n).toLowerCase())
+              .join(this.i18n.t(`${key}.joinAnd`)),
+          })
+        : this.i18n.t(`${key}.summaryUngrouped`),
       this.riskLevels().length
         ? this.riskLevels()
-            .map(level => RISK_LEVEL_LABELS[level].toLowerCase())
+            .map(level => riskLevelLabel(level, this.i18n).toLowerCase())
             .join(', ')
-        : 'todos los niveles de riesgo',
+        : this.i18n.t(`${key}.summaryAllRisk`),
       this.courseSummary(),
     ];
     return parts.join(' · ');
@@ -351,14 +418,23 @@ export class ReportConfigFormComponent {
 
   /** Every rule of the report definition the current choices break. */
   readonly configErrors = computed<ReportConfigError[]>(() =>
-    validateReportConfig(this.config(), this.today()),
+    validateReportConfig(this.config(), this.today(), this.reportLimits()),
   );
 
   /** Every rule the current definition breaks, as messages for the user. */
   readonly errors = computed<string[]>(() => {
-    const messages = this.configErrors().map(error => REPORT_CONFIG_ERROR_MESSAGES[error]);
+    this.i18n.lang();
+    const messages = this.configErrors().map(error => {
+      if (error === 'PERIOD_TOO_SHORT') {
+        return this.i18n.t(REPORT_CONFIG_ERROR_KEYS[error], { min: this.reportLimits().minDays });
+      }
+      if (error === 'PERIOD_TOO_LONG') {
+        return this.i18n.t(REPORT_CONFIG_ERROR_KEYS[error], { max: this.reportLimits().maxDays });
+      }
+      return this.i18n.t(REPORT_CONFIG_ERROR_KEYS[error]);
+    });
     if (this.requiresCourse() && this.config().courseId === null) {
-      messages.unshift(COURSE_REQUIRED_MESSAGE);
+      messages.unshift(this.i18n.t('admin.reportBuilder.validation.courseRequired'));
     }
     return messages;
   });
@@ -377,21 +453,38 @@ export class ReportConfigFormComponent {
 
   /** Message of the end field for the length of the period; empty when it is fine. */
   readonly periodLengthError = computed(() => {
+    this.i18n.lang();
     if (this.periodTooShort()) {
-      return REPORT_CONFIG_ERROR_MESSAGES.PERIOD_TOO_SHORT;
+      return this.i18n.t(REPORT_CONFIG_ERROR_KEYS.PERIOD_TOO_SHORT, {
+        min: this.reportLimits().minDays,
+      });
     }
-    return this.periodTooLong() ? PERIOD_TOO_LONG_FIELD_MESSAGE : '';
+    return this.periodTooLong()
+      ? this.i18n.t(REPORT_CONFIG_ERROR_KEYS.PERIOD_TOO_LONG, { max: this.reportLimits().maxDays })
+      : '';
   });
 
   /** Live error of the start field: a future day, or a start later than the end. */
-  readonly fromError = computed(() =>
-    this.fieldError(this.from(), this.to(), START_AFTER_END_MESSAGE, false),
-  );
+  readonly fromError = computed(() => {
+    this.i18n.lang();
+    return this.fieldError(
+      this.from(),
+      this.to(),
+      this.i18n.t('admin.reportBuilder.validation.startAfterEnd'),
+      false,
+    );
+  });
 
   /** Live error of the end field: a future day, or an end earlier than the start. */
-  readonly toError = computed(() =>
-    this.fieldError(this.to(), this.from(), REPORT_CONFIG_ERROR_MESSAGES.PERIOD_REVERSED, true),
-  );
+  readonly toError = computed(() => {
+    this.i18n.lang();
+    return this.fieldError(
+      this.to(),
+      this.from(),
+      this.i18n.t(REPORT_CONFIG_ERROR_KEYS.PERIOD_REVERSED),
+      true,
+    );
+  });
 
   /** True once the grouping error is on screen, to tie it to the "group by" choices. */
   readonly riskLevelRequired = computed(
@@ -421,7 +514,7 @@ export class ReportConfigFormComponent {
       return '';
     }
     if (value > this.today()) {
-      return FUTURE_DATE_MESSAGE;
+      return this.i18n.t('admin.reportBuilder.validation.futureDate');
     }
     if (other === '') {
       return '';

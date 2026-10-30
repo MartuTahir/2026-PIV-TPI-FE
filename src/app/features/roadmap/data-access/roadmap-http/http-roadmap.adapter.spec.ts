@@ -1,11 +1,17 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
 
 import { Observable, of, throwError } from 'rxjs';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HttpGenericService, RequestOptions } from '../../../../core/http/http-generic.service';
-import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import { SKIP_ERROR_TOAST, authInterceptor } from '../../../../core/interceptors/auth.interceptor';
+import { AuthService } from '../../../../core/auth/auth.service';
+import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { ToastService } from '../../../../core/services/toast.service';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { ApiResponse } from '../../../../core/models/api-response.model';
 import { ApiError, type ProblemDetails } from '../../../../core/models/problem-details.model';
 import {
@@ -124,6 +130,7 @@ class HttpGenericServiceStub {
   lastEndpoint = '';
   lastBody: unknown;
   lastOptions: RequestOptions | undefined;
+  readonly putCalls: { endpoint: string; body: unknown }[] = [];
   patchHandler: ((endpoint: string, body: unknown) => Observable<never>) | undefined;
   putHandler: ((endpoint: string, body: unknown) => Observable<unknown>) | undefined;
   readonly writeEndpoints: string[] = [];
@@ -191,6 +198,7 @@ class HttpGenericServiceStub {
       const node = ROADMAP.sections[0].nodes.find(entry => endpoint.endsWith(`/${entry.id}`));
       return of(wrap({ ...node, ...(body as object) }) as T);
     }
+    this.putCalls.push({ endpoint, body });
     // PUT /sections/{id} and PUT /nodes/{id} return the updated entity itself.
     const sent = body as Partial<BackendSectionRequest>;
     return of(
@@ -394,13 +402,65 @@ describe('HttpRoadmapAdapter', () => {
     });
   });
 
-  it('builds the roadmap from the template through POST /init-mvp', () => {
+  it('reorders sections sequentially, sending PUT only for sections whose order changed, preserving biome (T-62.5)', () => {
+    const sections: BackendRoadmapResponse = {
+      ...ROADMAP,
+      sections: [
+        { ...ROADMAP.sections[0], id: 's-1', name: 'Unit 1', sortOrder: 1, biome: 'SNOW' },
+        { id: 's-2', name: 'Unit 2', sortOrder: 2, biome: 'DESERT', nodes: [] },
+        { id: 's-3', name: 'Unit 3', sortOrder: 3, nodes: [] },
+      ],
+    };
+    httpService.get = <T>(): Observable<T> => of(wrap(sections) as T);
     let done = false;
-    adapter.initFromTemplate('c-1').subscribe(() => (done = true));
 
-    expect(httpService.lastEndpoint).toBe('/roadmap/courses/c-1/init-mvp');
-    expect(httpService.lastBody).toEqual({});
+    adapter.reorderSections('c-1', ['s-2', 's-1', 's-3']).subscribe(() => (done = true));
+
     expect(done).toBe(true);
+    expect(httpService.putCalls).toEqual([
+      {
+        endpoint: '/roadmap/sections/s-2',
+        body: { name: 'Unit 2', sortOrder: 1, biome: 'DESERT' },
+      },
+      {
+        endpoint: '/roadmap/sections/s-1',
+        body: { name: 'Unit 1', sortOrder: 2, biome: 'SNOW' },
+      },
+    ]);
+  });
+
+  it('reorderSections sends no requests when order is unchanged (T-62.5)', () => {
+    const sections: BackendRoadmapResponse = {
+      ...ROADMAP,
+      sections: [
+        { ...ROADMAP.sections[0], id: 's-1', name: 'Unit 1', sortOrder: 1 },
+        { id: 's-2', name: 'Unit 2', sortOrder: 2, nodes: [] },
+      ],
+    };
+    httpService.get = <T>(): Observable<T> => of(wrap(sections) as T);
+    let done = false;
+
+    adapter.reorderSections('c-1', ['s-1', 's-2']).subscribe(() => (done = true));
+
+    expect(done).toBe(true);
+    expect(httpService.putCalls).toEqual([]);
+  });
+
+  it('maps reorderSections errors through fail(reorderSections) (T-62.5)', () => {
+    const sections: BackendRoadmapResponse = {
+      ...ROADMAP,
+      sections: [{ ...ROADMAP.sections[0], id: 's-1', sortOrder: 1 }],
+    };
+    httpService.get = <T>(): Observable<T> => of(wrap(sections) as T);
+    httpService.put = <T>(): Observable<T> =>
+      throwError(() => new HttpErrorResponse({ status: 500 }));
+    let failure: unknown;
+
+    adapter
+      .reorderSections('c-1', ['other', 's-1'])
+      .subscribe({ error: (err: unknown) => (failure = err) });
+
+    expect(failure).toBeInstanceOf(RoadmapApiError);
   });
 
   it('syncs the units through POST /sections/sync and maps the roadmap it answers (T-37.2)', () => {
@@ -421,6 +481,24 @@ describe('HttpRoadmapAdapter', () => {
 
     expect(failure).toBeInstanceOf(RoadmapApiError);
     expect((failure as RoadmapApiError).status).toBe(503);
+  });
+
+  it('never copies the transport text of a non-problem failure into the error message', () => {
+    httpService.post = <T>(): Observable<T> =>
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 0,
+            url: 'http://internal-host/api/roadmap/courses/c-1/sections/sync',
+          }),
+      );
+    let failure: unknown;
+    adapter.syncSections('c-1').subscribe({ error: (err: unknown) => (failure = err) });
+
+    const message = (failure as RoadmapApiError).message;
+    expect(message).not.toContain('Http failure');
+    expect(message).not.toContain('internal-host');
+    expect(message).toContain('The roadmap request could not be completed');
   });
 
   it('carries the backend trace_id of a rejected sync, to correlate it with support', () => {
@@ -640,14 +718,12 @@ describe('HttpRoadmapAdapter', () => {
     expect(usesAi).toBe(true);
   });
 
-  it('lists the Courses files of each unit paired by name (T-04.3)', () => {
-    httpService.getHandler = (endpoint: string): Observable<unknown> =>
-      endpoint.includes('/sections')
-        ? of({ content: [{ id: 'cs-1', title: 'Unit' }] })
-        : of([
-            { id: 'm-1', type: 'FILE', title: 'Guía' },
-            { id: 'm-2', type: 'LINK', title: 'Sitio' },
-          ]);
+  it('lists files and links as materials for each roadmap unit, including roadmap-owned units', () => {
+    httpService.getHandler = (): Observable<unknown> =>
+      of([
+        { id: 'm-1', type: 'FILE', title: 'Guía' },
+        { id: 'm-2', type: 'LINK', title: 'Sitio' },
+      ]);
 
     let materials: unknown;
     adapter
@@ -658,13 +734,44 @@ describe('HttpRoadmapAdapter', () => {
       .subscribe(result => (materials = result));
 
     expect(httpService.getEndpoints).toEqual([
-      '/course/course-cohorts/c-1/sections?page=0&size=50',
-      '/course/course-cohorts/c-1/contents?course_section_id=cs-1',
+      '/course/course-cohorts/c-1/contents?include_sections=true',
     ]);
     expect(materials).toEqual({
-      's-1': { matched: true, materials: [{ contentId: 'm-1', title: 'Guía' }] },
-      's-2': { matched: false, materials: [] },
+      's-1': {
+        matched: true,
+        materials: [
+          { contentId: 'm-1', title: 'Guía' },
+          { contentId: 'm-2', title: 'Sitio' },
+        ],
+      },
+      's-2': {
+        matched: true,
+        materials: [
+          { contentId: 'm-1', title: 'Guía' },
+          { contentId: 'm-2', title: 'Sitio' },
+        ],
+      },
     });
+  });
+
+  it('PATCHes visibility for an OWN section using isVisible and maps the updated state', () => {
+    httpService.patchHandler = (endpoint: string, body: unknown): Observable<never> => {
+      expect(endpoint).toBe('/roadmap/sections/s-1');
+      expect(body).toEqual({ isVisible: false });
+      return of(
+        wrap({
+          id: 's-1',
+          name: 'Own unit',
+          sortOrder: 1,
+          isVisible: false,
+          nodes: [],
+        }),
+      ) as Observable<never>;
+    };
+    let saved: Section | undefined;
+    adapter.updateSectionVisibility('c-1', 's-1', false).subscribe(section => (saved = section));
+
+    expect(saved?.visible).toBe(false);
   });
 
   it('reports a Courses failure while listing materials as a RoadmapApiError', () => {
@@ -680,8 +787,8 @@ describe('HttpRoadmapAdapter', () => {
     expect((failure as RoadmapApiError).status).toBe(503);
   });
 
-  it('updates an activity through PUT /nodes/{id} preserving RECOVERY (T-41.1)', () => {
-    httpService.putHandler = (endpoint: string, body: unknown): Observable<never> => {
+  it('patches only the fields that changed, leaving the saved window and limits alone', () => {
+    httpService.patchHandler = (endpoint: string, body: unknown): Observable<never> => {
       void endpoint;
       const parsed = body as Record<string, unknown>;
       const updated = {
@@ -702,7 +809,6 @@ describe('HttpRoadmapAdapter', () => {
         name: 'Final v2',
         type: 'boss',
         isMandatory: true,
-        allowedRetries: 0,
         livesPolicy: 'RECOVERY',
       })
       .subscribe(activity => {
@@ -712,13 +818,16 @@ describe('HttpRoadmapAdapter', () => {
 
     const body = httpService.lastBody as Record<string, unknown>;
     expect(httpService.lastEndpoint).toBe('/roadmap/nodes/n-2');
-    expect(body['livesPolicy']).toBe('RECOVERY');
+    // A partial update carries only what changed: the window and the limits are not patchable,
+    // and an exam has no lives policy (T-41.3), so the one the caller passed never travels.
+    expect(body).toEqual({ name: 'Final v2' });
     expect(body['lifeRecovery']).toBeUndefined();
+    expect(httpService.writeEndpoints).toEqual(['/roadmap/nodes/n-2']);
     expect(activityId).toBe('n-2');
     expect(livesPolicy).toBe('RECOVERY');
   });
 
-  it('persists and clears node windows and challenge limits through the full update', () => {
+  it('replaces the window and the challenge limits through the full PUT', () => {
     const dto = {
       name: 'Challenge',
       type: 'practical-challenge' as const,
@@ -728,6 +837,7 @@ describe('HttpRoadmapAdapter', () => {
       availableUntil: '2026-10-24T10:00:00Z',
       allowedRetries: 2,
       timeLimitMinutes: 45,
+      replaceBoundaries: true,
     };
     adapter.updateActivity('c-1', 's-1', 'n-2', dto).subscribe();
     expect(httpService.lastBody).toMatchObject({
@@ -738,18 +848,53 @@ describe('HttpRoadmapAdapter', () => {
       timeLimitMinutes: 45,
     });
 
+    // Emptying the fields is the full replacement saying «no bound / no limit»: they travel absent.
     adapter
       .updateActivity('c-1', 's-1', 'n-2', {
         name: dto.name,
         type: dto.type,
         isMandatory: true,
         challengeId: dto.challengeId,
+        replaceBoundaries: true,
       })
       .subscribe();
     expect(httpService.lastBody).not.toHaveProperty('availableFrom');
     expect(httpService.lastBody).not.toHaveProperty('availableUntil');
-    expect(httpService.lastBody).not.toHaveProperty('allowedRetries');
     expect(httpService.lastBody).not.toHaveProperty('timeLimitMinutes');
+  });
+
+  it('keeps the saved window and limits when the edit only renames the node', () => {
+    const existing = structuredClone(ROADMAP);
+    existing.sections[0].nodes[1] = {
+      ...existing.sections[0].nodes[1],
+      availableFrom: '2026-10-23T10:00:00Z',
+      availableUntil: '2026-10-24T10:00:00Z',
+      allowedRetries: 3,
+      timeLimitMinutes: 30,
+    };
+    httpService.getHandler = (): Observable<unknown> => of(wrap(existing));
+
+    adapter
+      .updateActivity('c-1', 's-1', 'n-2', {
+        name: 'Renamed',
+        type: 'boss',
+        isMandatory: true,
+      })
+      .subscribe();
+
+    // A PATCH cannot touch them, so the window and the limits stay exactly as they were.
+    expect(httpService.lastBody).toEqual({ name: 'Renamed' });
+    for (const key of ['availableFrom', 'availableUntil', 'allowedRetries', 'timeLimitMinutes']) {
+      expect(httpService.lastBody).not.toHaveProperty(key);
+    }
+  });
+
+  it('does not write the node when the edit changes nothing', () => {
+    adapter
+      .updateActivity('c-1', 's-1', 'n-2', { name: 'Final', type: 'boss', isMandatory: true })
+      .subscribe();
+
+    expect(httpService.writeEndpoints).toEqual([]);
   });
 
   it('edits nodes inside a subsection without treating them as missing', () => {
@@ -777,7 +922,29 @@ describe('HttpRoadmapAdapter', () => {
       });
     expect(failed).toBe(false);
     expect(httpService.lastEndpoint).toBe('/roadmap/nodes/sub-node');
-    expect(httpService.lastBody).toMatchObject({ name: 'Renamed', sortOrder: 7 });
+    expect(httpService.lastBody).toEqual({ name: 'Renamed' });
+  });
+
+  it('renames a zone inside a zone, not only a unit (HU-58)', () => {
+    const roadmap = structuredClone(ROADMAP);
+    roadmap.sections[0].subsections = [
+      {
+        id: 'sub-1',
+        name: 'Subsection',
+        sortOrder: 1,
+        nodes: [],
+        subsections: [{ id: 'sub-1a', name: 'Inner', sortOrder: 3, biome: 'SNOW', nodes: [] }],
+      },
+    ];
+    httpService.getHandler = (): Observable<unknown> => of(wrap(roadmap));
+    let failed = false;
+    adapter
+      .updateSection('c-1', 'sub-1a', { name: 'Inner renamed', xpThreshold: 0 })
+      .subscribe({ error: () => (failed = true) });
+
+    expect(failed).toBe(false);
+    expect(httpService.lastEndpoint).toBe('/roadmap/sections/sub-1a');
+    expect(httpService.lastBody).toEqual({ name: 'Inner renamed', sortOrder: 3, biome: 'SNOW' });
   });
 
   describe('linking a Courses material (T-04.3)', () => {
@@ -798,16 +965,14 @@ describe('HttpRoadmapAdapter', () => {
       };
     });
 
-    it('links the chosen material after saving the node', () => {
+    it('links the chosen material once the node is resolved', () => {
       let contentId: string | undefined;
       adapter
         .updateActivity('c-1', 's-1', 'n-1', { ...theory, contentId: 'mat-1' })
         .subscribe(activity => (contentId = activity.contentId));
 
-      expect(httpService.writeEndpoints).toEqual([
-        '/roadmap/nodes/n-1',
-        '/roadmap/nodes/n-1/content',
-      ]);
+      // The node body itself did not change, so only the material endpoint is written.
+      expect(httpService.writeEndpoints).toEqual(['/roadmap/nodes/n-1/content']);
       expect(httpService.lastBody).toEqual({ contentId: 'mat-1' });
       expect(contentId).toBe('mat-1');
     });
@@ -827,7 +992,8 @@ describe('HttpRoadmapAdapter', () => {
       adapter.updateActivity('c-1', 's-1', 'n-1', theory).subscribe();
       adapter.updateActivity('c-1', 's-1', 'n-1', { ...theory, contentId: null }).subscribe();
 
-      expect(httpService.writeEndpoints).toEqual(['/roadmap/nodes/n-1', '/roadmap/nodes/n-1']);
+      // Nothing of the node body changed and the material is the same: no write at all.
+      expect(httpService.writeEndpoints).toEqual([]);
     });
 
     it('links the material of a new node once it is created', () => {
@@ -872,12 +1038,12 @@ describe('HttpRoadmapAdapter', () => {
     });
 
     it('does not report a material problem when it is the node that fails to save', () => {
-      httpService.putHandler = (): Observable<never> =>
+      httpService.patchHandler = (): Observable<never> =>
         throwError(() => new HttpErrorResponse({ status: 500 }));
       let failure: RoadmapApiError | undefined;
 
       adapter
-        .updateActivity('c-1', 's-1', 'n-1', { ...theory, contentId: 'mat-1' })
+        .updateActivity('c-1', 's-1', 'n-1', { ...theory, name: 'Intro v2', contentId: 'mat-1' })
         .subscribe({ error: (error: RoadmapApiError) => (failure = error) });
 
       expect(failure?.code).not.toBe(CONTENT_LINK_FAILED);
@@ -1145,6 +1311,15 @@ describe('HttpRoadmapAdapter', () => {
         { nodeId: 'n-4', status: 'locked', blockReason: 'unknown' },
       ],
     });
+  });
+
+  it('silences the global toast of the reading-progress lookup the page absorbs', () => {
+    httpService.getHandler = (): Observable<unknown> =>
+      of(wrap({ sectionId: 's-1', mandatoryTotal: 0, readCount: 0, complete: true }));
+    adapter.getSectionReadingProgress('stu-1', 'c-1', 's-1').subscribe();
+
+    expect(httpService.lastEndpoint).toBe('/roadmap/courses/c-1/sections/s-1/reading-progress');
+    expect(httpService.getOptions.at(-1)?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('reads an unlocked node detail from courses/{id}/nodes/{id} with front names', () => {
@@ -1454,5 +1629,59 @@ describe('HttpRoadmapAdapter', () => {
 
       expect(error).toMatchObject({ status: 409, code: 'relation.duplicate' });
     });
+  });
+});
+
+describe('HttpRoadmapAdapter reading progress through the HTTP interceptor', () => {
+  let adapter: HttpRoadmapAdapter;
+  let http: HttpTestingController;
+  let toast: { error: ReturnType<typeof vi.fn> };
+
+  beforeEach(() => {
+    toast = { error: vi.fn() };
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([authInterceptor])),
+        provideHttpClientTesting(),
+        HttpGenericService,
+        HttpRoadmapAdapter,
+        { provide: AuthService, useValue: { clearLocalSession: vi.fn() } },
+        {
+          provide: Router,
+          useValue: { navigate: vi.fn(), navigateByUrl: vi.fn(), url: '/roadmap' },
+        },
+        { provide: ToastService, useValue: toast },
+        { provide: TokenStoreService, useValue: { patchClaims: vi.fn() } },
+        provideFakeI18n(),
+      ],
+    });
+    adapter = TestBed.inject(HttpRoadmapAdapter);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    http.verify();
+    TestBed.resetTestingModule();
+  });
+
+  it('does not toast the expected 403 student.not-enrolled, but still fails the caller', () => {
+    let failure: RoadmapApiError | undefined;
+    adapter
+      .getSectionReadingProgress('stu-1', 'c-1', 's-1')
+      .subscribe({ error: (error: RoadmapApiError) => (failure = error) });
+
+    http.expectOne('/api/roadmap/courses/c-1/sections/s-1/reading-progress').flush(
+      {
+        type: 'https://tpi.utn.frc/errors/student.not-enrolled',
+        title: 'Not enrolled',
+        status: 403,
+      },
+      { status: 403, statusText: 'Forbidden' },
+    );
+
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(failure).toBeInstanceOf(RoadmapApiError);
+    expect(failure?.status).toBe(403);
+    expect(failure?.code).toBe('student.not-enrolled');
   });
 });

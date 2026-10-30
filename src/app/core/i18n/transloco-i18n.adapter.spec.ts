@@ -1,6 +1,7 @@
+import { computed } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TRANSLOCO_LOADER, Translation } from '@jsverse/transloco';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Observable, of } from 'rxjs';
 
 import { provideHttpClient } from '@angular/common/http';
@@ -35,7 +36,7 @@ describe('TranslocoI18nAdapter (through I18nPort)', () => {
 
   it('starts in Spanish and exposes the supported languages', () => {
     expect(i18n.lang()).toBe('es');
-    expect(i18n.availableLangs).toEqual(['es', 'en']);
+    expect(i18n.availableLangs).toEqual(['es', 'en', 'pt']);
   });
 
   it('translates nested keys with params', () => {
@@ -53,6 +54,15 @@ describe('TranslocoI18nAdapter (through I18nPort)', () => {
     expect(home()).toBe('Home');
   });
 
+  it('makes a computed that calls t() follow the language', async () => {
+    const home = computed(() => i18n.t('navbar.home'));
+    expect(home()).toBe('Inicio');
+
+    await i18n.setLang('en');
+
+    expect(home()).toBe('Home');
+  });
+
   it('exposes the locale of the active language for numbers and dates', async () => {
     expect(i18n.locale()).toBe('es-AR');
 
@@ -64,6 +74,21 @@ describe('TranslocoI18nAdapter (through I18nPort)', () => {
   it('falls back to the default language for keys missing in the active one', async () => {
     await i18n.setLang('en');
     expect(i18n.t('only_es')).toBe('Solo en español');
+  });
+
+  it('answers has() without warning about a missing key', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    expect(i18n.has('errors.byCode.UNKNOWN_CODE')).toBe(false);
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it('reports has() true for a key only the fallback language defines', async () => {
+    await i18n.setLang('en');
+
+    expect(i18n.has('only_es')).toBe(true);
+    expect(i18n.has('navbar.home')).toBe(true);
   });
 
   it('returns the key and reports has() false for unknown keys', () => {

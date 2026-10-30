@@ -36,8 +36,9 @@ También desaparece el contrato por `postMessage` entre la página y el iframe (
   - `features/courses/pages/course-list-page` (`openStudentCourse`)
   - `features/profile/pages/profile-page` (`openCourse`, solo para alumnos)
   - y sus specs.
-- **Comentarios** que nombraban la ciudad o `index.html`: el personaje se crea en el editor de avatar
-  (`/roadmap/student/avatar`), que escribe la misma configuración (`modular_character_config`).
+- **Comentarios** que nombraban la ciudad o `index.html`: el personaje se edita actualmente en el HUD de Harbor
+  (`/harbor?editor=true`), que escribe la misma configuración (`modular_character_config`). La ruta antigua de
+  edición de Roadmap se retiró al unificar el editor en Harbor.
 - **Texto visible**: el tooltip del mapa hexagonal decía "Tu personaje creado en la ciudad"; ahora dice
   "Tu personaje del editor de avatar".
 - `src/app/features/roadmap/README.md` actualizado.

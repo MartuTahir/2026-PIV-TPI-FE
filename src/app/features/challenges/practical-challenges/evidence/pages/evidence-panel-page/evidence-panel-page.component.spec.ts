@@ -1,16 +1,29 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
+import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { ToastService } from '../../../../../../core/services/toast.service';
+import { ReviewMark } from '../../data-access/review-marks.models';
+import { ReviewMarksService } from '../../data-access/review-marks.service';
+import { TimelineItem } from '../../evidence-panel.models';
 import { EvidencePanelService } from '../../evidence-panel.service';
+import { EvidenceReviewMarksComponent } from '../evidence-review-marks/evidence-review-marks.component';
 import { EvidenceTimelineSnapshot } from '../../data-access/evidence-timeline-snapshot';
 import { EvidenceAttemptInfoService } from '../../data-access/evidence-attempt-info.service';
 import { EvidenceTimelineSnapshotStub } from '../../data-access/evidence-timeline-snapshot.testing';
 import { EVIDENCE_TELEMETRY_CONFIG } from '../../data-access/evidence-telemetry-query';
 import { EvidencePanelPageComponent } from './evidence-panel-page.component';
+import { CohortGradesService } from '../../../../../courses/data-access/cohort-grades.service';
+import {
+  CourseGradeBreakdown,
+  CourseGradeAttempt,
+  GradeBreakdownContext,
+} from '../../../../../courses/data-access/cohort-grades.models';
 
 /**
  * The page component's real wiring: the state must reach `ready` from the summary
@@ -55,6 +68,33 @@ describe('EvidencePanelPageComponent', () => {
     reloadDetail: vi.fn(),
   };
 
+  const attempt = (attemptId: string, attemptNumber: number): CourseGradeAttempt => ({
+    attemptId,
+    attemptNumber,
+    category: 'NORMAL',
+    status: 'COMPLETED',
+    score: null,
+    verdict: null,
+    late: false,
+    closureReason: null,
+    startedAt: null,
+    submittedAt: null,
+    completedAt: null,
+    evaluatedAt: null,
+    durationMinutes: null,
+    resolutionDurationSeconds: null,
+  });
+  let breakdown: CourseGradeBreakdown | undefined;
+  let breakdownContext: (() => GradeBreakdownContext | undefined) | undefined;
+  const gradesStub = {
+    breakdown: (
+      context: () => GradeBreakdownContext | undefined,
+    ): { hasValue: () => boolean; value: () => CourseGradeBreakdown | undefined } => {
+      breakdownContext = context;
+      return { hasValue: () => breakdown !== undefined, value: () => breakdown };
+    },
+  };
+
   let fixture: ComponentFixture<EvidencePanelPageComponent>;
   let snapshot: EvidenceTimelineSnapshotStub;
 
@@ -65,6 +105,8 @@ describe('EvidencePanelPageComponent', () => {
     vi.clearAllMocks();
     serviceStub.summaryValue = undefined;
     serviceStub.summaryError = undefined;
+    breakdown = undefined;
+    breakdownContext = undefined;
     snapshot = new EvidenceTimelineSnapshotStub();
     TestBed.overrideComponent(EvidencePanelPageComponent, {
       set: {
@@ -78,6 +120,7 @@ describe('EvidencePanelPageComponent', () => {
       imports: [EvidencePanelPageComponent],
       providers: [
         { provide: EvidencePanelService, useValue: serviceStub },
+        { provide: CohortGradesService, useValue: gradesStub },
         provideSpanishI18n(),
         provideRouter(
           [
@@ -120,7 +163,18 @@ describe('EvidencePanelPageComponent', () => {
     fixture.detectChanges();
 
     expect(hostElement().querySelector('app-back-link')).not.toBeNull();
-    expect(nativeText()).toContain('Evidencia de la sesión');
+    expect(nativeText()).toContain('Proceso de resolución');
+  });
+
+  it('offers the challenge tab only when it stands alone, since the review already shows it', () => {
+    serviceStub.summaryValue = summary;
+    fixture.detectChanges();
+    expect(hostElement().querySelector('#professor-review-tab-challenge')).not.toBeNull();
+
+    fixture.componentRef.setInput('embedded', true);
+    fixture.detectChanges();
+    expect(hostElement().querySelector('#professor-review-tab-challenge')).toBeNull();
+    expect(hostElement().querySelector('#professor-review-panel-challenge')).toBeNull();
   });
 
   it('hides its back link and its page header when it is embedded in the teacher review', () => {
@@ -134,9 +188,131 @@ describe('EvidencePanelPageComponent', () => {
 
     expect(hostElement().querySelector('app-back-link')).toBeNull();
     expect(hostElement().querySelector('app-evidence-summary-header h1')).toBeNull();
-    expect(nativeText()).not.toContain('Evidencia de la sesión');
+    expect(nativeText()).not.toContain('Proceso de resolución');
     // The panel itself still loads for the attempt it was given.
     expect(snapshot.select).toHaveBeenCalledWith('intento-1');
+  });
+
+  it('links every attempt of the student at the challenge, keeping the course context', async () => {
+    breakdown = {
+      studentId: 'student-1',
+      finalScore: null,
+      status: 'IN_PROGRESS',
+      rule: 'AVERAGE_MANDATORY',
+      approvalThreshold: 60,
+      calculatedAt: null,
+      challenges: [
+        {
+          challengeId: 'challenge-1',
+          title: 'Loops TP',
+          contentType: 'PRACTICAL',
+          mandatory: true,
+          weight: 1,
+          approvalThreshold: 60,
+          bestScore: 80,
+          countedScore: 80,
+          countedAttemptId: 'intento-1',
+          verdict: 'PASSED',
+          status: 'COMPLETED',
+          attemptsUsed: 2,
+          attemptsLeft: 0,
+          pendingCorrection: false,
+          attempts: [attempt('intento-2', 2), attempt('intento-1', 1)],
+        },
+      ],
+    };
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(
+      '/challenges/practical/attempts/intento-2/evidence?cohortId=course-1&studentId=student-1&challengeId=challenge-1',
+      EvidencePanelPageComponent,
+    );
+
+    const context = breakdownContext?.();
+    expect(context?.cohortId).toBe('course-1');
+    expect(context?.studentId).toBe('student-1');
+    expect(context?.columns.map(column => column.challengeId)).toEqual(['challenge-1']);
+    const nav = harness.routeNativeElement?.querySelector('app-evidence-attempt-tabs nav');
+    expect(nav?.getAttribute('aria-label')).toBe('Intentos del alumno en este desafío');
+    const links = Array.from(
+      harness.routeNativeElement?.querySelectorAll<HTMLAnchorElement>(
+        'app-evidence-attempt-tabs a',
+      ) ?? [],
+    );
+    expect(links.map(link => link.textContent?.trim())).toEqual([
+      'Intento 1 · Cuenta para la nota',
+      'Intento 2',
+    ]);
+    expect(links.map(link => link.getAttribute('href'))).toEqual([
+      '/challenges/practical/attempts/intento-1/evidence?cohortId=course-1&studentId=student-1&challengeId=challenge-1',
+      '/challenges/practical/attempts/intento-2/evidence?cohortId=course-1&studentId=student-1&challengeId=challenge-1',
+    ]);
+    expect(links.map(link => link.getAttribute('aria-current'))).toEqual([null, 'page']);
+  });
+
+  it('tells attempts apart by when they started when they all carry the same number', async () => {
+    const started = (id: string, startedAt: string): CourseGradeAttempt => ({
+      ...attempt(id, 1),
+      startedAt,
+    });
+    breakdown = {
+      studentId: 'student-1',
+      finalScore: null,
+      status: 'IN_PROGRESS',
+      rule: 'AVERAGE_MANDATORY',
+      approvalThreshold: 60,
+      calculatedAt: null,
+      challenges: [
+        {
+          challengeId: 'challenge-1',
+          title: 'Loops TP',
+          contentType: 'PRACTICAL',
+          mandatory: true,
+          weight: 1,
+          approvalThreshold: 60,
+          bestScore: 80,
+          countedScore: 80,
+          countedAttemptId: 'tarde',
+          verdict: 'PASSED',
+          status: 'COMPLETED',
+          attemptsUsed: 3,
+          attemptsLeft: 0,
+          pendingCorrection: false,
+          attempts: [
+            started('tarde', '2026-10-24T22:30:00Z'),
+            started('temprano', '2026-10-24T10:00:00Z'),
+            started('medio', '2026-10-24T15:00:00Z'),
+          ],
+        },
+      ],
+    };
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(
+      '/challenges/practical/attempts/medio/evidence?cohortId=course-1&studentId=student-1&challengeId=challenge-1',
+      EvidencePanelPageComponent,
+    );
+
+    const links = Array.from(
+      harness.routeNativeElement?.querySelectorAll<HTMLAnchorElement>(
+        'app-evidence-attempt-tabs a',
+      ) ?? [],
+    );
+    expect(links.map(link => link.getAttribute('href')?.split('/')[4])).toEqual([
+      'temprano',
+      'medio',
+      'tarde',
+    ]);
+    const labels = links.map(link => link.textContent?.trim() ?? '');
+    expect(labels[0]).toMatch(/^Intento 1 · /);
+    expect(labels[1]).toMatch(/^Intento 2 · /);
+    expect(labels[2]).toMatch(/^Intento 3 · .*Cuenta para la nota$/);
+    expect(new Set(labels).size).toBe(3);
+  });
+
+  it('asks for no other attempts without the course context', () => {
+    fixture.detectChanges();
+    expect(breakdownContext?.()).toBeUndefined();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('app-evidence-attempt-tabs')).toBeNull();
   });
 
   it('reaches ready and loads the timeline from the summary alone', () => {
@@ -148,7 +324,7 @@ describe('EvidencePanelPageComponent', () => {
     // without any timeline item existing beforehand.
     expect(snapshot.select).toHaveBeenCalledWith('intento-1');
     expect(serviceStub.setTimelineQuery).not.toHaveBeenCalled();
-    expect(nativeText()).toContain('Evidencia de la sesión');
+    expect(nativeText()).toContain('Proceso de resolución');
     expect(nativeText()).not.toContain('Cadena continua');
   });
 
@@ -210,6 +386,28 @@ describe('EvidencePanelPageComponent', () => {
     expect(nativeText()).toContain('Sin evidencia');
   });
 
+  it('keeps counting the duration of a session in progress while the page is open', () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    try {
+      vi.setSystemTime(new Date('2026-01-01T00:01:00Z'));
+      serviceStub.summaryValue = {
+        ...summary,
+        sessions: [{ ...summary.sessions[0], state: 'ACTIVE' }],
+      };
+      fixture.detectChanges();
+      const component = fixture.componentInstance;
+      expect(component.durationValue()).toBe('1 min 0 s');
+
+      vi.advanceTimersByTime(5000);
+
+      expect(component.durationValue()).toBe('1 min 5 s');
+      expect(component.durationHint()).toBe('Una sesión sigue en curso');
+    } finally {
+      fixture.destroy();
+      vi.useRealTimers();
+    }
+  });
+
   it('offers recovery for an unexpected summary error and reloads without stale timeline items', () => {
     serviceStub.summaryError = { status: 500 };
     fixture.detectChanges();
@@ -254,7 +452,7 @@ describe('EvidencePanelPageComponent', () => {
     expect(component.chartSelection()).toEqual({ type: null, eventId });
     expect(component.selectionLabel()).toContain('Evento vinculado');
     fixture.detectChanges();
-    expect(component.activeTab()).toBe('marks');
+    expect(component.activeTab()).toBe('summary');
     expect(title.scrollIntoView).toHaveBeenCalledWith({ block: 'start', behavior: 'instant' });
     expect(serviceStub.selectDetailEvent).not.toHaveBeenCalled();
     component.onTelemetryReference(eventId);
@@ -274,9 +472,23 @@ describe('EvidencePanelPageComponent', () => {
     expect(summaryPanel?.querySelector('app-evidence-challenge-info')).toBeNull();
     expect(summaryPanel?.querySelector('generic-disclosure')).toBeNull();
     expect(summaryPanel?.querySelector('app-evidence-telemetry')).not.toBeNull();
+    // The trail lives with the overview, so the professor reads the process in one place.
+    expect(summaryPanel?.querySelector('app-evidence-timeline')).toBe(timeline);
     expect(
-      Array.from(root.querySelectorAll('.summary-facts dd')).map(node => node.textContent?.trim()),
-    ).toEqual(['1', '3', '0', '0']);
+      Array.from(summaryPanel?.querySelectorAll('.stat-band generic-stat') ?? []).map(stat =>
+        stat.querySelector('.tpi-k')?.textContent?.trim(),
+      ),
+    ).toEqual([
+      'Duración de sesión',
+      'Actividad capturada',
+      'Cambios de archivos',
+      'Para mirar en contexto',
+    ]);
+    expect(root.querySelector('.stat-band')?.textContent).toContain('1 sesión registrada');
+    expect(root.querySelector('.stat-band')?.textContent).toContain('Sin señales');
+    expect(
+      Array.from(root.querySelectorAll('[role="tab"]')).map(tab => tab.textContent?.trim()),
+    ).toEqual(['Explorar proceso', 'Desafío y entrega', 'Mis marcas 0']);
     expect(root.querySelector('#review-mark-form-title')).not.toBeNull();
     expect(root.querySelector('.marks__form')?.closest('generic-disclosure')).toBeNull();
     expect(root.querySelector<HTMLElement>('#professor-review-panel-marks')?.hidden).toBe(true);
@@ -295,5 +507,116 @@ describe('EvidencePanelPageComponent', () => {
     fixture.componentRef.setInput('intentoId', 'intento-2');
     fixture.detectChanges();
     expect(component.activeTab()).toBe('summary');
+  });
+
+  it('leads the signal figure to its event in the trail and back, reading no content', () => {
+    const eventId = '11111111-1111-4111-8111-111111111111';
+    serviceStub.summaryValue = {
+      ...summary,
+      flags: [{ code: 'CLOCK_SKEW', severity: 'REVIEW', evidenceEventIds: [eventId], detail: {} }],
+    };
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    expect(component.signalTarget()?.value).toBe('1 señal para revisar');
+    expect(component.signalTarget()?.action).toBe('Ir al evento en la secuencia');
+
+    component.onSignalStat();
+    expect(component.highlightEventId()).toBe(eventId);
+    expect(component.signalPressed()).toBe(true);
+    expect(component.activeTab()).toBe('summary');
+    component.onSignalStat();
+    expect(component.highlightEventId()).toBeNull();
+    expect(serviceStub.selectDetailEvent).not.toHaveBeenCalled();
+  });
+
+  it('points the signal figure at an unexplained interval when no signal was raised', () => {
+    serviceStub.summaryValue = {
+      ...summary,
+      gaps: [
+        {
+          kind: 'HEARTBEAT_GAP',
+          from: 0,
+          to: 0,
+          fromAt: '2026-01-01T00:10:00Z',
+          toAt: '2026-01-01T00:15:00Z',
+          status: 'UNEXPLAINED',
+        },
+      ],
+    };
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    expect(component.signalTarget()?.value).toBe('Un intervalo sin evidencia');
+    component.onSignalStat();
+    expect(component.signalPressed()).toBe(true);
+    component.onRowSelected();
+    expect(component.signalPressed()).toBe(false);
+  });
+
+  it('stores "Agregar marca" as an open observation citing the fact, without leaving the trail', () => {
+    serviceStub.summaryValue = summary;
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    const marks = fixture.debugElement.query(By.directive(EvidenceReviewMarksComponent))
+      .componentInstance as EvidenceReviewMarksComponent;
+    const reload = vi.spyOn(marks, 'reload').mockImplementation(() => undefined);
+    const create = vi
+      .spyOn(TestBed.inject(ReviewMarksService), 'create')
+      .mockReturnValue(of({} as ReviewMark));
+    const success = vi.spyOn(TestBed.inject(ToastService), 'success');
+    const fact = {
+      eventId: 'evt-1',
+      type: 'FILE_CHANGED',
+      serverTs: '2026-01-01T00:21:08Z',
+      preview: { subject: 'ProductoService.java' },
+    } as TimelineItem;
+
+    component.onMarkRequested(fact);
+    fixture.detectChanges();
+    expect(component.markContext()).toContain('ProductoService.java · ');
+    expect(document.body.textContent).toContain('Agregar marca de revisión');
+
+    component.saveQuickMark('Pegó la respuesta del tutor sin adaptarla.');
+
+    expect(create).toHaveBeenCalledWith(
+      'intento-1',
+      {
+        motive: 'OTHER',
+        severity: 'OBSERVATION',
+        rationale: 'Pegó la respuesta del tutor sin adaptarla.',
+        evidenceEventIds: ['evt-1'],
+        confirm: false,
+      },
+      true,
+    );
+    expect(component.markFact()).toBeNull();
+    expect(reload).toHaveBeenCalled();
+    expect(success).toHaveBeenCalledWith('Marca guardada', 'La encontrás en Mis marcas.');
+    expect(component.activeTab()).toBe('summary');
+  });
+
+  it('keeps the observation open with its failure when the mark cannot be stored', () => {
+    serviceStub.summaryValue = summary;
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    vi.spyOn(TestBed.inject(ReviewMarksService), 'create').mockReturnValue(
+      throwError(() => new Error('offline')),
+    );
+    const fact = { eventId: 'evt-1', type: 'FILE_CHANGED' } as TimelineItem;
+
+    component.onMarkRequested(fact);
+    component.saveQuickMark('Pegó la respuesta del tutor sin adaptarla.');
+
+    expect(component.markFact()).toBe(fact);
+    expect(component.markFailed()).toBe(true);
+    expect(component.markSaving()).toBe(false);
+    component.closeQuickMark();
+    expect(component.markFact()).toBeNull();
+  });
+
+  it('counts the marks on the "Mis marcas" tab', () => {
+    serviceStub.summaryValue = summary;
+    fixture.detectChanges();
+    fixture.componentInstance.markCount.set(2);
+    expect(fixture.componentInstance.tabs().find(tab => tab.id === 'marks')?.count).toBe(2);
   });
 });

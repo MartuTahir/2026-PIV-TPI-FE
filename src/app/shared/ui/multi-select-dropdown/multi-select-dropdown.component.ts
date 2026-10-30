@@ -11,6 +11,7 @@ import {
   viewChild,
 } from '@angular/core';
 
+import { TPipe } from '../../../core/i18n';
 import type { MultiSelectGroup, MultiSelectOption } from './multi-select-dropdown.models';
 
 /** Static counter gives every instance its own `id`, so the two Usuarios filters never collide. */
@@ -34,6 +35,7 @@ let nextInstanceId = 0;
  */
 @Component({
   selector: 'app-multi-select-dropdown',
+  imports: [TPipe],
   templateUrl: './multi-select-dropdown.component.html',
   styleUrl: './multi-select-dropdown.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

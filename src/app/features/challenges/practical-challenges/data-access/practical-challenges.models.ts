@@ -1,4 +1,4 @@
-import { LANGUAGE_REGISTRY } from './language-registry';
+import { LANGUAGE_REGISTRY, type LanguageDescriptor } from './language-registry';
 /**
  * Domain models for the practical-challenge attempt workspace (G05).
  *
@@ -14,6 +14,8 @@ import { LANGUAGE_REGISTRY } from './language-registry';
 export enum ProgrammingLanguage {
   Java = 'JAVA',
   JavaScript = 'JAVASCRIPT',
+  /** Language of the SQL query challenges, and of nothing else. */
+  Sql = 'SQL',
 }
 
 /**
@@ -74,8 +76,11 @@ export interface AttemptDetail {
   readonly challengeRepositoryUrl: string | null;
   readonly challengeVersionCommitSha: string | null;
   readonly status: AttemptStatus;
-  /** How this attempt is solved, so the screen opens the right one. */
-  readonly resolutionMode: ResolutionMode;
+  /**
+   * How this attempt is solved, so the screen opens the right one. Absent while practical does
+   * not send it: the screen then asks the inline endpoint.
+   */
+  readonly resolutionMode?: ResolutionMode;
   readonly creationDatetime: string;
 }
 
@@ -93,6 +98,8 @@ export interface PracticalChallengeDetail {
   readonly language: ProgrammingLanguage | string;
   readonly repositoryUrl: string;
   readonly versionCommitSha: string;
+  /** Frontend enum next to Java (`NONE`, `ANGULAR`, ...); absent means `NONE`. */
+  readonly frontendKind?: string;
 }
 
 /**
@@ -259,20 +266,91 @@ export interface SubmitResult {
 export const SUPPORTED_PRACTICAL_MODALITIES: readonly ChallengeType[] = [
   ChallengeType.AlgorithmsWithAutomaticTests,
   ChallengeType.BugFixing,
+  ChallengeType.ArchitectureAndMicroservicesModeling,
 ];
 
 /**
- * Workspace modalities a professor can create from the challenge form: both are authored as a
- * Maven project with hidden tests. A bug-fixing challenge ships the code with the bug, and the
- * backend runs its tests against that code to know which ones the student has to make pass.
+ * Workspace modalities a professor can create from the challenge form: all of them are authored as
+ * a Maven project with hidden tests. Bug fixing ships the code with the bug, and the backend runs
+ * its tests against that code to know which ones the student has to make pass. Refactoring ships a
+ * working starter whose hidden tests already pass, and the backend freezes its metrics as the
+ * baseline the student has to improve.
+ *
+ * It is deliberately not the same list as {@link SUPPORTED_PRACTICAL_MODALITIES}: the deprecated
+ * browser workspace does not host refactoring, which is solved in Desktop like the other workspace
+ * modalities.
  */
-export const CREATABLE_WORKSPACE_TYPES = SUPPORTED_PRACTICAL_MODALITIES;
+export const CREATABLE_WORKSPACE_TYPES: readonly ChallengeType[] = [
+  ChallengeType.AlgorithmsWithAutomaticTests,
+  ChallengeType.BugFixing,
+  ChallengeType.Refactoring,
+  ChallengeType.ArchitectureAndMicroservicesModeling,
+];
 
-/** Workspace types supported by the evaluation pipeline for the chosen language. */
-export const creatableTypesFor = (language: string): readonly ChallengeType[] =>
-  CREATABLE_WORKSPACE_TYPES.filter(
-    type => language === String(ProgrammingLanguage.Java) || type !== ChallengeType.BugFixing,
+/**
+ * Every type the challenge form can create: the workspace ones plus the SQL query, which is
+ * solved in the browser and authored with an answer key instead of a project.
+ */
+export const CREATABLE_PRACTICAL_TYPES: readonly ChallengeType[] = [
+  ...CREATABLE_WORKSPACE_TYPES,
+  ChallengeType.SqlQuery,
+];
+
+/**
+ * Workspace types that can only be created in Java: bug fixing and refactoring are validated
+ * against Java tests, and the architecture modeling tests are written with ArchUnit, which runs on
+ * the JVM only. The backend rejects them in any other language.
+ */
+const JAVA_ONLY_TYPES: readonly ChallengeType[] = [
+  ChallengeType.BugFixing,
+  ChallengeType.Refactoring,
+  ChallengeType.ArchitectureAndMicroservicesModeling,
+];
+
+/** Every challenge type the domain knows, used to validate the catalog capability. */
+const ALL_CHALLENGE_TYPES = Object.values(ChallengeType) as readonly string[];
+
+/** Challenge types the server reports for a language, or undefined on an older catalog. */
+const catalogTypes = (descriptor?: LanguageDescriptor): readonly ChallengeType[] | undefined =>
+  descriptor?.challengeTypes === undefined
+    ? undefined
+    : descriptor.challengeTypes.filter((type): type is ChallengeType =>
+        ALL_CHALLENGE_TYPES.includes(type),
+      );
+
+/**
+ * Types the chosen language can create. SQL belongs to the SQL query alone (and the SQL query to
+ * SQL alone); bug fixing, refactoring and architecture modeling are Java only; the other languages
+ * author algorithms. A server-driven catalog wins over the static rules.
+ * @param language language code chosen in the form
+ * @param descriptor language capability from the catalog, when it was read
+ * @returns the types the form offers for it
+ */
+export const creatableTypesFor = (
+  language: string,
+  descriptor?: LanguageDescriptor,
+): readonly ChallengeType[] => {
+  const fromCatalog = catalogTypes(descriptor);
+  if (fromCatalog !== undefined) {
+    return fromCatalog.filter(
+      type => type === ChallengeType.SqlQuery || CREATABLE_WORKSPACE_TYPES.includes(type),
+    );
+  }
+  if (language === String(ProgrammingLanguage.Sql)) return [ChallengeType.SqlQuery];
+  return CREATABLE_WORKSPACE_TYPES.filter(
+    type => language === String(ProgrammingLanguage.Java) || !JAVA_ONLY_TYPES.includes(type),
   );
+};
+
+/**
+ * Language a type is written in when it admits a single one.
+ * @param type challenge type
+ * @returns `SQL` for the SQL query, undefined for the types that follow the chosen language
+ */
+export const fixedLanguageOf = (
+  type: string | null | undefined,
+): ProgrammingLanguage | undefined =>
+  type === ChallengeType.SqlQuery ? ProgrammingLanguage.Sql : undefined;
 
 /**
  * Indicates whether a type is one the challenge form can create.
@@ -282,7 +360,7 @@ export const creatableTypesFor = (language: string): readonly ChallengeType[] =>
 export const isCreatableWorkspaceType = (
   value: string | null | undefined,
 ): value is ChallengeType =>
-  typeof value === 'string' && (CREATABLE_WORKSPACE_TYPES as readonly string[]).includes(value);
+  typeof value === 'string' && (CREATABLE_PRACTICAL_TYPES as readonly string[]).includes(value);
 
 /**
  * Indicates whether a challenge type is one the attempt workspace can host.
@@ -292,6 +370,39 @@ export const isCreatableWorkspaceType = (
 export const isSupportedModality = (value: string | null | undefined): value is ChallengeType =>
   typeof value === 'string' &&
   (SUPPORTED_PRACTICAL_MODALITIES as readonly string[]).includes(value);
+
+/**
+ * Practical types a professor can create in a language: the ones of {@link creatableTypesFor}
+ * (the server-driven catalog when it was read, the static rules otherwise), then bug hunting and
+ * code completion, which are solved in the browser, never run, and so offered in every language,
+ * SQL included.
+ * @param language programming language picked for the challenge
+ * @param descriptor language capability from the catalog, when it was read
+ * @returns the creatable types, algorithms (or the SQL query) first
+ */
+export const creatablePracticalTypes = (
+  language: string,
+  descriptor?: LanguageDescriptor,
+): readonly ChallengeType[] => [
+  ...creatableTypesFor(language, descriptor),
+  ChallengeType.BugHunting,
+  ChallengeType.CodeCompletion,
+];
+
+/**
+ * Indicates whether a practical type can be created in a language.
+ * @param type practical type picked for the challenge
+ * @param language programming language picked for the challenge
+ * @param descriptor language capability from the catalog, when it was read
+ * @returns whether the pair can be created
+ */
+export const isCreatablePracticalType = (
+  type: string | null | undefined,
+  language: string,
+  descriptor?: LanguageDescriptor,
+): type is ChallengeType =>
+  typeof type === 'string' &&
+  (creatablePracticalTypes(language, descriptor) as readonly string[]).includes(type);
 
 /**
  * End-user labels for every supported programming language.

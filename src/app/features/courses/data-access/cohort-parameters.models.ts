@@ -14,7 +14,13 @@ export const COURSE_PARAMETER_KEYS = [
 ] as const;
 
 export type CourseParameterKey = (typeof COURSE_PARAMETER_KEYS)[number];
+/** Known parameters plus future keys delivered by dynamic microservice catalogs. */
+export type CohortParameterKey = CourseParameterKey | (string & {});
+export type CohortParameterValueType =
+  'INTEGER' | 'DECIMAL' | 'BOOLEAN' | 'STRING' | 'OBJECT' | 'ARRAY';
 export type CohortParameterMode = 'DEFAULT' | 'OVERRIDDEN';
+export type CohortParameterMap = Record<string, CohortParameterState> &
+  Partial<Record<CourseParameterKey, CohortParameterState>>;
 
 export interface CohortParameterState {
   value: unknown;
@@ -24,16 +30,20 @@ export interface CohortParameterState {
   basedOnGlobalVersion: number | null;
   updatedBy: string | null;
   updatedAt: string | null;
+  name?: string;
+  description?: string;
+  valueType?: CohortParameterValueType;
+  constraints?: Record<string, unknown> | null;
 }
 
 export interface CohortParametersConfiguration {
   courseCohortId: string;
   revision: number;
-  parameters: Partial<Record<CourseParameterKey, CohortParameterState>>;
+  parameters: CohortParameterMap;
 }
 
 export interface CohortParametersPatchRequest {
-  parameters: Partial<Record<CourseParameterKey, unknown>>;
+  parameters: Record<string, unknown>;
 }
 
 /** Readable metadata used by the cohort editor; values always come from Courses. */

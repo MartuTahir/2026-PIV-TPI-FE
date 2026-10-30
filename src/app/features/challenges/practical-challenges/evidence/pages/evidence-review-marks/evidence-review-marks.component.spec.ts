@@ -5,6 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { TimelineItem } from '../../evidence-panel.models';
 import { EvidenceReviewMarksComponent } from './evidence-review-marks.component';
+import { disclosureToggle } from '../../../../../../testing/disclosure.testing';
 
 describe('EvidenceReviewMarksComponent', () => {
   let fixture: ComponentFixture<EvidenceReviewMarksComponent>;
@@ -72,7 +73,7 @@ describe('EvidenceReviewMarksComponent', () => {
       'A teacher explanation\nwith a second line.',
     );
     expect(item.querySelector('.marks__footer .marks__actions')).not.toBeNull();
-    item.querySelector<HTMLElement>('.marks__citations summary')!.click();
+    disclosureToggle(item.querySelector('.marks__citations'))!.click();
     fixture.detectChanges();
     const ids: string[] = [];
     fixture.componentInstance.eventSelected.subscribe(id => ids.push(id));
@@ -279,5 +280,39 @@ describe('EvidenceReviewMarksComponent', () => {
     expect(root.querySelector('generic-search-field')).not.toBeNull();
     expect(root.querySelector('.marks__citations')).toBeNull();
     expect(root.querySelector('generic-pagination')).toBeNull();
+  });
+
+  it('reports how many marks there are and leads each one back to its first cited fact', async () => {
+    const counts: number[] = [];
+    const selected: string[] = [];
+    fixture.componentInstance.countChanged.subscribe(value => counts.push(value));
+    fixture.componentInstance.eventSelected.subscribe(value => selected.push(value));
+    fixture.componentInstance.reload();
+    TestBed.tick();
+    http.expectOne(endpoint).flush([
+      {
+        markId: 'mark',
+        motive: 'OTHER',
+        severity: 'OBSERVATION',
+        state: 'OPEN',
+        rationale: 'Pegó la respuesta del tutor sin adaptarla al caso.',
+        evidenceEventIds: ['cited', 'other'],
+        createdBy: 'author',
+        createdAt: '2026-10-20T15:08:40Z',
+        confirmedAt: null,
+      },
+    ]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    TestBed.tick();
+
+    expect(counts.at(-1)).toBe(1);
+    const root = fixture.nativeElement as HTMLElement;
+    const view = Array.from(
+      root.querySelectorAll<HTMLButtonElement>('.marks__actions button'),
+    ).find(button => button.textContent?.includes('Ver evidencia'));
+    expect(view).toBeDefined();
+    view!.click();
+    expect(selected).toEqual(['cited']);
   });
 });

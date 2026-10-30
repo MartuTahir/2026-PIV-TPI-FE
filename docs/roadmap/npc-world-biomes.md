@@ -1,23 +1,34 @@
-# NPC world: characters instead of chests (moon biome) — and how to bring it to other biomes
+# NPC world: historical moon prototype and current character behavior
 
-The hexagonal world (`/roadmap/play/:courseId/:sectionId`) renders one section as an island: each
-challenge node is a **tower** and the content nodes before it are its **chests**. The moon biome
-(`space`) is the prototype of a different way to play the same section:
+> **Status (2026-10-24):** the moon/keeper flow below is a historical prototype, not the current
+> roadmap behavior. The current world keeps challenge towers and content chests in every biome.
+> NPCs are currently used for the course guide and the librarian; challenge access is controlled by
+> explicit prerequisites and the backend Gate. For active prerequisite, mandatory-reading, and fog
+> rules, see
+> [Roadmap prerequisite and completion policy](./prerequisite-gate-policy.md).
 
-|                                  | Every other biome (today)                        | Moon (`space`)                                                |
-| -------------------------------- | ------------------------------------------------ | ------------------------------------------------------------- |
-| Content nodes (PDF, video, link) | Chests along the road                            | No chests: the challenge's **keeper** hands them in a talk    |
-| Theoretical challenge            | Tower                                            | The keeper **is** the challenge (no tower drawn)              |
-| Practical challenge              | Tower                                            | Tower + keeper next to it; a locked tower says who to talk to |
-| Annexes already read             | Re-open the chest                                | **Librarian** at the **Biblioteca** (every biome)             |
-| Node buildings                   | Medieval pack (cyberpunk and cemetery: own kits) | Per-biome table (`BIOME_BUILDINGS`): radar tower              |
+The hexagonal world (`/roadmap/play/:courseId/:sectionId`) renders one section as an island. In the
+current implementation, every biome uses challenge **towers** and content **chests**. The moon
+(`space`) was the prototype of a different presentation; the table records that design for context,
+not as a description of the current flow:
+
+|                                  | Current behavior                           | Historical moon prototype                         |
+| -------------------------------- | ------------------------------------------ | ------------------------------------------------- |
+| Content nodes (PDF, video, link) | Chests along the road                      | Keeper hands them in a talk; no chests            |
+| Theoretical challenge            | Tower                                      | Keeper represents the challenge; no tower         |
+| Practical challenge              | Tower                                      | Tower plus keeper; prototype included a talk hint |
+| Annexes already read             | Re-open the chest                          | Librarian at the Biblioteca                       |
+| Node buildings                   | Per-biome buildings; default medieval pack | Per-biome table (`BIOME_BUILDINGS`): radar tower  |
 
 Nothing changes in the backend: towers and chests keep the node ids, so reading an annex still
 calls `POST /nodes/{id}/read` (HU-06), the annex panel still asks the node detail (HU-05) and a
 challenge still opens through `ChallengesService.startAttempt` →
 `/challenges/theoretical/attempts/:id` or `/challenges/practical/attempts/:id`.
 
-## Behaviour (moon)
+## Historical moon behavior (prototype)
+
+The following describes the prototype interaction. It is not active behavior to rely on when
+changing the current roadmap:
 
 1. **Keepers.** One per challenge of the section, from `NPC_CAST` in order (alien, astronaut, mech,
    tinted variants...). It shows up with its fog stretch. Press **E** near it to talk.
@@ -30,9 +41,10 @@ challenge still opens through `ChallengesService.startAttempt` →
      `openChallenge` (same flow as a tower);
    - all read, practical: "the tower is open, go solve it";
    - passed: retry (theoretical) or congratulations (practical).
-3. **Locked practical tower:** its panel says "Primero hablá con X" (`towerHint`) with a
-   "¿Dónde está? 👀" button; approaching it already makes the keeper wave with a yellow arrow over
-   its head (`World3dService.highlightNpc`, 8 s).
+3. **Locked practical tower:** the prototype panel said "Primero hablá con X" and offered a
+   location action that highlighted the keeper. The current roadmap does not show this tower hint
+   or route prerequisite access through a keeper. `highlightNpc` remains a 3D engine capability,
+   but it is not the current prerequisite UI.
 4. **"Nodos de la unidad" panel:** a content node takes the student to the character holding it.
 5. **Librarian** (every biome): Archibaldo 🧙, a mage built like the student's avatar
    (`AvatarModularService`, KayKit pieces and rig clips) at the Biblioteca (church + 📚) next to
@@ -48,21 +60,22 @@ All under `src/app/features/roadmap/`:
 | ----------------------------------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Challenge kind on towers                  | `domain/world-gen/from-nodes.ts`, `world-types.ts` | `Module.challenge` (`'theoretical' \| 'practical'`; boss = practical)                                                                                           |
 | Layout: characters, Biblioteca, buildings | `domain/world-gen/world-gen.ts`                    | `NpcSpot` (`role: 'keeper' \| 'librarian'`), `LIBRARY_ID`, `annexesByNpc`, `BIOME_BUILDINGS`, `spaceNpcModel`, `ADVENTURER_NPC_MODEL`                           |
-| Who says what                             | `domain/npc/npc-dialogue.ts`                       | `NPC_CAST`, `castFor`, `LIBRARIAN`, `challengeTalk`, `afterReadingLine`, `departureLine`, `librarianTalk`, `towerHint`                                          |
+| Who says what                             | `domain/npc/npc-dialogue.ts`                       | `NPC_CAST`, `castFor`, `LIBRARIAN`, `challengeTalk`, `afterReadingLine`, `departureLine`, `librarianTalk`                                                       |
 | Character behaviour                       | `engine/npc-controller.ts`                         | patrol, greet, face the student, reactions; clip aliases (`Hello`, `Idle_A`, `Walking_A`, `Interact`)                                                           |
 | 3D                                        | `engine/world-3d.service.ts`                       | `isNpcChallenge` (no theoretical tower), annex scenery, `holderOf`, `goToAttachment`, `startDialogue(moduleId?)`, `highlightNpc`, `buildLibrarian`, `NPC_SCALE` |
 | Camera while talking                      | `engine/camera-controller.ts`                      | `startDialogue` / `finishDialogue`                                                                                                                              |
-| Page                                      | `pages/hex-world-page/`                            | `talk`, `dialogue`, `handedAnnex`, `shownAnnex`, `backToTalk`, `towerHint`, `showHolder`                                                                        |
+| Page                                      | `pages/hex-world-page/`                            | `talk`, `dialogue`, `handedAnnex`, `shownAnnex`, `backToTalk`; no `towerHint` or `showHolder` state                                                             |
 | Dialogue box                              | `ui/npc-dialogue/npc-dialogue.component.ts`        | typewriter + options                                                                                                                                            |
 
 The moon's look (starry void shader, craters, dust, stars, planets) is in the same engine file
 (`starryVoid`, `proc:crater`, `updateMoonDust`, `startStarfield`, `addPlanets`). Every ambience
 effect turns off with **X** (`setEffectsEnabled`) and is released in `destroy()`.
 
-## Bringing it to another biome
+## Historical notes for extending the prototype
 
-Everything below is gated by one flag per layout, `WorldLayout.annexesByNpc`, today
-`biome === 'space'`. Steps for, e.g., `meadow`:
+The following notes describe how the original keeper-and-annex presentation could be extended.
+They are not a checklist for the current roadmap implementation. In the current generator,
+`annexesByNpc` is `false` and challenge keepers are not generated:
 
 1. **Turn the flag on for the biome** in `genSectionWorld` (`annexesByNpc: space` and the keeper
    loop `modules.filter(m => space && m.challenge)`). Prefer replacing both with a per-biome table

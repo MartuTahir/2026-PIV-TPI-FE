@@ -1,7 +1,8 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, ResourceRef, inject } from '@angular/core';
 import { HttpContext, HttpResourceRef } from '@angular/common/http';
+import { rxResource } from '@angular/core/rxjs-interop';
 
-import { Observable, map } from 'rxjs';
+import { Observable, map, of } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
@@ -52,6 +53,28 @@ export class InlineAttemptService {
             context: skipCaseConversion().set(SKIP_ERROR_TOAST, true),
           }
         : undefined;
+    });
+  }
+
+  /**
+   * Reads the owner's stored answer for submission review using the existing inline contract.
+   * The consumer must check the attempt identity and SUBMITTED status before displaying it.
+   * Keep params defined even while idle: Angular 22 only aborts an old load when the next
+   * loader runs (or on destroy), so an undefined id must actively replace it with an empty stream.
+   * @param attemptId closed attempt to read, undefined when the panel has no authorized target
+   * @returns the shared, cancellable read of the inline view
+   */
+  submittedAnswerResource(
+    attemptId: () => string | undefined,
+  ): ResourceRef<InlineAttemptViewWire | undefined> {
+    return rxResource({
+      params: () => ({ id: attemptId() }),
+      stream: ({ params }) =>
+        params.id
+          ? this.httpService.get<InlineAttemptViewWire>(`${this.attemptPath(params.id)}/inline`, {
+              context: skipCaseConversion().set(SKIP_ERROR_TOAST, true),
+            })
+          : of(undefined),
     });
   }
 

@@ -310,6 +310,7 @@ const RESULT_POLL_MAX_ATTEMPTS = 40;
     }
 
     <generic-drawer
+      [closeLabel]="'common.actions.close' | t"
       [open]="showChanges()"
       (openChange)="showChanges.set($event)"
       [title]="'attemptWorkspace.unsavedTitle' | t"

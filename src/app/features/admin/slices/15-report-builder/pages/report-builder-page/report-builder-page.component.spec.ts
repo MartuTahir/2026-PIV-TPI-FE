@@ -12,8 +12,23 @@ import { By } from '@angular/platform-browser';
 import { Observable, Subject } from 'rxjs';
 import { vi } from 'vitest';
 
-import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { I18nPort } from '../../../../../../core/i18n/i18n.port';
+import {
+  DEFAULT_SYSTEM_SETTINGS,
+  SystemSettings,
+  SystemSettingsService,
+} from '../../../../../../core/config/system-settings';
+import {
+  provideSpanishI18n,
+  provideSwitchableI18n,
+} from '../../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../../core/interceptors/case-converter.interceptor';
+import {
+  ApiError,
+  problemSlug,
+  resolveErrorMessage,
+  toProblemDetails,
+} from '../../../../../../core/models/problem-details.model';
 import {
   Capability,
   PermissionsService,
@@ -109,24 +124,96 @@ const RESPONSE: ReportRunResponse = {
   freshness: { asOf: '2026-10-01T12:00:00Z', stale: false, thresholdMinutes: 15, sources: [] },
 };
 
+/**
+ * An error of the Backoffice as `GlobalExceptionHandler.buildProblemResponse` writes it: the
+ * ProblemDetail fields plus `code`, `params`, `errors`, and the legacy `error`/`message` copies.
+ * The `detail` is English, for its logs, and must never reach the screen.
+ */
+function backofficeProblem(
+  status: number,
+  code: string,
+  params: Record<string, unknown>,
+  detail: string,
+): Record<string, unknown> {
+  const reason = status === 400 ? 'Bad Request' : 'Internal Server Error';
+  return {
+    type: 'about:blank',
+    title: reason,
+    status,
+    detail,
+    instance: '/api/backoffice/reports/run',
+    code,
+    params,
+    errors: [],
+    timestamp: '2026-10-03T12:00:00Z',
+    error: reason,
+    message: detail,
+  };
+}
+
+/** The ApiError the auth interceptor throws for that body. */
+function interceptedError(body: Record<string, unknown>, i18n: I18nPort): ApiError {
+  const problem = toProblemDetails(body);
+  if (!problem) {
+    throw new Error('The body is not a ProblemDetail');
+  }
+  const slug = problemSlug(problem);
+  return new ApiError(problem, slug, resolveErrorMessage(i18n, problem, slug));
+}
+
+const PERIOD_TOO_LONG = backofficeProblem(
+  400,
+  'BACKOFFICE_REPORT_PERIOD_TOO_LONG',
+  { days: 181, max: 180 },
+  'SECRET: the period covers 181 days and the maximum is 180',
+);
+
+const METRIC_REQUIRED = backofficeProblem(
+  400,
+  'BACKOFFICE_REPORT_METRIC_REQUIRED',
+  {},
+  'SECRET: at least one metric is required',
+);
+
+/** A generic 400: the Backoffice answers `BAD_REQUEST`, a code with no text of its own. */
+const GENERIC_BAD_REQUEST = backofficeProblem(
+  400,
+  'BAD_REQUEST',
+  {},
+  'SECRET: malformed request body',
+);
+
+const INTERNAL_ERROR = backofficeProblem(
+  500,
+  'INTERNAL_ERROR',
+  {},
+  'SECRET: NullPointerException at ReportEngine',
+);
+
 describe('ReportBuilderPageComponent', () => {
   let fixture: ComponentFixture<ReportBuilderPageComponent>;
   let component: ReportBuilderPageComponent;
   let service: ReportBuilderServiceStub;
+  let settings: WritableSignal<SystemSettings>;
 
-  async function render(isAdmin = true): Promise<void> {
+  async function render(isAdmin = true, canSaveTemplates = true): Promise<void> {
     service = new ReportBuilderServiceStub();
+    settings = signal({ ...DEFAULT_SYSTEM_SETTINGS });
     await TestBed.configureTestingModule({
       imports: [ReportBuilderPageComponent],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        provideSpanishI18n(),
+        provideSwitchableI18n(),
         { provide: ReportBuilderService, useValue: service },
+        { provide: SystemSettingsService, useValue: { settings } },
         {
           provide: PermissionsService,
           useValue: {
-            can: (capability: Capability): boolean => isAdmin && capability === 'editGlobalConfig',
+            can: (capability: Capability): boolean =>
+              capability === 'saveReportTemplates'
+                ? canSaveTemplates
+                : isAdmin && capability === 'editGlobalConfig',
           },
         },
       ],
@@ -147,6 +234,8 @@ describe('ReportBuilderPageComponent', () => {
       })
       .compileComponents();
     fixture = TestBed.createComponent(ReportBuilderPageComponent);
+    const i18n = TestBed.inject(I18nPort);
+    vi.spyOn(i18n, 'has').mockImplementation(key => i18n.t(key) !== key);
     component = fixture.componentInstance;
     fixture.detectChanges();
   }
@@ -157,6 +246,36 @@ describe('ReportBuilderPageComponent', () => {
     fixture.detectChanges();
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   };
+
+  it('settings_updated_passesTheActiveLimitsToTheForm', async () => {
+    // GIVEN
+    await render();
+    const form = fixture.debugElement.query(By.directive(ReportConfigFormComponent))
+      .componentInstance as ReportConfigFormComponent;
+
+    // WHEN
+    settings.update(current => ({
+      ...current,
+      reportLimits: { minDays: 2, defaultDays: 10, maxDays: 20 },
+    }));
+    fixture.detectChanges();
+
+    // THEN
+    expect(form.reportLimits()).toEqual({ minDays: 2, defaultDays: 10, maxDays: 20 });
+  });
+
+  it('language_changed_translatesTheLiveRunStatusAndViewTabs', async () => {
+    // GIVEN
+    await render();
+    service.run.value.set(RESPONSE);
+
+    // WHEN
+    await TestBed.inject(I18nPort).setLang('en');
+
+    // THEN
+    expect(component.viewTabs().map(tab => tab.label)).toEqual(['Dynamic builder', 'Export files']);
+    expect(component.runStatus()).toBe('Report generated: 1 row in total.');
+  });
 
   it('exportSection_admin_isOffered', async () => {
     await render(true);
@@ -399,7 +518,7 @@ describe('ReportBuilderPageComponent', () => {
     ).not.toBeNull();
   });
 
-  it('runError_backendErrorApi_showsItsMessage', async () => {
+  it('runError_backendErrorApi_hidesTheRawMessageAndShowsTheSafeFallback', async () => {
     // GIVEN
     await render(true);
 
@@ -407,16 +526,26 @@ describe('ReportBuilderPageComponent', () => {
     service.run.error.set(
       new HttpErrorResponse({
         status: 400,
-        error: { status: 400, error: 'Bad Request', message: 'The period is longer than allowed' },
+        error: {
+          status: 400,
+          error: 'Bad Request',
+          message: 'SECRET: database schema or date validation internals',
+        },
       }),
     );
 
     // THEN
-    expect(component.runError()).toBe('The period is longer than allowed');
-    expect(text()).toContain('The period is longer than allowed');
+    expect(component.runError()).toBe(
+      'Verificá que el rango de fechas cumpla con las normas del sistema.',
+    );
+    expect(text()).not.toContain('SECRET: database schema or date validation internals');
+    expect(text()).toContain(
+      'No se pudo generar el reporte: Verificá que el rango de fechas cumpla con las normas del sistema.',
+    );
+    expect(text()).not.toContain('No pudimos generar el reporte');
   });
 
-  it('runError_withoutErrorApiBody_usesTheGenericMessage', async () => {
+  it('runError_withoutErrorApiBody_usesTheLocalizedNetworkMessage', async () => {
     // GIVEN
     await render(true);
 
@@ -429,12 +558,148 @@ describe('ReportBuilderPageComponent', () => {
     );
   });
 
+  it('runError_withoutErrorApiBody_usesTheEnglishNetworkMessage', async () => {
+    // GIVEN
+    await render(true);
+    await TestBed.inject(I18nPort).setLang('en');
+
+    // WHEN
+    service.run.error.set(new HttpErrorResponse({ status: 0 }));
+
+    // THEN
+    expect(component.runError()).toBe(
+      "We couldn't connect to the server. Check your connection and try again.",
+    );
+  });
+
+  it('runError_backendErrorApi_usesTheEnglishSafeFallback', async () => {
+    // GIVEN
+    await render(true);
+    await TestBed.inject(I18nPort).setLang('en');
+
+    // WHEN
+    service.run.error.set(
+      new HttpErrorResponse({ status: 500, error: { message: 'SECRET: worker stack trace' } }),
+    );
+
+    // THEN
+    expect(component.runError()).toBe('Try again.');
+    expect(text()).toContain('The report could not be generated: Try again.');
+    expect(text()).not.toContain('SECRET: worker stack trace');
+  });
+
   it('runError_withoutError_isNull', async () => {
     // GIVEN / WHEN
     await render(true);
 
     // THEN
     expect(component.runError()).toBeNull();
+  });
+
+  it('runError_periodTooLongFromTheInterceptor_showsTheTextOfItsCodeAfterThePrefix', async () => {
+    // GIVEN
+    await render(true);
+
+    // WHEN
+    service.run.error.set(interceptedError(PERIOD_TOO_LONG, TestBed.inject(I18nPort)));
+
+    // THEN
+    expect(component.runError()).toBe(
+      'El período del reporte es demasiado largo. Elegí un rango de fechas más corto.',
+    );
+    expect(text()).toContain(
+      'No se pudo generar el reporte: El período del reporte es demasiado largo. Elegí un rango de fechas más corto.',
+    );
+    expect(text()).not.toContain('SECRET');
+  });
+
+  it('runError_metricRequiredFromTheInterceptor_showsTheTextOfItsCodeWithoutDateAdvice', async () => {
+    // GIVEN
+    await render(true);
+
+    // WHEN
+    service.run.error.set(interceptedError(METRIC_REQUIRED, TestBed.inject(I18nPort)));
+
+    // THEN: a missing metric is not a rejected date range
+    expect(component.runError()).toBe('Elegí al menos una métrica para el reporte.');
+    expect(text()).toContain(
+      'No se pudo generar el reporte: Elegí al menos una métrica para el reporte.',
+    );
+    expect(text()).not.toContain('rango de fechas cumpla');
+    expect(text()).not.toContain('SECRET');
+  });
+
+  it('runError_codeWithoutText_fallsBackToTheTextOfItsStatus', async () => {
+    // GIVEN
+    await render(true);
+
+    // WHEN
+    service.run.error.set(interceptedError(GENERIC_BAD_REQUEST, TestBed.inject(I18nPort)));
+
+    // THEN
+    expect(component.runError()).toBe(
+      'Verificá que el rango de fechas cumpla con las normas del sistema.',
+    );
+    expect(text()).not.toContain('SECRET');
+  });
+
+  it('runError_internalErrorFromTheInterceptor_asksToTryAgain', async () => {
+    // GIVEN
+    await render(true);
+
+    // WHEN
+    service.run.error.set(interceptedError(INTERNAL_ERROR, TestBed.inject(I18nPort)));
+
+    // THEN
+    expect(component.runError()).toBe('Intentá de nuevo.');
+    expect(text()).toContain('No se pudo generar el reporte: Intentá de nuevo.');
+    expect(text()).not.toContain('SECRET');
+  });
+
+  it('runError_failureWithoutAnAnswer_keepsTheMessageOfTheRun', async () => {
+    // GIVEN
+    await render(true);
+
+    // WHEN: the request failed in the browser, before any server answered
+    service.run.error.set(new TypeError('SECRET: cannot read properties of undefined'));
+
+    // THEN
+    expect(component.runError()).toBe('Intentá de nuevo.');
+    expect(text()).not.toContain('SECRET');
+  });
+
+  it('runError_codeText_translatesAgainWhenTheLanguageChanges', async () => {
+    // GIVEN
+    await render(true);
+    service.run.error.set(interceptedError(PERIOD_TOO_LONG, TestBed.inject(I18nPort)));
+    fixture.detectChanges();
+
+    // WHEN
+    await TestBed.inject(I18nPort).setLang('en');
+
+    // THEN
+    expect(component.runError()).toBe(
+      'The period of the report is too long. Pick a shorter date range.',
+    );
+    expect(text()).toContain(
+      'The report could not be generated: The period of the report is too long. Pick a shorter date range.',
+    );
+  });
+
+  it('runError_translatesAgainWhenTheLanguageChangesAfterTheError', async () => {
+    await render(true);
+    service.run.error.set(new HttpErrorResponse({ status: 400 }));
+    fixture.detectChanges();
+
+    expect(component.runError()).toBe(
+      'Verificá que el rango de fechas cumpla con las normas del sistema.',
+    );
+
+    await TestBed.inject(I18nPort).setLang('en');
+    fixture.detectChanges();
+
+    expect(component.runError()).toBe('Check that the date range complies with the system rules.');
+    expect(text()).toContain('Check that the date range complies with the system rules.');
   });
 
   const TEMPLATE: ReportTemplate = {
@@ -520,24 +785,43 @@ describe('ReportBuilderPageComponent', () => {
     expect(service.templates.reloads).toBe(1);
   });
 
-  it('onTemplateSaveRequested_backendRejects_showsTheErrorApiMessage', async () => {
+  it('onTemplateSaveRequested_withoutTheWritePermission_sendsNothing', async () => {
+    // GIVEN a builder opened with backoffice.reports.read only (the PROFESSOR pack)
+    await render(false, false);
+
+    // WHEN
+    component.onTemplateSaveRequested({ name: 'X', favorite: false, config: CONFIG });
+
+    // THEN
+    expect(component.canSaveTemplates).toBe(false);
+    expect(component.saving()).toBe(false);
+    expect(service.savedTemplates).toEqual([]);
+  });
+
+  it('onTemplateSaveRequested_backendRejects_hidesTheRawMessageAndShowsTheSafeFallback', async () => {
     // GIVEN
     await render(true);
 
     // WHEN
     component.onTemplateSaveRequested({ name: 'X', favorite: false, config: CONFIG });
     service.saveResult.error(
-      new HttpErrorResponse({ status: 400, error: { message: 'Template name already used' } }),
+      new HttpErrorResponse({ status: 400, error: { message: 'SECRET: duplicate key violation' } }),
     );
 
     // THEN
     expect(component.saving()).toBe(false);
-    expect(component.saveError()).toBe('Template name already used');
-    expect(text()).toContain('Template name already used');
+    expect(component.saveError()).toBe(
+      'Verificá que el rango de fechas cumpla con las normas del sistema.',
+    );
+    expect(text()).not.toContain('SECRET: duplicate key violation');
+    expect(text()).toContain(
+      'No se pudo guardar la plantilla: Verificá que el rango de fechas cumpla con las normas del sistema.',
+    );
+    expect(text()).not.toContain('No pudimos guardar la plantilla');
     expect(service.templates.reloads).toBe(0);
   });
 
-  it('onTemplateSaveRequested_networkFailure_usesTheGenericMessage', async () => {
+  it('onTemplateSaveRequested_networkFailure_usesTheLocalizedNetworkMessage', async () => {
     // GIVEN
     await render(true);
 
@@ -549,6 +833,87 @@ describe('ReportBuilderPageComponent', () => {
     expect(component.saveError()).toBe(
       'No pudimos conectarnos con el servidor. Revisá tu conexión y probá de nuevo.',
     );
+  });
+
+  it('onTemplateSaveRequested_errorMessageTracksLanguageChanges', async () => {
+    await render(true);
+    component.onTemplateSaveRequested({ name: 'X', favorite: false, config: CONFIG });
+    service.saveResult.error(new HttpErrorResponse({ status: 400 }));
+
+    expect(component.saveError()).toBe(
+      'Verificá que el rango de fechas cumpla con las normas del sistema.',
+    );
+
+    await TestBed.inject(I18nPort).setLang('en');
+    fixture.detectChanges();
+
+    expect(component.saveError()).toBe('Check that the date range complies with the system rules.');
+    expect(text()).toContain('Check that the date range complies with the system rules.');
+  });
+
+  it('onTemplateSaveRequested_periodTooLongFromTheInterceptor_saysTheFailureOnce', async () => {
+    // GIVEN
+    await render(true);
+
+    // WHEN
+    component.onTemplateSaveRequested({ name: 'X', favorite: false, config: CONFIG });
+    service.saveResult.error(interceptedError(PERIOD_TOO_LONG, TestBed.inject(I18nPort)));
+
+    // THEN
+    expect(component.saving()).toBe(false);
+    expect(component.saveError()).toBe(
+      'El período del reporte es demasiado largo. Elegí un rango de fechas más corto.',
+    );
+    expect(text()).toContain(
+      'No se pudo guardar la plantilla: El período del reporte es demasiado largo. Elegí un rango de fechas más corto.',
+    );
+    expect(text()).not.toContain('No pudimos guardar la plantilla');
+    expect(text()).not.toContain('SECRET');
+    expect(service.templates.reloads).toBe(0);
+  });
+
+  it('onTemplateSaveRequested_metricRequiredFromTheInterceptor_showsTheTextOfItsCode', async () => {
+    // GIVEN
+    await render(true);
+
+    // WHEN
+    component.onTemplateSaveRequested({ name: 'X', favorite: false, config: CONFIG });
+    service.saveResult.error(interceptedError(METRIC_REQUIRED, TestBed.inject(I18nPort)));
+
+    // THEN
+    expect(component.saveError()).toBe('Elegí al menos una métrica para el reporte.');
+    expect(text()).not.toContain('rango de fechas cumpla');
+  });
+
+  it('onTemplateSaveRequested_failureWithoutAnAnswer_keepsTheMessageOfTheSave', async () => {
+    // GIVEN
+    await render(true);
+
+    // WHEN
+    component.onTemplateSaveRequested({ name: 'X', favorite: false, config: CONFIG });
+    service.saveResult.error(new TypeError('SECRET: cannot read properties of undefined'));
+
+    // THEN
+    expect(component.saveError()).toBe('Intentá de nuevo.');
+    expect(text()).toContain('No se pudo guardar la plantilla: Intentá de nuevo.');
+    expect(text()).not.toContain('SECRET');
+  });
+
+  it('onTemplateSaveRequested_serverError_usesTheEnglishFallbackWithoutDateAdvice', async () => {
+    // GIVEN
+    await render(true);
+    await TestBed.inject(I18nPort).setLang('en');
+
+    // WHEN
+    component.onTemplateSaveRequested({ name: 'X', favorite: false, config: CONFIG });
+    service.saveResult.error(
+      new HttpErrorResponse({ status: 500, error: { message: 'SECRET: sql details' } }),
+    );
+
+    // THEN
+    expect(component.saveError()).toBe('Try again.');
+    expect(text()).not.toContain('SECRET: sql details');
+    expect(text()).not.toContain('date range');
   });
 
   it('runStatus_eachState_announcesItForScreenReaders', async () => {
@@ -610,7 +975,7 @@ describe('ReportBuilderPageComponent with real resources', () => {
 
   const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
 
-  it('run_failsWithErrorApi_showsTheMessageWithoutBreakingThePage', async () => {
+  it('run_failsWithErrorApi_showsTheSafeMessageWithoutBreakingThePage', async () => {
     // GIVEN: the backend rejects the run (e.g. a period longer than allowed)
     http
       .expectOne('/api/backoffice/reports/run')
@@ -625,11 +990,14 @@ describe('ReportBuilderPageComponent with real resources', () => {
       TestBed.tick();
       fixture.detectChanges();
     }).not.toThrow();
-    expect(text()).toContain('The period is longer than allowed');
+    expect(text()).toContain(
+      'No se pudo generar el reporte: Verificá que el rango de fechas cumpla con las normas del sistema.',
+    );
+    expect(text()).not.toContain('The period is longer than allowed');
     expect((fixture.nativeElement as HTMLElement).querySelector('app-report-results')).toBeNull();
   });
 
-  it('run_forbidden_showsTheFixedMessageWithoutBreakingThePage', async () => {
+  it('run_forbidden_showsTheSafeMessageWithoutBreakingThePage', async () => {
     // GIVEN: the caller may not read that course
     http
       .expectOne('/api/backoffice/reports/run')
@@ -645,13 +1013,14 @@ describe('ReportBuilderPageComponent with real resources', () => {
       fixture.detectChanges();
     }).not.toThrow();
     expect(text()).toContain('No tenés permisos para realizar esta acción.');
+    expect(text()).not.toContain('Access denied: insufficient permissions');
     expect((fixture.nativeElement as HTMLElement).querySelector('app-report-results')).toBeNull();
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('app-report-config-form'),
     ).not.toBeNull();
   });
 
-  it('run_periodTooLong_showsThe422Message', async () => {
+  it('run_periodTooLong_showsTheSafe422Message', async () => {
     // GIVEN: the engine rejects a period over its maximum with 422, not 400
     http.expectOne('/api/backoffice/reports/run').flush(
       {
@@ -669,8 +1038,49 @@ describe('ReportBuilderPageComponent with real resources', () => {
     fixture.detectChanges();
 
     // THEN
-    expect(text()).toContain('The period covers 181 days and the maximum is 180');
+    expect(text()).toContain(
+      'No se pudo generar el reporte: Verificá que el rango de fechas cumpla con las normas del sistema.',
+    );
+    expect(text()).not.toContain('The period covers 181 days and the maximum is 180');
     expect((fixture.nativeElement as HTMLElement).querySelector('app-report-results')).toBeNull();
+  });
+
+  it('run_periodTooLongWithItsCode_showsTheTextOfTheCode', async () => {
+    // GIVEN: the engine rejects the period with the code of its contract
+    http
+      .expectOne('/api/backoffice/reports/run')
+      .flush(PERIOD_TOO_LONG, { status: 400, statusText: 'Bad Request' });
+    await flushMicrotasks();
+
+    // WHEN
+    TestBed.tick();
+    fixture.detectChanges();
+
+    // THEN
+    expect(text()).toContain(
+      'No se pudo generar el reporte: El período del reporte es demasiado largo. Elegí un rango de fechas más corto.',
+    );
+    expect(text()).not.toContain('SECRET');
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-report-results')).toBeNull();
+  });
+
+  it('run_metricRequiredWithItsCode_showsTheTextOfTheCodeWithoutDateAdvice', async () => {
+    // GIVEN
+    http
+      .expectOne('/api/backoffice/reports/run')
+      .flush(METRIC_REQUIRED, { status: 400, statusText: 'Bad Request' });
+    await flushMicrotasks();
+
+    // WHEN
+    TestBed.tick();
+    fixture.detectChanges();
+
+    // THEN
+    expect(text()).toContain(
+      'No se pudo generar el reporte: Elegí al menos una métrica para el reporte.',
+    );
+    expect(text()).not.toContain('rango de fechas cumpla');
+    expect(text()).not.toContain('SECRET');
   });
 
   it('run_succeeds_rendersTheResults', async () => {
@@ -766,7 +1176,7 @@ describe('ReportBuilderPageComponent flows over real HTTP', () => {
     expect(element().querySelector('app-report-results')).not.toBeNull();
   });
 
-  it('run_notFound_showsThe404Message', async () => {
+  it('run_notFound_showsTheSafe404Message', async () => {
     // GIVEN: the course was deleted, or belongs to someone else
     await render();
     component.onConfigSubmitted(CONFIG);
@@ -783,6 +1193,7 @@ describe('ReportBuilderPageComponent flows over real HTTP', () => {
 
     // THEN
     expect(text()).toContain('No encontramos lo que buscabas.');
+    expect(text()).not.toContain('Course CURS-2W2 not found');
     expect(element().querySelector('app-report-results')).toBeNull();
   });
 
@@ -889,7 +1300,7 @@ describe('ReportBuilderPageComponent flows over real HTTP', () => {
     );
   });
 
-  it('onTemplateSaveRequested_forbidden_showsTheMessage', async () => {
+  it('onTemplateSaveRequested_forbidden_showsTheSafeMessage', async () => {
     // GIVEN
     await render();
 
@@ -910,6 +1321,7 @@ describe('ReportBuilderPageComponent flows over real HTTP', () => {
     // THEN: the error is visible and the list is not asked for again
     expect(component.saving()).toBe(false);
     expect(text()).toContain('No tenés permisos para realizar esta acción.');
+    expect(text()).not.toContain('Access denied: insufficient permissions');
     expect(text()).not.toContain('Plantilla «');
     http.expectNone(TEMPLATES_URL);
   });

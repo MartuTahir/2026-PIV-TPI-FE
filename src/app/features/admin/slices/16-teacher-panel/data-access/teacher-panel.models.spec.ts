@@ -1,3 +1,5 @@
+import { englishI18n, spanishI18n } from '../../../../../core/i18n/i18n-testing';
+
 import {
   DataFreshness,
   RiskLevel,
@@ -7,8 +9,8 @@ import { UserLookup } from '../../../data-access/user-lookup.service';
 import { SourceIngestionStats } from '../../06-ingestion-monitor/data-access/ingestion-event.model';
 
 import {
+  MANUAL_NOTICE_TITLE,
   NO_DATA_LABEL,
-  NOTICES_ENDPOINT,
   RISK_FACTOR_LABELS,
   RISK_TREND_LABELS,
   RiskTrend,
@@ -142,9 +144,10 @@ describe('teacherPanelEndpoint', () => {
     expect(endpoint).toBe('/backoffice/reports/courses/a%2Fb/teacher');
   });
 
-  it('NOTICES_ENDPOINT_matchesContractPath', () => {
-    // GIVEN / WHEN / THEN
-    expect(NOTICES_ENDPOINT).toBe('/backoffice/reports/notices');
+  it('MANUAL_NOTICE_TITLE_fitsTheManualAlertTitleLimit', () => {
+    // GIVEN / WHEN / THEN: ManualAlertRequestDto caps the title at 120 characters
+    expect(MANUAL_NOTICE_TITLE.length).toBeGreaterThan(0);
+    expect(MANUAL_NOTICE_TITLE.length).toBeLessThanOrEqual(120);
   });
 });
 
@@ -706,6 +709,13 @@ describe('approvalRateLabel', () => {
   it('approvalRateLabel_hundred_hasNoDecimals', () => {
     // GIVEN / WHEN / THEN
     expect(approvalRateLabel(100)).toBe('100 %');
+  });
+
+  it('approvalRateLabel_fractionalRate_usesTheActiveLanguageLocale', () => {
+    // GIVEN / WHEN / THEN
+    expect(approvalRateLabel(72.5, spanishI18n())).toBe('72,5 %');
+    expect(approvalRateLabel(72.5, englishI18n())).toBe('72.5 %');
+    expect(approvalRateLabel(46.666, englishI18n())).toBe('46.67 %');
   });
 });
 

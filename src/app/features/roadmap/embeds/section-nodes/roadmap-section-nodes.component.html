@@ -1,28 +1,6 @@
 <section class="nodes" [attr.aria-label]="'roadmapNodes.aria' | t: { title: sectionTitle() }">
   @let un = unit();
-  @if (canWrite() && un) {
-    <div class="unit-head">
-      <!-- The biome is the roadmap's own: only it changes, never the name or order of Courses. -->
-      <generic-select
-        class="biome-select"
-        [label]="'roadmapNodes.biome' | t"
-        [options]="biomeOptions()"
-        [value]="un.biome ?? defaultBiome"
-        (valueChange)="changeBiome($event)"
-      />
-      <!-- Unit rules: the units to complete (all their mandatory nodes) before this one. The
-           dialog is opened from the section menu, which also works with the unit collapsed. -->
-      <p class="unit-rule-text">{{ unitRuleText() }}</p>
-      @if (un.visible === false) {
-        <!-- Hidden in Courses: the unit and its nodes stay here, but no student receives it. -->
-        <generic-tooltip [text]="'roadmapNodes.hiddenUnitHint' | t">
-          <generic-badge tone="neutral" size="sm">
-            {{ 'roadmapNodes.hiddenUnit' | t }}
-          </generic-badge>
-        </generic-tooltip>
-      }
-    </div>
-  }
+  <!-- The biome and unit rule live in the section header: app-roadmap-unit-settings. -->
 
   <generic-title [level]="3" class="nodes-heading">
     {{ 'roadmapNodes.heading' | t }}
@@ -36,9 +14,7 @@
     <p class="nodes-hint">{{ 'roadmapNodes.notInRoadmap' | t }}</p>
   }
 
-  @let focus = dependencyFocus();
-  <!-- Positioning box of the dependency links drawn while a node is hovered or focused. -->
-  <div class="node-list" #nodeList>
+  <div class="node-list">
     <ul>
       @for (row of rows(); track rowKey(row)) {
         @let node = row.kind === 'node' ? row.node : null;
@@ -53,18 +29,22 @@
           [class.dragging]="canWrite() && !!dragRow() && rowKey(dragRow()!) === rowKey(row)"
           [class.drop-before]="canWrite() && dropKey() === rowKey(row) && dropBefore()"
           [class.drop-after]="canWrite() && dropKey() === rowKey(row) && !dropBefore()"
-          [draggable]="canWrite() && !isDropping()"
+          [draggable]="canWrite() && !isCreatingNode()"
+          [attr.tabindex]="canWrite() && node ? 0 : null"
+          [attr.aria-keyshortcuts]="canWrite() && node ? 'Alt+ArrowUp Alt+ArrowDown' : null"
           (mousedown)="canWrite() && onRowMouseDown($event)"
           (dragstart)="canWrite() && onRowDragStart($event, row)"
           (dragover)="canWrite() && onRowDragOver($event, row)"
-          (drop)="canWrite() && un && onRowDrop(un.id, row)"
+          (drop)="canWrite() && un && onRowDrop(un.id, row, $event)"
           (dragend)="canWrite() && onRowDragEnd()"
           [attr.data-row-key]="rowKey(row)"
+          [attr.id]="node ? 'roadmap-node-' + node.id : null"
+          tabindex="-1"
         >
           <span class="node-icon" aria-hidden="true">
             <generic-icon [name]="iconOf(row)" [size]="20" />
           </span>
-          <span class="node-copy">
+          <div class="node-copy">
             @if (resource?.kind === 'FILE' && resource) {
               <button
                 genericButton
@@ -72,8 +52,15 @@
                 class="node-title-link"
                 variant="link"
                 size="sm"
-                [attr.aria-label]="'roadmapNodes.openFileAria' | t: { title: resource.title }"
-                (click)="openResource.emit(resource.id)"
+                [attr.aria-label]="
+                  expands(resource)
+                    ? null
+                    : ('roadmapNodes.openFileAria' | t: { title: resource.title })
+                "
+                [attr.aria-expanded]="
+                  expands(resource) ? expandedResources().has(resource.id) : null
+                "
+                (click)="pickResource(resource)"
               >
                 {{ node?.name ?? resource.title }}
               </button>
@@ -97,96 +84,89 @@
               <span class="node-title">{{ node?.name }}</span>
             }
             @if (node) {
-              <span class="node-type">{{ nodeTypeLabel[node.type] | t }}</span>
+              <span class="node-type">
+                {{ nodeTypeLabel[node.type] | t }}
+                @if (resource?.kindLabel; as kind) {
+                  · {{ kind }}
+                }
+              </span>
+            } @else if (resource?.kindLabel; as kind) {
+              <span class="node-type node-kind">{{ kind }}</span>
+            }
+            @if (node && prerequisiteChips().get(node.id); as dependencies) {
+              <app-prerequisite-chips
+                [prerequisites]="dependencies.chips"
+                [modeKey]="dependencies.modeKey"
+                (chosen)="goToPrerequisite($event)"
+              />
             }
             @if (node?.challengeUnavailable) {
               <generic-badge class="node-flag" tone="danger" size="sm">
                 {{ 'roadmapNodes.challengeUnavailable' | t }}
               </generic-badge>
             }
-            @if (role === 'prerequisite') {
-              <!-- Not by colour alone: the rows the hovered node needs say so in words. -->
-              <generic-badge class="dep-badge" tone="primary" size="sm" aria-hidden="true">
-                {{ 'roadmapNodes.dependency.prerequisite' | t }}
-              </generic-badge>
-            }
             @if (node) {
               <span class="sr-only dep-sr">{{ dependencyTexts().get(node.id) }}</span>
             }
-          </span>
+          </div>
           @if (canWrite()) {
             <span class="node-actions">
-              @if (node) {
-                <!-- Single-pointer alternative to dragging (WCAG 2.5.7) without a button per
-                     direction on every row: the moves live in the node's actions menu. -->
-                <generic-dropdown
-                  class="move-menu"
-                  iconOnly
-                  align="right"
-                  [label]="'roadmapNodes.moveMenuAria' | t: { name: titleOf(row) }"
-                  [items]="moveMenus().get(rowKey(row)) ?? []"
-                  (itemSelect)="onMoveMenuPick($event, row)"
-                />
-              }
-              @if (resource?.htmlPage) {
+              @if (resource?.richContentFormat) {
                 <generic-button
                   variant="ghost"
                   size="sm"
                   [ariaLabel]="'roadmapNodes.editHtmlAria' | t: { name: titleOf(row) }"
-                  (click)="editHtmlPage.emit(resource!.id)"
+                  (click)="editRichContent(row, resource!.richContentFormat)"
                 >
                   {{ 'roadmapNodes.editHtml' | t }}
                 </generic-button>
               }
-              <generic-button
-                variant="ghost"
-                size="sm"
-                [disabled]="!un"
-                [ariaLabel]="'roadmapNodes.editAria' | t: { name: titleOf(row) }"
-                (click)="edit(row)"
-              >
-                {{ 'courseBuilder.edit' | t }}
-              </generic-button>
-              <generic-button
-                variant="danger"
-                size="sm"
-                [disabled]="node ? !un : false"
-                [ariaLabel]="
-                  (node ? 'roadmapNodes.removeAria' : 'roadmapNodes.removeResourceAria')
+              @if (node && un && (canMoveUp(row) || canMoveDown(row))) {
+                <!-- Single-pointer alternative to dragging (WCAG 2.5.7): two small arrows. -->
+                <span class="move-arrows">
+                  <generic-button
+                    class="move-up"
+                    variant="ghost"
+                    size="sm"
+                    [iconOnly]="true"
+                    [disabled]="!canMoveUp(row) || isDropping()"
+                    [ariaLabel]="'roadmapNodes.moveUpAria' | t: { name: titleOf(row) }"
+                    (click)="onMoveClick(row, 'up')"
+                  >
+                    <generic-icon name="arrow-up" [size]="14" />
+                  </generic-button>
+                  <generic-button
+                    class="move-down"
+                    variant="ghost"
+                    size="sm"
+                    [iconOnly]="true"
+                    [disabled]="!canMoveDown(row) || isDropping()"
+                    [ariaLabel]="'roadmapNodes.moveDownAria' | t: { name: titleOf(row) }"
+                    (click)="onMoveClick(row, 'down')"
+                  >
+                    <generic-icon name="arrow-down" [size]="14" />
+                  </generic-button>
+                </span>
+              }
+              <!-- Editing and removing live in the row's ⋮ menu, at the right end of the card. -->
+              <generic-dropdown
+                class="row-menu"
+                iconOnly
+                align="right"
+                [label]="
+                  (node ? 'roadmapNodes.actionsAria' : 'roadmapNodes.actionsResourceAria')
                     | t: { name: titleOf(row) }
                 "
-                (click)="removeRow(row)"
-              >
-                {{ 'common.actions.delete' | t }}
-              </generic-button>
+                [items]="rowMenus().get(rowKey(row)) ?? []"
+                (itemSelect)="onRowMenuPick($event, row)"
+              />
             </span>
           }
-          @if (role === 'focus' && focus) {
-            <!-- Visual twin of the row's hidden «Requiere: …» text, so it stays out of the a11y tree. -->
-            <div class="dep-panel" aria-hidden="true">
-              @if (focus.prerequisites.length === 0) {
-                <p class="dep-panel-title">{{ focus.rule }}</p>
-              } @else {
-                <p class="dep-panel-title">
-                  {{ 'roadmapNodes.dependency.title' | t }}
-                  @if (focus.modeKey) {
-                    <span class="dep-panel-mode">({{ focus.modeKey | t }})</span>
-                  }
-                </p>
-                @if (focus.combined) {
-                  <p class="dep-panel-rule">{{ focus.rule }}</p>
-                }
-                <ul class="dep-panel-list">
-                  @for (prerequisite of focus.prerequisites; track prerequisite.id) {
-                    <li>
-                      {{ prerequisite.name }}
-                      @if (prerequisite.otherUnit) {
-                        <span class="dep-panel-unit">{{ prerequisite.otherUnit }}</span>
-                      }
-                    </li>
-                  }
-                </ul>
-              }
+          @if (resource && expands(resource) && expandedResources().has(resource.id)) {
+            <div class="node-detail">
+              <ng-container
+                *ngTemplateOutlet="resourceDetail(); context: { $implicit: resource }"
+              />
             </div>
           }
         </li>
@@ -194,9 +174,6 @@
         <li class="empty">{{ 'courseBuilder.noNodes' | t }}</li>
       }
     </ul>
-    @if (focus) {
-      <app-node-dependency-links [links]="dependencyLinks()" />
-    }
   </div>
 </section>
 
@@ -220,6 +197,8 @@
       [initialLivesPolicy]="e.livesPolicy ?? 'STANDARD'"
       [initialAvailable]="e.available ?? true"
       [challengeUnavailable]="e.challengeUnavailable ?? false"
+      [currentUserId]="currentUserId()"
+      [isAdmin]="isAdmin()"
       [initialIconKey]="e.iconKey"
       [initialContentId]="e.contentId"
       [initialDifficulty]="e.difficulty"
@@ -228,31 +207,41 @@
       [initialAllowedRetries]="e.allowedRetries"
       [initialTimeLimitMinutes]="e.timeLimitMinutes"
       [initialItemEffects]="e.allowedItemEffects"
+      [itemOffers]="itemOffers()"
       [initialUsesAi]="e.usesAi ?? false"
+      [openRichContentFormat]="e.richContentFormat ?? null"
       [aiEnabled]="aiEnabled()"
       [materials]="store.materialChoicesOf(e.sectionId)"
+      [courseCohortId]="store.courseCohortId()"
+      [courseSectionId]="courseSectionId()"
       [challengePool]="challengePoolStore.catalog()"
       [isNew]="e.isNew"
       [canCreateChallenge]="canAuthorChallenges()"
+      [challengeAuthoring]="challengeAuthoring()"
       [hideNodeType]="
         e.nodeType === 'theoretical-challenge' || e.nodeType === 'practical-challenge'
       "
       [ruleCandidates]="e.nodeId ? nodeCandidates(e.nodeId) : []"
-      [initialRuleIds]="e.nodeId ? savedPrerequisitesOf(e.nodeId) : []"
-      [initialRuleMode]="e.nodeId ? savedModeOf(e.nodeId) : 'AND'"
+      [ruleOptions]="editingRuleOptions()"
+      [initialRuleIds]="e.ruleIds ?? (e.nodeId ? savedPrerequisitesOf(e.nodeId) : [])"
+      [initialRuleMode]="e.ruleMode ?? (e.nodeId ? savedModeOf(e.nodeId) : 'AND')"
+      [initialRule]="e.nodeId ? savedRuleOf(e.nodeId) : undefined"
       [rulesCombined]="!!e.nodeId && !!savedRuleOf(e.nodeId)"
       [retriesFromMotor]="retriesFromMotor()"
       [canAddResource]="canLeaveToCreate()"
+      [allowHtmlPage]="canAddHtmlPage()"
       [pendingLink]="e.pendingLink ?? null"
       (cancelled)="cancelEditing()"
       (retryMaterials)="store.loadMaterials()"
       (retryChallengePool)="challengePoolStore.reload()"
       (saveResult)="onSave($event)"
       (createChallenge)="onCreateChallenge(e.sectionId, $event)"
+      (editChallenge)="onEditChallenge(e.sectionId, $event)"
       (challengeSelected)="onChallengeSelected($event)"
       (addResource)="leaveToAddResource($event)"
       (addHtmlPage)="leaveToAddResource($event, 'html')"
       (materialLinked)="confirmMaterialLinked()"
+      (resourceUploaded)="onResourceUploaded()"
     />
   }
 
@@ -260,9 +249,16 @@
     <app-node-creation-wizard
       [sections]="store.sections()"
       [initialSectionId]="sectionId"
+      [connections]="store.connections()"
+      [initialDraft]="wizardDraft()"
+      [canCreateChallenge]="canAuthorChallenges()"
+      [challengeAuthoring]="challengeAuthoring()"
+      (createChallenge)="onWizardCreateChallenge($event)"
       [challengePool]="challengePoolStore.catalog()"
       [materialsOf]="materialsOf"
       [aiEnabled]="aiEnabled()"
+      [courseCohortId]="store.courseCohortId() ?? ''"
+      [courseSectionId]="courseSectionId()"
       [saving]="wizardSaving()"
       (cancelled)="closeWizard()"
       (retryChallengePool)="challengePoolStore.reload()"

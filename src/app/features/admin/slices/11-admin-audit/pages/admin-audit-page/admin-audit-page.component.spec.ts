@@ -1,5 +1,5 @@
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
-import { signal } from '@angular/core';
+import { Provider, signal } from '@angular/core';
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
@@ -7,7 +7,14 @@ import { Observable, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
-import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import {
+  englishI18n,
+  provideEnglishI18n,
+  provideSpanishI18n,
+  provideSwitchableI18n,
+  spanishI18n,
+} from '../../../../../../core/i18n/i18n-testing';
+import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { UserLookup, UserLookupService } from '../../../../data-access/user-lookup.service';
 import { ExportService } from '../../../../../../core/services/export.service';
 import {
@@ -18,6 +25,7 @@ import {
   AuditPage,
   AuditQuery,
   EMPTY_AUDIT_FILTERS,
+  MAX_EXPORT_ROWS,
 } from '../../data-access/admin-audit.models';
 import { AdminAuditService, toExportFilters } from '../../data-access/admin-audit.service';
 import { ReportExportJob } from '../../../07-admin-dashboard-shell/services/report-export.models';
@@ -30,9 +38,12 @@ import { AUDIT_CSV_COLUMNS, toAuditExportRow } from '../../data-access/audit-ent
 import {
   AdminAuditPageComponent,
   EXPORT_NAMES_TIMEOUT_MS,
-  TRUNCATED_EXPORT_NOTICE,
   auditExportFileName,
 } from './admin-audit-page.component';
+
+const TRUNCATED_EXPORT_NOTICE = spanishI18n().t('admin.backoffice.audit.export.truncated', {
+  max: MAX_EXPORT_ROWS,
+});
 
 interface FakeResourceState<T> {
   value?: T;
@@ -109,7 +120,10 @@ describe('AdminAuditPageComponent', () => {
     request: ReturnType<typeof vi.fn>;
   };
 
-  async function createFixture(state: FakeResourceState<AuditPage>): Promise<void> {
+  async function createFixture(
+    state: FakeResourceState<AuditPage>,
+    i18n: Provider = provideSpanishI18n(),
+  ): Promise<void> {
     lookupStub = {
       users: signal<ReadonlyMap<string, UserLookup>>(new Map()),
       unknown: signal<ReadonlySet<string>>(new Set()),
@@ -144,7 +158,7 @@ describe('AdminAuditPageComponent', () => {
         { provide: AdminAuditService, useValue: serviceStub },
         { provide: ExportService, useValue: exportService },
         { provide: ReportExportService, useValue: reportExports },
-        provideSpanishI18n(),
+        i18n,
         provideSystemSettingsTesting(),
       ],
     })
@@ -245,6 +259,54 @@ describe('AdminAuditPageComponent', () => {
     expect(element().querySelector('[role="status"]')?.textContent?.trim()).toBe(
       'Cargando el historial de auditoría…',
     );
+  });
+
+  describe('language', () => {
+    it('init_englishLoading_announcesTheLoadInEnglishInTheStatusRegion', async () => {
+      // GIVEN / WHEN
+      await createFixture({ isLoading: true }, provideEnglishI18n());
+
+      // THEN
+      const status = element().querySelector('[role="status"]')?.textContent?.trim();
+      expect(status).toBe(englishI18n().t('admin.backoffice.audit.table.loading'));
+      expect(status).not.toBe('Cargando el historial de auditoría…');
+    });
+
+    it('forbidden_403InEnglish_explainsItInEnglishWithoutALiteralKeyOrRetry', async () => {
+      // GIVEN / WHEN
+      await createFixture(
+        { error: backendError(403, 'Access denied: insufficient permissions') },
+        provideEnglishI18n(),
+      );
+
+      // THEN
+      const text = element().textContent ?? '';
+      expect(text).not.toContain('No tenés permisos');
+      expect(text).not.toMatch(/admin\.backoffice\./);
+      expect(button('Retry')).toBeUndefined();
+      expect(button('Reintentar')).toBeUndefined();
+    });
+
+    it('setLang_switchingToEnglish_retranslatesTheLoadAnnouncementAndTheRangeLine', async () => {
+      // GIVEN: Spanish first, with a pager on screen so the range live region exists
+      await createFixture(
+        { value: { items: [entry], total: 45, nextOffset: AUDIT_PAGE_SIZE } },
+        provideSwitchableI18n(),
+      );
+      const live = (): string | undefined =>
+        element().querySelector('p.tpi-sr-only[aria-live="polite"]')?.textContent?.trim();
+      const spanishRange = live();
+      expect(spanishRange).toBe(fixture.componentInstance.rangeLabel());
+
+      // WHEN
+      await TestBed.inject(I18nPort).setLang('en');
+      fixture.detectChanges();
+
+      // THEN: the live region follows the language and never shows a dictionary key
+      expect(live()).toBe(fixture.componentInstance.rangeLabel());
+      expect(live()).not.toBe(spanishRange);
+      expect(live()).not.toMatch(/admin\.backoffice\./);
+    });
   });
 
   describe('before/after drawer (S3-15)', () => {
@@ -487,6 +549,16 @@ describe('AdminAuditPageComponent', () => {
     expect(element().textContent).toContain(
       'No tenés permisos para ver la auditoría administrativa.',
     );
+    expect(element().querySelector('app-error-state')).not.toBeNull();
+    expect(button('Reintentar')).toBeUndefined();
+    expect(element().querySelector('app-admin-audit-table')).toBeNull();
+  });
+
+  it('notFound_404_showsContextErrorWithoutRetry', async () => {
+    await createFixture({ error: backendError(404, 'Resource not found') });
+
+    expect(element().textContent).toContain('La auditoría no está disponible en este contexto.');
+    expect(element().querySelector('app-error-state')).not.toBeNull();
     expect(button('Reintentar')).toBeUndefined();
     expect(element().querySelector('app-admin-audit-table')).toBeNull();
   });

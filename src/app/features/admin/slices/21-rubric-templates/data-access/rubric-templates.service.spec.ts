@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
-import { emptyTemplateDimensions, RubricTemplatesService } from './rubric-templates.service';
+import { DRAFT_DIMENSION_WEIGHT, RubricTemplatesService } from './rubric-templates.service';
 
 describe('RubricTemplatesService (wire contract)', () => {
   let http: HttpTestingController;
@@ -24,12 +24,20 @@ describe('RubricTemplatesService (wire contract)', () => {
 
   afterEach(() => http.verify());
 
-  it('creates a draft with the five dimensions, keeping their keys as the backend names them', () => {
-    service.create({ name: 'Institucional', dimensions: emptyTemplateDimensions() }).subscribe();
+  it('creates a draft with the name and the five dimensions llm-service requires', () => {
+    service.create('Institucional').subscribe();
 
     const request = http.expectOne('/api/llm/admin/rubric-templates');
     expect(request.request.method).toBe('POST');
-    const body = request.request.body as { name: string; dimensions: { key: string }[] };
+    const body = request.request.body as {
+      name: string;
+      dimensions: {
+        key: string;
+        label: string | null;
+        anchors: Record<string, unknown> | null;
+        weight: number | null;
+      }[];
+    };
     expect(body.name).toBe('Institucional');
     expect(body.dimensions.map(dimension => dimension.key)).toEqual([
       'AUTONOMY',
@@ -38,6 +46,14 @@ describe('RubricTemplatesService (wire contract)', () => {
       'COMPLIANCE',
       'EFFICIENCY',
     ]);
+    // The same shape the editor saves: a create without the five dimensions is a 422.
+    for (const dimension of body.dimensions) {
+      expect(Object.keys(dimension.anchors ?? {})).toEqual(['low', 'medium', 'high']);
+      // llm-service stores these columns as NOT NULL, even in a draft (`label`) and with
+      // `weight > 0`: nulls are rejected with a 422 no matter the name.
+      expect(dimension.label).toBe('');
+      expect(dimension.weight).toBe(DRAFT_DIMENSION_WEIGHT);
+    }
     expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     request.flush({});
   });
@@ -61,17 +77,5 @@ describe('RubricTemplatesService (wire contract)', () => {
     expect(next.request.method).toBe('POST');
     publish.flush(null);
     next.flush({});
-  });
-
-  it('starts a new draft with the five institutional dimensions empty', () => {
-    expect(emptyTemplateDimensions()).toEqual(
-      ['AUTONOMY', 'CLARITY', 'PROGRESSION', 'COMPLIANCE', 'EFFICIENCY'].map(key => ({
-        key,
-        label: null,
-        criterion: '',
-        anchors: null,
-        weight: null,
-      })),
-    );
   });
 });

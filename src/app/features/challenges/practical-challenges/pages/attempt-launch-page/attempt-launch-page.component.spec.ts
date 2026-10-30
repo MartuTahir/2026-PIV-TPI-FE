@@ -40,6 +40,7 @@ import {
   AttemptLaunchPageComponent,
   SESSION_STATUS_POLL_MS,
 } from './attempt-launch-page.component';
+import { isDisclosureOpen } from '../../../../../testing/disclosure.testing';
 
 const ATTEMPT = '3e51e1e1-c2b8-4a7b-afd0-edfe1882b4a8';
 const IMAGE = `ghcr.io/2026-p4-be/tpi-desktop@sha256:${'0123456789abcdef'.repeat(4)}`;
@@ -69,6 +70,26 @@ const STATEMENT = [
   ...Array.from({ length: 40 }, (_, line) => `Línea de relleno ${line}`),
 ].join('\n');
 
+vi.mock('mermaid', () => ({
+  default: {
+    initialize: vi.fn(),
+    render: vi.fn(() =>
+      Promise.resolve({
+        svg: '<svg><title id="t">Capas</title><text>Controller</text></svg>',
+      }),
+    ),
+  },
+}));
+
+const ARCHITECTURE_STATEMENT = [
+  '# Arquitectura en capas',
+  '',
+  '```mermaid',
+  'flowchart LR',
+  '  Controller --> Service --> Repository',
+  '```',
+].join('\n');
+
 const attemptDetail = (overrides: Partial<AttemptDetail> = {}): AttemptDetail => ({
   id: ATTEMPT,
   practicalChallengeId: 'challenge-1',
@@ -93,10 +114,19 @@ const challengeDetail: PracticalChallengeDetail = {
   versionCommitSha: 'abc',
 };
 
-/** A kit countdown that never emits `expired`, like one the student paused. */
+/** The page heading. */
+const H1 = 'h1';
+
+/** A kit countdown that never emits `expired`, like one stuck on a stale clock. */
 @Component({ selector: 'generic-countdown-timer', template: '' })
 class SilentCountdownTimer {
   readonly durationSeconds = input.required<number>();
+  readonly showPauseControl = input(true);
+  readonly label = input('');
+  readonly minuteUnit = input('');
+  readonly expiredLabel = input('');
+  readonly pauseLabel = input('');
+  readonly resumeLabel = input('');
   readonly paused = model(false);
   readonly expired = output<void>();
 }
@@ -302,7 +332,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
 
       expect(textOf(fixture)).toContain('regenerarlo');
       expect(textOf(fixture)).not.toContain('docker run');
-      const button = query('[data-testid="request-command"] button');
+      const button = query('button[data-testid="request-command"]');
       expect((button as HTMLButtonElement | null)?.disabled).toBe(true);
     });
 
@@ -371,7 +401,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
         'Esperando que la app se conecte',
       );
       expect(query('[data-testid="pair-code"]')?.textContent).toContain('7KQ2-M9XP');
-      expect(textOf(fixture)).toContain('El código vale una sola vez y vence en');
+      expect(textOf(fixture)).toContain('Código de un solo uso · vence en');
     });
 
     it('expired: the countdown reaching zero swaps the commands for one action', () => {
@@ -384,7 +414,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       expect(stepProgress()['run']).toBe('blocked');
       expect(textOf(fixture)).toContain('El código venció');
       expect(query('[data-testid="run-command"]')).toBeNull();
-      expect(query('[data-testid="pair-code"]')).toBeNull();
+      expect(query('[data-testid="pair-code"]')?.textContent).not.toContain('7KQ2-M9XP');
       expect(query('[data-testid="waiting"]')).toBeNull();
 
       click('request-command');
@@ -465,7 +495,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       statusResource.answer.set({ session: 'ENDED', closedAt: 'x', closeReason: 'SUBMIT' });
       render();
 
-      expect(textOf(fixture)).toContain('entregado desde la app');
+      expect(textOf(fixture)).toContain('Intento entregado');
       expect(textOf(fixture)).toContain('Este intento está cerrado');
       expect(query('[data-testid="request-command"]')).toBeNull();
       expect(requestCode).not.toHaveBeenCalled();
@@ -473,19 +503,14 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
   });
 
   describe('expiry of the code', () => {
-    it('the kit pause cannot hold the countdown: it is forced off and its button is hidden', () => {
+    it('the countdown of the code offers no pause, so nothing can hold it', () => {
       render();
       click('request-command');
       const timer = query('.step[data-step="run"] generic-countdown-timer');
-      const pause = timer?.querySelector<HTMLButtonElement>('button');
-      expect(pause).toBeTruthy();
 
-      pause?.click();
-      fixture.detectChanges();
-      fixture.detectChanges();
-
+      expect(timer).not.toBeNull();
+      expect(timer?.querySelector('button')).toBeNull();
       expect(timer?.querySelector('[data-paused]')).toBeNull();
-      expect(getComputedStyle(pause!).display).toBe('none');
       vi.advanceTimersByTime(CODE_LIFETIME_MS + 1_000);
       fixture.detectChanges();
       expect(textOf(fixture)).toContain('El código venció');
@@ -496,7 +521,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       render();
       click('request-command');
 
-      const another = query('.step-validity [data-testid="request-command"] button');
+      const another = query('.step-validity button[data-testid="request-command"]');
       expect(another).not.toBeNull();
       expect(getComputedStyle(another!).display).not.toBe('none');
     });
@@ -704,7 +729,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
     it('uses the challenge title as the only h1, followed by launch guidance', () => {
       render();
 
-      const headings = elementOf(fixture).querySelectorAll('h1');
+      const headings = elementOf(fixture).querySelectorAll(H1);
       expect(headings).toHaveLength(1);
       expect(headings[0]?.textContent?.trim()).toBe('Suma de números pares');
       expect(query('.launch-intro')?.textContent).toContain('Prepará tu computadora');
@@ -715,8 +740,8 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       attemptResource.loading.set(true);
       render();
 
-      expect(query('h1 generic-skeleton')).not.toBeNull();
-      expect(query('h1')?.textContent).toContain('Resolver el desafío práctico');
+      expect(query(`${H1} generic-skeleton`)).not.toBeNull();
+      expect(query(H1)?.textContent).toContain('Resolver el desafío práctico');
       expect(query('[data-testid="statement-loading"]')).not.toBeNull();
     });
 
@@ -725,8 +750,8 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       attemptResource.failure.set(new Error('boom'));
       render();
 
-      expect(query('h1')?.textContent?.trim()).toBe('Resolver el desafío práctico');
-      expect(query('h1 generic-skeleton')).toBeNull();
+      expect(query(H1)?.textContent?.trim()).toBe('Resolver el desafío práctico');
+      expect(query(`${H1} generic-skeleton`)).toBeNull();
       expect(textOf(fixture)).toContain('No pudimos cargar la consigna');
       expect(query('[data-testid="statement"]')).toBeNull();
 
@@ -738,20 +763,57 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       attemptResource.answer.set(attemptDetail({ challengeTitle: '  ' }));
       render();
 
-      expect(query('h1')?.textContent?.trim()).toBe('Resolver el desafío práctico');
+      expect(query(H1)?.textContent?.trim()).toBe('Resolver el desafío práctico');
     });
 
     it('shows the whole statement as written, never truncated', () => {
+      challengeResource.answer.set({ ...challengeDetail, type: ChallengeType.Refactoring });
       render();
 
       expect(query('[data-testid="statement"]')?.textContent).toBe(STATEMENT);
+    });
+
+    it('renders the README statement of an algorithms challenge as Markdown', () => {
+      attemptResource.answer.set(
+        attemptDetail({ statement: '# JavaScript template\n\nRun `npm ci` first.' }),
+      );
+      render();
+
+      const statement = query('[data-testid="statement"]');
+      expect(statement?.querySelector('h1')?.textContent).toBe('JavaScript template');
+      expect(statement?.querySelector('code')?.textContent).toBe('npm ci');
+    });
+
+    it('renders the statement of an architecture challenge as Markdown with its diagram', async () => {
+      attemptResource.answer.set(attemptDetail({ statement: ARCHITECTURE_STATEMENT }));
+      challengeResource.answer.set({
+        ...challengeDetail,
+        type: ChallengeType.ArchitectureAndMicroservicesModeling,
+      });
+      render();
+
+      const statement = query('[data-testid="statement"]');
+      expect(statement?.querySelector('h1')?.textContent).toBe('Arquitectura en capas');
+      await vi.waitFor(() =>
+        expect(statement?.querySelector('figure.md-diagram svg')).not.toBeNull(),
+      );
+      expect(statement?.textContent).not.toContain('flowchart LR');
+    });
+
+    it('keeps the statement of the other challenge types as written', () => {
+      attemptResource.answer.set(attemptDetail({ statement: ARCHITECTURE_STATEMENT }));
+      challengeResource.answer.set({ ...challengeDetail, type: ChallengeType.Refactoring });
+      render();
+
+      expect(query('[data-testid="statement"]')?.textContent).toBe(ARCHITECTURE_STATEMENT);
+      expect(query('[data-testid="statement"] figure')).toBeNull();
     });
 
     it('shows language, difficulty and modality as chips', () => {
       render();
 
       const chips = Array.from(
-        elementOf(fixture).querySelectorAll('.brief__chips generic-badge'),
+        elementOf(fixture).querySelectorAll('.brief-chips generic-badge'),
         chip => chip.textContent?.trim(),
       );
       expect(chips).toEqual(['Java', 'Dificultad: Básica', 'Algoritmo con pruebas automáticas']);
@@ -766,7 +828,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       expect(elementOf(fixture).querySelectorAll('[data-testid="chips-loading"] li')).toHaveLength(
         3,
       );
-      expect(query('.brief__chips generic-badge')).toBeNull();
+      expect(query('.brief-chips generic-badge')).toBeNull();
     });
 
     it('shows badge skeletons while the attempt that names the challenge loads', () => {
@@ -783,8 +845,8 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       render();
 
       expect(query('[data-testid="chips-loading"]')).toBeNull();
-      expect(query('.brief__chips')).toBeNull();
-      expect(query('h1')?.textContent?.trim()).toBe('Suma de números pares');
+      expect(query('.brief-chips')).toBeNull();
+      expect(query(H1)?.textContent?.trim()).toBe('Suma de números pares');
       expect(query('[data-testid="statement"]')?.textContent).toBe(STATEMENT);
       expect(textOf(fixture)).not.toContain('No pudimos cargar la consigna');
       click('request-command');
@@ -795,7 +857,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       challengeResource.answer.set(undefined);
       render();
 
-      expect(query('.brief__chips')).toBeNull();
+      expect(query('.brief-chips')).toBeNull();
       expect(query('[data-testid="statement"]')).not.toBeNull();
     });
 
@@ -841,9 +903,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       render();
 
       const deadline = query('[data-testid="deadline"]');
-      expect(deadline?.textContent).toMatch(
-        /^Plazo: \d{2}\/\d{2}, \d{2}:\d{2} · faltan 17 días 4 h$/,
-      );
+      expect(deadline?.textContent).toMatch(/^\d{2}\/\d{2}, \d{2}:\d{2} · faltan 17 días 4 h$/);
       expect(deadline?.querySelector('generic-countdown-timer')).toBeNull();
     });
 
@@ -872,7 +932,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       render();
 
       expect(elementOf(fixture).querySelectorAll('[data-testid="deadline"]')).toHaveLength(1);
-      expect(textOf(fixture).match(/Plazo:/g)).toHaveLength(1);
+      expect(textOf(fixture).match(/Plazo/g)).toHaveLength(1);
     });
 
     it('shows no deadline for a closed attempt', () => {
@@ -910,9 +970,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       statusResource.answer.set(undefined);
       fixture.detectChanges();
 
-      expect(query('[data-testid="session-status"]')?.textContent).toContain(
-        'vinculada y conectada',
-      );
+      expect(query('[data-testid="session-status"]')?.textContent).toContain('App conectada');
     });
 
     it('keeps the status sentence alone in the live region, away from times and countdowns', () => {
@@ -928,7 +986,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       // aria-live="off" (the kit countdown's role="timer") announces nothing, so it is not a live region.
       const polite = elementOf(fixture).querySelectorAll('[aria-live]:not([aria-live="off"])');
       expect(polite).toHaveLength(1);
-      expect(polite[0]?.textContent?.trim()).toBe('La app está vinculada y conectada.');
+      expect(polite[0]?.textContent?.trim()).toBe('App conectada');
       expect(polite[0]?.contains(query('[data-testid="session-status"]'))).toBe(true);
       const live = elementOf(fixture).querySelectorAll(
         '[aria-live]:not([aria-live="off"]), [role="status"], [role="alert"]',
@@ -940,7 +998,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       }
     });
 
-    it('shows the last signal in the status card whenever the app sent one', () => {
+    it('shows the last signal under the status whenever the app sent one', () => {
       statusResource.answer.set({
         session: 'ACTIVE',
         connection: 'OFFLINE',
@@ -948,7 +1006,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       });
       render();
 
-      const lastSignal = query('.how [data-testid="last-signal"]');
+      const lastSignal = query('.launch-status [data-testid="last-signal"]');
       expect(lastSignal?.textContent?.trim()).toMatch(/^Última señal recibida: \d{2}:\d{2}:\d{2}$/);
       expect(lastSignal?.closest('[aria-live]')).toBeNull();
     });
@@ -959,26 +1017,24 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       expect(query('[data-testid="last-signal"]')).toBeNull();
     });
 
-    it('explains how the challenge is solved next to the status', () => {
+    it('shows the session status in the header of the launch panel', () => {
       render();
 
-      expect(textOf(fixture)).toContain('Cómo se resuelve');
-      expect(textOf(fixture)).toContain('corre en Docker en tu computadora');
-      expect(query('[data-testid="session-status"]')?.textContent).toContain(
-        'Todavía no vinculaste la app',
-      );
+      const status = query('app-launch-flow .flow-head [data-testid="session-status"]');
+      expect(status?.textContent).toContain('App sin vincular');
+      expect(query('.launch-status')?.textContent).toContain('Estado de la app');
     });
 
-    it('folds the three help sections by default, each with a summary', () => {
+    it('folds the four help sections by default, each with a summary', () => {
       render();
 
-      const sections = elementOf(fixture).querySelectorAll('app-launch-help details');
-      expect(sections).toHaveLength(3);
+      const sections = elementOf(fixture).querySelectorAll('app-launch-help generic-disclosure');
+      expect(sections).toHaveLength(4);
       for (const section of Array.from(sections)) {
-        expect(section.hasAttribute('open')).toBe(false);
+        expect(isDisclosureOpen(section)).toBe(false);
       }
-      expect(textOf(fixture)).toContain('Windows 10/11 · Docker Desktop con WSL 2');
-      expect(textOf(fixture)).toContain('se guarda 5 años');
+      expect(textOf(fixture)).toContain('Lo que necesitás para ejecutar la app.');
+      expect(textOf(fixture)).toContain('Archivos, terminal, Git y conversaciones con el tutor.');
     });
 
     it('lists what to do when the console prints an error, with the count', () => {
@@ -987,7 +1043,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       expect(textOf(fixture)).toContain('Si la terminal muestra un error');
       expect(textOf(fixture)).toContain('docker stop tpi-desktop');
       expect(textOf(fixture)).toContain('wsl --shutdown');
-      expect(query('app-launch-help .tpi-count')?.textContent?.trim()).toBe('8');
+      expect(elementOf(fixture).querySelectorAll('app-launch-help .help-list dt')).toHaveLength(8);
     });
 
     it('SWF-007 and SWF-008: shows the Windows requirements and what is recorded', () => {
@@ -1004,7 +1060,10 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
     it('shows no chip and keeps the markup when the backend does not report the field', () => {
       statusResource.answer.set({ session: 'NONE' });
       render();
-      const without = elementOf(fixture).innerHTML;
+      // The kit numbers each disclosure it draws, so two renders differ in those ids only.
+      const markup = (): string =>
+        elementOf(fixture).innerHTML.replace(/generic-disclosure-[0-9]+/g, 'generic-disclosure-N');
+      const without = markup();
 
       expect(chip()).toBeNull();
       fixture.destroy();
@@ -1012,7 +1071,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       render();
 
       expect(chip()).toBeNull();
-      expect(elementOf(fixture).innerHTML).toBe(without);
+      expect(markup()).toBe(without);
     });
 
     it.each([
@@ -1314,7 +1373,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       expect(textOf(fixture)).toContain('Requiere una computadora');
       expect(statusResource.id()).toBeUndefined();
       expect(attemptResource.id()).toBeUndefined();
-      expect(query('h1 generic-skeleton')).toBeNull();
+      expect(query(`${H1} generic-skeleton`)).toBeNull();
       vi.advanceTimersByTime(SESSION_STATUS_POLL_MS);
       expect(statusResource.reload).not.toHaveBeenCalled();
     });

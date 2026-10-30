@@ -10,7 +10,7 @@
       <!-- The page announces the changes of the note in one live region, so this is plain text. -->
       @if (status() === 'PENDING') {
         <p class="agent-note-status">
-          <generic-spinner size="sm" aria-hidden="true" />
+          <generic-spinner [label]="'kit.loading' | t" size="sm" aria-hidden="true" />
           <span>{{ statusKey() | t }}</span>
         </p>
       } @else if (hasText()) {

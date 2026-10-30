@@ -5,6 +5,11 @@ import { of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n, spanishI18n } from '../../../../../core/i18n/i18n-testing';
+import {
+  ApiError,
+  ProblemDetails,
+  problemSlug,
+} from '../../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../../core/services/toast.service';
 import {
   FakeResource,
@@ -70,6 +75,21 @@ const group = (
     max_individual_error: 6,
   })),
 });
+/** The `ApiError` the auth interceptor hands over for a problem without a calibration code. */
+const SERVER_DETAIL = 'Raw backend detail for run 7aa28d82';
+const problem = (status: number, type = 'about:blank'): ApiError => {
+  const body: ProblemDetails = {
+    type,
+    title: 'Problem',
+    status,
+    detail: SERVER_DETAIL,
+    instance: '/api/llm/courses/c1',
+    requestId: 'request-1',
+  };
+  return new ApiError(body, problemSlug(body));
+};
+const FORBIDDEN_TYPE = 'https://tpi.utn.frc/errors/access-denied';
+const AGREED_FORBIDDEN = 'No tenés permisos para realizar esta acción.';
 const conflict = (code: string): HttpErrorResponse =>
   new HttpErrorResponse({ status: 409, error: { code, detail: 'detalle del servidor' } });
 
@@ -211,6 +231,25 @@ describe('CalibrationRunsTabComponent', () => {
 
     expect(component.startError()).toBe('courses.calibration.errors.modelNotSelected');
     expect(component.starting()).toBe(false);
+  });
+
+  it('aStartFailureWithoutACodeSaysTheStartFailedNeverTheServerText', () => {
+    render();
+    runs['start'].mockReturnValue(throwError(() => problem(500)));
+
+    component.start();
+
+    expect(component.startError()).toBe('courses.calibration.errors.startFailed');
+    expect(component.startError()).not.toContain(SERVER_DETAIL);
+  });
+
+  it('aStartTheTeacherMayNotDoShowsTheAgreedTextOfItsType', () => {
+    render();
+    runs['start'].mockReturnValue(throwError(() => problem(403, FORBIDDEN_TYPE)));
+
+    component.start();
+
+    expect(component.startError()).toBe(AGREED_FORBIDDEN);
   });
 
   it('aStartWhoseAnswerWasLostIsRetriedWithTheSameKeyAndShowsTheGroups', () => {
@@ -390,6 +429,71 @@ describe('CalibrationRunsTabComponent', () => {
     expect(active.reload).toHaveBeenCalled();
   });
 
+  it('aFailedActivationWithoutACodeSaysTheActivationFailedNeverTheServerText', () => {
+    render({ groups: [group('g1', 'STABLE_PASSED')] });
+    component.startActivation(component.sortedGroups()[0]);
+    runs['activate'].mockReturnValueOnce(throwError(() => problem(500)));
+
+    component.confirmActivation();
+
+    expect(component.activation()?.message).toBe('courses.calibration.errors.activationFailed');
+    expect(component.activation()?.message).not.toContain(SERVER_DETAIL);
+    expect(component.activation()?.phase).toBe('review');
+  });
+
+  it('anActivationTheTeacherMayNotDoShowsTheAgreedTextOfItsType', () => {
+    render({ groups: [group('g1', 'STABLE_PASSED')] });
+    component.startActivation(component.sortedGroups()[0]);
+    runs['activate'].mockReturnValueOnce(throwError(() => problem(403, FORBIDDEN_TYPE)));
+
+    component.confirmActivation();
+
+    expect(component.activation()?.message).toBe(AGREED_FORBIDDEN);
+  });
+
+  it('aRejectedActivationIsExplainedByItsCode', () => {
+    render({ groups: [group('g1', 'STABLE_PASSED')] });
+    component.startActivation(component.sortedGroups()[0]);
+    runs['activate'].mockReturnValueOnce(throwError(() => conflict('CALIBRATION_RUN_NOT_PASSED')));
+
+    component.confirmActivation();
+
+    expect(component.activation()?.message).toBe('courses.calibration.errors.runNotPassed');
+  });
+
+  it('aFailedPreviewWithoutACodeSaysTheActivationCouldNotBePreparedNeverTheServerText', () => {
+    render({ groups: [group('g1', 'STABLE_PASSED')] });
+    runs['preview'].mockReturnValueOnce(throwError(() => problem(500)));
+
+    component.startActivation(component.sortedGroups()[0]);
+
+    expect(component.activation()?.message).toBe('courses.calibration.errors.previewFailed');
+    expect(component.activation()?.message).not.toContain(SERVER_DETAIL);
+    expect(component.activation()?.preview).toBeNull();
+  });
+
+  it('aPreviewTheTeacherMayNotAskForShowsTheAgreedTextOfItsType', () => {
+    render({ groups: [group('g1', 'STABLE_PASSED')] });
+    runs['preview'].mockReturnValueOnce(throwError(() => problem(403, FORBIDDEN_TYPE)));
+
+    component.startActivation(component.sortedGroups()[0]);
+
+    expect(component.activation()?.message).toBe(AGREED_FORBIDDEN);
+  });
+
+  it('aRejectedPreviewIsExplainedByItsCode', () => {
+    render({ groups: [group('g1', 'STABLE_PASSED')] });
+    runs['preview'].mockReturnValueOnce(
+      throwError(() => conflict('CALIBRATION_RECALIBRATION_REQUIRED')),
+    );
+
+    component.startActivation(component.sortedGroups()[0]);
+
+    expect(component.activation()?.message).toBe(
+      'courses.calibration.errors.recalibrationRequired',
+    );
+  });
+
   it('anInvalidPreviewAsksForANewOneAndNeverReusesTheToken', () => {
     render({ groups: [group('g1', 'STABLE_PASSED')] });
     component.startActivation(component.sortedGroups()[0]);
@@ -524,6 +628,33 @@ describe('CalibrationRunsTabComponent', () => {
     expect(host.textContent).toContain('courses.calibration.errors.load');
   });
 
+  it('numbersTheCasesOfARunByFirstAppearanceNeverByAPieceOfTheirId', () => {
+    render({ groups: [group('g1', 'STABLE_PASSED')] });
+    const run = component.sortedGroups()[0].runs[0];
+    component.toggleMetrics(run, true);
+    const metric = (case_id: string, dimension: string): RunMetrics['metrics'][number] => ({
+      run_id: run.id,
+      case_id,
+      dimension,
+      human_score: 80,
+      model_score: 90,
+      absolute_error: 10,
+      threshold: 10,
+    });
+    metrics.value.set({
+      run_id: run.id,
+      metrics: [
+        metric('3fa85f64-5717-4562-b3fc-2c963f66afa6', 'CLARITY'),
+        metric('3fa85f64-5717-4562-b3fc-2c963f66afa6', 'AUTONOMY'),
+        metric('8c9e6679-7425-40de-944b-e07fc1f90ae7', 'CLARITY'),
+      ],
+    });
+    component.toggleMetrics(run, true);
+
+    const rows = component.metricRows(run.id);
+    expect(rows.map(row => row['case'])).toEqual([1, 1, 2]);
+  });
+
   it('loadsTheMetricsOfARunOnlyOnceWhenItsDisclosureOpens', () => {
     render({ groups: [group('g1', 'STABLE_PASSED')] });
     const run = component.sortedGroups()[0].runs[0];
@@ -548,7 +679,7 @@ describe('CalibrationRunsTabComponent', () => {
     expect(runs['metricsResource']).toHaveBeenCalledTimes(1);
     expect(component.metricsStatus(run.id)).toBe('ready');
     expect(component.metricRows(run.id)[0]).toMatchObject({
-      case: '0000abcd',
+      case: 1,
       dimension: 'courses.calibration.rubricEditor.dimensions.CLARITY',
       status: 'courses.calibration.run.aboveThreshold',
       over: true,

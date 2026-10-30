@@ -1,11 +1,16 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { SystemSettingsService } from '../../../../core/config/system-settings';
+import {
+  SystemSettingsStub,
+  provideSystemSettingsTesting,
+} from '../../../../core/config/system-settings/system-settings.testing';
+import { provideEnglishI18n, provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import {
   CohortSettings,
   UpdateCohortConfigurationRequest,
   readCohortSettings,
 } from '../../data-access/cohort-settings.models';
-import { provideEnglishI18n, provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CohortSettingsFormComponent } from './cohort-settings-form.component';
 
 describe('CohortSettingsFormComponent', () => {
@@ -35,7 +40,13 @@ describe('CohortSettingsFormComponent', () => {
   };
 
   function render(
-    inputs: { settings?: CohortSettings; readOnly?: boolean; submitting?: boolean } = {},
+    inputs: {
+      settings?: CohortSettings;
+      readOnly?: boolean;
+      submitting?: boolean;
+      aiEnabled?: boolean;
+      authoringEnabled?: boolean;
+    } = {},
   ): void {
     fixture.componentRef.setInput('settings', inputs.settings ?? savedSettings);
     fixture.componentRef.setInput('initialStartDate', '2026-04-01');
@@ -43,6 +54,12 @@ describe('CohortSettingsFormComponent', () => {
     fixture.componentRef.setInput('courseBaseName', 'Programación IV');
     fixture.componentRef.setInput('readOnly', inputs.readOnly ?? false);
     fixture.componentRef.setInput('submitting', inputs.submitting ?? false);
+    if (inputs.aiEnabled !== undefined) {
+      fixture.componentRef.setInput('aiEnabled', inputs.aiEnabled);
+    }
+    if (inputs.authoringEnabled !== undefined) {
+      fixture.componentRef.setInput('authoringEnabled', inputs.authoringEnabled);
+    }
     fixture.detectChanges();
   }
 
@@ -62,7 +79,7 @@ describe('CohortSettingsFormComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [CohortSettingsFormComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), provideSystemSettingsTesting()],
     }).compileComponents();
     fixture = TestBed.createComponent(CohortSettingsFormComponent);
     component = fixture.componentInstance;
@@ -435,7 +452,7 @@ describe('CohortSettingsFormComponent', () => {
     expect(component.openSection()).toBeNull();
   });
 
-  it('renders the eight sections in order', () => {
+  it('renders the nine sections in order', () => {
     render();
     const sections = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll('app-cohort-settings-section'),
@@ -446,6 +463,7 @@ describe('CohortSettingsFormComponent', () => {
       'appearance',
       'schedule',
       'enrollment',
+      'links',
       'integrations',
       'ai',
       'advanced',
@@ -455,6 +473,7 @@ describe('CohortSettingsFormComponent', () => {
 
   it('summarizes each section with the values typed in the form', () => {
     fixture.componentRef.setInput('connectedGroups', 1);
+    fixture.componentRef.setInput('gitConnected', true);
     render();
 
     expect(component.summaries().general).toBe(
@@ -462,11 +481,12 @@ describe('CohortSettingsFormComponent', () => {
     );
     expect(component.summaries().appearance).toBe('Color: Personalizado (#3A86FF)');
     expect(component.summaries().schedule).toBe(
-      'Modalidad: Presencial · Fechas: 01/04/26–31/07/26 · Horario: 18:30–22:30',
+      'Modalidad: Presencial · Fechas: 01/04/2026–31/07/2026 · Horario: 18:30–22:30',
     );
     expect(component.summaries().enrollment).toContain('Cupo: 40');
+    expect(component.summaries().links).toBe('Sin enlaces configurados');
     expect(component.summaries().integrations).toBe('2 servicios conectados');
-    expect(component.summaries().ai).toBe('IA: habilitada');
+    expect(component.summaries().ai).toBe('IA: habilitada · Autoría: deshabilitada');
 
     component.modality.set('HYBRID');
     component.color.set('#f59e0b');
@@ -529,11 +549,124 @@ describe('CohortSettingsFormComponent', () => {
 
     component.aiSwitch.set(false);
     expect([...component.changedSections()]).toEqual(['ai']);
-    expect(component.summaries().ai).toBe('Modificado · IA: deshabilitada');
+    expect(component.summaries().ai).toBe(
+      'Modificado · IA: deshabilitada · Autoría: deshabilitada',
+    );
 
     submit();
 
     expect(emitted).toEqual([{ aiEnabled: false }]);
+  });
+
+  describe('painless authoring preference', () => {
+    function switchInputs(): HTMLInputElement[] {
+      return [
+        ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>(
+          '[data-section="ai"] generic-switch input',
+        ),
+      ];
+    }
+
+    function authoringSwitchInput(): HTMLInputElement | undefined {
+      return switchInputs()[1];
+    }
+
+    it('starts from the saved preference without turning it into a change', () => {
+      render({ authoringEnabled: true });
+
+      expect(component.authoringSwitch()).toBe(true);
+      expect(component.summaries().ai).toBe('IA: habilitada · Autoría: habilitada');
+      expect(component.hasChanges()).toBe(false);
+    });
+
+    it('emits only the authoring preference when that is the only change', () => {
+      render();
+      component.authoringSwitch.set(true);
+
+      expect(component.changeCount()).toBe(1);
+      expect(component.summaries().ai).toBe('Modificado · IA: habilitada · Autoría: habilitada');
+
+      submit();
+
+      expect(emitted).toEqual([{ authoringEnabled: true }]);
+    });
+
+    it('keeps authoring saved while AI is off and disables its switch', () => {
+      render({ aiEnabled: false, authoringEnabled: true });
+
+      expect(component.authoringSwitch()).toBe(true);
+      expect(component.aiSwitch()).toBe(false);
+      expect(authoringSwitchInput()?.disabled).toBe(true);
+      expect(component.summaries().ai).toBe('IA: deshabilitada · Autoría: requiere IA');
+      expect(component.authoringHint()).toBe(
+        'La autoría quedó guardada; para usarla, activá la IA del curso.',
+      );
+      expect(component.hasChanges()).toBe(false);
+    });
+
+    it('disables authoring while AI is off and enables it when AI is on', () => {
+      render({ aiEnabled: false, authoringEnabled: false });
+      expect(authoringSwitchInput()?.disabled).toBe(true);
+
+      authoringSwitchInput()?.click();
+      fixture.detectChanges();
+      expect(component.authoringSwitch()).toBe(false);
+      expect(component.hasChanges()).toBe(false);
+
+      render({ aiEnabled: true, authoringEnabled: false });
+      expect(authoringSwitchInput()?.disabled).toBe(false);
+    });
+
+    it('does not reset the authoring preference when AI is turned off', () => {
+      render({ aiEnabled: true, authoringEnabled: true });
+      switchInputs()[0].click();
+      fixture.detectChanges();
+
+      expect(component.aiSwitch()).toBe(false);
+      expect(component.authoringSwitch()).toBe(true);
+      expect(authoringSwitchInput()?.disabled).toBe(true);
+      expect(component.summaries().ai).toBe(
+        'Modificado · IA: deshabilitada · Autoría: requiere IA',
+      );
+
+      submit();
+
+      expect(emitted).toEqual([{ aiEnabled: false }]);
+    });
+
+    it('toggles the authoring lock with the visible AI switch', () => {
+      render({ aiEnabled: false, authoringEnabled: true });
+      expect(authoringSwitchInput()?.disabled).toBe(true);
+
+      switchInputs()[0].click();
+      fixture.detectChanges();
+      expect(authoringSwitchInput()?.disabled).toBe(false);
+
+      switchInputs()[0].click();
+      fixture.detectChanges();
+      expect(authoringSwitchInput()?.disabled).toBe(true);
+      expect(component.authoringSwitch()).toBe(true);
+      expect(component.hasChanges()).toBe(false);
+    });
+
+    it('discards the authoring change back to the saved preference', () => {
+      render({ authoringEnabled: true });
+      component.authoringSwitch.set(false);
+      expect(component.hasChanges()).toBe(true);
+
+      component.discard();
+
+      expect(component.authoringSwitch()).toBe(true);
+      expect(component.hasChanges()).toBe(false);
+    });
+
+    it('disables the authoring switch while the form is read-only or saving', () => {
+      render({ readOnly: true });
+      expect(authoringSwitchInput()?.disabled).toBe(true);
+
+      render({ submitting: true });
+      expect(authoringSwitchInput()?.disabled).toBe(true);
+    });
   });
 
   it('lets AI be turned on without an approved calibration and shows the reminder', () => {
@@ -566,33 +699,35 @@ describe('CohortSettingsFormComponent', () => {
     expect(component.hasChanges()).toBe(false);
   });
 
-  it('disables turning AI on while it is blocked but still lets it be turned off', () => {
+  it('keeps the AI switch enabled in both directions: a missing calibration records a request', () => {
     const switchDisabled = (): boolean =>
       (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
         '[data-section="ai"] generic-switch input',
       )?.disabled ?? false;
-    fixture.componentRef.setInput('aiTurnOnBlocked', true);
     fixture.componentRef.setInput('aiEnabled', false);
     render();
-    expect(switchDisabled()).toBe(true);
+    expect(switchDisabled()).toBe(false);
 
     fixture.componentRef.setInput('aiEnabled', true);
     fixture.detectChanges();
     expect(switchDisabled()).toBe(false);
   });
 
-  it('edits and emits changes for gitOrganization', () => {
+  it('never sends the legacy Git organization when another setting changes', () => {
     render();
-    component.gitOrganization.set('utn-frc-piv-nuevo');
+    component.classroom.set('Aula 305');
     submit();
 
-    expect(emitted).toEqual([
-      {
-        organization: 'utn-frc-piv-nuevo',
-        gitOrganization: 'utn-frc-piv-nuevo',
-        settings: { gitOrganization: 'utn-frc-piv-nuevo' },
-      },
-    ]);
+    expect(emitted).toEqual([{ settings: { classroom: 'Aula 305' } }]);
+    expect(emitted[0].settings?.gitOrganization).toBeUndefined();
+    expect((emitted[0] as Record<string, unknown>)['organization']).toBeUndefined();
+  });
+
+  it('counts the Git integration from the canonical linked input', () => {
+    fixture.componentRef.setInput('gitConnected', true);
+    render();
+
+    expect(component.summaries().integrations).toBe('1 servicio conectado');
   });
 
   describe('change count', () => {
@@ -624,13 +759,6 @@ describe('CohortSettingsFormComponent', () => {
 
       expect(component.changeCount()).toBe(0);
       expect(component.hasChanges()).toBe(false);
-    });
-
-    it('counts the Git organization once although it is sent twice', () => {
-      render();
-      component.gitOrganization.set('utn-frc-piv-nuevo');
-
-      expect(component.changeCount()).toBe(1);
     });
 
     it('counts the short description once although its legacy copy is sent too', () => {
@@ -891,7 +1019,20 @@ describe('CohortSettingsFormComponent', () => {
     it('leaves out the schedule parts that are not loaded', () => {
       render({ settings: { ...savedSettings, modality: '', startTime: '', endTime: '' } });
 
-      expect(component.summaries().schedule).toBe('Fechas: 01/04/26–31/07/26');
+      expect(component.summaries().schedule).toBe('Fechas: 01/04/2026–31/07/2026');
+    });
+
+    it('follows the date pattern the admin configures, without shifting the day by zone', () => {
+      render({ settings: { ...savedSettings, modality: '', startTime: '', endTime: '' } });
+      const settings = TestBed.inject(SystemSettingsService) as unknown as SystemSettingsStub;
+
+      settings.settings.update(current => ({
+        ...current,
+        dateTimeFormat: 'yyyy-MM-dd HH:mm',
+        timeZone: 'Pacific/Kiritimati',
+      }));
+
+      expect(component.summaries().schedule).toBe('Fechas: 2026-04-01–2026-07-31');
     });
 
     it('labels the enrollment status and the capacity', () => {
@@ -927,7 +1068,9 @@ describe('CohortSettingsFormComponent', () => {
       render();
       component.aiSwitch.set(false);
 
-      expect(component.summaries().ai).toBe('Modificado · IA: deshabilitada');
+      expect(component.summaries().ai).toBe(
+        'Modificado · IA: deshabilitada · Autoría: deshabilitada',
+      );
       expect(component.summaries().advanced).toBe('Alerta de inscripción: a los 7 días');
     });
   });
@@ -937,7 +1080,7 @@ describe('CohortSettingsFormComponent in English', () => {
   it('labels the summaries and the save bar in English', async () => {
     await TestBed.configureTestingModule({
       imports: [CohortSettingsFormComponent],
-      providers: [provideEnglishI18n()],
+      providers: [provideEnglishI18n(), provideSystemSettingsTesting()],
     }).compileComponents();
     const fixture = TestBed.createComponent(CohortSettingsFormComponent);
     const component = fixture.componentInstance;
@@ -954,6 +1097,7 @@ describe('CohortSettingsFormComponent in English', () => {
 
     expect(component.summaries().general).toBe('Section 1 · Visible to: professors');
     expect(component.summaries().schedule).toContain('Modality: ');
+    expect(component.summaries().ai).toBe('AI: enabled · Authoring: disabled');
     expect(component.changeCountLabel()).toBe('You have 0 unsaved changes');
 
     component.displayName.set('Section 2');
@@ -961,5 +1105,10 @@ describe('CohortSettingsFormComponent in English', () => {
 
     expect(component.summaries().general).toMatch(/^Modified · /);
     expect(component.changeCountLabel()).toBe('You have 1 unsaved change');
+
+    component.authoringSwitch.set(true);
+    fixture.detectChanges();
+
+    expect(component.summaries().ai).toContain('Authoring: enabled');
   });
 });

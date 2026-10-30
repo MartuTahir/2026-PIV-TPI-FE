@@ -10,7 +10,7 @@ import { ToastService } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../core/services/permissions.service';
-import { BLOB_SAVER } from '../../data-access/blob-saver';
+import { ExportService } from '../../../../core/services/export.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
 import {
@@ -89,16 +89,8 @@ describe('CohortGradesPageComponent', () => {
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
-        {
-          provide: PermissionsService,
-          useValue: {
-            can: (capability: string) => isProfessor && capability === 'correctAttempts',
-          },
-        },
-        {
-          provide: CohortContextFacade,
-          useValue: { cohort: signal({ id: 'cohort-1', courseBaseName: 'Programación IV' }) },
-        },
+        { provide: PermissionsService, useValue: { can: () => isProfessor } },
+        { provide: CohortContextFacade, useValue: { cohort: signal({ id: 'cohort-1' }) } },
         {
           provide: CohortGradesService,
           useValue: {
@@ -121,7 +113,7 @@ describe('CohortGradesPageComponent', () => {
               }),
           },
         },
-        { provide: BLOB_SAVER, useValue: saveBlob },
+        { provide: ExportService, useValue: { saveBlob: saveBlob } },
         { provide: ToastService, useValue: { show: showToast } },
         {
           provide: CohortGroupsService,
@@ -173,14 +165,18 @@ describe('CohortGradesPageComponent', () => {
     expect(text(host.querySelector('[aria-live="polite"]'))).toBe('Cargando calificaciones…');
   });
 
-  it('opens as a list with the grading policy and the grid, without a pager for one page', async () => {
+  it('opens as a list with the grading policy tooltip and the grid, without a pager for one page', async () => {
     const host = await render();
 
-    expect(text(host.querySelector('.page-subtitle'))).toBe(
+    expect(fixture.componentInstance.helpText()).toBe(
       'Calculadas por el Motor de Desafíos. Nota final: promedio de los desafíos obligatorios; aprueba con más de 60.',
     );
-    expect(host.querySelector('app-cohort-grades-table')).not.toBeNull();
-    expect(host.querySelector('app-cohort-grades-cards')).toBeNull();
+    expect(host.querySelector('.title-row .help-trigger')?.getAttribute('aria-label')).toBe(
+      'Cómo se calculan las calificaciones',
+    );
+    // Both views stay rendered (phones always get the cards); the selected one is shown.
+    expect(host.querySelector('.is-selected app-cohort-grades-table')).not.toBeNull();
+    expect(host.querySelector('.is-selected app-cohort-grades-cards')).toBeNull();
     expect(host.querySelector('generic-pagination')).toBeNull();
     expect(text(host.querySelector('[aria-live="polite"]'))).toBe('Se muestran 2 alumnos.');
   });
@@ -192,8 +188,8 @@ describe('CohortGradesPageComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    expect(host.querySelector('app-cohort-grades-cards')).not.toBeNull();
-    expect(host.querySelector('app-cohort-grades-table')).toBeNull();
+    expect(host.querySelector('.is-selected app-cohort-grades-cards')).not.toBeNull();
+    expect(host.querySelector('.is-selected app-cohort-grades-table')).toBeNull();
     expect(localStorage.getItem('tpi.view.courses.grades')).toBe('cards');
   });
 
@@ -246,38 +242,41 @@ describe('CohortGradesPageComponent', () => {
     expect(fixture.componentInstance.page()).toBe(2);
     expect(fixture.componentInstance.selectedStudentId()).toBe('u24');
     expect(fixture.componentInstance.challengeId()).toBe('c1');
+    expect(fixture.componentInstance.challengeFilter()).toBe('c1');
   });
 
-  it('shows only the challenges of the chosen section, keeping each cell under its column', async () => {
+  it('narrows the displayed grade details to the selected challenge without dropping students', async () => {
     const base = snapshot();
     load = () =>
       of({
         ...base,
         columns: [
-          ...base.columns,
+          { ...base.columns[0], contentType: 'PRACTICAL' },
           {
             challengeId: 'c2',
-            title: 'Arrays TP',
+            title: 'Quiz Teórico 1',
             sectionId: 's2',
             sectionName: 'Unit 2',
             mandatory: true,
             approvalThreshold: 60,
+            contentType: 'THEORETICAL',
           },
         ],
       });
     await render();
     const page = fixture.componentInstance;
 
-    expect(page.sectionOptions().map(option => option.label)).toEqual([
-      'Todas las secciones',
-      'Unit 1',
-      'Unit 2',
-    ]);
-    page.sectionId.set('s2');
+    expect(page.shownColumns().map(column => column.challengeId)).toEqual(['c1', 'c2']);
+    expect(page.shownPageRows()[0].cells.map(cell => cell.challengeId)).toEqual(['c1', 'c2']);
+    expect(page.shownPageRows()[0].passedChallenges).toBe(1);
+    expect(page.columns()).toHaveLength(2);
 
+    page.challengeFilter.set('c2');
+    fixture.detectChanges();
+    expect(page.visibleRows()).toHaveLength(2);
     expect(page.shownColumns().map(column => column.challengeId)).toEqual(['c2']);
     expect(page.shownPageRows()[0].cells.map(cell => cell.challengeId)).toEqual(['c2']);
-    expect(page.columns()).toHaveLength(2);
+    expect(page.shownPageRows()[0].passedChallenges).toBe(0);
   });
 
   it('goes back to the first page when a filter changes', async () => {
@@ -285,7 +284,7 @@ describe('CohortGradesPageComponent', () => {
     const page = fixture.componentInstance;
 
     page.page.set(1);
-    page.status.set('APPROVED');
+    page.groupId.set('g2');
 
     expect(page.page()).toBe(0);
   });
@@ -319,7 +318,7 @@ describe('CohortGradesPageComponent', () => {
     expect(text(host)).toContain('Todavía no hay alumnos en el curso');
   });
 
-  it('opens the breakdown of the picked student under their row and closes it', async () => {
+  it('opens the breakdown of the picked student in a drawer, keeps the grid under it and closes it', async () => {
     const host = await render();
     const page = fixture.componentInstance;
 
@@ -331,16 +330,26 @@ describe('CohortGradesPageComponent', () => {
     fixture.detectChanges();
 
     expect(page.selectedStudentId()).toBe('u1');
+    expect(page.selectedStudent()?.student.fullName).toBe('Pérez, Ana');
     expect(breakdownRequests).toHaveLength(1);
     expect(breakdownRequests[0]).toMatchObject({ cohortId: 'cohort-1', studentId: 'u1' });
     expect(breakdownRequests[0].columns.map(column => column.challengeId)).toEqual(['c1']);
     expect(page.breakdownState()).toBe('ready');
-    expect(host.querySelector('generic-drawer')).toBeNull();
-    expect(host.querySelector('app-cohort-grades-table app-cohort-grade-breakdown')).not.toBeNull();
 
-    page.selectStudent(null);
+    const drawer = host.querySelector<HTMLElement>('generic-drawer');
+    expect(drawer).not.toBeNull();
+    expect(drawer?.querySelector('.tpi-drawer-head h2')?.textContent?.trim()).toBe('Pérez, Ana');
+    expect(drawer?.querySelector('.tpi-drawer-head p')?.textContent?.trim()).toBe('Legajo 41200');
+    expect(drawer?.querySelector('app-cohort-grade-breakdown')).not.toBeNull();
+    // The page behind the drawer keeps its context: the grid is still mounted.
+    expect(host.querySelector('app-cohort-grades-table')).not.toBeNull();
+    expect(host.querySelector('app-cohort-grades-table app-cohort-grade-breakdown')).toBeNull();
+
+    // Every way out of the drawer (✕, backdrop, Escape) emits `closed`, resetting the selection.
+    drawer?.querySelector<HTMLButtonElement>('.tpi-drawer-head .tpi-icon-btn')?.click();
     fixture.detectChanges();
     expect(page.selectedStudentId()).toBeNull();
+    expect(host.querySelector('generic-drawer .overlay')).toBeNull();
     expect(host.querySelector('app-cohort-grade-breakdown')).toBeNull();
   });
 
@@ -349,9 +358,85 @@ describe('CohortGradesPageComponent', () => {
     const page = fixture.componentInstance;
 
     page.selectStudent('u1');
-    page.status.set('APPROVED');
+    page.groupId.set('g2');
 
     expect(page.selectedStudentId()).toBeNull();
+  });
+
+  it('walks the roster from the drawer navigation bar, which knows the position and the ends', async () => {
+    const host = await render();
+    const page = fixture.componentInstance;
+
+    page.selectStudent('u1');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const nav = (): HTMLElement | null =>
+      host.querySelector<HTMLElement>('generic-drawer .drawer-nav');
+    const button = (label: string): HTMLButtonElement | undefined =>
+      Array.from(nav()?.querySelectorAll<HTMLButtonElement>('generic-button button') ?? []).find(
+        element => element.getAttribute('aria-label') === label,
+      );
+
+    expect(text(nav()?.querySelector('.drawer-counter') ?? null)).toBe('Estudiante 1 de 2');
+    expect(button('Estudiante anterior')?.disabled).toBe(true);
+    expect(button('Estudiante siguiente')?.disabled).toBe(false);
+
+    button('Estudiante siguiente')?.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(page.selectedStudentId()).toBe('u2');
+    expect(page.selectedStudent()?.student.fullName).toBe('Gómez, Luis');
+    expect(text(nav()?.querySelector('.drawer-counter') ?? null)).toBe('Estudiante 2 de 2');
+    expect(button('Estudiante siguiente')?.disabled).toBe(true);
+
+    button('Estudiante anterior')?.click();
+    fixture.detectChanges();
+
+    expect(page.selectedStudentId()).toBe('u1');
+  });
+
+  it('moves between students with the arrow keys only while the drawer is open', async () => {
+    const students = Array.from({ length: 12 }, (_, index) => ({
+      userId: 'u' + index,
+      fullName: 'Alumno ' + String(index).padStart(2, '0'),
+      studentNumber: null,
+      groupIds: [],
+    }));
+    load = () => of(snapshot({ students }));
+    await render();
+    const page = fixture.componentInstance;
+    const arrow = (key: string, target: EventTarget = document): void => {
+      target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    };
+
+    // With the drawer closed the keys belong to the grid.
+    arrow('ArrowRight');
+    expect(page.selectedStudentId()).toBeNull();
+
+    page.selectStudent('u9');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    arrow('ArrowRight');
+    expect(page.selectedStudentId()).toBe('u10');
+    // Following the student also turns the page behind the drawer.
+    expect(page.page()).toBe(1);
+
+    arrow('ArrowLeft');
+    expect(page.selectedStudentId()).toBe('u9');
+    expect(page.page()).toBe(0);
+
+    // A field keeps its own arrow keys.
+    const input = document.createElement('input');
+    document.body.appendChild(input);
+    arrow('ArrowRight', input);
+    input.remove();
+    expect(page.selectedStudentId()).toBe('u9');
   });
 
   it('lets a professor reach the correction queue and the submissions of each challenge', async () => {
@@ -366,6 +451,30 @@ describe('CohortGradesPageComponent', () => {
     expect(navigate).toHaveBeenCalledWith(['/challenges', 'c1', 'tracking'], {
       queryParams: { cohortId: 'cohort-1' },
     });
+  });
+
+  it('keeps the challenge filter and the challengeId query param in step', async () => {
+    await render();
+    const page = fixture.componentInstance;
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    page.setChallengeFilter('c1');
+    expect(page.challengeFilter()).toBe('c1');
+    expect(navigate).toHaveBeenLastCalledWith(
+      [],
+      expect.objectContaining({
+        queryParams: { challengeId: 'c1' },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      }),
+    );
+
+    page.clearFilters();
+    expect(page.challengeFilter()).toBe('');
+    expect(navigate).toHaveBeenLastCalledWith(
+      [],
+      expect.objectContaining({ queryParams: { challengeId: null } }),
+    );
   });
 
   it('hides the correction shortcuts from a course manager', async () => {
@@ -385,10 +494,9 @@ describe('CohortGradesPageComponent', () => {
 
     expect(saveBlob).toHaveBeenCalledTimes(1);
     const [blob, filename] = saveBlob.mock.calls[0];
-    expect(filename).toMatch(/^calificaciones-programacion-iv-\d{4}-\d{2}-\d{2}\.csv$/);
-    expect(filename).not.toContain('cohort-1');
+    expect(filename).toBe('calificaciones-curso-cohort-1.csv');
     const csv = await blob.text();
-    expect(csv).toContain('Alumno;Legajo;Loops TP;Nota final;Estado');
+    expect(csv).toContain('Alumno;Legajo;Loops TP;Nota actual;Estado');
     expect(csv).toContain('Pérez, Ana');
     expect(csv).not.toContain('Gómez, Luis');
     expect(showToast).toHaveBeenCalledWith('Se descargó el CSV con 1 alumnos.', { tone: 'green' });

@@ -1,10 +1,13 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Event as RouterEvent, NavigationStart, Router } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
-import { vi } from 'vitest';
+import { it, vi } from 'vitest';
 
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
-import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { provideEnglishI18n, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { ApiError, ProblemDetails } from '../../../../../../core/models/problem-details.model';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import {
   ANTHROPIC_CARD,
@@ -25,6 +28,9 @@ import {
 import { FakeResource, fakeResource } from '../../data-access/fake-resource.testing';
 import { LlmProvidersService } from '../../data-access/llm-providers.service';
 import { LlmProvidersPanelComponent } from './llm-providers-panel.component';
+import { AiConsumptionService } from '../../../17-ai-consumption/data-access/ai-consumption.service';
+import { By } from '@angular/platform-browser';
+import { KeyFundsDrawerComponent } from '../../../17-ai-consumption/ui/key-funds-drawer/key-funds-drawer.component';
 
 const problem = (status: number, body: Record<string, unknown>): HttpErrorResponse =>
   new HttpErrorResponse({ status, error: body });
@@ -39,18 +45,25 @@ const NEW_GROQ: NewProvider = {
 describe('LlmProvidersPanelComponent', () => {
   let fixture: ComponentFixture<LlmProvidersPanelComponent>;
   let panel: LlmProvidersPanelComponent;
+  let navigation: Subject<RouterEvent>;
   let cards: FakeResource<readonly ProviderCard[]>;
+  let protocols: FakeResource<readonly ProviderProtocol[]>;
   let status: FakeResource<SecretStoreStatus | undefined>;
   let service: Record<string, ReturnType<typeof vi.fn>>;
   let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
+  let granted: ReadonlySet<string>;
 
   function render(
     scope: LlmScope = GLOBAL_SCOPE,
     list: readonly ProviderCard[] = [GROQ_CARD, ANTHROPIC_CARD, ONNX_CARD],
+    language: 'en' | 'es' = 'es',
+    capabilities: readonly string[] = ['manageAiProviders', 'manageAiFunds'],
   ): HTMLElement {
+    granted = new Set(capabilities);
+    navigation = new Subject<RouterEvent>();
     cards = fakeResource<readonly ProviderCard[]>(list);
     status = fakeResource<SecretStoreStatus | undefined>({ store: 'VAULT', reachable: true });
-    const protocols = fakeResource<readonly ProviderProtocol[]>([
+    protocols = fakeResource<readonly ProviderProtocol[]>([
       ...PROTOCOLS,
       { key: 'fake', displayName: 'Fake (modo de prueba)', credentialFields: [] },
     ]);
@@ -69,10 +82,13 @@ describe('LlmProvidersPanelComponent', () => {
     TestBed.configureTestingModule({
       imports: [LlmProvidersPanelComponent],
       providers: [
-        provideSpanishI18n(),
+        language === 'en' ? provideEnglishI18n() : provideSpanishI18n(),
         provideSystemSettingsTesting(),
+        { provide: Router, useValue: { events: navigation } },
         { provide: LlmProvidersService, useValue: service },
         { provide: ToastService, useValue: toast },
+        { provide: PermissionsService, useValue: { can: (code: string) => granted.has(code) } },
+        { provide: AiConsumptionService, useValue: { changeKeyFunds: vi.fn() } },
       ],
     });
     fixture = TestBed.createComponent(LlmProvidersPanelComponent);
@@ -84,11 +100,37 @@ describe('LlmProvidersPanelComponent', () => {
 
   afterEach(() => fixture?.destroy());
 
+  it('theHelpBesideTheTitleShowsTheTranslatedLede', () => {
+    const host = render();
+
+    host.querySelector<HTMLButtonElement>('app-help-hint button[aria-haspopup="dialog"]')?.click();
+    fixture.detectChanges();
+
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
+      'Las conexiones a proveedores de modelos.',
+    );
+  });
+
   it('theTestProtocolIsNotOfferedAsAProvider', () => {
     render();
 
     expect(panel.addableProtocols().map(protocol => protocol.key)).not.toContain('fake');
     expect(panel.addableProtocols().length).toBe(PROTOCOLS.length);
+  });
+
+  it('theGlobalProvidersAreReadOnlyWithoutThePlatformWriteCodes', () => {
+    const host = render(GLOBAL_SCOPE, [GROQ_CARD], 'es', []);
+
+    expect(panel.canEdit()).toBe(false);
+    expect(panel.canEditFunds()).toBe(false);
+    expect(host.textContent).not.toContain('Agregar proveedor');
+  });
+
+  it('courseKeysStayEditableWhateverTheGlobalWriteCodes', () => {
+    render({ kind: 'course', courseId: 'c-1' }, [GROQ_CARD], 'es', []);
+
+    expect(panel.canEdit()).toBe(true);
+    expect(panel.canEditFunds()).toBe(true);
   });
 
   it('personalKeysDoNotOfferTheLocalEmbeddingsProtocol', () => {
@@ -105,6 +147,7 @@ describe('LlmProvidersPanelComponent', () => {
     expect(text).toContain('Vault conectado');
     expect(text).toContain('Proveedores: 3 · Claves: 2');
     expect(text).toContain('Configuración global.');
+    expect(host.querySelectorAll('app-help-hint').length).toBe(2);
     expect(panel.destination(GROQ_CARD)).toBe('api.groq.com');
     expect(panel.destination(ANTHROPIC_CARD)).toBe('api.anthropic.com');
     expect(panel.destination(ONNX_CARD)).toBe('dentro de llm-service');
@@ -127,7 +170,6 @@ describe('LlmProvidersPanelComponent', () => {
     const text = host.textContent ?? '';
 
     expect(text).toContain('Mis claves');
-    expect(text).toContain('únicamente en los cursos donde las actives');
     expect(text).toContain('no cuenta contra el presupuesto');
     expect(text).toContain('Todavía no cargaste claves');
     expect(host.querySelector('#providers-title-mine')).not.toBeNull();
@@ -140,6 +182,45 @@ describe('LlmProvidersPanelComponent', () => {
 
     expect(host.textContent).toContain('El vault no responde');
     expect(panel.vaultDown()).toBe(true);
+  });
+
+  it('protocolLoadFailureShowsSafeRetryAndPreventsAddingWithoutProtocols', () => {
+    const host = render();
+    protocols.error.set(new Error('SECRET: protocol catalogue internals'));
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('No se pudieron cargar los proveedores disponibles');
+    expect(host.textContent).toContain(
+      'No pod\u00e9s agregar un proveedor hasta que se recupere la lista. Reintent\u00e1 la consulta.',
+    );
+    expect(host.textContent).not.toContain('SECRET: protocol catalogue internals');
+    expect(host.querySelector<HTMLButtonElement>('.head generic-button button')?.disabled).toBe(
+      true,
+    );
+
+    const retry = Array.from(
+      host.querySelectorAll<HTMLButtonElement>('generic-callout generic-button button'),
+    ).find(button => button.textContent?.includes('Reintentar'));
+    retry?.click();
+    expect(protocols.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('vaultStatusReadFailureShowsSafeRetryAndNeverExposesBackendDetail', () => {
+    const host = render();
+    status.error.set(new Error('SECRET: vault topology and credentials'));
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('No se pudo verificar el estado del Vault');
+    expect(host.textContent).toContain(
+      'Pod\u00e9s seguir viendo los proveedores, pero no pudimos confirmar si el servicio de claves est\u00e1 disponible. Reintent\u00e1 la consulta.',
+    );
+    expect(host.textContent).not.toContain('SECRET: vault topology and credentials');
+
+    const retry = Array.from(
+      host.querySelectorAll<HTMLButtonElement>('generic-callout generic-button button'),
+    ).find(button => button.textContent?.includes('Reintentar'));
+    retry?.click();
+    expect(status.reload).toHaveBeenCalledTimes(1);
   });
 
   it('addTestsFirst_andARejectedKeyStoresNothing', () => {
@@ -157,10 +238,49 @@ describe('LlmProvidersPanelComponent', () => {
     panel.add(NEW_GROQ);
 
     expect(service['create']).not.toHaveBeenCalled();
-    expect(panel.drawerError()?.title).toBe('La clave no es válida (422)');
-    expect(panel.drawerError()?.body).toContain('No se guardó nada en el vault ni en la base.');
+    expect(panel.drawerError()?.title).toBe('La clave no es válida');
+    expect(panel.drawerError()?.body).toBe(
+      'No se guardó nada. Revisá la clave e intentá de nuevo.',
+    );
+    expect(panel.drawerError()?.body).not.toContain('El proveedor rechazó la clave.');
     expect(panel.drawerTest()).toEqual({ status: 'error', message: 'Rechazada por el proveedor' });
     expect(panel.overlay()?.kind).toBe('add');
+  });
+
+  it('usesTheEnglishStaticRejectionCopyWithoutShowingBackendDetails', () => {
+    render(GLOBAL_SCOPE, [GROQ_CARD, ANTHROPIC_CARD, ONNX_CARD], 'en');
+    service['testNew'].mockReturnValue(
+      throwError(() => problem(422, { detail: 'SECRET: invalid API credential' })),
+    );
+    panel.openAdd();
+
+    panel.add(NEW_GROQ);
+
+    expect(panel.drawerError()?.body).toBe('Nothing was saved. Check the key and try again.');
+    expect(panel.drawerError()?.body).not.toContain('SECRET: invalid API credential');
+  });
+
+  it('usesTheSafe422CopyForAnApiErrorWithoutShowingItsRawDetail', () => {
+    render();
+    const rejectedCredential: ProblemDetails & { error: string } = {
+      type: 'https://api.example/errors/provider-rejected',
+      title: 'Unprocessable Entity',
+      status: 422,
+      detail: 'SECRET: provider authentication diagnostics',
+      instance: '/llm/admin/providers',
+      requestId: 'req-1',
+      error: 'provider_unavailable',
+    };
+    service['create'].mockReturnValue(throwError(() => new ApiError(rejectedCredential, null)));
+    panel.openAdd();
+
+    panel.add(NEW_GROQ);
+
+    expect(panel.drawerError()?.title).toBe('La clave no es válida');
+    expect(panel.drawerError()?.body).toBe(
+      'No se guardó nada. Revisá la clave e intentá de nuevo.',
+    );
+    expect(panel.drawerError()?.body).not.toContain('SECRET: provider authentication diagnostics');
   });
 
   it('addSavesAfterTheTest_closesTheDrawerAndReloads', () => {
@@ -206,7 +326,7 @@ describe('LlmProvidersPanelComponent', () => {
     panel.add(NEW_GROQ);
 
     expect(panel.drawerError()).toEqual({
-      title: 'El vault no responde (503)',
+      title: 'El vault no responde',
       body: 'No se guardó nada. Probá de nuevo en unos minutos.',
     });
     expect(status.reload).toHaveBeenCalled();
@@ -276,8 +396,112 @@ describe('LlmProvidersPanelComponent', () => {
 
     panel.remove();
 
-    expect(toast.error).toHaveBeenCalledWith('No se pudo completar la operación', 'No existe.');
+    expect(toast.error).toHaveBeenCalledWith(
+      'No se pudo completar la operación',
+      'El proveedor ya no está disponible. Actualizá la lista e intentá de nuevo.',
+    );
     expect(cards.reload).toHaveBeenCalled();
+  });
+
+  it('uses localized safe fallbacks for network, server and unrecognized client failures', () => {
+    render();
+    const failures = [
+      {
+        status: 0,
+        detail: 'network secret',
+        expected:
+          'El servicio de proveedores de IA no se encuentra disponible. Por favor, intentá de nuevo en unos minutos.',
+      },
+      {
+        status: 503,
+        detail: 'SQL password=secret',
+        expected:
+          'El servicio de proveedores de IA no se encuentra disponible. Por favor, intentá de nuevo en unos minutos.',
+      },
+      {
+        status: 400,
+        detail: 'worker internals',
+        expected: 'No pudimos quitar el proveedor. Actualizá la lista y volvé a intentar.',
+      },
+    ];
+
+    failures.forEach((failure, index) => {
+      service['remove'].mockReturnValueOnce(
+        throwError(() => problem(failure.status, { detail: failure.detail })),
+      );
+      panel.onAction(ANTHROPIC_CARD, 'remove');
+      panel.remove();
+
+      expect(toast.error.mock.calls[index]).toEqual([
+        'No se pudo completar la operación',
+        failure.expected,
+      ]);
+    });
+  });
+
+  it('aGenericFailureOfEachActionSaysWhatFailedAndNeverItsDetail', () => {
+    render();
+    const generic = (): HttpErrorResponse => problem(400, { detail: 'worker internals' });
+
+    service['testNew'].mockReturnValueOnce(throwError(generic));
+    panel.openAdd();
+    panel.testNew({ providerKey: 'openai-compatible', configuration: {}, secrets: {} });
+    expect(panel.drawerError()?.body).toBe(
+      'No pudimos probar la conexión con el proveedor. Revisá la URL y la clave, y volvé a intentar.',
+    );
+
+    service['create'].mockReturnValueOnce(throwError(generic));
+    panel.openAdd();
+    panel.add(NEW_GROQ);
+    expect(panel.drawerError()?.body).toBe(
+      'No pudimos guardar el proveedor. Revisá los datos ingresados y volvé a intentar.',
+    );
+
+    service['update'].mockReturnValueOnce(throwError(generic));
+    panel.onAction(GROQ_CARD, 'edit');
+    panel.edit({ displayName: 'Groq', configuration: {} });
+    expect(panel.drawerError()?.body).toBe(
+      'No pudimos guardar el proveedor. Revisá los datos ingresados y volvé a intentar.',
+    );
+
+    service['rotate'].mockReturnValueOnce(throwError(generic));
+    panel.onAction(GROQ_CARD, 'rotate');
+    panel.rotate({ apiKey: 'gsk_new' });
+    expect(panel.drawerError()?.body).toBe(
+      'No pudimos cambiar la clave. La clave actual sigue activa; volvé a intentar en unos minutos.',
+    );
+    expect(panel.drawerError()?.body).not.toContain('worker internals');
+  });
+
+  it('anAgreedErrorTypeShowsItsAgreedTextInsteadOfTheScreenText', () => {
+    render();
+    const denied: ProblemDetails = {
+      type: 'https://tpi.utn.edu.ar/errors/access-denied',
+      title: 'Forbidden',
+      status: 403,
+      detail: 'SECRET: role check failed for user 3fa85f64',
+      instance: '/llm/admin/providers/p1',
+      requestId: 'req-2',
+    };
+    service['update'].mockReturnValue(throwError(() => new ApiError(denied, 'access-denied')));
+    panel.onAction(GROQ_CARD, 'edit');
+
+    panel.edit({ displayName: 'Groq', configuration: {} });
+
+    expect(panel.drawerError()?.body).toBe('No tenés permisos para realizar esta acción.');
+    expect(panel.drawerError()?.body).not.toContain('3fa85f64');
+  });
+
+  it('theTitlesInEnglishDoNotCarryHttpCodes', () => {
+    render(GLOBAL_SCOPE, [GROQ_CARD, ANTHROPIC_CARD, ONNX_CARD], 'en');
+    service['create'].mockReturnValue(
+      throwError(() => problem(503, { error: 'secret_store_unavailable' })),
+    );
+    panel.openAdd();
+
+    panel.add(NEW_GROQ);
+
+    expect(panel.drawerError()?.title).toBe('The vault is not responding');
   });
 
   it('aNewUrlIsTestedWithTheStoredKeyRightAfterSaving_andTheNameAloneIsNot', () => {
@@ -292,7 +516,7 @@ describe('LlmProvidersPanelComponent', () => {
     service['testExisting'].mockReturnValue(throwError(() => problem(502, {})));
     panel.onAction(GROQ_CARD, 'edit');
     panel.edit({ displayName: 'Groq', configuration: { baseUrl: 'https://other.example/v1' } });
-    expect(service['testExisting']).toHaveBeenCalledWith(GLOBAL_SCOPE, 'p1');
+    expect(service['testExisting']).toHaveBeenCalledWith(GLOBAL_SCOPE, 'p1', { quiet: true });
     expect(panel.tests()['p1']).toEqual({ status: 'error', message: 'No responde' });
   });
 
@@ -322,6 +546,39 @@ describe('LlmProvidersPanelComponent', () => {
     expect(panel.visible()[0].id).toBe('g0');
   });
 
+  it.each<[string, 'topUp' | 'correctFunds', 'TOP_UP' | 'SET']>([
+    ['add', 'topUp', 'TOP_UP'],
+    ['correct', 'correctFunds', 'SET'],
+  ])('loadingTheBalance_%s_opensTheFormForThatKeyInThisScope', (_case, action, kind) => {
+    render(MINE_SCOPE);
+    const drawer = fixture.debugElement.query(By.directive(KeyFundsDrawerComponent))
+      .componentInstance as KeyFundsDrawerComponent;
+    const open = vi.spyOn(drawer, 'openFor');
+
+    panel.onAction(GROQ_CARD, action);
+
+    expect(open).toHaveBeenCalledWith(
+      {
+        scope: MINE_SCOPE,
+        credentialId: GROQ_CARD.id,
+        displayName: GROQ_CARD.displayName,
+        funds: null,
+      },
+      kind,
+    );
+  });
+
+  it('aLoadedBalance_reloadsTheCardsAndTellsWhoeverShowsTheSameKeys', () => {
+    render();
+    const changed = vi.fn();
+    panel.changed.subscribe(changed);
+
+    panel.onFundsUpdated();
+
+    expect(cards.reload).toHaveBeenCalled();
+    expect(changed).toHaveBeenCalled();
+  });
+
   it('testingAProviderShowsTheResultOnItsCard', () => {
     render();
     const pending = new Subject<ConnectionTest>();
@@ -336,6 +593,9 @@ describe('LlmProvidersPanelComponent', () => {
     service['testExisting'].mockReturnValue(throwError(() => problem(502, {})));
     panel.onAction(GROQ_CARD, 'test');
     expect(panel.tests()['p1']).toEqual({ status: 'error', message: 'No responde' });
+    expect(service['testExisting']).toHaveBeenCalledWith(GLOBAL_SCOPE, 'p1', {
+      quiet: true,
+    });
   });
 
   describe('provider detail', () => {
@@ -505,5 +765,127 @@ describe('LlmProvidersPanelComponent', () => {
       expect(wrapper).not.toBeNull();
       expect(getComputedStyle(wrapper!).display).toBe('block');
     });
+  });
+  it.each(['detail', 'edit', 'rotate', 'remove'] as const)(
+    'navigationClosesTheProviderOverlay: %s',
+    action => {
+      const host = render();
+      panel.onAction(GROQ_CARD, action);
+      fixture.detectChanges();
+      expect(host.querySelector('[role="dialog"]')).not.toBeNull();
+      navigation.next(new NavigationStart(2, '/admin/llm/models'));
+      fixture.detectChanges();
+      expect(panel.overlay()).toBeNull();
+      expect(host.querySelector('[role="dialog"]')).toBeNull();
+    },
+  );
+
+  it('navigationClosesTheAddDrawerAndClearsTransientValidation', () => {
+    render();
+    panel.openAdd();
+    panel.fieldErrors.set({ displayName: 'invalid' });
+    panel.drawerTest.set({ status: 'error', message: 'failed' });
+    navigation.next(new NavigationStart(2, '/admin/llm/calibration'));
+    fixture.detectChanges();
+    expect(panel.overlay()).toBeNull();
+    expect(panel.fieldErrors()).toEqual({});
+    expect(panel.drawerTest()).toBeNull();
+  });
+
+  it('navigationClosesTheKeyFundsDrawerAndReleasesItsOverlay', () => {
+    const host = render();
+    panel.onAction(GROQ_CARD, 'topUp');
+    fixture.detectChanges();
+    const drawer = fixture.debugElement.query(By.directive(KeyFundsDrawerComponent))
+      .componentInstance as KeyFundsDrawerComponent;
+    expect(drawer.open()).toBe(true);
+    expect(host.querySelector('[role="dialog"]')).not.toBeNull();
+    navigation.next(new NavigationStart(2, '/admin/llm/models'));
+    fixture.detectChanges();
+    expect(drawer.open()).toBe(false);
+    expect(host.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it('changingCourseClearsThePreviousCoursesOverlayAndTestState', () => {
+    render({ kind: 'course', courseId: 'a' });
+    panel.onAction(GROQ_CARD, 'detail');
+    panel.tests.set({ p1: { status: 'ok', latencyMs: 10 } });
+    fixture.componentRef.setInput('scope', { kind: 'course', courseId: 'b' });
+    fixture.detectChanges();
+    expect(panel.overlay()).toBeNull();
+    expect(panel.tests()).toEqual({});
+  });
+
+  it('switchingCardsAndRowsClosesStaleOverlaysWithoutChangingNavigation', () => {
+    const host = render();
+    panel.onAction(GROQ_CARD, 'detail');
+    fixture.detectChanges();
+    panel.setMode('list');
+    fixture.detectChanges();
+    expect(panel.mode()).toBe('list');
+    expect(panel.overlay()).toBeNull();
+    expect(host.querySelector('[role="dialog"]')).toBeNull();
+    panel.setMode('cards');
+    fixture.detectChanges();
+    expect(panel.mode()).toBe('cards');
+    expect(panel.overlay()).toBeNull();
+  });
+
+  it('navigationSubscriptionsAreDisposedWithThePanel', () => {
+    render();
+    fixture.destroy();
+    expect(() => navigation.next(new NavigationStart(2, '/admin/llm/models'))).not.toThrow();
+    expect(navigation.observed).toBe(false);
+  });
+  it.each(['view', 'route'] as const)(
+    'closesTheActualActionsMenuAndBackdropOnChange: %s',
+    change => {
+      const host = render();
+      host.querySelector<HTMLButtonElement>('generic-dropdown button')!.click();
+      fixture.detectChanges();
+      expect(document.querySelector('[role="menu"]')).not.toBeNull();
+      if (change === 'view') {
+        panel.setMode(panel.mode() === 'cards' ? 'list' : 'cards');
+      } else {
+        navigation.next(new NavigationStart(2, '/admin/llm/calibration'));
+      }
+      fixture.detectChanges();
+      expect(document.querySelector('[role="menu"]')).toBeNull();
+      expect(document.querySelector('.cdk-overlay-backdrop-showing')).toBeNull();
+      panel.setMode('cards');
+    },
+  );
+
+  it('anInvalidStoredViewCannotOpenAnOverlayOrBlockNavigation', () => {
+    const key = 'tpi.view.admin.llmProviders';
+    const previous = localStorage.getItem(key);
+    localStorage.setItem(key, 'invalid');
+    try {
+      const host = render();
+      expect(panel.mode()).toBe('cards');
+      expect(panel.overlay()).toBeNull();
+      expect(host.querySelector('[role="dialog"]')).toBeNull();
+      expect(() => navigation.next(new NavigationStart(2, '/admin/llm/models'))).not.toThrow();
+    } finally {
+      if (previous === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, previous);
+    }
+  });
+
+  it('aViewPreferenceWriteFailureDoesNotKeepAnOverlayOpen', () => {
+    render();
+    panel.onAction(GROQ_CARD, 'detail');
+    const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('storage blocked');
+    });
+    try {
+      expect(() => panel.setMode('list')).not.toThrow();
+      fixture.detectChanges();
+      expect(panel.mode()).toBe('list');
+      expect(panel.overlay()).toBeNull();
+    } finally {
+      write.mockRestore();
+      panel.setMode('cards');
+    }
   });
 });

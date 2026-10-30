@@ -1,100 +1,49 @@
-<fieldset class="form-section">
-  <legend class="section-legend">{{ 'theoryForm.mcLegend' | t }}</legend>
-  <!-- How the chosen mode grades lives in the help beside it, so the form stays short. -->
+<fieldset class="form-section answer-section">
+  <legend class="section-legend">
+    <span class="legend-icon" aria-hidden="true"><generic-icon name="quiz" [size]="16" /></span>
+    <span class="legend-text">{{ 'theoryForm.answers' | t }}</span>
+  </legend>
+  <!-- How it is graded: three choices in the middle, each with its own color to tell them apart. -->
   <div class="scoring-row">
-    <div class="scoring-mode">
-      <generic-select
-        [label]="'theoryForm.howGraded' | t"
-        [options]="modeOptions()"
-        [value]="kind()"
-        (valueChange)="onKindChange($event)"
-        [error]="error('criterion.scoring.mode')"
-      />
-    </div>
-    <app-help-hint
-      class="control-help"
-      [iconSize]="20"
-      [title]="'theoryForm.howGraded' | t"
-      [steps]="[modeHelp()]"
+    <!-- One box with the three ways; the chosen one takes its own color (see the stylesheet). -->
+    <generic-segmented
+      class="mode-group"
+      size="sm"
+      [label]="'theoryForm.howGraded' | t"
+      [options]="modeOptions()"
+      [value]="kind()"
+      (valueChange)="onKindChange($event)"
     />
+    <app-help-hint [iconSize]="18" [title]="'theoryForm.howGraded' | t" [steps]="[modeHelp()]" />
   </div>
-  @if (kind() === 'MULTIPLE') {
-    <div class="penalty-row partial-toggle">
-      <generic-checkbox
-        [label]="'theoryForm.partialLabel' | t"
-        [checked]="partial()"
-        (checkedChange)="partialChanged.emit($event)"
-      />
-      <app-help-hint
-        [iconSize]="20"
-        [title]="'theoryForm.partialLabel' | t"
-        [steps]="['theoryForm.partialDescription' | t]"
-      />
-    </div>
-  }
-  <!-- A short label; the example and what an unanswered question is worth are in its help. -->
-  <div class="penalty-row">
-    <generic-checkbox
-      [label]="penaltyLabel()"
-      [checked]="penalty()"
-      (checkedChange)="penaltyChanged.emit($event)"
-    />
-    <app-help-hint
-      [iconSize]="20"
-      [title]="penaltyLabel()"
-      [steps]="[penaltyHelp(), 'theoryForm.unansweredZero' | t]"
-    />
-  </div>
-  @if (usesWeights()) {
-    <div class="weights-summary">
-      @if (weightsValid()) {
-        <generic-badge tone="success" appearance="soft" size="md">
-          ✓ {{ 'theoryForm.weightsAllCorrect' | t }}
-        </generic-badge>
-      } @else if (invalidWeightRange()) {
-        <generic-badge tone="danger" appearance="soft" size="md">
-          ⚠️ {{ 'theoryForm.weightsRange' | t }}
-        </generic-badge>
-      } @else {
-        <generic-badge tone="danger" appearance="soft" size="md">
-          ⚠️ {{ 'theoryForm.weightsSum' | t: { sum: positiveWeightsSum() } }}
-        </generic-badge>
-      }
-      @if (negativeWeightsSum() < 0) {
-        <generic-badge tone="neutral" appearance="outline" size="md">
-          {{ 'theoryForm.negativeSum' | t: { sum: -negativeWeightsSum() } }}
-        </generic-badge>
-      }
-      <generic-button variant="ghost" size="sm" (click)="splitWeights.emit()">
-        {{ 'theoryForm.splitEvenly' | t }}
-      </generic-button>
-    </div>
+  @if (error('criterion.scoring.mode')) {
+    <generic-callout class="field-error-banner" tone="danger" density="compact">
+      <p>{{ error('criterion.scoring.mode') }}</p>
+    </generic-callout>
   }
   @if (error('payload.options') || error('payload')) {
     <generic-callout class="field-error-banner" tone="danger" density="compact">
       <p>{{ error('payload.options') || error('payload') }}</p>
     </generic-callout>
   }
-  <div class="options-list">
+  <!-- One row per option: the mark on the left says which ones are right. -->
+  <ol #optionsList class="options-list">
     @for (opt of options(); track $index) {
-      <div
+      <li
         class="option-row"
         [class.is-correct]="isCorrect($index)"
         [class.is-penalty]="usesWeights() && (weights()[$index] ?? 0) < 0"
       >
         <button
           type="button"
-          class="correct-selector-btn"
+          class="correct-mark"
           [class.selected]="isCorrect($index)"
+          [attr.aria-pressed]="isCorrect($index)"
+          [attr.aria-label]="'theoryForm.correctOptionN' | t: { n: $index + 1 }"
           (click)="correctToggled.emit($index)"
-          [title]="
-            (multipleAnswers() ? 'theoryForm.toggleCorrect' : 'theoryForm.markCorrectOption') | t
-          "
         >
           @if (isCorrect($index)) {
-            ✓ {{ 'theoryForm.correctMarked' | t }}
-          } @else {
-            {{ 'theoryForm.markCorrectShort' | t }}
+            <generic-icon name="check" [size]="14" />
           }
         </button>
         <div class="option-input-wrapper">
@@ -105,49 +54,33 @@
           />
         </div>
         @if (usesWeights()) {
+          <!-- A weight typed on a correct option stays fixed; "Repartir" gives them all back. -->
           <div class="weight-input-wrapper">
-            <span class="weight-label">{{ 'theoryForm.weightLabel' | t }}</span>
             <generic-input
               placeholder="0"
               [value]="weight($index)"
               (valueChange)="weightChanged.emit({ index: $index, value: +$event })"
             />
-            @if (isCorrect($index)) {
-              <generic-button
-                class="weight-lock"
-                size="sm"
-                [variant]="isWeightLocked($index) ? 'gold' : 'ghost'"
-                [attr.aria-pressed]="isWeightLocked($index)"
-                [ariaLabel]="
-                  (isWeightLocked($index) ? 'theoryForm.unlockWeight' : 'theoryForm.lockWeight')
-                    | t: { n: $index + 1 }
-                "
-                [title]="
-                  (isWeightLocked($index) ? 'theoryForm.weightFixed' : 'theoryForm.weightAuto') | t
-                "
-                (click)="weightLockToggled.emit($index)"
-              >
-                {{
-                  (isWeightLocked($index) ? 'theoryForm.weightFixed' : 'theoryForm.weightAuto') | t
-                }}
-              </generic-button>
-            }
+            <span aria-hidden="true">%</span>
           </div>
         }
         @if (options().length > 2) {
-          <generic-button
-            variant="ghost"
-            destructive
+          <button
+            genericIconButton
             size="sm"
-            [ariaLabel]="'theoryForm.removeOption' | t: { n: $index + 1 }"
+            type="button"
+            class="remove-option"
+            [attr.aria-label]="'theoryForm.removeOption' | t: { n: $index + 1 }"
             (click)="optionRemoved.emit($index)"
           >
-            {{ 'common.actions.delete' | t }}
-          </generic-button>
+            <generic-icon name="trash" [size]="16" />
+          </button>
+        } @else {
+          <span class="remove-slot" aria-hidden="true"></span>
         }
-      </div>
+      </li>
     }
-  </div>
+  </ol>
   @if (
     error('criterion.weights') ||
     error('criterion.correct_indexes') ||
@@ -167,9 +100,75 @@
       </p>
     </generic-callout>
   }
-  <div class="section-actions">
-    <generic-button variant="secondary" size="sm" (click)="optionAdded.emit()">
-      {{ 'theoryForm.addOption' | t }}
-    </generic-button>
+  <button
+    #addOption
+    genericButton
+    variant="ghost"
+    size="sm"
+    type="button"
+    class="add-row"
+    (click)="optionAdded.emit()"
+  >
+    {{ 'theoryForm.addOption' | t }}
+  </button>
+  <!-- The grading rules stay fixed in the bottom right corner: adding options never moves them. -->
+  <div class="grading-rules">
+    <!-- With weights: spread them evenly, and a bar that fills with what the right ones add up. -->
+    @if (usesWeights()) {
+      <generic-button
+        variant="ghost"
+        size="sm"
+        [title]="'theoryForm.splitEvenly' | t"
+        (click)="splitWeights.emit()"
+      >
+        {{ 'theoryForm.split' | t }}
+      </generic-button>
+      <!-- The label of the bar is the sum itself, so it reads in one line. -->
+      <generic-progress
+        class="weights-bar"
+        size="sm"
+        [value]="positiveWeightsSum()"
+        [max]="100"
+        [tone]="weightsTone()"
+        [label]="
+          invalidWeightRange()
+            ? ('theoryForm.weightsRange' | t)
+            : negativeWeightsSum() < 0
+              ? ('theoryForm.weightsBar' | t: { sum: positiveWeightsSum() }) +
+                ' · ' +
+                ('theoryForm.weightsBarNegative' | t: { sum: -negativeWeightsSum() })
+              : ('theoryForm.weightsBar' | t: { sum: positiveWeightsSum() })
+        "
+        [valueText]="null"
+      />
+    }
+    <div class="grading-checks">
+      @if (kind() === 'MULTIPLE') {
+        <div class="penalty-row partial-toggle">
+          <generic-checkbox
+            [label]="'theoryForm.partialLabel' | t"
+            [checked]="partial()"
+            (checkedChange)="partialChanged.emit($event)"
+          />
+          <app-help-hint
+            [iconSize]="18"
+            [title]="'theoryForm.partialLabel' | t"
+            [steps]="['theoryForm.partialDescription' | t]"
+          />
+        </div>
+      }
+      <div class="penalty-row">
+        <generic-checkbox
+          [label]="penaltyLabel()"
+          [checked]="penalty()"
+          (checkedChange)="penaltyChanged.emit($event)"
+        />
+        <app-help-hint
+          [iconSize]="18"
+          [title]="penaltyLabel()"
+          [steps]="[penaltyHelp(), 'theoryForm.unansweredZero' | t]"
+        />
+      </div>
+    </div>
   </div>
 </fieldset>

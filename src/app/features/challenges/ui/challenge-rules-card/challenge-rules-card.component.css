@@ -1,0 +1,38 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.field {
+  min-height: 66px;
+}
+
+:host generic-select,
+:host generic-input,
+:host generic-switch,
+:host app-number-stepper {
+  display: block;
+  width: 100%;
+}
+
+:host generic-switch {
+  display: flex;
+  align-items: center;
+  height: 40px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.ai-retry {
+  margin-left: var(--space-1);
+}

@@ -695,9 +695,7 @@ describe('InMemoryRoadmapAdapter', () => {
 
       const reasons = progress.nodes.filter(n => lockedUnit.has(n.nodeId)).map(n => n.blockReason);
 
-      expect(reasons.every(r => r === 'prerequisite_pending' || r === 'content_not_read')).toBe(
-        true,
-      );
+      expect(reasons.every(r => r === 'prerequisite_pending')).toBe(true);
     });
 
     it('reports a node the teacher switched off as unavailable', async () => {

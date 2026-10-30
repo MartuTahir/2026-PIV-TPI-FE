@@ -1,7 +1,9 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
@@ -15,7 +17,10 @@ import {
   GenericCard,
   GenericEmptyState,
   GenericInput,
+  GenericIcon,
+  GenericTooltip,
   GenericPagination,
+  GenericSkeleton,
   GenericSegmented,
   GenericSegmentedOption,
   GenericTable,
@@ -30,10 +35,11 @@ import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
 
+import { indicatorName, valueWithUnit } from '../../data-access/alert-labels';
 import {
-  ALERT_INDICATOR_LABELS,
-  ALERT_INDICATOR_UNITS,
+  ALERT_INDICATORS,
   Alert,
+  AlertPageQuery,
   AlertStatus,
 } from '../../data-access/alerts.models';
 import { formatAlertDescription } from '../../data-access/alerts-formatter';
@@ -83,7 +89,7 @@ interface AlertFilters {
 
 /**
  * The alerts of the monitoring screen (S3-29 / HU23), as cards or as a table (`list-views`),
- * paged on the client: `GET /reports/alerts` answers the whole, bounded list.
+ * paged by the backend: only the visible window is downloaded.
  *
  * The search looks at what the admin reads (the indicator's name, the course's name and the
  * friendly description), never at codes or ids. An alert is Activa (green) while its threshold
@@ -100,7 +106,10 @@ interface AlertFilters {
     GenericCard,
     GenericEmptyState,
     GenericInput,
+    GenericIcon,
+    GenericTooltip,
     GenericPagination,
+    GenericSkeleton,
     GenericSegmented,
     GenericTable,
     GenericTableCell,
@@ -110,19 +119,27 @@ interface AlertFilters {
   templateUrl: './active-alerts-list.component.html',
   styleUrl: './active-alerts-list.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { tabindex: '-1' },
 })
 export class ActiveAlertsListComponent {
+  private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly i18n = inject(I18nPort);
   private readonly format = inject(RegionalFormatService);
 
   /** Internal alerts list. */
   readonly alerts = input<Alert[]>([]);
+  readonly total = input(0);
+  readonly loading = input(false);
+  readonly queryChange = output<AlertPageQuery>();
 
   /** Names of the courses by id: a course is shown and searched by its name, never by its id. */
   readonly courseNames = input<ReadonlyMap<string, string>>(new Map());
 
   /** Emitted when a teacher or administrator clicks "Notificar Alumnos" on an alert (HU23 / S3-30). */
   readonly notify = output<Alert>();
+
+  readonly delete = output<Alert>();
+  readonly deleting = input(false);
 
   /** Search over the indicator, the course and the description. */
   readonly searchName = signal('');
@@ -138,17 +155,10 @@ export class ActiveAlertsListComponent {
 
   readonly pageSize = computed(() => (this.mode() === 'cards' ? CARDS_PAGE_SIZE : LIST_PAGE_SIZE));
 
-  /** Courses that have alerts: the only ones the filter offers. */
-  readonly courseIds = computed(() => [
-    ...new Set(this.alerts().flatMap(alert => (alert.courseId ? [alert.courseId] : []))),
-  ]);
-
-  /** "Only the platform" is offered when some alert belongs to no course. */
+  /** Platform filtering stays available even when the current page has no global row. */
   readonly platformOption = computed(() => {
     this.i18n.lang();
-    return this.alerts().some(alert => !alert.courseId)
-      ? [{ value: PLATFORM_ONLY, label: this.i18n.t('admin.courseCatalog.platformOnly') }]
-      : [];
+    return [{ value: PLATFORM_ONLY, label: this.i18n.t('admin.courseCatalog.platformOnly') }];
   });
 
   /** Texts of the course filter, in the active language. */
@@ -182,46 +192,46 @@ export class ActiveAlertsListComponent {
     return query !== '' || course !== '' || status !== ALL_STATUSES;
   });
 
-  /**
-   * Alerts matching the search, the course and the status. The active ones come first, in cards and
-   * in the table alike, so an inactive alert never pushes an active one to a later page; within each
-   * status the order the backend sent them is kept.
-   */
-  readonly filteredAlerts = computed(() => {
-    this.i18n.lang();
-    const { query, course, status } = this.filters();
-    return this.alerts()
-      .filter(alert => {
-        const matchesCourse =
-          !course || (course === PLATFORM_ONLY ? !alert.courseId : alert.courseId === course);
-        const matchesStatus = status === ALL_STATUSES || alert.status === status;
-        return matchesCourse && matchesStatus && (!query || this.searchText(alert).includes(query));
-      })
-      .sort((a, b) => activeFirst(a) - activeFirst(b));
+  /** Filters reset the window; refreshing data keeps the page being read. */
+  readonly page = linkedSignal({
+    source: () => ({ filters: this.filters(), size: this.pageSize() }),
+    computation: () => 0,
   });
 
-  readonly total = computed(() => this.filteredAlerts().length);
+  /** The server has already filtered, ordered and paginated these rows. */
+  readonly visible = computed(() => this.alerts());
 
-  /**
-   * Zero-based page. A new filter goes back to the first page. A refresh of the list (the page
-   * reads it again every few seconds) or a change of view keeps the first visible alert on screen,
-   * clamped to the last page, so the admin is never sent back to page 1 while reading.
-   */
-  readonly page = linkedSignal<{ filters: AlertFilters; total: number; size: number }, number>({
-    source: () => ({ filters: this.filters(), total: this.total(), size: this.pageSize() }),
-    computation: ({ filters, total, size }, previous) => {
-      if (!previous || !sameFilters(previous.source.filters, filters)) {
-        return 0;
+  constructor() {
+    effect(() => {
+      this.i18n.lang();
+      const { query, course, status } = this.filters();
+      this.queryChange.emit({
+        page: this.page(),
+        size: this.pageSize(),
+        status: status === ALL_STATUSES ? undefined : status,
+        courseId: course && course !== PLATFORM_ONLY ? course : undefined,
+        platform: course === PLATFORM_ONLY,
+        q: query,
+        indicators: query
+          ? ALERT_INDICATORS.filter(value =>
+              searchable(indicatorName(this.i18n, value)).includes(query),
+            )
+          : [],
+        courses: query
+          ? [...this.courseNames()]
+              .filter(([, name]) => searchable(name).includes(query))
+              .map(([id]) => id)
+          : [],
+        globalMatch: !!query && searchable(this.i18n.t('admin.alerts.list.global')).includes(query),
+      });
+    });
+    effect(() => {
+      if (!this.loading()) {
+        const last = Math.max(0, Math.ceil(this.total() / this.pageSize()) - 1);
+        if (this.page() > last) this.page.set(last);
       }
-      const firstVisible = previous.value * previous.source.size;
-      return Math.min(Math.floor(firstVisible / size), Math.max(0, Math.ceil(total / size) - 1));
-    },
-  });
-
-  /** Alerts of the page on screen. */
-  readonly visible = computed(() =>
-    this.filteredAlerts().slice(this.page() * this.pageSize(), (this.page() + 1) * this.pageSize()),
-  );
+    });
+  }
 
   /** "Mostrando 1–6 de 14 alertas", announced when the filters or the page change. */
   readonly rangeLabel = computed(() => {
@@ -245,6 +255,7 @@ export class ActiveAlertsListComponent {
       { key: 'value', header: header('value') },
       { key: 'triggeredAt', header: header('triggeredAt') },
       { key: 'notification', header: header('notification') },
+      { key: 'actions', header: header('actions'), align: 'right' },
     ];
   });
 
@@ -267,6 +278,13 @@ export class ActiveAlertsListComponent {
     return this.visible().find(alert => alert.id === row['id']);
   }
 
+  deleteLabel(alert: Alert): string {
+    return this.i18n.t('admin.alerts.list.deleteLabel', {
+      indicator: this.getIndicatorLabel(alert),
+      course: this.courseLabel(alert),
+    });
+  }
+
   setMode(mode: ViewMode): void {
     this.mode.set(mode);
     try {
@@ -274,6 +292,17 @@ export class ActiveAlertsListComponent {
     } catch {
       // The preference is a convenience: without storage the default view is used.
     }
+  }
+
+  /** Return keyboard focus to the results after explicit pagination. */
+  changePage(page: number): void {
+    this.page.set(page);
+    this.focusResults();
+  }
+
+  /** Keeps keyboard focus in the results when the action's row is removed. */
+  focusResults(): void {
+    this.element.nativeElement.focus();
   }
 
   setStatusFilter(value: string): void {
@@ -327,43 +356,18 @@ export class ActiveAlertsListComponent {
     return this.format.dateTime(value ?? '');
   }
 
-  /**
-   * Resolves the human-readable label in Spanish for the breached indicator.
-   */
+  /** Name of the breached indicator, in the user's language. */
   getIndicatorLabel(alert: Alert): string {
-    return ALERT_INDICATOR_LABELS[alert.indicator] ?? alert.indicator;
+    return indicatorName(this.i18n, alert.indicator);
   }
 
-  /**
-   * Formats the current breach metric value with appropriate unit.
-   */
+  /** The current value of the breached indicator, with its unit. */
   formatValue(alert: Alert): string {
-    const unit = ALERT_INDICATOR_UNITS[alert.indicator] ?? '';
-    return unit ? `${alert.currentValue} ${unit}` : `${alert.currentValue}`;
+    return valueWithUnit(this.i18n, alert.indicator, alert.currentValue);
   }
 
-  /**
-   * Translates and formats the technical alert details into a friendly Spanish description.
-   */
+  /** The technical details of the alert as a description in the user's language. */
   getAlertDescription(alert: Alert): string {
-    return formatAlertDescription(alert);
+    return formatAlertDescription(alert, this.i18n);
   }
-
-  /** Everything the admin reads about an alert, as the search compares it. */
-  private searchText(alert: Alert): string {
-    const description = alert.details ? this.getAlertDescription(alert) : '';
-    return searchable(
-      [this.getIndicatorLabel(alert), this.courseLabel(alert), description].join(' '),
-    );
-  }
-}
-
-/** Sort key that puts active alerts before inactive ones; `sort` is stable, so ties keep their order. */
-function activeFirst(alert: Alert): number {
-  return alert.status === 'ACTIVE' ? 0 : 1;
-}
-
-/** Two filter states are the same when every filter holds the same value. */
-function sameFilters(a: AlertFilters, b: AlertFilters): boolean {
-  return a.query === b.query && a.course === b.course && a.status === b.status;
 }

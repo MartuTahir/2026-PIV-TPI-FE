@@ -2,6 +2,12 @@
   display: block;
 }
 
+/* A wide table scrolls inside its own frame instead of widening the page. */
+.table-scroll {
+  min-width: 0;
+  overflow-x: auto;
+}
+
 .history-loading {
   display: grid;
   gap: var(--space-2);
@@ -11,6 +17,10 @@
   display: grid;
   gap: var(--space-1);
   overflow-wrap: anywhere;
+
+  /* A cell sizes itself to its longest content: without a cap, a reason typed without spaces
+     stretches the column over the rest of the table. The text wraps inside the cap. */
+  max-inline-size: 40ch;
 }
 
 .revocation {
@@ -20,10 +30,10 @@
   font-size: var(--fs-small);
 }
 
+/* Same gap as the reports tab leaves between its table and its pager. */
 .pagination {
-  display: flex;
-  justify-content: center;
-  padding-block: var(--space-4);
+  display: block;
+  margin-block-start: var(--space-5);
 }
 
 .visually-hidden {

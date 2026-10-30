@@ -1,3 +1,4 @@
+import { formatIsoDay } from '../../../core/format';
 import { CourseCohortDetail } from '../../courses/data-access/cohort-detail.models';
 
 export interface TeachingDestination {
@@ -10,8 +11,14 @@ export interface TeachingOptions {
   readonly cohorts: { value: string; label: string; courseId: string }[];
 }
 
-/** Only writable, non-archived teaching assignments can prepare a template. */
-export function toTeachingOptions(details: readonly CourseCohortDetail[]): TeachingOptions {
+/**
+ * Only writable, non-archived teaching assignments can prepare a template. The dates of each
+ * cohort are written in the order of `locale`.
+ */
+export function toTeachingOptions(
+  details: readonly CourseCohortDetail[],
+  locale = 'es-AR',
+): TeachingOptions {
   const courses = new Map<string, string>();
   const cohorts = new Map<string, TeachingOptions['cohorts'][number]>();
   for (const detail of details) {
@@ -26,7 +33,7 @@ export function toTeachingOptions(details: readonly CourseCohortDetail[]): Teach
     cohorts.set(detail.id, {
       value: detail.id,
       courseId: detail.courseBaseId,
-      label: `${detail.courseBaseName} — ${detail.startDate} / ${detail.endDate}`,
+      label: `${detail.courseBaseName} — ${formatIsoDay(detail.startDate, locale) ?? detail.startDate} / ${formatIsoDay(detail.endDate, locale) ?? detail.endDate}`,
     });
   }
   return {

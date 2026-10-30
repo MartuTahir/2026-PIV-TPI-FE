@@ -4,7 +4,7 @@ import { GenericCard, GenericTable, GenericTableColumn, GenericTableRow } from '
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ContentSummary } from '../../data-access/content-catalog.models';
-import { formatInScale, gradeScaleLabel, gradeScaleOf } from '../../data-access/grade-scale';
+import { formatInScale, gradeScaleOf } from '../../data-access/grade-scale';
 
 /** A row of the quiz table; keeps `contentId` for navigation, hidden from the columns. */
 interface QuizRow extends GenericTableRow {
@@ -53,8 +53,8 @@ export const toQuizRows = (i18n: I18nPort, items: readonly ContentSummary[]): Qu
       correction: i18n.has(`quizList.correction.${item.correction}`)
         ? i18n.t(`quizList.correction.${item.correction}`)
         : item.correction,
-      totalPoints: formatInScale(item.totalPoints, scale),
-      gradeScale: gradeScaleLabel(scale),
+      totalPoints: formatInScale(item.totalPoints, scale, i18n.locale()),
+      gradeScale: i18n.t('quizList.gradeScaleRange', { max: scale }),
       itemCount: item.itemCount,
       createdAt: formatQuizDate(item.createdAt, i18n.locale()),
     };

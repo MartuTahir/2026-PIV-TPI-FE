@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 
 import type { AccountingItem } from '../../data-access/accounting.models';
-import { AccountingItemSlotComponent } from './accounting-item-slot.component';
+import { AccountingItemSlotComponent, DOUBLE_CLICK_MS } from './accounting-item-slot.component';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 describe('AccountingItemSlotComponent', () => {
@@ -72,6 +72,59 @@ describe('AccountingItemSlotComponent', () => {
 
     expect(tile()?.getAttribute('aria-label')).toBe('Escudo · 1/2 usos, 1 unidades');
     expect(host.textContent).not.toContain('1/2');
+  });
+
+  describe('with the mouse', () => {
+    const COFRE: AccountingItem = {
+      id: 'i1',
+      scope: 'ALL',
+      name: 'Cofre',
+      art: { kind: 'chest', tier: 1 },
+      quantity: 1,
+    };
+    const mouseClick = (): void => {
+      host.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      tile()?.click();
+    };
+
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it('picks the item once the double-click wait is over', () => {
+      const picked = vi.fn();
+      fixture.componentInstance.picked.subscribe(picked);
+      show(COFRE);
+
+      mouseClick();
+      expect(picked).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(DOUBLE_CLICK_MS);
+      expect(picked).toHaveBeenCalledTimes(1);
+    });
+
+    it('picks nothing on a double click, so the popup does not open on the way', () => {
+      const picked = vi.fn();
+      fixture.componentInstance.picked.subscribe(picked);
+      show(COFRE);
+
+      mouseClick();
+      mouseClick();
+      tile()?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+      vi.advanceTimersByTime(DOUBLE_CLICK_MS);
+
+      expect(picked).not.toHaveBeenCalled();
+    });
+  });
+
+  it('picks the item at once when pressed with a key', () => {
+    const picked = vi.fn();
+    fixture.componentInstance.picked.subscribe(picked);
+    show({ id: 'i1', scope: 'ALL', name: 'Cofre', art: { kind: 'chest', tier: 1 }, quantity: 1 });
+
+    host.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    tile()?.click();
+
+    expect(picked).toHaveBeenCalledTimes(1);
   });
 
   it('marks the picked item and tells the view when it is pressed', () => {

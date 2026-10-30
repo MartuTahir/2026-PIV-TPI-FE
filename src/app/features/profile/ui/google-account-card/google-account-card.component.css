@@ -8,16 +8,19 @@
 .stack {
   flex-direction: column;
   height: 100%;
+
+  /* The body is as tall as the tallest step, so the card (and the row) keeps one size at every step. */
+  min-height: var(--profile-security-body-height, 11rem);
 }
 
 .stack > :last-child {
   margin-top: auto;
 }
 
-/* Actions sit on the right edge of the card, like the password card's. */
+/* Actions sit on the right edge of the card, like the password card's. Two of them share one row. */
 .stack > .actions {
-  flex-flow: column nowrap;
-  align-items: flex-end;
+  flex-flow: row nowrap;
+  align-items: center;
   justify-content: flex-end;
 }
 
@@ -54,14 +57,21 @@ generic-card {
   gap: var(--space-2);
 }
 
-/* Every card action has the same fixed width: the widest label of the profile cards fits in it. */
+/* Every single card action has the same fixed width: the widest label of the profile cards fits in it. */
 .stack > generic-button,
-.stack > .actions > generic-button,
+.stack > .actions > generic-button:only-child,
 .stack > app-google-button {
   display: block;
   width: var(--profile-action-width, 16rem);
   max-width: 100%;
   margin-left: auto;
+}
+
+/* A pair of actions splits the row in two equal buttons. */
+.stack > .actions > generic-button:not(:only-child) {
+  display: block;
+  flex: 1 1 0;
+  min-width: 0;
 }
 
 /* Same heading as the other profile cards, so every title and its help sit in the same place. */

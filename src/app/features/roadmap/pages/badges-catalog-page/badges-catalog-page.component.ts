@@ -1,18 +1,21 @@
 import {
   Component,
+  ChangeDetectionStrategy,
   ElementRef,
   Injector,
   afterNextRender,
   computed,
+  effect,
+  untracked,
   inject,
   linkedSignal,
   signal,
   viewChild,
 } from '@angular/core';
-import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute } from '@angular/router';
 
-import { type Observable, defer, distinctUntilChanged, skip } from 'rxjs';
+import { type Observable, defer } from 'rxjs';
 
 import {
   GenericBadge,
@@ -30,13 +33,18 @@ import {
   GenericText,
   GenericTextarea,
   GenericTitle,
-  GenericTooltip,
+  ThemeService as UiThemeService,
 } from '@2026-p4-fe/ui';
 
+import { VisionService } from '../../../../core/a11y/vision.service';
+import { AccentService } from '../../../../core/accent/accent.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PermissionsService } from '../../../../core/services/permissions.service';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 
 import { BadgesDataPort } from '../../data-access/badges/badges-data.port';
 import { BadgesApiError } from '../../data-access/badges-http/http-badges.adapter';
+import { isSessionFailure } from '../../data-access/load-failure';
 import {
   BADGE_DESCRIPTION_MAX_LENGTH,
   CRITERION_LABEL,
@@ -50,11 +58,14 @@ import {
 } from '../../data-access/badges/badges.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { RoadmapRoleService } from '../../data-access/session/roadmap-role.service';
+import { ThemeService as RoadmapThemeService } from '../../data-access/theme/theme.service';
 import { StudentBadgesComponent } from '../../ui/student-badges/student-badges.component';
 import { BADGE_ICONS } from '../../ui/badge-icons/badge-icons';
 import type { BadgeIcon } from '../../ui/badge-icons/badge-icons';
 import { GENERIC_ICONS } from '../../ui/badge-icons/generic-icons';
 import type { GenericIcon } from '../../ui/badge-icons/generic-icons';
+import { insignia3dImageOf } from '../../ui/badge-icons/insignia-3d';
+import { BADGES_CATALOG_HELP_TOPICS } from './help-topics';
 import { PixelIconComponent } from '../../ui/pixel-icon/pixel-icon.component';
 
 const DUPLICATE_NAME_KEY = 'badges.catalog.errors.duplicateName';
@@ -67,6 +78,8 @@ function isNotFound(err: unknown): boolean {
 /** i18n key of a remove failure; a 403 (not owner / system badge) is the forbidden message. */
 function removeErrorMessageKey(err: unknown): string {
   if (err instanceof BadgesApiError) {
+    if (err.status === 401) return 'badges.catalog.errors.session';
+    if (err.status === 429) return 'badges.catalog.errors.limited';
     if (
       err.status === 403 ||
       err.code === 'course.not-owner' ||
@@ -103,10 +116,10 @@ function createErrorKey(err: unknown, editing = false): string {
  */
 @Component({
   selector: 'app-badges-catalog-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     PixelIconComponent,
     StudentBadgesComponent,
-    RouterLink,
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
@@ -114,6 +127,7 @@ function createErrorKey(err: unknown, editing = false): string {
     GenericCard,
     GenericConfirmModal,
     GenericEmptyState,
+    HelpHintComponent,
     GenericInput,
     GenericSelect,
     GenericSpinner,
@@ -121,14 +135,18 @@ function createErrorKey(err: unknown, editing = false): string {
     GenericText,
     GenericTextarea,
     GenericTitle,
-    GenericTooltip,
     TPipe,
   ],
   templateUrl: './badges-catalog-page.component.html',
   styleUrl: './badges-catalog-page.component.css',
 })
 export class BadgesCatalogPageComponent {
+  protected readonly help = BADGES_CATALOG_HELP_TOPICS;
   private readonly i18n = inject(I18nPort);
+  private readonly uiTheme = inject(UiThemeService);
+  private readonly accent = inject(AccentService);
+  private readonly vision = inject(VisionService);
+  private readonly roadmapTheme = inject(RoadmapThemeService);
   private readonly injector = inject(Injector);
   protected readonly roles = inject(RoadmapRoleService);
   /** A student sees «Mis insignias» instead of the catalog. */
@@ -136,6 +154,7 @@ export class BadgesCatalogPageComponent {
   protected readonly store = inject(RoadmapStore);
   private readonly data = inject(BadgesDataPort);
   private readonly route = inject(ActivatedRoute);
+  private readonly permissions = inject(PermissionsService);
 
   private readonly paramMap = this.route.paramMap
     ? toSignal(this.route.paramMap, {
@@ -143,59 +162,62 @@ export class BadgesCatalogPageComponent {
       })
     : signal(this.route.snapshot?.paramMap ?? null);
 
+  /** The editor mounts this page as its `badges` child, under `teacher/course/:id`. */
+  private readonly parentParamMap = this.route.parent
+    ? toSignal(this.route.parent.paramMap, {
+        initialValue: this.route.parent.snapshot.paramMap,
+      })
+    : signal(null);
+
   protected readonly courseCohortId = computed(() => {
-    return this.paramMap()?.get('id') ?? '';
+    return this.paramMap()?.get('id') ?? this.parentParamMap()?.get('id') ?? '';
   });
 
-  private readonly _badges = signal<BadgeCatalog[]>([]);
-  protected readonly loading = signal(true);
-  protected readonly loadError = signal(false);
-  protected readonly badges = this._badges.asReadonly();
+  private readonly catalog = this.data.catalogResource(() => {
+    const cohortId = this.courseCohortId();
+    return !this.isStudent() && this.permissions.can('manageBadges') && cohortId
+      ? cohortId
+      : undefined;
+  });
+  protected readonly badges = computed(() => (this.catalog.hasValue() ? this.catalog.value() : []));
+  protected readonly loading = computed(() => !this.isStudent() && this.catalog.isLoading());
+  protected readonly loadError = computed(
+    () =>
+      !this.isStudent() &&
+      (!this.courseCohortId() ||
+        !this.permissions.can('manageBadges') ||
+        (!this.catalog.isLoading() && !!this.catalog.error())),
+  );
+  protected readonly loadSessionFailed = computed(() => isSessionFailure(this.catalog.error()));
+  protected readonly nodeOptionsFailed = computed(
+    () => !this.isStudent() && !!this.courseCohortId() && this.store.roadmapStatus() === 'error',
+  );
+  protected readonly nodeOptionsLoading = computed(
+    () => !this.isStudent() && !!this.courseCohortId() && this.store.roadmapStatus() === 'loading',
+  );
 
   constructor() {
-    this.load();
-    if (this.route.paramMap) {
-      toObservable(this.courseCohortId)
-        .pipe(skip(1), distinctUntilChanged())
-        .subscribe(() => this.load());
-    }
-  }
-
-  load(): void {
-    // The student does not read the catalog (it is the professor's): «Mis insignias» loads itself
-    if (this.isStudent()) {
-      this.loading.set(false);
-      return;
-    }
-    const id = this.courseCohortId();
-    if (!id) {
-      this._badges.set([]);
-      this.loading.set(false);
-      this.loadError.set(true);
-      return;
-    }
-    this.loadError.set(false);
-    this.loading.set(true);
-    this.store.open(id);
-    this.data.getCatalog(id).subscribe({
-      next: list => {
-        this._badges.set(list);
-        this.loading.set(false);
-        this.loadError.set(false);
-      },
-      error: () => {
-        this._badges.set([]);
-        this.loading.set(false);
-        this.loadError.set(true);
-      },
+    effect(() => {
+      this.openRoadmap();
     });
   }
 
-  protected retry(): void {
-    this.load();
+  load(): void {
+    this.catalog.reload();
   }
 
-  // â”€â”€ creation ("ï¼‹ New badge") â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  protected retry(): void {
+    if (!this.courseCohortId() || this.isStudent()) return;
+    if (this.store.roadmapStatus() === 'error') this.openRoadmap();
+    if (this.catalog.error() && !this.catalog.isLoading()) this.load();
+  }
+
+  private openRoadmap(): void {
+    const id = this.courseCohortId();
+    if (id && !this.isStudent()) untracked(() => this.store.open(id));
+  }
+
+  // ── creation ("ï¼‹ New badge") ──────────────────────────────
   protected readonly showForm = signal(false);
   /** Badge being edited (HU-20, T-30.1); null while creating a new one. */
   protected readonly editing = signal<BadgeCatalog | null>(null);
@@ -362,7 +384,7 @@ export class BadgesCatalogPageComponent {
     });
   }
 
-  // â”€â”€ removal ("Dar de baja", HU-20, T-30.2) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── removal ("Dar de baja", HU-20, T-30.2) ─────────────────
   /** Badge the teacher asked to remove; null when the confirmation is closed. */
   protected readonly removing = signal<BadgeCatalog | null>(null);
   /** Two-way `open` of the confirmation modal, derived from `removing`; closing it clears the badge. */
@@ -479,6 +501,16 @@ export class BadgesCatalogPageComponent {
 
   protected genericIcon(code: string): GenericIcon {
     return GENERIC_ICONS[code];
+  }
+
+  protected insigniaImage(code: string): string | undefined {
+    const themeKey = [
+      this.uiTheme.theme(),
+      this.accent.active(),
+      this.vision.mode(),
+      this.roadmapTheme.environment(),
+    ].join('|');
+    return insignia3dImageOf(code, themeKey);
   }
 
   protected criterionLabel(c: BadgeCriterion): string {

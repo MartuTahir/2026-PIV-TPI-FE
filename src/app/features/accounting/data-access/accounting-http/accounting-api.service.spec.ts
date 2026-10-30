@@ -1,20 +1,23 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { signal } from '@angular/core';
+import { ApplicationRef, ResourceRef, WritableSignal, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { firstValueFrom } from 'rxjs';
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
-import { authInterceptor } from '../../../../core/interceptors/auth.interceptor';
+import { SKIP_ERROR_TOAST, authInterceptor } from '../../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
+import { BackendCoinsMovement, BackendHistoryPage } from './backend-accounting.dto';
+import { MAX_PAGES_PER_READ } from '../read-all-pages';
 
 import {
   AccountingApiService,
+  AccountingHistoryQuery,
   AccountingStudentRef,
   historyParams,
   pageParams,
@@ -243,5 +246,216 @@ describe('AccountingApiService failures with the problem+json contract', () => {
     expect(items.error()).toBeDefined();
     expect(history.error()).toBeDefined();
     expect(toast.error).not.toHaveBeenCalled();
+  });
+});
+
+describe('AccountingApiService own movements over several pages', () => {
+  const COINS_URL = '/api/accounting/courses/c-1/accounts/me/coins-movements';
+  let api: AccountingApiService;
+  let http: HttpTestingController;
+
+  /** A page of `count` coins movements numbered from `first`, out of `total` in the ledger. */
+  const coinsPage = (
+    page: number,
+    first: number,
+    count: number,
+    total: number,
+    pages: number,
+  ): BackendHistoryPage<{ id: string }> => ({
+    content: Array.from({ length: count }, (_, i) => ({ id: `m-${first + i}` })),
+    page,
+    size: 100,
+    totalElements: total,
+    totalPages: pages,
+  });
+  const pageNumber = (req: {
+    request: { params: { get(name: string): string | null } };
+  }): string | null => req.request.params.get('page');
+  const ids = (
+    value: { content: { id?: string }[] } | undefined,
+  ): (string | undefined)[] | undefined => value?.content.map(m => m.id);
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    api = TestBed.inject(AccountingApiService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  const coins = (
+    query = signal<AccountingHistoryQuery | undefined>({ courseId: 'c-1', size: 100 }),
+  ): {
+    query: WritableSignal<AccountingHistoryQuery | undefined>;
+    resource: ResourceRef<BackendHistoryPage<BackendCoinsMovement> | undefined>;
+  } => ({
+    query,
+    resource: TestBed.runInInjectionContext(() => api.myCoinsMovementsResource(query)),
+  });
+
+  it('stays idle until there is a query', () => {
+    coins(signal(undefined));
+
+    TestBed.tick();
+
+    http.expectNone(() => true);
+  });
+
+  it('asks only the first page when the ledger fits in it', async () => {
+    const { resource } = coins();
+    TestBed.tick();
+
+    http.expectOne(r => r.url === COINS_URL).flush(coinsPage(0, 1, 3, 3, 1));
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(ids(resource.value())).toEqual(['m-1', 'm-2', 'm-3']);
+    expect(resource.value()?.totalElements).toBe(3);
+  });
+
+  it('reads the remaining pages once the first one tells how many there are, merged in order', async () => {
+    const { resource } = coins();
+    TestBed.tick();
+
+    http.expectOne(r => r.url === COINS_URL).flush(coinsPage(0, 1, 2, 5, 3));
+    const later = http.match(r => r.url === COINS_URL);
+    expect(later.map(pageNumber)).toEqual(['1', '2']);
+    // Answered out of order on purpose: the merge keeps the page order, not the arrival order.
+    later[1].flush(coinsPage(2, 5, 1, 5, 3));
+    later[0].flush(coinsPage(1, 3, 2, 5, 3));
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(ids(resource.value())).toEqual(['m-1', 'm-2', 'm-3', 'm-4', 'm-5']);
+    expect(resource.value()?.totalElements).toBe(5);
+    expect(resource.isLoading()).toBe(false);
+  });
+
+  it('stops at the cap and leaves the ledger visibly cut', async () => {
+    const { resource } = coins();
+    TestBed.tick();
+
+    http.expectOne(r => r.url === COINS_URL).flush(coinsPage(0, 1, 100, 1500, 15));
+    const later = http.match(r => r.url === COINS_URL);
+    expect(later).toHaveLength(MAX_PAGES_PER_READ - 1);
+    later.forEach((req, i) => req.flush(coinsPage(i + 1, (i + 1) * 100 + 1, 100, 1500, 15)));
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    const content = resource.value()?.content ?? [];
+    const totalElements = resource.value()?.totalElements ?? 0;
+    expect(content).toHaveLength(MAX_PAGES_PER_READ * 100);
+    expect(totalElements).toBeGreaterThan(content.length);
+  });
+
+  it('fails as a whole when a later page fails, instead of showing partial data', async () => {
+    const { resource } = coins();
+    TestBed.tick();
+
+    http.expectOne(r => r.url === COINS_URL).flush(coinsPage(0, 1, 2, 4, 2));
+    http.expectOne(r => r.url === COINS_URL).flush({}, { status: 500, statusText: 'Server Error' });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(resource.error()).toBeTruthy();
+    expect(resource.hasValue()).toBe(false);
+  });
+
+  it('reads again from the first page when the query changes', async () => {
+    const { query, resource } = coins();
+    TestBed.tick();
+    http.expectOne(r => r.url === COINS_URL).flush(coinsPage(0, 1, 1, 1, 1));
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    query.set({ courseId: 'c-1', size: 100, from: '2026-01-01T00:00:00Z' });
+    TestBed.tick();
+    const again = http.expectOne(r => r.url === COINS_URL);
+
+    expect(pageNumber(again)).toBe('0');
+    expect(again.request.params.get('from')).toBe('2026-01-01T00:00:00Z');
+    again.flush(coinsPage(0, 7, 1, 1, 1));
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(ids(resource.value())).toEqual(['m-7']);
+  });
+
+  it('drops a row that moved to the next page because a new one was created meanwhile', async () => {
+    const { resource } = coins();
+    TestBed.tick();
+
+    http.expectOne(r => r.url === COINS_URL).flush(coinsPage(0, 1, 2, 4, 2));
+    // m-2 is the last row of page 0 and, after a creation in between, the first of page 1.
+    http.expectOne(r => r.url === COINS_URL).flush(coinsPage(1, 2, 2, 4, 2));
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(ids(resource.value())).toEqual(['m-1', 'm-2', 'm-3']);
+    // The row pushed past the last page is missing: the screen reads it as a cut ledger.
+    expect(resource.value()?.totalElements).toBe(4);
+  });
+
+  it('reads a single page when the backend sends no page count', async () => {
+    const { resource } = coins();
+    TestBed.tick();
+
+    http.expectOne(r => r.url === COINS_URL).flush({ content: [{ id: 'm-1' }], totalElements: 1 });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(ids(resource.value())).toEqual(['m-1']);
+    http.expectNone(() => true);
+  });
+
+  it('drops the pages of a query that changed while they were in flight', async () => {
+    const { query, resource } = coins();
+    TestBed.tick();
+    http.expectOne(r => r.url === COINS_URL).flush(coinsPage(0, 1, 2, 4, 2));
+    const stale = http.expectOne(r => r.url === COINS_URL);
+
+    query.set({ courseId: 'c-1', size: 100, from: '2026-01-01T00:00:00Z' });
+    TestBed.tick();
+
+    expect(stale.cancelled).toBe(true);
+    http.expectOne(r => r.url === COINS_URL).flush(coinsPage(0, 9, 1, 1, 1));
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(ids(resource.value())).toEqual(['m-9']);
+  });
+
+  it('reads every page again on reload', async () => {
+    const { resource } = coins();
+    TestBed.tick();
+    http.expectOne(r => r.url === COINS_URL).flush(coinsPage(0, 1, 2, 4, 2));
+    http.expectOne(r => r.url === COINS_URL).flush(coinsPage(1, 3, 2, 4, 2));
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    resource.reload();
+    TestBed.tick();
+
+    const first = http.expectOne(r => r.url === COINS_URL);
+    expect(pageNumber(first)).toBe('0');
+    first.flush(coinsPage(0, 1, 2, 4, 2));
+    expect(pageNumber(http.expectOne(r => r.url === COINS_URL))).toBe('1');
+  });
+
+  it('answers one page that no longer claims the size or page count of a single request', async () => {
+    const { resource } = coins();
+    TestBed.tick();
+
+    http.expectOne(r => r.url === COINS_URL).flush(coinsPage(0, 1, 2, 3, 2));
+    http.expectOne(r => r.url === COINS_URL).flush(coinsPage(1, 3, 1, 3, 2));
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(resource.value()).toMatchObject({ size: 3, totalPages: 1, totalElements: 3 });
+  });
+
+  it('reads the lives ledger the same way, without the error toast', async () => {
+    const resource = TestBed.runInInjectionContext(() =>
+      api.myLivesMovementsResource(() => ({ courseId: 'c-1', size: 100 })),
+    );
+    TestBed.tick();
+
+    const first = http.expectOne(
+      r => r.url === '/api/accounting/courses/c-1/accounts/me/lives-movements',
+    );
+    expect(first.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    first.flush({ content: [], page: 0, size: 100, totalElements: 0, totalPages: 0 });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(resource.value()?.content).toEqual([]);
   });
 });

@@ -2,7 +2,7 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
-import { CourseAttempt, ChallengeCourseAssignment, StudentInfo } from './student-attempts.models';
+import { ChallengeCourseAssignment, StudentInfo } from './student-attempts.models';
 import { StudentAttemptsService, buildStudentDirectory } from './student-attempts.service';
 import { EnrollmentResponse } from '../../courses/data-access/enrollment.models';
 import { RosterStudent } from '../../courses/data-access/roster.models';
@@ -25,45 +25,6 @@ describe('StudentAttemptsService', () => {
   });
 
   afterEach(() => http.verify());
-
-  it('fetches attempts with snake_case conversion and parameters', () => {
-    let result: CourseAttempt[] | undefined;
-    service.getAttempts('course-1', 'challenge-1', 'COMPLETED').subscribe(attempts => {
-      result = attempts;
-    });
-
-    const req = http.expectOne(
-      '/api/engine-challenge/courses/course-1/challenges/challenge-1/attempts?status=COMPLETED',
-    );
-    expect(req.request.method).toBe('GET');
-
-    req.flush([
-      {
-        attempt_id: 'att-1',
-        student_id: 'stud-1',
-        course_id: 'course-1',
-        challenge_id: 'challenge-1',
-        attempt_number: 1,
-        status: 'COMPLETED',
-        started_at: '2026-10-10T10:00:00Z',
-        submitted_at: '2026-10-10T10:30:00Z',
-        completed_at: '2026-10-10T10:35:00Z',
-        duration_minutes: 35,
-        score: 90,
-        effective_score: 85,
-        verdict: 'PASSED',
-        late: false,
-        closure_reason: null,
-      },
-    ]);
-
-    expect(result).toBeDefined();
-    expect(result?.length).toBe(1);
-    expect(result?.[0].attemptId).toBe('att-1');
-    expect(result?.[0].durationMinutes).toBe(35);
-    expect(result?.[0].effectiveScore).toBe(85);
-    expect(result?.[0].verdict).toBe('PASSED');
-  });
 
   it('resolves the assigned courses from the roadmap endpoint and enriches their names', () => {
     let result: ChallengeCourseAssignment[] | undefined;

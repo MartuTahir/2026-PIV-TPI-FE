@@ -2,11 +2,19 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  computed,
+  inject,
   input,
   output,
   signal,
   viewChild,
 } from '@angular/core';
+
+import { GenericButtonStyle } from '@2026-p4-fe/ui';
+
+import { I18nPort } from '../../../../../core/i18n';
+
+import { percentFormatter } from '../../data-access/percent-format';
 
 /** Increment of the weight, in points. */
 export const RUBRIC_WEIGHT_STEP = 5;
@@ -25,43 +33,93 @@ let nextSliderId = 0;
  */
 @Component({
   selector: 'app-rubric-weight-slider',
+  imports: [GenericButtonStyle],
   template: `
-    <div class="weight" [class.weight-disabled]="disabled()">
-      <div class="weight-head">
-        <span class="weight-label" [id]="labelId">{{ label() }}</span>
-        <span class="weight-extra"><ng-content /></span>
-        <span class="weight-value">{{ share() ?? value() }}%</span>
+    @if (layout() === 'stepper') {
+      <!-- The mock's weight control: a label, a big value between minus and plus, a note under it. -->
+      <div class="stepper-block" [class.weight-disabled]="disabled()">
+        <span class="stepper-heading" [id]="labelId">{{ heading() }}</span>
+        <div class="stepper" role="group" [attr.aria-labelledby]="labelId">
+          <button
+            genericButton
+            variant="quiet"
+            type="button"
+            class="stepper-button"
+            [disabled]="disabled() || value() <= 0"
+            [attr.aria-label]="downLabel()"
+            (click)="nudge(-1)"
+          >
+            −
+          </button>
+          <span
+            class="stepper-value"
+            role="slider"
+            [attr.tabindex]="disabled() ? null : 0"
+            [attr.aria-label]="label()"
+            [attr.aria-describedby]="descriptionId"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            [attr.aria-valuenow]="value()"
+            [attr.aria-valuetext]="valueText() || value() + '%'"
+            [attr.aria-disabled]="disabled()"
+            [attr.aria-readonly]="disabled() ? 'true' : null"
+            (keydown)="onKeydown($event)"
+          >
+            {{ shown() }}
+            <span class="stepper-unit" aria-hidden="true">%</span>
+          </span>
+          <button
+            genericButton
+            variant="quiet"
+            type="button"
+            class="stepper-button"
+            [disabled]="disabled() || value() >= 100"
+            [attr.aria-label]="upLabel()"
+            (click)="nudge(1)"
+          >
+            +
+          </button>
+        </div>
+        <span class="stepper-note" [id]="descriptionId">{{ description() }}</span>
       </div>
-      <p class="weight-description" [id]="descriptionId">{{ description() }}</p>
-      <div
-        class="track"
-        role="slider"
-        [attr.tabindex]="disabled() ? null : 0"
-        [attr.aria-labelledby]="labelId"
-        [attr.aria-describedby]="descriptionId"
-        aria-valuemin="0"
-        aria-valuemax="100"
-        [attr.aria-valuenow]="value()"
-        [attr.aria-valuetext]="valueText() || value() + '%'"
-        [attr.aria-disabled]="disabled()"
-        [attr.aria-readonly]="disabled() ? 'true' : null"
-        [class.track-dragging]="dragging()"
-        (pointerdown)="onPointerDown($event)"
-        (pointermove)="onPointerMove($event)"
-        (pointerup)="onPointerEnd($event)"
-        (pointercancel)="onPointerEnd($event)"
-        (keydown)="onKeydown($event)"
-      >
-        <div class="rail-area" #railArea>
-          <span class="rail"></span>
-          @for (mark of marks; track mark) {
-            <span class="tick" aria-hidden="true" [style.left.%]="mark"></span>
-          }
-          <span class="fill" [style.width.%]="value()"></span>
-          <span class="handle" aria-hidden="true" [style.left.%]="value()"></span>
+    } @else {
+      <div class="weight" [class.weight-disabled]="disabled()">
+        <div class="weight-head">
+          <span class="weight-label" [id]="labelId">{{ label() }}</span>
+          <span class="weight-extra"><ng-content /></span>
+          <span class="weight-value">{{ shown() }}%</span>
+        </div>
+        <p class="weight-description" [id]="descriptionId">{{ description() }}</p>
+        <div
+          class="track"
+          role="slider"
+          [attr.tabindex]="disabled() ? null : 0"
+          [attr.aria-labelledby]="labelId"
+          [attr.aria-describedby]="descriptionId"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          [attr.aria-valuenow]="value()"
+          [attr.aria-valuetext]="valueText() || value() + '%'"
+          [attr.aria-disabled]="disabled()"
+          [attr.aria-readonly]="disabled() ? 'true' : null"
+          [class.track-dragging]="dragging()"
+          (pointerdown)="onPointerDown($event)"
+          (pointermove)="onPointerMove($event)"
+          (pointerup)="onPointerEnd($event)"
+          (pointercancel)="onPointerEnd($event)"
+          (keydown)="onKeydown($event)"
+        >
+          <div class="rail-area" #railArea>
+            <span class="rail"></span>
+            @for (mark of marks; track mark) {
+              <span class="tick" aria-hidden="true" [style.left.%]="mark"></span>
+            }
+            <span class="fill" [style.width.%]="value()"></span>
+            <span class="handle" aria-hidden="true" [style.left.%]="value()"></span>
+          </div>
         </div>
       </div>
-    </div>
+    }
   `,
   styleUrl: './rubric-weight-slider.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -79,8 +137,21 @@ export class RubricWeightSliderComponent {
   readonly valueText = input('');
   /** Shows the selector as read-only. */
   readonly disabled = input(false);
+  /** `bar` is the draggable bar; `stepper` is the big value with minus and plus buttons. */
+  readonly layout = input<'bar' | 'stepper'>('bar');
+  /** Small uppercase label above the stepper ("Peso en el resultado"). */
+  readonly heading = input('');
+  /** Accessible names of the stepper buttons. */
+  readonly downLabel = input('');
+  readonly upLabel = input('');
   /** Emits the chosen position. */
   readonly valueChange = output<number>();
+
+  private readonly i18n = inject(I18nPort);
+  /** The number on screen, written with the separators of the active language. */
+  protected readonly shown = computed(() =>
+    percentFormatter(this.i18n.locale())(this.share() ?? this.value()),
+  );
 
   readonly marks = GUIDE_MARKS;
   readonly labelId = `rubric-weight-label-${nextSliderId}`;
@@ -88,6 +159,17 @@ export class RubricWeightSliderComponent {
   readonly dragging = signal(false);
 
   private readonly railArea = viewChild.required<ElementRef<HTMLElement>>('railArea');
+
+  /** One step of the stepper, in the same 5-point grid as the keyboard. */
+  nudge(direction: 1 | -1): void {
+    if (this.disabled()) return;
+    const current = this.value();
+    this.choose(
+      direction === 1
+        ? Math.min(100, (Math.floor(current / RUBRIC_WEIGHT_STEP) + 1) * RUBRIC_WEIGHT_STEP)
+        : Math.max(0, (Math.ceil(current / RUBRIC_WEIGHT_STEP) - 1) * RUBRIC_WEIGHT_STEP),
+    );
+  }
 
   onPointerDown(event: PointerEvent): void {
     if (this.disabled() || event.button !== 0) return;

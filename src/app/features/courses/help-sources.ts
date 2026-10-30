@@ -25,11 +25,32 @@ const OWNER = 'defined by Braian Heredia (Group 01, Courses), 2026-10-17';
 /** Owner of the definitions of the tabs, added in a second round. */
 const TABS_OWNER = 'defined by Braian Heredia (Group 01, Courses), 2026-10-20';
 
+/** Owner of the student-facing definitions and revisions. */
+const STUDENT_OWNER = 'defined by Ornella Gonzalez (Group 01, Courses), 2026-10-24';
+
 /**
  * Evidence behind the text of each help. Only the spec and the documentation read this file, so
  * nothing here travels in the bundle. The type asks for one entry per topic and each entry for at
  * least one source: a help without evidence does not compile.
  */
+/** llm-service credit contract the AI help rests on, at the commit it was checked against. */
+const AI_CREDITS_CONTRACT = 'tpi-llm@0ca4bded5:docs/contracts/equipos/creditos-estudiantes.md';
+
+/** Owner of the definition of the screen where staff read the progress of a student. */
+const PROGRESS_OWNER = 'approved by Damián Baigorria (Team 12, Backoffice), 2026-10-26';
+
+/** Owner of the AI consumption and credits definitions (UX review of PR #1442). */
+const AI_OWNER = 'defined by Agostina Chapeta (Group 07, llm-service), 2026-10-25';
+
+/** Courses dashboards flow the cohort summary definition rests on, at the commit it was read. */
+const SUMMARY_COURSES_DOC = 'tpi-course@34076d7d:docs/app_doc/flows/dashboards/14-dashboards.md';
+
+/** Roadmap sources of the cohort summary, at the commit they were read. */
+const SUMMARY_ROADMAP = 'tpi-roadmap@211c347b:src/main/java/com/utn/tpi/roadmap';
+
+/** Owner of the definition of the cohort summary tab (module C of the dashboards). */
+const SUMMARY_OWNER = 'defined by Joaquín Cortez (Group 01, Courses), 2026-10-26';
+
 export const COURSES_HELP_SOURCES: Readonly<Record<CoursesHelpTopicId, HelpSources>> = {
   restrictions: [
     `${CONTRACT} (L1738-1743, L4066-4129)`,
@@ -61,17 +82,31 @@ export const COURSES_HELP_SOURCES: Readonly<Record<CoursesHelpTopicId, HelpSourc
     `${SCREEN}/ui/cohort-professor-header (status badge: Borrador, Activo, Archivado)`,
     TABS_OWNER,
   ],
+  studentCohortStatus: [
+    'tpi-course@bccb7935:docs/specs/domain-Toggle-Active-Status-SPEC.md (L20-29)',
+    `${TABS_BACKEND}/courseCohort/ArchivedCohortGuard.java (L13-20, L40, an archived course is read-only)`,
+    `${SCREEN}/pages/course-list-page/course-list-page.component.ts (L531, students only see ACTIVE and ARCHIVED)`,
+    `${SCREEN}/ui/cohort-professor-header (status badge for students: Activo, Archivado)`,
+    STUDENT_OWNER,
+  ],
   sectionVisibility: [
     `${TABS_CONTRACT} (L1693, teaching staff sees every section; L5729-5731 display_in_course_index)`,
     `${TABS_BACKEND}/CourseSectionService.java (L90 hidden unless created visible, L171-181 students only get visible ones)`,
     `${SCREEN}/ui/section-form-modal (switch "Visible para estudiantes", off by default)`,
     TABS_OWNER,
   ],
+  studentCourseContent: [
+    `${SCREEN}/pages/cohort-general-page/cohort-general-page.component.ts (L173-204 sections, subsections, resources, challenges)`,
+    `${SCREEN}/pages/cohort-general-page/general-section-card.component.ts (L239-254 manual completion prerequisite)`,
+    `${SCREEN}/pages/cohort-section-detail-page/cohort-section-detail-page.component.ts (L83-101 section detail and completion)`,
+    STUDENT_OWNER,
+  ],
   lockedSections: [
     `${TABS_CONTRACT} (L1914 manual completion, L5857-5860 LOCKED, L5938-5950 conditions and on_unmet)`,
     `${TABS_BACKEND}/CourseSectionService.java (L178, L207-218 AVAILABLE or LOCKED)`,
     `${SCREEN}/pages/cohort-general-page/general-section-card.component.ts (L248 "Marcar como completada")`,
     TABS_OWNER,
+    STUDENT_OWNER,
   ],
   participants: [
     `${TABS_CONTRACT} (L2637 student role is read-only, L2791 professor with write or read-only permission)`,
@@ -112,6 +147,7 @@ export const COURSES_HELP_SOURCES: Readonly<Record<CoursesHelpTopicId, HelpSourc
     `${TABS_BACKEND}/attendance/AttendanceMetrics.java (L57-58 absences and percent)`,
     `${TABS_BACKEND}/attendance/AttendanceHistoryService.java (L209 an open QR class is not counted)`,
     TABS_OWNER,
+    STUDENT_OWNER,
   ],
   attendanceStatuses: [
     `${TABS_CONTRACT} (L3263 at most 6 statuses, L6635 unmarked counts as absent)`,
@@ -125,11 +161,18 @@ export const COURSES_HELP_SOURCES: Readonly<Record<CoursesHelpTopicId, HelpSourc
     `${SCREEN}/pages/attendance/attendance-history-page (the note of each alert is shown to the student)`,
     TABS_OWNER,
   ],
+  studentAttendanceHistory: [
+    `${TABS_CONTRACT} (L6635 unmarked counts as absent, L6783 flagged at the threshold)`,
+    `${TABS_BACKEND}/attendance/AttendanceSettingsService.java (L257-259 tags accompany the mark)`,
+    `${SCREEN}/pages/attendance/attendance-student-page/attendance-student-page.component.ts (L81-176 student attendance summary, legend, alert and class table)`,
+    STUDENT_OWNER,
+  ],
   attendanceRanking: [
     `${TABS_CONTRACT} (L3478-3482)`,
     `${TABS_BACKEND}/attendance/AttendanceRankingService.java (L42, L69-80 best first, shared position, no percent last)`,
     `${TABS_BACKEND}/attendance/AttendanceAccessService.java (L80-86 staff and enabled students)`,
     TABS_OWNER,
+    STUDENT_OWNER,
   ],
   qrAttendance: [
     `${TABS_CONTRACT} (L3861-3872 confirm: one student per ticket, closed class, mark already set)`,
@@ -141,5 +184,34 @@ export const COURSES_HELP_SOURCES: Readonly<Record<CoursesHelpTopicId, HelpSourc
     `${TABS_CONTRACT} (L3773 CONFIRM_PRESENT and SET_ABSENT, L3872 never reject the student)`,
     `${TABS_BACKEND}/attendance/AttendanceAlertService.java (L20, L71-77, L137-144 hidden types are still stored)`,
     TABS_OWNER,
+  ],
+  studentCourses: [
+    `${SCREEN}/ui/student-courses/student-courses.component.ts (L70-105 tabs, layout views and Adventure Mode switch)`,
+    `${SCREEN}/pages/course-list-page/course-list-page.component.ts (L520-539 student active and archived courses)`,
+    STUDENT_OWNER,
+  ],
+  studentProgressStaff: [
+    `${SCREEN}/pages/staff-student-progress-page/staff-student-progress-page.component.html (L26-54, the sections it draws: progress, attendance by class, practical deliveries and risk)`,
+    `${SCREEN}/ui/student-progress-view/student-progress-view.component.html (the sections of the shared view: map, level, economy, grade, attendance and ranking)`,
+    'src/app/core/services/permissions.service.ts (L56, viewAttemptEvidence: PROFESSOR only)',
+    `${SCREEN}/ui/student-staff-practical/student-staff-practical.component.html (L31-33, the notice shown to whoever cannot open the evidence)`,
+    PROGRESS_OWNER,
+  ],
+  aiStudentAvailableCredits: [
+    `${AI_CREDITS_CONTRACT} (balance.available already deducts consumed and reserved; a visible zero is not a block)`,
+    AI_OWNER,
+  ],
+  aiStudentCreditColumns: [
+    `${AI_CREDITS_CONTRACT} (allocated includes top-ups; consumed; available deducts consumed and reserved; availability statuses)`,
+    `${SCREEN}/data-access/course-ai-credit-context.ts (courseCreditStudentAlert: overspending and the statuses of a course that limits by credits)`,
+    'tpi-llm@6df79eed0:app/src/main/java/ar/edu/utn/frc/tup/piv/llm/application/service/gateway/economy/IndividualBudgetInvocation.java (an account opens on the first AI use; only a short pool or no credits block)',
+    'defined and approved by 412252-Chapeta (Tema 07, llm-service), 2026-10-27',
+  ],
+  dashboardSummary: [
+    `${SCREEN}/pages/cohort-dashboard-page/cohort-dashboard-page.component.html (L1-27 the four blocks: enrollment, attendance, progress and weekly XP)`,
+    `${SUMMARY_COURSES_DOC} (L25 generated_at is the moment of the read, L39 enrollment and attendance counts, L23 no data is not zero, L78 average hidden below PAR-18)`,
+    `${SUMMARY_ROADMAP}/controllers/CohortDashboardController.java (L62-64 progress and active students, L88-90 weekly XP and active students are null with a small sample)`,
+    `${SUMMARY_ROADMAP}/services/dashboard/DashboardProperties.java (L8-13 minimum sample)`,
+    SUMMARY_OWNER,
   ],
 };

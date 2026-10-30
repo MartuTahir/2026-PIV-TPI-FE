@@ -1,6 +1,8 @@
-import { DestroyRef, Injectable, effect, inject, signal, untracked } from '@angular/core';
+import { DestroyRef, Injectable, Injector, effect, inject, signal, untracked } from '@angular/core';
 
 import { Subscription, take } from 'rxjs';
+
+import { pollEvery } from '../../../core/utils/poll-every';
 
 import { OrderStatusStreamService } from './order-status-stream.service';
 import { OrderStatusEvent, isFinalOrderStatus } from './order-status.models';
@@ -16,10 +18,11 @@ export class OrderTrackingService {
   private readonly queries = inject(StudentOrdersService);
   private readonly streams = inject(OrderStatusStreamService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
   private readonly orderId = signal<string | undefined>(undefined);
   private readonly detail = this.queries.detail(this.orderId);
   private stream?: Subscription;
-  private timer?: ReturnType<typeof setInterval>;
+  private stopPolling?: () => void;
   private attempts = 0;
   readonly event = signal<OrderStatusEvent | null>(null);
   readonly interrupted = signal(false);
@@ -61,14 +64,23 @@ export class OrderTrackingService {
         error: () => this.detail.reload(),
       });
     if (isFinalOrderStatus(this.event()?.status ?? initial.status)) return;
-    this.timer = setInterval(() => {
-      if (++this.attempts >= ORDER_POLL_LIMIT) {
-        this.stop();
-        this.interrupted.set(true);
-      } else {
-        this.detail.reload();
-      }
-    }, ORDER_POLL_INTERVAL_MS);
+    // Paused while the tab is hidden, and a tick is skipped while the previous read is pending,
+    // so only reads that actually ran count towards the limit.
+    this.stopPolling = pollEvery(
+      () => {
+        if (++this.attempts >= ORDER_POLL_LIMIT) {
+          this.stop();
+          this.interrupted.set(true);
+        } else {
+          this.detail.reload();
+        }
+      },
+      {
+        intervalMs: ORDER_POLL_INTERVAL_MS,
+        isBusy: () => this.detail.isLoading(),
+        injector: this.injector,
+      },
+    );
   }
 
   retry(): void {
@@ -94,8 +106,8 @@ export class OrderTrackingService {
 
   private stop(): void {
     this.stream?.unsubscribe();
-    if (this.timer) clearInterval(this.timer);
-    this.timer = undefined;
+    this.stopPolling?.();
+    this.stopPolling = undefined;
     this.orderId.set(undefined);
     this.attempts = 0;
   }

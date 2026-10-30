@@ -12,7 +12,7 @@
 }
 
 /* The whole card is the title link (see `.vit-name a::after`): hover shows it as one target. */
-.vit-card:hover {
+.vit-card.is-list:hover {
   border-color: var(--accent-primary-fill);
 }
 
@@ -159,6 +159,156 @@
   .vit-card:hover .vit-action generic-icon {
     transform: none;
   }
+}
+
+/*
+ * Cards view: the look of a course card on /courses (ui/cohort-card). The values below mirror that
+ * card on purpose: its styles belong to its component, so they are repeated here instead of
+ * reaching into it. The color comes from the same cohort setting, through `--cohort-color`.
+ */
+.vit-card.is-cards {
+  --tile-accent: var(--border-subtle);
+
+  gap: 0.75rem;
+  min-width: 0;
+  min-height: 20rem;
+  padding: 1.25rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-top: 5px solid var(--tile-accent);
+  border-radius: var(--radius-card);
+  transition: none;
+}
+
+.is-cards.status-active {
+  --tile-accent: var(--accent-success-fill);
+}
+
+.is-cards.status-draft {
+  --tile-accent: var(--accent-gold-fill);
+}
+
+/* The configured cohort color provides both an accent and a subtle gradient fill. */
+.is-cards.has-color {
+  --tile-accent: var(--cohort-color);
+
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--cohort-color) 16%, var(--bg-surface)) 0%,
+    color-mix(in srgb, var(--cohort-color) 4%, var(--bg-surface)) 100%
+  );
+  border-color: color-mix(in srgb, var(--cohort-color) 40%, var(--border-subtle));
+}
+
+.vit-card.is-cards:hover {
+  transform: translateY(-2px);
+}
+
+:root:not([data-appearance='sober']) .vit-card.is-cards:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 5px 5px 0 var(--tpi-text);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .vit-card.is-cards {
+    transition:
+      transform 120ms cubic-bezier(0.25, 1, 0.5, 1),
+      box-shadow 120ms cubic-bezier(0.25, 1, 0.5, 1);
+  }
+}
+
+/* Header: color dot and name on the left, status on the right, a rule below. */
+.is-cards .vit-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.is-cards .vit-name {
+  display: flex;
+  flex: 1;
+  align-items: flex-start;
+  min-width: 0;
+  font-weight: 700;
+}
+
+.is-cards .vit-name generic-tooltip {
+  min-width: 0;
+}
+
+.is-cards .color-mark {
+  flex: none;
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-top: 0.3em;
+  margin-right: 0.4rem;
+  border-radius: 50%;
+}
+
+.is-cards .vit-tags {
+  flex: none;
+}
+
+.is-cards .badge-content {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.is-cards .vit-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-height: 0;
+}
+
+/* Context lines under the key figure: period, course progress, role and last update. */
+.is-cards .vit-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.25rem;
+}
+
+.vit-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-1);
+  margin: 0;
+}
+
+.vit-line span + span::before {
+  content: '·' / '';
+  margin-inline-end: var(--space-1);
+}
+
+.vit-line-icon {
+  color: var(--tpi-text-secondary);
+}
+
+/* The full-width primary button sits at the bottom of every card, as on /courses. */
+.vit-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-top: auto;
+}
+
+.arrow-icon {
+  width: 1rem;
+  height: 1rem;
+  margin-left: 0.35rem;
+  vertical-align: -0.15em;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 @media (width >= 821px) {

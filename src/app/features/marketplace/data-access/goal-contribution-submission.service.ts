@@ -1,9 +1,10 @@
-import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, Injector, computed, inject, signal } from '@angular/core';
 
 import { Subscription } from 'rxjs';
 
 import { I18nPort } from '../../../core/i18n';
 import { LoggerService } from '../../../core/logger/logger.service';
+import { pollEvery } from '../../../core/utils/poll-every';
 import { GoalStudentView } from './course-goals-student.models';
 import { CourseGoalsStudentService } from './course-goals-student.service';
 import { MarketHeaderDataService } from './market-header-data.service';
@@ -49,6 +50,8 @@ interface ContributionIntent {
 export interface ContributionTarget {
   /** Reloads the goal detail. */
   reload: () => void;
+  /** Whether a reload is still running; while it is, a polling tick is skipped. */
+  isLoading?: () => boolean;
 }
 
 /**
@@ -63,6 +66,7 @@ export class GoalContributionSubmissionService {
   private readonly i18n = inject(I18nPort);
   private readonly logger = inject(LoggerService);
   private readonly header = inject(MarketHeaderDataService);
+  private readonly injector = inject(Injector);
 
   readonly state = signal<ContributionState | null>(null);
   /** True while a request is in flight or Accounting has not answered yet. */
@@ -73,7 +77,7 @@ export class GoalContributionSubmissionService {
 
   private intent: ContributionIntent | null = null;
   private request?: Subscription;
-  private timer?: ReturnType<typeof setInterval>;
+  private cancelPolling?: () => void;
   private attempts = 0;
   private target: ContributionTarget | null = null;
   /** The goal shown when the `202` arrived: an outdated view says nothing about the outcome. */
@@ -164,7 +168,9 @@ export class GoalContributionSubmissionService {
         },
         error: (error: unknown) => {
           const retryable = isUncertainContributionFailure(error);
-          this.logger.error('Goal contribution request failed', {
+          // A warning, not an error: production only emits errors, so the backend text and ids
+          // below stay out of the user's console.
+          this.logger.warn('Goal contribution request failed', {
             goalId: intent.goalId,
             courseId: intent.courseId,
             idempotencyKey: intent.idempotencyKey,
@@ -186,20 +192,29 @@ export class GoalContributionSubmissionService {
   private startPolling(): void {
     this.attempts = 0;
     this.target?.reload();
-    this.timer = setInterval(() => {
-      if (++this.attempts >= CONTRIBUTION_POLL_LIMIT) {
-        this.stopPolling();
-        const current = this.state();
-        if (current?.phase === 'tracking') this.state.set({ ...current, phase: 'slow' });
-        return;
-      }
-      this.target?.reload();
-    }, CONTRIBUTION_POLL_INTERVAL_MS);
+    // Paused while the tab is hidden, and a tick is skipped while the goal is still loading, so
+    // only reloads that actually ran count towards the limit.
+    this.cancelPolling = pollEvery(
+      () => {
+        if (++this.attempts >= CONTRIBUTION_POLL_LIMIT) {
+          this.stopPolling();
+          const current = this.state();
+          if (current?.phase === 'tracking') this.state.set({ ...current, phase: 'slow' });
+          return;
+        }
+        this.target?.reload();
+      },
+      {
+        intervalMs: CONTRIBUTION_POLL_INTERVAL_MS,
+        isBusy: () => this.target?.isLoading?.() ?? false,
+        injector: this.injector,
+      },
+    );
   }
 
   private stopPolling(): void {
-    if (this.timer) clearInterval(this.timer);
-    this.timer = undefined;
+    this.cancelPolling?.();
+    this.cancelPolling = undefined;
   }
 
   private stop(): void {

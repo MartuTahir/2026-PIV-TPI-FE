@@ -1,8 +1,11 @@
-<fieldset class="form-section" aria-labelledby="theory-cloze-title">
+<fieldset class="form-section answer-section" aria-labelledby="theory-cloze-title">
   <legend class="section-legend">
-    <span id="theory-cloze-title">{{ 'theoryForm.clozeTitle' | t }}</span>
+    <span class="legend-icon" aria-hidden="true">
+      <app-question-type-icon type="CLOZE" [size]="16" />
+    </span>
+    <span id="theory-cloze-title" class="legend-text">{{ 'theoryForm.clozeTitle' | t }}</span>
     <app-help-hint
-      [iconSize]="20"
+      [iconSize]="18"
       [title]="'theoryForm.clozeTitle' | t"
       [steps]="['theoryForm.clozeHelp' | t: { total: totalPoints() }]"
     />
@@ -12,18 +15,23 @@
       <p>{{ error('payload.text') || error('payload') }}</p>
     </generic-callout>
   }
-  <!-- Like the missing word: each marker becomes one more gap below. -->
-  <div class="cloze-toolbar">
-    <generic-button variant="secondary" size="sm" (click)="insertMarker()">
-      {{ 'theoryForm.insertMarker' | t }}
-    </generic-button>
-  </div>
   <generic-textarea
     [placeholder]="'theoryForm.clozePlaceholder' | t"
     [rows]="3"
     [value]="text()"
     (valueChange)="textChanged.emit($event)"
   />
+  <!-- Like the missing word: each marker becomes one more gap below. -->
+  <button
+    genericButton
+    variant="ghost"
+    size="sm"
+    type="button"
+    class="add-row"
+    (click)="insertMarker()"
+  >
+    {{ 'theoryForm.insertMarker' | t }}
+  </button>
   @if (
     error('payload.blanks') ||
     error('criterion.blanks') ||
@@ -41,163 +49,176 @@
       </p>
     </generic-callout>
   }
-  <div class="weights-summary">
-    @if (pointsSum() === totalPoints()) {
-      <generic-badge tone="success" appearance="soft" size="md">
-        ✓ {{ 'theoryForm.clozeSumOk' | t: { total: totalPoints() } }}
-      </generic-badge>
-    } @else {
-      <generic-badge tone="danger" appearance="soft" size="md">
-        ⚠️ {{ 'theoryForm.clozeSumBad' | t: { sum: pointsSum(), total: totalPoints() } }}
-      </generic-badge>
-    }
-    @if (blanks().length > 0) {
-      <generic-button variant="ghost" size="sm" (click)="splitPoints.emit()">
-        {{ 'theoryForm.splitEvenly' | t }}
-      </generic-button>
-    }
-  </div>
-  @for (blank of blanks(); track $index; let b = $index) {
-    <div class="cloze-blank-card">
-      <div class="cloze-blank-header">
-        <span class="item-badge">{{ b + 1 }}</span>
-        <span class="cloze-blank-title">{{ 'theoryForm.blankN' | t: { n: b + 1 } }}</span>
-        <div class="cloze-blank-type">
+  <!-- One card per gap, in the order they appear in the text. -->
+  <ol class="row-list">
+    @for (blank of blanks(); track $index; let b = $index) {
+      <li class="sub-card">
+        <div class="sub-card-head cloze-blank-head">
+          <span class="row">
+            <span class="row-rank">{{ b + 1 }}</span>
+            {{ 'theoryForm.blankN' | t: { n: b + 1 } }}
+          </span>
           <generic-select
+            class="cloze-blank-type"
             [label]="'theoryForm.answerType' | t"
             [options]="typeOptions()"
             [value]="blank.type"
             (valueChange)="typeChanged(b, $event)"
           />
-        </div>
-        <div class="cloze-blank-points">
           <generic-input
+            class="cloze-blank-points"
             [label]="'theoryForm.points' | t"
             placeholder="0"
             [value]="blank.points"
             (valueChange)="blankChanged.emit({ index: b, patch: { points: $event } })"
           />
         </div>
-      </div>
-      @if (blankError(b)) {
-        <generic-callout class="field-error-banner" tone="danger" density="compact">
-          <p>{{ blankError(b) }}</p>
-        </generic-callout>
-      }
-      @switch (blank.type) {
-        @case ('MULTIPLE_CHOICE') {
-          <div class="options-list">
+        @if (blankError(b)) {
+          <generic-callout class="field-error-banner" tone="danger" density="compact">
+            <p>{{ blankError(b) }}</p>
+          </generic-callout>
+        }
+        @switch (blank.type) {
+          @case ('MULTIPLE_CHOICE') {
             @for (opt of blank.options; track $index; let j = $index) {
-              <div class="option-row" [class.is-correct]="blank.correctIndex === j">
+              <div class="row">
                 <button
                   type="button"
-                  class="correct-selector-btn"
+                  class="correct-mark"
                   [class.selected]="blank.correctIndex === j"
+                  [attr.aria-pressed]="blank.correctIndex === j"
+                  [attr.aria-label]="'theoryForm.markCorrectOption' | t"
                   (click)="correctOptionSet.emit({ blankIndex: b, optionIndex: j })"
-                  [title]="'theoryForm.markCorrectOption' | t"
                 >
                   @if (blank.correctIndex === j) {
-                    ✓ {{ 'theoryForm.correctMarked' | t }}
-                  } @else {
-                    {{ 'theoryForm.markCorrectShort' | t }}
+                    <generic-icon name="check" [size]="14" />
                   }
                 </button>
-                <div class="option-input-wrapper">
-                  <generic-input
-                    [placeholder]="'theoryForm.optionText' | t: { n: j + 1 }"
-                    [value]="opt"
-                    (valueChange)="
-                      optionChanged.emit({ blankIndex: b, optionIndex: j, value: $event })
-                    "
-                  />
-                </div>
+                <generic-input
+                  [placeholder]="'theoryForm.optionText' | t: { n: j + 1 }"
+                  [value]="opt"
+                  (valueChange)="
+                    optionChanged.emit({ blankIndex: b, optionIndex: j, value: $event })
+                  "
+                />
                 @if (blank.options.length > 2) {
-                  <generic-button
-                    variant="ghost"
-                    destructive
+                  <button
+                    genericIconButton
                     size="sm"
-                    [ariaLabel]="'theoryForm.removeOption' | t: { n: j + 1 }"
+                    type="button"
+                    class="remove-row"
+                    [attr.aria-label]="'theoryForm.removeOption' | t: { n: j + 1 }"
                     (click)="optionRemoved.emit({ blankIndex: b, optionIndex: j })"
                   >
-                    {{ 'common.actions.delete' | t }}
-                  </generic-button>
+                    <generic-icon name="trash" [size]="16" />
+                  </button>
+                } @else {
+                  <span class="remove-slot" aria-hidden="true"></span>
                 }
               </div>
             }
-          </div>
-          <div class="section-actions">
-            <generic-button variant="secondary" size="sm" (click)="optionAdded.emit(b)">
+            <button
+              genericButton
+              variant="ghost"
+              size="sm"
+              type="button"
+              class="add-row"
+              (click)="optionAdded.emit(b)"
+            >
               {{ 'theoryForm.addOption' | t }}
-            </generic-button>
-          </div>
-        }
-        @case ('TRUE_FALSE') {
-          <generic-segmented
-            size="sm"
-            [label]="'theoryForm.blankCorrectAnswer' | t"
-            [options]="[
-              { value: 'true', label: 'theoryForm.true' | t },
-              { value: 'false', label: 'theoryForm.false' | t },
-            ]"
-            [value]="blank.correctValue ? 'true' : 'false'"
-            (valueChange)="
-              blankChanged.emit({ index: b, patch: { correctValue: $event === 'true' } })
-            "
-          />
-        }
-        @case ('SHORT_ANSWER') {
-          <p class="section-desc">
-            {{ 'theoryForm.acceptedAny' | t }}
-          </p>
-          <div class="ordering-list">
+            </button>
+          }
+          @case ('TRUE_FALSE') {
+            <generic-segmented
+              size="sm"
+              [label]="'theoryForm.blankCorrectAnswer' | t"
+              [options]="[
+                { value: 'true', label: 'theoryForm.true' | t },
+                { value: 'false', label: 'theoryForm.false' | t },
+              ]"
+              [value]="blank.correctValue ? 'true' : 'false'"
+              (valueChange)="
+                blankChanged.emit({ index: b, patch: { correctValue: $event === 'true' } })
+              "
+            />
+          }
+          @case ('SHORT_ANSWER') {
             @for (answer of blank.answers; track $index; let j = $index) {
-              <div class="ordering-item-row">
-                <div class="ordering-input">
-                  <generic-input
-                    [placeholder]="'theoryForm.acceptedN' | t: { n: j + 1 }"
-                    [value]="answer"
-                    (valueChange)="
-                      answerChanged.emit({ blankIndex: b, answerIndex: j, value: $event })
-                    "
-                  />
-                </div>
+              <div class="row">
+                <generic-input
+                  [placeholder]="'theoryForm.acceptedN' | t: { n: j + 1 }"
+                  [value]="answer"
+                  (valueChange)="
+                    answerChanged.emit({ blankIndex: b, answerIndex: j, value: $event })
+                  "
+                />
                 @if (blank.answers.length > 1) {
-                  <generic-button
-                    variant="ghost"
-                    destructive
+                  <button
+                    genericIconButton
                     size="sm"
-                    [ariaLabel]="'theoryForm.removeAnswer' | t: { n: j + 1 }"
+                    type="button"
+                    class="remove-row"
+                    [attr.aria-label]="'theoryForm.removeAnswer' | t: { n: j + 1 }"
                     (click)="answerRemoved.emit({ blankIndex: b, answerIndex: j })"
                   >
-                    {{ 'common.actions.delete' | t }}
-                  </generic-button>
+                    <generic-icon name="trash" [size]="16" />
+                  </button>
+                } @else {
+                  <span class="remove-slot" aria-hidden="true"></span>
                 }
               </div>
             }
-          </div>
-          <div class="section-actions">
-            <generic-button variant="secondary" size="sm" (click)="answerAdded.emit(b)">
+            <button
+              genericButton
+              variant="ghost"
+              size="sm"
+              type="button"
+              class="add-row"
+              (click)="answerAdded.emit(b)"
+            >
               {{ 'theoryForm.addAcceptedAnswer' | t }}
-            </generic-button>
-          </div>
+            </button>
+          }
+          @case ('NUMERIC') {
+            <div class="cloze-numeric-row">
+              <generic-input
+                [label]="'theoryForm.expectedValue' | t"
+                placeholder="0"
+                [value]="blank.expectedValue"
+                (valueChange)="blankChanged.emit({ index: b, patch: { expectedValue: $event } })"
+              />
+              <generic-input
+                [label]="'theoryForm.tolerance' | t"
+                placeholder="0"
+                [value]="blank.tolerance"
+                (valueChange)="blankChanged.emit({ index: b, patch: { tolerance: $event } })"
+              />
+            </div>
+          }
         }
-        @case ('NUMERIC') {
-          <div class="cloze-numeric-row">
-            <generic-input
-              [label]="'theoryForm.expectedValue' | t"
-              placeholder="0"
-              [value]="blank.expectedValue"
-              (valueChange)="blankChanged.emit({ index: b, patch: { expectedValue: $event } })"
-            />
-            <generic-input
-              [label]="'theoryForm.tolerance' | t"
-              placeholder="0"
-              [value]="blank.tolerance"
-              (valueChange)="blankChanged.emit({ index: b, patch: { tolerance: $event } })"
-            />
-          </div>
-        }
-      }
+      </li>
+    }
+  </ol>
+  <!-- The points at the foot, like the weights of multiple choice: spread, and how far they go. -->
+  @if (blanks().length > 0) {
+    <div class="grading-rules cloze-points">
+      <generic-button
+        variant="ghost"
+        size="sm"
+        [title]="'theoryForm.splitEvenly' | t"
+        (click)="splitPoints.emit()"
+      >
+        {{ 'theoryForm.split' | t }}
+      </generic-button>
+      <generic-progress
+        class="cloze-points-bar"
+        size="sm"
+        [value]="pointsSum()"
+        [max]="totalPoints()"
+        [tone]="pointsTone()"
+        [label]="'theoryForm.clozePointsBar' | t: { sum: pointsSum(), total: totalPoints() }"
+        [valueText]="null"
+      />
     </div>
   }
 </fieldset>

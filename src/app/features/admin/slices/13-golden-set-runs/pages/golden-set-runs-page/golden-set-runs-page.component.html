@@ -4,13 +4,17 @@
       <generic-title [level]="1">{{ 'admin.calibration.runs.title' | t }}</generic-title>
       <app-help-hint [topic]="help.calibrationRuns" />
     </div>
-    <generic-button variant="primary" (click)="startCalibration()" [disabled]="isStarting()">
-      {{ (isStarting() ? 'admin.calibration.runs.starting' : 'admin.calibration.runs.start') | t }}
-    </generic-button>
+    @if (canStart()) {
+      <generic-button variant="primary" (click)="startCalibration()" [disabled]="isStarting()">
+        {{
+          (isStarting() ? 'admin.calibration.runs.starting' : 'admin.calibration.runs.start') | t
+        }}
+      </generic-button>
+    }
   </header>
 
-  @if (errorMessage(); as message) {
-    <generic-callout tone="danger" [title]="'admin.calibration.runs.operationFailed' | t">
+  @if (calloutMessage(); as message) {
+    <generic-callout [tone]="calloutTone()" [title]="'admin.calibration.runs.operationFailed' | t">
       <p>{{ message }}</p>
     </generic-callout>
   }
@@ -20,6 +24,102 @@
       <p>{{ message }}</p>
     </generic-callout>
   }
+
+  <section
+    class="candidates"
+    aria-labelledby="h-candidates"
+    [attr.aria-busy]="candidates.isLoading()"
+  >
+    <generic-title id="h-candidates" [level]="2">
+      {{ 'admin.calibration.runs.candidates.title' | t }}
+    </generic-title>
+    <p class="hint">{{ 'admin.calibration.runs.candidates.intro' | t }}</p>
+    @if (modelsFailed()) {
+      <generic-callout
+        tone="danger"
+        [title]="'admin.calibration.runs.candidates.modelsLoadError' | t"
+      >
+        <generic-button action variant="ghost" size="sm" (click)="reloadModels()">
+          {{ 'admin.calibration.runs.retry' | t }}
+        </generic-button>
+      </generic-callout>
+    } @else {
+      <dl class="models">
+        <div>
+          <dt>{{ 'admin.calibration.runs.candidates.active' | t }}</dt>
+          <dd>
+            {{
+              active.isLoading()
+                ? ('admin.calibration.runs.candidates.loading' | t)
+                : modelName(activeModel())
+            }}
+          </dd>
+        </div>
+        <div>
+          <dt>{{ 'admin.calibration.runs.candidates.target' | t }}</dt>
+          <dd>
+            {{
+              target.isLoading()
+                ? ('admin.calibration.runs.candidates.loading' | t)
+                : modelName(targetModel())
+            }}
+          </dd>
+        </div>
+      </dl>
+    }
+    <p class="hint" role="status">
+      @if (selecting(); as candidate) {
+        {{ 'admin.calibration.runs.candidates.selecting' | t: { model: modelName(candidate) } }}
+      }
+    </p>
+    <!-- Only the first load shows a skeleton: a reload keeps the table, its page and its focus. -->
+    @if (candidates.isLoading() && !candidates.value()) {
+      <generic-skeleton variant="text" [lines]="2" aria-hidden="true" />
+    } @else if (candidates.error()) {
+      <generic-callout tone="danger" [title]="'admin.calibration.runs.candidates.loadError' | t">
+        <generic-button action variant="ghost" size="sm" (click)="candidates.reload()">
+          {{ 'admin.calibration.runs.retry' | t }}
+        </generic-button>
+      </generic-callout>
+    } @else if (candidateRows().length === 0) {
+      <p class="hint">{{ 'admin.calibration.runs.candidates.empty' | t }}</p>
+    } @else {
+      <generic-table
+        class="candidates-table"
+        [columns]="candidateColumns()"
+        [rows]="candidateRows()"
+        [searchable]="false"
+        [pageSize]="6"
+        [caption]="'admin.calibration.runs.candidates.title' | t"
+        [actionsHeader]="'admin.calibration.runs.candidates.columns.actions' | t"
+        actionsMode="menu"
+        actionsLabelKey="model"
+        [actions]="candidateActions()"
+        (actionClick)="onCandidateAction($event.row, $event.action)"
+      >
+        <ng-template genericTableCell="model" let-row>
+          <span class="model-cell">
+            {{ row['modelId'] }}
+            @if (row['isTarget']) {
+              <generic-badge tone="success" size="sm">
+                {{ 'admin.calibration.runs.candidates.isTarget' | t }}
+              </generic-badge>
+            }
+          </span>
+        </ng-template>
+        <ng-template genericTableCell="chat" let-row>
+          <generic-badge [tone]="row['chatVerified'] ? 'success' : 'neutral'" size="sm">
+            {{
+              (row['chatVerified']
+                ? 'admin.calibration.runs.candidates.chatVerified'
+                : 'admin.calibration.runs.candidates.chatPending'
+              ) | t
+            }}
+          </generic-badge>
+        </ng-template>
+      </generic-table>
+    }
+  </section>
 
   <section aria-labelledby="h-runs" [attr.aria-busy]="runs.isLoading()">
     <h2 id="h-runs" class="tpi-sr-only">{{ 'admin.calibration.runs.listTitle' | t }}</h2>
@@ -107,5 +207,64 @@
         }
       </section>
     </div>
+  </generic-drawer>
+}
+
+@if (chatFor(); as candidate) {
+  <generic-drawer
+    [open]="true"
+    size="md"
+    [title]="'admin.calibration.runs.chat.title' | t: { model: modelName(candidate) }"
+    [closeLabel]="'admin.calibration.runs.chat.close' | t"
+    (closed)="closeChat()"
+  >
+    <form class="chat" novalidate (submit)="$event.preventDefault(); sendChat()">
+      <p class="hint">{{ 'admin.calibration.runs.chat.intro' | t }}</p>
+      <generic-textarea
+        [label]="'admin.calibration.runs.chat.message' | t"
+        [placeholder]="'admin.calibration.runs.chat.placeholder' | t"
+        [rows]="3"
+        [required]="true"
+        [disabled]="chatBusy()"
+        [value]="chatMessage()"
+        (valueChange)="chatMessage.set($event)"
+      />
+      <div class="chat-actions">
+        <generic-button
+          type="submit"
+          variant="secondary"
+          [disabled]="chatBusy() || !chatMessage().trim()"
+        >
+          {{
+            (chatBusy()
+              ? 'admin.calibration.runs.chat.sending'
+              : 'admin.calibration.runs.chat.send'
+            ) | t
+          }}
+        </generic-button>
+      </div>
+      <div aria-live="polite">
+        @if (chatAnswer(); as answer) {
+          <generic-callout
+            tone="success"
+            [live]="false"
+            [title]="'admin.calibration.runs.chat.answer' | t"
+          >
+            <p class="answer">{{ answer.text }}</p>
+            <p class="hint">
+              {{
+                'admin.calibration.runs.chat.tokens'
+                  | t: { input: answer.input, output: answer.output }
+              }}
+            </p>
+          </generic-callout>
+        }
+        @if (chatError()) {
+          <generic-callout tone="danger" [live]="false">
+            {{ 'admin.calibration.runs.chat.error' | t }}
+          </generic-callout>
+        }
+      </div>
+    </form>
   </generic-drawer>
 }

@@ -11,36 +11,36 @@ import {
   OnInit,
   signal,
   viewChild,
+  viewChildren,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import {
-  GenericBadge,
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
   GenericConfirmModal,
-  GenericSelect,
-  GenericSelectOption,
   GenericPageLoading,
 } from '@2026-p4-fe/ui';
+
+import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { errorCodeMessage } from '../../../../../core/http';
+import { ToastService } from '../../../../../core/services/toast.service';
+
+import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
+import { cohortContextAiPermission } from '../../../utils/course-ai-permission';
 
 import {
   FieldErrors,
   ImpactSummary,
   needsConfirmation,
   parseBackendError,
-  requestLevelErrors,
   summarizeImpacts,
-  theoryItemTypeLabel,
   TheoryItem,
   TheoryItemRequest,
   TheoryItemType,
 } from '../../data-access/theory-bank.models';
 import { bankUrl, routeCohortId } from '../../data-access/course-bank';
-import { windowFitHeight } from '../../ui/window-fit';
-import { THEORY_TYPE_HELP_TOPICS, TypeWithHelp } from '../../help-topics';
-import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { ItemCategory } from '../../data-access/item-category.models';
 import { ItemCategoryService } from '../../data-access/item-category.service';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
@@ -51,10 +51,10 @@ import {
   TheoryItemFormComponent,
 } from '../../ui/theory-item-form/theory-item-form.component';
 import { RecalculationConfirmComponent } from '../../ui/recalculation-confirm/recalculation-confirm.component';
+import { QuestionWorkspaceComponent } from '../../ui/question-workspace/question-workspace.component';
+import { questionTypeChoicesOf } from '../../ui/question-type-picker/question-type-choices';
 import { injectHeldNavigation } from '../../../data-access/held-navigation';
 import { LeaveConfirmable } from '../../../data-access/unsaved-changes.guard';
-import { I18nPort, TPipe } from '../../../../../core/i18n';
-import { ToastService } from '../../../../../core/services/toast.service';
 
 /**
  * Whether two category choices hold the same categories, in any order.
@@ -72,9 +72,11 @@ function sameIds(a: readonly number[], b: readonly number[]): boolean {
  * theoretical questions across the supported types (HU59, Tasks #3021, #3022, #3023; HU70, Task #3472;
  * HU13, Task #4904 for the open answer).
  *
+ * The question is written in the same panel as inside a quiz (HU122): the types on the right,
+ * the form on the left, one form per type visited so changing the type loses nothing. The page
+ * itself holds only what the panel cannot show, the loading and a question that failed to load.
  * Saving goes back to the bank, where a toast confirms it and the question is marked. A new
- * question can also be created while staying here, to load several in a row, and it can start
- * from a copy of another one (`?from=<itemId>`).
+ * question can start from a copy of another one (`?from=<itemId>`).
  */
 @Component({
   selector: 'app-question-editor-page',
@@ -83,21 +85,18 @@ function sameIds(a: readonly number[], b: readonly number[]): boolean {
     RouterLink,
     GenericButton,
     GenericButtonStyle,
-    GenericSelect,
     GenericConfirmModal,
-    GenericBadge,
     GenericCallout,
     GenericPageLoading,
+    QuestionWorkspaceComponent,
     TheoryItemFormComponent,
     RecalculationConfirmComponent,
     ItemCategoryPickerComponent,
-    HelpHintComponent,
     TPipe,
   ],
   templateUrl: './question-editor-page.component.html',
   styleUrl: './question-editor-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { 'data-fit-viewport': '' },
 })
 export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
   private readonly i18n = inject(I18nPort);
@@ -119,17 +118,21 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
   /** The question a new one was copied from, which fills the form; null otherwise. */
   readonly sourceItem = signal<TheoryItem | null>(null);
 
-  /**
-   * Counts the questions created in a row with "Crear y cargar otra". Each new value builds
-   * the form again, blank.
-   */
-  readonly formRound = signal(0);
-
-  /** The last question created with "Crear y cargar otra", announced beside the buttons. */
-  readonly createdNote = signal<string | null>(null);
-
   /** HU111: the course whose bank the question belongs to; the editor goes back there. */
   private readonly cohortId = routeCohortId();
+
+  private readonly course = inject(CohortContextFacade);
+
+  /**
+   * HU123: whether this course has AI, which an open answer needs to ask the AI correction. The
+   * course guards start reading the course but do not wait for it: the save waits instead.
+   */
+  private readonly courseAi = computed(() =>
+    cohortContextAiPermission(this.cohortId(), this.course),
+  );
+  readonly courseHasAi = computed(() => this.courseAi() === 'allowed');
+  /** Whether the course is still being read; the question is not saved until it is. */
+  readonly courseLoading = computed(() => this.courseAi() === 'checking');
 
   /** The bank to go back to: the tab of the course. */
   readonly bankLink = computed(() => bankUrl(this.cohortId()));
@@ -155,14 +158,22 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
   /** Version an edit creates when saved, named on the save button instead of explained. */
   readonly nextVersion = computed(() => (this.activeItem()?.versionNumber ?? 0) + 1);
 
-  // Question type; the fields of each type live in the shared form
-  readonly selectedType = signal<TheoryItemType>('MULTIPLE_CHOICE');
+  /** The type being written, which a new question picks in the panel; none until then. */
+  readonly selectedType = signal<TheoryItemType | null>(null);
 
-  /** The statement and type-specific fields (HU59 #3021, HU70 #3472); absent while loading. */
-  private readonly form = viewChild(TheoryItemFormComponent);
+  /**
+   * The types that have a form (HU122): every type a new question went through, so coming back
+   * to one finds what was written in it; an existing question has only its own.
+   */
+  readonly visitedTypes = signal<readonly TheoryItemType[]>([]);
 
-  /** The form element, whose first field gets the focus when a new question starts. */
-  private readonly formElement = viewChild<ElementRef<HTMLElement>>('editorForm');
+  /** One form per type visited; the fields of each type live in the shared form. */
+  private readonly forms = viewChildren(TheoryItemFormComponent);
+
+  /** The statement and type-specific fields (HU59 #3021, HU70 #3472) of the type being written. */
+  private readonly form = computed(() =>
+    this.forms().find(candidate => candidate.type() === this.selectedType()),
+  );
 
   /** Where a problem with the question is shown; it takes the focus so it is never missed. */
   private readonly errorBox = viewChild<ElementRef<HTMLElement>>('errorBox');
@@ -185,9 +196,11 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
     return chosen.length !== saved.size || chosen.some(id => !saved.has(id));
   });
 
-  /** Whether the form holds edits that were not saved yet; merely opening a question is none. */
+  /** Whether a form holds edits that were not saved yet; merely opening a question is none. */
   readonly hasUnsavedChanges = computed(
-    () => !this.isLoading() && (!!this.form()?.dirty() || this.categoriesChanged()),
+    () =>
+      !this.isLoading() &&
+      (this.forms().some(candidate => candidate.dirty()) || this.categoriesChanged()),
   );
 
   /** Holds the navigation that leaves the page while its confirmation is open. */
@@ -200,22 +213,51 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
   readonly fieldErrors = signal<FieldErrors>({});
   readonly generalError = signal<string | null>(null);
 
-  // Type dropdown options
-  readonly typeOptions = computed((): GenericSelectOption[] => {
+  /** The question to edit could not be loaded: there is nothing to write, so the panel stays shut. */
+  readonly loadFailed = signal(false);
+
+  /** The rows of the panel of types, the same as in the quiz. */
+  readonly typeChoices = computed(() => {
     this.i18n.lang();
-    return EDITABLE_THEORY_ITEM_TYPES.map(type => ({
-      value: type,
-      label: theoryItemTypeLabel(this.i18n, type),
-    }));
+    return questionTypeChoicesOf(this.i18n, EDITABLE_THEORY_ITEM_TYPES);
   });
 
-  /** What the chosen type is, beside its select; none for a type without an approved help. */
-  readonly typeHelp = computed(
-    () => THEORY_TYPE_HELP_TOPICS[this.selectedType() as TypeWithHelp] ?? null,
+  readonly editorTitle = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(
+      this.isEditMode() ? 'theoryBankUi.editor.editTitle' : 'theoryBankUi.editor.newTitle',
+    );
+  });
+
+  /** What the panel says under its title: the version being edited, or where the question goes. */
+  readonly editorSubtitle = computed(() => {
+    this.i18n.lang();
+    const item = this.activeItem();
+    if (this.isEditMode()) {
+      return item
+        ? this.i18n.t('theoryBankUi.editor.editSubtitle', {
+            number: item.versionNumber,
+            total: item.totalVersions,
+          })
+        : '';
+    }
+    return this.i18n.t(
+      this.sourceItem() ? 'theoryBankUi.editor.copyOf' : 'theoryBankUi.editor.newSubtitle',
+    );
+  });
+
+  /** A dialog asks something over the editor: the panel steps aside until it is answered. */
+  private readonly dialogOpen = computed(
+    () => this.isDeleteModalOpen() || this.isConfirmOpen() || this.pendingNavigation() !== null,
   );
 
-  /** The editor takes what the window leaves below the course header: the page never scrolls. */
-  readonly frameHeight = windowFitHeight();
+  /**
+   * Whether the panel is shown. It closes while the question loads or a dialog is open and comes
+   * back as it was, because the forms belong to this page (the quiz composer does the same).
+   */
+  readonly workspaceOpen = computed(
+    () => !this.isLoading() && !this.loadFailed() && !this.dialogOpen(),
+  );
 
   ngOnInit(): void {
     const id = this.itemId();
@@ -237,12 +279,13 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
     this.bankService.getItem(id).subscribe({
       next: item => {
         this.sourceItem.set(item);
-        this.selectedType.set(item.type);
+        this.openType(item.type);
         this.resetCategories((item.categories ?? []).map(category => category.id));
         this.isLoading.set(false);
       },
       error: () => {
-        this.generalError.set(this.i18n.t('theoryBankUi.editor.copyFailed'));
+        // The panel opens blank, so the way out is said in a toast, not in a callout it would hide.
+        this.toast.error(this.i18n.t('theoryBankUi.editor.copyFailed'));
         this.isLoading.set(false);
       },
     });
@@ -256,21 +299,18 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
     this.bankService.getItem(id).subscribe({
       next: item => {
         this.activeItem.set(item);
-        this.selectedType.set(item.type);
+        this.openType(item.type);
         this.resetCategories((item.categories ?? []).map(category => category.id));
         this.isLoading.set(false);
       },
       error: err => {
+        this.loadFailed.set(true);
         // Read through `challengeErrorStatus`: in production the auth interceptor wraps the problem in an ApiError.
         const status = challengeErrorStatus(err);
-        if (status === 403 || status === 404) {
-          this.generalError.set(this.i18n.t('theoryBankUi.editor.notFound'));
-        } else {
-          const parsed = parseBackendError(this.i18n, err);
-          this.generalError.set(
-            parsed.generalError ?? this.i18n.t('theoryBankUi.editor.loadFailed'),
-          );
-        }
+        const key = status === 403 ? 'forbidden' : status === 404 ? 'notAvailable' : 'loadFailed';
+        this.generalError.set(
+          errorCodeMessage(err, this.i18n) ?? this.i18n.t(`theoryBankUi.editor.${key}`),
+        );
         this.isLoading.set(false);
       },
     });
@@ -278,17 +318,13 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
 
   // --- Save / Submit ---
 
-  /**
-   * Saves the question. An edit goes back to the bank; a new question too, unless the
-   * professor asked to load another one right away.
-   * @param another true to stay with a blank form after creating the question
-   */
-  saveQuestion(another = false): void {
+  /** Saves the question of the type being written and goes back to the bank. */
+  saveQuestion(): void {
     this.fieldErrors.set({});
     this.generalError.set(null);
 
     const form = this.form();
-    if (!form || this.isDeleting()) return;
+    if (!form || this.isDeleting() || this.courseLoading()) return;
     const validationError = form.validationError();
     if (validationError) {
       this.showError(validationError);
@@ -352,15 +388,7 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
         next: response => {
           this.isSaving.set(false);
           this.categoryService.reload();
-          const created = this.i18n.t('theoryBankUi.created');
-          if (another) {
-            // Said next to the buttons, not in a toast: a toast would cover them while the
-            // professor goes on loading questions.
-            this.createdNote.set(created);
-            this.startAnother();
-            return;
-          }
-          this.toast.success(created);
+          this.toast.success(this.i18n.t('theoryBankUi.created'));
           // Saved: the professor leaves with nothing to lose, so the guard does not ask.
           void this.leave.runUnguarded(() =>
             this.router.navigate(this.bankLink(), {
@@ -395,6 +423,7 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
     this.pendingEdit = null;
     if (!id || !edit) return;
     const reason = this.reason().trim();
+    this.isConfirmOpen.set(false);
     this.update(Number(id), {
       ...edit,
       recalculationConfirmed: true,
@@ -405,6 +434,7 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
   /** HU51: the professor cancelled (button or Esc): nothing is saved and the form stays as it was. */
   cancelRecalculation(): void {
     this.pendingEdit = null;
+    this.isConfirmOpen.set(false);
     this.isSaving.set(false);
   }
 
@@ -459,10 +489,11 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
       error: err => {
         this.isSaving.set(false);
         const parsed = parseBackendError(this.i18n, err);
+        // ERR-060: the drawer's own copy explains what to check, never the server wording.
         const reason =
           parsed.fieldErrors['category_ids'] ??
           parsed.generalError ??
-          this.i18n.t('theoryBankUi.categories.assignFailed');
+          this.i18n.t('theoryBankUi.categories.assignFailedDetail');
         this.generalError.set(
           versionSaved
             ? this.i18n.t('theoryBankUi.editor.versionSavedCategoriesFailed', {
@@ -488,30 +519,38 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
   }
 
   /**
-   * After "Crear y cargar otra": a blank form of the same type and categories, with the focus on
-   * its first field. A copy leaves the URL, so a reload does not copy it again.
+   * A type picked in the panel. It gets its own form the first time, so what was written in the
+   * ones before stays. An existing question keeps its type.
+   * @param type the type to write
    */
-  private startAnother(): void {
-    this.sourceItem.set(null);
-    this.fieldErrors.set({});
-    this.resetCategories(this.selectedCategoryIds());
-    this.formRound.update(round => round + 1);
-    if (this.from()) {
-      void this.leave.runUnguarded(() =>
-        this.router.navigate([], {
-          queryParams: { from: null },
-          queryParamsHandling: 'merge',
-          replaceUrl: true,
-        }),
-      );
-    }
-    afterNextRender(
-      () =>
-        this.formElement()
-          ?.nativeElement.querySelector<HTMLElement>('textarea, input:not([type="hidden"])')
-          ?.focus(),
-      { injector: this.injector },
-    );
+  chooseType(type: TheoryItemType): void {
+    if (this.isEditMode()) return;
+    this.openType(type);
+  }
+
+  /**
+   * Makes a type the one being written, with a form of its own.
+   * @param type the type to write
+   */
+  private openType(type: TheoryItemType): void {
+    this.selectedType.set(type);
+    this.visitedTypes.update(visited => (visited.includes(type) ? visited : [...visited, type]));
+  }
+
+  /**
+   * What the form of a type starts from: the question being edited, or the copy for the type it
+   * has; the others start blank.
+   * @param type the type of the form
+   * @returns the question to start from, or null for a blank form
+   */
+  seedFor(type: TheoryItemType): TheoryItem | null {
+    const source = this.sourceItem();
+    return this.activeItem() ?? (source?.type === type ? source : null);
+  }
+
+  /** The panel's close button, Esc, its backdrop or "Cancelar": back to the bank (the guard asks first). */
+  close(): void {
+    void this.router.navigate(this.bankLink());
   }
 
   /**
@@ -539,7 +578,8 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
    * field the form has no place for (`type`, `payload.option_ids`), so it goes
    * to the general message instead of being silently dropped. HU51 adds two of those: the 409 of an
    * archived course (`course_cohort_id`) and the 428 of a recalculation saved without confirmation
-   * (`recalculation_confirmed`), which only happens if the edit changed between the impact and the save.
+   * (`recalculation_confirmed`), which only happens if the edit changed between the impact and the
+   * save; the 428 always means that, so it gets its own message (ERR-058).
    * With the global toast off (HU51), a 400 on a field the form has no input for (`reason`,
    * `recalculation_confirmed`, `course_cohort_id`) also goes to the general message.
    * @param err the failed impact, create or update
@@ -549,17 +589,26 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
     const parsed = parseBackendError(this.i18n, err);
     // Read through `challengeErrorStatus`: in production the auth interceptor wraps the problem in an ApiError.
     const status = challengeErrorStatus(err);
-    if (status === 409 || status === 428) {
+    // ERR-058: a 428 is the one answer that always means the same thing (HU51: the edit changed
+    // between the impact and the save, so it lost its confirmation). It gets its own message
+    // instead of the parsed parts, which only repeat it less clearly.
+    if (status === 428) {
+      this.showError(this.i18n.t('theoryBankUi.editor.recalculationLost'));
+      return;
+    }
+    // A 409 is an edit the service refuses as a whole (HU48: an option id reused with another
+    // meaning, teacher review in an immediate content, HU51: an archived course). Each conflict
+    // arrives as its own `field: key` problem, which `parseBackendError` already turned into
+    // dictionary text, so what is shown is that wording and never the server's.
+    if (status === 409) {
       const messages = [...Object.values(parsed.fieldErrors), parsed.generalError];
       this.showError(messages.filter(Boolean).join('; '));
       return;
     }
     this.fieldErrors.set(parsed.fieldErrors);
-    const general = [parsed.generalError, ...requestLevelErrors(parsed.fieldErrors)].filter(
-      Boolean,
-    );
+    const general = [parsed.generalError, ...Object.values(parsed.fieldErrors)].filter(Boolean);
     if (general.length > 0) {
-      this.showError(general.join('; '));
+      this.showError([...new Set(general)].join('; '));
     }
   }
 

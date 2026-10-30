@@ -83,6 +83,13 @@ export interface AvatarBuild {
   ): Promise<{ groundPetChanged: boolean }>;
 }
 
+/** A scene-owned pet only; shared GLB geometry remains owned by the model cache. */
+export interface PetPreviewBuild {
+  group: THREE.Group;
+  tick(time: number, delta: number): void;
+  detach(): void;
+}
+
 /**
  * Assembles the 3D character created in the city for the hexagonal world.
  * Orchestration port of the origin `avatar-preview.html``
@@ -143,6 +150,11 @@ export class AvatarModularService {
     this.destroyRef.onDestroy(() => {
       if (this.saveTimer) clearTimeout(this.saveTimer);
     });
+  }
+
+  /** Only a student has a global avatar in Roadmap (`/students/me/avatar`). */
+  private ownsGlobalAvatar(): boolean {
+    return this.identity.hasAnyRole(['STUDENT']);
   }
 
   private draftKey(): string | null {
@@ -232,6 +244,9 @@ export class AvatarModularService {
     }
     this.remote.set(undefined);
     if (!this.http) return;
+    // The global avatar is the student's (Roadmap answers 403 to staff): a teacher previewing the
+    // world keeps the local copy without asking.
+    if (!this.ownsGlobalAvatar()) return;
     try {
       const response = await firstValueFrom(
         this.http.get<ApiResponse<{ avatar: Partial<AvatarModularConfig> | null }>>(
@@ -290,7 +305,7 @@ export class AvatarModularService {
     if (this.uploading) return;
     const pending = this.pending;
     this.pending = null;
-    if (!pending || !this.http) return;
+    if (!pending || !this.http || !this.ownsGlobalAvatar()) return;
     const draft = this.draft;
     if (draft && draft.key !== this.draftKey()) return;
     this.uploading = true;
@@ -1006,6 +1021,30 @@ export class AvatarModularService {
     return scene ? scene.clone(true) : null;
   };
 
+  /** Reuse the equipped pet and its variants without downloading the character's body or clothing. */
+  buildPetPreview(config: AvatarModularConfig): PetPreviewBuild {
+    const origin = new THREE.Group();
+    const group = new THREE.Group();
+    const rgb = new Set<THREE.Object3D>();
+    const assembled = this.applyPet(origin, config, rgb, 2.15);
+    const pet = assembled.ground ?? origin.children[0];
+    if (pet) group.add(pet);
+    return {
+      group,
+      tick: (time, delta): void => {
+        assembled.tick(time, delta);
+        // A dashboard pet idles in place rather than following an invisible character's orbit.
+        pet?.position.set(0, 0, 0);
+        pet?.rotation.set(0, 0, 0);
+        for (const object of rgb) (object.userData['updateRGB'] as RgbTick | undefined)?.(time);
+      },
+      detach: (): void => {
+        group.clear();
+        rgb.clear();
+      },
+    };
+  }
+
   async buildAvatar(config: AvatarModularConfig): Promise<AvatarBuild> {
     const rgb = new Set<THREE.Object3D>();
     const topClass = config.topStyle || config.characterClass || 'Knight';
@@ -1164,8 +1203,8 @@ export class AvatarModularService {
       (headClass === 'Barbarian' ? 'long' : headClass === 'Ranger' ? 'short' : 'none');
     const hairType = config.hairStyle || 'default';
 
-    let effectiveHeadClass = headClass;
-    let shouldMountSeparateBeard = false;
+    let effectiveHeadClass: string;
+    let shouldMountSeparateBeard: boolean;
     const wantMask = beardType === 'mask';
     const isHoodedNative = headClass === 'Rogue_Hooded';
     const shouldMountMask = wantMask && !isHoodedNative;

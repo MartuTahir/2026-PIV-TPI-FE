@@ -1,4 +1,5 @@
-import { Signal, signal } from '@angular/core';
+import { MarketplaceService } from '../../data-access/marketplace.service';
+import { Signal, computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,6 +11,7 @@ import { GoalStatus, GoalSummary } from '../../data-access/course-goals-student.
 import { CourseGoalsStudentService } from '../../data-access/course-goals-student.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { CourseGoalsStudentPageComponent } from './course-goals-student-page.component';
+import { tooltipOf } from '../../../../testing/tooltip.testing';
 
 function goal(goalId: number, status: GoalStatus, title = `Meta ${goalId}`): GoalSummary {
   return {
@@ -27,10 +29,10 @@ function goal(goalId: number, status: GoalStatus, title = `Meta ${goalId}`): Goa
   };
 }
 
-function page(content: GoalSummary[]): GoalPageResponse {
+function page(content: GoalSummary[], total = content.length, number = 0): GoalPageResponse {
   return {
     content,
-    page: { size: 100, number: 0, totalElements: content.length, totalPages: 1 },
+    page: { size: 3, number, totalElements: total, totalPages: Math.ceil(total / 3) },
   };
 }
 
@@ -53,16 +55,19 @@ describe('CourseGoalsStudentPageComponent', () => {
         goal(1, 'OPEN', 'Meta abierta'),
         goal(2, 'SETTLING', 'Meta cobrándose'),
         goal(3, 'FORFEITING', 'Meta cerrándose'),
-        goal(4, 'FUNDED', 'Meta cumplida'),
-        goal(5, 'FAILED', 'Meta fallida'),
-        goal(6, 'CANCELLED', 'Meta cancelada'),
       ]),
     );
     loading.set(false);
     hasValue.set(true);
     error.set(undefined);
     reload.mockClear();
-    list.mockReset().mockReturnValue({ value, isLoading: loading, hasValue, error, reload });
+    const safeValue = computed(() => {
+      if (error()) throw new Error('Resource value read in error state');
+      return value();
+    });
+    list
+      .mockReset()
+      .mockReturnValue({ value: safeValue, isLoading: loading, hasValue, error, reload });
     try {
       localStorage.removeItem('tpi.view.marketplace.studentGoals');
     } catch {
@@ -75,7 +80,14 @@ describe('CourseGoalsStudentPageComponent', () => {
         provideSpanishI18n(),
         provideRouter([]),
         provideMarketHeaderTesting(signal(undefined), vi.fn()),
-        { provide: CourseGoalsStudentService, useValue: { list } },
+        {
+          provide: CourseGoalsStudentService,
+          useValue: { list, get: () => ({ hasValue: () => false }) },
+        },
+        {
+          provide: MarketplaceService,
+          useValue: { allOffers: () => ({ value: () => [], error: () => undefined }) },
+        },
         {
           provide: CourseMarketContextService,
           useValue: {
@@ -112,6 +124,13 @@ describe('CourseGoalsStudentPageComponent', () => {
 
   it('shows funded, failed and cancelled goals under "Terminadas"', () => {
     fixture.componentInstance.setStatus('finished');
+    value.set(
+      page([
+        goal(4, 'FUNDED', 'Meta cumplida'),
+        goal(5, 'FAILED', 'Meta fallida'),
+        goal(6, 'CANCELLED', 'Meta cancelada'),
+      ]),
+    );
     fixture.detectChanges();
 
     const text = native().textContent ?? '';
@@ -123,6 +142,7 @@ describe('CourseGoalsStudentPageComponent', () => {
 
   it('shows every goal under "Todas"', () => {
     fixture.componentInstance.setStatus('all');
+    value.set(page([goal(1, 'OPEN')], 6));
     fixture.detectChanges();
 
     expect(native().textContent).toContain('6 metas');
@@ -144,13 +164,13 @@ describe('CourseGoalsStudentPageComponent', () => {
   });
 
   it('explains the empty open status', () => {
-    value.set(page([goal(4, 'FUNDED')]));
+    value.set(page([]));
     fixture.detectChanges();
     expect(native().textContent).toContain('No hay metas abiertas');
   });
 
   it('explains the empty finished status', () => {
-    value.set(page([goal(1, 'OPEN')]));
+    value.set(page([]));
     fixture.componentInstance.setStatus('finished');
     fixture.detectChanges();
     expect(native().textContent).toContain('Todavía no hay metas terminadas');
@@ -181,28 +201,78 @@ describe('CourseGoalsStudentPageComponent', () => {
     expect(reload).toHaveBeenCalled();
   });
 
-  it('paginates each status on the client', () => {
-    value.set(page(Array.from({ length: 14 }, (_, i) => goal(i + 1, 'OPEN'))));
+  it('uses server totals to navigate beyond one hundred goals without slicing the returned page', () => {
+    value.set(page([goal(1, 'OPEN'), goal(2, 'OPEN'), goal(3, 'OPEN')], 107));
     fixture.detectChanges();
-
-    expect(native().querySelectorAll('app-goal-student-card')).toHaveLength(3);
+    expect(native().textContent).toContain('107 metas');
     expect(native().querySelector('generic-pagination')).not.toBeNull();
-
-    fixture.componentInstance.onPageChange(1);
+    fixture.componentInstance.onPageChange(35);
+    loading.set(true);
     fixture.detectChanges();
-    expect(native().querySelectorAll('app-goal-student-card')).toHaveLength(3);
-    expect(native().textContent).toContain('Mostrando 4–6 de 14 metas');
+    expect(fixture.componentInstance.page()).toBe(35);
+    expect(fixture.componentInstance.query().page).toBe(35);
+    value.set(page([goal(106, 'OPEN'), goal(107, 'SETTLING')], 107, 35));
+    loading.set(false);
+    fixture.detectChanges();
+    expect(native().querySelectorAll('app-goal-student-card')).toHaveLength(2);
+    expect(native().textContent).toContain('Meta 107');
+    expect(fixture.componentInstance.pageAnnouncement()).toContain('106');
+    expect(document.activeElement).toBe(native().querySelector('.results[tabindex="-1"]'));
   });
 
-  it('goes back to the last page when the list shrinks', () => {
-    value.set(page(Array.from({ length: 14 }, (_, i) => goal(i + 1, 'OPEN'))));
+  it('clamps the page only after a completed response reports fewer pages', () => {
+    value.set(page([goal(1, 'OPEN')], 107));
+    fixture.componentInstance.onPageChange(35);
+    loading.set(true);
     fixture.detectChanges();
-    fixture.componentInstance.onPageChange(1);
-    fixture.detectChanges();
-
-    value.set(page([goal(1, 'OPEN')]));
+    expect(fixture.componentInstance.page()).toBe(35);
+    value.set(page([], 1, 35));
+    loading.set(false);
     fixture.detectChanges();
     expect(fixture.componentInstance.page()).toBe(0);
+  });
+
+  it('sends grouped statuses and all filters to the service and resets the page when they change', () => {
+    const component = fixture.componentInstance;
+    component.onPageChange(35);
+    component.setStatus('finished');
+    expect(component.query().page).toBe(0);
+    expect(component.query().statuses).toEqual(['FUNDED', 'FAILED', 'CANCELLED']);
+    component.onPageChange(2);
+    component.benefitFilter.set('EXTERNAL');
+    expect(component.query().page).toBe(0);
+    component.toggleMode('FIXED', true);
+    component.searchQuery.set('escudo');
+    component.setSort('progress');
+    expect(component.query()).toMatchObject({
+      size: 3,
+      benefitType: 'EXTERNAL',
+      contributionModes: ['FIXED'],
+      search: 'escudo',
+      sort: 'PROGRESS',
+    });
+    component.onPageChange(2);
+    component.setSort('name');
+    expect(component.query().page).toBe(0);
+    fixture.componentRef.setInput('courseId', 'OTHER');
+    expect(component.query()).toMatchObject({
+      page: 0,
+      statuses: ['OPEN', 'SETTLING', 'FORFEITING'],
+      search: '',
+    });
+  });
+
+  it('queries global benefit totals independently of search, contribution mode and current page', () => {
+    const counters = list.mock.calls.slice(1).map(call => call[1] as () => Record<string, unknown>);
+    expect(counters).toHaveLength(3);
+    fixture.componentInstance.searchQuery.set('escudo');
+    fixture.componentInstance.toggleMode('FIXED', true);
+    fixture.componentInstance.onPageChange(35);
+    expect(counters.map(query => query())).toEqual([
+      { page: 0, size: 1, statuses: ['OPEN', 'SETTLING', 'FORFEITING'], benefitType: undefined },
+      { page: 0, size: 1, statuses: ['OPEN', 'SETTLING', 'FORFEITING'], benefitType: 'ITEM' },
+      { page: 0, size: 1, statuses: ['OPEN', 'SETTLING', 'FORFEITING'], benefitType: 'EXTERNAL' },
+    ]);
   });
 
   it('shows the same goals as a table and navigates to the detail', () => {
@@ -214,10 +284,11 @@ describe('CourseGoalsStudentPageComponent', () => {
 
     fixture.componentInstance.goToDetail(2);
     expect(router.navigate).toHaveBeenCalledWith([
-      '/marketplace/course',
+      '/courses',
       'COURSE_PROG4_2026',
+      'market',
       'goals',
-      2,
+      '2',
     ]);
   });
 
@@ -230,10 +301,11 @@ describe('CourseGoalsStudentPageComponent', () => {
     ).find(button => button.textContent?.trim() === 'Ver meta');
     action?.click();
     expect(router.navigate).toHaveBeenCalledWith([
-      '/marketplace/course',
+      '/courses',
       'COURSE_PROG4_2026',
+      'market',
       'goals',
-      1,
+      '1',
     ]);
   });
 
@@ -247,14 +319,13 @@ describe('CourseGoalsStudentPageComponent', () => {
       longTitle,
     );
 
-    native()
-      .querySelector('generic-table generic-tooltip')
-      ?.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }));
+    const host = native().querySelector('generic-table generic-tooltip');
+    host?.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }));
     fixture.detectChanges();
-    expect(native().querySelector('[role="tooltip"]')?.textContent.trim()).toBe(longTitle);
+    expect(tooltipOf(host)?.textContent.trim()).toBe(longTitle);
   });
 
   it('has no back link of its own: the breadcrumb goes up to the course market', () => {
-    expect(native().querySelector('generic-back-link')).toBeNull();
+    expect(native().querySelector('app-back-link')).toBeNull();
   });
 });

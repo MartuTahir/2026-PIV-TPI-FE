@@ -9,14 +9,6 @@
       </generic-subtitle>
     }
   </div>
-  <a
-    genericButton
-    variant="ghost"
-    size="sm"
-    [routerLink]="['/courses', courseCohortId(), 'general']"
-  >
-    {{ 'badges.catalog.back' | t }}
-  </a>
 </header>
 
 <!-- The student sees their own badges of the course; the catalog is the professor's -->
@@ -45,106 +37,125 @@
               </generic-callout>
             }
 
-            <generic-input
-              #nameInput
-              class="field field-md"
-              name="nombre"
-              [required]="true"
-              [label]="'badges.catalog.name' | t"
-              [error]="nameRejected() ? (errorKey()! | t) : ''"
-              [value]="name()"
-              (valueChange)="name.set($event)"
-            />
-            @if (editing()) {
-              <generic-textarea
-                class="field field-wide"
-                [label]="'badges.catalog.description' | t"
-                [maxLength]="descriptionMax"
-                [showCount]="true"
-                [rows]="3"
-                [value]="description()"
-                (valueChange)="description.set($event)"
-              />
-            }
+            <div
+              class="catalog-form-columns"
+              [class.catalog-form-columns-create]="!editing()"
+              [class.catalog-form-columns-edit]="editing()"
+            >
+              <div class="catalog-form-column">
+                @if (!editing()) {
+                  <div class="catalog-form-primary-fields">
+                    <generic-input
+                      #nameInput
+                      class="field"
+                      name="nombre"
+                      [required]="true"
+                      [label]="'badges.catalog.name' | t"
+                      [error]="nameRejected() ? (errorKey()! | t) : ''"
+                      [value]="name()"
+                      (valueChange)="name.set($event)"
+                    />
+                    <generic-select
+                      class="field"
+                      [label]="'badges.catalog.type' | t"
+                      [options]="typeOptions()"
+                      [value]="type()"
+                      (valueChange)="changeType(toBadgeType($event))"
+                    />
+                  </div>
+                } @else {
+                  <generic-input
+                    #nameInput
+                    class="field"
+                    name="nombre"
+                    [required]="true"
+                    [label]="'badges.catalog.name' | t"
+                    [error]="nameRejected() ? (errorKey()! | t) : ''"
+                    [value]="name()"
+                    (valueChange)="name.set($event)"
+                  />
+                }
+                <div class="catalog-form-icon">
+                  <span class="field-label field-label-block ui-font">
+                    {{ 'badges.catalog.icon' | t }}
+                  </span>
+                  <div class="icon-options">
+                    @for (code of genericIcons; track code) {
+                      <button
+                        type="button"
+                        genericButton
+                        class="icon-option"
+                        [variant]="iconSel() === code ? 'secondary' : 'ghost'"
+                        [attr.aria-pressed]="iconSel() === code"
+                        [attr.aria-label]="code"
+                        (click)="iconSel.set(code)"
+                      >
+                        @if (insigniaImage(code); as imageUrl) {
+                          <img class="catalog-insignia-option" [src]="imageUrl" alt="" />
+                        } @else {
+                          <app-pixel-icon
+                            [grid]="genericIcon(code).grid"
+                            [colors]="genericIcon(code).colors"
+                            [size]="32"
+                          />
+                        }
+                      </button>
+                    }
+                  </div>
+                </div>
+              </div>
 
-            <div>
-              <span class="field-label field-label-block ui-font">
-                {{ 'badges.catalog.icon' | t }}
-              </span>
-              <div class="icon-options">
-                @for (code of genericIcons; track code) {
-                  <generic-tooltip [text]="code">
-                    <button
-                      type="button"
-                      genericButton
-                      class="icon-option"
-                      [variant]="iconSel() === code ? 'secondary' : 'ghost'"
-                      [attr.aria-pressed]="iconSel() === code"
-                      [attr.aria-label]="code"
-                      (click)="iconSel.set(code)"
-                    >
-                      <app-pixel-icon
-                        [grid]="genericIcon(code).grid"
-                        [colors]="genericIcon(code).colors"
-                        [size]="32"
+              <div class="catalog-form-column">
+                @if (editing()) {
+                  <generic-textarea
+                    class="field"
+                    [label]="'badges.catalog.description' | t"
+                    [maxLength]="descriptionMax"
+                    [showCount]="true"
+                    [rows]="2"
+                    [value]="description()"
+                    (valueChange)="description.set($event)"
+                  />
+                } @else {
+                  @if (type() === 'CROSS_CUTTING') {
+                    <div class="field-row">
+                      <generic-select
+                        class="field"
+                        [label]="'badges.catalog.criterion' | t"
+                        [placeholder]="'badges.catalog.pickCriterion' | t"
+                        [options]="criterionOptions()"
+                        [value]="criterion() ?? ''"
+                        (valueChange)="changeCriterion(toCriterion($event))"
                       />
-                      @if (genericIcon(code).needsRework) {
-                        <generic-badge class="icon-option-flag" tone="gold" size="sm">
-                          {{ 'badges.catalog.iconPending' | t }}
-                        </generic-badge>
+
+                      @if (needsValue()) {
+                        <generic-input
+                          class="field field-input-number tabular"
+                          type="number"
+                          name="valor"
+                          [min]="1"
+                          [label]="'badges.catalog.value' | t"
+                          [hint]="valueHint()"
+                          [value]="valueCriterion()?.toString() ?? ''"
+                          (valueChange)="valueCriterion.set(toPositiveNumber($event))"
+                        />
                       }
-                    </button>
-                  </generic-tooltip>
+                    </div>
+                  }
+
+                  @if (showNode()) {
+                    <generic-select
+                      class="field"
+                      [label]="'badges.catalog.node' | t"
+                      [placeholder]="'badges.catalog.pickNode' | t"
+                      [options]="nodeOptions()"
+                      [value]="nodeId() ?? ''"
+                      (valueChange)="nodeId.set($event || null)"
+                    />
+                  }
                 }
               </div>
             </div>
-            @if (!editing()) {
-              <generic-select
-                class="field field-sm"
-                [label]="'badges.catalog.type' | t"
-                [options]="typeOptions()"
-                [value]="type()"
-                (valueChange)="changeType(toBadgeType($event))"
-              />
-
-              @if (type() === 'CROSS_CUTTING') {
-                <div class="field-row">
-                  <generic-select
-                    class="field field-wide"
-                    [label]="'badges.catalog.criterion' | t"
-                    [placeholder]="'badges.catalog.pickCriterion' | t"
-                    [options]="criterionOptions()"
-                    [value]="criterion() ?? ''"
-                    (valueChange)="changeCriterion(toCriterion($event))"
-                  />
-
-                  @if (needsValue()) {
-                    <generic-input
-                      class="field field-input-number tabular"
-                      type="number"
-                      name="valor"
-                      [min]="1"
-                      [label]="'badges.catalog.value' | t"
-                      [hint]="valueHint()"
-                      [value]="valueCriterion()?.toString() ?? ''"
-                      (valueChange)="valueCriterion.set(toPositiveNumber($event))"
-                    />
-                  }
-                </div>
-              }
-
-              @if (showNode()) {
-                <generic-select
-                  class="field field-md"
-                  [label]="'badges.catalog.node' | t"
-                  [placeholder]="'badges.catalog.pickNode' | t"
-                  [options]="nodeOptions()"
-                  [value]="nodeId() ?? ''"
-                  (valueChange)="nodeId.set($event || null)"
-                />
-              }
-            }
-
             <div class="form-actions">
               <generic-button
                 variant="primary"
@@ -183,6 +194,26 @@
     </generic-callout>
   }
 
+  @if (!loading() && !loadError()) {
+    @if (nodeOptionsFailed()) {
+      <generic-callout
+        id="badge-node-options-error"
+        role="status"
+        tone="warning"
+        [title]="'badges.catalog.nodesLoadErrorTitle' | t"
+      >
+        <p>{{ 'badges.catalog.nodesLoadErrorDescription' | t }}</p>
+        <generic-button action variant="ghost" size="sm" (click)="retry()">
+          {{ 'badges.catalog.retry' | t }}
+        </generic-button>
+      </generic-callout>
+    } @else if (nodeOptionsLoading()) {
+      <div id="badge-node-options-loading" aria-busy="true">
+        <generic-spinner size="sm" [label]="'badges.catalog.nodesLoading' | t" />
+      </div>
+    }
+  }
+
   @if (loading()) {
     <div class="catalog-loading" aria-busy="true">
       <generic-spinner size="lg" [label]="'badges.catalog.loading' | t" />
@@ -191,7 +222,12 @@
     <generic-empty-state
       role="status"
       [title]="'badges.catalog.loadErrorTitle' | t"
-      [description]="'badges.catalog.loadErrorDescription' | t"
+      [description]="
+        (loadSessionFailed()
+          ? 'badges.catalog.loadErrorSession'
+          : 'badges.catalog.loadErrorDescription'
+        ) | t
+      "
     >
       <generic-button action variant="ghost" size="sm" (click)="retry()">
         {{ 'badges.catalog.retry' | t }}
@@ -208,8 +244,17 @@
         <generic-card class="catalog-card" padding="md">
           <div class="catalog-card-body">
             <div class="catalog-card-head">
-              <app-pixel-icon [grid]="icon(i).grid" [colors]="icon(i).colors" [size]="56" />
-              <generic-title [level]="3">{{ i.name }}</generic-title>
+              @if (insigniaImage(i.code); as imageUrl) {
+                <img class="catalog-insignia" [src]="imageUrl" alt="" />
+              } @else {
+                <app-pixel-icon [grid]="icon(i).grid" [colors]="icon(i).colors" [size]="56" />
+              }
+              <div class="catalog-card-title">
+                <generic-title [level]="3">{{ i.name }}</generic-title>
+                @if (roles.role() === 'TEACHER' && i.origin === 'TEACHER' && isBadgeEditable(i)) {
+                  <app-help-hint [topic]="help.teacherBadge" />
+                }
+              </div>
             </div>
             <generic-text [muted]="true">{{ i.description }}</generic-text>
             <div class="catalog-tags">
@@ -219,39 +264,34 @@
               <generic-badge tone="neutral" appearance="outline" size="sm">
                 {{ 'badges.catalog.origin.' + i.origin | t }}
               </generic-badge>
-              @if (i.pendingIcon) {
-                <generic-badge tone="gold" size="sm">
-                  {{ 'badges.catalog.pendingIcon' | t }}
-                </generic-badge>
+              @if (roles.role() === 'TEACHER' && i.origin === 'TEACHER') {
+                <div class="catalog-card-actions">
+                  @if (isBadgeEditable(i)) {
+                    <generic-button
+                      variant="ghost"
+                      size="sm"
+                      class="catalog-card-edit"
+                      [disabled]="saving() || deleting()"
+                      [ariaLabel]="'badges.catalog.editAria' | t: { name: i.name }"
+                      (click)="startEdit(i)"
+                    >
+                      {{ 'badges.catalog.edit' | t }}
+                    </generic-button>
+                  }
+                  <generic-button
+                    variant="danger"
+                    size="sm"
+                    class="catalog-card-delete"
+                    [disabled]="saving() || deleting()"
+                    [ariaLabel]="'badges.catalog.deleteAria' | t: { name: i.name }"
+                    (click)="askRemove(i)"
+                  >
+                    {{ 'badges.catalog.delete' | t }}
+                  </generic-button>
+                </div>
               }
             </div>
             @if (roles.role() === 'TEACHER' && i.origin === 'TEACHER') {
-              <div class="catalog-card-actions">
-                @if (isBadgeEditable(i)) {
-                  <generic-button
-                    variant="ghost"
-                    size="sm"
-                    class="catalog-card-edit"
-                    [disabled]="saving() || deleting()"
-                    [ariaLabel]="'badges.catalog.editAria' | t: { name: i.name }"
-                    (click)="startEdit(i)"
-                  >
-                    {{ 'badges.catalog.edit' | t }}
-                  </generic-button>
-                }
-                <!-- The removal does not need the rule: a badge that cannot be edited can still
-                     be given back. -->
-                <generic-button
-                  variant="danger"
-                  size="sm"
-                  class="catalog-card-delete"
-                  [disabled]="saving() || deleting()"
-                  [ariaLabel]="'badges.catalog.deleteAria' | t: { name: i.name }"
-                  (click)="askRemove(i)"
-                >
-                  {{ 'badges.catalog.delete' | t }}
-                </generic-button>
-              </div>
               @if (!isBadgeEditable(i)) {
                 <!-- Visible text, not the label of a disabled button: a screen reader never reaches
                      a disabled button, so the reason would be lost. -->

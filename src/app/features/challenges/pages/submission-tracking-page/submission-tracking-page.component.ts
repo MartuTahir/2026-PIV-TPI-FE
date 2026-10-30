@@ -36,6 +36,7 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { errorCodeMessage, userErrorMessage } from '../../../../core/http/user-error-message';
 import { challengeErrorStatus } from '../../data-access/challenge-error-message';
 import {
   TrackingContext,
@@ -137,14 +138,23 @@ export class SubmissionTrackingPageComponent {
   readonly showsEvidence = computed(
     () => this.canReviewEvidence() && this.snapshot()?.challenge.type === 'PRACTICAL',
   );
-  readonly errorKey = computed(() => {
+  /**
+   * Load failure text: the text of a specific backend `code` first, then this screen's 403 text
+   * (the generic `access-denied` type must not replace it), then the agreed type text or the
+   * screen text. Never the backend detail.
+   */
+  readonly errorMessage = computed(() => {
+    this.i18n.lang();
     const resourceError: unknown = this.resource.error();
     const error =
       resourceError instanceof Error && resourceError.cause ? resourceError.cause : resourceError;
     // Motor's 403 arrives as `ApiError` through the interceptor, a raw one as `HttpErrorResponse`.
-    return challengeErrorStatus(error) === 403
-      ? 'submissionTracking.forbidden'
-      : 'submissionTracking.loadError';
+    return (
+      errorCodeMessage(error, this.i18n) ??
+      (challengeErrorStatus(error) === 403
+        ? this.i18n.t('submissionTracking.forbidden')
+        : userErrorMessage(error, this.i18n, this.i18n.t('submissionTracking.loadError')))
+    );
   });
   readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
@@ -209,10 +219,13 @@ export class SubmissionTrackingPageComponent {
     const parsed = new Date(date);
     return Number.isNaN(parsed.getTime())
       ? '—'
-      : new Intl.DateTimeFormat(this.i18n.lang() === 'es' ? 'es-AR' : 'en', {
-          dateStyle: 'short',
-          timeStyle: 'short',
-        }).format(parsed);
+      : new Intl.DateTimeFormat(
+          this.i18n.lang() === 'es' ? 'es-AR' : this.i18n.lang() === 'pt' ? 'pt-BR' : 'en',
+          {
+            dateStyle: 'short',
+            timeStyle: 'short',
+          },
+        ).format(parsed);
   }
 
   /** Score that counts (G09-HU41): the effective one when the engine reports it. */
@@ -294,11 +307,14 @@ export class SubmissionTrackingPageComponent {
         error: (error: unknown) => {
           if (!this.sameContext(context)) return;
           this.mutationError.set(
-            this.i18n.t(
-              challengeErrorStatus(error) === 409
-                ? 'submissionTracking.closedError'
-                : 'submissionTracking.annulError',
-            ),
+            errorCodeMessage(error, this.i18n) ??
+              this.i18n.t(
+                challengeErrorStatus(error) === 409
+                  ? 'submissionTracking.closedError'
+                  : challengeErrorStatus(error) === 403
+                    ? 'submissionTracking.forbidden'
+                    : 'submissionTracking.annulError',
+              ),
           );
         },
       });

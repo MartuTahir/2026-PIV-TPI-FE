@@ -3,45 +3,52 @@
   min-width: 0;
 }
 
+/* Sidebar "Tu plan" next to the panel of the open item; one column on a narrow screen. */
 .rubric-editor {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-4, 1rem);
+  min-width: 0;
+}
+
+/* Folded into the rail: the column is only as wide as the rail, the panel takes the rest. */
+.rubric-editor-rail {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+/* The starting point sits in the heading row, right-aligned, like the title it belongs to. */
+.preset {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2, 0.5rem);
+  margin-left: auto;
+}
+
+.preset generic-select {
+  font-size: var(--fs-small);
+}
+
+/* The main panel lives on the page background, separated only by dividers, like the mock. */
+.plan-main {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: var(--space-3, 0.75rem);
   min-width: 0;
-  padding: 0.65rem 1rem;
-  border: 1px solid var(--tpi-border);
-  background: var(--tpi-surface);
+  padding: var(--space-4, 1rem) var(--space-5, 1.5rem);
+}
+
+.rubric-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2, 0.5rem);
 }
 
 .rubric-heading h2 {
   margin: 0;
   font-size: var(--fs-h3);
   line-height: 1.2;
-}
-
-.rubric-heading p {
-  margin: 0.1rem 0 0;
-  line-height: 1.3;
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
-}
-
-.rubric-top {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: 0.75rem;
-}
-
-.threshold {
-  margin: 0 0 0.35rem;
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
-  white-space: nowrap;
-}
-
-.threshold strong {
-  color: var(--tpi-text);
 }
 
 /* Live region for the dry run: empty most of the time, so it takes no room. */
@@ -56,47 +63,11 @@
   display: none;
 }
 
-.rubric-weights {
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.rubric-weights legend {
-  padding: 0;
-  margin-bottom: 0.25rem;
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
-}
-
-/* Five areas in a grid: three across on a wide screen, two across down to a phone. */
-.weights-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
-  gap: 0.6rem 1.5rem;
-}
-
-@media (width <= 48rem) {
-  .rubric-top {
+@media (width <= 62.5rem) {
+  .rubric-editor,
+  .rubric-editor-rail {
     grid-template-columns: minmax(0, 1fr);
   }
-
-  .threshold {
-    margin: 0;
-  }
-}
-
-/* Summary and warning of the style criteria and of the criteria count, next to the weight. */
-.area-summary {
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
-  font-weight: 400;
-}
-
-/* Style weighs nothing: the summary stays but reads as switched off. */
-.area-summary-off {
-  opacity: 0.7;
 }
 
 .issue-list {

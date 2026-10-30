@@ -7,6 +7,7 @@ import { MeResponse } from '../../../../core/models/auth.model';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import { GoogleLinkApi } from '../../data-access/google-link.api';
+import { AccountLinksState } from '../../data-access/account-links.state';
 import { ProfileService } from '../../data-access/profile.service';
 import { GoogleAccountCardComponent } from './google-account-card.component';
 import { GoogleAccountPanelComponent } from './google-account-panel.component';
@@ -64,6 +65,8 @@ describe('GoogleAccountPanelComponent', () => {
         { provide: ToastService, useValue: toast },
       ],
     });
+    // The profile page seeds the shared state with the `/me` it already read.
+    TestBed.inject(AccountLinksState).seed(me(profileAnswer));
     fixture = TestBed.createComponent(GoogleAccountPanelComponent);
     fixture.detectChanges();
   }
@@ -85,9 +88,9 @@ describe('GoogleAccountPanelComponent', () => {
   beforeEach(() => TestBed.resetTestingModule());
   afterEach(() => fixture?.destroy());
 
-  it('reads the profile once and shows the card without a link', () => {
+  it('shows the profile the page already read, without reading it again', () => {
     create({ secondaryEmail: null, googleLinked: false });
-    expect(profile.me).toHaveBeenCalledTimes(1);
+    expect(profile.me).not.toHaveBeenCalled();
     expect(text()).toContain('Vincular Google');
   });
 
@@ -95,8 +98,8 @@ describe('GoogleAccountPanelComponent', () => {
     create({ secondaryEmail: null, googleLinked: false });
     pick('ada@gmail.com');
     expect(api.request).toHaveBeenCalledWith(expect.any(String), false);
-    expect(text()).toContain('código al correo institucional');
-    expect(profile.me).toHaveBeenCalledTimes(1);
+    expect(text()).toContain('Código');
+    expect(profile.me).not.toHaveBeenCalled();
     expect(toast.success).not.toHaveBeenCalled();
   });
 
@@ -129,7 +132,7 @@ describe('GoogleAccountPanelComponent', () => {
     card().replacementAccept.emit();
     fixture.detectChanges();
     expect(api.request).toHaveBeenCalledWith(expect.any(String), true);
-    expect(text()).toContain('código al correo institucional');
+    expect(text()).toContain('Código');
     expect(text()).not.toContain('Ya tenés otro correo secundario');
   });
 
@@ -157,6 +160,7 @@ describe('GoogleAccountPanelComponent', () => {
     card().codeSubmit.emit('123456');
     fixture.detectChanges();
     expect(api.confirm).toHaveBeenCalledWith('123456');
+    expect(profile.me).toHaveBeenCalledOnce();
     expect(toast.success).toHaveBeenCalledWith('Google quedó vinculado.');
     expect(text()).toContain('ada@gmail.com');
     expect(text()).toContain('Desvincular');
@@ -169,7 +173,7 @@ describe('GoogleAccountPanelComponent', () => {
     card().codeSubmit.emit('000000');
     fixture.detectChanges();
     expect(toast.error).toHaveBeenCalledWith('El código no es válido');
-    expect(text()).toContain('código al correo institucional');
+    expect(text()).toContain('Código');
     expect(toast.success).not.toHaveBeenCalled();
   });
 
@@ -202,6 +206,7 @@ describe('GoogleAccountPanelComponent', () => {
     card().unlinkConfirm.emit();
     fixture.detectChanges();
     expect(api.unlink).toHaveBeenCalledTimes(1);
+    expect(profile.me).toHaveBeenCalledOnce();
     expect(text()).toContain('Vincular Google');
     expect(toast.success).toHaveBeenCalledWith('Desvinculamos Google.');
   });
@@ -227,20 +232,29 @@ describe('GoogleAccountPanelComponent', () => {
       throwError(() => problem('too-many-attempts', { status: 429, retryAfterSeconds: 42 })),
     );
     pick('ada@gmail.com');
-    expect(String(toast.error.mock.calls[0][0])).toContain('42');
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('42'));
   });
 
   it('uses a generic toast for a type it does not know', () => {
     create({ secondaryEmail: null, googleLinked: false });
     api.request.mockReturnValue(throwError(() => problem('something-new')));
     pick('ada@gmail.com');
-    expect(toast.error).toHaveBeenCalledWith('No pudimos completar la acción');
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('tu cuenta de Google'));
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('Probá de nuevo'));
+  });
+
+  it('uses the same generic toast when unlinking fails with a type it does not know', () => {
+    create({ secondaryEmail: null, googleLinked: true, googleEmail: 'ada@gmail.com' });
+    api.unlink.mockReturnValue(throwError(() => problem('server-error', { status: 500 })));
+    card().unlinkConfirm.emit();
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('tu cuenta de Google'));
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('Probá de nuevo'));
   });
 
   it('tells the person that Google is not available when the stand-in button is pressed', () => {
     create({ secondaryEmail: null, googleLinked: false });
     card().unavailable.emit();
-    expect(toast.error).toHaveBeenCalledWith('Entrar con Google no está disponible');
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('vinculación con Google'));
   });
 
   it('a Google link never touches the backup address by itself', () => {
