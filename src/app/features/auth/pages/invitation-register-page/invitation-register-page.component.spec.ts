@@ -150,6 +150,14 @@ describe('InvitationRegisterPageComponent', () => {
     });
   }
 
+  /** The photo is the second screen of the form; registering happens from there. */
+  function showPhoto(fixture: ComponentFixture<InvitationRegisterPageComponent>): void {
+    (fixture.componentInstance as unknown as { phase: { set(value: string): void } }).phase.set(
+      'photo',
+    );
+    fixture.detectChanges();
+  }
+
   function submitButton(host: HTMLElement): HTMLButtonElement | undefined {
     return Array.from(host.querySelectorAll('button')).find(button =>
       button.textContent?.includes('Crear mi cuenta'),
@@ -169,6 +177,7 @@ describe('InvitationRegisterPageComponent', () => {
     const { fixture, host, form, router } = setup();
     fillValidForm(form);
 
+    showPhoto(fixture);
     submitButton(host)?.click();
     fixture.detectChanges();
 
@@ -189,6 +198,7 @@ describe('InvitationRegisterPageComponent', () => {
     service.registerResult = of({ status: 'READY_FOR_CODE' });
     fillValidForm(form);
 
+    showPhoto(fixture);
     submitButton(host)?.click();
     fixture.detectChanges();
 
@@ -200,6 +210,7 @@ describe('InvitationRegisterPageComponent', () => {
     fillValidForm(form);
     form.controls['confirmPassword'].setValue('OtherPassword123');
 
+    showPhoto(fixture);
     submitButton(host)?.click();
     fixture.detectChanges();
 
@@ -212,6 +223,7 @@ describe('InvitationRegisterPageComponent', () => {
     service.registerResult = throwError(() => duplicateLegajoError());
     fillValidForm(form);
 
+    showPhoto(fixture);
     submitButton(host)?.click();
     fixture.detectChanges();
 
@@ -225,6 +237,7 @@ describe('InvitationRegisterPageComponent', () => {
     );
     fillValidForm(form);
 
+    showPhoto(fixture);
     submitButton(host)?.click();
     fixture.detectChanges();
 
@@ -236,6 +249,7 @@ describe('InvitationRegisterPageComponent', () => {
     service.registerResult = throwError(() => notWhitelistedError());
     fillValidForm(form);
 
+    showPhoto(fixture);
     submitButton(host)?.click();
     fixture.detectChanges();
 
@@ -248,6 +262,7 @@ describe('InvitationRegisterPageComponent', () => {
       onPhotoSelected(files: File[]): void;
     };
 
+    showPhoto(fixture);
     handler.onPhotoSelected([new File(['x'], 'doc.pdf', { type: 'application/pdf' })]);
     fixture.detectChanges();
 
@@ -263,6 +278,7 @@ describe('InvitationRegisterPageComponent', () => {
     const bigFile = new File(['x'], 'big.png', { type: 'image/png' });
     Object.defineProperty(bigFile, 'size', { value: 6 * 1024 * 1024 });
 
+    showPhoto(fixture);
     handler.onPhotoSelected([bigFile]);
     fixture.detectChanges();
 
@@ -276,6 +292,7 @@ describe('InvitationRegisterPageComponent', () => {
       onPhotoSelected(files: File[]): void;
     };
 
+    showPhoto(fixture);
     handler.onPhotoSelected([new File(['x'], 'ana.png', { type: 'image/png' })]);
     fixture.detectChanges();
 
@@ -284,6 +301,7 @@ describe('InvitationRegisterPageComponent', () => {
     expect(URL.createObjectURL).toHaveBeenCalledWith(expect.any(File));
 
     fillValidForm(form);
+    showPhoto(fixture);
     submitButton(host)?.click();
     fixture.detectChanges();
 
@@ -291,6 +309,48 @@ describe('InvitationRegisterPageComponent', () => {
 
     fixture.destroy();
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:preview');
+  });
+
+  it('moves from the details to the photo without registering', () => {
+    const { fixture, host, form } = setup();
+    fillValidForm(form);
+    const component = fixture.componentInstance as unknown as {
+      continueToPhoto(): void;
+      phase(): string;
+    };
+
+    component.continueToPhoto();
+    fixture.detectChanges();
+
+    expect(component.phase()).toBe('photo');
+    expect(service.registerCalls.length).toBe(0);
+    expect(host.textContent).toContain('Sumá tu foto de perfil');
+  });
+
+  it('stays on the details when they are incomplete', () => {
+    const { fixture, host } = setup();
+    const component = fixture.componentInstance as unknown as {
+      continueToPhoto(): void;
+      phase(): string;
+    };
+
+    component.continueToPhoto();
+    fixture.detectChanges();
+
+    expect(component.phase()).toBe('data');
+    expect(host.textContent).toContain('Ingresá tu legajo');
+  });
+
+  it('registers without a photo when it is skipped', () => {
+    const { fixture, form } = setup();
+    fillValidForm(form);
+    const component = fixture.componentInstance as unknown as { skipPhoto(): void };
+
+    component.skipPhoto();
+    fixture.detectChanges();
+
+    expect(service.registerCalls.length).toBe(1);
+    expect(service.registerCalls[0].avatarKey).toBeUndefined();
   });
 
   it('sends a student without the invitation context back to the link', () => {

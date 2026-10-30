@@ -11,7 +11,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { interval, Subscription, timer } from 'rxjs';
 
-import { GenericButton, GenericCallout, GenericInput } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButton, GenericCallout, GenericInput } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import {
@@ -31,7 +31,14 @@ import {
   isFatalInvitationError,
 } from '../../data-access/invitation-errors';
 import { InvitationService } from '../../data-access/invitation.service';
-import { AuthShell } from '../../ui/auth-shell/auth-shell';
+import { AuthCardHead } from '../../ui/auth-card-head/auth-card-head';
+import { AuthStageController } from '../../ui/auth-stage/auth-stage.controller';
+import { AuthSteps } from '../../ui/auth-steps/auth-steps';
+
+/** How long the mascot stays startled after a wrong course code. */
+const OOPS_MS = 600;
+/** How long the mascot celebrates the enrollment. */
+const HAPPY_MS = 1600;
 import { InvitationEnrollmentStatusComponent } from '../../ui/invitation-enrollment-status/invitation-enrollment-status.component';
 
 /**
@@ -44,7 +51,9 @@ import { InvitationEnrollmentStatusComponent } from '../../ui/invitation-enrollm
   selector: 'app-invitation-redeem-page',
   standalone: true,
   imports: [
-    AuthShell,
+    AuthCardHead,
+    AuthSteps,
+    GenericBadge,
     GenericButton,
     GenericCallout,
     GenericInput,
@@ -53,7 +62,17 @@ import { InvitationEnrollmentStatusComponent } from '../../ui/invitation-enrollm
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-auth-shell [title]="'invitation.redeem.title' | t" [subtitle]="subtitle()">
+    @if (showSteps()) {
+      <app-auth-steps flow="student" [current]="phase() === 'form' ? 'course' : 'done'" />
+    }
+    <app-auth-card-head titleId="invitation-redeem-title" [title]="'invitation.redeem.title' | t" />
+    @if (courseName()) {
+      <p class="course">
+        <generic-badge tone="primary">{{ courseName() }}</generic-badge>
+      </p>
+    }
+
+    <div class="step">
       @if (phase() === 'form') {
         <div class="field">
           <generic-input
@@ -99,7 +118,7 @@ import { InvitationEnrollmentStatusComponent } from '../../ui/invitation-enrollm
           (goHome)="goToDashboard()"
         ></app-invitation-enrollment-status>
       }
-    </app-auth-shell>
+    </div>
   `,
   styleUrl: './invitation-redeem-page.component.css',
 })
@@ -110,18 +129,15 @@ export class InvitationRedeemPageComponent implements OnInit {
   private readonly tokenStore = inject(TokenStoreService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  /** Present when the page renders inside the auth stage; the mascot reacts through it. */
+  private readonly stage = inject(AuthStageController, { optional: true });
   private readonly enrollmentWaitService = inject(EnrollmentWaitService);
   protected readonly i18n = inject(I18nPort);
 
   protected readonly peek = this.flow.peek;
   protected readonly courseName = computed(() => this.peek()?.courseName ?? '');
-  protected readonly subtitle = computed(() => {
-    this.i18n.lang();
-    const courseName = this.courseName();
-    return courseName
-      ? this.i18n.t('invitation.redeem.courseSubtitle', { courseName })
-      : this.i18n.t('invitation.redeem.subtitle');
-  });
+  /** An existing account skips the earlier steps, so the strip would show steps it never sees. */
+  protected readonly showSteps = computed(() => this.peek()?.kind !== 'EXISTING');
   protected readonly code = signal('');
   protected readonly loading = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
@@ -160,6 +176,7 @@ export class InvitationRedeemPageComponent implements OnInit {
       },
       error: (error: unknown) => {
         this.loading.set(false);
+        this.stage?.react('oops', OOPS_MS);
         if (isFatalInvitationError(error)) {
           this.fatal.set(true);
         }
@@ -255,6 +272,7 @@ export class InvitationRedeemPageComponent implements OnInit {
         this.stopElapsedTimer();
         if (outcome === 'enrolled') {
           this.phase.set('done');
+          this.stage?.react('happy', HAPPY_MS);
           timer(800)
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe(() => this.goToDashboard());
