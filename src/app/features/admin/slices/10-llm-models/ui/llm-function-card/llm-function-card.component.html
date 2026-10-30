@@ -308,19 +308,20 @@
             >
               @for (slot of slots(); track slot.index) {
                 <!-- The title stays where it is: only the box below it travels when dragged. -->
-                <div class="tier-title">
-                  @if (slot.index > 0) {
-                    <div class="tier-connector" aria-hidden="true">
-                      <div class="connector-line"></div>
-                      <div class="connector-badge">
-                        <span class="connector-arrow">↓</span>
-                        <span class="connector-text">
-                          {{ 'admin.llm.functions.failoverStep' | t }}
-                        </span>
-                      </div>
-                      <div class="connector-line"></div>
+                <!-- The failover arrow stays between the boxes; only the box below it travels. -->
+                @if (slot.index > 0) {
+                  <div class="tier-connector" aria-hidden="true">
+                    <div class="connector-line"></div>
+                    <div class="connector-badge">
+                      <span class="connector-arrow">↓</span>
+                      <span class="connector-text">
+                        {{ 'admin.llm.functions.failoverStep' | t }}
+                      </span>
                     </div>
-                  }
+                    <div class="connector-line"></div>
+                  </div>
+                }
+                <div class="tier-title">
                   <div class="tier-badge-label">
                     <generic-badge [tone]="slot.index === 0 ? 'primary' : 'neutral'" size="sm">
                       {{ slot.index + 1 }}

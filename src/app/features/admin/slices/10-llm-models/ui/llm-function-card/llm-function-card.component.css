@@ -382,7 +382,7 @@ generic-select {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-2);
   padding: var(--space-3);
   background: var(--bg-surface-alt);
   border: 1px solid var(--tpi-border);
@@ -412,11 +412,8 @@ generic-select {
 
 .tier-title {
   display: flex;
-  flex-direction: column;
-}
-
-.tier-title .tier-badge-label {
-  padding: var(--space-2) 0;
+  align-items: center;
+  padding: var(--space-1) 0;
 }
 
 /* Six dots in the top right corner: they show when the pointer is over the box or on focus. */
@@ -471,9 +468,6 @@ generic-select {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  min-height: 2rem;
-  padding-top: var(--space-2);
-  border-top: 1px solid color-mix(in srgb, var(--tpi-border) 60%, transparent);
 }
 
 .tier-test-btn {
@@ -500,7 +494,7 @@ generic-select {
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  padding: var(--space-2) 0;
+  padding: var(--space-1) 0;
 }
 
 .connector-line {
