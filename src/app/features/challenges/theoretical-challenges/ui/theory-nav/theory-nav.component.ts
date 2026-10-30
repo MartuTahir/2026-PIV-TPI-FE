@@ -26,20 +26,7 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
       </ng-template>
     </generic-nav-tabs>
   `,
-  styles: [
-    `
-      :host {
-        display: block;
-        min-width: 0;
-      }
-
-      .theory-nav {
-        display: block;
-        margin-bottom: var(--space-4);
-        min-width: 0;
-      }
-    `,
-  ],
+  styleUrls: ['./theory-nav.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TheoryNavComponent {

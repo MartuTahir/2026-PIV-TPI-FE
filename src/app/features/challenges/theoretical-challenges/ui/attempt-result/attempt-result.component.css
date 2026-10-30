@@ -1,0 +1,61 @@
+h3 {
+  margin: 0 0 var(--space-2);
+}
+
+.grade {
+  margin: 0 0 var(--space-1);
+  font-size: var(--fs-h2);
+}
+
+.summary {
+  margin: 0 0 var(--space-3);
+}
+
+.result-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.result-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--tpi-border);
+}
+
+.outcome-icon {
+  font-size: var(--fs-h2);
+  font-weight: 700;
+}
+
+.outcome-correct .outcome-icon {
+  color: var(--tpi-success);
+}
+
+.outcome-partial .outcome-icon {
+  color: var(--tpi-warning);
+}
+
+.outcome-incorrect .outcome-icon,
+.outcome-penalized .outcome-icon {
+  color: var(--tpi-danger);
+}
+
+.statement,
+.outcome-label {
+  margin: 0;
+}
+
+.outcome-label {
+  font-size: var(--fs-ui);
+}
+
+.points {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
