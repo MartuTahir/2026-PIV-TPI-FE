@@ -8507,7 +8507,8 @@
       }
     },
     "otp": {
-      "label": "Verification code"
+      "label": "Verification code",
+      "digit": "Digit {{ position }} of {{ total }}"
     },
     "parameterValues": {
       "yes": "Yes",
@@ -11259,7 +11260,8 @@
       "notifications": {
         "region": "Administrative notifications",
         "dismiss": "Dismiss",
-        "dismissNamed": "Dismiss {{ title }}"
+        "dismissNamed": "Dismiss {{ title }}",
+        "errorTitle": "Error"
       },
       "errors": {
         "titles": {
