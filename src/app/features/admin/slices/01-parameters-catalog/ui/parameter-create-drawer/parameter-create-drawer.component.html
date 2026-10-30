@@ -6,7 +6,8 @@
   [subtitle]="'admin.backoffice.parameters.create.subtitle' | t"
   [closeLabel]="'admin.backoffice.parameters.create.cancel' | t"
   [dismissable]="!submitting()"
-  (closed)="onDismiss()"
+  [confirmClose]="true"
+  (closeRequested)="onCancel()"
 >
   <generic-stepper
     class="drawer-stepper"

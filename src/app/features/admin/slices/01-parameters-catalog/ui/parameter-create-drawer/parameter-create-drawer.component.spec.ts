@@ -617,7 +617,7 @@ describe('ParameterCreateDrawerComponent', () => {
     component.name.set('Límite de caracteres');
 
     // WHEN
-    fixture.debugElement.query(By.css('generic-drawer')).triggerEventHandler('closed');
+    fixture.debugElement.query(By.css('generic-drawer')).triggerEventHandler('closeRequested');
 
     // THEN
     expect(component.confirmingDiscard()).toBe(true);

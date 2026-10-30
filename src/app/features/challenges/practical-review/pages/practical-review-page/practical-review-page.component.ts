@@ -613,11 +613,9 @@ export class PracticalReviewPageComponent {
     computation: (source, previous): boolean =>
       source.open || (previous?.source.attemptId === source.attemptId && previous?.value === true),
   });
-  // Practical serves the AI evaluation only to the student who owns the attempt (hasRole STUDENT).
+  // Practical serves the AI evaluation to the student who owns the attempt and to a teacher of its course.
   readonly aiEvaluation = this.service.aiEvaluation(() =>
-    !this.isTeacher && this.aiEvaluationRequested() && !this.isSqlReview()
-      ? this.projectId()
-      : undefined,
+    this.aiEvaluationRequested() && !this.isSqlReview() ? this.projectId() : undefined,
   );
   readonly aiEvaluationData = computed(() => {
     const value = this.aiEvaluation.hasValue() ? this.aiEvaluation.value() : undefined;

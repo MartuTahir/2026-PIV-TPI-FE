@@ -193,6 +193,43 @@ describe('ModeratorAssignDrawerComponent', () => {
     expect(submitted).toEqual([]);
   });
 
+  it('opens a reassignment with the student chosen and the reason written, ready to send', () => {
+    fixture.componentRef.setInput('open', false);
+    fixture.detectChanges();
+    fixture.componentRef.setInput('prefill', {
+      student: { value: 'u-old', label: 'Bruno Gomez' },
+      reason: 'Moderador del primer parcial.',
+    });
+    fixture.componentRef.setInput('open', true);
+    fixture.detectChanges();
+
+    expect(select().value).toBe('Bruno Gomez');
+    expect(textarea().value).toBe('Moderador del primer parcial.');
+    expect(text()).toContain('community.moderators.assign.reassignTitle');
+
+    submit();
+    expect(submitted).toEqual([
+      { studentUserId: 'u-old', reason: 'Moderador del primer parcial.' },
+    ]);
+  });
+
+  it('opens a new assignment empty after a reassignment was closed', () => {
+    fixture.componentRef.setInput('prefill', {
+      student: { value: 'u-old', label: 'Bruno' },
+      reason: 'x',
+    });
+    fixture.detectChanges();
+    fixture.componentRef.setInput('open', false);
+    fixture.componentRef.setInput('prefill', null);
+    fixture.detectChanges();
+    fixture.componentRef.setInput('open', true);
+    fixture.detectChanges();
+
+    expect(select().value).toBe('');
+    expect(textarea().value).toBe('');
+    expect(text()).toContain('community.moderators.assign.title');
+  });
+
   it('emits the request with only the filled optionals, ISO expiry', () => {
     pickStudent('u-2');
     submit();

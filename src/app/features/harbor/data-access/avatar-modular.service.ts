@@ -84,6 +84,13 @@ export interface AvatarBuild {
   ): Promise<{ groundPetChanged: boolean }>;
 }
 
+/** A scene-owned pet only; shared GLB geometry remains owned by the model cache. */
+export interface PetPreviewBuild {
+  group: THREE.Group;
+  tick(time: number, delta: number): void;
+  detach(): void;
+}
+
 /**
  * Assembles the 3D character created in the city for the hexagonal world.
  * Orchestration port of the origin `avatar-preview.html``
@@ -1019,6 +1026,30 @@ export class AvatarModularService {
     const scene = await this.loadStar(color);
     return scene ? scene.clone(true) : null;
   };
+
+  /** Reuse the equipped pet and its variants without downloading the character's body or clothing. */
+  buildPetPreview(config: AvatarModularConfig): PetPreviewBuild {
+    const origin = new THREE.Group();
+    const group = new THREE.Group();
+    const rgb = new Set<THREE.Object3D>();
+    const assembled = this.applyPet(origin, config, rgb, 2.15);
+    const pet = assembled.ground ?? origin.children[0];
+    if (pet) group.add(pet);
+    return {
+      group,
+      tick: (time, delta): void => {
+        assembled.tick(time, delta);
+        // A dashboard pet idles in place rather than following an invisible character's orbit.
+        pet?.position.set(0, 0, 0);
+        pet?.rotation.set(0, 0, 0);
+        for (const object of rgb) (object.userData['updateRGB'] as RgbTick | undefined)?.(time);
+      },
+      detach: (): void => {
+        group.clear();
+        rgb.clear();
+      },
+    };
+  }
 
   async buildAvatar(config: AvatarModularConfig): Promise<AvatarBuild> {
     const rgb = new Set<THREE.Object3D>();

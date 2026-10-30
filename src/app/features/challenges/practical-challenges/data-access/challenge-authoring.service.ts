@@ -19,6 +19,7 @@ import {
 
 import { HttpGenericService, RequestOptions } from '../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 
 import {
   BugFixBaseline,
@@ -148,6 +149,7 @@ export function templateRefsFromHeaders(
  */
 @Injectable({ providedIn: 'root' })
 export class ChallengeAuthoringService {
+  private readonly permissions = inject(PermissionsService);
   private readonly httpService = inject(HttpGenericService);
   private readonly challengeId = signal<string | undefined>(undefined);
   private readonly provisioningHintState = signal<ChallengeProvisioningHint | undefined>(undefined);
@@ -243,7 +245,7 @@ export class ChallengeAuthoringService {
     const id = this.challengeId();
     const isBugFixing =
       this.challenge.hasValue() && this.challenge.value()?.type === ChallengeType.BugFixing;
-    return id && isBugFixing
+    return id && isBugFixing && this.permissions.can('readBugFixBaseline')
       ? {
           url: bugFixBaselineEndpoint(id),
           context: new HttpContext().set(SKIP_ERROR_TOAST, true),
@@ -254,7 +256,7 @@ export class ChallengeAuthoringService {
   readonly bugFixPreview = this.httpService.resource<BugFixPreview>(() => {
     const id = this.challengeId();
     const previewId = this.bugFixPreviewId();
-    return id && previewId
+    return id && previewId && this.permissions.can('readBugFixBaseline')
       ? {
           url: bugFixPreviewEndpoint(id, previewId),
           context: new HttpContext().set(SKIP_ERROR_TOAST, true),
@@ -270,7 +272,7 @@ export class ChallengeAuthoringService {
     const id = this.challengeId();
     const isRefactoring =
       this.challenge.hasValue() && this.challenge.value()?.type === ChallengeType.Refactoring;
-    return id && isRefactoring
+    return id && isRefactoring && this.permissions.can('readRefactoringBaseline')
       ? {
           url: refactoringBaselineEndpoint(id),
           context: new HttpContext().set(SKIP_ERROR_TOAST, true),
@@ -281,7 +283,7 @@ export class ChallengeAuthoringService {
   readonly refactoringPreview = this.httpService.resource<RefactoringPreview>(() => {
     const id = this.challengeId();
     const previewId = this.refactoringPreviewId();
-    return id && previewId
+    return id && previewId && this.permissions.can('readRefactoringBaseline')
       ? {
           url: refactoringPreviewEndpoint(id, previewId),
           context: new HttpContext().set(SKIP_ERROR_TOAST, true),

@@ -1,3 +1,4 @@
+import { MarketplaceService } from '../../data-access/marketplace.service';
 import { Signal, computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
@@ -79,7 +80,14 @@ describe('CourseGoalsStudentPageComponent', () => {
         provideSpanishI18n(),
         provideRouter([]),
         provideMarketHeaderTesting(signal(undefined), vi.fn()),
-        { provide: CourseGoalsStudentService, useValue: { list } },
+        {
+          provide: CourseGoalsStudentService,
+          useValue: { list, get: () => ({ hasValue: () => false }) },
+        },
+        {
+          provide: MarketplaceService,
+          useValue: { allOffers: () => ({ value: () => [], error: () => undefined }) },
+        },
         {
           provide: CourseMarketContextService,
           useValue: {
@@ -209,7 +217,7 @@ describe('CourseGoalsStudentPageComponent', () => {
     expect(native().querySelectorAll('app-goal-student-card')).toHaveLength(2);
     expect(native().textContent).toContain('Meta 107');
     expect(fixture.componentInstance.pageAnnouncement()).toContain('106');
-    expect(document.activeElement).toBe(native().querySelector('.results'));
+    expect(document.activeElement).toBe(native().querySelector('.results[tabindex="-1"]'));
   });
 
   it('clamps the page only after a completed response reports fewer pages', () => {
@@ -302,10 +310,11 @@ describe('CourseGoalsStudentPageComponent', () => {
 
     fixture.componentInstance.goToDetail(2);
     expect(router.navigate).toHaveBeenCalledWith([
-      '/marketplace/course',
+      '/courses',
       'COURSE_PROG4_2026',
+      'market',
       'goals',
-      2,
+      '2',
     ]);
   });
 
@@ -318,10 +327,11 @@ describe('CourseGoalsStudentPageComponent', () => {
     ).find(button => button.textContent?.trim() === 'Ver meta');
     action?.click();
     expect(router.navigate).toHaveBeenCalledWith([
-      '/marketplace/course',
+      '/courses',
       'COURSE_PROG4_2026',
+      'market',
       'goals',
-      1,
+      '1',
     ]);
   });
 

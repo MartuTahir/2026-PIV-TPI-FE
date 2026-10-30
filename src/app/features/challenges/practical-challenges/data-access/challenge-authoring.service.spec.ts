@@ -12,6 +12,7 @@ import { it, vi } from 'vitest';
 import { HttpGenericService, RequestOptions } from '../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { SKIP_CASE_CONVERSION } from '../../../../core/interceptors/case-converter.interceptor';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 
 import {
@@ -32,6 +33,7 @@ import { WriteHttpResponseError } from './write-http-error';
 import { camelToSnake, transformKeys } from '../../../../core/utils/case-converter.util';
 
 describe('ChallengeAuthoringService', () => {
+  const allowed = new Set<string>();
   interface HttpResourceStub {
     hasValue: () => boolean;
     value: () => unknown;
@@ -93,6 +95,9 @@ describe('ChallengeAuthoringService', () => {
   };
 
   beforeEach(() => {
+    allowed.clear();
+    allowed.add('readBugFixBaseline');
+    allowed.add('readRefactoringBaseline');
     resourceCallbacks.length = 0;
     challengePresent = false;
     templateHeaders = undefined;
@@ -106,8 +111,25 @@ describe('ChallengeAuthoringService', () => {
     lastPost = undefined;
     lastPatch = undefined;
     TestBed.configureTestingModule({
-      providers: [{ provide: HttpGenericService, useValue: httpStub }],
+      providers: [
+        { provide: HttpGenericService, useValue: httpStub },
+        {
+          provide: PermissionsService,
+          useValue: { can: (capability: string): boolean => allowed.has(capability) },
+        },
+      ],
     });
+  });
+
+  it('does not request baseline evidence without its read permission', () => {
+    const service = TestBed.inject(ChallengeAuthoringService);
+    service.select('challenge-1');
+    challengePresent = true;
+    allowed.clear();
+    challengeType = ChallengeType.BugFixing;
+    expect(resourceCallbacks[3]()).toBeUndefined();
+    challengeType = ChallengeType.Refactoring;
+    expect(resourceCallbacks[5]()).toBeUndefined();
   });
 
   it('builds the authoring endpoints', () => {

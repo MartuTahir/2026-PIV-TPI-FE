@@ -151,6 +151,10 @@ export interface RefactoringBaseline {
   readonly status: RefactoringBaselineStatus;
   readonly templateCommitSha: string;
   readonly testsCommitSha: string | null;
+  /** Starter identity hash; absent on a pre-source-hash response. */
+  readonly sourceHash?: string | null;
+  /** Language of the starter; absent on a pre-source-hash response. */
+  readonly language?: string | null;
   readonly failingTests: readonly string[];
   readonly passingTests: readonly string[];
   readonly metrics: RefactoringMetrics | null;

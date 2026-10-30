@@ -229,6 +229,18 @@ export class CommunityFeedStore {
     );
   }
 
+  /** Drops a post (just deleted) from the page and from its total, without asking for the page again. */
+  removePost(postId: string): void {
+    this.feed.update(page => {
+      if (!page?.items.some(p => p.id === postId)) return page;
+      return {
+        ...page,
+        items: page.items.filter(p => p.id !== postId),
+        total: Math.max(0, page.total - 1),
+      };
+    });
+  }
+
   private endVote(postId: string): void {
     this.votingIds.update(ids => {
       const next = new Set(ids);

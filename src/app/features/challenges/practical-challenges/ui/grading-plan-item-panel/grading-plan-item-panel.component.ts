@@ -91,13 +91,12 @@ const FIELDS: readonly string[] = ['weight', 'minimum', 'priority', 'label', 'de
         </div>
         <div class="controls">
           <app-rubric-weight-slider
-            layout="stepper"
+            layout="field"
             [label]="name()"
             [heading]="'rubricAuthoring.plan.weightLabel' | t"
             [description]="'rubricAuthoring.gradingPlan.item.absolute' | t"
-            [downLabel]="'rubricAuthoring.plan.weightDown' | t: { name: name() }"
-            [upLabel]="'rubricAuthoring.plan.weightUp' | t: { name: name() }"
             [value]="item().weight"
+            [error]="firstIssue('weight')"
             [disabled]="disabled()"
             (valueChange)="itemChange.emit({ weight: $event })"
           />
@@ -296,17 +295,6 @@ const FIELDS: readonly string[] = ['weight', 'minimum', 'priority', 'label', 'de
       >
         <div class="disclosure-content">
           <div class="fields fields-row">
-            <generic-input
-              type="number"
-              inputmode="decimal"
-              unit="%"
-              [label]="'rubricAuthoring.gradingPlan.item.weightExact' | t"
-              [hint]="'rubricAuthoring.gradingPlan.item.weightHint' | t"
-              [value]="'' + item().weight"
-              [disabled]="disabled()"
-              [error]="firstIssue('weight')"
-              (valueChange)="itemChange.emit({ weight: numberOf($event, 0) ?? 0 })"
-            />
             <generic-input
               type="number"
               inputmode="numeric"
