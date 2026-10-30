@@ -15596,6 +15596,7 @@
       "urlPlaceholder": "https://…",
       "type": "Tipo de recurso",
       "chooseFile": "Escolher arquivo",
+      "dropOrSelect": "Arraste e solte um arquivo aqui, ou",
       "fileHint": "PDF, Word, Excel, PowerPoint, CSV, TXT, Markdown, PNG, JPG ou WEBP. Máximo 20 MB.",
       "publishResource": "Publicar recurso",
       "uploadTitle": "Carregar arquivo",

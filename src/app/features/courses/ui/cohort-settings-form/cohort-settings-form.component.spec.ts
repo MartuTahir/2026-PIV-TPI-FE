@@ -466,7 +466,6 @@ describe('CohortSettingsFormComponent', () => {
       'links',
       'integrations',
       'ai',
-      'advanced',
       'danger',
     ]);
   });
@@ -510,7 +509,7 @@ describe('CohortSettingsFormComponent', () => {
 
     submit();
 
-    expect(component.openSection()).toBe('advanced');
+    expect(component.openSection()).toBe('enrollment');
   });
 
   it('tells in the save bar that there are unsaved changes and only then enables saving', () => {
@@ -874,7 +873,7 @@ describe('CohortSettingsFormComponent', () => {
       component.displayName.set('x'.repeat(101));
       component.registrationAlertDays.set('0');
 
-      expect([...component.invalidSections()]).toEqual(['general', 'advanced']);
+      expect([...component.invalidSections()]).toEqual(['general', 'enrollment']);
     });
 
     it('draws the danger zone in its own tone and never marks it', () => {
@@ -1064,14 +1063,13 @@ describe('CohortSettingsFormComponent', () => {
       expect(component.summaries().enrollment).toContain('Inscripción: cerrada');
     });
 
-    it('labels the AI usage and the advanced alert', () => {
+    it('labels the AI usage', () => {
       render();
       component.aiSwitch.set(false);
 
       expect(component.summaries().ai).toBe(
         'Modificado · IA: deshabilitada · Autoría: deshabilitada',
       );
-      expect(component.summaries().advanced).toBe('Alerta de inscripción: a los 7 días');
     });
   });
 });
