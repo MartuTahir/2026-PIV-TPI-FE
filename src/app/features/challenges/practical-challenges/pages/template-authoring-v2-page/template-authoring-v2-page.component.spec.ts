@@ -2723,6 +2723,28 @@ describe('TemplateAuthoringV2PageComponent', () => {
       fixture.destroy();
     });
 
+    it('keeps the preview enabled after an unsaved source edit', async () => {
+      const sourceHash = await refactoringSourceHash(
+        [{ path: 'Main.java', content: 'class Main {}' }],
+        languageDefinition('JAVA'),
+      );
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenBaseline({ status: 'READY', sourceHash });
+      renderRefactoring();
+
+      await vi.waitFor(() =>
+        expect(fixture.componentInstance.refactoringBaselineStale()).toBe(false),
+      );
+      expect(previewButton()?.disabled).toBe(false);
+
+      fixture.componentInstance.editContent('class Main { int a; }');
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.refactoringBaselineStale()).toBe(false);
+      expect(previewButton()?.disabled).toBe(false);
+      fixture.destroy();
+    });
+
     it('tells about the refactoring policy when the save is refused as incomplete', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       givenBaseline({ status: 'READY' });

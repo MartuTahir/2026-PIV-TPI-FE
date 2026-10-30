@@ -2155,7 +2155,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly refactoringBaselineForbidden = computed(
     () => httpStatus(this.service.refactoringBaseline.error()) === 403,
   );
-  /** Whether the saved run was computed for other commits than the editor is showing. */
+  /** Whether the saved run was computed for another saved starter than the one on screen. */
   readonly refactoringBaselineStale = computed(() => {
     if (this.awaitingRefactoringBaseline()) return false;
     const baseline = this.service.refactoringBaseline.hasValue()
@@ -2169,12 +2169,12 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     ) {
       return false;
     }
-    const draftHash = this.draftRefactoringSourceHash();
-    if (baseline.sourceHash && draftHash) {
+    const savedHash = this.savedRefactoringSourceHash();
+    if (baseline.sourceHash && savedHash) {
       const testsCommit = this.templateTestsSha();
       return (
-        baseline.sourceHash !== draftHash ||
-        (!!testsCommit && !!baseline.testsCommitSha && baseline.testsCommitSha !== testsCommit)
+        baseline.sourceHash !== savedHash ||
+        (!!testsCommit && baseline.testsCommitSha !== testsCommit)
       );
     }
     return !refactoringBaselineMatchesCommits(
@@ -2248,9 +2248,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   private readonly expectedRefactoringTemplateCommit = signal<string | undefined>(undefined);
   /** Source hash of the saved template, computed from the same files the backend identities. */
   private readonly expectedRefactoringSourceHash = signal<string | null>(null);
-  /** Identity hash of the draft, kept current so a reused baseline can be recognized before saving. */
-  private readonly draftRefactoringSourceHash = signal<string | null>(null);
-  private draftRefactoringHashToken = 0;
+  /** Identity hash of the saved template, kept current so a reused baseline is not marked stale. */
+  private readonly savedRefactoringSourceHash = signal<string | null>(null);
+  private savedRefactoringHashToken = 0;
 
   /** The heading never shows the challenge id: a localized text stands in until there is a title. */
   readonly challengeTitle = computed(() => {
@@ -2663,16 +2663,16 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       if (first) this.selectFile(first.path);
     });
     effect(() => {
-      const files = this.draftFiles();
+      const files = this.filesResource.hasValue() ? this.filesResource.value() : [];
       const language = this.language();
       const refactoring = this.isRefactoring();
-      const token = ++this.draftRefactoringHashToken;
-      if (!refactoring || files.length === 0) {
-        this.draftRefactoringSourceHash.set(null);
+      const token = ++this.savedRefactoringHashToken;
+      if (!refactoring || !files || files.length === 0) {
+        this.savedRefactoringSourceHash.set(null);
         return;
       }
       void refactoringSourceHash(files, language).then(hash => {
-        if (token === this.draftRefactoringHashToken) this.draftRefactoringSourceHash.set(hash);
+        if (token === this.savedRefactoringHashToken) this.savedRefactoringSourceHash.set(hash);
       });
     });
     effect(() => {
