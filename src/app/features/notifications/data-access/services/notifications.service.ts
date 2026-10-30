@@ -18,7 +18,6 @@ import {
 import { snakeToCamel, transformKeys } from '../../../../core/utils/case-converter.util';
 import {
   isNotificationStreamEvent,
-  type ExecuteActionResponse,
   type NotificationCategoriesResponse,
   type NotificationCategorySummary,
   type NotificationStreamEvent,
@@ -273,17 +272,6 @@ export class NotificationsService {
         this.reportFailure(error, 'notifications.errors.markAllRead');
       },
     });
-  }
-
-  /**
-   * Executes a direct action on an actionable notification.
-   */
-  executeAction(notificationId: string): Observable<ExecuteActionResponse> {
-    return this.http.post<ExecuteActionResponse>(
-      `${NOTIFICATIONS_API}/${encodeURIComponent(notificationId)}/execute-action`,
-      {},
-      this.requestOptions(),
-    );
   }
 
   /**

@@ -65,7 +65,7 @@ export interface ChallengeSettings {
   qualityVariationEnabled: boolean;
   aiAdjustmentEnabled: boolean;
   itemsAllowed: boolean;
-  /** Aliases or wire codes of `CHALLENGE_ITEM_EFFECTS`; empty allows every effect. */
+  /** Aliases or wire codes of `CHALLENGE_ITEM_EFFECTS`; the engine requires one with items. */
   allowedItemEffects: string[];
   /** 0 to `MAX_ITEMS_PER_ATTEMPT`; null means no limit. */
   maxItemsPerAttempt: number | null;

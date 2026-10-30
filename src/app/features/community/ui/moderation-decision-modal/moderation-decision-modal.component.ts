@@ -20,7 +20,7 @@ import {
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { MAX_MODERATION_REASON_LENGTH } from '../../data-access/community.models';
-import type { ModerationDecision } from '../../data-access/community.view';
+import { reasonIsOptional, type ModerationDecision } from '../../data-access/community.view';
 
 /**
  * Confirmation dialog of a moderation decision: the content at stake, the reason the
@@ -63,9 +63,14 @@ import type { ModerationDecision } from '../../data-access/community.view';
 
         <generic-textarea
           [label]="'community.decision.reasonLabel' | t"
-          [hint]="'community.decision.reasonHint' | t"
+          [hint]="
+            (reasonOptional()
+              ? 'community.decision.reasonOptionalHint'
+              : 'community.decision.reasonHint'
+            ) | t
+          "
           [placeholder]="reasonPlaceholderKey() | t"
-          [required]="true"
+          [required]="!reasonOptional()"
           [maxLength]="maxReasonLength"
           [showCount]="true"
           [rows]="3"
@@ -76,7 +81,7 @@ import type { ModerationDecision } from '../../data-access/community.view';
       </div>
 
       <div footer class="decision-actions">
-        <button genericButton type="button" variant="secondary" (click)="open.set(false)">
+        <button genericButton type="button" variant="ghost" (click)="open.set(false)">
           {{ 'community.decision.cancel' | t }}
         </button>
         <button
@@ -154,8 +159,11 @@ export class ModerationDecisionModalComponent {
 
   protected readonly errorMessageKey = computed(() => this.errorKey() ?? '');
 
+  /** Restoring undoes a hide, so it goes without a reason; hiding and rejecting need one. */
+  protected readonly reasonOptional = computed(() => reasonIsOptional(this.decision()));
+
   protected readonly reasonError = computed(() =>
-    this.attempted() && !this.reason().trim()
+    this.attempted() && !this.reasonOptional() && !this.reason().trim()
       ? this.message('community.decision.reasonRequired')
       : '',
   );

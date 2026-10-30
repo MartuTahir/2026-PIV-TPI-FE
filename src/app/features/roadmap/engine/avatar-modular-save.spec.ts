@@ -13,7 +13,10 @@ const draftKey = `${MODULAR_CONFIG_KEY}_draft:avatar-student`;
 beforeEach(() => {
   TestBed.configureTestingModule({
     providers: [
-      { provide: TokenStoreService, useValue: { userId: (): string => 'avatar-student' } },
+      {
+        provide: TokenStoreService,
+        useValue: { userId: (): string => 'avatar-student', hasAnyRole: (): boolean => true },
+      },
     ],
   });
 });
@@ -183,10 +186,34 @@ describe('AvatarModularService global avatar (#203)', () => {
     const srv = service();
     const loading = srv.load();
     srv.save(sanitizeConfigModular({ characterClass: 'Rogue' }));
+    // save() updates the read model immediately and invalidates this older in-flight response.
+    expect(srv.read()?.characterClass).toBe('Rogue');
     answer(0, { characterClass: 'Mage' });
     await loading;
 
     expect(srv.read()?.characterClass).toBe('Rogue');
+  });
+
+  it('neither reads nor uploads the student-only global avatar for staff', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: HttpGenericService, useValue: http },
+        {
+          provide: TokenStoreService,
+          useValue: { userId: (): string => 'avatar-teacher', hasAnyRole: (): boolean => false },
+        },
+      ],
+    });
+    const srv = TestBed.inject(AvatarModularService);
+
+    await srv.load();
+    srv.save(sanitizeConfigModular({ characterClass: 'Rogue' }));
+    srv.flush();
+
+    expect(gets).toEqual([]);
+    expect(puts).toEqual([]);
+    expect(srv.read()?.characterClass).toBe('Rogue');
+    localStorage.removeItem(`${MODULAR_CONFIG_KEY}_draft:avatar-teacher`);
   });
 
   it('uploads the pending save to the global endpoint as soon as the editor flushes', () => {
@@ -286,7 +313,10 @@ describe('AvatarModularService pending local edits', () => {
   function service(): AvatarModularService {
     TestBed.configureTestingModule({
       providers: [
-        { provide: TokenStoreService, useValue: { userId: (): string => userId } },
+        {
+          provide: TokenStoreService,
+          useValue: { userId: (): string => userId, hasAnyRole: (): boolean => true },
+        },
         { provide: HttpGenericService, useValue: http },
       ],
     });

@@ -525,7 +525,9 @@
             </div>
             @if (detailsOpen()) {
               @if (aiEvaluation.isLoading()) {
-                <p role="status" class="muted">{{ 'practicalReview.aiEvaluation.loading' | t }}</p>
+                <p role="status" class="muted">
+                  {{ 'practicalReview.aiEvaluation.loading' | t }}
+                </p>
                 <generic-skeleton variant="text" [lines]="3" />
               } @else if (aiEvaluationFailure() === 'unavailable') {
                 <p class="muted">{{ 'practicalReview.aiEvaluation.unavailable' | t }}</p>

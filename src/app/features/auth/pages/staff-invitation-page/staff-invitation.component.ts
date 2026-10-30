@@ -24,6 +24,8 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { authScopedPath } from '../../../../core/auth/auth-navigation.util';
+import { OrganizationContextService } from '../../../../core/organization/organization-context.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { httpStatusOf } from '../../../../core/interceptors/auth.interceptor';
 import { PasswordStrength } from '../../ui/password-strength/password-strength';
@@ -85,6 +87,13 @@ function isTransientFailure(error: unknown): boolean {
 export class StaffInvitationComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly organizationContext = inject(OrganizationContextService);
+  protected readonly loginUrl = computed(() => {
+    const organizationSlug = this.organizationContext.slug();
+    return organizationSlug
+      ? `/o/${encodeURIComponent(organizationSlug)}/login`
+      : authScopedPath(this.router, 'login');
+  });
   private readonly location = inject(Location);
   private readonly fb = inject(FormBuilder);
   private readonly invitationService = inject(StaffInvitationService);
@@ -96,7 +105,7 @@ export class StaffInvitationComponent {
   protected readonly termsVersion = signal<string | null>(null);
 
   protected readonly token = consumeInvitationToken(this.route.snapshot.fragment, () =>
-    this.location.replaceState('/staff-invitation'),
+    this.location.replaceState(this.location.path()),
   );
   protected readonly state = signal<InvitationState>(this.token ? 'confirm' : 'error');
   protected readonly message = signal('');

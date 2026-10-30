@@ -285,7 +285,7 @@ export class ParameterCatalogPageComponent {
   /** One Idempotency-Key per edit session, so a retry of the same change is a replay. */
   private idempotencyKey = '';
 
-  readonly isReadOnly = computed(() => !this.permissions.can('editGlobalConfig'));
+  readonly isReadOnly = computed(() => !this.permissions.can('manageParameters'));
 
   readonly errorMessage = computed(() => {
     this.i18n.lang();

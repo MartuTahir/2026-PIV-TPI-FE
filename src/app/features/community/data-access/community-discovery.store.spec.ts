@@ -76,4 +76,51 @@ describe('CommunityDiscoveryStore', () => {
 
     expect(previews()).toEqual([]);
   });
+
+  describe('removePost', () => {
+    const post = (id: string): Record<string, unknown> => ({
+      id,
+      forumId: 'f1',
+      postType: 'QUESTION',
+      title: `Publicación ${id} de ejemplo`,
+      status: 'OPEN',
+      author: { userId: 'u1', displayName: 'Ana', avatarUrl: null },
+      tags: [],
+      score: 1,
+      answersCount: 0,
+      isFeatured: false,
+      hasAcceptedAnswer: false,
+      createdAt: new Date().toISOString(),
+    });
+
+    async function flushSections(): Promise<CommunityDiscoveryStore> {
+      const store = TestBed.inject(CommunityDiscoveryStore);
+      TestBed.tick();
+      const [news, popular] = http.match(req => req.url === POSTS_URL);
+      news.flush({ items: [post('a'), post('b')], page: 0, size: 4, total: 2 });
+      popular.flush({ items: [post('b'), post('c')], page: 0, size: 4, total: 2 });
+      TestBed.tick();
+      await Promise.resolve();
+      TestBed.tick();
+      return store;
+    }
+
+    it('drops the post from News and from Most Rated', async () => {
+      const store = await flushSections();
+
+      store.removePost('b');
+
+      expect(store.news().cards.map(card => card.id)).toEqual(['a']);
+      expect(store.mostRated().cards.map(card => card.id)).toEqual(['c']);
+    });
+
+    it('does nothing for a post that is in no section', async () => {
+      const store = await flushSections();
+
+      store.removePost('unknown');
+
+      expect(store.news().cards.map(card => card.id)).toEqual(['a', 'b']);
+      expect(store.mostRated().cards.map(card => card.id)).toEqual(['b', 'c']);
+    });
+  });
 });

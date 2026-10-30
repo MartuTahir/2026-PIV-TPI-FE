@@ -510,11 +510,17 @@ export class PracticalReviewPageComponent {
   );
 
   // ---- Motor: the attempt that counts for the roadmap node of this attempt ----
+  // A teacher reads the reviewed student's counted attempt; `students/me` would be the teacher's own.
   private readonly countedRef = computed(() => {
     const current = this.current();
-    return current?.courseId && current.nodeId
-      ? { courseId: current.courseId, nodeId: current.nodeId, challengeId: current.challengeId }
-      : undefined;
+    if (!current?.courseId || !current.nodeId) return undefined;
+    const ref = {
+      courseId: current.courseId,
+      nodeId: current.nodeId,
+      challengeId: current.challengeId,
+    };
+    if (!this.isTeacher) return ref;
+    return current.studentId ? { ...ref, studentId: current.studentId } : undefined;
   });
   readonly countedAttempt = this.service.countedAttempt(this.countedRef);
   readonly counted = computed(() =>
@@ -607,6 +613,7 @@ export class PracticalReviewPageComponent {
     computation: (source, previous): boolean =>
       source.open || (previous?.source.attemptId === source.attemptId && previous?.value === true),
   });
+  // Practical serves the AI evaluation to the student who owns the attempt and to a teacher of its course.
   readonly aiEvaluation = this.service.aiEvaluation(() =>
     this.aiEvaluationRequested() && !this.isSqlReview() ? this.projectId() : undefined,
   );

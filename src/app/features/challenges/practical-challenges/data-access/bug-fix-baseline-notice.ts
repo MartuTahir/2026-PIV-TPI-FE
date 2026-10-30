@@ -1,7 +1,7 @@
 import { BugFixBaseline, BugFixPreview } from './challenge-authoring.models';
 import { httpStatus } from './attempt-workspace.state';
 import { WorkspaceFileDto } from './practical-challenges.models';
-import { WriteHttpError } from './write-http-error';
+import { WriteHttpError, WriteHttpResponseError, writeHttpFailure } from './write-http-error';
 
 /** How often a pending run against the original code is read again, in milliseconds. */
 export const BUG_FIX_BASELINE_POLL_MS = 4000;
@@ -24,11 +24,86 @@ export const BUG_FIX_PREVIEW_MAX_BYTES = 512 * 1024;
 /** Dictionary prefix of the notices. */
 const KEY = 'practicalAuthoringV2.bugFixBaseline';
 
+/** Recovery copy shared by completed previews and authoritative save refusals. */
+const EXECUTION_ERRORS: Readonly<Record<string, string>> = {
+  BUG_FIX_PREVIEW_COMPILATION_FAILED: 'previewCompilationFailed',
+  BUG_FIX_PREVIEW_NO_PRIVATE_TESTS: 'previewNoPrivateTests',
+  BUG_FIX_PREVIEW_NO_TESTS: 'errors.noTests',
+  BUG_FIX_PREVIEW_EXECUTION_INCOMPLETE: 'errors.executionIncomplete',
+  BUG_FIX_PREVIEW_TIMEOUT: 'errors.timeout',
+  BUG_FIX_PREVIEW_EXECUTION_UNAVAILABLE: 'errors.executionUnavailable',
+  BUG_FIX_PREVIEW_GRADING_UNAVAILABLE: 'previewGradingUnavailable',
+  BUG_FIX_PREVIEW_GRADING_INVALID: 'previewGradingInvalid',
+  BUG_FIX_PREVIEW_TOO_LARGE: 'errors.tooLarge',
+  BUG_FIX_PREVIEW_LANGUAGE_UNSUPPORTED: 'errors.languageUnsupported',
+};
+
+function normalizedCode(code: string | null | undefined): string | undefined {
+  return code
+    ?.split('/')
+    .pop()
+    ?.toUpperCase()
+    .replaceAll('-', '_')
+    .replace(/^PRACTICAL_/, '');
+}
+
+function requestCode(failure: unknown): string | undefined {
+  const details = failure instanceof WriteHttpError ? failure : writeHttpFailure(failure)?.details;
+  return normalizedCode(details?.code ?? details?.type);
+}
+
+/** Recovers from transport, permission, version and protocol errors without exposing server text. */
+export function bugFixAuthoringRequestProblem(failure: unknown, fallback: string): string {
+  const code = requestCode(failure);
+  const keys: Readonly<Record<string, string>> = {
+    TEST_SOURCE_MISPLACED: 'saveGate.misplaced',
+    MISPLACED_TEST_SOURCE: 'saveGate.misplaced',
+    CHALLENGE_CONTENT_INCOMPLETE: 'saveGate.incomplete',
+    INCOMPLETE_CHALLENGE_CONTENT: 'saveGate.incomplete',
+    WORKSPACE_PATH_INVALID: 'errors.invalidPath',
+    INVALID_WORKSPACE_PATH: 'errors.invalidPath',
+    VALIDATION_ERROR: 'errors.invalidDraft',
+    REPOSITORY_CONFLICT: 'errors.versionConflict',
+    TEMPLATE_COMMIT_INCOMPLETE: 'errors.partialSave',
+    WORKSPACE_NOT_CONFIGURED: 'errors.repositoryUnavailable',
+    BUG_FIX_TEMPLATE_NOT_SAVED: 'errors.notSaved',
+    NOT_BUG_FIXING_CHALLENGE: 'errors.wrongChallengeType',
+  };
+  const key = code ? (EXECUTION_ERRORS[code] ?? keys[code]) : undefined;
+  if (key) return `${KEY}.${key}`;
+  if (failure instanceof WriteHttpResponseError) return `${KEY}.errors.unconfirmed`;
+  switch (httpStatus(failure)) {
+    case 0:
+      return `${KEY}.errors.connection`;
+    case 401:
+      return `${KEY}.errors.sessionExpired`;
+    case 403:
+      return `${KEY}.errors.forbidden`;
+    case 404:
+      return `${KEY}.errors.notFound`;
+    case 408:
+    case 504:
+      return `${KEY}.errors.timeout`;
+    case 409:
+    case 412:
+      return `${KEY}.errors.versionConflict`;
+    case 413:
+      return `${KEY}.errors.tooLarge`;
+    case 429:
+      return `${KEY}.errors.rateLimited`;
+    case 500:
+    case 502:
+    case 503:
+      return `${KEY}.errors.serviceUnavailable`;
+    default:
+      return fallback;
+  }
+}
+
 /** Maps authoritative save refusals to localized recovery instructions. */
 export function bugFixSaveRequestProblem(failure: unknown): string | undefined {
-  if (!(failure instanceof WriteHttpError)) return undefined;
-  const code = (failure.code ?? failure.type)?.split('/').pop()?.toUpperCase().replaceAll('-', '_');
-  switch (code?.replace(/^PRACTICAL_/, '')) {
+  const code = requestCode(failure);
+  switch (code) {
     case 'BUG_FIX_PREVIEW_REQUIRED':
       return `${KEY}.saveGate.required`;
     case 'BUG_FIX_PREVIEW_STALE':
@@ -36,10 +111,11 @@ export function bugFixSaveRequestProblem(failure: unknown): string | undefined {
     case 'BUG_FIX_PREVIEW_PENDING':
       return `${KEY}.saveGate.pending`;
     case 'BUG_FIX_PREVIEW_INVALID':
-      return `${KEY}.saveGate.invalid`;
+      return httpStatus(failure) === 400 ? `${KEY}.errors.invalidDraft` : `${KEY}.saveGate.invalid`;
     case 'BUG_FIX_PREVIEW_FAILED':
-    case 'BUG_FIX_PREVIEW_GRADING_UNAVAILABLE':
       return `${KEY}.saveGate.failed`;
+    case 'BUG_FIX_PREVIEW_COMPILATION_FAILED':
+      return `${KEY}.saveGate.compilationFailed`;
     case 'BUG_FIX_PREVIEW_GRADING_INVALID':
       return `${KEY}.previewGradingInvalid`;
     case 'TEST_SOURCE_MISPLACED':
@@ -49,30 +125,20 @@ export function bugFixSaveRequestProblem(failure: unknown): string | undefined {
     case 'INCOMPLETE_CHALLENGE_CONTENT':
       return `${KEY}.saveGate.incomplete`;
     default:
-      return undefined;
+      return bugFixAuthoringRequestProblem(failure, 'practicalAuthoringV2.saveError');
   }
 }
 
 /** Maps stable preview rejection codes to recovery instructions in the active language. */
 export function bugFixPreviewRequestProblem(failure: unknown): string {
-  if (failure instanceof WriteHttpError) {
-    const code = (failure.code ?? failure.type)
-      ?.split('/')
-      .pop()
-      ?.toUpperCase()
-      .replaceAll('-', '_');
-    if (
-      code === 'PRACTICAL_BUG_FIX_PREVIEW_GRADING_INVALID' ||
-      code === 'BUG_FIX_PREVIEW_GRADING_INVALID'
-    )
-      return `${KEY}.previewGradingInvalid`;
-    if (
-      code === 'PRACTICAL_BUG_FIX_PREVIEW_GRADING_UNAVAILABLE' ||
-      code === 'BUG_FIX_PREVIEW_GRADING_UNAVAILABLE'
-    )
-      return `${KEY}.previewGradingUnavailable`;
+  const code = requestCode(failure);
+  if (code === 'TEST_SOURCE_MISPLACED' || code === 'MISPLACED_TEST_SOURCE') {
+    return `${KEY}.previewMisplaced`;
   }
-  return httpStatus(failure) === 400 ? `${KEY}.previewRejected` : `${KEY}.previewRequestFailed`;
+  return bugFixAuthoringRequestProblem(
+    failure,
+    httpStatus(failure) === 400 ? `${KEY}.previewRejected` : `${KEY}.previewRequestFailed`,
+  );
 }
 
 export interface BugFixRunStatusView {
@@ -233,7 +299,10 @@ export function bugFixBaselineNotice(
     case 'INVALID':
       return notice(key, 'warning', 'INVALID', {});
     default:
-      return notice(key, 'error', 'FAILED', {});
+      return {
+        ...notice(key, 'error', 'FAILED', {}),
+        detailKey: `${KEY}.${EXECUTION_ERRORS[normalizedCode(baseline.errorCode) ?? ''] ?? 'body.FAILED'}`,
+      };
   }
 }
 
@@ -264,16 +333,8 @@ export function bugFixPreviewNotice(preview: BugFixPreview | null): BugFixBaseli
       return {
         key,
         kind: 'error',
-        titleKey: `${KEY}.previewFinished`,
-        detailKey:
-          preview.reason ===
-          'Complete draft previews require Sandbox; local execution cannot apply grading.yml'
-            ? `${KEY}.previewLocalUnsupported`
-            : preview.reason?.startsWith('The original code or its tests do not compile:')
-              ? `${KEY}.previewCompilationFailed`
-              : preview.reason === 'No private test ran; add at least one private test'
-                ? `${KEY}.previewNoPrivateTests`
-                : `${KEY}.previewFailed`,
+        titleKey: `${KEY}.previewFailedTitle`,
+        detailKey: `${KEY}.${EXECUTION_ERRORS[normalizedCode(preview.errorCode) ?? ''] ?? 'previewFailed'}`,
         params: {},
       };
   }
