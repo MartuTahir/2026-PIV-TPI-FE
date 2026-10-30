@@ -18,6 +18,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, Subscription, finalize } from 'rxjs';
 
 import {
+  GenericBadge,
   GenericButtonStyle,
   GenericCallout,
   GenericCheckbox,
@@ -30,6 +31,7 @@ import {
   GenericSegmentedOption,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
+import { CountBubbleDirective } from '../../../../shared/ui/count-bubble/count-bubble.directive';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { RegionalFormatService } from '../../../../core/format/regional-format.service';
@@ -105,6 +107,11 @@ type ChatPanelListStatus = 'loading' | 'ready' | 'error';
  * covers the caller's course rosters: the container never reads a global directory, so a student
  * session stays inside its courses.
  */
+/** A tab of the panel and how many things are new in it. */
+interface PanelTabOption extends GenericSegmentedOption {
+  readonly count: number;
+}
+
 @Component({
   selector: 'app-chat-panel-page',
   standalone: true,
@@ -116,8 +123,10 @@ type ChatPanelListStatus = 'loading' | 'ready' | 'error';
     ChatNotesComponent,
     ChatPanelListComponent,
     ChatPanelSearchResultsComponent,
+    CountBubbleDirective,
     CourseChannelPageComponent,
     DirectConversationPageComponent,
+    GenericBadge,
     GenericButtonStyle,
     GenericCallout,
     GenericCheckbox,
@@ -274,13 +283,16 @@ export class ChatPanelPageComponent {
     () => new Set([...this.requests.pending(), ...this.invitations.pending()]),
   );
 
-  /** Individuales, Grupales and Solicitudes, with what is new in each. Admins only chat 1:1. */
-  readonly tabOptions = computed<GenericSegmentedOption[]>(() => {
+  /**
+   * Individuales, Grupales and Solicitudes, with what is new in each. Admins only chat 1:1. The count
+   * is not part of the label: the tab draws it as a small red bubble on its corner.
+   */
+  readonly tabOptions = computed<PanelTabOption[]>(() => {
     this.i18n.lang();
-    const tab = (value: ChatPanelTab, count: number): GenericSegmentedOption => ({
+    const tab = (value: ChatPanelTab, count: number): PanelTabOption => ({
       value,
-      // The count rides in the label ("Grupales 3"), as in the team mock.
-      label: [this.i18n.t(`chat.panel.tabs.${value}`), count > 0 ? count : ''].join(' ').trim(),
+      label: this.i18n.t(`chat.panel.tabs.${value}`),
+      count,
     });
     if (this.isAdmin()) {
       return [tab('individual', this.individualUnread())];
@@ -903,7 +915,7 @@ export class ChatPanelPageComponent {
   }
 
   /** Tabs shown in the expanded sidebar — same as the panel (Difusión has its own nav button). */
-  readonly expandedTabOptions = computed<GenericSegmentedOption[]>(() => {
+  readonly expandedTabOptions = computed<PanelTabOption[]>(() => {
     this.i18n.lang();
     return [...this.tabOptions()];
   });

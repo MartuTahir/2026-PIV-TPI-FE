@@ -596,11 +596,18 @@ describe('ChatPanelPageComponent', () => {
     await fixture.whenStable();
 
     const options = Array.from(element.querySelectorAll<HTMLButtonElement>('.panel-tabs button'));
+    // The count is not part of the label: it hangs on the corner of its tab as a red bubble.
     expect(options.map(option => option.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
       'Individuales',
       'Grupales',
-      'Solicitudes 1',
+      'Solicitudes',
     ]);
+    const bubbles = Array.from(element.querySelectorAll('.panel-tab-slot')).map(
+      slot => slot.querySelector('.panel-tab-count')?.textContent?.trim() ?? null,
+    );
+    expect(bubbles).toEqual([null, null, '1']);
+    expect(options[2].getAttribute('aria-label')).toBe('Solicitudes, 1');
+    expect(options[0].getAttribute('aria-label')).toBeNull();
     expect(options[0].getAttribute('aria-pressed')).toBe('true');
     expect(element.querySelector('.role-filters')).toBeNull();
   });
