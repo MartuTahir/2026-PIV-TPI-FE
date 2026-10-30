@@ -44,7 +44,7 @@ export const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
 @Component({
   selector: 'app-cohort-card',
   standalone: true,
-  imports: [GenericBadge, GenericButton, GenericIcon, TPipe, VisionColorPipe],
+  imports: [GenericBadge, GenericIcon, TPipe, VisionColorPipe],
   templateUrl: './cohort-card.component.html',
   styleUrl: './cohort-card.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
