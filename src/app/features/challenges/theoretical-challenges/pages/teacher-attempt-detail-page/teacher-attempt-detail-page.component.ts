@@ -10,8 +10,8 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
-import { Observable, concat, of, switchMap, toArray } from 'rxjs';
+import { NavigationCancel, NavigationError, Router } from '@angular/router';
+import { Observable, concat, filter, of, switchMap, toArray } from 'rxjs';
 
 import {
   GenericBadge,
@@ -654,6 +654,19 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
 
   /** Set once the professor agreed to leave; the guard then lets the navigation through. */
   private leaveConfirmed = false;
+
+  constructor() {
+    // A navigation the professor agreed to can still be cancelled by another guard or fail: then the page
+    // is not left, and the next attempt to leave must ask again.
+    this.router.events
+      .pipe(
+        filter(event => event instanceof NavigationCancel || event instanceof NavigationError),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(() => {
+        this.leaveConfirmed = false;
+      });
+  }
 
   /** Where the back link goes: the course tracking when the page knows the course. */
   protected readonly backHref = computed(() => {

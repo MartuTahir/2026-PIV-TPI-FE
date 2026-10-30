@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 
-import { NEVER, Observable, defer, of, throwError } from 'rxjs';
+import { NEVER, Observable, defer, map, of, throwError, timer } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HttpGenericService } from '../../../../core/http/http-generic.service';
@@ -16,6 +16,7 @@ import {
   AttemptSettlementStep,
   REWARD_ANIMATION_MS,
   SETTLEMENT_ASKS,
+  SETTLEMENT_READ_TIMEOUT_MS,
   SETTLEMENT_RETRY_MS,
   SETTLEMENT_WINDOW_MS,
   pollUntil,
@@ -150,7 +151,7 @@ describe('AttemptSettlementService', () => {
     expect(reload).not.toHaveBeenCalled();
   });
 
-  it('reports nothing when the correction is done and no movement carries the attempt', async () => {
+  it('gives up with timeout when the ledger still has no movement of the attempt at the end of the window', async () => {
     routes[MOTOR_PATH] = sequence(motor('COMPLETED', 0));
     routes[COINS_PATH] = (): Observable<unknown> => of(page([coin('another-attempt', 30)]));
     const steps: AttemptSettlementStep[] = [];
@@ -158,8 +159,36 @@ describe('AttemptSettlementService', () => {
     run(steps);
     await vi.advanceTimersByTimeAsync(SETTLEMENT_WINDOW_MS + SETTLEMENT_RETRY_MS);
 
+    expect(steps.at(-1)).toEqual({ kind: 'timeout' });
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('reports nothing when the attempt movements net to zero and Motor gives no experience', async () => {
+    routes[MOTOR_PATH] = sequence(motor('COMPLETED', 0));
+    routes[COINS_PATH] = (): Observable<unknown> =>
+      of(page([coin(ATTEMPT, 30), coin(ATTEMPT, -30, 'COINS_REVERSAL')]));
+    const steps: AttemptSettlementStep[] = [];
+
+    run(steps);
+    await vi.advanceTimersByTimeAsync(1);
+
     expect(steps.at(-1)).toEqual({ kind: 'nothing' });
     expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('accepts a read slower than a retry interval when it answers within the read timeout', async () => {
+    const slowMs = SETTLEMENT_RETRY_MS + 500;
+    expect(slowMs).toBeLessThan(SETTLEMENT_READ_TIMEOUT_MS);
+    routes[MOTOR_PATH] = (): Observable<unknown> =>
+      timer(slowMs).pipe(map(() => motor('COMPLETED', 12)));
+    routes[COINS_PATH] = (): Observable<unknown> => of(page([coin(ATTEMPT, 50)]));
+    const steps: AttemptSettlementStep[] = [];
+
+    run(steps);
+    await vi.advanceTimersByTimeAsync(slowMs + 1);
+
+    expect(calls(MOTOR_PATH)).toBe(1);
+    expect(steps.at(-1)).toEqual({ kind: 'settled', coins: 50, lives: 0, xp: 12, adjusted: false });
   });
 
   it('reads the coins of a passed attempt and reloads the account after the animation', async () => {
@@ -215,7 +244,9 @@ describe('AttemptSettlementService', () => {
     const steps: AttemptSettlementStep[] = [];
 
     run(steps);
-    await vi.advanceTimersByTimeAsync(SETTLEMENT_WINDOW_MS + 2 * SETTLEMENT_RETRY_MS);
+    await vi.advanceTimersByTimeAsync(
+      SETTLEMENT_WINDOW_MS + SETTLEMENT_READ_TIMEOUT_MS + SETTLEMENT_RETRY_MS,
+    );
 
     expect(steps.at(-1)).toEqual({ kind: 'timeout' });
     expect(calls(MOTOR_PATH)).toBeGreaterThan(1);

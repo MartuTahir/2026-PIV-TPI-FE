@@ -396,8 +396,8 @@ export class ItemCategoryPickerComponent {
   });
 
   /**
-   * Goes to the next or the previous page of categories.
-   * @param step 1 for the next page, -1 for the previous one
+   * Goes to the given page of categories; a page out of range is clamped to the existing ones.
+   * @param page the zero-based page to show
    */
   protected turnPageTo(page: number): void {
     this.page.set(Math.max(0, Math.min(this.pageCount() - 1, page)));

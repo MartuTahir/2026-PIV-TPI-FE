@@ -5,7 +5,7 @@ import {
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -98,6 +98,7 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
     reason: { set(value: string): void };
     correct(): void;
     canLeave(url: string): boolean;
+    confirmLeave(): void;
     pointsError(question: { itemVersionId: number; correctionId: string | null }): string;
   } => page as never;
 
@@ -241,6 +242,21 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
     expect(ui().canLeave('/somewhere')).toBe(true);
 
     ui().typePoints(1, '45');
+    expect(ui().canLeave('/somewhere')).toBe(false);
+  });
+
+  it('asks again after an agreed navigation is cancelled by another guard', async () => {
+    await open();
+    TestBed.inject(Router).resetConfig([
+      { path: 'somewhere', canActivate: [(): boolean => false], children: [] },
+    ]);
+    ui().typePoints(1, '45');
+    fixture.detectChanges();
+
+    expect(ui().canLeave('/somewhere')).toBe(false);
+    ui().confirmLeave();
+    await settled();
+
     expect(ui().canLeave('/somewhere')).toBe(false);
   });
 

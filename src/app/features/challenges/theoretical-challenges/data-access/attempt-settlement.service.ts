@@ -35,6 +35,9 @@ import { MotorAttemptResult } from '../../practical-review/data-access/attempt-f
 /** How often the settlement asks Motor and Accounting again while it waits for them. */
 export const SETTLEMENT_RETRY_MS = 1000;
 
+/** How long one read (a Motor call, or the coins and lives calls together) may take before it fails. */
+export const SETTLEMENT_READ_TIMEOUT_MS = 4000;
+
 /** How long each wait lasts at most: first for the correction, then for its movements. */
 export const SETTLEMENT_WINDOW_MS = 15_000;
 
@@ -136,8 +139,9 @@ export function summarizeMovements(
  * Asks `read` every {@link SETTLEMENT_RETRY_MS} until `isDone` accepts an answer, at most
  * {@link SETTLEMENT_ASKS} times. Emits nothing but the last answer: the accepted one, or the
  * last one read when the window ends (`undefined` when no ask answered). A request that does not answer
- * within one retry interval is cancelled and counts as a failed ask: `exhaustMap` would otherwise wait for
- * it and the window announced to the student would stretch for as long as Motor or Accounting hang.
+ * within {@link SETTLEMENT_READ_TIMEOUT_MS} is cancelled and counts as a failed ask: `exhaustMap` would
+ * otherwise wait for it and the window announced to the student would stretch for as long as Motor or
+ * Accounting hang.
  * @param read   one request; `undefined` when it failed
  * @param isDone whether an answer is the final one
  * @returns the final answer, or the last one read
@@ -150,7 +154,7 @@ export function pollUntil<T>(
     take(SETTLEMENT_ASKS),
     exhaustMap(() =>
       read.pipe(
-        timeout(SETTLEMENT_RETRY_MS),
+        timeout(SETTLEMENT_READ_TIMEOUT_MS),
         catchError(() => of(undefined)),
       ),
     ),
@@ -245,19 +249,19 @@ export class AttemptSettlementService {
     experience: number | null | undefined,
   ): AttemptSettlement {
     if (!movements) return { kind: 'timeout' };
-    const xp = typeof experience === 'number' && experience > 0 ? experience : undefined;
+    const xp = typeof experience === 'number' ? experience : undefined;
     // Experience alone is a change too: Motor reports it even when there are no coins or lives to move.
-    if (
-      (movements.count === 0 || (movements.coins === 0 && movements.lives === 0)) &&
-      xp === undefined
-    ) {
-      return { kind: 'nothing' };
+    const changed = movements.coins !== 0 || movements.lives !== 0 || (xp ?? 0) > 0;
+    if (!changed) {
+      // Entries of the attempt that net to nothing are a definitive "nothing". An empty ledger is not
+      // an answer: the window ended before Accounting recorded anything, so the grade stays unconfirmed.
+      return movements.count === 0 ? { kind: 'timeout' } : { kind: 'nothing' };
     }
     return {
       kind: 'settled',
       coins: movements.coins,
       lives: movements.lives,
-      xp: typeof experience === 'number' ? experience : undefined,
+      xp,
       adjusted: movements.adjusted,
     };
   }
