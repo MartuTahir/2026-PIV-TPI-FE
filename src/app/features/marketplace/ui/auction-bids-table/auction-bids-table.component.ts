@@ -46,15 +46,7 @@ const STATUS_KEYS: Record<AuctionBidStatus, string> = {
       </div>
     }
   `,
-  styles: `
-    :host {
-      display: block;
-      min-width: 0;
-    }
-    .table-scroll {
-      overflow-x: auto;
-    }
-  `,
+  styleUrl: './auction-bids-table.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AuctionBidsTableComponent {

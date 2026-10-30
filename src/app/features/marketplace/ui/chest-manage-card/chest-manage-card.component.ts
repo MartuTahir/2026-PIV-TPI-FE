@@ -77,9 +77,11 @@ const CARD_VARIANTS: Readonly<Record<ChestAction, CurrentButtonVariant>> = {
             <div class="identity-text">
               <!-- Stretched link: the whole card opens the detail; the actions stay above it. -->
               <a class="chest-title-link" [routerLink]="detailLink()">
+                <!-- ui-review: a long name is clamped to two lines; the hover shows it whole and the heading keeps it for screen readers -->
                 <h3 class="chest-title" [attr.title]="chest().name">{{ chest().name }}</h3>
               </a>
               @if (chest().description) {
+                <!-- ui-review: the description is clamped to two lines; the hover shows it whole -->
                 <p class="chest-description" [attr.title]="chest().description">
                   {{ chest().description }}
                 </p>
