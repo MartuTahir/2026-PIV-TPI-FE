@@ -31356,5 +31356,157 @@
       "confirm": "Leave anyway",
       "cancel": "Keep editing"
     }
+  },
+  "challengeRetest": {
+    "routeTitle": "Retest attempts",
+    "title": "Retest submitted attempts",
+    "subtitle": "Grade again the attempts that were graded with earlier tests or an earlier rubric.",
+    "intro": {
+      "title": "Nothing changes until you confirm",
+      "body": "Each attempt is run again first and you see how many grades go up, down or stay the same. The new grades are applied only when you confirm the batch, and each one is a new revision: the previous grade is kept."
+    },
+    "candidates": {
+      "heading": "Attempts of the challenge",
+      "caption": "Submitted attempts of the challenge and whether they can be graded again",
+      "empty": "This challenge has no submitted attempts yet.",
+      "loadFailed": "We could not load the attempts.",
+      "retry": "Retry",
+      "selectOutdated": "Select the outdated ones",
+      "clearSelection": "Clear the selection",
+      "selectedCount": "{{ count }} selected",
+      "noneSelected": "If you select none, every outdated attempt is graded again.",
+      "column": {
+        "select": "Select",
+        "student": "Student",
+        "grade": "Current grade",
+        "tests": "Tests",
+        "rubric": "Rubric",
+        "status": "Status"
+      },
+      "outdated": "Outdated",
+      "current": "Up to date",
+      "eligible": "Can be graded again",
+      "noGrade": "No grade",
+      "selectRow": "Select the attempt of {{ student }}",
+      "unknownStudent": "Unidentified student"
+    },
+    "options": {
+      "reasonLabel": "Reason for the retest",
+      "reasonHelp": "It is stored in the batch and in every grade revision. Up to 2000 characters.",
+      "reasonRequired": "Write the reason to ask for the retest.",
+      "rubricLabel": "Grade with the current rubric of the challenge",
+      "rubricHelp": "By default each attempt keeps the rubric it started with. Turn it on only if you changed the rubric and want it applied to these attempts.",
+      "reinferLabel": "Ask the AI for the grade again if what it sees changed",
+      "reinferHelp": "Only for attempts with a grading plan. If the test results changed, the AI criteria are scored again. It spends AI budget and you will authorize it first, seeing how many calls it takes."
+    },
+    "request": {
+      "submit": "Retest attempts",
+      "submitting": "Asking for the retest…",
+      "failed": "We could not ask for the retest. Try again; if it was already asked, it is the same batch.",
+      "conflict": "There are no attempts to retest, or a request with other data already exists.",
+      "notFound": "We could not find the challenge, or you are not its creator."
+    },
+    "skipReason": {
+      "ADJUSTED_BY_PROFESSOR": "A professor already set the grade by hand; it is not overridden.",
+      "NOT_GRADED": "It has no grade yet.",
+      "UNSUPPORTED_GRADING": "The AI grades it without a plan; it cannot be retested.",
+      "BASELINE_NOT_READY": "The comparison baseline for the new tests is not ready. Try again in a few minutes.",
+      "STILL_EVALUATING": "It is being graded now. Wait for it to finish.",
+      "NOT_A_REPOSITORY_ATTEMPT": "It is not a repository attempt.",
+      "DISPATCH_FAILED": "The run could not be started.",
+      "RUN_FAILED": "The run ended without a grade.",
+      "COURSE_CLOSED": "The course is closed; its grades cannot change.",
+      "GRADE_CHANGED": "The grade changed meanwhile; it was not applied.",
+      "MINIMUMS_NOT_MET": "It failed a minimum of the plan; only a professor can waive it.",
+      "AI_UNAVAILABLE": "It could not be scored again by the AI (no budget, permission or data).",
+      "ADJUSTMENT_REFUSED": "The grading system did not accept the change."
+    },
+    "batch": {
+      "heading": "Result of the retest",
+      "running": "Grading the attempts… This screen updates by itself.",
+      "loadFailed": "We could not read the batch.",
+      "confirmedBy": "Confirmed on {{ date }}.",
+      "summary": {
+        "total": "Attempts",
+        "ready": "With a new grade",
+        "rising": "Going up",
+        "falling": "Going down",
+        "unchanged": "Same",
+        "noLongerCompiling": "No longer compile",
+        "failed": "Failed",
+        "skipped": "Not graded",
+        "firstGraded": "First grade",
+        "awaitingAi": "Waiting for the AI"
+      },
+      "column": {
+        "student": "Attempt",
+        "previous": "Previous grade",
+        "proposed": "New grade",
+        "change": "Change",
+        "status": "Status",
+        "exclude": "Leave out"
+      },
+      "change": {
+        "UP": "Up",
+        "DOWN": "Down",
+        "SAME": "Same",
+        "NEW": "First grade",
+        "UNKNOWN": "No result"
+      },
+      "status": {
+        "QUEUED": "Queued",
+        "CLAIMED": "Running",
+        "DISPATCHED": "Ready to confirm",
+        "SKIPPED": "Not graded",
+        "FAILED": "Failed",
+        "UNCHANGED": "No change",
+        "APPLIED": "Grade applied",
+        "SUPERSEDED": "Changed meanwhile",
+        "EXCLUDED": "Left out",
+        "CONFLICT": "Could not be applied",
+        "GRADED": "Has its first grade"
+      },
+      "aiState": {
+        "AWAITING_AUTHORIZATION": "Waits for your authorization",
+        "RUNNING": "The AI is scoring",
+        "READY": "Scored again",
+        "UNAVAILABLE": "Could not be scored"
+      },
+      "excludeRow": "Leave out the attempt of {{ student }}",
+      "noNewGrade": "No new grade"
+    },
+    "ai": {
+      "title": "Your authorization to use the AI is needed",
+      "body": "The test results changed, so {{ attempts }} attempts need the AI to score their criteria again. That is {{ calls }} calls in all and they spend the AI budget of the course. No grade of the batch is confirmed until you authorize it.",
+      "authorize": "Authorize {{ calls }} calls",
+      "authorizing": "Authorizing…",
+      "failed": "We could not authorize the spend. Try again.",
+      "running": "The AI is scoring the authorized attempts. This screen updates by itself."
+    },
+    "confirm": {
+      "button": "Confirm and apply the grades",
+      "title": "Confirm the batch",
+      "message": "{{ ready }} new grades will be applied: {{ rising }} go up, {{ falling }} go down and {{ unchanged }} stay the same. Each one is a new revision and students will see that their grade was revised. It cannot be undone as a whole.",
+      "cancel": "Not yet",
+      "submit": "Apply the grades",
+      "submitting": "Applying…",
+      "done": "The grades were applied. Students already see that they were revised.",
+      "failed": "We could not confirm the batch. Check its state and try again.",
+      "notReady": "It cannot be confirmed yet: attempts are running or waiting for the AI authorization.",
+      "nothing": "There are no new grades to apply."
+    },
+    "gradeReview": {
+      "title": "Your grade was revised",
+      "testsChanged": "The professor corrected the tests of the challenge and graded your submission again with them. Your grade was updated on {{ date }}.",
+      "rubricChanged": "The professor changed the rubric of the challenge and graded your submission again with it. Your grade was updated on {{ date }}.",
+      "times": "Your grade was revised {{ count }} times. The latest one is the one that counts.",
+      "keepsHistory": "Your submission did not change: it is the same one you sent. The previous grade is kept in the history."
+    },
+    "back": "Back to the challenge",
+    "notice": {
+      "title": "Some attempts were graded with earlier versions",
+      "body": "{{ count }} submitted attempts were graded with tests or a rubric the challenge no longer has. You can grade them again; nothing changes until you confirm.",
+      "action": "Retest attempts"
+    }
   }
 }
