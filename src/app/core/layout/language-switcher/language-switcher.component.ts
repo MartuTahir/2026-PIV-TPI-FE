@@ -43,7 +43,7 @@ export class LanguageSwitcherComponent {
 
   protected onChange(value: string): void {
     if (isSupportedLang(value)) {
-      void this.i18n.setLang(value);
+      void this.i18n.selectLang(value);
     }
   }
 }

@@ -1,6 +1,7 @@
 import { Signal, computed } from '@angular/core';
 
 import { HTML_LANG, I18nParams, LangCode } from './i18n.models';
+import { storeLang } from './lang-preference';
 
 /**
  * Translation layer contract. The rest of the app depends on this class only;
@@ -22,9 +23,21 @@ export abstract class I18nPort {
 
   /**
    * Loads the dictionary for `lang` and, once ready, makes it the active
-   * language (so the UI never renders raw keys while it downloads).
+   * language (so the UI never renders raw keys while it downloads). It does not remember
+   * `lang` as the person's choice: use it for languages the app applies on its own, such as
+   * the system language (SYS-01) or the admin's preview on the settings screen.
    */
   abstract setLang(lang: LangCode): Promise<void>;
+
+  /**
+   * The language the person picked: applies it and remembers it as their preference, which
+   * from then on wins over the system language (SYS-01). Nothing is remembered when the
+   * dictionary fails to load or another language became active meanwhile.
+   */
+  async selectLang(lang: LangCode): Promise<void> {
+    await this.setLang(lang);
+    if (this.lang() === lang) storeLang(lang);
+  }
 
   /**
    * Translates `key` in the active language. Returns `key` when missing. Called inside a

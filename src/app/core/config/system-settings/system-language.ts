@@ -1,0 +1,44 @@
+import {
+  EnvironmentProviders,
+  computed,
+  effect,
+  inject,
+  provideAppInitializer,
+  untracked,
+} from '@angular/core';
+
+import { I18nPort, readStoredLang } from '../../i18n';
+import { SystemSettingsService } from './system-settings.service';
+
+/**
+ * Makes the system language (SYS-01) the language of the app for whoever has not picked one.
+ *
+ * Precedence: the person's pick (`tpi.lang`, saved by the navbar switcher) > SYS-01 > `es`.
+ * The settings only load once signed in, so before that the app keeps the default. SYS-01 is
+ * applied with `setLang()`, which does not remember it: the person keeps following the system
+ * until they pick a language themselves. It runs again only when the system language changes,
+ * so a reload of the settings with the same value never switches the language under anyone.
+ */
+export function provideSystemLanguage(): EnvironmentProviders {
+  return provideAppInitializer(() => {
+    const i18n = inject(I18nPort);
+    const settingsService = inject(SystemSettingsService);
+
+    /** SYS-01 once it came from the backend; null while the settings are the defaults. */
+    const systemLanguage = computed(() =>
+      settingsService.isLoaded() ? settingsService.settings().language : null,
+    );
+
+    effect(() => {
+      const language = systemLanguage();
+      if (language === null) return;
+      // Untracked: a later language change (the person's pick, the settings preview) must not
+      // run this again and bring SYS-01 back over it.
+      untracked(() => {
+        if (readStoredLang() !== null || i18n.lang() === language) return;
+        // A dictionary that fails to load leaves the current language, which still works.
+        i18n.setLang(language).catch(() => undefined);
+      });
+    });
+  });
+}
