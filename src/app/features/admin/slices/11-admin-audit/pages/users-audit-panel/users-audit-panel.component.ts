@@ -7,6 +7,7 @@ import {
   Injector,
   inject,
   linkedSignal,
+  input,
   ResourceRef,
   signal,
   viewChild,
@@ -118,6 +119,12 @@ export class UsersAuditPanelComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
   private readonly tokenStore = inject(TokenStoreService);
+
+  /**
+   * Whether the tab is the one on screen. The page keeps this panel mounted while another tab is
+   * shown, so the ten-second refresh asks only while it is active.
+   */
+  readonly active = input(true);
 
   /**
    * Changes whenever the session becomes another account or organization. users-service reads the
@@ -257,11 +264,14 @@ export class UsersAuditPanelComponent {
 
   constructor() {
     // No service pushes audit events: the tab asks again by itself, keeping what is on screen.
-    refreshWhileVisible(() => {
-      if (!this.auditResource.isLoading()) {
-        this.auditResource.reload();
-      }
-    });
+    refreshWhileVisible(
+      () => {
+        if (!this.auditResource.isLoading()) {
+          this.auditResource.reload();
+        }
+      },
+      () => this.active(),
+    );
     // The actors and the people inside the snapshots of the page on screen are asked by name.
     effect(() => this.userLookup.request(userAuditPersonIds(this.entries())));
     // Remembers the page of every successful read, for the case where the next refresh fails.
@@ -389,7 +399,8 @@ export class UsersAuditPanelComponent {
 
   /**
    * Downloads every entry that matches the filters on screen (up to {@link MAX_EXPORT_ROWS}), not
-   * only the page: as JSON (the entries without traces) or as CSV with the texts of the table.
+   * only the page, as JSON or CSV. Both hold the rows of the table (its texts, every person named,
+   * no ids): the raw entries carry snapshots and traces that the screen never shows.
    */
   exportHistory(format: AuditExportFormat): void {
     const query = this.query();
@@ -402,7 +413,8 @@ export class UsersAuditPanelComponent {
     this.service
       .fetchForExport(query)
       .pipe(
-        switchMap(result => (format === 'csv' ? this.withNames(result) : of(result))),
+        // Both files name every actor of the export, not only the ones of the page on screen.
+        switchMap(result => this.withNames(result)),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
@@ -464,10 +476,6 @@ export class UsersAuditPanelComponent {
       .map(part => String(part).padStart(2, '0'))
       .join('-');
     const fileName = `auditoria-usuarios-accesos-${day}`;
-    if (format === 'json') {
-      this.exportService.exportToJson(entries, fileName);
-      return;
-    }
     const naming = { names: this.names(), resolving: false };
     const rows = entries.map(entry =>
       toUserAuditExportRow(
@@ -477,6 +485,10 @@ export class UsersAuditPanelComponent {
         this.format.dateTime(entry.changedAt) || MISSING_VALUE,
       ),
     );
+    if (format === 'json') {
+      this.exportService.exportToJson(rows, fileName);
+      return;
+    }
     const header = (key: string): string => this.i18n.t(`admin.backoffice.audit.users.${key}`);
     const columns: CsvColumn<UserAuditExportRow>[] = [
       { key: 'changedAt', header: header('table.columns.changedAt') },

@@ -155,7 +155,7 @@
         aria-labelledby="audit-tabs-tab-users"
         [hidden]="activeTab() !== 'users'"
       >
-        <app-users-audit-panel />
+        <app-users-audit-panel [active]="activeTab() === 'users'" />
       </section>
     }
 

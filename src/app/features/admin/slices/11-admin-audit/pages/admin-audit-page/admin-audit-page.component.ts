@@ -163,10 +163,23 @@ export class AdminAuditPageComponent {
    */
   readonly canReadUsersAudit = computed(() => this.permissions.can('readUsersAudit'));
 
-  /** The tab on screen: the Backoffice parameters, or users and access (users-service). */
-  readonly activeTab = signal<AuditTab>('parameters');
-  /** Whether the users tab was ever opened: its history is asked for only once it is wanted. */
-  readonly usersTabOpened = signal(false);
+  /**
+   * The tab on screen: the Backoffice parameters, or users and access (users-service). It starts
+   * over on the parameters whenever the users code is lost or granted, so a session that loses
+   * `users.audit.read` with the users tab open is never left on a tab it cannot read.
+   */
+  readonly activeTab = linkedSignal<boolean, AuditTab>({
+    source: this.canReadUsersAudit,
+    computation: () => 'parameters',
+  });
+  /**
+   * Whether the users tab was ever opened: its history is asked for only once it is wanted. It is
+   * forgotten with the users code, so its panel is unmounted and stops asking users-service.
+   */
+  readonly usersTabOpened = linkedSignal<boolean, boolean>({
+    source: this.canReadUsersAudit,
+    computation: () => false,
+  });
 
   readonly tabs = computed<GenericTabItem[]>(() => {
     // t() does not read the language signal: reading it here re-labels the tabs on a switch.
@@ -261,7 +274,11 @@ export class AdminAuditPageComponent {
 
   constructor() {
     // No service pushes audit events: the page asks again by itself, keeping what is on screen.
-    refreshWhileVisible(() => this.refreshInBackground());
+    // Only the tab on screen asks: the other one stays mounted, hidden.
+    refreshWhileVisible(
+      () => this.refreshInBackground(),
+      () => this.activeTab() === 'parameters',
+    );
     // The actors (and account-id resources) of the page on screen are asked for by name.
     effect(() => this.userLookup.request(personIdsOf(this.entries())));
     // Remembers the page of every successful read, for the case where the next refresh fails.

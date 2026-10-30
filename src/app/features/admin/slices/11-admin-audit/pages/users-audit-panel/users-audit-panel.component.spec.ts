@@ -15,9 +15,11 @@ import { UserLookup, UserLookupService } from '../../../../data-access/user-look
 import { By } from '@angular/platform-browser';
 import { GenericCombobox } from '@2026-p4-fe/ui';
 
+import { AUDIT_REFRESH_MS } from '../../data-access/audit-live-refresh';
 import { PEOPLE_SEARCH_DEBOUNCE_MS, UsersAuditPanelComponent } from './users-audit-panel.component';
 
 const ADMIN = '0b6f6a1e-6d1c-4c52-9a52-6f2f7f4d1c11';
+const OTHER_ADMIN = '33333333-3333-4333-8333-333333333333';
 const STUDENT = '22222222-2222-4222-8222-222222222222';
 
 const ROLE_CHANGE_WIRE = {
@@ -388,21 +390,112 @@ describe('UsersAuditPanelComponent', () => {
     expect(JSON.stringify(rows)).not.toContain(ADMIN);
   });
 
-  it('exportJson_savesTheEntriesWithoutTraces', async () => {
-    // GIVEN
+  it('exportJson_savesTheSameIdFreeRowsAsTheCsvAndNeverTheRawEntries', async () => {
+    // GIVEN the role change on screen, its actor already named
+    lookup.users.set(
+      new Map([[ADMIN, { id: ADMIN, firstNames: 'Ana', lastNames: 'Pérez', email: null }]]),
+    );
     await answer();
 
-    // WHEN
+    // WHEN the history is exported as JSON; users-service sends traces and internal ids too
     fixture.componentInstance.exportHistory('json');
     TestBed.tick();
     http
       .expectOne(candidate => candidate.params.get('size') === '100')
-      .flush({ items: [{ ...ROLE_CHANGE_WIRE, trace_id: '00-abc-01' }], total: 1 });
+      .flush({
+        items: [
+          {
+            ...ROLE_CHANGE_WIRE,
+            trace_id: '00-abc-01',
+            snapshot: {
+              ...ROLE_CHANGE_WIRE.snapshot,
+              organization_id: 'org-secret-1',
+              external_user_id: 'ext-secret-2',
+              generation: 41,
+              whitelist_entry_id: 'wl-secret-3',
+            },
+          },
+        ],
+        total: 1,
+      });
     await TestBed.inject(ApplicationRef).whenStable();
 
-    // THEN
+    // THEN the file holds the rows the CSV holds: the texts of the table
     expect(exportService.exportToJson).toHaveBeenCalledTimes(1);
-    expect(JSON.stringify(exportService.exportToJson.mock.calls[0][0])).not.toContain('00-abc-01');
+    const [rows, fileName] = exportService.exportToJson.mock.calls[0] as [
+      Record<string, unknown>[],
+      string,
+    ];
+    expect(fileName).toMatch(/^auditoria-usuarios-accesos-\d{4}-\d{2}-\d{2}$/);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toEqual(
+      expect.objectContaining({
+        actor: 'Ana Pérez',
+        action: 'Actualización de rol',
+        kind: 'Cuentas',
+        subject: 'Beto Gómez',
+        changes: 'Rol',
+      }),
+    );
+    // AND no trace, no raw snapshot and none of the ids behind the names
+    const json = JSON.stringify(rows);
+    for (const hidden of [
+      '00-abc-01',
+      'org-secret-1',
+      'ext-secret-2',
+      'wl-secret-3',
+      'organization_id',
+      'external_user_id',
+      'whitelist_entry_id',
+      'generation',
+      'snapshot',
+      ADMIN,
+      STUDENT,
+    ]) {
+      expect(json).not.toContain(hidden);
+    }
+  });
+
+  it('exportJson_asksForTheNamesOfTheAccountsOfTheWholeExportLikeTheCsvDoes', async () => {
+    // GIVEN the role change on screen
+    await answer();
+
+    // WHEN the history is exported as JSON and an older page has another actor
+    fixture.componentInstance.exportHistory('json');
+    TestBed.tick();
+    http
+      .expectOne(candidate => candidate.params.get('size') === '100')
+      .flush({ items: [{ ...ROLE_CHANGE_WIRE, actor_user: OTHER_ADMIN }], total: 1 });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    // THEN the actor of the export, not on screen, was asked for by name
+    expect(lookup.request).toHaveBeenCalledWith(expect.arrayContaining([OTHER_ADMIN]));
+  });
+
+  it('inactive_theTenSecondRefreshAsksNothingUntilItIsActiveAgain', async () => {
+    // GIVEN a panel made under a fake clock (the timer is created with it), its first page read
+    await answer();
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    fixture = TestBed.createComponent(UsersAuditPanelComponent);
+    fixture.detectChanges();
+    await answer();
+    // AND the page hides it: another tab is on screen
+    fixture.componentRef.setInput('active', false);
+    fixture.detectChanges();
+
+    // WHEN the refresh timer runs
+    vi.advanceTimersByTime(3 * AUDIT_REFRESH_MS);
+    TestBed.tick();
+
+    // THEN nothing is asked; shown again, the next tick asks
+    http.expectNone(candidate => candidate.url === API.usersAdminAudit);
+    fixture.componentRef.setInput('active', true);
+    fixture.detectChanges();
+    vi.advanceTimersByTime(AUDIT_REFRESH_MS);
+    TestBed.tick();
+    http
+      .expectOne(candidate => candidate.url === API.usersAdminAudit)
+      .flush({ items: [ROLE_CHANGE_WIRE], total: 1 });
   });
 
   it('listFails_wordsTheErrorForTheUsersServiceAndNotTheBackoffice', async () => {
