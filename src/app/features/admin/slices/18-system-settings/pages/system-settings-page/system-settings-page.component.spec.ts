@@ -2,10 +2,16 @@ import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
+import {
+  ActivatedRoute,
+  ParamMap,
+  Router,
+  convertToParamMap,
+  provideRouter,
+} from '@angular/router';
 import { By } from '@angular/platform-browser';
 import { Observable, Subject, of, throwError } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 
 import {
   MAX_ORGANIZATION_LOGO_BYTES,
@@ -19,8 +25,15 @@ import {
   createSystemSettingsStub,
 } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { I18nPort } from '../../../../../../core/i18n';
-import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import {
+  englishI18n,
+  portugueseI18n,
+  provideSpanishI18n,
+  spanishI18n,
+} from '../../../../../../core/i18n/i18n-testing';
+import { OrganizationContextService } from '../../../../../../core/organization/organization-context.service';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
+import { TokenStoreService } from '../../../../../../core/services/token-store.service';
 import { ApiError, ProblemDetails } from '../../../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import {
@@ -35,6 +48,10 @@ import {
   GitLinkSettings,
   GitLinkSettingsService,
 } from '../../data-access/git-link-settings.service';
+import {
+  OrganizationGitIntegration,
+  OrganizationGitIntegrationService,
+} from '../../data-access/organization-git-integration.service';
 import {
   TrustedDevicesSetting,
   TrustedDevicesSettingsService,
@@ -75,6 +92,33 @@ describe('SystemSettingsPageComponent', () => {
   let trustedReload: ReturnType<typeof vi.fn>;
   let trustedUpdate: ReturnType<typeof vi.fn>;
 
+  /** Which settings sections the session may use. */
+  let canManageSystemSettings: ReturnType<typeof signal<boolean>>;
+  let canManageOrganizationGit: ReturnType<typeof signal<boolean>>;
+
+  /** The organization Git installation and its flow. */
+  const ORG_A = '00000000-0000-4000-8000-000000000001';
+  const ORG_B = '00000000-0000-4000-8000-000000000002';
+  let organizationGitStored: ReturnType<typeof signal<OrganizationGitIntegration | undefined>>;
+  let organizationGitError: ReturnType<typeof signal<unknown>>;
+  let organizationGitLoading: ReturnType<typeof signal<boolean>>;
+  let organizationGitReload: ReturnType<typeof vi.fn>;
+  let organizationGitStart: ReturnType<typeof vi.fn>;
+  let organizationSlug: ReturnType<typeof signal<string | null>>;
+  let sessionOrganizationId: ReturnType<typeof signal<string | null>>;
+  let queryParams: Subject<ParamMap>;
+
+  const organizationGit: OrganizationGitIntegration = {
+    provider: 'GITHUB',
+    organization: 'org-login',
+    organizationId: ORG_A,
+    apiBaseUrl: 'https://api.github.com',
+    installationId: 123,
+    enabled: true,
+    status: 'ACTIVE',
+    updatedAt: '2026-10-24T12:00:00Z',
+  };
+
   beforeEach(() => {
     gitLinkEnabled = signal(false);
     gitLinkStored = signal<GitLinkSettings | undefined>({
@@ -95,6 +139,21 @@ describe('SystemSettingsPageComponent', () => {
     trustedStored = signal<TrustedDevicesSetting | undefined>({ devices: 5 });
     trustedReload = vi.fn();
     trustedUpdate = vi.fn((devices: number) => of({ devices }));
+    canManageSystemSettings = signal(true);
+    canManageOrganizationGit = signal(true);
+    organizationGitStored = signal<OrganizationGitIntegration | undefined>(organizationGit);
+    organizationGitError = signal<unknown>(null);
+    organizationGitLoading = signal(false);
+    organizationGitReload = vi.fn();
+    organizationGitStart = vi.fn().mockReturnValue(
+      of({
+        authorizationUrl: 'https://github.com/apps/example/installations/new',
+        expiresAt: '',
+      }),
+    );
+    organizationSlug = signal<string | null>('org-a');
+    sessionOrganizationId = signal<string | null>(ORG_A);
+    queryParams = new Subject<ParamMap>();
     settings = createSystemSettingsStub();
     toast = { success: vi.fn(), warning: vi.fn(), error: vi.fn() };
     capabilitiesStub = {
@@ -121,9 +180,39 @@ describe('SystemSettingsPageComponent', () => {
         {
           provide: PermissionsService,
           useValue: {
-            can: (capability: string): boolean =>
-              capability !== 'managePlatformGitLinkSettings' || gitLinkEnabled(),
+            can: (capability: string): boolean => {
+              if (capability === 'managePlatformGitLinkSettings') return gitLinkEnabled();
+              if (capability === 'manageSystemSettings') return canManageSystemSettings();
+              if (capability === 'manageOrganizationGit') return canManageOrganizationGit();
+              return true;
+            },
           },
+        },
+        {
+          provide: OrganizationGitIntegrationService,
+          useValue: {
+            integrationResource: (): unknown => ({
+              hasValue: (): boolean =>
+                organizationGitError() === null && organizationGitStored() !== undefined,
+              value: organizationGitStored,
+              error: organizationGitError,
+              isLoading: organizationGitLoading,
+              reload: organizationGitReload,
+            }),
+            startInstallation: organizationGitStart,
+          },
+        },
+        {
+          provide: OrganizationContextService,
+          useValue: { slug: (): string | null => organizationSlug() },
+        },
+        {
+          provide: TokenStoreService,
+          useValue: { organizationId: (): string | null => sessionOrganizationId() },
+        },
+        {
+          provide: ActivatedRoute,
+          useValue: { queryParamMap: queryParams.asObservable() },
         },
         {
           provide: GitLinkSettingsService,
@@ -179,13 +268,20 @@ describe('SystemSettingsPageComponent', () => {
   });
 
   const selects = (): HTMLSelectElement[] => Array.from(element.querySelectorAll('select'));
-  /** Text and number controls; the logo picker's hidden file input is not one of them. */
+  /**
+   * Text and number controls; the logo picker's hidden file input and the read-only GitHub
+   * organization are not part of the editable SYS fields.
+   */
   const inputs = (): HTMLInputElement[] =>
     Array.from(element.querySelectorAll('input')).filter(
-      input => input.type !== 'file' && input.getAttribute('role') !== 'switch',
+      input => input.type !== 'file' && input.getAttribute('role') !== 'switch' && !input.disabled,
     );
   const gitLinkSwitch = (): HTMLInputElement =>
     element.querySelector<HTMLInputElement>('input[role="switch"]')!;
+  const organizationGitGroup = (): HTMLElement =>
+    element.querySelector<HTMLElement>('[aria-labelledby="h-settings-organization-git"]')!;
+  const organizationGitButton = (): HTMLButtonElement =>
+    organizationGitGroup().querySelector<HTMLButtonElement>('.organization-git-action button')!;
   const toggleGitLink = (): void => {
     gitLinkSwitch().click();
     fixture.detectChanges();
@@ -751,6 +847,331 @@ describe('SystemSettingsPageComponent', () => {
     http.expectNone('/api/backoffice/git-integrations/global-repository');
   });
 
+  describe('organization GitHub integration in settings', () => {
+    const redirect = (): MockInstance =>
+      vi.spyOn(fixture.componentInstance, 'redirectToGithub').mockImplementation(() => undefined);
+
+    /** A GET that answers 404: the only state that offers the first link. */
+    const showUnlinked = (): void => {
+      organizationGitStored.set(undefined);
+      organizationGitError.set(new HttpErrorResponse({ status: 404 }));
+      fixture.detectChanges();
+    };
+
+    it('places the canonical installation between organization and the SYS groups', () => {
+      const groups = Array.from(element.querySelectorAll<HTMLFieldSetElement>('fieldset'));
+      const labels = groups.map(group => group.getAttribute('aria-labelledby'));
+
+      expect(labels.indexOf('h-settings-organization-git')).toBe(
+        labels.indexOf('h-settings-organization') + 1,
+      );
+      expect(organizationGitGroup().textContent).toContain('Organización de GitHub');
+      expect(organizationGitGroup().querySelector<HTMLInputElement>('input')?.value).toBe(
+        'org-login',
+      );
+      expect(organizationGitGroup().textContent).toContain('Vinculada');
+      expect(organizationGitGroup().querySelector('.organization-git-action button')).toBeNull();
+    });
+
+    it.each([
+      ['linked', true, 'ACTIVE', 'Vinculada'],
+      ['disabled', false, 'ACTIVE', 'Deshabilitada'],
+      ['needs attention', true, 'INACTIVE', 'Requiere atención'],
+    ])(
+      'keeps the %s installation visible without offering to link again',
+      (_stateName, enabled, status, stateLabel) => {
+        organizationGitStored.set({ ...organizationGit, enabled, status });
+        fixture.detectChanges();
+
+        expect(organizationGitGroup().querySelector<HTMLInputElement>('input')?.value).toBe(
+          'org-login',
+        );
+        expect(organizationGitGroup().textContent).toContain(stateLabel);
+        expect(organizationGitGroup().querySelector('.organization-git-action button')).toBeNull();
+
+        organizationGitError.set(new HttpErrorResponse({ status: 404 }));
+        organizationGitStored.set(undefined);
+        fixture.detectChanges();
+
+        expect(organizationGitButton().textContent).toContain('Vincular GitHub');
+      },
+    );
+
+    it('treats 404 as not configured and offers the first link', () => {
+      showUnlinked();
+
+      expect(organizationGitGroup().textContent).not.toContain('No pudimos leer');
+      expect(organizationGitButton().textContent).toContain('Vincular GitHub');
+      expect(organizationGitButton().disabled).toBe(false);
+    });
+
+    it('shows a failed read with retry and blocks linking', () => {
+      organizationGitStored.set(undefined);
+      organizationGitError.set(new HttpErrorResponse({ status: 503 }));
+      fixture.detectChanges();
+
+      expect(organizationGitGroup().textContent).toContain(
+        'No pudimos leer la conexión con GitHub.',
+      );
+      expect(organizationGitButton().disabled).toBe(true);
+      organizationGitGroup().querySelector<HTMLButtonElement>('generic-callout button')!.click();
+      expect(organizationGitReload).toHaveBeenCalledTimes(1);
+    });
+
+    it('starts the installation with the current settings return path', () => {
+      const navigate = redirect();
+      showUnlinked();
+
+      organizationGitButton().click();
+
+      expect(organizationGitStart).toHaveBeenCalledWith('/o/org-a/admin/settings');
+      expect(navigate).toHaveBeenCalledWith('https://github.com/apps/example/installations/new');
+    });
+
+    it('does not start twice while the POST is in flight', () => {
+      const pending = new Subject<{ authorizationUrl: string; expiresAt: string }>();
+      organizationGitStart.mockReturnValue(pending);
+      redirect();
+      showUnlinked();
+
+      organizationGitButton().click();
+      fixture.detectChanges();
+      organizationGitButton().click();
+
+      expect(organizationGitStart).toHaveBeenCalledTimes(1);
+    });
+
+    it('ignores an installation started in the previous organization', () => {
+      const pending = new Subject<{ authorizationUrl: string; expiresAt: string }>();
+      organizationGitStart.mockReturnValue(pending);
+      const navigate = redirect();
+      showUnlinked();
+
+      organizationGitButton().click();
+      fixture.detectChanges();
+      sessionOrganizationId.set(ORG_B);
+      fixture.detectChanges();
+      pending.next({
+        authorizationUrl: 'https://github.com/apps/example/installations/new',
+        expiresAt: '',
+      });
+      fixture.detectChanges();
+
+      expect(navigate).not.toHaveBeenCalled();
+      expect(organizationGitButton().textContent).toContain('Vincular GitHub');
+    });
+
+    it('maps the known pending installation conflict to a translated message', () => {
+      showUnlinked();
+      organizationGitStart.mockReturnValue(
+        throwError(
+          () =>
+            new ApiError(
+              {
+                status: 409,
+                detail: 'There is already a pending installation for this organization',
+              } as ProblemDetails,
+              null,
+            ),
+        ),
+      );
+
+      organizationGitButton().click();
+      fixture.detectChanges();
+
+      expect(organizationGitGroup().textContent).toContain(
+        'Ya hay una vinculación en curso para esta organización',
+      );
+      expect(organizationGitGroup().textContent).not.toContain(
+        'There is already a pending installation',
+      );
+      expect(organizationGitGroup().textContent).not.toContain('No pudimos iniciar la vinculación');
+    });
+
+    it('follows the language of the known pending conflict without repeating the POST', async () => {
+      const i18n = TestBed.inject(I18nPort);
+      const texts = { es: spanishI18n(), en: englishI18n(), pt: portugueseI18n() };
+      vi.spyOn(i18n, 't').mockImplementation((key, params) => {
+        const lang = i18n.lang();
+        const port = lang === 'en' ? texts.en : lang === 'pt' ? texts.pt : texts.es;
+        return port.t(key, params);
+      });
+      showUnlinked();
+      organizationGitStart.mockReturnValue(
+        throwError(
+          () =>
+            new ApiError(
+              {
+                status: 409,
+                detail: 'There is already a pending installation for this organization',
+              } as ProblemDetails,
+              null,
+            ),
+        ),
+      );
+
+      organizationGitButton().click();
+      fixture.detectChanges();
+
+      await i18n.setLang('en');
+      await settle();
+      expect(organizationGitGroup().textContent).toContain(
+        'There is already a connection in progress for this organization',
+      );
+
+      await i18n.setLang('pt');
+      await settle();
+      expect(organizationGitGroup().textContent).toContain(
+        'Já há uma vinculação em andamento para esta organização',
+      );
+      expect(organizationGitStart).toHaveBeenCalledTimes(1);
+    });
+
+    it('falls back to the generic error when the conflict has no detail', () => {
+      showUnlinked();
+      organizationGitStart.mockReturnValue(
+        throwError(() => new ApiError({ status: 409 } as ProblemDetails, null)),
+      );
+
+      organizationGitButton().click();
+      fixture.detectChanges();
+
+      expect(organizationGitGroup().textContent).toContain(
+        'No pudimos iniciar la vinculación. Intentá de nuevo.',
+      );
+    });
+
+    it('renders the conflict detail as escaped text', () => {
+      showUnlinked();
+      organizationGitStart.mockReturnValue(
+        throwError(
+          () =>
+            new ApiError(
+              { status: 409, detail: '<strong>pending</strong>' } as ProblemDetails,
+              null,
+            ),
+        ),
+      );
+
+      organizationGitButton().click();
+      fixture.detectChanges();
+
+      expect(organizationGitGroup().querySelector('strong')).toBeNull();
+      expect(organizationGitGroup().textContent).toContain('<strong>pending</strong>');
+    });
+
+    it('maps a forbidden start to the permission message', () => {
+      showUnlinked();
+      organizationGitStart.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 403 })),
+      );
+
+      organizationGitButton().click();
+      fixture.detectChanges();
+
+      expect(organizationGitGroup().textContent).toContain(
+        'No tenés permiso para vincular GitHub en esta organización.',
+      );
+    });
+
+    it('rejects an unsafe authorization URL without navigating', () => {
+      showUnlinked();
+      organizationGitStart.mockReturnValue(
+        of({ authorizationUrl: 'https://example.com/install', expiresAt: '' }),
+      );
+      const navigate = redirect();
+
+      organizationGitButton().click();
+      fixture.detectChanges();
+
+      expect(navigate).not.toHaveBeenCalled();
+      expect(organizationGitGroup().textContent).toContain(
+        'No pudimos iniciar la vinculación. Intentá de nuevo.',
+      );
+    });
+
+    it.each([
+      ['installation_completed', 'La organización de GitHub fue vinculada correctamente'],
+      ['installation_cancelled', 'Cancelaste la instalación'],
+      ['invalid_or_expired_state', 'venció o ya se usó'],
+      ['installation_failed', 'No pudimos completar la vinculación'],
+    ])('handles the callback result %s as feedback only', (result, text) => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      queryParams.next(convertToParamMap({ result, unrelated: 'keep' }));
+      fixture.detectChanges();
+
+      expect(organizationGitGroup().textContent).toContain(text);
+      expect(organizationGitReload).toHaveBeenCalledTimes(1);
+      expect(navigate).toHaveBeenCalledWith(
+        [],
+        expect.objectContaining({
+          queryParams: { result: null },
+          queryParamsHandling: 'merge',
+          replaceUrl: true,
+        }),
+      );
+    });
+
+    it('clears the previous organization feedback when the session changes', () => {
+      queryParams.next(convertToParamMap({ result: 'installation_completed' }));
+      fixture.detectChanges();
+      expect(organizationGitGroup().textContent).toContain(
+        'La organización de GitHub fue vinculada correctamente',
+      );
+
+      organizationSlug.set('org-b');
+      fixture.detectChanges();
+
+      expect(organizationGitGroup().textContent).not.toContain(
+        'La organización de GitHub fue vinculada correctamente',
+      );
+    });
+
+    it('never shows the installation of the previous organization while another loads', () => {
+      sessionOrganizationId.set(ORG_B);
+      fixture.detectChanges();
+
+      expect(organizationGitGroup().querySelector('input')).toBeNull();
+      expect(organizationGitGroup().textContent).not.toContain('org-login');
+      expect(organizationGitButton().textContent).toContain('Vincular GitHub');
+    });
+
+    it('never starts an installation without a validated slug', () => {
+      showUnlinked();
+      organizationSlug.set(null);
+
+      organizationGitButton().click();
+      fixture.detectChanges();
+
+      expect(organizationGitStart).not.toHaveBeenCalled();
+      expect(organizationGitGroup().textContent).toContain(
+        'No pudimos iniciar la vinculación. Intentá de nuevo.',
+      );
+    });
+
+    it('shows only the Git fieldset to a Git-only ADMIN, with no SYS or Users request', () => {
+      const http = TestBed.inject(HttpTestingController);
+      canManageSystemSettings.set(false);
+      canManageOrganizationGit.set(true);
+      fixture.detectChanges();
+
+      expect(organizationGitGroup()).not.toBeNull();
+      expect(
+        element.querySelector('fieldset[aria-labelledby="h-settings-organization"]'),
+      ).toBeNull();
+      expect(
+        element.querySelector('fieldset[aria-labelledby="h-settings-trusted-devices"]'),
+      ).toBeNull();
+      expect(element.querySelector('fieldset[aria-labelledby="h-settings-region"]')).toBeNull();
+      expect(element.querySelector('.summary')).toBeNull();
+      expect(element.querySelector('input[role="switch"]')).toBeNull();
+      expect(element.querySelector('select')).toBeNull();
+      http.expectNone('/api/users/admin/settings/git-link');
+      http.expectNone('/api/backoffice/git-integrations/global-repository');
+    });
+  });
+
   describe('Users platform git-link switch', () => {
     const show = (): void => {
       gitLinkEnabled.set(true);
@@ -1147,6 +1568,7 @@ describe('SystemSettingsPageComponent', () => {
         'Ayuda: Configuración del sistema',
         'Ayuda: Parámetros globales',
         'Ayuda: Organización',
+        'Ayuda: Integración con GitHub',
         'Ayuda: Idioma y región',
         'Ayuda: Formatos',
         'Ayuda: Período de los reportes',
@@ -1165,6 +1587,7 @@ describe('SystemSettingsPageComponent', () => {
 
       expect(groups.map(group => group.getAttribute('aria-labelledby'))).toEqual([
         'h-settings-organization',
+        'h-settings-organization-git',
         'h-settings-trusted-devices',
         'h-settings-region',
         'h-settings-formats',

@@ -318,3 +318,27 @@
   font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
 }
+
+.organization-git-organization {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.organization-git-organization generic-input {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.organization-git-action {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+}
+
+.group[aria-labelledby='h-settings-organization-git'] generic-callout,
+.organization-git-action .organization-hint {
+  width: 100%;
+  max-width: none;
+}

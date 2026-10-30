@@ -1,11 +1,11 @@
 import type { HelpTopic } from '../../../../core/ui/help-hint/help-hint.models';
 
 /**
- * Help of the system settings screen, one per group, plus the help of the focal organization Git
- * screen. The texts live in the `admin.settings.help.*` and `admin.organizationGit.help.*`
- * dictionaries. Only what the platform does today is said: what the report screens (S3-22, S3-24)
- * and `core/format` (S3-12) will do is added when they ship. The evidence behind each text is in
- * `help-sources.ts`, which only the spec reads, so it does not travel in the bundle.
+ * Help of the system settings screen, one per group. The texts live in the
+ * `admin.settings.help.*` dictionaries. Only what the platform does today is said: what the
+ * report screens (S3-22, S3-24) and `core/format` (S3-12) will do is added when they ship. The
+ * evidence behind each text is in `help-sources.ts`, which only the spec reads, so it does not
+ * travel in the bundle.
  */
 export const SYSTEM_SETTINGS_HELP_TOPICS: Readonly<
   Record<
@@ -21,11 +21,11 @@ export const SYSTEM_SETTINGS_HELP_TOPICS: Readonly<
 > = {
   organizationGit: {
     id: 'organizationGit',
-    titleKey: 'admin.organizationGit.title',
+    titleKey: 'admin.settings.organizationGit.title',
     stepKeys: [
-      'admin.organizationGit.help.step1',
-      'admin.organizationGit.help.step2',
-      'admin.organizationGit.help.step3',
+      'admin.settings.help.organizationGit.step1',
+      'admin.settings.help.organizationGit.step2',
+      'admin.settings.help.organizationGit.step3',
     ],
   },
   overview: {

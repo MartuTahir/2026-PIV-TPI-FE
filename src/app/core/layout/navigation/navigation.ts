@@ -212,8 +212,8 @@ export function navigationForRole(
   role: Role,
   can: (capability: Capability) => boolean,
 ): RoleNavigation {
-  // The organization Git screen has its own permission and does not need the staff write code;
-  // its group shows only the sections the person may open, never the settings of someone else.
+  // The organization Git grant opens the settings screen without the staff write code; its group
+  // shows only the sections the person may open, never the settings of someone else.
   const hasBackoffice = can('openBackoffice');
   const hasOrganizationGit = can('manageOrganizationGit');
   if (role === 'ADMIN' || role === 'GESTOR') {

@@ -10583,8 +10583,7 @@
         "reportBuilder": "Construtor de relatórios",
         "audit": "Auditoria",
         "settings": "Configuração do sistema",
-        "dashboards": "Painéis",
-        "gitIntegration": "Integração com o GitHub"
+        "dashboards": "Painéis"
       },
       "screens": {
         "parameterHistory": "Histórico de {{ name }}",
@@ -12275,7 +12274,10 @@
         "gitLinkOptional": "Opcional",
         "trustedDevices": "Dispositivos confiáveis",
         "trustedDevicesValue": "Até {{ count }} por usuário",
-        "trustedDevicesOff": "Desativado"
+        "trustedDevicesOff": "Desativado",
+        "organizationGit": "Conexão com o GitHub",
+        "organizationGitLinked": "Vinculada",
+        "organizationGitUnlinked": "Não vinculada"
       },
       "actions": {
         "save": "Salvar alterações",
@@ -12366,6 +12368,12 @@
           "step1": "Define se cada aluno deve vincular sua conta GitHub ou Bitbucket para concluir a integração.",
           "step2": "Se você desativar, a integração termina com o tour e cada aluno pode vincular sua conta depois pelo perfil.",
           "step3": "Vem ativada por padrão e, se não houver nenhum provedor configurado, ninguém é obrigado a vincular."
+        },
+        "organizationGit": {
+          "title": "Integração com o GitHub",
+          "step1": "A integração com o GitHub conecta a instalação do GitHub App desta organização ao Backoffice.",
+          "step2": "O Backoffice usa essa instalação para resolver os modelos de desafios da instituição.",
+          "step3": "Cada organização tem sua própria instalação; ela não é compartilhada com outras."
         }
       },
       "gitLink": {
@@ -12374,6 +12382,30 @@
         "loadError": "Esta opção não pôde ser carregada.",
         "saveError": "Não foi possível salvar. Tente novamente.",
         "conflict": "Outra pessoa alterou esta opção ao mesmo tempo. Mostramos o valor atual."
+      },
+      "organizationGit": {
+        "title": "Integração com o GitHub",
+        "loading": "Carregando a conexão com o GitHub…",
+        "loadError": "Não conseguimos ler a conexão com o GitHub.",
+        "organization": "Organização do GitHub",
+        "link": "Vincular GitHub",
+        "linking": "Iniciando a vinculação…",
+        "unsaved": "Salve ou descarte as alterações antes de vincular a organização.",
+        "forbidden": "Você não tem permissão para vincular o GitHub nesta organização.",
+        "startError": "Não conseguimos iniciar a vinculação. Tente novamente.",
+        "pendingInstallation": "Já há uma vinculação em andamento para esta organização. Aguarde alguns minutos e tente novamente.",
+        "inactiveHint": "A instalação existe, mas não está ativa.",
+        "states": {
+          "linked": "Vinculada",
+          "disabled": "Desativada",
+          "attention": "Requer atenção"
+        },
+        "results": {
+          "completed": "A organização do GitHub foi vinculada com sucesso.",
+          "cancelled": "Você cancelou a instalação. Não alteramos nada.",
+          "expired": "A vinculação expirou ou já foi usada. Inicie uma nova.",
+          "failed": "Não conseguimos concluir a vinculação. Tente novamente."
+        }
       }
     },
     "goldenSetCases": {
@@ -12550,35 +12582,6 @@
           "step2": "Compara os saldos por curso para monitorar a saúde do modelo de recompensas.",
           "step3": "Integra as transações do razão geral e carteiras administrativas."
         }
-      }
-    },
-    "organizationGit": {
-      "title": "Integração com o GitHub",
-      "loading": "Carregando a conexão com o GitHub…",
-      "loadError": "Não conseguimos ler a conexão com o GitHub.",
-      "organization": "Organização do GitHub",
-      "link": "Vincular GitHub",
-      "relink": "Vincular novamente",
-      "linking": "Iniciando a vinculação…",
-      "forbidden": "Você não tem permissão para vincular o GitHub nesta organização.",
-      "startError": "Não conseguimos iniciar a vinculação. Tente novamente.",
-      "inactiveHint": "A instalação existe, mas não está ativa. Vincule novamente para usá-la.",
-      "states": {
-        "linked": "Vinculada",
-        "disabled": "Desativada",
-        "attention": "Requer atenção"
-      },
-      "results": {
-        "completed": "O GitHub confirmou a vinculação. Atualizamos o estado.",
-        "cancelled": "Você cancelou a instalação. Não alteramos nada.",
-        "expired": "A vinculação expirou ou já foi usada. Inicie uma nova.",
-        "failed": "Não conseguimos concluir a vinculação. Tente novamente."
-      },
-      "help": {
-        "title": "Integração com o GitHub",
-        "step1": "A integração com o GitHub conecta a instalação do GitHub App desta organização ao Backoffice.",
-        "step2": "O Backoffice usa essa instalação para resolver os modelos de desafios da instituição.",
-        "step3": "Cada organização tem sua própria instalação; ela não é compartilhada com outras."
       }
     }
   },

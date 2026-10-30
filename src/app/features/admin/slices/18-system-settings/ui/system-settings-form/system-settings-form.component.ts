@@ -25,6 +25,7 @@ import {
   GenericSelect,
   GenericSelectOption,
   GenericSkeleton,
+  GenericSpinner,
   GenericSwitch,
   GenericTitle,
 } from '@2026-p4-fe/ui';
@@ -39,6 +40,7 @@ import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { environment } from '../../../../../../../environments/environment';
 
+import { OrganizationGitField } from '../../data-access/organization-git-integration.service';
 import {
   MAX_PERIOD_DAYS,
   MAX_TRUSTED_DEVICES,
@@ -140,6 +142,7 @@ export interface ReportLimitChange {
     GenericInput,
     GenericSelect,
     GenericSkeleton,
+    GenericSpinner,
     GenericSwitch,
     GenericTitle,
     HelpHintComponent,
@@ -175,6 +178,23 @@ export class SystemSettingsFormComponent {
   readonly pendingSummary = input('');
   /** When this session last saved; empty before the first save. */
   readonly savedNote = input('');
+  /** Whether this person owns the SYS sections; without it only the Git fieldset is rendered. */
+  readonly showSystemSettings = input(true);
+  readonly organizationGit = input<OrganizationGitField & { detail: string }>({
+    loading: true,
+    failed: false,
+    organization: '',
+    state: 'attention',
+    linking: false,
+    disabled: true,
+    message: '',
+    detail: '',
+    result: '',
+  });
+  /** The organization Git grant: the page only offers the fieldset with its capability. */
+  readonly showOrganizationGit = input(false);
+  readonly organizationGitLink = output<void>();
+  readonly organizationGitRetry = output<void>();
   readonly gitLink = input<GitLinkField>({ status: 'loading' });
   /** The Users switch is a platform policy: the page only offers it with its capability. */
   readonly showGitLink = input(false);

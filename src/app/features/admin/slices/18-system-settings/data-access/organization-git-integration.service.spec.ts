@@ -188,12 +188,10 @@ describe('OrganizationGitIntegrationService', () => {
 
   it('starts an installation with the focal return path and no organization id', () => {
     let response: unknown;
-    service
-      .startInstallation(`/o/${ORG_A}/admin/git-integration`)
-      .subscribe(value => (response = value));
+    service.startInstallation(`/o/${ORG_A}/admin/settings`).subscribe(value => (response = value));
     const request = http.expectOne(`${ENDPOINT}/installations`);
     expect(request.request.method).toBe('POST');
-    expect(request.request.body).toEqual({ return_path: `/o/${ORG_A}/admin/git-integration` });
+    expect(request.request.body).toEqual({ return_path: `/o/${ORG_A}/admin/settings` });
     expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     request.flush({
       authorization_url: 'https://github.com/apps/example/installations/new?state=opaque',

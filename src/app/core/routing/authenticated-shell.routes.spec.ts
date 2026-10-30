@@ -55,27 +55,26 @@ describe('backofficeEntryGuard', () => {
     expect(run(['admin', 'settings'])).toBe(true);
   });
 
-  it('lets a person with only backoffice.git.write into the organization Git screen', () => {
+  it('lets a person with only backoffice.git.write into the settings screen', () => {
     session(['backoffice.git.write']);
 
-    expect(run(['admin', 'git-integration'])).toBe(true);
+    expect(run(['admin', 'settings'])).toBe(true);
   });
 
   it('sends that same person away from every other Backoffice child', () => {
     session(['backoffice.git.write']);
 
     expect(redirectOf(run(['admin']))).toBe('/dashboard');
-    expect(redirectOf(run(['admin', 'settings']))).toBe('/dashboard');
     expect(redirectOf(run(['admin', 'users']))).toBe('/dashboard');
   });
 
-  it('sends a person without any Backoffice permission away from the Git screen', () => {
+  it('sends a person without any Backoffice permission away from settings', () => {
     session([]);
 
-    expect(redirectOf(run(['admin', 'git-integration']))).toBe('/dashboard');
+    expect(redirectOf(run(['admin', 'settings']))).toBe('/dashboard');
   });
 
-  it('lets an anonymous visitor through so the shell keeps the deep link', () => {
+  it('keeps the GitHub callback deep link while the session is still hydrating', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
@@ -88,6 +87,6 @@ describe('backofficeEntryGuard', () => {
       ],
     });
 
-    expect(run(['admin', 'git-integration'])).toBe(true);
+    expect(run(['admin', 'settings'])).toBe(true);
   });
 });

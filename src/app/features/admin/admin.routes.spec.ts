@@ -27,7 +27,6 @@ import { BackofficeShellComponent } from './slices/08-resilience-error-api/backo
 import { AdminAuditPageComponent } from './slices/11-admin-audit/pages/admin-audit-page/admin-audit-page.component';
 import { ADMIN_ROUTES } from './admin.routes';
 import { ParameterCatalogPageComponent } from './slices/01-parameters-catalog/pages/parameter-catalog-page/parameter-catalog-page.component';
-import { OrganizationGitIntegrationPageComponent } from './slices/18-system-settings/pages/organization-git-integration-page/organization-git-integration-page.component';
 import { ParameterHistoryPageComponent } from './slices/04-parameter-history/pages/parameter-history-page/parameter-history-page.component';
 import { AdminDashboardHomeComponent } from './slices/07-admin-dashboard-shell/admin-dashboard-home.component';
 import { AlertsPageComponent } from './slices/14-alerts/pages/alerts-page/alerts-page.component';
@@ -55,7 +54,6 @@ const REAL_ROUTE_PATHS = [
   '',
   'parameters',
   'parameters/:key/history',
-  'git-integration',
   'users',
   'users/new',
   'users/:id/role',
@@ -163,7 +161,6 @@ describe('ADMIN_ROUTES', () => {
     ['', AdminDashboardHomeComponent],
     ['parameters', ParameterCatalogPageComponent],
     ['parameters/:key/history', ParameterHistoryPageComponent],
-    ['git-integration', OrganizationGitIntegrationPageComponent],
     ['alerts', AlertsPageComponent],
     ['llm/golden-set/profile', GoldenSetProfilePageComponent],
     ['llm/golden-set/runs', GoldenSetRunsPageComponent],
@@ -428,23 +425,20 @@ describe('ADMIN_ROUTES', () => {
       });
     }
 
-    it('lets an ADMIN holding only backoffice.git.write into "git-integration"', () => {
+    it('lets an ADMIN holding only backoffice.git.write into settings', () => {
       signInWithPermissions(['ADMIN'], ['backoffice.git.write']);
 
-      expect(runCanMatch('git-integration')).toEqual([true]);
+      expect(runCanMatch('settings')).toEqual([true]);
     });
 
-    it('keeps "git-integration" closed without backoffice.git.write, even for an ADMIN', () => {
+    it('lets an ADMIN holding only backoffice.settings.write into settings', () => {
+      signInWithPermissions(['ADMIN'], ['backoffice.settings.write']);
+
+      expect(runCanMatch('settings')).toEqual([true]);
+    });
+
+    it('keeps settings closed without the SYS write or the Git grant', () => {
       signInWithPermissions(['ADMIN'], []);
-
-      const [result] = runCanMatch('git-integration');
-
-      expect(result).toBeInstanceOf(UrlTree);
-      expect((result as UrlTree).toString()).toBe('/dashboard');
-    });
-
-    it('keeps settings behind manageSystemSettings for a person with only the Git grant', () => {
-      signInWithPermissions(['ADMIN'], ['backoffice.git.write']);
 
       const [result] = runCanMatch('settings');
 
@@ -594,7 +588,7 @@ describe('AI usage routes (17-ai-consumption: domains and domain detail)', () =>
 /** Routes whose `canMatch` guard must stay pinned (05-N3, guard specs). */
 const GUARDED_ROUTES: readonly { path: string; capability: Capability }[] = [
   { path: 'users/new', capability: 'createUsers' },
-  { path: 'settings', capability: 'manageSystemSettings' },
+  { path: 'settings', capability: 'openSystemSettings' },
   { path: 'parameters', capability: 'readParameters' },
   { path: 'parameters/:key/history', capability: 'readParameters' },
   { path: 'llm/providers', capability: 'viewAiProviders' },

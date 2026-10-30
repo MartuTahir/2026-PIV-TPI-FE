@@ -22,8 +22,8 @@ const sectionTitle =
   () =>
     inject(I18nPort).t(`navbar.items.${item}`);
 
-/** Whether the requested URL is the focal organization Git screen, and nothing else under /admin. */
-function isOrganizationGitIntegration(router: Router, segments: UrlSegment[]): boolean {
+/** Whether the requested URL is the settings screen, and nothing else under /admin. */
+function isSystemSettings(router: Router, segments: UrlSegment[]): boolean {
   const attempted = router.currentNavigation()?.finalUrl;
   const fromNavigation = attempted
     ? (
@@ -32,28 +32,28 @@ function isOrganizationGitIntegration(router: Router, segments: UrlSegment[]): b
     : [];
   const paths = fromNavigation.length > 0 ? fromNavigation : segments.map(segment => segment.path);
   const scoped = paths[0] === 'o' ? paths.slice(2) : paths;
-  return scoped.length === 2 && scoped[0] === 'admin' && scoped[1] === 'git-integration';
+  return scoped.length === 2 && scoped[0] === 'admin' && scoped[1] === 'settings';
 }
 
 /**
- * Entry to the Backoffice. The staff packs open it with `openBackoffice`; the organization Git
- * screen is the only exception, because its own permission (`backoffice.git.write`) does not come
- * with the users write code. Any other `/admin` path keeps the original gate.
+ * Entry to the Backoffice. The staff packs open it with `openBackoffice`; the settings screen is
+ * the only exception, because the organization Git grant (`backoffice.git.write`) opens it
+ * without the users write code. Any other `/admin` path keeps the original gate.
  */
 export const backofficeEntryGuard: CanMatchFn = (route, segments, currentSnapshot) => {
   const tokenStore = inject(TokenStoreService);
   if (!tokenStore.isAuthenticated()) return true;
 
   const permissions = inject(PermissionsService);
-  const gitPath = isOrganizationGitIntegration(inject(Router), segments);
+  const settingsPath = isSystemSettings(inject(Router), segments);
   const result = permissionGuard('openBackoffice')(route, segments, currentSnapshot);
-  const gitOnly = (): boolean => permissions.can('manageOrganizationGit') && gitPath;
+  const settingsOnly = (): boolean => permissions.can('openSystemSettings') && settingsPath;
 
   if (result === true) return true;
   if (result instanceof Observable) {
-    return result.pipe(map(allowed => (allowed === true || gitOnly() ? true : allowed)));
+    return result.pipe(map(allowed => (allowed === true || settingsOnly() ? true : allowed)));
   }
-  return gitOnly() ? true : result;
+  return settingsOnly() ? true : result;
 };
 
 /** Shared authenticated feature tree for the legacy and organization URL namespaces. */

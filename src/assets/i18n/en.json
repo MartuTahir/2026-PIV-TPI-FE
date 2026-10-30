@@ -10583,8 +10583,7 @@
         "dashboards": "Dashboards",
         "organization": "Organization",
         "permissions": "Roles and permissions",
-        "aiCredits": "Credits",
-        "gitIntegration": "GitHub integration"
+        "aiCredits": "Credits"
       },
       "screens": {
         "parameterHistory": "History of {{ name }}",
@@ -12275,7 +12274,10 @@
         "gitLinkOptional": "Optional",
         "trustedDevices": "Trusted devices",
         "trustedDevicesValue": "Up to {{ count }} per user",
-        "trustedDevicesOff": "Turned off"
+        "trustedDevicesOff": "Turned off",
+        "organizationGit": "GitHub connection",
+        "organizationGitLinked": "Linked",
+        "organizationGitUnlinked": "Not linked"
       },
       "actions": {
         "save": "Save changes",
@@ -12366,6 +12368,12 @@
           "step1": "Sets whether every student has to link their GitHub or Bitbucket account to finish onboarding.",
           "step2": "If you turn it off, onboarding ends with the tour and each student can link their account later from their profile.",
           "step3": "It is on by default, and while no provider is configured nobody has to link."
+        },
+        "organizationGit": {
+          "title": "GitHub integration",
+          "step1": "The GitHub integration connects this organization's GitHub App installation to Backoffice.",
+          "step2": "Backoffice uses that installation to resolve the institution's challenge templates.",
+          "step3": "Each organization has its own installation; it is not shared with others."
         }
       },
       "gitLink": {
@@ -12374,6 +12382,30 @@
         "loadError": "This option could not be loaded.",
         "saveError": "It could not be saved. Try again.",
         "conflict": "Someone else changed this option at the same time. Showing the current value."
+      },
+      "organizationGit": {
+        "title": "GitHub integration",
+        "loading": "Loading the GitHub connection…",
+        "loadError": "We couldn't read the GitHub connection.",
+        "organization": "GitHub organization",
+        "link": "Connect GitHub",
+        "linking": "Starting the connection…",
+        "unsaved": "Save or discard your changes before linking the organization.",
+        "forbidden": "You don't have permission to connect GitHub in this organization.",
+        "startError": "We couldn't start the connection. Try again.",
+        "pendingInstallation": "There is already a connection in progress for this organization. Wait a few minutes and try again.",
+        "inactiveHint": "The installation exists but is not active.",
+        "states": {
+          "linked": "Connected",
+          "disabled": "Disabled",
+          "attention": "Needs attention"
+        },
+        "results": {
+          "completed": "The GitHub organization was linked successfully.",
+          "cancelled": "You cancelled the installation. Nothing changed.",
+          "expired": "The connection expired or was already used. Start a new one.",
+          "failed": "We couldn't complete the connection. Try again."
+        }
       }
     },
     "goldenSetCases": {
@@ -12550,35 +12582,6 @@
           "step2": "Compares balances across courses to monitor the health of the reward model.",
           "step3": "Integrates transactions from the general ledger and administrative wallets."
         }
-      }
-    },
-    "organizationGit": {
-      "title": "GitHub integration",
-      "loading": "Loading the GitHub connection…",
-      "loadError": "We couldn't read the GitHub connection.",
-      "organization": "GitHub organization",
-      "link": "Connect GitHub",
-      "relink": "Reconnect",
-      "linking": "Starting the connection…",
-      "forbidden": "You don't have permission to connect GitHub in this organization.",
-      "startError": "We couldn't start the connection. Try again.",
-      "inactiveHint": "The installation exists but is not active. Reconnect to use it.",
-      "states": {
-        "linked": "Connected",
-        "disabled": "Disabled",
-        "attention": "Needs attention"
-      },
-      "results": {
-        "completed": "GitHub confirmed the connection. We updated the status.",
-        "cancelled": "You cancelled the installation. Nothing changed.",
-        "expired": "The connection expired or was already used. Start a new one.",
-        "failed": "We couldn't complete the connection. Try again."
-      },
-      "help": {
-        "title": "GitHub integration",
-        "step1": "The GitHub integration connects this organization's GitHub App installation to Backoffice.",
-        "step2": "Backoffice uses that installation to resolve the institution's challenge templates.",
-        "step3": "Each organization has its own installation; it is not shared with others."
       }
     }
   },

@@ -77,6 +77,12 @@ const RULES = {
   /** System settings: only the write has a code (reads are open to any signed-in account). */
   manageSystemSettings: ['ADMIN'],
   /**
+   * Entering the settings screen: its owner writes SYS settings, and the organization Git grant
+   * opens the same screen with only the Git fieldset visible. The page, not this capability,
+   * decides which sections each grant may change.
+   */
+  openSystemSettings: ['ADMIN'],
+  /**
    * The GitHub installation of the person's own organization (`backoffice.git.write`, scoped to
    * the organization). It has no role fallback: only the granted code opens it, so a platform
    * account or an ADMIN without the grant gets nothing.
@@ -278,6 +284,7 @@ const PLATFORM_CAPABILITIES: readonly Capability[] = [
  * would open them to a role the service still rejects, so both must hold.
  */
 const ROLE_BOUND_CAPABILITIES: readonly Capability[] = [
+  'openSystemSettings',
   'managePersonalAiKeys',
   'manageAiProviders',
   'manageAiModels',
@@ -359,6 +366,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   readParameters: ['backoffice.parameter.read', 'backoffice.parameters.write'],
   manageParameters: ['backoffice.parameters.write'],
   manageSystemSettings: ['backoffice.settings.write'],
+  openSystemSettings: ['backoffice.settings.write', 'backoffice.git.write'],
   manageOrganizationGit: ['backoffice.git.write'],
   managePlatformGitLinkSettings: ['users.platform-settings.write'],
   readAdministrativeAudit: ['backoffice.audit.read'],

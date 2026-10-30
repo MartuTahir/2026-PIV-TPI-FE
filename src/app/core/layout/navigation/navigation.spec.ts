@@ -100,18 +100,15 @@ describe('shell navigation', () => {
     );
   });
 
-  it('shows only the organization Git section to a Backoffice role without the staff write code', () => {
-    const gitOnly = navigationForRole(
-      'ADMIN',
-      capability => capability === 'manageOrganizationGit',
+  it('leads a Git-only Backoffice person to settings and offers no Git tab', () => {
+    const gitOnly = navigationForRole('ADMIN', capability =>
+      ['manageOrganizationGit', 'openSystemSettings'].includes(capability),
     );
 
-    expect(gitOnly.primary.map(item => item.path)).toEqual([
-      '/dashboard',
-      '/admin/git-integration',
-    ]);
+    expect(gitOnly.primary.map(item => item.path)).toEqual(['/dashboard', '/admin/settings']);
+    expect(gitOnly.primary.flatMap(item => item.match ?? [item.path])).toContain('/admin/settings');
     expect(gitOnly.primary.flatMap(item => item.match ?? [item.path])).not.toContain(
-      '/admin/settings',
+      '/admin/git-integration',
     );
     expect(gitOnly.secondary.map(item => item.path)).toEqual(['/courses']);
   });

@@ -122,6 +122,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'readParameters',
     'manageParameters',
     'manageSystemSettings',
+    'openSystemSettings',
     'viewAlerts',
     'manageAlertThresholds',
     'viewPlatformKpis',
@@ -217,6 +218,33 @@ describe('PermissionsService · organization Git integration', () => {
     TestBed.resetTestingModule();
     expect(
       permissionsFor('ADMIN', 'error', ['backoffice.git.write']).can('manageOrganizationGit'),
+    ).toBe(false);
+  });
+});
+
+describe('PermissionsService · settings entry', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('opens the settings screen with either the SYS write or the organization Git grant', () => {
+    for (const code of ['backoffice.settings.write', 'backoffice.git.write']) {
+      expect(permissionsFor('ADMIN', 'ready', [code]).can('openSystemSettings')).toBe(true);
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('keeps the settings screen closed without either code', () => {
+    expect(permissionsFor('ADMIN', 'ready', []).can('openSystemSettings')).toBe(false);
+  });
+
+  it('keeps the settings screen on the ADMIN role even with the Git code', () => {
+    expect(
+      permissionsFor('GESTOR', 'ready', ['backoffice.git.write']).can('openSystemSettings'),
+    ).toBe(false);
+  });
+
+  it('keeps the capability scoped to an organization session', () => {
+    expect(
+      permissionsFor('ADMIN', 'ready', ['backoffice.git.write'], null).can('openSystemSettings'),
     ).toBe(false);
   });
 });
