@@ -29,6 +29,10 @@ const RULES = {
    * the theoretical and practical payload services reject them, so the flow could not finish.
    */
   authorChallenges: ['PROFESSOR'],
+  readBugFixBaseline: ['PROFESSOR'],
+  runBugFixBaseline: ['PROFESSOR'],
+  readRefactoringBaseline: ['PROFESSOR'],
+  runRefactoringBaseline: ['PROFESSOR'],
   /**
    * Read-only challenge preview: `GET /challenges/{id}/preview` asks `engine-challenge.challenge.read`,
    * which the PROFESSOR, GESTOR and ADMIN packs hold.
@@ -297,6 +301,10 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   manageWhitelist: ['users.whitelist.read', 'users.whitelist-requests.read'],
   resolveWhitelistRequests: ['users.whitelist-requests.resolve'],
   authorChallenges: ['practical-challenge.challenge.write'],
+  readBugFixBaseline: ['practical-challenge.bugfix-baseline.read'],
+  runBugFixBaseline: ['practical-challenge.bugfix-baseline.write'],
+  readRefactoringBaseline: ['practical-challenge.refactoring-baseline.read'],
+  runRefactoringBaseline: ['practical-challenge.refactoring-baseline.write'],
   readChallengePool: ['roadmap.challenge.read'],
   createSubject: ['course.course-base.write'],
   editUsers: ['users.users.write'],
