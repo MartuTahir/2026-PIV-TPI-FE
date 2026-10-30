@@ -112,6 +112,66 @@ describe('PlatformOrganizationDetailPageComponent', () => {
     fixture.detectChanges();
   }
 
+  it('prioritizes identity, state and domain policy before secondary appearance settings', () => {
+    const header = root().querySelector('.page-header');
+    const domains = root().querySelector('.domain-policy');
+    const brand = root().querySelector('.brand-policy');
+
+    expect(header?.textContent).toContain('Engineering');
+    expect(header?.textContent).toContain('Activa');
+    expect(header?.textContent).toContain('engineering');
+    expect(domains).not.toBeNull();
+    expect(brand).not.toBeNull();
+    expect(
+      domains!.compareDocumentPosition(brand!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(root().querySelector('generic-data-list')).not.toBeNull();
+    expect(root().querySelectorAll('h1')).toHaveLength(1);
+  });
+
+  it('keeps branding edits mounted and unchanged while its disclosure is closed and reopened', () => {
+    brandPermission.set(true);
+    fixture.detectChanges();
+    fixture.componentInstance.displayName.set('Draft identity');
+    fixture.detectChanges();
+    const disclosure = root().querySelector('generic-disclosure.brand-settings');
+    const toggle = disclosure?.querySelector<HTMLButtonElement>('button[aria-expanded]');
+    const input = disclosure?.querySelector<HTMLInputElement>('input[name="displayName"]');
+
+    expect(disclosure).not.toBeNull();
+    expect(toggle?.getAttribute('aria-expanded')).toBe('false');
+    toggle?.click();
+    fixture.detectChanges();
+    toggle?.click();
+    fixture.detectChanges();
+    toggle?.click();
+    fixture.detectChanges();
+
+    expect(disclosure?.querySelector('input[name="displayName"]')).toBe(input);
+    expect(input?.value).toBe('Draft identity');
+    expect(updateBranding).not.toHaveBeenCalled();
+  });
+
+  it('keeps the branding editor open when an invalid logo is corrected', () => {
+    brandPermission.set(true);
+    fixture.detectChanges();
+    const disclosure = root().querySelector('generic-disclosure.brand-settings');
+    const toggle = disclosure?.querySelector<HTMLButtonElement>('button[aria-expanded]');
+    toggle?.click();
+    fixture.detectChanges();
+
+    fixture.componentInstance.logoUrl.set('javascript:alert(1)');
+    fixture.detectChanges();
+    expect(toggle?.getAttribute('aria-expanded')).toBe('true');
+
+    fixture.componentInstance.logoUrl.set('https://cdn.example.com/logo.png');
+    fixture.detectChanges();
+
+    expect(toggle?.getAttribute('aria-expanded')).toBe('true');
+    expect(fixture.componentInstance.logoUrl()).toBe('https://cdn.example.com/logo.png');
+    expect(updateBranding).not.toHaveBeenCalled();
+  });
+
   it('renders the organization detail and exposes lifecycle actions only with suspend permission', () => {
     expect(root().textContent).toContain('Engineering');
     expect(root().textContent).toContain('admin@example.com');

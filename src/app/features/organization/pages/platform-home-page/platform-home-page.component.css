@@ -1,53 +1,53 @@
 :host {
   display: block;
+  min-width: 0;
 }
 
-.platform-page {
+.platform-page,
+.organization-section {
   display: grid;
-  gap: var(--space-6);
-  width: min(100%, 76rem);
-  margin: 0 auto;
-  padding: var(--space-6);
+  gap: var(--space-4);
+  min-width: 0;
 }
 
 .page-header,
 .list-heading {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: var(--space-4);
-}
-
-.heading-copy,
-.organization-section,
-.list-heading > div {
-  display: grid;
+  flex-wrap: wrap;
   gap: var(--space-3);
 }
 
 h1,
-h2,
 p {
   margin: 0;
 }
 
 h1 {
   font-size: var(--fs-h1);
+  overflow-wrap: anywhere;
 }
 
-h2 {
-  font-size: var(--fs-h2);
-}
-
-.heading-copy p,
-.list-heading p,
-.vocabulary-note {
+.result-summary,
+.organization-slug {
   color: var(--tpi-text-secondary);
 }
 
+.organization-link {
+  color: var(--tpi-text);
+  text-underline-offset: var(--space-1);
+  overflow-wrap: anywhere;
+}
+
+.result-summary:focus-visible,
+.organization-link:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
 .loading-list,
-.organization-cards,
-.organization-rows {
+.organization-cards {
   display: grid;
   gap: var(--space-4);
   margin: 0;
@@ -55,7 +55,8 @@ h2 {
   list-style: none;
 }
 
-.loading-list[data-view='cards'] {
+.loading-list[data-view='cards'],
+.organization-cards {
   grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr));
 }
 
@@ -69,15 +70,9 @@ h2 {
 }
 
 .organization-cards {
-  grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr));
   grid-auto-rows: 1fr;
 }
 
-.organization-rows {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-/* The kit card host stretches with its grid cell; its action stays aligned within the row. */
 .organization-cards > li {
   display: flex;
   min-width: 0;
@@ -89,23 +84,12 @@ h2 {
   height: 100%;
 }
 
+.result-region,
+generic-table {
+  min-width: 0;
+}
+
 .pagination {
-  /* Block, not flex: the pager is a three-column grid that needs the full row width. */
   display: block;
   padding-block: var(--space-4);
-}
-
-.vocabulary-note {
-  max-width: 70ch;
-}
-
-@media (width <= 40rem) {
-  .platform-page {
-    padding: var(--space-4);
-  }
-
-  .page-header,
-  .list-heading {
-    flex-direction: column;
-  }
 }

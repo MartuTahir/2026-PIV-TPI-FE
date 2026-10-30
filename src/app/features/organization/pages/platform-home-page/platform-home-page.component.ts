@@ -18,6 +18,10 @@ import {
   GenericEmptyState,
   GenericPagination,
   GenericSkeleton,
+  GenericTable,
+  GenericTableCell,
+  GenericTableColumn,
+  GenericTableRow,
   GenericViewToggle,
   ViewMode,
 } from '@2026-p4-fe/ui';
@@ -64,6 +68,8 @@ function writeViewPreference(mode: ViewMode): void {
     GenericEmptyState,
     GenericPagination,
     GenericSkeleton,
+    GenericTable,
+    GenericTableCell,
     GenericViewToggle,
     RouterLink,
     TPipe,
@@ -82,7 +88,7 @@ export class PlatformHomePageComponent {
   readonly view = signal<ViewMode>(readViewPreference());
   readonly skeletonCards = [0, 1, 2, 3, 4, 5];
   readonly pageSizeOptions = PAGE_SIZE_OPTIONS;
-  readonly pageHeading = viewChild<ElementRef<HTMLHeadingElement>>('listHeading');
+  readonly pageHeading = viewChild<ElementRef<HTMLElement>>('listHeading');
 
   protected readonly canRead = computed(() => this.permissions.can('readPlatformOrganizations'));
   protected readonly canCreate = computed(() => this.permissions.can('createPlatformOrganization'));
@@ -90,6 +96,21 @@ export class PlatformHomePageComponent {
     this.canRead() ? { page: this.pageIndex(), size: this.pageSize() } : undefined,
   );
   protected readonly items = computed(() => this.page.value()?.items ?? []);
+  protected readonly columns = computed<GenericTableColumn[]>(() => [
+    { key: 'name', header: this.i18n.t('organization.platform.table.name') },
+    { key: 'slug', header: this.i18n.t('organization.platform.table.slug') },
+    { key: 'status', header: this.i18n.t('organization.platform.table.status') },
+    { key: 'details', header: this.i18n.t('organization.platform.table.actions'), align: 'right' },
+  ]);
+  protected readonly rows = computed<GenericTableRow[]>(() =>
+    this.items().map(({ id, name, slug, status }) => ({
+      id,
+      name,
+      slug,
+      status: this.statusLabel(status),
+      active: status === 'ACTIVE',
+    })),
+  );
   protected readonly totalItems = computed(() => this.page.value()?.totalElements ?? 0);
   protected readonly totalPages = computed(() => this.page.value()?.totalPages ?? 0);
   protected readonly pageSummary = computed(() => {

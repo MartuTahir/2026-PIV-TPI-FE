@@ -1,17 +1,54 @@
-<main class="page" aria-labelledby="organization-detail-title">
+<section class="page" aria-labelledby="organization-detail-title">
   <header class="page-header">
-    <div>
-      <a genericButton variant="secondary" routerLink="/platform">
-        {{ 'organization.platform.backToList' | t }}
-      </a>
+    <a genericButton variant="ghost" size="sm" routerLink="/platform">
+      {{ 'organization.platform.backToList' | t }}
+    </a>
+    <div class="identity-row">
+      <div class="identity-copy">
+        @if (organization.value(); as organizationValue) {
+          <div class="title-row">
+            <h1 id="organization-detail-title">{{ organizationValue.name }}</h1>
+            <generic-badge [tone]="statusTone(organizationValue.status)">
+              {{ statusLabel(organizationValue.status) }}
+            </generic-badge>
+          </div>
+          <p class="slug">
+            {{ 'organization.platform.table.slug' | t }}: {{ organizationValue.slug }}
+          </p>
+        } @else {
+          <h1 id="organization-detail-title">{{ 'organization.platform.detailTitle' | t }}</h1>
+        }
+      </div>
       @if (organization.value(); as organizationValue) {
-        <h1 id="organization-detail-title">{{ organizationValue.name }}</h1>
-      } @else {
-        <h1 id="organization-detail-title">{{ 'organization.platform.detailTitle' | t }}</h1>
+        @if (!organization.error() && organization.hasValue() && canSuspend()) {
+          <div class="lifecycle-actions">
+            @if (organizationValue.status === 'ACTIVE') {
+              <generic-button
+                variant="danger"
+                [disabled]="mutationLoading()"
+                (click)="openSuspendConfirmation()"
+              >
+                {{ 'organization.platform.suspendAction' | t }}
+              </generic-button>
+            } @else {
+              <generic-button
+                variant="secondary"
+                [disabled]="mutationLoading()"
+                (click)="reactivate()"
+              >
+                {{
+                  (mutationLoading()
+                    ? 'organization.platform.reactivating'
+                    : 'organization.platform.reactivateAction'
+                  ) | t
+                }}
+              </generic-button>
+            }
+          </div>
+        }
       }
     </div>
   </header>
-
   @if (organization.error(); as error) {
     @if (errorKind(error) === 'forbidden') {
       <generic-callout tone="warning" [title]="'organization.platform.forbiddenTitle' | t">
@@ -34,7 +71,7 @@
     }
   } @else if (!organization.hasValue()) {
     <div class="loading-detail" role="status" aria-busy="true">
-      <span class="visually-hidden">{{ 'organization.platform.loadingDetail' | t }}</span>
+      <span class="tpi-sr-only">{{ 'organization.platform.loadingDetail' | t }}</span>
       <generic-skeleton variant="title" aria-hidden="true" />
       <generic-skeleton variant="text" [lines]="3" aria-hidden="true" />
     </div>
@@ -51,133 +88,6 @@
           {{ errorKey | t }}
         </generic-callout>
       }
-
-      <generic-card>
-        <div class="identity-row">
-          <div>
-            <h2>{{ 'organization.platform.organizationDetails' | t }}</h2>
-            <p class="slug">{{ organizationValue.slug }}</p>
-          </div>
-          <generic-badge [tone]="statusTone(organizationValue.status)">
-            {{ statusLabel(organizationValue.status) }}
-          </generic-badge>
-        </div>
-
-        <dl class="details">
-          <div>
-            <dt>{{ 'organization.platform.createdAt' | t }}</dt>
-            <dd>{{ organizationValue.createdAt | date: 'dd/MM/yyyy HH:mm' }}</dd>
-          </div>
-          <div>
-            <dt>{{ 'organization.platform.updatedAt' | t }}</dt>
-            <dd>{{ organizationValue.updatedAt | date: 'dd/MM/yyyy HH:mm' }}</dd>
-          </div>
-          @if (organizationValue.initialAdminInvitation; as invitation) {
-            <div>
-              <dt>{{ 'organization.platform.initialAdmin' | t }}</dt>
-              <dd>{{ invitation.email }}</dd>
-            </div>
-            <div>
-              <dt>{{ 'organization.platform.invitationExpires' | t }}</dt>
-              <dd>{{ invitation.expiresAt | date: 'dd/MM/yyyy HH:mm' }}</dd>
-            </div>
-          }
-        </dl>
-
-        @if (canSuspend()) {
-          <div class="lifecycle-actions">
-            @if (organizationValue.status === 'ACTIVE') {
-              <generic-button
-                variant="secondary"
-                [disabled]="mutationLoading()"
-                (click)="openSuspendConfirmation()"
-              >
-                {{ 'organization.platform.suspendAction' | t }}
-              </generic-button>
-            } @else {
-              <generic-button
-                variant="secondary"
-                [disabled]="mutationLoading()"
-                (click)="reactivate()"
-              >
-                {{
-                  (mutationLoading()
-                    ? 'organization.platform.reactivating'
-                    : 'organization.platform.reactivateAction'
-                  ) | t
-                }}
-              </generic-button>
-            }
-          </div>
-        }
-      </generic-card>
-
-      <generic-card>
-        <section class="brand-policy" aria-labelledby="brand-title">
-          <div class="domain-heading">
-            <h2 id="brand-title">{{ 'organization.platform.brand.title' | t }}</h2>
-            <p>{{ 'organization.platform.brand.description' | t }}</p>
-          </div>
-
-          @if (brandSuccess()) {
-            <generic-callout tone="success" [title]="'organization.platform.actionComplete' | t">
-              {{ 'organization.platform.brand.saved' | t }}
-            </generic-callout>
-          }
-          @if (brandError(); as error) {
-            <generic-callout tone="danger" [title]="'organization.platform.actionFailed' | t">
-              {{ error | t }}
-            </generic-callout>
-          }
-
-          @if (canEditBrand()) {
-            <form
-              class="domain-form"
-              novalidate
-              [attr.aria-busy]="brandSaving()"
-              (submit)="saveBrand(); $event.preventDefault()"
-            >
-              <generic-input
-                name="displayName"
-                [label]="'organization.platform.brand.displayName' | t"
-                [hint]="'organization.platform.brand.displayNameHint' | t"
-                [disabled]="brandSaving()"
-                [value]="displayName()"
-                (valueChange)="updateDisplayName($event)"
-                [error]="displayNameErrorText() ? (displayNameErrorText() | t) : ''"
-              />
-              <generic-input
-                name="logoUrl"
-                type="url"
-                autocomplete="off"
-                [label]="'organization.platform.brand.logoUrl' | t"
-                [hint]="'organization.platform.brand.logoUrlHint' | t"
-                [placeholder]="'organization.platform.brand.logoUrlPlaceholder' | t"
-                [disabled]="brandSaving()"
-                [value]="logoUrl()"
-                (valueChange)="updateLogoUrl($event)"
-                [error]="logoUrlErrorText() ? (logoUrlErrorText() | t) : ''"
-              />
-              <app-organization-brand-preview [name]="previewName()" [logoUrl]="previewLogoUrl()" />
-              <div class="domain-actions">
-                <generic-button type="submit" variant="primary" [disabled]="brandSaving()">
-                  {{
-                    (brandSaving()
-                      ? 'organization.platform.brand.saving'
-                      : 'organization.platform.brand.save'
-                    ) | t
-                  }}
-                </generic-button>
-              </div>
-            </form>
-          } @else {
-            <app-organization-brand-preview
-              [name]="organizationValue.displayName || organizationValue.name"
-              [logoUrl]="organizationValue.logoUrl || ''"
-            />
-          }
-        </section>
-      </generic-card>
 
       <generic-card>
         <section class="domain-policy" aria-labelledby="allowed-domains-title">
@@ -265,6 +175,110 @@
         </section>
       </generic-card>
 
+      <generic-disclosure
+        class="brand-settings"
+        [title]="'organization.platform.brand.title' | t"
+        [summary]="'organization.platform.brand.description' | t"
+        [(open)]="brandExpanded"
+      >
+        <section class="brand-policy" [attr.aria-label]="'organization.platform.brand.title' | t">
+          <div class="domain-heading">
+            <p>{{ 'organization.platform.brand.description' | t }}</p>
+          </div>
+
+          @if (brandSuccess()) {
+            <generic-callout tone="success" [title]="'organization.platform.actionComplete' | t">
+              {{ 'organization.platform.brand.saved' | t }}
+            </generic-callout>
+          }
+          @if (brandError(); as error) {
+            <generic-callout tone="danger" [title]="'organization.platform.actionFailed' | t">
+              {{ error | t }}
+            </generic-callout>
+          }
+
+          @if (canEditBrand()) {
+            <form
+              class="domain-form"
+              novalidate
+              [attr.aria-busy]="brandSaving()"
+              (submit)="saveBrand(); $event.preventDefault()"
+            >
+              <generic-input
+                name="displayName"
+                [label]="'organization.platform.brand.displayName' | t"
+                [hint]="'organization.platform.brand.displayNameHint' | t"
+                [disabled]="brandSaving()"
+                [value]="displayName()"
+                (valueChange)="updateDisplayName($event)"
+                [error]="displayNameErrorText() ? (displayNameErrorText() | t) : ''"
+              />
+              <generic-input
+                name="logoUrl"
+                type="url"
+                autocomplete="off"
+                [label]="'organization.platform.brand.logoUrl' | t"
+                [hint]="'organization.platform.brand.logoUrlHint' | t"
+                [placeholder]="'organization.platform.brand.logoUrlPlaceholder' | t"
+                [disabled]="brandSaving()"
+                [value]="logoUrl()"
+                (valueChange)="updateLogoUrl($event)"
+                [error]="logoUrlErrorText() ? (logoUrlErrorText() | t) : ''"
+              />
+              <app-organization-brand-preview [name]="previewName()" [logoUrl]="previewLogoUrl()" />
+              <div class="domain-actions">
+                <generic-button type="submit" variant="primary" [disabled]="brandSaving()">
+                  {{
+                    (brandSaving()
+                      ? 'organization.platform.brand.saving'
+                      : 'organization.platform.brand.save'
+                    ) | t
+                  }}
+                </generic-button>
+              </div>
+            </form>
+          } @else {
+            <app-organization-brand-preview
+              [name]="organizationValue.displayName || organizationValue.name"
+              [logoUrl]="organizationValue.logoUrl || ''"
+            />
+          }
+        </section>
+      </generic-disclosure>
+
+      <generic-disclosure
+        [title]="'organization.platform.organizationDetails' | t"
+        [summary]="'organization.platform.metadataSummary' | t"
+      >
+        <div class="metadata-content">
+          <generic-data-list
+            [columns]="2"
+            [items]="[
+              {
+                label: 'organization.platform.createdAt' | t,
+                value: organizationValue.createdAt | date: 'dd/MM/yyyy HH:mm',
+              },
+              {
+                label: 'organization.platform.updatedAt' | t,
+                value: organizationValue.updatedAt | date: 'dd/MM/yyyy HH:mm',
+              },
+            ]"
+          />
+          @if (organizationValue.initialAdminInvitation; as invitation) {
+            <generic-data-list
+              [columns]="2"
+              [items]="[
+                { label: 'organization.platform.initialAdmin' | t, value: invitation.email },
+                {
+                  label: 'organization.platform.invitationExpires' | t,
+                  value: invitation.expiresAt | date: 'dd/MM/yyyy HH:mm',
+                },
+              ]"
+            />
+          }
+        </div>
+      </generic-disclosure>
+
       @if (suspendConfirmationOpen()) {
         <generic-confirm-modal
           [(open)]="suspendConfirmationOpen"
@@ -285,4 +299,4 @@
       }
     </section>
   }
-</main>
+</section>

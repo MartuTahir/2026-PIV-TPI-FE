@@ -86,9 +86,52 @@ describe('PlatformHomePageComponent', () => {
 
     expect(root.textContent).toContain('Engineering');
     expect(root.textContent).toContain('Activa');
-    expect(root.querySelector('generic-content-card')).not.toBeNull();
+    expect(root.querySelector('generic-table table')).not.toBeNull();
     expect(root.querySelector('generic-pagination')).not.toBeNull();
     expect(root.querySelector('a[href="/platform/organizations/org-1"]')).not.toBeNull();
+  });
+
+  it('shows translated view labels and results with organization-specific detail links', () => {
+    const fixture = TestBed.createComponent(PlatformHomePageComponent);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(root.textContent).not.toContain('common.viewToggle.');
+    expect(root.textContent).not.toContain('common.pagination.');
+    expect(root.querySelector('[role="status"]')?.textContent).toContain('1–1 de 21');
+    expect(root.querySelector('a[aria-label="Ver detalles de Engineering"]')).not.toBeNull();
+    expect(root.querySelectorAll('h1')).toHaveLength(1);
+  });
+
+  it('keeps every server-page row visible without adding another pager', () => {
+    resource.value.set({
+      ...samplePage,
+      items: Array.from({ length: 20 }, (_, index) => ({
+        ...samplePage.items[0],
+        id: `org-${index}`,
+        name: `Organization ${index}`,
+      })),
+    });
+    const fixture = TestBed.createComponent(PlatformHomePageComponent);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(root.querySelectorAll('generic-table tbody tr')).toHaveLength(20);
+    expect(root.querySelectorAll('generic-pagination')).toHaveLength(1);
+    expect(fixture.componentInstance.pageIndex()).toBe(0);
+    expect(fixture.componentInstance.pageSize()).toBe(20);
+  });
+
+  it('retains the saved cards alternative with the same navigation and status', () => {
+    localStorage.setItem('tpi.view.organization.platform-organizations', 'cards');
+    const fixture = TestBed.createComponent(PlatformHomePageComponent);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(root.querySelector('generic-content-card')).not.toBeNull();
+    expect(root.querySelector('generic-table')).toBeNull();
+    expect(root.textContent).toContain('Activa');
+    expect(root.querySelector('a[aria-label="Ver detalles de Engineering"]')).not.toBeNull();
   });
 
   it('shows the create path without exposing list data to an account without read permission', () => {

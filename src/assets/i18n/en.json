@@ -23586,6 +23586,13 @@
     }
   },
   "common": {
+    "viewToggle": {
+      "groupLabel": "Results view",
+      "cards": "Cards",
+      "cardsTitle": "Show cards",
+      "list": "List",
+      "listTitle": "Show list"
+    },
     "actions": {
       "cancel": "Cancel",
       "save": "Save",
@@ -23633,6 +23640,7 @@
       "clearSelection": "Clear"
     },
     "pagination": {
+      "summary": "Showing {{ from }}–{{ to }} of {{ total }} {{ noun }}",
       "showing": "Showing",
       "of": "of",
       "pageSize": "Per page",
@@ -28478,6 +28486,14 @@
       "description": "We sent you back to the organization in your session. To enter another one, sign out and start a new session from its sign-in page."
     },
     "platform": {
+      "table": {
+        "name": "Organization",
+        "slug": "Identifier",
+        "status": "Status",
+        "actions": "Actions"
+      },
+      "viewDetailsFor": "View details of {{ name }}",
+      "metadataSummary": "Creation and update dates and initial invitation.",
       "pendingTitle": "Platform access",
       "pendingDescription": "The administration console will be available in a later stage.",
       "noun": "organizations",

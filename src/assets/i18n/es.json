@@ -23586,6 +23586,13 @@
     }
   },
   "common": {
+    "viewToggle": {
+      "groupLabel": "Vista de resultados",
+      "cards": "Tarjetas",
+      "cardsTitle": "Ver como tarjetas",
+      "list": "Lista",
+      "listTitle": "Ver como lista"
+    },
     "actions": {
       "cancel": "Cancelar",
       "save": "Guardar",
@@ -23633,6 +23640,7 @@
       "clearSelection": "Limpiar"
     },
     "pagination": {
+      "summary": "Mostrando {{ from }}–{{ to }} de {{ total }} {{ noun }}",
       "showing": "Mostrando",
       "of": "de",
       "pageSize": "Por página",
@@ -28478,6 +28486,14 @@
       "description": "Te llevamos a la organización de tu sesión. Para entrar a otra, cerrá sesión e iniciá una nueva desde su acceso."
     },
     "platform": {
+      "table": {
+        "name": "Organización",
+        "slug": "Identificador",
+        "status": "Estado",
+        "actions": "Acciones"
+      },
+      "viewDetailsFor": "Ver detalles de {{ name }}",
+      "metadataSummary": "Fechas de alta y actualización e invitación inicial.",
       "pendingTitle": "Acceso a plataforma",
       "pendingDescription": "La consola de administración estará disponible en una próxima etapa.",
       "noun": "organizaciones",

@@ -1,19 +1,37 @@
 :host {
   display: block;
+  min-width: 0;
 }
 
-.page {
+.page,
+.page-header,
+.detail-content,
+.metadata-content {
   display: grid;
-  gap: var(--space-6);
-  width: min(100%, 60rem);
-  margin: 0 auto;
-  padding: var(--space-6);
-}
-
-.page-header > div {
-  display: grid;
-  justify-items: start;
   gap: var(--space-4);
+  min-width: 0;
+}
+
+.page-header > a {
+  justify-self: start;
+}
+
+.identity-row,
+.title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.identity-row {
+  justify-content: space-between;
+}
+
+.identity-copy {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
 }
 
 h1,
@@ -31,47 +49,10 @@ h2 {
   font-size: var(--fs-h2);
 }
 
-.detail-content {
-  display: grid;
-  gap: var(--space-4);
-}
-
-.identity-row {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-4);
-}
-
-.identity-row > div {
-  display: grid;
-  gap: var(--space-2);
-}
-
-.slug {
+.slug,
+.domain-heading p,
+.domain-unrestricted {
   color: var(--tpi-text-secondary);
-  overflow-wrap: anywhere;
-}
-
-.details {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
-  gap: var(--space-4);
-  margin: var(--space-5) 0 0;
-}
-
-.details > div {
-  display: grid;
-  gap: var(--space-1);
-  min-width: 0;
-}
-
-.details dt {
-  color: var(--tpi-text-secondary);
-}
-
-.details dd {
-  margin: 0;
   overflow-wrap: anywhere;
 }
 
@@ -81,6 +62,7 @@ h2 {
 .domain-form {
   display: grid;
   gap: var(--space-3);
+  min-width: 0;
 }
 
 .domain-entry {
@@ -90,32 +72,12 @@ h2 {
   gap: var(--space-3);
 }
 
-.domain-heading p,
-.domain-unrestricted {
-  color: var(--tpi-text-secondary);
-}
-
-.domain-actions {
-  display: flex;
-  justify-content: flex-end;
-}
-
-.lifecycle-actions,
-.modal-actions {
+.domain-actions,
+.lifecycle-actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--space-3);
-  margin-top: var(--space-5);
-}
-
-.modal-actions {
-  margin-top: var(--space-2);
-}
-
-.dialog-text {
-  margin: 0;
-  color: var(--tpi-text-secondary);
 }
 
 .loading-detail {
@@ -124,17 +86,8 @@ h2 {
 }
 
 @media (width <= 40rem) {
-  .page {
-    padding: var(--space-4);
-  }
-
   .identity-row {
-    flex-direction: column;
-  }
-
-  .lifecycle-actions,
-  .modal-actions {
-    justify-content: stretch;
+    align-items: flex-start;
   }
 
   .domain-entry {

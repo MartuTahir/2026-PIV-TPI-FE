@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
@@ -17,6 +18,8 @@ import {
   GenericCallout,
   GenericCard,
   GenericConfirmModal,
+  GenericDataList,
+  GenericDisclosure,
   GenericEmptyState,
   GenericInput,
   GenericSkeleton,
@@ -56,6 +59,8 @@ import { PlatformOrganizationsService } from '../../data-access/platform-organiz
     GenericEmptyState,
     GenericInput,
     GenericConfirmModal,
+    GenericDataList,
+    GenericDisclosure,
     GenericSkeleton,
     OrganizationBrandPreviewComponent,
     RouterLink,
@@ -84,6 +89,7 @@ export class PlatformOrganizationDetailPageComponent {
   readonly brandSaving = signal(false);
   readonly brandSuccess = signal(false);
   readonly brandError = signal<string | null>(null);
+  readonly brandExpanded = signal(false);
   readonly brandServerFields = signal<readonly string[]>([]);
   protected readonly organization = this.organizations.organization(() => this.organizationId());
   readonly displayName = linkedSignal(() => this.organization.value()?.displayName ?? '');
@@ -112,6 +118,16 @@ export class PlatformOrganizationDetailPageComponent {
       return 'organization.platform.brand.logoUrlInvalid';
     }
     return '';
+  });
+  private readonly revealBrandFeedback = effect(() => {
+    if (
+      this.brandError() ||
+      this.brandSuccess() ||
+      this.displayNameErrorText() ||
+      this.logoUrlErrorText()
+    ) {
+      this.brandExpanded.set(true);
+    }
   });
   protected readonly previewName = computed(() => {
     const displayName = this.displayName().trim();

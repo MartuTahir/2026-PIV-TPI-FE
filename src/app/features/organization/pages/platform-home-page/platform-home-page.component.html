@@ -1,8 +1,7 @@
-<main class="platform-page" aria-labelledby="platform-home-title">
+<section class="platform-page" aria-labelledby="platform-home-title">
   <header class="page-header">
     <div class="heading-copy">
       <h1 id="platform-home-title">{{ 'organization.platform.title' | t }}</h1>
-      <p>{{ 'organization.platform.description' | t }}</p>
     </div>
     @if (canCreate()) {
       <a genericButton variant="primary" routerLink="/platform/organizations/new">
@@ -11,14 +10,13 @@
     }
   </header>
 
-  <section class="organization-section" aria-labelledby="organization-list-title">
+  <section class="organization-section" [attr.aria-label]="'organization.platform.listLabel' | t">
     <div class="list-heading">
-      <div>
-        <h2 #listHeading id="organization-list-title" tabindex="-1">
-          {{ 'organization.platform.listTitle' | t }}
-        </h2>
-        <p>{{ 'organization.platform.listDescription' | t }}</p>
-      </div>
+      <p #listHeading class="result-summary" tabindex="-1" role="status">
+        @if (canRead() && page.hasValue() && !page.error()) {
+          {{ pageSummary() }}
+        }
+      </p>
       @if (canRead() && page.hasValue() && !page.error()) {
         <generic-view-toggle
           [groupLabel]="'common.viewToggle.groupLabel' | t"
@@ -105,8 +103,6 @@
       </generic-empty-state>
     } @else {
       <div class="result-region">
-        <p class="visually-hidden" role="status">{{ pageSummary() }}</p>
-
         @if (view() === 'cards') {
           <ul class="organization-cards" [attr.aria-label]="'organization.platform.listLabel' | t">
             @for (organization of items(); track organization.id) {
@@ -115,7 +111,7 @@
                   [title]="organization.name"
                   [subtitle]="organization.slug"
                   [layout]="'card'"
-                  [headingLevel]="3"
+                  [headingLevel]="2"
                 >
                   <span detail>
                     <generic-badge [tone]="statusTone(organization.status)">
@@ -127,6 +123,9 @@
                       genericButton
                       variant="secondary"
                       [routerLink]="['/platform/organizations', organization.id]"
+                      [attr.aria-label]="
+                        'organization.platform.viewDetailsFor' | t: { name: organization.name }
+                      "
                     >
                       {{ 'organization.platform.viewDetails' | t }}
                     </a>
@@ -136,33 +135,40 @@
             }
           </ul>
         } @else {
-          <ul class="organization-rows" [attr.aria-label]="'organization.platform.listLabel' | t">
-            @for (organization of items(); track organization.id) {
-              <li>
-                <generic-content-card
-                  [title]="organization.name"
-                  [subtitle]="organization.slug"
-                  [layout]="'row'"
-                  [headingLevel]="3"
-                >
-                  <span detail>
-                    <generic-badge [tone]="statusTone(organization.status)">
-                      {{ statusLabel(organization.status) }}
-                    </generic-badge>
-                  </span>
-                  <div footer>
-                    <a
-                      genericButton
-                      variant="secondary"
-                      [routerLink]="['/platform/organizations', organization.id]"
-                    >
-                      {{ 'organization.platform.viewDetails' | t }}
-                    </a>
-                  </div>
-                </generic-content-card>
-              </li>
-            }
-          </ul>
+          <!-- Only the server's current page is passed; the existing pager remains authoritative. -->
+          <generic-table
+            [columns]="columns()"
+            [rows]="rows()"
+            [pageSize]="pageSize()"
+            [searchable]="false"
+            rowKey="id"
+            [caption]="'organization.platform.listLabel' | t"
+          >
+            <ng-template genericTableCell="name" let-row>
+              <a class="organization-link" [routerLink]="['/platform/organizations', row.id]">
+                {{ row.name }}
+              </a>
+            </ng-template>
+            <ng-template genericTableCell="slug" let-row>
+              <span class="organization-slug">{{ row.slug }}</span>
+            </ng-template>
+            <ng-template genericTableCell="status" let-row>
+              <generic-badge [tone]="row.active ? 'success' : 'neutral'" size="sm">
+                {{ row.status }}
+              </generic-badge>
+            </ng-template>
+            <ng-template genericTableCell="details" let-row>
+              <a
+                genericButton
+                variant="ghost"
+                size="sm"
+                [routerLink]="['/platform/organizations', row.id]"
+                [attr.aria-label]="'organization.platform.viewDetailsFor' | t: { name: row.name }"
+              >
+                {{ 'organization.platform.viewDetails' | t }}
+              </a>
+            </ng-template>
+          </generic-table>
         }
 
         @if (totalPages() > 1 || pageSizeOptions.length > 0) {
@@ -189,6 +195,4 @@
       </div>
     }
   </section>
-
-  <p class="vocabulary-note">{{ 'organization.platform.courseVocabulary' | t }}</p>
-</main>
+</section>
