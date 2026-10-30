@@ -24294,6 +24294,57 @@
       }
     }
   },
+  "challengeVariants": {
+    "tab": "Variantes",
+    "title": "Variantes do pool",
+    "intro": "O pool reúne o desafio base e as suas variantes. Cada variante é uma cópia da base com o seu próprio repositório.",
+    "caption": "Variantes do desafio",
+    "columns": {
+      "label": "Variante",
+      "status": "Estado",
+      "created": "Criada",
+      "actions": "Ações"
+    },
+    "base": "Base",
+    "variantNumber": "Variante {{ number }}",
+    "status": {
+      "PROVISIONING": "Criando",
+      "READY": "Pronta",
+      "FAILED": "Falhou"
+    },
+    "add": "Adicionar variante",
+    "adding": "Adicionando variante…",
+    "addBlocked": {
+      "readOnly": "Somente leitura: o seu papel nesta turma não permite adicionar variantes.",
+      "baseNotReady": "A base ainda está sendo criada. Você poderá adicionar variantes quando estiver pronta.",
+      "unsupported": "Este tipo de desafio não admite variantes."
+    },
+    "provisioningTitle": "Criando variante",
+    "provisioningBody": "A variante está sendo criada em segundo plano; você pode continuar trabalhando.",
+    "copyNotice": "Ao editar uma variante, o editor carrega o seu repositório real, que começa como uma cópia da base.",
+    "edit": "Editar conteúdo",
+    "editAria": "Editar o conteúdo de {{ label }}",
+    "retry": "Tentar de novo",
+    "retryAria": "Tentar de novo a criação de {{ label }}",
+    "loading": "Carregando variantes…",
+    "empty": "Ainda não há variantes.",
+    "loadError": {
+      "title": "Não foi possível carregar as variantes",
+      "description": "Verifique a sua conexão e tente de novo.",
+      "retry": "Tentar de novo"
+    },
+    "notFound": {
+      "title": "Variantes indisponíveis",
+      "description": "O desafio não existe ou você não pode vê-lo."
+    },
+    "actionError": {
+      "forbidden": "Você não tem permissão para alterar as variantes deste desafio.",
+      "notFound": "O desafio não existe mais ou você não pode vê-lo.",
+      "notAllowed": "Não foi possível concluir a ação. Verifique se a base está pronta, se o desafio não é uma variante e se o seu tipo admite variantes (Sokoban não admite).",
+      "server": "Ocorreu um erro no servidor. Tente de novo em alguns minutos.",
+      "unknown": "Não foi possível concluir a ação. Tente de novo."
+    }
+  },
   "challengeProvisioning": {
     "creatingTitle": "Criando o repositório no GitHub…",
     "creatingBody": "Agora você pode editar o template. Salvamos suas alterações neste navegador e você poderá salvá-las no repositório assim que terminar.",

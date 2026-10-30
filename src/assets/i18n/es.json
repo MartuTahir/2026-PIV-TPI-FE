@@ -24353,6 +24353,57 @@
       }
     }
   },
+  "challengeVariants": {
+    "tab": "Variantes",
+    "title": "Variantes de la bolsa",
+    "intro": "La bolsa reúne el desafío base y sus variantes. Cada variante es una copia de la base con su propio repositorio.",
+    "caption": "Variantes del desafío",
+    "columns": {
+      "label": "Variante",
+      "status": "Estado",
+      "created": "Creada",
+      "actions": "Acciones"
+    },
+    "base": "Base",
+    "variantNumber": "Variante {{ number }}",
+    "status": {
+      "PROVISIONING": "Creándose",
+      "READY": "Lista",
+      "FAILED": "Falló"
+    },
+    "add": "Agregar variante",
+    "adding": "Agregando variante…",
+    "addBlocked": {
+      "readOnly": "Solo lectura: tu rol en esta cohorte no permite agregar variantes.",
+      "baseNotReady": "La base todavía se está creando. Vas a poder agregar variantes cuando esté lista.",
+      "unsupported": "Este tipo de desafío no admite variantes."
+    },
+    "provisioningTitle": "Creando variante",
+    "provisioningBody": "La variante se está creando en segundo plano; podés seguir trabajando.",
+    "copyNotice": "Al editar una variante, el editor carga su repositorio real, que empieza con una copia de la base.",
+    "edit": "Editar contenido",
+    "editAria": "Editar el contenido de {{ label }}",
+    "retry": "Reintentar",
+    "retryAria": "Reintentar la creación de {{ label }}",
+    "loading": "Cargando variantes…",
+    "empty": "Todavía no hay variantes.",
+    "loadError": {
+      "title": "No pudimos cargar las variantes",
+      "description": "Revisá tu conexión e intentá de nuevo.",
+      "retry": "Reintentar"
+    },
+    "notFound": {
+      "title": "Variantes no disponibles",
+      "description": "El desafío no existe o no lo podés ver."
+    },
+    "actionError": {
+      "forbidden": "No tenés permiso para cambiar las variantes de este desafío.",
+      "notFound": "El desafío ya no existe o no lo podés ver.",
+      "notAllowed": "No se pudo completar la acción. Revisá que la base esté lista, que el desafío no sea una variante y que su tipo admita variantes (Sokoban no admite).",
+      "server": "Ocurrió un error en el servidor. Probá de nuevo en unos minutos.",
+      "unknown": "No pudimos completar la acción. Probá de nuevo."
+    }
+  },
   "challengeProvisioning": {
     "creatingTitle": "Creando el repositorio en GitHub…",
     "creatingBody": "Ya podés editar la plantilla. Guardamos tus cambios en este navegador y vas a poder guardarlos en el repositorio apenas termine.",

@@ -24353,6 +24353,57 @@
       }
     }
   },
+  "challengeVariants": {
+    "tab": "Variants",
+    "title": "Pool variants",
+    "intro": "The pool holds the base challenge and its variants. Each variant is a copy of the base with its own repository.",
+    "caption": "Variants of the challenge",
+    "columns": {
+      "label": "Variant",
+      "status": "Status",
+      "created": "Created",
+      "actions": "Actions"
+    },
+    "base": "Base",
+    "variantNumber": "Variant {{ number }}",
+    "status": {
+      "PROVISIONING": "Creating",
+      "READY": "Ready",
+      "FAILED": "Failed"
+    },
+    "add": "Add variant",
+    "adding": "Adding variant…",
+    "addBlocked": {
+      "readOnly": "Read only: your role in this cohort does not allow adding variants.",
+      "baseNotReady": "The base is still being created. You can add variants once it is ready.",
+      "unsupported": "This kind of challenge does not support variants."
+    },
+    "provisioningTitle": "Creating variant",
+    "provisioningBody": "The variant is being created in the background; you can keep working.",
+    "copyNotice": "When you edit a variant, the editor loads its real repository, which starts as a copy of the base.",
+    "edit": "Edit content",
+    "editAria": "Edit the content of {{ label }}",
+    "retry": "Retry",
+    "retryAria": "Retry the creation of {{ label }}",
+    "loading": "Loading variants…",
+    "empty": "There are no variants yet.",
+    "loadError": {
+      "title": "We could not load the variants",
+      "description": "Check your connection and try again.",
+      "retry": "Retry"
+    },
+    "notFound": {
+      "title": "Variants not available",
+      "description": "The challenge does not exist or you cannot see it."
+    },
+    "actionError": {
+      "forbidden": "You do not have permission to change the variants of this challenge.",
+      "notFound": "The challenge no longer exists or you cannot see it.",
+      "notAllowed": "The action could not be completed. Check that the base is ready, that the challenge is not a variant, and that its type supports variants (Sokoban does not).",
+      "server": "A server error occurred. Try again in a few minutes.",
+      "unknown": "We could not complete the action. Try again."
+    }
+  },
   "challengeProvisioning": {
     "creatingTitle": "Creating the GitHub repository…",
     "creatingBody": "You can already edit the template. We keep your changes in this browser and you will be able to save them to the repository as soon as it is ready.",

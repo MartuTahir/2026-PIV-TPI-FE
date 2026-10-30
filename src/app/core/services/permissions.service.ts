@@ -29,6 +29,13 @@ const RULES = {
    * the theoretical and practical payload services reject them, so the flow could not finish.
    */
   authorChallenges: ['PROFESSOR'],
+  /**
+   * The variant pool of a base challenge: adding a variant and editing one (`practical-challenge.challenge.write`,
+   * the same write code and role as `authorChallenges`). GESTOR is not offered it while authoring stays PROFESSOR.
+   */
+  manageChallengeVariants: ['PROFESSOR'],
+  /** Listing the pool rows (`practical-challenge.challenge.read`); a read-only teacher of the cohort may read them. */
+  readChallengeVariants: ['PROFESSOR'],
   readBugFixBaseline: ['PROFESSOR'],
   runBugFixBaseline: ['PROFESSOR'],
   readRefactoringBaseline: ['PROFESSOR'],
@@ -394,6 +401,8 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   manageWhitelist: ['users.whitelist.read', 'users.whitelist-requests.read'],
   resolveWhitelistRequests: ['users.whitelist-requests.resolve'],
   authorChallenges: ['practical-challenge.challenge.write'],
+  manageChallengeVariants: ['practical-challenge.challenge.write'],
+  readChallengeVariants: ['practical-challenge.challenge.read'],
   readBugFixBaseline: ['practical-challenge.bugfix-baseline.read'],
   runBugFixBaseline: ['practical-challenge.bugfix-baseline.write'],
   readRefactoringBaseline: ['practical-challenge.refactoring-baseline.read'],
