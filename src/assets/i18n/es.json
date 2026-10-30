@@ -18987,6 +18987,7 @@
           "CALIBRATION_GOLDEN_SET_INCOMPLETE": "El Golden Set no tiene puntajes para todas las dimensiones de la rúbrica.",
           "stale": "El borrador cambió en otro lado. Volvé a la calibración y empezá de nuevo.",
           "payloadTooLarge": "La skill pasa los límites de calibración.",
+          "loadFailed": "No pudimos cargar las versiones publicadas. Probá de nuevo.",
           "forbidden": "No tenés permiso para calibrar este curso.",
           "rejected": "El servicio de IA rechazó el pedido. Revisá lo elegido y volvé a intentar.",
           "generic": "No se pudo completar. Probá de nuevo en un rato.",

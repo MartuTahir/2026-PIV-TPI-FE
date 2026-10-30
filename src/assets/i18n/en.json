@@ -18987,6 +18987,7 @@
           "CALIBRATION_GOLDEN_SET_INCOMPLETE": "The Golden Set does not score every dimension of the rubric.",
           "stale": "The draft changed elsewhere. Go back to calibration and start again.",
           "payloadTooLarge": "The skill goes over the calibration limits.",
+          "loadFailed": "We could not load the published versions. Try again.",
           "forbidden": "You are not allowed to calibrate this course.",
           "rejected": "The AI service rejected the request. Check your choice and try again.",
           "generic": "It could not be completed. Try again in a moment.",
