@@ -1,0 +1,12 @@
+:host {
+  display: block;
+}
+
+/* Nothing to show yet: the host takes no room in the result's layout. */
+:host(:empty) {
+  display: none;
+}
+
+.placeholder {
+  width: 10rem;
+}

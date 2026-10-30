@@ -21990,6 +21990,7 @@
     "lives": "Lives",
     "lifeLost": "You lost 1 life",
     "lifeKept": "You lost no lives",
+    "lifeLoading": "Checking whether the attempt cost you a life",
     "loading": "Working out the rewards of the attempt"
   },
   "avatarEditor": {

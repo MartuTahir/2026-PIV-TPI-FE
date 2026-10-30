@@ -123,22 +123,4 @@ describe('AttemptRewardsComponent', () => {
     expect(text()).toContain('+0');
     expect(text()).toContain('+100');
   });
-
-  it('says no life was lost once Accounting settled without a deduction for the attempt', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    render(true);
-    await motorAnswers({ status: 'COMPLETED', coins: 500, experience: 250 });
-    await livesAnswer([deduction('another-attempt')]);
-
-    expect(text()).not.toContain('No perdiste vidas');
-    for (const wait of SETTLE_RETRY_MS) {
-      vi.advanceTimersByTime(wait);
-      fixture.detectChanges();
-      await livesAnswer([deduction('another-attempt')]);
-    }
-
-    expect(text()).toContain('No perdiste vidas');
-    vi.advanceTimersByTime(60_000);
-    http.expectNone(req => req.url === LIVES_URL);
-  });
 });

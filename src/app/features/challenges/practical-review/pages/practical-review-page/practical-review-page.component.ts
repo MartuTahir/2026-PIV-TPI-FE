@@ -35,6 +35,7 @@ import { RegionalFormatService } from '../../../../../core/format';
 import { BreadcrumbService } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
+import { AttemptLifeComponent } from '../../../../accounting/pages/attempt-life/attempt-life.component';
 
 import { InlineResultComponent } from '../../../practical-challenges/ui/inline-result/inline-result.component';
 import { toInlineResult } from '../../../practical-challenges/data-access/inline-attempt.models';
@@ -204,6 +205,7 @@ const stateOf = (failure: CodeFailure | null, loaded: boolean): CodeState => {
   providers: [AttemptFeedbackService],
   imports: [
     NgTemplateOutlet,
+    AttemptLifeComponent,
     GenericTabs,
     BackLinkComponent,
     RouterLink,

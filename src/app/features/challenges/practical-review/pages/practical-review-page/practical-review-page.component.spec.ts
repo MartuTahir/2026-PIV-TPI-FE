@@ -137,6 +137,9 @@ const review = (
   };
 };
 
+/** The student's lives ledger, where the deduction of a final failed attempt lands. */
+const LIVES = '/accounts/me/lives-movements';
+
 describe('PracticalReviewPageComponent', () => {
   let http: HttpTestingController;
   let fixture: ComponentFixture<PracticalReviewPageComponent>;
@@ -222,7 +225,7 @@ describe('PracticalReviewPageComponent', () => {
       );
     await tick();
     http
-      .match(req => req.url.includes('/courses/'))
+      .match(req => req.url.includes('/courses/') && !req.url.endsWith(LIVES))
       .forEach(req => req.flush({ content: [], page: 0, total_pages: 1 }));
     // The review-mark warning reads the attempt's mark; most attempts have none.
     http
@@ -246,6 +249,10 @@ describe('PracticalReviewPageComponent', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    // The life the attempt cost is read from Accounting; only its own test answers it.
+    http
+      .match(req => req.url.endsWith(LIVES))
+      .forEach(req => req.cancelled || req.flush({ content: [] }));
     http.verify({ ignoreCancelled: true });
     challengeBody = { id: 'c1', language: 'JAVA' };
     challengeFailure = undefined;
@@ -940,6 +947,21 @@ describe('PracticalReviewPageComponent', () => {
     expect(text()).toContain('practicalReview.metrics.attempt.penalized');
     expect(text()).not.toContain('practicalReview.metrics.original.label');
     // The technical reads start with a visible grade; this test does not look at them.
+    http.match(() => true).forEach(req => req.flush({}));
+  });
+
+  it('tells the student the life the graded attempt cost, read from Accounting', async () => {
+    await openReady();
+    const lives = http.match(req => req.url.endsWith(LIVES));
+    expect(lives.length).toBeGreaterThan(0);
+    lives.forEach(req =>
+      req.flush({
+        content: [{ movementType: 'CHALLENGE_DEDUCT', sourceReferenceId: 'a1', quantity: -1 }],
+      }),
+    );
+    await tick();
+
+    expect(text()).toContain('attemptRewards.lifeLost');
     http.match(() => true).forEach(req => req.flush({}));
   });
 
@@ -2159,7 +2181,8 @@ describe('PracticalReviewPageComponent', () => {
     http
       .expectOne(PRACTICAL('a1', 'review-mark'))
       .flush(null, { status: 204, statusText: 'No Content' });
-    http.expectNone(() => true);
+    // Only the life the attempt cost is asked again: Accounting may have settled it meanwhile.
+    http.expectNone(req => !req.url.endsWith(LIVES));
   });
 
   it('shows selected grade and verdict without duplicate counted grades or nested disclosures', async () => {

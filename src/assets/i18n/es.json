@@ -21990,6 +21990,7 @@
     "lives": "Vidas",
     "lifeLost": "Perdiste 1 vida",
     "lifeKept": "No perdiste vidas",
+    "lifeLoading": "Revisando si el intento te costó una vida",
     "loading": "Calculando las recompensas del intento"
   },
   "avatarEditor": {
