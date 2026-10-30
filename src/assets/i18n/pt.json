@@ -9055,7 +9055,8 @@
       }
     },
     "otp": {
-      "label": "Código de verificação"
+      "label": "Código de verificação",
+      "digit": "Dígito {{ position }} de {{ total }}"
     },
     "parameterValues": {
       "yes": "Sim",
@@ -9293,10 +9294,15 @@
           "minAboveMax": "O valor mínimo não pode ser maior que o valor máximo.",
           "maxNegative": "O valor máximo não pode ser negativo.",
           "maxPercent": "A porcentagem máxima não pode superar 100%.",
-          "noLimit": "Você deve especificar pelo menos um limite (mínimo ou máximo)."
+          "noLimit": "Você deve especificar pelo menos um limite (mínimo ou máximo).",
+          "durationMinMultiple": "A duração deve ser de pelo menos 15 minutos e múltiplo de 15.",
+          "durationCannotClear": "Não é possível remover a duração de um limite existente; informe um valor em minutos."
         },
         "editImmutableTitle": "Regra do limite",
-        "editImmutableBody": "O indicador e o curso definem a que se aplica a métrica e não podem ser modificados em um limite existente. Se precisar alterá-los, você pode criar um novo limite."
+        "editImmutableBody": "O indicador e o curso definem a que se aplica a métrica e não podem ser modificados em um limite existente. Se precisar alterá-los, você pode criar um novo limite.",
+        "durationLabel": "Duração (minutos)",
+        "durationPlaceholder": "Opcional (ex. 60)",
+        "durationHint": "Deve ser pelo menos 15 e múltiplo de 15."
       },
       "notifyModal": {
         "title": "Notificar alunos em risco",
@@ -9521,7 +9527,8 @@
         "emptyTitle": "Nenhum resultado",
         "emptyBody": "Não há dados do período e dos filtros escolhidos.",
         "allCourses": "Todos os cursos",
-        "unnamedCourse": "Curso sem nome"
+        "unnamedCourse": "Curso sem nome",
+        "unknownChallenge": "Desafio não identificado"
       },
       "form": {
         "label": "Definição de relatório",
@@ -9638,8 +9645,6 @@
         "daysAgo": "há {{ count }} dias",
         "unknownSource": "Outra fonte",
         "delayedSources": "Fontes atrasadas: {{ sources }}.",
-        "unknownTitle": "Atualidade não informada",
-        "unknownBody": "Não foi informado até quando chegam os dados deste relatório.",
         "noEvents": "Nenhuma das fontes publicou eventos ainda.",
         "cutoff": "O relatório inclui os eventos recebidos até {{ cutoff }}.",
         "threshold": "Algumas fontes ultrapassaram {{ minutes }} minutos sem notícias.",
@@ -9746,10 +9751,6 @@
     },
     "kpiDashboard": {
       "title": "KPIs de satisfação",
-      "anonymity": {
-        "title": "Anonimato protegido",
-        "body": "Os resultados são apresentados agregados por curso; Quem respondeu nunca é publicado."
-      },
       "period": {
         "from": "Desde",
         "to": "Até",
@@ -9847,7 +9848,7 @@
           "title": "KPIs de satisfação",
           "step1": "Satisfação é a porcentagem de respostas com 4 ou 5 estrelas; Detratores, com 1 ou 2. As de 3 estrelas só contam no total.",
           "step2": "As abstenções são contadas à parte e não entram nas porcentagens; em Toda a plataforma só são somados os cursos que mostram seus valores.",
-          "step3": "Um curso oculta percentuais, abstenções e distribuição com menos respostas que o mínimo (5 por padrão) ou sem a pesquisa encerrada."
+          "step3": "As respostas são anônimas e nunca se mostra quem respondeu: um curso oculta percentuais, abstenções e distribuição com menos respostas que o mínimo (5 por padrão) ou sem a pesquisa encerrada."
         },
         "starDistribution": {
           "title": "Distribuição por estrelas",
@@ -10956,7 +10957,9 @@
           "GLOBAL_CONFIGURATION_CHANGED": "Configuração global modificada",
           "MODEL_CHANGED": "Modelo de IA modificado",
           "STUDENT_AT_HIGH_RISK": "Aluno em risco alto",
-          "EXPORT_READY": "Exportação pronta"
+          "EXPORT_READY": "Exportação pronta",
+          "COIN_LEDGER_REVERSAL_REQUESTED": "Estorno de moedas solicitado",
+          "COIN_LEDGER_REVERSAL_COMPLETED": "Estorno de moedas concluído"
         },
         "vocabulary": {
           "ABANDONED": "abandonado",
@@ -11116,15 +11119,15 @@
         "help": {
           "dataMonitor": {
             "title": "Monitor de dados",
-            "step1": "Mostra os eventos que os demais tópicos da plataforma enviam ao Backoffice, agrupados pelo tópico que os publica.",
-            "step2": "Processados são os eventos aceitos; Duplicados, reenvios de um evento já recebido, que são descartados; Erros, os que não puderam ser processados.",
-            "step3": "São totais acumulados. Última hora conta os aceitos nos últimos 60 minutos. A tela se atualiza sozinha a cada 5 segundos enquanto está visível."
+            "step1": "Mostra os eventos que os demais sistemas da plataforma enviam ao Backoffice. Os números são do período escolhido, exceto os marcados como total.",
+            "step2": "Um erro é um evento que não pôde ser guardado. Fica não resolvido até o mesmo evento chegar bem, e aí passa a resolvido. Os repetidos são descartados e não são erros.",
+            "step3": "A taxa de erro é a porcentagem de eventos do período que não puderam ser guardados; sem eventos mostra \"Sem dados\". A tela se atualiza sozinha a cada 10 segundos."
           },
           "sourceStates": {
-            "title": "Status de cada tópico",
-            "step1": "Atrasado: passaram-se mais minutos do que o limite de atualização (PAR-23, 15 por padrão) sem eventos aceitos. Sem eventos: o tópico ainda não tem nenhum aceito.",
-            "step2": "Com erros: está em dia, mas mais de 5% dos seus eventos falharam. A taxa de erro é Erros ÷ (Processados + Erros) desde o início; os duplicados não contam.",
-            "step3": "Em dia: recebeu eventos dentro do limite e no máximo 5% falharam. Os temas que precisam de atenção aparecem primeiro."
+            "title": "Estado de cada fonte",
+            "step1": "Desligada: o Backoffice não recebe eventos dessa fonte. Sem conexão: deveria recebê-los, mas não estão chegando.",
+            "step2": "Com erros: tem erros do período não resolvidos. Funcionando: chegaram eventos e não há erros pendentes.",
+            "step3": "Sem eventos: está conectada e sem erros, mas não enviou nada no período. Não é um problema por si só."
           }
         },
         "health": {
@@ -11143,6 +11146,204 @@
             "label": "Atualizado",
             "detail": "Em dia: recebeu eventos nos últimos {{ minutes }} min.",
             "detailWithErrors": "Em dia: recebeu eventos nos últimos {{ minutes }} min e no máximo {{ percent }} % dos seus eventos falharam."
+          }
+        },
+        "monitor": {
+          "pageDescription": "Mostra se os eventos que os demais sistemas da plataforma enviam chegam e são guardados corretamente, o que falhou e o que fazer.",
+          "close": "Fechar",
+          "updatedAt": "Atualizado às {{ time }}",
+          "overviewStale": "Não foi possível atualizar. Os dados são das {{ time }}.",
+          "overviewError": "Não foi possível carregar o estado dos eventos. Tente novamente em alguns segundos.",
+          "period": {
+            "label": "Período",
+            "1h": "Última hora",
+            "24h": "Últimas 24 h",
+            "7d": "Últimos 7 dias",
+            "30d": "Últimos 30 dias"
+          },
+          "tabs": {
+            "failures": "Erros",
+            "history": "Eventos recebidos"
+          },
+          "summary": {
+            "sourcesLabel": "Fontes com problemas",
+            "sourcesValue": "{{ problems }} de {{ total }}",
+            "sourcesHint": "Com erros ou sem conexão. {{ active }} funcionando, {{ idle }} sem eventos, {{ disabled }} desligadas.",
+            "processedLabel": "Eventos recebidos",
+            "processedHint": "Recebidos e guardados no período. Os repetidos não são contados.",
+            "openLabel": "Erros não resolvidos",
+            "openHint": "Do período, ainda pendentes. {{ recovered }} já foram resolvidos.",
+            "rateLabel": "Taxa de erro",
+            "rateHint": "Porcentagem de eventos do período que não puderam ser guardados ({{ failures }} erros).",
+            "rateNoDataHint": "Não houve eventos no período, então não é possível calculá-la.",
+            "noData": "Sem dados",
+            "lastLabel": "Último evento recebido",
+            "lastHint": "De qualquer fonte: {{ at }}.",
+            "never": "Nunca",
+            "neverHint": "Nenhuma fonte enviou eventos ainda."
+          },
+          "sources": {
+            "title": "Fontes de eventos",
+            "caption": "Estado de cada sistema que envia eventos ao Backoffice",
+            "actions": "Ações",
+            "actionsOf": "Ações de {{ source }}",
+            "viewFailures": "Ver erros",
+            "viewHistory": "Ver eventos",
+            "colSource": "Fonte",
+            "colStatus": "Estado",
+            "colLastEvent": "Último evento",
+            "colProcessed": "Eventos recebidos",
+            "colOpenFailures": "Erros não resolvidos",
+            "colRecovered": "Erros resolvidos",
+            "colDuplicates": "Repetidos descartados (total)",
+            "neverPublished": "Nunca enviou eventos",
+            "cardLastEvent": "Último evento {{ age }}",
+            "cardOpen": "não resolvidos",
+            "cardRecovered": "resolvidos",
+            "cardNever": "Ainda não enviou eventos",
+            "cardInPeriod": "recebidos no período",
+            "cardErrorRate": "de erros no período",
+            "cardDuplicates": "repetidos (total)"
+          },
+          "status": {
+            "ACTIVE": "Funcionando",
+            "ACTIVE_description": "Recebe eventos normalmente.",
+            "IDLE": "Sem eventos",
+            "IDLE_description": "Está conectada, mas não enviou eventos neste período. Não é um problema por si só.",
+            "FAILING": "Com erros",
+            "FAILING_description": "Tem erros que ainda não foram resolvidos.",
+            "DISCONNECTED": "Sem conexão",
+            "DISCONNECTED_description": "O Backoffice não está recebendo os eventos desta fonte.",
+            "DISABLED": "Desligada",
+            "DISABLED_description": "O Backoffice não recebe eventos desta fonte."
+          },
+          "connection": {
+            "NO_PARTITIONS": "O Backoffice não está recebendo seus eventos. Pode estar iniciando ou haver um problema de conexão.",
+            "STOPPED": "A recepção de seus eventos está parada.",
+            "NO_LISTENER": "Não há nada escutando seus eventos."
+          },
+          "disabledReason": {
+            "FLAG_OFF": "A recepção de eventos desta fonte está desligada.",
+            "NO_AGREED_EVENT_TYPES": "Ainda não foi acordado quais eventos desta fonte são guardados."
+          },
+          "stage": {
+            "ENVELOPE": "Formato da mensagem",
+            "PAYLOAD": "Dados do evento",
+            "PROCESSING": "Gravação"
+          },
+          "failureStatus": {
+            "FAILED": "Não resolvido",
+            "RECOVERED": "Resolvido"
+          },
+          "reason": {
+            "MALFORMED_ENVELOPE": {
+              "label": "Mensagem ilegível",
+              "cause": "A mensagem chegou danificada ou com um formato que o Backoffice não consegue ler.",
+              "action": "Avise a equipe de {{ source }} para que revise como envia seus eventos."
+            },
+            "MISSING_IDENTIFIERS": {
+              "label": "Mensagem incompleta",
+              "cause": "Faltam na mensagem os dados que identificam o evento.",
+              "action": "Avise a equipe de {{ source }} para que complete os dados obrigatórios do evento."
+            },
+            "MISSING_PRODUCER": {
+              "label": "Origem desconhecida",
+              "cause": "A mensagem não indica qual sistema a enviou, então não pode ser atribuída.",
+              "action": "Avise a equipe de {{ source }} para que indique o sistema que envia o evento."
+            },
+            "ORGANIZATION_MISMATCH": {
+              "label": "Organização não confere",
+              "cause": "A organização que a mensagem traz não confere com a do seu contexto ou com a do curso já registrado, então não pode ser atribuída a nenhuma.",
+              "action": "Avise a equipe de {{ source }} para que envie o evento com a organização correta, a mesma no cabeçalho e no envelope."
+            },
+            "INVALID_PAYLOAD": {
+              "label": "Dados com formato incorreto",
+              "cause": "Alguns dados do evento não têm o formato acordado (por exemplo, um texto onde se esperava um número).",
+              "action": "Avise a equipe de {{ source }}. Se reenviarem o evento corrigido, o erro é marcado como resolvido sozinho."
+            },
+            "PROCESSING_ERROR": {
+              "label": "Não foi possível guardar",
+              "cause": "A mensagem estava correta, mas o Backoffice não conseguiu guardá-la. Não foi possível determinar a causa exata.",
+              "action": "Verifique se o Backoffice e seu banco de dados estão funcionando. Se repetir, avise a equipe de Backoffice com o detalhe técnico."
+            }
+          },
+          "filters": {
+            "source": "Fonte",
+            "status": "Estado",
+            "stage": "Tipo de problema",
+            "eventType": "Evento",
+            "order": "Ordem",
+            "allSources": "Todas as fontes",
+            "allStages": "Todos os problemas",
+            "allTypes": "Todos os eventos",
+            "statusOpen": "Não resolvidos",
+            "statusRecovered": "Resolvidos",
+            "statusAll": "Todos",
+            "newestFirst": "Mais recentes primeiro",
+            "oldestFirst": "Mais antigos primeiro"
+          },
+          "failures": {
+            "filtersLabel": "Filtros de erros",
+            "caption": "Erros do período",
+            "noun": "erros",
+            "navLabel": "Páginas de erros",
+            "loading": "Carregando erros",
+            "errorTitle": "Não foi possível carregar os erros",
+            "error": "Tente novamente em alguns segundos.",
+            "reloadFailed": "Não foi possível atualizar a lista: mostrando a última que carregou.",
+            "emptyTitle": "Sem erros",
+            "emptyDescription": "Não há erros com estes filtros no período.",
+            "withoutDetailTitle": "Erros anteriores sem detalhe",
+            "withoutDetail": "Há {{ count }} erros anteriores dos quais só se conhece a quantidade: ocorreram antes de o monitor guardar o detalhe de cada um.",
+            "colFailedAt": "Data",
+            "colSource": "Fonte",
+            "colEventType": "Evento",
+            "colReason": "O que aconteceu",
+            "colStatus": "Estado",
+            "unknownType": "Desconhecido",
+            "whatHappened": "O que aconteceu",
+            "whatHappenedUnknown": "O que aconteceu (causa não determinada)",
+            "action": "O que fazer",
+            "fieldSource": "Fonte",
+            "fieldEventType": "Evento",
+            "fieldProblem": "Tipo de problema",
+            "fieldFailedAt": "Quando aconteceu",
+            "fieldRecoveredAt": "Resolvido",
+            "fieldAttempts": "Tentativas",
+            "attempts": "Foi tentado {{ attempts }} vezes antes de ser descartado.",
+            "technicalTitle": "Detalhe técnico",
+            "technicalSummary": "Para a equipe de desenvolvimento",
+            "techMessage": "Mensagem do sistema",
+            "techLocation": "Localização da mensagem",
+            "techLocationValue": "{{ topic }}, partição {{ partition }}, posição {{ offset }}",
+            "techCopy": "Cópia da mensagem",
+            "copyYes": "Guardada em {{ topic }}",
+            "copyNo": "Nenhuma cópia foi guardada: foi descartada após novas tentativas"
+          },
+          "history": {
+            "filtersLabel": "Filtros de eventos",
+            "noun": "eventos",
+            "navLabel": "Páginas de eventos",
+            "reloadFailed": "Não foi possível atualizar a lista: mostrando a última que carregou.",
+            "emptyDescription": "Não chegaram eventos com estes filtros no período.",
+            "colReceivedAt": "Recebido",
+            "colSource": "Fonte",
+            "colEventType": "Evento",
+            "colScope": "Escopo",
+            "unnamedCourse": "Curso sem nome",
+            "detailTitle": "Detalhe do evento",
+            "detailLoading": "Carregando o evento",
+            "detailErrorTitle": "Não foi possível carregar o evento",
+            "detailError": "Tente novamente em alguns segundos.",
+            "fieldResult": "Resultado",
+            "processed": "Guardado corretamente",
+            "fieldSource": "Fonte",
+            "fieldEventType": "Evento",
+            "fieldOccurredAt": "Aconteceu",
+            "fieldReceivedAt": "Chegou ao Backoffice",
+            "trace": "Histórico deste evento",
+            "noFailures": "Chegou e foi guardado sem erros.",
+            "traceFailed": "Falhou: {{ reason }}"
           }
         }
       },
@@ -11220,7 +11421,14 @@
             "confirm": "Sair sem salvar",
             "cancel": "Continuar editando"
           },
-          "submit": "Salvar alteração"
+          "submit": "Salvar alteração",
+          "keyLabel": "Chave do parâmetro",
+          "nameLabel": "Nome do parâmetro",
+          "descriptionLabel": "Descrição funcional",
+          "metadataReadOnlyHint": "O nome e a descrição são definidos ao criar o parâmetro: hoje só é possível alterar o valor.",
+          "affectedServices": "Serviços afetados",
+          "affectedHint": "Microsserviços que lêem ou consomem este parâmetro:",
+          "noAffected": "Nenhum microsserviço consumidor registrado."
         },
         "history": {
           "title": "Histórico de {{ key }}",
@@ -11266,7 +11474,8 @@
           "dynamicBadge": "Dinâmico",
           "noMicroBadge": "Ainda sem conexão",
           "plannedBadge": "Aguardando {{ micro }}",
-          "driftBadge": "Difere do que declarou"
+          "driftBadge": "Difere do que declarou",
+          "deprecatedBadge": "Em desuso"
         },
         "create": {
           "button": "Criar parâmetro",
@@ -11439,6 +11648,21 @@
             "step2": "Se uma nova dá menos XP que alguma das básicas, será pedido que você confirme antes de salvar.",
             "step3": "A curva de níveis (PAR-09) pode ter de 1 a 10 níveis. O nível 1 sempre começa em 0 XP e não pode ser excluído nem alterado; o XP dos demais é definido por você, e ao excluir um nível os seguintes são renumerados."
           }
+        },
+        "restore": {
+          "actionLabel": "Restaurar valor compartilhado",
+          "modalTitle": "Restaurar o valor compartilhado de {{ key }}",
+          "modalMessage": "O valor próprio da sua organização é removido e o valor compartilhado volta a ser aplicado. O parâmetro não é excluído.",
+          "affectedWarningTitle": "Impacto nos serviços consumidores",
+          "affectedWarningBody": "Os seguintes serviços da plataforma dependem diretamente deste parâmetro:",
+          "affectedWarningNotice": "Ao restaurar o valor compartilhado, estes serviços deixam de usar o valor da sua organização e passam a usar o compartilhado.",
+          "noConsumersNotice": "Nenhum microsserviço consumidor dependente registrado para este parâmetro.",
+          "confirmButton": "Restaurar valor compartilhado",
+          "cancelButton": "Cancelar",
+          "successToast": "O valor compartilhado de {{ key }} foi restaurado.",
+          "requestErrorTitle": "Não foi possível restaurar o valor compartilhado",
+          "forbidden": "Você não tem permissão para restaurar o valor compartilhado dos parâmetros.",
+          "noOverride": "Este parâmetro já usa o valor compartilhado: não há um valor próprio da organização para restaurar."
         }
       },
       "home": {
@@ -11457,7 +11681,7 @@
           },
           "recentChanges": {
             "title": "Últimas alterações",
-            "step1": "Breve registro das últimas modificações realizadas no sistema.",
+            "step1": "Breve registro das últimas alterações nos parâmetros da sua organização.",
             "step2": "Informa a data, hora e tipo de ação ou parâmetro modificado.",
             "step3": "O botão ‘Ver auditoria’ abre o histórico completo com filtros e detalhes das alterações."
           },
@@ -11504,7 +11728,7 @@
             "label": "Alunos em alto risco",
             "of": "de {{ total }}",
             "hint": "Curso {{ course }}",
-            "noCourse": "Nenhum curso escolhido"
+            "platform": "Toda a plataforma (matrículas)"
           },
           "csat": {
             "label": "Satisfação",
@@ -11537,7 +11761,10 @@
             "titleOne": "1 aluno em alto risco",
             "titleMany": "{{ count }} alunos em alto risco",
             "detail": "Curso {{ course }}",
-            "action": "Ver alunos"
+            "action": "Ver alunos",
+            "titlePlatformOne": "1 matrícula em alto risco",
+            "titlePlatformMany": "{{ count }} matrículas em alto risco",
+            "detailPlatform": "Toda a plataforma"
           },
           "stale": {
             "title": "{{ source }} não envia eventos",
@@ -11563,7 +11790,7 @@
           "title": "Últimas alterações",
           "link": "Ver auditoria",
           "empty": "Ainda não há alterações registradas.",
-          "parameterChanged": "Alteração do parâmetro {{ key }}",
+          "parameterChanged": "Atualização do parâmetro {{ key }}",
           "parameterConfirmed": "Parâmetro {{ key }} confirmado"
         },
         "riskChart": {
@@ -11580,8 +11807,6 @@
           "chartCaption": "Alunos com risco calculado",
           "levelLink": "{{ level }}: ver {{ count }} no painel docente",
           "share": "{{ share }} % de alunos com risco calculado",
-          "emptyTitle": "Sem cursos com dados",
-          "emptyDescription": "Escolha um curso para ver o risco de seus alunos.",
           "noStudentsTitle": "Sem alunos com risco calculado",
           "noStudentsDescription": "O risco aparece quando os alunos do curso começam a resolver desafios.",
           "approval": "Aprovação do curso {{ rate }} %",
@@ -11601,7 +11826,13 @@
             "LIVES_EXHAUSTED": "Eles ficaram sem vidas",
             "INSUFFICIENT_SAMPLE": "Menos de 3 desafios avaliados",
             "MODERATE_PERFORMANCE_GAP": "Desempenho um pouco abaixo do esperado"
-          }
+          },
+          "sharePlatform": "{{ share }} % das matrículas com risco calculado",
+          "approvalPlatform": "Aprovação da plataforma {{ rate }} %",
+          "insufficientTitle": "Amostra insuficiente",
+          "insufficientDescription": "Há poucos alunos para mostrar o risco de toda a plataforma sem identificá-los.",
+          "noStudentsPlatformDescription": "O risco aparece quando os alunos da plataforma começam a resolver desafios.",
+          "chartCaptionPlatform": "Matrículas com risco calculado em toda a plataforma"
         },
         "csatChart": {
           "title": "Satisfação por curso",
@@ -11645,15 +11876,16 @@
           "invalidFilter": "Algum filtro da busca não é válido. Revise as datas e os demais filtros e busque novamente.",
           "invalidSession": "Sua sessão não é válida. Faça login novamente.",
           "forbidden": "Você não tem permissão para ver a auditoria administrativa.",
+          "notFound": "A auditoria não está disponível neste contexto. Abra-a de dentro de uma organização.",
           "network": "Não conseguimos nos conectar ao Backoffice. Verifique sua conexão com a internet e tente novamente.",
           "unavailable": "O Backoffice não está disponível. Tente novamente em alguns minutos.",
           "timeout": "O Backoffice não conseguiu devolver o histórico de auditoria a tempo. Tente novamente em instantes.",
           "generic": "Não foi possível carregar a auditoria administrativa. Tente novamente em instantes; se continuar acontecendo, avise a equipe do Backoffice."
         },
         "events": {
-          "parameterChanged": "Alteração de parâmetro",
+          "parameterChanged": "Atualização de parâmetro",
           "parameterConfirmed": "Parâmetro confirmado",
-          "parameterDefinitionCreated": "Cadastro de parâmetros",
+          "parameterDefinitionCreated": "Criação de parâmetro",
           "systemSettingChanged": "Alterando as configurações do sistema",
           "adminAssigned": "Registro de administrador",
           "adminRevoked": "Retirada do administrador",
@@ -11686,15 +11918,15 @@
         "help": {
           "overview": {
             "title": "Auditoria",
-            "step1": "Por enquanto ele registra apenas parâmetros globais: cada valor salvo e cada parâmetro criado no catálogo.",
-            "step2": "“Cadastro de parâmetro” é um criado a partir do catálogo; “Alteração de parâmetro”, cada valor salvo depois, e também os valores iniciais da plataforma.",
-            "step3": "O que a própria plataforma escreve, como valores iniciais e configurações automáticas, é listado como “Sistema”."
+            "step1": "Por enquanto ele registra apenas os parâmetros da sua organização: cada valor salvo nela.",
+            "step2": "“Atualização de parâmetro” é cada valor salvo na sua organização.",
+            "step3": "O que o próprio sistema escreve, e não uma pessoa, é listado como “Sistema”."
           },
           "beforeAfter": {
             "title": "Antes e depois",
-            "step1": "“Antes” é o valor anterior e “Depois” é o que ficou; em um cadastro, “Depois” lista os campos da definição.",
+            "step1": "“Antes” é o valor anterior e “Depois” é o que ficou.",
             "step2": "Se o valor for um objeto, cada campo vai na sua linha e os que mudaram dizem «Mudou».",
-            "step3": "Quando não há valor anterior, como em um cadastro ou no primeiro valor carregado, “Antes” diz “— (novo registro)”."
+            "step3": "Quando não há valor anterior, como em um cadastro ou no primeiro valor carregado, a tabela não tem coluna “Antes” e mostra apenas o “Valor inicial”; em uma atualização, um campo sem valor anterior diz “Sem valor anterior”."
           }
         },
         "page": {
@@ -11704,6 +11936,10 @@
           "exportErrorTitle": "Não foi possível exportar a auditoria",
           "noun": "registros",
           "navLabel": "Paginação de auditoria"
+        },
+        "platformScope": {
+          "title": "A auditoria é consultada dentro de uma organização",
+          "description": "O histórico de parâmetros e de usuários e acessos pertence a cada organização. Entre em uma organização como administrador para vê-lo."
         },
         "export": {
           "truncated": "Foram exportados os primeiros {{ max }} registros. Restrinja os filtros para exportar o restante.",
@@ -11716,29 +11952,152 @@
         "table": {
           "caption": "Histórico de auditoria administrativa",
           "loading": "Carregando histórico de auditoria…",
-          "range": "Mostrando {{ from }}–{{ to }} de {{ total }}",
+          "range": "Mostrando {{ from }}–{{ to }} de {{ total }} registros",
           "rangeOpen": "Mostrando {{ from }}–{{ to }}",
           "columns": {
-            "occurredAt": "Quando",
-            "user": "Usuário",
-            "event": "Evento",
-            "resource": "Recurso e detalhe",
+            "occurredAt": "Data e hora",
+            "user": "Responsável",
+            "event": "Tipo de evento",
+            "resource": "Registro afetado",
+            "resourceKey": "Chave",
+            "change": "Alteração",
             "actions": "Ações"
           },
           "emptyTitle": "Sem registros de auditoria",
           "emptyDescription": "Não há ações administrativas para os filtros escolhidos.",
           "unnamedPerson": "Usuário sem nome",
-          "viewChange": "Ver alteração",
-          "viewChangeOf": "Ver alteração de {{ name }}",
           "viewDetail": "Ver detalhes",
           "viewDetailOf": "Ver detalhes de {{ name }}",
           "createdFields": "Campos do novo registro: {{ count }}",
           "changedFields": "Campos que foram alterados: {{ count }}",
           "removedFields": "Campos removidos: {{ count }}",
           "createdValue": "Novo: {{ value }}",
-          "removedValue": "Removido: {{ value }}"
+          "removedValue": "Removido: {{ value }}",
+          "rangeSingle": "Mostrando 1 de 1 registro"
+        },
+        "tabs": {
+          "label": "Fontes de auditoria",
+          "parameters": "Parâmetros",
+          "users": "Usuários e acessos"
+        },
+        "users": {
+          "filters": {
+            "label": "Filtros de usuários e acessos",
+            "kind": "Módulo / Entidade",
+            "allKinds": "Todos os módulos",
+            "period": "Período",
+            "from": "De",
+            "to": "Até",
+            "actor": "Responsável",
+            "account": "Conta afetada",
+            "anyone": "Todas",
+            "peoplePlaceholder": "Nome, email ou matrícula",
+            "noPeople": "Nenhuma conta ativa corresponde"
+          },
+          "errors": {
+            "invalidFilter": "Algum filtro do histórico de usuários e acessos não é válido. Revise as datas e os demais filtros e busque novamente.",
+            "invalidSession": "Sua sessão não é válida. Faça login novamente.",
+            "forbidden": "Você não tem permissão para ver o histórico de usuários e acessos da sua organização.",
+            "notFound": "O histórico de usuários e acessos não está disponível neste contexto. Abra-o de dentro de uma organização.",
+            "network": "Não conseguimos nos conectar ao serviço de usuários. Verifique sua conexão com a internet e tente novamente.",
+            "unavailable": "O serviço de usuários não está disponível. Tente novamente em alguns minutos.",
+            "timeout": "O serviço de usuários não conseguiu devolver o histórico a tempo. Tente novamente em instantes.",
+            "generic": "Não foi possível carregar o histórico de usuários e acessos. Tente novamente em instantes; se continuar acontecendo, avise a equipe de usuários."
+          },
+          "kinds": {
+            "USER": "Contas",
+            "WHITELIST_ENTRY": "Lista branca",
+            "WHITELIST_REQUEST": "Solicitações de acesso",
+            "STAFF_INVITATION": "Convites de pessoal",
+            "SERVICE_CLIENT": "Clientes de serviço",
+            "GIT_PROVIDER_LINK": "Vínculos com Git",
+            "PLATFORM_SETTINGS": "Ajustes da plataforma",
+            "LEGAL_SETTINGS": "Ajustes legais"
+          },
+          "actions": {
+            "created": "Criação",
+            "removed": "Remoção",
+            "restored": "Restauração",
+            "roleChanged": "Atualização de papel",
+            "statusChanged": "Atualização de estado",
+            "updated": "Atualização de dados",
+            "unchanged": "Salvo sem modificações"
+          },
+          "summary": {
+            "created": "{{ actor }} criou «{{ subject }}».",
+            "createdNoActor": "«{{ subject }}» foi criado.",
+            "removed": "{{ actor }} removeu «{{ subject }}».",
+            "removedNoActor": "«{{ subject }}» foi removido.",
+            "restored": "{{ actor }} restaurou «{{ subject }}».",
+            "restoredNoActor": "«{{ subject }}» foi restaurado.",
+            "roleChanged": "{{ actor }} atualizou o papel de «{{ subject }}».",
+            "roleChangedNoActor": "O papel de «{{ subject }}» foi atualizado.",
+            "statusChanged": "{{ actor }} atualizou o estado de «{{ subject }}».",
+            "statusChangedNoActor": "O estado de «{{ subject }}» foi atualizado.",
+            "updated": "{{ actor }} atualizou os dados de «{{ subject }}».",
+            "updatedNoActor": "Os dados de «{{ subject }}» foram atualizados.",
+            "unchanged": "{{ actor }} salvou «{{ subject }}» sem modificações.",
+            "unchangedNoActor": "«{{ subject }}» foi salvo sem modificações."
+          },
+          "table": {
+            "caption": "Histórico de usuários e acessos",
+            "columns": {
+              "changedAt": "Data e hora",
+              "actor": "Responsável",
+              "action": "Tipo de evento",
+              "kind": "Módulo / Entidade",
+              "subject": "Registro afetado",
+              "actions": "Ações"
+            },
+            "emptyTitle": "Sem movimentos",
+            "emptyDescription": "Não há mudanças de usuários nem de acessos com estes filtros.",
+            "viewDetail": "Ver detalhes",
+            "viewDetailOf": "Ver detalhes de {{ name }}",
+            "loading": "Carregando o histórico de usuários e acessos…",
+            "loadErrorTitle": "Não foi possível carregar o histórico de usuários e acessos",
+            "noun": "movimentos",
+            "navLabel": "Paginação do histórico de usuários e acessos",
+            "range": "Mostrando {{ from }}–{{ to }} de {{ total }} registros"
+          },
+          "actor": {
+            "noActor": "Responsável não identificado",
+            "service": "Serviço: {{ name }}"
+          },
+          "detail": {
+            "who": "Responsável",
+            "what": "Tipo de evento",
+            "kind": "Registro",
+            "subject": "Afetado",
+            "when": "Data e hora",
+            "changes": "O que mudou",
+            "initialValues": "Dados com que foi criado",
+            "loadingPrevious": "Lendo o estado anterior…",
+            "previousFailed": "Não foi possível ler o estado anterior, então a comparação não é mostrada.",
+            "unchanged": "Esta gravação não mudou nenhum dado auditado.",
+            "close": "Fechar"
+          },
+          "values": {
+            "yes": "Sim",
+            "no": "Não"
+          },
+          "actionWithResult": "{{ action }}: {{ result }}",
+          "export": {
+            "changes": "Campos alterados"
+          }
         },
         "diff": {
+          "who": "Responsável",
+          "noActor": "Responsável não identificado",
+          "noReason": "Sem motivo registrado",
+          "summary": {
+            "created": "{{ actor }} criou o parâmetro «{{ name }}».",
+            "createdNoActor": "O parâmetro «{{ name }}» foi criado.",
+            "changedValue": "{{ actor }} atualizou «{{ name }}» de {{ before }} para {{ after }}.",
+            "changedValueNoActor": "«{{ name }}» foi atualizado de {{ before }} para {{ after }}.",
+            "changed": "{{ actor }} atualizou «{{ name }}».",
+            "changedNoActor": "«{{ name }}» foi atualizado."
+          },
+          "currentNameNote": "É o nome atual: pode ter sido outro quando a alteração foi registrada.",
           "heading": "Antes e depois",
           "caption": "Comparação antes e depois",
           "captionOf": "Comparação antes e depois de {{ name }}",
@@ -11746,16 +12105,46 @@
           "before": "Antes",
           "after": "Depois",
           "changed": "Mudou",
-          "newRecord": "— (novo registro)",
+          "initialValue": "Valor inicial",
+          "initialNote": "Novo registro: estes são os valores com os quais foi criado.",
+          "noPreviousValue": "Sem valor anterior",
           "removed": "- (removido)",
           "noDetail": "Esta entrada não inclui detalhes da alteração.",
-          "reason": "Motivo:",
-          "support": "Dados técnicos (suporte)",
-          "trace": "Rastreamento",
-          "noTrace": "Nenhum rastreamento registrado",
-          "copyTrace": "Copiar rastreamento",
-          "traceCopied": "Rastreamento copiado",
+          "reason": "Motivo",
           "fields": {
+            "firstNames": "Nomes",
+            "lastNames": "Sobrenomes",
+            "legajo": "Matrícula",
+            "email": "Email",
+            "secondaryEmail": "Email secundário",
+            "secondaryEmailVerified": "Email secundário verificado",
+            "googleEmail": "Email do Google",
+            "role": "Papel",
+            "accountStatus": "Estado da conta",
+            "emailVerified": "Email verificado",
+            "mustChangePassword": "Deve mudar a senha",
+            "passwordChangedAt": "Última mudança de senha",
+            "githubUsername": "Usuário do GitHub",
+            "deletedAt": "Removido",
+            "addedBy": "Adicionado por",
+            "requestedEmail": "Email solicitado",
+            "requestedBy": "Solicitado por",
+            "reason": "Motivo",
+            "resolvedBy": "Resolvido por",
+            "rejectionReason": "Motivo da rejeição",
+            "resolvedAt": "Resolvido em",
+            "inviterId": "Convidado por",
+            "state": "Estado",
+            "expiresAt": "Vence em",
+            "acceptedAt": "Aceito em",
+            "revokedAt": "Revogado em",
+            "clientId": "Identificador do cliente",
+            "userId": "Usuário",
+            "provider": "Provedor",
+            "username": "Usuário no provedor",
+            "gitLinkRequired": "Vínculo com Git obrigatório",
+            "minDaysBetweenVersions": "Dias mínimos entre versões",
+            "fallbackLocale": "Idioma padrão",
             "paramKey": "Chave",
             "name": "Nome",
             "description": "Descrição",
@@ -11790,8 +12179,8 @@
         },
         "filters": {
           "label": "Filtros de auditoria",
-          "searchLabel": "Pesquisar em auditoria",
-          "searchPlaceholder": "Pesquise por usuário, e-mail ou recurso…",
+          "searchLabel": "Pesquisar por chave do parâmetro",
+          "searchPlaceholder": "Chave exata, p. ex. PAR-13",
           "eventType": "Tipo de evento",
           "allEvents": "Todos os eventos",
           "selectedOne": "1 selecionado",
@@ -11805,10 +12194,9 @@
             "last24Hours": "Últimas 24 horas",
             "last30Days": "Últimos 30 dias",
             "any": "Qualquer data",
-            "custom": "Personalizado…"
+            "custom": "Intervalo de datas (de / até)"
           },
           "clear": "Limpar filtros",
-          "refresh": "Atualizar",
           "customRange": "Faixa personalizada:",
           "from": "De:",
           "to": "Até:",
@@ -11821,7 +12209,8 @@
       "notifications": {
         "region": "Notificações administrativas",
         "dismiss": "Descartar",
-        "dismissNamed": "Descartar {{ title }}"
+        "dismissNamed": "Descartar {{ title }}",
+        "errorTitle": "Erro"
       },
       "errors": {
         "titles": {
@@ -12485,7 +12874,18 @@
       "restoreError": "Não foi possível restaurar o valor do sistema. Tente novamente.",
       "restoreErrorTitle": "Não foi possível restaurar o valor",
       "saved": "O valor de {{ name }} foi salvo.",
-      "restored": "{{ name }} retornou ao valor do sistema."
+      "restored": "{{ name }} retornou ao valor do sistema.",
+      "searchLabel": "Pesquisar parâmetros",
+      "searchPlaceholder": "Pesquisar por nome ou chave (ex. PAR-12)...",
+      "statusFilterLabel": "Filtrar por estado",
+      "filter": {
+        "active": "Ativos",
+        "inactive": "Inativos",
+        "all": "Todos"
+      },
+      "statusBadge": {
+        "inactive": "Inativo"
+      }
     },
     "teacherPanel": {
       "help": {
@@ -12531,7 +12931,8 @@
         "student": "Aluno",
         "challenges": "Tentativas",
         "status": "Status acadêmico",
-        "gamification": "Gamificação"
+        "gamification": "Gamificação",
+        "course": "Curso"
       },
       "notice": {
         "open": "Enviar lembrete",
@@ -12606,7 +13007,6 @@
         "statusLoaded": "Painel carregado. Exibindo {{ shown }} de {{ total }} alunos.",
         "title": "Painel docente",
         "context": "Os alunos do curso com seu nível de risco, para saber quem acompanhar primeiro.",
-        "freshnessUnknown": "Atualidade não informada",
         "pickCourseTitle": "Escolha um curso",
         "pickCourseBody": "Escolha um curso na lista para visualizar o painel do aluno.",
         "refreshFailedTitle": "Não foi possível atualizar o painel",
@@ -12626,7 +13026,9 @@
         "noMatchHint": "Experimente outro nome ou ajuste os filtros.",
         "noFilterMatchTitle": "Nenhum aluno com esses filtros",
         "noFilterMatchBody": "Escolha outras opções ou veja todos os alunos novamente.",
-        "compare": "Comparar alunos"
+        "compare": "Comparar alunos",
+        "platformTitle": "Toda a plataforma",
+        "platformDetail": "Os alunos de todos os cursos. Um aluno inscrito em dois cursos aparece uma vez por curso."
       },
       "courseForm": {
         "course": "Curso",
@@ -13010,6 +13412,7 @@
       }
     },
     "goldenSetCases": {
+      "readOnlyPermission": "Seu acesso permite consultar os casos de referência, mas não criar, editar, excluir nem publicar versões.",
       "title": "Golden Set institucional",
       "subtitle": "Os casos com os quais o avaliador da plataforma é calibrado: conversas de exemplo com a nota que um docente daria nas cinco dimensões institucionais. Cada curso pode copiar uma versão publicada como base.",
       "rule": "Publica-se com 3 a 5 casos, todos com suas cinco notas. Uma versão publicada não se edita: para alterá-la, crie a seguinte.",
@@ -13090,10 +13493,12 @@
     "dashboards": {
       "title": "Painéis",
       "subtitle": "Visualização abrangente de indicadores acadêmicos, de usuários e econômicos",
+      "unavailable": "Indisponível",
       "tabs": {
         "courses": "Cursos",
         "users": "Usuários",
-        "accounting": "Economia"
+        "accounting": "Economia",
+        "market": "Mercado"
       },
       "courses": {
         "title": "Métricas de cursos",
@@ -13104,7 +13509,10 @@
         "finishedCourses": "Cursos concluídos",
         "statusChart": "Distribuição por status do curso",
         "statusCol": "Estado",
-        "countCol": "Número de cursos"
+        "countCol": "Número de cursos",
+        "totalEnrollments": "Total de inscrições",
+        "activeEnrollments": "Inscrições ativas",
+        "totalProfessors": "Total de professores"
       },
       "userStatuses": {
         "ACTIVE": "Ativo",
@@ -13136,7 +13544,10 @@
         "roleCol": "Função",
         "statusCol": "Estado",
         "countCol": "Total de usuários",
-        "error": "Não foi possível carregar as métricas do usuário."
+        "error": "Não foi possível carregar as métricas do usuário.",
+        "activeLast24h": "Ativos nas últimas 24h",
+        "activeLast7d": "Ativos nos últimos 7 dias",
+        "twoFactorEnabledPct": "Usuários com 2FA habilitado"
       },
       "accounting": {
         "title": "Métricas Econômicas",
@@ -13147,7 +13558,12 @@
         "distributionChart": "Comparação de saldos e vidas por curso",
         "courseCol": "Curso",
         "coinsCol": "Moedas disponíveis",
-        "livesCol": "Vidas"
+        "livesCol": "Vidas",
+        "coinsEarned": "Moedas emitidas",
+        "coinsSpent": "Moedas consumidas",
+        "cohortsWithAccounts": "Cohortes com contas ativas",
+        "studentsWithoutLives": "Estudantes sem vidas",
+        "error": "Não foi possível carregar as métricas de economia."
       },
       "filters": {
         "label": "Filtragem por data",
@@ -13156,7 +13572,8 @@
         "reset": "Redefinir para uma semana",
         "missing": "Preencha a data de início e de término.",
         "reversed": "A data de término não pode ser anterior à data de início.",
-        "future": "O período não pode incluir datas futuras."
+        "future": "O período não pode incluir datas futuras.",
+        "course": "Curso"
       },
       "help": {
         "overview": {
@@ -13182,7 +13599,27 @@
           "step1": "Consolida a circulação total de moedas e o saldo de vidas atribuídas na plataforma.",
           "step2": "Compara os saldos por curso para monitorar a saúde do modelo de recompensas.",
           "step3": "Integra as transações do razão geral e carteiras administrativas."
+        },
+        "marketOverview": {
+          "title": "Métricas de mercado",
+          "step1": "Consolida o volume de vendas, receita bruta e ofertas ativas no mercado institucional.",
+          "step2": "Permite monitorar a taxa de sucesso entre pedidos confirmados e falhos para detectar anomalias.",
+          "step3": "Os dados vêm do serviço central de mercado e são atualizados com o período selecionado."
         }
+      },
+      "market": {
+        "title": "Métricas de Mercado",
+        "caption": "Resumo de vendas, pedidos e ofertas do mercado institucional",
+        "coursesWithSales": "Cursos com vendas",
+        "totalSales": "Vendas totais",
+        "grossRevenue": "Receita bruta",
+        "activeOffers": "Ofertas ativas",
+        "orderStatusChart": "Distribuição por status de pedidos",
+        "error": "Não foi possível carregar as métricas de mercado."
+      },
+      "marketOrderStatuses": {
+        "CONFIRMED": "Confirmada",
+        "FAILED": "Falha"
       }
     }
   },
@@ -14761,8 +15198,8 @@
       },
       "dashboardSummary": {
         "title": "Resumo da coorte",
-        "step1": "O resumo reúne os números de toda a coorte em quatro blocos: matrículas, presença, progresso e XP semanal.",
-        "step2": "Cursos conta as matrículas e a presença; Roadmap calcula o progresso e o XP, e cada bloco informa a data dos dados.",
+        "step1": "O resumo reúne os números de toda a coorte em oito blocos: matrículas, presença, progresso, XP semanal, comunidade, risco acadêmico, uso de IA e pesquisas. Com os filtros você pode ver o XP e a presença de um aluno no período que escolher; o uso de IA também segue esse período.",
+        "step2": "Cursos conta as matrículas e a presença; Roadmap calcula o progresso e o XP; Comunidade conta a atividade do fórum; o Backoffice informa o risco e as pesquisas, e o serviço de IA, o uso de IA. Cada bloco informa a data dos dados.",
         "step3": "Quando não é possível calcular algo ou o grupo é pequeno demais, você vê «Não disponível» com o motivo: isso não significa zero."
       }
     },
@@ -28135,6 +28572,62 @@
       "summary": {
         "loading": "Carregando o resumo da coorte…",
         "sectionLoading": "Carregando…",
+        "filters": {
+          "label": "Filtros do resumo",
+          "student": "Aluno",
+          "wholeCohort": "Toda a coorte",
+          "studentNotFound": "O aluno do link não está nesta coorte: mostramos toda a coorte.",
+          "studentsLoading": "Carregando alunos…",
+          "studentsError": {
+            "title": "Não conseguimos carregar os alunos",
+            "description": "Você pode continuar vendo os dados de toda a coorte. Tente de novo em alguns minutos."
+          },
+          "studentsForbidden": {
+            "title": "Você não tem acesso à lista de alunos",
+            "description": "Você pode continuar vendo os dados de toda a coorte."
+          },
+          "from": "De",
+          "to": "Até",
+          "periodHint": "Até 53 semanas, sem passar de hoje. Muda o XP semanal e a presença do aluno escolhido.",
+          "outOfRange": "Escolha uma data até hoje.",
+          "problem": {
+            "incomplete": "Revise as duas datas: elas devem estar completas e não passar de hoje.",
+            "inverted": "A data de início deve ser anterior ou igual à de fim.",
+            "future": "Escolha datas até hoje.",
+            "tooLong": "O período pode abranger até 53 semanas."
+          },
+          "stale": {
+            "title": "Não atualizamos o resumo",
+            "description": "{{ problem }} O que você vê continua sendo de {{ from }} a {{ to }}."
+          },
+          "reset": "Redefinir filtros",
+          "viewProgress": "Ver progresso completo",
+          "applied": "Mostrando {{ scope }}, de {{ from }} a {{ to }}.",
+          "appliedCohort": "toda a coorte",
+          "cohortOnly": "Matrícula, presença da coorte e progresso são de toda a coorte: não dependem do período escolhido.",
+          "cohortOnlyStudent": "Matrícula, presença da coorte e progresso continuam sendo de toda a coorte, não de {{ name }}, e não dependem do período escolhido."
+        },
+        "studentAttendance": {
+          "title": "Presença de {{ name }}",
+          "summary": "{{ percent }} · Presente em {{ present }} de {{ total }} aulas",
+          "summaryEmpty": "Sem aulas no período",
+          "loading": "Carregando a presença do aluno…",
+          "percent": "Presença no período",
+          "present": "Aulas com presença",
+          "presentValue": "{{ present }} de {{ total }}",
+          "noClasses": "Sem aulas",
+          "noClassesHint": "Não houve aulas que contem no período.",
+          "period": "De {{ from }} a {{ to }}. Uma aula com QR que continua aberta ainda não conta.",
+          "notInRoster": "Este aluno não aparece na presença da coorte.",
+          "error": {
+            "title": "Não conseguimos carregar a presença do aluno",
+            "description": "O serviço de cursos não respondeu. Tente de novo em alguns minutos."
+          },
+          "forbidden": {
+            "title": "Você não tem acesso à presença do aluno",
+            "description": "Ela é vista por quem administra o curso e pela equipe docente."
+          }
+        },
         "updatedAt": "Dados de Cursos em {{ date }}",
         "progress": {
           "title": "Progresso e atividade",
@@ -28160,17 +28653,57 @@
             "description": "Quem administra o curso e quem o leciona, se for dono da coorte, o vê."
           }
         },
+        "community": {
+          "title": "Comunidade",
+          "summary": "Publicações: {{ posts }} · Perguntas sem resposta: {{ unanswered }}",
+          "summaryNoData": "Ainda não há publicações",
+          "summaryNotProvisioned": "Ainda não está ativa",
+          "loading": "Carregando a atividade da comunidade…",
+          "updatedAt": "Dados de Comunidade em {{ date }}",
+          "posts": "Publicações",
+          "questionsUnanswered": "Perguntas sem resposta",
+          "answersValidated": "Respostas validadas por docentes",
+          "openReports": "Denúncias abertas",
+          "activeParticipants": "Participantes ativos (7 dias)",
+          "medianFirstResponse": "Primeira resposta (mediana)",
+          "notAvailable": "Não disponível",
+          "noData": "Ainda não há publicações na comunidade.",
+          "notProvisioned": "A comunidade desta coorte ainda não está ativa. Ela é habilitada quando a coorte é ativada.",
+          "reason": {
+            "insufficientSample": "Oculto porque ainda há poucas respostas.",
+            "noAnswers": "Ainda não há perguntas respondidas.",
+            "unavailable": "O serviço não informou este dado."
+          },
+          "duration": {
+            "seconds": "{{ count }} s",
+            "minutes": "{{ count }} min",
+            "hours": "{{ count }} h",
+            "days": "{{ count }} d"
+          },
+          "goToCommunity": "Ir para a comunidade",
+          "error": {
+            "title": "Não conseguimos carregar a atividade da comunidade",
+            "description": "O serviço de comunidade não respondeu. Tente novamente em alguns minutos."
+          },
+          "forbidden": {
+            "title": "Você não tem acesso à atividade da comunidade",
+            "description": "Quem administra o curso e a equipe docente da coorte a veem."
+          }
+        },
         "xp": {
           "title": "XP gerado por semana",
           "summary": "Últimas {{ weeks }} semanas, até {{ to }}",
           "loading": "Carregando o XP semanal…",
           "updatedAt": "Dados de Roadmap em {{ date }}",
-          "period": "Últimas {{ weeks }} semanas, até {{ to }}. Não altera os cartões acima.",
+          "period": "Últimas {{ weeks }} semanas, até {{ to }}. Só altera o XP semanal e a presença do aluno escolhido.",
           "caption": "XP gerado por semana nas últimas {{ weeks }} semanas, até {{ to }}",
           "weekColumn": "Semana",
           "xpColumn": "XP gerado",
           "activeColumn": "Alunos ativos",
           "weekLabel": "Semana {{ week }} ({{ range }})",
+          "studentTitle": "XP gerado por semana: {{ name }}",
+          "studentCaption": "XP gerado por semana por {{ name }} nas últimas {{ weeks }} semanas, até {{ to }}",
+          "negativeNote": "O gráfico mostra como 0 as semanas com XP negativo por correções; o valor real está na tabela.",
           "notAvailable": "Não disponível",
           "noData": {
             "title": "Ainda não há XP nestas semanas",
@@ -28229,6 +28762,78 @@
             "noData": "Ainda não houve aulas.",
             "insufficientSample": "Média indisponível pela regra de amostra mínima.",
             "unavailable": "O serviço não informou a média."
+          }
+        },
+        "risk": {
+          "title": "Risco acadêmico",
+          "loading": "Carregando o painel de risco...",
+          "approvalRate": "Taxa de aprovação",
+          "approvalRateHint": "Porcentagem de alunos com desempenho regular ou promovido.",
+          "lowRisk": "Baixo risco",
+          "mediumRisk": "Risco médio",
+          "highRisk": "Alto risco",
+          "highRiskAlert": "Há {{ count }} aluno(s) em situação de alto risco acadêmico que exigem acompanhamento.",
+          "caption": "Distribuição de alunos por nível de risco acadêmico na coorte",
+          "notAvailable": "Não disponível",
+          "error": {
+            "title": "Não foi possível carregar o painel de risco",
+            "description": "O serviço de relatórios do Backoffice não respondeu. Tente novamente em alguns minutos."
+          },
+          "forbidden": {
+            "title": "Você não tem acesso a este painel de risco",
+            "description": "Apenas administradores e professores desta coorte podem visualizá-lo."
+          }
+        },
+        "ai": {
+          "title": "Consumo de tutores de IA",
+          "loading": "Carregando métricas de IA...",
+          "calls": "Chamadas de modelos",
+          "tokens": "Tokens consumidos",
+          "tokensHint": "Soma de tokens de entrada e saída.",
+          "cost": "Custo estimado",
+          "costHint": "Gasto acumulado estimado em dólares.",
+          "providersChartTitle": "Chamadas por provedor",
+          "caption": "Distribuição de chamadas a modelos de IA por provedor na coorte",
+          "noData": {
+            "title": "Ainda não há consumo de IA registrado",
+            "description": "Quando alunos ou professores interagirem com os tutores de IA, os consumos aparecerão aqui."
+          },
+          "error": {
+            "title": "Não foi possível carregar o consumo de IA",
+            "description": "O serviço de IA não respondeu. Tente novamente em alguns minutos."
+          },
+          "forbidden": {
+            "title": "Você não tem acesso ao consumo de IA",
+            "description": "Apenas administradores e professores atribuídos à coorte podem visualizá-lo."
+          }
+        },
+        "survey": {
+          "title": "Pesquisas de satisfação (CSAT / NPS)",
+          "loading": "Carregando métricas de pesquisas...",
+          "responses": "Respostas recebidas",
+          "abstentions": "Abstenções",
+          "satisfied": "Satisfação (CSAT)",
+          "satisfiedHint": "Porcentagem de avaliações positivas (4 e 5 estrelas).",
+          "detractors": "Detratores",
+          "detractorsHint": "Porcentagem de avaliações críticas (1 e 2 estrelas).",
+          "caption": "Distribuição de avaliações por quantidade de estrelas (1 a 5)",
+          "starLabel": "{{ stars }} estrelas",
+          "downloadCsv": "Baixar CSV anônimo",
+          "insufficientSample": {
+            "title": "Resultados não disponíveis por amostra mínima",
+            "description": "São necessárias pelo menos 5 respostas (regra PAR-18) para garantir o anonimato dos participantes."
+          },
+          "pendingClose": {
+            "title": "Pesquisa em andamento",
+            "description": "As métricas consolidadas serão publicadas após o término do período letivo e encerramento da pesquisa."
+          },
+          "error": {
+            "title": "Não foi possível carregar as pesquisas",
+            "description": "O serviço de pesquisas não respondeu. Tente novamente em alguns minutos."
+          },
+          "forbidden": {
+            "title": "Você não tem acesso a estas pesquisas",
+            "description": "Apenas administradores e professores atribuídos podem visualizá-las."
           }
         }
       },

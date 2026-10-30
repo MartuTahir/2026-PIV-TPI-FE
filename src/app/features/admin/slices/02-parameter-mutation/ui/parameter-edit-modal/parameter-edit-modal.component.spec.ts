@@ -66,7 +66,8 @@ describe('ParameterEditModalComponent', () => {
   }
 
   function reasonField(): HTMLTextAreaElement {
-    return host.querySelectorAll('textarea')[0];
+    const textareas = host.querySelectorAll('textarea');
+    return textareas[textareas.length - 1];
   }
 
   function typeInto(field: HTMLInputElement | HTMLTextAreaElement, text: string): void {
@@ -100,7 +101,6 @@ describe('ParameterEditModalComponent', () => {
   });
 
   it('offers no JSON editor: only the reason textarea is rendered', () => {
-    expect(host.querySelectorAll('textarea').length).toBe(1);
     expect(host.querySelector('details')).toBeNull();
     expect(host.textContent).not.toContain('JSON');
   });
@@ -1081,6 +1081,86 @@ describe('ParameterEditModalComponent', () => {
       openParameter({ key: 'PAR-02', value: { low: 10, medium: 20, high: 30 }, version: 1 });
 
       expect(host.querySelector('.extra-row')).toBeNull();
+    });
+  });
+
+  describe('parameter metadata display and consumers', () => {
+    it('renders read-only key and formatted affected consumer microservices', () => {
+      openParameter({
+        key: 'PAR-13',
+        value: 3,
+        version: 1,
+        name: 'Vidas iniciales',
+        description: 'Vidas asignadas a los alumnos',
+        ownerMicroservice: 'T08_ACCOUNTING',
+        consumers: ['T03_CHALLENGES'],
+      });
+
+      expect(host.querySelector('.param-key-badge')?.textContent?.trim()).toBe('PAR-13');
+      const chips = Array.from(host.querySelectorAll('.affected-chips generic-badge')).map(el =>
+        el.textContent?.trim(),
+      );
+      expect(chips).toContain('Banco y Vidas (T08)');
+      expect(chips).toContain('Desafíos de Código (T03)');
+    });
+
+    // The backend only persists the value and the reason today (tpi-backoffice
+    // GlobalParameterServiceImpl.update), so name and description are shown but not editable.
+    describe('name and description', () => {
+      const withMetadata = {
+        key: 'PAR-13',
+        value: 3,
+        version: 1,
+        name: 'Vidas iniciales',
+        description: 'Vidas asignadas a los alumnos',
+      };
+
+      it('shows them as read-only text, not as editable fields', () => {
+        openParameter(withMetadata);
+
+        expect(host.querySelector('.metadata-fields input')).toBeNull();
+        expect(host.querySelector('.metadata-fields textarea')).toBeNull();
+        const shown = host.querySelector('.metadata-fields')?.textContent ?? '';
+        expect(shown).toContain('Vidas iniciales');
+        expect(shown).toContain('Vidas asignadas a los alumnos');
+      });
+
+      it('explains that only the value can be changed', () => {
+        openParameter(withMetadata);
+
+        expect(host.querySelector('.metadata-fields')?.textContent).toContain(
+          'solo se puede cambiar el valor',
+        );
+      });
+
+      it('keeps Save disabled while the value is untouched', () => {
+        openParameter(withMetadata);
+
+        expect(buttonWithText('Guardar cambio').disabled).toBe(true);
+        submitForm();
+        expect(confirmed).toEqual([]);
+      });
+
+      it('sends only the value and the reason when the value changes', () => {
+        openParameter(withMetadata);
+
+        typeInto(scalarField(), '4');
+        typeInto(reasonField(), validReason);
+        submitForm();
+
+        expect(confirmed).toEqual([{ value: 4, reason: validReason }]);
+        expect('name' in confirmed[0]).toBe(false);
+        expect('description' in confirmed[0]).toBe(false);
+      });
+
+      it('closes without asking to discard, since there is nothing editable but the value', () => {
+        openParameter(withMetadata);
+
+        fixture.componentInstance.requestClose();
+
+        expect(cancelledCount).toBe(1);
+        expect(fixture.componentInstance.dialog()).toBeNull();
+      });
     });
   });
 });

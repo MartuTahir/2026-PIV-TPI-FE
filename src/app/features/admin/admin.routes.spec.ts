@@ -157,6 +157,18 @@ describe('ADMIN_ROUTES', () => {
     });
   }
 
+  it('gives a section title only to placeholder routes, the one screen that shows it', async () => {
+    // GIVEN
+    const titled = BACKOFFICE_ROUTES.filter(route => route.data?.['sectionTitle'] !== undefined);
+
+    // WHEN
+    const screens: unknown[] = [];
+    for (const route of titled) screens.push(await route.loadComponent?.());
+
+    // THEN: a real screen never reads it, so on its route it would be dead copy
+    expect(screens.filter(screen => screen !== AdminRoutePlaceholderComponent)).toEqual([]);
+  });
+
   const SLICE_SCREENS: readonly (readonly [string, Type<unknown>])[] = [
     ['', AdminDashboardHomeComponent],
     ['parameters', ParameterCatalogPageComponent],
@@ -330,6 +342,21 @@ describe('ADMIN_ROUTES', () => {
 
     afterEach(() => TestBed.resetTestingModule());
 
+    for (const path of [
+      'llm/golden-set/cases',
+      'llm/golden-set/cases/:versionId',
+      'llm/golden-set/cases/:versionId/cases/:caseId',
+    ]) {
+      it(`opens ${path} with GoldenSet read permission, independently of calibration`, () => {
+        signInWithPermissions(['ADMIN'], ['llm.golden-set.read']);
+        expect(runCanMatch(path)).toEqual([true]);
+      });
+      it(`rejects ${path} with calibration access alone`, () => {
+        signInWithPermissions(['ADMIN'], ['llm.calibrations.read']);
+        expect(runCanMatch(path)[0]).toBeInstanceOf(UrlTree);
+      });
+    }
+
     for (const path of ADMIN_ONLY_PATHS) {
       it(`lets an ADMIN into "${path}"`, () => {
         signIn(['ADMIN']);
@@ -414,9 +441,16 @@ describe('ADMIN_ROUTES', () => {
       expect((result as UrlTree).toString()).toBe('/dashboard');
     });
 
+    // The Backoffice serves the ingestion monitor to organization admins (backoffice.ingestion.read).
     for (const path of ['ingestion', 'ingestion/:team']) {
-      it(`sends an organization ADMIN away from platform-only freshness route "${path}"`, () => {
+      it(`lets an organization ADMIN into "${path}"`, () => {
         signIn(['ADMIN']);
+
+        expect(runCanMatch(path)).toEqual([true]);
+      });
+
+      it(`sends a GESTOR away from "${path}" to /dashboard`, () => {
+        signIn(['GESTOR']);
 
         const [result] = runCanMatch(path);
 
@@ -442,6 +476,40 @@ describe('ADMIN_ROUTES', () => {
         expect((result as UrlTree).toString()).toBe('/dashboard');
       });
     }
+
+    // #1716: the aggregate code opens the panel of the whole organization, not a course.
+    it('lets an ADMIN with only the organization-wide report code into the teacher panel, not into a course', () => {
+      signInWithPermissions(['ADMIN'], ['backoffice.org-reports.read']);
+
+      expect(runCanMatch('reports/teacher')).toEqual([true]);
+      const [course] = runCanMatch('reports/teacher/:courseId');
+      expect(course).toBeInstanceOf(UrlTree);
+      expect((course as UrlTree).toString()).toBe('/dashboard');
+    });
+
+    it('lets an account with only the course report code into the panel and into a course', () => {
+      signInWithPermissions(['PROFESSOR'], ['backoffice.reports.read']);
+
+      expect(runCanMatch('reports/teacher')).toEqual([true]);
+      expect(runCanMatch('reports/teacher/:courseId')).toEqual([true]);
+    });
+
+    it('sends an ADMIN holding neither report code away from both teacher-panel routes', () => {
+      signInWithPermissions(['ADMIN'], ['backoffice.alerts.read']);
+
+      for (const path of ['reports/teacher', 'reports/teacher/:courseId']) {
+        const [result] = runCanMatch(path);
+        expect(result).toBeInstanceOf(UrlTree);
+        expect((result as UrlTree).toString()).toBe('/dashboard');
+      }
+    });
+
+    it('keeps the organization-wide report code of a GESTOR out of the teacher panel', () => {
+      signInWithPermissions(['GESTOR'], ['backoffice.org-reports.read']);
+
+      const [result] = runCanMatch('reports/teacher');
+      expect(result).toBeInstanceOf(UrlTree);
+    });
 
     it('lets a PROFESSOR with backoffice.reports.read reach the teacher-panel route', () => {
       signInWithPermissions(['PROFESSOR'], ['backoffice.reports.read']);
@@ -534,13 +602,11 @@ describe('AI usage routes (17-ai-consumption: domains and domain detail)', () =>
   it('resolves "ai-consumption/domains" to DomainsRankingPageComponent', async () => {
     const route = findRoute('ai-consumption/domains');
     expect(await route.loadComponent?.()).toBe(DomainsRankingPageComponent);
-    expect(route.data?.['sectionTitle']).toBe('Funcionalidades');
   });
 
   it('resolves "ai-consumption/domains/:domain" to DomainDetailPageComponent', async () => {
     const route = findRoute('ai-consumption/domains/:domain');
     expect(await route.loadComponent?.()).toBe(DomainDetailPageComponent);
-    expect(route.data?.['sectionTitle']).toBe('Detalle de la funcionalidad');
   });
 
   it('systemsRoute_adminOnly_resolvesTheSystemsTabListedLastInTheAiUsageGroup', async () => {
@@ -554,7 +620,6 @@ describe('AI usage routes (17-ai-consumption: domains and domain detail)', () =>
 
     // THEN
     expect(screen).toBe(AiConsumptionSystemsPageComponent);
-    expect(route.data?.['sectionTitle']).toBe('Sistemas');
     expect(section).toEqual({
       id: 'ai-systems',
       labelKey: 'admin.backoffice.sections.aiSystems',

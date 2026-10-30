@@ -13,6 +13,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../../core/i18n';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-link.component';
 import { GoldenSetCaseInput } from '../../../../../course-calibration/data-access/calibration.models';
 import { GoldenSetCaseEditor } from '../../../../../course-calibration/pages/golden-set-case-page/golden-set-case-editor';
@@ -46,9 +47,12 @@ export { NEW_CASE } from '../../../../../course-calibration/pages/golden-set-cas
 })
 export class GoldenSetCasePageComponent extends GoldenSetCaseEditor {
   private readonly service = inject(InstitutionalGoldenSetsService);
+  private readonly permissions = inject(PermissionsService);
+
+  readonly canManage = computed(() => this.permissions.can('manageInstitutionalGoldenSet'));
 
   readonly detail = this.service.detailResource(() => this.versionId());
-  readonly editable = computed(() => this.detail.value()?.state === 'DRAFT');
+  readonly editable = computed(() => this.canManage() && this.detail.value()?.state === 'DRAFT');
   readonly goldenSetHref = computed(
     () => `${GOLDEN_SET_CASES_PATH}/${encodeURIComponent(this.versionId())}`,
   );

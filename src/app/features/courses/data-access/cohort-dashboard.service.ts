@@ -4,7 +4,8 @@ import { Injectable, inject } from '@angular/core';
 import { HttpGenericService } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { ApiResponse } from '../../../core/models/api-response.model';
-import { CohortSummary } from './cohort-dashboard.models';
+import { CohortCommunityStats, parseCohortCommunityStats } from './cohort-community-stats.models';
+import { CohortRiskSummary, CohortSummary, CohortSurveyKpi } from './cohort-dashboard.models';
 import {
   RoadmapCohortProgress,
   RoadmapCohortProgressWire,
@@ -39,6 +40,34 @@ export const cohortProgressEndpoint = (cohortId: string): string =>
  */
 export const cohortXpTimelineEndpoint = (cohortId: string): string =>
   `/roadmap/courses/${encodeURIComponent(cohortId)}/xp-timeline`;
+
+/**
+ * Path of the community numbers of one cohort, relative to `environment.apiUrl` (the Gateway
+ * routes `/api/community` to Community, the same prefix as `CommunityService`).
+ *
+ * @param cohortId cohort whose community is read.
+ * @returns the path of the stats.
+ */
+export const cohortCommunityStatsEndpoint = (cohortId: string): string =>
+  `/community/cohorts/${encodeURIComponent(cohortId)}/stats`;
+
+/**
+ * Path of the teacher panel (risk and approval) of one cohort in Backoffice.
+ *
+ * @param cohortId cohort whose risk is read.
+ * @returns the path of the teacher panel.
+ */
+export const cohortRiskEndpoint = (cohortId: string): string =>
+  `/backoffice/reports/courses/${encodeURIComponent(cohortId)}/teacher`;
+
+/**
+ * Path of the CSAT/NPS survey KPIs of one cohort in Backoffice.
+ *
+ * @param cohortId cohort whose survey KPIs are read.
+ * @returns the path of the KPIs.
+ */
+export const cohortSurveyKpiEndpoint = (cohortId: string): string =>
+  `/backoffice/reports/courses/${encodeURIComponent(cohortId)}/kpis`;
 
 /**
  * A read whose failure the block of the tab explains by itself, so the global error toast stays
@@ -132,5 +161,51 @@ export class CohortDashboardService {
       },
       { parse: unwrap<RoadmapXpTimeline> },
     );
+  }
+
+  /**
+   * Posts, unanswered questions, validated answers, open reports, active participants and the
+   * median time to a first answer of one cohort (Community). Community answers ADMIN, GESTOR and
+   * the PROFESSOR or PROFESSOR_READ_ONLY of the cohort; anyone else gets a 403. It answers 404
+   * while the community of the cohort is not provisioned (the cohort was not activated yet).
+   *
+   * @param cohortId id of the cohort, or `undefined` while it is not ready to be read.
+   */
+  communityStatsResource(
+    cohortId: () => string | undefined,
+  ): HttpResourceRef<CohortCommunityStats | undefined> {
+    return this.http.resource<CohortCommunityStats>(
+      () => {
+        const id = cohortId();
+        return id ? quietRead(cohortCommunityStatsEndpoint(id)) : undefined;
+      },
+      { parse: parseCohortCommunityStats },
+    );
+  }
+
+  /**
+   * Risk levels, approval rate and student risk metrics of one cohort (Backoffice).
+   *
+   * @param cohortId id of the cohort, or `undefined` while it is not ready to be read.
+   */
+  riskResource(cohortId: () => string | undefined): HttpResourceRef<CohortRiskSummary | undefined> {
+    return this.http.resource<CohortRiskSummary>(() => {
+      const id = cohortId();
+      return id ? quietRead(cohortRiskEndpoint(id)) : undefined;
+    });
+  }
+
+  /**
+   * CSAT / NPS satisfaction metrics and rating distribution of one cohort (Backoffice).
+   *
+   * @param cohortId id of the cohort, or `undefined` while it is not ready to be read.
+   */
+  surveyKpiResource(
+    cohortId: () => string | undefined,
+  ): HttpResourceRef<CohortSurveyKpi | undefined> {
+    return this.http.resource<CohortSurveyKpi>(() => {
+      const id = cohortId();
+      return id ? quietRead(cohortSurveyKpiEndpoint(id)) : undefined;
+    });
   }
 }

@@ -1,0 +1,21 @@
+:host {
+  display: block;
+}
+
+.users-audit-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--page-gap);
+}
+
+.toolbar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 18rem));
+  gap: var(--space-3);
+  align-items: end;
+}
+
+/* A plain block: the pager measures its own box to choose its layout. */
+.pager-row {
+  display: block;
+}
