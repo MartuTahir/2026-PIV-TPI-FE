@@ -100,11 +100,12 @@ export interface AuctionPage {
   readonly page: PageMetadata;
 }
 
-/** State of one bid in the staff history: the current one, superseded, or withdrawn. */
-export type AuctionBidStatus = 'ACTIVE' | 'REPLACED' | 'WITHDRAWN';
+/** State of one bid amount in the staff history: winning, current, raised since, or withdrawn. */
+export type AuctionBidStatus = 'WINNING' | 'ACTIVE' | 'REPLACED' | 'WITHDRAWN';
 
 /** One bid of an auction as staff read it (`GET /auctions/{id}/bids`), amounts always visible. */
 export interface AuctionBidHistoryItem {
+  /** Id of this confirmed amount: every raise of a student is its own row. */
   readonly bidId: number;
   readonly studentId: string;
   /** Name from the cohort roster; `null` when the roster cannot resolve it. */

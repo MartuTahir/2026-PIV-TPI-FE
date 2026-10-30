@@ -7153,6 +7153,7 @@
           "placedAt": "Date and time",
           "statusHeader": "Status",
           "status": {
+            "WINNING": "Winning",
             "ACTIVE": "Current",
             "REPLACED": "Replaced",
             "WITHDRAWN": "Withdrawn",

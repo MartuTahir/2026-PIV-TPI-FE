@@ -7153,6 +7153,7 @@
           "placedAt": "Fecha y hora",
           "statusHeader": "Estado",
           "status": {
+            "WINNING": "Ganadora",
             "ACTIVE": "Vigente",
             "REPLACED": "Reemplazada",
             "WITHDRAWN": "Retirada",

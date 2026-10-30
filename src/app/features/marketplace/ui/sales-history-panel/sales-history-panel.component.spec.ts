@@ -7,7 +7,7 @@ import { SalesHistoryPanelComponent } from './sales-history-panel.component';
 const HISTORY: SalesHistoryPage = {
   content: [
     {
-      orderId: 'o-2',
+      orderId: 2,
       studentId: 'u-1',
       displayName: 'Ana Pérez',
       orderKind: 'CHEST',
@@ -19,7 +19,7 @@ const HISTORY: SalesHistoryPage = {
       purchasedAt: '2026-10-30T14:00:00Z',
     },
     {
-      orderId: 'o-1',
+      orderId: 1,
       studentId: 'u-2',
       displayName: null,
       orderKind: 'DIRECT',

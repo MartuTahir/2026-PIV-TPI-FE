@@ -59,7 +59,7 @@ export interface SalesHistoryTotals {
 
 /** One confirmed purchase (a direct offer or a chest) with its buyer. */
 export interface SalesHistoryEntry {
-  readonly orderId: string;
+  readonly orderId: number;
   readonly orderRef?: string | null;
   readonly studentId: string;
   /** Name from the cohort roster; `null` when the roster cannot resolve it. */

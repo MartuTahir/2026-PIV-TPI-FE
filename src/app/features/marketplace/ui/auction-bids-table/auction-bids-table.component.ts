@@ -13,6 +13,7 @@ import { AuctionBidHistoryItem, AuctionBidStatus } from '../../data-access/aucti
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
 
 const STATUS_KEYS: Record<AuctionBidStatus, string> = {
+  WINNING: 'marketplace.professor.auctions.bids.status.WINNING',
   ACTIVE: 'marketplace.professor.auctions.bids.status.ACTIVE',
   REPLACED: 'marketplace.professor.auctions.bids.status.REPLACED',
   WITHDRAWN: 'marketplace.professor.auctions.bids.status.WITHDRAWN',
