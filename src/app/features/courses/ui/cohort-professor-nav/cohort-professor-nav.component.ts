@@ -18,6 +18,37 @@ interface NavTab {
   exact?: boolean;
 }
 
+/** The course content: the first tab of both the professor and the student navigation. */
+const GENERAL_TAB: NavTab = {
+  id: 'general',
+  label: 'courses.nav.general',
+  path: 'general',
+  icon: 'folder',
+  exact: true,
+};
+
+/**
+ * The professor's tabs: the course, what they run every week (grades, attendance), the ranking
+ * and the community. The summary is gone (it repeated these tabs); the market, participants,
+ * question bank and settings live in the "Administrar curso" menu.
+ */
+export const PROFESSOR_COURSE_TABS: readonly NavTab[] = [
+  GENERAL_TAB,
+  { id: 'grades', label: 'courses.nav.grades', path: 'grades', icon: 'check' },
+  { id: 'attendance', label: 'courses.nav.attendance', path: 'attendance', icon: 'calendar' },
+  { id: 'ranking', label: 'courses.nav.ranking', path: 'ranking', icon: 'star' },
+  { id: 'community', label: 'courses.nav.community', path: 'community', icon: 'chat' },
+];
+
+/** Tabs a student sees: course content, their progress, attempts and attendance. */
+export const STUDENT_COURSE_TABS: readonly NavTab[] = [
+  GENERAL_TAB,
+  { id: 'progress', label: 'courses.nav.myProgress', path: 'progress', icon: 'map' },
+  { id: 'ranking', label: 'courses.nav.ranking', path: 'ranking', icon: 'star' },
+  { id: 'market', label: 'courses.nav.market', path: 'market', icon: 'bag' },
+  { id: 'community', label: 'courses.nav.community', path: 'community', icon: 'chat' },
+];
+
 /**
  * Presentational navigation bar for the professor and student cohort layout.
  * Keyboard accessible, with semantic navigation links and active route highlighting.
@@ -201,57 +232,11 @@ export class CohortProfessorNavComponent {
   /** Tabs the member's pack cannot open (their endpoints would answer 403). */
   readonly hiddenTabs = input<readonly string[]>([]);
 
-  /** The course content: the first tab of both the professor and the student navigation. */
-  private readonly generalTab: NavTab = {
-    id: 'general',
-    label: 'courses.nav.general',
-    path: 'general',
-    icon: 'folder',
-    exact: true,
-  };
-
-  /**
-   * The professor's tabs: the course, what they run every week (grades, attendance), the ranking
-   * and the community. The summary is gone (it repeated these tabs); the market, participants,
-   * question bank and settings live in the "Administrar curso" menu.
-   */
-  private readonly allNavTabs: NavTab[] = [
-    this.generalTab,
-    { id: 'grades', label: 'courses.nav.grades', path: 'grades', icon: 'check' },
-    { id: 'attendance', label: 'courses.nav.attendance', path: 'attendance', icon: 'calendar' },
-    { id: 'ranking', label: 'courses.nav.ranking', path: 'ranking', icon: 'star' },
-    { id: 'community', label: 'courses.nav.community', path: 'community', icon: 'chat' },
-  ];
-
-  /** Tabs a student sees: course content, their progress, attempts and attendance. */
-  private readonly studentNavTabs: NavTab[] = [
-    this.generalTab,
-    {
-      id: 'progress',
-      label: 'courses.nav.myProgress',
-      path: 'progress',
-      icon: 'map',
-    },
-    {
-      id: 'ranking',
-      label: 'courses.nav.ranking',
-      path: 'ranking',
-      icon: 'star',
-    },
-    { id: 'market', label: 'courses.nav.market', path: 'market', icon: 'bag' },
-    {
-      id: 'community',
-      label: 'courses.nav.community',
-      path: 'community',
-      icon: 'chat',
-    },
-  ];
-
   readonly navTabs = computed(() => {
     const hidden = this.hiddenTabs();
     if (this.isStudent()) {
-      return this.studentNavTabs.filter(tab => !hidden.includes(tab.id));
+      return STUDENT_COURSE_TABS.filter(tab => !hidden.includes(tab.id));
     }
-    return this.allNavTabs.filter(tab => !hidden.includes(tab.id));
+    return PROFESSOR_COURSE_TABS.filter(tab => !hidden.includes(tab.id));
   });
 }

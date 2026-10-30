@@ -3548,6 +3548,18 @@
     "home": "Plataforma, ir ao início",
     "breadcrumb": "Trilha de navegação",
     "breadcrumbHome": "Página inicial",
+    "changeCourse": "Trocar de curso",
+    "yourCourses": "Seus cursos",
+    "allCourses": "Ver todos os meus cursos",
+    "quickSearch": {
+      "label": "Ir a um curso ou tela",
+      "placeholder": "Ir a um curso ou tela…",
+      "clear": "Limpar busca",
+      "results": "Resultados",
+      "recent": "Recentes",
+      "empty": "Não encontramos nada com esse nome.",
+      "course": "Curso"
+    },
     "skipToContent": "Pular para o conteúdo",
     "account": {
       "arcade": "Arcade",

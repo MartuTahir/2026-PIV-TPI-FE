@@ -3555,6 +3555,18 @@
     "home": "Platform, go home",
     "breadcrumb": "Breadcrumb",
     "breadcrumbHome": "Home",
+    "changeCourse": "Switch course",
+    "yourCourses": "Your courses",
+    "allCourses": "See all my courses",
+    "quickSearch": {
+      "label": "Go to a course or screen",
+      "placeholder": "Go to a course or screen…",
+      "clear": "Clear search",
+      "results": "Results",
+      "recent": "Recent",
+      "empty": "Nothing found with that name.",
+      "course": "Course"
+    },
     "skipToContent": "Skip to content",
     "account": {
       "themeLightShort": "Light theme",

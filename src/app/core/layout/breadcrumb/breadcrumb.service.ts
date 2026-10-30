@@ -55,7 +55,7 @@ export interface PageCrumb {
 }
 
 /**
- * Trail shown in the top bar, so no screen draws its own breadcrumb.
+ * Trail shown under the top bar, so no screen draws its own breadcrumb.
  *
  * Built from the router: the shell section that owns the URL, then every route of the active
  * branch that declares a `title` (resolved at navigation time, so it follows the language on the
@@ -83,7 +83,7 @@ export class BreadcrumbService {
   /** Pages that name their own parent crumb; the last one that answers wins. */
   private readonly parents = signal<readonly (() => PageCrumb | null)[]>([]);
 
-  private readonly trail = computed<PageCrumb[]>(() => {
+  readonly trail = computed<PageCrumb[]>(() => {
     const url = this.url();
     this.i18n.lang();
     const trail: PageCrumb[] = [];
