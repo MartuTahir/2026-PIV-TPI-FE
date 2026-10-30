@@ -116,8 +116,6 @@ describe('NotificationsPageComponent', () => {
   let queryParams: BehaviorSubject<ParamMap>;
   let router: {
     url: string;
-    parseUrl: DefaultUrlSerializer['parse'];
-    serializeUrl: DefaultUrlSerializer['serialize'];
     navigate: ReturnType<typeof vi.fn>;
     navigateByUrl: ReturnType<typeof vi.fn>;
   };
@@ -179,9 +177,8 @@ describe('NotificationsPageComponent', () => {
   beforeEach(() => {
     http = new HttpStub();
     router = {
+      // The page reads the active URL to keep the organization prefix on the notification target.
       url: '/notifications',
-      parseUrl: new DefaultUrlSerializer().parse,
-      serializeUrl: new DefaultUrlSerializer().serialize,
       navigate: vi.fn().mockResolvedValue(true),
       navigateByUrl: vi.fn().mockResolvedValue(true),
     };

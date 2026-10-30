@@ -10,6 +10,7 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { courseMarketContextDouble } from '../../../../testing/course-market-context.testing';
 import { CatalogManageService } from '../../data-access/catalog-manage.service';
 import { ChestManageService } from '../../data-access/chest-manage.service';
+import { CHEST_STEP_EDITOR_ENABLED } from '../../data-access/chest-step-editor.flag';
 import { ChestResponse } from '../../data-access/chest.models';
 import { ChestEditManagePageComponent } from './chest-edit-manage-page.component';
 
@@ -36,7 +37,8 @@ describe('ChestEditManagePageComponent', () => {
   };
   let router: Router;
 
-  beforeEach(async () => {
+  /** Builds the page; `stepEditorEnabled` stands for `environment.chestStepEditorEnabled`. */
+  async function setup(stepEditorEnabled = true): Promise<void> {
     chestService = {
       chest: vi.fn(() => ({
         value: signal(MOCK_CHEST),
@@ -75,6 +77,7 @@ describe('ChestEditManagePageComponent', () => {
         }),
         { provide: PermissionsService, useValue: permissions },
         { provide: ToastService, useValue: toast },
+        { provide: CHEST_STEP_EDITOR_ENABLED, useValue: stepEditorEnabled },
       ],
     }).compileComponents();
 
@@ -85,7 +88,9 @@ describe('ChestEditManagePageComponent', () => {
     fixture.componentRef.setInput('courseId', 'C1');
     fixture.componentRef.setInput('chestId', '42');
     fixture.detectChanges();
-  });
+  }
+
+  beforeEach(() => setup());
 
   afterEach(() => TestBed.resetTestingModule());
 
@@ -112,5 +117,33 @@ describe('ChestEditManagePageComponent', () => {
       ...payload,
       version: 3,
     });
+  });
+
+  it('renders app-chest-editor when the query param is wizard=true', () => {
+    fixture.componentRef.setInput('wizard', 'true');
+    fixture.detectChanges();
+
+    expect(host().querySelector('app-chest-editor')).not.toBeNull();
+    expect(host().querySelector('app-chest-form')).toBeNull();
+  });
+
+  it('keeps the chest form for wizard=false or a bare wizard param', () => {
+    for (const value of ['false', '']) {
+      fixture.componentRef.setInput('wizard', value);
+      fixture.detectChanges();
+
+      expect(host().querySelector('app-chest-form')).not.toBeNull();
+      expect(host().querySelector('app-chest-editor')).toBeNull();
+    }
+  });
+
+  it('keeps the chest form when the environment turns the step editor off', async () => {
+    TestBed.resetTestingModule();
+    await setup(false);
+    fixture.componentRef.setInput('wizard', 'true');
+    fixture.detectChanges();
+
+    expect(host().querySelector('app-chest-form')).not.toBeNull();
+    expect(host().querySelector('app-chest-editor')).toBeNull();
   });
 });

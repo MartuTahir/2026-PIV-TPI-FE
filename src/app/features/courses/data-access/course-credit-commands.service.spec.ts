@@ -7,14 +7,15 @@ import {
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
-import { catchError, throwError } from 'rxjs';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { TimeoutError, catchError, throwError } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { ApiError, toProblemDetails } from '../../../core/models/problem-details.model';
 import {
   CREDIT_COMMAND_LIMITS,
+  CREDIT_COMMAND_TIMEOUT_MS,
   CourseCreditCommandsService,
   type CourseCreditCommand,
   isValidCreditAllocation,
@@ -187,6 +188,27 @@ describe('CourseCreditCommandsService', () => {
         });
       expect(service.pending('teacher', 'cohort')).toBeDefined();
     });
+  });
+  it('gives up waiting after 30 s but keeps the operation and its key, so a retry cannot add twice', () => {
+    vi.useFakeTimers();
+    try {
+      const topUp = { ...command, mode: 'topUp' as const };
+      let received: unknown;
+      service.execute(topUp).subscribe({ error: (failure: unknown) => (received = failure) });
+      const first = http.expectOne(base + '/student/top-ups/credits');
+      const key = first.request.headers.get('Idempotency-Key');
+      vi.advanceTimersByTime(CREDIT_COMMAND_TIMEOUT_MS);
+      expect(received).toBeInstanceOf(TimeoutError);
+      expect(first.cancelled).toBe(true);
+      expect(service.pending('teacher', 'cohort')).toEqual({ ...topUp, studentIds: ['student'] });
+      service.execute(topUp).subscribe();
+      const retry = http.expectOne(base + '/student/top-ups/credits');
+      expect(retry.request.headers.get('Idempotency-Key')).toBe(key);
+      retry.flush({ policy_version: 'CREDITS_V1' });
+      expect(service.pending('teacher', 'cohort')).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
   });
   it('does not automatically retry a conflicting idempotency key', () => {
     service.execute({ ...command, mode: 'topUp' }).subscribe({ error: () => undefined });

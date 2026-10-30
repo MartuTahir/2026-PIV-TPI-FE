@@ -43,6 +43,7 @@ import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.compo
 import { pollEvery } from '../../../../core/utils/poll-every';
 import { addedAgentMention, mentionsAgent } from '../../../../shared/agent/agent.models';
 import { ThreadAttachmentsCoordinator } from '../../data-access/thread-attachments';
+import { AgentAvailabilityService } from '../../../../shared/agent/agent-availability.service';
 import { attachmentPreviewKind } from '../../data-access/attachment-preview';
 import {
   communityAttachmentContentType,
@@ -262,7 +263,9 @@ export class ThreadPageComponent implements OnInit {
   readonly postAgentNotes = computed(() => this.agent.postAgentNotes(this.post()?.agentNotes));
 
   /** The agent can be mentioned here: never in a challenge resolution, so it gives no solution. */
-  readonly canMentionAgent = computed(() => this.agent.canMentionAgent(this.post()));
+  readonly canMentionAgent = computed(
+    () => this.agent.canMentionAgent(this.post()) && this.agentAvailable(),
+  );
 
   /**
    * What the one live region of the page says about the agent: that it is writing, that its note
@@ -270,6 +273,18 @@ export class ThreadPageComponent implements OnInit {
    * is never read out whole.
    */
   readonly agentAnnouncement = this.agent.agentAnnouncement;
+
+  /**
+   * The reads ran out with a note still pending: the notes say the agent is taking longer and
+   * offer to keep waiting. The backend fails a note that never gets an answer later on.
+   */
+  readonly agentTimedOut = this.agent.agentTimedOut;
+
+  /**
+   * The reads ran out and the note of a mention never showed up, so there is no note to hang the
+   * "keep waiting" action on: the page offers it by itself.
+   */
+  readonly agentNoteMissing = this.agent.agentNoteMissing;
 
   /** True while the notes are being read again. */
   private readonly refreshingAgent = this.agent.refreshingAgent;
@@ -310,6 +325,11 @@ export class ThreadPageComponent implements OnInit {
       this.route.parent?.snapshot.paramMap.get('cohortId') ??
       this.route.snapshot.paramMap.get('cohortId') ??
       '',
+  );
+
+  /** Whether the teacher left the course @agente on, so the thread offers it. */
+  private readonly agentAvailable = inject(AgentAvailabilityService).availability(
+    () => this.cohortId() || undefined,
   );
 
   /** Current post UUID from route params. */
@@ -862,6 +882,9 @@ export class ThreadPageComponent implements OnInit {
         this.commentComposerTarget.set(null);
         this.toastService.success(this.i18n.t('community.thread.comments.success'));
         this.focusComment(created.id);
+        if (this.canMentionAgent() && mentionsAgent(text)) {
+          this.waitForAgent(created.id);
+        }
       },
       error: err => {
         this.isCommenting.set(false);
@@ -1132,6 +1155,11 @@ export class ThreadPageComponent implements OnInit {
     this.agent.refreshAgentNotes(this.postId(), this.agentNotes(), notes => {
       this.post.update(p => (p ? { ...p, agentNotes: notes } : p));
     });
+  }
+
+  /** Waits for the agent again after the reads ran out, from the note that is taking longer. */
+  keepWaitingForAgent(): void {
+    this.agent.keepWaiting();
   }
 
   /** Starts waiting for a note of the agent and says so in the live region. */

@@ -131,8 +131,8 @@
   order: -1;
 }
 
-/* Back to the quiz, always in the bottom right corner. */
-.panel-foot .back-button {
+/* The main action goes in the bottom right corner; "Volver al cuestionario" sits to its left. */
+.panel-foot .add-checked-button {
   margin-left: auto;
 }
 

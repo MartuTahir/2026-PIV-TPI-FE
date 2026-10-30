@@ -82,6 +82,10 @@ const EXPECTED: Record<Role, Capability[]> = {
     'manageBadges',
     'readGoalContributors',
     'viewCohortEconomy',
+    'readCohortCommunityStats',
+    'readCohortRiskSummary',
+    'readCohortSurveyKpis',
+    'readCohortAiConsumption',
   ],
   GESTOR: [
     'editRoadmap',
@@ -109,6 +113,8 @@ const EXPECTED: Record<Role, Capability[]> = {
     'viewUserStats',
     'viewCohortEconomy',
     'viewCourseStats',
+    'readCohortCommunityStats',
+    'readCohortAiConsumption',
   ],
   ADMIN: [
     'editRoadmap',
@@ -126,15 +132,19 @@ const EXPECTED: Record<Role, Capability[]> = {
     'readParameters',
     'manageParameters',
     'manageSystemSettings',
+    'openSystemSettings',
     'viewAlerts',
     'manageAlertThresholds',
     'viewPlatformKpis',
+    'viewPlatformOverview',
     'useReportBuilder',
     'saveReportTemplates',
     'viewAiProviders',
     'viewAiModels',
     'viewAiConsumption',
     'viewAiCalibration',
+    'viewInstitutionalGoldenSet',
+    // `manageInstitutionalGoldenSet` has no role fallback: see 'institutional GoldenSet permissions'.
     'viewAiRubricTemplates',
     'manageAiProviders',
     'manageAiModels',
@@ -144,10 +154,18 @@ const EXPECTED: Record<Role, Capability[]> = {
     'readGoalContributors',
     'manageTerms',
     'readAdministrativeAudit',
+    'readUsersAudit',
     'editCourseCatalog',
     'createSubject',
     'viewIaGovernanceAlerts',
     'viewTeacherPanel',
+    'followSourcesFreshness',
+    'viewPlatformTeacherPanel',
+    'openTeacherPanel',
+    'readCohortCommunityStats',
+    'readCohortRiskSummary',
+    'readCohortSurveyKpis',
+    'readCohortAiConsumption',
     'viewCourseAttempts',
     'pickTeacherPanelCourse',
     'editUsers',
@@ -177,10 +195,12 @@ describe('PermissionsService · capability table', () => {
     });
   }
 
-  it('allows source freshness only without organization context', () => {
-    expect(permissionsFor('ADMIN').can('followSourcesFreshness')).toBe(false);
+  // The Backoffice serves the monitor to organization admins (tpi-backoffice 0619c83c), and a
+  // platform session cannot open /admin at all: an organization capability like any other.
+  it('offers source freshness inside an organization and not to a platform session', () => {
+    expect(permissionsFor('ADMIN').can('followSourcesFreshness')).toBe(true);
     TestBed.resetTestingModule();
-    expect(permissionsFor('ADMIN', 'error', [], null).can('followSourcesFreshness')).toBe(true);
+    expect(permissionsFor('ADMIN', 'error', [], null).can('followSourcesFreshness')).toBe(false);
   });
 
   it('denies organization capabilities to platform sessions while allowing granted platform capabilities', () => {
@@ -195,6 +215,92 @@ describe('PermissionsService · capability table', () => {
     expect(permissions.can('viewIaGovernanceAlerts')).toBe(false);
     expect(permissions.can('openBackoffice')).toBe(false);
     expect(permissions.can('readPlatformAccounts')).toBe(true);
+  });
+});
+
+describe('PermissionsService · organization Git integration', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('follows backoffice.git.write inside an organization, whatever the role', () => {
+    for (const role of ['ADMIN', 'GESTOR'] as const) {
+      expect(
+        permissionsFor(role, 'ready', ['backoffice.git.write']).can('manageOrganizationGit'),
+      ).toBe(true);
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('stays closed without the code even for an ADMIN', () => {
+    expect(permissionsFor('ADMIN', 'ready', []).can('manageOrganizationGit')).toBe(false);
+  });
+
+  it('stays closed without an organization context or before the snapshot is ready', () => {
+    expect(
+      permissionsFor('ADMIN', 'ready', ['backoffice.git.write'], null).can('manageOrganizationGit'),
+    ).toBe(false);
+    TestBed.resetTestingModule();
+    expect(
+      permissionsFor('ADMIN', 'error', ['backoffice.git.write']).can('manageOrganizationGit'),
+    ).toBe(false);
+  });
+});
+
+describe('PermissionsService · settings entry', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('opens the settings screen with either the SYS write or the organization Git grant', () => {
+    for (const code of ['backoffice.settings.write', 'backoffice.git.write']) {
+      expect(permissionsFor('ADMIN', 'ready', [code]).can('openSystemSettings')).toBe(true);
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('keeps the settings screen closed without either code', () => {
+    expect(permissionsFor('ADMIN', 'ready', []).can('openSystemSettings')).toBe(false);
+  });
+
+  it('keeps the settings screen on the ADMIN role even with the Git code', () => {
+    expect(
+      permissionsFor('GESTOR', 'ready', ['backoffice.git.write']).can('openSystemSettings'),
+    ).toBe(false);
+  });
+
+  it('keeps the capability scoped to an organization session', () => {
+    expect(
+      permissionsFor('ADMIN', 'ready', ['backoffice.git.write'], null).can('openSystemSettings'),
+    ).toBe(false);
+  });
+});
+
+describe('PermissionsService · Users platform git-link setting', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('follows users.platform-settings.write for a platform account', () => {
+    expect(
+      permissionsFor('ADMIN', 'ready', ['users.platform-settings.write'], null).can(
+        'managePlatformGitLinkSettings',
+      ),
+    ).toBe(true);
+  });
+
+  it('stays closed inside an organization, even with the code', () => {
+    expect(
+      permissionsFor('ADMIN', 'ready', ['users.platform-settings.write']).can(
+        'managePlatformGitLinkSettings',
+      ),
+    ).toBe(false);
+  });
+
+  it('stays closed without the code or before the snapshot is ready', () => {
+    expect(permissionsFor('ADMIN', 'ready', [], null).can('managePlatformGitLinkSettings')).toBe(
+      false,
+    );
+    TestBed.resetTestingModule();
+    expect(
+      permissionsFor('ADMIN', 'error', ['users.platform-settings.write'], null).can(
+        'managePlatformGitLinkSettings',
+      ),
+    ).toBe(false);
   });
 });
 
@@ -585,7 +691,7 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['readCohortById', 'course.cohort.read'],
     ['pickTeacherPanelCourse', 'course.cohort.read'],
     ['viewCourseAttempts', 'engine-challenge.course-attempt.read'],
-    ['manageBadges', 'roadmap.badge.read'],
+    ['manageBadges', 'roadmap.badges.read'],
     ['readGoalContributors', 'market.goal-contributors.read'],
     ['viewUserStats', 'users.stats.read'],
     ['viewOrganizationEconomy', 'accounting.economy.read'],
@@ -594,6 +700,12 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['settleAuctions', 'market.auction-settlement.write'],
     ['previewChallenges', 'engine-challenge.challenge.read'],
     ['readAdministrativeAudit', 'backoffice.audit.read'],
+    ['readUsersAudit', 'users.audit.read'],
+    // The blocks of the cohort summary tab, one code per backend that answers them.
+    ['readCohortCommunityStats', 'community.audit.read'],
+    ['readCohortRiskSummary', 'backoffice.reports.read'],
+    ['readCohortSurveyKpis', 'backoffice.csat.read'],
+    ['readCohortAiConsumption', 'llm.budget.read'],
   ];
 
   for (const [capability, code] of MAPPED) {
@@ -643,7 +755,17 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['manageTerms', 'users.legal-terms.write'],
     // GESTOR holds the code in its pack, develop keeps the organization-wide scope to ADMIN.
     ['editGlobalConfig', 'backoffice.org-reports.read'],
+    // The panel of every course of the organization rides on the same organization-wide scope.
+    ['viewPlatformTeacherPanel', 'backoffice.org-reports.read'],
   ];
+
+  it('keeps the panel of every course closed to a GESTOR that holds backoffice.org-reports.read', () => {
+    expect(
+      permissionsFor('GESTOR', 'ready', ['backoffice.org-reports.read']).can(
+        'viewPlatformTeacherPanel',
+      ),
+    ).toBe(false);
+  });
 
   for (const [capability, code] of ADMIN_BOUND) {
     it(`${capability} needs both ${code} and the ADMIN role`, () => {
@@ -691,15 +813,17 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     expect(permissionsFor('PROFESSOR', 'error').can('viewAiConsumption')).toBe(false);
   });
 
-  it('opens source freshness with backoffice.ingestion.read only without organization', () => {
+  it('opens source freshness inside an organization only with backoffice.ingestion.read', () => {
+    expect(
+      permissionsFor('ADMIN', 'ready', ['backoffice.ingestion.read']).can('followSourcesFreshness'),
+    ).toBe(true);
+    TestBed.resetTestingModule();
+    expect(permissionsFor('ADMIN', 'ready', []).can('followSourcesFreshness')).toBe(false);
+    TestBed.resetTestingModule();
     expect(
       permissionsFor('ADMIN', 'ready', ['backoffice.ingestion.read'], null).can(
         'followSourcesFreshness',
       ),
-    ).toBe(true);
-    TestBed.resetTestingModule();
-    expect(
-      permissionsFor('ADMIN', 'ready', ['backoffice.ingestion.read']).can('followSourcesFreshness'),
     ).toBe(false);
   });
 });
@@ -768,5 +892,212 @@ describe('PermissionsService · aggregated statistics codes', () => {
 
   it('keeps the organization pack screens off the role fallback of a GESTOR', () => {
     expect(permissionsFor('GESTOR', 'error').can('readOrganizationPacks')).toBe(false);
+  });
+});
+
+describe('institutional GoldenSet permissions', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  for (const [capability, code] of [
+    ['viewInstitutionalGoldenSet', 'llm.golden-set.read'],
+    ['manageInstitutionalGoldenSet', 'llm.golden-set.write'],
+  ] as const) {
+    it(`grants ${capability} only with its own permission code`, () => {
+      expect(permissionsFor('ADMIN', 'ready', [code]).can(capability)).toBe(true);
+    });
+    it(`does not substitute calibration access for ${capability}`, () => {
+      expect(permissionsFor('ADMIN', 'ready', ['llm.calibrations.read']).can(capability)).toBe(
+        false,
+      );
+    });
+    it(`honors an explicit ${code} grant for a permission-managed account without legacy roles`, () => {
+      const permissions = permissionsFor('ADMIN', 'ready', [code]);
+      TestBed.inject(TokenStoreService).patchClaims({ roles: [] });
+      expect(permissions.can(capability)).toBe(true);
+    });
+    it(`does not open organization GoldenSet to a platform session with ${code}`, () => {
+      expect(permissionsFor('ADMIN', 'ready', [code], null).can(capability)).toBe(false);
+    });
+    for (const role of ['PROFESSOR', 'GESTOR'] as const) {
+      it(`keeps the backend role condition for ${role} despite ${code}`, () => {
+        expect(permissionsFor(role, 'ready', [code]).can(capability)).toBe(false);
+      });
+    }
+  }
+  it('does not grant writes to a read-only ADMIN', () => {
+    const permissions = permissionsFor('ADMIN', 'ready', ['llm.golden-set.read']);
+    expect(permissions.can('manageInstitutionalGoldenSet')).toBe(false);
+  });
+
+  for (const state of ['loading', 'error'] as const) {
+    it(`fails closed on writes while the snapshot is ${state}`, () => {
+      expect(permissionsFor('ADMIN', state).can('manageInstitutionalGoldenSet')).toBe(false);
+    });
+    it(`keeps reads on the ADMIN role while the snapshot is ${state}`, () => {
+      expect(permissionsFor('ADMIN', state).can('viewInstitutionalGoldenSet')).toBe(true);
+    });
+    for (const role of ['PROFESSOR', 'GESTOR'] as const) {
+      it(`denies ${role} reads while the snapshot is ${state}`, () => {
+        expect(permissionsFor(role, state).can('viewInstitutionalGoldenSet')).toBe(false);
+      });
+    }
+  }
+});
+
+/** The snapshot as a pair of signals, so a test can move it from `loading` to `ready` and back. */
+function permissionsOverSnapshot(
+  role: Role,
+  organizationId: string | null = 'org-tup',
+): {
+  permissions: PermissionsService;
+  state: ReturnType<typeof signal<CapabilityLoadState>>;
+  granted: ReturnType<typeof signal<ReadonlySet<string>>>;
+} {
+  const state = signal<CapabilityLoadState>('loading');
+  const granted = signal<ReadonlySet<string>>(new Set());
+  TestBed.configureTestingModule({
+    providers: [
+      provideRouter([]),
+      {
+        provide: UserCapabilitiesService,
+        useValue: {
+          state,
+          has: (permission: string): boolean => state() === 'ready' && granted().has(permission),
+        },
+      },
+    ],
+  });
+  TestBed.inject(TokenStoreService).setFromMe({ ...meWithRole(role), organizationId });
+  return { permissions: TestBed.inject(PermissionsService), state, granted };
+}
+
+describe('PermissionsService · teacher panel entry', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  const COURSE_CODE = 'backoffice.reports.read';
+  const AGGREGATE_CODE = 'backoffice.org-reports.read';
+
+  it('opens the panel to an ADMIN that only holds the organization-wide report code', () => {
+    const admin = permissionsFor('ADMIN', 'ready', [AGGREGATE_CODE]);
+
+    expect(admin.can('openTeacherPanel')).toBe(true);
+    // The course panel stays closed: its endpoint asks the course code, not the aggregate one.
+    expect(admin.can('viewTeacherPanel')).toBe(false);
+    expect(admin.can('viewPlatformTeacherPanel')).toBe(true);
+  });
+
+  it('opens the panel to an account that only holds the course report code', () => {
+    const professor = permissionsFor('PROFESSOR', 'ready', [COURSE_CODE]);
+
+    expect(professor.can('openTeacherPanel')).toBe(true);
+    expect(professor.can('viewTeacherPanel')).toBe(true);
+    expect(professor.can('viewPlatformTeacherPanel')).toBe(false);
+  });
+
+  it('opens the panel to an ADMIN that holds both codes', () => {
+    const admin = permissionsFor('ADMIN', 'ready', [COURSE_CODE, AGGREGATE_CODE]);
+
+    expect(admin.can('openTeacherPanel')).toBe(true);
+    expect(admin.can('viewTeacherPanel')).toBe(true);
+    expect(admin.can('viewPlatformTeacherPanel')).toBe(true);
+  });
+
+  it('keeps the panel closed to a ready snapshot with neither report code', () => {
+    expect(
+      permissionsFor('ADMIN', 'ready', ['backoffice.alerts.read']).can('openTeacherPanel'),
+    ).toBe(false);
+  });
+
+  it('keeps the aggregate closed to a GESTOR: the organization-wide scope is the ADMIN role', () => {
+    // The GESTOR pack holds the aggregate code, but develop answers 403 to the role.
+    expect(permissionsFor('GESTOR', 'ready', [AGGREGATE_CODE]).can('openTeacherPanel')).toBe(false);
+  });
+
+  it('keeps the panel closed to a platform session, which has no organization to report on', () => {
+    expect(
+      permissionsFor('ADMIN', 'ready', [COURSE_CODE, AGGREGATE_CODE], null).can('openTeacherPanel'),
+    ).toBe(false);
+  });
+
+  it('falls back to the role table while the snapshot is loading or failed', () => {
+    for (const state of ['loading', 'error'] as const) {
+      expect(permissionsFor('ADMIN', state).can('openTeacherPanel')).toBe(true);
+      TestBed.resetTestingModule();
+      expect(permissionsFor('PROFESSOR', state).can('openTeacherPanel')).toBe(false);
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('follows the snapshot from loading to ready and when a grant is withdrawn', () => {
+    const { permissions, state, granted } = permissionsOverSnapshot('ADMIN');
+
+    expect(permissions.can('openTeacherPanel')).toBe(true);
+
+    granted.set(new Set([AGGREGATE_CODE]));
+    state.set('ready');
+    expect(permissions.can('openTeacherPanel')).toBe(true);
+
+    granted.set(new Set());
+    expect(permissions.can('openTeacherPanel')).toBe(false);
+  });
+
+  it('is derived from the two capabilities, so its role table is their union', () => {
+    for (const role of ['STUDENT', 'PROFESSOR', 'GESTOR', 'ADMIN'] as const) {
+      const permissions = permissionsFor(role);
+      expect(permissions.can('openTeacherPanel')).toBe(
+        permissions.can('viewTeacherPanel') || permissions.can('viewPlatformTeacherPanel'),
+      );
+      TestBed.resetTestingModule();
+    }
+  });
+});
+
+describe('PermissionsService · cohort summary blocks', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  const BLOCKS: readonly [Capability, string][] = [
+    ['readCohortCommunityStats', 'community.audit.read'],
+    ['readCohortRiskSummary', 'backoffice.reports.read'],
+    ['readCohortSurveyKpis', 'backoffice.csat.read'],
+    ['readCohortAiConsumption', 'llm.budget.read'],
+  ];
+
+  for (const [capability, code] of BLOCKS) {
+    it(`${capability} follows the snapshot from loading to ready, and drops with the grant`, () => {
+      const { permissions, state, granted } = permissionsOverSnapshot('PROFESSOR');
+      // Loading: the role table of the person who sees the tab decides.
+      expect(permissions.can(capability)).toBe(true);
+
+      granted.set(new Set([code]));
+      state.set('ready');
+      expect(permissions.can(capability)).toBe(true);
+
+      granted.set(new Set());
+      expect(permissions.can(capability)).toBe(false);
+    });
+  }
+
+  it('offers the community numbers to every role that sees the tab while the snapshot is not ready', () => {
+    for (const role of ['PROFESSOR', 'GESTOR', 'ADMIN'] as const) {
+      expect(permissionsFor(role, 'loading').can('readCohortCommunityStats')).toBe(true);
+      TestBed.resetTestingModule();
+    }
+    expect(permissionsFor('STUDENT', 'loading').can('readCohortCommunityStats')).toBe(false);
+  });
+
+  it('keeps the risk and survey blocks to the roles the Backoffice answers by role in code', () => {
+    // `legacyRoles = {"ADMIN", "PROFESSOR"}` on `/reports/courses/{id}/teacher` and `/kpis`.
+    for (const capability of ['readCohortRiskSummary', 'readCohortSurveyKpis'] as const) {
+      expect(permissionsFor('GESTOR', 'error').can(capability)).toBe(false);
+      TestBed.resetTestingModule();
+      expect(permissionsFor('PROFESSOR', 'error').can(capability)).toBe(true);
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('opens the risk block to a GESTOR whose pack holds the reports code', () => {
+    expect(
+      permissionsFor('GESTOR', 'ready', ['backoffice.reports.read']).can('readCohortRiskSummary'),
+    ).toBe(true);
   });
 });

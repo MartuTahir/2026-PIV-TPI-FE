@@ -69,14 +69,6 @@ function readFragment(hash: string): { classId: string; token: string } | null {
               <generic-button variant="primary" size="lg" [block]="true" (click)="confirm()">
                 {{ 'courses.attendance.scan.confirm' | t }}
               </generic-button>
-              @if (logoutFailed()) {
-                <generic-callout
-                  tone="danger"
-                  [title]="'courses.attendance.scan.logoutErrorTitle' | t"
-                >
-                  <p>{{ 'courses.attendance.scan.logoutErrorBody' | t }}</p>
-                </generic-callout>
-              }
               <generic-button
                 variant="link"
                 [block]="true"
@@ -165,7 +157,6 @@ export class AttendanceScanPageComponent {
   protected readonly claim = signal<AttendanceClaim | undefined>(undefined);
   protected readonly errorMessage = signal('');
   protected readonly isLoggingOut = signal(false);
-  protected readonly logoutFailed = signal(false);
 
   /** QR data kept in memory until the claim succeeds, so a failed claim can be retried. */
   private pendingScan: { classId: string; token: string } | null = null;
@@ -203,17 +194,11 @@ export class AttendanceScanPageComponent {
 
   protected switchAccount(): void {
     if (this.isLoggingOut()) return;
-    this.logoutFailed.set(false);
     this.isLoggingOut.set(true);
-    this.auth.logout().subscribe({
-      next: () => {
-        this.isLoggingOut.set(false);
-        this.state.set('login');
-      },
-      error: () => {
-        this.isLoggingOut.set(false);
-        this.logoutFailed.set(true);
-      },
+    // `logout()` never fails: it warns the person itself when the server could not confirm it.
+    this.auth.logout().subscribe(() => {
+      this.isLoggingOut.set(false);
+      this.state.set('login');
     });
   }
 

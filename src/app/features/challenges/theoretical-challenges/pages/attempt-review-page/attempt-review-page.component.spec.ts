@@ -71,6 +71,7 @@ describe('AttemptReviewPageComponent', () => {
       { itemVersionId: 3, pointsObtained: 12.5, pointsPossible: 25 },
       { itemVersionId: 4, pointsObtained: null, pointsPossible: 25 },
     ],
+    manuallyAdjusted: false,
     ...over,
   });
 
@@ -340,6 +341,7 @@ describe('AttemptReviewPageComponent feedback and appeals (HU121, HU122)', () =>
       { itemVersionId: 1, pointsObtained: 50, pointsPossible: 50 },
       { itemVersionId: 4, pointsObtained: 40, pointsPossible: 50 },
     ],
+    manuallyAdjusted: false,
   };
   const service = { load: vi.fn() };
   const appeals = { list: vi.fn(), appeal: vi.fn() };

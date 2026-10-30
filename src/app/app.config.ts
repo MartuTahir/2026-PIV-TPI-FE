@@ -36,6 +36,7 @@ import { GlobalErrorHandler } from './core/error-handling/global-error-handler';
 import { AuthService } from './core/auth/auth.service';
 import { LocalizedTitleStrategy } from './core/i18n/localized-title.strategy';
 import { provideI18n } from './core/i18n';
+import { provideSystemLanguage } from './core/config/system-settings';
 
 import { adminErrorInterceptor } from './features/admin';
 
@@ -63,6 +64,7 @@ export const appConfig: ApplicationConfig = {
     ),
     provideAnimationsAsync(),
     provideI18n(),
+    provideSystemLanguage(),
     { provide: TitleStrategy, useExisting: LocalizedTitleStrategy },
     { provide: ErrorHandler, useClass: GlobalErrorHandler },
     provideAppInitializer(() => firstValueFrom(inject(AuthService).restoreSessionOnBoot())),

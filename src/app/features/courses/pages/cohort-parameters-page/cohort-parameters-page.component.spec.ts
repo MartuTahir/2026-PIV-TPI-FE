@@ -239,7 +239,7 @@ describe('CohortParametersPageComponent', () => {
     ];
     for (const [status, key] of cases) {
       failSaveWith(status);
-      expect(component.parametersError()).toBe(es.t(`courses.parameters.errors.${key}`));
+      expect(component.parametersMutationError()).toBe(es.t(`courses.parameters.errors.${key}`));
       expect(component.isSavingParameters()).toBe(false);
     }
     expect(service.reload).not.toHaveBeenCalled();
@@ -247,13 +247,15 @@ describe('CohortParametersPageComponent', () => {
 
   it('reads the configuration again when the revision is stale', () => {
     failSaveWith(409);
-    expect(component.parametersError()).toBe(es.t('courses.parameters.errors.conflict'));
+    expect(component.parametersMutationError()).toBe(es.t('courses.parameters.errors.conflict'));
 
     service.restoreCohortParameter.mockReturnValueOnce(
       throwError(() => new HttpErrorResponse({ status: 428 })),
     );
     component.restoreParameter('PAR-03');
-    expect(component.parametersError()).toBe(es.t('courses.parameters.errors.revisionRequired'));
+    expect(component.parametersMutationError()).toBe(
+      es.t('courses.parameters.errors.revisionRequired'),
+    );
 
     expect(service.reload).toHaveBeenCalledTimes(2);
   });
@@ -264,7 +266,7 @@ describe('CohortParametersPageComponent', () => {
 
     component.saveParameters(payload);
 
-    expect(component.parametersError()).toBeNull();
+    expect(component.parametersMutationError()).toBeNull();
   });
 
   it('explains a failed load and falls back to a generic message', () => {
@@ -275,7 +277,7 @@ describe('CohortParametersPageComponent', () => {
     expect(component.parametersError()).toBe(es.t('courses.parameters.errors.forbidden'));
 
     service.error.set(new Error('offline'));
-    expect(component.parametersError()).toBe(es.t('courses.parameters.errors.generic'));
+    expect(component.parametersError()).toBe(es.t('courses.parameters.errors.loadGeneric'));
   });
 
   it('shows the load error instead of breaking when the backend is unavailable', () => {

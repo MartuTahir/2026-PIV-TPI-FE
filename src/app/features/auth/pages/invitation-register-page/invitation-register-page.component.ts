@@ -12,14 +12,22 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 
-import { GenericAvatar, GenericButton, GenericImportButton, GenericInput } from '@2026-p4-fe/ui';
+import {
+  GenericAvatar,
+  GenericBadge,
+  GenericButton,
+  GenericImportButton,
+  GenericInput,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { authScopedPath } from '../../../../core/auth/auth-navigation.util';
 import { InvitationFlowState } from '../../data-access/invitation-flow-state.service';
 import { invitationErrorMessage } from '../../data-access/invitation-errors';
 import { InvitationService } from '../../data-access/invitation.service';
-import { AuthShell } from '../../ui/auth-shell/auth-shell';
+import { AuthCardHead } from '../../ui/auth-card-head/auth-card-head';
+import { AuthStageController } from '../../ui/auth-stage/auth-stage.controller';
+import { AuthSteps } from '../../ui/auth-steps/auth-steps';
 import { PasswordStrength } from '../../ui/password-strength/password-strength';
 import { TermsAcceptanceComponent } from '../../ui/terms-acceptance/terms-acceptance.component';
 
@@ -29,6 +37,12 @@ const PASSWORD_VALIDATORS = [
   Validators.minLength(12),
   Validators.pattern(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$/),
 ];
+
+/** The form is two screens: the details first, then the optional photo. */
+type RegisterPhase = 'data' | 'photo';
+
+/** How long the mascot stays startled after a mistake. */
+const OOPS_MS = 600;
 
 const AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const AVATAR_MAX_BYTES = 5 * 1024 * 1024;
@@ -53,8 +67,10 @@ function passwordsMatch(group: {
   standalone: true,
   imports: [
     ReactiveFormsModule,
-    AuthShell,
+    AuthCardHead,
+    AuthSteps,
     GenericAvatar,
+    GenericBadge,
     GenericButton,
     GenericImportButton,
     GenericInput,
@@ -72,19 +88,15 @@ export class InvitationRegisterPageComponent implements OnInit, OnDestroy {
   private readonly invitationService = inject(InvitationService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  /** Present when the page renders inside the auth stage; without it every change is immediate. */
+  private readonly stage = inject(AuthStageController, { optional: true });
   protected readonly i18n = inject(I18nPort);
 
   protected readonly peek = this.flow.peek;
   protected readonly email = computed(() => this.peek()?.email ?? '');
   protected readonly courseName = computed(() => this.peek()?.courseName ?? '');
-  protected readonly subtitle = computed(() => {
-    this.i18n.lang();
-    const courseName = this.courseName();
-    return courseName
-      ? this.i18n.t('invitation.register.courseSubtitle', { courseName })
-      : this.i18n.t('invitation.register.subtitle');
-  });
 
+  protected readonly phase = signal<RegisterPhase>('data');
   protected readonly loading = signal(false);
   protected readonly uploadingPhoto = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
@@ -119,6 +131,48 @@ export class InvitationRegisterPageComponent implements OnInit, OnDestroy {
     }
   }
 
+  /** Runs a visible change of screen: the stage spins the card and swaps while it is edge-on. */
+  private go(change: () => void): void {
+    if (this.stage) this.stage.turn(change);
+    else change();
+  }
+
+  private startled(): void {
+    this.stage?.react('oops', OOPS_MS);
+  }
+
+  /** Details done: the photo is the second screen. Nothing is sent yet. */
+  continueToPhoto(): void {
+    const controls = this.form.controls;
+    controls.password.setValue(controls.password.value.trim());
+    controls.confirmPassword.setValue(controls.confirmPassword.value.trim());
+    const incomplete = [
+      controls.firstNames,
+      controls.lastNames,
+      controls.legajo,
+      controls.password,
+      controls.confirmPassword,
+      controls.acceptTerms,
+    ].some(control => control.invalid);
+    if (incomplete || this.form.hasError('mismatch')) {
+      this.form.markAllAsTouched();
+      this.startled();
+      return;
+    }
+    this.errorMessage.set(null);
+    this.go(() => this.phase.set('photo'));
+  }
+
+  backToData(): void {
+    this.go(() => this.phase.set('data'));
+  }
+
+  /** Registers without a photo. */
+  skipPhoto(): void {
+    this.removePhoto();
+    this.submit();
+  }
+
   /** Client-side checks are UX only; users-service is the authority. */
   onPhotoSelected(files: File[]): void {
     const file = files[0];
@@ -126,10 +180,12 @@ export class InvitationRegisterPageComponent implements OnInit, OnDestroy {
 
     if (!AVATAR_TYPES.includes(file.type)) {
       this.photoError.set(this.i18n.t('invitation.register.invalidPhotoType'));
+      this.startled();
       return;
     }
     if (file.size > AVATAR_MAX_BYTES) {
       this.photoError.set(this.i18n.t('invitation.register.photoTooLarge'));
+      this.startled();
       return;
     }
 
@@ -151,10 +207,12 @@ export class InvitationRegisterPageComponent implements OnInit, OnDestroy {
           this.avatarKey.set(key);
           this.photoPreview.set(URL.createObjectURL(file));
           this.uploadingPhoto.set(false);
+          this.stage?.react('happy', OOPS_MS * 2);
         },
         error: () => {
           this.uploadingPhoto.set(false);
           this.photoError.set(this.i18n.t('invitation.register.photoUploadFailed'));
+          this.startled();
         },
       });
   }
@@ -177,6 +235,7 @@ export class InvitationRegisterPageComponent implements OnInit, OnDestroy {
     const termsVersion = this.termsVersion();
     if (!termsVersion) {
       this.errorMessage.set(this.i18n.t('invitation.register.currentTermsLoadFailed'));
+      this.startled();
       return;
     }
 
@@ -184,6 +243,9 @@ export class InvitationRegisterPageComponent implements OnInit, OnDestroy {
     this.form.controls.confirmPassword.setValue(this.form.controls.confirmPassword.value.trim());
     if (this.form.invalid || this.loading()) {
       this.form.markAllAsTouched();
+      // The mistakes are shown on the details screen.
+      this.phase.set('data');
+      this.startled();
       return;
     }
 
@@ -205,15 +267,15 @@ export class InvitationRegisterPageComponent implements OnInit, OnDestroy {
       .subscribe({
         next: response => {
           this.loading.set(false);
-          void this.router.navigateByUrl(
-            authScopedPath(
-              this.router,
-              response.status === 'READY_FOR_CODE' ? 'invitation/redeem' : 'invitation/verify',
-            ),
+          const next = authScopedPath(
+            this.router,
+            response.status === 'READY_FOR_CODE' ? 'invitation/redeem' : 'invitation/verify',
           );
+          this.go(() => void this.router.navigateByUrl(next));
         },
         error: (error: unknown) => {
           this.loading.set(false);
+          this.startled();
           this.errorMessage.set(
             invitationErrorMessage(
               error,
