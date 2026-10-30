@@ -14,8 +14,8 @@
  * working the day the Gateway went behind the proxy: 8080 is not published any
  * more and the browser gets a connection refused.
  *
- * For `ng serve` on :4200, `proxy.conf.json` forwards `/api` and `/.well-known`
- * to `:3000` so relative URLs keep working without a separate build.
+ * For `ng serve` on :4200, `proxy.conf.json` forwards `/api`
+ * to `:8080` so relative URLs keep working without a separate build.
  */
 export const API_BASE = '';
 
