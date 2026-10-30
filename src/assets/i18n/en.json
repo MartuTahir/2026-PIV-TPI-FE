@@ -13865,6 +13865,10 @@
   },
   "courses": {
     "studentOverview": {
+      "goToSection": "See section",
+      "indexTitle": "Course index",
+      "showIndex": "Show course index",
+      "hideIndex": "Hide course index",
       "challenges": "Challenges",
       "start": "Start",
       "seeGrades": "See grades",

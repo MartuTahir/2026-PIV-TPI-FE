@@ -1,9 +1,7 @@
-/* A fixed width: the panel slides open around it, the cards never reflow. */
 .blocks {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  width: 18.75rem;
 }
 
 /* The kit row is 56px high and insets its text: here it lines up with the block title. */

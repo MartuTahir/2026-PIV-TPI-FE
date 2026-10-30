@@ -13813,6 +13813,10 @@
   },
   "courses": {
     "studentOverview": {
+      "goToSection": "Ver seção",
+      "indexTitle": "Índice do curso",
+      "showIndex": "Mostrar índice do curso",
+      "hideIndex": "Ocultar índice do curso",
       "challenges": "Desafios",
       "start": "Começar",
       "seeGrades": "Ver notas",

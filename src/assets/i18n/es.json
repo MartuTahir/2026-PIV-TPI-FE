@@ -13865,6 +13865,10 @@
   },
   "courses": {
     "studentOverview": {
+      "goToSection": "Ver sección",
+      "indexTitle": "Índice del curso",
+      "showIndex": "Mostrar índice del curso",
+      "hideIndex": "Ocultar índice del curso",
       "challenges": "Desafíos",
       "start": "Empezar",
       "seeGrades": "Ver calificaciones",

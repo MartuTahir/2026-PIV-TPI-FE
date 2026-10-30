@@ -246,6 +246,11 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
         padding: var(--shell-pad-top) var(--shell-pad-inline) var(--shell-pad-bottom);
       }
 
+      /* The side panels of a course reach the window's edge: 100vw would count the scrollbar too. */
+      .shell-col:has(app-cohort-general-page) {
+        container-type: inline-size;
+      }
+
       /* Challenge authoring uses the available viewport instead of the shell's reading width. */
       .content:has(app-challenge-create-page) {
         max-width: none;

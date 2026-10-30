@@ -591,6 +591,26 @@ describe('CohortGeneralPageComponent', () => {
     expect(host.querySelector('app-course-side-blocks')).not.toBeNull();
   });
 
+  it('builds the course index from the sections, so a new one shows up by itself', () => {
+    facade.setCohort({ ...mockCohort, professorRole: undefined });
+    facade.toggleEditing();
+    facade.setMembership({
+      courseCohortId: mockCohort.id,
+      role: 'STUDENT',
+      canRead: true,
+      canWrite: false,
+    });
+    sectionsService.sectionItems.set([
+      { ...sectionsService.section, id: 's-1', title: 'Primera' },
+      { ...sectionsService.section, id: 's-2', title: 'Segunda', accessState: 'LOCKED' },
+    ]);
+    fixture.detectChanges();
+
+    const outline = (fixture.nativeElement as HTMLElement).querySelector('generic-course-outline');
+    expect(outline?.textContent).toContain('Primera');
+    expect(outline?.textContent).toContain('Segunda');
+  });
+
   it('tells a student what a locked section is waiting for, in its row', () => {
     facade.setCohort({ ...mockCohort, professorRole: undefined });
     facade.toggleEditing();
