@@ -124,6 +124,26 @@ export class CommunityStore {
     );
   }
 
+  /** True when this cohort is already in the store and neither failed nor is loading. */
+  isLoadedFor(cohortId: string): boolean {
+    return (
+      this.currentCohortId() === cohortId &&
+      this.community() !== null &&
+      this.error() === null &&
+      !this.isLoading()
+    );
+  }
+
+  /**
+   * Selects the preferred forum on already loaded data, with the same rule as `applyCohortData`:
+   * null keeps the current selection, an unknown id leaves it empty.
+   */
+  selectPreferredForum(preferredForumId: string | null): void {
+    this.selectedForumId.set(
+      this.resolveSelectedId(this.forums(), preferredForumId ?? this.selectedForumId()),
+    );
+  }
+
   setLoading(isLoading: boolean): void {
     this.isLoading.set(isLoading);
   }

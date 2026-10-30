@@ -120,7 +120,11 @@ A `BUG_HUNTING` or `CODE_COMPLETION` challenge shows the student **one source fi
 answer key and is never run, so it is written in exactly one standalone language: a catalog entry with a
 `language` and no `framework` (`isStandaloneLanguage`). The backend enforces the rule
 (`inline_single_technology_only`); the form follows it while one of these types is chosen
-(`TechnologySelectionStore.singleTechnology`):
+(`TechnologySelectionStore.singleTechnology`). Two screens render the technology selector and both wire
+this mode the same way: the course creation form (`/challenges/new`, `ChallengeDefinitionCard`) and the
+practical setup (`/challenges/practical/setup/:id`, `ChallengeContentPage`). Both read
+`singleTechnology`, `notStandaloneIds` and `droppedNames` from the store, so a screen that renders the
+selector must pass them too:
 
 - **Same list, radios.** The cards, colour edge, capability badge and the SQL and persistence group stay as
   they are; each card holds a one-option `generic-radio-group` instead of the checkbox, all sharing one

@@ -13,11 +13,13 @@ describe('CohortArchiveCardComponent', () => {
     canWrite?: boolean;
     endsInFuture?: boolean;
     archiving?: boolean;
+    archiveError?: string;
   }): void {
     fixture.componentRef.setInput('status', inputs.status ?? 'ACTIVE');
     fixture.componentRef.setInput('canWrite', inputs.canWrite ?? true);
     fixture.componentRef.setInput('endsInFuture', inputs.endsInFuture ?? false);
     fixture.componentRef.setInput('archiving', inputs.archiving ?? false);
+    fixture.componentRef.setInput('archiveError', inputs.archiveError ?? '');
     fixture.componentRef.setInput('cohortName', 'Comisión 1');
     fixture.componentRef.setInput('endDate', '2026-07-31');
     fixture.detectChanges();
@@ -147,5 +149,28 @@ describe('CohortArchiveCardComponent', () => {
 
     expect(component.confirmationOpen()).toBe(true);
     expect(component.confirmDisabled()).toBe(true);
+  });
+
+  it('shows why the cohort cannot be archived inside the confirmation modal', () => {
+    render({
+      archiveError:
+        'Hay solicitudes de matrícula pendientes. Aprobalas o rechazalas antes de archivar.',
+    });
+    component.openConfirmation();
+    fixture.detectChanges();
+
+    expect(document.body.textContent).toContain('No se pudo archivar el curso');
+    expect(document.body.textContent).toContain('Hay solicitudes de matrícula pendientes');
+  });
+
+  it('shows why the cohort cannot be archived on the card when confirmation is closed', () => {
+    render({
+      archiveError:
+        'Hay alumnos sin situación académica final. Cargala para todos antes de archivar.',
+    });
+    fixture.detectChanges();
+
+    expect(text()).toContain('No se pudo archivar el curso');
+    expect(text()).toContain('Hay alumnos sin situación académica final');
   });
 });

@@ -372,14 +372,14 @@ const writeEditorHeight = (key: string, height: number): void => {
               [options]="selection.options()"
               [selection]="selection.selection()"
               [reasons]="technologyReasons()"
-              [unavailable]="notStandaloneTechnologies()"
+              [unavailable]="selection.notStandaloneIds()"
               [disabled]="ensuring()"
               [single]="selection.singleTechnology()"
               (toggled)="selection.toggle($event.id, $event.checked)"
             />
-            @if (droppedTechnologies()) {
+            @if (selection.droppedNames()) {
               <generic-callout tone="info" density="compact" [live]="true">
-                <p>{{ 'technologySelector.dropped' | t: { names: droppedTechnologies() } }}</p>
+                <p>{{ 'technologySelector.dropped' | t: { names: selection.droppedNames() } }}</p>
               </generic-callout>
             }
             <app-language-catalog-notice
@@ -1985,20 +1985,6 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
     Object.fromEntries(
       this.selection.options().map(option => [option.id, this.selection.disabledReason(option)]),
     ),
-  );
-  /** Frameworks and persistence under a single-language type: shown as just "not available". */
-  readonly notStandaloneTechnologies = computed(() =>
-    this.selection
-      .options()
-      .filter(option => this.selection.notStandaloneForType(option))
-      .map(option => option.id),
-  );
-  /** Names of the technologies taken out when the type became one that takes a single language. */
-  readonly droppedTechnologies = computed(() =>
-    this.selection
-      .dropped()
-      .map(id => this.selection.options().find(option => option.id === id)?.name ?? id)
-      .join(', '),
   );
   readonly availableTechnologyCount = computed(
     () => this.selection.options().filter(option => option.available).length,

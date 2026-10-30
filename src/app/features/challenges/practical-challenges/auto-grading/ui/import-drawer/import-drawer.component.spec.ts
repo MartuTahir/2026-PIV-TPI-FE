@@ -64,6 +64,7 @@ describe('ImportDrawerComponent', () => {
     fixture.componentRef.setInput('availableClasses', CLASSES);
     fixture.componentRef.setInput('existingCards', existing);
     fixture.componentRef.setInput('classLabel', 'Clase de test');
+    fixture.componentRef.setInput('methodsLabel', 'métodos');
     fixture.detectChanges();
   }
 
@@ -285,6 +286,7 @@ describe('ImportDrawerComponent in English', () => {
     fixture.componentRef.setInput('availableClasses', CLASSES);
     fixture.componentRef.setInput('existingCards', []);
     fixture.componentRef.setInput('classLabel', 'Test class');
+    fixture.componentRef.setInput('methodsLabel', 'methods');
     fixture.detectChanges();
 
     await fixture.componentInstance.readFile(

@@ -16,7 +16,11 @@ import {
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
-import { CreateCourseBaseRequest } from '../../data-access/course-base.models';
+import {
+  COURSE_BASE_NAME_MAX_LENGTH,
+  COURSE_BASE_SHORT_NAME_MAX_LENGTH,
+  CreateCourseBaseRequest,
+} from '../../data-access/course-base.models';
 import {
   LONG_DESCRIPTION_MAX_LENGTH,
   SHORT_DESCRIPTION_MAX_LENGTH,
@@ -148,8 +152,8 @@ export class CourseBaseFormModalComponent {
   readonly submitted = output<CreateCourseBaseRequest>();
   readonly cancelled = output<void>();
 
-  readonly shortNameMaxLength = 50;
-  readonly nameMaxLength = 200;
+  readonly shortNameMaxLength = COURSE_BASE_SHORT_NAME_MAX_LENGTH;
+  readonly nameMaxLength = COURSE_BASE_NAME_MAX_LENGTH;
   readonly shortDescriptionMaxLength = SHORT_DESCRIPTION_MAX_LENGTH;
   readonly longDescriptionMaxLength = LONG_DESCRIPTION_MAX_LENGTH;
 
