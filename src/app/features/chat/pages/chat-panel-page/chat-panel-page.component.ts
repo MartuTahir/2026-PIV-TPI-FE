@@ -308,8 +308,22 @@ export class ChatPanelPageComponent {
     return 'ready';
   });
 
+  /**
+   * Whether the list is replaced by the "no courses" notice. Chat is not tied to a course: the search,
+   * a first message and a new group work across the whole directory, the requests tab holds what other
+   * people wrote, and a request that was accepted leaves a direct room that belongs to no course. The
+   * notice only stands in for a panel with nothing else to show.
+   */
   readonly showsNoCourses = computed(
-    () => this.listStatus() === 'ready' && this.data.courses().length === 0,
+    () =>
+      this.listStatus() === 'ready' &&
+      this.data.courses().length === 0 &&
+      this.state.tab() !== 'requests' &&
+      !this.isSearching() &&
+      this.firstMessageTo() === null &&
+      !this.newGroupOpen() &&
+      this.data.allIndividualRows().length === 0 &&
+      this.groupRows().length === 0,
   );
 
   /** Raw search text with the surrounding spaces trimmed. */
