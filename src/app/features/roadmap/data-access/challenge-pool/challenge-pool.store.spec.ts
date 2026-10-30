@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -34,6 +34,7 @@ describe('ChallengePoolStore', () => {
   const roadmap = signal<object | null>(null);
   const courseCohortId = signal('c-1');
   const canReadPool = signal(true);
+  const reloadRoadmap = vi.fn(() => undefined);
 
   const settle = async (): Promise<void> => {
     TestBed.tick();
@@ -65,7 +66,10 @@ describe('ChallengePoolStore', () => {
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
         ChallengePoolStore,
-        { provide: RoadmapStore, useValue: { roadmap, courseCohortId } },
+        {
+          provide: RoadmapStore,
+          useValue: { roadmap, courseCohortId, reload: reloadRoadmap },
+        },
         {
           provide: PermissionsService,
           useValue: {
@@ -84,6 +88,7 @@ describe('ChallengePoolStore', () => {
     await settle();
     // Mounting a course screen is not asking for the challenges of the course.
     http.expectNone(() => true);
+    // Nobody asked for the pool, so «empty» is right here.
     expect(instance.catalog().PRACTICAL.status).toBe('empty');
 
     instance.enable();
@@ -94,12 +99,34 @@ describe('ChallengePoolStore', () => {
     http.expectOne(poolUrl('c-1', 'THEORETICAL')).flush(envelope([]));
   });
 
+  it('reports the pool as unreadable, not empty, when the course never loaded', async () => {
+    openStore();
+    await settle();
+    http.expectNone(() => true);
+    // The screen asked for challenges but there is no course: saying «no challenges» hides the
+    // real failure, and the picker would offer nothing to retry.
+    expect(store().catalog().PRACTICAL.status).toBe('error');
+    expect(store().catalog().THEORETICAL.status).toBe('error');
+  });
+
+  it('reads the roadmap again on reload when the course never loaded', async () => {
+    reloadRoadmap.mockClear();
+    openStore();
+    await settle();
+
+    store().reload();
+
+    expect(reloadRoadmap).toHaveBeenCalled();
+    http.expectNone(() => true);
+  });
+
   it('does not read anything until the roadmap of the course is open', async () => {
     openStore();
     await settle();
     http.expectNone(() => true);
-    // «No request» is not a pending answer: reporting it as loading spun the selector for ever.
-    expect(store().catalog().PRACTICAL.status).toBe('empty');
+    // «No request» is not a pending answer: reporting it as loading spun the selector for ever,
+    // and reporting it as empty hid that the course is what failed to load.
+    expect(store().catalog().PRACTICAL.status).toBe('error');
   });
 
   it('never asks for the staff-only pool without the permission to read it (a student)', async () => {

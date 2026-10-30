@@ -63,12 +63,18 @@ export class ChallengePoolStore {
 
   /** Both modalities at once, for the dialog and the wizard. */
   readonly catalog = computed<ChallengePoolCatalog>(() => ({
-    PRACTICAL: choicesOf(this.practical),
-    THEORETICAL: choicesOf(this.theoretical),
+    PRACTICAL: choicesOf(this.practical, this.enabled()),
+    THEORETICAL: choicesOf(this.theoretical, this.enabled()),
   }));
 
   /** Reads both modalities again: after a failure, or to pick up challenges created in the Motor. */
   reload(): void {
+    // Without an open roadmap there is nothing to ask: the read depends on it, so retrying means
+    // reading the roadmap again (a failed course load is what left the pool idle).
+    if (!this.roadmapStore.roadmap()) {
+      this.roadmapStore.reload();
+      return;
+    }
     this.practical.reload();
     this.theoretical.reload();
   }
@@ -100,11 +106,11 @@ export class ChallengePoolStore {
 }
 
 /** Loading/empty/error/ready state the editor shows for one modality. */
-function choicesOf(pool: PoolResource): ChallengePoolChoices {
+function choicesOf(pool: PoolResource, enabled: boolean): ChallengePoolChoices {
   if (pool.error()) return { status: 'error', challenges: [] };
-  // `idle` is «no request was made» (no course open, or no permission to read the pool). It is not
-  // a pending answer: reporting it as loading left the selector spinning for ever.
-  if (pool.status() === 'idle') return { status: 'empty', challenges: [] };
+  // `idle` is «no request was made». A screen that asked for the pool but has no open course is
+  // not «there are no challenges»: the course read is what failed, and saying «empty» hides it.
+  if (pool.status() === 'idle') return { status: enabled ? 'error' : 'empty', challenges: [] };
   const items = pool.isLoading() ? undefined : pool.value();
   if (!items) return { status: 'loading', challenges: [] };
   return items.length > 0
