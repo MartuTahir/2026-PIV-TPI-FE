@@ -26,6 +26,7 @@ import { xpRangeOrProductDefault } from '../../utils/challenge-authoring.util';
 import { FieldHelpComponent } from '../field-help/field-help.component';
 import { NumberStepperComponent } from '../number-stepper/number-stepper.component';
 import {
+  CHALLENGE_ITEM_EFFECTS,
   CHALLENGE_SETTINGS_DEFAULTS,
   ChallengeGradingMode,
   ChallengeScoreRounding,
@@ -87,6 +88,8 @@ export class ChallengeRulesCardComponent {
   readonly disabled = input(false);
   readonly validationErrors = input<Record<string, string>>({});
   readonly aiPermission = input<CourseAiPermission>('none');
+  /** The challenge cannot use AI at all (its node or its course says no): the field is not offered. */
+  readonly aiHidden = input(false);
   readonly aiLocked = input(false);
   readonly evaluatorAvailable = input(false);
   readonly evaluatorReason = input('');
@@ -210,6 +213,11 @@ export class ChallengeRulesCardComponent {
         maximum: xpBounds?.max ?? this.xpRange().max,
       });
 
+    // The engine refuses items without any allowed effect.
+    if (settings.itemsAllowed && settings.allowedItemEffects.length === 0) {
+      errors['allowedItemEffects'] = t('challengeSettings.validation.effectsRequired');
+    }
+
     return errors;
   });
   /** Whether any setting would be rejected on save. */
@@ -274,7 +282,14 @@ export class ChallengeRulesCardComponent {
   updateItemsAllowed(allowed: boolean): void {
     this.settings.update(current =>
       allowed
-        ? { ...current, itemsAllowed: true }
+        ? {
+            ...current,
+            itemsAllowed: true,
+            // The engine refuses items without an allowed effect: switching them on allows all.
+            allowedItemEffects: current.allowedItemEffects.length
+              ? current.allowedItemEffects
+              : CHALLENGE_ITEM_EFFECTS.map(effect => effect.alias),
+          }
         : { ...current, itemsAllowed: false, allowedItemEffects: [], maxItemsPerAttempt: null },
     );
   }

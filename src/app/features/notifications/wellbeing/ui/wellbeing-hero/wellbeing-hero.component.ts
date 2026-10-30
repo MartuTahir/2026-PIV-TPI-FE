@@ -19,6 +19,7 @@ import {
 /** Hero of the wellbeing screen: score, state, score scale and weekly summary. */
 @Component({
   selector: 'app-wellbeing-hero',
+  host: { '[class.compact]': 'compact()' },
   standalone: true,
   imports: [
     GenericAvatar,
@@ -29,7 +30,7 @@ import {
     TPipe,
   ],
   template: `
-    <generic-card padding="none">
+    <generic-card padding="none" [fill]="compact()">
       <div class="hero">
         <section class="hero__score" aria-live="polite">
           <p class="eyebrow">{{ 'wellbeing.summary.label' | t }}</p>
@@ -62,15 +63,19 @@ import {
         </section>
 
         <div class="hero__figure">
-          <div class="hero__avatar" role="img" [attr.aria-label]="'wellbeing.avatar.alt' | t">
-            @defer (on viewport) {
-              <app-ranking-own-character [height]="170">
+          @if (customPet()) {
+            <ng-content select="[wellbeingPet]" />
+          } @else {
+            <div class="hero__avatar" role="img" [attr.aria-label]="'wellbeing.avatar.alt' | t">
+              @defer (on viewport) {
+                <app-ranking-own-character [height]="170">
+                  <generic-avatar [src]="avatarUrl() ?? undefined" [name]="userName()" size="md" />
+                </app-ranking-own-character>
+              } @placeholder {
                 <generic-avatar [src]="avatarUrl() ?? undefined" [name]="userName()" size="md" />
-              </app-ranking-own-character>
-            } @placeholder {
-              <generic-avatar [src]="avatarUrl() ?? undefined" [name]="userName()" size="md" />
-            }
-          </div>
+              }
+            </div>
+          }
           @if (stateBadge(); as state) {
             <generic-badge [tone]="state.tone" appearance="soft" size="md">
               {{ state.descriptorKey | t }}
@@ -78,43 +83,45 @@ import {
           }
         </div>
 
-        <aside class="hero__weekly">
-          <p class="eyebrow">{{ 'wellbeing.weekly.title' | t }}</p>
+        @if (!compact()) {
+          <aside class="hero__weekly">
+            <p class="eyebrow">{{ 'wellbeing.weekly.title' | t }}</p>
 
-          @if (hasWeekly()) {
-            <dl class="weekly-grid">
-              @if (weeklyXp(); as xp) {
-                <div class="stat">
-                  <dt>{{ 'wellbeing.weekly.xp' | t }}</dt>
-                  <dd>{{ xp }}</dd>
-                </div>
-              }
-              @if (weeklyActivities(); as activities) {
-                <div class="stat">
-                  <dt>{{ 'wellbeing.weekly.activities' | t }}</dt>
-                  <dd>{{ activities }}</dd>
-                </div>
-              }
-              <div class="stat">
-                <dt>{{ 'wellbeing.weekly.attendance' | t }}</dt>
-                @if (weeklyAttendance(); as attendance) {
-                  <dd>{{ attendance }}</dd>
-                } @else {
-                  <dd class="stat__empty" [title]="'wellbeing.weekly.noAttendance' | t">—</dd>
+            @if (hasWeekly()) {
+              <dl class="weekly-grid">
+                @if (weeklyXp(); as xp) {
+                  <div class="stat">
+                    <dt>{{ 'wellbeing.weekly.xp' | t }}</dt>
+                    <dd>{{ xp }}</dd>
+                  </div>
                 }
-              </div>
-            </dl>
-          } @else {
-            <p class="weekly-empty">{{ 'wellbeing.weekly.empty' | t }}</p>
-          }
+                @if (weeklyActivities(); as activities) {
+                  <div class="stat">
+                    <dt>{{ 'wellbeing.weekly.activities' | t }}</dt>
+                    <dd>{{ activities }}</dd>
+                  </div>
+                }
+                <div class="stat">
+                  <dt>{{ 'wellbeing.weekly.attendance' | t }}</dt>
+                  @if (weeklyAttendance(); as attendance) {
+                    <dd>{{ attendance }}</dd>
+                  } @else {
+                    <dd class="stat__empty" [title]="'wellbeing.weekly.noAttendance' | t">—</dd>
+                  }
+                </div>
+              </dl>
+            } @else {
+              <p class="weekly-empty">{{ 'wellbeing.weekly.empty' | t }}</p>
+            }
 
-          @if (updatedLabel(); as updated) {
-            <p class="updated">
-              <span class="updated__dot" aria-hidden="true"></span>
-              {{ 'wellbeing.updated' | t: { time: updated } }}
-            </p>
-          }
-        </aside>
+            @if (updatedLabel(); as updated) {
+              <p class="updated">
+                <span class="updated__dot" aria-hidden="true"></span>
+                {{ 'wellbeing.updated' | t: { time: updated } }}
+              </p>
+            }
+          </aside>
+        }
       </div>
     </generic-card>
   `,
@@ -329,10 +336,37 @@ import {
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
     }
+    /* The game menu keeps the same score/state semantics at a compact size. */
+    :host(.compact) .hero {
+      grid-template-columns: minmax(0, 1fr) 6rem;
+      gap: var(--space-3);
+      padding: var(--space-3);
+      height: 100%;
+      box-sizing: border-box;
+      align-content: space-evenly;
+    }
+    :host(.compact) {
+      height: 100%;
+    }
+    :host(.compact) generic-card {
+      height: 100%;
+    }
+    :host(.compact) .score {
+      font-size: var(--fs-h1);
+    }
+    :host(.compact) .hero__figure {
+      order: initial;
+      gap: var(--space-1);
+    }
+    :host(.compact) .next {
+      font-size: var(--fs-small);
+    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class WellbeingHeroComponent {
+  readonly compact = input(false);
+  readonly customPet = input(false);
   readonly data = input.required<Wellbeing>();
   readonly avatarUrl = input<string | null>(null);
   readonly userName = input('');

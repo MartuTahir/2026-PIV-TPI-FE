@@ -378,7 +378,7 @@ export class ChallengeRichTextFieldComponent implements AfterViewInit {
   closePreview(): void {
     this.previewOpen.set(false);
     this.element.nativeElement
-      .querySelector<HTMLButtonElement>('.rt-preview-toggle button, .rt-preview-toggle')
+      .querySelector<HTMLButtonElement>('.rt-preview-toggle > button')
       ?.focus();
   }
 

@@ -1,0 +1,44 @@
+:host {
+  display: block;
+}
+
+.preview {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
+  background: var(--tpi-surface);
+}
+
+p {
+  margin: 0;
+}
+
+.caption,
+.logo-failed {
+  color: var(--tpi-text-secondary);
+}
+
+.logo-failed {
+  color: var(--tpi-warning);
+}
+
+.organization-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  font-weight: 700;
+}
+
+.organization-brand span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.organization-logo {
+  max-width: 8rem;
+  max-height: 2rem;
+  object-fit: contain;
+}

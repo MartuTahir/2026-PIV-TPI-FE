@@ -54,9 +54,10 @@ export class ContentCatalogService {
   private readonly pageIndex = signal(0);
 
   /** The current page of the professor's own contents. */
-  readonly page = this.httpService.resource<ContentPage>(() =>
-    contentsEndpoint(this.pageIndex(), DEFAULT_PAGE_SIZE),
-  );
+  readonly page = this.httpService.resource<ContentPage>(() => ({
+    url: contentsEndpoint(this.pageIndex(), DEFAULT_PAGE_SIZE),
+    context: inlineErrors(),
+  }));
 
   /** Refetches the current page, e.g. right after composing a new content. */
   reload(): void {

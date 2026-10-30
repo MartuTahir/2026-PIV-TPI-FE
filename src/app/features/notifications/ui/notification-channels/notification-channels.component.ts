@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -42,15 +41,6 @@ import { NotificationGuideDrawerComponent } from '../notification-guide-drawer/n
 import { TelegramMarkComponent } from '../telegram-mark/telegram-mark.component';
 
 type Channel = 'telegram' | 'discord';
-
-function toBackendCategory(category: string): string {
-  const cat = category.toUpperCase().trim();
-  if (cat === 'CHAT' || cat === 'MESSAGES') return 'MENSAJES';
-  if (cat === 'CHALLENGES') return 'DESAFIOS';
-  if (cat === 'GRADES' || cat === 'COURSES' || cat === 'ALERTS') return 'NOTAS';
-  if (cat === 'MARKET' || cat === 'AUCTIONS') return 'SUBASTAS';
-  return 'SISTEMA';
-}
 
 function sameSet(a: ReadonlySet<string>, b: readonly string[]): boolean {
   return a.size === b.length && b.every(code => a.has(code));
@@ -98,9 +88,6 @@ export class NotificationChannelsComponent {
   readonly preferences = computed(() => this.preferencesResource.value());
 
   readonly isTelegramLinked = computed(() => this.preferences()?.telegram_linked ?? false);
-  readonly telegramChatIdMasked = computed(
-    () => this.preferences()?.telegram_chat_id_masked ?? null,
-  );
   readonly isDiscordLinked = computed(() => this.preferences()?.discord_linked ?? false);
   readonly isDiscordDmUnreachable = computed(
     () => this.isDiscordLinked() && this.preferences()?.discord_dm_reachable === false,
@@ -175,23 +162,6 @@ export class NotificationChannelsComponent {
     return this.i18n.t(`notifications.personalPreferences.matrix.categoryHints.${category}`);
   }
 
-  isWebCategoryEnabled(category: NotificationCategory): boolean {
-    return this.webPreferencesService.isCategoryEnabled(toBackendCategory(category));
-  }
-
-  setWebCategory(category: NotificationCategory, on: boolean): void {
-    const backendKey = toBackendCategory(category);
-    const prev = this.webPreferencesService.isCategoryEnabled(backendKey);
-    this.webPreferencesService.setCategoryEnabled(backendKey, on);
-    this.webPreferencesService.updatePreferences({ categories: { [backendKey]: on } }).subscribe({
-      next: () => this.toast.success(this.i18n.t('notifications.preferences.savedSuccess')),
-      error: () => {
-        this.webPreferencesService.setCategoryEnabled(backendKey, prev);
-        this.toast.error(this.i18n.t('notifications.preferences.savedError'));
-      },
-    });
-  }
-
   isSoundEnabled(): boolean {
     return this.webPreferencesService.soundEnabled();
   }
@@ -203,23 +173,6 @@ export class NotificationChannelsComponent {
       next: () => this.toast.success(this.i18n.t('notifications.preferences.soundSavedSuccess')),
       error: () => {
         this.webPreferencesService.setSoundEnabled(prev);
-        this.toast.error(this.i18n.t('notifications.preferences.soundSavedError'));
-      },
-    });
-  }
-
-  isChatSoundEnabled(): boolean {
-    return this.webPreferencesService.chatSoundEnabled();
-  }
-
-  /** The chat chime is saved on its own: the global sound switch does not change it. */
-  setChatSoundEnabled(on: boolean): void {
-    const prev = this.isChatSoundEnabled();
-    this.webPreferencesService.setChatSoundEnabled(on);
-    this.webPreferencesService.updatePreferences({ chat_sound_enabled: on }).subscribe({
-      next: () => this.toast.success(this.i18n.t('notifications.preferences.soundSavedSuccess')),
-      error: () => {
-        this.webPreferencesService.setChatSoundEnabled(prev);
         this.toast.error(this.i18n.t('notifications.preferences.soundSavedError'));
       },
     });
@@ -326,13 +279,10 @@ export class NotificationChannelsComponent {
           window.open(url, '_blank', 'noopener,noreferrer');
         }
       },
-      error: (error: unknown) => {
+      error: () => {
         this.isGeneratingDiscordOAuth.set(false);
         popup?.close();
-        const detail = discordErrorDetail(error);
-        this.toast.error(
-          detail ?? this.i18n.t('notifications.personalPreferences.errorGeneratingDiscord'),
-        );
+        this.toast.error(this.i18n.t('notifications.personalPreferences.errorGeneratingDiscord'));
       },
     });
   }
@@ -422,13 +372,4 @@ function discordAuthorizeUrl(response: DiscordUserOAuthResponse | null | undefin
   const raw = response as DiscordUserOAuthResponse & { authorizeUrl?: string };
   const url = raw.authorize_url ?? raw.authorizeUrl ?? '';
   return url.startsWith('https://') ? url : null;
-}
-
-/** Sentence the server sent with the failure, when it has one. */
-function discordErrorDetail(error: unknown): string | null {
-  if (!(error instanceof HttpErrorResponse)) return null;
-  const body: unknown = error.error;
-  if (!body || typeof body !== 'object') return null;
-  const detail = (body as { detail?: unknown }).detail;
-  return typeof detail === 'string' && detail.trim() ? detail.trim() : null;
 }

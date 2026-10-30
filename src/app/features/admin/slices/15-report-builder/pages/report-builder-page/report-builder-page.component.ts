@@ -99,6 +99,9 @@ export class ReportBuilderPageComponent {
   /** Only ADMIN may leave the course empty and read the whole platform. */
   readonly requiresCourse = !this.permissions.can('editGlobalConfig');
 
+  /** Templates are written with `backoffice.reports.write`; the builder itself opens with the read. */
+  readonly canSaveTemplates = this.permissions.can('saveReportTemplates');
+
   /** Report files are generated on the server for the whole platform, so only an ADMIN asks for them. */
   readonly canExportReports = !this.requiresCourse;
 
@@ -132,6 +135,15 @@ export class ReportBuilderPageComponent {
   /** Last successful page; undefined while nothing ran or the last run failed. */
   readonly result = computed(() =>
     this.runResource.hasValue() ? this.runResource.value() : undefined,
+  );
+
+  /**
+   * Definition of the report on display: the one the last successful run was made with. Null while
+   * nothing ran, while a run is going and after one failed, because then no report is on screen.
+   * The export tab runs it again to build the file.
+   */
+  readonly displayedConfig = computed(() =>
+    this.result() ? (this.runRequest()?.config ?? null) : null,
   );
 
   /**
@@ -222,6 +234,9 @@ export class ReportBuilderPageComponent {
   }
 
   onTemplateSaveRequested(request: TemplateSaveRequest): void {
+    if (!this.canSaveTemplates) {
+      return;
+    }
     this.saving.set(true);
     this.savedTemplateName.set(null);
     this.saveFailure.set(null);

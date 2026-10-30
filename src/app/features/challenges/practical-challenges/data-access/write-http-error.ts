@@ -148,7 +148,7 @@ export function toWriteHttpError<W extends WriteHttpError>(
  * Builds a localized, user-facing summary of an HTTP write failure.
  * @param i18n translation port, read in the active language
  * @param error caught error
- * @param action localized action that failed
+ * @param action localized failure lead, such as "No se pudo entregar"
  * @returns detailed message, or undefined for non-HTTP errors
  */
 export function describeWriteHttpError(
@@ -166,21 +166,40 @@ export function describeWriteHttpError(
   const codeKey = error.code ? errorCodeMessageKey(error.code) : undefined;
   if (codeKey && i18n.has(codeKey)) return i18n.t(codeKey);
 
-  // UUID-012: only status and the stable problem type shape the copy; the backend's
-  // free-form title/detail never reach the user (they may arrive in another language).
-  const problemType = error.type ? i18n.t('writeError.type', { type: error.type }) : '';
-  const retry = error.retryAfter
-    ? i18n.t('writeError.retryAfter', { value: error.retryAfter })
-    : '';
+  // UUID-012 / ERR-038: only the kind of failure shapes the copy. The HTTP status, the problem
+  // type URI, the Retry-After header and the backend's free-form title/detail are API details
+  // that never reach the user.
+  if (error.status === 429) {
+    const seconds = retryAfterSeconds(error.retryAfter);
+    return seconds === undefined
+      ? i18n.t('writeError.rateLimited', { action })
+      : i18n.t('writeError.rateLimitedFor', { action, seconds });
+  }
+  return i18n.t(`writeError.${writeFailureKind(error.status)}`, { action });
+}
 
-  return (
-    i18n.t('writeError.http', {
-      action,
-      status: error.status,
-    }) +
-    problemType +
-    retry
-  );
+/** Kind of write failure the user can act on, named by its `writeError.*` key. */
+type WriteFailureKind =
+  'connection' | 'invalid' | 'forbidden' | 'notFound' | 'conflict' | 'server' | 'generic';
+
+function writeFailureKind(status: number): WriteFailureKind {
+  if (status === 0) return 'connection';
+  if (status === 400 || status === 422) return 'invalid';
+  if (status === 401 || status === 403) return 'forbidden';
+  if (status === 404 || status === 410) return 'notFound';
+  if (status === 409) return 'conflict';
+  if (status >= 500) return 'server';
+  return 'generic';
+}
+
+/**
+ * Seconds to wait from a `Retry-After` value; an HTTP date or anything else yields `undefined`.
+ * @param value raw `Retry-After` value
+ * @returns whole seconds, or undefined when the value is not a positive number of seconds
+ */
+function retryAfterSeconds(value: string | undefined): number | undefined {
+  const seconds = value && /^\d+$/.test(value.trim()) ? Number(value.trim()) : NaN;
+  return seconds > 0 ? seconds : undefined;
 }
 
 /** Stable backend codes and their legacy problem slugs share the same recovery copy. */
@@ -229,4 +248,28 @@ function stringProperty(
 ): string | undefined {
   const value = record?.[key];
   return typeof value === 'string' && value.trim() ? value.trim() : undefined;
+}
+
+const COMPOSITION_FAILURES: Readonly<Record<string, string>> = {
+  TECHNOLOGY_SELECTION_UNRESOLVED: 'unresolved',
+  TECHNOLOGY_SELECTION_INCONSISTENT: 'inconsistent',
+  TECHNOLOGY_SELECTION_INVALID: 'invalid',
+  TECHNOLOGY_UNKNOWN: 'unknown',
+  COMPOSITION_CONFLICT: 'conflict',
+  COMPOSITION_VERSION_UNSUPPORTED: 'versionUnsupported',
+  COMPOSITION_VERSION_REQUIRED: 'versionRequired',
+  EXECUTION_FUNCTION_REQUIRED: 'functionRequired',
+  EXECUTION_FUNCTION_NOT_APPLICABLE: 'functionNotApplicable',
+};
+
+/**
+ * Dictionary key explaining why the backend refused a technology composition, by its stable code or
+ * problem slug; undefined for any other failure. The backend text is never shown.
+ * @param code `code` or `type` of the failed request
+ * @returns the key under `technologySelector.failure`
+ */
+export function compositionFailureKey(code: string | undefined): string | undefined {
+  const slug =
+    COMPOSITION_FAILURES[code?.split('/').pop()?.toUpperCase().replaceAll('-', '_') ?? ''];
+  return slug ? `technologySelector.failure.${slug}` : undefined;
 }

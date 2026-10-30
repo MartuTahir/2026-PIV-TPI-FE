@@ -1,6 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ApplicationRef, signal, WritableSignal } from '@angular/core';
+import { ApplicationRef, Provider, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
@@ -12,12 +12,18 @@ import { RequestOptions } from '../../../../core/http';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../core/models/problem-details.model';
 
-import { LanguageCatalogService } from '../../practical-challenges/data-access/language-catalog.service';
+import { JAVA_LANGUAGE } from '../../practical-challenges/data-access/language-registry';
+import { TechnologyOption } from '../../practical-challenges/data-access/technology-selection.models';
 import {
-  JAVA_LANGUAGE,
-  LanguageDescriptor,
-} from '../../practical-challenges/data-access/language-registry';
-import { provideFakeLanguageCatalog } from '../../practical-challenges/data-access/language-catalog-testing';
+  fakeLanguageCatalog,
+  provideFakeLanguageCatalog,
+  publishingOption,
+} from '../../practical-challenges/data-access/language-catalog-testing';
+import {
+  FakeTechnologySelectionStore,
+  provideFakeTechnologySelection,
+  resolvedSelection,
+} from '../../practical-challenges/data-access/technology-selection-testing';
 import { CourseCohortDetail } from '../../../courses/data-access/cohort-detail.models';
 import { ChallengesService } from '../../data-access/challenges.service';
 import { CHALLENGE_SETTINGS_DEFAULTS } from '../../types/challenge-settings';
@@ -27,7 +33,33 @@ import {
   CreateChallengeRequest,
   UpdateChallengeRequest,
 } from '../../types/challenge-response';
+import { GRADING_PLAN_ENABLED } from '../../practical-challenges/data-access/grading-plan.flag';
 import { ChallengeCreatePageComponent } from './challenge-create-page.component';
+
+/** The types the catalog publishes per language in these specs, as its `challenge_types` would. */
+const PUBLISHED_TYPES: Readonly<Record<string, readonly string[]>> = {
+  JAVA: [
+    'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+    'BUG_FIXING',
+    'REFACTORING',
+    'ARCHITECTURE_AND_MICROSERVICES_MODELING',
+    'BUG_HUNTING',
+    'CODE_COMPLETION',
+  ],
+  SQL: ['SQL_QUERY'],
+};
+
+/** The catalog entry of a language, publishing its types (algorithms when the table has none). */
+function catalogOption(code: string, name = code): TechnologyOption {
+  return publishingOption(code, name, PUBLISHED_TYPES[code] ?? ['ALGORITHMS_WITH_AUTOMATIC_TESTS']);
+}
+
+/** A ready catalog with Java whose entry publishes the Java types. */
+function provideJavaCatalog(): Provider {
+  return provideFakeLanguageCatalog([JAVA_LANGUAGE], {
+    options: [catalogOption(JAVA_LANGUAGE.code, JAVA_LANGUAGE.name)],
+  });
+}
 import { ChallengeRulesCardComponent } from '../../ui/challenge-rules-card/challenge-rules-card.component';
 import {
   FAKE_AUTHORING_PARAMETERS,
@@ -137,6 +169,22 @@ function resourceStub<T>(value: T | undefined): ResourceStub<T> {
   };
 }
 
+/** A stable backend refusal whose technical detail must never reach the screen. */
+function backendProblem(status: number, code: string): ApiError {
+  return new ApiError(
+    {
+      type: 'about:blank',
+      title: 'Refused',
+      status,
+      detail: 'raw backend detail that must never be displayed',
+      instance: '/api/engine-challenge/challenges',
+      requestId: 'request-1',
+      code,
+    },
+    null,
+  );
+}
+
 /** A `validation-failed` problem naming these wire fields, as the interceptor hands it over. */
 function refusal(...fields: string[]): ApiError {
   const problem = {
@@ -177,7 +225,7 @@ describe('ChallengeCreatePageComponent', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        provideFakeLanguageCatalog(),
+        provideJavaCatalog(),
         provideFakeAuthoringParameters(),
         { provide: ChallengesService, useValue: serviceStub },
         { provide: TeachingOptionsService, useValue: teaching },
@@ -188,7 +236,11 @@ describe('ChallengeCreatePageComponent', () => {
             'La descripción HTML no puede superar los 20.000 caracteres.',
         }),
       ],
-    }).compileComponents();
+    })
+      .overrideComponent(ChallengeCreatePageComponent, {
+        set: { providers: [provideFakeTechnologySelection()] },
+      })
+      .compileComponents();
 
     fixture = TestBed.createComponent(ChallengeCreatePageComponent);
     fixture.detectChanges();
@@ -204,10 +256,15 @@ describe('ChallengeCreatePageComponent', () => {
       if (error instanceof Error && error.message.includes('HttpTestingController')) return;
       throw error;
     }
+    // Editing reads the practical challenge to learn its course; tests that do not care leave it open.
+    controller
+      .match(request => request.url.includes('/practical-challenge/challenges/'))
+      .forEach(request => request.flush({}));
     controller.verify({ ignoreCancelled: true });
   });
 
   it('applies imported fields together and ignores the AI flags of the file', () => {
+    parameters().value.set(FAKE_AUTHORING_PARAMETERS);
     const hiddenSettings = {
       ...component.settings(),
       latePolicy: 'REJECT' as const,
@@ -384,6 +441,36 @@ describe('ChallengeCreatePageComponent', () => {
   });
 
   /** Fills the only field that starts empty: the title. */
+  const JAVA_COMPOSITION = {
+    technologies: ['java'],
+    compositionVersion: 1,
+    executionFunction: null,
+    persistenceKind: null,
+  };
+
+  /** Languages the catalog enables besides Java, so a resolved language is one the screen can create. */
+  function catalogWith(...codes: string[]): void {
+    fakeLanguageCatalog().languages.set([
+      JAVA_LANGUAGE,
+      ...codes.map(code => ({ ...JAVA_LANGUAGE, code, name: code })),
+    ]);
+    fakeLanguageCatalog().options.set([
+      catalogOption(JAVA_LANGUAGE.code, JAVA_LANGUAGE.name),
+      ...codes.map(code => catalogOption(code)),
+    ]);
+  }
+
+  /** The fake that stands in for the resolver on this screen. */
+  function fakeSelection(): FakeTechnologySelectionStore {
+    return component.selection as unknown as FakeTechnologySelectionStore;
+  }
+
+  /** Lets the effects that follow the backend's answer run. */
+  function settle(): void {
+    fixture.detectChanges();
+    fixture.detectChanges();
+  }
+
   function fillRequired(title = 'Algoritmos'): void {
     component.title.set(title);
   }
@@ -458,6 +545,9 @@ describe('ChallengeCreatePageComponent', () => {
       'course-base-1',
       PracticalChallengeType.AlgorithmsWithAutomaticTests,
       DESTINATION_COHORT_ID,
+      undefined,
+      undefined,
+      JAVA_COMPOSITION,
     );
     expect(navigate).toHaveBeenCalledWith(['/challenges', 'practical', 'edit', 'challenge-123'], {
       queryParams: { courseCohortId: DESTINATION_COHORT_ID },
@@ -488,6 +578,9 @@ describe('ChallengeCreatePageComponent', () => {
       'course-base-1',
       PracticalChallengeType.BugFixing,
       DESTINATION_COHORT_ID,
+      undefined,
+      undefined,
+      JAVA_COMPOSITION,
     );
     expect(navigate).toHaveBeenCalledWith(['/challenges', 'practical', 'edit', 'challenge-123'], {
       queryParams: { courseCohortId: DESTINATION_COHORT_ID },
@@ -507,6 +600,9 @@ describe('ChallengeCreatePageComponent', () => {
       'course-base-1',
       PracticalChallengeType.Refactoring,
       DESTINATION_COHORT_ID,
+      'JAVA',
+      undefined,
+      JAVA_COMPOSITION,
     );
   });
 
@@ -521,6 +617,9 @@ describe('ChallengeCreatePageComponent', () => {
       'course-base-1',
       PracticalChallengeType.BugHunting,
       DESTINATION_COHORT_ID,
+      undefined,
+      undefined,
+      JAVA_COMPOSITION,
     );
     // The inline answer key editor lives on the setup page, not in the template editor.
     expect(navigate).toHaveBeenCalledWith(['/challenges', 'practical', 'setup', 'challenge-123'], {
@@ -528,36 +627,87 @@ describe('ChallengeCreatePageComponent', () => {
     });
   });
 
-  it('falls back to algorithms when a language without bug fixing or the inline types is chosen', () => {
-    component.practicalType.set(PracticalChallengeType.CodeCompletion);
-    component.programmingLanguage.set('JAVASCRIPT');
-    fixture.detectChanges();
+  it('offers only the types the catalog publishes for the resolved language', () => {
+    fakeLanguageCatalog().options.set([
+      publishingOption('JAVA', 'Java', [
+        'BUG_HUNTING',
+        'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+        'NEW_TYPE',
+      ]),
+    ]);
+    settle();
+    // The form's own order, without a type it has no flow for.
+    expect(component.practicalTypeOptions().map(option => option.value)).toEqual([
+      PracticalChallengeType.AlgorithmsWithAutomaticTests,
+      PracticalChallengeType.BugHunting,
+    ]);
+    fillRequired();
+    component.practicalType.set(PracticalChallengeType.Refactoring);
+    settle();
+    expect(component.pendingType()).toBe(PracticalChallengeType.AlgorithmsWithAutomaticTests);
+    expect(component.practicalConfigurationValid()).toBe(false);
+
+    fakeLanguageCatalog().options.set([publishingOption('JAVA', 'Java', [])]);
+    settle();
+    expect(component.practicalTypeOptions()).toEqual([]);
+    expect(component.pendingType()).toBeNull();
+    expect(component.practicalConfigurationValid()).toBe(false);
+    component.onSubmit();
+    expect(ensureFromMotor).not.toHaveBeenCalled();
+  });
+
+  it('never swaps the chosen modality silently when the resolved language does not offer it', () => {
+    catalogWith('JAVASCRIPT');
+    component.practicalType.set(PracticalChallengeType.BugHunting);
+    fakeSelection().resolveAs(
+      resolvedSelection(['javascript'], { language: 'JAVASCRIPT', executionFunction: 'BACKEND' }),
+    );
+    settle();
 
     expect(component.practicalTypeOptions().map(option => option.value)).toEqual([
       PracticalChallengeType.AlgorithmsWithAutomaticTests,
     ]);
+    expect(component.practicalType()).toBe(PracticalChallengeType.BugHunting);
+    expect(component.pendingType()).toBe(PracticalChallengeType.AlgorithmsWithAutomaticTests);
+    expect(component.practicalConfigurationValid()).toBe(false);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Hay que cambiar la modalidad',
+    );
+
+    component.confirmTypeReplacement();
+    settle();
     expect(component.practicalType()).toBe(PracticalChallengeType.AlgorithmsWithAutomaticTests);
+    expect(component.pendingType()).toBeNull();
+    expect(component.practicalConfigurationValid()).toBe(true);
   });
 
   it('only reveals practical settings for new practical challenges', () => {
     const root = fixture.nativeElement as HTMLElement;
     expect(
-      root.querySelectorAll('app-challenge-definition-card .practical-only select').length,
+      root.querySelectorAll(
+        'app-challenge-definition-card .practical-only select, app-technology-selector',
+      ).length,
     ).toBe(2);
     component.type.set('THEORETICAL');
     fixture.detectChanges();
     expect(
-      root.querySelectorAll('app-challenge-definition-card .practical-only select').length,
+      root.querySelectorAll(
+        'app-challenge-definition-card .practical-only select, app-technology-selector',
+      ).length,
     ).toBe(0);
     component.type.set('PRACTICAL');
     fixture.detectChanges();
     expect(
-      root.querySelectorAll('app-challenge-definition-card .practical-only select').length,
+      root.querySelectorAll(
+        'app-challenge-definition-card .practical-only select, app-technology-selector',
+      ).length,
     ).toBe(2);
     fixture.componentRef.setInput('challengeId', mockCreatedChallenge.id);
     fixture.detectChanges();
     expect(
-      root.querySelectorAll('app-challenge-definition-card .practical-only select').length,
+      root.querySelectorAll(
+        'app-challenge-definition-card .practical-only select, app-technology-selector',
+      ).length,
     ).toBe(0);
   });
 
@@ -599,6 +749,9 @@ describe('ChallengeCreatePageComponent', () => {
       'course-base-2',
       PracticalChallengeType.AlgorithmsWithAutomaticTests,
       'cohort-2',
+      undefined,
+      undefined,
+      JAVA_COMPOSITION,
     );
     expect(serviceStub.lastPayload).not.toHaveProperty('courseId');
     expect(serviceStub.lastPayload).not.toHaveProperty('courseCohortId');
@@ -629,6 +782,67 @@ describe('ChallengeCreatePageComponent', () => {
     await fixture.whenStable();
     expect(serviceStub.callCount).toBe(1);
     expect(ensureFromMotor).toHaveBeenCalledTimes(2);
+    expect(navigate).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the form and explains how to fix a practical refused for missing Git identity', () => {
+    fillRequired('Algoritmos');
+    component.description.set('Resolver ejercicios básicos');
+    serviceStub.failure = backendProblem(422, 'PRACTICAL_PROFESSOR_GIT_NOT_CONFIGURED');
+
+    component.onSubmit();
+    fixture.detectChanges();
+
+    expect(serviceStub.callCount).toBe(1);
+    expect(ensureFromMotor).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+    expect(component.createdChallenge()).toBeNull();
+    expect(component.fieldsDisabled()).toBe(false);
+    expect(component.title()).toBe('Algoritmos');
+    expect(component.description()).toBe('Resolver ejercicios básicos');
+    expect(component.errorMessage()).toContain('GitHub');
+    expect(component.errorMessage()).not.toContain('raw backend detail');
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.textContent).toContain('GitHub');
+    const gitLink = host.querySelector<HTMLAnchorElement>('generic-callout a[href="/profile"]');
+    expect(gitLink).not.toBeNull();
+    expect(gitLink?.getAttribute('target')).toBe('_blank');
+    expect(gitLink?.getAttribute('rel')).toContain('noopener');
+  });
+
+  it('keeps the form and asks to retry when Git eligibility cannot be checked', () => {
+    fillRequired('Algoritmos');
+    component.description.set('Resolver ejercicios básicos');
+    serviceStub.failure = backendProblem(503, 'PRACTICAL_AUTHORING_ELIGIBILITY_UNAVAILABLE');
+
+    component.onSubmit();
+    fixture.detectChanges();
+
+    expect(serviceStub.callCount).toBe(1);
+    expect(ensureFromMotor).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+    expect(component.createdChallenge()).toBeNull();
+    expect(component.fieldsDisabled()).toBe(false);
+    expect(component.title()).toBe('Algoritmos');
+    expect(component.description()).toBe('Resolver ejercicios básicos');
+    expect(component.errorMessage().toLowerCase()).toContain('reintent');
+    expect(component.errorMessage()).not.toContain('raw backend detail');
+  });
+
+  it('creates the practical again after the Git refusal is fixed, without an invented id', async () => {
+    fillRequired('Algoritmos');
+    serviceStub.failure = backendProblem(422, 'PRACTICAL_PROFESSOR_GIT_NOT_CONFIGURED');
+
+    component.onSubmit();
+    expect(component.createdChallenge()).toBeNull();
+    expect(navigate).not.toHaveBeenCalled();
+
+    serviceStub.failure = null;
+    component.onSubmit();
+    await fixture.whenStable();
+
+    expect(serviceStub.callCount).toBe(2);
+    expect(ensureFromMotor).toHaveBeenCalledTimes(1);
     expect(navigate).toHaveBeenCalledTimes(1);
   });
 
@@ -1100,6 +1314,36 @@ describe('ChallengeCreatePageComponent', () => {
       expect(component.titleError()).toBe('');
     });
 
+    it('shows a refusal of the items on their switch until the settings change', async () => {
+      fillRequired();
+      serviceStub.failure = refusal('settings.items_allowed');
+      component.onSubmit();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const message =
+        'El servidor no aceptó el uso de items sin efectos permitidos. Desactivá y volvé a activar el uso de items para permitir todos los efectos.';
+      expect(component.refusedSettingsFields()).toEqual(['itemsAllowed']);
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain(message);
+
+      component.settings.update(current => ({ ...current, coins: 10 }));
+      expect(component.refusedSettingsFields()).toEqual([]);
+    });
+
+    it('blocks a submit that allows items without any effect', () => {
+      fillRequired();
+      component.settings.update(current => ({
+        ...current,
+        itemsAllowed: true,
+        allowedItemEffects: [],
+      }));
+      fixture.detectChanges();
+
+      component.onSubmit();
+
+      expect(serviceStub.callCount).toBe(0);
+    });
+
     it('keeps the general message when the engine names no field it can mark', () => {
       fillRequired();
       // A rule over the whole body is reported under the name of the request object.
@@ -1192,7 +1436,7 @@ describe('ChallengeCreatePageComponent', () => {
         providers: [
           provideHttpClient(),
           provideHttpClientTesting(),
-          provideFakeLanguageCatalog(),
+          provideJavaCatalog(),
           provideFakeAuthoringParameters(),
           { provide: ChallengesService, useValue: serviceStub },
           { provide: TeachingOptionsService, useValue: teaching },
@@ -1214,7 +1458,11 @@ describe('ChallengeCreatePageComponent', () => {
             },
           },
         ],
-      }).compileComponents();
+      })
+        .overrideComponent(ChallengeCreatePageComponent, {
+          set: { providers: [provideFakeTechnologySelection()] },
+        })
+        .compileComponents();
       fixture = TestBed.createComponent(ChallengeCreatePageComponent);
       fixture.detectChanges();
       component = fixture.componentInstance;
@@ -1508,6 +1756,8 @@ describe('ChallengeCreatePageComponent', () => {
             courseCohortId: COHORT_ID,
             sectionId: SECTION_ID,
             returnUrl: COURSE_RETURN_URL,
+            // The course allows AI and the Evaluator was left unchecked: the choice travels.
+            aiEvaluator: 'INTERNAL',
           },
         },
       );
@@ -1518,6 +1768,9 @@ describe('ChallengeCreatePageComponent', () => {
         'course-base-1',
         PracticalChallengeType.AlgorithmsWithAutomaticTests,
         COHORT_ID,
+        undefined,
+        undefined,
+        JAVA_COMPOSITION,
       );
       expect(
         (fixture.nativeElement as HTMLElement).querySelector('app-teaching-destination-picker'),
@@ -1573,26 +1826,19 @@ describe('ChallengeCreatePageComponent', () => {
       expect(component.isTypeLocked()).toBe(false);
     });
   });
-  it('uses enabled catalog languages and keeps Java as the creation default', () => {
-    expect(component.programmingLanguage()).toBe('JAVA');
-    const catalog = TestBed.inject(LanguageCatalogService);
-    (
-      catalog.languages as import('@angular/core').WritableSignal<readonly LanguageDescriptor[]>
-    ).set([
-      JAVA_LANGUAGE,
-      {
-        ...JAVA_LANGUAGE,
-        code: 'JAVASCRIPT',
-        name: 'JavaScript',
-        extensions: ['js'],
-        defaultFile: 'src/index.js',
-        applicableDimensions: ['correctness'],
-        availableStyleChecks: [],
-        defaultStyleChecks: [],
-      },
-    ]);
-    expect(component.languageOptions().map(option => option.value)).toEqual(['JAVA', 'JAVASCRIPT']);
-    component.programmingLanguage.set('JAVASCRIPT');
+  it('starts with no assumption: Java is only used once the backend resolved it', () => {
+    const fresh = TestBed.createComponent(ChallengeCreatePageComponent).componentInstance;
+    expect(fresh.selection.resolved()).toBe(true);
+    expect(component.languageOptions().map(option => option.value)).toEqual(['JAVA']);
+  });
+
+  it('sends the composition the backend resolved for a standalone JavaScript challenge', () => {
+    catalogWith('JAVASCRIPT');
+    fakeSelection().resolveAs(
+      resolvedSelection(['javascript'], { language: 'JAVASCRIPT', executionFunction: 'FRONTEND' }),
+    );
+    settle();
+    expect(component.programmingLanguage()).toBe('JAVASCRIPT');
     expect(component.practicalTypeOptions().map(option => option.value)).toEqual([
       'ALGORITHMS_WITH_AUTOMATIC_TESTS',
     ]);
@@ -1604,6 +1850,13 @@ describe('ChallengeCreatePageComponent', () => {
       'ALGORITHMS_WITH_AUTOMATIC_TESTS',
       DESTINATION_COHORT_ID,
       'JAVASCRIPT',
+      undefined,
+      {
+        technologies: ['javascript'],
+        compositionVersion: 1,
+        executionFunction: 'FRONTEND',
+        persistenceKind: null,
+      },
     ]);
     expect(navigate).toHaveBeenCalledTimes(1);
     expect(navigate.mock.calls[0]?.[0]).toEqual([
@@ -1619,12 +1872,110 @@ describe('ChallengeCreatePageComponent', () => {
     });
   });
 
+  it('sends the difficulty picked next to the technologies together with the resolved composition', () => {
+    catalogWith('JAVASCRIPT');
+    fakeSelection().resolveAs(
+      resolvedSelection(['javascript'], { language: 'JAVASCRIPT', executionFunction: 'BACKEND' }),
+    );
+    settle();
+    fillRequired();
+    component.difficulty.set('ADVANCED');
+    fixture.detectChanges();
+
+    component.onSubmit();
+
+    expect(serviceStub.callCount).toBe(1);
+    expect(serviceStub.lastPayload).toMatchObject({ type: 'PRACTICAL', difficulty: 'ADVANCED' });
+    expect(ensureFromMotor).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks the resolver again for the modality the author picks', () => {
+    component.practicalType.set(PracticalChallengeType.BugFixing);
+    settle();
+    expect(fakeSelection().challengeType()).toBe('BUG_FIXING');
+  });
+
+  it('never creates until the backend resolved exactly the selection on screen', () => {
+    const store = fakeSelection();
+    fillRequired();
+
+    const unresolved: [string, () => void][] = [
+      [
+        'unanswered',
+        () => {
+          store.result.set(undefined);
+          store.state.set('loading');
+        },
+      ],
+      [
+        'failed',
+        () => {
+          store.result.set(undefined);
+          store.state.set('error');
+        },
+      ],
+      [
+        'asking',
+        () =>
+          store.resolveAs(
+            resolvedSelection(['javascript'], {
+              status: 'NEEDS_CLARIFICATION',
+              language: null,
+              compositionVersion: null,
+              questions: [
+                {
+                  id: 'execution_function',
+                  technologies: ['javascript'],
+                  options: ['BACKEND', 'FRONTEND'],
+                  reason: 'Either',
+                },
+              ],
+            }),
+          ),
+      ],
+      [
+        'unsupported',
+        () =>
+          store.resolveAs(
+            resolvedSelection(['csharp', 'java'], {
+              status: 'UNSUPPORTED',
+              language: null,
+              compositionVersion: null,
+              unsupportedReason: 'csharp_standalone_only',
+            }),
+          ),
+      ],
+    ];
+    for (const [, arrange] of unresolved) {
+      arrange();
+      settle();
+      component.onSubmit();
+      expect(component.practicalConfigurationValid()).toBe(false);
+      expect(component.errorMessage()).toContain('Elegí las tecnologías');
+    }
+    expect(ensureFromMotor).not.toHaveBeenCalled();
+    expect(serviceStub.lastPayload).toBeUndefined();
+  });
+
+  it('never assumes Java while the catalog is unavailable and says why nothing was created', () => {
+    fillRequired();
+    expect(component.practicalConfigurationValid()).toBe(true);
+
+    const catalog = fakeLanguageCatalog();
+    catalog.languages.set([]);
+    catalog.state.set('error');
+
+    expect(component.languageOptions()).toEqual([]);
+    expect(component.practicalConfigurationValid()).toBe(false);
+    component.onSubmit();
+    expect(ensureFromMotor).not.toHaveBeenCalled();
+    expect(component.errorMessage()).toContain('lenguajes disponibles');
+  });
+
   it('sends the selected Java frontend to practical repository provisioning', () => {
-    const catalog = TestBed.inject(LanguageCatalogService);
-    (
-      catalog.languages as import('@angular/core').WritableSignal<readonly LanguageDescriptor[]>
-    ).set([{ ...JAVA_LANGUAGE, availableFrontendKinds: ['none', 'angular'] }]);
-    component.frontendKind.set('angular');
+    fakeSelection().resolveAs(resolvedSelection(['java', 'angular'], { frontendKind: 'ANGULAR' }));
+    settle();
+    expect(component.frontendKind()).toBe('angular');
     fillRequired();
 
     component.onSubmit();
@@ -1636,44 +1987,29 @@ describe('ChallengeCreatePageComponent', () => {
       DESTINATION_COHORT_ID,
       undefined,
       'angular',
-    ]);
-  });
-
-  it('resets bug fixing when switching from Java to another language', () => {
-    component.practicalType.set(PracticalChallengeType.BugFixing);
-    fixture.detectChanges();
-    component.programmingLanguage.set('PYTHON');
-    fixture.detectChanges();
-
-    expect(component.practicalType()).toBe(PracticalChallengeType.AlgorithmsWithAutomaticTests);
-    component.programmingLanguage.set('JAVA');
-    fixture.detectChanges();
-    expect(component.practicalType()).toBe(PracticalChallengeType.AlgorithmsWithAutomaticTests);
-  });
-
-  it('creates an SQL query when SQL is the chosen language, and returns to algorithms after', () => {
-    const catalog = TestBed.inject(LanguageCatalogService);
-    (
-      catalog.languages as import('@angular/core').WritableSignal<readonly LanguageDescriptor[]>
-    ).set([
-      JAVA_LANGUAGE,
       {
-        ...JAVA_LANGUAGE,
-        code: 'SQL',
-        name: 'SQL',
-        extensions: ['sql'],
-        defaultFile: 'starter.sql',
-        applicableDimensions: ['correctness'],
-        availableStyleChecks: [],
-        defaultStyleChecks: [],
+        technologies: ['java', 'angular'],
+        compositionVersion: 1,
+        executionFunction: null,
+        persistenceKind: null,
       },
     ]);
-    expect(component.languageOptions().map(option => option.value)).toEqual(['JAVA', 'SQL']);
-    component.programmingLanguage.set('SQL');
-    fixture.detectChanges();
+  });
+
+  it('asks before turning the modality into the SQL query, then follows the confirmed pick', () => {
+    catalogWith('SQL');
+    fakeSelection().resolveAs(resolvedSelection(['sql-query'], { language: 'SQL' }));
+    settle();
     expect(component.practicalTypeOptions().map(option => option.value)).toEqual(['SQL_QUERY']);
-    expect(component.practicalType()).toBe(PracticalChallengeType.SqlQuery);
+    expect(component.practicalType()).toBe(PracticalChallengeType.AlgorithmsWithAutomaticTests);
+    expect(component.pendingType()).toBe(PracticalChallengeType.SqlQuery);
     fillRequired();
+    component.onSubmit();
+    expect(ensureFromMotor).not.toHaveBeenCalled();
+
+    component.confirmTypeReplacement();
+    settle();
+    expect(component.practicalType()).toBe(PracticalChallengeType.SqlQuery);
     expect(component.practicalConfigurationValid()).toBe(true);
     component.onSubmit();
     expect(ensureFromMotor.mock.calls[0]).toEqual([
@@ -1682,16 +2018,24 @@ describe('ChallengeCreatePageComponent', () => {
       'SQL_QUERY',
       DESTINATION_COHORT_ID,
       'SQL',
+      undefined,
+      {
+        technologies: ['sql-query'],
+        compositionVersion: 1,
+        executionFunction: null,
+        persistenceKind: null,
+      },
     ]);
-
     expect(navigate).toHaveBeenCalledTimes(1);
     expect(navigate.mock.calls[0]).toEqual([
       ['/challenges', 'practical', 'setup', mockCreatedChallenge.id],
       { queryParams: { courseCohortId: DESTINATION_COHORT_ID, language: 'SQL' } },
     ]);
-    component.programmingLanguage.set('JAVA');
-    fixture.detectChanges();
-    expect(component.practicalType()).toBe(PracticalChallengeType.AlgorithmsWithAutomaticTests);
+
+    fakeSelection().resolveAs(resolvedSelection(['java']));
+    settle();
+    expect(component.practicalType()).toBe(PracticalChallengeType.SqlQuery);
+    expect(component.pendingType()).toBe(PracticalChallengeType.AlgorithmsWithAutomaticTests);
   });
 
   describe('course AI permission on challenge creation (F7)', () => {
@@ -1721,6 +2065,7 @@ describe('ChallengeCreatePageComponent', () => {
     async function setupAiTest(
       queryParams: Record<string, string> = {},
       challengeId: string | null = null,
+      extraProviders: Provider[] = [],
     ): Promise<{
       setQuery: (params: Record<string, string>) => void;
       httpMock: HttpTestingController;
@@ -1748,12 +2093,13 @@ describe('ChallengeCreatePageComponent', () => {
         providers: [
           provideHttpClient(),
           provideHttpClientTesting(),
-          provideFakeLanguageCatalog(),
+          provideJavaCatalog(),
           provideFakeAuthoringParameters(),
           { provide: ChallengesService, useValue: serviceStub },
           { provide: TeachingOptionsService, useValue: teaching },
           { provide: ChallengeAuthoringService, useValue: { ensureFromMotor } },
           { provide: Router, useValue: { navigate, navigateByUrl } },
+          ...extraProviders,
           provideSpanishI18n({
             'challengeCreate.ui.validation.descriptionHtmlTooLong':
               'La descripción HTML no puede superar los 20.000 caracteres.',
@@ -1770,7 +2116,11 @@ describe('ChallengeCreatePageComponent', () => {
             },
           },
         ],
-      }).compileComponents();
+      })
+        .overrideComponent(ChallengeCreatePageComponent, {
+          set: { providers: [provideFakeTechnologySelection()] },
+        })
+        .compileComponents();
       fixture = TestBed.createComponent(ChallengeCreatePageComponent);
       fixture.detectChanges();
       component = fixture.componentInstance;
@@ -1965,6 +2315,230 @@ describe('ChallengeCreatePageComponent', () => {
       expect(updatePayload?.settings?.llmAllowed).toBe(true);
     });
 
+    it('8b) Edición: reads the course of the challenge so AI can still be turned on', async () => {
+      const { httpMock } = await setupAiTest({}, 'challenge-edit-2');
+      httpMock
+        .expectOne(request =>
+          request.url.endsWith('/practical-challenge/challenges/challenge-edit-2'),
+        )
+        .flush({ course_cohort_id: COHORT_A });
+      // Stability would wait for the course request this very read triggers: only run the effects.
+      await Promise.resolve();
+      TestBed.flushEffects();
+      fixture.detectChanges();
+      httpMock.expectOne(COHORT_A_URL).flush(cohortDetail(COHORT_A, true));
+      await settleAi();
+
+      expect(component.isEditing()).toBe(true);
+      expect(component.aiCohortId()).toBe(COHORT_A);
+      expect(component.aiPermission()).toBe('allowed');
+    });
+
+    describe('editing a challenge from a roadmap node', () => {
+      const RETURN_URL = '/courses/12/general';
+      const nodeParams = {
+        origin: 'course',
+        courseCohortId: COHORT_A,
+        nodeUnitId: 'unit-1',
+        returnUrl: RETURN_URL,
+      };
+
+      const openEdit = async (
+        id: string,
+        queryParams: Record<string, string>,
+      ): Promise<HttpTestingController> => {
+        const editChallenge: Challenge = { ...mockCreatedChallenge, id };
+        const { httpMock } = await setupAiTest(queryParams, id);
+        // The edit always reads the practical challenge (its kind, and its course when the URL has none).
+        httpMock
+          .expectOne(request => request.url.endsWith(`/practical-challenge/challenges/${id}`))
+          .flush({});
+        if (queryParams['courseCohortId']) {
+          httpMock.expectOne(COHORT_A_URL).flush(cohortDetail(COHORT_A, true));
+        }
+        serviceStub.opening.value.set({ opensAt: null });
+        vi.spyOn(component, 'navigationChallenge').mockReturnValue(editChallenge);
+        serviceStub.catalog.value.set(editChallenge);
+        serviceStub.versions.value.set([
+          {
+            ...editChallenge,
+            versionNumber: 1,
+            changedFields: [],
+            createdBy: editChallenge.authorId,
+          },
+        ]);
+        TestBed.flushEffects();
+        fixture.detectChanges();
+        return httpMock;
+      };
+
+      it('offers to save and continue to the content, or to save and go back to the node', async () => {
+        await openEdit('challenge-node-1', nodeParams);
+
+        expect(component.canContinueToContent()).toBe(true);
+        const root = fixture.nativeElement as HTMLElement;
+        expect(root.querySelector('[data-testid="save-and-return"]')).not.toBeNull();
+        expect(root.querySelector('[data-testid="submit-challenge"]')?.textContent).toContain(
+          'continuar al contenido',
+        );
+      });
+
+      it('goes back to the node, handing the challenge back, when saved with "volver"', async () => {
+        await openEdit('challenge-node-2', nodeParams);
+
+        component.submitEdit(false);
+        await fixture.whenStable();
+
+        expect(serviceStub.updateChallenge).toHaveBeenCalledTimes(1);
+        expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL, {
+          state: {
+            createdChallengeForNode: { nodeUnitId: 'unit-1', challengeId: 'challenge-node-2' },
+          },
+        });
+      });
+
+      it('continues to the content editor with the same course context when saved with "continuar"', async () => {
+        await openEdit('challenge-node-3', { ...nodeParams, usesAi: 'true' });
+
+        component.submitEdit(true);
+        await fixture.whenStable();
+
+        const call = navigate.mock.calls.at(-1);
+        expect(call?.[0]).toEqual(['/challenges', 'practical', 'edit', 'challenge-node-3']);
+        expect(call?.[1]?.queryParams).toMatchObject({
+          origin: 'course',
+          courseCohortId: COHORT_A,
+          nodeUnitId: 'unit-1',
+          returnUrl: RETURN_URL,
+          usesAi: true,
+          aiEvaluator: 'INTERNAL',
+        });
+      });
+
+      it('keeps the plain save to the list when the edit did not come from a node', async () => {
+        await openEdit('challenge-plain-1', {});
+
+        expect(component.canContinueToContent()).toBe(false);
+        const root = fixture.nativeElement as HTMLElement;
+        expect(root.querySelector('[data-testid="save-and-return"]')).toBeNull();
+
+        component.onSubmit();
+        await fixture.whenStable();
+
+        expect(navigate).toHaveBeenLastCalledWith(['/challenges']);
+        expect(navigateByUrl).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('turning AI on while editing', () => {
+      const openWithTutor = async (id: string, llmAllowed: boolean): Promise<void> => {
+        const edit: Challenge = {
+          ...mockCreatedChallenge,
+          id,
+          settings: { ...CHALLENGE_SETTINGS_DEFAULTS, llmAllowed },
+        };
+        const { httpMock } = await setupAiTest(
+          { origin: 'course', courseCohortId: COHORT_A, usesAi: 'true' },
+          id,
+        );
+        httpMock
+          .expectOne(request => request.url.endsWith(`/practical-challenge/challenges/${id}`))
+          .flush({});
+        httpMock.expectOne(COHORT_A_URL).flush(cohortDetail(COHORT_A, true));
+        serviceStub.opening.value.set({ opensAt: null });
+        vi.spyOn(component, 'navigationChallenge').mockReturnValue(edit);
+        serviceStub.catalog.value.set(edit);
+        serviceStub.versions.value.set([
+          { ...edit, versionNumber: 1, changedFields: [], createdBy: edit.authorId },
+        ]);
+        TestBed.flushEffects();
+        fixture.detectChanges();
+        await settleAi();
+      };
+
+      it('lets a challenge saved without AI turn on the Tutor and the Evaluator', async () => {
+        await openWithTutor('challenge-ai-off', false);
+
+        expect(component.aiPermission()).toBe('allowed');
+        const chips = Array.from(
+          (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+            'generic-filter-chips.ai-uses button',
+          ),
+        );
+        expect(chips.length).toBe(2);
+        expect(chips.every(chip => !chip.disabled)).toBe(true);
+
+        chips[0].click();
+        chips[1].click();
+        fixture.detectChanges();
+        expect(component.settings().llmAllowed).toBe(true);
+        expect(component.aiEvaluator()).toBe(true);
+
+        component.onSubmit();
+        expect(serviceStub.updateChallenge.mock.calls[0][1]?.settings?.llmAllowed).toBe(true);
+      });
+
+      it('starts the Evaluator on when the saved plan already has AI criteria', async () => {
+        const id = 'challenge-with-plan';
+        const edit: Challenge = {
+          ...mockCreatedChallenge,
+          id,
+          settings: { ...CHALLENGE_SETTINGS_DEFAULTS, llmAllowed: false },
+        };
+        const { httpMock } = await setupAiTest(
+          { origin: 'course', courseCohortId: COHORT_A, usesAi: 'true' },
+          id,
+          [{ provide: GRADING_PLAN_ENABLED, useValue: true }],
+        );
+        httpMock
+          .expectOne(request => request.url.endsWith(`/practical-challenge/challenges/${id}`))
+          .flush({});
+        httpMock.expectOne(COHORT_A_URL).flush(cohortDetail(COHORT_A, true));
+        httpMock
+          .expectOne(request =>
+            request.url.endsWith(`/practical-challenge/challenges/${id}/grading-plan`),
+          )
+          .flush({
+            candidate: {
+              document: { items: [{ item_id: 'design', source: 'NON_DETERMINISTIC' }] },
+            },
+            active: null,
+            pending_prompt_item_ids: [],
+          });
+        vi.spyOn(component, 'navigationChallenge').mockReturnValue(edit);
+        serviceStub.catalog.value.set(edit);
+        serviceStub.versions.value.set([
+          { ...edit, versionNumber: 1, changedFields: [], createdBy: edit.authorId },
+        ]);
+        TestBed.flushEffects();
+        fixture.detectChanges();
+        await settleAi();
+
+        expect(component.aiEvaluator()).toBe(true);
+      });
+
+      it('keeps the AI editable once the challenge uses it, and sends the Motor every state', async () => {
+        await openWithTutor('challenge-ai-on', true);
+
+        expect(component.aiPermission()).toBe('allowed');
+        const chips = Array.from(
+          (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+            'generic-filter-chips.ai-uses button',
+          ),
+        );
+        expect(chips.every(chip => !chip.disabled)).toBe(true);
+        expect(chips[0].getAttribute('aria-pressed')).toBe('true');
+
+        // Turning the Tutor off reaches the Motor with the next save.
+        chips[0].click();
+        fixture.detectChanges();
+        component.onSubmit();
+        expect(serviceStub.updateChallenge.mock.calls.at(-1)?.[1]?.settings?.llmAllowed).toBe(
+          false,
+        );
+      });
+    });
+
     it('9) Import does not change llmAllowed', () => {
       expect(component.settings().llmAllowed).toBe(false);
       component.applyImportedValues({
@@ -1989,6 +2563,54 @@ describe('ChallengeCreatePageComponent', () => {
         evaluatorEnabled: true,
       });
       expect(component.settings().llmAllowed).toBe(false);
+    });
+
+    it('11) Node without AI: offers no AI options and keeps tutor and evaluator off', async () => {
+      const { httpMock } = await setupAiTest({
+        origin: 'course',
+        courseCohortId: COHORT_A,
+        usesAi: 'false',
+      });
+      httpMock.expectOne(COHORT_A_URL).flush(cohortDetail(COHORT_A, true));
+      await settleAi();
+      component.settings.update(current => ({ ...current, llmAllowed: true }));
+      component.aiEvaluator.set(true);
+      await settleAi();
+
+      expect(component.aiHidden()).toBe(true);
+      expect(component.settings().llmAllowed).toBe(false);
+      expect(component.aiEvaluator()).toBe(false);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('generic-filter-chips.ai-uses'),
+      ).toBeNull();
+    });
+
+    it('12) Node with AI in a course with AI: offers the options', async () => {
+      const { httpMock } = await setupAiTest({
+        origin: 'course',
+        courseCohortId: COHORT_A,
+        usesAi: 'true',
+      });
+      httpMock.expectOne(COHORT_A_URL).flush(cohortDetail(COHORT_A, true));
+      await settleAi();
+
+      expect(component.aiHidden()).toBe(false);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('generic-filter-chips.ai-uses'),
+      ).not.toBeNull();
+    });
+
+    it('13) Course without AI: offers no AI options even when the node asked for them', async () => {
+      const { httpMock } = await setupAiTest({
+        origin: 'course',
+        courseCohortId: COHORT_A,
+        usesAi: 'true',
+      });
+      httpMock.expectOne(COHORT_A_URL).flush(cohortDetail(COHORT_A, false));
+      await settleAi();
+
+      expect(component.aiPermission()).toBe('denied');
+      expect(component.aiHidden()).toBe(true);
     });
 
     it('10) Evaluator intention: adds aiEvaluator=LLM to navigation only when aiEvaluator is true and aiPermission is allowed', async () => {
@@ -2016,7 +2638,7 @@ describe('ChallengeCreatePageComponent', () => {
       const lastParams = lastNav?.[1]?.queryParams as Record<string, unknown> | undefined;
       expect(lastParams?.['aiEvaluator']).toBe('LLM');
 
-      // If aiEvaluator is false, aiEvaluator query param is NOT sent
+      // With the Evaluator unchecked the choice still travels, so the editor offers no AI criteria
       navigate.mockClear();
       component.aiEvaluator.set(false);
       component.createdChallenge.set(mockCreatedChallenge);
@@ -2026,7 +2648,7 @@ describe('ChallengeCreatePageComponent', () => {
       const secondNav = navigate.mock.calls.at(-1);
       expect(secondNav?.[0]).toEqual(['/challenges', 'practical', 'edit', mockCreatedChallenge.id]);
       const secondParams = secondNav?.[1]?.queryParams as Record<string, unknown> | undefined;
-      expect(secondParams?.['aiEvaluator']).toBeUndefined();
+      expect(secondParams?.['aiEvaluator']).toBe('INTERNAL');
     });
   });
 });

@@ -89,7 +89,7 @@ describe('community editor access through the Router', () => {
     load = new Subject<CohortData>();
     loadCohortData = vi.fn(() => load);
     const editorRoutes: Routes = COMMUNITY_ROUTES.filter(
-      route => route.path === 'new' || route.path === 'posts/new',
+      route => route.path === 'new' || route.path === 'posts/:postId/edit',
     ).map(route => ({
       ...route,
       component: EditorRouteComponent,
@@ -119,20 +119,30 @@ describe('community editor access through the Router', () => {
     harness = await RouterTestingHarness.create();
   });
 
-  for (const path of ['new', 'posts/new']) {
-    it(`waits for permissions before opening a cold ${path} deep link`, async () => {
-      const url = `/courses/cohort-1/community/${path}?tipo=RESOLUTION&challengeId=challenge-1`;
-      const navigation = harness.navigateByUrl(url);
-      await vi.waitFor(() => expect(loadCohortData).toHaveBeenCalledWith('cohort-1'));
-      expect(router.url).toBe('/');
-      expect(store.isLoading()).toBe(true);
-      load.next(cohortData('cohort-1'));
-      load.complete();
-      expect(await navigation).toBeInstanceOf(EditorRouteComponent);
-      expect(router.url).toBe(url);
-      expect(store.canCreatePosts()).toBe(true);
-    });
-  }
+  it('waits for permissions before opening a cold new-post deep link', async () => {
+    const url = '/courses/cohort-1/community/new?tipo=RESOLUTION&challengeId=challenge-1';
+    const navigation = harness.navigateByUrl(url);
+    await vi.waitFor(() => expect(loadCohortData).toHaveBeenCalledWith('cohort-1'));
+    expect(router.url).toBe('/');
+    expect(store.isLoading()).toBe(true);
+    load.next(cohortData('cohort-1'));
+    load.complete();
+    expect(await navigation).toBeInstanceOf(EditorRouteComponent);
+    expect(router.url).toBe(url);
+    expect(store.canCreatePosts()).toBe(true);
+  });
+
+  it('opens the edit link of a person who cannot post, once permissions are loaded', async () => {
+    const url = '/courses/cohort-1/community/posts/post-1/edit';
+    const navigation = harness.navigateByUrl(url);
+    await vi.waitFor(() => expect(loadCohortData).toHaveBeenCalledWith('cohort-1'));
+    expect(router.url).toBe('/');
+    load.next(cohortData('cohort-1', false));
+    load.complete();
+    expect(await navigation).toBeInstanceOf(EditorRouteComponent);
+    expect(router.url).toBe(url);
+    expect(store.canCreatePosts()).toBe(false);
+  });
 
   it('uses freshly loaded permissions when a warm editor link targets another cohort', async () => {
     store.setCohortId('cohort-1');

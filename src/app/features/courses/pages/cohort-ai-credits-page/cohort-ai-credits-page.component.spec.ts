@@ -23,12 +23,14 @@ describe('CohortAiCreditsPageComponent', () => {
   const cohort = signal({ id: summary.course_cohort_id, aiEnabled: true });
   const subject = signal<string | null>('teacher');
   const canWrite = signal(false);
+  let poolConfigured = true;
   let params: Subject<ParamMap>;
   let roster: ReturnType<typeof fakeResource<CourseAiRoster | undefined>>;
   beforeEach(async () => {
     cohort.set({ id: summary.course_cohort_id, aiEnabled: true });
     subject.set('teacher');
     canWrite.set(false);
+    poolConfigured = true;
     params = new Subject<ParamMap>();
     const part = {
       paramMap: params.asObservable(),
@@ -88,7 +90,7 @@ describe('CohortAiCreditsPageComponent', () => {
         course_cohort_id: cohort().id,
         unit: 'CREDITS',
         policy_version: 'CREDITS_V1',
-        configured: true,
+        configured: poolConfigured,
         version: 1,
         as_of: '2026-10-26T00:00:00Z',
         total: { credits: '1000', exact_credits: '1000' },
@@ -273,6 +275,15 @@ describe('CohortAiCreditsPageComponent', () => {
     expect(host.querySelectorAll('main')).toHaveLength(0);
     http.expectNone(req => req.method !== 'GET');
   });
+  it('tells the professor why credits cannot be distributed in a course without budget', async () => {
+    canWrite.set(true);
+    poolConfigured = false;
+    await load();
+    expect(text()).toContain('Todavía no podés distribuir créditos');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-course-credit-administration form'),
+    ).toBeNull();
+  });
   it('lists every course student once all pages are loaded, telling apart states without zeros', async () => {
     tick();
     request(BASE).flush(summary);
@@ -298,14 +309,14 @@ describe('CohortAiCreditsPageComponent', () => {
     });
     expect(byId.get('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')).toMatchObject({
       allocated: '0',
-      alert: 'Cuenta sin inicializar',
+      alert: 'Se activa en el primer uso',
     });
     expect(byId.get('student-without-records')).toMatchObject({
       name: 'Bruno Díaz',
       allocated: '—',
       consumed: '—',
       available: '—',
-      alert: 'Sin registros en IA',
+      alert: 'Sin cuenta de créditos',
     });
     expect(text()).toContain('Estado');
     // Students without records stay last whatever the credit order.
@@ -319,6 +330,20 @@ describe('CohortAiCreditsPageComponent', () => {
     ]);
     page.onSort({ key: 'availableRank', direction: 'desc' });
     expect(page.filtered().at(-1)?.id).toBe('student-without-records');
+  });
+  it('flags nobody without a credit account in a course without credit limits', async () => {
+    tick();
+    request(BASE).flush(summary);
+    request(BASE + '/students').flush({
+      ...students,
+      items: students.items.map(item => ({
+        ...item,
+        availability: { ...item.availability, status: 'NOT_ENFORCED' },
+      })),
+    });
+    await settle();
+    const byId = new Map(fixture.componentInstance.filtered().map(row => [row.id, row]));
+    expect(byId.get('student-without-records')).toMatchObject({ allocated: '—', alert: '' });
   });
   it('pages the credit table ten students at a time and goes back to the first page on search', async () => {
     tick();

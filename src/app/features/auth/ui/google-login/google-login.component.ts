@@ -2,11 +2,14 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { ActivatedRoute, Router } from '@angular/router';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import {
+  defaultAuthenticatedPath,
+  safeAuthReturnUrl,
+} from '../../../../core/auth/auth-navigation.util';
 import { GoogleButtonComponent } from '../../../../core/google/google-button.component';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
-import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
 
 const ERROR_KEYS: Record<string, string> = {
   'google-not-linked': 'auth.google.errors.notLinked',
@@ -56,8 +59,11 @@ export class GoogleLoginComponent {
     this.auth.loginWithGoogle(credential).subscribe({
       next: () => {
         this.loading.set(false);
-        const target = safeReturnUrl(this.route.snapshot.queryParamMap.get('returnUrl'));
-        void this.router.navigateByUrl(target ?? '/dashboard');
+        const target = safeAuthReturnUrl(
+          this.router,
+          this.route.snapshot.queryParamMap.get('returnUrl'),
+        );
+        void this.router.navigateByUrl(target ?? defaultAuthenticatedPath(this.router));
       },
       error: (error: unknown) => this.fail(error),
     });

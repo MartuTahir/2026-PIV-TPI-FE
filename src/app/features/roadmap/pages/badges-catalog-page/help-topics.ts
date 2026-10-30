@@ -1,10 +1,24 @@
 import type { HelpTopic } from '../../../../core/ui/help-hint/help-hint.models';
 
-/** Contextual help for the editable badges in the course catalog. */
-export const BADGES_CATALOG_HELP_TOPICS: Readonly<Record<'teacherBadge', HelpTopic>> = {
+/** Contextual help of the badges: the editable ones in the course catalog and what they are for. */
+export const BADGES_CATALOG_HELP_TOPICS: Readonly<
+  Record<'teacherBadge' | 'studentBadges' | 'teacherBadges', HelpTopic>
+> = {
   teacherBadge: {
     id: 'teacherBadge',
     titleKey: 'badges.catalog.help.teacherBadge.title',
     stepKeys: ['badges.catalog.help.teacherBadge.step1'],
+  },
+  // What the badges are for, shown beside the title of the teacher's catalog.
+  teacherBadges: {
+    id: 'teacherBadges',
+    titleKey: 'badges.catalog.help.purpose.title',
+    stepKeys: ['badges.catalog.help.purpose.step1', 'badges.catalog.help.purpose.step2'],
+  },
+  // What the badges are for, shown beside the title of «Mis insignias».
+  studentBadges: {
+    id: 'studentBadges',
+    titleKey: 'badges.mine.help.title',
+    stepKeys: ['badges.mine.help.step1', 'badges.mine.help.step2'],
   },
 };

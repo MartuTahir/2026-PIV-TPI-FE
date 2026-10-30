@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SELECTION_RING_COLOR } from './unlock-ring';
+import { addSelectionAura, SELECTION_GOLD } from './selection-aura';
 import type { Biome } from '../domain/world-gen/world-gen';
 import { buildPortal, type PortalState } from './zone-portal';
 
@@ -136,7 +136,7 @@ export function buildZoneIsland(
   const halo = new THREE.Mesh(
     new THREE.RingGeometry(r * 1.2, r * 1.45, 36),
     new THREE.MeshBasicMaterial({
-      color: SELECTION_RING_COLOR,
+      color: SELECTION_GOLD,
       transparent: true,
       opacity: 0.9,
       side: THREE.DoubleSide,
@@ -146,6 +146,7 @@ export function buildZoneIsland(
   halo.rotation.x = -Math.PI / 2;
   halo.position.y = 0.31;
   selection.add(halo);
+  addSelectionAura(selection, r);
   group.add(selection);
 
   group.traverse(object => {
@@ -156,17 +157,17 @@ export function buildZoneIsland(
 }
 
 /**
- * Where the boat docks at a zone island: off its coast on the far side from its unit, facing it.
+ * Initial boat approach to a zone island: off its coast on the far side from its unit, facing it.
  * @param spot the zone island
  */
-export function zoneDock(spot: ZoneIslandSpot): { x: number; z: number; heading: number } {
+export function zoneApproach(spot: ZoneIslandSpot): { x: number; z: number; heading: number } {
   const distance = ZONE_ISLAND_RADIUS + 1.6;
   const outX = Math.cos(spot.angle);
   const outZ = Math.sin(spot.angle);
   return {
     x: spot.x + outX * distance,
     z: spot.z + outZ * distance,
-    // Same convention as the units' docks: the heading points back at the island
+    // Same convention as the units' coastal approaches: the heading points back at the island
     heading: Math.atan2(outX, outZ) + Math.PI,
   };
 }
