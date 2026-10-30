@@ -453,7 +453,22 @@
       "THEORY_ITEM_RECALCULATION_NOT_CONFIRMED": "Revisá y confirmá el impacto del recálculo antes de guardar.",
       "THEORY_ITEM_COURSE_ARCHIVED": "Este curso está archivado y no admite cambios en sus preguntas.",
       "THEORY_CONTENT_COURSE_COHORT_NOT_MEMBER": "No tenés permiso para completar esta acción en el curso.",
-      "THEORY_CONTENT_COURSE_COHORT_MISMATCH": "El cuestionario y el desafío no corresponden al mismo curso. Volvé a abrir el editor desde el desafío."
+      "THEORY_CONTENT_COURSE_COHORT_MISMATCH": "El cuestionario y el desafío no corresponden al mismo curso. Volvé a abrir el editor desde el desafío.",
+      "COURSE_COHORT_ARCHIVED": "Este curso está archivado: se puede consultar, pero ya no admite cambios.",
+      "COURSE_COHORT_NOT_FOUND": "No encontramos este curso. Puede haber sido eliminado; volvé a la lista de cursos.",
+      "COURSE_COHORT_NOT_ACTIVE": "Esto solo se puede hacer mientras el curso está activo.",
+      "COURSE_COHORT_NOT_DRAFT": "Solo se puede activar un curso que está en borrador. Recargá la página para ver su estado actual.",
+      "COURSE_COHORT_CALIBRATION_NOT_APPROVED": "El curso todavía no tiene la calibración aprobada. Aprobala antes de activarlo.",
+      "COURSE_SECTION_NOT_FOUND": "Esa sección ya no existe o no está disponible. Recargá la página.",
+      "COURSE_SECTION_LOCKED": "Esta sección todavía está bloqueada. Cumplí sus requisitos para habilitarla.",
+      "COURSE_SECTION_CONCURRENT_MODIFICATION": "Alguien más cambió esta sección al mismo tiempo. Recargá y volvé a intentar.",
+      "COURSE_CONTENT_NOT_FOUND": "Ese material ya no está disponible. Puede haber sido eliminado; recargá la página.",
+      "COURSE_ENROLLMENT_NOT_FOUND": "No encontramos esa inscripción. Puede haber cambiado; recargá la lista.",
+      "COURSE_ENROLLMENT_REQUIRED": "Para hacer esto necesitás tener tu inscripción aprobada en este curso.",
+      "COURSE_ENROLLMENT_NOT_FINALIZABLE": "Solo se puede cargar la situación final de un alumno con la inscripción aprobada en este curso. Recargá la lista.",
+      "COURSE_PARTICIPANT_NOT_FOUND": "Esa persona ya no participa del curso. Recargá la lista.",
+      "COURSE_TEACHING_ASSIGNMENT_NOT_FOUND": "Ese profesor ya no está asignado al curso. Recargá la lista.",
+      "COURSE_INVITATION_NOTHING_TO_RESEND": "Ninguna de esas invitaciones se puede reenviar en su estado actual. Recargá la lista."
     },
     "byStatus": {
       "400": "No pudimos procesar lo que enviaste. Revisá los datos e intentá de nuevo.",
@@ -13457,16 +13472,13 @@
       "actions": {
         "sendSuccessTitle": "Invitaciones enviadas",
         "sendSuccess": "Se pidieron {{ count }} invitaciones para las personas que todavía no tenían ninguna.",
-        "sendFailedTitle": "No se pudieron enviar",
-        "sendFailed": "No pudimos enviar las invitaciones. Probá de nuevo.",
         "resendSuccessTitle": "Invitación reenviada",
         "resendSuccess": "Se generó y envió un link nuevo a {{ email }}.",
         "cannotResend": "La invitación no se puede reenviar.",
         "resendRejectedTitle": "No se reenvió",
-        "resendFailedTitle": "No se pudo reenviar",
-        "resendFailed": "No pudimos reenviar la invitación. Probá de nuevo.",
         "exportFailedTitle": "No se pudo exportar",
-        "exportFailed": "No pudimos generar el CSV de no entregadas."
+        "exportFailed": "No pudimos generar el CSV de no entregadas.",
+        "cannotResendStatus": "La invitación está en estado «{{ status }}» y en ese estado no se puede reenviar."
       },
       "searchClear": "Limpiar búsqueda",
       "moreActions": "Más acciones",
@@ -14134,11 +14146,12 @@
       },
       "errors": {
         "generic": "No pudimos guardar los parámetros. Probá de nuevo.",
-        "invalid": "El backend rechazó uno de los valores.",
+        "invalid": "Uno de los valores está fuera de lo permitido. Revisá el rango indicado en el parámetro y volvé a guardar.",
         "forbidden": "No tenés permisos para modificar estos parámetros.",
         "conflict": "La configuración cambió. Revisá los valores y guardá de nuevo.",
         "revisionRequired": "Recargamos la configuración. Revisá y reintentá.",
-        "unavailable": "Los defaults globales no están disponibles. Reintentá más tarde."
+        "unavailable": "No pudimos leer los valores generales de la plataforma, así que por ahora no se puede editar. Volvé a intentar en unos minutos.",
+        "loadGeneric": "Puede ser un corte de conexión o un problema momentáneo del servidor. Volvé a intentar en unos segundos."
       },
       "fields": {
         "easy": "Fácil",
@@ -14376,7 +14389,7 @@
       "close": "Cerrar",
       "save": "Guardar",
       "saving": "Guardando...",
-      "backendDown": "Revisá que el backend esté activo.",
+      "backendDown": "No pudimos comunicarnos con el servicio de cursos. Esperá unos segundos y volvé a intentar.",
       "home": "Inicio",
       "breadcrumb": "Miga de pan",
       "yes": "Sí",
@@ -14391,7 +14404,7 @@
       "student": {
         "loading": "Cargando tus cursos...",
         "errorTitle": "Error al cargar tus cursos",
-        "errorBody": "No se pudieron obtener tus cursos. Verificá que el backend esté activo.",
+        "errorBody": "Puede ser un corte de conexión o un problema momentáneo del servidor. Volvé a intentar en unos segundos.",
         "enterArcade": "Entrar al curso",
         "enterFormal": "Continuar cursada",
         "enterWorld": "Entrar al mundo"
@@ -14403,10 +14416,6 @@
       "subjectCreatedTitle": "Materia creada",
       "subjectCreatedBody": "La materia “{{ name }}” se creó correctamente.",
       "courseCreatedTitle": "Curso creado exitosamente",
-      "courseCreatedFrom": "Curso registrado desde",
-      "courseCreatedUntil": "hasta",
-      "courseCreatedStatus": "en estado",
-      "invitationCode": "Código de invitación:",
       "courseDeletedTitle": "Curso dado de baja",
       "draftDeactivated": "Borrador \"{{ name }}\" desactivado correctamente.",
       "filterAria": "Filtro de cursos por estado",
@@ -14433,7 +14442,7 @@
       },
       "loadingBoard": "Cargando tus materias y cursos...",
       "boardErrorTitle": "Error al cargar los cursos",
-      "boardErrorBody": "No se pudieron obtener los cursos asignados. Verificá que el backend esté activo.",
+      "boardErrorBody": "Puede ser un corte de conexión o un problema momentáneo del servidor. Volvé a intentar en unos segundos.",
       "emptyTitle": "No se encontraron cursos",
       "emptySearch": "No se encontraron cursos con el criterio ingresado.",
       "empty": {
@@ -14446,16 +14455,15 @@
       "paginationNoun": "cursos",
       "errors": {
         "deactivateDraft": "No se pudo dar de baja el borrador del curso.",
-        "createSubject": "Revisá que el backend esté activo y que la institución exista.",
-        "loadSubjects": "No se pudieron cargar los cursos bases. Revisá que el backend esté activo.",
+        "createSubject": "No pudimos crear la materia. Revisá los datos y volvé a intentar; si sigue pasando, esperá unos minutos.",
         "loadCohortOptions": "No se pudieron cargar las opciones para crear la cursada. Volvé a intentarlo.",
-        "createCourse": "Revisá que el backend esté activo y que los datos del curso sean válidos.",
-        "cloneCourse": "No se pudo clonar el curso. Revisá que el backend esté activo y los datos sean válidos.",
-        "createCourseForbidden": "Tu rol no puede crear cursos. Pedile a un gestor de tu institución que lo haga.",
+        "createCourse": "No pudimos crear el curso. Revisá las fechas y los datos y volvé a intentar.",
+        "cloneCourse": "No pudimos clonar el curso. Revisá las fechas y los datos y volvé a intentar.",
         "createSubjectForbidden": "Tu rol no puede crear materias. Pedile a un gestor de tu institución que lo haga.",
         "deactivateDraftForbidden": "No tenés permisos para dar de baja este borrador."
       },
-      "loadingAria": "Cargando cursos"
+      "loadingAria": "Cargando cursos",
+      "courseCreatedBody": "Quedó en estado {{ status }}. Ya podés armar su contenido."
     },
     "card": {
       "ranking": "Ranking",
@@ -14573,9 +14581,9 @@
       "HYBRID": "Híbrida"
     },
     "baseForm": {
-      "title": "Crear curso",
+      "title": "Crear materia",
       "subtitle": "Definí la información común para los futuros cursos.",
-      "errorTitle": "No se pudo crear el curso",
+      "errorTitle": "No se pudo crear la materia",
       "shortName": "Nombre corto / Sigla (opcional)",
       "shortNamePlaceholder": "Ej.: PIV",
       "name": "Nombre completo *",
@@ -14585,13 +14593,11 @@
       "longDescription": "Descripción larga / detallada (opcional)",
       "longDescriptionPlaceholder": "Objetivos, temario, metodología y requisitos...",
       "creating": "Creando...",
-      "submit": "Crear curso",
+      "submit": "Crear materia",
       "errors": {
         "shortNameLength": "El nombre corto puede tener hasta 50 caracteres.",
         "nameRequired": "El nombre es obligatorio.",
-        "nameLength": "El nombre puede tener hasta 200 caracteres.",
-        "shortDescriptionLength": "La descripción corta puede tener hasta 255 caracteres.",
-        "longDescriptionLength": "La descripción larga puede tener hasta 4000 caracteres."
+        "nameLength": "El nombre puede tener hasta 200 caracteres."
       }
     },
     "options": {
@@ -14804,13 +14810,12 @@
       "loadError": "No se pudo cargar la información del curso.",
       "loadForbidden": "No tenés permisos para acceder a este curso. Si creés que es un error, pedile acceso a un docente del curso.",
       "loadNotFound": "No encontramos este curso. Puede que se haya dado de baja o que el enlace sea incorrecto.",
-      "regenerateError": "No se pudo regenerar el código de invitación.",
-      "professorsLoadError": "No se pudo obtener la lista de profesores. Verificá que el servicio de usuarios esté activo.",
+      "professorsLoadError": "Sin la lista no podés elegir a quién asignar. Cerrá el panel y volvé a abrirlo en unos segundos.",
       "assignErrors": {
         "conflict": "El usuario ya está asignado como profesor de este curso.",
         "notFound": "El curso no existe o no está activo.",
         "forbidden": "No tenés permisos de gestor para realizar esta asignación.",
-        "generic": "No se pudo asignar el profesor. Revisá que el backend esté activo.",
+        "generic": "No pudimos asignar al profesor. Esperá unos segundos y volvé a intentar.",
         "partialFailure": "Se asignaron {{ successCount }} profesores, pero fallaron {{ failedCount }}: {{ names }}. Podés reintentar las asignaciones pendientes."
       },
       "setCodeError": "No se pudo guardar el código de invitación."
@@ -14856,7 +14861,7 @@
       "codeRequired": "Ingresá un código.",
       "codeTooLong": "Usá como máximo {{ max }} caracteres.",
       "codeNoSpaces": "El código no puede tener espacios.",
-      "codeInvalidChars": "Caracter no permitido: {{ char }}. Usá solo letras, números, - y _.",
+      "codeInvalidChars": "Carácter no permitido: {{ char }}. Usá solo letras, números, - y _.",
       "codeUnchanged": "Es el código actual: escribí uno distinto para guardar.",
       "codeSaveErrorTitle": "No se pudo guardar el código",
       "save": "Guardar"
@@ -15020,7 +15025,6 @@
       },
       "readOnlyTitle": "Solo lectura",
       "clonedTitle": "Curso clonado",
-      "cloneErrorTitle": "No se pudo clonar el curso",
       "activatedTitle": "Curso activado",
       "activateErrorTitle": "No se pudo activar el curso",
       "activateHelpAi": "Revisá el padrón y la calibración antes de volver a intentar.",
@@ -15072,13 +15076,9 @@
       "activatedBody": "El curso quedó activo y su código de invitación fue generado correctamente.",
       "clonedBody": "Curso clonado exitosamente.",
       "cloneError": "No se pudo clonar el curso.",
-      "cloneOptionsError": "No se pudieron cargar las opciones para clonar el curso. Volvé a intentarlo.",
       "readOnlyArchived": "El curso está archivado: su configuración ya no se puede modificar.",
       "readOnlyAccess": "Tenés acceso de solo lectura en este curso: podés ver su configuración, pero no modificarla.",
       "activationErrors": {
-        "notDraft": "Solo se puede activar un curso que se encuentre en estado Borrador.",
-        "noRoster": "El padrón debe tener al menos un estudiante activo antes de activar el curso.",
-        "calibration": "La calibración del curso debe estar aprobada antes de activarlo.",
         "forbidden": "No tenés permisos para activar este curso. La operación está reservada al Gestor y a los profesores con permiso de edición.",
         "conflict": "El curso todavía no cumple los requisitos para activarse: tiene que estar en Borrador, tener al menos un estudiante activo en el padrón y, si usa IA, la calibración aprobada.",
         "generic": "No se pudo activar el curso. Intentá nuevamente en unos minutos."
@@ -15090,11 +15090,11 @@
         "calibration": "La calibración de la IA debe estar aprobada para habilitarla en un curso activo.",
         "maxStudents": "El cupo no puede ser menor que la cantidad de alumnos que ya están inscriptos o esperando aprobación.",
         "archived": "El curso está archivado y ya no se puede modificar.",
-        "generic": "No se pudo guardar la configuración. Revisá que el backend esté activo."
+        "generic": "No pudimos guardar la configuración y los cambios siguen sin guardar. Esperá unos segundos y volvé a intentar."
       },
       "deleteErrors": {
         "forbidden": "No tenés permisos para dar de baja este curso.",
-        "conflict": "No se puede dar de baja el curso en su estado actual.",
+        "conflict": "No se puede dar de baja el curso en su estado actual: solo se dan de baja los cursos en Borrador.",
         "generic": "No se pudo dar de baja el curso. Intentá nuevamente en unos minutos."
       },
       "aiKeysLink": "Claves y modelos de IA del curso",
@@ -15103,7 +15103,8 @@
         "none": "Sin cambios",
         "countOne": "Tenés 1 cambio sin guardar",
         "countMany": "Tenés {{ count }} cambios sin guardar",
-        "saved": "Cambios guardados"
+        "saved": "Cambios guardados",
+        "errorTitle": "No se guardaron los cambios"
       },
       "sections": {
         "general": {
@@ -15218,7 +15219,7 @@
       "gitStartErrors": {
         "forbidden": "No tenés permiso para vincular la organización de este curso.",
         "conflict": "Ya hay una vinculación en curso. Esperá un momento y reintentá.",
-        "generic": "No se pudo iniciar la vinculación. Revisá que el backend esté activo y reintentá."
+        "generic": "No pudimos iniciar la vinculación con GitHub. Esperá unos segundos y volvé a intentar."
       },
       "gitResult": {
         "linked": "Organización vinculada.",
@@ -15262,7 +15263,8 @@
       "reviewFields": "Revisá los campos marcados antes de guardar.",
       "discard": "Descartar cambios",
       "saveChanges": "Guardar cambios",
-      "noChanges": "No hay cambios para guardar."
+      "noChanges": "No hay cambios para guardar.",
+      "gitLoadErrorBody": "No sabemos si el curso ya está vinculado. Volvé a intentar en unos segundos."
     },
     "links": {
       "title": "Links generales",
@@ -15324,11 +15326,10 @@
       "forbidden": "No tenés permisos para modificar esta sección.",
       "notFound": "La sección ya no existe o no está activa.",
       "conflict": "La sección fue modificada por otra persona. Cerrá el editor, recargá e intentá nuevamente.",
-      "missingVersion": "Falta la versión de la sección. Recargá e intentá nuevamente."
+      "missingVersion": "La sección cambió mientras la editabas. Recargá la página y volvé a hacer el cambio."
     },
     "general": {
       "aria": "Sección General del Curso",
-      "savedTitle": "Cambios guardados",
       "contentTitle": "Contenido del curso",
       "contentSubtitle": "Secciones ordenadas como las verá el equipo docente.",
       "contentSummary": "{{ units }} unidades · {{ activities }} actividades",
@@ -15342,16 +15343,13 @@
       "actionErrorTitle": "No se pudo completar la acción",
       "loading": "Cargando secciones del curso...",
       "loadErrorTitle": "No se pudieron cargar las secciones",
-      "loadErrorBody": "Verificá que el backend esté disponible y volvé a intentar.",
+      "loadErrorBody": "Puede ser un corte de conexión o un problema momentáneo del servidor. Volvé a intentar en unos segundos.",
       "reorderHint": "Reordená con los botones o arrastrando. Cada movimiento se guarda en el backend.",
-      "reorderErrorTitle": "No se pudo reordenar",
       "loadingOrder": "Cargando el orden...",
       "emptyTitle": "Todavía no hay secciones",
       "emptyDescription": "Creá la primera sección para organizar el contenido de este curso.",
       "completionStatusPending": "Marcaste “{{ title }}” como pendiente.",
       "completionStatusCompleted": "Marcaste “{{ title }}” como completada.",
-      "completionChangedError": "El contenido cambió o ya no está disponible. Actualizamos las secciones.",
-      "completionUpdateError": "No pudimos actualizar la completitud. Intentá nuevamente.",
       "restrictions": {
         "deletedGroup": "grupo eliminado",
         "group": "Bloqueada para quienes no pertenezcan al grupo {{ name }}.",
@@ -15371,13 +15369,11 @@
       "saved": "Se guardaron los cambios de la sección “{{ title }}”.",
       "visibleStatus": "Sección {{ title }} visible para estudiantes.",
       "hiddenStatus": "Sección {{ title }} oculta para estudiantes.",
-      "visibilityError": "No se pudo modificar la visibilidad de la sección. Comprobá tu conexión o reintentá.",
       "visibilityFromCoursesError": "Esta unidad depende de una sección del curso. Cambiá su visibilidad desde Cursos.",
       "deleted": "La sección “{{ title }}” fue dada de baja.",
       "deletedStatus": "Se dio de baja la sección {{ title }}.",
       "deleteError": "No se pudo dar de baja la sección.",
       "loadOrderError": "No pudimos cargar el orden de las secciones. Recargá la página para ver el listado actualizado.",
-      "saveOrderError": "No se pudo guardar el orden. Se restauró el anterior.",
       "saveOrderSuccess": "Se actualizó el orden de las unidades.",
       "roadmapMap": "Ver mapa del roadmap",
       "roadmapBadges": "Insignias del curso",
@@ -15441,11 +15437,10 @@
         "body": "¿Querés eliminar «{{ title }}» de la sección?",
         "confirm": "Eliminar"
       },
-      "openErrorTitle": "No se pudo abrir el archivo",
       "popupBlocked": "El navegador bloqueó la nueva pestaña. Habilitá las ventanas emergentes e intentá nuevamente.",
       "opening": "Abriendo archivo...",
-      "accessError": "No pudimos generar el acceso al archivo. Volvé a intentarlo en unos segundos.",
-      "removeError": "No se pudo quitar el material. Intentá nuevamente."
+      "loadErrorTitle": "No pudimos cargar el material de esta sección",
+      "loadErrorBody": "Puede ser un corte de conexión o un problema momentáneo del servidor. Volvé a intentar en unos segundos."
     },
     "sectionDetail": {
       "navAria": "Navegación de secciones",
@@ -15453,7 +15448,7 @@
       "roadmap": "Ver en Roadmap 3D",
       "loading": "Cargando detalle de la sección...",
       "errorTitle": "Error al cargar la sección",
-      "errorBody": "No se pudo obtener el detalle de la sección. Verificá que el backend esté activo.",
+      "errorBody": "Puede ser un corte de conexión o un problema momentáneo del servidor. Volvé a intentar en unos segundos.",
       "addResource": "+ Añadir una actividad o recurso",
       "unavailableTitle": "Sección no disponible",
       "unavailableBody": "No se encontró la sección solicitada.",
@@ -15469,7 +15464,7 @@
       "loadingAll": "Cargando todas las secciones...",
       "loadErrorTitle": "Error al cargar las secciones",
       "loading": "Cargando secciones del curso...",
-      "loadErrorBody": "No se pudieron obtener las secciones. Verificá que el backend esté activo.",
+      "loadErrorBody": "Puede ser un corte de conexión o un problema momentáneo del servidor. Volvé a intentar en unos segundos.",
       "emptyTitle": "No hay secciones todavía",
       "emptyDescription": "Este curso aún no tiene secciones activas.",
       "listAria": "Listado de secciones del curso",
@@ -15478,8 +15473,7 @@
       "visibleStatus": "Sección \"{{ title }}\" visible para estudiantes.",
       "hiddenStatus": "Sección \"{{ title }}\" oculta.",
       "deletedStatus": "Sección \"{{ title }}\" dada de baja.",
-      "deleteError": "No se pudo dar de baja la sección. Reintentá en unos instantes.",
-      "saveOrderError": "No se pudo guardar el nuevo orden de las secciones. Se restauró el anterior; reintentá en unos instantes."
+      "deleteError": "No se pudo dar de baja la sección. Reintentá en unos instantes."
     },
     "sectionListCard": {
       "orderAria": "Orden: {{ order }}",
@@ -15560,10 +15554,9 @@
       "nodeDraftBody": "Subí el recurso acá. Al volver, el contenido se abre de nuevo con lo que cargaste y el recurso nuevo ya elegido.",
       "nodeDraftBack": "Volver al nuevo contenido",
       "back": "← Volver a General",
-      "savedTitle": "Configuración guardada",
       "loading": "Cargando configuración de la sección...",
       "loadErrorTitle": "No se pudo cargar la sección",
-      "loadErrorBody": "Verificá que el backend esté disponible y volvé a intentar.",
+      "loadErrorBody": "Puede ser un corte de conexión o un problema momentáneo del servidor. Volvé a intentar en unos segundos.",
       "backShort": "Volver",
       "readOnlyTitle": "Configuración de solo lectura",
       "readOnlyBody": "No tenés permisos para modificar la configuración de esta sección.",
@@ -15577,7 +15570,7 @@
       "contentLoadError": "No se pudieron cargar los recursos publicados. Podés intentar publicar uno igualmente.",
       "groupsLoadError": "No se pudieron cargar los grupos disponibles. Reintentá abriendo nuevamente el editor.",
       "sectionsLoadError": "No se pudieron cargar las secciones disponibles. Reintentá abriendo nuevamente el editor.",
-      "restrictionsServiceError": "No se pudo conectar con el servicio de restricciones.",
+      "restrictionsServiceError": "No pudimos comunicarnos con el servidor. Revisá tu conexión y volvé a intentar.",
       "filePublished": "El archivo se publicó correctamente.",
       "titleRequired": "El título es obligatorio.",
       "resourcePublished": "El recurso se publicó correctamente.",
@@ -15856,7 +15849,7 @@
       "irreversibleTitle": "Acción irreversible y auditada",
       "irreversibleBody": "El alumno dejará de participar en la cursada y perderá el acceso a las entregas de este curso. La baja queda registrada de forma auditada con tu usuario, fecha y el motivo que ingreses a continuación.",
       "irreversibleBodyStaff": "El docente dejará de tener acceso a la gestión de este curso. La baja queda registrada de forma auditada con tu usuario, fecha y el motivo que ingreses a continuación.",
-      "errorTitle": "Error",
+      "errorTitle": "No se pudo dar de baja al participante",
       "reason": "Motivo de la baja",
       "reasonPlaceholder": "Ingresá la justificación o motivo de la baja (obligatorio, ej. abandono de cursada, solicitud del alumno)...",
       "reasonRequired": "El motivo de la baja es obligatorio.",
@@ -15881,21 +15874,16 @@
         "forbidden": "No tenés permisos para ver la nómina de participantes de este curso.",
         "notFound": "El curso solicitado no existe o fue dado de baja.",
         "generic": "Ocurrió un error al consultar el servidor. Por favor, verificá tu conexión e intentá nuevamente.",
-        "withdraw": "No se pudo dar de baja al participante.",
-        "role": "No se pudo actualizar el rol.",
-        "group": "No se pudo actualizar el grupo.",
-        "export": "Error al exportar participantes a CSV.",
-        "reactivate": "No se pudo volver a activar al participante.",
+        "withdraw": "Sigue en el curso. Volvé a intentar en unos segundos.",
         "reloadWarning": "No se pudo actualizar la nómina de participantes. Los datos mostrados pueden no estar actualizados."
       },
       "toasts": {
         "withdrawn": "Participante dado de baja correctamente.",
         "roleUpdated": "Rol actualizado correctamente",
         "exported": "Participantes exportados correctamente.",
-        "csvProcessed": "Padrón CSV procesado correctamente.",
-        "added": "Se agregó {{ email }} al padrón.",
-        "duplicate": "{{ email }} ya estaba en el padrón.",
-        "reactivated": "Participante vuelto a activar correctamente."
+        "reactivated": "Participante vuelto a activar correctamente.",
+        "groupAdded": "Se agregó al grupo {{ group }}.",
+        "groupRemoved": "Se quitó del grupo {{ group }}."
       },
       "reactivateTitle": "Volver a activar al participante",
       "reactivateConfirmText": "¿Estás seguro de que querés volver a activar a este alumno en el curso? Volverá a tener acceso a la cursada.",
@@ -15938,7 +15926,6 @@
       "editParticipant": "Editar participante",
       "withdrawAria": "Dar de baja a {{ name }}",
       "withdraw": "Dar de baja",
-      "withdrawForbidden": "No tenés permisos jerárquicos para dar de baja a este usuario",
       "roles": {
         "STUDENT": "Estudiante",
         "PROFESSOR": "Profesor Titular/Adjunto",
@@ -15955,7 +15942,6 @@
       "searchLabel": "Buscar alumno",
       "searchPlaceholder": "Buscar por email institucional",
       "searchHint": "La búsqueda se aplica en tiempo real sobre el email institucional.",
-      "updatedTitle": "Padrón actualizado",
       "loadingAria": "Cargando padrón",
       "loading": "Cargando el padrón del curso...",
       "errorTitle": "Error al cargar el padrón",
@@ -16044,7 +16030,7 @@
       "loadingAria": "Cargando solicitudes",
       "loading": "Cargando matrículas...",
       "loadErrorTitle": "No se pudieron cargar las solicitudes",
-      "loadErrorBody": "Revisa que el backend esté activo e intenta de nuevo.",
+      "loadErrorBody": "Puede ser un corte de conexión o un problema momentáneo del servidor. Volvé a intentar en unos segundos.",
       "studentNumber": "Legajo {{ value }}",
       "noStudentNumber": "Sin legajo declarado",
       "requestedAt": "Solicitado el {{ date }}",
@@ -16102,7 +16088,7 @@
       "create": "Crear grupo",
       "loading": "Cargando grupos...",
       "loadErrorTitle": "No se pudieron cargar los grupos",
-      "loadErrorBody": "Verificá la conexión con el backend y volvé a intentar.",
+      "loadErrorBody": "Puede ser un corte de conexión o un problema momentáneo del servidor. Volvé a intentar en unos segundos.",
       "emptyTitle": "Todavía no hay grupos",
       "emptyBody": "Creá el primer grupo para comenzar a organizar a los estudiantes.",
       "createFirst": "Crear primer grupo",
@@ -16118,7 +16104,6 @@
       "student": "estudiante",
       "students": "estudiantes",
       "moved": "Se movieron {{ count }} {{ noun }} a {{ group }}.",
-      "moveError": "No se pudieron mover algunos estudiantes.",
       "updated": "Se actualizaron {{ count }} {{ noun }} de {{ group }}.",
       "updateError": "No se pudieron actualizar algunos estudiantes.",
       "errors": {
@@ -16228,7 +16213,8 @@
       "selectUser": "Debés seleccionar un usuario.",
       "alreadyAssignedNamed": "{{ name }} ya es profesor de este curso.",
       "alreadyAssigned": "El usuario ya es profesor de este curso.",
-      "successMultiple": "Profesores asignados correctamente."
+      "successMultiple": "Profesores asignados correctamente.",
+      "loadErrorTitle": "No pudimos cargar los profesores"
     },
     "csvPanel": {
       "title": "Importar padrón de estudiantes",
@@ -16273,7 +16259,16 @@
       "rejectedCount": "{{ count }} rechazada(s)",
       "duplicatesCount": "{{ count }} duplicada(s)",
       "and": " y ",
-      "body": "El padrón se procesó con {{ details }}. Revisá el detalle a continuación."
+      "body": "El padrón se procesó con {{ details }}. Revisá el detalle a continuación.",
+      "rowErrors": {
+        "columnCount": "La fila tiene que tener una sola columna, con el email institucional.",
+        "emailRequired": "Falta el email institucional.",
+        "emailInvalid": "El email institucional no es válido.",
+        "alreadyEnrolled": "El estudiante ya está en el curso.",
+        "duplicated": "El estudiante aparece más de una vez en el archivo.",
+        "capacity": "El curso superaría el máximo de estudiantes activos.",
+        "generic": "La fila no se pudo cargar. Revisala y volvé a subir el archivo."
+      }
     },
     "courseCard": {
       "lives": "Vidas",
@@ -16664,7 +16659,12 @@
             "clear": "Borrar la búsqueda"
           }
         },
-        "wifiNotice": "Para registrar tu asistencia, usá el wifi de la facultad."
+        "wifiNotice": "Para registrar tu asistencia, usá el wifi de la facultad.",
+        "loadErrorRetryBody": "Puede ser un corte de conexión o un problema momentáneo del servidor. Volvé a intentar en unos segundos.",
+        "renewFailedTitle": "El código QR no se está renovando",
+        "renewFailedBody": "Seguimos intentando. Mientras tanto, el código en pantalla puede estar vencido: si los estudiantes no pueden registrarse, recargá la página.",
+        "closedToast": "Clase cerrada. Los alumnos ya no pueden registrarse con el código.",
+        "reopenedToast": "Clase reabierta. El código vuelve a funcionar."
       },
       "scan": {
         "title": "Asistencia",
@@ -16676,8 +16676,6 @@
         "confirming": "Confirmando…",
         "notYou": "¿No sos {{ name }}? Cerrar sesión",
         "loggingOut": "Cerrando sesión…",
-        "logoutErrorTitle": "No se pudo cerrar la sesión.",
-        "logoutErrorBody": "Podés volver a intentarlo o continuar con esta cuenta.",
         "registered": "Asistencia registrada",
         "expired": "El código venció",
         "expiredBody": "Volvé a escanear el QR del proyector.",
@@ -17055,7 +17053,8 @@
         "personalTutor": "Key personal de un docente; si falla, sigue la plataforma",
         "unknownModel": "Modelo de la plataforma",
         "deploymentsError": "No se pudieron cargar los modelos de cada función. Se muestran sin el nombre del modelo.",
-        "loadError": "No se pudieron cargar las funciones del curso."
+        "loadError": "No se pudieron cargar las funciones del curso.",
+        "loadErrorBody": "Sin la lista no podés elegir qué modelo usa cada función. Volvé a intentar en unos segundos."
       }
     },
     "grades": {
@@ -17352,7 +17351,7 @@
           "stale": "El borrador cambió en otro lado. Volvé a la calibración y empezá de nuevo.",
           "payloadTooLarge": "La skill pasa los límites de calibración.",
           "forbidden": "No tenés permiso para calibrar este curso.",
-          "rejected": "llm-service rechazó el pedido. Revisá lo elegido y probá de nuevo.",
+          "rejected": "El servicio de IA rechazó el pedido. Revisá lo elegido y volvé a intentar.",
           "generic": "No se pudo completar. Probá de nuevo en un rato.",
           "network": "No pudimos conectar con el servidor. Revisá tu conexión a internet e intentá de nuevo.",
           "serverError": "El servidor de calibración no pudo procesar la solicitud. Probá de nuevo en unos momentos.",
@@ -18469,7 +18468,7 @@
         "forbidden": "No tenés permiso para agregar contenido en esta sección.",
         "rejected": "El servidor no aceptó la página. Revisá el contenido y probá de nuevo.",
         "generic": "Ocurrió un error al guardar. Probá de nuevo en un momento.",
-        "typeNotAllowed": "El servidor de cursos todavía no acepta páginas HTML. Ya está pedido al equipo de cursos; mientras tanto la página no se puede guardar.",
+        "typeNotAllowed": "El servidor no aceptó el archivo de la página. Tus cambios siguen en el editor; volvé a intentar más tarde.",
         "nodesNotRestored": "Además, algunos nodos de lectura quedaron mostrando la versión nueva y las dos versiones siguen en la unidad: revisá el roadmap antes de borrar alguna.",
         "newVersionNotRemoved": "Además, la versión nueva quedó en la unidad como una página aparte: eliminala desde la unidad."
       },
@@ -18528,8 +18527,6 @@
       "refreshing": "Actualizando...",
       "upToDate": "El repositorio ya estaba en el último commit de su rama.",
       "refreshed": "Listo: el repositorio ahora muestra el commit {{ commit }}.",
-      "refreshErrorTitle": "No se pudo actualizar el repositorio",
-      "refreshErrorBody": "Probá de nuevo en unos minutos.",
       "truncatedTitle": "Se muestra solo una parte del repositorio",
       "truncatedBody": "El repositorio es muy grande y no entraron todos sus archivos. El resto se puede ver en GitHub.",
       "trailAria": "Carpetas del repositorio",
@@ -18560,7 +18557,8 @@
       "tokenSubtitle": "Pegá un token de GitHub que pueda leer este repositorio. Se usa solo para esta actualización y no se guarda.",
       "tokenLabel": "Token de GitHub",
       "tokenConfirm": "Actualizar",
-      "retry": "Reintentar"
+      "retry": "Reintentar",
+      "refreshErrorBody": "No pudimos actualizar el repositorio. Volvé a intentar en unos minutos."
     },
     "repositorySelection": {
       "routeTitle": "Repositorio de GitHub",
@@ -18591,7 +18589,7 @@
       "loadingPreview": "Leyendo el repositorio...",
       "previewErrorTitle": "No pudimos leer el repositorio",
       "previewError": "Revisá el link y, si es privado, el token. Después probá de nuevo.",
-      "serviceUnavailable": "El servicio de cursos no respondió a tiempo. Esperá unos segundos y probá de nuevo; si sigue pasando, avisale al equipo de Cursos.",
+      "serviceUnavailable": "El servicio de cursos no respondió a tiempo. Esperá unos segundos y volvé a intentar.",
       "truncatedTitle": "El repositorio es muy grande",
       "truncatedBody": "Solo se muestra una parte de sus archivos, y solo esa parte se puede publicar.",
       "publicNoteTitle": "Lo que no elijas se oculta solo acá",
@@ -18629,7 +18627,8 @@
         "body": "Se pierde lo que elegiste del repositorio.",
         "confirm": "Salir sin publicar",
         "cancel": "Seguir eligiendo"
-      }
+      },
+      "updateErrorTitle": "No se guardaron los cambios del repositorio"
     },
     "repositoryTree": {
       "aria": "Carpetas y archivos de {{ title }}"
@@ -27206,7 +27205,6 @@
       "sectionLabel": "Sección {{ n }}",
       "subtitle": "{{ subject }} • UTN FRC",
       "subtitleFallback": "Universidad Tecnológica Nacional",
-      "successAllToastBody": "Muchas gracias por tu evaluación. Has completado todas las encuestas obligatorias.",
       "title": "Encuesta de Satisfacción",
       "loading": "Cargando formulario de evaluación...",
       "errorTitle": "Error al cargar la evaluación",
@@ -27225,7 +27223,7 @@
       "successToastBody": "Muchas gracias por tu evaluación. Has completado la encuesta obligatoria.",
       "errorToastTitle": "No pudimos enviar tu evaluación",
       "errorToastBody": "Tus respuestas no se perdieron. Revisá tu conexión y volvé a intentar.",
-      "noCohort": "Identificador de cohorte no especificado.",
+      "noCohort": "No sabemos de qué curso es esta evaluación. Volvé a la lista de encuestas y abrila desde ahí.",
       "scaleHint": "Calificá de 1 a 5 estrellas"
     },
     "matrix": {

@@ -18,6 +18,7 @@ import {
 import { CourseContent, CourseContentDownload } from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
 import { ContentPreviewPageComponent } from './content-preview-page.component';
+import { ToastService } from '../../../../core/services/toast.service';
 
 const PDF: CourseContent = {
   id: 'content-1',
@@ -91,6 +92,13 @@ class CourseContentServiceStub {
   >(() => of({ url: 'https://storage.test/guia.pdf', expiresAt: '2026-10-10T12:30:00Z' }));
 }
 
+/** Texts of the toasts on screen. */
+function toastMessages(): string[] {
+  return TestBed.inject(ToastService)
+    .toasts()
+    .map(toast => toast.message);
+}
+
 describe('ContentPreviewPageComponent', () => {
   let fixture: ComponentFixture<ContentPreviewPageComponent>;
   let service: CourseContentServiceStub;
@@ -148,7 +156,8 @@ describe('ContentPreviewPageComponent', () => {
 
     expect(host.querySelector('h1')?.textContent).toContain('Guía de estudio');
     expect(host.textContent).toContain('guia.pdf · Archivo · 2 KB');
-    expect(service.getDownloadUrl).toHaveBeenCalledWith(PDF.id, true);
+    // A load shows its own error state, so it skips the global toast.
+    expect(service.getDownloadUrl).toHaveBeenCalledWith(PDF.id, true, { quiet: true });
     expect(loadPreview).toHaveBeenCalledWith(
       'pdf',
       'https://storage.test/guia.pdf',
@@ -247,16 +256,16 @@ describe('ContentPreviewPageComponent', () => {
     fixture.componentInstance.openInNewTab(PDF);
 
     expect(service.getDownloadUrl).not.toHaveBeenCalled();
-    expect(fixture.componentInstance.actionError()).toContain('bloqueó');
+    expect(toastMessages().join(' ')).toContain('bloqueó');
   });
 
-  it('asks for an attachment URL to download, and explains a failure', () => {
+  it('asks for an attachment URL to download, and leaves a failure to the global toast', () => {
     service.getDownloadUrl.mockReturnValue(throwError(() => new Error('down')));
 
     fixture.componentInstance.download(DOCX);
 
     expect(service.getDownloadUrl).toHaveBeenCalledWith(DOCX.id, false);
     expect(fixture.componentInstance.pendingAction()).toBeNull();
-    expect(fixture.componentInstance.actionError()).toContain('No pudimos generar el acceso');
+    expect(toastMessages()).toEqual([]);
   });
 });

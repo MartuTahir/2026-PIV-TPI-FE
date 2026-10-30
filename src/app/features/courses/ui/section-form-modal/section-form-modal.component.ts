@@ -75,7 +75,9 @@ const DESCRIPTION_MAX_LENGTH = 1000;
           </generic-callout>
         }
 
+        <!-- The title is what the form asks for first: focus starts there, not on the description. -->
         <generic-input
+          cdkFocusInitial
           [label]="'courses.sectionForm.title' | t"
           [placeholder]="'courses.sectionForm.titlePlaceholder' | t"
           [error]="titleError()"

@@ -76,6 +76,13 @@ describe('CohortSettingsFormComponent', () => {
     );
   }
 
+  function saveErrorCallout(): string {
+    return (
+      (fixture.nativeElement as HTMLElement).querySelector('generic-callout[tone="danger"]')
+        ?.textContent ?? ''
+    );
+  }
+
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [CohortSettingsFormComponent],
@@ -528,10 +535,11 @@ describe('CohortSettingsFormComponent', () => {
     expect(saveButton().disabled).toBe(false);
   });
 
-  it('shows the save result in the save bar and hides the bar when read-only', () => {
+  it('shows the save result next to the save bar and hides the bar when read-only', () => {
     fixture.componentRef.setInput('saveError', 'No tenés permiso para modificar este curso.');
     render();
-    expect(saveStatus()).toBe('No tenés permiso para modificar este curso.');
+    // A failed save is a danger callout above the bar, not a line of the status text.
+    expect(saveErrorCallout()).toContain('No tenés permiso para modificar este curso.');
 
     fixture.componentRef.setInput('saveError', '');
     fixture.componentRef.setInput('saveSuccess', true);
@@ -984,13 +992,14 @@ describe('CohortSettingsFormComponent', () => {
       expect(buttons()[1].textContent).toContain('Guardando');
     });
 
-    it('prefers the save error over the change count', () => {
+    it('keeps the change count while the save error is shown above the bar', () => {
       fixture.componentRef.setInput('saveError', 'No se pudo guardar.');
       render();
       component.displayName.set('Otra');
       fixture.detectChanges();
 
-      expect(saveStatus()).toBe('No se pudo guardar.');
+      expect(saveErrorCallout()).toContain('No se pudo guardar.');
+      expect(saveStatus()).toBe('Tenés 1 cambio sin guardar');
     });
   });
 
