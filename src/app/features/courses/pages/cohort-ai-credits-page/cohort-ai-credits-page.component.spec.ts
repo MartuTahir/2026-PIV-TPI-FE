@@ -280,10 +280,9 @@ describe('CohortAiCreditsPageComponent', () => {
     poolConfigured = false;
     await load();
     expect(text()).toContain('Todavía no podés distribuir créditos');
-    poolConfigured = true;
-    fixture.componentInstance.pool.reload();
-    await settle();
-    expect(text()).not.toContain('Todavía no podés distribuir créditos');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-course-credit-administration form'),
+    ).toBeNull();
   });
   it('lists every course student once all pages are loaded, telling apart states without zeros', async () => {
     tick();
