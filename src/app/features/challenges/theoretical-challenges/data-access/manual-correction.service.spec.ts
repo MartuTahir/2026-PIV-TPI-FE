@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { HttpContext } from '@angular/common/http';
 import { of } from 'rxjs';
 import { Mock, describe, expect, it, vi } from 'vitest';
 
@@ -231,7 +232,12 @@ describe('ManualCorrectionService.history (HU34)', () => {
     let result: unknown;
     service.history('c-1').subscribe(res => (result = res));
 
-    expect(getSpy).toHaveBeenCalledWith('/theoretical-challenge/corrections/c-1/history');
+    expect(getSpy).toHaveBeenCalledWith(
+      '/theoretical-challenge/corrections/c-1/history',
+      expect.anything(),
+    );
+    const options = getSpy.mock.calls[0][1] as { context: HttpContext };
+    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(result).toEqual(historyEntries);
   });
 });

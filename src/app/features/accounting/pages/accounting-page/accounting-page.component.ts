@@ -361,7 +361,8 @@ export class AccountingPageComponent {
   });
   /** Why the picked course could not be read: no account yet, forbidden or unavailable. */
   protected readonly courseError = computed(() => {
-    const error = this.accounting.error();
+    // Enrollment failures are already logged through `coursesError`; do not log them twice.
+    const error = this.accounting.accountingError();
     return error ? toAccountingLoadError(error) : undefined;
   });
 
