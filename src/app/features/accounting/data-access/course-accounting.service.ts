@@ -21,15 +21,19 @@ function valueOf<T>(resource: HttpResourceRef<T | undefined>): T | undefined {
 
 /**
  * Accounting of the course the page shows, read with `httpResource`. `value` is set only
- * once Accounting answered both the account and the inventory; nothing is ever assumed in
- * their place. A failed Roadmap call does not block it: the course is marked
- * `xpUnavailable` instead.
+ * once Course resolved the enrollment and Accounting answered both the account and inventory;
+ * nothing is ever assumed in their place. A failed Roadmap call does not block it: the course is
+ * marked `xpUnavailable` instead.
  */
 export interface CourseAccountingRef {
   readonly value: Signal<CourseAccounting | undefined>;
   readonly isLoading: Signal<boolean>;
-  /** Error of the account or inventory request, the ones the course cannot do without. */
+  /** Error of enrollment, account or inventory requests, the sources needed to show the course. */
   readonly error: Signal<unknown>;
+  /** Account and inventory errors only; Course enrollment errors are logged by the course list. */
+  readonly accountingError: Signal<unknown>;
+  /** True after enrollments resolve when the requested course is not among them. */
+  readonly noCourse: Signal<boolean>;
   reload(): void;
   /**
    * Marks as EQUIPPED exactly the instances Accounting says are equipped now, and the rest
@@ -81,7 +85,7 @@ export class CourseAccountingService {
     () => (this.auth.currentUser()?.role ?? '').toUpperCase() === 'STUDENT',
   );
 
-  /** Active enrollments of the signed-in student. */
+  /** Shared active enrollments resource; a reload/loading transition is visible to every course ref. */
   readonly enrollments: HttpResourceRef<BackendCourseEnrollment[] | undefined> =
     this.enrollmentsApi.myEnrollmentsResource(() => this.studentId() !== undefined);
 
@@ -126,11 +130,34 @@ export class CourseAccountingService {
       }
       return toCourseAccounting(current, state, inventory.items, valueOf(xp) ?? null);
     });
+    const accountingError = computed(() => account.error() ?? items.error());
+    const error = computed(() => this.enrollments.error() ?? accountingError());
     return {
       value,
-      isLoading: computed(() => account.isLoading() || items.isLoading() || xp.isLoading()),
-      error: computed(() => account.error() ?? items.error()),
+      // Include the enrollment lookup: until it resolves, the course-scoped requests are idle.
+      isLoading: computed(
+        () =>
+          this.enrollments.isLoading() ||
+          account.isLoading() ||
+          items.isLoading() ||
+          xp.isLoading(),
+      ),
+      error,
+      accountingError,
+      noCourse: computed(
+        () =>
+          Boolean(courseId()) &&
+          this.enrollments.hasValue() &&
+          !this.enrollments.isLoading() &&
+          !this.enrollments.error() &&
+          !course(),
+      ),
       reload: (): void => {
+        // If Course failed, retry it first; the account resources start from its resolved course.
+        if (!this.enrollments.hasValue()) {
+          this.enrollments.reload();
+          return;
+        }
         account.reload();
         items.reload();
         xp.reload();

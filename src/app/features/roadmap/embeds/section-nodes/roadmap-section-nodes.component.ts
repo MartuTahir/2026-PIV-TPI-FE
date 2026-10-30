@@ -38,6 +38,8 @@ import {
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import { AuthService } from '../../../../core/auth/auth.service';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
@@ -269,6 +271,11 @@ export class RoadmapSectionNodesComponent {
   private readonly i18n = inject(I18nPort);
   private readonly challenges = inject(ChallengesService);
   private readonly permissions = inject(PermissionsService);
+  private readonly auth = inject(AuthService);
+  private readonly tokenStore = inject(TokenStoreService);
+  /** Viewer identity for the node dialog: only the author of a challenge edits its quiz questions. */
+  readonly currentUserId = computed(() => this.auth.currentUser()?.id ?? null);
+  readonly isAdmin = this.tokenStore.isAdmin;
   private readonly feedback = inject(SaveFeedbackService);
   /** Motor challenge pool (HU-47) read for the assistant. */
   readonly challengePoolStore = inject(ChallengePoolStore);
