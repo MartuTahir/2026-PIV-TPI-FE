@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { InvitationEnrollmentStatusComponent } from './invitation-enrollment-status.component';
 
-type EnrollmentPhase = 'waiting' | 'done' | 'timeout';
+type EnrollmentPhase = 'waiting' | 'done' | 'timeout' | 'unreachable';
 
 describe('InvitationEnrollmentStatusComponent', () => {
   function setup(
@@ -71,6 +71,32 @@ describe('InvitationEnrollmentStatusComponent', () => {
     expect(host.textContent).toContain('Si el problema sigue, avisale a tu profesor.');
     expect(buttonByText(host, 'Reintentar')).toBeDefined();
     expect(buttonByText(host, 'Ir al inicio')).toBeDefined();
+  });
+
+  it('renders an unreachable alert that says the enrollment could not be read, not that it is late', () => {
+    const { host } = setup('unreachable');
+
+    expect(host.querySelector('[role="alert"]')).not.toBeNull();
+    expect(host.querySelector('[aria-live="polite"]')).toBeNull();
+    expect(host.textContent).toContain('No pudimos consultar tu matrícula');
+    expect(host.textContent).toContain('no tenés que volver a cargar el código');
+    expect(host.textContent).not.toContain('todavía no se refleja');
+    expect(buttonByText(host, 'Reintentar')).toBeDefined();
+    expect(buttonByText(host, 'Ir al inicio')).toBeDefined();
+  });
+
+  it('emits retry and goHome from the unreachable alert', () => {
+    const { fixture, host } = setup('unreachable');
+    const retry = vi.fn();
+    const goHome = vi.fn();
+    fixture.componentInstance.retry.subscribe(retry);
+    fixture.componentInstance.goHome.subscribe(goHome);
+
+    buttonByText(host, 'Reintentar')?.click();
+    buttonByText(host, 'Ir al inicio')?.click();
+
+    expect(retry).toHaveBeenCalledOnce();
+    expect(goHome).toHaveBeenCalledOnce();
   });
 
   it('keeps timeout actions in their own row after the callout text', () => {

@@ -14935,7 +14935,9 @@
         "timeoutMessage": "Mas a matrícula ainda não aparece. Você não precisa digitar o código de novo.",
         "retry": "Tentar novamente",
         "goHome": "Ir para o início",
-        "timeoutHint": "Se o problema persistir, avise seu professor."
+        "timeoutHint": "Se o problema persistir, avise seu professor.",
+        "unreachableTitle": "Não conseguimos consultar sua matrícula",
+        "unreachableMessage": "Seu código é válido, mas o serviço de cursos não respondeu. Tente de novo em alguns minutos: você não precisa digitar o código de novo."
       }
     }
   },

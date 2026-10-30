@@ -14935,7 +14935,9 @@
         "timeoutMessage": "But the enrollment is not showing yet. You do not need to enter the code again.",
         "retry": "Retry",
         "goHome": "Go to home",
-        "timeoutHint": "If the problem persists, tell your professor."
+        "timeoutHint": "If the problem persists, tell your professor.",
+        "unreachableTitle": "We could not check your enrollment",
+        "unreachableMessage": "Your code is valid, but the courses service did not answer. Try again in a few minutes: you do not need to enter the code again."
       }
     }
   },
