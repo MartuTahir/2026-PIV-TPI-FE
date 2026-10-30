@@ -18,9 +18,6 @@
   place-items: center;
   width: 2.5rem;
   height: 2.5rem;
-  background: var(--bg-surface-alt, var(--bg-surface));
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-control);
 }
 
 .icon-select {
@@ -1057,4 +1054,9 @@
   display: flex;
   justify-content: flex-start;
   padding-top: var(--space-1);
+}
+
+/* Air between the challenge card and the node options that follow it. */
+.node-card + generic-disclosure {
+  margin-top: var(--space-5);
 }

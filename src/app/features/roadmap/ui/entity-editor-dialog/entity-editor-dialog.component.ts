@@ -515,6 +515,8 @@ export class EntityEditorDialogComponent implements OnInit {
   // Window and challenge limits: the fields keep the `datetime-local` text the teacher types, and
   // the counters their raw text, so an empty field stays empty instead of turning into a zero.
   readonly availableFromField = signal('');
+  /** «Now» as the field writes it, read once when the dialog opens. */
+  private readonly nowField = signal(dateTimeFieldValue(new Date()));
   readonly availableUntilField = signal('');
   readonly allowedRetriesField = signal('');
   readonly timeLimitField = signal('');
@@ -2833,6 +2835,16 @@ export class EntityEditorDialogComponent implements OnInit {
     }
     this.saveResult.emit(this.snapshot());
   }
+
+  /**
+   * Earliest date the availability window accepts: today. A saved start before it is kept (the
+   * field never invalidates what the node already has), but a new pick cannot go further back.
+   */
+  readonly earliestAvailableFrom = computed(() => {
+    const now = this.nowField();
+    const current = this.availableFromField();
+    return current && current < now ? current : now;
+  });
 
   /** What a count field says of a saved value: the number as text, or nothing when unset. */
   private textOfCount(value: number | undefined): string {

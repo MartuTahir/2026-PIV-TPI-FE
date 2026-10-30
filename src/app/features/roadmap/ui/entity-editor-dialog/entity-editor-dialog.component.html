@@ -353,6 +353,19 @@
             [error]="titleFieldError()"
             [(value)]="title"
           />
+          @if (kind() === 'node' && supportsChallengeConfig()) {
+            <div class="icon-field">
+              <span class="icon-preview" aria-hidden="true">
+                <app-icon-3d [iconKey]="effectiveIconKey()" [size]="24" />
+              </span>
+              <generic-select
+                class="icon-select"
+                [label]="'entityEditor.icon' | t"
+                [options]="iconOptions()"
+                [(value)]="iconValue"
+              />
+            </div>
+          }
 
           <generic-textarea
             [label]="
@@ -373,19 +386,6 @@
               [options]="nodeTypeOptions()"
               [(value)]="nodeTypeValue"
             />
-          }
-          @if (kind() === 'node' && supportsChallengeConfig()) {
-            <div class="icon-field">
-              <span class="icon-preview" aria-hidden="true">
-                <app-icon-3d [iconKey]="effectiveIconKey()" [size]="24" />
-              </span>
-              <generic-select
-                class="icon-select"
-                [label]="'entityEditor.icon' | t"
-                [options]="iconOptions()"
-                [(value)]="iconValue"
-              />
-            </div>
           }
         </fieldset>
 
@@ -864,6 +864,7 @@
               <generic-date-time-field
                 [label]="'entityEditor.availableFrom' | t"
                 [dateLabel]="'entityEditor.date' | t"
+                [min]="earliestAvailableFrom()"
                 [max]="availableUntilField()"
                 [(value)]="availableFromField"
               />
