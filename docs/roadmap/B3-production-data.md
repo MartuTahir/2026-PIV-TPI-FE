@@ -11,6 +11,23 @@ B3 removes the `BankDataPort` binding to `InMemoryBankAdapter`. The existing HTT
 adapters remain the production implementations; there is no new balance client.
 The backend remains responsible for enrollment, permissions and valid balances.
 
+## Integrating the organization-aware application
+
+Keep develop's authenticated shell, organization selection and HTTP interceptors.
+Removing the legacy bank provider does not replace any of those boundaries. The
+course still comes from the route or the embedding screen, and the student comes
+from the authenticated session; neither identifier is inferred from a cached bank
+entry. Do not add a fallback organization or select the demo student to make a
+request succeed after the platform's empty-database cutover.
+
+To check a deployment, sign in through the intended organization and open a
+course where that student is enrolled. Compare Roadmap's progress and inventory
+with the corresponding service responses, then change course and repeat. An
+empty inventory is a valid result; it must not trigger a switch to the mock.
+Likewise, an unavailable origin must retain the existing recovery state instead
+of supplying local lives, coins or XP. Confirm the deployed revision separately:
+a reachable login page or a successful public ping does not identify its code.
+
 ## Data sources
 
 The following are the default course routes. Identifiers are supplied by the
