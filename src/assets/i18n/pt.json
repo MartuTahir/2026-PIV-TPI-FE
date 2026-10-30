@@ -12770,8 +12770,8 @@
         "descriptions": {
           "organization": "Personalize a identidade visual da sua instituição e os domínios permitidos.",
           "globalGit": "Conecte sua organização do GitHub para sincronizar repositórios.",
-          "gitLink": "Permita que os provedores de repositórios sejam vinculados a partir do perfil do estudante.",
-          "trustedDevices": "Defina quantos dispositivos cada usuário pode ter.",
+          "gitLink": "Defina se vincular um provedor de repositórios é obrigatório durante o onboarding.",
+          "trustedDevices": "Defina quantos dispositivos confiáveis cada usuário pode ter; com 0 a função é desativada.",
           "region": "Configure o idioma padrão e o fuso horário da plataforma.",
           "formats": "Defina como as datas, horas e números serão exibidos nos relatórios, auditoria e painéis.",
           "reports": "Configure o intervalo de dias exibido por padrão nos relatórios."

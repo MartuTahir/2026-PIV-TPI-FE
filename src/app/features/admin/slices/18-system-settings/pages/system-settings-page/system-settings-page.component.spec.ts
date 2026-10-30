@@ -227,6 +227,21 @@ describe('SystemSettingsPageComponent', () => {
     ).toBe(true);
   });
 
+  it('puts the actions after every field in the DOM, so the keyboard reaches Save last', () => {
+    const follows = (anchor: Element, other: Element): boolean =>
+      Boolean(anchor.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const summary = element.querySelector('.summary')!;
+    const actions = element.querySelector('.summary .actions')!;
+
+    expect(follows(element.querySelector('.groups:not(.groups-wide)')!, summary)).toBe(true);
+    expect(follows(element.querySelector('.groups-wide')!, summary)).toBe(true);
+
+    const fieldsAfterActions = Array.from(
+      element.querySelectorAll<HTMLElement>('input, select, textarea, button'),
+    ).filter(control => follows(actions, control) && !summary.contains(control));
+    expect(fieldsAfterActions).toEqual([]);
+  });
+
   function globalGitRegion(): HTMLElement {
     return element.querySelector<HTMLElement>('[aria-labelledby="h-settings-global-git"]')!;
   }

@@ -12771,8 +12771,8 @@
         "descriptions": {
           "organization": "Customize your institution's visual identity and the allowed domains.",
           "globalGit": "Connect your GitHub organization to sync repositories.",
-          "gitLink": "Let repository providers be linked from the student's profile.",
-          "trustedDevices": "Define how many devices each user can have.",
+          "gitLink": "Define whether linking a repository provider is required during onboarding.",
+          "trustedDevices": "Define how many trusted devices each user can have; 0 turns it off.",
           "region": "Set the platform's default language and time zone.",
           "formats": "Define how dates, times and numbers are shown in reports, audit and dashboards.",
           "reports": "Set the range of days shown by default in reports."
