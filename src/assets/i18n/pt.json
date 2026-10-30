@@ -13494,6 +13494,7 @@
     "dashboards": {
       "title": "Painéis",
       "subtitle": "Visualização abrangente de indicadores acadêmicos, de usuários e econômicos",
+      "unavailable": "Indisponível",
       "tabs": {
         "courses": "Cursos",
         "users": "Usuários",

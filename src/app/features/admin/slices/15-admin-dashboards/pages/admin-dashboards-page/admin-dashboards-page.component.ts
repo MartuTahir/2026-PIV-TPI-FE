@@ -131,25 +131,25 @@ export class AdminDashboardsPageComponent {
     activeUsers: 0,
     roleDistribution: [],
     statusDistribution: [],
-    activeLast24h: 0,
-    activeLast7d: 0,
-    activeLast30d: 0,
-    twoFactorEnabledPct: 0,
+    activeLast24h: null,
+    activeLast7d: null,
+    activeLast30d: null,
+    twoFactorEnabledPct: null,
     signups: [],
   };
 
   private readonly initialAccountingMetrics: AccountingMetricsData = {
-    totalCoins: 0,
-    totalLives: 0,
+    totalCoins: null,
+    totalLives: null,
     courseBalances: [],
-    coinsEarned: 0,
-    coinsSpent: 0,
-    coinsInCirculation: 0,
-    coinsReserved: 0,
-    avgCoinsPerStudent: 0,
-    livesLost: 0,
-    studentsWithoutLives: 0,
-    cohortsWithAccounts: 0,
+    coinsEarned: null,
+    coinsSpent: null,
+    coinsInCirculation: null,
+    coinsReserved: null,
+    avgCoinsPerStudent: null,
+    livesLost: null,
+    studentsWithoutLives: null,
+    cohortsWithAccounts: null,
   };
 
   private readonly initialMarketMetrics: MarketMetricsData = {
@@ -333,6 +333,18 @@ export class AdminDashboardsPageComponent {
       value: item.value,
     }));
   });
+
+  /**
+   * A KPI as text: the number, or "not available" when the source did not report it. A missing
+   * figure is never shown as 0, which would read as a measured zero.
+   *
+   * @param value figure reported by the source, or null when it is not available.
+   * @param suffix unit appended to a reported figure (for example `%`).
+   */
+  figure(value: number | null, suffix = ''): string {
+    this.i18n.lang();
+    return value === null ? this.i18n.t('admin.dashboards.unavailable') : `${value}${suffix}`;
+  }
 
   onTabSelected(tabId: string): void {
     this.selectedTab.set(tabId as DashboardTab);

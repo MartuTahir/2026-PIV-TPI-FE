@@ -23,6 +23,30 @@ import {
   UserMetricsData,
 } from './admin-dashboards.models';
 
+const PARTICIPANTS_PAGE_SIZE = 100;
+
+interface CourseParticipantRow {
+  readonly role?: string;
+  readonly status?: string;
+}
+
+interface CourseParticipantsPageDto {
+  readonly content?: readonly CourseParticipantRow[];
+  readonly totalElements?: number;
+}
+
+/**
+ * What the fallbacks cannot measure: the activity windows and the two-factor adoption only come
+ * from the admin stats endpoint. They are "not available" (null), not 0 and not the count of
+ * accounts whose status is ACTIVE, which is a different figure.
+ */
+const UNMEASURED_USER_FIGURES = {
+  activeLast24h: null,
+  activeLast7d: null,
+  activeLast30d: null,
+  twoFactorEnabledPct: null,
+} as const;
+
 function extractIsoDate(dateStr?: string | null): string {
   if (!dateStr) return '';
   const trimmed = dateStr.trim();
@@ -152,10 +176,10 @@ export class AdminDashboardsService {
             activeUsers: stats.activeUsers?.last30d ?? 0,
             roleDistribution,
             statusDistribution,
-            activeLast24h: stats.activeUsers?.last24h ?? 0,
-            activeLast7d: stats.activeUsers?.last7d ?? 0,
-            activeLast30d: stats.activeUsers?.last30d ?? 0,
-            twoFactorEnabledPct: stats.twoFactorEnabledPct ?? 0,
+            activeLast24h: stats.activeUsers?.last24h ?? null,
+            activeLast7d: stats.activeUsers?.last7d ?? null,
+            activeLast30d: stats.activeUsers?.last30d ?? null,
+            twoFactorEnabledPct: stats.twoFactorEnabledPct ?? null,
             signups: stats.signups ?? [],
           };
         }),
@@ -212,63 +236,41 @@ export class AdminDashboardsService {
     courseId?: string,
   ): Observable<UserMetricsData> {
     if (courseId) {
-      return this.http
-        .get<{ content?: { role?: string; status?: string }[]; totalElements?: number }>(
-          `/api/course/course-cohorts/${encodeURIComponent(courseId)}/participants?page=0&size=100`,
-          { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
-        )
-        .pipe(
-          map(res => {
-            const participants = res.content ?? [];
-            const total = res.totalElements ?? participants.length;
-            const active = participants.filter(
-              p => (p.status ?? '').toUpperCase() === 'ACTIVE',
-            ).length;
+      // A failure here is not turned into zeros: it reaches the page, which shows its error state.
+      return this.fetchAllParticipants(courseId).pipe(
+        map(({ participants, total }) => {
+          const active = participants.filter(
+            p => (p.status ?? '').toUpperCase() === 'ACTIVE',
+          ).length;
 
-            const roleCounts = participants.reduce<Record<string, number>>((acc, p) => {
-              const role = p.role ?? 'STUDENT';
-              acc[role] = (acc[role] ?? 0) + 1;
-              return acc;
-            }, {});
+          const roleCounts = participants.reduce<Record<string, number>>((acc, p) => {
+            const role = p.role ?? 'STUDENT';
+            acc[role] = (acc[role] ?? 0) + 1;
+            return acc;
+          }, {});
 
-            const statusCounts = participants.reduce<Record<string, number>>((acc, p) => {
-              const status = (p.status ?? 'ACTIVE').toUpperCase();
-              acc[status] = (acc[status] ?? 0) + 1;
-              return acc;
-            }, {});
+          const statusCounts = participants.reduce<Record<string, number>>((acc, p) => {
+            const status = (p.status ?? 'ACTIVE').toUpperCase();
+            acc[status] = (acc[status] ?? 0) + 1;
+            return acc;
+          }, {});
 
-            return {
-              totalUsers: total,
-              activeUsers: active,
-              roleDistribution: Object.entries(roleCounts).map(([label, value]) => ({
-                label,
-                value,
-              })),
-              statusDistribution: Object.entries(statusCounts).map(([label, value]) => ({
-                label,
-                value,
-              })),
-              activeLast24h: active,
-              activeLast7d: active,
-              activeLast30d: active,
-              twoFactorEnabledPct: 0,
-              signups: [],
-            };
-          }),
-          catchError(() =>
-            of({
-              totalUsers: 0,
-              activeUsers: 0,
-              roleDistribution: [],
-              statusDistribution: [],
-              activeLast24h: 0,
-              activeLast7d: 0,
-              activeLast30d: 0,
-              twoFactorEnabledPct: 0,
-              signups: [],
-            }),
-          ),
-        );
+          return {
+            totalUsers: total,
+            activeUsers: active,
+            roleDistribution: Object.entries(roleCounts).map(([label, value]) => ({
+              label,
+              value,
+            })),
+            statusDistribution: Object.entries(statusCounts).map(([label, value]) => ({
+              label,
+              value,
+            })),
+            ...UNMEASURED_USER_FIGURES,
+            signups: [],
+          };
+        }),
+      );
     }
 
     return this.usersService.listUsers({ quiet: true }).pipe(
@@ -304,14 +306,43 @@ export class AdminDashboardsService {
             label,
             value,
           })),
-          activeLast24h: active,
-          activeLast7d: active,
-          activeLast30d: active,
-          twoFactorEnabledPct: 0,
+          ...UNMEASURED_USER_FIGURES,
           signups: [],
         };
       }),
     );
+  }
+
+  /**
+   * Reads every page of the course participants, so the counts taken from the rows (active
+   * participants, roles, statuses) cover the same people as the total and never mix a partial
+   * page with `totalElements`.
+   */
+  private fetchAllParticipants(
+    courseId: string,
+  ): Observable<{ participants: readonly CourseParticipantRow[]; total: number }> {
+    const url = `/api/course/course-cohorts/${encodeURIComponent(courseId)}/participants`;
+    const readFrom = (
+      page: number,
+      collected: readonly CourseParticipantRow[],
+    ): Observable<{ participants: readonly CourseParticipantRow[]; total: number }> =>
+      this.http
+        .get<CourseParticipantsPageDto>(url, {
+          params: { page, size: PARTICIPANTS_PAGE_SIZE },
+          context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+        })
+        .pipe(
+          switchMap(res => {
+            const rows = res.content ?? [];
+            const participants = [...collected, ...rows];
+            const total = res.totalElements ?? participants.length;
+            // An empty page ends the walk even if the total says otherwise, so it cannot loop.
+            return rows.length === 0 || participants.length >= total
+              ? of({ participants, total })
+              : readFrom(page + 1, participants);
+          }),
+        );
+    return readFrom(0, []);
   }
 
   private isCourseInRange(c: CourseCatalogEntry, from?: string, to?: string): boolean {

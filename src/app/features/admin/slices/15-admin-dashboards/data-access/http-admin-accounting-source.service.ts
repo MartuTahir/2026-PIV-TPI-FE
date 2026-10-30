@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpContext, HttpParams } from '@angular/common/http';
-import { Observable, catchError, map, of } from 'rxjs';
+import { Observable, map } from 'rxjs';
 
 import { API } from '../../../../../core/config/api.config';
 import { HttpGenericService } from '../../../../../core/http';
@@ -37,34 +37,21 @@ export class HttpAdminAccountingSource implements AdminAccountingSource {
         context: new HttpContext().set(SKIP_ERROR_TOAST, true),
       })
       .pipe(
+        // A failure (403, 503...) is not mapped to figures: it reaches the page, which shows its
+        // error state. A field the backend omits is unavailable (null); a reported 0 stays 0.
         map(dto => ({
-          totalCoins: dto.coins?.inCirculation ?? 0,
-          totalLives: dto.lives?.lostTotal ?? 0,
+          totalCoins: dto.coins?.inCirculation ?? null,
+          totalLives: dto.lives?.lostTotal ?? null,
           courseBalances: [],
-          coinsEarned: dto.coins?.earned ?? 0,
-          coinsSpent: dto.coins?.spent ?? 0,
-          coinsInCirculation: dto.coins?.inCirculation ?? 0,
-          coinsReserved: dto.coins?.reserved ?? 0,
-          avgCoinsPerStudent: dto.coins?.averagePerStudent ?? 0,
-          livesLost: dto.lives?.lostTotal ?? 0,
-          studentsWithoutLives: dto.lives?.studentsWithoutLives ?? 0,
-          cohortsWithAccounts: dto.cohorts?.withAccounts ?? 0,
+          coinsEarned: dto.coins?.earned ?? null,
+          coinsSpent: dto.coins?.spent ?? null,
+          coinsInCirculation: dto.coins?.inCirculation ?? null,
+          coinsReserved: dto.coins?.reserved ?? null,
+          avgCoinsPerStudent: dto.coins?.averagePerStudent ?? null,
+          livesLost: dto.lives?.lostTotal ?? null,
+          studentsWithoutLives: dto.lives?.studentsWithoutLives ?? null,
+          cohortsWithAccounts: dto.cohorts?.withAccounts ?? null,
         })),
-        catchError(() =>
-          of({
-            totalCoins: 0,
-            totalLives: 0,
-            courseBalances: [],
-            coinsEarned: 0,
-            coinsSpent: 0,
-            coinsInCirculation: 0,
-            coinsReserved: 0,
-            avgCoinsPerStudent: 0,
-            livesLost: 0,
-            studentsWithoutLives: 0,
-            cohortsWithAccounts: 0,
-          }),
-        ),
       );
   }
 }

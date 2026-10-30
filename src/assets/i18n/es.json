@@ -13495,6 +13495,7 @@
     "dashboards": {
       "title": "Dashboards",
       "subtitle": "Visualización integral de indicadores académicos, usuarios y economía",
+      "unavailable": "No disponible",
       "tabs": {
         "courses": "Cursos",
         "users": "Usuarios",

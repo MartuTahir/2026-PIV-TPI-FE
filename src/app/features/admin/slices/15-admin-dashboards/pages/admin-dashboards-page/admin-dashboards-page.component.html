@@ -177,15 +177,30 @@
           </generic-card>
           <generic-card class="kpi-card" fill stack>
             <div class="kpi-header">{{ 'admin.dashboards.users.activeLast24h' | t }}</div>
-            <div class="kpi-value">{{ userMetrics().activeLast24h }}</div>
+            <div
+              class="kpi-value"
+              [class.kpi-value-unavailable]="userMetrics().activeLast24h === null"
+            >
+              {{ figure(userMetrics().activeLast24h) }}
+            </div>
           </generic-card>
           <generic-card class="kpi-card" fill stack>
             <div class="kpi-header">{{ 'admin.dashboards.users.activeLast7d' | t }}</div>
-            <div class="kpi-value">{{ userMetrics().activeLast7d }}</div>
+            <div
+              class="kpi-value"
+              [class.kpi-value-unavailable]="userMetrics().activeLast7d === null"
+            >
+              {{ figure(userMetrics().activeLast7d) }}
+            </div>
           </generic-card>
           <generic-card class="kpi-card" fill stack>
             <div class="kpi-header">{{ 'admin.dashboards.users.twoFactorEnabledPct' | t }}</div>
-            <div class="kpi-value">{{ userMetrics().twoFactorEnabledPct }}%</div>
+            <div
+              class="kpi-value"
+              [class.kpi-value-unavailable]="userMetrics().twoFactorEnabledPct === null"
+            >
+              {{ figure(userMetrics().twoFactorEnabledPct, '%') }}
+            </div>
           </generic-card>
         </section>
 
@@ -249,31 +264,61 @@
         <section class="kpi-grid" [attr.aria-label]="'admin.dashboards.accounting.title' | t">
           <generic-card class="kpi-card" fill stack>
             <div class="kpi-header">{{ 'admin.dashboards.accounting.totalCoins' | t }}</div>
-            <div class="kpi-value">{{ accountingMetrics().totalCoins }}</div>
+            <div
+              class="kpi-value"
+              [class.kpi-value-unavailable]="accountingMetrics().totalCoins === null"
+            >
+              {{ figure(accountingMetrics().totalCoins) }}
+            </div>
           </generic-card>
           <generic-card class="kpi-card" fill stack>
             <div class="kpi-header">{{ 'admin.dashboards.accounting.totalLives' | t }}</div>
-            <div class="kpi-value">{{ accountingMetrics().totalLives }}</div>
+            <div
+              class="kpi-value"
+              [class.kpi-value-unavailable]="accountingMetrics().totalLives === null"
+            >
+              {{ figure(accountingMetrics().totalLives) }}
+            </div>
           </generic-card>
           <generic-card class="kpi-card" fill stack>
             <div class="kpi-header">{{ 'admin.dashboards.accounting.coinsEarned' | t }}</div>
-            <div class="kpi-value">{{ accountingMetrics().coinsEarned }}</div>
+            <div
+              class="kpi-value"
+              [class.kpi-value-unavailable]="accountingMetrics().coinsEarned === null"
+            >
+              {{ figure(accountingMetrics().coinsEarned) }}
+            </div>
           </generic-card>
           <generic-card class="kpi-card" fill stack>
             <div class="kpi-header">{{ 'admin.dashboards.accounting.coinsSpent' | t }}</div>
-            <div class="kpi-value">{{ accountingMetrics().coinsSpent }}</div>
+            <div
+              class="kpi-value"
+              [class.kpi-value-unavailable]="accountingMetrics().coinsSpent === null"
+            >
+              {{ figure(accountingMetrics().coinsSpent) }}
+            </div>
           </generic-card>
           <generic-card class="kpi-card" fill stack>
             <div class="kpi-header">
               {{ 'admin.dashboards.accounting.cohortsWithAccounts' | t }}
             </div>
-            <div class="kpi-value">{{ accountingMetrics().cohortsWithAccounts }}</div>
+            <div
+              class="kpi-value"
+              [class.kpi-value-unavailable]="accountingMetrics().cohortsWithAccounts === null"
+            >
+              {{ figure(accountingMetrics().cohortsWithAccounts) }}
+            </div>
           </generic-card>
           <generic-card class="kpi-card" fill stack>
             <div class="kpi-header">
               {{ 'admin.dashboards.accounting.studentsWithoutLives' | t }}
             </div>
-            <div class="kpi-value">{{ accountingMetrics().studentsWithoutLives }}</div>
+            <div
+              class="kpi-value"
+              [class.kpi-value-unavailable]="accountingMetrics().studentsWithoutLives === null"
+            >
+              {{ figure(accountingMetrics().studentsWithoutLives) }}
+            </div>
           </generic-card>
         </section>
 

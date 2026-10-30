@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
 import '@angular/compiler';
+import { provideHttpClient } from '@angular/common/http';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  TestRequest,
+} from '@angular/common/http/testing';
 import { signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute } from '@angular/router';
@@ -13,11 +19,13 @@ try {
   // Already initialized
 }
 
+import { API } from '../../../../../../core/config/api.config';
 import { provideSwitchableI18n } from '../../../../../../core/i18n/i18n-testing';
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { todayIsoDate, weekAgoIsoDate } from '../../../../utils/date-range.util';
 import { AdminDashboardsPageComponent } from './admin-dashboards-page.component';
 import { AdminDashboardsService } from '../../data-access/admin-dashboards.service';
+import { HttpAdminAccountingSource } from '../../data-access/http-admin-accounting-source.service';
 import {
   AccountingMetricsData,
   CourseMetricsData,
@@ -115,6 +123,8 @@ describe('AdminDashboardsPageComponent', () => {
       imports: [AdminDashboardsPageComponent],
       providers: [
         provideSwitchableI18n(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
         {
           provide: ActivatedRoute,
           useValue: { snapshot: { queryParamMap: { get: (): null => null } } },
@@ -405,7 +415,116 @@ describe('AdminDashboardsPageComponent', () => {
     component.setToDate('2026-10-10');
     fixture.detectChanges();
 
-    expect(component.accountingMetrics().totalCoins).toBe(0);
+    // The pipeline stays alive and the page reports the failure; no figure is invented.
+    expect(component.accountingMetrics().totalCoins).toBeNull();
+    expect(component.accountingError()).not.toBeNull();
     expect(component.courseMetrics().totalCourses).toBe(0);
+  });
+
+  describe('accounting tab', () => {
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    let httpMock: HttpTestingController;
+
+    /** Wires the page to the real accounting source, so the HTTP answers reach the page. */
+    function useRealAccountingSource(): void {
+      const source = TestBed.inject(HttpAdminAccountingSource);
+      fakeDashboardsService.getAccountingMetrics = (): Observable<AccountingMetricsData> =>
+        source.getAccountingData();
+      httpMock = TestBed.inject(HttpTestingController);
+      component.onTabSelected('accounting');
+      // A new range makes the page ask again, now through the real source.
+      component.setFromDate('2026-10-01');
+      component.setToDate('2026-10-10');
+      fixture.detectChanges();
+    }
+
+    const summaryRequest = (): TestRequest =>
+      httpMock.expectOne(req => req.url.startsWith(API.accountingEconomySummary));
+
+    describe.each([403, 503])('when the economy summary answers %i', status => {
+      it('showsTheErrorStateAndNoFigures', () => {
+        useRealAccountingSource();
+
+        summaryRequest().flush('nope', { status, statusText: 'error' });
+        fixture.detectChanges();
+
+        expect(host().querySelector('[data-testid="accounting-error"]')).not.toBeNull();
+        expect(host().textContent).toContain(i18n.t('admin.dashboards.accounting.error'));
+        expect(host().querySelectorAll('#admin-dashboards-panel-accounting .kpi-card').length).toBe(
+          0,
+        );
+      });
+    });
+
+    it('aGenuineZeroFromTheBackend_isShownAsZero', () => {
+      useRealAccountingSource();
+
+      summaryRequest().flush({
+        cohorts: { withAccounts: 0 },
+        coins: { earned: 0, spent: 0, inCirculation: 0, reserved: 0, averagePerStudent: 0 },
+        lives: { lostTotal: 0, studentsWithoutLives: 0, averagePerStudent: 0 },
+      });
+      fixture.detectChanges();
+
+      const values = Array.from(host().querySelectorAll('.kpi-value')).map(el =>
+        el.textContent?.trim(),
+      );
+      expect(values).toEqual(['0', '0', '0', '0', '0', '0']);
+      expect(host().querySelector('[data-testid="accounting-error"]')).toBeNull();
+      expect(host().querySelector('.kpi-value-unavailable')).toBeNull();
+    });
+
+    it('aFieldTheBackendOmits_isShownAsUnavailableNotZero', () => {
+      useRealAccountingSource();
+
+      summaryRequest().flush({ cohorts: { withAccounts: 2 }, coins: { earned: 40 } });
+      fixture.detectChanges();
+
+      const unavailable = i18n.t('admin.dashboards.unavailable');
+      const values = Array.from(host().querySelectorAll('.kpi-value')).map(el =>
+        el.textContent?.trim(),
+      );
+      // total coins, total lives, earned, spent, cohorts, students without lives
+      expect(values).toEqual([unavailable, unavailable, '40', unavailable, '2', unavailable]);
+      expect(host().querySelectorAll('.kpi-value-unavailable').length).toBe(4);
+    });
+  });
+
+  describe('users tab', () => {
+    it('figuresTheFallbackCannotMeasure_areShownAsUnavailableNotZero', () => {
+      fakeDashboardsService.getUserMetrics = (): Observable<UserMetricsData> =>
+        of<UserMetricsData>({
+          totalUsers: 17,
+          activeUsers: 8,
+          roleDistribution: [{ label: 'STUDENT', value: 7 }],
+          statusDistribution: [{ label: 'ACTIVE', value: 8 }],
+          activeLast24h: null,
+          activeLast7d: null,
+          activeLast30d: null,
+          twoFactorEnabledPct: null,
+          signups: [],
+        });
+      component.onTabSelected('users');
+      component.setFromDate('2026-10-01');
+      component.setToDate('2026-10-10');
+      fixture.detectChanges();
+
+      const unavailable = i18n.t('admin.dashboards.unavailable');
+      const values = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('.kpi-value'),
+      ).map(el => el.textContent?.trim());
+      // total users, active users, active 24h, active 7d, two-factor
+      expect(values).toEqual(['17', '8', unavailable, unavailable, unavailable]);
+    });
+
+    it('aReportedTwoFactorPercentage_keepsItsUnit', () => {
+      component.onTabSelected('users');
+      fixture.detectChanges();
+
+      const values = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('.kpi-value'),
+      ).map(el => el.textContent?.trim());
+      expect(values.at(-1)).toBe('60%');
+    });
   });
 });

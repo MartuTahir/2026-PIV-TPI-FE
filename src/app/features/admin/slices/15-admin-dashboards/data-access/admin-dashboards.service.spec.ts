@@ -25,6 +25,7 @@ import {
   CourseCohortsSummaryDto,
   MarketSalesSummaryDto,
   UserAdminStatsDto,
+  UserMetricsData,
 } from './admin-dashboards.models';
 import { AdminDashboardsService } from './admin-dashboards.service';
 import { HttpAdminAccountingSource } from './http-admin-accounting-source.service';
@@ -263,6 +264,20 @@ describe('AdminDashboardsService', () => {
     });
   });
 
+  it('should mark the dimensions the directory listing cannot measure as unavailable (null), not 0', () => {
+    mockHttp.get.mockReturnValueOnce(throwError(() => new Error('U1 error')));
+    let received: UserMetricsData | undefined;
+
+    service.getUserMetrics().subscribe(metrics => {
+      received = metrics;
+    });
+
+    expect(received?.activeLast24h).toBeNull();
+    expect(received?.activeLast7d).toBeNull();
+    expect(received?.activeLast30d).toBeNull();
+    expect(received?.twoFactorEnabledPct).toBeNull();
+  });
+
   it('should filter user metrics by createdAt date range when falling back to listUsers', () => {
     mockHttp.get.mockReturnValueOnce(throwError(() => new Error('U1 error')));
     mockUsersService.listUsers = vi.fn().mockReturnValue(
@@ -399,35 +414,118 @@ describe('AdminDashboardsService', () => {
     expect(options?.params?.get('courseId')).toBe('c1');
   });
 
-  it('should fallback to participants endpoint when user admin stats fails with courseId', () => {
-    mockHttp.get.mockImplementation((url: string) => {
-      if (url === API.adminUserStats) {
-        return throwError(() => new Error('U1 error'));
-      }
-      if (url.includes('/participants')) {
-        return of({
-          totalElements: 3,
-          content: [
-            { id: 'p1', role: 'STUDENT', status: 'ACTIVE' },
-            { id: 'p2', role: 'STUDENT', status: 'ACTIVE' },
-            { id: 'p3', role: 'PROFESSOR', status: 'INACTIVE' },
-          ],
-        });
-      }
-      return of({});
-    });
+  describe('participants fallback when user admin stats fails with courseId', () => {
+    interface Participant {
+      id: string;
+      role: string;
+      status: string;
+    }
 
-    service.getUserMetrics('2026-10-18', '2026-10-25', 'c1').subscribe(metrics => {
-      expect(metrics.totalUsers).toBe(3);
-      expect(metrics.activeUsers).toBe(2);
-      expect(metrics.roleDistribution).toEqual([
+    function failStatsAndServeParticipants(
+      participants: Participant[],
+      totalElements: number,
+      pageSize: number,
+    ): void {
+      mockHttp.get.mockImplementation(
+        (url: string, options?: { params?: Record<string, number> }) => {
+          if (url === API.adminUserStats) {
+            return throwError(() => new Error('U1 error'));
+          }
+          if (url.includes('/participants')) {
+            const page = Number(options?.params?.['page'] ?? 0);
+            return of({
+              totalElements,
+              content: participants.slice(page * pageSize, (page + 1) * pageSize),
+            });
+          }
+          return of({});
+        },
+      );
+    }
+
+    it('should fallback to participants endpoint when user admin stats fails with courseId', () => {
+      failStatsAndServeParticipants(
+        [
+          { id: 'p1', role: 'STUDENT', status: 'ACTIVE' },
+          { id: 'p2', role: 'STUDENT', status: 'ACTIVE' },
+          { id: 'p3', role: 'PROFESSOR', status: 'INACTIVE' },
+        ],
+        3,
+        100,
+      );
+      let received: UserMetricsData | undefined;
+
+      service.getUserMetrics('2026-10-18', '2026-10-25', 'c1').subscribe(metrics => {
+        received = metrics;
+      });
+
+      expect(received?.totalUsers).toBe(3);
+      expect(received?.activeUsers).toBe(2);
+      expect(received?.roleDistribution).toEqual([
         { label: 'STUDENT', value: 2 },
         { label: 'PROFESSOR', value: 1 },
       ]);
-      expect(metrics.statusDistribution).toEqual([
+      expect(received?.statusDistribution).toEqual([
         { label: 'ACTIVE', value: 2 },
         { label: 'INACTIVE', value: 1 },
       ]);
+      expect(received?.activeLast24h).toBeNull();
+      expect(received?.activeLast7d).toBeNull();
+      expect(received?.activeLast30d).toBeNull();
+      expect(received?.twoFactorEnabledPct).toBeNull();
+    });
+
+    it('should read every page so counts never mix a partial page with the total elements', () => {
+      // GIVEN 5 participants served 2 per page
+      failStatsAndServeParticipants(
+        [
+          { id: 'p1', role: 'STUDENT', status: 'ACTIVE' },
+          { id: 'p2', role: 'STUDENT', status: 'ACTIVE' },
+          { id: 'p3', role: 'STUDENT', status: 'INACTIVE' },
+          { id: 'p4', role: 'PROFESSOR', status: 'ACTIVE' },
+          { id: 'p5', role: 'STUDENT', status: 'ACTIVE' },
+        ],
+        5,
+        2,
+      );
+      let received: UserMetricsData | undefined;
+
+      // WHEN
+      service.getUserMetrics(undefined, undefined, 'c1').subscribe(metrics => {
+        received = metrics;
+      });
+
+      // THEN all the pages feed the active count and the distributions
+      expect(received?.totalUsers).toBe(5);
+      expect(received?.activeUsers).toBe(4);
+      expect(received?.roleDistribution).toEqual([
+        { label: 'STUDENT', value: 4 },
+        { label: 'PROFESSOR', value: 1 },
+      ]);
+      const pagesAsked = mockHttp.get.mock.calls
+        .filter(call => String(call[0]).includes('/participants'))
+        .map(call => (call[1] as { params: Record<string, number> }).params['page']);
+      expect(pagesAsked).toEqual([0, 1, 2]);
+    });
+
+    it('should propagate the error when the participants endpoint fails instead of returning zeros', () => {
+      mockHttp.get.mockImplementation((url: string) =>
+        url === API.adminUserStats
+          ? throwError(() => new Error('U1 error'))
+          : throwError(() => new Error('Participants down')),
+      );
+      const values: UserMetricsData[] = [];
+      let failure: Error | undefined;
+
+      service.getUserMetrics(undefined, undefined, 'c1').subscribe({
+        next: metrics => values.push(metrics),
+        error: (error: Error) => {
+          failure = error;
+        },
+      });
+
+      expect(values.length).toBe(0);
+      expect(failure?.message).toBe('Participants down');
     });
   });
 

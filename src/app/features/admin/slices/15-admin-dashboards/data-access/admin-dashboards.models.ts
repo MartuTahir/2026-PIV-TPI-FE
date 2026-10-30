@@ -80,15 +80,20 @@ export interface CourseMetricsData {
   readonly totalProfessors: number;
 }
 
+/**
+ * A `null` figure is "not available": the source did not report it. It is never shown as 0,
+ * which would read as a measured zero (the fallbacks, for one, cannot measure the activity
+ * windows or the two-factor adoption).
+ */
 export interface UserMetricsData {
   readonly totalUsers: number;
   readonly activeUsers: number;
   readonly roleDistribution: readonly { readonly label: string; readonly value: number }[];
   readonly statusDistribution: readonly { readonly label: string; readonly value: number }[];
-  readonly activeLast24h: number;
-  readonly activeLast7d: number;
-  readonly activeLast30d: number;
-  readonly twoFactorEnabledPct: number;
+  readonly activeLast24h: number | null;
+  readonly activeLast7d: number | null;
+  readonly activeLast30d: number | null;
+  readonly twoFactorEnabledPct: number | null;
   readonly signups: readonly { readonly period: string; readonly count: number }[];
 }
 
@@ -99,18 +104,19 @@ export interface CourseBalanceMetrics {
   readonly lives: number;
 }
 
+/** A `null` figure is "not available": the backend omitted it, which is not the same as 0. */
 export interface AccountingMetricsData {
-  readonly totalCoins: number;
-  readonly totalLives: number;
+  readonly totalCoins: number | null;
+  readonly totalLives: number | null;
   readonly courseBalances: readonly CourseBalanceMetrics[];
-  readonly coinsEarned: number;
-  readonly coinsSpent: number;
-  readonly coinsInCirculation: number;
-  readonly coinsReserved: number;
-  readonly avgCoinsPerStudent: number;
-  readonly livesLost: number;
-  readonly studentsWithoutLives: number;
-  readonly cohortsWithAccounts: number;
+  readonly coinsEarned: number | null;
+  readonly coinsSpent: number | null;
+  readonly coinsInCirculation: number | null;
+  readonly coinsReserved: number | null;
+  readonly avgCoinsPerStudent: number | null;
+  readonly livesLost: number | null;
+  readonly studentsWithoutLives: number | null;
+  readonly cohortsWithAccounts: number | null;
 }
 
 export interface MarketMetricsData {
