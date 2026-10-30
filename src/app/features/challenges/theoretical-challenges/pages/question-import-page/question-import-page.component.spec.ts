@@ -50,8 +50,12 @@ describe('QuestionImportPageComponent (HU108)', () => {
   /** The import page is opened from the bank of a course (HU111). */
   const courseRoute = (
     cohortId: string,
-  ): { pathFromRoot: { paramMap: Observable<ParamMap> }[] } => ({
+  ): {
+    pathFromRoot: { paramMap: Observable<ParamMap> }[];
+    snapshot: { queryParams: Record<string, string> };
+  } => ({
     pathFromRoot: [{ paramMap: of(convertToParamMap({ cohortId })) }],
+    snapshot: { queryParams: { search: 'testing', page: '2' } },
   });
 
   const csv = (name = 'preguntas.csv'): File => new File(['type,statement\n'], name);
@@ -202,6 +206,19 @@ describe('QuestionImportPageComponent (HU108)', () => {
     expect(exportFile).toHaveBeenCalledWith('course-1', 'xlsx');
     expect(saveBlob).toHaveBeenCalledWith(blob, expect.stringMatching(/\.xlsx$/));
     expect(importFile).not.toHaveBeenCalled();
+  });
+
+  it('returns to the course bank with the previous search and page', () => {
+    render();
+
+    expect(fixture.componentInstance.bankReturnLink()).toBe(
+      '/courses/course-1/question-bank?search=testing&page=2',
+    );
+    const backLink = (fixture.nativeElement as HTMLElement).querySelector('generic-back-link');
+    expect(backLink?.textContent).toContain('Volver al banco');
+    expect(backLink?.querySelector('a')?.getAttribute('href')).toBe(
+      '/courses/course-1/question-bank?search=testing&page=2',
+    );
   });
 
   it('prevents concurrent exports and offers JSON after a format compatibility rejection', () => {
@@ -695,6 +712,7 @@ describe('QuestionImportPageComponent (HU108)', () => {
     const navigateSpy = vi
       .spyOn(router, 'navigate')
       .mockImplementation(() => Promise.resolve(true));
+    const navigateByUrlSpy = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
     const page = render();
 
     page.openExisting({
@@ -711,7 +729,9 @@ describe('QuestionImportPageComponent (HU108)', () => {
     ]);
 
     page.backToBank();
-    expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'course-1', 'question-bank']);
+    expect(navigateByUrlSpy).toHaveBeenCalledWith(
+      '/courses/course-1/question-bank?search=testing&page=2',
+    );
   });
 
   it('switches the summary and the tables to the new language with a result on screen', async () => {

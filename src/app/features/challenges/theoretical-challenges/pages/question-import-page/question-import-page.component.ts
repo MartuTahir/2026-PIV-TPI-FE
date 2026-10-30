@@ -13,11 +13,12 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 
 import { finalize } from 'rxjs';
 
 import {
+  GenericBackLink,
   GenericButton,
   GenericCallout,
   GenericCard,
@@ -91,6 +92,7 @@ export const OPEN_EXISTING_ACTION = 'open';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     GenericButton,
+    GenericBackLink,
     GenericCallout,
     GenericCard,
     GenericImportButton,
@@ -109,6 +111,7 @@ export class QuestionImportPageComponent {
   private readonly bank = inject(TheoryBankService);
   private readonly files = inject(ExportService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
@@ -128,6 +131,15 @@ export class QuestionImportPageComponent {
     maxQuestions: String(QUESTION_IMPORT_MAX_QUESTIONS),
     maxSize: formatMegabytes(QUESTION_IMPORT_MAX_BYTES),
   };
+
+  /** The bank destination, including the search and filters the professor came from. */
+  readonly bankReturnLink = computed(() =>
+    this.router.serializeUrl(
+      this.router.createUrlTree(bankUrl(this.cohortId()), {
+        queryParams: this.route.snapshot.queryParams,
+      }),
+    ),
+  );
 
   private readonly _selectedFile = signal<File | undefined>(undefined);
   private readonly _fileProblem = signal<ImportFileProblem | undefined>(undefined);
@@ -454,7 +466,7 @@ export class QuestionImportPageComponent {
 
   /** Goes back to the bank of the course. */
   backToBank(): void {
-    void this.router.navigate(bankUrl(this.cohortId()));
+    void this.router.navigateByUrl(this.bankReturnLink());
   }
 
   /**

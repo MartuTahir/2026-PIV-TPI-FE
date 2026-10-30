@@ -689,6 +689,18 @@ describe('TheoryBankPageComponent', () => {
       expect(pageText()).not.toContain('Pregunta #4');
     });
 
+    it('keeps only the primary edit action in the preview footer', () => {
+      const page = render();
+      page.openPreview(question(4));
+      fixture.detectChanges();
+
+      const footer = (fixture.nativeElement as HTMLElement).querySelector('.preview-actions');
+      expect(footer?.textContent).toContain('Editar');
+      expect(footer?.textContent).not.toContain('Duplicar');
+      expect(footer?.textContent).not.toContain('Categorías');
+      expect(footer?.textContent).not.toContain('Dar de baja');
+    });
+
     it('a click on a row opens the panel instead of the editor', () => {
       value.set(bankPage([question(4)]));
       const page = render();
