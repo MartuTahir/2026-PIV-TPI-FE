@@ -1538,6 +1538,97 @@ describe('ThreadPageComponent', () => {
       expect(toastService.success).toHaveBeenCalledWith('Respuesta actualizada correctamente.');
     });
 
+    describe('waiting for the agent after an edit', () => {
+      const PENDING = 'community.agentNote.status.PENDING';
+      const agentNote = (triggerType: 'POST' | 'ANSWER', triggerId: string): AgentNote => ({
+        id: 'note-edit',
+        triggerType,
+        triggerId,
+        status: 'READY',
+        contentMarkdown: 'El caso base corta la recursión.',
+        createdAt: '2026-10-22T12:00:00Z',
+      });
+
+      function editAnswer(previous: string, next: string): void {
+        const answer = { ...mockPost.answers[0], contentMarkdown: previous };
+        component.answers.set([answer]);
+        communityService.updateAnswer.mockReturnValue(of({ ...answer, contentMarkdown: next }));
+        component.startEditAnswer(answer);
+        component.editAnswerContent.set(next);
+        component.editAnswerReason.set('Aclaración de la respuesta');
+        component.submitEditAnswer();
+      }
+
+      function readsNotesAgain(): boolean {
+        communityService.getPostThread.mockClear();
+        communityService.getPostThread.mockReturnValue(of({ ...mockPost, agentNotes: [] }));
+        component.refreshAgentNotes();
+        return communityService.getPostThread.mock.calls.length > 0;
+      }
+
+      it('waits for the note of the answer when an edit adds @agente', () => {
+        editAnswer('Respuesta sin mención', 'Respuesta ahora con @agente');
+
+        expect(component.agentAnnouncement()).toBe(PENDING);
+        communityService.getPostThread.mockReturnValue(
+          of({ ...mockPost, agentNotes: [agentNote('ANSWER', 'answer-1')] }),
+        );
+        component.refreshAgentNotes();
+        expect(component.agentAnnouncement()).toBe('community.agentNote.announce.ready');
+      });
+
+      it('does not wait when the answer already had the mention', () => {
+        editAnswer('Ya con @agente', 'Sigue con @agente y más texto');
+
+        expect(component.agentAnnouncement()).toBe('');
+        expect(readsNotesAgain()).toBe(false);
+      });
+
+      it('does not wait when the edited answer has no mention', () => {
+        editAnswer('Respuesta sin mención', 'Otra respuesta sin mención');
+
+        expect(component.agentAnnouncement()).toBe('');
+        expect(readsNotesAgain()).toBe(false);
+      });
+
+      it('does not wait when the mention added is inside code', () => {
+        editAnswer('Respuesta sin mención', 'Escribí `@agente` para llamarlo');
+
+        expect(component.agentAnnouncement()).toBe('');
+        expect(readsNotesAgain()).toBe(false);
+      });
+
+      it('does not wait on a challenge resolution', () => {
+        component.post.set({ ...mockPost, postType: 'CHALLENGE_RESOLUTION' });
+        const answer = { ...mockPost.answers[0], contentMarkdown: 'Sin mención' };
+        component.answers.set([answer]);
+        communityService.updateAnswer.mockReturnValue(
+          of({ ...answer, contentMarkdown: 'Ahora con @agente' }),
+        );
+        component.startEditAnswer(answer);
+        component.editAnswerContent.set('Ahora con @agente');
+        component.editAnswerReason.set('Aclaración de la respuesta');
+        component.submitEditAnswer();
+
+        expect(communityService.updateAnswer).toHaveBeenCalled();
+        expect(component.agentAnnouncement()).toBe('');
+        expect(readsNotesAgain()).toBe(false);
+      });
+
+      it('does not wait when the answer edit fails', () => {
+        const answer = { ...mockPost.answers[0], contentMarkdown: 'Sin mención' };
+        component.answers.set([answer]);
+        communityService.updateAnswer.mockReturnValue(throwError(() => new Error('boom')));
+        component.startEditAnswer(answer);
+        component.editAnswerContent.set('Ahora con @agente');
+        component.editAnswerReason.set('Aclaración de la respuesta');
+        component.submitEditAnswer();
+
+        expect(component.agentAnnouncement()).toBe('');
+        expect(readsNotesAgain()).toBe(false);
+      });
+    });
+
     it('handles server errors when editing answer', () => {
       communityService.updateAnswer.mockReturnValue(
         throwError(

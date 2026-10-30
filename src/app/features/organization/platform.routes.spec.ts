@@ -24,6 +24,7 @@ describe('platform feature routes', () => {
   it('mounts the organization directory, creation, detail, account access, and permissions screens', () => {
     expect(shell?.canActivate).toBeDefined();
     expect(pages.map(route => route.path)).toEqual([
+      'profile',
       'organizations/new',
       'organizations/:organizationId',
       'accounts/:accountId/access',
