@@ -3,48 +3,117 @@ import { HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
 
 import { HttpGenericService } from '../../../../../core/http';
 
+import { IngestedEvent, SourceIngestionStats } from './ingestion-event.model';
 import {
-  INGESTION_EVENTS_LIMIT,
-  IngestedEvent,
-  SourceIngestionStats,
-} from './ingestion-event.model';
+  INGESTION_PAGE_SIZE,
+  IngestedEventDetail,
+  IngestionFailure,
+  IngestionFailureFilters,
+  IngestionHistoryFilters,
+  IngestionOverview,
+  IngestionPage,
+} from './ingestion-monitor.model';
+
+/** Base path of the ingestion monitor endpoints. */
+const BASE = '/backoffice/reports/ingestion';
 
 /**
- * Data-access service for the ingestion monitor (S7, HU08/HU10).
- *
- * Both endpoints return a plain JSON array (no `ApiResponse` envelope).
- * Resources must be created from an injection context (e.g. a component
- * field initializer).
+ * Data-access service for the ingestion monitor (S7, HU08/HU10; period, failures and history since
+ * backend V57). Resources must be created from an injection context (e.g. a component field
+ * initializer). Every request is a function of signals: when one changes, the resource asks again.
  */
 @Injectable({ providedIn: 'root' })
 export class IngestionMonitorService {
   private readonly httpService = inject(HttpGenericService);
 
-  /** Reactive query for the per-source counters and freshness. */
+  /**
+   * Reactive query for the per-source counters and freshness (plain array). The admin home and the
+   * teacher panel read it; the monitor itself reads the overview of a period.
+   */
   freshnessResource(): HttpResourceRef<SourceIngestionStats[] | undefined> {
     return this.httpService.resource<SourceIngestionStats[]>(
       () => '/backoffice/reports/health/freshness',
     );
   }
 
-  /**
-   * Reactive query for the latest ingested events. Re-fetches whenever
-   * `sourceTeam` changes; an empty value requests nothing (the overview shows no events).
-   */
-  eventsResource(sourceTeam: () => string): HttpResourceRef<IngestedEvent[] | undefined> {
-    return this.httpService.resource<IngestedEvent[]>((): HttpResourceRequest | undefined =>
-      buildEventsRequest(sourceTeam()),
+  /** Summary and per-source state of the period that starts at `from()` and ends now. */
+  overviewResource(from: () => string): HttpResourceRef<IngestionOverview | undefined> {
+    return this.httpService.resource<IngestionOverview>(() => buildOverviewRequest(from()));
+  }
+
+  /** One page of the failures of the period, with its filters. */
+  failuresResource(
+    query: () => PagedQuery<IngestionFailureFilters>,
+  ): HttpResourceRef<IngestionPage<IngestionFailure> | undefined> {
+    return this.httpService.resource<IngestionPage<IngestionFailure>>(() =>
+      buildFailuresRequest(query()),
     );
+  }
+
+  /** One page of the accepted events of the period, with its filters and order. */
+  historyResource(
+    query: () => PagedQuery<IngestionHistoryFilters>,
+  ): HttpResourceRef<IngestionPage<IngestedEvent> | undefined> {
+    return this.httpService.resource<IngestionPage<IngestedEvent>>(() =>
+      buildHistoryRequest(query()),
+    );
+  }
+
+  /** One accepted event with its earlier failures; an empty id requests nothing. */
+  eventDetailResource(id: () => string): HttpResourceRef<IngestedEventDetail | undefined> {
+    return this.httpService.resource<IngestedEventDetail>(() => {
+      const current = id();
+      return current === '' ? undefined : `${BASE}/history/${encodeURIComponent(current)}`;
+    });
   }
 }
 
-/** Builds the request for `GET /backoffice/reports/ingestion/events`; no source, no request. */
-export function buildEventsRequest(sourceTeam: string): HttpResourceRequest | undefined {
-  if (sourceTeam === '') {
-    return undefined;
-  }
+/** A query of a list: the start of the period, the zero-based page and the filters. */
+export interface PagedQuery<F> {
+  from: string;
+  page: number;
+  filters: F;
+}
+
+/** Builds `GET /ingestion/overview`: the end of the period is the backend's now. */
+export function buildOverviewRequest(from: string): HttpResourceRequest {
+  return { url: `${BASE}/overview`, params: { from } };
+}
+
+/** Builds `GET /ingestion/failures`; an empty filter is not sent, so it means "any". */
+export function buildFailuresRequest(
+  query: PagedQuery<IngestionFailureFilters>,
+): HttpResourceRequest {
   return {
-    url: '/backoffice/reports/ingestion/events',
-    params: { limit: INGESTION_EVENTS_LIMIT, sourceTeam },
+    url: `${BASE}/failures`,
+    params: withoutEmpty({
+      from: query.from,
+      page: query.page,
+      size: INGESTION_PAGE_SIZE,
+      sourceTeam: query.filters.sourceTeam,
+      status: query.filters.status,
+      stage: query.filters.stage,
+    }),
   };
+}
+
+/** Builds `GET /ingestion/history`; an empty filter is not sent, so it means "any". */
+export function buildHistoryRequest(
+  query: PagedQuery<IngestionHistoryFilters>,
+): HttpResourceRequest {
+  return {
+    url: `${BASE}/history`,
+    params: withoutEmpty({
+      from: query.from,
+      page: query.page,
+      size: INGESTION_PAGE_SIZE,
+      sourceTeam: query.filters.sourceTeam,
+      eventType: query.filters.eventType,
+      order: query.filters.order,
+    }),
+  };
+}
+
+function withoutEmpty(params: Record<string, string | number>): Record<string, string | number> {
+  return Object.fromEntries(Object.entries(params).filter(([, value]) => value !== ''));
 }

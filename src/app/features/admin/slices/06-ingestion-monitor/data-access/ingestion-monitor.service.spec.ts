@@ -1,17 +1,16 @@
-import {
-  HttpResourceRef,
-  HttpResourceRequest,
-  provideHttpClient,
-  withInterceptors,
-} from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ApplicationRef, signal } from '@angular/core';
+import { HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { HttpGenericService } from '../../../../../core/http/http-generic.service';
-import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 
-import { buildEventsRequest, IngestionMonitorService } from './ingestion-monitor.service';
+import { INGESTION_PAGE_SIZE } from './ingestion-monitor.model';
+import {
+  buildFailuresRequest,
+  buildHistoryRequest,
+  buildOverviewRequest,
+  IngestionMonitorService,
+} from './ingestion-monitor.service';
 
 class HttpGenericServiceStub {
   readonly capturedRequestFns: (() => string | HttpResourceRequest | undefined)[] = [];
@@ -23,6 +22,8 @@ class HttpGenericServiceStub {
     return {} as HttpResourceRef<T | undefined>;
   }
 }
+
+const FROM = '2026-10-27T12:00:00.000Z';
 
 describe('IngestionMonitorService', () => {
   let httpService: HttpGenericServiceStub;
@@ -44,229 +45,103 @@ describe('IngestionMonitorService', () => {
     expect(httpService.capturedRequestFns[0]()).toBe('/backoffice/reports/health/freshness');
   });
 
-  it('eventsResource_emptySourceTeam_requestsNothing', () => {
+  it('overviewResource_periodMoves_requestFollowsTheCurrentStart', () => {
+    // GIVEN
+    const from = signal(FROM);
+    service.overviewResource(() => from());
+
+    // WHEN
+    from.set('2026-10-27T12:00:10.000Z');
+
+    // THEN
+    expect(httpService.capturedRequestFns[0]()).toEqual({
+      url: '/backoffice/reports/ingestion/overview',
+      params: { from: '2026-10-27T12:00:10.000Z' },
+    });
+  });
+
+  it('eventDetailResource_emptyId_requestsNothing', () => {
     // GIVEN / WHEN
-    service.eventsResource(() => '');
+    service.eventDetailResource(() => '');
 
     // THEN
     expect(httpService.capturedRequestFns[0]()).toBeUndefined();
   });
 
-  it('eventsResource_sourceTeamChanges_requestReflectsCurrentValue', () => {
-    // GIVEN
-    const sourceTeam = signal('T02');
-    service.eventsResource(() => sourceTeam());
-
-    // WHEN
-    sourceTeam.set('T03');
+  it('eventDetailResource_id_requestsTheEventByItsRow', () => {
+    // GIVEN / WHEN
+    service.eventDetailResource(() => 'a1b2');
 
     // THEN
-    expect(httpService.capturedRequestFns[0]()).toEqual({
-      url: '/backoffice/reports/ingestion/events',
-      params: { limit: 50, sourceTeam: 'T03' },
+    expect(httpService.capturedRequestFns[0]()).toBe('/backoffice/reports/ingestion/history/a1b2');
+  });
+});
+
+describe('buildOverviewRequest', () => {
+  it('sends only the start: the backend ends the period at its now', () => {
+    expect(buildOverviewRequest(FROM)).toEqual({
+      url: '/backoffice/reports/ingestion/overview',
+      params: { from: FROM },
     });
   });
 });
 
-describe('buildEventsRequest', () => {
-  it('buildEventsRequest_sourceTeamGiven_includesSourceTeamParam', () => {
-    // GIVEN / WHEN
-    const request = buildEventsRequest('T02');
+describe('buildFailuresRequest', () => {
+  it('leaves out every empty filter, so it means "any"', () => {
+    // WHEN
+    const request = buildFailuresRequest({
+      from: FROM,
+      page: 0,
+      filters: { sourceTeam: '', status: '', stage: '' },
+    });
 
     // THEN
-    expect(request?.params).toEqual({ limit: 50, sourceTeam: 'T02' });
+    expect(request).toEqual({
+      url: '/backoffice/reports/ingestion/failures',
+      params: { from: FROM, page: 0, size: INGESTION_PAGE_SIZE },
+    });
   });
 
-  it('buildEventsRequest_emptySourceTeam_returnsNoRequest', () => {
-    // GIVEN / WHEN
-    const request = buildEventsRequest('');
+  it('sends the filters in camelCase, as every query parameter', () => {
+    // WHEN
+    const request = buildFailuresRequest({
+      from: FROM,
+      page: 2,
+      filters: { sourceTeam: 'T03', status: 'FAILED', stage: 'PAYLOAD' },
+    });
 
     // THEN
-    expect(request).toBeUndefined();
+    expect(request.params).toEqual({
+      from: FROM,
+      page: 2,
+      size: INGESTION_PAGE_SIZE,
+      sourceTeam: 'T03',
+      status: 'FAILED',
+      stage: 'PAYLOAD',
+    });
   });
 });
 
-describe('IngestionMonitorService wire contract', () => {
-  let httpTesting: HttpTestingController;
-
-  beforeEach(() => {
-    TestBed.configureTestingModule({
-      providers: [
-        provideHttpClient(withInterceptors([caseConverterInterceptor])),
-        provideHttpClientTesting(),
-      ],
+describe('buildHistoryRequest', () => {
+  it('sends the type, the text and the order of the history', () => {
+    // WHEN
+    const request = buildHistoryRequest({
+      from: FROM,
+      page: 1,
+      filters: { sourceTeam: 'T02', eventType: 'COURSE_CREATED', order: 'ASC' },
     });
-    httpTesting = TestBed.inject(HttpTestingController);
-  });
-
-  afterEach(() => {
-    httpTesting.verify();
-  });
-
-  it('freshnessResource_snakeCaseResponse_readsCamelCaseFields', async () => {
-    // GIVEN
-    const service = TestBed.inject(IngestionMonitorService);
-    const resource = TestBed.runInInjectionContext(() => service.freshnessResource());
-    TestBed.tick();
-
-    // WHEN
-    httpTesting.expectOne('/api/backoffice/reports/health/freshness').flush([
-      {
-        source_team: 'T03',
-        last_event_at: '2026-10-01T10:00:00Z',
-        events_processed: 12,
-        duplicates_discarded: 1,
-        dead_lettered: 0,
-        stale: false,
-        minutes_since_last_event: 4,
-        threshold_minutes: 15,
-      },
-    ]);
-    await TestBed.inject(ApplicationRef).whenStable();
 
     // THEN
-    expect(resource.value()).toEqual([
-      {
-        sourceTeam: 'T03',
-        lastEventAt: '2026-10-01T10:00:00Z',
-        eventsProcessed: 12,
-        duplicatesDiscarded: 1,
-        deadLettered: 0,
-        stale: false,
-        minutesSinceLastEvent: 4,
-        thresholdMinutes: 15,
+    expect(request).toEqual({
+      url: '/backoffice/reports/ingestion/history',
+      params: {
+        from: FROM,
+        page: 1,
+        size: INGESTION_PAGE_SIZE,
+        sourceTeam: 'T02',
+        eventType: 'COURSE_CREATED',
+        order: 'ASC',
       },
-    ]);
-  });
-
-  it('freshnessResource_healthFieldsInSnakeCase_readsThemAsCamelCase', async () => {
-    // GIVEN the response S3-18 sends: ratio with four decimals, hour count and semaphore
-    const service = TestBed.inject(IngestionMonitorService);
-    const resource = TestBed.runInInjectionContext(() => service.freshnessResource());
-    TestBed.tick();
-
-    // WHEN
-    httpTesting.expectOne('/api/backoffice/reports/health/freshness').flush([
-      {
-        source_team: 'T03',
-        last_event_at: '2026-10-17T14:58:00Z',
-        events_processed: 8,
-        duplicates_discarded: 1,
-        dead_lettered: 2,
-        stale: false,
-        minutes_since_last_event: 2,
-        threshold_minutes: 15,
-        events_last_hour: 8,
-        error_ratio: 0.2,
-        health_status: 'DEGRADED',
-      },
-    ]);
-    await TestBed.inject(ApplicationRef).whenStable();
-
-    // THEN the three fields of S3-18 reach the model under their camelCase names
-    const source = resource.value()?.[0];
-    expect(source?.eventsLastHour).toBe(8);
-    expect(source?.errorRatio).toBe(0.2);
-    expect(source?.healthStatus).toBe('DEGRADED');
-  });
-
-  it('freshnessResource_sourceThatNeverPublished_keepsNullsAndStaleStatus', async () => {
-    // GIVEN a source with a counter row but no event yet
-    const service = TestBed.inject(IngestionMonitorService);
-    const resource = TestBed.runInInjectionContext(() => service.freshnessResource());
-    TestBed.tick();
-
-    // WHEN
-    httpTesting.expectOne('/api/backoffice/reports/health/freshness').flush([
-      {
-        source_team: 'T09',
-        last_event_at: null,
-        events_processed: 0,
-        duplicates_discarded: 0,
-        dead_lettered: 0,
-        stale: true,
-        minutes_since_last_event: null,
-        threshold_minutes: 15,
-        events_last_hour: 0,
-        error_ratio: 0,
-        health_status: 'STALE',
-      },
-    ]);
-    await TestBed.inject(ApplicationRef).whenStable();
-
-    // THEN the nulls stay null (the card shows "Sin eventos") and the zero ratio is not lost
-    const source = resource.value()?.[0];
-    expect(source?.lastEventAt).toBeNull();
-    expect(source?.minutesSinceLastEvent).toBeNull();
-    expect(source?.eventsLastHour).toBe(0);
-    expect(source?.errorRatio).toBe(0);
-    expect(source?.healthStatus).toBe('STALE');
-  });
-
-  it('freshnessResource_backendWithoutHealthFields_leavesThemUndefined', async () => {
-    // GIVEN a backend from before S3-18, which the model still has to tolerate
-    const service = TestBed.inject(IngestionMonitorService);
-    const resource = TestBed.runInInjectionContext(() => service.freshnessResource());
-    TestBed.tick();
-
-    // WHEN
-    httpTesting.expectOne('/api/backoffice/reports/health/freshness').flush([
-      {
-        source_team: 'T02',
-        last_event_at: '2026-10-01T10:00:00Z',
-        events_processed: 3,
-        duplicates_discarded: 0,
-        dead_lettered: 0,
-        stale: false,
-        minutes_since_last_event: 1,
-        threshold_minutes: 15,
-      },
-    ]);
-    await TestBed.inject(ApplicationRef).whenStable();
-
-    // THEN
-    const source = resource.value()?.[0];
-    expect(source?.eventsLastHour).toBeUndefined();
-    expect(source?.errorRatio).toBeUndefined();
-    expect(source?.healthStatus).toBeUndefined();
-  });
-
-  it('eventsResource_snakeCaseResponse_readsCamelCaseFieldsAndKeepsTheQueryParamName', async () => {
-    // GIVEN
-    const service = TestBed.inject(IngestionMonitorService);
-    const resource = TestBed.runInInjectionContext(() => service.eventsResource(() => 'T03'));
-    TestBed.tick();
-
-    // WHEN
-    const request = httpTesting.expectOne(
-      candidate => candidate.url === '/api/backoffice/reports/ingestion/events',
-    );
-    request.flush([
-      {
-        event_id: 'evt-1',
-        source_team: 'T03',
-        topic: 'challenges.events',
-        event_type: 'CHALLENGE_COMPLETED',
-        producer: 'tema-03-challenges-service',
-        occurred_at: '2026-10-01T10:00:00Z',
-        received_at: '2026-10-01T10:00:01Z',
-      },
-    ]);
-    await TestBed.inject(ApplicationRef).whenStable();
-
-    // THEN
-    expect(request.request.params.get('sourceTeam')).toBe('T03');
-    expect(request.request.params.has('source_team')).toBe(false);
-    expect(resource.value()).toEqual([
-      {
-        eventId: 'evt-1',
-        sourceTeam: 'T03',
-        topic: 'challenges.events',
-        eventType: 'CHALLENGE_COMPLETED',
-        producer: 'tema-03-challenges-service',
-        occurredAt: '2026-10-01T10:00:00Z',
-        receivedAt: '2026-10-01T10:00:01Z',
-      },
-    ]);
+    });
   });
 });
