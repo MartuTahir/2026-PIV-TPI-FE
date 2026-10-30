@@ -257,7 +257,7 @@ describe('BackofficeShellComponent', () => {
     it('shows the teacher panel on its own capability, without the governance sections', async () => {
       // The menu (and the breadcrumb built from it) only names the Backoffice to who can open it.
       const { host } = await renderAt('/admin/reports/teacher', [
-        allowing(['openBackoffice', 'viewTeacherPanel']),
+        allowing(['openBackoffice', 'openTeacherPanel']),
       ]);
 
       // A lone section needs no tab to be chosen: the top bar breadcrumb already says where the user is.

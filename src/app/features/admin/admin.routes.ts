@@ -248,12 +248,15 @@ export const ADMIN_ROUTES: Routes = [
             m => m.IngestionMonitorPageComponent,
           ),
       },
-      // 16-teacher-panel (HU12). `backoffice.reports.read` grants the screen; T02 verifies cohort
-      // membership for each request, so a professor can only load their own courses.
-      // `reports/teacher` has no course yet: the page asks for it, then goes to the next path.
+      // 16-teacher-panel (HU12). `backoffice.reports.read` grants the screen of a course; T02
+      // verifies cohort membership for each request, so a professor can only load their own courses.
+      // `reports/teacher` has no course yet: it also opens with only the organization-wide code
+      // (`backoffice.org-reports.read`, the panel of every course together), which a course never
+      // does, so that account is not left without the panel it can read (#1716).
+      // The page asks for the course, then goes to the next path.
       {
         path: 'reports/teacher',
-        canMatch: [permissionGuard('viewTeacherPanel')],
+        canMatch: [permissionGuard('openTeacherPanel')],
         loadComponent: () =>
           import('./slices/16-teacher-panel/pages/teacher-panel-page/teacher-panel-page.component').then(
             m => m.TeacherPanelPageComponent,

@@ -200,7 +200,9 @@ export const GROUPS: readonly BackofficeGroup[] = [
         id: 'teacher-panel',
         labelKey: `${NAV}.teacherPanel`,
         route: '/admin/reports/teacher',
-        capability: 'viewTeacherPanel',
+        // The panel of one course or the one of every course together: the same capability as the
+        // `reports/teacher` route, so the menu never offers a screen the route would turn away.
+        capability: 'openTeacherPanel',
       },
       {
         id: 'kpis',

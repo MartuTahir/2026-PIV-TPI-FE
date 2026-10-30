@@ -18,13 +18,16 @@
 
   <!-- Course picker and heading toolbar grouped to prevent dead areas (Taiga #11109) -->
   <div class="course-selection-bar">
-    <app-teacher-panel-course-form
-      class="course-picker-control"
-      [courseId]="course()"
-      [allowPlatform]="canSeePlatform()"
-      [extraCourseIds]="knownCourseIds()"
-      (courseSelected)="onCourseSelected($event)"
-    />
+    <!-- An account that only reads the whole platform has no course to pick. -->
+    @if (!aggregateOnly()) {
+      <app-teacher-panel-course-form
+        class="course-picker-control"
+        [courseId]="course()"
+        [allowPlatform]="canSeePlatform()"
+        [extraCourseIds]="knownCourseIds()"
+        (courseSelected)="onCourseSelected($event)"
+      />
+    }
 
     @if (courseHeading(); as heading) {
       <!-- The course by its name; when no name could be read it says so, never the identifier. -->

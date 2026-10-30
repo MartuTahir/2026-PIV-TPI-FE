@@ -82,6 +82,10 @@ const EXPECTED: Record<Role, Capability[]> = {
     'manageBadges',
     'readGoalContributors',
     'viewCohortEconomy',
+    'readCohortCommunityStats',
+    'readCohortRiskSummary',
+    'readCohortSurveyKpis',
+    'readCohortAiConsumption',
   ],
   GESTOR: [
     'editRoadmap',
@@ -109,6 +113,8 @@ const EXPECTED: Record<Role, Capability[]> = {
     'viewUserStats',
     'viewCohortEconomy',
     'viewCourseStats',
+    'readCohortCommunityStats',
+    'readCohortAiConsumption',
   ],
   ADMIN: [
     'editRoadmap',
@@ -154,6 +160,11 @@ const EXPECTED: Record<Role, Capability[]> = {
     'viewTeacherPanel',
     'followSourcesFreshness',
     'viewPlatformTeacherPanel',
+    'openTeacherPanel',
+    'readCohortCommunityStats',
+    'readCohortRiskSummary',
+    'readCohortSurveyKpis',
+    'readCohortAiConsumption',
     'viewCourseAttempts',
     'pickTeacherPanelCourse',
     'editUsers',
@@ -603,6 +614,11 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['previewChallenges', 'engine-challenge.challenge.read'],
     ['readAdministrativeAudit', 'backoffice.audit.read'],
     ['readUsersAudit', 'users.audit.read'],
+    // The blocks of the cohort summary tab, one code per backend that answers them.
+    ['readCohortCommunityStats', 'community.audit.read'],
+    ['readCohortRiskSummary', 'backoffice.reports.read'],
+    ['readCohortSurveyKpis', 'backoffice.csat.read'],
+    ['readCohortAiConsumption', 'llm.budget.read'],
   ];
 
   for (const [capability, code] of MAPPED) {
@@ -839,4 +855,162 @@ describe('institutional GoldenSet permissions', () => {
       });
     }
   }
+});
+
+/** The snapshot as a pair of signals, so a test can move it from `loading` to `ready` and back. */
+function permissionsOverSnapshot(
+  role: Role,
+  organizationId: string | null = 'org-tup',
+): {
+  permissions: PermissionsService;
+  state: ReturnType<typeof signal<CapabilityLoadState>>;
+  granted: ReturnType<typeof signal<ReadonlySet<string>>>;
+} {
+  const state = signal<CapabilityLoadState>('loading');
+  const granted = signal<ReadonlySet<string>>(new Set());
+  TestBed.configureTestingModule({
+    providers: [
+      provideRouter([]),
+      {
+        provide: UserCapabilitiesService,
+        useValue: {
+          state,
+          has: (permission: string): boolean => state() === 'ready' && granted().has(permission),
+        },
+      },
+    ],
+  });
+  TestBed.inject(TokenStoreService).setFromMe({ ...meWithRole(role), organizationId });
+  return { permissions: TestBed.inject(PermissionsService), state, granted };
+}
+
+describe('PermissionsService · teacher panel entry', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  const COURSE_CODE = 'backoffice.reports.read';
+  const AGGREGATE_CODE = 'backoffice.org-reports.read';
+
+  it('opens the panel to an ADMIN that only holds the organization-wide report code', () => {
+    const admin = permissionsFor('ADMIN', 'ready', [AGGREGATE_CODE]);
+
+    expect(admin.can('openTeacherPanel')).toBe(true);
+    // The course panel stays closed: its endpoint asks the course code, not the aggregate one.
+    expect(admin.can('viewTeacherPanel')).toBe(false);
+    expect(admin.can('viewPlatformTeacherPanel')).toBe(true);
+  });
+
+  it('opens the panel to an account that only holds the course report code', () => {
+    const professor = permissionsFor('PROFESSOR', 'ready', [COURSE_CODE]);
+
+    expect(professor.can('openTeacherPanel')).toBe(true);
+    expect(professor.can('viewTeacherPanel')).toBe(true);
+    expect(professor.can('viewPlatformTeacherPanel')).toBe(false);
+  });
+
+  it('opens the panel to an ADMIN that holds both codes', () => {
+    const admin = permissionsFor('ADMIN', 'ready', [COURSE_CODE, AGGREGATE_CODE]);
+
+    expect(admin.can('openTeacherPanel')).toBe(true);
+    expect(admin.can('viewTeacherPanel')).toBe(true);
+    expect(admin.can('viewPlatformTeacherPanel')).toBe(true);
+  });
+
+  it('keeps the panel closed to a ready snapshot with neither report code', () => {
+    expect(
+      permissionsFor('ADMIN', 'ready', ['backoffice.alerts.read']).can('openTeacherPanel'),
+    ).toBe(false);
+  });
+
+  it('keeps the aggregate closed to a GESTOR: the organization-wide scope is the ADMIN role', () => {
+    // The GESTOR pack holds the aggregate code, but develop answers 403 to the role.
+    expect(permissionsFor('GESTOR', 'ready', [AGGREGATE_CODE]).can('openTeacherPanel')).toBe(false);
+  });
+
+  it('keeps the panel closed to a platform session, which has no organization to report on', () => {
+    expect(
+      permissionsFor('ADMIN', 'ready', [COURSE_CODE, AGGREGATE_CODE], null).can('openTeacherPanel'),
+    ).toBe(false);
+  });
+
+  it('falls back to the role table while the snapshot is loading or failed', () => {
+    for (const state of ['loading', 'error'] as const) {
+      expect(permissionsFor('ADMIN', state).can('openTeacherPanel')).toBe(true);
+      TestBed.resetTestingModule();
+      expect(permissionsFor('PROFESSOR', state).can('openTeacherPanel')).toBe(false);
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('follows the snapshot from loading to ready and when a grant is withdrawn', () => {
+    const { permissions, state, granted } = permissionsOverSnapshot('ADMIN');
+
+    expect(permissions.can('openTeacherPanel')).toBe(true);
+
+    granted.set(new Set([AGGREGATE_CODE]));
+    state.set('ready');
+    expect(permissions.can('openTeacherPanel')).toBe(true);
+
+    granted.set(new Set());
+    expect(permissions.can('openTeacherPanel')).toBe(false);
+  });
+
+  it('is derived from the two capabilities, so its role table is their union', () => {
+    for (const role of ['STUDENT', 'PROFESSOR', 'GESTOR', 'ADMIN'] as const) {
+      const permissions = permissionsFor(role);
+      expect(permissions.can('openTeacherPanel')).toBe(
+        permissions.can('viewTeacherPanel') || permissions.can('viewPlatformTeacherPanel'),
+      );
+      TestBed.resetTestingModule();
+    }
+  });
+});
+
+describe('PermissionsService · cohort summary blocks', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  const BLOCKS: readonly [Capability, string][] = [
+    ['readCohortCommunityStats', 'community.audit.read'],
+    ['readCohortRiskSummary', 'backoffice.reports.read'],
+    ['readCohortSurveyKpis', 'backoffice.csat.read'],
+    ['readCohortAiConsumption', 'llm.budget.read'],
+  ];
+
+  for (const [capability, code] of BLOCKS) {
+    it(`${capability} follows the snapshot from loading to ready, and drops with the grant`, () => {
+      const { permissions, state, granted } = permissionsOverSnapshot('PROFESSOR');
+      // Loading: the role table of the person who sees the tab decides.
+      expect(permissions.can(capability)).toBe(true);
+
+      granted.set(new Set([code]));
+      state.set('ready');
+      expect(permissions.can(capability)).toBe(true);
+
+      granted.set(new Set());
+      expect(permissions.can(capability)).toBe(false);
+    });
+  }
+
+  it('offers the community numbers to every role that sees the tab while the snapshot is not ready', () => {
+    for (const role of ['PROFESSOR', 'GESTOR', 'ADMIN'] as const) {
+      expect(permissionsFor(role, 'loading').can('readCohortCommunityStats')).toBe(true);
+      TestBed.resetTestingModule();
+    }
+    expect(permissionsFor('STUDENT', 'loading').can('readCohortCommunityStats')).toBe(false);
+  });
+
+  it('keeps the risk and survey blocks to the roles the Backoffice answers by role in code', () => {
+    // `legacyRoles = {"ADMIN", "PROFESSOR"}` on `/reports/courses/{id}/teacher` and `/kpis`.
+    for (const capability of ['readCohortRiskSummary', 'readCohortSurveyKpis'] as const) {
+      expect(permissionsFor('GESTOR', 'error').can(capability)).toBe(false);
+      TestBed.resetTestingModule();
+      expect(permissionsFor('PROFESSOR', 'error').can(capability)).toBe(true);
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('opens the risk block to a GESTOR whose pack holds the reports code', () => {
+    expect(
+      permissionsFor('GESTOR', 'ready', ['backoffice.reports.read']).can('readCohortRiskSummary'),
+    ).toBe(true);
+  });
 });

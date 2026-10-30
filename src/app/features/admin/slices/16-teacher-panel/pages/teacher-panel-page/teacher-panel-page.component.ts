@@ -2,6 +2,7 @@ import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  Injector,
   LOCALE_ID,
   computed,
   effect,
@@ -42,6 +43,7 @@ import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
 import { BackofficeStatusService } from '../../../07-admin-dashboard-shell/data-access/backoffice-status.service';
+import { serviceWhenAllowed } from '../../../07-admin-dashboard-shell/data-access/when-allowed';
 import { FreshnessHeaderBadgeComponent } from '../../../06-ingestion-monitor/ui/freshness-header-badge/freshness-header-badge.component';
 import { KpiDashboardService } from '../../../15-kpi-dashboard/data-access/kpi-dashboard.service';
 import {
@@ -162,10 +164,15 @@ export class TeacherPanelPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly catalog = inject(AdminCourseCatalogService);
   private readonly backofficeStatus = inject(BackofficeStatusService);
-  /** The platform KPIs answer 403 to anyone but an ADMIN, so only an ADMIN even asks for them. */
-  private readonly kpiDashboard = this.permissions.can('viewPlatformKpis')
-    ? inject(KpiDashboardService)
-    : undefined;
+  private readonly injector = inject(Injector);
+  /**
+   * The platform KPIs answer 403 to anyone but an ADMIN, and the service reads as soon as it exists,
+   * so only an ADMIN even creates it. The permission follows the snapshot, which can still be on its
+   * way when the page is built: the service is there from the moment it holds.
+   */
+  private readonly kpiDashboard = serviceWhenAllowed(this.injector, KpiDashboardService, () =>
+    this.permissions.can('viewPlatformKpis'),
+  );
 
   /** Course from the `reports/teacher/:courseId` route; absent on `reports/teacher`. */
   readonly courseId = input<string | undefined>(undefined);
@@ -185,7 +192,7 @@ export class TeacherPanelPageComponent {
         ids.add(alert.courseId);
       }
     }
-    for (const kpi of this.kpiDashboard?.courseKpis() ?? []) {
+    for (const kpi of this.kpiDashboard()?.courseKpis() ?? []) {
       if (kpi.courseId && kpi.courseId !== 'ALL') {
         ids.add(kpi.courseId);
       }
@@ -196,14 +203,29 @@ export class TeacherPanelPageComponent {
   /** Risk level the panel opens filtered by (`?risk=RED`), as the overview links to it. */
   readonly risk = input<string | undefined>(undefined);
 
-  /** The course to show: the route parameter without spaces, or undefined when there is none. */
+  /** Whether the role may read the panel of every course together. */
+  readonly canSeePlatform = computed(() => this.permissions.can('viewPlatformTeacherPanel'));
+
+  /**
+   * An account that only holds the organization-wide code reads the panel of every course together
+   * and nothing of a single course (its endpoint asks `backoffice.reports.read`): it is not offered
+   * the course picker, and a course in the URL is not read for it (#1716).
+   */
+  readonly aggregateOnly = computed(
+    () => this.canSeePlatform() && !this.permissions.can('viewTeacherPanel'),
+  );
+
+  /**
+   * The course to show: the route parameter without spaces, or undefined when there is none, or
+   * when the account has no course panel to read.
+   */
   readonly course = computed(() => {
+    if (this.aggregateOnly()) {
+      return undefined;
+    }
     const course = this.courseId()?.trim();
     return course === '' ? undefined : course;
   });
-
-  /** Whether the role may read the panel of every course together. */
-  readonly canSeePlatform = computed(() => this.permissions.can('viewPlatformTeacherPanel'));
 
   /**
    * The panel of the whole platform: `reports/teacher` without a course, for a role that may read

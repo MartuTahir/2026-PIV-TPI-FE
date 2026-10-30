@@ -1,4 +1,4 @@
-@if (isAdmin) {
+@if (isAdmin()) {
   <section class="overview">
     <header class="head">
       <div>
@@ -10,7 +10,7 @@
         <app-course-picker
           class="course"
           [label]="'admin.backoffice.home.course.label' | t"
-          [allowAll]="canReadPlatformOverview"
+          [allowAll]="canReadPlatformOverview()"
           [value]="selectedCourse() ?? ''"
           [extraIds]="seenCourseIds()"
           (valueChange)="selectCourse($event)"
@@ -67,7 +67,7 @@
           [hint]="satisfactionHint()"
         />
       </a>
-      @if (canReadSourcesFreshness) {
+      @if (canReadSourcesFreshness()) {
         <a class="stat" [routerLink]="scopePath('/admin/ingestion')">
           <generic-stat
             icon="clock"
@@ -114,7 +114,7 @@
             }
           </section>
 
-          @if (canReadAudit) {
+          @if (canReadAudit()) {
             <section class="changes" aria-labelledby="changes-title">
               <div class="panel-head">
                 <div class="title-row">
@@ -381,7 +381,7 @@
                               [hint]="row.hint"
                             />
                           </ng-template>
-                          @if (isPlatformView() && !canOpenPlatformPanel) {
+                          @if (isPlatformView() && !canOpenPlatformPanel()) {
                             <!-- Without the platform panel (#1716) the level is read, not opened. -->
                             <div class="risk-level">
                               <ng-container *ngTemplateOutlet="levelStat" />
@@ -506,7 +506,7 @@
             </section>
           </generic-card>
 
-          @if (canReadSourcesFreshness) {
+          @if (canReadSourcesFreshness()) {
             <generic-card padding="md">
               <section
                 aria-labelledby="fresh-title"
@@ -581,19 +581,19 @@
   <section class="overview manager">
     <h2>{{ greeting() }}</h2>
     <p class="lede">{{ 'admin.backoffice.home.manager.lead' | t }}</p>
-    @if (canManageUsers && canManageWhitelist) {
+    @if (canManageUsers() && canManageWhitelist()) {
       <app-manager-home />
-    } @else if (canManageUsers || canManageWhitelist) {
+    } @else if (canManageUsers() || canManageWhitelist()) {
       <nav [attr.aria-label]="'admin.backoffice.home.manager.navLabel' | t">
         <ul class="quick-links">
-          @if (canManageUsers) {
+          @if (canManageUsers()) {
             <li>
               <a [routerLink]="scopePath('/admin/users')">
                 {{ 'admin.backoffice.sections.users' | t }}
               </a>
             </li>
           }
-          @if (canManageWhitelist) {
+          @if (canManageWhitelist()) {
             <li>
               <a [routerLink]="scopePath('/admin/whitelist')">
                 {{ 'admin.backoffice.sections.whitelist' | t }}

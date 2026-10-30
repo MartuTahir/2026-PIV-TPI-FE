@@ -1,12 +1,14 @@
 import { HttpResourceRef } from '@angular/common/http';
-import { Injectable, computed, inject, linkedSignal, signal } from '@angular/core';
+import { Injectable, computed, inject } from '@angular/core';
 
+import { HttpGenericService } from '../../../../../core/http';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
+import { TokenStoreService } from '../../../../../core/services/token-store.service';
 
-import { Alert, AlertStatus } from '../../14-alerts/data-access/alerts.models';
-import { AlertsService } from '../../14-alerts/data-access/alerts.service';
+import { ALERTS_ENDPOINT, Alert } from '../../14-alerts/data-access/alerts.models';
 import { SourceIngestionStats } from '../../06-ingestion-monitor/data-access/ingestion-event.model';
-import { IngestionMonitorService } from '../../06-ingestion-monitor/data-access/ingestion-monitor.service';
+import { SOURCES_FRESHNESS_ENDPOINT } from '../../16-teacher-panel/data-access/teacher-panel.models';
+import { lastLoaded, sessionScope } from './when-allowed';
 
 /**
  * Platform health signals the Backoffice shows twice: as counters in its navigation and as the
@@ -17,40 +19,49 @@ import { IngestionMonitorService } from '../../06-ingestion-monitor/data-access/
  *
  * The alerts counter reads every alert of the organization, which Backoffice answers only to the
  * organization-wide view (`editGlobalConfig`): anyone else gets a 403 without a course, so for them
- * there is no counter. Source freshness needs `backoffice.ingestion.read`. Requests that the
- * current context cannot use are not created.
+ * there is no counter. Source freshness needs `backoffice.ingestion.read`.
+ *
+ * Both permissions follow the capability snapshot, which arrives after the shell is built and can
+ * change while it is open. So the requests exist from the start and stay idle while their
+ * permission does not hold: a grant that arrives later starts them, a revoked one stops them and
+ * drops what they had loaded, and a new account or organization starts over.
  */
 @Injectable()
 export class BackofficeStatusService {
+  private readonly http = inject(HttpGenericService);
   private readonly permissions = inject(PermissionsService);
-  private readonly canReadHealth =
-    this.permissions.can('viewAlerts') && this.permissions.can('editGlobalConfig');
-  private readonly canReadFreshness = this.permissions.can('followSourcesFreshness');
+  private readonly session = sessionScope(inject(TokenStoreService));
 
-  /** Alerts that are still open (`GET /backoffice/alerts?status=ACTIVE`). */
-  readonly activeAlerts: HttpResourceRef<Alert[] | undefined> | undefined = this.canReadHealth
-    ? inject(AlertsService).alertsResource(signal<AlertStatus | null>('ACTIVE'))
-    : undefined;
+  private readonly canReadHealth = computed(
+    () => this.permissions.can('viewAlerts') && this.permissions.can('editGlobalConfig'),
+  );
+  private readonly canReadFreshness = computed(() =>
+    this.permissions.can('followSourcesFreshness'),
+  );
 
-  /** Per-source ingestion counters and freshness. */
-  readonly freshness: HttpResourceRef<SourceIngestionStats[] | undefined> | undefined = this
-    .canReadFreshness
-    ? inject(IngestionMonitorService).freshnessResource()
-    : undefined;
-
-  // Resource.value() throws while the resource is in error: read it only through hasValue().
-  private readonly lastAlerts = linkedSignal<Alert[] | undefined, Alert[] | undefined>({
-    source: () => (this.activeAlerts?.hasValue() ? this.activeAlerts.value() : undefined),
-    computation: (current, previous) => current ?? previous?.value,
+  /** Open alerts (`GET /backoffice/alerts?status=ACTIVE`); idle while the person may not read them. */
+  readonly activeAlerts: HttpResourceRef<Alert[] | undefined> = this.http.resource<Alert[]>(() => {
+    this.session();
+    return this.canReadHealth() ? `${ALERTS_ENDPOINT}?status=ACTIVE` : undefined;
   });
 
-  private readonly lastSources = linkedSignal<
-    SourceIngestionStats[] | undefined,
-    SourceIngestionStats[] | undefined
-  >({
-    source: () => (this.freshness?.hasValue() ? this.freshness.value() : undefined),
-    computation: (current, previous) => current ?? previous?.value,
+  /** Per-source ingestion counters and freshness; idle while the person may not read them. */
+  readonly freshness: HttpResourceRef<SourceIngestionStats[] | undefined> = this.http.resource<
+    SourceIngestionStats[]
+  >(() => {
+    this.session();
+    return this.canReadFreshness() ? SOURCES_FRESHNESS_ENDPOINT : undefined;
   });
+
+  private readonly lastAlerts = lastLoaded(
+    () => this.activeAlerts,
+    () => (this.canReadHealth() ? this.session() : null),
+  );
+
+  private readonly lastSources = lastLoaded(
+    () => this.freshness,
+    () => (this.canReadFreshness() ? this.session() : null),
+  );
 
   /** Whether the alerts loaded at least once (a later failed reload keeps them). */
   readonly hasAlerts = computed(() => this.lastAlerts() !== undefined);
@@ -71,30 +82,28 @@ export class BackofficeStatusService {
   readonly staleSourceCount = computed(() => this.sources().filter(source => source.stale).length);
 
   /** Whether any of the requests is in flight. */
-  readonly loading = computed(
-    () => (this.activeAlerts?.isLoading() ?? false) || (this.freshness?.isLoading() ?? false),
-  );
+  readonly loading = computed(() => this.activeAlerts.isLoading() || this.freshness.isLoading());
 
   /** Whether any of the requests failed. */
   readonly failed = computed(
-    () => Boolean(this.activeAlerts?.error()) || Boolean(this.freshness?.error()),
+    () => Boolean(this.activeAlerts.error()) || Boolean(this.freshness.error()),
   );
 
   /** Whether a reload failed while older data stays on screen. */
   readonly refreshFailed = computed(
     () =>
-      (this.hasAlerts() && Boolean(this.activeAlerts?.error())) ||
-      (this.canReadFreshness && this.hasSources() && Boolean(this.freshness?.error())),
+      (this.hasAlerts() && Boolean(this.activeAlerts.error())) ||
+      (this.canReadFreshness() && this.hasSources() && Boolean(this.freshness.error())),
   );
 
   /** Reloads only the alerts used by the attention queue. */
   reloadAlerts(): void {
-    this.activeAlerts?.reload();
+    this.activeAlerts.reload();
   }
 
   /** Reloads every signal; a request still in flight ignores it, so reads never pile up. */
   reload(): void {
     this.reloadAlerts();
-    this.freshness?.reload();
+    this.freshness.reload();
   }
 }

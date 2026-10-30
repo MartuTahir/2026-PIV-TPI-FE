@@ -168,6 +168,15 @@ const RULES = {
    */
   viewPlatformTeacherPanel: ['ADMIN'],
   /**
+   * Entering the teacher panel without a course (`/admin/reports/teacher` and its menu entry): the
+   * panel of one course (`viewTeacherPanel`) or the one of every course together
+   * (`viewPlatformTeacherPanel`). Never decided on its own: `can()` asks those two, so the code and
+   * the role of each stay the single source and an ADMIN that only holds the aggregate code is not
+   * left without the panel it can read. A course (`reports/teacher/:courseId`) still needs
+   * `viewTeacherPanel`. This role table is only their union.
+   */
+  openTeacherPanel: ['ADMIN'],
+  /**
    * The badge catalogue of a course (roadmap `/courses/{id}/badges`, `roadmap.badges.read`). The
    * GESTOR pack holds no badge code, so a GESTOR acting as teacher would only get 403s.
    */
@@ -177,6 +186,28 @@ const RULES = {
    * `market.goal-contributors.read`): PROFESSOR and ADMIN only, the GESTOR pack lacks the code.
    */
   readGoalContributors: ['PROFESSOR', 'ADMIN'],
+  /**
+   * Community numbers of the cohort summary tab (Community `GET /cohorts/{id}/stats`,
+   * `community.audit.read`, staff of the cohort). The PROFESSOR, GESTOR and ADMIN packs hold the
+   * code, the same roles that are offered the tab.
+   */
+  readCohortCommunityStats: ['PROFESSOR', 'GESTOR', 'ADMIN'],
+  /**
+   * Risk levels and approval of the cohort summary tab (Backoffice
+   * `GET /reports/courses/{id}/teacher`, `backoffice.reports.read`, legacy roles ADMIN and
+   * PROFESSOR).
+   */
+  readCohortRiskSummary: ['PROFESSOR', 'ADMIN'],
+  /**
+   * CSAT and NPS of the cohort summary tab (Backoffice `GET /reports/courses/{id}/kpis`,
+   * `backoffice.csat.read`, legacy roles ADMIN and PROFESSOR).
+   */
+  readCohortSurveyKpis: ['PROFESSOR', 'ADMIN'],
+  /**
+   * AI tutor usage of the cohort summary tab (LLM `GET /courses/{cohort}/ai-consumption`,
+   * `llm.budget.read`, legacy roles ADMIN, GESTOR and PROFESSOR).
+   */
+  readCohortAiConsumption: ['PROFESSOR', 'GESTOR', 'ADMIN'],
   /** The own item inventory of a course (Accounting `/me/items` authorizes STUDENT by role). */
   viewOwnInventory: ['STUDENT'],
   /**
@@ -309,6 +340,14 @@ const ROLE_BOUND_CAPABILITIES: readonly Capability[] = [
 ];
 
 /**
+ * Capabilities that are the union of others: they have no code or role rule of their own, so a
+ * change to a delegate reaches them too.
+ */
+const COMPOSED_CAPABILITIES: Partial<Record<Capability, readonly Capability[]>> = {
+  openTeacherPanel: ['viewTeacherPanel', 'viewPlatformTeacherPanel'],
+};
+
+/**
  * Capabilities the backend gates on the ADMIN role only for accounts that still carry legacy
  * roles; a role-less human is decided by the permission snapshot alone.
  */
@@ -360,6 +399,10 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   viewIaGovernanceAlerts: ['notifications.ia-governance.read'],
   viewTeacherPanel: ['backoffice.reports.read'],
   viewPlatformTeacherPanel: ['backoffice.org-reports.read'],
+  readCohortCommunityStats: ['community.audit.read'],
+  readCohortRiskSummary: ['backoffice.reports.read'],
+  readCohortSurveyKpis: ['backoffice.csat.read'],
+  readCohortAiConsumption: ['llm.budget.read'],
   readPlatformAccounts: ['platform.account.read'],
   managePlatformAccounts: ['platform.account.write'],
   readPlatformAccess: ['platform.access.read'],
@@ -436,9 +479,11 @@ export class PermissionsService {
    * once it is `ready`, and finally the role table `RULES`. While the snapshot is `loading` or
    * failed (`error`), organization capabilities fall back to the role table, so a Users outage
    * does not hide the whole app; platform capabilities have no usable role and stay `false`
-   * (fail closed).
+   * (fail closed). A composed capability is true when any of its delegates is.
    */
   can(capability: Capability): boolean {
+    const delegates = COMPOSED_CAPABILITIES[capability];
+    if (delegates) return delegates.some(delegate => this.can(delegate));
     const permissions = PERMISSION_CODES[capability];
     const isPlatformCapability = PLATFORM_CAPABILITIES.includes(capability);
     const organizationId = this.tokenStore.organizationId();

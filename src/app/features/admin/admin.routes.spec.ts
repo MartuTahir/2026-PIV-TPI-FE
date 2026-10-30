@@ -477,6 +477,40 @@ describe('ADMIN_ROUTES', () => {
       });
     }
 
+    // #1716: the aggregate code opens the panel of the whole organization, not a course.
+    it('lets an ADMIN with only the organization-wide report code into the teacher panel, not into a course', () => {
+      signInWithPermissions(['ADMIN'], ['backoffice.org-reports.read']);
+
+      expect(runCanMatch('reports/teacher')).toEqual([true]);
+      const [course] = runCanMatch('reports/teacher/:courseId');
+      expect(course).toBeInstanceOf(UrlTree);
+      expect((course as UrlTree).toString()).toBe('/dashboard');
+    });
+
+    it('lets an account with only the course report code into the panel and into a course', () => {
+      signInWithPermissions(['PROFESSOR'], ['backoffice.reports.read']);
+
+      expect(runCanMatch('reports/teacher')).toEqual([true]);
+      expect(runCanMatch('reports/teacher/:courseId')).toEqual([true]);
+    });
+
+    it('sends an ADMIN holding neither report code away from both teacher-panel routes', () => {
+      signInWithPermissions(['ADMIN'], ['backoffice.alerts.read']);
+
+      for (const path of ['reports/teacher', 'reports/teacher/:courseId']) {
+        const [result] = runCanMatch(path);
+        expect(result).toBeInstanceOf(UrlTree);
+        expect((result as UrlTree).toString()).toBe('/dashboard');
+      }
+    });
+
+    it('keeps the organization-wide report code of a GESTOR out of the teacher panel', () => {
+      signInWithPermissions(['GESTOR'], ['backoffice.org-reports.read']);
+
+      const [result] = runCanMatch('reports/teacher');
+      expect(result).toBeInstanceOf(UrlTree);
+    });
+
     it('lets a PROFESSOR with backoffice.reports.read reach the teacher-panel route', () => {
       signInWithPermissions(['PROFESSOR'], ['backoffice.reports.read']);
 

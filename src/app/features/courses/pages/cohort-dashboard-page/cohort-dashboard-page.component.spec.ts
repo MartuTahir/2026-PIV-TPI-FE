@@ -38,6 +38,14 @@ const surveyUrl = (cohortId: string): string => `/api/backoffice/reports/courses
 const isRiskAiOrSurveyRead = (url: string): boolean =>
   url.endsWith('/teacher') || url.endsWith('/ai-consumption') || url.endsWith('/kpis');
 
+/** What each block of another backend needs, the same ones its endpoint asks. */
+const BLOCK_CAPABILITIES = [
+  'readCohortCommunityStats',
+  'readCohortRiskSummary',
+  'readCohortAiConsumption',
+  'readCohortSurveyKpis',
+] as const;
+
 const wireRisk = (cohortId: string): Record<string, unknown> => ({
   course_id: cohortId,
   risk_distribution: { GREEN: 30, YELLOW: 7, RED: 3 },
@@ -229,6 +237,8 @@ describe('CohortDashboardPageComponent', () => {
   let loadedCohort: WritableSignal<{ id: string } | null>;
   let canView: WritableSignal<boolean>;
   let canReadAttendance: WritableSignal<boolean>;
+  /** The capabilities of the blocks of other backends the person holds right now (#1725). */
+  let blockCapabilities: WritableSignal<ReadonlySet<string>>;
   let routeQuery: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
   let rosterRead: (cohortId: string) => Observable<CohortParticipant[]>;
 
@@ -289,6 +299,7 @@ describe('CohortDashboardPageComponent', () => {
     loadedCohort = signal<{ id: string } | null>({ id: 'cohort-a' });
     canView = signal(true);
     canReadAttendance = signal(true);
+    blockCapabilities = signal(new Set(BLOCK_CAPABILITIES));
     // The roster is stubbed so the reads of the blocks stay the only HTTP calls of the page.
     routeQuery = new BehaviorSubject(convertToParamMap({}));
     rosterRead = (): Observable<CohortParticipant[]> => of(ROSTER);
@@ -316,7 +327,8 @@ describe('CohortDashboardPageComponent', () => {
           provide: PermissionsService,
           useValue: {
             can: (capability: string): boolean =>
-              capability === 'readCourseAttendance' && canReadAttendance(),
+              (capability === 'readCourseAttendance' && canReadAttendance()) ||
+              blockCapabilities().has(capability),
           },
         },
       ],
@@ -982,5 +994,114 @@ describe('CohortDashboardPageComponent', () => {
     await settle();
     expect(text()).toContain('Presente en 0 de 2 clases');
     expect(text()).not.toContain('Presente en 1 de 2 clases');
+  });
+
+  // #1725: each of these blocks belongs to a backend that asks its own permission, so the page
+  // neither reads nor offers it to someone who would only get a 403.
+  describe('blocks of other backends', () => {
+    const BLOCKS = [
+      ['readCohortCommunityStats', 'app-cohort-community-summary', communityUrl],
+      ['readCohortRiskSummary', 'app-cohort-risk-summary', riskUrl],
+      ['readCohortAiConsumption', 'app-cohort-ai-summary', aiUrl],
+      ['readCohortSurveyKpis', 'app-cohort-survey-summary', surveyUrl],
+    ] as const;
+
+    // The cases below look at what was and was not asked for, not at the answers.
+    afterEach(() => {
+      http.match(() => true);
+    });
+
+    const without = (capability: string): ReadonlySet<string> =>
+      new Set(BLOCK_CAPABILITIES.filter(candidate => candidate !== capability));
+
+    for (const [capability, selector, urlOf] of BLOCKS) {
+      it(`page_withoutTheCapabilityOf_${selector}_sendsNoRequestAndHidesTheBlock`, async () => {
+        // GIVEN: the person holds every capability but one
+        blockCapabilities.set(without(capability));
+
+        // WHEN
+        fixture.detectChanges();
+        await settle();
+
+        // THEN: no request for that block, and no block; the others are untouched
+        http.expectNone(req => req.url === urlOf('cohort-a'));
+        expect(el().querySelector(selector)).toBeNull();
+        expect(el().querySelector('app-cohort-courses-summary')).not.toBeNull();
+        for (const [other, otherSelector] of BLOCKS) {
+          if (other !== capability) {
+            expect(el().querySelector(otherSelector)).not.toBeNull();
+          }
+        }
+      });
+
+      it(`page_withTheCapabilityOf_${selector}_readsAndDrawsTheBlock`, async () => {
+        // GIVEN / WHEN
+        fixture.detectChanges();
+        await settle();
+
+        // THEN
+        expect(http.match(req => req.url === urlOf('cohort-a')).length).toBe(1);
+        expect(el().querySelector(selector)).not.toBeNull();
+      });
+    }
+
+    it('page_noCapabilityAtAll_readsOnlyTheBlocksOfItsOwnBackends', async () => {
+      // GIVEN: a member who may read the summary, but none of the other backends' numbers
+      blockCapabilities.set(new Set());
+
+      // WHEN
+      fixture.detectChanges();
+      await settle();
+
+      // THEN
+      for (const [, selector, urlOf] of BLOCKS) {
+        http.expectNone(req => req.url === urlOf('cohort-a'));
+        expect(el().querySelector(selector)).toBeNull();
+      }
+      http.expectOne(summaryUrl('cohort-a'));
+      http.expectOne(progressUrl('cohort-a'));
+    });
+
+    it('page_capabilityGrantedWhenTheSnapshotIsReady_startsReadingTheCommunityAndDrawsIt', async () => {
+      // GIVEN: the community block is not offered yet
+      blockCapabilities.set(without('readCohortCommunityStats'));
+      fixture.detectChanges();
+      await settle();
+      http.expectNone(communityUrl('cohort-a'));
+
+      // WHEN: the snapshot arrives and grants it
+      blockCapabilities.set(new Set(BLOCK_CAPABILITIES));
+      fixture.detectChanges();
+      await settle();
+
+      // THEN
+      http.expectOne(communityUrl('cohort-a')).flush(wireCommunity('cohort-a'));
+      await settle();
+      expect(communityText()).toContain('Publicaciones: 64');
+    });
+
+    it('page_capabilityDeniedWhenTheSnapshotIsReady_dropsTheBlockAndItsNumbers', async () => {
+      // GIVEN: the role fallback let the block in while the snapshot was loading
+      fixture.detectChanges();
+      answerAll('cohort-a');
+      await settle();
+      expect(communityText()).toContain('Publicaciones: 64');
+      expect(el().querySelector('app-cohort-survey-summary')).not.toBeNull();
+
+      // WHEN: the ready snapshot denies the community and the survey
+      blockCapabilities.set(
+        new Set(['readCohortRiskSummary', 'readCohortAiConsumption'] as readonly string[]),
+      );
+      fixture.detectChanges();
+      await settle();
+
+      // THEN: both blocks are gone with their numbers, and nothing is read for them again
+      expect(el().querySelector('app-cohort-community-summary')).toBeNull();
+      expect(el().querySelector('app-cohort-survey-summary')).toBeNull();
+      expect(text()).not.toContain('Publicaciones: 64');
+      http.expectNone(req => req.url === communityUrl('cohort-a'));
+      http.expectNone(req => req.url === surveyUrl('cohort-a'));
+      expect(el().querySelector('app-cohort-risk-summary')).not.toBeNull();
+    });
   });
 });

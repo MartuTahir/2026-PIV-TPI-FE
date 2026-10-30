@@ -1,6 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { Component, signal } from '@angular/core';
+import { Component, signal, type WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
@@ -181,12 +181,15 @@ describe('AdminDashboardHomeComponent', () => {
   let http: HttpTestingController;
   /** Urls the app asked for while the test settled, to tell what it did not ask for. */
   let requested: string[] = [];
+  /** What the session may do right now: a test changes it to move the permission snapshot. */
+  let granted: WritableSignal<readonly Capability[] | 'all'>;
 
   function create(
     allowed: readonly Capability[] | 'all',
     dashboardOverrides: Partial<AdminDashboardsService> = {},
   ): void {
     TestBed.resetTestingModule();
+    granted = signal(allowed);
     TestBed.configureTestingModule({
       imports: [AdminDashboardHomeComponent],
       providers: [
@@ -242,10 +245,14 @@ describe('AdminDashboardHomeComponent', () => {
         {
           provide: PermissionsService,
           useValue: {
-            can: (c: Capability): boolean =>
-              allowed === 'all' ||
-              allowed.includes(c) ||
-              (c === 'pickTeacherPanelCourse' && allowed.includes('editGlobalConfig')),
+            can: (c: Capability): boolean => {
+              const now = granted();
+              return (
+                now === 'all' ||
+                now.includes(c) ||
+                (c === 'pickTeacherPanelCourse' && now.includes('editGlobalConfig'))
+              );
+            },
           },
         },
       ],
@@ -683,7 +690,7 @@ describe('AdminDashboardHomeComponent', () => {
       create(['editGlobalConfig']);
       await settle();
 
-      expect(fixture.componentInstance.canReadPlatformOverview).toBe(false);
+      expect(fixture.componentInstance.canReadPlatformOverview()).toBe(false);
       expect(fixture.componentInstance.isPlatformView()).toBe(false);
       expect(fixture.componentInstance.selectedCourse()).toBe('C-1');
       expect(requested.some(url => url.includes(OVERVIEW))).toBe(false);
@@ -1597,7 +1604,7 @@ describe('AdminDashboardHomeComponent', () => {
     create(['viewAlerts']);
 
     http.expectNone(request => request.url.includes(ALERTS));
-    expect(TestBed.inject(BackofficeStatusService).activeAlerts).toBeUndefined();
+    expect(TestBed.inject(BackofficeStatusService).activeAlerts.status()).toBe('idle');
   });
 
   it('does not request or display platform freshness in an organization admin dashboard', async () => {
@@ -1609,5 +1616,121 @@ describe('AdminDashboardHomeComponent', () => {
     expect(
       Array.from(host().querySelectorAll('a')).map(link => link.getAttribute('href')),
     ).not.toContain('/admin/ingestion');
+  });
+
+  // #1713/#1791: the capability snapshot arrives after the page is built and can change while it is
+  // open, so what the page reads follows it instead of the answer it got when it was built.
+  describe('when the permissions change with the page open', () => {
+    it('reads the overview of the whole platform once its permission is granted', async () => {
+      // GIVEN: an organization ADMIN without backoffice.overview.read
+      create(['editGlobalConfig']);
+      await settle();
+      expect(requested.some(url => url.includes(OVERVIEW))).toBe(false);
+      expect(fixture.componentInstance.isPlatformView()).toBe(false);
+
+      // WHEN: the snapshot arrives and grants it
+      requested = [];
+      granted.set(['editGlobalConfig', 'viewPlatformOverview']);
+      fixture.detectChanges();
+      await settle();
+
+      // THEN: the page opens on the whole platform and reads its snapshot
+      expect(fixture.componentInstance.canReadPlatformOverview()).toBe(true);
+      expect(fixture.componentInstance.isPlatformView()).toBe(true);
+      expect(requested.some(url => url.includes(OVERVIEW))).toBe(true);
+      expect(fixture.componentInstance.studentsInCourse()).toBe(30);
+    });
+
+    it('stops reading and hides everything when the snapshot takes the ADMIN permission away', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      try {
+        // GIVEN: the role fallback let an ADMIN in while the snapshot was loading
+        create('all');
+        await settle();
+        const status = TestBed.inject(BackofficeStatusService);
+        expect(status.activeAlertCount()).toBe(3);
+        expect(fixture.componentInstance.studentsInCourse()).toBe(30);
+
+        // WHEN: the snapshot is ready and denies it
+        requested = [];
+        granted.set([]);
+        fixture.detectChanges();
+        await settle();
+        vi.advanceTimersByTime(HOME_REFRESH_MS * 2);
+        fixture.detectChanges();
+
+        // THEN: nothing is read again, and the data that was loaded is gone
+        http.expectNone(() => true);
+        expect(requested).toEqual([]);
+        expect(host().querySelector('a.stat')).toBeNull();
+        expect(status.activeAlerts.status()).toBe('idle');
+        expect(status.activeAlertCount()).toBe(0);
+        expect(status.staleSourceCount()).toBe(0);
+        expect(fixture.componentInstance.highRiskStudents()).toBeNull();
+        expect(fixture.componentInstance.studentsInCourse()).toBe(0);
+        expect(fixture.componentInstance.recentChanges()).toEqual([]);
+        expect(fixture.componentInstance.satisfactionRows()).toEqual([]);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('drops the recent changes and stops reading the audit when its permission is revoked', async () => {
+      // GIVEN
+      create(['editGlobalConfig', 'readAdministrativeAudit']);
+      await settle();
+      expect(fixture.componentInstance.recentChanges().length).toBe(2);
+
+      // WHEN
+      requested = [];
+      granted.set(['editGlobalConfig']);
+      fixture.detectChanges();
+      await settle();
+
+      // THEN
+      expect(fixture.componentInstance.recentChanges()).toEqual([]);
+      expect(host().querySelector('.changes')).toBeNull();
+      expect(requested.some(url => url.includes(AUDIT))).toBe(false);
+    });
+
+    it('drops the platform overview, and offers a course instead, when its permission is revoked', async () => {
+      // GIVEN
+      create(['editGlobalConfig', 'viewPlatformOverview']);
+      await settle();
+      expect(fixture.componentInstance.isPlatformView()).toBe(true);
+      expect(fixture.componentInstance.studentsInCourse()).toBe(30);
+
+      // WHEN
+      requested = [];
+      granted.set(['editGlobalConfig']);
+      fixture.detectChanges();
+      await settle();
+
+      // THEN: the picked scope is not the platform any more, and no overview is read or shown
+      expect(fixture.componentInstance.isPlatformView()).toBe(false);
+      expect(fixture.componentInstance.selectedCourse()).toBe('C-1');
+      expect(requested.some(url => url.includes(OVERVIEW))).toBe(false);
+      expect(fixture.componentInstance.platformRiskGap()).toBeNull();
+    });
+
+    it('reads again, as a new session, when another organization takes over with the same permissions', async () => {
+      // GIVEN
+      create(['editGlobalConfig', 'readAdministrativeAudit']);
+      await settle();
+      expect(fixture.componentInstance.recentChanges().length).toBe(2);
+
+      // WHEN: the same account is now in another organization, and its audit is empty
+      TestBed.inject(TokenStoreService).setFromMe({
+        ...meWithRole('ADMIN'),
+        organizationId: 'org-other',
+      });
+      requested = [];
+      fixture.detectChanges();
+      await settle({ ...HEALTHY, [AUDIT]: { items: [], total: 0, next_offset: null } });
+
+      // THEN: it asked again, and the changes of the first organization are not left on screen
+      expect(requested.some(url => url.includes(AUDIT))).toBe(true);
+      expect(fixture.componentInstance.recentChanges()).toEqual([]);
+    });
   });
 });
