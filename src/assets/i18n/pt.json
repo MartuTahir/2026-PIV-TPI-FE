@@ -18454,6 +18454,15 @@
         "deactivate": "Não foi possível desativar a disciplina. Tente novamente em alguns minutos.",
         "activateTitle": "Não foi possível reativar a disciplina",
         "activate": "Não foi possível reativar a disciplina. Tente novamente em alguns minutos."
+      },
+      "courses": {
+        "countOne": "1 curso",
+        "countMany": "{{ count }} cursos",
+        "empty": "Esta disciplina ainda não tem cursos.",
+        "label": "Cursos de {{ name }}",
+        "loading": "Carregando os cursos das disciplinas.",
+        "loadErrorTitle": "Não foi possível carregar os cursos",
+        "loadError": "As disciplinas continuam visíveis, mas sem seus cursos. Tente novamente."
       }
     }
   },

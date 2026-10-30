@@ -1,11 +1,13 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { Observable, of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { provideSystemSettingsTesting } from '../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import {
+  CourseBaseCourse,
   CourseBaseResponse,
   CreateCourseBaseRequest,
   InstitutionResponse,
@@ -58,7 +60,27 @@ class CourseBasesServiceStub {
     vi.fn<(id: string, payload: UpdateCourseBaseRequest) => Observable<CourseBaseResponse>>();
   deactivate = vi.fn<(id: string) => Observable<void>>(() => of(undefined));
   activate = vi.fn<(id: string) => Observable<void>>(() => of(undefined));
+  listCourses = vi.fn<(id: string) => Observable<CourseBaseCourse[]>>(() => of([]));
 }
+
+function course(overrides: Partial<CourseBaseCourse>): CourseBaseCourse {
+  return {
+    id: 'course',
+    courseBaseName: 'Programación IV',
+    status: 'ACTIVE',
+    startDate: '2026-03-01',
+    endDate: '2026-07-31',
+    ...overrides,
+  };
+}
+
+const commission = course({ id: 'c1', settings: { displayName: 'Comisión 1' } });
+const archivedCourse = course({
+  id: 'c0',
+  status: 'ARCHIVED',
+  startDate: '2025-03-01',
+  endDate: '2025-07-31',
+});
 
 describe('SubjectsPageComponent', () => {
   let fixture: ComponentFixture<SubjectsPageComponent>;
@@ -72,6 +94,7 @@ describe('SubjectsPageComponent', () => {
       imports: [SubjectsPageComponent],
       providers: [
         provideSpanishI18n(),
+        provideSystemSettingsTesting(),
         provideRouter([]),
         { provide: CoursesService, useValue: courses },
         { provide: CourseBasesService, useValue: courseBases },
@@ -577,6 +600,153 @@ describe('SubjectsPageComponent', () => {
       expect(component.feedback()?.message).toBe(
         'Ya existe una materia activa con ese nombre en la institución. Elegí otro nombre.',
       );
+    });
+  });
+
+  describe('courses inside each subject', () => {
+    /** @param id a subject on screen @returns the text of its container */
+    function container(id: string): string {
+      const index = visibleIds().indexOf(id);
+      const item = page().querySelectorAll('ul.list > li')[index];
+      return item?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+    }
+
+    beforeEach(() => {
+      courseBases.listCourses.mockImplementation(id =>
+        of(id === 'piv' ? [commission, archivedCourse] : []),
+      );
+    });
+
+    it('reads the courses of every subject on screen', async () => {
+      await render();
+
+      expect(courseBases.listCourses.mock.calls.map(([id]) => id).sort()).toEqual(['bd', 'piv']);
+      expect(component.coursesOf(programming)?.map(item => item.id)).toEqual(['c1', 'c0']);
+      expect(component.coursesOf(databases)).toEqual([]);
+    });
+
+    it('lists the courses inside their subject with their status', async () => {
+      await render();
+
+      const programmingBox = container('piv');
+      expect(programmingBox).toContain('2 cursos');
+      expect(programmingBox).toContain('Comisión 1');
+      expect(programmingBox).toContain('Activo');
+      expect(programmingBox).toContain('Archivado');
+      expect(container('bd')).toContain('0 cursos');
+      expect(container('bd')).toContain('Esta materia todavía no tiene cursos.');
+    });
+
+    it('counts a single course in singular', async () => {
+      courseBases.listCourses.mockImplementation(id => of(id === 'bd' ? [commission] : []));
+      await render();
+
+      expect(component.courseCountLabel(databases)).toBe('1 curso');
+    });
+
+    it('names a course without display name after its subject', async () => {
+      await render();
+
+      expect(component.courseName(commission)).toBe('Comisión 1');
+      expect(component.courseName(archivedCourse)).toBe('Programación IV');
+    });
+
+    it('shows each course period and colours its status', async () => {
+      await render();
+
+      expect(component.courseDates(commission)).toMatch(/2026.*–.*2026/);
+      expect(component.courseTone(commission)).toBe('success');
+      expect(component.courseTone(course({ status: 'DRAFT' }))).toBe('gold');
+      expect(component.courseTone(archivedCourse)).toBe('neutral');
+    });
+
+    it('links every course to its general tab', async () => {
+      await render();
+
+      const links = Array.from(page().querySelectorAll<HTMLAnchorElement>('ul.course-list a'));
+      expect(links.map(link => link.getAttribute('href'))).toEqual([
+        '/courses/c1/general',
+        '/courses/c0/general',
+      ]);
+    });
+
+    it('opens a course inside the app on a plain click', async () => {
+      await render();
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const click = new MouseEvent('click', { button: 0, cancelable: true });
+
+      component.openCourse(click, commission);
+
+      expect(click.defaultPrevented).toBe(true);
+      expect(navigate).toHaveBeenCalledWith(['/courses', 'c1', 'general']);
+    });
+
+    it('lets the browser open a course in a new tab with a modifier key', async () => {
+      await render();
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const click = new MouseEvent('click', { button: 0, ctrlKey: true, cancelable: true });
+
+      component.openCourse(click, commission);
+
+      expect(click.defaultPrevented).toBe(false);
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('reads the courses of the subjects a new filter shows', async () => {
+      await render();
+      courseBases.listCourses.mockClear();
+
+      component.setStatus('ALL');
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(courseBases.listCourses.mock.calls.map(([id]) => id).sort()).toEqual([
+        'bd',
+        'est',
+        'piv',
+      ]);
+    });
+
+    it('keeps the courses already read when an edit leaves the same subjects on screen', async () => {
+      courseBases.update.mockReturnValue(of({ ...programming, shortDescription: 'Angular' }));
+      await render();
+      courseBases.listCourses.mockClear();
+
+      component.openForm(programming);
+      component.update({
+        shortName: 'PIV',
+        name: 'Programación IV',
+        shortDescription: 'Angular',
+        longDescription: '',
+      });
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(courseBases.listCourses).not.toHaveBeenCalled();
+      expect(component.coursesOf(programming)?.length).toBe(2);
+    });
+
+    it('explains when the courses could not be read and reads them again on retry', async () => {
+      courseBases.listCourses.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 500 })),
+      );
+      await render();
+
+      expect(component.coursesFailed()).toBe(true);
+      expect(page().textContent).toContain('No pudimos cargar los cursos');
+      expect(visibleIds()).toEqual(['bd', 'piv']);
+
+      courseBases.listCourses.mockReturnValue(of([]));
+      const retry = Array.from(page().querySelectorAll('generic-callout button')).find(button =>
+        button.textContent?.includes('Reintentar'),
+      ) as HTMLButtonElement;
+      retry.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(component.coursesFailed()).toBe(false);
+      expect(component.coursesOf(databases)).toEqual([]);
     });
   });
 });

@@ -1,4 +1,4 @@
-import { CalibrationStatus } from './course-cohort.models';
+import { CalibrationStatus, CourseCohortItem } from './course-cohort.models';
 
 /** Payload accepted by the Course Base creation endpoint. */
 export interface CreateCourseBaseRequest {
@@ -36,6 +36,15 @@ export interface CourseBaseResponse {
 
 /** Which subjects the management screen shows. */
 export type CourseBaseStatusFilter = 'ACTIVE' | 'INACTIVE' | 'ALL';
+
+/**
+ * Course of a subject as GET /course-base/{id}/course-cohorts lists it: any status but removed,
+ * the ones in use first. `settings` carries the display name of the course.
+ */
+export type CourseBaseCourse = Pick<
+  CourseCohortItem,
+  'id' | 'courseBaseName' | 'status' | 'startDate' | 'endDate' | 'settings'
+>;
 
 /** Whether a Course Base is active: older answers have no flag and only list active ones. */
 export function isCourseBaseActive(courseBase: CourseBaseResponse): boolean {

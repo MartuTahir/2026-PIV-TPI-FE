@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
-import { CourseBaseResponse } from './course-base.models';
+import { CourseBaseCourse, CourseBaseResponse } from './course-base.models';
 import { CourseBasesService } from './course-bases.service';
 
 describe('CourseBasesService', () => {
@@ -75,6 +75,25 @@ describe('CourseBasesService', () => {
     activate.flush(null, { status: 204, statusText: 'No Content' });
   });
 
+  it('lists the courses of a subject from its own endpoint', () => {
+    let answer: CourseBaseCourse[] | undefined;
+    service.listCourses('piv').subscribe(value => (answer = value));
+
+    const request = http.expectOne('/api/course/course-base/piv/course-cohorts');
+    expect(request.request.method).toBe('GET');
+    request.flush([
+      {
+        id: 'c1',
+        courseBaseName: 'Programación IV',
+        status: 'ACTIVE',
+        startDate: '2026-03-01',
+        endDate: '2026-07-31',
+      },
+    ]);
+
+    expect(answer?.map(course => course.id)).toEqual(['c1']);
+  });
+
   it('encodes the ids it puts in the URL', () => {
     service.deactivate('a/b').subscribe();
 
@@ -88,9 +107,10 @@ describe('CourseBasesService', () => {
       .subscribe({ error: () => undefined });
     service.deactivate('piv').subscribe({ error: () => undefined });
     service.activate('piv').subscribe({ error: () => undefined });
+    service.listCourses('piv').subscribe({ error: () => undefined });
 
     const requests = http.match(() => true);
-    expect(requests).toHaveLength(4);
+    expect(requests).toHaveLength(5);
     for (const request of requests) {
       expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
       request.flush(null, { status: 500, statusText: 'Server Error' });

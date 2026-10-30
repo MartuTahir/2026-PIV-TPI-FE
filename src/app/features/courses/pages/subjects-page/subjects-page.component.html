@@ -80,11 +80,21 @@
         </generic-button>
       </generic-empty-state>
     } @else {
+      @if (coursesFailed()) {
+        <generic-callout tone="danger" [title]="'courses.subjects.courses.loadErrorTitle' | t">
+          <p>{{ 'courses.subjects.courses.loadError' | t }}</p>
+          <generic-button variant="ghost" size="sm" (click)="coursesResource.reload()">
+            {{ 'courses.subjects.retry' | t }}
+          </generic-button>
+        </generic-callout>
+      }
       <ul class="list" [class.cards]="mode() === 'cards'" role="list">
         @for (subject of visible(); track subject.id) {
           <li>
+            <!-- The subject is the container; its courses are listed inside and open from here. -->
             <generic-content-card
-              [layout]="mode() === 'list' ? 'row' : 'card'"
+              class="subject"
+              layout="row"
               [headingLevel]="2"
               [title]="subject.name"
               [subtitle]="subtitleOf(subject)"
@@ -102,7 +112,51 @@
                     ) | t
                   }}
                 </generic-badge>
+                @if (coursesOf(subject)) {
+                  <generic-badge size="sm" tone="primary" appearance="soft">
+                    {{ courseCountLabel(subject) }}
+                  </generic-badge>
+                }
               </span>
+              <div footer class="courses">
+                @if (coursesOf(subject); as courses) {
+                  @if (courses.length === 0) {
+                    <p class="courses-note">{{ 'courses.subjects.courses.empty' | t }}</p>
+                  } @else {
+                    <ul
+                      class="course-list"
+                      role="list"
+                      [attr.aria-label]="
+                        'courses.subjects.courses.label' | t: { name: subject.name }
+                      "
+                    >
+                      @for (course of courses; track course.id) {
+                        <li>
+                          <generic-content-card
+                            class="course"
+                            layout="row"
+                            [headingLevel]="3"
+                            [title]="courseName(course)"
+                            [subtitle]="courseDates(course)"
+                            [href]="courseUrl(course)"
+                            [muted]="course.status === 'ARCHIVED'"
+                            (opened)="openCourse($event, course)"
+                          >
+                            <span detail>
+                              <generic-badge size="sm" [tone]="courseTone(course)">
+                                {{ 'courses.settings.status.' + course.status | t }}
+                              </generic-badge>
+                            </span>
+                          </generic-content-card>
+                        </li>
+                      }
+                    </ul>
+                  }
+                } @else if (!coursesFailed()) {
+                  <generic-skeleton variant="text" />
+                  <p class="tpi-sr-only">{{ 'courses.subjects.courses.loading' | t }}</p>
+                }
+              </div>
             </generic-content-card>
           </li>
         }

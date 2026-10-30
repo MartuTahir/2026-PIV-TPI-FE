@@ -4,7 +4,11 @@ import { Observable } from 'rxjs';
 import { HttpGenericService } from '../../../core/http';
 import { skipErrorToast } from '../../../core/interceptors/auth.interceptor';
 
-import { CourseBaseResponse, UpdateCourseBaseRequest } from './course-base.models';
+import {
+  CourseBaseCourse,
+  CourseBaseResponse,
+  UpdateCourseBaseRequest,
+} from './course-base.models';
 
 const COURSE_BASE_PATH = '/course/course-base';
 
@@ -27,6 +31,18 @@ export class CourseBasesService {
     return this.http.get<CourseBaseResponse[]>(
       `${COURSE_BASE_PATH}/institution/${encodeURIComponent(institutionId)}`,
       { params: { include_inactive: true }, context: skipErrorToast() },
+    );
+  }
+
+  /**
+   * The courses of a subject in any status, removed ones left out —
+   * GET /course-base/{id}/course-cohorts.
+   * @param id subject whose courses are listed
+   */
+  listCourses(id: string): Observable<CourseBaseCourse[]> {
+    return this.http.get<CourseBaseCourse[]>(
+      `${COURSE_BASE_PATH}/${encodeURIComponent(id)}/course-cohorts`,
+      { context: skipErrorToast() },
     );
   }
 

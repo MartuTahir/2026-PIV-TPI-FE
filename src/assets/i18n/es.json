@@ -18499,6 +18499,15 @@
         "deactivate": "No se pudo dar de baja la materia. Intentá de nuevo en unos minutos.",
         "activateTitle": "No se pudo reactivar la materia",
         "activate": "No se pudo reactivar la materia. Intentá de nuevo en unos minutos."
+      },
+      "courses": {
+        "countOne": "1 curso",
+        "countMany": "{{ count }} cursos",
+        "empty": "Esta materia todavía no tiene cursos.",
+        "label": "Cursos de {{ name }}",
+        "loading": "Cargando los cursos de las materias.",
+        "loadErrorTitle": "No pudimos cargar los cursos",
+        "loadError": "Las materias se ven igual, pero sin sus cursos. Probá de nuevo."
       }
     }
   },

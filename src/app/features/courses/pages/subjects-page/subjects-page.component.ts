@@ -8,7 +8,8 @@ import {
   signal,
 } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { finalize, Observable, switchMap, tap } from 'rxjs';
+import { Router } from '@angular/router';
+import { finalize, forkJoin, Observable, of, switchMap, tap } from 'rxjs';
 
 import {
   GenericBadge,
@@ -28,12 +29,15 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
+import { RegionalFormatService } from '../../../../core/format';
 import { errorCodeMessage, userErrorMessage } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { errorCodeMessageKey } from '../../../../core/models/problem-details.model';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
+import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import {
+  CourseBaseCourse,
   CourseBaseResponse,
   CourseBaseStatusFilter,
   CreateCourseBaseRequest,
@@ -53,6 +57,13 @@ const VIEW_KEY = 'tpi.view.courses.subjects';
 /** Subjects per page: cards are taller than rows. */
 const CARDS_PAGE_SIZE = 12;
 const LIST_PAGE_SIZE = 10;
+
+/** Badge tone and label of each course status inside a subject. */
+const COURSE_STATUS_TONES: Readonly<Record<string, 'success' | 'gold' | 'neutral'>> = {
+  ACTIVE: 'success',
+  DRAFT: 'gold',
+  ARCHIVED: 'neutral',
+};
 
 const EDIT = 'edit';
 const DEACTIVATE = 'deactivate';
@@ -75,8 +86,9 @@ function savedView(): ViewMode {
 
 /**
  * Subjects (Course Bases) of the institution for a platform GESTOR (`/courses/subjects`): create,
- * edit, deactivate and reactivate them. A subject is never deleted: deactivating hides it from the
- * course creation form, and the backend refuses it while a draft or active course still uses it.
+ * edit, deactivate and reactivate them. Each subject is a container that lists its courses, and
+ * each course opens from there. A subject is never deleted: deactivating hides it from the course
+ * creation form, and the backend refuses it while it has any course, archived ones included.
  *
  * Default view: list (dense management data); the choice is remembered per browser.
  */
@@ -109,6 +121,8 @@ export class SubjectsPageComponent {
   private readonly courseBases = inject(CourseBasesService);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly router = inject(Router);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   /** Institution of the subjects, known once the first read answers. */
   readonly institutionId = signal<string | null>(null);
@@ -179,6 +193,21 @@ export class SubjectsPageComponent {
     this.filtered().slice(this.page() * this.pageSize(), (this.page() + 1) * this.pageSize()),
   );
 
+  /** Ids of the subjects on screen; the same ids keep the courses already read. */
+  private readonly visibleIds = computed(() => this.visible().map(subject => subject.id), {
+    equal: (a, b) => a.length === b.length && a.every((id, index) => id === b[index]),
+  });
+
+  /** Courses of the subjects on screen, keyed by subject, read in parallel. */
+  readonly coursesResource = rxResource({
+    params: () => this.visibleIds(),
+    stream: ({ params: ids }) =>
+      ids.length === 0
+        ? of<Record<string, CourseBaseCourse[]>>({})
+        : forkJoin(Object.fromEntries(ids.map(id => [id, this.courseBases.listCourses(id)]))),
+  });
+  readonly coursesFailed = computed(() => !!this.coursesResource.error());
+
   /** Form drawer: `null` closed, `'new'` creating, a subject while editing it. */
   readonly form = signal<CourseBaseResponse | 'new' | null>(null);
   readonly editing = computed(() => {
@@ -223,6 +252,51 @@ export class SubjectsPageComponent {
     if (shortName) return shortName;
     if (description) return description;
     return this.i18n.t('courses.subjects.noDescription');
+  }
+
+  /** @param subject a subject @returns its courses, or `undefined` while they are read */
+  coursesOf(subject: CourseBaseResponse): CourseBaseCourse[] | undefined {
+    return this.coursesResource.hasValue() ? this.coursesResource.value()[subject.id] : undefined;
+  }
+
+  /** @param subject a subject @returns how many courses it has, for its badge */
+  courseCountLabel(subject: CourseBaseResponse): string {
+    const count = this.coursesOf(subject)?.length ?? 0;
+    return count === 1
+      ? this.i18n.t('courses.subjects.courses.countOne')
+      : this.i18n.t('courses.subjects.courses.countMany', { count });
+  }
+
+  /** @param course a course of a subject @returns its display name, or the subject name */
+  courseName(course: CourseBaseCourse): string {
+    return cohortDisplayName(course);
+  }
+
+  /** @param course a course of a subject @returns its period in the platform date format */
+  courseDates(course: CourseBaseCourse): string {
+    return `${this.regionalFormat.date(course.startDate)} – ${this.regionalFormat.date(course.endDate)}`;
+  }
+
+  /** @param course a course of a subject @returns the badge tone of its status */
+  courseTone(course: CourseBaseCourse): 'success' | 'gold' | 'neutral' {
+    return COURSE_STATUS_TONES[course.status] ?? 'neutral';
+  }
+
+  /** @param course a course of a subject @returns the address of its general tab */
+  courseUrl(course: CourseBaseCourse): string {
+    return `/courses/${encodeURIComponent(course.id)}/general`;
+  }
+
+  /**
+   * Opens a course inside the app. A click with a modifier key keeps the browser behaviour, so the
+   * course can still open in a new tab.
+   */
+  openCourse(event: MouseEvent, course: CourseBaseCourse): void {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+      return;
+    }
+    event.preventDefault();
+    void this.router.navigate(['/courses', course.id, 'general']);
   }
 
   /** @param subject a subject @returns the ⋮ entries it allows */

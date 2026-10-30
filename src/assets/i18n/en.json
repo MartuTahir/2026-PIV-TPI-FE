@@ -18499,6 +18499,15 @@
         "deactivate": "The subject could not be deactivated. Try again in a few minutes.",
         "activateTitle": "The subject could not be reactivated",
         "activate": "The subject could not be reactivated. Try again in a few minutes."
+      },
+      "courses": {
+        "countOne": "1 course",
+        "countMany": "{{ count }} courses",
+        "empty": "This subject has no courses yet.",
+        "label": "Courses of {{ name }}",
+        "loading": "Loading the courses of the subjects.",
+        "loadErrorTitle": "We could not load the courses",
+        "loadError": "The subjects are still shown, without their courses. Try again."
       }
     }
   },
