@@ -1,45 +1,56 @@
-import { describe, expect, it } from 'vitest';
-import { formatMicroserviceName, formatMicroserviceList } from './format-microservice';
+import { TestBed } from '@angular/core/testing';
 
-describe('formatMicroserviceName', () => {
-  it('returns empty string for empty input', () => {
-    expect(formatMicroserviceName('')).toBe('');
+import { I18nPort } from '../../../../../core/i18n';
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { formatMicroserviceList, formatMicroserviceName } from './format-microservice';
+
+describe('format-microservice', () => {
+  let t: (key: string) => string;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+    const i18n = TestBed.inject(I18nPort);
+    t = (key: string): string => i18n.t(key);
   });
 
-  it('formats short team codes', () => {
-    expect(formatMicroserviceName('T03')).toBe('Desafíos de Código (T03)');
-    expect(formatMicroserviceName('T08')).toBe('Banco y Vidas (T08)');
-    expect(formatMicroserviceName('T12')).toBe('Backoffice y Gobernanza (T12)');
+  describe('formatMicroserviceName', () => {
+    it('formatMicroserviceName_empty_isEmpty', () => {
+      expect(formatMicroserviceName('', t)).toBe('');
+      expect(formatMicroserviceName('   ', t)).toBe('');
+    });
+
+    it('formatMicroserviceName_teamCode_namesTheTeamFromTheDictionary', () => {
+      expect(formatMicroserviceName('T03', t)).toBe('Desafíos de Código (T03)');
+      expect(formatMicroserviceName('T08', t)).toBe('Banco y Vidas (T08)');
+      expect(formatMicroserviceName('t12', t)).toBe('Backoffice y Gobernanza (T12)');
+    });
+
+    it('formatMicroserviceName_enumOrPrefixedCode_namesItsTeam', () => {
+      expect(formatMicroserviceName('T03_CHALLENGES', t)).toBe('Desafíos de Código (T03)');
+      expect(formatMicroserviceName('T07_LLM', t)).toBe('Evaluación IA y Feedback (T07)');
+      expect(formatMicroserviceName('T02_ANYTHING', t)).toBe('Cursos y Materias (T02)');
+    });
+
+    it('formatMicroserviceName_unknownCode_isShownAsItCame', () => {
+      expect(formatMicroserviceName(' CUSTOM_SERVICE ', t)).toBe('CUSTOM_SERVICE');
+    });
+
+    it('formatMicroserviceName_missingTranslation_isShownAsItCame', () => {
+      expect(formatMicroserviceName('T03_CHALLENGES', key => key)).toBe('T03_CHALLENGES');
+    });
   });
 
-  it('formats full enum codes', () => {
-    expect(formatMicroserviceName('T03_CHALLENGES')).toBe('Desafíos de Código (T03)');
-    expect(formatMicroserviceName('T07_LLM')).toBe('Evaluación IA y Feedback (T07)');
-    expect(formatMicroserviceName('T01_USERS')).toBe('Usuarios y Autenticación (T01)');
-  });
+  describe('formatMicroserviceList', () => {
+    it('formatMicroserviceList_codesOfTheSameTeam_listItOnce', () => {
+      expect(formatMicroserviceList(['T03_CHALLENGES', 'T03', 'T08_ACCOUNTING'], t)).toEqual([
+        'Desafíos de Código (T03)',
+        'Banco y Vidas (T08)',
+      ]);
+    });
 
-  it('handles unknown codes gracefully', () => {
-    expect(formatMicroserviceName('CUSTOM_SERVICE')).toBe('CUSTOM_SERVICE');
-  });
-
-  it('uses translator when provided', () => {
-    const mockTranslate = (key: string): string =>
-      key === 'admin.backoffice.parameters.create.services.t03' ? 'Desafíos de Código' : key;
-    expect(formatMicroserviceName('T03_CHALLENGES', mockTranslate)).toBe(
-      'Desafíos de Código (T03)',
-    );
-  });
-});
-
-describe('formatMicroserviceList', () => {
-  it('deduplicates codes for the same team', () => {
-    const list = ['T03_CHALLENGES', 'T03', 'T08_ACCOUNTING'];
-    const formatted = formatMicroserviceList(list);
-    expect(formatted).toEqual(['Desafíos de Código (T03)', 'Banco y Vidas (T08)']);
-  });
-
-  it('handles empty or blank lists', () => {
-    expect(formatMicroserviceList([])).toEqual([]);
-    expect(formatMicroserviceList(['', '   '])).toEqual([]);
+    it('formatMicroserviceList_emptyOrBlank_isEmpty', () => {
+      expect(formatMicroserviceList([], t)).toEqual([]);
+      expect(formatMicroserviceList(['', '   '], t)).toEqual([]);
+    });
   });
 });
