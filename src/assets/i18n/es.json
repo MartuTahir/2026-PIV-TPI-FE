@@ -5556,6 +5556,11 @@
       "toggleFallback": "No pudimos actualizar la oferta.",
       "backInStore": "\"{{ name }}\" vuelve a estar en la tienda.",
       "removedFromStore": "\"{{ name }}\" se sacó de la tienda. Los que ya la compraron la conservan.",
+      "pauseConfirm": {
+        "title": "¿Pausar \"{{ name }}\"?",
+        "message": "La oferta se saca de la tienda para los alumnos; quienes ya la compraron la conservan. Podés activarla de nuevo cuando quieras.",
+        "confirm": "Pausar oferta"
+      },
       "cohortFallback": "tu curso",
       "publishTitle": "Publicar ítem",
       "publishSubtitle": "Sumá una oferta nueva a la vitrina de {{ name }}.",
