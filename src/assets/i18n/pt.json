@@ -210,6 +210,7 @@
       "USERS_LAST_ADMIN": "Precisa ficar pelo menos um administrador ativo. Atribua o papel de administrador a outra pessoa antes de desativar esta conta ou mudar o papel dela.",
       "USERS_INVALID_TRANSITION": "Essa alteração não é permitida para o status da conta atual. Atualize a página para ver seu status e tente novamente.",
       "USERS_DUPLICATE_EMAIL": "Já existe uma conta ativa com esse e-mail. Use outro ou faça login com a conta existente.",
+      "UNAUTHENTICATED": "A sua sessão é inválida ou expirou. Inicie sessão novamente para continuar.",
       "USERS_ALREADY_REGISTERED": "Esse e-mail já está registrado nessa função. Faça login em vez de se registrar novamente.",
       "USERS_ALREADY_REGISTERED_OTHER_ROLE": "Esse e-mail já está registrado com outra função. Se precisar alterá-la, faça isso no painel de administração de usuários.",
       "USERS_DUPLICATE_LEGAJO": "Já existe uma conta com essa matrícula. Confira o número digitado.",
@@ -28271,6 +28272,7 @@
       "timeLimitLabel": "Tempo por tentativa",
       "minutesSuffix": "minutos",
       "timeLimitActionLabel": "Quando o tempo se esgota",
+      "timeLimitActionHint": "Defina o limite de tempo para escolher o que fazer quando ele terminar.",
       "timeLimitAction": {
         "SUBMIT": "Entrega-se o que foi feito",
         "CLOSE": "Fecha sem entregar",

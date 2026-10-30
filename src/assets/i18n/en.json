@@ -210,6 +210,7 @@
       "USERS_LAST_ADMIN": "At least one active administrator must remain. Give the administrator role to someone else before deactivating this account or changing its role.",
       "USERS_INVALID_TRANSITION": "That change isn't allowed for the account's current state. Refresh the page to see its state and try again.",
       "USERS_DUPLICATE_EMAIL": "There is already an active account with that email. Use a different one or sign in to the existing account.",
+      "UNAUTHENTICATED": "Your session is invalid or has expired. Sign in again to continue.",
       "USERS_ALREADY_REGISTERED": "That email is already registered with that role. Sign in instead of registering again.",
       "USERS_ALREADY_REGISTERED_OTHER_ROLE": "That email is already registered with a different role. If you need to change it, do it from the user administration panel.",
       "USERS_DUPLICATE_LEGAJO": "An account with that student ID already exists. Check the number you entered.",
@@ -28140,6 +28141,7 @@
       "timeLimitLabel": "Time per attempt",
       "minutesSuffix": "minutes",
       "timeLimitActionLabel": "When time runs out",
+      "timeLimitActionHint": "Set the time limit to choose what happens when it runs out.",
       "timeLimitAction": {
         "SUBMIT": "Submit the work completed",
         "CLOSE": "Close without submitting",
