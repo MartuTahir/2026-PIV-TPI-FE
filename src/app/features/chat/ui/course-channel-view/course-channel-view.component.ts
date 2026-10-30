@@ -950,7 +950,7 @@ export class CourseChannelViewComponent {
 
   /** Tool open above the composer. */
   readonly tool = signal<'none' | 'poll' | 'audio'>('none');
-  /** Whether the "Anclados" accordion is collapsed (starts open). */
+  /** Whether the "Anclados" accordion is collapsed (starts closed by default). */
   readonly pinsCollapsed = signal(true);
 
   toggleTool(tool: 'poll' | 'audio'): void {

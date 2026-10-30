@@ -53,8 +53,11 @@ export class AdminSupportService {
   readonly search = signal('');
 
   /**
-   * Paginated directory results, reactive to {@link search}.
+   * First-page directory results, reactive to {@link search}.
    * Stays idle (undefined) while the query is shorter than {@link ADMIN_SEARCH_MIN_LENGTH}.
+   * Pagination is intentionally not exposed: the admin refines the query to narrow results
+   * rather than browsing pages. {@link ADMIN_DIRECTORY_PAGE_SIZE} covers the expected
+   * result set for any non-trivial query.
    */
   readonly directory = this.http.resource<DirectorySearchPage>(() => {
     const q = this.search().trim();
