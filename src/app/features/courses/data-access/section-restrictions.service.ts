@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { map, Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
+import { skipErrorToast } from '../../../core/http/http-context-tokens';
 import { ApiResponse } from '../../../core/models/api-response.model';
 
 import {
@@ -10,7 +11,11 @@ import {
   SectionRestrictionConfiguration,
 } from './course-section.models';
 
-/** Queries sections and persists their real restriction configuration. */
+/**
+ * Queries sections and persists their real restriction configuration. Every caller shows the
+ * failure itself (the restriction editor next to its fields, the section cards by leaving the
+ * restrictions out), so none of these requests shows the global toast.
+ */
 @Injectable({ providedIn: 'root' })
 export class SectionRestrictionsService {
   private readonly http = inject(HttpGenericService);
@@ -21,7 +26,9 @@ export class SectionRestrictionsService {
   ): HttpResourceRef<CourseSectionPageResponse | undefined> {
     return this.http.resource<CourseSectionPageResponse>(() => {
       const id = cohortId();
-      return id ? `/course/course-cohorts/${id}/sections?page=0&size=50` : undefined;
+      return id
+        ? { url: `/course/course-cohorts/${id}/sections?page=0&size=50`, context: skipErrorToast() }
+        : undefined;
     });
   }
 
@@ -31,7 +38,9 @@ export class SectionRestrictionsService {
   ): HttpResourceRef<SectionRestrictionConfiguration | undefined> {
     return this.http.resource<SectionRestrictionConfiguration>(() => {
       const id = sectionId();
-      return id ? `/course/course-sections/${id}/restrictions` : undefined;
+      return id
+        ? { url: `/course/course-sections/${id}/restrictions`, context: skipErrorToast() }
+        : undefined;
     });
   }
 
@@ -40,6 +49,7 @@ export class SectionRestrictionsService {
     return this.http
       .get<SectionRestrictionConfiguration | ApiResponse<SectionRestrictionConfiguration>>(
         `/course/course-sections/${encodeURIComponent(sectionId)}/restrictions`,
+        { context: skipErrorToast() },
       )
       .pipe(map(response => ('data' in response ? response.data : response)));
   }
@@ -52,6 +62,7 @@ export class SectionRestrictionsService {
     return this.http.put<SectionRestrictionConfiguration, SectionRestrictionConfiguration>(
       `/course/course-sections/${sectionId}/restrictions`,
       configuration,
+      { context: skipErrorToast() },
     );
   }
 }

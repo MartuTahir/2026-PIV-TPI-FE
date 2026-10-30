@@ -12,6 +12,7 @@ import {
   linkedSignal,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 
 import {
@@ -106,7 +107,11 @@ function cohortYear(startDate: string): number {
       <form class="modal-form" (submit)="submit($event)" novalidate>
         <p class="visually-hidden" role="status">{{ errorSummary() }}</p>
         @if (requestError()) {
-          <generic-callout tone="danger" [title]="'courses.cohortForm.errorTitle' | t">
+          <generic-callout
+            #requestErrorCallout
+            tone="danger"
+            [title]="'courses.cohortForm.errorTitle' | t"
+          >
             <p>{{ requestError() }}</p>
           </generic-callout>
         }
@@ -1424,6 +1429,7 @@ export class CourseCohortFormModalComponent {
   readonly initialCourseBaseId = input<string>('');
   readonly submitting = input(false);
   readonly requestError = input('');
+  private readonly requestErrorCallout = viewChild('requestErrorCallout', { read: ElementRef });
   /** Why part of the form's options could not be loaded; the form stays usable without them. */
   readonly loadError = input('');
   /** True when the backend rejected the last submit because the course name is taken. */
@@ -1534,13 +1540,21 @@ export class CourseCohortFormModalComponent {
   readonly visibility = signal<'PUBLIC' | 'PRIVATE'>('PRIVATE');
   readonly gitOrganization = signal('');
 
+  readonly todayIso = ((): string => {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  })();
+
   // Paso 1: Período y Modalidad
   readonly startDate = signal('');
   readonly endDate = signal('');
   /** What the date fields show (dd/mm/yyyy); follows the ISO dates and keeps partial typing. */
   readonly startDateText = linkedSignal(() => formatDisplayDate(this.startDate()));
   readonly endDateText = linkedSignal(() => formatDisplayDate(this.endDate()));
-  /** True while the end date is the start + 6 months suggestion, so a new start moves it too. */
+  /** True while the end date is the start + 4 months suggestion, so a new start moves it too. */
   private endDateSuggested = false;
   readonly modality = signal<CohortModality>('VIRTUAL');
   readonly startTime = signal('');
@@ -1584,13 +1598,6 @@ export class CourseCohortFormModalComponent {
   });
 
   readonly hasSubmitted = signal(false);
-  readonly todayIso = ((): string => {
-    const now = new Date();
-    const y = now.getFullYear();
-    const m = String(now.getMonth() + 1).padStart(2, '0');
-    const d = String(now.getDate()).padStart(2, '0');
-    return `${y}-${m}-${d}`;
-  })();
 
   readonly filteredCourseBases = computed(() => {
     const query = this.courseBaseSearch().toLowerCase().trim();
@@ -1831,6 +1838,12 @@ export class CourseCohortFormModalComponent {
 
   constructor() {
     afterNextRender(() => this.selectsReady.set(true));
+
+    // The submit button is at the bottom of a scrolled drawer: bring a failed save into view.
+    effect(() => {
+      const callout = this.requestErrorCallout()?.nativeElement as HTMLElement | undefined;
+      callout?.scrollIntoView?.({ block: 'nearest' });
+    });
 
     // Keep the clone name on MATERIA-AÑO (following the start date) until the user types another one.
     effect(() => {
@@ -2157,7 +2170,7 @@ export class CourseCohortFormModalComponent {
     this.visibility.set(visible ? 'PUBLIC' : 'PRIVATE');
   }
 
-  private isStep0Valid(): boolean {
+  isStep0Valid(): boolean {
     if (this.creationMode() === 'CLONE') {
       return Boolean(this.selectedOriginCohortId() && this.cohortName().trim());
     }
@@ -2170,7 +2183,7 @@ export class CourseCohortFormModalComponent {
     return this.hasSubmitted() || text.trim().length >= 10;
   }
 
-  private isStep1Valid(): boolean {
+  isStep1Valid(): boolean {
     if (parseDisplayDate(this.startDateText()) === null) return false;
     if (parseDisplayDate(this.endDateText()) === null) return false;
     const start = this.startDate().trim();

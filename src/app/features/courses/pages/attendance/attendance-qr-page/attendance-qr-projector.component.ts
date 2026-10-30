@@ -45,6 +45,8 @@ import { attendanceScanPath, attendanceScanSlug } from '../attendance-scan-path'
 
 /** Wait before asking again for a token that could not be fetched. */
 const RETRY_DELAY_MS = 2000;
+/** Failed fetches in a row after which the projector says the code is not being renewed. */
+const FAILURES_BEFORE_WARNING = 3;
 /** Lowest wait before asking for the next token, so a window that reports 0 seconds cannot loop. */
 const MIN_REFETCH_MS = 1000;
 
@@ -63,6 +65,12 @@ const COUNTDOWN_TICK_MS = 100;
   template: `
     <div class="projector">
       <div class="code-box" [attr.aria-busy]="isLoading()">
+        @if (renewalFailing() && isLoading()) {
+          <!-- The old code has expired: say so, instead of a countdown stuck at zero. -->
+          <generic-callout tone="warning" [title]="'courses.attendance.qr.renewFailedTitle' | t">
+            <p>{{ 'courses.attendance.qr.renewFailedBody' | t }}</p>
+          </generic-callout>
+        }
         @if (scanUrl(); as url) {
           <generic-qr-code
             size="fill"
@@ -188,6 +196,8 @@ export class AttendanceQrProjectorComponent {
   protected readonly isLoading = signal(true);
   protected readonly loadFailed = signal(false);
   private readonly expiresAtMs = signal(0);
+  /** Warns while the bounded automatic retries are still in progress. */
+  protected readonly renewalFailing = signal(false);
   protected readonly windowSeconds = signal(1);
   protected readonly remainingSeconds = signal(0);
 
@@ -218,6 +228,7 @@ export class AttendanceQrProjectorComponent {
               this.token.set('');
               this.remainingSeconds.set(0);
               this.loadFailed.set(false);
+              this.renewalFailing.set(false);
               if (!this.organizationSlug()) {
                 this.isLoading.set(false);
                 return EMPTY;
@@ -230,6 +241,7 @@ export class AttendanceQrProjectorComponent {
       )
       .subscribe(next => {
         this.tokenClassId.set(this.classId());
+        this.renewalFailing.set(false);
         this.token.set(next.token);
         this.isLoading.set(false);
         this.loadFailed.set(false);
@@ -273,7 +285,8 @@ export class AttendanceQrProjectorComponent {
         }),
         retry({
           count: 3,
-          delay: (error: unknown) => {
+          delay: (error: unknown, retryCount: number) => {
+            if (retryCount >= FAILURES_BEFORE_WARNING) this.renewalFailing.set(true);
             this.loadFailed.set(true);
             const status = errorStatus(error);
             return status === 0 || status >= 500 ? timer(RETRY_DELAY_MS) : throwError(() => error);

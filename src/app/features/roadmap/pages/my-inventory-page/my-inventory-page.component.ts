@@ -4,6 +4,7 @@ import {
   computed,
   DestroyRef,
   inject,
+  input,
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
@@ -13,6 +14,11 @@ import { map, of, switchMap } from 'rxjs';
 import { GenericButton, GenericButtonStyle, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { injectCurrentUrl } from '../../../../core/layout/navigation/navigation';
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+} from '../../../../core/organization/organization-route.util';
 import { AuthService } from '../../../../core/auth/auth.service';
 import {
   equipmentRejectionKey,
@@ -73,6 +79,8 @@ import { InventoryHudComponent } from '../../ui/inventory-hud/inventory-hud.comp
   styleUrl: './my-inventory-page.component.css',
 })
 export class MyInventoryPageComponent {
+  /** A menu can supply its course without changing the current route. */
+  readonly embeddedCourseId = input('');
   private readonly data = inject(InventoryDataPort);
   private readonly route = inject(ActivatedRoute);
   private readonly auth = inject(AuthService);
@@ -88,10 +96,29 @@ export class MyInventoryPageComponent {
   private readonly queryParams = this.route.queryParamMap
     ? toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot.queryParamMap })
     : signal(this.route.snapshot.queryParamMap);
-  private readonly courseId = computed(() => this.queryParams().get('course') ?? '');
+  private readonly courseId = computed(() => {
+    const embedded = this.embeddedCourseId();
+    return embedded ? embedded : (this.queryParams().get('course') ?? '');
+  });
+  private readonly currentUrl = injectCurrentUrl();
+  protected readonly backLink = computed(() =>
+    this.isStudentSession() && this.courseId()
+      ? [this.scopePath('/roadmap/play'), this.courseId()]
+      : [this.scopePath('/courses')],
+  );
+  protected readonly backQuery = computed(() => {
+    if (!this.isStudentSession() || !this.courseId()) return undefined;
+    const roadmap = this.queryParams().get('roadmap');
+    const group = this.queryParams().get('group');
+    return { ...(roadmap ? { roadmap } : {}), ...(group ? { group } : {}) };
+  });
   protected readonly blocked = computed(() =>
     !this.isStudentSession() ? 'not-student' : !this.courseId() ? 'no-course' : undefined,
   );
+
+  protected scopePath(path: string): string {
+    return scopeOrganizationPath(organizationPathPrefix(this.currentUrl()), path);
+  }
   private readonly inventory = this.data.inventoryResource(() =>
     this.blocked() ? undefined : this.courseId(),
   );

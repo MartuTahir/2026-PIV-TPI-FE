@@ -243,6 +243,36 @@ describe('SectionSettingsEditorComponent', () => {
     expect(component.titleError()).toContain('obligatorio');
     expect(saved).not.toHaveBeenCalled();
   });
+
+  it('moves tinymce aux sink inside a dialog on init and OpenWindow when setup hook is invoked', () => {
+    const component = fixture.componentInstance;
+    const dialog = document.createElement('dialog');
+    document.body.appendChild(dialog);
+
+    const aux = document.createElement('div');
+    aux.className = 'tox-tinymce-aux';
+    document.body.appendChild(aux);
+
+    const targetEl = document.createElement('div');
+    dialog.appendChild(targetEl);
+
+    const callbacks = new Map<string, () => void>();
+    const fakeEditor = {
+      on: (event: string, cb: () => void): void => {
+        callbacks.set(event, cb);
+      },
+      getElement: (): HTMLElement => targetEl,
+    };
+
+    component.editorConfig.setup?.(fakeEditor);
+    callbacks.get('init')?.();
+
+    expect(dialog.contains(aux)).toBe(true);
+
+    callbacks.get('remove')?.();
+    dialog.remove();
+    aux.remove();
+  });
 });
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { disclosureStates } from '../../../../testing/disclosure.testing';

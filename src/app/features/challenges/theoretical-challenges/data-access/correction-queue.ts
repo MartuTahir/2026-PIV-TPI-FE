@@ -43,9 +43,28 @@ export interface QueueGroup {
 }
 
 /**
- * Groups the queue by content. Each answer keeps the place it had the first
- * time the queue showed it, so a graded answer stays where it was instead of
- * moving to the end. Each answer is identified only by its correctionId (HU56).
+ * Puts the answers to the same question together, so the professor grades a whole
+ * question with one rubric before moving to the next. The service does not send
+ * which question an answer belongs to (HU56), so the statement names it. Stable:
+ * questions keep the order of their first answer, answers keep theirs.
+ * @param answers the answers of one content, in the order the queue first showed them
+ * @returns the same answers, question by question
+ */
+const byQuestion = (answers: readonly QueueAnswer[]): QueueAnswer[] => {
+  const questions = new Map<string, QueueAnswer[]>();
+  for (const answer of answers) {
+    const sameQuestion = questions.get(answer.item.statement) ?? [];
+    sameQuestion.push(answer);
+    questions.set(answer.item.statement, sameQuestion);
+  }
+  return [...questions.values()].flat();
+};
+
+/**
+ * Groups the queue by content, and each content question by question. Each answer
+ * keeps the place it had the first time the queue showed it, so a graded answer
+ * stays where it was instead of moving to the end. Each answer is identified only
+ * by its correctionId (HU56).
  * @param items the pending answers, oldest first
  * @param counts how many answers wait in each content, with its closest deadline
  * @param graded the answers graded in this visit
@@ -86,7 +105,7 @@ export const groupQueue = (
 
   const countOf = new Map(counts.map(count => [count.contentId, count]));
   return contents.map((contentId, index) => {
-    const answers = answersOf.get(contentId) ?? [];
+    const answers = byQuestion(answersOf.get(contentId) ?? []);
     const count = countOf.get(contentId);
     const challengeId =
       answers.find(answer => answer.item.challengeId)?.item.challengeId ??

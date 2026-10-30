@@ -1,34 +1,31 @@
-<div class="audit-toolbar">
-  <div class="audit-filters">
+<app-community-moderation-filters
+  class="audit-toolbar"
+  [searchValue]="searchValue()"
+  [searchLabel]="'community.moderation.audit.search.label' | t"
+  [searchPlaceholder]="'community.moderation.audit.search.placeholder' | t"
+  [clearLabel]="'community.moderation.search.clear' | t"
+  [searchFeedback]="searchFeedback()"
+  (searchChange)="searchChange.emit($event)"
+  (searchSubmit)="searchSubmit.emit($event)"
+  (searchClear)="searchClear.emit()"
+>
+  <generic-select
+    class="filter-select"
+    [label]="'community.moderation.audit.filterActionLabel' | t"
+    [options]="actionOptions()"
+    [value]="actionFilter() ?? ''"
+    (valueChange)="onActionChange($event)"
+  />
+  @if (moderatorOptions().length > 1) {
     <generic-select
       class="filter-select"
-      [label]="'community.moderation.audit.filterActionLabel' | t"
-      [options]="actionOptions()"
-      [value]="actionFilter() ?? ''"
-      (valueChange)="onActionChange($event)"
+      [label]="'community.moderation.audit.filterModeratorLabel' | t"
+      [options]="moderatorOptions()"
+      [value]="moderatorFilter() ?? ''"
+      (valueChange)="onModeratorChange($event)"
     />
-    @if (moderatorOptions().length > 1) {
-      <generic-select
-        class="filter-select"
-        [label]="'community.moderation.audit.filterModeratorLabel' | t"
-        [options]="moderatorOptions()"
-        [value]="moderatorFilter() ?? ''"
-        (valueChange)="onModeratorChange($event)"
-      />
-    }
-    @if (hasActiveFilters()) {
-      <button
-        genericButton
-        type="button"
-        variant="secondary"
-        class="reset-btn"
-        (click)="resetFilters.emit()"
-      >
-        {{ 'community.moderation.audit.filterReset' | t }}
-      </button>
-    }
-  </div>
-</div>
+  }
+</app-community-moderation-filters>
 
 @if (loading() && items().length === 0) {
   <div class="audit-loading" role="status" [attr.aria-label]="'community.moderation.loading' | t">
@@ -82,7 +79,9 @@
       <ng-template genericTableCell="role" let-row>
         @let item = itemOf(row);
         @if (item) {
-          {{ roleLabel(item.moderatorRole) }}
+          <generic-badge [tone]="roleTone(item.moderatorRole)">
+            {{ roleLabel(item.moderatorRole) }}
+          </generic-badge>
         }
       </ng-template>
 
@@ -114,7 +113,15 @@
         @if (item) {
           @let link = targetLink(item);
           @if (link) {
-            <a class="target-link" [routerLink]="link">{{ targetLabel(item) }}</a>
+            <a
+              genericButton
+              variant="secondary"
+              size="sm"
+              [routerLink]="link"
+              [queryParams]="targetQuery()"
+            >
+              {{ targetLabel(item) }}
+            </a>
           } @else {
             {{ targetLabel(item) }}
           }
@@ -132,6 +139,7 @@
 
   @if (showPagination()) {
     <generic-pagination
+      class="pagination"
       appAnnouncePagination
       [total]="total()"
       [noun]="'community.moderation.audit.pagination.noun' | t"

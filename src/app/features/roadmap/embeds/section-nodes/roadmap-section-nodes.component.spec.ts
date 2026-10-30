@@ -845,25 +845,67 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(nodeIds(section.id)).toEqual(before);
   });
 
-  it('removes a node from «Eliminar» of its menu, once confirmed', () => {
-    const { fixture, section, node } = firstNodeWhere(() => true);
+  /** A unit with three editable nodes where the 2nd and 3rd require the 1st (or none, if asked). */
+  function nodeWithDependents(withDependents: boolean): {
+    fixture: Fixture;
+    section: Section;
+    node: EditableActivity;
+    dependents: EditableActivity[];
+  } {
+    const { fixture, section } = unitWhere(
+      s => s.activities.filter(isEditableActivity).length >= 3,
+    );
+    const [first, second, third] = section.activities.filter(isEditableActivity);
+    if (withDependents) {
+      store().saveRules(second.id, { mode: 'AND', prerequisiteIds: [first.id] });
+      store().saveRules(third.id, { mode: 'AND', prerequisiteIds: [first.id] });
+      fixture.detectChanges();
+      return { fixture, section, node: first, dependents: [second, third] };
+    }
+    const free = section.activities
+      .filter(isEditableActivity)
+      .find(activity => fixture.componentInstance.dependentsOf(activity.id).length === 0);
+    if (!free) throw new Error('the seed has no node without dependents');
+    return { fixture, section, node: free, dependents: [] };
+  }
+
+  it('removes a node nothing depends on at once, from «Eliminar» of its menu', () => {
+    const { fixture, section, node } = nodeWithDependents(false);
     const component = fixture.componentInstance;
     const row = component.rows().find(r => r.kind === 'node' && r.node.id === node.id)!;
 
     component.onRowMenuPick({ id: 'delete', label: 'Eliminar' }, row);
     fixture.detectChanges();
-    // Removing is destructive: the menu entry only asks, the node is still there.
-    expect(fixture.componentInstance.pendingRemoval()).toMatchObject({ kind: 'node', node });
-    expect(nodeIds(section.id)).toContain(node.id);
 
-    fixture.componentInstance.confirmRemoval();
+    expect(component.pendingRemoval()).toBeNull();
+    expect(nodeIds(section.id)).not.toContain(node.id);
+  });
+
+  it('asks about a node other nodes require, names them and removes it with «Borrar igual»', () => {
+    const { fixture, section, node, dependents } = nodeWithDependents(true);
+    const component = fixture.componentInstance;
+    // The dialogs are drawn in their own container at the end of the body, not inside the list.
+    const root = document.body;
+
+    component.removeRow({ kind: 'node', node });
+    fixture.detectChanges();
+
+    expect(nodeIds(section.id)).toContain(node.id);
+    const dialog = root.querySelector('generic-modal');
+    for (const dependent of dependents) expect(dialog?.textContent).toContain(dependent.name);
+    const labels = Array.from(
+      root.querySelectorAll<HTMLButtonElement>('generic-modal .modal-actions button'),
+    ).map(button => button.textContent?.trim());
+    expect(labels).toEqual(['Cancelar', 'Borrar igual', 'Editar dependientes']);
+
+    component.confirmRemoval();
     fixture.detectChanges();
 
     expect(nodeIds(section.id)).not.toContain(node.id);
   });
 
-  it('keeps the node when the removal is cancelled', () => {
-    const { fixture, section, node } = firstNodeWhere(() => true);
+  it('keeps a required node when the removal is cancelled', () => {
+    const { fixture, section, node } = nodeWithDependents(true);
     const component = fixture.componentInstance;
 
     component.removeRow({ kind: 'node', node });
@@ -871,6 +913,25 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
 
     expect(component.pendingRemoval()).toBeNull();
     expect(nodeIds(section.id)).toContain(node.id);
+  });
+
+  it('opens the rules of each dependent in turn and comes back to this page', () => {
+    const { fixture, node, dependents } = nodeWithDependents(true);
+    const component = fixture.componentInstance;
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    const here = router.url;
+
+    component.removeRow({ kind: 'node', node });
+    component.editDependents({ kind: 'node', node });
+
+    expect(component.pendingRemoval()).toBeNull();
+    const first = router.parseUrl(navigate.mock.calls[0][0] as string);
+    expect(first.root.children['primary'].segments.at(-1)?.path).toBe('requirements');
+    expect(first.queryParams['id']).toBe(dependents[0].id);
+    const second = router.parseUrl(first.queryParams['returnUrl'] as string);
+    expect(second.queryParams['id']).toBe(dependents[1].id);
+    expect(second.queryParams['returnUrl']).toBe(here);
   });
 
   it('opens the node assistant with the unit preselected, and saves its node', () => {
@@ -1753,6 +1814,36 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       expect(component.rows().some(r => r.kind === 'resource')).toBe(false);
     });
 
+    it('deletes a unique attached resource when its node is deleted', () => {
+      const { fixture, section } = mountWith([FILE]);
+      const component = fixture.componentInstance;
+      const resourceRow = component.rows().find(r => r.kind === 'resource');
+      if (!resourceRow) throw new Error('no resource row');
+
+      component.edit(resourceRow);
+      component.onSave({
+        title: FILE.title,
+        description: '',
+        nodeType: 'theory',
+        contentId: FILE.id,
+      });
+      fixture.detectChanges();
+
+      const nodeRow = component.rows().find(r => r.kind === 'node' && r.resource?.id === FILE.id);
+      if (nodeRow?.kind !== 'node') throw new Error('no linked node row');
+      const removed: string[] = [];
+      component.removeResource.subscribe(id => removed.push(id));
+
+      component.removeRow(nodeRow);
+
+      expect(component.pendingRemoval()).toBe(nodeRow);
+      expect(section.activities.some(activity => activity.name === FILE.title)).toBe(true);
+      component.confirmRemoval();
+
+      expect(removed).toEqual([FILE.id]);
+      expect(section.activities.some(activity => activity.name === FILE.title)).toBe(false);
+    });
+
     it('opens an HTML or Markdown resource directly in the rich-content side sheet', () => {
       const richResource = { ...FILE, richContentFormat: 'markdown' as const };
       const { fixture, section } = mountWith([richResource]);
@@ -1831,6 +1922,22 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       rowOf(fixture, FILE.title).querySelector<HTMLElement>('.node-title-link')?.click();
 
       expect(opened).toBe(FILE.id);
+    });
+
+    it.each(['html', 'markdown'] as const)('opens a %s resource from the node title', format => {
+      const richResource: SectionResource = {
+        ...FILE,
+        kind: 'LINK',
+        url: null,
+        richContentFormat: format,
+      };
+      const { fixture } = mountWith([richResource]);
+      let opened = '';
+      fixture.componentInstance.openResource.subscribe(id => (opened = id));
+
+      rowOf(fixture, richResource.title).querySelector<HTMLElement>('.node-title-link')?.click();
+
+      expect(opened).toBe(richResource.id);
     });
 
     it('hides unit configuration, drag hint, and editing actions when canWrite is false', () => {

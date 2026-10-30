@@ -9,7 +9,7 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { rxResource, takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import { debounceTime, distinctUntilChanged, finalize } from 'rxjs';
@@ -23,20 +23,29 @@ import { PermissionsService } from '../../../../core/services/permissions.servic
 import { ToastService } from '../../../../core/services/toast.service';
 import { MyAttemptsService } from '../../../challenges/data-access/my-attempts.service';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
+import { CohortChallengesService } from '../../data-access/cohort-challenges.service';
 import { describeCommunityFailure } from '../../data-access/community.errors';
+import { postEditErrorKey } from '../../data-access/post-edit-errors';
 import {
   classifyAttachmentUploadError,
   communityAttachmentContentType,
   createAttachmentUploadItem,
   revalidateAttachmentQueue,
 } from '../../data-access/community-attachments';
-import { AttachmentUploadItem, PostType } from '../../data-access/community.models';
+import {
+  AttachmentUploadItem,
+  PostDetail,
+  PostType,
+  UpdatePostRequest,
+} from '../../data-access/community.models';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
 import { parseFeedQuery, toFeedReturnParams } from '../../data-access/feed-view';
 import { QuestionErrors, QuestionField } from '../../data-access/question-editor.models';
+import { AgentAvailabilityService } from '../../../../shared/agent/agent-availability.service';
 import { QuestionEditorService } from '../../data-access/question-editor.service';
 import { questionServerErrors } from '../../data-access/question-editor.validation';
+import { ThreadViewerContext, canEditPost } from '../../data-access/thread-permissions';
 import {
   ChallengeOption,
   PostEditorComponent,
@@ -68,6 +77,7 @@ import {
 export class PostEditorPageComponent {
   private readonly communityService = inject(CommunityService);
   private readonly attemptsService = inject(MyAttemptsService);
+  private readonly cohortChallengesService = inject(CohortChallengesService);
   private readonly permissions = inject(PermissionsService);
   readonly store = inject(CommunityStore);
   private readonly router = inject(Router);
@@ -77,6 +87,68 @@ export class PostEditorPageComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly editorService = inject(QuestionEditorService);
+
+  /** Id of the post being edited, from `posts/:postId/edit`; `null` when a new post is written. */
+  readonly postId: string | null = this.route.snapshot.paramMap.get('postId');
+  readonly isEditMode = this.postId !== null;
+
+  /** The post to edit (one answer page is enough: only its own fields are needed). */
+  protected readonly editPost = rxResource({
+    params: () => this.postId ?? undefined,
+    stream: ({ params }) => this.communityService.getPostThread(params, 0, 1),
+  });
+
+  readonly loadedPost = computed<PostDetail | null>(() =>
+    !this.editPost.error() && this.editPost.hasValue() ? (this.editPost.value() ?? null) : null,
+  );
+
+  /** The forum of the post is archived: its posts are read only. */
+  private readonly forumArchived = computed(() => {
+    const post = this.loadedPost();
+    return post
+      ? (this.store.forums().find(forum => forum.id === post.forumId)?.isArchived ?? false)
+      : false;
+  });
+
+  private readonly viewer = computed<ThreadViewerContext>(() => {
+    const me = this.store.me();
+    return {
+      userId: me?.userId,
+      cohortRole: me?.cohortRole ?? 'STUDENT',
+      isStaff: this.isStaff(),
+      isReadOnly: this.store.isReadOnly() || this.forumArchived(),
+      permissions: me?.permissions,
+    };
+  });
+
+  /** Whether the person may edit this post, by the same rules as the thread menu. */
+  readonly canEdit = computed(() => {
+    const post = this.loadedPost();
+    return !!post && canEditPost(post, this.viewer());
+  });
+
+  private readonly isAuthor = computed(() => {
+    const userId = this.store.me()?.userId;
+    return !!userId && this.loadedPost()?.authorUserId === userId;
+  });
+
+  /** Only the author and the staff change the text; others edit title and tags. */
+  readonly canEditBody = computed(() => this.isAuthor() || this.isStaff());
+
+  /** Editing a post of someone else needs a reason. */
+  readonly reasonRequired = computed(() => !this.isAuthor());
+
+  /** The thread of the post being edited, where saving or leaving goes back to. */
+  readonly threadLink = computed(() => [
+    '/courses',
+    this.cohortId(),
+    'community',
+    'posts',
+    this.postId ?? '',
+  ]);
+
+  /** Edit mode shows every forum, so the one of the post is there even if it was archived. */
+  readonly editorForums = computed(() => (this.isEditMode ? this.store.forums() : this.forums()));
 
   /** Hosted in the feed drawer: the drawer owns the heading, the back way and the close. */
   readonly embedded = input(false);
@@ -101,14 +173,15 @@ export class PostEditorPageComponent {
   private createdPostId: string | null = null;
   private nextAttachmentUploadId = 0;
 
-  // Only a student has its own attempts (engine-challenge.my-attempt.read); Motor caps the page at 48.
-  protected readonly attemptsResource = this.attemptsService.resource(
-    () =>
-      this.permissions.can('viewOwnAttempts')
-        ? { page: 0, size: 48, search: '', status: 'COMPLETED', type: '' }
-        : undefined,
-    new HttpContext().set(SKIP_ERROR_TOAST, true),
-  );
+  // Only a student has its own attempts (engine-challenge.my-attempt.read); walks every page so none is missed.
+  protected readonly attemptsResource = rxResource({
+    params: () => (!this.isEditMode && this.permissions.can('viewOwnAttempts') ? true : undefined),
+    stream: () =>
+      this.attemptsService.listAll(
+        { size: 48, search: '', status: 'COMPLETED', type: '' },
+        new HttpContext().set(SKIP_ERROR_TOAST, true),
+      ),
+  });
 
   readonly cohortId = computed(
     () =>
@@ -116,6 +189,11 @@ export class PostEditorPageComponent {
       this.route.parent?.snapshot.paramMap.get('cohortId') ??
       this.route.snapshot.paramMap.get('cohortId') ??
       '',
+  );
+
+  /** Whether the teacher left the course @agente on, so the editor offers it. */
+  readonly agentAvailable = inject(AgentAvailabilityService).availability(
+    () => this.cohortId() || undefined,
   );
 
   readonly forums = this.store.activeForums;
@@ -152,14 +230,6 @@ export class PostEditorPageComponent {
     );
   });
 
-  readonly routeChallengeTitle = computed(() => {
-    return (
-      this.route.snapshot.queryParamMap.get('desafioTitulo') ??
-      this.route.snapshot.queryParamMap.get('challengeTitle') ??
-      ''
-    );
-  });
-
   readonly initialType = computed<PostType>(() => {
     const qpType = (
       this.route.snapshot.queryParamMap.get('tipo') ?? this.route.snapshot.queryParamMap.get('type')
@@ -175,49 +245,65 @@ export class PostEditorPageComponent {
     return 'QUESTION';
   });
 
-  readonly challengesList = computed<ChallengeOption[]>(() => {
-    const fromRouteId = this.routeChallengeId();
-    const fromRouteTitle = this.routeChallengeTitle();
-    const currentCohortId = this.cohortId();
+  /** Staff see every published challenge of the cohort; a student only those he completed. */
+  private readonly isStaff = computed(() => this.permissions.can('previewChallenges'));
 
+  /** Published challenges of the cohort (Roadmap); 403 and 503 are shown inline, not as a toast. */
+  protected readonly cohortChallenges = rxResource({
+    params: () => (this.isEditMode ? undefined : this.cohortId() || undefined),
+    stream: ({ params }) => this.cohortChallengesService.list(params),
+  });
+
+  readonly challengesLoading = computed(
+    () =>
+      this.cohortChallenges.isLoading() || (!this.isStaff() && this.attemptsResource.isLoading()),
+  );
+
+  readonly challengesFailed = computed(
+    () => !!this.cohortChallenges.error() || (!this.isStaff() && !!this.attemptsResource.error()),
+  );
+
+  /** Challenge ids the student closed with a COMPLETED attempt. */
+  private readonly completedChallengeIds = computed(() => {
     const attempts =
       !this.attemptsResource.error() && this.attemptsResource.hasValue()
-        ? (this.attemptsResource.value()?.data ?? [])
+        ? (this.attemptsResource.value() ?? [])
         : [];
-
-    const list: ChallengeOption[] = [];
-    const seen = new Set<string>();
-
-    if (fromRouteId) {
-      const fallbackTitle = fromRouteTitle.trim() ? fromRouteTitle : fromRouteId;
-      list.push({ id: fromRouteId, title: fallbackTitle });
-      seen.add(fromRouteId);
-    }
-
-    for (const attempt of attempts) {
-      if (!attempt.challengeId) continue;
-      if (attempt.detail?.status && attempt.detail.status !== 'COMPLETED') {
-        continue;
-      }
-      if (currentCohortId && attempt.courseId && attempt.courseId !== currentCohortId) {
-        continue;
-      }
-      if (!seen.has(attempt.challengeId)) {
-        seen.add(attempt.challengeId);
-        const label = attempt.title?.trim();
-        list.push({
-          id: attempt.challengeId,
-          title: label && label.length > 0 ? label : attempt.challengeId,
-        });
-      }
-    }
-
-    return list;
+    return new Set(
+      attempts
+        .filter(attempt => !attempt.detail?.status || attempt.detail.status === 'COMPLETED')
+        .map(attempt => attempt.challengeId)
+        .filter(Boolean),
+    );
   });
+
+  /** Options of the picker: always labelled by title, never by the identifier. */
+  readonly challengesList = computed<ChallengeOption[]>(() => {
+    if (this.cohortChallenges.error() || !this.cohortChallenges.hasValue()) return [];
+    const untitled = this.i18n.t('community.postEditor.challengeUntitled');
+    const completed = this.completedChallengeIds();
+    return (this.cohortChallenges.value() ?? [])
+      .filter(challenge => this.isStaff() || completed.has(challenge.challengeId))
+      .map(challenge => {
+        const title = challenge.title?.trim() ?? '';
+        return { id: challenge.challengeId, title: title.length > 0 ? title : untitled };
+      });
+  });
+
+  /** The challenge of the route, only when the person can actually resolve it. */
+  readonly initialChallengeId = computed(() => {
+    const id = this.routeChallengeId();
+    return this.challengesList().some(option => option.id === id) ? id : '';
+  });
+
+  retryChallenges(): void {
+    this.cohortChallenges.reload();
+    if (!this.isStaff()) this.attemptsResource.reload();
+  }
 
   readonly tags = this.editorService.tags(() => {
     const prefix = this.debouncedPrefix();
-    return this.store.canCreatePosts() &&
+    return (this.store.canCreatePosts() || this.isEditMode) &&
       !this.store.error() &&
       this.cohortId() &&
       prefix !== null &&
@@ -409,6 +495,37 @@ export class PostEditorPageComponent {
     }
   }
 
+  /** Re-reads the post to edit after a failed load. */
+  retryPost(): void {
+    this.editPost.reload();
+  }
+
+  /** Edit mode: saves the changes, then goes back to the thread. */
+  onUpdate(request: UpdatePostRequest): void {
+    const postId = this.postId;
+    if (!postId || this.loading() || !this.canEdit()) return;
+    this.serverError.set(null);
+    this.fieldErrors.set({});
+    this.loading.set(true);
+    this.communityService
+      .updatePost(postId, request)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.loading.set(false);
+          this.publicationCompleted = true;
+          this.formDirty.set(false);
+          this.toast.success(this.i18n.t('community.thread.edit.successPost'));
+          void this.router.navigate(this.threadLink());
+        },
+        error: (err: unknown) => {
+          this.loading.set(false);
+          this.fieldErrors.set(questionServerErrors(err));
+          this.serverError.set(this.i18n.t(postEditErrorKey(err)));
+        },
+      });
+  }
+
   retry(): void {
     const cohortId = this.cohortId();
     if (!cohortId || this.store.isLoading()) return;
@@ -450,7 +567,9 @@ export class PostEditorPageComponent {
       return;
     }
     const cohort = this.cohortId();
-    if (cohort) {
+    if (this.isEditMode && cohort) {
+      void this.router.navigate(this.threadLink());
+    } else if (cohort) {
       void this.router.navigate(['/courses', cohort, 'community'], {
         queryParams: this.returnParams(),
       });

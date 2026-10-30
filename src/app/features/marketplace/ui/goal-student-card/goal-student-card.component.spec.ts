@@ -84,6 +84,7 @@ describe('GoalStudentCardComponent', () => {
       'Actividad grupal',
     );
     expect(native().textContent).not.toContain('No mostrar');
+    expect(fixture.componentInstance.rewardKind()).toBe('trophy');
   });
 
   it('never shows a negative amount remaining when the goal is exceeded', () => {

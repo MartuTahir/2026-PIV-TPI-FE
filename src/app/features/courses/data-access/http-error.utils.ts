@@ -1,4 +1,8 @@
-import { errorBody } from '../../../core/http/user-error-message';
+import { HttpErrorResponse } from '@angular/common/http';
+
+import { I18nPort } from '../../../core/i18n';
+import { errorBody, userErrorMessage } from '../../../core/http/user-error-message';
+import { ApiError } from '../../../core/models/problem-details.model';
 
 /**
  * The generic helpers live in core (`core/http/user-error-message.ts`) so every feature uses the
@@ -10,6 +14,21 @@ export {
   errorStatus,
   userErrorMessage,
 } from '../../../core/http/user-error-message';
+
+/** Whether the request never got an answer: offline, timeout or blocked (status 0). */
+export function isConnectionFailure(error: unknown): boolean {
+  if (error instanceof HttpErrorResponse) return error.status === 0;
+  if (error instanceof ApiError) return error.problem.status === 0;
+  return false;
+}
+
+/**
+ * Message of a one-off action whose request skips the global toast, so the screen toasts it. A
+ * dropped connection says so, like the global toast would; anything else reads its code or status.
+ */
+export function actionErrorMessage(error: unknown, i18n: I18nPort): string {
+  return isConnectionFailure(error) ? i18n.t('errors.connection') : userErrorMessage(error, i18n);
+}
 
 /** Reasons the backend answers in `code` (and as the `type` slug) when a name is taken (409). */
 export type NameConflict =

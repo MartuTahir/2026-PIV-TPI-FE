@@ -103,6 +103,7 @@
           [response]="result"
           [loading]="running()"
           [courseNames]="courses.names()"
+          [challengeNames]="challenges.names()"
           (pageRequested)="onPageRequested($event)"
         />
       </generic-card>
@@ -111,7 +112,7 @@
 
   @if (canExportReports) {
     <div [hidden]="activeView() !== 'export'" class="export-view">
-      <app-report-export-section />
+      <app-report-export-section [definition]="displayedConfig()" />
     </div>
   }
 </section>

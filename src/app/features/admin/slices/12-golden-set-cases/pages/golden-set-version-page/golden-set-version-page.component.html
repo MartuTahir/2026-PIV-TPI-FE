@@ -53,9 +53,11 @@
         [title]="'courses.calibration.goldenSetEditor.readOnlyTitle' | t"
       >
         {{
-          (state() === 'SUPERSEDED'
-            ? 'admin.goldenSetCases.version.readOnlySuperseded'
-            : 'courses.calibration.goldenSetEditor.readOnlyPublished'
+          (!canManage()
+            ? 'admin.goldenSetCases.readOnlyPermission'
+            : state() === 'SUPERSEDED'
+              ? 'admin.goldenSetCases.version.readOnlySuperseded'
+              : 'courses.calibration.goldenSetEditor.readOnlyPublished'
           ) | t
         }}
       </generic-callout>

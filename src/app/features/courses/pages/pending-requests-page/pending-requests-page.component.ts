@@ -12,6 +12,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ToastService } from '../../../../core/services/toast.service';
 
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CoursesService } from '../../data-access/courses.service';
@@ -65,12 +66,6 @@ import {
         }
       </div>
 
-      @if (decisionSuccessMessage()) {
-        <generic-callout tone="success" [title]="'courses.enrollments.decisionTitle' | t">
-          <p>{{ decisionSuccessMessage() }}</p>
-        </generic-callout>
-      }
-
       @if (isLoading()) {
         <div
           class="state-container"
@@ -119,7 +114,8 @@ import {
                         | t
                           : {
                               date:
-                                (request.createdAt | date: 'short' : undefined : locale()) ?? '',
+                                (request.createdAt
+                                  | date: 'dd/MM/yyyy HH:mm' : undefined : locale()) ?? '',
                             }
                     }}
                   </span>
@@ -259,6 +255,7 @@ export class PendingRequestsPageComponent {
   private readonly facade = inject(CohortContextFacade);
   private readonly service = inject(CoursesService);
   private readonly i18n = inject(I18nPort);
+  private readonly toast = inject(ToastService);
 
   /** Locale of the active language, for date formatting. */
   readonly locale = this.i18n.locale;
@@ -292,7 +289,6 @@ export class PendingRequestsPageComponent {
   changeStatus(status: EnrollmentStatus): void {
     this.statusFilter.set(status);
     this.closeDecision();
-    this.decisionSuccessMessage.set('');
   }
 
   /** i18n key of the label for an enrollment status. */
@@ -326,7 +322,6 @@ export class PendingRequestsPageComponent {
   readonly decisionMode = signal<EnrollmentDecisionMode | null>(null);
   readonly isSubmittingDecision = signal(false);
   readonly decisionRequestError = signal('');
-  readonly decisionSuccessMessage = signal('');
 
   reload(): void {
     this.resource.reload();
@@ -334,7 +329,6 @@ export class PendingRequestsPageComponent {
 
   openDecision(request: EnrollmentResponse, mode: EnrollmentDecisionMode): void {
     if (!this.canWrite()) return;
-    this.decisionSuccessMessage.set('');
     this.decisionRequestError.set('');
     this.activeRequest.set(request);
     this.decisionMode.set(mode);
@@ -356,7 +350,10 @@ export class PendingRequestsPageComponent {
 
     decision$.pipe(finalize(() => this.isSubmittingDecision.set(false))).subscribe({
       next: () => {
-        this.decisionSuccessMessage.set(this.i18n.t(`courses.enrollments.success.${mode}`));
+        this.toast.success(
+          this.i18n.t('courses.enrollments.decisionTitle'),
+          this.i18n.t(`courses.enrollments.success.${mode}`),
+        );
         this.activeRequest.set(null);
         this.decisionMode.set(null);
         this.reload();

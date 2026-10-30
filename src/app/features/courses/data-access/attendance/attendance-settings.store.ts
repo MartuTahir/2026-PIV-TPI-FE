@@ -26,7 +26,10 @@ export class AttendanceSettingsStore {
 
   private readonly resource = this.service.settings(() => this.cohortId());
 
-  readonly settings = computed<AttendanceSettings | undefined>(() => this.resource.value());
+  /** `value()` throws while the resource is in error; `hasError` tells that case apart. */
+  readonly settings = computed<AttendanceSettings | undefined>(() =>
+    this.resource.hasValue() ? this.resource.value() : undefined,
+  );
   readonly isLoading = computed(() => this.resource.isLoading());
   readonly hasError = computed(() => this.resource.error() !== undefined);
 

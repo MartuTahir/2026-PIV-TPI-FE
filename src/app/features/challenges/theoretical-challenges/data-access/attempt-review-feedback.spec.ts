@@ -25,6 +25,7 @@ const result: AttemptResult = {
     { itemVersionId: 2, pointsObtained: 40, pointsPossible: 50 },
     { itemVersionId: 3, pointsObtained: 10, pointsPossible: 50 },
   ],
+  manuallyAdjusted: false,
 };
 
 describe('buildAttemptReview with the professor feedback (HU121)', () => {
@@ -63,5 +64,18 @@ describe('buildAttemptReview with the professor feedback (HU121)', () => {
 
     expect(review.questions.every(q => q.teacherFeedback === null && !q.aiAssisted)).toBe(true);
     expect(withoutArgument).toEqual(review);
+  });
+
+  it('reads the grade set by hand from the result, the same way with or without feedback (10.6)', () => {
+    const adjusted = buildAttemptReview(
+      view,
+      { ...result, manuallyAdjusted: true },
+      new FakeI18nPort(),
+      null,
+    );
+    const calculated = buildAttemptReview(view, result, new FakeI18nPort(), null);
+
+    expect(adjusted.manuallyAdjusted).toBe(true);
+    expect(calculated.manuallyAdjusted).toBe(false);
   });
 });

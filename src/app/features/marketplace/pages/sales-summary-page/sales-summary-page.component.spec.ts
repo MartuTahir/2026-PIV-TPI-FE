@@ -1,7 +1,11 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpResourceRef } from '@angular/common/http';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+
+import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
@@ -11,6 +15,8 @@ import { elementOf, textOf } from '../../../../testing/dom.testing';
 import { meWithRole } from '../../../../testing/me-with-role.testing';
 import { courseMarketContextDouble } from '../../../../testing/course-market-context.testing';
 import { wireCatalogPage } from '../../data-access/catalog-page.testing';
+import { SalesHistoryPage, SalesHistoryQuery } from '../../data-access/sales-summary.models';
+import { SalesSummaryService } from '../../data-access/sales-summary.service';
 import { SalesSummaryPageComponent } from './sales-summary-page.component';
 
 const SUMMARY_URL = '/api/market/courses/C1/sales/summary';
@@ -104,6 +110,8 @@ const WIRE_MANY_OFFERS = {
 describe('SalesSummaryPageComponent', () => {
   let fixture: ComponentFixture<SalesSummaryPageComponent>;
   let http: HttpTestingController;
+  /** The query the page gives the purchase history; the history has its own panel spec. */
+  let historyQuery: () => SalesHistoryQuery;
 
   async function renderAs(role: Role): Promise<void> {
     await TestBed.configureTestingModule({
@@ -119,6 +127,18 @@ describe('SalesSummaryPageComponent', () => {
 
     TestBed.inject(TokenStoreService).setFromMe(meWithRole(role));
     http = TestBed.inject(HttpTestingController);
+    vi.spyOn(TestBed.inject(SalesSummaryService), 'salesHistoryResource').mockImplementation(
+      (_courseId, query) => {
+        historyQuery = query;
+        return {
+          value: signal(undefined),
+          isLoading: signal(false),
+          error: signal(undefined),
+          hasValue: () => false,
+          reload: vi.fn(),
+        } as unknown as HttpResourceRef<SalesHistoryPage | undefined>;
+      },
+    );
 
     fixture = TestBed.createComponent(SalesSummaryPageComponent);
     fixture.componentRef.setInput('courseId', 'C1');
@@ -211,6 +231,22 @@ describe('SalesSummaryPageComponent', () => {
 
     expect(textOf(fixture)).toContain('No tenés permisos para gestionar esta vitrina');
     expect(elementOf(fixture).querySelector('app-sales-summary-stats')).toBeNull();
+  });
+
+  it('gives the purchase history the period, the filters and the first page again', async () => {
+    await renderAs('PROFESSOR');
+    http.expectOne(SUMMARY_URL).flush(WIRE_SUMMARY);
+    await settle();
+    const page = fixture.componentInstance;
+    page.historyPage.set(2);
+    page.historyStudent.set('u-1');
+    page.historyItem.set('chest:3');
+    const query = historyQuery();
+    expect(query.studentId).toBe('u-1');
+    expect(query.item).toBe('chest:3');
+    expect(query.page).toBe(0);
+    expect(query.size).toBe(10);
+    expect(textOf(fixture)).toContain('Historial de compras');
   });
 
   it('shows a skeleton with a text status while loading', async () => {
