@@ -22,12 +22,13 @@ import {
   untracked,
   viewChildren,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { Title } from '@angular/platform-browser';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import {
   catchError,
   concatMap,
+  EMPTY,
   forkJoin,
   from,
   map,
@@ -105,6 +106,9 @@ import {
 import { TheoryBankService, bankPageRequest } from '../../data-access/theory-bank.service';
 import { ALL_CATEGORIES, UNCATEGORIZED } from '../../data-access/item-category.models';
 import { ItemCategoryService } from '../../data-access/item-category.service';
+import { AiQuizResult } from '../../data-access/ai-quiz.rules';
+import { GENERATOR_ENABLED } from '../../generator-flag';
+import { AiQuizDialogComponent } from '../../ui/ai-quiz-dialog/ai-quiz-dialog.component';
 import { QuizBankPanelComponent } from '../../ui/quiz-composer/quiz-bank-panel.component';
 import {
   DraftSelection,
@@ -268,6 +272,7 @@ const itemFromRequest = (request: TheoryItemRequest, base?: TheoryItemBase): The
 @Component({
   selector: 'app-compose-quiz-page',
   imports: [
+    AiQuizDialogComponent,
     OverlayFocusDirective,
     CdkDrag,
     CdkDragHandle,
@@ -345,6 +350,29 @@ export class ComposeQuizPageComponent {
   private editSeed: QuizEditSeed | null = null;
   private editSubscription: Subscription | undefined;
   readonly selected = signal<QuizSelection[]>([]);
+
+  /** Whether the "Crear con IA" dialog is open. */
+  readonly aiQuizOpen = signal(false);
+  private readonly queryParamMap = toSignal(this.route?.queryParamMap ?? EMPTY, {
+    initialValue: this.route?.snapshot.queryParamMap ?? convertToParamMap({}),
+  });
+
+  /** What the last AI quiz added, to tell the professor to review it. */
+  readonly aiNotice = signal<{ count: number; missing: number } | null>(null);
+
+  /**
+   * The course the AI questions land in, taken from the authoring link like the one the quiz is
+   * published in (HU51). Without a course there is nowhere to put them, so the button is not offered.
+   */
+  readonly aiQuizCohortId = computed(() => {
+    this.challengeId();
+    return GENERATOR_ENABLED && !this.isEditing()
+      ? readChallengeAuthoringContext(this.queryParamMap()).courseCohortId
+      : undefined;
+  });
+  readonly canCreateAiQuiz = computed(
+    () => this.aiQuizCohortId() !== undefined && this.authoringCourseAi() === 'allowed',
+  );
   readonly draftErrors = signal<Readonly<Record<string, FieldErrors>>>({});
   readonly pendingNavigation = signal<PendingNavigation>(null);
   /** The bank drawer; the bank is fetched only while it is open. */
@@ -390,6 +418,23 @@ export class ComposeQuizPageComponent {
    * failure only hides the switch, so it raises no toast.
    */
   private readonly editorCourseId = signal<string | undefined>(undefined);
+  private readonly authoringCourseId = computed(() => this.aiQuizCohortId());
+  private readonly authoringCourse = this.httpService.resource<CourseCohortDetail>(() => {
+    const id = this.authoringCourseId();
+    return id
+      ? {
+          url: `/course/course-cohorts/${encodeURIComponent(id)}`,
+          context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+        }
+      : undefined;
+  });
+  private readonly authoringCourseAi = computed(() =>
+    courseAiPermission(this.authoringCourseId(), {
+      loading: this.authoringCourse.isLoading(),
+      error: this.authoringCourse.error(),
+      value: this.authoringCourse.hasValue() ? this.authoringCourse.value() : undefined,
+    }),
+  );
   private readonly editorCourse = this.httpService.resource<CourseCohortDetail>(() => {
     const id = this.editorCourseId();
     if (!id) return undefined;
@@ -993,6 +1038,39 @@ export class ComposeQuizPageComponent {
 
   previewOf(itemVersionId: number): TheoryItem | undefined {
     return this.previewItems().get(itemVersionId);
+  }
+
+  // ── AI quiz ─────────────────────────────────────────────────────────
+
+  /**
+   * The AI flow left its questions in the bank: they join the quiz with the points split evenly
+   * (the cents left over go to the first ones) and the professor lands on the review, where the
+   * quiz is saved.
+   */
+  onAiQuizCompleted(result: AiQuizResult): void {
+    this.addItems(result.items.map(item => ({ ...item, usedInContents: 0 })));
+    const failedImports = result.imports.filter(
+      line => line.outcome !== 'created' && line.outcome !== 'existing',
+    );
+    this.aiNotice.set({
+      count: result.items.length,
+      missing: result.skipped + failedImports.length,
+    });
+    this.goToStep(COMPOSE_STEPS.indexOf('review'));
+  }
+
+  /** The AI draft was left to review by hand: the professor goes to its review page. */
+  onAiQuizReviewDraft(requestId: string): void {
+    const cohortId = this.aiQuizCohortId();
+    this.aiQuizOpen.set(false);
+    if (cohortId) {
+      void this.router.navigate([
+        '/challenges/theoretical/generator',
+        cohortId,
+        'requests',
+        requestId,
+      ]);
+    }
   }
 
   // ── Quiz list and points ────────────────────────────────────────────

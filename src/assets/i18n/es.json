@@ -4029,6 +4029,24 @@
         }
       }
     },
+    "invitationFlow": {
+      "progress": "Progreso",
+      "steps": {
+        "invitation": "Invitación",
+        "data": "Tus datos",
+        "photo": "Foto",
+        "verification": "Verificación",
+        "course": "Curso",
+        "done": "Listo"
+      },
+      "back": "Volver",
+      "skip": "Omitir por ahora",
+      "finish": "Finalizar",
+      "photoTitle": "Sumá tu foto de perfil",
+      "photoPick": "Elegí una foto de tu dispositivo",
+      "changePhoto": "Cambiar foto",
+      "resendCode": "Reenviar código"
+    },
     "staffInvitation": {
       "title": "Activá tu acceso",
       "subtitle": "Completá tus datos para continuar.",
@@ -5018,6 +5036,7 @@
       "removeQuestion": "Quitar la pregunta {{ position }}",
       "bankTitle": "Banco de preguntas",
       "bankToggle": "Banco de preguntas",
+      "aiQuiz": "Crear con IA",
       "closeBank": "Cerrar el banco",
       "closeBankBack": "Volver al cuestionario",
       "toolsLabel": "Herramientas de la lista",
@@ -7507,6 +7526,7 @@
       "openError": "No se pudo abrir el chat.",
       "institutionalLabel": "Mensaje Institucional Docente",
       "institutionalAria": "Mensaje institucional enviado por el docente",
+      "broadcastLabel": "Mensaje de difusión",
       "conversationTitle": "Conversación con el docente",
       "loadingConversation": "Cargando conversación",
       "errorTitle": "Error",
@@ -8351,6 +8371,38 @@
       "restoreSelected": "Volver a pendiente ({{ count }})",
       "backToTop": "Volver arriba",
       "dismissImport": "Cerrar el resumen de la importación"
+    },
+    "aiQuiz": {
+      "title": "Crear cuestionario con IA",
+      "subtitle": "Pedí las preguntas y el cuestionario queda armado para que lo revises antes de guardarlo.",
+      "close": "Cerrar",
+      "notice": "Las preguntas se aprueban solas y se guardan en el banco de este curso. El cuestionario recién se crea cuando lo guardás.",
+      "loadingMaterial": "Cargando el material del curso…",
+      "noMaterialTitle": "Este curso no tiene material",
+      "noMaterial": "Para generar preguntas hace falta material en el curso. Subí documentos y volvé a intentarlo.",
+      "progressLabel": "Avance de la creación del cuestionario",
+      "steps": {
+        "requesting": "Enviando el pedido",
+        "generating": "Generando las preguntas",
+        "reviewing": "Revisando las preguntas",
+        "reviewingCount": "Revisando las preguntas ({{ done }} de {{ total }})",
+        "importing": "Guardando las preguntas en el banco",
+        "importingCount": "Guardando las preguntas en el banco ({{ done }} de {{ total }})"
+      },
+      "cancel": "Cancelar",
+      "cancelHint": "Si cancelás, el generador sigue con el pedido, pero no se arma el cuestionario.",
+      "failedTitle": "No se pudo crear el cuestionario",
+      "back": "Volver al pedido",
+      "reviewDraft": "Revisar el borrador",
+      "errors": {
+        "nothing": "El generador no dejó ninguna pregunta que se pueda aprobar sola. Revisá el borrador a mano.",
+        "importAll": "Ninguna de las preguntas se pudo guardar en el banco del curso. Revisá el borrador e importalas desde ahí."
+      },
+      "done": {
+        "added": "Se agregaron {{ count }} preguntas generadas con IA. Revisalas antes de guardar el cuestionario.",
+        "partial": "Se agregaron {{ count }} preguntas generadas con IA. {{ missing }} no entraron: las que no se pudieron generar, las que el generador marcó como sospechosas y las que el banco rechazó. Revisalas antes de guardar el cuestionario.",
+        "title": "Cuestionario armado con IA"
+      }
     },
     "generator": {
       "validation": {
@@ -17185,7 +17237,7 @@
         "title": "Agente del curso",
         "lede": "Cuando alguien escribe @agente en el canal del curso o en un foro, el agente responde con el material del curso que ven todos los alumnos y cita sus fuentes.",
         "switch": "El agente responde en el canal y en los foros",
-        "hint": "Apagado, nadie del curso puede usar el @agente.",
+        "hint": "Apagado, el @agente no aparece para mencionarlo en el canal ni en los foros del curso.",
         "turnedOn": "El agente quedó encendido en el curso",
         "turnedOff": "El agente quedó apagado en el curso",
         "saveError": "No se pudo cambiar el agente del curso. Probá de nuevo.",
@@ -28203,20 +28255,27 @@
       "refreshFailed": "No pudimos actualizar los créditos. Se muestran los últimos datos obtenidos."
     },
     "administration": {
-      "title": "Agregar Créditos",
-      "allocation": "Asignar total",
-      "topUp": "Sumar recarga",
+      "title": "Distribuir créditos",
+      "allocation": "Fijar total asignado",
+      "topUp": "Agregar créditos",
+      "topUpDescription": "Suma la cantidad a lo que ya tiene asignado cada alumno.",
+      "allocationDescription": "Reemplaza el total asignado de cada alumno. Puede bajarlo hasta el mínimo que permite su consumo.",
+      "amountAllocation": "Nuevo total asignado por alumno",
+      "reviewAllocation": "Revisar asignación",
+      "confirmAllocationAction": "Fijar total",
+      "confirmReason": "Motivo: {{ reason }}",
+      "retryAllocation": "Revisar y reintentar la misma asignación",
       "operation": "Operación",
       "amount": "Créditos a agregar por alumno",
       "amountHint": "Ingresá un entero positivo múltiplo de 10, de hasta 13 dígitos y sin separadores. Ejemplo: 50000.",
       "reason": "Comentarios",
-      "allocationHint": "La asignación reemplaza el total asignado a cada destinatario. No se suma al saldo anterior.",
+      "allocationHint": "Reemplaza el total de cada alumno seleccionado; no se suma a lo anterior. Seleccionar todos incluye toda la cohorte, sin importar la búsqueda o la página.",
       "topUpHint": "La recarga suma esta cantidad a la asignación vigente del alumno.",
       "incomplete": "La administración requiere cargar la nómina completa. Reintentá su carga antes de continuar.",
       "readOnly": "Tenés permiso de consulta. La administración requiere un profesor con permiso de escritura.",
       "review": "Revisar recarga",
       "confirm": "Agregar Créditos",
-      "confirmAllocation": "Se fijará el total asignado en {{ credits }} créditos para {{ count }} alumno(s). Esto reemplaza su asignación anterior.",
+      "confirmAllocation": "Se fijará en {{ credits }} créditos el total asignado de {{ count }} alumno(s). Reemplaza su asignación anterior.",
       "confirmTopUp": "Se sumarán {{ credits }} créditos a la asignación vigente del alumno.",
       "success": "Operación confirmada. Se están actualizando los saldos de créditos.",
       "saving": "Aplicando créditos…",
@@ -28225,6 +28284,10 @@
       "reasonTooLong": "Los comentarios pueden tener hasta {{ max }} caracteres.",
       "tooManyRecipients": "Seleccionaste {{ count }} alumnos y una operación admite hasta {{ max }}. Elegí menos destinatarios.",
       "budgetExceeded": "El curso no tiene créditos suficientes para esta operación. Todavía se pueden asignar {{ available }} créditos; revisá la cantidad o los destinatarios.",
+      "belowMinimum": "El total no puede bajar de {{ minimum }} créditos para este alumno: ya los consumió o reservó.",
+      "idempotencyConflict": "Esta operación todavía se está procesando o ya se registró con otros datos. Esperá unos segundos y revisá los saldos antes de reintentar.",
+      "retryAfter": "Probá de nuevo en {{ seconds }} segundos.",
+      "timeout": "No hubo respuesta a tiempo y no sabemos si se aplicó. Reintentá la misma operación para conocer su resultado.",
       "recipientRequired": "Elegí al menos un alumno.",
       "fieldInvalid": "Revisá este campo y volvé a intentarlo.",
       "recipients": "Destinatarios",
@@ -28235,6 +28298,9 @@
       "search": "Buscar alumno",
       "searchPlaceholder": "Escribí un nombre",
       "noMatches": "Ningún alumno activo coincide con la búsqueda.",
+      "noStudents": "Todavía no hay alumnos activos en la cohorte. Los alumnos con la inscripción pendiente no reciben créditos.",
+      "unconfiguredTitle": "Todavía no podés distribuir créditos",
+      "unconfigured": "El curso todavía no tiene presupuesto de Créditos.",
       "moreMatches": "Hay {{ count }} más. Seguí escribiendo para acotar.",
       "allChosen": "Todos los alumnos activos seleccionados ({{ count }})",
       "moreSelected": "y {{ count }} más",

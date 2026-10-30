@@ -43,6 +43,7 @@ import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.compo
 import { pollEvery } from '../../../../core/utils/poll-every';
 import { addedAgentMention, mentionsAgent } from '../../../../shared/agent/agent.models';
 import { ThreadAttachmentsCoordinator } from '../../data-access/thread-attachments';
+import { AgentAvailabilityService } from '../../../../shared/agent/agent-availability.service';
 import { attachmentPreviewKind } from '../../data-access/attachment-preview';
 import {
   communityAttachmentContentType,
@@ -262,7 +263,9 @@ export class ThreadPageComponent implements OnInit {
   readonly postAgentNotes = computed(() => this.agent.postAgentNotes(this.post()?.agentNotes));
 
   /** The agent can be mentioned here: never in a challenge resolution, so it gives no solution. */
-  readonly canMentionAgent = computed(() => this.agent.canMentionAgent(this.post()));
+  readonly canMentionAgent = computed(
+    () => this.agent.canMentionAgent(this.post()) && this.agentAvailable(),
+  );
 
   /**
    * What the one live region of the page says about the agent: that it is writing, that its note
@@ -310,6 +313,11 @@ export class ThreadPageComponent implements OnInit {
       this.route.parent?.snapshot.paramMap.get('cohortId') ??
       this.route.snapshot.paramMap.get('cohortId') ??
       '',
+  );
+
+  /** Whether the teacher left the course @agente on, so the thread offers it. */
+  private readonly agentAvailable = inject(AgentAvailabilityService).availability(
+    () => this.cohortId() || undefined,
   );
 
   /** Current post UUID from route params. */

@@ -4029,6 +4029,24 @@
         }
       }
     },
+    "invitationFlow": {
+      "progress": "Progress",
+      "steps": {
+        "invitation": "Invitation",
+        "data": "Your details",
+        "photo": "Photo",
+        "verification": "Verification",
+        "course": "Course",
+        "done": "Done"
+      },
+      "back": "Back",
+      "skip": "Skip for now",
+      "finish": "Finish",
+      "photoTitle": "Add your profile photo",
+      "photoPick": "Choose a photo from your device",
+      "changePhoto": "Change photo",
+      "resendCode": "Resend code"
+    },
     "staffInvitation": {
       "title": "Activate your access",
       "subtitle": "Complete your details to continue.",
@@ -5018,6 +5036,7 @@
       "removeQuestion": "Remove question {{ position }}",
       "bankTitle": "Question bank",
       "bankToggle": "Question bank",
+      "aiQuiz": "Create with AI",
       "closeBank": "Close the bank",
       "closeBankBack": "Back to the quiz",
       "toolsLabel": "List tools",
@@ -7507,6 +7526,7 @@
       "openError": "Could not open the chat.",
       "institutionalLabel": "Institutional Teacher Message",
       "institutionalAria": "Institutional message sent by the teacher",
+      "broadcastLabel": "Broadcast message",
       "conversationTitle": "Conversation with the teacher",
       "loadingConversation": "Loading conversation",
       "errorTitle": "Error",
@@ -8351,6 +8371,38 @@
       "restoreSelected": "Back to pending ({{ count }})",
       "backToTop": "Back to top",
       "dismissImport": "Close the import summary"
+    },
+    "aiQuiz": {
+      "title": "Create a quiz with AI",
+      "subtitle": "Ask for the questions and the quiz is built for you to review before saving it.",
+      "close": "Close",
+      "notice": "Questions are approved automatically and saved in this course's bank. The quiz only exists once you save it.",
+      "loadingMaterial": "Loading the course material…",
+      "noMaterialTitle": "This course has no material",
+      "noMaterial": "Generating questions needs material in the course. Upload documents and try again.",
+      "progressLabel": "Progress of the quiz creation",
+      "steps": {
+        "requesting": "Sending the request",
+        "generating": "Generating the questions",
+        "reviewing": "Reviewing the questions",
+        "reviewingCount": "Reviewing the questions ({{ done }} of {{ total }})",
+        "importing": "Saving the questions in the bank",
+        "importingCount": "Saving the questions in the bank ({{ done }} of {{ total }})"
+      },
+      "cancel": "Cancel",
+      "cancelHint": "If you cancel, the generator keeps working on the request, but the quiz is not built.",
+      "failedTitle": "The quiz could not be created",
+      "back": "Back to the request",
+      "reviewDraft": "Review the draft",
+      "errors": {
+        "nothing": "The generator left no question that can be approved automatically. Review the draft by hand.",
+        "importAll": "None of the questions could be saved in the course bank. Review the draft and import them from there."
+      },
+      "done": {
+        "added": "{{ count }} AI-generated questions were added. Review them before saving the quiz.",
+        "partial": "{{ count }} AI-generated questions were added. {{ missing }} did not make it: the ones that could not be generated, the ones the generator flagged as suspect and the ones the bank rejected. Review them before saving the quiz.",
+        "title": "Quiz built with AI"
+      }
     },
     "generator": {
       "validation": {
@@ -17185,7 +17237,7 @@
         "title": "Course agent",
         "lede": "When someone writes @agente in the course channel or in a forum, the agent answers with the course material every student can see and cites its sources.",
         "switch": "The agent answers in the channel and the forums",
-        "hint": "When it is off, nobody in the course can use @agente.",
+        "hint": "When it is off, @agente is not offered in the course channel or the forums.",
         "turnedOn": "The agent is now on in the course",
         "turnedOff": "The agent is now off in the course",
         "saveError": "The course agent could not be changed. Try again.",
@@ -28203,20 +28255,27 @@
       "refreshFailed": "We could not update the credits. Showing the latest data received."
     },
     "administration": {
-      "title": "Add Credits",
-      "allocation": "Set total allocation",
-      "topUp": "Add top-up",
+      "title": "Distribute credits",
+      "allocation": "Set allocated total",
+      "topUp": "Add credits",
+      "topUpDescription": "Adds the amount to what each student already has allocated.",
+      "allocationDescription": "Replaces each student's allocated total. It can lower it down to the minimum their usage allows.",
+      "amountAllocation": "New allocated total per student",
+      "reviewAllocation": "Review allocation",
+      "confirmAllocationAction": "Set total",
+      "confirmReason": "Reason: {{ reason }}",
+      "retryAllocation": "Review and retry the same allocation",
       "operation": "Operation",
       "amount": "Credits to add per student",
       "amountHint": "Enter a positive whole multiple of 10, up to 13 digits, without separators. Example: 50000.",
       "reason": "Comments",
-      "allocationHint": "Allocation replaces the total assigned to each recipient. It does not add to the previous balance.",
+      "allocationHint": "Replaces the total of each selected student; it does not add to the previous one. Selecting all includes the whole cohort, regardless of the search or the page.",
       "topUpHint": "A top-up adds this amount to the student’s current allocation.",
       "incomplete": "Administration requires the complete roster. Retry loading it before continuing.",
       "readOnly": "You have read-only access. Administration requires a teacher with write permission.",
       "review": "Review top-up",
       "confirm": "Add Credits",
-      "confirmAllocation": "Set the total allocation to {{ credits }} credits for {{ count }} student(s). This replaces their previous allocation.",
+      "confirmAllocation": "The allocated total of {{ count }} student(s) will be set to {{ credits }} credits. It replaces their previous allocation.",
       "confirmTopUp": "Add {{ credits }} credits to the student’s current allocation.",
       "success": "Operation confirmed. Credit balances are being refreshed.",
       "saving": "Applying credits…",
@@ -28225,6 +28284,10 @@
       "reasonTooLong": "Comments can have up to {{ max }} characters.",
       "tooManyRecipients": "You selected {{ count }} students and one operation allows up to {{ max }}. Choose fewer recipients.",
       "budgetExceeded": "The course does not have enough credits for this operation. {{ available }} credits can still be allocated; check the amount or the recipients.",
+      "belowMinimum": "The total cannot go below {{ minimum }} credits for this student: they already used or reserved them.",
+      "idempotencyConflict": "This operation is still being processed or was already recorded with other data. Wait a few seconds and check the balances before retrying.",
+      "retryAfter": "Try again in {{ seconds }} seconds.",
+      "timeout": "There was no answer in time and we do not know if it was applied. Retry the same operation to learn its result.",
       "recipientRequired": "Choose at least one student.",
       "fieldInvalid": "Check this field and try again.",
       "recipients": "Recipients",
@@ -28235,6 +28298,9 @@
       "search": "Find a student",
       "searchPlaceholder": "Type a name",
       "noMatches": "No active student matches the search.",
+      "noStudents": "There are no active students in the cohort yet. Students whose enrollment is pending do not receive credits.",
+      "unconfiguredTitle": "You cannot distribute credits yet",
+      "unconfigured": "The course has no Credits budget yet.",
       "moreMatches": "{{ count }} more. Keep typing to narrow it down.",
       "allChosen": "All active students selected ({{ count }})",
       "moreSelected": "and {{ count }} more",
