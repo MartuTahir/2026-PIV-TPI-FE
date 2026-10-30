@@ -109,7 +109,11 @@ describe('NotificationsPageComponent', () => {
   let fixture: ComponentFixture<NotificationsPageComponent>;
   let http: HttpStub;
   let queryParams: BehaviorSubject<ParamMap>;
-  let router: { navigate: ReturnType<typeof vi.fn>; navigateByUrl: ReturnType<typeof vi.fn> };
+  let router: {
+    url: string;
+    navigate: ReturnType<typeof vi.fn>;
+    navigateByUrl: ReturnType<typeof vi.fn>;
+  };
 
   let roles: string[];
   let pendingInvitations: ExternalInvitation[];
@@ -170,6 +174,8 @@ describe('NotificationsPageComponent', () => {
   beforeEach(() => {
     http = new HttpStub();
     router = {
+      // The page reads the active URL to keep the organization prefix on the notification target.
+      url: '/notifications',
       navigate: vi.fn().mockResolvedValue(true),
       navigateByUrl: vi.fn().mockResolvedValue(true),
     };

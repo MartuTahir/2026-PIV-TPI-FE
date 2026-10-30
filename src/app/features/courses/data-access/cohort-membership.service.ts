@@ -2,7 +2,8 @@ import { Injectable, effect, inject } from '@angular/core';
 import { Observable, catchError, shareReplay, tap, throwError } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
-import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
+import { skipErrorToast } from '../../../core/http/http-context-tokens';
+import { HttpGenericService } from '../../../core/http/http-generic.service';
 import { LoggerService } from '../../../core/logger/logger.service';
 import { CohortMembership } from './cohort-membership.model';
 
@@ -35,10 +36,10 @@ export class CohortMembershipService {
   /**
    * Resolves the membership for a Course Cohort, reusing the in-flight or
    * last resolved request when called again for the same cohort id.
-   * `options` (for example `{ context: skipErrorToast() }`) apply only to the
-   * request this call starts; a cached or in-flight one is reused as it is.
+   * Every caller explains the failure itself (the guards send a refusal to the access-denied page
+   * and let the cohort layout explain any other failure), so no global toast.
    */
-  getMembership(cohortId: string, options?: RequestOptions): Observable<CohortMembership> {
+  getMembership(cohortId: string): Observable<CohortMembership> {
     if (this.activeCohortId !== null && this.activeCohortId !== cohortId) {
       this.cache.delete(this.activeCohortId);
     }
@@ -50,7 +51,9 @@ export class CohortMembershipService {
     }
 
     const request$ = this.httpService
-      .get<CohortMembership>(`/course/course-cohorts/${cohortId}/membership`, options)
+      .get<CohortMembership>(`/course/course-cohorts/${cohortId}/membership`, {
+        context: skipErrorToast(),
+      })
       .pipe(
         tap(membership => this.logger.debug('Resolved cohort membership', membership)),
         catchError((error: unknown) => {

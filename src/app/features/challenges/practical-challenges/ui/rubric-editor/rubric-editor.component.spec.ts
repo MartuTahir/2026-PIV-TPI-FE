@@ -28,13 +28,13 @@ describe('RubricEditorComponent', () => {
 
   const render = (
     document: RubricDocument = TEST_DOCUMENT_WITH_CRITERIA,
-    descriptor?: LanguageDescriptor,
+    descriptor: LanguageDescriptor | null = JAVA_LANGUAGE,
   ): void => {
     fixture = TestBed.createComponent(RubricEditorComponent);
     fixture.componentRef.setInput('document', document);
     fixture.componentRef.setInput('catalog', TEST_CATALOG);
     fixture.componentRef.setInput('presets', [TEST_PRESET]);
-    fixture.componentRef.setInput('languageDescriptor', descriptor);
+    fixture.componentRef.setInput('languageDescriptor', descriptor ?? undefined);
     fixture.detectChanges();
   };
 
@@ -177,6 +177,16 @@ describe('RubricEditorComponent', () => {
 
     expect(editor().styleBlocked()).toBe(true);
     expect(editor().canSave()).toBe(false);
+  });
+
+  it('assumes no language when the catalog has no descriptor: correctness only, no style checks', () => {
+    render(TEST_DOCUMENT_WITH_CRITERIA, null);
+
+    expect(editor().allStyleChecks()).toEqual([]);
+    expect(editor().defaultStyleChecks()).toEqual([]);
+    expect(editor().applicable()).toContain('correctness');
+    expect(editor().applicable()).not.toContain('style');
+    expect(editor().applicable()).not.toContain('performance');
   });
 
   it('turns Style back on with its usual criteria when it was saved at 0', () => {

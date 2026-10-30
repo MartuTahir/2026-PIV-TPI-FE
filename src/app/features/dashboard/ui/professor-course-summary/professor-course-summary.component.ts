@@ -40,9 +40,6 @@ import { CohortCardComponent } from '../../../courses/ui/cohort-card/cohort-card
         (openRoadmap)="roadmapOpened.emit($event.id)"
       >
         <div dashboard-actions class="summary-actions">
-          <a genericButton variant="primary" size="sm" [routerLink]="['/courses', cohort().id]">
-            {{ 'homeSummary.openCourse' | t }}
-          </a>
           <a
             genericButton
             variant="ghost"
@@ -80,7 +77,6 @@ export class ProfessorCourseSummaryComponent {
     () => 'PENDING',
     () => 0,
     () => 1,
-    { quiet: true },
   );
   protected readonly pendingCount = computed(() =>
     this.pending.hasValue() ? this.pending.value().totalElements : 0,
@@ -90,9 +86,7 @@ export class ProfessorCourseSummaryComponent {
    * Students with an attendance alert, for the home's "students with an alert" stat. Quiet: a
    * failure only leaves the stat without data ("—"), never a 0 it does not know.
    */
-  private readonly attendance = inject(AttendanceService).history(() => this.cohort().id, {
-    quiet: true,
-  });
+  private readonly attendance = inject(AttendanceService).history(() => this.cohort().id);
 
   constructor() {
     effect(() => {

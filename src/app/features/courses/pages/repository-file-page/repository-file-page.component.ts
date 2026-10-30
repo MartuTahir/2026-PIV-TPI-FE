@@ -94,6 +94,7 @@ export class RepositoryFilePageComponent {
     () => this.cohortId(),
     () => this.sectionId(),
     () => !this.sectionId(),
+    { quiet: true },
   );
 
   /** The published repository the file belongs to. */

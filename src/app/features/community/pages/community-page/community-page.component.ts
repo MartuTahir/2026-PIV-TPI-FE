@@ -7,6 +7,7 @@ import {
   computed,
   effect,
   inject,
+  linkedSignal,
   signal,
   untracked,
   viewChild,
@@ -265,12 +266,7 @@ export class CommunityPageComponent {
   readonly status = computed(() => statusOfQuery(this.feed.query()));
 
   /** The viewer's recent searches in this community, newest first (kept in this browser only). */
-  readonly recentSearches = signal<string[]>([]);
-
-  private readonly restoreRecentSearches = effect(() => {
-    const cohortId = this.cohortId();
-    untracked(() => this.recentSearches.set(loadRecentSearches(cohortId)));
-  });
+  readonly recentSearches = linkedSignal(() => loadRecentSearches(this.cohortId()));
 
   /** A search that reached the URL is worth remembering; typing that never settles is not. */
   private readonly rememberSearch = effect(() => {

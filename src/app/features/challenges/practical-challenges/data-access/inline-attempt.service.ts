@@ -50,6 +50,7 @@ export class InlineAttemptService {
       return id
         ? {
             url: `${this.attemptPath(id)}/inline`,
+            // SKIP_CASE_CONVERSION: blank ids are data written by the professor, not field names
             context: skipCaseConversion().set(SKIP_ERROR_TOAST, true),
           }
         : undefined;
@@ -72,6 +73,7 @@ export class InlineAttemptService {
       stream: ({ params }) =>
         params.id
           ? this.httpService.get<InlineAttemptViewWire>(`${this.attemptPath(params.id)}/inline`, {
+              // SKIP_CASE_CONVERSION: blank ids are data written by the professor, not field names
               context: skipCaseConversion().set(SKIP_ERROR_TOAST, true),
             })
           : of(undefined),
@@ -137,13 +139,17 @@ export class InlineAttemptService {
     return this.httpService.resource<InlineResultWire>(() => {
       const id = attemptId();
       return id
-        ? { url: `${this.attemptPath(id)}/inline/result`, context: this.writeContext(quiet) }
+        ? {
+            url: `${this.attemptPath(id)}/inline/result`, // SKIP_CASE_CONVERSION: result wire keys are snake_case and mapped by toInlineResult
+            context: this.writeContext(quiet),
+          }
         : undefined;
     });
   }
 
   /** Context of a request: no case conversion, and no global toast when `quiet`. */
   private writeContext(quiet: boolean): HttpContext {
+    // SKIP_CASE_CONVERSION: blank ids are data written by the professor, not field names
     const context = skipCaseConversion();
     return quiet ? context.set(SKIP_ERROR_TOAST, true) : context;
   }

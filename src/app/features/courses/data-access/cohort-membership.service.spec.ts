@@ -5,7 +5,7 @@ import { Observable, of, throwError } from 'rxjs';
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { AuthService } from '../../../core/auth/auth.service';
 import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
-import { SKIP_ERROR_TOAST, skipErrorToast } from '../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../core/http';
 import { CohortMembership } from './cohort-membership.model';
 import { CohortMembershipService } from './cohort-membership.service';
 
@@ -56,9 +56,8 @@ describe('CohortMembershipService', () => {
     expect(membership?.role).toBe('STUDENT');
   });
 
-  it('sends the options of the call that starts the request, such as a muted error toast', () => {
-    const context = skipErrorToast();
-    service.getMembership('cohort-1', { context }).subscribe();
+  it('reads the membership without the global toast: its callers explain the failure', () => {
+    service.getMembership('cohort-1').subscribe();
 
     expect(httpService.lastOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });

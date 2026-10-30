@@ -411,7 +411,8 @@ export class SurveyRespondPageComponent implements OnInit {
       next: () => {
         this.toast.success(
           this.i18n.t('surveys.respond.successToastTitle'),
-          this.i18n.t('surveys.respond.successAllToastBody'),
+          // Only this survey: others may still be pending, and the guard sends the student there.
+          this.i18n.t('surveys.respond.successToastBody'),
         );
         void this.router.navigate(['/dashboard']);
       },

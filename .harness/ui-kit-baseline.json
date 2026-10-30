@@ -23,7 +23,7 @@
     "button": 3
   },
   "src/app/features/challenges/practical-challenges/pages/challenge-content-page/challenge-content-page.component.ts": {
-    "select": 2
+    "select": 1
   },
   "src/app/features/challenges/practical-challenges/ui/template-file-editor/template-file-editor.component.ts": {
     "button": 1
@@ -38,9 +38,6 @@
   },
   "src/app/features/challenges/theoretical-challenges/ui/arcade-mechanics/typewriter-pad/typewriter-pad.component.html": {
     "input": 1,
-    "button": 1
-  },
-  "src/app/features/challenges/theoretical-challenges/ui/arcade-walkway/arcade-finish-sign.component.html": {
     "button": 1
   },
   "src/app/features/challenges/theoretical-challenges/ui/arcade-walkway/arcade-hud.component.html": {

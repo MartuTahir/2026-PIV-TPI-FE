@@ -36,6 +36,8 @@ import {
 } from '../../data-access/llm-grading-rubric.service';
 import { languageFailureKey, WriteHttpError } from '../../data-access/write-http-error';
 import { LanguageCatalogService } from '../../data-access/language-catalog.service';
+import { LanguageDescriptor } from '../../data-access/language-registry';
+import { RUBRIC_DIMENSIONS } from '../../data-access/rubric-authoring.models';
 import {
   RubricAuthoringService,
   RubricWriteError,
@@ -50,6 +52,7 @@ import { GRADING_PLAN_ENABLED } from '../../data-access/grading-plan.flag';
 import { GradingPlanTabComponent } from '../grading-plan-tab/grading-plan-tab.component';
 import { LlmGradingRubricTabComponent } from '../llm-grading-rubric-tab/llm-grading-rubric-tab.component';
 import { LlmPromptApprovalModalComponent } from '../llm-prompt-approval-modal/llm-prompt-approval-modal.component';
+import { LanguageCatalogNoticeComponent } from '../../ui/language-catalog-notice/language-catalog-notice.component';
 import { RubricEditorComponent } from '../../ui/rubric-editor/rubric-editor.component';
 import { RubricLibraryPanelComponent } from '../rubric-library-panel/rubric-library-panel.component';
 
@@ -90,6 +93,7 @@ interface EvaluatorFailure {
     GenericSegmented,
     GenericSpinner,
     GradingPlanTabComponent,
+    LanguageCatalogNoticeComponent,
     HelpHintComponent,
     LlmGradingRubricTabComponent,
     LlmPromptApprovalModalComponent,
@@ -189,7 +193,7 @@ interface EvaluatorFailure {
           [document]="service.document.value()!"
           [catalog]="service.catalog.value()!"
           [presets]="service.presets.value()?.presets ?? []"
-          [languageDescriptor]="languageCatalog.descriptor(service.document.value()!.language)"
+          [languageDescriptor]="editorDescriptor()"
           [validation]="validation()"
           [saving]="saving()"
         />
@@ -202,6 +206,35 @@ interface EvaluatorFailure {
           [rubricInvalid]="libraryRubricInvalid()"
           (applied)="libraryProfileApplied()"
         />
+      } @else if (languageReadOnly()) {
+        <!-- The language has no metadata anywhere: the saved rubric is shown as stored, never rewritten. -->
+        <generic-callout
+          tone="warning"
+          [title]="'languageCatalog.metadataMissingTitle' | t: { name: languageName() }"
+        >
+          <p>{{ 'languageCatalog.metadataMissingBody' | t }}</p>
+        </generic-callout>
+        <section class="saved-rubric" [attr.aria-label]="'languageCatalog.savedWeights' | t">
+          <h3>{{ 'languageCatalog.savedWeights' | t }}</h3>
+          <ul>
+            @for (weight of savedWeights(); track weight.dimension) {
+              <li>
+                {{ 'rubricAuthoring.dimensions.' + weight.dimension | t }}: {{ weight.value }}
+              </li>
+            }
+          </ul>
+          @if (savedStyleChecks().length > 0) {
+            <h3>{{ 'languageCatalog.savedStyleChecks' | t }}</h3>
+            <ul>
+              @for (check of savedStyleChecks(); track check) {
+                <li>{{ check }}</li>
+              }
+            </ul>
+          }
+        </section>
+      } @else if (languageCatalog.failed()) {
+        <!-- Neither the rubric nor the catalog describe the language: no editor and no assumed Java. -->
+        <app-language-catalog-notice state="error" (retry)="languageCatalog.reload()" />
       } @else if (hasError()) {
         <generic-callout tone="danger" [title]="'rubricAuthoring.loadError' | t">
           <p>{{ 'rubricAuthoring.loadErrorDescription' | t }}</p>
@@ -288,6 +321,15 @@ interface EvaluatorFailure {
 
     .rubric-loading p {
       margin: 0;
+    }
+
+    .saved-rubric h3 {
+      margin: 0 0 0.25rem;
+    }
+
+    .saved-rubric ul {
+      margin: 0 0 0.75rem;
+      padding-left: 1.25rem;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -404,13 +446,99 @@ export class RubricAuthoringTabComponent {
   readonly validation = signal<RubricValidationState>(IDLE_VALIDATION);
   /** The rubric changed while it was edited: the teacher chooses what to keep. */
   readonly conflictNotice = signal(false);
+  /** The rubric in force has answered (or failed): only then is the descriptor final. */
+  private readonly metadataSettled = computed(
+    () => this.service.current.hasValue() || !!this.service.current.error(),
+  );
+  /**
+   * What the language of the challenge weighs. The rubric in force wins because it is the
+   * backend's own answer for this challenge; the language catalog only completes it. A language
+   * neither describes has no descriptor: nothing is invented for it.
+   */
+  private readonly liveDescriptor = computed<LanguageDescriptor | undefined>(() => {
+    if (!this.service.document.hasValue()) return undefined;
+    const code = this.service.document.value().language;
+    const listed = this.languageCatalog.descriptor(code);
+    const rubric = this.service.current.hasValue() ? this.service.current.value() : undefined;
+    if (
+      rubric?.applicableDimensions &&
+      rubric.availableStyleChecks &&
+      rubric.defaultStyleChecks &&
+      rubric.language.toUpperCase() === code.toUpperCase()
+    ) {
+      return {
+        code,
+        name: this.languageCatalog.definition(code).label,
+        extensions: listed?.extensions ?? [],
+        defaultFile: listed?.defaultFile ?? '',
+        applicableDimensions: rubric.applicableDimensions,
+        availableStyleChecks: rubric.availableStyleChecks,
+        defaultStyleChecks: rubric.defaultStyleChecks,
+        availableFrontendKinds: listed?.availableFrontendKinds ?? ['none'],
+      };
+    }
+    return listed;
+  });
+  /**
+   * The descriptor the editor works with. It outlives a catalog that fails or reloads while the
+   * editor is mounted, so unsaved edits are never discarded; it starts over with the challenge.
+   */
+  readonly editorDescriptor = linkedSignal<
+    { readonly challengeId: string; readonly live: LanguageDescriptor | undefined },
+    LanguageDescriptor | undefined
+  >({
+    source: () => ({ challengeId: this.challengeId(), live: this.liveDescriptor() }),
+    computation: (source, previous) =>
+      source.live ??
+      (previous?.source.challengeId === source.challengeId ? previous.value : undefined),
+  });
   readonly isReady = computed(
-    () => this.service.document.hasValue() && this.service.catalog.hasValue(),
+    () =>
+      this.service.document.hasValue() &&
+      this.service.catalog.hasValue() &&
+      this.metadataSettled() &&
+      this.editorDescriptor() !== undefined,
+  );
+  /**
+   * The rubric is loaded but no source describes its language (the catalog lists it as
+   * unavailable, or omits it). It is shown read-only so the stored weights and style checks stay
+   * visible and untouched.
+   */
+  readonly languageReadOnly = computed(
+    () =>
+      this.service.document.hasValue() &&
+      this.service.catalog.hasValue() &&
+      this.metadataSettled() &&
+      this.languageCatalog.ready() &&
+      this.editorDescriptor() === undefined,
+  );
+  readonly languageName = computed(() =>
+    this.service.document.hasValue()
+      ? this.languageCatalog.definition(this.service.document.value().language).label
+      : '',
+  );
+  /** Weights exactly as stored, in the order they are presented. */
+  readonly savedWeights = computed(() => {
+    const weights: Readonly<Record<string, number>> = this.service.document.hasValue()
+      ? this.service.document.value().base.weights
+      : {};
+    return RUBRIC_DIMENSIONS.filter(dimension => weights[dimension] !== undefined).map(
+      dimension => ({ dimension, value: weights[dimension] }),
+    );
+  });
+  readonly savedStyleChecks = computed(() =>
+    this.service.document.hasValue() ? (this.service.document.value().base.styleChecks ?? []) : [],
   );
   readonly hasError = computed(
     () => !!this.service.document.error() || !!this.service.catalog.error(),
   );
-  readonly isLoading = computed(() => !this.isReady() && !this.hasError());
+  readonly isLoading = computed(
+    () =>
+      !this.isReady() &&
+      !this.hasError() &&
+      !this.languageReadOnly() &&
+      !(this.languageCatalog.failed() && this.metadataSettled()),
+  );
 
   private readonly editor = viewChild(RubricEditorComponent);
   /** The rubric on screen, which the library panel saves. */

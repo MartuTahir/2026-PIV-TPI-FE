@@ -44,6 +44,7 @@ import {
   WorkspaceSyncResult,
 } from './practical-challenges.models';
 import { PRACTICAL_CHALLENGE_API_PATH, challengeEndpoint } from './practical-challenges.service';
+import { ChallengeComposition } from './technology-selection.models';
 import {
   WriteHttpError,
   WriteHttpErrorDetails,
@@ -360,7 +361,10 @@ export class ChallengeAuthoringService {
     return this.writeJson<BugFixPreview>(
       'POST',
       `${bugFixBaselineEndpoint(id)}/previews`,
-      { files, testSource },
+      {
+        files,
+        testSource,
+      },
       { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
     ).pipe(
       tap(preview => {
@@ -446,6 +450,9 @@ export class ChallengeAuthoringService {
    *        Git configuration; absent it falls back to the course id
    * @param language optional programming language when the challenge type supports more than one
    * @param frontendKind optional frontend catalog value, sent as the current backend enum
+   * @param composition the technologies the backend resolved for the challenge, with the version and
+   *        execution function of that answer; the service resolves them again and refuses fields
+   *        that disagree with them
    * @returns the challenge as the service knows it. Not toasted: the setup page and the create
    *          page explain a failure in their own words.
    */
@@ -456,6 +463,7 @@ export class ChallengeAuthoringService {
     courseCohortId?: string,
     language?: string,
     frontendKind?: string,
+    composition?: ChallengeComposition,
   ): Observable<PracticalChallengeResponse> {
     const selectedFrontend = frontendKind?.toUpperCase();
     return this.writeJson<PracticalChallengeResponse>(
@@ -469,6 +477,20 @@ export class ChallengeAuthoringService {
         ...(language ? { language } : {}),
         ...(selectedFrontend && selectedFrontend !== 'NONE'
           ? { frontendKind: selectedFrontend }
+          : {}),
+        ...(composition
+          ? {
+              technologies: composition.technologies,
+              ...(composition.compositionVersion != null
+                ? { compositionVersion: composition.compositionVersion }
+                : {}),
+              ...(composition.executionFunction
+                ? { executionFunction: composition.executionFunction }
+                : {}),
+              ...(composition.persistenceKind
+                ? { persistenceKind: composition.persistenceKind }
+                : {}),
+            }
           : {}),
       },
       { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
@@ -542,6 +564,14 @@ export class ChallengeAuthoringService {
    */
   templateResourceRefs(): TemplateRefExpectation[] {
     return templateRefsFromHeaders(this.templateFiles.headers());
+  }
+
+  /**
+   * Refs of the baseline the editor holds now, the ones a save would send.
+   * @returns the adopted refs, or null refs when no baseline was adopted yet
+   */
+  editorBaselineRefs(): TemplateRefExpectation[] {
+    return [...(this.baselineRefs ?? templateRefsFromHeaders(undefined))];
   }
 
   /**
@@ -650,7 +680,7 @@ export class ChallengeAuthoringService {
               return throwError(
                 () =>
                   new ChallengeAuthoringWriteError(408, 'Save validation timed out', {
-                    code: 'PRACTICAL_BUG_FIX_PREVIEW_FAILED',
+                    code: 'PRACTICAL_BUG_FIX_PREVIEW_TIMEOUT',
                     type: undefined,
                     title: undefined,
                     detail: undefined,
@@ -687,6 +717,7 @@ export class ChallengeAuthoringService {
         ? this.httpService.post<T>(path, body, options)
         : this.httpService.patch<T>(path, body, options);
     return request$.pipe(
+      timeout({ first: 330_000 }),
       catchError(error => throwError(() => this.toWriteError(error, operation))),
       map(value => {
         if (value === null || value === undefined) {
@@ -708,6 +739,12 @@ export class ChallengeAuthoringService {
     error: unknown,
     operation: string,
   ): ChallengeAuthoringWriteError | WriteHttpResponseError {
+    if (error instanceof TimeoutError) {
+      return new ChallengeAuthoringWriteError(
+        408,
+        'The authoring request exceeded its waiting time',
+      );
+    }
     return toWriteHttpError(
       error,
       operation,

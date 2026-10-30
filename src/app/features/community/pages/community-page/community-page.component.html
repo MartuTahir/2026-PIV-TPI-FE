@@ -36,7 +36,7 @@
       >
         <generic-card padding="md">
           <div class="hero-content">
-            <div class="hero-body">
+            <div class="hero-body" [class.sr-only]="!selectedForum()">
               <div class="hero-text">
                 <div class="hero-heading">
                   <h2 id="selected-forum-title" class="hero-title">
@@ -72,7 +72,6 @@
               [forumId]="selectedForumId()"
               [tag]="feed.query().tag"
               [status]="status()"
-              [suggestedTags]="side.tagItems()"
               [recentSearches]="recentSearches()"
               [filters]="activeFilters()"
               (forumSelected)="onForumSelected($event)"
@@ -243,9 +242,6 @@
             <section class="forum-feed" aria-labelledby="selected-forum-title">
               <app-community-discovery
                 [cohortId]="cohortId()"
-                [trending]="side.tagItems()"
-                [trendingLoading]="side.tagsLoading()"
-                [trendingFailed]="side.tagsFailed()"
                 [news]="discovery.news()"
                 [mostRated]="discovery.mostRated()"
                 [accentColor]="cohortColor()"
@@ -253,7 +249,9 @@
                 [currentUserId]="feed.currentUserId()"
                 [votingIds]="feed.votingIds()"
                 [canFeature]="canFeature()"
+                [canAskQuestion]="canAskInForum()"
                 [viewer]="viewer()"
+                (askQuestion)="openQuestionDrawer()"
                 (vote)="voteInDiscovery($event)"
                 (editRequested)="editPost($event)"
                 (deleteRequested)="requestDelete($event)"
@@ -304,6 +302,7 @@
       <aside class="community-aside" [attr.aria-label]="'community.about.title' | t">
         <app-community-about
           [name]="community()?.name ?? null"
+          [description]="selectedForum()?.description ?? null"
           [stats]="side.stats()"
           [statsLoading]="side.statsLoading()"
           [statsFailed]="side.statsFailed()"

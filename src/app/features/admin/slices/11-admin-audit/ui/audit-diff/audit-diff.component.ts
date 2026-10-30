@@ -29,14 +29,21 @@ function storedValue(container: unknown, field: string | null): unknown {
  * The columns are named "Antes" and "Después" in text and a changed line carries a "Cambió"
  * badge, so the change never depends on colour alone (WCAG 1.4.1). An object is compared key by
  * key, each field and known code by its readable name; a name the dictionary does not know stays
- * as stored, and the stored name of a renamed field is its tooltip. A creation reads
- * "— (nuevo registro)" before and marks no line as changed, since nothing existed to change.
+ * as stored, and the stored name of a renamed field is its tooltip.
+ *
+ * A creation has no previous value on any line, so it has no "Antes" column to repeat that: its
+ * table is "Campo | Valor inicial", under a muted line that says it is a new record, and no line
+ * is marked as changed since nothing existed to change. In an update, a line without a previous
+ * value (a field the record did not have) says "Sin valor previo" in muted text.
  */
 @Component({
   selector: 'app-audit-diff',
   standalone: true,
   imports: [GenericBadge, GenericTable, GenericTableCell, GenericTooltip, TPipe],
   template: `
+    @if (isCreation()) {
+      <p class="initial-note">{{ 'admin.backoffice.audit.diff.initialNote' | t }}</p>
+    }
     <generic-table
       [columns]="columns()"
       [rows]="rows()"
@@ -54,7 +61,7 @@ function storedValue(container: unknown, field: string | null): unknown {
         }
       </ng-template>
       <ng-template genericTableCell="before" let-row>
-        <span class="value">{{ row.before }}</span>
+        <span class="value" [class.muted]="row.noPrevious">{{ row.before }}</span>
       </ng-template>
       <ng-template genericTableCell="after" let-row>
         <span class="after-cell">
@@ -85,23 +92,29 @@ export class AuditDiffComponent {
 
   private readonly lines = computed(() => diffRows(this.oldValue(), this.newValue()));
 
+  /** Whether nothing existed before: no line has a previous value, so there is nothing to compare. */
+  readonly isCreation = computed(() => this.oldValue() === null || this.oldValue() === undefined);
+
   /** A plain value has no field column: one line, before and after. */
   private readonly hasFields = computed(() => this.lines().some(line => line.field !== null));
 
   readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
+    const field = { key: 'field', header: this.i18n.t(`${DIFF_KEYS}.field`) };
+    if (this.isCreation()) {
+      const initial = { key: 'after', header: this.i18n.t(`${DIFF_KEYS}.initialValue`) };
+      return this.hasFields() ? [field, initial] : [initial];
+    }
     const before = { key: 'before', header: this.i18n.t(`${DIFF_KEYS}.before`) };
     const after = { key: 'after', header: this.i18n.t(`${DIFF_KEYS}.after`) };
-    return this.hasFields()
-      ? [{ key: 'field', header: this.i18n.t(`${DIFF_KEYS}.field`) }, before, after]
-      : [before, after];
+    return this.hasFields() ? [field, before, after] : [before, after];
   });
 
   readonly rows = computed<GenericTableRow[]>(() => {
     this.i18n.lang();
-    const newRecord = this.i18n.t(`${DIFF_KEYS}.newRecord`);
+    const noPreviousValue = this.i18n.t(`${DIFF_KEYS}.noPreviousValue`);
     const removed = this.i18n.t(`${DIFF_KEYS}.removed`);
-    const isCreation = this.oldValue() === null || this.oldValue() === undefined;
+    const isCreation = this.isCreation();
     const after = this.newValue();
     const previous = this.oldValue();
     return this.lines().map(line => {
@@ -116,6 +129,10 @@ export class AuditDiffComponent {
         line.after === null
           ? null
           : auditValueLabel(this.i18n, field, storedValue(after, field), line.after);
+      // A field the previous state did not have, as opposed to one it stored empty: said in muted text.
+      const hadPreviousField =
+        field !== null && isPlainObject(previous) && Object.hasOwn(previous, field);
+      const noPrevious = beforeText === null && !hadPreviousField;
       // Keep the stored representations when readable labels hide a real difference.
       const labelsHideChange = line.changed && beforeText !== null && beforeText === afterText;
       return {
@@ -123,7 +140,9 @@ export class AuditDiffComponent {
         // The stored name, kept as a tooltip for support when the dictionary renamed it.
         technical: field !== null && readableField !== field ? field : null,
         before:
-          (labelsHideChange ? line.before : beforeText) ?? (isCreation ? newRecord : MISSING_VALUE),
+          (labelsHideChange ? line.before : beforeText) ??
+          (noPrevious ? noPreviousValue : MISSING_VALUE),
+        noPrevious,
         // An explicitly stored null is empty, not removed; a new record cannot remove a field.
         after:
           (labelsHideChange ? line.after : afterText) ??

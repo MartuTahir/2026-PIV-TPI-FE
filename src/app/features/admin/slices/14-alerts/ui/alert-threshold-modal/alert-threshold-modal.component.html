@@ -93,6 +93,17 @@
         />
       </div>
 
+      <generic-input
+        type="number"
+        inputmode="numeric"
+        [label]="'admin.alerts.thresholdModal.durationLabel' | t"
+        [placeholder]="'admin.alerts.thresholdModal.durationPlaceholder' | t"
+        [hint]="'admin.alerts.thresholdModal.durationHint' | t"
+        [error]="durationError()"
+        [value]="durationText()"
+        (valueChange)="onDurationChange($event)"
+      />
+
       <generic-switch
         [label]="'admin.alerts.thresholdModal.enabledLabel' | t"
         [checked]="enabled()"

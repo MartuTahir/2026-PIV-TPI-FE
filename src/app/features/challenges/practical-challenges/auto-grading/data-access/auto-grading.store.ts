@@ -255,6 +255,7 @@ export const AutoGradingStore = signalStore(
       _enabled()
         ? {
             url: gradingProfilesEndpoint(),
+            // SKIP_CASE_CONVERSION: profiles wire keys are snake_case and mapped by mapGradingProfiles
             context: skipErrorToast(skipCaseConversion()),
           }
         : undefined,

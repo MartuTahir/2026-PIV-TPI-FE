@@ -34,7 +34,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { RegionalFormatService } from '../../../../core/format/regional-format.service';
 import { userErrorMessage } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { ApiError, httpStatusOf } from '../../../../core/models/problem-details.model';
+import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import { MultiSelectDropdownComponent } from '../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.component';
 import { MultiSelectOption } from '../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.models';
@@ -55,6 +55,7 @@ import {
   PanelSearchResult,
 } from '../../data-access/chat-panel.models';
 import { ChatPanelStateService } from '../../data-access/chat-panel-state.service';
+import { ChatDirectorySearchService } from '../../data-access/chat-directory-search.service';
 import { ChatGroupInvitationsService } from '../../data-access/chat-group-invitations.service';
 import { ChatMessageRequestsService } from '../../data-access/chat-message-requests.service';
 import {
@@ -145,6 +146,7 @@ export class ChatPanelPageComponent {
   private readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);
   private readonly chat = inject(ChatService);
+  private readonly directorySearch = inject(ChatDirectorySearchService);
   private readonly difusionHistoryStore = inject(ChatDifusionHistoryService);
   private readonly regional = inject(RegionalFormatService);
   private readonly i18n = inject(I18nPort);
@@ -187,12 +189,16 @@ export class ChatPanelPageComponent {
   /** Why the last first message could not be sent; null when nothing failed. */
   readonly firstMessageError = signal<string | null>(null);
 
-  /** Everyone the caller can reach, once each, for the "+" directory. */
+  /**
+   * People the "+" directory lists, once each and never the caller. Typing searches every student and
+   * professor of the platform; with nothing typed it suggests the people of the caller's courses.
+   */
   readonly composePeople = computed<readonly PanelDirectoryPerson[]>(() => {
     const self = this.auth.currentUser()?.id ?? null;
     const seen = new Set<string>();
     const people: PanelDirectoryPerson[] = [];
-    for (const person of this.directoryPeople()) {
+    const source = this.isSearching() ? this.searchResults() : this.directoryPeople();
+    for (const person of source) {
       if (!person.userId || person.userId === self || seen.has(person.userId)) continue;
       seen.add(person.userId);
       people.push(person);
@@ -308,16 +314,16 @@ export class ChatPanelPageComponent {
   /** Raw search text with the surrounding spaces trimmed. */
   readonly trimmedQuery = computed(() => this.state.query().trim());
 
-  /** Whether the user is searching someone in their courses. */
+  /** Whether the user is searching for someone. */
   readonly isSearching = computed(() => this.trimmedQuery().length > 0);
 
-  /** People of every course roster that match the query, each tagged with its course. */
+  /** Every student and professor of the platform that matches the query, once each. */
   readonly searchResults = computed<readonly PanelSearchResult[]>(() =>
-    this.data.searchAll(this.trimmedQuery()),
+    this.directorySearch.results(),
   );
 
-  /** Whether the directory offers of any course are still being resolved. */
-  readonly searchLoading = computed(() => this.data.searchingAny());
+  /** Whether the search is still waiting for its answer. */
+  readonly searchLoading = computed(() => this.directorySearch.loading());
 
   /** A new room is being opened: the results stay on screen but cannot be selected again. */
   readonly opening = signal(false);
@@ -372,6 +378,11 @@ export class ChatPanelPageComponent {
   private reloadedForPending = false;
 
   constructor() {
+    effect(() => {
+      const query = this.trimmedQuery();
+      untracked(() => this.directorySearch.setQuery(query));
+    });
+
     effect(() => {
       const scope = this.noteScope();
       untracked(() => {
@@ -1198,7 +1209,6 @@ export class ChatPanelPageComponent {
     if (status === 403) return this.i18n.t('chat.difusion.errors.forbidden');
     if (status === 404) return this.i18n.t('chat.difusion.errors.notFound');
     if (status === 409) return this.i18n.t('chat.difusion.errors.conflict');
-    if (error instanceof ApiError && !error.hidesServerDetail) return error.message;
     return this.i18n.t('chat.difusion.sendFailed');
   }
 

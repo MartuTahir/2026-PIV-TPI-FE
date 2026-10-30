@@ -28,6 +28,17 @@ import {
   UpdateAttendanceStatusRequest,
 } from './attendance.models';
 
+/**
+ * Skips the global toast: every attendance screen explains the failure itself. A load or a form
+ * shows it next to what failed; a one-off action (a mark, a note, closing or reopening a class,
+ * resolving an alert) shows it in a toast of the page, because the global toast stays silent on
+ * the validation and access errors these actions get. A new context per request: the
+ * interceptor writes to it.
+ */
+function quiet(): HttpContext {
+  return new HttpContext().set(SKIP_ERROR_TOAST, true);
+}
+
 /** Data-access boundary of the attendance module. */
 @Injectable({ providedIn: 'root' })
 export class AttendanceService {
@@ -37,7 +48,7 @@ export class AttendanceService {
   settings(cohortId: () => string | undefined): HttpResourceRef<AttendanceSettings | undefined> {
     return this.http.resource<AttendanceSettings>(() => {
       const id = cohortId();
-      return id ? `${this.cohortUrl(id)}/settings` : undefined;
+      return id ? { url: `${this.cohortUrl(id)}/settings`, context: quiet() } : undefined;
     });
   }
 
@@ -48,6 +59,7 @@ export class AttendanceService {
     return this.http.put<AttendanceSettings, UpdateAttendanceSettingsRequest>(
       `${this.cohortUrl(cohortId)}/settings`,
       request,
+      { context: quiet() },
     );
   }
 
@@ -58,6 +70,7 @@ export class AttendanceService {
     return this.http.post<AttendanceStatus, CreateAttendanceStatusRequest>(
       `${this.cohortUrl(cohortId)}/statuses`,
       request,
+      { context: quiet() },
     );
   }
 
@@ -69,17 +82,18 @@ export class AttendanceService {
     return this.http.patch<AttendanceStatus, UpdateAttendanceStatusRequest>(
       `${this.cohortUrl(cohortId)}/statuses/${encodeURIComponent(statusId)}`,
       request,
+      { context: quiet() },
     );
   }
 
   /**
    * Deletes a status; `force` removes it even if records carry it. Without it the page asks the
-   * professor first when records carry the status, so the rejection shows no toast of its own.
+   * professor first when records carry the status.
    */
   deleteStatus(cohortId: string, statusId: string, force = false): Observable<void> {
     return this.http.delete<void>(
       `${this.cohortUrl(cohortId)}/statuses/${encodeURIComponent(statusId)}${force ? '?force=true' : ''}`,
-      force ? undefined : { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
+      { context: quiet() },
     );
   }
 
@@ -87,6 +101,7 @@ export class AttendanceService {
   classesOfDay(cohortId: string, date: string): Observable<AttendanceClass[]> {
     return this.http.get<AttendanceClass[]>(
       `${this.cohortUrl(cohortId)}/classes?date=${encodeURIComponent(date)}`,
+      { context: quiet() },
     );
   }
 
@@ -97,6 +112,7 @@ export class AttendanceService {
     return this.http.post<AttendanceClass, CreateAttendanceClassRequest>(
       `${this.cohortUrl(cohortId)}/classes`,
       request,
+      { context: quiet() },
     );
   }
 
@@ -106,7 +122,9 @@ export class AttendanceService {
   ): HttpResourceRef<AttendanceClassDetail | undefined> {
     return this.http.resource<AttendanceClassDetail>(() => {
       const id = classId();
-      return id ? `/course/attendance/classes/${encodeURIComponent(id)}` : undefined;
+      return id
+        ? { url: `/course/attendance/classes/${encodeURIComponent(id)}`, context: quiet() }
+        : undefined;
     });
   }
 
@@ -118,44 +136,34 @@ export class AttendanceService {
     return this.http.put<AttendanceClassDetail, { records: AttendanceRecordInput[] }>(
       `/course/attendance/classes/${encodeURIComponent(classId)}/records`,
       { records },
+      { context: quiet() },
     );
   }
 
   /**
-   * Students by classes matrix with the metrics of the cohort. `quiet` skips the global error
-   * toast, for screens that show the failure themselves.
+   * Students by classes matrix with the metrics of the cohort. Its screens show the failure
+   * themselves, so no global toast.
    */
-  history(
-    cohortId: () => string | undefined,
-    options: { quiet?: boolean } = {},
-  ): HttpResourceRef<AttendanceHistory | undefined> {
+  history(cohortId: () => string | undefined): HttpResourceRef<AttendanceHistory | undefined> {
     return this.http.resource<AttendanceHistory>(() => {
       const id = cohortId();
-      return id ? this.read(`${this.cohortUrl(id)}/history`, options) : undefined;
+      return id ? { url: `${this.cohortUrl(id)}/history`, context: quiet() } : undefined;
     });
   }
 
   /** Classes of the cohort with the mark of the signed-in student; for students only. */
-  myHistory(
-    cohortId: () => string | undefined,
-    options: { quiet?: boolean } = {},
-  ): HttpResourceRef<AttendanceMyHistory | undefined> {
+  myHistory(cohortId: () => string | undefined): HttpResourceRef<AttendanceMyHistory | undefined> {
     return this.http.resource<AttendanceMyHistory>(() => {
       const id = cohortId();
-      return id ? this.read(`${this.cohortUrl(id)}/me`, options) : undefined;
+      return id ? { url: `${this.cohortUrl(id)}/me`, context: quiet() } : undefined;
     });
-  }
-
-  /** A resource request, quiet when asked (a new context per request). */
-  private read(url: string, { quiet }: { quiet?: boolean }): string | HttpResourceRequest {
-    return quiet ? { url, context: new HttpContext().set(SKIP_ERROR_TOAST, true) } : url;
   }
 
   /** Students of the cohort ordered by attendance percent; for professors and students. */
   ranking(cohortId: () => string | undefined): HttpResourceRef<AttendanceRanking | undefined> {
     return this.http.resource<AttendanceRanking>(() => {
       const id = cohortId();
-      return id ? `${this.cohortUrl(id)}/ranking` : undefined;
+      return id ? { url: `${this.cohortUrl(id)}/ranking`, context: quiet() } : undefined;
     });
   }
 
@@ -168,13 +176,16 @@ export class AttendanceService {
     return this.http.put<void, { observation: string }>(
       `${this.cohortUrl(cohortId)}/students/${encodeURIComponent(studentId)}/observation`,
       { observation },
+      { context: quiet() },
     );
   }
 
+  /** Closes a class. */
   closeClass(classId: string): Observable<AttendanceClass> {
     return this.http.post<AttendanceClass, Record<string, never>>(
       `${this.classUrl(classId)}/close`,
       {},
+      { context: quiet() },
     );
   }
 
@@ -193,16 +204,21 @@ export class AttendanceService {
     }).catch(() => undefined);
   }
 
+  /** Reopens a closed class. */
   reopenClass(classId: string): Observable<AttendanceClass> {
     return this.http.post<AttendanceClass, Record<string, never>>(
       `${this.classUrl(classId)}/reopen`,
       {},
+      { context: quiet() },
     );
   }
 
-  /** Current QR token of an open QR class; ask again after `expiresInSeconds`. */
+  /**
+   * Current QR token of an open QR class; ask again after `expiresInSeconds`. The projector
+   * retries it and shows its own warning, so a failure is never a toast on every retry.
+   */
   qrToken(classId: string): Observable<AttendanceQrToken> {
-    return this.http.get<AttendanceQrToken>(`${this.classUrl(classId)}/qr`);
+    return this.http.get<AttendanceQrToken>(`${this.classUrl(classId)}/qr`, { context: quiet() });
   }
 
   /**
@@ -220,10 +236,11 @@ export class AttendanceService {
     const query = params.toString();
     return this.http.get<AttendanceLive>(
       `${this.classUrl(classId)}/live${query ? `?${query}` : ''}`,
-      { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
+      { context: quiet() },
     );
   }
 
+  /** Resolves an alert of a QR class. */
   resolveAlert(
     classId: string,
     alertId: string,
@@ -233,6 +250,7 @@ export class AttendanceService {
     return this.http.post<void, { action: AttendanceResolveAction; studentId?: string }>(
       `${this.classUrl(classId)}/alerts/${encodeURIComponent(alertId)}/resolve`,
       { action, ...(studentId ? { studentId } : {}) },
+      { context: quiet() },
     );
   }
 
@@ -241,17 +259,22 @@ export class AttendanceService {
     return this.http.post<void, { classId: string; token: string }>(
       '/course/public/attendance/claims',
       { classId, token },
+      { context: quiet() },
     );
   }
 
   /** Class of the ticket cookie, for the confirmation screen. It registers nothing. */
   currentClaim(): Observable<AttendanceClaim> {
-    return this.http.get<AttendanceClaim>('/course/attendance/claim');
+    return this.http.get<AttendanceClaim>('/course/attendance/claim', { context: quiet() });
   }
 
   /** Registers the attendance of the signed-in student. */
   confirm(): Observable<AttendanceClaim> {
-    return this.http.post<AttendanceClaim, Record<string, never>>('/course/attendance/confirm', {});
+    return this.http.post<AttendanceClaim, Record<string, never>>(
+      '/course/attendance/confirm',
+      {},
+      { context: quiet() },
+    );
   }
 
   private classUrl(classId: string): string {
