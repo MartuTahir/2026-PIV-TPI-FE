@@ -730,8 +730,12 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
           @if (filesResource.isLoading()) {
             <!-- The page loading above covers the first load. -->
           } @else if (service.challenge.error() || filesResource.error()) {
-            <generic-callout class="state" tone="danger" [title]="filesLoadErrorKey() | t">
-              <p>{{ 'practicalAuthoringV2.loadErrorDescription' | t }}</p>
+            <generic-callout
+              class="state"
+              tone="danger"
+              [title]="'practicalAuthoringV2.loadError' | t"
+            >
+              <p>{{ filesLoadDetailKey() | t }}</p>
               <generic-button variant="secondary" size="sm" (click)="service.reload()">
                 {{ 'practicalAuthoringV2.retry' | t }}
               </generic-button>
@@ -1931,12 +1935,12 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly draftFiles = signal<WorkspaceFileDto[]>([]);
   readonly sampleConfirmOpen = signal(false);
   /** Why the page could not load, told once by its error state: the reads raise no toast. */
-  readonly filesLoadErrorKey = computed(() => {
-    const error = this.filesResource.error();
-    return error
-      ? bugFixAuthoringReadProblem(error, 'practicalAuthoringV2.loadError')
-      : 'practicalAuthoringV2.loadError';
-  });
+  readonly filesLoadDetailKey = computed(() =>
+    bugFixAuthoringReadProblem(
+      this.filesResource.error(),
+      'practicalAuthoringV2.loadErrorDescription',
+    ),
+  );
   /** The sample challenge is a Java/Maven project, so it is only offered for Java. */
   readonly sampleAvailable = computed(() => this.language().code === 'JAVA');
   /** Whether the confirmation to replace the conflicting files with the repository is open. */

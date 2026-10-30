@@ -16,7 +16,6 @@ import {
 import { BehaviorSubject, NEVER, Observable, Subject, of, tap, throwError } from 'rxjs';
 import { expect, it as vitestIt, vi, type MockInstance } from 'vitest';
 
-import { SKIP_ERROR_TOAST } from '../../../../../core/http';
 import { I18nPort } from '../../../../../core/i18n';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
@@ -6076,10 +6075,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       TestBed.tick();
       fixture.detectChanges();
 
-      expect(memberships.getMembership).toHaveBeenCalledWith(COHORT_ID, expect.anything());
-      // The page absorbs the failure of this read, so the interceptor must not toast it.
-      const options = memberships.getMembership.mock.calls.at(-1)?.[1];
-      expect(options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+      expect(memberships.getMembership).toHaveBeenCalledWith(COHORT_ID);
       expect(coursesApi.getCohortById).toHaveBeenCalledWith(COHORT_ID, { quiet: true });
       expect(page.copilotGateReason()).toBeNull();
       expect(page.copilotEnabled()).toBe(true);
@@ -6103,7 +6099,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       TestBed.tick();
       fixture.detectChanges();
 
-      expect(memberships.getMembership).toHaveBeenCalledWith(COHORT_ID, expect.anything());
+      expect(memberships.getMembership).toHaveBeenCalledWith(COHORT_ID);
       expect(page.calibrationCanWrite()).toBe(false);
       expect(page.copilotGateReason()).toContain('No tenés permiso');
       expect(page.copilotEnabled()).toBe(false);
@@ -6157,7 +6153,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       TestBed.tick();
       fixture.detectChanges();
 
-      expect(memberships.getMembership).toHaveBeenCalledWith(COHORT_ID, expect.anything());
+      expect(memberships.getMembership).toHaveBeenCalledWith(COHORT_ID);
       expect(page.copilotGateReason()).toContain('no está habilitado');
       expect(page.copilotEnabled()).toBe(false);
     });
