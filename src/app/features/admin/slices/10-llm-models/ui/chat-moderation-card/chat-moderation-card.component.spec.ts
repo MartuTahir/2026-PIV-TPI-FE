@@ -17,6 +17,7 @@ const classifier = (
   modelId,
   kind: 'moderation',
   deploymentId,
+  deploymentIds: deploymentId ? [deploymentId] : [],
   origin: 'platform',
   recommendedFor: recommended ? ['SOCIAL_MODERATION'] : [],
 });

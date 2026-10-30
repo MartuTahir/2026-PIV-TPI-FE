@@ -77,6 +77,7 @@ import {
   FunctionDraft,
   isGraderUnassigned,
   isModerationUnassigned,
+  holds,
   isUnassigned,
   FUNCTIONS,
   FunctionSpec,
@@ -558,9 +559,7 @@ export class LlmFunctionsPanelComponent {
     const assignment = this.assignmentOf(fn);
     const principal = assignment?.principalModelDeploymentId ?? null;
     // Without a principal there is nothing in use; a discovered model has no deployment id either.
-    const choice = principal
-      ? this.choices().find(item => item.deploymentId === principal)
-      : undefined;
+    const choice = principal ? this.choices().find(item => holds(item, principal)) : undefined;
     return {
       source: assignment?.source ?? 'GLOBAL',
       pending: assignment?.activationState === 'PENDING_CALIBRATION',
@@ -1085,7 +1084,7 @@ export class LlmFunctionsPanelComponent {
     if (!deploymentId) {
       return null;
     }
-    return this.choices().find(choice => choice.deploymentId === deploymentId)?.ref ?? null;
+    return this.choices().find(choice => holds(choice, deploymentId))?.ref ?? null;
   }
 
   /** Deployment ids of the picked models, registering the ones that are only discovered. */
@@ -1129,7 +1128,7 @@ export class LlmFunctionsPanelComponent {
             candidate.candidateSlot !== null &&
             candidate.candidateSlot !== undefined &&
             candidate.state !== DISABLED_EVALUATOR_STATE &&
-            (candidate.id === choice.deploymentId ||
+            (choice.deploymentIds.includes(candidate.id) ||
               (candidate.credentialId === choice.credentialId &&
                 candidate.modelId === choice.modelId)),
         );

@@ -8,6 +8,7 @@ import {
   freeEvaluatorSlot,
   fitsKind,
   FUNCTIONS,
+  holds,
   ModelChoice,
   recommendedFunctions,
   sameDraft,
@@ -58,6 +59,49 @@ describe('function models', () => {
       ['p2|claude-haiku-5-5', 'd3'],
     ]);
     expect(choices[0].providerName).toBe('Groq');
+  });
+
+  it('choicesOf_aModelRegisteredTwiceIsListedOnce_andEitherRowStandsForIt', () => {
+    // Proposing an evaluator candidate registers the model once more, in the same provider.
+    const twice = {
+      ...GROQ_CARD,
+      models: [
+        ...GROQ_CARD.models,
+        { id: 'd9', modelId: 'llama-3.3-70b-versatile', kind: 'chat' as const },
+      ],
+    };
+
+    const choices = choicesOf([twice], discovered, 'platform');
+
+    expect(choices.filter(choice => choice.modelId === 'llama-3.3-70b-versatile').length).toBe(1);
+    const model = choices.find(choice => choice.modelId === 'llama-3.3-70b-versatile')!;
+    expect(model.deploymentId).toBe('d1');
+    expect(model.deploymentIds).toEqual(['d1', 'd9']);
+    expect(holds(model, 'd1')).toBe(true);
+    expect(holds(model, 'd9')).toBe(true);
+    expect(holds(model, 'd2')).toBe(false);
+    expect(holds(model, null)).toBe(false);
+    // The refs are unique: the selector never shows an option twice.
+    expect(new Set(choices.map(choice => choice.ref)).size).toBe(choices.length);
+  });
+
+  it('courseChoicesOf_aPlatformModelRegisteredTwiceIsListedOnce', () => {
+    const row = (id: string): Parameters<typeof courseChoicesOf>[2][number] => ({
+      id,
+      provider: 'openai-compatible',
+      modelId: 'llama-3.3-70b-versatile',
+      state: 'ENABLED',
+      kind: 'chat',
+      credentialId: 'k1',
+      credentialName: 'Groq B',
+      credentialScope: 'GLOBAL',
+      mine: false,
+    });
+
+    const choices = courseChoicesOf([], {}, [row('d7'), row('d8')]);
+
+    expect(choices.length).toBe(1);
+    expect(choices[0].deploymentIds).toEqual(['d7', 'd8']);
   });
 
   it('tutorProblem_needsEverySlotAndDistinctProviders', () => {
