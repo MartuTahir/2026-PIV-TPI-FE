@@ -34,12 +34,9 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { ChatPeopleNamesService } from '../../../chat/data-access/chat-people-names.service';
 import { isChatUrl } from '../../../chat/data-access/chat-notification-target';
-import {
-  scopeOrganizationPath,
-  organizationPathPrefix,
-} from '../../../../core/organization/organization-route.util';
-import { fallbackRouteForNotification } from '../../data-access/notification-route';
+import { organizationPathPrefix } from '../../../../core/organization/organization-route.util';
 import { ChatPanelStateService } from '../../../chat/data-access/chat-panel-state.service';
+import { NotificationNavigatorService } from '../../data-access/notification-navigator.service';
 import { chatNotificationAuthorId } from '../../data-access/chat-bell-title';
 import { ChatNoticeDetails } from '../../data-access/chat-notice-details';
 import { presentedCategory } from '../../data-access/notification-presentation';
@@ -121,6 +118,7 @@ export class NotificationsPageComponent {
   private readonly notices = inject(ChatNoticeDetails);
   private readonly chatPanel = inject(ChatPanelStateService);
   private readonly router = inject(Router);
+  private readonly navigator = inject(NotificationNavigatorService);
   private readonly location = inject(Location);
   private readonly route = inject(ActivatedRoute);
   private readonly i18n = inject(I18nPort);
@@ -315,15 +313,7 @@ export class NotificationsPageComponent {
     if (!item.isRead) {
       this.service.markAsRead(item.id);
     }
-    const target = item.targetUrl ?? fallbackRouteForNotification(item);
-    if (!target) return;
-    if (this.chatPanel.openFromUrl(target)) return;
-    if (isChatUrl(target)) {
-      this.chatPanel.open();
-      return;
-    }
-    const prefix = organizationPathPrefix(this.router.url);
-    void this.router.navigateByUrl(scopeOrganizationPath(prefix, target));
+    this.navigator.navigate(item, organizationPathPrefix(this.router.url));
   }
 
   private answer(invitation: ExternalInvitation, request: Observable<unknown>): void {

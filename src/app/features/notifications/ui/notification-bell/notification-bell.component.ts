@@ -31,9 +31,9 @@ import { TokenStoreService } from '../../../../core/services/token-store.service
 import { CountBubbleDirective } from '../../../../shared/ui/count-bubble/count-bubble.directive';
 import { ChatPeopleNamesService } from '../../../chat/data-access/chat-people-names.service';
 import { isChatUrl } from '../../../chat/data-access/chat-notification-target';
-import { fallbackRouteForNotification } from '../../data-access/notification-route';
 import { isPlaceholderPersonName } from '../../../chat/data-access/person-name';
 import { ChatPanelStateService } from '../../../chat/data-access/chat-panel-state.service';
+import { NotificationNavigatorService } from '../../data-access/notification-navigator.service';
 import { chatNotificationAuthorId, chatNotificationTitle } from '../../data-access/chat-bell-title';
 import { type UserNotification } from '../../data-access/models/notification.model';
 import { ChatNoticeDetails } from '../../data-access/chat-notice-details';
@@ -129,6 +129,7 @@ export class NotificationBellComponent {
   private readonly notices = inject(ChatNoticeDetails);
   private readonly router = inject(Router);
   private readonly chatPanel = inject(ChatPanelStateService);
+  private readonly navigator = inject(NotificationNavigatorService);
   private readonly tokens = inject(TokenStoreService);
   private readonly invitationsApi = inject(ExternalInvitationsService);
   readonly routePrefix = input('');
@@ -292,14 +293,7 @@ export class NotificationBellComponent {
     this.peek.set(null);
     this.service.markAsRead(item.id);
     this.service.closePanel();
-    const target = item.targetUrl ?? fallbackRouteForNotification(item);
-    if (!target) return;
-    if (this.chatPanel.openFromUrl(target)) return;
-    if (isChatUrl(target)) {
-      this.chatPanel.open();
-      return;
-    }
-    void this.router.navigateByUrl(scopeOrganizationPath(this.routePrefix(), target));
+    this.navigator.navigate(item, this.routePrefix());
   }
 
   /** Leaves the panel for the channel settings tab of the history page. */

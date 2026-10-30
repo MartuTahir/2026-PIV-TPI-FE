@@ -4,13 +4,15 @@ import type { UserNotification } from './models/notification.model';
 /**
  * Feature paths that a notification category navigates to when the backend did not supply
  * a {@link UserNotification.targetUrl}. Paths are relative to the organization prefix.
+ *
+ * ALERTS is intentionally absent: retention alerts carry a specific `targetUrl` when
+ * actionable; without one there is no generic destination to send the user to.
  */
 const CATEGORY_ROUTE: Readonly<Record<string, string>> = {
   GRADES: '/courses',
   CHALLENGES: '/challenges',
   CHAT: '/chat',
   MARKET: '/marketplace',
-  ALERTS: '/notifications',
   SYSTEM: '/profile',
 };
 
