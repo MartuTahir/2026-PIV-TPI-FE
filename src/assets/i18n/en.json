@@ -30037,7 +30037,7 @@
       "createErrorTitle": "We could not create the organization",
       "allowedDomainsLabel": "Allowed email domains",
       "nameTooLong": "The name can be up to 160 characters.",
-      "title": "Organization management",
+      "title": "Organizations",
       "createAction": "Create organization",
       "slug": "Organization identifier",
       "suspendConfirmTitle": "Suspend {{name}}?",
@@ -30072,6 +30072,8 @@
       "allowedDomainsDescription": "Restrict new organization accounts and invitations to these exact email domains. Leave blank to allow any domain.",
       "emailInvalid": "Enter a valid email address.",
       "listErrorDescription": "Check your connection and try again.",
+      "incompleteTitle": "Incomplete list",
+      "incompleteDescription": "Showing {{ shown }} of {{ total }} records: the search does not include the rest.",
       "courseVocabulary": "Here, Course is a specific teaching group and Subject is the academic unit shared by courses.",
       "createNotFound": "We could not find the create service. Return to the list and try again.",
       "forbiddenDescription": "Your account does not have the required permission. Ask a platform administrator for access.",
@@ -30100,7 +30102,33 @@
       "createConflict": "That identifier or email is already in use. Review the details and try different values.",
       "firstPage": "Return to the first page",
       "slugInvalid": "The identifier must be 3 to 40 characters: lowercase letters, numbers and hyphens, not starting with a hyphen.",
-      "detailErrorTitle": "We could not load the details"
+      "detailErrorTitle": "We could not load the details",
+      "table": {
+        "organization": "Organization",
+        "status": "Status",
+        "createdAt": "Created",
+        "search": "Search by name or identifier"
+      },
+      "detail": {
+        "data": "Data",
+        "edit": "Edit",
+        "save": "Save changes",
+        "saving": "Saving…",
+        "saved": "Changes saved.",
+        "fixFields": "Check the highlighted fields before saving."
+      },
+      "emailTooLong": "Use up to 255 characters.",
+      "allowedDomainsTooMany": "You can add up to 100 domains.",
+      "filters": {
+        "status": "Status",
+        "all": "All",
+        "active": "Active",
+        "suspended": "Suspended",
+        "search": "Search",
+        "clearSearch": "Clear search",
+        "noResultsTitle": "No results",
+        "noResultsDescription": "Try another search or clear the filters."
+      }
     },
     "permissions": {
       "includedPermissions": "Included permissions",
@@ -30123,7 +30151,8 @@
         "caption": "Account effective permissions",
         "expand": "Show details",
         "collapse": "Hide details",
-        "details": "Details"
+        "details": "Details",
+        "actions": "Actions"
       },
       "deletePack": "Delete pack",
       "noDirectPermissions": "There are no direct permissions or denials.",
@@ -30172,6 +30201,26 @@
         "accessExceptions": {
           "step1": "Rules for this account that add or block permissions beyond those inherited from its role and packs.",
           "title": "Access exceptions"
+        },
+        "defaultPack": {
+          "title": "Default pack",
+          "step1": "It is the pack that new accounts of a role receive.",
+          "step2": "Accounts that already exist do not change."
+        },
+        "basePack": {
+          "title": "Base pack",
+          "step1": "It is a factory pack: it ships with the platform and cannot be deleted.",
+          "step2": "If you change it, the change only applies to your organization and you can restore it to factory."
+        },
+        "organizationBasePacks": {
+          "title": "Organization base packs",
+          "step1": "They are the factory packs every organization starts with.",
+          "step2": "A change here reaches every organization that did not customize that pack."
+        },
+        "managePacks": {
+          "title": "Manage packs",
+          "step1": "A pack is a set of permissions that can be assigned to an account.",
+          "step2": "From here you see the existing packs, create new ones and edit your own."
         }
       },
       "keyLabel": "Identifier",
@@ -30311,10 +30360,99 @@
       "unknownPermissionLabel": "Permission description unavailable",
       "effectTooltip": "Grant enables this permission for the account; Deny blocks it even when it comes from a role or pack; Reset removes the exception.",
       "createPack": "Create pack",
-      "packNameUnavailable": "Unnamed pack"
+      "packNameUnavailable": "Unnamed pack",
+      "browser": {
+        "searchLabel": "Search permission",
+        "searchPlaceholder": "Search across all permissions",
+        "showCodes": "Show codes",
+        "hideCodes": "Hide codes",
+        "areas": "Areas",
+        "areaActive": "{{ count }} of {{ total }} active",
+        "areaCount": "{{ count }} permissions in this area",
+        "selectAll": "Select all",
+        "clearAll": "Clear all",
+        "whatItAllows": "What it allows: {{ permission }}"
+      },
+      "view": {
+        "managePacks": "Manage packs",
+        "basePacksLink": "Organization base packs",
+        "backToRoles": "Back to roles",
+        "backToPacks": "Back to packs",
+        "rolesGroup": "Role",
+        "roleSummary": "{{ count }} permissions in {{ areas }} areas",
+        "packsHeading": "Packs",
+        "packsTotal": "{{ count }} in total",
+        "typeBase": "Base",
+        "typeCustom": "Custom",
+        "modified": "Modified",
+        "none": "None",
+        "viewDetail": "View detail",
+        "actionsFor": "Actions for {{ name }}",
+        "detailClose": "Close detail",
+        "includedCount": "Included permissions · {{ count }}",
+        "createdFromLabel": "Start from",
+        "createdFromEmpty": "Empty (no permissions)",
+        "factoryNote": "This is a base pack: your changes are saved as a customization of your organization and can be restored to factory.",
+        "adminNote": "The permissions that manage packs and access are not shown because this pack always keeps them.",
+        "selectedCount": "{{ count }} permissions selected",
+        "selectedCountOne": "1 permission selected",
+        "createTitle": "Create pack",
+        "editTitle": "Edit {{ name }}",
+        "saveBusy": "Saving…",
+        "tableColumns": {
+          "pack": "Pack",
+          "description": "Description",
+          "type": "Type",
+          "default": "Default for",
+          "permissions": "Permissions"
+        },
+        "filterAll": "All",
+        "searchPacks": "Search pack by name or key",
+        "emptyTable": "No pack matches the filters.",
+        "defaultAny": "Default for: any",
+        "createdFromHint": "Pick a pack to copy its permissions and adjust them, or leave it empty to start from scratch.",
+        "packData": "Pack details",
+        "permissionsTitle": "Permissions",
+        "defaultForLabel": "Default for",
+        "lockedNote": "Locked permissions are not enabled for your account, so you cannot include them in a pack."
+      },
+      "toasts": {
+        "packCreated": "Pack created.",
+        "packUpdated": "Pack saved.",
+        "packDeleted": "Pack deleted.",
+        "packReset": "Pack restored to factory.",
+        "defaultSet": "Default pack updated.",
+        "required": "Fill in the name, the key and at least one permission.",
+        "duplicateKey": "A pack with that key already exists.",
+        "failed": "We could not complete the action.",
+        "tooLong": "The key allows up to 60 characters and the name up to 120.",
+        "descriptionTooLong": "The description allows up to 500 characters."
+      },
+      "account": {
+        "addPack": "Add pack",
+        "summary": "{{ active }} active permissions · {{ exceptions }} exceptions",
+        "onlyExceptions": "Exceptions only",
+        "lockedTitle": "This account cannot be edited",
+        "lockedDescription": "It is the only active platform super administrator account: if it lost a permission, the platform would have no super administrator.",
+        "removePack": "Remove pack",
+        "removePackAria": "Remove the pack {{ name }}",
+        "removePackTitle": "Remove the pack {{ name }}?",
+        "removePackDescription": "The account will stop receiving this pack's permissions. Manual exceptions are kept.",
+        "packAdded": "Pack added.",
+        "packRemoved": "Pack removed.",
+        "updated": "Permissions updated.",
+        "pending": "{{ count }} unsaved changes",
+        "pendingOne": "1 unsaved change"
+      },
+      "validation": {
+        "required": "Fill in this field.",
+        "keyTooLong": "Use up to 60 characters.",
+        "nameTooLong": "Use up to 120 characters.",
+        "descriptionTooLong": "Use up to 500 characters."
+      }
     },
     "basePacks": {
-      "title": "Base packs",
+      "title": "Organization base packs",
       "subtitle": "The permissions each role starts with in every organization.",
       "scopeTitle": "Scope of a change",
       "scopeDescription": "Adding or removing a permission changes the base pack of every organization that did not customize it. Administrator and Organization admin change together. New registry permissions are added once on their own: if you remove one, it does not come back.",
@@ -30352,7 +30490,19 @@
           "ADDED": "Added",
           "REMOVED": "Removed",
           "SEEDED": "Seeded"
-        }
+        },
+        "open": "View history",
+        "back": "Back to base packs",
+        "search": "Search by permission or person",
+        "columns": {
+          "action": "Action",
+          "permission": "Permission",
+          "pack": "Pack",
+          "person": "Person",
+          "date": "Date"
+        },
+        "allActions": "All",
+        "allPacks": "All packs"
       },
       "errors": {
         "generic": "We could not save the change. Check your connection and try again.",
@@ -30360,6 +30510,19 @@
         "wrongScope": "That permission does not belong to this pack: platform permissions only go to the platform pack.",
         "locked": "That permission cannot be removed: without it nobody could manage packs or access again.",
         "denied": "You are not allowed to edit the base packs."
+      },
+      "draft": {
+        "willAdd": "Will be added",
+        "willRemove": "Will be removed",
+        "count": "{{ count }} unsaved changes",
+        "countOne": "1 unsaved change",
+        "discard": "Discard",
+        "save": "Save changes",
+        "confirm": "Save changes",
+        "reviewTitle": "Review before saving",
+        "region": "Unsaved changes",
+        "discarded": "Changes discarded.",
+        "saved": "Changes saved."
       }
     },
     "platformAccounts": {
@@ -30407,7 +30570,7 @@
       "listDescription": "Manage the status and permissions of each account.",
       "defaultPackDescription": "The default pack {{ pack }} will be used when the account is created.",
       "description": "Manage accounts that can access the platform console.",
-      "createTitle": "Create a super administrator",
+      "createTitle": "Create a platform account",
       "duplicateEmail": "An account already uses this email address.",
       "superAdmin": "Platform super administrator",
       "actionFailed": "We could not apply the change",
@@ -30426,7 +30589,15 @@
       "emailLabel": "Email",
       "firstNamesLabel": "First name",
       "lastNamesRequired": "Enter a last name.",
-      "errorDescription": "Check your connection and try again."
+      "errorDescription": "Check your connection and try again.",
+      "table": {
+        "email": "Email",
+        "status": "Status",
+        "createdAt": "Created",
+        "search": "Search by email"
+      },
+      "nameTooLong": "Use up to 100 characters.",
+      "emailTooLong": "Use up to 255 characters."
     },
     "domains": {
       "confirmDescription": "{{ count }} active accounts use email addresses that would fall outside the new list. Existing accounts will not be changed.",
@@ -30440,7 +30611,8 @@
       "errors": {
         "required": "Enter at least one full domain.",
         "invalid": "Enter valid domains without @, URLs, or wildcards.",
-        "server": "The server rejected the list. Correct the domains and try again."
+        "server": "The server rejected the list. Correct the domains and try again.",
+        "tooMany": "You can add up to 100 domains."
       },
       "unrestrictedTitle": "There is no domain restriction",
       "preview": "Preview impact",
@@ -30468,7 +30640,15 @@
       "saveError": "Check the values and try again.",
       "title": "Organization",
       "unrestrictedDescription": "Emails from any domain are accepted.",
-      "editTitle": "Edit allowed domains"
+      "editTitle": "Edit allowed domains",
+      "alreadyAdded": "That domain was already in the list.",
+      "addedOne": "Domain added.",
+      "addedMany": "{{ count }} domains added.",
+      "removed": "{{ domain }} was removed.",
+      "statusRestricted": "Restricted · {{ count }}",
+      "statusOpen": "Unrestricted",
+      "inputPlaceholder": "e.g. frc.utn.edu.ar, utn.edu.ar",
+      "addShort": "Add"
     }
   },
   "termsNotice": {
