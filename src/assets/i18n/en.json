@@ -16922,7 +16922,7 @@
         "title": "Course agent",
         "lede": "When someone writes @agente in the course channel or in a forum, the agent answers with the course material every student can see and cites its sources.",
         "switch": "The agent answers in the channel and the forums",
-        "hint": "When it is off, nobody in the course can use @agente.",
+        "hint": "When it is off, @agente is not offered in the course channel or the forums.",
         "turnedOn": "The agent is now on in the course",
         "turnedOff": "The agent is now off in the course",
         "saveError": "The course agent could not be changed. Try again.",
