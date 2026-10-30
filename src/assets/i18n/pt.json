@@ -7417,6 +7417,76 @@
         "confirmedTitle": "Compra confirmada!",
         "confirmedPrizePending": "Compra realizada com sucesso! Seu prêmio aparecerá no seu inventário ou pedidos de compra.",
         "retryLoadPrize": "Tentar carregar prêmio novamente"
+      },
+      "editor": {
+        "titleCreate": "Montar baú",
+        "titleEdit": "Editar baú",
+        "subtitleCreate": "Configure um baú com prêmios do catálogo e suas probabilidades.",
+        "subtitleEdit": "Modifique a configuração do baú.",
+        "cancel": "Cancelar",
+        "next": "Próximo: {{ step }}",
+        "back": "Voltar para {{ step }}",
+        "steps": {
+          "data": "Dados",
+          "prizes": "Prêmios",
+          "rarities": "Raridades",
+          "review": "Revisar"
+        },
+        "pending": {
+          "prizes": "Aqui você vai escolher os prêmios do baú. Esta etapa ainda não está disponível.",
+          "rarities": "Aqui você vai definir o peso de cada raridade. Esta etapa ainda não está disponível.",
+          "review": "Aqui você vai revisar o baú antes de salvá-lo ou publicá-lo. Esta etapa ainda não está disponível."
+        },
+        "frozenNotice": "Os prêmios e pesos de raridade ficam fixos porque este baú já foi publicado.",
+        "data": {
+          "title": "Dados do baú",
+          "nameLabel": "Nome do baú",
+          "namePlaceholder": "Ex. Baú do Saber",
+          "descriptionLabel": "Descrição",
+          "descriptionPlaceholder": "Explique brevemente o que este baú oferece...",
+          "priceLabel": "Preço em moedas",
+          "pricePlaceholder": "Ex. 150",
+          "showProbabilitiesLabel": "Mostrar probabilidades aos alunos",
+          "limitSectionTitle": "Limite por aluno",
+          "limitSwitchLabel": "Limitar compras por aluno",
+          "limitUnlimited": "Sem limite de compras",
+          "limitMaxLabel": "Quantidade máxima",
+          "limitMaxPlaceholder": "Ex. 3",
+          "limitPeriodLabel": "Período do limite",
+          "periods": {
+            "DAY": "Por dia",
+            "WEEK": "Por semana",
+            "COHORT": "Por turma"
+          }
+        },
+        "help": {
+          "showProbabilities": {
+            "title": "Mostrar probabilidades",
+            "step1": "Se estiver ativo, os alunos veem as chances que têm de obter cada prêmio antes de abrir o baú.",
+            "step2": "Se desativado, os alunos verão apenas a lista de prêmios possíveis sem as probabilidades numéricas."
+          }
+        },
+        "preview": {
+          "title": "Pré-visualização",
+          "badge": "Ao vivo",
+          "defaultName": "Baú sem nome",
+          "coins": "{{ price }} moedas",
+          "unlimited": "Sem limite por aluno",
+          "limit": "Até {{ max }} {{ period }}",
+          "probabilitiesVisible": "Probabilidades visíveis",
+          "probabilitiesHidden": "Probabilidades ocultas",
+          "prizesCountOne": "1 prêmio",
+          "prizesCountMany": "{{ count }} prêmios",
+          "noPrizes": "Nenhum prêmio ainda"
+        },
+        "errors": {
+          "nameRequired": "O nome é obrigatório.",
+          "nameTooLong": "O nome não pode ter mais de 50 caracteres.",
+          "descriptionTooLong": "A descrição não pode ter mais de 500 caracteres.",
+          "priceRequired": "O preço é obrigatório.",
+          "priceRange": "O preço deve ser um número inteiro entre 1 e 999.999 moedas.",
+          "limitMaxRequired": "Insira um número inteiro maior que zero."
+        }
       }
     }
   },
