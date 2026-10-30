@@ -1054,11 +1054,11 @@ describe('AdminDashboardHomeComponent', () => {
       expect(host().querySelector('.updated-row')).toBeNull();
     });
 
-    it('reads every 5 seconds', () => {
-      expect(HOME_REFRESH_MS).toBe(5000);
+    it('reads every 5 minutes', () => {
+      expect(HOME_REFRESH_MS).toBe(300000);
     });
 
-    it('reads every block again every 5 seconds on its own, until the overview is left', async () => {
+    it('reads every block again every 5 minutes on its own, until the overview is left', async () => {
       // Only the interval is faked: settle() still waits on real timeouts.
       vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
       try {
