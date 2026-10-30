@@ -29,7 +29,7 @@ import { AttemptLifeComponent } from '../attempt-life/attempt-life.component';
  *
  * An attempt waiting for the professor's correction has nothing to give yet: the card says so
  * and reads nothing. The same text replaces the placeholders if Motor still has no award once the
- * retries run out.
+ * retries run out. If Motor cannot be read, the coins and the experience say so instead of loading.
  *
  * Renders nothing until the attempt is settled.
  */
@@ -59,6 +59,22 @@ import { AttemptLifeComponent } from '../attempt-life/attempt-life.component';
                 tone="primary"
                 [label]="'attemptRewards.experience' | t"
                 [value]="'+' + earned.experience"
+              />
+            } @else if (failed()) {
+              <generic-stat
+                layout="inline"
+                itemKind="coin"
+                tone="neutral"
+                [label]="'attemptRewards.coins' | t"
+                value="—"
+              />
+              <generic-stat
+                layout="inline"
+                itemKind="xp"
+                tone="neutral"
+                [label]="'attemptRewards.experience' | t"
+                value="—"
+                [hint]="'attemptRewards.rewardsUnknown' | t"
               />
             } @else {
               <div
@@ -116,6 +132,9 @@ export class AttemptRewardsComponent {
         !this.result.isLoading() &&
         this.resultReads() >= SETTLE_RETRY_MS.length),
   );
+
+  /** Motor could not be read: the boxes say so instead of loading. */
+  protected readonly failed = computed(() => !!this.result.error() && !this.result.isLoading());
 
   constructor() {
     // Motor answered before its correction ended: ask again after a growing wait.

@@ -115,6 +115,17 @@ describe('AttemptRewardsComponent', () => {
     expect(text()).toContain('Perdiste 1 vida');
   });
 
+  it('says it could not get the coins and the experience, instead of loading, when Motor fails', async () => {
+    render(true);
+    await livesAnswer([deduction('att-1')]);
+    http.expectOne(MOTOR_URL).flush(null, { status: 500, statusText: 'Server Error' });
+    await settle();
+
+    expect(card()?.querySelector('generic-skeleton')).toBeNull();
+    expect(text()).toContain('No pudimos traer las monedas y la experiencia del intento');
+    expect(text()).toContain('Perdiste 1 vida');
+  });
+
   it('waits for the correction, reading Motor again on its own', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     render(true);

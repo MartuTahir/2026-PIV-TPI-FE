@@ -21993,6 +21993,7 @@
     "lifeKept": "No perdiste vidas",
     "lifeLoading": "Revisando si el intento te costó una vida",
     "lifeUnknown": "No pudimos revisar si el intento te costó una vida",
+    "rewardsUnknown": "No pudimos traer las monedas y la experiencia del intento",
     "pending": "Las recompensas se calculan cuando se corrija el intento.",
     "loading": "Calculando las recompensas del intento"
   },

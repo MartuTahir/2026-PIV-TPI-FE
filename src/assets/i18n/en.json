@@ -21993,6 +21993,7 @@
     "lifeKept": "You lost no lives",
     "lifeLoading": "Checking whether the attempt cost you a life",
     "lifeUnknown": "We could not check whether the attempt cost you a life",
+    "rewardsUnknown": "We could not get the coins and experience of the attempt",
     "pending": "The rewards are worked out once the attempt is graded.",
     "loading": "Working out the rewards of the attempt"
   },
