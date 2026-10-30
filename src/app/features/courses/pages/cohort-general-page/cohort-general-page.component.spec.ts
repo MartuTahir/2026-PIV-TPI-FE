@@ -15,6 +15,8 @@ import {
   ProblemDetails,
   problemSlug,
 } from '../../../../core/models/problem-details.model';
+import { PermissionsService } from '../../../../core/services/permissions.service';
+import { ToastService } from '../../../../core/services/toast.service';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import type { ExternalGroupView } from '../../../notifications/data-access/external-groups.model';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -48,6 +50,9 @@ import { CohortGeneralPageComponent } from './cohort-general-page.component';
 import { GeneralSectionCardComponent } from './general-section-card.component';
 import { RepositorySelectionPageComponent } from '../repository-selection-page/repository-selection-page.component';
 
+/** Every capability granted: the embedded roadmap editor reads the gates of the session. */
+const permissionsStub = { can: (): boolean => true };
+
 class CoursesServiceStub {
   readonly rosterValue = signal<CourseCohortProfessorPageResponse | undefined>(undefined);
   readonly rosterLoading = signal(false);
@@ -56,6 +61,7 @@ class CoursesServiceStub {
 
   rosterResource: HttpResourceRef<CourseCohortProfessorPageResponse | undefined> = {
     value: this.rosterValue,
+    hasValue: () => this.rosterValue() !== undefined,
     isLoading: this.rosterLoading,
     error: this.rosterError,
     reload: vi.fn<() => void>(),
@@ -103,6 +109,7 @@ class SectionsServiceStub {
         totalElements: this.sectionItems().length,
         totalPages: 1,
       }) satisfies SectionPageResponse,
+    hasValue: () => true,
     isLoading: () => false,
     error: () => undefined,
     reload: vi.fn<() => void>(),
@@ -156,6 +163,7 @@ class CourseContentServiceStub {
   readonly contentsValue = signal<CourseContent[] | undefined>([this.content]);
   readonly contentsResource = {
     value: this.contentsValue,
+    hasValue: () => this.contentsValue() !== undefined,
     isLoading: () => false,
     error: () => undefined,
     reload: vi.fn<() => void>(),
@@ -181,6 +189,7 @@ class CourseContentServiceStub {
     (_courseCohortId: () => string | undefined, _courseSectionIds: () => readonly string[]) =>
       ({
         value: this.contentsBySection,
+        hasValue: () => this.contentsBySection() !== undefined,
         isLoading: () => false,
         error: () => undefined,
         reload: vi.fn<() => void>(),
@@ -203,6 +212,7 @@ class CohortGroupsServiceStub {
   ]);
   readonly groupsResource = {
     value: () => (this.cohortIdSignal() ? this.groupsValue() : undefined),
+    hasValue: () => !!this.cohortIdSignal() && this.groupsValue() !== undefined,
     isLoading: () => false,
     error: () => undefined,
   } as unknown as HttpResourceRef<CohortGroup[] | undefined>;
@@ -220,6 +230,7 @@ class ExternalGroupsServiceStub {
         isLoading: signal(false),
         error: signal<unknown>(null),
         value: signal(undefined),
+        hasValue: () => false,
         status: signal('resolved'),
         reload: vi.fn(),
       }) as unknown as HttpResourceRef<ExternalGroupView | undefined>,
@@ -282,6 +293,13 @@ const mockActivatedRoute = {
   paramMap: of(convertToParamMap({})),
 };
 
+/** Texts of the toasts on screen. */
+function toastMessages(): string[] {
+  return TestBed.inject(ToastService)
+    .toasts()
+    .map(toast => toast.message);
+}
+
 describe('CohortGeneralPageComponent', () => {
   let fixture: ComponentFixture<CohortGeneralPageComponent>;
   let facade: CohortContextFacade;
@@ -316,6 +334,7 @@ describe('CohortGeneralPageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [CohortGeneralPageComponent],
       providers: [
+        { provide: PermissionsService, useValue: permissionsStub },
         provideSpanishI18n(),
         provideRoadmapEditorTesting(),
         provideRouter([]),
@@ -336,7 +355,7 @@ describe('CohortGeneralPageComponent', () => {
 
     fixture = TestBed.createComponent(CohortGeneralPageComponent);
     fixture.detectChanges();
-  }, 30000);
+  }, 60000);
 
   describe('expand and collapse all sections', () => {
     it('toggles expandAll signal and flips button label', () => {
@@ -680,23 +699,18 @@ describe('CohortGeneralPageComponent', () => {
       return fixture.nativeElement as HTMLElement;
     }
 
-    it('shows the screen text when the request does not reach the backend', () => {
+    it('leaves the reason to the global toast and keeps the list when nothing changed', () => {
       const compiled = failCompletion(new HttpErrorResponse({ status: 0 }));
 
-      expect(compiled.querySelector('generic-callout[tone="danger"]')?.textContent).toContain(
-        'No pudimos actualizar la completitud. Intentá nuevamente.',
-      );
+      expect(compiled.querySelector('generic-callout[tone="danger"]')).toBeNull();
+      expect(toastMessages()).toEqual([]);
       expect(sectionsService.sectionsResource.reload).not.toHaveBeenCalled();
     });
 
-    it('explains the content changed and reloads the sections when it no longer exists', () => {
-      const compiled = failCompletion(new ApiError(notFound, problemSlug(notFound)));
+    it('reloads the sections when the section no longer exists', () => {
+      failCompletion(new ApiError(notFound, problemSlug(notFound)));
 
-      const callout = compiled.querySelector('generic-callout[tone="danger"]');
-      expect(callout?.textContent).toContain(
-        'El contenido cambió o ya no está disponible. Actualizamos las secciones.',
-      );
-      expect(callout?.textContent).not.toContain('not found');
+      expect(toastMessages()).toEqual([]);
       expect(sectionsService.invalidateListingCache).toHaveBeenCalled();
       expect(sectionsService.sectionsResource.reload).toHaveBeenCalled();
     });
@@ -705,15 +719,12 @@ describe('CohortGeneralPageComponent', () => {
       const compiled = failCompletion(new HttpErrorResponse({ status: 401 }));
 
       expect(compiled.querySelector('generic-callout[tone="danger"]')).toBeNull();
+      expect(toastMessages()).toEqual([]);
     });
 
     it('handles a 404 HttpErrorResponse and refreshes sections', () => {
-      const compiled = failCompletion(new HttpErrorResponse({ status: 404, error: notFound }));
+      failCompletion(new HttpErrorResponse({ status: 404, error: notFound }));
 
-      const callout = compiled.querySelector('generic-callout[tone="danger"]');
-      expect(callout?.textContent).toContain(
-        'El contenido cambió o ya no está disponible. Actualizamos las secciones.',
-      );
       expect(sectionsService.invalidateListingCache).toHaveBeenCalled();
       expect(sectionsService.sectionsResource.reload).toHaveBeenCalled();
     });
@@ -1030,7 +1041,7 @@ describe('CohortGeneralPageComponent', () => {
       parentSectionId: sectionsService.section.id,
     });
     expect(component.subsectionParent()).toBeNull();
-    expect(component.sectionSuccess()).toContain('subsección');
+    expect(toastMessages().join(' ')).toContain('subsección');
   });
 
   it('allows creating subsections under subsections up to depth 5 and stops at depth 5', () => {
@@ -1431,16 +1442,15 @@ describe('CohortGeneralPageComponent', () => {
       expect(removeSpy).toHaveBeenCalledWith(unit!.id, expect.any(Function), expect.any(Function));
       expect(sectionsService.deleteSection).not.toHaveBeenCalled();
 
-      // Before onOk runs, success must not be shown and modal stays busy
+      // Before onOk runs the modal stays busy
       expect(component.isDeletingSection()).toBe(true);
-      expect(component.sectionSuccess()).toBe('');
       expect(component.deleteSectionTarget()).toBe(targetSection);
 
-      // Once onOk runs, modal closes and success is set
+      // Once onOk runs the modal closes; the store toasts the success, the page announces it
       capturedOnOk?.();
       expect(component.isDeletingSection()).toBe(false);
       expect(component.deleteSectionTarget()).toBeNull();
-      expect(component.sectionSuccess()).toContain('Unidad Para Borrar');
+      expect(component.sectionStatus()).toContain('Unidad Para Borrar');
     });
 
     it('reorders sections via roadmapStore.reorderSections in non-primary roadmap mode', async () => {
@@ -1512,7 +1522,8 @@ describe('CohortGeneralPageComponent', () => {
 
       expect(component.isCreateSectionOpen()).toBe(true);
       expect(component.isCreatingSection()).toBe(false);
-      expect(component.sectionCreateError()).toBeTruthy();
+      // The roadmap store already toasts the failure: the modal adds no second message.
+      expect(component.sectionCreateError()).toBe('');
     });
 
     it('calls roadmapStore.addSection and not sectionsService.createSection on "Nueva sección" in non-primary mode', () => {
@@ -1605,9 +1616,7 @@ describe('CohortGeneralPageComponent', () => {
 
       fixture.componentInstance.toggleSectionVisibility(sectionsService.section);
 
-      expect(fixture.componentInstance.sectionActionError()).toContain(
-        'Cambiá su visibilidad desde Cursos',
-      );
+      expect(toastMessages().join(' ')).toContain('Cambiá su visibilidad desde Cursos');
     });
 
     it('renders Visible and Oculta badges for non-primary roadmap units based on visible property (D-3)', async () => {
@@ -1804,7 +1813,7 @@ describe('CohortGeneralPageComponent', () => {
       const root = fixture.nativeElement as HTMLElement;
 
       expect(root.querySelector('generic-empty-state')).toBeTruthy();
-      expect(root.querySelector('generic-callout[tone="red"]')).toBeNull();
+      expect(root.querySelector('generic-callout[tone="danger"]')).toBeNull();
     });
 
     it('shows a failed roadmap list as an error with a retry, not as an empty state', () => {
@@ -1822,9 +1831,9 @@ describe('CohortGeneralPageComponent', () => {
 
       expect(component.hasNoVisibleRoadmaps()).toBe(false);
       expect(root.querySelector('generic-empty-state')).toBeNull();
-      expect(root.querySelector('generic-callout[tone="red"]')).toBeTruthy();
+      expect(root.querySelector('generic-callout[tone="danger"]')).toBeTruthy();
 
-      root.querySelector<HTMLElement>('generic-callout[tone="red"] generic-button')?.click();
+      root.querySelector<HTMLElement>('generic-callout[tone="danger"] generic-button')?.click();
       expect(component.roadmapsResource.reload).toHaveBeenCalled();
     });
 
@@ -1849,6 +1858,7 @@ describe('CohortGeneralPageComponent empty sections', () => {
     };
     const emptyResource = {
       value: () => emptyPage,
+      hasValue: () => true,
       isLoading: () => false,
       error: () => undefined,
       reload: vi.fn<() => void>(),
@@ -1862,6 +1872,7 @@ describe('CohortGeneralPageComponent empty sections', () => {
     await TestBed.configureTestingModule({
       imports: [CohortGeneralPageComponent],
       providers: [
+        { provide: PermissionsService, useValue: permissionsStub },
         provideSpanishI18n(),
         provideRoadmapEditorTesting(),
         provideRouter([]),

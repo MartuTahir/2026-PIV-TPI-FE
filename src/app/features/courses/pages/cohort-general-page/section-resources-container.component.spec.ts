@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { Router } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 
 import { Observable, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
@@ -67,6 +67,14 @@ class CourseContentServiceStub {
       expiresAt: '2026-10-10T12:30:00Z',
     }),
   );
+  readonly repositoryFolder = vi.fn((): unknown => ({
+    error: (): undefined => undefined,
+    isLoading: (): boolean => false,
+    value: (): { entries: { name: string; path: string; type: 'FILE'; size: number }[] } => ({
+      entries: [{ name: 'README.md', path: 'README.md', type: 'FILE', size: 10 }],
+    }),
+    reload: vi.fn(),
+  }));
 }
 
 describe('SectionResourcesContainerComponent', () => {
@@ -80,6 +88,7 @@ describe('SectionResourcesContainerComponent', () => {
       imports: [SectionResourcesContainerComponent],
       providers: [
         provideSpanishI18n(),
+        provideRouter([]),
         provideRoadmapEditorTesting(),
         { provide: CourseContentService, useValue: service },
         {
@@ -179,6 +188,7 @@ describe('SectionResourcesContainerComponent', () => {
     expect(fixture.componentInstance.resources()).toEqual([
       {
         id: FILE_CONTENT.id,
+        courseSectionId: FILE_CONTENT.courseSectionId,
         title: FILE_CONTENT.title,
         kind: 'FILE',
         icon: 'pdf',
@@ -187,7 +197,55 @@ describe('SectionResourcesContainerComponent', () => {
       },
     ]);
     expect(host.textContent).toContain('Guía.pdf');
-    expect(host.textContent).toContain('Editar');
+
+    const menu = host.querySelector<HTMLElement>(
+      'app-roadmap-section-nodes generic-dropdown.row-menu',
+    );
+    const trigger = menu?.querySelector<HTMLButtonElement>('button');
+    expect(trigger?.getAttribute('aria-label')).toContain('Acciones del material');
+    expect(trigger?.getAttribute('aria-haspopup')).toBe('menu');
+
+    const nodes = fixture.debugElement.query(By.directive(RoadmapSectionNodesComponent))
+      .componentInstance as RoadmapSectionNodesComponent;
+    const actions = [...nodes.rowMenus().values()][0].map(item => item.label);
+    expect(actions).toContain('Editar nodo');
+    expect(actions).toContain('Eliminar');
+  });
+
+  it('opens an OWN-unit repository file without using the roadmap unit as a Courses section', () => {
+    service.contentsValue.set([
+      {
+        ...FILE_CONTENT,
+        id: 'repo-own',
+        courseSectionId: null,
+        type: 'GITHUB_REPO',
+        repository: {
+          owner: 'utn',
+          name: 'tp',
+          ref: 'main',
+          commitSha: 'abc',
+          description: null,
+          treeTruncated: false,
+        },
+      },
+    ]);
+    fixture.componentRef.setInput('editNodes', true);
+    fixture.componentRef.setInput('roadmapOnly', true);
+    fixture.componentRef.setInput('roadmapUnitId', 'roadmap-unit-1');
+    fixture.componentRef.setInput('courseSectionId', 'roadmap-unit-1');
+    fixture.detectChanges();
+
+    const nodes = fixture.debugElement.query(By.directive(RoadmapSectionNodesComponent))
+      .componentInstance as RoadmapSectionNodesComponent;
+    nodes.pickResource(fixture.componentInstance.resources()[0]);
+    fixture.detectChanges();
+
+    const fileLink = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>(
+      'app-repository-folder-tree a',
+    );
+    expect(fileLink?.getAttribute('href')).toContain('path=README.md');
+    expect(fileLink?.getAttribute('href')).not.toContain('sectionId=roadmap-unit-1');
+    expect(fileLink?.getAttribute('href')).not.toContain('sectionId=');
   });
 
   describe('removing a resource node', () => {
@@ -212,6 +270,7 @@ describe('SectionResourcesContainerComponent', () => {
       confirmButton('Eliminar')?.click();
       fixture.detectChanges();
 
+      // A one-off action: a failure is the global toast.
       expect(service.deleteContent).toHaveBeenCalledWith(FILE_CONTENT.id);
       expect(service.contentsResource.reload).toHaveBeenCalled();
       expect(document.body.textContent).not.toContain('¿Querés eliminar');

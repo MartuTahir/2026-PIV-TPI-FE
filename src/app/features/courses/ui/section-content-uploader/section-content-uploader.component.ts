@@ -12,6 +12,7 @@ import {
 import {
   GenericButton,
   GenericCallout,
+  GenericIcon,
   GenericImportButton,
   GenericInput,
   GenericSegmented,
@@ -42,6 +43,7 @@ export type AllowedContentType = 'FILE' | 'LINK' | 'VIDEO_EXTERNAL';
   imports: [
     GenericButton,
     GenericCallout,
+    GenericIcon,
     GenericImportButton,
     GenericInput,
     GenericSegmented,
@@ -63,10 +65,15 @@ export class SectionContentUploaderComponent {
   private readonly i18n = inject(I18nPort);
 
   readonly selectedType = signal<AllowedContentType>('FILE');
+  readonly isDragging = signal(false);
   readonly selectedFiles = signal<File[]>([]);
   readonly title = signal('');
   readonly externalUrl = signal('');
+  /** A file the browser already knows it cannot publish (type or size); no field to put it on. */
   readonly validationError = signal('');
+  /** Field errors of the link form, shown under their own input. */
+  readonly titleError = signal('');
+  readonly urlError = signal('');
   readonly requestError = computed(() => {
     const validationError = this.validationError();
     return validationError !== '' ? validationError : (this.publishError() ?? '');
@@ -96,8 +103,50 @@ export class SectionContentUploaderComponent {
   }
 
   selectFiles(files: File[]): void {
+    const [file] = files;
+    if (file) {
+      const fileErrorKey = validateContentFile(file);
+      if (fileErrorKey) {
+        this.validationError.set(
+          this.i18n.t(fileErrorKey, { maxMb: MAX_CONTENT_FILE_BYTES / (1024 * 1024) }),
+        );
+        this.selectedFiles.set([]);
+        return;
+      }
+    }
     this.selectedFiles.set(files.slice(0, 1));
     this.validationError.set('');
+  }
+
+  onDragOver(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!this.publishing()) {
+      this.isDragging.set(true);
+    }
+  }
+
+  onDragLeave(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    const currentTarget = event.currentTarget as HTMLElement | null;
+    const relatedTarget = event.relatedTarget as Node | null;
+    if (currentTarget && relatedTarget && currentTarget.contains(relatedTarget)) {
+      return;
+    }
+    this.isDragging.set(false);
+  }
+
+  onDrop(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.isDragging.set(false);
+    if (this.publishing()) return;
+
+    const files = event.dataTransfer?.files;
+    if (files && files.length > 0) {
+      this.selectFiles(Array.from(files));
+    }
   }
 
   publishSelectedContent(): void {
@@ -134,18 +183,12 @@ export class SectionContentUploaderComponent {
     if (type !== 'LINK' && type !== 'VIDEO_EXTERNAL') return;
 
     const title = this.title().trim();
-    if (!title) {
-      const errorMsg = this.i18n.t('courses.sectionSettings.titleRequired');
-      this.validationError.set(errorMsg);
-      return;
-    }
-
     const urlErrorKey = validateExternalUrl(this.externalUrl());
-    if (urlErrorKey) {
-      const errorMsg = this.i18n.t(urlErrorKey, { maxLength: CONTENT_URL_MAX_LENGTH });
-      this.validationError.set(errorMsg);
-      return;
-    }
+    this.titleError.set(title ? '' : this.i18n.t('courses.sectionForm.errors.titleRequired'));
+    this.urlError.set(
+      urlErrorKey ? this.i18n.t(urlErrorKey, { maxLength: CONTENT_URL_MAX_LENGTH }) : '',
+    );
+    if (!title || urlErrorKey) return;
 
     const draft: CourseContentDraft = {
       type: type,

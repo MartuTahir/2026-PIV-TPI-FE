@@ -2,11 +2,15 @@ import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   computed,
   effect,
   inject,
+  linkedSignal,
   signal,
+  viewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import {
   GenericButton,
@@ -20,6 +24,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { pollEvery } from '../../../../../../core/utils/poll-every';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
@@ -48,6 +53,9 @@ import {
   NewAlertItemKind,
 } from '../../ui/new-item-drawer/new-item-drawer.component';
 import { ALERTS_HELP_TOPICS } from '../../help-topics';
+
+/** How often the alerts page silently reads the visible window and counters (5 minutes). */
+export const ALERTS_POLL_INTERVAL_MS = 5 * 60 * 1000;
 
 /**
  * Smart Container page component for managing alert thresholds and monitoring
@@ -80,9 +88,20 @@ import { ALERTS_HELP_TOPICS } from '../../help-topics';
   providers: [CourseLookupService, UserLookupService],
 })
 export class AlertsPageComponent {
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly alertsList = viewChild(ActiveAlertsListComponent);
+  readonly alertToDelete = signal<Alert | null>(null);
+  readonly isDeleteAlertOpen = signal(false);
+  readonly isDeletingAlert = signal(false);
   private readonly alertsService = inject(AlertsService);
   private readonly i18n = inject(I18nPort);
   private readonly userLookup = inject(UserLookupService);
+
+  /**
+   * Whether the account may see the thresholds. Backoffice answers even their list only with
+   * `backoffice.alerts.write`, so without it the thresholds tab is not offered and never read.
+   */
+  readonly canManageThresholds = inject(PermissionsService).can('manageAlertThresholds');
 
   /** Names the courses of the thresholds and the alerts, which come with ids only. */
   protected readonly courses = inject(CourseLookupService);
@@ -90,7 +109,9 @@ export class AlertsPageComponent {
   protected readonly help = ALERTS_HELP_TOPICS;
 
   /** Active tab: thresholds, threshold alerts or manual alerts. */
-  readonly activeTab = signal<'thresholds' | 'alerts' | 'manual'>('thresholds');
+  readonly activeTab = signal<'thresholds' | 'alerts' | 'manual'>(
+    this.canManageThresholds ? 'thresholds' : 'alerts',
+  );
 
   /**
    * Tabs of the page. The alerts tab lists every alert, the inactive ones too, so it is not called
@@ -99,7 +120,7 @@ export class AlertsPageComponent {
   readonly tabs = computed<GenericTabItem[]>(() => {
     // t() does not read the language signal: reading it here re-labels the tabs on a switch.
     this.i18n.lang();
-    return [
+    const tabs: GenericTabItem[] = [
       {
         id: 'thresholds',
         label: this.i18n.t('admin.alerts.tabs.thresholds'),
@@ -116,13 +137,26 @@ export class AlertsPageComponent {
         count: this.summary()?.manualAlerts,
       },
     ];
+    return this.canManageThresholds ? tabs : tabs.filter(tab => tab.id !== 'thresholds');
   });
 
   /** Filter by alert status (null = all). */
   readonly statusFilter = signal<AlertStatus | null>(null);
 
+  /**
+   * The thresholds are read the first time their tab opens and stay read: turning the resource off
+   * again would leave it idle, drop its value and show 0 in the tab count.
+   */
+  private readonly thresholdsOpened = linkedSignal<boolean, boolean>({
+    source: () => this.activeTab() === 'thresholds',
+    computation: (isOpen, previous) => isOpen || (previous?.value ?? false),
+  });
+
   /** Reactive resources. The course filter of the alerts tab narrows the list on the client. */
-  readonly thresholdsResource = this.alertsService.thresholdsResource();
+  readonly thresholdsResource = this.alertsService.thresholdsResource(
+    undefined,
+    computed(() => this.canManageThresholds && this.thresholdsOpened()),
+  );
   readonly alertQuery = signal<AlertPageQuery>(
     { page: 0, size: 6 },
     {
@@ -281,7 +315,9 @@ export class AlertsPageComponent {
     // The backend evaluates the thresholds on its own schedule: the page only reads the result
     // again, silently, so what the admin sees is always current. No button, no message.
     pollEvery(() => this.refreshVisible(), {
+      intervalMs: ALERTS_POLL_INTERVAL_MS,
       isBusy: () =>
+        this.isDeletingAlert() ||
         this.summaryResource.isLoading() ||
         this.alertsResource.isLoading() ||
         this.manualAlertsResource.isLoading(),
@@ -294,7 +330,9 @@ export class AlertsPageComponent {
    * @param id id of the tab picked in the tab list.
    */
   selectTab(id: string): void {
-    if (id === 'thresholds' || id === 'alerts' || id === 'manual') {
+    if ((id === 'thresholds' && this.canManageThresholds) || id === 'alerts' || id === 'manual') {
+      this.feedbackError.set(null);
+      this.feedbackSuccess.set(null);
       this.activeTab.set(id);
       if (id === 'thresholds') this.thresholdsResource.reload();
     }
@@ -320,6 +358,7 @@ export class AlertsPageComponent {
   }
 
   openCreateModal(): void {
+    if (!this.canManageThresholds) return;
     // The form opens beside the thresholds table, so that tab must be the visible one.
     this.activeTab.set('thresholds');
     this.selectedThreshold.set(null);
@@ -380,6 +419,56 @@ export class AlertsPageComponent {
     this.isDeleteModalOpen.set(true);
   }
 
+  requestDeleteAlert(alert: Alert): void {
+    if (this.isDeletingAlert()) return;
+    this.feedbackError.set(null);
+    this.feedbackSuccess.set(null);
+    this.alertToDelete.set(alert);
+    this.isDeleteAlertOpen.set(true);
+  }
+
+  cancelDeleteAlert(): void {
+    this.isDeleteAlertOpen.set(false);
+    this.alertToDelete.set(null);
+  }
+
+  confirmDeleteAlert(): void {
+    const alert = this.alertToDelete();
+    if (!alert || this.isDeletingAlert()) return;
+    this.cancelDeleteAlert();
+    this.isDeletingAlert.set(true);
+    this.feedbackError.set(null);
+    this.feedbackSuccess.set(null);
+    this.alertsService
+      .deleteAlert(alert.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => this.finishAlertDeletion(),
+        error: (error: unknown) => {
+          // Another administrator may have already removed the same alert.
+          if (backofficeErrorStatus(error) === 404) {
+            this.finishAlertDeletion();
+            return;
+          }
+          this.isDeletingAlert.set(false);
+          this.alertsList()?.focusResults();
+          if (this.activeTab() === 'alerts') {
+            this.feedbackError.set(this.i18n.t('admin.alerts.feedback.alertDeleteFailed'));
+          }
+        },
+      });
+  }
+
+  private finishAlertDeletion(): void {
+    this.isDeletingAlert.set(false);
+    this.alertsList()?.focusResults();
+    if (this.activeTab() === 'alerts') {
+      this.feedbackSuccess.set(this.i18n.t('admin.alerts.feedback.alertDeleted'));
+    }
+    this.alertsResource.reload();
+    this.summaryResource.reload();
+  }
+
   cancelDeleteThreshold(): void {
     this.isDeleteModalOpen.set(false);
     this.thresholdToDelete.set(null);
@@ -414,6 +503,7 @@ export class AlertsPageComponent {
   }
 
   openNotifyModal(alert: Alert): void {
+    if (this.isDeletingAlert()) return;
     this.alertToNotify.set(alert);
     this.feedbackError.set(null);
     this.feedbackSuccess.set(null);

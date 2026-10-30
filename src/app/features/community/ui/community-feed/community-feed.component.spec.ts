@@ -34,7 +34,7 @@ const card = (id: string, overrides: Partial<FeedCard> = {}): FeedCard => ({
   ...overrides,
 });
 
-const QUERY: FeedQuery = { tab: 'recent', q: '', tag: '', page: 0, size: 20 };
+const QUERY: FeedQuery = { tab: 'recent', q: '', tag: '', page: 0, size: 12 };
 
 describe('CommunityFeedComponent', () => {
   let fixture: ComponentFixture<CommunityFeedComponent>;
@@ -282,6 +282,30 @@ describe('CommunityFeedComponent', () => {
       expect(features.map(c => c.id)).toEqual(['p2']);
     });
 
+    it('hands each card the viewer and passes edit and delete requests up with the post id', () => {
+      const viewer = {
+        userId: 'u9',
+        cohortRole: 'STUDENT',
+        isStaff: false,
+        isReadOnly: false,
+        permissions: null,
+      };
+      render({ viewer });
+      const cards = fixture.debugElement
+        .queryAll(By.directive(CommunityPostCardComponent))
+        .map(debug => debug.componentInstance as CommunityPostCardComponent);
+      const edits = emitted<string>(next => feed.editRequested.subscribe(next));
+      const deletes = emitted<string>(next => feed.deleteRequested.subscribe(next));
+
+      expect(cards.map(c => c.viewer())).toEqual([viewer, viewer]);
+
+      cards[0]?.editRequested.emit('p1');
+      cards[1]?.deleteRequested.emit('p2');
+
+      expect(edits).toEqual(['p1']);
+      expect(deletes).toEqual(['p2']);
+    });
+
     it('is a list of cards, each one passing its tag up', () => {
       const host = render();
       const tags = emitted<string>(next => feed.tagSelected.subscribe(next));
@@ -306,20 +330,20 @@ describe('CommunityFeedComponent', () => {
       const host = render({ total: 57, query: { ...QUERY, page: 1 } });
 
       expect(host.querySelector('.results-summary')?.getAttribute('aria-live')).toBe('polite');
-      expect(host.querySelector('.results-summary')?.textContent).toContain('21–22 of 57');
-      expect(host.querySelector('generic-pagination')?.textContent).toContain('21–22 of 57');
+      expect(host.querySelector('.results-summary')?.textContent).toContain('13–14 of 57');
+      expect(host.querySelector('generic-pagination')?.textContent).toContain('13–14 of 57');
     });
   });
 
   describe('pagination', () => {
-    it('pages with the kit pagination, 10, 12 or 20 per page', () => {
+    it('pages with the kit pagination with 12 items and no page size selector', () => {
       render({ total: 57, query: { ...QUERY, page: 1, size: 12 } });
       const pagination = kit(GenericPagination);
 
       expect(pagination.total()).toBe(57);
       expect(pagination.page()).toBe(1);
       expect(pagination.pageSize()).toBe(12);
-      expect(pagination.pageSizeOptions()).toEqual([10, 12, 20]);
+      expect(pagination.pageSizeOptions()).toEqual([]);
       expect(pagination.navLabel()).toBe('common.pagination.nav');
     });
 

@@ -1,9 +1,5 @@
 <section class="parameter-catalog">
-  <!-- The help sits beside the heading, never inside it, so the page keeps its own name. -->
-  <div class="title-row">
-    <generic-title [level]="1">{{ 'admin.backoffice.parameters.catalog.title' | t }}</generic-title>
-    <app-help-hint [topic]="help.catalog" />
-  </div>
+  <generic-title [level]="1">{{ 'admin.backoffice.parameters.catalog.title' | t }}</generic-title>
 
   <header class="page-head">
     <div class="param-filters">
@@ -20,6 +16,7 @@
         <generic-button variant="primary" (click)="openCreateDrawer()">
           + {{ 'admin.backoffice.parameters.create.button' | t }}
         </generic-button>
+        <app-help-hint [topic]="help.catalog" />
       }
 
       @if (exportableRows().length > 0) {
@@ -88,6 +85,11 @@
                 {{ 'admin.backoffice.parameters.catalog.driftBadge' | t }}
               </generic-badge>
             }
+            @if (row['isDeprecated']) {
+              <generic-badge tone="neutral" size="sm">
+                {{ 'admin.backoffice.parameters.catalog.deprecatedBadge' | t }}
+              </generic-badge>
+            }
           </div>
           @if (row.description) {
             <p class="param-desc" [title]="row.description">{{ row.description }}</p>
@@ -104,7 +106,7 @@
             align="right"
             [attr.data-row-key]="row.key"
             [label]="'admin.backoffice.parameters.catalog.rowActionsAria' | t: { key: row.key }"
-            [items]="rowMenuItems()"
+            [items]="rowMenuFor(row)"
             [attr.title]="
               isReadOnly() ? ('admin.backoffice.parameters.catalog.readOnlyHint' | t) : null
             "
@@ -150,4 +152,49 @@
     (retryCapabilities)="retryCapabilities()"
     (cancelled)="closeCreateDrawer()"
   />
+
+  <generic-confirm-modal
+    destructive
+    [open]="paramToRestore() !== null"
+    [closeOnConfirm]="false"
+    [confirmDisabled]="isRestoring()"
+    [cancelDisabled]="isRestoring()"
+    [title]="restoreModalTitle()"
+    [message]="'admin.backoffice.parameters.restore.modalMessage' | t"
+    [confirmLabel]="'admin.backoffice.parameters.restore.confirmButton' | t"
+    [cancelLabel]="'admin.backoffice.parameters.restore.cancelButton' | t"
+    (confirmed)="confirmRestore()"
+    (cancelled)="cancelRestore()"
+  >
+    @if (restoreError(); as err) {
+      <generic-callout tone="danger">
+        <p>{{ err }}</p>
+      </generic-callout>
+    }
+
+    <div class="delete-impact-details">
+      @if (affectedMicroservicesForRestore().length > 0) {
+        <generic-callout
+          tone="warning"
+          [title]="'admin.backoffice.parameters.restore.affectedWarningTitle' | t"
+        >
+          <p>{{ 'admin.backoffice.parameters.restore.affectedWarningBody' | t }}</p>
+          <div class="affected-chips">
+            @for (consumer of affectedMicroservicesForRestore(); track consumer) {
+              <generic-badge tone="secondary" size="sm">
+                {{ consumer }}
+              </generic-badge>
+            }
+          </div>
+          <p class="warning-note">
+            {{ 'admin.backoffice.parameters.restore.affectedWarningNotice' | t }}
+          </p>
+        </generic-callout>
+      } @else {
+        <p class="no-consumers-notice">
+          {{ 'admin.backoffice.parameters.restore.noConsumersNotice' | t }}
+        </p>
+      }
+    </div>
+  </generic-confirm-modal>
 </section>

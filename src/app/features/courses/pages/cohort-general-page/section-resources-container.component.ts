@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -29,6 +28,7 @@ import { contentPreviewKindOf } from '../../data-access/content-preview';
 import { CourseContent } from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { errorStatus } from '../../data-access/http-error.utils';
 import { isHtmlPage } from '../../data-access/html-page';
 import { SectionsService } from '../../data-access/sections.service';
 import { RepositoryFolderTreeComponent } from '../../ui/repository-folder-tree/repository-folder-tree.component';
@@ -127,6 +127,8 @@ export class SectionResourcesContainerComponent {
   readonly roadmapOnly = input(false);
   /** Set only for a top-level card that represents an OWN roadmap unit. */
   readonly roadmapUnitId = input<string | null>(null);
+  /** Courses section a unit of a non-primary roadmap follows; it hosts its pages and repositories. */
+  readonly linkedCourseSectionId = input<string | undefined>(undefined);
   readonly showCompletion = input(false);
   readonly completionLabel = input('');
   readonly completionDescription = input('');
@@ -494,10 +496,12 @@ export class SectionResourcesContainerComponent {
     }
     return map;
   });
+  // Quiet: a failed read is the callout of this section, with its retry, not also a toast.
   readonly contentsResource = this.contentService.listContents(
     () => this.courseCohortId(),
     () => (this.roadmapOnly() ? undefined : this.courseSectionId()),
     () => this.roadmapOnly(),
+    { quiet: true },
   );
   readonly contents = computed<readonly CourseContent[]>(() => {
     const contents = this.contentsResource.error() ? [] : (this.contentsResource.value() ?? []);
@@ -521,6 +525,7 @@ export class SectionResourcesContainerComponent {
           : undefined;
       return {
         id: content.id,
+        courseSectionId: content.courseSectionId,
         title: content.title,
         kind: roadmapKindOf(content),
         icon: contentIconName(content),
@@ -549,13 +554,14 @@ export class SectionResourcesContainerComponent {
    * its draft and links the page on the way back), or a saved page to change.
    */
   private openHtmlPageEditor(contentId?: string): void {
+    // A unit of its own roadmap has no Courses section: the page is the course's.
+    const sectionId = this.roadmapOnly() ? this.linkedCourseSectionId() : this.courseSectionId();
     void this.router.navigate(
       [
         '/courses',
         this.courseCohortId(),
         'general',
-        'sections',
-        this.courseSectionId(),
+        ...(sectionId ? ['sections', sectionId] : []),
         'html-page',
       ],
       { queryParams: { ...(contentId ? { contentId } : {}), returnUrl: this.router.url } },
@@ -575,6 +581,11 @@ export class SectionResourcesContainerComponent {
     return this.nodes()?.addContent() ?? false;
   }
 
+  /** «Añadir contenido → Repositorio de GitHub» in a unit of its own roadmap. */
+  addRepository(): void {
+    this.nodes()?.addRepository();
+  }
+
   /**
    * Takes the teacher to make the resource a new reading needs, with the way back to this page,
    * where the node dialog opens again with the draft: the resources of the section to upload a
@@ -582,15 +593,15 @@ export class SectionResourcesContainerComponent {
    */
   openSectionResources(target: ResourceTarget = 'file'): void {
     if (target === 'html') {
-      if (this.roadmapOnly()) return;
       this.openHtmlPageEditor();
       return;
     }
     if (this.roadmapOnly()) {
-      void this.router.navigate(
-        ['/courses', this.courseCohortId(), 'general', 'resources', 'new'],
-        { queryParams: { returnUrl: this.router.url } },
-      );
+      // Only a unit of its own roadmap asks for a repository here; it is published for the course.
+      const page = target === 'repository' ? ['repository'] : ['resources', 'new'];
+      void this.router.navigate(['/courses', this.courseCohortId(), 'general', ...page], {
+        queryParams: { returnUrl: this.router.url },
+      });
       return;
     }
     void this.router.navigate(
@@ -628,11 +639,15 @@ export class SectionResourcesContainerComponent {
     if (contentId) this.removeResource(contentId);
   }
 
-  /** Deletes a material of the section listed as a pending node (a Courses content). */
+  /**
+   * Deletes a material of the section listed as a pending node (a Courses content). A one-off
+   * action: a failure is the global toast.
+   */
   removeResource(contentId: string): void {
     this.contentService.deleteContent(contentId).subscribe({
       next: () => this.contentsResource.reload(),
-      error: () => this.fileOpenError.set(this.i18n.t('courses.resources.removeError')),
+      // Handled: the global toast already told why.
+      error: () => undefined,
     });
   }
 
@@ -640,7 +655,6 @@ export class SectionResourcesContainerComponent {
     const content = this.contents().find(item => item.id === contentId);
     if (content) this.openFile(content);
   }
-  readonly fileOpenError = signal('');
 
   constructor() {
     // Read-only viewers have no course status widget opening the store: open it here so the
@@ -651,8 +665,9 @@ export class SectionResourcesContainerComponent {
     });
 
     effect(() => {
-      const error = this.contentsResource.error();
-      if (error instanceof HttpErrorResponse && [403, 404].includes(error.status)) {
+      // The interceptor rethrows the answer as an `ApiError`: read the status with `errorStatus`.
+      const status = errorStatus(this.contentsResource.error());
+      if (status === 403 || status === 404) {
         this.sectionsService?.invalidateListingCache();
       }
     });

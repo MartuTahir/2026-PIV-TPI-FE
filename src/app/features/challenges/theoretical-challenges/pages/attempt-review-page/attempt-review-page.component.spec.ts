@@ -76,6 +76,7 @@ describe('AttemptReviewPageComponent', () => {
       { itemVersionId: 3, pointsObtained: 12.5, pointsPossible: 25 },
       { itemVersionId: 4, pointsObtained: null, pointsPossible: 25 },
     ],
+    manuallyAdjusted: false,
     ...over,
   });
 
@@ -157,6 +158,21 @@ describe('AttemptReviewPageComponent', () => {
     expect(text()).toContain('1 de 4 correctas');
   });
 
+  it('puts the score in the header of its card, and the answer in a box of its own', () => {
+    render();
+
+    const head = questionAt(0).querySelector<HTMLElement>('.question-head');
+    expect(head?.querySelector('.status')?.textContent).toContain('Correcta');
+    expect(head?.querySelector('.status')?.textContent).toContain('25,00 de 25,00 pts');
+    expect([...(head?.children ?? [])].map(child => child.tagName)).toEqual([
+      'H2',
+      'APP-STATEMENT-VIEW',
+      'DIV',
+    ]);
+    expect(questionAt(0).querySelector('.answer-box')?.textContent).toContain('Tu respuesta');
+    expect(questionAt(0).querySelector('.answer-box li')).not.toBeNull();
+  });
+
   it('marks a question a professor still has to grade as pending (HU30-CA2)', () => {
     render();
 
@@ -170,7 +186,9 @@ describe('AttemptReviewPageComponent', () => {
     service.load.mockReturnValue(of({ view: { ...view, draft: null }, result: result() }));
     render();
 
-    expect(questionAt(0).textContent).toContain('No respondiste esta pregunta.');
+    expect(questionAt(0).querySelector('.answer-box')?.textContent).toContain(
+      'No respondiste esta pregunta.',
+    );
   });
 
   it('explains the state of an attempt a professor is still grading', () => {
@@ -202,17 +220,17 @@ describe('AttemptReviewPageComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelectorAll('li.question').length).toBe(0);
   });
 
-  it('tells the student that the attempt is not theirs on 403, and that it does not exist on 404', () => {
+  it('explains permission and availability without asserting ownership or existence', () => {
     service.load.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 403 })));
     render();
-    expect(text()).toContain('Este intento no es tuyo');
+    expect(text()).toContain('No tenés permiso para consultar estas respuestas');
 
     service.load.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
     render();
-    expect(text()).toContain('Este intento no existe');
+    expect(text()).toContain('No encontramos un intento disponible para revisar');
   });
 
-  it('tells the student that the attempt is not theirs on 403, and that it does not exist on 404, even when wrapped in ApiError', () => {
+  it('explains permission and availability also when wrapped in ApiError', () => {
     const apiError403 = new ApiError(
       {
         type: 'about:blank',
@@ -226,7 +244,7 @@ describe('AttemptReviewPageComponent', () => {
     );
     service.load.mockReturnValue(throwError(() => apiError403));
     render();
-    expect(text()).toContain('Este intento no es tuyo');
+    expect(text()).toContain('No tenés permiso para consultar estas respuestas');
 
     const apiError404 = new ApiError(
       {
@@ -241,7 +259,7 @@ describe('AttemptReviewPageComponent', () => {
     );
     service.load.mockReturnValue(throwError(() => apiError404));
     render();
-    expect(text()).toContain('Este intento no existe');
+    expect(text()).toContain('No encontramos un intento disponible para revisar');
   });
 
   describe('reviewErrorKey', () => {
@@ -334,6 +352,7 @@ describe('AttemptReviewPageComponent feedback and appeals (HU121, HU122)', () =>
       { itemVersionId: 1, pointsObtained: 50, pointsPossible: 50 },
       { itemVersionId: 4, pointsObtained: 40, pointsPossible: 50 },
     ],
+    manuallyAdjusted: false,
   };
   const service = { load: vi.fn() };
   const appeals = { list: vi.fn(), appeal: vi.fn() };

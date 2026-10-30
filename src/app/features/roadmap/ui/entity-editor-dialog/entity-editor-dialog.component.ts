@@ -46,7 +46,11 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { CONTENT_FILE_ACCEPT } from '../../../courses/data-access/course-content.models';
+import {
+  CONTENT_FILE_ACCEPT,
+  MAX_CONTENT_FILE_BYTES,
+  validateContentFile,
+} from '../../../courses/data-access/course-content.models';
 import { CourseContentService } from '../../../courses/data-access/course-content.service';
 import { CourseHtmlPageService } from '../../../courses/data-access/course-html-page.service';
 import {
@@ -66,6 +70,7 @@ import {
   emptyChallengePoolCatalog,
   type ChallengePoolCatalog,
   type ChallengePoolChoices,
+  type ChallengePoolItem,
   type ChallengePoolType,
 } from '../../data-access/challenge-pool/challenge-pool.models';
 import {
@@ -120,6 +125,12 @@ import { Icon3dComponent } from '../icon-3d/icon-3d.component';
 import { MonacoEditorComponent } from '../../../challenges/practical-challenges/ui/monaco/monaco-editor.component';
 import { ATTACHMENT_TYPE_LABEL, ICON_KEY_LABEL, NODE_TYPE_LABEL } from '../labels';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { QuizEditActionComponent } from '../../../challenges/ui/quiz-edit-action/quiz-edit-action.component';
+import {
+  QuizEditAvailability,
+  offersQuizEdit,
+  quizEditAvailability,
+} from '../../../challenges/utils/quiz-edit-availability.util';
 import {
   countIsInvalid,
   countOf,
@@ -156,6 +167,11 @@ const BIOME_VALUES: readonly Biome[] = [
 /** Unknown biome value -> meadow, so an unrecognized option never leaks into the model. */
 function normalizeBiome(value: string): Biome {
   return (BIOME_VALUES as readonly string[]).includes(value) ? (value as Biome) : 'meadow';
+}
+
+/** Course-level publications must omit an empty Courses section id. */
+function normalizeCourseSectionId(value: string | undefined): string | undefined {
+  return value === '' ? undefined : value;
 }
 
 export type EditorKind = 'section' | 'module' | 'attachment' | 'node';
@@ -256,6 +272,7 @@ interface PublishedResource {
   standalone: true,
   imports: [
     AllowedItemsPickerComponent,
+    QuizEditActionComponent,
     OverlayFocusDirective,
     GenericBadge,
     GenericButton,
@@ -313,6 +330,10 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly initialAvailable = input(true);
   /** The Motor archived the saved challenge (T-32.1): the dialog explains how to fix the node. */
   readonly challengeUnavailable = input(false);
+  /** Who is editing the node: the quiz questions of a challenge are offered only to its author. */
+  readonly currentUserId = input<string | null>(null);
+  /** An administrator manages every challenge, as in the catalog. */
+  readonly isAdmin = input(false);
   readonly initialIconKey = input<IconKey | undefined>(undefined);
   /** Courses material the reading node is linked to (HU-04); undefined when none. */
   readonly initialContentId = input<string | undefined>(undefined);
@@ -367,7 +388,7 @@ export class EntityEditorDialogComponent implements OnInit {
 
   /** A new reading can send the teacher to upload its resource (the host handles it). */
   readonly canAddResource = input(false);
-  /** HTML pages are published inside a Courses section, unlike cohort-level OWN materials. */
+  /** The Courses section for publications; absent for course-level OWN-unit content. */
   readonly allowHtmlPage = input(true);
   /** Destination for an inline upload started from this drawer. */
   readonly courseCohortId = input<string | null>(null);
@@ -456,6 +477,7 @@ export class EntityEditorDialogComponent implements OnInit {
   /** New readings wait for the teacher to explicitly choose their content source. */
   readonly materialSource = signal<MaterialSource | undefined>(undefined);
   readonly uploadModalOpen = signal(false);
+  readonly isUploadDragging = signal(false);
   readonly selectedUploadFiles = signal<File[]>([]);
   readonly uploadingResource = signal(false);
   readonly uploadError = signal('');
@@ -513,7 +535,6 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly htmlCanSave = computed(
     () =>
       !!this.courseCohortId() &&
-      !!this.courseSectionId() &&
       !!this.title().trim() &&
       !this.htmlLoading() &&
       !this.htmlSaving() &&
@@ -707,10 +728,30 @@ export class EntityEditorDialogComponent implements OnInit {
     if (PRACTICAL.status === 'loading' || THEORETICAL.status === 'loading') {
       return { status: 'loading', challenges: [] };
     }
-    const challenges = [...THEORETICAL.challenges, ...PRACTICAL.challenges];
+    const pooled = [...THEORETICAL.challenges, ...PRACTICAL.challenges];
+    const linked = this.linkedOutOfPool();
+    const challenges =
+      linked && !pooled.some(c => c.challengeId === linked.challengeId)
+        ? [linked, ...pooled]
+        : pooled;
     if (challenges.length) return { status: 'ready', challenges };
     const failed = PRACTICAL.status === 'error' || THEORETICAL.status === 'error';
     return { status: failed ? 'error' : 'empty', challenges };
+  });
+
+  /**
+   * The challenge the node arrives linked to when the pool cannot list it: the pool only holds
+   * published challenges, so one just authored from this node (still a draft) is listed from what
+   * the node knows, and shows selected instead of an empty catalog. Null without a known title,
+   * type and difficulty, or when the challenge is archived (its own notice covers it).
+   */
+  private readonly linkedOutOfPool = computed<ChallengePoolItem | null>(() => {
+    const challengeId = this.initialChallengeId();
+    const title = this.initialChallengeTitle().trim();
+    const type = challengePoolTypeOf(this.initialNodeType());
+    const difficulty = this.initialDifficulty();
+    if (!challengeId || !title || !type || !difficulty || this.challengeUnavailable()) return null;
+    return { challengeId, type, title, difficulty, authorId: '' };
   });
 
   /**
@@ -840,6 +881,31 @@ export class EntityEditorDialogComponent implements OnInit {
 
   readonly createdChallengeType = computed(() =>
     this.nodeType() === 'practical-challenge' ? 'PRACTICAL' : 'THEORETICAL',
+  );
+
+  /**
+   * The "Editar preguntas" action of the chosen theoretical challenge, with the same rule as the
+   * catalog panel: only its author or an administrator gets it, and an archived one shows it closed
+   * while it is still the chosen one; a replacement picked for it is judged on its own.
+   * Null when the action is not offered, so the generic "Editar" stays for practical challenges.
+   */
+  readonly chosenQuizEdit = computed<QuizEditAvailability | null>(() => {
+    if (!this.canAuthorChallenge() || this.createdChallengeType() !== 'THEORETICAL') return null;
+    const id = this.challengeId();
+    const item = this.challengeCatalog().challenges.find(c => c.challengeId === id);
+    const canManage = this.isAdmin() || (!!item && item.authorId === this.currentUserId());
+    if (!offersQuizEdit({ type: 'THEORETICAL' }, canManage)) return null;
+    return quizEditAvailability({
+      status: this.archivedChallengeChosen() ? 'ARCHIVED' : 'PUBLISHED',
+    });
+  });
+
+  /** A theoretical challenge someone else authored: neither its data nor its questions are ours. */
+  readonly chosenChallengeLocked = computed(
+    () =>
+      this.canAuthorChallenge() &&
+      this.createdChallengeType() === 'THEORETICAL' &&
+      this.chosenQuizEdit() === null,
   );
 
   chooseAnotherChallenge(): void {
@@ -1162,12 +1228,11 @@ export class EntityEditorDialogComponent implements OnInit {
 
   saveHtmlEditor(): void {
     const cohortId = this.courseCohortId();
-    const sectionId = this.courseSectionId();
+    const sectionId = normalizeCourseSectionId(this.courseSectionId());
     const htmlService = this.courseHtmlPageService;
     const contentService = this.courseContentService;
     if (
       !cohortId ||
-      !sectionId ||
       !this.htmlCanSave() ||
       (this.richContentFormat() === 'html' && !htmlService) ||
       (this.richContentFormat() === 'markdown' && !contentService)
@@ -1220,13 +1285,46 @@ export class EntityEditorDialogComponent implements OnInit {
   closeUploadModal(): void {
     if (this.uploadingResource()) return;
     this.uploadModalOpen.set(false);
+    this.isUploadDragging.set(false);
     this.selectedUploadFiles.set([]);
+    this.uploadError.set('');
     this.clearMaterialSourceSelection();
   }
 
   onUploadModalOpenChange(open: boolean): void {
     if (open) this.uploadModalOpen.set(true);
     else this.closeUploadModal();
+  }
+
+  onUploadDragOver(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!this.uploadingResource()) {
+      this.isUploadDragging.set(true);
+    }
+  }
+
+  onUploadDragLeave(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    const currentTarget = event.currentTarget as HTMLElement | null;
+    const relatedTarget = event.relatedTarget as Node | null;
+    if (currentTarget && relatedTarget && currentTarget.contains(relatedTarget)) {
+      return;
+    }
+    this.isUploadDragging.set(false);
+  }
+
+  onUploadDrop(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.isUploadDragging.set(false);
+    if (this.uploadingResource()) return;
+
+    const files = event.dataTransfer?.files;
+    if (files && files.length > 0) {
+      this.selectUploadFiles(Array.from(files));
+    }
   }
 
   closeExternalModal(): void {
@@ -1242,11 +1340,11 @@ export class EntityEditorDialogComponent implements OnInit {
 
   submitExternalResource(): void {
     const cohortId = this.courseCohortId();
-    const sectionId = this.courseSectionId();
+    const sectionId = normalizeCourseSectionId(this.courseSectionId());
     const title = this.title().trim();
     const url = this.externalUrl().trim();
     const service = this.courseContentService;
-    if (!cohortId || !sectionId || !service || this.uploadingResource()) return;
+    if (!cohortId || !service || this.uploadingResource()) return;
     if (!this.isValidExternalUrl(url)) {
       this.externalError.set(this.i18n.t('entityEditor.externalResourceError'));
       return;
@@ -1282,6 +1380,17 @@ export class EntityEditorDialogComponent implements OnInit {
 
   selectUploadFiles(files: File[]): void {
     const selected = files.slice(0, 1);
+    const [file] = selected;
+    if (file) {
+      const fileErrorKey = validateContentFile(file);
+      if (fileErrorKey) {
+        this.uploadError.set(
+          this.i18n.t(fileErrorKey, { maxMb: MAX_CONTENT_FILE_BYTES / (1024 * 1024) }),
+        );
+        this.selectedUploadFiles.set([]);
+        return;
+      }
+    }
     this.selectedUploadFiles.set(selected);
     if (selected[0]) this.adoptTitleFromFile(selected[0]);
     this.uploadError.set('');
@@ -1290,9 +1399,17 @@ export class EntityEditorDialogComponent implements OnInit {
   submitUpload(): void {
     const [file] = this.selectedUploadFiles();
     const cohortId = this.courseCohortId();
-    const sectionId = this.courseSectionId();
+    const sectionId = normalizeCourseSectionId(this.courseSectionId());
     const service = this.courseContentService;
-    if (!file || !cohortId || !sectionId || !service || this.uploadingResource()) return;
+    if (!file || !cohortId || !service || this.uploadingResource()) return;
+
+    const fileErrorKey = validateContentFile(file);
+    if (fileErrorKey) {
+      this.uploadError.set(
+        this.i18n.t(fileErrorKey, { maxMb: MAX_CONTENT_FILE_BYTES / (1024 * 1024) }),
+      );
+      return;
+    }
 
     this.uploadingResource.set(true);
     this.uploadError.set('');

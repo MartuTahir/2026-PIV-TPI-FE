@@ -16,9 +16,12 @@ import {
   GenericButtonStyle,
   GenericCard,
   GenericIcon,
+  GenericIconButton,
+  GenericTooltip,
   type GenericIconName,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import type { NodeCountedAttempt } from '../../data-access/challenge-attempt/node-feedback.service';
 import type { MissingRule, NodeType } from '../../data-access/roadmap/roadmap.models';
@@ -28,30 +31,6 @@ import { explainRule, type ExplainedGroup } from '../../domain/missing-rule';
 import { resolveStudentNodeStatus } from '../../domain/node-student-status';
 import { NODE_BLOCK_REASON_LABEL, NODE_TYPE_LABEL } from '../labels';
 import { MissingRuleComponent } from '../missing-rule/missing-rule.component';
-
-function formatUnlockDate(availableAt: string, locale: string): { date: string; time: string } {
-  if (!availableAt) return { date: '', time: '' };
-  if (availableAt.includes(' ') && !availableAt.includes('T')) {
-    const parts = availableAt.split(' ');
-    return { date: parts[0], time: parts.slice(1).join(' ') };
-  }
-  const timestamp = Date.parse(availableAt);
-  if (!isNaN(timestamp)) {
-    const d = new Date(timestamp);
-    const date = new Intl.DateTimeFormat(locale, {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    }).format(d);
-    const time = new Intl.DateTimeFormat(locale, {
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    }).format(d);
-    return { date, time };
-  }
-  return { date: availableAt, time: '' };
-}
 
 type StatusTone = 'success' | 'neutral' | 'gold' | 'danger';
 
@@ -90,12 +69,14 @@ interface RowAction {
 }
 
 /** One row of the list, already resolved for the template. */
-interface NodeRow {
+export interface NodeRow {
   id: string;
   group: RowGroup;
   locked: boolean;
   title: string;
   meta: string;
+  /** Additional safe metadata shown only in the detail, including locked nodes. */
+  detailMeta?: string;
   /** Why the node is locked, in words; empty when it is not. */
   reason: string;
   typeIcon: GenericIconName;
@@ -154,160 +135,17 @@ function missingIdsOf(missing: MissingRule): string[] {
     GenericButtonStyle,
     GenericCard,
     GenericIcon,
+    GenericIconButton,
+    GenericTooltip,
     MissingRuleComponent,
     TPipe,
   ],
   styleUrl: './unit-node-list.component.css',
-  template: `
-    <div class="panel" role="group" [attr.aria-label]="listLabel()">
-      @for (group of groups(); track group.key) {
-        <section class="group">
-          @if (group.key === 'done') {
-            <generic-button
-              block
-              variant="quiet"
-              size="sm"
-              [ariaExpanded]="doneOpen()"
-              [ariaControls]="'unit-node-done'"
-              (click)="doneOpen.set(!doneOpen())"
-            >
-              <generic-icon name="check" [size]="14" />
-              {{ group.title }}
-              <span class="group-count">{{ group.rows.length }}</span>
-              <generic-icon
-                class="done-chevron"
-                [class.done-chevron-open]="doneOpen()"
-                name="chevron"
-                [size]="14"
-              />
-            </generic-button>
-            @if (doneOpen()) {
-              <div id="unit-node-done">
-                <ng-container
-                  [ngTemplateOutlet]="list"
-                  [ngTemplateOutletContext]="{ rows: group.rows, label: group.title }"
-                />
-              </div>
-            }
-          } @else {
-            <h3 class="group-title">
-              {{ group.title }}
-              <span class="group-count">{{ group.rows.length }}</span>
-            </h3>
-            <ng-container
-              [ngTemplateOutlet]="list"
-              [ngTemplateOutletContext]="{ rows: group.rows, label: group.title }"
-            />
-          }
-        </section>
-      }
-    </div>
-
-    <ng-template #list let-rows="rows" let-label="label">
-      <ul class="node-list" [attr.aria-label]="label">
-        @for (row of rows; track row.id) {
-          <li>
-            <generic-card padding="sm">
-              <div
-                class="node-card"
-                [class.node-card-locked]="row.locked"
-                (mouseenter)="highlighted.emit(row.id)"
-                (mouseleave)="highlighted.emit(null)"
-                (focusin)="highlighted.emit(row.id)"
-                (focusout)="highlighted.emit(null)"
-              >
-                <div class="node-head">
-                  <generic-icon class="node-type" [name]="row.typeIcon" [size]="18" />
-                  <h4 class="node-title">
-                    @if (row.action && !row.action.button) {
-                      <a
-                        class="node-title-link"
-                        [routerLink]="worldLink()"
-                        [queryParams]="{ node: row.action.targetId }"
-                        queryParamsHandling="merge"
-                        [attr.aria-label]="row.action.ariaLabel"
-                        [attr.aria-current]="row.selected ? 'location' : null"
-                        (click)="picked.emit(row.action.targetId)"
-                      >
-                        {{ row.title }}
-                      </a>
-                    } @else {
-                      {{ row.title }}
-                    }
-                  </h4>
-                  <generic-badge [tone]="row.statusTone" size="sm" class="node-status-badge">
-                    <generic-icon [name]="row.statusIcon" [size]="12" />
-                    {{ row.statusLabel }}
-                  </generic-badge>
-                </div>
-
-                @if (row.next) {
-                  <p class="node-next">
-                    <generic-icon name="star" [size]="12" />
-                    {{ 'unitNodeList.next' | t }}
-                  </p>
-                }
-                @if (row.selected) {
-                  <p class="node-here">
-                    <generic-icon name="map" [size]="12" />
-                    {{ 'unitNodeList.here' | t }}
-                  </p>
-                }
-                @if (row.meta) {
-                  <p class="node-meta">{{ row.meta }}</p>
-                }
-                @if (row.locked) {
-                  @if (row.reason) {
-                    <p class="node-reason">
-                      {{ 'unitNodeList.reason' | t: { reason: row.reason } }}
-                    </p>
-                  }
-                  @if (row.missingRule; as rule) {
-                    <app-missing-rule
-                      [explained]="rule.explained"
-                      [missing]="rule.missing"
-                      [names]="visibleNames()"
-                    />
-                  } @else {
-                    @for (note of row.notes; track note) {
-                      <p class="node-pending">{{ note }}</p>
-                    }
-                  }
-                }
-                @if (row.fog) {
-                  <p class="node-fog">
-                    <span aria-hidden="true">🌫️</span>
-                    {{ row.fog }}
-                  </p>
-                }
-                @if (row.action; as action) {
-                  @if (action.button) {
-                    <a
-                      genericButton
-                      size="sm"
-                      class="node-action"
-                      variant="secondary"
-                      [routerLink]="worldLink()"
-                      [queryParams]="{ node: action.targetId }"
-                      queryParamsHandling="merge"
-                      [attr.aria-label]="action.ariaLabel"
-                      (click)="picked.emit(action.targetId)"
-                    >
-                      {{ action.label }}
-                      <generic-icon name="arrow-right" [size]="14" />
-                    </a>
-                  }
-                }
-              </div>
-            </generic-card>
-          </li>
-        }
-      </ul>
-    </ng-template>
-  `,
+  templateUrl: './unit-node-list.component.html',
 })
 export class UnitNodeListComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regional = inject(RegionalFormatService);
   private readonly visits = inject(VisitService);
   readonly nodes = input.required<readonly UnitNodeEntry[]>();
   readonly courseCohortId = input.required<string>();
@@ -341,6 +179,9 @@ export class UnitNodeListComponent {
    * node again does not change the URL, so the page would not notice it otherwise.
    */
   readonly picked = output<string>();
+  /** Compact map index keeps status and actions visible; explanatory text belongs to the detail. */
+  readonly compact = input(false);
+  readonly detailsRequested = output<NodeRow>();
   /** The node the pointer or the focus is on, or null when it leaves: the map lights it. */
   readonly highlighted = output<string | null>();
 
@@ -364,13 +205,20 @@ export class UnitNodeListComponent {
   ]);
 
   /** Names of the nodes the student sees; a locked one never reveals its title (HU-05 CA2). */
-  protected readonly visibleNames = computed(
-    () =>
-      new Map([
-        ...this.nodeNames(),
-        ...this.nodes().flatMap(node => (node.title ? [[node.id, node.title] as const] : [])),
-      ]),
-  );
+  protected readonly visibleNames = computed(() => {
+    // Even an inconsistent payload must not reveal a locked title through another node's rule.
+    const restricted = new Set(
+      this.nodes()
+        .filter(node => node.status === 'locked' || this.fogged().has(node.id))
+        .map(node => node.id),
+    );
+    return new Map([
+      ...[...this.nodeNames()].filter(([id]) => !restricted.has(id)),
+      ...this.nodes().flatMap(node =>
+        !restricted.has(node.id) && node.title ? [[node.id, node.title] as const] : [],
+      ),
+    ]);
+  });
 
   protected readonly rows = computed((): NodeRow[] => {
     this.i18n.lang();
@@ -453,6 +301,12 @@ export class UnitNodeListComponent {
         position,
       }),
       meta: '',
+      detailMeta: this.i18n.t('unitNodeList.meta', {
+        type: this.i18n.t(NODE_TYPE_LABEL[node.type]),
+        requirement: this.i18n.t(
+          node.isMandatory ? 'unitNodeList.mandatory' : 'unitNodeList.optional',
+        ),
+      }),
       reason,
       typeIcon: TYPE_ICON[node.type],
       statusLabel: this.i18n.t('unitNodeList.locked'),
@@ -565,16 +419,28 @@ export class UnitNodeListComponent {
     };
   }
 
+  /** Legacy display strings cannot be zoned; ISO instants follow the system settings. */
+  private formatUnlockDate(availableAt: string): { date: string; time: string } {
+    if (/^\d{4}-\d{2}-\d{2}(?:T|$)/.test(availableAt) && !Number.isNaN(Date.parse(availableAt))) {
+      return {
+        date: this.regional.date(availableAt),
+        time: availableAt.includes('T') ? this.regional.time(availableAt) : '',
+      };
+    }
+    const [date, ...time] = availableAt.split(' ');
+    return { date, time: time.join(' ') };
+  }
+
   /** Why the node is locked, written: the generic reason, or the date or unit it waits for. */
   private lockReasonOf(node: UnitNodeEntry): string {
     const unitLockReason = this.unitLockReason();
     if (node.blockReason === 'unit_prerequisite_pending' && unitLockReason) return unitLockReason;
     if (node.blockReason === 'date_restricted' && node.availableAt) {
-      const { date } = formatUnlockDate(node.availableAt, this.i18n.locale());
+      const { date } = this.formatUnlockDate(node.availableAt);
       return this.i18n.t(NODE_BLOCK_REASON_LABEL[node.blockReason], { date });
     }
     if (node.blockReason === 'exam_date_restricted' && node.availableAt) {
-      const { date, time } = formatUnlockDate(node.availableAt, this.i18n.locale());
+      const { date, time } = this.formatUnlockDate(node.availableAt);
       return this.i18n.t(NODE_BLOCK_REASON_LABEL[node.blockReason], { date, time });
     }
     return this.i18n.t(NODE_BLOCK_REASON_LABEL[node.blockReason ?? 'unknown']);

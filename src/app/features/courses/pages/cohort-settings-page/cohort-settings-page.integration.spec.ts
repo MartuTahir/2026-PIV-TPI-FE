@@ -15,7 +15,6 @@ import { expect, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { unsavedChangesGuard } from '../../../challenges/data-access/unsaved-changes.guard';
-import { CourseAlertsService } from '../../../notifications/data-access/services/course-alerts.service';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortFacade } from '../../data-access/cohort.facade';
@@ -184,17 +183,6 @@ describe('CohortSettingsPageComponent (integration)', () => {
             createBindCode: vi.fn(() => of({ deepLink: '', expiresAt: '' })),
           },
         },
-        {
-          provide: CourseAlertsService,
-          useValue: {
-            createRulesResource: () => ({
-              value: () => [],
-              isLoading: () => false,
-              error: () => null,
-              reload: vi.fn(),
-            }),
-          },
-        },
       ],
     });
     facade = TestBed.inject(CohortContextFacade);
@@ -220,7 +208,7 @@ describe('CohortSettingsPageComponent (integration)', () => {
     );
     await settle();
 
-    expect(service.getCohortById).toHaveBeenCalledExactlyOnceWith('cohort-1');
+    expect(service.getCohortById).toHaveBeenCalledExactlyOnceWith('cohort-1', { quiet: true });
     expect(approved.calibrationRequirement()).toBe('met');
     expect(approved.aiCalibrationHint()).toBe('');
 
@@ -383,7 +371,9 @@ describe('CohortSettingsPageComponent (integration)', () => {
     saveBarButton('Guardar cambios').click();
     await settle();
 
-    expect(root().querySelector('.save-status')?.classList).toContain('is-error');
+    expect(root().querySelector('generic-callout[tone="danger"]')?.textContent).toContain(
+      'No se guardaron los cambios',
+    );
     expect(displayNameInput().value).toBe('Comisión 2');
     expect(section('general').classList).toContain('is-modified');
   });
@@ -550,14 +540,14 @@ describe('CohortSettingsPageComponent (authoring HTTP boundary)', () => {
       canWrite: true,
     });
     await harness.navigateByUrl('/courses/cohort-1/settings', CohortSettingsPageComponent);
-    await settle();
     await answerCohortReread(overrides);
+    await settle();
   }
 
   /**
    * Answers the cohort reread the page starts on entry to refresh the calibration status.
-   * Its detail also reads the teaching staff, so both reads are answered before the save
-   * under test; anything else stays pending and fails the test through `controller.verify()`.
+   * Its detail also reads the teaching staff and Git configuration, so all entry reads are
+   * answered before the save under test; anything else fails through `controller.verify()`.
    */
   async function answerCohortReread(overrides: Partial<CourseCohortDetail> = {}): Promise<void> {
     const detail = { ...cohort, ...overrides };
@@ -584,6 +574,9 @@ describe('CohortSettingsPageComponent (authoring HTTP boundary)', () => {
       expect(staff.request.method).toBe('GET');
       staff.flush({ content: [] });
     }
+    const gitConfig = controller.expectOne('/api/course/course-cohorts/cohort-1/git');
+    expect(gitConfig.request.method).toBe('GET');
+    gitConfig.flush({ provider: 'GITHUB', configured: false, enabled: false });
     await settle();
   }
 
@@ -611,17 +604,6 @@ describe('CohortSettingsPageComponent (authoring HTTP boundary)', () => {
             }),
             save: vi.fn(() => of(undefined)),
             createBindCode: vi.fn(() => of({ deepLink: '', expiresAt: '' })),
-          },
-        },
-        {
-          provide: CourseAlertsService,
-          useValue: {
-            createRulesResource: () => ({
-              value: () => [],
-              isLoading: () => false,
-              error: () => null,
-              reload: vi.fn(),
-            }),
           },
         },
       ],

@@ -28,6 +28,7 @@ import {
   BreadcrumbService,
   ParentCrumb,
 } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
+import { AttemptSettlementService } from '../../data-access/attempt-settlement.service';
 import { IntegrityTelemetryService } from '../../data-access/integrity-telemetry.service';
 import { SyncChannelService } from '../../../../roadmap/data-access/roadmap/sync-channel.service';
 import {
@@ -62,6 +63,7 @@ describe('AttemptPageComponent', () => {
     grade: null,
     submittedAt: null,
     items: [],
+    manuallyAdjusted: false,
   };
   const view = {
     contentId: 'c-1',
@@ -131,6 +133,8 @@ describe('AttemptPageComponent', () => {
         // These specs cover the arcade (HU74), which the app ships turned off.
         { provide: ARCADE_ENABLED, useFactory: (): boolean => arcadeEnabled },
         { provide: StudentAttemptService, useValue: service },
+        // The settlement reads Motor and Accounting; these specs have no course to read it from.
+        { provide: AttemptSettlementService, useValue: { settle: vi.fn() } },
         {
           provide: IntegrityTelemetryService,
           useValue: {
@@ -161,7 +165,7 @@ describe('AttemptPageComponent', () => {
             return pets;
           },
         },
-        provideFakeI18n(spanishSubset('attemptResult')),
+        provideFakeI18n(spanishSubset('attemptResult', 'myAttempts')),
         provideRouter([]),
       ],
     });
@@ -606,7 +610,7 @@ describe('AttemptPageComponent', () => {
     expect(page.saveState()).toBe('idle');
   });
 
-  it('PR475: exposes inline detail through a visible result action', () => {
+  it('PR475: opens the inline detail at once after a delivery, with the answers one click away', () => {
     service.submit.mockReturnValue(
       of({
         ...open,
@@ -618,16 +622,10 @@ describe('AttemptPageComponent', () => {
     render().submit();
     vi.advanceTimersByTime(ANIMATION_MS);
     fixture.detectChanges();
-    const buttons = Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll('generic-button'),
-    );
-    const detail = buttons.find(button =>
-      button.textContent?.includes('theoretical.attempt.result.showDetail'),
-    );
-    expect(detail).toBeDefined();
-    detail?.dispatchEvent(new Event('click'));
-    fixture.detectChanges();
     expect(fixture.componentInstance.showDetail()).toBe(true);
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('.result-row')).not.toBeNull();
+    expect(root.textContent).toContain('theoretical.attempt.result.viewAnswers');
   });
 
   it('PR475: ignores the previous attempt delivery and its animation after navigation', () => {
@@ -729,6 +727,31 @@ describe('AttemptPageComponent', () => {
     expect(page.saveState()).toBe('error');
   });
 
+  it('keeps the typed answer after an unconfirmed save without submitting it automatically', () => {
+    service.saveDraft.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
+    const page = render();
+
+    page.answer(7, { value: true });
+    vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+
+    expect(page.saveError()).toBe('theoretical.attempt.errors.save');
+    expect(page.answers()).toEqual({ 7: { value: true } });
+    expect(service.saveDraft).toHaveBeenCalledTimes(1);
+    expect(service.submit).not.toHaveBeenCalled();
+  });
+
+  it('does not report an unconfirmed submission as accepted or resubmit it automatically', () => {
+    service.submit.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
+    const page = render();
+
+    page.submit();
+
+    expect(page.submitError()).toBe('theoretical.attempt.errors.submit');
+    expect(service.submit).toHaveBeenCalledTimes(1);
+    expect(page.submitted()).toBe(false);
+    expect(page.submitting()).toBe(false);
+  });
+
   it('translates the 409 of a forward only draft by its key (HU74)', () => {
     service.saveDraft.mockReturnValue(
       throwError(
@@ -762,7 +785,7 @@ describe('AttemptPageComponent', () => {
     vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
 
     // The fake i18n answers with the key: the raw text of the backend is not shown.
-    expect(page.saveError()).toBe('theoretical.attempt.errors.save');
+    expect(page.saveError()).toBe('theoretical.attempt.errors.writeConflict');
   });
 
   describe('problem responses wrapped by the HTTP interceptor', () => {
@@ -800,7 +823,7 @@ describe('AttemptPageComponent', () => {
       vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
 
       expect(page.saveState()).toBe('error');
-      expect(page.saveError()).toBe('theoretical.attempt.errors.save');
+      expect(page.saveError()).toBe('theoretical.attempt.errors.writeConflict');
     });
 
     it('never shows the generic engine placeholder as the save error', () => {
@@ -811,7 +834,7 @@ describe('AttemptPageComponent', () => {
       vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
 
       expect(page.saveError()).not.toBe('The request is invalid.');
-      expect(page.saveError()).toBe('theoretical.attempt.errors.save');
+      expect(page.saveError()).toBe('theoretical.attempt.errors.saveFailed');
     });
 
     /** A problem with a `code` the shared dictionary has no text for, as the interceptor throws it. */
@@ -848,7 +871,7 @@ describe('AttemptPageComponent', () => {
       page.answer(7, { value: true });
       vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
 
-      expect(page.saveError()).toBe('theoretical.attempt.errors.save');
+      expect(page.saveError()).toBe('theoretical.attempt.errors.saveFailed');
       expect(page.saveError()).not.toContain('NullPointerException');
     });
 
@@ -858,7 +881,7 @@ describe('AttemptPageComponent', () => {
 
       page.submit();
 
-      expect(page.submitError()).toBe('theoretical.attempt.errors.submit');
+      expect(page.submitError()).toBe('theoretical.attempt.errors.submitFailed');
     });
 
     it('shows the screen text when the load fails with a code the dictionary does not know', () => {
@@ -867,14 +890,14 @@ describe('AttemptPageComponent', () => {
       expect(render().loadError()).toBe('theoretical.attempt.errors.generic');
     });
 
-    it('shows the agreed text of an access-denied save, never its detail', () => {
+    it('shows the contextual permission text of an access-denied save, never its detail', () => {
       service.saveDraft.mockReturnValue(throwError(() => accessDenied()));
       const page = render();
 
       page.answer(7, { value: true });
       vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
 
-      expect(page.saveError()).toBe('No tenés permisos para realizar esta acción.');
+      expect(page.saveError()).toBe('theoretical.attempt.errors.writeForbidden');
       expect(page.saveError()).not.toContain('user 42');
     });
 
@@ -883,7 +906,7 @@ describe('AttemptPageComponent', () => {
       expect(render().loadError()).toBe('theoretical.attempt.errors.notFound');
     });
 
-    it("explains a 403 as someone else's attempt", () => {
+    it('explains a 403 as missing permission without asserting ownership', () => {
       service.view.mockReturnValue(throwError(() => problem(403, 'Forbidden')));
       expect(render().loadError()).toBe('theoretical.attempt.errors.forbidden');
     });
@@ -1393,7 +1416,7 @@ describe('AttemptPageComponent', () => {
     expect(pageText()).not.toContain('Tu nota');
   });
 
-  it("explains a 403 as someone else's attempt", () => {
+  it('explains a 403 as missing permission without asserting ownership', () => {
     service.view.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 403 })));
     const page = render();
 
@@ -2197,30 +2220,27 @@ describe('AttemptPageComponent', () => {
         expect(page.delivery()).toBe('idle');
       });
 
-      it('"Ver detalle" shows what went right and wrong, in the page', () => {
+      it('the delivery shows what went right and wrong at once, in the page', () => {
         service.submit.mockReturnValue(of(graded(100)));
         const page = render();
         page.submit();
         vi.advanceTimersByTime(ANIMATION_MS);
         fixture.detectChanges();
-        expect(host().querySelector('.result-row')).toBeNull();
 
-        page.openDetail();
-        fixture.detectChanges();
-
+        // The detail comes with the grade, with no click in between.
         expect(page.delivery()).toBe('idle');
         expect(host().querySelector('.result-row .outcome-label')?.textContent?.trim()).toBe(
           'Correcta',
         );
       });
 
-      it('once delivered, shows the grade in the page and a button to see the answers', () => {
+      it('once delivered, shows the grade with the detail below and a button to see the answers', () => {
         service.submit.mockReturnValue(of(graded(100)));
         render().submit();
         vi.advanceTimersByTime(ANIMATION_MS);
         fixture.detectChanges();
 
-        expect(host().querySelector('.result-row')).toBeNull();
+        expect(host().querySelector('.result-row')).not.toBeNull();
         expect(pageText()).toContain('Tu nota');
         expect(button('theoretical.attempt.result.viewAnswers')).toBeDefined();
       });
@@ -2391,7 +2411,7 @@ describe('AttemptPageComponent', () => {
 
       const notice = host().querySelector('.bar .notice');
       expect(notice?.getAttribute('role')).toBe('alert');
-      expect(notice?.textContent).toContain('theoretical.attempt.errors.save');
+      expect(notice?.textContent).toContain('theoretical.attempt.errors.saveFailed');
       expect(host().querySelector('.attempt-footer')).toBeNull();
     });
   });
@@ -2582,7 +2602,7 @@ describe('AttemptPageComponent', () => {
       button(label)?.click();
       fixture.detectChanges();
     };
-    /** Presses the view that is not shown in the Clásico / Arcade control, as a click does. */
+    /** Presses the view that is not shown in the Classic / Arcade control, as a click does. */
     const toggleMode = (): void => {
       host().querySelector<HTMLButtonElement>('.mode-switch button[aria-pressed="false"]')?.click();
       fixture.detectChanges();
@@ -2812,8 +2832,8 @@ describe('AttemptPageComponent', () => {
       vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
       fixture.detectChanges();
 
-      expect(page.saveError()).toBe('theoretical.attempt.errors.save');
-      expect(pageText()).toContain('theoretical.attempt.errors.save');
+      expect(page.saveError()).toBe('theoretical.attempt.errors.writeConflict');
+      expect(pageText()).toContain('theoretical.attempt.errors.writeConflict');
     });
 
     it('gives the walkway the fixed questions when the student comes back to it (HU74)', () => {

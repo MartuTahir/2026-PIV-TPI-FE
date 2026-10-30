@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import { CanActivateFn, Router } from '@angular/router';
+import { CanActivateFn, Router, UrlTree } from '@angular/router';
 import { Observable, catchError, map, of } from 'rxjs';
 
 import { LoggerService } from '../../../core/logger/logger.service';
@@ -12,6 +12,22 @@ export const COHORT_ID_PARAM = 'cohortId';
 
 /** Path of the page shown when the user does not belong to a Course Cohort. */
 export const ACCESS_DENIED_PATH = '/courses/access-denied';
+
+/**
+ * Where a guard of a restricted cohort tab sends the user when the membership read fails. A 403
+ * or 404 is a real refusal: the access-denied page. A server or network failure is not a missing
+ * permission, so it goes to the cohort's general tab, whose layout explains it and offers a retry.
+ */
+export function membershipFailureRedirect(
+  router: Router,
+  cohortId: string,
+  error: unknown,
+): UrlTree {
+  const status = errorStatus(error);
+  return router.parseUrl(
+    status === 403 || status === 404 ? ACCESS_DENIED_PATH : `/courses/${cohortId}/general`,
+  );
+}
 
 /**
  * Resolves the authenticated user's membership for the cohort route param

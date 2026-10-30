@@ -14,9 +14,21 @@ import { filter, map } from 'rxjs';
 import type { GenericBreadcrumbItem } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../i18n';
+import {
+  isPlatformRoute,
+  organizationPathPrefix,
+  scopeOrganizationPath,
+} from '../../organization/organization-route.util';
 import { PermissionsService } from '../../services/permissions.service';
 import { TokenStoreService } from '../../services/token-store.service';
-import { NAVIGATION_BY_ROLE, isNavItemActive, navigationFor } from '../navigation/navigation';
+import {
+  NAVIGATION_BY_ROLE,
+  isNavItemActive,
+  navigationFor,
+  navigationForRole,
+  platformNavigation,
+  primaryRole,
+} from '../navigation/navigation';
 
 const HOME_PATHS = new Set(Object.values(NAVIGATION_BY_ROLE).map(nav => nav.primary[0]?.path));
 
@@ -76,18 +88,30 @@ export class BreadcrumbService {
     const trail: PageCrumb[] = [];
 
     // The same menu the rail shows, so a section the rail hides is not in the trail either.
-    const menu = navigationFor(this.tokenStore.roles(), capability =>
-      this.permissions.can(capability),
-    );
+    const can = (capability: Parameters<PermissionsService['can']>[0]): boolean =>
+      this.permissions.can(capability);
+    const role = primaryRole(this.tokenStore.roles());
+    const menu = isPlatformRoute(url)
+      ? platformNavigation(can)
+      : role === 'ADMIN' || role === 'GESTOR'
+        ? navigationFor(this.tokenStore.roles(), can)
+        : navigationForRole(role, can);
     const section = [...menu.primary, ...menu.secondary].find(item => isNavItemActive(item, url));
     // The home shortcut already is the role's first destination: do not say it twice.
     const sources = this.sources();
-    if (section && !HOME_PATHS.has(section.path) && !sources.some(s => s.replacesSection))
-      trail.push({ label: this.i18n.t(section.labelKey), path: section.path });
+    const sectionCrumb: PageCrumb | null =
+      section && section.path !== '/platform' && !HOME_PATHS.has(section.path)
+        ? {
+            label: this.i18n.t(section.labelKey),
+            path: scopeOrganizationPath(organizationPathPrefix(url), section.path),
+          }
+        : null;
+    if (sectionCrumb && !sources.some(s => s.replacesSection)) trail.push(sectionCrumb);
 
     trail.push(...sources.filter(s => s.leading).flatMap(s => s.crumbs()));
 
-    trail.push(...this.withPageParent(this.routeCrumbs(this.router.routerState.snapshot.root)));
+    const routes = this.withPageParent(this.routeCrumbs(this.router.routerState.snapshot.root));
+    trail.push(...this.withoutSectionRoute(routes, sectionCrumb));
     trail.push(...sources.filter(s => !s.leading).flatMap(s => s.crumbs()));
 
     // A crumb titled like the one before it (a route named like its section) would repeat it.
@@ -143,6 +167,24 @@ export class BreadcrumbService {
 
   private isCrumbList(crumb: NonNullable<ParentCrumb>): crumb is readonly PageCrumb[] {
     return Array.isArray(crumb);
+  }
+
+  /**
+   * Leaves out the crumb of the shell section's own route (titled like the section for the browser
+   * tab) and the child routes that inherit that title: the section crumb, or the page crumbs that
+   * replace it, already stand for it, and crumbs a page binds ahead of the routes would otherwise
+   * put it back further down the trail. Matched by path and label, so a later route titled like
+   * the section stays.
+   */
+  private withoutSectionRoute(routeTrail: PageCrumb[], section: PageCrumb | null): PageCrumb[] {
+    if (!section) return routeTrail;
+    const start = routeTrail.findIndex(
+      crumb => crumb.path === section.path && crumb.label === section.label,
+    );
+    if (start < 0) return routeTrail;
+    let end = start + 1;
+    while (routeTrail[end]?.label === section.label) end++;
+    return [...routeTrail.slice(0, start), ...routeTrail.slice(end)];
   }
 
   /** Puts the crumb a page named as its parent in the place of the route crumb above the page. */

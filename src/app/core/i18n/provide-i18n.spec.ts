@@ -58,14 +58,46 @@ describe('provideI18n initializer', () => {
   });
 
   it('persists the language the user picks afterwards', async () => {
+    // GIVEN
     const i18n = await setup();
     TestBed.tick();
 
+    // WHEN
+    await i18n.selectLang('en');
+    TestBed.tick();
+
+    // THEN
+    expect(localStorage.getItem('tpi.lang')).toBe('en');
+    expect(document.documentElement.lang).toBe('en');
+  });
+
+  it('does not remember a language the app applies on its own, but still syncs <html lang>', async () => {
+    // GIVEN
+    const i18n = await setup();
+    TestBed.tick();
+
+    // WHEN
     await i18n.setLang('en');
     TestBed.tick();
 
-    expect(localStorage.getItem('tpi.lang')).toBe('en');
+    // THEN
+    expect(i18n.lang()).toBe('en');
+    expect(localStorage.getItem('tpi.lang')).toBeNull();
     expect(document.documentElement.lang).toBe('en');
+  });
+
+  it('does not remember a pick whose dictionary fails to load', async () => {
+    // GIVEN
+    const i18n = await setup(['en']);
+    TestBed.tick();
+
+    // WHEN
+    await i18n.selectLang('en').catch(() => undefined);
+    TestBed.tick();
+
+    // THEN
+    expect(i18n.lang()).toBe('es');
+    expect(localStorage.getItem('tpi.lang')).toBeNull();
   });
 
   it('finishes booting when the saved dictionary fails to load, so the app never stays blank', async () => {

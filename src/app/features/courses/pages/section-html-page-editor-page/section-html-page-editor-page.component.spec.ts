@@ -87,7 +87,7 @@ describe('SectionHtmlPageEditorPageComponent', () => {
         {
           provide: CourseContentService,
           useValue: {
-            listSectionContents: () => ({
+            listContents: () => ({
               hasValue: () => true,
               value: () => [savedPage],
               status: () => 'resolved',
@@ -112,7 +112,7 @@ describe('SectionHtmlPageEditorPageComponent', () => {
             source: () => of(savedCode),
           },
         },
-        { provide: ToastService, useValue: { show: toast } },
+        { provide: ToastService, useValue: { show: toast, toasts: signal([]) } },
       ],
     })
       .overrideComponent(SectionHtmlPageEditorPageComponent, {
@@ -138,6 +138,22 @@ describe('SectionHtmlPageEditorPageComponent', () => {
   const text = (): string => (host().textContent ?? '').replace(/\s+/g, ' ');
   const navigate = (): MockInstance<Router['navigateByUrl']> =>
     vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+
+  it('saves a page of a unit that exists only in its roadmap for the course, without a section', async () => {
+    fixture = TestBed.createComponent(SectionHtmlPageEditorPageComponent);
+    fixture.componentRef.setInput('cohortId', 'c9');
+    page = fixture.componentInstance;
+    fixture.detectChanges();
+    await vi.runOnlyPendingTimersAsync();
+    const go = navigate();
+
+    page.title.set('Clase 1');
+    page.setHtml('<p>Contenido</p>');
+    page.save();
+
+    expect(published).toEqual([['c9', undefined, 'Clase 1', '<p>Contenido</p>']]);
+    expect(go).toHaveBeenCalledWith('/courses/c9/general');
+  });
 
   describe('a new page', () => {
     beforeEach(() => create());
@@ -310,7 +326,10 @@ describe('SectionHtmlPageEditorPageComponent', () => {
       page.title.set('Clase 1');
       page.save();
       expect(published).toEqual([['c1', 's1', 'Clase 1', '<p>Contenido</p>']]);
-      expect(toast).toHaveBeenCalledWith('Página guardada', { tone: 'success' });
+      expect(toast).toHaveBeenCalledWith(
+        'Página guardada',
+        expect.objectContaining({ tone: 'success' }),
+      );
       expect(go).toHaveBeenCalledWith('/courses/c1/general');
     });
 
@@ -334,7 +353,7 @@ describe('SectionHtmlPageEditorPageComponent', () => {
       expect(page.saving()).toBe(false);
     });
 
-    it('says in plain words when Courses does not accept HTML files yet', () => {
+    it('picks the message by status, never by the English detail of the backend', () => {
       publish = () =>
         throwError(
           () =>
@@ -347,7 +366,17 @@ describe('SectionHtmlPageEditorPageComponent', () => {
       page.setHtml('<p>Contenido</p>');
       page.save();
       fixture.detectChanges();
-      expect(text()).toContain('El servidor de cursos todavía no acepta páginas HTML');
+      expect(text()).toContain('El servidor no aceptó la página.');
+      expect(text()).not.toContain('Allowed types');
+    });
+
+    it('says in plain words when Courses does not accept the page file', () => {
+      publish = () => throwError(() => new HttpErrorResponse({ status: 415 }));
+      page.title.set('Clase 1');
+      page.setHtml('<p>Contenido</p>');
+      page.save();
+      fixture.detectChanges();
+      expect(text()).toContain('El servidor no aceptó el archivo de la página.');
     });
 
     it('refuses a page over the size limit', () => {
@@ -393,7 +422,10 @@ describe('SectionHtmlPageEditorPageComponent', () => {
 
       expect(published).toEqual([]);
       expect(replaced).toEqual([['c1', 's1', 'k1', 'Bienvenida', '<h1>Hola de nuevo</h1>']]);
-      expect(toast).toHaveBeenCalledWith('Página actualizada', { tone: 'success' });
+      expect(toast).toHaveBeenCalledWith(
+        'Página actualizada',
+        expect.objectContaining({ tone: 'success' }),
+      );
       expect(go).toHaveBeenCalledWith('/courses/c1/general');
     });
 
@@ -405,7 +437,7 @@ describe('SectionHtmlPageEditorPageComponent', () => {
       page.save();
       expect(toast).toHaveBeenCalledWith(
         'La versión anterior no se pudo borrar: eliminala desde la unidad.',
-        { tone: 'warning' },
+        expect.objectContaining({ tone: 'warning' }),
       );
     });
 

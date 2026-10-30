@@ -1,8 +1,11 @@
-import { signal } from '@angular/core';
+import { registerLocaleData } from '@angular/common';
+import localeEsAr from '@angular/common/locales/es-AR';
+import { type WritableSignal, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { type Observable, of, throwError } from 'rxjs';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { provideSystemSettingsTesting } from '../../../../core/config/system-settings/system-settings.testing';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { BadgesDataPort } from '../../data-access/badges/badges-data.port';
@@ -34,7 +37,11 @@ const BADGES: StudentBadges = {
   ],
 };
 
+const SEEN_KEY = 'tpi.badges.seen.course-1.student-1';
+
 describe('StudentBadgesComponent («Mis insignias»)', () => {
+  beforeEach(() => localStorage.clear());
+
   async function render(
     answer: () => Observable<StudentBadges> = () => of(BADGES),
     userId: string | null = 'student-1',
@@ -46,6 +53,7 @@ describe('StudentBadgesComponent («Mis insignias»)', () => {
     const getStudentBadges = vi.fn(answer);
     TestBed.configureTestingModule({
       providers: [
+        provideSystemSettingsTesting(),
         provideSpanishI18n(),
         { provide: BadgesDataPort, useValue: { getStudentBadges } },
         {
@@ -57,6 +65,9 @@ describe('StudentBadgesComponent («Mis insignias»)', () => {
     const fixture = TestBed.createComponent(StudentBadgesComponent);
     fixture.componentRef.setInput('courseCohortId', 'course-1');
     fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    // The celebration opens from an effect that runs after the badges arrive: one more pass shows it.
     await fixture.whenStable();
     fixture.detectChanges();
     return { fixture, el: fixture.nativeElement as HTMLElement, getStudentBadges };
@@ -75,6 +86,82 @@ describe('StudentBadgesComponent («Mis insignias»)', () => {
     expect(text).toContain('Sección completada sin perder vidas · Obtenida el 12/10/2026');
     expect(text).toContain('Insignias pendientes (1)');
     expect(text).toContain('XP mínimo acumulado: 500');
+  });
+
+  it('says which node earns a pending badge of a node, whether or not it is unlocked', async () => {
+    const nodeBadges: StudentBadges = {
+      earned: [],
+      pending: [
+        {
+          badgeId: 'b-3',
+          code: 'GENERIC_STAR',
+          name: 'Coleccionista',
+          description: 'Insignia por nodo — se otorga al completar el nodo elegido.',
+          type: 'PER_NODE',
+          nodeId: 'n-1',
+        },
+      ],
+    };
+    const { fixture, el } = await render(() => of(nodeBadges));
+    expect(el.textContent).toContain('nodo elegido');
+
+    fixture.componentRef.setInput(
+      'nodes',
+      new Map([['n-1', { name: 'Variables y tipos', unit: 'Unidad 1' }]]),
+    );
+    fixture.detectChanges();
+
+    expect(el.textContent).toContain('Variables y tipos');
+    expect(el.textContent).toContain('Unidad 1');
+    expect(el.textContent).not.toContain('nodo elegido');
+  });
+
+  it('draws the pending badges of the list as locked, like the cards, and the earned ones in color', async () => {
+    const { fixture, el } = await render();
+    (fixture.componentInstance as unknown as { view: WritableSignal<string> }).view.set('list');
+    fixture.detectChanges();
+
+    const tables = el.querySelectorAll('generic-table');
+
+    expect(tables).toHaveLength(2);
+    expect(tables[0].querySelector('.row-name')?.classList.contains('row-locked')).toBe(false);
+    expect(tables[1].querySelector('.row-name')?.classList.contains('row-locked')).toBe(true);
+  });
+
+  describe('detail of a badge', () => {
+    const card = (el: HTMLElement, name: string): HTMLButtonElement | null =>
+      el.querySelector<HTMLButtonElement>(`button[aria-label^="Insignia: ${name}"]`);
+
+    it('opens the detail of an earned badge with how it was earned and when', async () => {
+      const { fixture, el } = await render();
+
+      card(el, 'Sin rasguños')!.click();
+      fixture.detectChanges();
+
+      const detail = el.querySelector('.detail')?.textContent ?? '';
+      expect(detail).toContain('Obtenida');
+      expect(detail).toContain('12/10/2026');
+      expect(detail).toContain('Cómo se consigue');
+      expect(detail).toContain('Sección completada sin perder vidas');
+    });
+
+    it('opens the detail of a pending badge saying it is locked and what earns it', async () => {
+      const { fixture, el } = await render();
+
+      card(el, 'Experto')!.click();
+      fixture.detectChanges();
+
+      const detail = el.querySelector('.detail')?.textContent ?? '';
+      expect(detail).toContain('Bloqueada');
+      expect(detail).toContain('XP mínimo acumulado: 500');
+      expect(detail).not.toContain('Obtenida');
+    });
+
+    it('shows nothing of a detail until a card is clicked', async () => {
+      const { el } = await render();
+
+      expect(el.querySelector('.detail')).toBeNull();
+    });
   });
 
   it('says there are none yet when nothing was earned', async () => {
@@ -102,4 +189,60 @@ describe('StudentBadgesComponent («Mis insignias»)', () => {
     const { getStudentBadges } = await render(undefined, null);
     expect(getStudentBadges).not.toHaveBeenCalled();
   });
+
+  describe('celebration of a badge just earned', () => {
+    it('celebrates nothing the first time: the badges earned long ago are not all new', async () => {
+      const { el } = await render();
+
+      expect(el.textContent).not.toContain('¡Ganaste');
+      expect(JSON.parse(localStorage.getItem(SEEN_KEY) ?? '[]')).toEqual(['b-1']);
+    });
+
+    it('celebrates a badge earned since the last visit, with a button to see them', async () => {
+      localStorage.setItem(SEEN_KEY, JSON.stringify(['b-0']));
+
+      const { el } = await render();
+
+      expect(el.textContent).toContain('¡Ganaste una insignia!');
+      expect(el.textContent).toContain('Ver mis insignias');
+      expect(el.querySelectorAll('.confetti').length).toBeGreaterThan(0);
+      expect(el.querySelector('.celebration')?.getAttribute('aria-hidden')).toBe('true');
+    });
+
+    it('remembers it, so reloading the page does not celebrate it again', async () => {
+      localStorage.setItem(SEEN_KEY, JSON.stringify(['b-0']));
+      await render();
+      TestBed.resetTestingModule();
+
+      const { el } = await render();
+
+      expect(el.textContent).not.toContain('¡Ganaste');
+    });
+
+    it('does not celebrate what was already seen', async () => {
+      localStorage.setItem(SEEN_KEY, JSON.stringify(['b-1']));
+
+      const { el } = await render();
+
+      expect(el.textContent).not.toContain('¡Ganaste');
+    });
+
+    it('says how many when there are several', async () => {
+      localStorage.setItem(SEEN_KEY, JSON.stringify(['b-0']));
+      const many: StudentBadges = {
+        pending: [],
+        earned: [
+          ...BADGES.earned,
+          { ...BADGES.earned[0], badgeId: 'b-9', name: 'Otra', grantedIn: '2026-10-13T15:00:00Z' },
+        ],
+      };
+
+      const { el } = await render(() => of(many));
+
+      expect(el.textContent).toContain('¡Ganaste 2 insignias!');
+    });
+  });
 });
+
+// Register the locale used by the real regional formatter.
+beforeEach(() => registerLocaleData(localeEsAr, 'es-AR'));

@@ -232,6 +232,13 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
                 }}
               </p>
             }
+            @if (current.manuallyAdjusted) {
+              <p>
+                <generic-badge tone="gold" appearance="soft" size="sm">
+                  {{ 'theoretical.attempt.review.manuallyAdjusted' | t }}
+                </generic-badge>
+              </p>
+            }
             <p>
               {{
                 'theoretical.attempt.review.summary'
@@ -260,35 +267,42 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
             @for (question of current.questions; track question.itemVersionId) {
               <li class="question" [attr.data-outcome]="question.outcome">
                 <generic-card padding="md">
-                  <article [attr.aria-labelledby]="'review-q-' + question.position">
-                    <h2 class="question-title" [id]="'review-q-' + question.position">
-                      {{ 'theoretical.attempt.review.question' | t: { number: question.position } }}
-                    </h2>
-                    <app-statement-view class="statement" [statement]="question.statement" />
+                  <article
+                    class="question-card"
+                    [attr.aria-labelledby]="'review-q-' + question.position"
+                  >
+                    <header class="question-head">
+                      <h2 class="question-title" [id]="'review-q-' + question.position">
+                        {{
+                          'theoretical.attempt.review.question' | t: { number: question.position }
+                        }}
+                      </h2>
+                      <app-statement-view class="statement" [statement]="question.statement" />
 
-                    <div class="status">
-                      <generic-badge [tone]="tone(question.outcome)" size="sm">
-                        <span aria-hidden="true">{{ icon(question.outcome) }}</span>
-                        {{ 'theoretical.attempt.review.outcome.' + question.outcome | t }}
-                      </generic-badge>
-                      <span class="points">
-                        @if (question.pointsObtained !== null) {
-                          {{
-                            'theoretical.attempt.review.points'
-                              | t
-                                : {
-                                    obtained: question.pointsObtained,
-                                    possible: question.pointsPossible,
-                                  }
-                          }}
-                        } @else {
-                          {{
-                            'theoretical.attempt.review.pointsPending'
-                              | t: { possible: question.pointsPossible }
-                          }}
-                        }
-                      </span>
-                    </div>
+                      <div class="status">
+                        <generic-badge [tone]="tone(question.outcome)" size="sm">
+                          <span aria-hidden="true">{{ icon(question.outcome) }}</span>
+                          {{ 'theoretical.attempt.review.outcome.' + question.outcome | t }}
+                        </generic-badge>
+                        <span class="points">
+                          @if (question.pointsObtained !== null) {
+                            {{
+                              'theoretical.attempt.review.points'
+                                | t
+                                  : {
+                                      obtained: question.pointsObtained,
+                                      possible: question.pointsPossible,
+                                    }
+                            }}
+                          } @else {
+                            {{
+                              'theoretical.attempt.review.pointsPending'
+                                | t: { possible: question.pointsPossible }
+                            }}
+                          }
+                        </span>
+                      </div>
+                    </header>
 
                     @if (question.variables.length > 0) {
                       <h3 class="part-title">{{ 'theoretical.attempt.review.variables' | t }}</h3>
@@ -301,21 +315,23 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
                       </ul>
                     }
 
-                    <h3 class="part-title">{{ 'theoretical.attempt.review.yourAnswer' | t }}</h3>
-                    @if (question.answered) {
-                      <ul class="answer">
-                        @for (line of question.lines; track $index) {
-                          <li>
-                            @if (line.label !== null) {
-                              <span class="part-label">{{ line.label }}:</span>
-                            }
-                            {{ line.text }}
-                          </li>
-                        }
-                      </ul>
-                    } @else {
-                      <p class="muted">{{ 'theoretical.attempt.review.noAnswer' | t }}</p>
-                    }
+                    <div class="answer-box">
+                      <h3 class="part-title">{{ 'theoretical.attempt.review.yourAnswer' | t }}</h3>
+                      @if (question.answered) {
+                        <ul class="answer">
+                          @for (line of question.lines; track $index) {
+                            <li>
+                              @if (line.label !== null) {
+                                <span class="part-label">{{ line.label }}:</span>
+                              }
+                              {{ line.text }}
+                            </li>
+                          }
+                        </ul>
+                      } @else {
+                        <p class="muted">{{ 'theoretical.attempt.review.noAnswer' | t }}</p>
+                      }
+                    </div>
                     @if (question.outcome === 'pending') {
                       <p class="muted">{{ 'theoretical.attempt.review.pendingNote' | t }}</p>
                     }
@@ -380,7 +396,7 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
       }
 
       .muted {
-        color: var(--tpi-muted, #6b7280);
+        color: var(--tpi-text-secondary);
         font-size: 0.875rem;
       }
 
@@ -392,20 +408,68 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
         list-style: none;
       }
 
+      .question-card {
+        container-type: inline-size;
+      }
+
+      /* Title and statement share the wide column; the score sits in the top right corner. */
+      .question-head {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas:
+          'title status'
+          'statement status';
+        gap: var(--space-2) var(--space-3);
+        align-items: start;
+      }
+
       .question-title {
-        margin: 0 0 0.25rem;
+        grid-area: title;
+        margin: 0;
         font-size: 1rem;
       }
 
       .statement {
-        margin: 0 0 0.75rem;
+        grid-area: statement;
+        min-width: 0;
       }
 
       .status {
+        grid-area: status;
         display: flex;
         flex-wrap: wrap;
         align-items: center;
+        justify-self: end;
         gap: 0.75rem;
+      }
+
+      /* Narrow cards (phones, high zoom): the score drops under the title, in reading order. */
+      @container (max-width: 36rem) {
+        .question-head {
+          grid-template-columns: minmax(0, 1fr);
+          grid-template-areas:
+            'title'
+            'statement'
+            'status';
+        }
+
+        .status {
+          justify-self: start;
+        }
+      }
+
+      /* The student's own answer, boxed so it stands apart from the feedback and the statement. */
+      .answer-box {
+        margin-top: var(--space-3);
+        padding: var(--space-3);
+        border: 1px solid var(--tpi-border);
+        border-left: 0.25rem solid var(--tpi-primary);
+        border-radius: var(--radius-control);
+        background: color-mix(in srgb, var(--tpi-primary) 14%, transparent);
+      }
+
+      .answer-box .part-title {
+        margin-top: 0;
       }
 
       .points {

@@ -33,8 +33,9 @@ import {
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { RegionalFormatService } from '../../../../core/format/regional-format.service';
+import { userErrorMessage } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { ApiError, httpStatusOf } from '../../../../core/models/problem-details.model';
+import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import { MultiSelectDropdownComponent } from '../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.component';
 import { MultiSelectOption } from '../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.models';
@@ -55,6 +56,7 @@ import {
   PanelSearchResult,
 } from '../../data-access/chat-panel.models';
 import { ChatPanelStateService } from '../../data-access/chat-panel-state.service';
+import { ChatDirectorySearchService } from '../../data-access/chat-directory-search.service';
 import { ChatGroupInvitationsService } from '../../data-access/chat-group-invitations.service';
 import { ChatMessageRequestsService } from '../../data-access/chat-message-requests.service';
 import {
@@ -73,6 +75,7 @@ import { ChatPanelComponent } from '../../ui/chat-panel/chat-panel.component';
 import { ChatPanelRequestsComponent } from '../../ui/chat-panel-requests/chat-panel-requests.component';
 import { ChatBroadcastIconComponent } from '../../ui/chat-broadcast-icon/chat-broadcast-icon.component';
 import { ChatComposeListComponent } from '../../ui/chat-compose-list/chat-compose-list.component';
+import { ChatFirstMessageComponent } from '../../ui/chat-first-message/chat-first-message.component';
 import { PickablePerson } from '../../ui/chat-people-picker/chat-people-picker.component';
 import { CourseChannelPageComponent } from '../course-channel-page/course-channel-page.component';
 import { DirectConversationPageComponent } from '../direct-conversation-page/direct-conversation-page.component';
@@ -108,6 +111,7 @@ type ChatPanelListStatus = 'loading' | 'ready' | 'error';
     ChatPanelComponent,
     ChatPanelRequestsComponent,
     ChatComposeListComponent,
+    ChatFirstMessageComponent,
     ChatNotesComponent,
     ChatPanelListComponent,
     ChatPanelSearchResultsComponent,
@@ -143,6 +147,7 @@ export class ChatPanelPageComponent {
   private readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);
   private readonly chat = inject(ChatService);
+  private readonly directorySearch = inject(ChatDirectorySearchService);
   private readonly difusionHistoryStore = inject(ChatDifusionHistoryService);
   private readonly regional = inject(RegionalFormatService);
   private readonly i18n = inject(I18nPort);
@@ -176,12 +181,25 @@ export class ChatPanelPageComponent {
   /** Why the last attempt to create a group failed; null when nothing failed. */
   readonly newGroupError = signal<string | null>(null);
 
-  /** Everyone the caller can reach, once each, for the "+" directory. */
+  /** Person a first message is being written to; null while that form is closed. */
+  readonly firstMessageTo = signal<{
+    readonly userId: string;
+    readonly name: string;
+    readonly courseId: string | null;
+  } | null>(null);
+  /** Why the last first message could not be sent; null when nothing failed. */
+  readonly firstMessageError = signal<string | null>(null);
+
+  /**
+   * People the "+" directory lists, once each and never the caller. Typing searches every student and
+   * professor of the platform; with nothing typed it suggests the people of the caller's courses.
+   */
   readonly composePeople = computed<readonly PanelDirectoryPerson[]>(() => {
     const self = this.auth.currentUser()?.id ?? null;
     const seen = new Set<string>();
     const people: PanelDirectoryPerson[] = [];
-    for (const person of this.directoryPeople()) {
+    const source = this.isSearching() ? this.searchResults() : this.directoryPeople();
+    for (const person of source) {
       if (!person.userId || person.userId === self || seen.has(person.userId)) continue;
       seen.add(person.userId);
       people.push(person);
@@ -297,16 +315,16 @@ export class ChatPanelPageComponent {
   /** Raw search text with the surrounding spaces trimmed. */
   readonly trimmedQuery = computed(() => this.state.query().trim());
 
-  /** Whether the user is searching someone in their courses. */
+  /** Whether the user is searching for someone. */
   readonly isSearching = computed(() => this.trimmedQuery().length > 0);
 
-  /** People of every course roster that match the query, each tagged with its course. */
+  /** Every student and professor of the platform that matches the query, once each. */
   readonly searchResults = computed<readonly PanelSearchResult[]>(() =>
-    this.data.searchAll(this.trimmedQuery()),
+    this.directorySearch.results(),
   );
 
-  /** Whether the directory offers of any course are still being resolved. */
-  readonly searchLoading = computed(() => this.data.searchingAny());
+  /** Whether the search is still waiting for its answer. */
+  readonly searchLoading = computed(() => this.directorySearch.loading());
 
   /** A new room is being opened: the results stay on screen but cannot be selected again. */
   readonly opening = signal(false);
@@ -361,6 +379,11 @@ export class ChatPanelPageComponent {
   private reloadedForPending = false;
 
   constructor() {
+    effect(() => {
+      const query = this.trimmedQuery();
+      untracked(() => this.directorySearch.setQuery(query));
+    });
+
     effect(() => {
       const scope = this.noteScope();
       untracked(() => {
@@ -511,7 +534,10 @@ export class ChatPanelPageComponent {
   selectTab(value: string): void {
     const tab = this.tabOptions().find(option => option.value === value);
     if (!tab) return;
-    if (tab.value !== this.state.tab()) this.closeNewGroup();
+    if (tab.value !== this.state.tab()) {
+      this.closeNewGroup();
+      this.closeFirstMessage();
+    }
     this.state.selectTab(tab.value as ChatPanelTab);
   }
 
@@ -585,24 +611,53 @@ export class ChatPanelPageComponent {
   /**
    * Opens the direct conversation of a searched person and switches the panel to it.
    * A person who already has a room of their course opens it directly, without a
-   * round-trip; otherwise the backend is asked to open (or reuse) the room, and a
-   * failure is reported to the user without leaving the list.
+   * round-trip; anybody else gets the first-message form, since a request needs its text.
    */
   openResult(
     result: PanelDirectoryPerson & { readonly existingConversationId?: string | null },
     isCurrent: () => boolean = () => true,
-  ): Subscription | undefined {
+  ): void {
     if (this.opening() || !isCurrent()) return;
     if (result.existingConversationId != null) {
       this.state.openTarget({ kind: 'direct', conversationId: result.existingConversationId });
       return;
     }
+    this.startFirstMessage(result, this.state.courseId());
+  }
+
+  /** Opens the first-message form for someone the caller has never written to. */
+  private startFirstMessage(person: PanelDirectoryPerson, fallbackCourseId: string | null): void {
+    this.newGroupOpen.set(false);
+    this.firstMessageError.set(null);
+    this.firstMessageTo.set({
+      userId: person.userId,
+      name: person.name,
+      courseId: person.courseId ?? fallbackCourseId,
+    });
+  }
+
+  /** Leaves the first-message form without sending anything. */
+  closeFirstMessage(): void {
+    this.firstMessageTo.set(null);
+    this.firstMessageError.set(null);
+  }
+
+  /**
+   * Sends the request with its first message. On success the form closes and the rooms reload;
+   * a refusal (a block, a request already waiting, a rejected text) stays on the form with the
+   * backend's reason.
+   */
+  sendFirstMessage(content: string): void {
+    const person = this.firstMessageTo();
+    if (!person || this.opening()) return;
     this.opening.set(true);
-    return this.chat
+    this.firstMessageError.set(null);
+    this.chat
       .createMessageRequest({
-        peerId: result.userId,
-        courseId: result.courseId ?? this.state.courseId(),
-        preview: null,
+        peerId: person.userId,
+        courseId: person.courseId,
+        preview: content,
+        clientMessageId: crypto.randomUUID(),
       })
       .pipe(
         finalize(() => this.opening.set(false)),
@@ -610,12 +665,14 @@ export class ChatPanelPageComponent {
       )
       .subscribe({
         next: () => {
-          if (isCurrent())
-            this.toast.success(this.i18n.t('chat.compose.sent', { name: result.name }));
+          this.firstMessageTo.set(null);
+          this.chat.conversations.reload();
+          this.toast.success(this.i18n.t('chat.compose.sent', { name: person.name }));
         },
-        error: (error: unknown) => {
-          if (isCurrent()) this.toast.error(this.openErrorText(error));
-        },
+        error: (error: unknown) =>
+          this.firstMessageError.set(
+            userErrorMessage(error, this.i18n, this.i18n.t('chat.firstMessage.errors.generic')),
+          ),
       });
   }
 
@@ -743,8 +800,8 @@ export class ChatPanelPageComponent {
   }
 
   /**
-   * Starts a 1:1 with one person. An existing room opens; a new one sends the request
-   * and stays on the directory.
+   * Starts a 1:1 with one person. An existing room opens; anybody else gets the
+   * first-message form, whose text opens the request.
    */
   writeTo(person: PanelDirectoryPerson): void {
     if (this.opening()) return;
@@ -754,21 +811,7 @@ export class ChatPanelPageComponent {
       this.state.openTarget({ kind: 'direct', conversationId: existing });
       return;
     }
-    this.opening.set(true);
-    this.chat
-      .createMessageRequest({
-        peerId: person.userId,
-        courseId: person.courseId ?? null,
-        preview: null,
-      })
-      .pipe(
-        finalize(() => this.opening.set(false)),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe({
-        next: () => this.toast.success(this.i18n.t('chat.compose.sent', { name: person.name })),
-        error: (error: unknown) => this.toast.error(this.openErrorText(error)),
-      });
+    this.startFirstMessage(person, null);
   }
 
   /** Leaves the form without creating anything. */
@@ -1167,14 +1210,16 @@ export class ChatPanelPageComponent {
     if (status === 403) return this.i18n.t('chat.difusion.errors.forbidden');
     if (status === 404) return this.i18n.t('chat.difusion.errors.notFound');
     if (status === 409) return this.i18n.t('chat.difusion.errors.conflict');
-    if (error instanceof ApiError && !error.hidesServerDetail) return error.message;
     return this.i18n.t('chat.difusion.sendFailed');
   }
 
   selectExpandedTab(value: string): void {
     const valid = ['individual', 'group', 'requests', 'difusion'] as const;
     if ((valid as readonly string[]).includes(value)) {
-      if (value !== this.expandedTab()) this.closeNewGroup();
+      if (value !== this.expandedTab()) {
+        this.closeNewGroup();
+        this.closeFirstMessage();
+      }
       this.expandedTab.set(value as 'individual' | 'group' | 'requests' | 'difusion');
     }
   }

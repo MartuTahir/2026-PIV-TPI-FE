@@ -13,9 +13,9 @@ import {
   viewChild,
   viewChildren,
 } from '@angular/core';
+import { NavigationStart, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter, switchMap } from 'rxjs';
-import { NavigationStart, Router } from '@angular/router';
 
 import {
   GenericButton,
@@ -29,6 +29,7 @@ import {
 
 import { userErrorMessage } from '../../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import {
@@ -167,6 +168,7 @@ export class LlmProvidersPanelComponent {
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly permissions = inject(PermissionsService);
   private readonly router = inject(Router, { optional: true });
   private scopePath: string | undefined;
 
@@ -204,6 +206,17 @@ export class LlmProvidersPanelComponent {
   readonly tests = signal<Readonly<Record<string, ProviderTestState>>>({});
 
   readonly isCourse = computed(() => this.scope().kind === 'course');
+  /**
+   * The global providers are written with `llm.provider.write` and their key funds with
+   * `llm.consumption.write`, codes an organization ADMIN does not hold: it reads them only.
+   * Course and personal keys keep their own backend rules.
+   */
+  readonly canEdit = computed(
+    () => this.scope().kind !== 'global' || this.permissions.can('manageAiProviders'),
+  );
+  readonly canEditFunds = computed(
+    () => this.scope().kind !== 'global' || this.permissions.can('manageAiFunds'),
+  );
   /** Copy of the panel for each scope: platform, course keys or the teacher's own keys. */
   readonly copy = computed(() => PANEL_COPY[this.scope().kind]);
   /** What this list is, behind the "i" beside the title (the scope picks the topic). */

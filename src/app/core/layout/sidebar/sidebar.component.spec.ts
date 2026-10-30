@@ -26,11 +26,13 @@ describe('SidebarComponent', () => {
         provideRouter([
           { path: 'admin/audit', component: PageStub },
           { path: 'admin/whitelist', component: PageStub },
+          { path: 'platform', component: PageStub },
         ]),
         provideSystemSettingsTesting(),
         provideFakeI18n({
           'navbar.mainNav': 'Navegación principal',
           'navbar.items.courses': 'Cursos',
+          'organization.platform.navigation.brand': 'Plataforma',
           'navbar.items.wallet': 'Billetera',
         }),
       ],
@@ -85,6 +87,26 @@ describe('SidebarComponent', () => {
     expect(host().querySelector('a.brand')).toBeNull();
   });
 
+  it('shows the organization name supplied by the active organization branding', () => {
+    fixture.componentRef.setInput('navigation', NAVIGATION_BY_ROLE.ADMIN);
+    fixture.componentRef.setInput('routePrefix', '/o/uba');
+    fixture.componentRef.setInput('brandName', 'Universidad de Buenos Aires');
+    fixture.detectChanges();
+
+    expect(host().querySelector('.brand-text')?.textContent?.trim()).toBe(
+      'Universidad de Buenos Aires',
+    );
+  });
+
+  it('uses a neutral platform brand on platform routes', async () => {
+    fixture.componentRef.setInput('navigation', NAVIGATION_BY_ROLE.ADMIN);
+    await TestBed.inject(Router).navigateByUrl('/platform');
+    fixture.detectChanges();
+
+    expect(host().querySelector('a.brand')?.textContent?.trim()).toBe('Plataforma');
+    expect(host().querySelector('a.brand')?.getAttribute('aria-label')).toBe('Plataforma');
+  });
+
   describe('with the organization logo disabled', () => {
     const initialLogoEnabled = environment.organizationLogoEnabled;
 
@@ -110,7 +132,7 @@ describe('SidebarComponent', () => {
       const textBrandLink = host().querySelector('a.brand');
       expect(textBrandLink).not.toBeNull();
       expect(textBrandLink?.getAttribute('href')).toBe('/admin');
-      expect(textBrandLink?.textContent?.trim()).toBe('TUP');
+      expect(textBrandLink?.textContent?.trim()).toBe('Plataforma');
     });
   });
 

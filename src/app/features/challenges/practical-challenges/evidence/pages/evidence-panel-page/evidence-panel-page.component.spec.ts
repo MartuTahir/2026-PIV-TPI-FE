@@ -513,11 +513,31 @@ describe('EvidencePanelPageComponent', () => {
     expect(component.activeTab()).toBe('summary');
   });
 
+  it('does not count technical notes or evidence integrity as signals to review', () => {
+    serviceStub.summaryValue = {
+      ...summary,
+      flags: [
+        { code: 'CLOCK_SKEW', severity: 'REVIEW', evidenceEventIds: ['skew-1'], detail: {} },
+        { code: 'CLOCK_SKEW', severity: 'REVIEW', evidenceEventIds: ['skew-2'], detail: {} },
+        { code: 'EGRESS_BLOCKED', severity: 'REVIEW', evidenceEventIds: ['egress'], detail: {} },
+        { code: 'CHAIN_BREAK', severity: 'REVIEW', evidenceEventIds: ['break'], detail: {} },
+      ],
+    };
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    expect(component.signals().count).toBe(0);
+    expect(component.signalTarget()?.kind).not.toBe('flag');
+  });
+
   it('leads the signal figure to its event in the trail and back, reading no content', () => {
     const eventId = '11111111-1111-4111-8111-111111111111';
     serviceStub.summaryValue = {
       ...summary,
-      flags: [{ code: 'CLOCK_SKEW', severity: 'REVIEW', evidenceEventIds: [eventId], detail: {} }],
+      flags: [
+        { code: 'CLOCK_SKEW', severity: 'REVIEW', evidenceEventIds: ['skew-event'], detail: {} },
+        { code: 'SUDDEN_COMPLETION', severity: 'REVIEW', evidenceEventIds: [eventId], detail: {} },
+      ],
     };
     fixture.detectChanges();
     const component = fixture.componentInstance;

@@ -2,6 +2,7 @@ import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  Injector,
   LOCALE_ID,
   computed,
   effect,
@@ -42,6 +43,7 @@ import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
 import { BackofficeStatusService } from '../../../07-admin-dashboard-shell/data-access/backoffice-status.service';
+import { serviceWhenAllowed } from '../../../07-admin-dashboard-shell/data-access/when-allowed';
 import { FreshnessHeaderBadgeComponent } from '../../../06-ingestion-monitor/ui/freshness-header-badge/freshness-header-badge.component';
 import { KpiDashboardService } from '../../../15-kpi-dashboard/data-access/kpi-dashboard.service';
 import {
@@ -68,6 +70,7 @@ import {
   describePanelFailure,
   isAccessDenied,
   livesSourceNoteKey,
+  platformRowKey,
   riskFilterItems,
   rowStudentIds,
   sameIds,
@@ -100,6 +103,9 @@ const FRESHNESS_RETRY_TICKS = PANEL_REFRESH_MS / FRESHNESS_REFRESH_MS;
  * would ask users-service for every student of the course and still tell the teacher nothing.
  */
 export const SEARCH_MIN_LENGTH = 2;
+
+/** What `scope` holds for the whole platform: a text no course id has. */
+const PLATFORM_SCOPE = '*platform*';
 
 /**
  * Smart page of the teacher panel (HU12). The course comes from the `courseId` route parameter
@@ -158,7 +164,15 @@ export class TeacherPanelPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly catalog = inject(AdminCourseCatalogService);
   private readonly backofficeStatus = inject(BackofficeStatusService);
-  private readonly kpiDashboard = inject(KpiDashboardService);
+  private readonly injector = inject(Injector);
+  /**
+   * The platform KPIs answer 403 to anyone but an ADMIN, and the service reads as soon as it exists,
+   * so only an ADMIN even creates it. The permission follows the snapshot, which can still be on its
+   * way when the page is built: the service is there from the moment it holds.
+   */
+  private readonly kpiDashboard = serviceWhenAllowed(this.injector, KpiDashboardService, () =>
+    this.permissions.can('viewPlatformKpis'),
+  );
 
   /** Course from the `reports/teacher/:courseId` route; absent on `reports/teacher`. */
   readonly courseId = input<string | undefined>(undefined);
@@ -178,7 +192,7 @@ export class TeacherPanelPageComponent {
         ids.add(alert.courseId);
       }
     }
-    for (const kpi of this.kpiDashboard.courseKpis()) {
+    for (const kpi of this.kpiDashboard()?.courseKpis() ?? []) {
       if (kpi.courseId && kpi.courseId !== 'ALL') {
         ids.add(kpi.courseId);
       }
@@ -189,13 +203,51 @@ export class TeacherPanelPageComponent {
   /** Risk level the panel opens filtered by (`?risk=RED`), as the overview links to it. */
   readonly risk = input<string | undefined>(undefined);
 
-  /** The course to show: the route parameter without spaces, or undefined when there is none. */
+  /** Whether the role may read the panel of every course together. */
+  readonly canSeePlatform = computed(() => this.permissions.can('viewPlatformTeacherPanel'));
+
+  /**
+   * An account that only holds the organization-wide code reads the panel of every course together
+   * and nothing of a single course (its endpoint asks `backoffice.reports.read`): it is not offered
+   * the course picker, and a course in the URL is not read for it (#1716).
+   */
+  readonly aggregateOnly = computed(
+    () => this.canSeePlatform() && !this.permissions.can('viewTeacherPanel'),
+  );
+
+  /**
+   * The course to show: the route parameter without spaces, or undefined when there is none, or
+   * when the account has no course panel to read.
+   */
   readonly course = computed(() => {
+    if (this.aggregateOnly()) {
+      return undefined;
+    }
     const course = this.courseId()?.trim();
     return course === '' ? undefined : course;
   });
 
-  readonly panelResource = this.teacherPanel.panelResource(() => this.course());
+  /**
+   * The panel of the whole platform: `reports/teacher` without a course, for a role that may read
+   * it. Any other role still has to pick a course.
+   */
+  readonly isPlatform = computed(() => this.canSeePlatform() && !this.course());
+
+  /**
+   * What is on screen, the course or the whole platform: the filters, the search, the open detail
+   * and the page of the table start again when it changes.
+   */
+  private readonly scope = computed(() => (this.isPlatform() ? PLATFORM_SCOPE : this.course()));
+
+  readonly panelResource = this.teacherPanel.panelResource(
+    () => this.course(),
+    () => this.isPlatform(),
+  );
+
+  /** Names of the courses of the catalog, for the course column of the panel of the platform. */
+  private readonly courseNames = computed(
+    () => new Map(this.catalog.entries().map(entry => [entry.id, entry.name])),
+  );
 
   /**
    * Whether the list of courses is still on its way: not asked for yet by a role that gets one, or
@@ -271,7 +323,7 @@ export class TeacherPanelPageComponent {
     TeacherPanel | undefined
   >({
     source: () => ({
-      course: this.course(),
+      course: this.scope(),
       panel: this.panelResource.hasValue() ? this.panelResource.value() : undefined,
       denied: isAccessDenied(this.panelResource.error()),
     }),
@@ -310,19 +362,19 @@ export class TeacherPanelPageComponent {
     { course: string | undefined; risk: string | undefined },
     RiskFilter
   >({
-    source: () => ({ course: this.course(), risk: this.risk() }),
+    source: () => ({ course: this.scope(), risk: this.risk() }),
     computation: ({ risk }) => toRiskFilter(risk),
   });
 
   /** Evolution filter; asking for another course starts again from everyone. */
   readonly trendFilter = linkedSignal<string | undefined, TrendFilter>({
-    source: () => this.course(),
+    source: () => this.scope(),
     computation: () => 'ALL',
   });
 
   /** What the teacher typed to find a student by name; another course starts without it. */
   readonly search = linkedSignal<string | undefined, string>({
-    source: () => this.course(),
+    source: () => this.scope(),
     computation: () => '',
   });
 
@@ -377,9 +429,12 @@ export class TeacherPanelPageComponent {
     return withHearts ? livesSourceNoteKey(withHearts.livesSource) : null;
   });
 
-  /** Student whose detail is open; asking for another course closes it. */
+  /**
+   * Row whose detail is open: the student id, or on the platform the course and the student, since a
+   * student has a row per course. Asking for another course closes it.
+   */
   readonly selectedStudentId = linkedSignal<string | undefined, string | null>({
-    source: () => this.course(),
+    source: () => this.scope(),
     computation: () => null,
   });
 
@@ -403,18 +458,31 @@ export class TeacherPanelPageComponent {
   /** Timestamp emitted when an inline notice is successfully confirmed, resetting the inline form. */
   readonly inlineNoticeSent = signal(0);
 
-  /** Rows of the kit table. */
-  readonly tableRows = computed(() => toTableRows(this.rows()));
+  /** Rows of the kit table; on the platform each one also says its course. */
+  readonly tableRows = computed(() => {
+    if (!this.isPlatform()) {
+      return toTableRows(this.rows());
+    }
+    this.i18n.lang();
+    const names = this.courseNames();
+    const unnamed = this.i18n.t('admin.courseCatalog.unnamed');
+    return toTableRows(this.rows(), courseId => names.get(courseId) ?? unnamed);
+  });
+
+  /** Id of a row: the student, or on the platform the course and the student. */
+  private rowIdOf(row: Pick<StudentRowView, 'courseId' | 'studentId'>): string {
+    return this.isPlatform() ? platformRowKey(row.courseId, row.studentId) : row.studentId;
+  }
 
   /** Looks up the typed StudentRowView for a table row (Taiga #11109). */
   studentRow(row: GenericTableRow): StudentRowView | undefined {
     const id = typeof row['id'] === 'string' ? row['id'] : '';
-    return this.rows().find(r => r.studentId === id);
+    return this.rows().find(r => this.rowIdOf(r) === id);
   }
 
   readonly columns = computed(() => {
     this.i18n.lang();
-    return buildStudentTableColumns(this.i18n);
+    return buildStudentTableColumns(this.i18n, this.isPlatform());
   });
   readonly actions = computed(() => {
     this.i18n.lang();
@@ -488,7 +556,7 @@ export class TeacherPanelPageComponent {
     this.filter();
     this.trendFilter();
     this.search();
-    this.course();
+    this.scope();
     // `go` reads the table's page; tracked, the effect would send the user back on every page change.
     untracked(() => this.table()?.go(1));
   });
@@ -526,7 +594,7 @@ export class TeacherPanelPageComponent {
    * the page stops them.
    */
   private readonly keepPanelFresh = effect(onCleanup => {
-    if (!this.course()) {
+    if (!this.scope()) {
       return;
     }
     let missedWhileHidden = false;
@@ -572,7 +640,7 @@ export class TeacherPanelPageComponent {
   readonly selectedRow = computed(() => {
     this.i18n.lang();
     const id = this.selectedStudentId();
-    const student = this.panel()?.students.find(candidate => candidate.studentId === id);
+    const student = this.panel()?.students.find(candidate => this.rowIdOf(candidate) === id);
     return student
       ? toStudentRows([student], this.identities(), this.i18n, this.panel()?.livesConfig)[0]
       : null;
@@ -587,13 +655,20 @@ export class TeacherPanelPageComponent {
   }
 
   /**
-   * Where the open detail leads to: the full progress of the student. The course of the panel is
-   * the cohort of the progress screen, and "back" returns to this same panel.
+   * Where the open detail leads to: the full progress of the student. The course of the panel (on
+   * the platform, the course of the row) is the cohort of the progress screen, and "back" returns to
+   * this same panel.
    */
   readonly selectedProgressLink = computed(() => {
-    const course = this.courseId()?.trim();
     const student = this.selectedRow();
-    return course && student
+    if (!student) {
+      return null;
+    }
+    if (this.isPlatform()) {
+      return studentProgressLink(student.courseId, student.studentId, '/admin/reports/teacher');
+    }
+    const course = this.courseId()?.trim();
+    return course
       ? studentProgressLink(
           course,
           student.studentId,
@@ -668,8 +743,11 @@ export class TeacherPanelPageComponent {
     return note ? `${shown} ${note}` : shown;
   });
 
+  /** Opens the panel of the course picked, or of the whole platform for an empty value. */
   onCourseSelected(courseId: string): void {
-    void this.router.navigate(['/admin/reports/teacher', courseId]);
+    void this.router.navigate(
+      courseId ? ['/admin/reports/teacher', courseId] : ['/admin/reports/teacher'],
+    );
   }
 
   onTableAction(event: { row: GenericTableRow; action: GenericTableAction }): void {
@@ -725,7 +803,7 @@ export class TeacherPanelPageComponent {
   }
 
   onInlineSendNotice(event: { student: StudentRowView; reason: string }): void {
-    const currentCourse = this.course();
+    const currentCourse = this.noticeCourseOf(event.student);
     if (!currentCourse || this.remindSending()) {
       return;
     }
@@ -770,7 +848,7 @@ export class TeacherPanelPageComponent {
 
   confirmRemindNotice(reason: string): void {
     const student = this.remindStudent();
-    const currentCourse = this.course();
+    const currentCourse = student ? this.noticeCourseOf(student) : undefined;
     if (!student || !currentCourse || this.remindSending()) {
       return;
     }
@@ -796,6 +874,11 @@ export class TeacherPanelPageComponent {
           this.toastService.error(this.i18n.t('admin.teacherPanel.notice.failed'));
         },
       });
+  }
+
+  /** Course a notice to the student goes to: the one on screen, or on the platform the one of the row. */
+  private noticeCourseOf(student: StudentRowView): string | undefined {
+    return this.isPlatform() ? student.courseId : this.course();
   }
 
   /**

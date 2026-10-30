@@ -125,7 +125,10 @@ export function isInstitutionalEmail(value: string): boolean {
         }
 
         @if (successMessage()) {
-          <generic-callout tone="green" [title]="successTitle() ?? ('csvImport.importedTitle' | t)">
+          <generic-callout
+            tone="success"
+            [title]="successTitle() ?? ('csvImport.importedTitle' | t)"
+          >
             <p>{{ successMessage() }}</p>
           </generic-callout>
         }

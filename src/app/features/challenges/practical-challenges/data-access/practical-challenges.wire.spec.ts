@@ -1,8 +1,10 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { firstValueFrom } from 'rxjs';
+import { vi } from 'vitest';
 
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 
@@ -36,6 +38,27 @@ describe('practical-challenge wire contract (snake_case)', () => {
   });
 
   afterEach(() => http.verify());
+
+  /** Runs the lazy resource reads, including those scheduled after an async turn. */
+  async function settleResourceReads(): Promise<void> {
+    for (let round = 0; round < 6; round += 1) {
+      TestBed.inject(ApplicationRef).tick();
+      TestBed.tick();
+      await vi.advanceTimersByTimeAsync(0);
+      TestBed.inject(ApplicationRef).tick();
+      TestBed.tick();
+      for (const request of http.match(request => request.method === 'GET')) {
+        const url = request.request.url;
+        if (url.endsWith('/template/files') || url.endsWith('/workspace/files')) {
+          request.flush([]);
+        } else if (url.endsWith('/content/status')) {
+          request.flush({ complete: true, missing: [] });
+        } else {
+          request.flush({ type: 'ALGORITHMS_WITH_AUTOMATIC_TESTS' });
+        }
+      }
+    }
+  }
 
   it('sends the tutor message in snake_case and reads the answer as camelCase', async () => {
     const pending = firstValueFrom(service.sendTutorMessage('How do I start?', 'class A {}'));
@@ -128,9 +151,12 @@ describe('practical-challenge wire contract (snake_case)', () => {
 
     authoring.select('challenge-1');
     const synced = firstValueFrom(
-      authoring.syncTemplate([{ path: 'a.java', content: 'x' }], ['old.java']),
+      authoring.syncTemplate([{ path: 'a.java', content: 'x' }], ['old.java'], 'Fix the starter'),
     );
     const syncRequest = http.expectOne(
+      '/api/practical-challenge/challenges/challenge-1/template/sync',
+    );
+    expect(syncRequest.request.urlWithParams).toBe(
       '/api/practical-challenge/challenges/challenge-1/template/sync',
     );
     expect(syncRequest.request.body).toEqual({
@@ -140,7 +166,11 @@ describe('practical-challenge wire contract (snake_case)', () => {
         { ref: 'refs/heads/main', sha: null },
         { ref: 'refs/heads/tests', sha: null },
       ],
+      commit_message: 'Fix the starter',
     });
+    const sentBody = syncRequest.request.body as Record<string, unknown>;
+    expect('commitMessage' in sentBody).toBe(false);
+    expect('message' in sentBody).toBe(false);
     syncRequest.flush({
       commit_sha: 'sha-2',
       branch: 'main',
@@ -151,6 +181,58 @@ describe('practical-challenge wire contract (snake_case)', () => {
       branch: 'main',
       timestamp: '2026-01-01T00:00:00Z',
     });
+  });
+
+  it('resumes a 202 save with the same commit_message and the snake_case operation_id', async () => {
+    vi.useFakeTimers();
+    try {
+      authoring.select('challenge-1');
+      await settleResourceReads();
+      const saved = firstValueFrom(
+        authoring.syncTemplate([{ path: 'a.java', content: 'x' }], ['old.java'], 'Fix the starter'),
+      );
+      const first = http.expectOne('/api/practical-challenge/challenges/challenge-1/template/sync');
+      const firstBody = first.request.body as Record<string, unknown>;
+      expect(firstBody['commit_message']).toBe('Fix the starter');
+      first.flush(
+        { operation_id: 'save-1', validation_id: 'validation-1' },
+        { status: 202, statusText: 'Accepted' },
+      );
+
+      await vi.advanceTimersByTimeAsync(0);
+      http
+        .expectOne(
+          '/api/practical-challenge/challenges/challenge-1/bug-fix-baseline/previews/validation-1',
+        )
+        .flush({ status: 'READY', failingTests: [], passingTests: [] });
+
+      const resumed = http.expectOne(
+        '/api/practical-challenge/challenges/challenge-1/template/sync',
+      );
+      expect(resumed.request.body).toEqual({
+        files: [{ path: 'a.java', content: 'x' }],
+        deleted_paths: ['old.java'],
+        expected_refs: [
+          { ref: 'refs/heads/main', sha: null },
+          { ref: 'refs/heads/tests', sha: null },
+        ],
+        commit_message: 'Fix the starter',
+        operation_id: 'save-1',
+      });
+      resumed.flush({
+        commit_sha: 'sha-3',
+        branch: 'main',
+        timestamp: '2026-01-01T00:00:00Z',
+      });
+
+      expect(await saved).toEqual({
+        commitSha: 'sha-3',
+        branch: 'main',
+        timestamp: '2026-01-01T00:00:00Z',
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('sends the refactoring preview in snake_case and reads its metrics as camelCase', async () => {

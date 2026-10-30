@@ -5,6 +5,7 @@ import { Observable } from 'rxjs';
 import { HttpGenericService } from '../../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { TeacherPanelResponse } from '../../../data-access/reports.models';
+import { SKIP_ADMIN_ERROR_NOTIFICATION } from '../../08-resilience-error-api';
 import {
   ALERT_THRESHOLDS_ENDPOINT,
   ALERTS_ENDPOINT,
@@ -33,11 +34,15 @@ export class AlertsService {
    * Reactive resource to list alert thresholds, optionally filtered by course identifier.
    *
    * @param courseId optional signal providing the course filter.
+   * @param enabled optional signal or boolean controlling whether requests should be issued.
    */
   thresholdsResource(
     courseId?: Signal<string | null>,
+    enabled: Signal<boolean> | boolean = true,
   ): HttpResourceRef<AlertThreshold[] | undefined> {
     return this.http.resource<AlertThreshold[]>(() => {
+      const isEnabled = typeof enabled === 'function' ? enabled() : enabled;
+      if (!isEnabled) return undefined;
       const course = courseId?.();
       return course
         ? `${ALERT_THRESHOLDS_ENDPOINT}?courseId=${encodeURIComponent(course)}`
@@ -145,6 +150,15 @@ export class AlertsService {
    */
   deleteThreshold(id: string): Observable<void> {
     return this.http.delete<void>(`${ALERT_THRESHOLDS_ENDPOINT}/${id}`);
+  }
+
+  /** Logically removes a monitoring alert, preserving its record on the server. */
+  deleteAlert(id: string): Observable<void> {
+    return this.http.delete<void>(`${ALERTS_ENDPOINT}/${encodeURIComponent(id)}`, {
+      context: new HttpContext()
+        .set(SKIP_ERROR_TOAST, true)
+        .set(SKIP_ADMIN_ERROR_NOTIFICATION, true),
+    });
   }
 
   /**

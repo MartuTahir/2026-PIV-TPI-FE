@@ -7,10 +7,13 @@ import { GenericButton, GenericCallout, GenericCard, GenericSkeleton } from '@20
 import { AuthService } from '../../../../../core/auth/auth.service';
 import { TokenStoreService } from '../../../../../core/services/token-store.service';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { organizationLoginTree } from '../../../../../core/organization/organization-route.util';
+import { organizationSlugFromUrl } from '../../../../../core/organization/organization-slug.util';
 import {
   attendanceErrorCode,
   attendanceErrorMessage,
 } from '../../../data-access/attendance/attendance-errors';
+import { attendanceScanPath, attendanceScanSlug } from '../attendance-scan-path';
 import { AttendanceClaim } from '../../../data-access/attendance/attendance.models';
 import { AttendanceService } from '../../../data-access/attendance/attendance.service';
 
@@ -18,7 +21,7 @@ import { AttendanceService } from '../../../data-access/attendance/attendance.se
 export type ScanState =
   'claiming' | 'login' | 'loading' | 'confirm' | 'confirming' | 'registered' | 'expired' | 'error';
 
-/** Path of this page; it is also where the login sends the student back to, without the fragment. */
+/** Legacy, organization-less path of this page; QRs printed before the slug existed still open it. */
 export const ATTENDANCE_SCAN_PATH = '/attendance/scan';
 
 /** The QR carries the class and the token in the URL fragment: `#c=<classId>&t=<token>`. */
@@ -66,14 +69,6 @@ function readFragment(hash: string): { classId: string; token: string } | null {
               <generic-button variant="primary" size="lg" [block]="true" (click)="confirm()">
                 {{ 'courses.attendance.scan.confirm' | t }}
               </generic-button>
-              @if (logoutFailed()) {
-                <generic-callout
-                  tone="danger"
-                  [title]="'courses.attendance.scan.logoutErrorTitle' | t"
-                >
-                  <p>{{ 'courses.attendance.scan.logoutErrorBody' | t }}</p>
-                </generic-callout>
-              }
               <generic-button
                 variant="link"
                 [block]="true"
@@ -162,7 +157,6 @@ export class AttendanceScanPageComponent {
   protected readonly claim = signal<AttendanceClaim | undefined>(undefined);
   protected readonly errorMessage = signal('');
   protected readonly isLoggingOut = signal(false);
-  protected readonly logoutFailed = signal(false);
 
   /** QR data kept in memory until the claim succeeds, so a failed claim can be retried. */
   private pendingScan: { classId: string; token: string } | null = null;
@@ -186,23 +180,25 @@ export class AttendanceScanPageComponent {
     return this.claim() !== undefined || this.state() === 'error';
   }
 
+  /** Sends the student to the login of the organization named by the route or session. */
   protected goToLogin(): void {
-    void this.router.navigate(['/login'], { queryParams: { returnUrl: ATTENDANCE_SCAN_PATH } });
+    const slug = this.organizationSlug();
+    if (!slug) {
+      this.showMissingOrganizationError();
+      return;
+    }
+    void this.router.navigateByUrl(
+      organizationLoginTree(this.router, attendanceScanPath(slug), slug),
+    );
   }
 
   protected switchAccount(): void {
     if (this.isLoggingOut()) return;
-    this.logoutFailed.set(false);
     this.isLoggingOut.set(true);
-    this.auth.logout().subscribe({
-      next: () => {
-        this.isLoggingOut.set(false);
-        this.state.set('login');
-      },
-      error: () => {
-        this.isLoggingOut.set(false);
-        this.logoutFailed.set(true);
-      },
+    // `logout()` never fails: it warns the person itself when the server could not confirm it.
+    this.auth.logout().subscribe(() => {
+      this.isLoggingOut.set(false);
+      this.state.set('login');
     });
   }
 
@@ -237,6 +233,11 @@ export class AttendanceScanPageComponent {
     const { pathname, search } = this.document.location;
     this.document.defaultView?.history.replaceState(null, '', `${pathname}${search}`);
 
+    if (!this.organizationSlug()) {
+      this.showMissingOrganizationError();
+      return;
+    }
+
     this.pendingScan = scanned;
     this.claimTicket(scanned);
   }
@@ -253,6 +254,10 @@ export class AttendanceScanPageComponent {
 
   /** The ticket cookie is in place: log in if needed, then show what is about to be confirmed. */
   private afterTicket(): void {
+    if (!this.organizationSlug()) {
+      this.showMissingOrganizationError();
+      return;
+    }
     if (!this.tokenStore.isAuthenticated()) {
       this.state.set('login');
       return;
@@ -265,6 +270,18 @@ export class AttendanceScanPageComponent {
       },
       error: (error: unknown) => this.fail(error),
     });
+  }
+
+  private organizationSlug(): string | null {
+    return attendanceScanSlug(
+      organizationSlugFromUrl(this.router.url),
+      this.tokenStore.organizationSlug(),
+    );
+  }
+
+  private showMissingOrganizationError(): void {
+    this.errorMessage.set(this.i18n.t('courses.attendance.errors.generic'));
+    this.state.set('error');
   }
 
   private fail(error: unknown): void {

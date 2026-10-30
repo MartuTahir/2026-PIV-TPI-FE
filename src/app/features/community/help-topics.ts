@@ -4,12 +4,30 @@ import type { HelpTopic } from '../../core/ui/help-hint/help-hint.models';
  * Contextual help topics for the community screens.
  */
 export const COMMUNITY_HELP_TOPICS: Readonly<
-  Record<'community' | 'moderators' | 'answers' | 'yourAnswer', HelpTopic>
+  Record<'community' | 'reports' | 'audit' | 'moderators' | 'answers' | 'yourAnswer', HelpTopic>
 > = {
   community: {
     id: 'community',
     titleKey: 'community.help.community.title',
     stepKeys: ['community.help.community.step1', 'community.help.community.step2'],
+  },
+  reports: {
+    id: 'reports',
+    titleKey: 'community.help.reports.title',
+    stepKeys: [
+      'community.help.reports.step1',
+      'community.help.reports.step2',
+      'community.help.reports.step3',
+    ],
+  },
+  audit: {
+    id: 'audit',
+    titleKey: 'community.help.audit.title',
+    stepKeys: [
+      'community.help.audit.step1',
+      'community.help.audit.step2',
+      'community.help.audit.step3',
+    ],
   },
   moderators: {
     id: 'moderators',

@@ -46,10 +46,38 @@
   padding-top: var(--space-2, 0.5rem);
 }
 
-.document {
-  max-height: 32rem;
-  overflow-y: auto;
-  padding: var(--space-2, 0.5rem);
+.frame {
+  display: grid;
+  gap: var(--space-3, 0.75rem);
+  padding: var(--space-3, 0.75rem);
   border: 1px solid var(--tpi-border);
   border-radius: var(--tpi-radius-md);
+}
+
+.rules-editor {
+  display: block;
+}
+
+/* What the system completes belongs to the same document but cannot be edited. */
+.locked {
+  display: grid;
+  gap: var(--space-2, 0.5rem);
+  padding-top: var(--space-3, 0.75rem);
+  border-top: 1px dashed var(--tpi-border);
+  color: var(--tpi-text-secondary);
+}
+
+.locked-note {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1, 0.25rem);
+  margin: 0;
+  font-size: var(--fs-small);
+}
+
+.actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2, 0.5rem);
 }

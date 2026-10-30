@@ -45,28 +45,38 @@ describe('StudentCourseCardComponent', () => {
   it('renders the grid card by default without invented gamified data', () => {
     expect(element().querySelector('.grid-card')).not.toBeNull();
     expect(element().textContent).toContain('Metodología de Sistemas II');
-    expect(element().querySelectorAll('.grid-foot generic-button').length).toBe(1);
+    expect(element().textContent).not.toContain('Modo Aventura');
     expect(element().querySelector('generic-progress')).toBeNull();
   });
 
-  it('renders the compact row in list view with the course actions', () => {
+  it('renders the compact row in list view without enter buttons', () => {
     fixture.componentRef.setInput('view', 'list');
     fixture.detectChanges();
 
     expect(element().querySelector('.row-card')).not.toBeNull();
     expect(element().querySelector('.grid-card')).toBeNull();
     expect(element().querySelector('[role="button"]')).toBeNull();
-    expect(element().querySelectorAll('.row-action generic-button').length).toBe(1);
+    expect(element().querySelectorAll('.row-action generic-button').length).toBe(0);
   });
 
-  it('does not offer a ranking link in any view', () => {
-    for (const view of ['cards', 'list', 'summary'] as const) {
-      fixture.componentRef.setInput('view', view);
-      fixture.detectChanges();
+  it('renders a ranking link with /ranking/:id and accessible label in both views (T-45.9)', () => {
+    // Grid view (default)
+    const gridLink = element().querySelector<HTMLAnchorElement>('a[href="/ranking/cohort-1"]');
+    expect(gridLink).not.toBeNull();
+    expect(gridLink?.getAttribute('aria-label')).toBe(
+      'Ver el ranking de Metodología de Sistemas II',
+    );
+    expect(gridLink?.querySelector('generic-icon[name="trophy"]')).not.toBeNull();
 
-      expect(element().querySelector('a[href="/ranking/cohort-1"]')).toBeNull();
-      expect(element().querySelector('generic-icon[name="trophy"]')).toBeNull();
-    }
+    // List view
+    fixture.componentRef.setInput('view', 'list');
+    fixture.detectChanges();
+    const rowLink = element().querySelector<HTMLAnchorElement>('a[href="/ranking/cohort-1"]');
+    expect(rowLink).not.toBeNull();
+    expect(rowLink?.getAttribute('aria-label')).toBe(
+      'Ver el ranking de Metodología de Sistemas II',
+    );
+    expect(rowLink?.querySelector('generic-icon[name="trophy"]')).not.toBeNull();
   });
 
   for (const appearance of ['arcade', 'sober'] as const) {
@@ -106,24 +116,19 @@ describe('StudentCourseCardComponent', () => {
         });
 
         describe('when opensAdventure is false (default)', () => {
-          it('opens simple mode on free card click and from the enter button', () => {
+          it('opens simple mode on free card click and does not render enter buttons in the footer', () => {
             const opened: string[] = [];
             const roadmap: string[] = [];
             fixture.componentInstance.opened.subscribe(id => opened.push(id));
             fixture.componentInstance.openRoadmap.subscribe(id => roadmap.push(id));
 
+            // No enter or adventure buttons
+            expect(element().querySelector('generic-button[variant="primary"]')).toBeNull();
             expect(element().querySelector('generic-button[variant="gold"]')).toBeNull();
-            const enterBtn = element().querySelector<HTMLElement>(
-              'generic-button[variant="primary"]',
-            );
-            expect(enterBtn).not.toBeNull();
 
+            // Clicking the card title emits opened once
             element().querySelector<HTMLElement>('.course-name')!.click();
             expect(opened).toEqual(['cohort-1']);
-            expect(roadmap).toEqual([]);
-
-            enterBtn!.click();
-            expect(opened).toEqual(['cohort-1', 'cohort-1']);
             expect(roadmap).toEqual([]);
           });
         });
@@ -134,28 +139,33 @@ describe('StudentCourseCardComponent', () => {
             fixture.detectChanges();
           });
 
-          it('opens Adventure mode on free card click and keeps the enter button', () => {
+          it('opens Adventure mode on free card click and does not render enter buttons in the footer', () => {
             const opened: string[] = [];
             const roadmap: string[] = [];
             fixture.componentInstance.opened.subscribe(id => opened.push(id));
             fixture.componentInstance.openRoadmap.subscribe(id => roadmap.push(id));
 
+            // No enter or adventure buttons
             expect(element().querySelector('generic-button[variant="gold"]')).toBeNull();
-            const primaryBtn = element().querySelector<HTMLElement>(
-              'generic-button[variant="primary"]',
-            );
-            expect(primaryBtn).not.toBeNull();
+            expect(element().querySelector('generic-button[variant="primary"]')).toBeNull();
 
             // Clicking the card title emits openRoadmap once
             element().querySelector<HTMLElement>('.course-name')!.click();
             expect(roadmap).toEqual(['cohort-1']);
             expect(opened).toEqual([]);
-
-            // Clicking the primary button emits opened once without emitting openRoadmap
-            primaryBtn!.click();
-            expect(opened).toEqual(['cohort-1']);
-            expect(roadmap).toEqual(['cohort-1']); // still only the previous one
           });
+        });
+
+        it('does not emit opened or openRoadmap when clicking the ranking link', () => {
+          const opened: string[] = [];
+          const roadmap: string[] = [];
+          fixture.componentInstance.opened.subscribe(id => opened.push(id));
+          fixture.componentInstance.openRoadmap.subscribe(id => roadmap.push(id));
+
+          element().querySelector<HTMLElement>('a[href="/ranking/cohort-1"]')!.click();
+
+          expect(opened).toEqual([]);
+          expect(roadmap).toEqual([]);
         });
       });
     }

@@ -47,9 +47,8 @@ describe('CHALLENGES_ROUTES titles', () => {
     }
   });
 
-  it('serves no screen on the bare /challenges address, the library or the marketplace', async () => {
-    const all = await loadAll(CHALLENGES_ROUTES);
-    const bare = all.filter(
+  it('serves no screen on the bare /challenges address, the library or the marketplace', () => {
+    const bare = ROUTES.filter(
       route =>
         ['', 'library', 'marketplace'].includes(route.path ?? '') &&
         route.pathMatch === 'full' &&
@@ -78,7 +77,8 @@ describe('CHALLENGES_ROUTES titles', () => {
 
     expect(label).toBe('Desafíos');
     expect(catalogCrumbs).toEqual([]);
-  });
+    // The first import of the lazy route files is slow in the test bundle.
+  }, 120_000);
 
   it('offers no placeholder solve screen: students solve from the practical and theoretical flows', () => {
     expect(ROUTES.some(route => route.path === ':challengeId/submit')).toBe(false);

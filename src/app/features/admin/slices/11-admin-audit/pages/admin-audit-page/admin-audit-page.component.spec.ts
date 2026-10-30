@@ -18,6 +18,10 @@ import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { UserLookup, UserLookupService } from '../../../../data-access/user-lookup.service';
 import { ExportService } from '../../../../../../core/services/export.service';
 import {
+  Capability,
+  PermissionsService,
+} from '../../../../../../core/services/permissions.service';
+import {
   AUDIT_PAGE_SIZE,
   AuditEntry,
   AuditExport,
@@ -35,6 +39,7 @@ import {
 } from '../../../07-admin-dashboard-shell/services/report-export.service';
 import { calculatePeriodBounds } from '../../ui/admin-audit-filters/admin-audit-filters.component';
 import { AUDIT_CSV_COLUMNS, toAuditExportRow } from '../../data-access/audit-entry.view';
+import { AUDIT_REFRESH_MS } from '../../data-access/audit-live-refresh';
 import {
   AdminAuditPageComponent,
   EXPORT_NAMES_TIMEOUT_MS,
@@ -53,6 +58,8 @@ interface FakeResourceState<T> {
 
 interface FakeResource<T> {
   value: () => T | undefined;
+  /** As the real resource: false while it is in error or holds no value yet. */
+  hasValue: () => boolean;
   isLoading: () => boolean;
   error: () => unknown;
   reload: () => boolean;
@@ -65,6 +72,7 @@ function stubResource<T>(state: FakeResourceState<T>): FakeResource<T> {
   const value = signal<T | undefined>(state.value);
   const fake: FakeResource<T> = {
     value: (): T | undefined => value(),
+    hasValue: (): boolean => state.error === undefined && value() !== undefined,
     isLoading: (): boolean => state.isLoading ?? false,
     error: (): unknown => state.error,
     reload: (): boolean => {
@@ -123,6 +131,7 @@ describe('AdminAuditPageComponent', () => {
   async function createFixture(
     state: FakeResourceState<AuditPage>,
     i18n: Provider = provideSpanishI18n(),
+    granted: (capability: Capability) => boolean = (): boolean => true,
   ): Promise<void> {
     lookupStub = {
       users: signal<ReadonlyMap<string, UserLookup>>(new Map()),
@@ -158,6 +167,10 @@ describe('AdminAuditPageComponent', () => {
         { provide: AdminAuditService, useValue: serviceStub },
         { provide: ExportService, useValue: exportService },
         { provide: ReportExportService, useValue: reportExports },
+        {
+          provide: PermissionsService,
+          useValue: { can: (capability: Capability): boolean => granted(capability) },
+        },
         i18n,
         provideSystemSettingsTesting(),
       ],
@@ -250,11 +263,18 @@ describe('AdminAuditPageComponent', () => {
     // GIVEN / WHEN
     await createFixture({ isLoading: true });
 
-    // THEN: the skeleton has the four columns of the loaded table, with no native table
+    // THEN: the skeleton has the columns of the loaded table (but its actions), with no native table
     const headers = Array.from(element().querySelectorAll('.skeleton-head span'), cell =>
       cell.textContent?.trim(),
     );
-    expect(headers).toEqual(['Cuándo', 'Usuario', 'Evento', 'Recurso y detalle']);
+    expect(headers).toEqual([
+      'Fecha y hora',
+      'Responsable',
+      'Tipo de evento',
+      'Registro afectado',
+      'Clave',
+      'Cambio',
+    ]);
     expect(element().querySelector('table')).toBeNull();
     expect(element().querySelector('[role="status"]')?.textContent?.trim()).toBe(
       'Cargando el historial de auditoría…',
@@ -331,22 +351,70 @@ describe('AdminAuditPageComponent', () => {
       expect(page.openChange()?.eventId).toBe('evt-1');
       expect(page.openChangeTitle()).toBe('Intentos por desafío');
       // The key goes first: the title is the name, and the filter and the CSV use the key.
-      expect(page.openChangeSubtitle()).toBe('PAR-13 · Cambio de parámetro · 26/09/2026 12:00');
+      expect(page.openChangeSubtitle()).toBe(
+        'PAR-13 · Actualización de parámetro · 26/09/2026 12:00',
+      );
       expect(document.body.querySelector('app-audit-diff')).not.toBeNull();
     });
 
     it('showChange_entryWithoutNameOrKey_titlesTheDrawerByItsEvent', async () => {
-      // GIVEN an entry that opens only for its trace: no current name and no key
-      const traced: AuditEntry = { ...entry, correlationId: 'req-9f2c' };
-      await createFixture({ value: { items: [traced], total: 1, nextOffset: null } });
+      // GIVEN an entry with no current name and no key
+      const unnamed: AuditEntry = { ...entry, correlationId: 'req-9f2c' };
+      await createFixture({ value: { items: [unnamed], total: 1, nextOffset: null } });
 
       // WHEN
       element().querySelector<HTMLButtonElement>('button.view-change')?.click();
       fixture.detectChanges();
 
       // THEN
-      expect(fixture.componentInstance.openChangeTitle()).toBe('Cambio de parámetro');
-      expect(document.body.querySelector('.trace-id')?.textContent?.trim()).toBe('req-9f2c');
+      expect(fixture.componentInstance.openChangeTitle()).toBe('Actualización de parámetro');
+      // AND its trace, an implementation detail, is not on screen
+      expect(document.body.textContent).not.toContain('req-9f2c');
+    });
+
+    it('openChangeActor_accountWithName_isThePersonsName', async () => {
+      // GIVEN
+      const ACTOR = '0b6f6a1e-6d1c-4c52-9a52-6f2f7f4d1c11';
+      await createFixture({
+        value: { items: [{ ...change, actorId: ACTOR }], total: 1, nextOffset: null },
+      });
+      lookupStub.users.set(
+        new Map([[ACTOR, { id: ACTOR, firstNames: 'Ana', lastNames: 'Pérez', email: null }]]),
+      );
+
+      // WHEN
+      fixture.componentInstance.showChange('evt-1');
+      fixture.detectChanges();
+
+      // THEN the drawer says who acted, never by the account id
+      expect(fixture.componentInstance.openChangeActor()).toBe('Ana Pérez');
+      expect(document.body.querySelector('generic-drawer')?.textContent).toContain('Ana Pérez');
+    });
+
+    it('openChangeActor_platformItself_isSystem', async () => {
+      // GIVEN
+      await createFixture({
+        value: { items: [{ ...change, actorId: 'SYSTEM_SEED' }], total: 1, nextOffset: null },
+      });
+
+      // WHEN
+      fixture.componentInstance.showChange('evt-1');
+
+      // THEN
+      expect(fixture.componentInstance.openChangeActor()).toBe('Sistema');
+    });
+
+    it('openChangeActor_notRecorded_isEmpty', async () => {
+      // GIVEN
+      await createFixture({
+        value: { items: [{ ...change, actorId: null }], total: 1, nextOffset: null },
+      });
+
+      // WHEN
+      fixture.componentInstance.showChange('evt-1');
+
+      // THEN the drawer words the sentence without an actor instead of showing "—"
+      expect(fixture.componentInstance.openChangeActor()).toBe('');
     });
 
     it('closeChange_openDrawer_closesIt', async () => {
@@ -407,6 +475,69 @@ describe('AdminAuditPageComponent', () => {
     });
   });
 
+  describe('audit sources as tabs', () => {
+    it('init_showsTheParametersTabAndDoesNotAskForTheUsersHistory', async () => {
+      // GIVEN / WHEN
+      await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
+
+      // THEN
+      const tabs = Array.from(element().querySelectorAll('generic-tabs [role="tab"]'), tab =>
+        tab.textContent?.trim(),
+      );
+      expect(tabs).toEqual(['Parámetros', 'Usuarios y accesos']);
+      expect(fixture.componentInstance.activeTab()).toBe('parameters');
+      expect(element().querySelector('app-users-audit-panel')).toBeNull();
+    });
+
+    it('selectTab_users_showsItsPanelAndKeepsTheParametersOneForLater', async () => {
+      // GIVEN
+      await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
+
+      // WHEN
+      fixture.componentInstance.selectTab('users');
+      fixture.detectChanges();
+
+      // THEN: hidden, not destroyed, so its filters and page are kept
+      expect(element().querySelector('app-users-audit-panel')).not.toBeNull();
+      const parameters = element().querySelector<HTMLElement>('#audit-tabs-panel-parameters');
+      expect(parameters?.hidden).toBe(true);
+      expect(element().querySelector('app-admin-audit-filters')).not.toBeNull();
+    });
+
+    it('withoutTheUsersAuditCode_offersOnlyTheParametersHistory', async () => {
+      // GIVEN a pack with backoffice.audit.read but not users.audit.read: users-service answers 403
+      await createFixture(
+        { value: { items: [entry], total: 1, nextOffset: null } },
+        provideSpanishI18n(),
+        capability => capability !== 'readUsersAudit',
+      );
+
+      // WHEN the users tab is asked for anyway
+      fixture.componentInstance.selectTab('users');
+      fixture.detectChanges();
+
+      // THEN no tabs, no users panel, and the parameters history is not a tab panel of nothing
+      expect(element().querySelector('generic-tabs')).toBeNull();
+      expect(element().querySelector('app-users-audit-panel')).toBeNull();
+      expect(fixture.componentInstance.activeTab()).toBe('parameters');
+      const parameters = element().querySelector<HTMLElement>('#audit-tabs-panel-parameters');
+      expect(parameters?.hidden).toBe(false);
+      expect(parameters?.getAttribute('role')).toBeNull();
+      expect(parameters?.getAttribute('aria-labelledby')).toBeNull();
+    });
+
+    it('selectTab_unknownId_isIgnored', async () => {
+      // GIVEN
+      await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
+
+      // WHEN
+      fixture.componentInstance.selectTab('grades');
+
+      // THEN
+      expect(fixture.componentInstance.activeTab()).toBe('parameters');
+    });
+  });
+
   it('init_pageLoaded_rendersTableAndRange', async () => {
     // GIVEN / WHEN
     await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
@@ -414,7 +545,7 @@ describe('AdminAuditPageComponent', () => {
     // THEN
     expect(element().querySelector('app-admin-audit-filters')).not.toBeNull();
     expect(element().querySelector('app-admin-audit-table')).not.toBeNull();
-    expect(element().textContent).toContain('Mostrando 1–1 de 1');
+    expect(element().textContent).toContain('Mostrando 1 de 1 registro');
   });
 
   describe('names instead of ids', () => {
@@ -549,6 +680,16 @@ describe('AdminAuditPageComponent', () => {
     expect(element().textContent).toContain(
       'No tenés permisos para ver la auditoría administrativa.',
     );
+    expect(element().querySelector('app-error-state')).not.toBeNull();
+    expect(button('Reintentar')).toBeUndefined();
+    expect(element().querySelector('app-admin-audit-table')).toBeNull();
+  });
+
+  it('notFound_404_showsContextErrorWithoutRetry', async () => {
+    await createFixture({ error: backendError(404, 'Resource not found') });
+
+    expect(element().textContent).toContain('La auditoría no está disponible en este contexto.');
+    expect(element().querySelector('app-error-state')).not.toBeNull();
     expect(button('Reintentar')).toBeUndefined();
     expect(element().querySelector('app-admin-audit-table')).toBeNull();
   });
@@ -761,6 +902,27 @@ describe('AdminAuditPageComponent', () => {
     expect(reportExports.track).not.toHaveBeenCalled();
   });
 
+  it('exportHistory_pdf_forbidden_showsTheExportFailureAndKeepsThePageUsable', async () => {
+    // GIVEN an organization ADMIN without the report permission: the backend answers 403
+    await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
+    reportExports.request.mockReturnValue(throwError(() => backendError(403, 'Access denied')));
+
+    // WHEN
+    fixture.componentInstance.exportHistory('pdf');
+    fixture.detectChanges();
+
+    // THEN the export failure callout names the lack of permission...
+    const callout = element().querySelector('generic-callout');
+    expect(callout?.textContent).toContain('No se pudo exportar la auditoría');
+    expect(callout?.textContent).toContain(
+      'No tenés permisos para ver la auditoría administrativa.',
+    );
+    // ... and the table and the export stay available
+    expect(element().querySelector('app-admin-audit-table')).not.toBeNull();
+    expect(fixture.componentInstance.exporting()).toBe(false);
+    expect(fixture.componentInstance.exportDisabled()).toBe(false);
+  });
+
   it('exportHistory_json_downloadsEveryFilteredRecordWithTheFrontKeys', async () => {
     // GIVEN
     await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
@@ -868,12 +1030,63 @@ describe('AdminAuditPageComponent', () => {
     expect(exportService.exportToCsv).toHaveBeenCalledTimes(1);
   });
 
-  it('exportDisabled_whileThePageLoads_isTrue', async () => {
+  it('exportDisabled_whileTheFirstPageLoads_isTrue', async () => {
     // GIVEN / WHEN
-    await createFixture({ value: { items: [entry], total: 1, nextOffset: null }, isLoading: true });
+    await createFixture({ isLoading: true });
 
     // THEN
     expect(fixture.componentInstance.exportDisabled()).toBe(true);
+  });
+
+  describe('live updates (no "Actualizar" button)', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+      Reflect.deleteProperty(document, 'hidden');
+    });
+
+    it('everyTenSeconds_whileTheTabIsVisible_asksForTheHistoryAgain', async () => {
+      // GIVEN
+      vi.useFakeTimers();
+      await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
+
+      // WHEN
+      vi.advanceTimersByTime(AUDIT_REFRESH_MS);
+
+      // THEN
+      expect(resource.reloadCalls).toBe(1);
+    });
+
+    it('hiddenTab_asksNothingUntilItIsShownAgain', async () => {
+      // GIVEN the ADMIN switched to another browser tab
+      vi.useFakeTimers();
+      await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
+      Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+
+      // WHEN
+      vi.advanceTimersByTime(3 * AUDIT_REFRESH_MS);
+
+      // THEN nothing while hidden; at once when back
+      expect(resource.reloadCalls).toBe(0);
+      Object.defineProperty(document, 'hidden', { configurable: true, value: false });
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(resource.reloadCalls).toBe(1);
+    });
+
+    it('backgroundRefresh_keepsTheTableTheOpenDetailAndTheExport', async () => {
+      // GIVEN a page on screen with its detail open, being asked for again
+      await createFixture({
+        value: { items: [entry], total: 1, nextOffset: null },
+        isLoading: true,
+      });
+      fixture.componentInstance.showChange('evt-1');
+      fixture.detectChanges();
+
+      // THEN nothing jumps: no skeleton, the same detail, the export still available
+      expect(element().querySelector('app-admin-audit-table')).not.toBeNull();
+      expect(element().querySelector('.table-card[aria-busy="true"]')).toBeNull();
+      expect(fixture.componentInstance.openChange()?.eventId).toBe('evt-1');
+      expect(fixture.componentInstance.exportDisabled()).toBe(false);
+    });
   });
 
   it('exportDisabled_afterTheHistoryFailed_isTrue', async () => {

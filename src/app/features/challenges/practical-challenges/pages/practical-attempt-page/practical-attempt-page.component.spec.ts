@@ -231,7 +231,12 @@ describe('PracticalAttemptPageComponent', () => {
     expect(textOf(fixture)).toContain('Empezaste a marcar un bug en la línea 2');
     lineButtons()[2].click();
     fixture.detectChanges();
-    expect(textOf(fixture)).toContain('Bug 1: líneas 2–3');
+    const range = (fixture.nativeElement as HTMLElement)
+      .querySelector('.ranges-item')
+      ?.textContent?.replace(/\s+/g, ' ')
+      .trim();
+    expect(range).toContain('Bug 1');
+    expect(range).toContain('Líneas 2–3');
 
     vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
     const save = http.expectOne(`${BASE}/answer`);

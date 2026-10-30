@@ -8,6 +8,7 @@ import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
@@ -47,7 +48,11 @@ describe('CohortLayoutPageComponent', () => {
     },
   };
 
+  const can = vi.fn((_capability: string): boolean => true);
+
   beforeEach(async () => {
+    can.mockReset();
+    can.mockReturnValue(true);
     await TestBed.configureTestingModule({
       imports: [CohortLayoutPageComponent],
       providers: [
@@ -56,6 +61,7 @@ describe('CohortLayoutPageComponent', () => {
         provideRouter([]),
         { provide: AuthService, useValue: authStub },
         { provide: AccountingService, useValue: accountingStub },
+        { provide: PermissionsService, useValue: { can } },
       ],
     }).compileComponents();
 
@@ -63,6 +69,14 @@ describe('CohortLayoutPageComponent', () => {
     router = TestBed.inject(Router);
 
     fixture = TestBed.createComponent(CohortLayoutPageComponent);
+  });
+
+  it('hides from the nav the tabs whose permission the pack lacks', () => {
+    can.mockImplementation(capability => capability === 'readCourseAttendance');
+
+    expect(fixture.componentInstance.hiddenTabs()).toEqual(['general', 'parameters']);
+    expect(can).toHaveBeenCalledWith('readCourseContent');
+    expect(can).toHaveBeenCalledWith('configureCohortParameters');
   });
 
   it('renders the page loading state when loading and no cohort is present', () => {
@@ -93,14 +107,14 @@ describe('CohortLayoutPageComponent', () => {
     expect(pageLoading?.querySelector('[role="heading"]')).toBeNull();
   });
 
-  it('renders error callout when error occurs', () => {
+  it('renders an error state when the course cannot be loaded', () => {
     facade.isLoading.set(false);
     facade.cohort.set(null);
     facade.error.set('No se pudo conectar con el servidor');
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('generic-callout')).toBeTruthy();
+    expect(compiled.querySelector('app-error-state')).toBeTruthy();
     expect(compiled.textContent).toContain('No se pudo conectar con el servidor');
   });
 

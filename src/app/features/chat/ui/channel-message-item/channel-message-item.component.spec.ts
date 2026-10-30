@@ -322,6 +322,17 @@ describe('ChannelMessageItemComponent', () => {
       expect(element.querySelector('.message__name')?.textContent).toContain('Ana Torres');
     });
 
+    it('calls the viewer "Vos" when the roster has no name for them', () => {
+      const element = render({
+        ...base,
+        from: 'me',
+        authorId: 'u-1',
+        authorName: 'Estudiante sin nombre',
+      });
+      expect(element.querySelector('.message__name')?.textContent).toContain('Vos');
+      expect(element.textContent).not.toContain('Estudiante sin nombre');
+    });
+
     it("does not offer the viewer's own line", () => {
       const element = render({ ...base, from: 'me', authorId: 'u-1' });
       expect(element.querySelector('app-user-mini-profile')).toBeNull();
@@ -587,6 +598,31 @@ describe('ChannelMessageItemComponent', () => {
     });
   });
 
+  describe('message delivered by a teacher broadcast', () => {
+    const notice: CourseChannelMessage = {
+      id: 'b-1',
+      text: 'Aviso para todos',
+      from: 'them',
+      authorRole: 'PROFESSOR',
+      status: 'DELIVERED',
+    };
+
+    it('draws the megaphone with a name a screen reader announces', () => {
+      const element = render({ ...notice, broadcast: true });
+
+      expect(element.querySelector('app-chat-broadcast-icon')).not.toBeNull();
+      expect(element.querySelector('.message__broadcast')?.textContent).toContain(
+        'Mensaje de difusión',
+      );
+    });
+
+    it('draws no megaphone on a message typed in the room', () => {
+      const element = render(notice);
+
+      expect(element.querySelector('app-chat-broadcast-icon')).toBeNull();
+    });
+  });
+
   describe('answer of the course @agente', () => {
     const answer: CourseChannelMessage = {
       id: 'agent-1',
@@ -600,18 +636,20 @@ describe('ChannelMessageItemComponent', () => {
       citations: [{ documentName: 'apunte.pdf', pageNumber: 3, excerpt: 'LIFO' }],
     };
 
-    it('shows the badge and the sources, without a profile card', () => {
+    it('shows the badge and the sources in its own bubble, without a profile card', () => {
       const element = render(answer);
 
       expect(element.textContent).toContain('IA del curso');
+      expect(element.querySelector('.message')?.classList).toContain('message--agent');
       expect(element.querySelector('app-agent-sources')?.textContent).toContain('apunte.pdf');
       expect(element.querySelector('app-user-mini-profile')).toBeNull();
     });
 
-    it('draws no sources for a person', () => {
+    it('keeps a person out of the agent bubble and draws no sources for them', () => {
       const element = render({ ...answer, agent: false, authorRole: 'STUDENT' });
 
       expect(element.textContent).not.toContain('IA del curso');
+      expect(element.querySelector('.message')?.classList).not.toContain('message--agent');
       expect(element.querySelector('app-agent-sources')).toBeNull();
     });
   });

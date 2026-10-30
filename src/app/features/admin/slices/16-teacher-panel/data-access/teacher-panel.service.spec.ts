@@ -24,8 +24,13 @@ class HttpGenericServiceStub {
   post<T>(url: string, body: unknown, options?: unknown): Observable<T> {
     this.lastPost = { url, body, options };
     return of({
-      noticeId: 'notice-1',
-      eventId: 'event-1',
+      id: 'alert-1',
+      courseId: 'COH-1',
+      title: 'Aviso del docente',
+      message: 'Refuerzo de práctica',
+      recipients: 'SELECTED',
+      noticesCount: 1,
+      createdBy: 'prof-1',
       createdAt: '2026-10-16T21:00:00Z',
       replayed: false,
     } as unknown as T);
@@ -69,6 +74,31 @@ describe('TeacherPanelService', () => {
     expect(httpService.capturedRequestFns[0]()).toBe(
       '/backoffice/reports/courses/CURS-2W2/teacher',
     );
+  });
+
+  it('panelResource_platform_queriesThePanelOfEveryCourse', () => {
+    // GIVEN
+    const courseId = signal<string | undefined>(undefined);
+    const platform = signal(true);
+
+    // WHEN
+    service.panelResource(courseId, platform);
+
+    // THEN
+    expect(httpService.capturedRequestFns[0]()).toBe('/backoffice/reports/platform/teacher');
+  });
+
+  it('panelResource_platformTurnedOff_goesBackToTheCourse', () => {
+    // GIVEN
+    const courseId = signal<string | undefined>('CURS-A');
+    const platform = signal(true);
+    service.panelResource(courseId, platform);
+
+    // WHEN
+    platform.set(false);
+
+    // THEN
+    expect(httpService.capturedRequestFns[0]()).toBe('/backoffice/reports/courses/CURS-A/teacher');
   });
 
   it('panelResource_courseChanges_queriesTheNewCourse', () => {
@@ -236,7 +266,7 @@ describe('TeacherPanelService', () => {
     expect(httpService.capturedRequestFns[0]()).toBeUndefined();
   });
 
-  it('sendManualNotice_callsPostWithNoticesEndpointAndHeaders', async () => {
+  it('sendManualNotice_postsAManualAlertForThatOneStudentWithTheHeader', async () => {
     // GIVEN
     const courseId = 'COH-1';
     const studentId = 'stu-1';
@@ -249,13 +279,19 @@ describe('TeacherPanelService', () => {
     );
 
     // THEN
-    expect(res.noticeId).toBe('notice-1');
+    expect(res).toEqual({
+      noticeId: 'alert-1',
+      createdAt: '2026-10-16T21:00:00Z',
+      replayed: false,
+    });
     expect(httpService.lastPost).toEqual({
-      url: '/backoffice/reports/notices',
+      url: '/backoffice/reports/alerts/manual',
       body: {
         courseId: 'COH-1',
-        studentId: 'stu-1',
-        reason: 'Refuerzo de práctica',
+        title: 'Aviso del docente',
+        message: 'Refuerzo de práctica',
+        recipients: 'SELECTED',
+        studentIds: ['stu-1'],
       },
       options: {
         headers: {

@@ -1,3 +1,4 @@
+<!-- ui-review: The primary/gold actions are mutually exclusive across views and adventure state. -->
 @if (view() === 'summary') {
   <article
     class="grid-card tile-card tpi-card tpi-studs summary-card"
@@ -32,22 +33,6 @@
         <app-student-course-hud [stats]="stats" [courseId]="course().id" layout="grid" />
       }
     </div>
-
-    <footer class="tile-foot summary-foot">
-      <div class="summary-actions">
-        <generic-button
-          block
-          variant="primary"
-          size="sm"
-          type="button"
-          [ariaLabel]="enterLabel() + ': ' + course().name"
-          (click)="opened.emit(course().id)"
-        >
-          {{ enterLabel() }}
-          <generic-icon name="arrow-right" [size]="16" />
-        </generic-button>
-      </div>
-    </footer>
   </article>
 } @else if (view() === 'list') {
   <article
@@ -96,16 +81,16 @@
       }
 
       <div class="row-action">
-        <generic-button
-          variant="primary"
+        <a
+          genericButton
+          variant="ghost"
           size="sm"
-          type="button"
-          [ariaLabel]="enterLabel() + ': ' + course().name"
-          (click)="opened.emit(course().id)"
+          iconOnly
+          [routerLink]="['/ranking', course().id]"
+          [attr.aria-label]="'courses.card.rankingAria' | t: { name: course().name }"
         >
-          {{ enterLabel() }}
-          <generic-icon name="arrow-right" [size]="16" />
-        </generic-button>
+          <generic-icon name="trophy" [size]="16" />
+        </a>
       </div>
     </div>
   </article>
@@ -202,17 +187,16 @@
     </div>
 
     <footer class="tile-foot grid-foot">
-      <generic-button
-        block
-        variant="primary"
+      <a
+        genericButton
+        variant="ghost"
         size="sm"
-        type="button"
-        [ariaLabel]="enterLabel() + ': ' + course().name"
-        (click)="opened.emit(course().id)"
+        iconOnly
+        [routerLink]="['/ranking', course().id]"
+        [attr.aria-label]="'courses.card.rankingAria' | t: { name: course().name }"
       >
-        {{ enterLabel() }}
-        <generic-icon name="arrow-right" [size]="16" />
-      </generic-button>
+        <generic-icon name="trophy" [size]="16" />
+      </a>
     </footer>
   </article>
 }

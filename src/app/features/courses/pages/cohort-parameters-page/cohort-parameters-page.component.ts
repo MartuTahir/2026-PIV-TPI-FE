@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -18,6 +17,7 @@ import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortParametersPatchRequest } from '../../data-access/cohort-parameters.models';
 import { cohortReadOnlyReasonKey } from '../../data-access/cohort-read-only';
 import { CoursesService } from '../../data-access/courses.service';
+import { courseCodeMessage, errorStatus } from '../../data-access/http-error.utils';
 import { CohortParametersEditorComponent } from '../../ui/cohort-parameters-editor/cohort-parameters-editor.component';
 
 /** Status codes after which the revision is stale, so the configuration is read again. */
@@ -44,6 +44,7 @@ const STALE_REVISION_STATUSES = new Set([409, 428]);
           [configuration]="parametersConfiguration()"
           [loading]="parametersResource.isLoading()"
           [error]="parametersError()"
+          [mutationError]="parametersMutationError()"
           [readOnly]="readOnlyReason() !== ''"
           [saving]="isSavingParameters()"
           [mutationSuccessVersion]="mutationSuccessVersion()"
@@ -73,10 +74,11 @@ export class CohortParametersPageComponent {
   readonly isSavingParameters = signal(false);
   /** Closes the child editor after a successful save or restore without remounting its table. */
   readonly mutationSuccessVersion = signal(0);
+  /** A failed save or restore: shown in the editor's drawer, never in place of the table. */
   readonly parametersMutationError = signal<string | null>(null);
-  readonly parametersError = computed(
-    () =>
-      this.parametersMutationError() ?? this.parameterErrorMessage(this.parametersResource.error()),
+  /** A failed load: replaces the table. */
+  readonly parametersError = computed(() =>
+    this.parameterErrorMessage(this.parametersResource.error()),
   );
 
   /** Why the parameters cannot be edited, or an empty string when they can. */
@@ -103,7 +105,7 @@ export class CohortParametersPageComponent {
           this.mutationSuccessVersion.update(version => version + 1);
           this.toast.success(this.i18n.t('courses.parameters.saveSuccessToast'));
         },
-        error: (error: HttpErrorResponse) => this.onMutationError(error),
+        error: (error: unknown) => this.onMutationError(error),
       });
   }
 
@@ -124,29 +126,34 @@ export class CohortParametersPageComponent {
           this.mutationSuccessVersion.update(version => version + 1);
           this.toast.success(this.i18n.t('courses.parameters.restoreSuccessToast'));
         },
-        error: (error: HttpErrorResponse) => this.onMutationError(error),
+        error: (error: unknown) => this.onMutationError(error),
       });
   }
 
-  private onMutationError(error: HttpErrorResponse): void {
+  // The interceptor rethrows the answer as an `ApiError`: the status is read with `errorStatus`,
+  // which also covers a raw `HttpErrorResponse`.
+  private onMutationError(error: unknown): void {
     this.parametersMutationError.set(this.parameterMutationErrorMessage(error));
-    if (STALE_REVISION_STATUSES.has(error.status)) this.parametersResource.reload();
+    if (STALE_REVISION_STATUSES.has(errorStatus(error))) this.parametersResource.reload();
   }
 
   private parameterErrorMessage(error: unknown): string | null {
     if (!error) return null;
-    const status = error instanceof HttpErrorResponse ? error.status : 0;
+    const status = errorStatus(error);
     if (status === 503) return this.i18n.t('courses.parameters.errors.unavailable');
     if (status === 403) return this.i18n.t('courses.parameters.errors.forbidden');
-    return this.i18n.t('courses.parameters.errors.generic');
+    return this.i18n.t('courses.parameters.errors.loadGeneric');
   }
 
-  private parameterMutationErrorMessage(error: HttpErrorResponse): string {
-    if (error.status === 400) return this.i18n.t('courses.parameters.errors.invalid');
-    if (error.status === 403) return this.i18n.t('courses.parameters.errors.forbidden');
-    if (error.status === 409) return this.i18n.t('courses.parameters.errors.conflict');
-    if (error.status === 428) return this.i18n.t('courses.parameters.errors.revisionRequired');
-    if (error.status === 503) return this.i18n.t('courses.parameters.errors.unavailable');
+  private parameterMutationErrorMessage(error: unknown): string {
+    const specific = courseCodeMessage(error, this.i18n);
+    if (specific) return specific;
+    const status = errorStatus(error);
+    if (status === 400) return this.i18n.t('courses.parameters.errors.invalid');
+    if (status === 403) return this.i18n.t('courses.parameters.errors.forbidden');
+    if (status === 409) return this.i18n.t('courses.parameters.errors.conflict');
+    if (status === 428) return this.i18n.t('courses.parameters.errors.revisionRequired');
+    if (status === 503) return this.i18n.t('courses.parameters.errors.unavailable');
     return this.i18n.t('courses.parameters.errors.generic');
   }
 }

@@ -460,7 +460,10 @@ export class ChallengeAttemptService {
   /** A refusal is shown on the preparing screen when it is open, and as a toast otherwise. */
   private onOpenFailure(command: OpenAttemptCommand, error: unknown): void {
     if (command.nodeType !== 'theoretical-challenge' && this.handoff.progress() !== null) {
-      this.handoff.fail(this.describeOpenFailure(error));
+      this.handoff.fail(
+        this.describeOpenFailure(error),
+        error instanceof ApiError && error.problem.code === STUDENT_GIT_NOT_CONFIGURED,
+      );
       return;
     }
     this.showOpenFailure(error);

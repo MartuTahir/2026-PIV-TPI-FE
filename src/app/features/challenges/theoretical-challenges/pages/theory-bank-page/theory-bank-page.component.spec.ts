@@ -549,7 +549,7 @@ describe('TheoryBankPageComponent', () => {
       expect.anything(),
     );
     expect(toastStub.error).toHaveBeenCalledWith(
-      'Abrí el banco desde un curso para duplicar la pregunta.',
+      'Abrí el banco desde un curso para duplicar esta pregunta.',
     );
   });
 
@@ -562,7 +562,7 @@ describe('TheoryBankPageComponent', () => {
   it('HU108 - inside a course it offers importing questions from a file into that bank', () => {
     const page = render();
 
-    expect(pageText()).toContain('Importar desde archivo');
+    expect(pageText()).toContain('Importar/Exportar');
     expect(page.importQuestionsLink()).toEqual(['/courses', 'course-1', 'question-bank', 'import']);
   });
 
@@ -687,6 +687,62 @@ describe('TheoryBankPageComponent', () => {
       fixture.detectChanges();
 
       expect(pageText()).not.toContain('Pregunta #4');
+    });
+
+    it('keeps edit and duplicate navigation in the preview footer', () => {
+      const page = render();
+      page.openPreview(question(4));
+      fixture.detectChanges();
+
+      const links = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>(
+          '.preview-actions a',
+        ),
+      );
+      expect(links.find(link => link.textContent?.includes('Editar'))?.getAttribute('href')).toBe(
+        TestBed.inject(Router).serializeUrl(
+          TestBed.inject(Router).createUrlTree(page.editLink(question(4))),
+        ),
+      );
+      expect(links.find(link => link.textContent?.includes('Duplicar'))?.getAttribute('href')).toBe(
+        TestBed.inject(Router).serializeUrl(
+          TestBed.inject(Router).createUrlTree(page.newQuestionLink(), {
+            queryParams: { from: 4 },
+          }),
+        ),
+      );
+    });
+
+    it('opens category assignment from the preview footer', () => {
+      const page = render();
+      page.openPreview(question(4));
+      fixture.detectChanges();
+
+      const button = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+          '.preview-actions button',
+        ),
+      ).find(button => button.textContent?.includes('Categorías'));
+      expect(button).toBeDefined();
+      button?.click();
+      expect(page.assigning()?.itemId).toBe(4);
+      expect(page.previewing()).toBeNull();
+    });
+
+    it('asks for confirmation before discarding from the preview footer', () => {
+      const page = render();
+      page.openPreview(question(4));
+      fixture.detectChanges();
+
+      const button = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+          '.preview-actions button',
+        ),
+      ).find(button => button.textContent?.includes('Dar de baja'));
+      expect(button).toBeDefined();
+      button?.click();
+      expect(page.discarding()?.itemId).toBe(4);
+      expect(deleteItem).not.toHaveBeenCalled();
     });
 
     it('a click on a row opens the panel instead of the editor', () => {
@@ -1066,9 +1122,7 @@ describe('TheoryBankPageComponent', () => {
 
       page.deleteCategory();
 
-      expect(page.categoryStatus()).toBe(
-        'No se pudo eliminar la categoría. Verificá que no esté siendo utilizada o probá de nuevo.',
-      );
+      expect(page.categoryStatus()).toBe('No pudimos eliminar la categoría. Volvé a intentar.');
       expect(page.categoryStatus()).not.toContain('item.category.still_in_use');
     });
 
@@ -1129,9 +1183,7 @@ describe('TheoryBankPageComponent', () => {
 
       page.createCategory('signals');
 
-      expect(page.createError()).toBe(
-        'El nombre ingresado no es válido o ya existe en este curso.',
-      );
+      expect(page.createError()).toBe('No pudimos guardar la categoría. Volvé a intentar.');
     });
   });
 });
