@@ -16,7 +16,6 @@ import {
 } from '@angular/core';
 
 import {
-  GenericBadge,
   GenericButtonStyle,
   GenericCallout,
   GenericCard,
@@ -92,7 +91,6 @@ export interface SubmitPostEvent extends CreatePostRequest {
     GenericInput,
     GenericTextarea,
     GenericTabs,
-    GenericBadge,
     GenericCallout,
     GenericButtonStyle,
     CommunityMarkdownComponent,

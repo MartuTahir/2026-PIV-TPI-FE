@@ -11,7 +11,7 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { GenericBadge, GenericButtonStyle, GenericIcon, GenericIconButton } from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericIcon, GenericIconButton } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { TagResponse } from '../../data-access/community.models';
@@ -28,7 +28,7 @@ let nextTagInputId = 0;
 @Component({
   selector: 'app-community-tag-input',
   standalone: true,
-  imports: [GenericIcon, GenericBadge, GenericButtonStyle, GenericIconButton, TPipe],
+  imports: [GenericIcon, GenericButtonStyle, GenericIconButton, TPipe],
   templateUrl: './community-tag-input.component.html',
   styleUrl: './community-tag-input.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

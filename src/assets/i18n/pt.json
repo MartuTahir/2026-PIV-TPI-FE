@@ -26701,7 +26701,11 @@
           "position": "Imagem {{ current }} de {{ total }}",
           "loading": "Carregando visualização",
           "error": "Não foi possível exibir {{ filename }}. Tente baixá-lo.",
-          "thumbnailError": "Sem prévia"
+          "thumbnailError": "Sem prévia",
+          "viewPdf": "Ver PDF",
+          "viewPdfAria": "Abrir visualização de {{ filename }}",
+          "openInNewTab": "Abrir em nova aba",
+          "pdfError": "Não foi possível exibir o PDF «{{ filename }}». Tente baixá-lo."
         },
         "text": {
           "copy": "Copiar",
