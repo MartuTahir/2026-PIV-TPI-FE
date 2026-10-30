@@ -1363,12 +1363,14 @@ export class AttemptPageComponent {
   /** Whether the integrity capture runs for the attempt on screen (it waits for the view pick). */
   private integrityOn = false;
   private attemptEpoch = 0;
+  private destroyed = false;
 
   /** One draft write at a time; delivery waits for it before sending the latest answers. */
   private draftSave: Observable<DraftSaved> | null = null;
 
   constructor() {
     this.destroyRef.onDestroy(() => {
+      this.destroyed = true;
       clearTimeout(this.timer);
       clearTimeout(this.phaseTimer);
       this.integrity.stop();
@@ -1669,7 +1671,7 @@ export class AttemptPageComponent {
   private failSave(error: unknown, retry = true): void {
     this.saveState.set('error');
     this.saveError.set(this.errorText(error, this.i18n.t('theoretical.attempt.errors.save')));
-    if (!retry || !this.canAnswer() || !isRetryableSave(error)) return;
+    if (this.destroyed || !retry || !this.canAnswer() || !isRetryableSave(error)) return;
     const delay = SAVE_RETRY_DELAYS_MS[Math.min(this.saveRetries, SAVE_RETRY_DELAYS_MS.length - 1)];
     this.saveRetries++;
     clearTimeout(this.timer);
@@ -1938,6 +1940,7 @@ export class AttemptPageComponent {
     clearTimeout(this.timer);
     clearTimeout(this.phaseTimer);
     this.changes = 0;
+    this.saveRetries = 0;
     this.sendingSince = 0;
     this.view.set(null);
     this.result.set(null);

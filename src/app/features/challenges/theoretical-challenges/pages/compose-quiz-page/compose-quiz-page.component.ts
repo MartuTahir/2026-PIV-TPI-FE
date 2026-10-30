@@ -1161,9 +1161,12 @@ export class ComposeQuizPageComponent {
    * composer was opened from; without one (opened from the catalog) they could never be saved, so
    * "Nueva pregunta" is off from the start, with the reason next to it.
    */
+  private readonly hasCourseCohort = !!readChallengeAuthoringContext(
+    this.route?.snapshot.queryParamMap ?? null,
+  ).courseCohortId;
+
   canWriteNewQuestions(): boolean {
-    return !!readChallengeAuthoringContext(this.route?.snapshot.queryParamMap ?? null)
-      .courseCohortId;
+    return this.hasCourseCohort;
   }
 
   /** Opens the editor for a new question; the professor picks its type first. */

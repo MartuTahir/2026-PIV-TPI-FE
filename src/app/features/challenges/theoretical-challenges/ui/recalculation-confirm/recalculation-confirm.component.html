@@ -1,14 +1,14 @@
-<!--
-  It asks for a value (the reason) and waits for the server, so it is a small modal and not a
-  GenericConfirmModal: it stays open, and cannot be dismissed, until the save answers.
--->
-<generic-modal
-  size="sm"
+<generic-confirm-modal
+  destructive
   [(open)]="open"
   [title]="'theoryBankUi.impact.title' | t"
-  [closeLabel]="'common.actions.close' | t"
-  [dismissable]="!busy()"
-  (closed)="cancelled.emit()"
+  [confirmLabel]="(busy() ? 'common.actions.saving' : 'theoryBankUi.impact.confirm') | t"
+  [cancelLabel]="'theoryBankUi.impact.cancel' | t"
+  [closeOnConfirm]="false"
+  [confirmDisabled]="busy()"
+  [cancelDisabled]="busy()"
+  (confirmed)="confirmed.emit()"
+  (cancelled)="cancelled.emit()"
 >
   <generic-callout tone="warning" [live]="false" [title]="'theoryBankUi.impact.attention' | t">
     <p class="impact-warning">{{ warning() }}</p>
@@ -70,14 +70,4 @@
     [disabled]="busy()"
     [(value)]="reason"
   />
-
-  <div footer class="impact-actions">
-    <!-- A recalculation can lower grades: the focus starts on the safe choice. -->
-    <generic-button variant="ghost" cdkFocusInitial [disabled]="busy()" (click)="cancel()">
-      {{ 'theoryBankUi.impact.cancel' | t }}
-    </generic-button>
-    <generic-button variant="danger" [disabled]="busy()" (click)="confirmed.emit()">
-      {{ (busy() ? 'common.actions.saving' : 'theoryBankUi.impact.confirm') | t }}
-    </generic-button>
-  </div>
-</generic-modal>
+</generic-confirm-modal>

@@ -1178,7 +1178,7 @@ describe('ComposeQuizPageComponent', () => {
       );
       expect(questions).toEqual(['Pregunta 1: ¿Complejidad de la búsqueda binaria? 3 entregas']);
       expect(
-        element.querySelector('app-recalculation-confirm [role="dialog"]')?.textContent,
+        element.querySelector('app-recalculation-confirm [role="alertdialog"]')?.textContent,
       ).toContain('Esto recalcula 3 entregas; algunas notas pueden bajar.');
     });
 
@@ -1250,7 +1250,7 @@ describe('ComposeQuizPageComponent', () => {
 
     /** The open recalculation dialog, or null. */
     const dialog = (): HTMLElement | null =>
-      element.querySelector('app-recalculation-confirm [role="dialog"]');
+      element.querySelector('app-recalculation-confirm [role="alertdialog"]');
 
     /** Adds a bank question and changes its statement in the drawer, so saving updates it. */
     function editBankQuestion(question: TheoryItemSummary, statement: string): void {

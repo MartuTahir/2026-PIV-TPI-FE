@@ -2213,10 +2213,6 @@ export class ArcadeWalkwayComponent {
   }
 
   /**
-   * Closes the machine without answering: the question stays as it was. E opens it with no sign
-   * first, so a stray Escape must not lock the question in `FORWARD_ONLY`.
-   */
-  /**
    * Escape on the machine but outside its pad (on its sound button, or on the scene): like the pad's
    * own Escape, it leaves only when the pad holds nothing unsent, and otherwise puts the keyboard
    * back on the pad, so what the student wrote is never thrown away by a key.
@@ -2230,6 +2226,10 @@ export class ArcadeWalkwayComponent {
     this.closeMachine();
   }
 
+  /**
+   * Closes the machine without answering: the question stays as it was. E opens it with no sign
+   * first, so a stray Escape must not lock the question in `FORWARD_ONLY`.
+   */
   closeMachine(): void {
     clearTimeout(this.machineTimer);
     this.machineClosing.set(false);

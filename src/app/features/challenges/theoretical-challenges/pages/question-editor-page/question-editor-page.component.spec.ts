@@ -1087,7 +1087,7 @@ describe('QuestionEditorPageComponent', () => {
 
     /** The open recalculation dialog, or null. */
     const dialog = (): HTMLElement | null =>
-      host().querySelector('app-recalculation-confirm [role="dialog"]');
+      host().querySelector('app-recalculation-confirm [role="alertdialog"]');
 
     it('asks for the impact of the edit before saving it, with the same body the PUT sends', () => {
       updateItem.mockReturnValue(of(SAVED));
@@ -1202,7 +1202,7 @@ describe('QuestionEditorPageComponent', () => {
 
       expect(dialog()).not.toBeNull();
       expect(page.recalculating()).toBe(true);
-      const buttons = [...dialog()!.querySelectorAll<HTMLButtonElement>('.impact-actions button')];
+      const buttons = [...dialog()!.querySelectorAll<HTMLButtonElement>('.tpi-modal-foot button')];
       expect(buttons.every(button => button.disabled)).toBe(true);
       expect(dialog()!.textContent).toContain('Guardando…');
 

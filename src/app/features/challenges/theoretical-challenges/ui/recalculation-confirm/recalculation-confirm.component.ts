@@ -7,11 +7,10 @@ import {
   model,
   output,
 } from '@angular/core';
-import { GenericButton, GenericCallout, GenericModal, GenericTextarea } from '@2026-p4-fe/ui';
+import { GenericCallout, GenericConfirmModal, GenericTextarea } from '@2026-p4-fe/ui';
 
 import { AffectedContent, ImpactSummary } from '../../data-access/theory-bank.models';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
-import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 
 /** HU48: the longest reason the backend accepts. */
 export const MAX_REASON_LENGTH = 500;
@@ -27,14 +26,7 @@ export const MAX_REASON_LENGTH = 500;
  */
 @Component({
   selector: 'app-recalculation-confirm',
-  imports: [
-    GenericButton,
-    GenericCallout,
-    GenericModal,
-    GenericTextarea,
-    OverlayFocusDirective,
-    TPipe,
-  ],
+  imports: [GenericCallout, GenericConfirmModal, GenericTextarea, TPipe],
   templateUrl: './recalculation-confirm.component.html',
   styleUrl: './recalculation-confirm.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -65,12 +57,6 @@ export class RecalculationConfirmComponent {
   readonly cancelled = output<void>();
 
   readonly maxReasonLength = MAX_REASON_LENGTH;
-
-  /** "Cancelar": the dialog closes and nothing is saved. */
-  cancel(): void {
-    this.open.set(false);
-    this.cancelled.emit();
-  }
 
   /** Several questions recalculate at once (a composition): counts are per question, not distinct. */
   readonly perQuestion = computed(() => this.impact().questions.length > 1);

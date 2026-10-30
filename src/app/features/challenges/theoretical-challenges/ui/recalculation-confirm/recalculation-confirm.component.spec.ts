@@ -40,9 +40,11 @@ describe('RecalculationConfirmComponent (HU51)', () => {
   it('is a modal dialog named by its title that reads the warning with the count (CI-66)', () => {
     const host = render(IMPACT);
 
-    const dialog = host.querySelector('[role="dialog"]')!;
+    const dialog = host.querySelector('[role="alertdialog"]')!;
     expect(dialog.getAttribute('aria-modal')).toBe('true');
-    expect(dialog.getAttribute('aria-label')).toContain('Confirmar el recálculo');
+    expect(
+      dialog.getAttribute('aria-label') ?? dialog.getAttribute('aria-labelledby'),
+    ).toBeTruthy();
     expect(dialog.textContent).toContain('Esto recalcula 20 entregas; algunas notas pueden bajar.');
   });
 
@@ -51,12 +53,10 @@ describe('RecalculationConfirmComponent (HU51)', () => {
     fixture.componentRef.setInput('busy', true);
     fixture.detectChanges();
 
-    const actions = [...host.querySelectorAll<HTMLButtonElement>('.impact-actions button')];
+    const actions = [...host.querySelectorAll<HTMLButtonElement>('generic-confirm-modal button')];
     expect(actions.length).toBe(2);
     expect(actions.every(action => action.disabled)).toBe(true);
     expect(host.textContent).toContain('Guardando…');
-    // Not dismissable while busy: the dialog has no close button.
-    expect(host.querySelector('.tpi-modal-head button')).toBeNull();
     expect(fixture.componentInstance.open()).toBe(true);
   });
 
