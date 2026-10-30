@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { SNOW_KIT } from '../domain/world-gen/snow-kit';
-import { fitSnowBuilding } from './snow-buildings';
+import { fitSnowBuilding, stripSnowBuildingScenery } from './snow-buildings';
 
 describe('snow building placement', () => {
   it.each([
-    [SNOW_KIT.annex, 1.6],
-    [SNOW_KIT.tower, 1.9],
-    [SNOW_KIT.castle, 3.2],
+    [SNOW_KIT.annex, 1.92],
+    [SNOW_KIT.tower, 2.28],
+    [SNOW_KIT.castle, 3.84],
   ] as const)(
     'fits %s without changing its map transform or accumulating scale',
     (model, width) => {
@@ -47,5 +47,36 @@ describe('snow building placement', () => {
     group.add(child);
     fitSnowBuilding(group, 'toString');
     expect(group.children).toEqual([child]);
+  });
+  it('removes the island, bridge, supports and freestanding props while retaining architecture', () => {
+    const group = new THREE.Group();
+    for (const name of [
+      'Isla_roca_superficie',
+      'Puente_arco_0',
+      'Puente_larguero_0',
+      'Grua_plataforma',
+      'Caja_grande',
+      'Santuario_pared',
+      'Escalera_peldano_0',
+      'Portal_jamba',
+    ]) {
+      const part = new THREE.Group();
+      part.name = name;
+      group.add(part);
+    }
+    stripSnowBuildingScenery(group, SNOW_KIT.castle);
+    expect(group.children.map(p => p.name)).toEqual([
+      'Santuario_pared',
+      'Escalera_peldano_0',
+      'Portal_jamba',
+    ]);
+    stripSnowBuildingScenery(group, SNOW_KIT.castle);
+    expect(group.children).toHaveLength(3);
+    const other = new THREE.Group();
+    const island = new THREE.Group();
+    island.name = 'Isla_roca_superficie';
+    other.add(island);
+    stripSnowBuildingScenery(other, '/other-biome.glb');
+    expect(other.children).toEqual([island]);
   });
 });

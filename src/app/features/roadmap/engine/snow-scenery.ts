@@ -32,6 +32,10 @@ export function buildSnowScenery(
   };
   try {
     const radius = Math.max(14, islandRadius);
+    const groundHeight = (x: number, z: number): number =>
+      -0.8 -
+      Math.min(2, Math.max(0, Math.hypot(x, z) - radius - 5) * 0.025) +
+      Math.sin(x * 0.06) * 0.12;
     const random = seededRand(61403);
     const ponds = findSnowPonds(cx, cz, radius, obstacles);
     const nearPond = (x: number, z: number, margin: number): boolean =>
@@ -48,12 +52,7 @@ export function buildSnowScenery(
     for (let i = 0; i < points.count; i++) {
       const x = points.getX(i),
         z = points.getZ(i);
-      points.setY(
-        i,
-        -0.8 -
-          Math.min(2, Math.max(0, Math.hypot(x, z) - radius - 5) * 0.025) +
-          Math.sin(x * 0.06) * 0.12,
-      );
+      points.setY(i, groundHeight(x, z));
     }
     floor.computeVertexNormals();
     const ground = new THREE.Mesh(floor, snow);
@@ -77,6 +76,8 @@ export function buildSnowScenery(
     }
     const trees = owner.batch(group, 'snow-forest', cone, pine, 720);
     const treeSnow = owner.batch(group, 'snow-forest-caps', cone, snow, 720);
+    const trunkShape = owner.geometry(new THREE.CylinderGeometry(0.17, 0.23, 1, 6));
+    const trunks = owner.batch(group, 'snow-tree-trunks', trunkShape, owner.surface(0x594330), 240);
     for (let i = 0; i < 240; i++) {
       const angle = random() * Math.PI * 2,
         distance = radius + 12 + random() * 65;
@@ -84,9 +85,12 @@ export function buildSnowScenery(
         z = cz + Math.sin(angle) * distance;
       const originalSize = 0.8 + random() * 1.5,
         size = nearPond(x, z, originalSize * 1.5) ? 0 : originalSize;
+      const groundY = groundHeight(x - cx, z - cz);
+      const trunkHeight = size * 1.25;
+      owner.put(trunks, i, x, groundY + trunkHeight / 2 - 0.08, z, size, trunkHeight, size);
       for (let tier = 0; tier < 3; tier++) {
         const width = size * (1.5 - tier * 0.3),
-          y = -0.1 + size * (1 + tier * 0.85);
+          y = groundY + size * (1.8 + tier * 0.85);
         owner.put(trees, i * 3 + tier, x, y, z, width, size * 2, width);
         owner.put(
           treeSnow,

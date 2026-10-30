@@ -67,4 +67,28 @@ describe('restored snow valley', () => {
     expect(geometry).toHaveBeenCalledOnce();
     expect(material).toHaveBeenCalledOnce();
   });
+  it('gives each visible pine a trunk attached below its foliage', () => {
+    const scenery = buildSnowScenery(0, 0, 20);
+    const trunks = scenery.group.getObjectByName('snow-tree-trunks') as THREE.InstancedMesh;
+    expect(trunks).toBeDefined();
+    expect(trunks.count).toBe(240);
+    const trees = scenery.group.getObjectByName('snow-forest') as THREE.InstancedMesh;
+    const trunkMatrix = new THREE.Matrix4();
+    const foliageMatrix = new THREE.Matrix4();
+    for (let i = 0; i < trunks.count; i++) {
+      trunks.getMatrixAt(i, trunkMatrix);
+      trees.getMatrixAt(i * 3, foliageMatrix);
+      if (foliageMatrix.getMaxScaleOnAxis() === 0) {
+        expect(trunkMatrix.getMaxScaleOnAxis()).toBe(0);
+        continue;
+      }
+      const trunk = new THREE.Vector3().setFromMatrixPosition(trunkMatrix);
+      const foliage = new THREE.Vector3().setFromMatrixPosition(foliageMatrix);
+      expect(trunk.x).toBeCloseTo(foliage.x);
+      expect(trunk.z).toBeCloseTo(foliage.z);
+      expect(trunk.y).toBeLessThan(foliage.y);
+      expect(trunkMatrix.getMaxScaleOnAxis()).toBeGreaterThan(0);
+    }
+    scenery.dispose();
+  });
 });

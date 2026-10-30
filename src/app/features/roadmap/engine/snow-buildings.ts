@@ -2,14 +2,29 @@ import * as THREE from 'three';
 import { SNOW_KIT } from '../domain/world-gen/snow-kit';
 
 const FOOTPRINTS = new Map<string, number>([
-  [SNOW_KIT.annex, 1.6],
-  [SNOW_KIT.tower, 1.9],
-  [SNOW_KIT.castle, 3.2],
+  [SNOW_KIT.annex, 1.92],
+  [SNOW_KIT.tower, 2.28],
+  [SNOW_KIT.castle, 3.84],
 ]);
 
 export const isSnowBuilding = (model: string): boolean => FOOTPRINTS.has(model);
 
-/** The three supplied GLBs share this snow-covered island surface in their source coordinates. */
+/** Detach scenery from a clone before batching erases semantic names. The source GLTF
+ * remains owned by AssetCacheService, including the resources of removed meshes.
+ */
+export function stripSnowBuildingScenery(group: THREE.Group, model: string): void {
+  if (!isSnowBuilding(model)) return;
+  const scenery: THREE.Object3D[] = [];
+  const detachedProps =
+    /^(Isla|Puente|Grua|Caja|Barril|Valla|Totem|Antorcha|Chemin|Pierre|Estandarte)_/i;
+  group.traverse(object => {
+    if (detachedProps.test(object.name) || object.name.startsWith('Escalera_larguero'))
+      scenery.push(object);
+  });
+  scenery.forEach(object => object.removeFromParent());
+}
+
+/** Architectural ground datum, retained after the source island is detached. */
 const ISLAND_SURFACE_Y = 0.075;
 const SURFACE_SINK = 0.02;
 
