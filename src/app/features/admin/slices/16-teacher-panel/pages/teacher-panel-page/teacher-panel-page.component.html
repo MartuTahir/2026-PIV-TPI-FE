@@ -21,6 +21,7 @@
     <app-teacher-panel-course-form
       class="course-picker-control"
       [courseId]="course()"
+      [allowPlatform]="canSeePlatform()"
       [extraCourseIds]="knownCourseIds()"
       (courseSelected)="onCourseSelected($event)"
     />
@@ -31,10 +32,15 @@
         <generic-title [level]="2">{{ heading.name }}</generic-title>
         <p class="course-detail">{{ heading.detail }}</p>
       </div>
+    } @else if (isPlatform()) {
+      <div class="course-heading">
+        <generic-title [level]="2">{{ 'admin.teacherPanel.page.platformTitle' | t }}</generic-title>
+        <p class="course-detail">{{ 'admin.teacherPanel.page.platformDetail' | t }}</p>
+      </div>
     }
   </div>
 
-  @if (!course()) {
+  @if (!course() && !isPlatform()) {
     <generic-empty-state
       [title]="'admin.teacherPanel.page.pickCourseTitle' | t"
       [description]="'admin.teacherPanel.page.pickCourseBody' | t"
@@ -127,10 +133,13 @@
             [selected]="trendFilter()"
             (chosen)="onTrendFilterChange($event)"
           />
-          <generic-button variant="secondary" size="sm" type="button" (click)="openComparator()">
-            <generic-icon name="users" tone="primary" />
-            {{ 'admin.teacherPanel.page.compare' | t }}
-          </generic-button>
+          <!-- The comparator picks students by id: on the platform a student has a row per course. -->
+          @if (!isPlatform()) {
+            <generic-button variant="secondary" size="sm" type="button" (click)="openComparator()">
+              <generic-icon name="users" tone="primary" />
+              {{ 'admin.teacherPanel.page.compare' | t }}
+            </generic-button>
+          }
         </div>
       </div>
 

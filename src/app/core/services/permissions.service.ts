@@ -148,6 +148,13 @@ const RULES = {
   /** The teacher panel; T02 checks course membership for each request. */
   viewTeacherPanel: ['ADMIN'],
   /**
+   * The teacher panel of every course of the organization together (Backoffice
+   * `GET /reports/platform/teacher`, `backoffice.org-reports.read`, legacy role ADMIN). A PROFESSOR
+   * only ever sees their own courses; the GESTOR pack holds the code but develop gives the
+   * organization-wide report scope to ADMIN only, so the role must hold as well.
+   */
+  viewPlatformTeacherPanel: ['ADMIN'],
+  /**
    * The badge catalogue of a course (roadmap `/courses/{id}/badges`, `roadmap.badge.read`). The
    * GESTOR pack holds no badge code, so a GESTOR acting as teacher would only get 403s.
    */
@@ -279,6 +286,7 @@ const ROLE_BOUND_CAPABILITIES: readonly Capability[] = [
   'manageTerms',
   'viewAlerts',
   'viewPlatformKpis',
+  'viewPlatformTeacherPanel',
   // Courses answers 403 to an ADMIN on `/course-cohorts/me` and `/{id}` (tpi-course#75, #139).
   'listOwnCohorts',
   'readCohortById',
@@ -325,6 +333,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   manageOrganizationEmailDomains: ['users.organization.write'],
   viewIaGovernanceAlerts: ['notifications.ia-governance.read'],
   viewTeacherPanel: ['backoffice.reports.read'],
+  viewPlatformTeacherPanel: ['backoffice.org-reports.read'],
   readPlatformAccounts: ['platform.account.read'],
   managePlatformAccounts: ['platform.account.write'],
   readPlatformAccess: ['platform.access.read'],

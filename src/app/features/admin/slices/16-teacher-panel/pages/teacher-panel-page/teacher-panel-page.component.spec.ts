@@ -1549,13 +1549,16 @@ describe('TeacherPanelPageComponent', () => {
     http
       .expectOne(req => req.url.startsWith(MY_COURSES_URL))
       .flush(cohortPage([cohort({ id: 'CURS-5' })]));
+    // With no course picked, an ADMIN reads the whole platform.
+    fixture.detectChanges();
+    http.expectOne('/api/backoffice/reports/platform/teacher').flush(panel({ courseId: null }));
     await settle();
 
-    // THEN
+    // THEN: the whole platform first, then every cohort
     expect(
       element().querySelector('app-teacher-panel-course-form app-course-picker'),
     ).not.toBeNull();
-    expect(pickerOptions()).toEqual(['Programación IV']);
+    expect(pickerOptions()).toEqual(['Toda la plataforma', 'Programación IV']);
   });
 
   /** The input of the course picker, where the course on screen is shown by its name. */
@@ -1607,6 +1610,10 @@ describe('TeacherPanelPageComponent', () => {
       http
         .expectOne(req => req.url.startsWith(MY_COURSES_URL))
         .flush({ message: 'down' }, { status: 503, statusText: 'x' });
+      // With no course, an ADMIN reads the panel of the whole platform.
+      http
+        .match('/api/backoffice/reports/platform/teacher')
+        .forEach(request => request.flush(panel({ courseId: null })));
       fixture.detectChanges();
 
       // THEN
@@ -2902,6 +2909,7 @@ describe('TeacherPanelPageComponent', () => {
   describe('manual notice modal', () => {
     const testRow = (overrides: Partial<StudentRowView> = {}): StudentRowView => ({
       studentId: 'stu-1',
+      courseId: 'C-1',
       name: 'Ana Pérez',
       email: 'ana@example.com',
       hasAccount: true,
@@ -3467,6 +3475,149 @@ describe('TeacherPanelPageComponent', () => {
       expect(fixture.componentInstance.tableRows()[0]['challenges']).toBe(
         '2/3 · 2 passed · 1 failed',
       );
+    });
+  });
+
+  describe('the panel of the whole platform', () => {
+    const PLATFORM_URL = '/api/backoffice/reports/platform/teacher';
+
+    /** The same student in two courses, and another one, as the backend answers every course. */
+    const platformPanel = (): TeacherPanel =>
+      panel({
+        courseId: null,
+        students: [
+          student({ courseId: 'CURS-1', studentId: 'red-0001', riskLevel: 'RED' }),
+          student({ courseId: 'CURS-2', studentId: 'red-0001', riskLevel: 'GREEN' }),
+          student({ courseId: 'CURS-2', studentId: 'yellow01', riskLevel: 'YELLOW' }),
+        ],
+        riskDistribution: { RED: 1, YELLOW: 1, GREEN: 1 },
+        courseApprovalRate: 50,
+      });
+
+    /** An ADMIN on `reports/teacher`, with no course: the page reads the whole platform. */
+    async function openPlatformAsAdmin(): Promise<void> {
+      TestBed.inject(TokenStoreService).setFromMe(meWithRole('ADMIN'));
+      fixture.detectChanges();
+      answerMyCourses([
+        cohort({ id: 'CURS-1', courseBaseName: 'Programación IV' }),
+        cohort({ id: 'CURS-2', courseBaseName: 'Redes' }),
+      ]);
+      fixture.detectChanges();
+      http.expectOne(PLATFORM_URL).flush(platformPanel());
+      await settle();
+    }
+
+    it('reads the panel of every course for an ADMIN who picked no course', async () => {
+      // WHEN
+      await openPlatformAsAdmin();
+
+      // THEN
+      const page = fixture.componentInstance;
+      expect(page.isPlatform()).toBe(true);
+      http.expectNone(request => request.url.includes('/teacher') && request.url !== PLATFORM_URL);
+      expect(element().querySelector('.course-heading')?.textContent).toContain(
+        'Toda la plataforma',
+      );
+      expect(element().textContent).not.toContain('Elegí un curso');
+    });
+
+    it('lists the same student once per course, saying the course of each row', async () => {
+      // WHEN
+      await openPlatformAsAdmin();
+
+      // THEN
+      const rows = fixture.componentInstance.tableRows();
+      expect(rows.length).toBe(3);
+      expect(new Set(rows.map(row => row['id'])).size).toBe(3);
+      expect(rows.map(row => row['course']).sort()).toEqual(['Programación IV', 'Redes', 'Redes']);
+      expect(element().querySelector('generic-table thead')?.textContent).toContain('Curso');
+    });
+
+    it('opens the detail of the row picked, not the other course of the same student', async () => {
+      // GIVEN
+      await openPlatformAsAdmin();
+      const page = fixture.componentInstance;
+      const row = page
+        .tableRows()
+        .find(
+          candidate =>
+            candidate['course'] === 'Redes' && page.studentRow(candidate)?.studentId === 'red-0001',
+        );
+
+      // WHEN
+      page.onTableAction({ row: row!, action: { id: 'detail', label: 'Detalle' } });
+      fixture.detectChanges();
+
+      // THEN: the detail is the course of the row, and so is its full progress
+      expect(page.selectedRow()?.courseId).toBe('CURS-2');
+      expect(page.selectedRow()?.riskWords).toContain('bajo');
+      expect(JSON.stringify(page.selectedProgressLink())).toContain('CURS-2');
+    });
+
+    it('sends a notice to the course of the row, which is not on screen', async () => {
+      // GIVEN
+      await openPlatformAsAdmin();
+      const page = fixture.componentInstance;
+      const target = page
+        .rows()
+        .find(row => row.courseId === 'CURS-2' && row.studentId === 'red-0001');
+      page.openRemindModal(target!);
+
+      // WHEN
+      page.confirmRemindNotice('Por favor completar la entrega');
+
+      // THEN
+      const request = http.expectOne('/api/backoffice/reports/alerts/manual');
+      expect(request.request.body).toEqual({
+        courseId: 'CURS-2',
+        title: 'Aviso del docente',
+        message: 'Por favor completar la entrega',
+        recipients: 'SELECTED',
+        studentIds: ['red-0001'],
+      });
+      request.flush({
+        id: 'not-1',
+        courseId: 'CURS-2',
+        title: 'Aviso del docente',
+        message: 'Por favor completar la entrega',
+        recipients: 'SELECTED',
+        noticesCount: 1,
+        createdBy: 'admin-1',
+        createdAt: '2026-10-27T12:00:00Z',
+        replayed: false,
+      });
+    });
+
+    it('offers no comparator: it picks students by id and a student repeats per course', async () => {
+      // WHEN
+      await openPlatformAsAdmin();
+
+      // THEN
+      const buttons = Array.from(element().querySelectorAll('generic-button')).map(button =>
+        (button.textContent ?? '').trim(),
+      );
+      expect(buttons.some(text => text.includes('Comparar'))).toBe(false);
+    });
+
+    it('goes back to the whole platform when the ADMIN picks it after a course', () => {
+      // WHEN
+      fixture.componentInstance.onCourseSelected('');
+
+      // THEN
+      expect(navigate).toHaveBeenCalledWith(['/admin/reports/teacher']);
+    });
+
+    it('still asks a PROFESSOR to pick a course, and never reads the platform', async () => {
+      // GIVEN
+      TestBed.inject(TokenStoreService).setFromMe(meWithRole('PROFESSOR'));
+
+      // WHEN
+      await settle();
+
+      // THEN
+      expect(fixture.componentInstance.isPlatform()).toBe(false);
+      http.expectNone(PLATFORM_URL);
+      expect(element().textContent).toContain('Elegí un curso');
     });
   });
 });

@@ -11979,7 +11979,8 @@
         "student": "Aluno",
         "challenges": "Tentativas",
         "status": "Status acadêmico",
-        "gamification": "Gamificação"
+        "gamification": "Gamificação",
+        "course": "Curso"
       },
       "notice": {
         "open": "Enviar lembrete",
@@ -12073,7 +12074,9 @@
         "noMatchHint": "Experimente outro nome ou ajuste os filtros.",
         "noFilterMatchTitle": "Nenhum aluno com esses filtros",
         "noFilterMatchBody": "Escolha outras opções ou veja todos os alunos novamente.",
-        "compare": "Comparar alunos"
+        "compare": "Comparar alunos",
+        "platformTitle": "Toda a plataforma",
+        "platformDetail": "Os alunos de todos os cursos. Um aluno inscrito em dois cursos aparece uma vez por curso."
       },
       "courseForm": {
         "course": "Curso",

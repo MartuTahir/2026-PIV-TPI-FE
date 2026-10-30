@@ -148,6 +148,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'createSubject',
     'viewIaGovernanceAlerts',
     'viewTeacherPanel',
+    'viewPlatformTeacherPanel',
     'viewCourseAttempts',
     'pickTeacherPanelCourse',
     'editUsers',
@@ -643,7 +644,17 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['manageTerms', 'users.legal-terms.write'],
     // GESTOR holds the code in its pack, develop keeps the organization-wide scope to ADMIN.
     ['editGlobalConfig', 'backoffice.org-reports.read'],
+    // The panel of every course of the organization rides on the same organization-wide scope.
+    ['viewPlatformTeacherPanel', 'backoffice.org-reports.read'],
   ];
+
+  it('keeps the panel of every course closed to a GESTOR that holds backoffice.org-reports.read', () => {
+    expect(
+      permissionsFor('GESTOR', 'ready', ['backoffice.org-reports.read']).can(
+        'viewPlatformTeacherPanel',
+      ),
+    ).toBe(false);
+  });
 
   for (const [capability, code] of ADMIN_BOUND) {
     it(`${capability} needs both ${code} and the ADMIN role`, () => {
