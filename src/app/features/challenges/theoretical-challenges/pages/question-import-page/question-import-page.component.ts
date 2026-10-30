@@ -18,7 +18,6 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { finalize } from 'rxjs';
 
 import {
-  GenericBackLink,
   GenericButton,
   GenericCallout,
   GenericCard,
@@ -35,6 +34,7 @@ import {
 
 import { userErrorMessage } from '../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { ExportService } from '../../../../../core/services/export.service';
 import {
   QUESTION_EXPORT_FORMATS,
@@ -92,7 +92,6 @@ export const OPEN_EXISTING_ACTION = 'open';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     GenericButton,
-    GenericBackLink,
     GenericCallout,
     GenericCard,
     GenericImportButton,
@@ -100,6 +99,7 @@ export const OPEN_EXISTING_ACTION = 'open';
     GenericSelect,
     GenericStat,
     GenericTable,
+    PageComponent,
     TPipe,
   ],
   templateUrl: './question-import-page.component.html',
@@ -133,13 +133,12 @@ export class QuestionImportPageComponent {
   };
 
   /** The bank destination, including the search and filters the professor came from. */
-  readonly bankReturnLink = computed(() =>
-    this.router.serializeUrl(
-      this.router.createUrlTree(bankUrl(this.cohortId()), {
-        queryParams: this.route.snapshot.queryParams,
-      }),
-    ),
+  readonly bankReturnTree = computed(() =>
+    this.router.createUrlTree(bankUrl(this.cohortId()), {
+      queryParams: this.route.snapshot.queryParams,
+    }),
   );
+  readonly bankReturnLink = computed(() => this.router.serializeUrl(this.bankReturnTree()));
 
   private readonly _selectedFile = signal<File | undefined>(undefined);
   private readonly _fileProblem = signal<ImportFileProblem | undefined>(undefined);

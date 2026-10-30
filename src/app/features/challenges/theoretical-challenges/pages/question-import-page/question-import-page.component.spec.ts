@@ -214,7 +214,7 @@ describe('QuestionImportPageComponent (HU108)', () => {
     expect(fixture.componentInstance.bankReturnLink()).toBe(
       '/courses/course-1/question-bank?search=testing&page=2',
     );
-    const backLink = (fixture.nativeElement as HTMLElement).querySelector('generic-back-link');
+    const backLink = (fixture.nativeElement as HTMLElement).querySelector('app-back-link');
     expect(backLink?.textContent).toContain('Volver al banco');
     expect(backLink?.querySelector('a')?.getAttribute('href')).toBe(
       '/courses/course-1/question-bank?search=testing&page=2',
