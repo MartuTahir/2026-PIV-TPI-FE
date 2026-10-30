@@ -8401,7 +8401,8 @@
     "dropped": "{{ names }} was removed: a challenge of this type is written in one language.",
     "role": {
       "BACKEND": "Runs as backend",
-      "FRONTEND": "Runs as frontend"
+      "FRONTEND": "Runs as frontend",
+      "INLINE": "Solved in the browser"
     },
     "function": {
       "label": "What does the JavaScript challenge run as?",

@@ -8400,7 +8400,8 @@
     "dropped": "{{ names }} foi removido: um desafio deste tipo é escrito em uma só linguagem.",
     "role": {
       "BACKEND": "Executa como backend",
-      "FRONTEND": "Executa como frontend"
+      "FRONTEND": "Executa como frontend",
+      "INLINE": "Resolvido no navegador"
     },
     "function": {
       "label": "Como o desafio de JavaScript é executado?",

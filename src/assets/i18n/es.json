@@ -8401,7 +8401,8 @@
     "dropped": "Se quitó {{ names }}: un desafío de este tipo se escribe en un solo lenguaje.",
     "role": {
       "BACKEND": "Se ejecuta como backend",
-      "FRONTEND": "Se ejecuta como frontend"
+      "FRONTEND": "Se ejecuta como frontend",
+      "INLINE": "Se resuelve en el navegador"
     },
     "function": {
       "label": "¿Como qué se ejecuta el desafío de JavaScript?",

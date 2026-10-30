@@ -395,6 +395,7 @@ const writeEditorHeight = (key: string, height: number): void => {
               [questions]="selection.questions()"
               [asksFunction]="selection.asksFunction()"
               [chosenFunction]="selection.chosenFunction()"
+              [inline]="selection.singleTechnology()"
               (functionChosen)="selection.chooseFunction($event)"
               (technologyChosen)="selection.answerWithTechnology($event)"
               (retry)="selection.retry()"
