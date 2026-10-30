@@ -1,0 +1,127 @@
+:host {
+  display: block;
+  container-type: inline-size;
+}
+
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--page-gap);
+}
+
+.page-head {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.page-subtitle {
+  margin: 0;
+  max-width: 70ch;
+  color: var(--tpi-text-secondary);
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
+  gap: var(--space-4);
+}
+
+.block {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-3);
+}
+
+.block-head {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.block-title {
+  margin: 0;
+  font-size: var(--fs-h3);
+}
+
+.block-note,
+.empty {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+/* Categories beside the workflow on wide screens; stacked below 64rem of page width. */
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+}
+
+@container (min-width: 64rem) {
+  .split {
+    grid-template-columns: minmax(0, 1.6fr) minmax(18rem, 1fr);
+  }
+}
+
+.category {
+  display: inline-flex;
+  flex-direction: column;
+  margin-inline-end: var(--space-2);
+}
+
+.mono {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.muted {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.steps {
+  display: grid;
+  gap: var(--space-3);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.step-number {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 1px solid var(--tpi-border);
+  border-radius: 50%;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.step-body {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.step-link {
+  color: var(--tpi-primary);
+  font-weight: 600;
+}
+
+.step-link:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
+.step-text {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}

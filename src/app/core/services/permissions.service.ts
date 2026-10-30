@@ -119,6 +119,13 @@ const RULES = {
   viewAiConsumption: ['ADMIN'],
   viewAiCalibration: ['ADMIN'],
   /**
+   * Chat moderator administration (llm-service `/admin/moderation/**`): corpus, policy versions
+   * and golden set. The service also asks the human ADMIN role, so both must hold.
+   */
+  viewAiModeration: ['ADMIN'],
+  /** Editing the corpus, completing provider answers, saving and activating policy versions. */
+  manageAiModeration: ['ADMIN'],
+  /**
    * Institutional rubric templates (`/admin/rubric-templates`: `llm.rubric.read` to list,
    * `llm.rubric.write` to change). The service also asks the human ADMIN role, so both must hold.
    */
@@ -275,6 +282,8 @@ const ROLE_BOUND_CAPABILITIES: readonly Capability[] = [
   'manageAiFunds',
   'startInstitutionalCalibration',
   'viewAiRubricTemplates',
+  'viewAiModeration',
+  'manageAiModeration',
   'editGlobalConfig',
   'manageTerms',
   'viewAlerts',
@@ -365,6 +374,8 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   viewAiModels: ['llm.catalog.read', 'llm.catalog.write'],
   viewAiConsumption: ['llm.consumption.read', 'llm.consumption.write'],
   viewAiCalibration: ['llm.calibrations.read'],
+  viewAiModeration: ['llm.moderation.read', 'llm.policy.read'],
+  manageAiModeration: ['llm.moderation.write', 'llm.policy.write'],
   manageAiProviders: ['llm.provider.write'],
   manageAiModels: ['llm.catalog.write'],
   manageAiFunds: ['llm.consumption.write'],

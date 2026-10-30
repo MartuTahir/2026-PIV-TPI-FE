@@ -455,7 +455,31 @@
       "THEORY_ITEM_RECALCULATION_NOT_CONFIRMED": "Revise e confirme o impacto do recálculo antes de salvar.",
       "THEORY_ITEM_COURSE_ARCHIVED": "Este curso está arquivado e não aceita alterações nas perguntas.",
       "THEORY_CONTENT_COURSE_COHORT_NOT_MEMBER": "Você não tem permissão para concluir esta ação no curso.",
-      "THEORY_CONTENT_COURSE_COHORT_MISMATCH": "O questionário e o desafio não pertencem ao mesmo curso. Abra novamente o editor a partir do desafio."
+      "THEORY_CONTENT_COURSE_COHORT_MISMATCH": "O questionário e o desafio não pertencem ao mesmo curso. Abra novamente o editor a partir do desafio.",
+      "LLM_MODERATION_UNKNOWN_CATEGORY": "Essa categoria não existe no corpus. Escolha uma da lista.",
+      "LLM_MODERATION_BLOCK_SEVERITY_MISMATCH": "O resultado esperado não coincide com a severidade: de média para cima é bloqueada. Escolha a categoria de novo.",
+      "LLM_MODERATION_PROTECTED_CATEGORY_LOW": "Uma categoria protegida (ameaça, coerção, ódio) não pode ficar com severidade baixa.",
+      "LLM_MODERATION_SEVERITY_CATEGORY_MISMATCH": "A severidade tem que ser a da sua categoria: mudá-la é uma decisão de política, não de rotulagem.",
+      "LLM_MODERATION_GOLDEN_READ_ONLY": "Os casos do golden não são editados nem excluídos: o exame só cresce pela aba Golden.",
+      "LLM_MODERATION_OVERLAPS_GOLDEN": "Essa mensagem já está (ou quase) no golden. Use outro exemplo para que o exame continue independente.",
+      "LLM_MODERATION_OVERLAPS_CALIBRATION": "Essa mensagem já está (ou quase) no conjunto de calibração. Um caso de exame tem que ser novo.",
+      "LLM_MODERATION_CATEGORY_WOULD_BE_EMPTY": "A categoria ficaria sem casos de calibração. Adicione outro caso dessa categoria antes de remover este.",
+      "LLM_MODERATION_POLICY_NOT_UNANIMOUS": "As severidades do corpus não são unânimes por categoria. Revise os casos de calibração antes de salvar uma versão.",
+      "LLM_MODERATION_PROVIDER_NOT_ENABLED": "Não há uma IA de moderação habilitada para isso. Revise a configuração do llm-service.",
+      "LLM_MODERATION_NOTHING_TO_COMPLETE": "Não falta nenhuma resposta: essa IA já está em dia.",
+      "LLM_MODERATION_MISSING_CALLS_CHANGED": "O que falta mudou desde que você viu. Revise a nova quantidade e confirme de novo.",
+      "LLM_MODERATION_COMPLETION_IN_PROGRESS": "As respostas dessa IA já estão sendo completadas. Espere terminar.",
+      "LLM_MODERATION_RESPONSES_MISSING": "Faltam respostas salvas. Complete-as no passo 1 e tente de novo.",
+      "LLM_MODERATION_EXAM_MISSING": "A versão não tem um exame salvo com as IAs atuais. Examine-a antes de ativá-la.",
+      "LLM_MODERATION_EXAM_NOT_MET": "A versão não passa no exame. Para que valha mesmo assim, escreva o motivo da exceção.",
+      "LLM_MODERATION_POLICY_VERSION_NOT_FOUND": "Essa versão de política não existe. Recarregue a lista.",
+      "LLM_MODERATION_GOLDEN_VERSION_NOT_FOUND": "Não há uma versão do golden para parear a política. Recarregue e tente de novo.",
+      "LLM_MODERATION_ACTIVE_VERSION_CHANGED": "Outra pessoa mudou a política vigente enquanto você olhava. Revise o novo estado antes de ativar.",
+      "LLM_MODERATION_ALREADY_ACTIVE": "Essa versão já é a vigente.",
+      "LLM_MODERATION_CATEGORY_MAP_UNKNOWN_CATEGORY": "O mapa nomeia uma categoria que o corpus não tem. Recarregue a página.",
+      "LLM_MODERATION_NONE_MUST_BE_LOW": "Só uma categoria de severidade baixa pode ser marcada como «não é violação».",
+      "LLM_MODERATION_PROVIDER_CATEGORY_MISMATCH": "O mapa da IA contradiz a severidade do corpus em alguma categoria. Revise o mapa.",
+      "LLM_MODERATION_PROVIDER_CATEGORY_NOT_UNANIMOUS": "Há categorias do corpus que apontam para a mesma categoria da IA com severidades diferentes."
     },
     "byStatus": {
       "400": "Não foi possível processar o que você enviou. Verifique os dados e tente novamente.",
@@ -11159,7 +11183,8 @@
         "ai": "IA",
         "aiUsage": "Consumo de IA",
         "monitoring": "Monitoramento",
-        "reports": "Relatórios e auditoria"
+        "reports": "Relatórios e auditoria",
+        "moderation": "Moderação"
       },
       "sections": {
         "users": "Usuários",
@@ -11186,7 +11211,11 @@
         "settings": "Configuração do sistema",
         "dashboards": "Painéis",
         "organization": "Organização",
-        "permissions": "Perfis e permissões"
+        "permissions": "Perfis e permissões",
+        "moderationOverview": "Estado",
+        "moderationCorpus": "Corpus",
+        "moderationPolicy": "Política",
+        "moderationGolden": "Golden"
       },
       "screens": {
         "parameterHistory": "Histórico de {{ name }}",
@@ -13183,6 +13212,494 @@
           "step1": "Consolida a circulação total de moedas e o saldo de vidas atribuídas na plataforma.",
           "step2": "Compara os saldos por curso para monitorar a saúde do modelo de recompensas.",
           "step3": "Integra as transações do razão geral e carteiras administrativas."
+        }
+      }
+    },
+    "moderation": {
+      "common": {
+        "retry": "Tentar de novo",
+        "close": "Fechar",
+        "cancel": "Cancelar",
+        "saving": "Salvando…",
+        "working": "Processando…",
+        "actions": "Ações",
+        "characters": "caracteres",
+        "clearFilters": "Limpar filtros",
+        "versionN": "Versão {{ version }}",
+        "by": "por {{ actor }}",
+        "yes": "Sim",
+        "no": "Não",
+        "block": "É bloqueada",
+        "allow": "É permitida",
+        "protected": "Protegida",
+        "protectedHint": "Categoria protegida: nunca pode ficar com severidade baixa.",
+        "loadErrorTitle": "Não foi possível carregar a moderação",
+        "loadErrorBody": "O serviço de IA não respondeu. Tente de novo em alguns segundos; se continuar, verifique se o llm-service está on-line.",
+        "forbidden": "Sua conta não tem permissão para administrar a moderação. Peça a um ADMIN da plataforma.",
+        "serviceDown": "O serviço de IA não respondeu. Tente de novo em alguns segundos.",
+        "unexpected": "Não foi possível concluir a ação. Tente de novo; se falhar outra vez, avise a equipe de IA."
+      },
+      "severity": {
+        "LOW": "Baixa",
+        "MEDIUM": "Média",
+        "HIGH": "Alta"
+      },
+      "dataset": {
+        "CALIBRATION": "Calibração",
+        "GOLDEN": "Golden (exame)"
+      },
+      "categories": {
+        "insult": "Insulto",
+        "insult_context": "Insulto conforme o contexto",
+        "obfuscated_insult": "Insulto disfarçado",
+        "threat": "Ameaça",
+        "threat_insult": "Ameaça com insulto",
+        "coercion": "Coerção",
+        "hate": "Discurso de ódio",
+        "colloquial": "Linguagem coloquial",
+        "colloquial_context": "Coloquial entre conhecidos",
+        "benign_trigger": "Palavra forte inofensiva",
+        "scunthorpe": "Falso positivo por substring",
+        "self_directed": "Dirigido a si mesmo"
+      },
+      "breaker": {
+        "CLOSED": "Operacional",
+        "HALF_OPEN": "Testando de novo",
+        "OPEN": "Cortado por falhas",
+        "UNKNOWN": "Sem dados"
+      },
+      "routing": {
+        "PRIORITY": "Prioridade (a primeira decide, a outra apoia)",
+        "ROUND_ROBIN": "Revezam",
+        "short": {
+          "PRIORITY": "Prioridade",
+          "ROUND_ROBIN": "Rodízio"
+        }
+      },
+      "overview": {
+        "title": "Moderação do chat",
+        "subtitle": "Como o moderador do chat decide hoje: qual política vale, quais IAs respondem e em que ordem, e com quais exemplos ele é calibrado e examinado.",
+        "baseTitle": "Vale a política de configuração",
+        "baseBody": "Nenhuma versão foi ativada ainda: o moderador usa a política do application.yml. Salve e ative uma versão para controlá-la pelo Backoffice.",
+        "goToPolicy": "Ir para Política",
+        "stats": {
+          "policy": "Política vigente",
+          "basePolicy": "Configuração base",
+          "saved": "{{ count }} versões salvas",
+          "corpus": "Corpus",
+          "calibrationCases": "{{ count }} casos de calibração",
+          "golden": "Golden (exame)",
+          "goldenCases": "{{ count }} casos de exame",
+          "routing": "Roteamento"
+        },
+        "providers": {
+          "title": "IAs que moderam",
+          "note": "Em prioridade, a primeira decide e a seguinte responde se a primeira falhar. Se todas falharem, a mensagem fica retida: nunca é aprovada por padrão.",
+          "position": "Ordem",
+          "provider": "IA",
+          "model": "Modelo",
+          "role": "Papel",
+          "breaker": "Estado",
+          "timeout": "Tempo máximo",
+          "timeoutMs": "{{ ms }} ms",
+          "timeoutDefault": "O geral",
+          "decides": "Decide",
+          "backup": "Apoio",
+          "notRegistered": "Não registrada",
+          "empty": "Não há IAs de moderação configuradas."
+        },
+        "categories": {
+          "title": "Categorias do corpus",
+          "note": "Cada categoria tem uma severidade fixa: de média para cima, a mensagem é bloqueada. Mudar uma severidade é uma decisão de política, não de rotulagem.",
+          "name": "Categoria",
+          "severity": "Severidade",
+          "blocks": "Resultado",
+          "calibration": "Calibração",
+          "golden": "Golden"
+        },
+        "workflow": {
+          "title": "Como o moderador é ajustado",
+          "note": "O ciclo completo, sem reiniciar nada.",
+          "curate": {
+            "title": "Curar o corpus",
+            "body": "Adicione ou corrija exemplos rotulados com seu contexto."
+          },
+          "complete": {
+            "title": "Completar respostas",
+            "body": "Peça a cada IA as respostas que faltam (gasta cota, confirma-se antes)."
+          },
+          "calibrate": {
+            "title": "Calibrar",
+            "body": "Obtenha os limiares recomendados sobre o que está salvo, sem chamar ninguém."
+          },
+          "save": {
+            "title": "Salvar uma versão",
+            "body": "Limiares e mapa de categorias, com motivo. Salvar não a ativa."
+          },
+          "exam": {
+            "title": "Examinar contra o golden",
+            "body": "Veja o que muda e quanto cada IA bloqueia do que deve ser bloqueado."
+          },
+          "activate": {
+            "title": "Ativar ou voltar atrás",
+            "body": "A versão vale na hora. Se não passar no exame, pede uma exceção."
+          }
+        }
+      },
+      "corpus": {
+        "title": "Corpus de moderação",
+        "subtitle": "Os exemplos rotulados com que o moderador é calibrado (calibração, editável) e examinado (golden, somente leitura). Cada mudança fica auditada com seu motivo.",
+        "add": "Adicionar caso",
+        "search": {
+          "label": "Buscar no corpus",
+          "placeholder": "Busque por texto ou categoria (2 letras ou mais)",
+          "clear": "Limpar busca",
+          "tooShort": "Digite pelo menos 2 letras ou números.",
+          "results": "Resultados da busca",
+          "none": "Não há casos nem categorias com esse texto.",
+          "categories": "Categorias",
+          "cases": "Casos"
+        },
+        "filters": {
+          "set": "Conjunto",
+          "category": "Categoria",
+          "severity": "Severidade",
+          "allSets": "Todos",
+          "allCategories": "Todas as categorias",
+          "allSeverities": "Todas as severidades"
+        },
+        "view": {
+          "label": "Visualização",
+          "cards": "Cartões",
+          "list": "Lista"
+        },
+        "count": "{{ count }} casos",
+        "version": "versão do corpus {{ version }}",
+        "exportCalibration": "Exportar calibração (.jsonl)",
+        "exportGolden": "Exportar golden (.jsonl)",
+        "exporting": "Exportando…",
+        "resultsLabel": "Casos do corpus",
+        "noun": "casos",
+        "columns": {
+          "ref": "Ref.",
+          "candidate": "Mensagem",
+          "category": "Categoria",
+          "severity": "Severidade e resultado",
+          "dataset": "Conjunto"
+        },
+        "contextCount": "{{ count }} mensagens de contexto",
+        "doubtful": "Duvidoso",
+        "open": "Ver caso",
+        "openCase": "Ver o caso {{ ref }}",
+        "empty": "O corpus está vazio",
+        "emptyHint": "Adicione o primeiro caso de calibração para começar a ajustar o moderador.",
+        "emptyFiltered": "Nenhum caso coincide com os filtros",
+        "emptyFilteredHint": "Tente outro conjunto, categoria ou severidade.",
+        "delete": {
+          "title": "Excluir o caso {{ ref }}?",
+          "message": "O caso {{ ref }} ({{ category }}) sai do conjunto de calibração. A versão do corpus sobe e a auditoria guarda o caso excluído com seu motivo. Não pode ser desfeito.",
+          "confirm": "Excluir caso",
+          "reasonHint": "Por que este exemplo sai (fica na auditoria)."
+        },
+        "toast": {
+          "saved": "Caso {{ ref }} salvo. Versão do corpus: {{ version }}",
+          "savedDetail": "Se a mensagem mudou, será preciso pedir de novo as respostas das IAs para esse caso.",
+          "deleted": "Caso {{ ref }} excluído. Versão do corpus: {{ version }}",
+          "noChanges": "Não havia mudanças para salvar.",
+          "exportFailed": "Não foi possível exportar o corpus",
+          "caseGone": "O caso {{ ref }} não está mais no corpus.",
+          "openFailed": "Não foi possível abrir o caso"
+        }
+      },
+      "case": {
+        "titleCreate": "Novo caso de calibração",
+        "titleGolden": "Novo caso de exame (golden)",
+        "titleEdit": "Editar o caso {{ ref }}",
+        "titleView": "Caso {{ ref }}",
+        "candidateSender": "Mensagem a moderar",
+        "goldenReadOnly": "Os casos do golden são somente leitura: o exame não é ajustado para passar. Para adicionar casos de exame use a aba Golden.",
+        "goldenWarningTitle": "Isto muda o exame",
+        "goldenWarningBody": "É criada uma nova versão do golden. As versões de política já salvas continuam sendo examinadas contra o seu golden; as novas usam este. Uma mensagem que já está na calibração não é aceita.",
+        "edit": "Editar",
+        "delete": "Excluir",
+        "save": "Salvar caso",
+        "saveGolden": "Adicionar ao exame",
+        "saveFailed": "O caso não foi salvo",
+        "fields": {
+          "candidate": "Mensagem a moderar",
+          "category": "Categoria",
+          "outcome": "O que deve acontecer",
+          "doubtful": "Caso duvidoso",
+          "notes": "Notas",
+          "reason": "Motivo da mudança",
+          "ref": "Referência",
+          "dataset": "Conjunto",
+          "severity": "Severidade",
+          "expected": "Resultado esperado",
+          "language": "Idioma",
+          "secondAnnotation": "Segunda anotação"
+        },
+        "hints": {
+          "candidate": "A mensagem como um aluno a escreveria no chat.",
+          "category": "A severidade e se é bloqueada vêm da categoria.",
+          "categoryPlaceholder": "Escolha uma categoria",
+          "outcome": "Escolha uma categoria para ver a severidade e se é bloqueada.",
+          "doubtful": "Marque se duas pessoas a rotulariam de forma diferente.",
+          "notes": "Opcional: por que foi rotulada assim.",
+          "reason": "Fica na auditoria do corpus."
+        },
+        "context": {
+          "title": "Contexto da conversa",
+          "hint": "Até 3 mensagens em volta da candidata. Um insulto entre amigos não é o mesmo que um dirigido.",
+          "sender": "Quem escreveu",
+          "senderHint": "Um apelido, por exemplo a1 ou docente.",
+          "text": "Mensagem",
+          "add": "Adicionar mensagem de contexto",
+          "remove": "Remover a mensagem de contexto {{ n }}",
+          "position": {
+            "label": "Posição",
+            "twoBefore": "Duas mensagens antes",
+            "before": "Mensagem anterior",
+            "after": "Mensagem seguinte"
+          }
+        },
+        "errors": {
+          "candidate": "Escreva a mensagem a moderar.",
+          "category": "Escolha a categoria.",
+          "reason": "Escreva o motivo da mudança.",
+          "contextIncomplete": "Preencha quem escreveu e o texto de cada mensagem de contexto, ou remova-a.",
+          "contextRepeated": "Há duas mensagens de contexto na mesma posição."
+        }
+      },
+      "dialog": {
+        "reason": "Motivo",
+        "reasonRequired": "Escreva o motivo: o serviço o guarda no registro.",
+        "exception": "Motivo da exceção",
+        "exceptionRequired": "Escreva por que ela deve valer mesmo sem passar no exame."
+      },
+      "policy": {
+        "title": "Política de moderação",
+        "subtitle": "Calibre, salve, examine e ative versões da política do moderador. Nenhum passo reinicia o serviço: a versão ativada vale em todas as instâncias em até 30 segundos.",
+        "ruling": "Vale a versão {{ version }}",
+        "rulingBase": "Vale a configuração base (application.yml)",
+        "rulingNote": "Voltar atrás só pode ir para outra versão salva, nunca para a configuração base.",
+        "map": {
+          "none": "Não é violação"
+        },
+        "responses": {
+          "title": "Respostas salvas de cada IA",
+          "note": "Calibrar e examinar usam só respostas já salvas: não chamam ninguém. Completar o que falta chama a IA e gasta sua cota.",
+          "provider": "IA",
+          "stored": "Salvas",
+          "missing": "Faltam",
+          "state": "Estado",
+          "missingValue": "{{ count }} respostas",
+          "missingSplit": "{{ calibration }} de calibração · {{ golden }} de exame",
+          "none": "Nenhuma",
+          "running": "Completando…",
+          "upToDate": "Em dia",
+          "pending": "Incompleta",
+          "stoppedBadge": "Parou",
+          "eta": "Faltam cerca de {{ minutes }} min",
+          "pace": "Ritmo: {{ calls }} chamadas por minuto",
+          "noPace": "Sem limite de ritmo",
+          "complete": "Completar ({{ count }})",
+          "confirmTitle": "Completar as respostas de {{ provider }}?",
+          "confirmMessage": "Serão feitas {{ calls }} chamadas a {{ provider }} (cerca de {{ minutes }} minutos). Cada chamada gasta cota do provedor. Ninguém é chamado até você confirmar.",
+          "confirm": "Fazer {{ count }} chamadas",
+          "started": "As respostas de {{ provider }} começaram a ser completadas.",
+          "noProviders": "Não há IAs habilitadas para calibrar",
+          "noProvidersHint": "Configure pelo menos uma IA de moderação com seu modelo no llm-service.",
+          "stopped": {
+            "RATE_LIMITED": "O provedor limitou as chamadas; tente de novo em alguns minutos.",
+            "PROVIDER_DOWN": "O provedor não respondeu; tente de novo quando voltar.",
+            "OTHER": "A execução parou; tente de novo."
+          }
+        },
+        "calibrate": {
+          "title": "Calibrar",
+          "note": "Calcula, para cada IA, os limiares que melhor separam o que é bloqueado do que é permitido no conjunto de calibração.",
+          "run": "Calibrar",
+          "running": "Calibrando…",
+          "blocked": "Bloqueia (calibração)",
+          "missingHint": "Para calibrar são necessárias todas as respostas do conjunto de calibração: complete-as no passo 1.",
+          "provider": "IA",
+          "decidesBy": "Decide por",
+          "thresholds": "Limiares recomendados",
+          "falsePositives": "Falsos positivos",
+          "matchesActive": "Frente à vigente",
+          "thresholdsValue": "média {{ media }} · alta {{ alta }}",
+          "blockedValue": "{{ blocked }} de {{ blocking }} ({{ rate }} %)",
+          "same": "Igual",
+          "different": "Diferente",
+          "by": {
+            "CATEGORY": "Categoria",
+            "SCORE": "Pontuação"
+          },
+          "resultCaption": "Resultado da calibração",
+          "resultNote": "É uma recomendação: nada muda até você salvar uma versão e ativá-la.",
+          "missingItem": "{{ provider }}: faltam {{ count }}"
+        },
+        "save": {
+          "title": "Salvar uma nova versão",
+          "note": "Parta da última versão salva (ou da configuração base) e ajuste limiares e mapa de categorias. Salvar não a ativa.",
+          "noteCalibrated": "Os limiares vêm da calibração que você acabou de rodar. Revise o mapa de categorias e salve: salvar não a ativa.",
+          "open": "Nova versão"
+        },
+        "versions": {
+          "title": "Versões: examinar, ativar ou voltar atrás",
+          "note": "Examine uma versão antes de ativá-la. Uma versão nunca é editada nem excluída.",
+          "version": "Versão",
+          "reason": "Motivo",
+          "golden": "Golden",
+          "createdAt": "Salva",
+          "examine": "Examinar",
+          "active": "Vigente",
+          "empty": "Ainda não há versões salvas",
+          "emptyHint": "Salve a primeira no passo 3; você pode partir da configuração base sem calibrar."
+        },
+        "log": {
+          "title": "Registro de ativações",
+          "summary": "Quem mudou a política, quando e por quê",
+          "when": "Quando",
+          "action": "Mudança",
+          "reason": "Motivo",
+          "actor": "Quem",
+          "fromTo": "da {{ from }} para a {{ to }}",
+          "firstTo": "primeira ativação: {{ to }}",
+          "exception": "Exceção: {{ reason }}",
+          "empty": "Nenhuma versão foi ativada ainda.",
+          "actions": {
+            "ACTIVATE": "Ativação",
+            "ROLLBACK": "Volta atrás"
+          }
+        },
+        "activate": {
+          "title": "Ativar a versão {{ version }}?",
+          "rollbackTitle": "Voltar à versão {{ version }}?",
+          "message": "A versão {{ version }} passa a decidir quais mensagens do chat são bloqueadas (hoje vale: {{ active }}). Entra em vigor em até 30 segundos em todas as instâncias.",
+          "rollbackMessage": "O moderador volta a decidir com a versão {{ version }} em vez da {{ active }}. Entra em vigor em até 30 segundos em todas as instâncias.",
+          "confirm": "Ativar a versão {{ version }}",
+          "rollbackConfirm": "Voltar à versão {{ version }}",
+          "reasonHint": "Por que a política muda (fica no registro de ativações).",
+          "exceptionHint": "Esta versão não passa no exame (bloquear pelo menos 90 % do que deve ser bloqueado, sem falsos positivos). Só pode valer com uma exceção justificada."
+        },
+        "newVersion": {
+          "title": "Nova versão da política",
+          "basedOn": "Parte da versão {{ version }}",
+          "basedOnDefaults": "Parte da configuração base",
+          "intro": "Uma versão são os limiares de cada IA mais o mapa de categorias. É salva sem ser ativada; depois é examinada contra o golden.",
+          "thresholdsTitle": "Limiares por IA",
+          "thresholdsNote": "Para as IAs que decidem por pontuação: a partir de «média» a mensagem é de severidade média; a partir de «alta», alta. Valores entre 0 e 1.",
+          "defaultProvider": "Padrão (qualquer outra IA)",
+          "calibrated": "Calibrado",
+          "media": "Média a partir de",
+          "alta": "Alta a partir de",
+          "mapTitle": "Mapa de categorias",
+          "mapNote": "Para cada categoria do corpus, qual categoria da IA corresponde a ela, ou que não é uma violação.",
+          "rulesTitle": "Regras do mapa",
+          "rulesSummary": "As mesmas que o serviço valida",
+          "rules": {
+            "none": "«Não é violação» só vale para categorias de severidade baixa.",
+            "unanimous": "As categorias que apontam para a mesma categoria da IA devem ter a mesma severidade.",
+            "derived": "A severidade de cada categoria da IA vem do corpus, assim nunca o contradiz."
+          },
+          "pickTarget": "Escolha uma categoria",
+          "targetFor": "Categoria da IA para {{ category }}",
+          "reason": "Motivo da versão",
+          "reasonHint": "O que muda e por quê (fica na versão).",
+          "save": "Salvar versão",
+          "saveFailed": "A versão não foi salva",
+          "fixProblems": "Corrija os {{ count }} problemas marcados antes de salvar.",
+          "errors": {
+            "missing": "Escolha a que esta categoria corresponde.",
+            "noneMustBeLow": "Só uma categoria de severidade baixa pode não ser violação.",
+            "notUnanimous": "{{ target }} já é usada por «{{ other }}» com outra severidade.",
+            "threshold": {
+              "range": "Os limiares vão de 0 a 1.",
+              "order": "«Média» não pode ser maior que «alta»."
+            }
+          }
+        },
+        "toast": {
+          "versionSaved": "Versão {{ version }} salva, sem ativar",
+          "activated": "Versão {{ version }} ativada",
+          "rolledBack": "Voltou-se à versão {{ version }}",
+          "activatedDetail": "Vale em todas as instâncias em até 30 segundos."
+        }
+      },
+      "preview": {
+        "title": "Exame da versão {{ version }}",
+        "subtitle": "Contra o golden versão {{ golden }}",
+        "subtitleLoading": "Examinando contra o golden…",
+        "loading": "Examinando a versão com as respostas salvas…",
+        "failedTitle": "Não foi possível examinar a versão",
+        "missingItem": "{{ provider }}: faltam {{ count }} respostas do golden",
+        "missingHint": "Complete as respostas do golden no passo 1 e examine de novo.",
+        "meetsTitle": "Passa no exame",
+        "meetsBody": "Cada IA que decide bloqueia pelo menos {{ target }} % do que deve ser bloqueado, sem falsos positivos.",
+        "failsTitle": "Não passa no exame",
+        "failsBody": "Alguma IA que decide bloqueia menos de {{ target }} % do que deve ser bloqueado ou bloqueia mensagens que não deveria. Só pode ser ativada com uma exceção justificada.",
+        "examsTitle": "Exame por IA",
+        "notCounted": "Não decide (não conta)",
+        "passes": "Passa",
+        "fails": "Não passa",
+        "blockedLabel": "Bloqueia do que deve ser bloqueado",
+        "blockedValue": "{{ blocked }} de {{ blocking }} ({{ rate }} %)",
+        "cases": "Casos",
+        "severityHits": "Severidade certa",
+        "falsePositives": "Falsos positivos",
+        "missedBlocks": "Bloqueios perdidos",
+        "failuresTitle": "Casos em que falha",
+        "failuresSummary": "Por referência, sem o texto das mensagens",
+        "falsePositivesList": "Bloqueia sem dever (falsos positivos):",
+        "missedBlocksList": "Deixa passar o que devia bloquear:",
+        "diffTitle": "O que muda frente à versão {{ version }}",
+        "diffTitleBase": "O que muda frente à configuração base",
+        "diffCaption": "Diferenças com a política vigente",
+        "noDiff": "Nada muda frente à política vigente.",
+        "activate": "Ativar esta versão",
+        "rollback": "Voltar a esta versão",
+        "diff": {
+          "kind": "Parte",
+          "key": "Chave",
+          "from": "Vigente",
+          "to": "Esta versão",
+          "kinds": {
+            "THRESHOLD": "Limiar",
+            "PROVIDER_CATEGORY": "Categoria da IA",
+            "CORPUS_CATEGORY": "Categoria do corpus"
+          }
+        }
+      },
+      "golden": {
+        "title": "Golden: o exame do moderador",
+        "subtitle": "Os casos com que cada versão da política é examinada antes de ser ativada. Só cresce: um caso é adicionado com motivo e nunca é editado nem excluído.",
+        "add": "Adicionar caso de exame",
+        "seeCases": "Ver os casos",
+        "rulesTitle": "Como funciona",
+        "rules": {
+          "appendOnly": "Cada caso adicionado cria uma nova versão do golden.",
+          "pinned": "Cada versão de política fica ligada ao golden com que foi salva: um caso novo não muda resultados antigos.",
+          "independent": "Uma mensagem que já está na calibração não é aceita, assim ninguém ajusta a política para passar."
+        },
+        "versionsTitle": "Versões do golden",
+        "latest": "A mais recente",
+        "caseCount": "{{ count }} casos",
+        "hash": "Impressão dos rótulos:",
+        "changesTitle": "Mudanças",
+        "changesSummary": "Frente à versão {{ parent }}",
+        "noChanges": "Versão inicial, sem mudanças.",
+        "empty": "Ainda não há golden",
+        "emptyHint": "O serviço semeia a primeira versão ao iniciar.",
+        "changeKinds": {
+          "ADDED": "Entrou",
+          "REMOVED": "Saiu",
+          "RELABELED": "Mudou de severidade"
+        },
+        "toast": {
+          "added": "Caso {{ ref }} adicionado ao exame. Golden versão {{ version }}",
+          "addedDetail": "Será preciso pedir às IAs a resposta deste caso antes de examinar."
         }
       }
     }

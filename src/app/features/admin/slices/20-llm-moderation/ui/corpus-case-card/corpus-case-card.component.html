@@ -1,0 +1,59 @@
+@let item = corpusCase();
+<generic-card padding="md" [fill]="true">
+  <article class="case" [attr.aria-labelledby]="'case-' + item.id">
+    <header class="head">
+      <h3 class="ref" [id]="'case-' + item.id">{{ item.caseRef }}</h3>
+      <generic-badge
+        [tone]="item.dataset === 'GOLDEN' ? 'gold' : 'primary'"
+        appearance="outline"
+        size="sm"
+      >
+        {{ dataset() }}
+      </generic-badge>
+    </header>
+
+    <p class="candidate">{{ item.candidate }}</p>
+
+    <div class="facts">
+      <span class="category">{{ category() }}</span>
+      <span class="outcome">
+        <generic-badge [tone]="tone()" appearance="soft" size="sm">{{ severity() }}</generic-badge>
+        <span class="muted">
+          {{
+            (item.expectedBlock ? 'admin.moderation.common.block' : 'admin.moderation.common.allow')
+              | t
+          }}
+        </span>
+      </span>
+      @if (item.context.length || item.doubtful || item.language) {
+        <span class="extra">
+          @if (item.context.length) {
+            <span class="muted">
+              {{ 'admin.moderation.corpus.contextCount' | t: { count: item.context.length } }}
+            </span>
+          }
+          @if (item.doubtful) {
+            <generic-badge tone="gold" appearance="outline" size="sm">
+              {{ 'admin.moderation.corpus.doubtful' | t }}
+            </generic-badge>
+          }
+          @if (item.language) {
+            <generic-badge tone="neutral" appearance="outline" size="sm">
+              {{ item.language }}
+            </generic-badge>
+          }
+        </span>
+      }
+    </div>
+
+    <generic-button
+      class="open"
+      variant="secondary"
+      size="sm"
+      [ariaLabel]="'admin.moderation.corpus.openCase' | t: { ref: item.caseRef }"
+      (click)="opened.emit()"
+    >
+      {{ 'admin.moderation.corpus.open' | t }}
+    </generic-button>
+  </article>
+</generic-card>

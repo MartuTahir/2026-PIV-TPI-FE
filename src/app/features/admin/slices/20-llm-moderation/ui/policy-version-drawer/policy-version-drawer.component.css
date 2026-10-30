@@ -1,0 +1,103 @@
+.form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+}
+
+.block {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.block-head {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.block-title {
+  margin: 0;
+  font-size: var(--fs-body);
+}
+
+.note {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.thresholds,
+.map,
+.rules {
+  display: grid;
+  gap: var(--space-3);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.rules {
+  gap: var(--space-2);
+  padding-inline-start: var(--space-5);
+  list-style: disc;
+}
+
+.threshold {
+  display: grid;
+  grid-template-columns: minmax(10rem, 1fr) minmax(7rem, 9rem) minmax(7rem, 9rem);
+  gap: var(--space-3);
+  align-items: end;
+}
+
+.provider {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  align-self: center;
+}
+
+.map-row {
+  display: grid;
+  grid-template-columns: minmax(10rem, 1.2fr) minmax(8rem, auto) minmax(12rem, 1fr);
+  gap: var(--space-3);
+  align-items: center;
+  padding-block: var(--space-2);
+  border-bottom: 1px solid var(--tpi-border);
+}
+
+.category {
+  display: grid;
+}
+
+.category-name {
+  font-weight: 600;
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.muted {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+@media (max-width: 48rem) {
+  .threshold,
+  .map-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

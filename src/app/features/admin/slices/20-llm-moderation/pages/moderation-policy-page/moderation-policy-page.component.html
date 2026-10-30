@@ -1,0 +1,409 @@
+<section class="page" aria-labelledby="moderation-policy-title">
+  <header class="page-head">
+    <generic-title id="moderation-policy-title" [level]="1">
+      {{ 'admin.moderation.policy.title' | t }}
+    </generic-title>
+    <p class="page-subtitle">{{ 'admin.moderation.policy.subtitle' | t }}</p>
+  </header>
+
+  @if (versions.error() || responses.error()) {
+    <generic-callout tone="danger" [title]="'admin.moderation.common.loadErrorTitle' | t">
+      <p>{{ 'admin.moderation.common.loadErrorBody' | t }}</p>
+      <generic-button action variant="ghost" size="sm" (click)="reloadAll()">
+        {{ 'admin.moderation.common.retry' | t }}
+      </generic-button>
+    </generic-callout>
+  }
+
+  <div class="ruling" role="status">
+    @if (versions.value()) {
+      @if (activeVersion() !== null) {
+        <generic-badge tone="success" appearance="soft">
+          {{ 'admin.moderation.policy.ruling' | t: { version: activeVersion() ?? '' } }}
+        </generic-badge>
+      } @else {
+        <generic-badge tone="neutral" appearance="outline">
+          {{ 'admin.moderation.policy.rulingBase' | t }}
+        </generic-badge>
+      }
+      <span class="muted">{{ 'admin.moderation.policy.rulingNote' | t }}</span>
+    }
+  </div>
+
+  <!-- 1. Stored answers -->
+  <section class="step" aria-labelledby="policy-responses-title">
+    <div class="step-head">
+      <span class="step-number" aria-hidden="true">1</span>
+      <div class="step-titles">
+        <h2 class="step-title" id="policy-responses-title">
+          {{ 'admin.moderation.policy.responses.title' | t }}
+        </h2>
+        <p class="note">{{ 'admin.moderation.policy.responses.note' | t }}</p>
+      </div>
+    </div>
+
+    @if (completionError()) {
+      <generic-callout tone="danger" [live]="true">
+        <p>{{ completionError() }}</p>
+      </generic-callout>
+    }
+
+    @if (responses.isLoading() && !responseRows().length) {
+      <div aria-busy="true"><generic-skeleton variant="text" [lines]="3" /></div>
+    } @else if (!responseRows().length && !responses.error()) {
+      <generic-empty-state
+        [title]="'admin.moderation.policy.responses.noProviders' | t"
+        [description]="'admin.moderation.policy.responses.noProvidersHint' | t"
+      />
+    } @else {
+      <generic-table
+        [searchable]="false"
+        [columns]="responseColumns()"
+        [rows]="responseRows()"
+        rowKey="id"
+        [caption]="'admin.moderation.policy.responses.title' | t"
+      >
+        <ng-template genericTableCell="provider" let-row>
+          <span class="cell-stack">
+            <span class="mono strong">{{ row.provider }}</span>
+            <span class="mono muted">{{ row.model }}</span>
+          </span>
+        </ng-template>
+        <ng-template genericTableCell="missing" let-row>
+          @if (row.missing) {
+            <span class="cell-stack">
+              <span>
+                {{ 'admin.moderation.policy.responses.missingValue' | t: { count: row.missing } }}
+              </span>
+              <span class="muted">
+                {{
+                  'admin.moderation.policy.responses.missingSplit'
+                    | t: { calibration: row.missingCalibration, golden: row.missingGolden }
+                }}
+              </span>
+            </span>
+          } @else {
+            {{ 'admin.moderation.policy.responses.none' | t }}
+          }
+        </ng-template>
+        <ng-template genericTableCell="state" let-row>
+          <span class="cell-stack">
+            @if (row.running) {
+              <generic-badge tone="primary" appearance="soft" size="sm">
+                {{ 'admin.moderation.policy.responses.running' | t }}
+              </generic-badge>
+              @if (row.eta) {
+                <span class="muted">{{ row.eta }}</span>
+              }
+            } @else if (!row.missing) {
+              <generic-badge tone="success" appearance="soft" size="sm">
+                {{ 'admin.moderation.policy.responses.upToDate' | t }}
+              </generic-badge>
+            } @else {
+              @if (row.stopped) {
+                <generic-badge tone="danger" appearance="soft" size="sm">
+                  {{ 'admin.moderation.policy.responses.stoppedBadge' | t }}
+                </generic-badge>
+                <span class="muted">{{ row.stopped }}</span>
+              } @else {
+                <generic-badge tone="gold" appearance="soft" size="sm">
+                  {{ 'admin.moderation.policy.responses.pending' | t }}
+                </generic-badge>
+              }
+              @if (canEdit()) {
+                @let provider = providerOf(row.provider);
+                @if (provider) {
+                  <generic-button
+                    variant="secondary"
+                    size="sm"
+                    [disabled]="completing() !== null"
+                    (click)="askCompletion(provider)"
+                  >
+                    {{
+                      (completing() === row.provider
+                        ? 'admin.moderation.common.working'
+                        : 'admin.moderation.policy.responses.complete'
+                      ) | t: { count: row.missing }
+                    }}
+                  </generic-button>
+                }
+              }
+            }
+            <span class="muted">{{ row.pace }}</span>
+          </span>
+        </ng-template>
+      </generic-table>
+    }
+  </section>
+
+  <!-- 2. Calibrate -->
+  <section class="step" aria-labelledby="policy-calibrate-title">
+    <div class="step-head">
+      <span class="step-number" aria-hidden="true">2</span>
+      <div class="step-titles">
+        <h2 class="step-title" id="policy-calibrate-title">
+          {{ 'admin.moderation.policy.calibrate.title' | t }}
+        </h2>
+        <p class="note">{{ 'admin.moderation.policy.calibrate.note' | t }}</p>
+      </div>
+      @if (canEdit()) {
+        <generic-button
+          variant="secondary"
+          [disabled]="calibrating() || missingForCalibration().length > 0"
+          (click)="calibrate()"
+        >
+          <generic-icon name="sliders" [size]="16" />
+          {{
+            (calibrating()
+              ? 'admin.moderation.policy.calibrate.running'
+              : 'admin.moderation.policy.calibrate.run'
+            ) | t
+          }}
+        </generic-button>
+      }
+    </div>
+
+    @if (missingForCalibration().length) {
+      <p class="note" role="status">
+        {{ 'admin.moderation.policy.calibrate.missingHint' | t }}
+      </p>
+    }
+
+    @if (calibrationError()) {
+      <generic-callout tone="danger" [live]="true">
+        <p>{{ calibrationError() }}</p>
+      </generic-callout>
+    }
+
+    @if (calibration(); as result) {
+      <generic-table
+        [searchable]="false"
+        [columns]="calibrationColumns()"
+        [rows]="calibrationRows()"
+        rowKey="id"
+        [caption]="'admin.moderation.policy.calibrate.resultCaption' | t"
+      >
+        <ng-template genericTableCell="provider" let-row>
+          <span class="mono strong">{{ row.provider }}</span>
+        </ng-template>
+        <ng-template genericTableCell="matchesActive" let-row>
+          @if (row.matchesActive) {
+            <generic-badge tone="neutral" appearance="outline" size="sm">
+              {{ 'admin.moderation.policy.calibrate.same' | t }}
+            </generic-badge>
+          } @else {
+            <generic-badge tone="gold" appearance="soft" size="sm">
+              {{ 'admin.moderation.policy.calibrate.different' | t }}
+            </generic-badge>
+          }
+        </ng-template>
+      </generic-table>
+      <p class="note">{{ 'admin.moderation.policy.calibrate.resultNote' | t }}</p>
+    }
+  </section>
+
+  <!-- 3. Save a version -->
+  <section class="step" aria-labelledby="policy-save-title">
+    <div class="step-head">
+      <span class="step-number" aria-hidden="true">3</span>
+      <div class="step-titles">
+        <h2 class="step-title" id="policy-save-title">
+          {{ 'admin.moderation.policy.save.title' | t }}
+        </h2>
+        <p class="note">
+          {{
+            (calibration()
+              ? 'admin.moderation.policy.save.noteCalibrated'
+              : 'admin.moderation.policy.save.note'
+            ) | t
+          }}
+        </p>
+      </div>
+      @if (canEdit()) {
+        <generic-button
+          [variant]="calibration() ? 'primary' : 'secondary'"
+          [disabled]="!categories.value().length"
+          (click)="openVersionDrawer()"
+        >
+          <generic-icon name="plus" [size]="16" />
+          {{ 'admin.moderation.policy.save.open' | t }}
+        </generic-button>
+      }
+    </div>
+  </section>
+
+  <!-- 4 and 5. Versions: examine, activate, roll back -->
+  <section class="step" aria-labelledby="policy-versions-title">
+    <div class="step-head">
+      <span class="step-number" aria-hidden="true">4</span>
+      <div class="step-titles">
+        <h2 class="step-title" id="policy-versions-title">
+          {{ 'admin.moderation.policy.versions.title' | t }}
+        </h2>
+        <p class="note">{{ 'admin.moderation.policy.versions.note' | t }}</p>
+      </div>
+    </div>
+
+    @if (versions.isLoading() && !versions.value()) {
+      <div aria-busy="true"><generic-skeleton variant="text" [lines]="4" /></div>
+    } @else if (!versionRows().length) {
+      <generic-empty-state
+        [title]="'admin.moderation.policy.versions.empty' | t"
+        [description]="'admin.moderation.policy.versions.emptyHint' | t"
+      />
+    } @else {
+      <generic-table
+        [searchable]="false"
+        [columns]="versionColumns()"
+        [rows]="versionRows()"
+        rowKey="id"
+        [actions]="versionActions()"
+        actionsMode="buttons"
+        [actionsHeader]="'admin.moderation.common.actions' | t"
+        [caption]="'admin.moderation.policy.versions.title' | t"
+        (actionClick)="onVersionAction($event)"
+      >
+        <ng-template genericTableCell="version" let-row>
+          <span class="cell-stack">
+            <span class="strong">
+              {{ 'admin.moderation.common.versionN' | t: { version: row.version } }}
+            </span>
+            @if (row.active) {
+              <generic-badge tone="success" appearance="soft" size="sm">
+                {{ 'admin.moderation.policy.versions.active' | t }}
+              </generic-badge>
+            }
+          </span>
+        </ng-template>
+        <ng-template genericTableCell="reason" let-row>
+          <span class="cell-stack">
+            <span>{{ row.reason }}</span>
+            <span class="muted">{{ 'admin.moderation.common.by' | t: { actor: row.actor } }}</span>
+          </span>
+        </ng-template>
+        <ng-template genericTableCell="createdAt" let-row>
+          {{ row.createdAt | appDateTime }}
+        </ng-template>
+      </generic-table>
+    }
+
+    <generic-disclosure
+      [title]="'admin.moderation.policy.log.title' | t"
+      [summary]="'admin.moderation.policy.log.summary' | t"
+      [count]="activationRows().length"
+    >
+      @if (activationRows().length) {
+        <generic-table
+          [searchable]="false"
+          [columns]="activationColumns()"
+          [rows]="activationRows()"
+          rowKey="id"
+          [compact]="true"
+          [caption]="'admin.moderation.policy.log.title' | t"
+        >
+          <ng-template genericTableCell="createdAt" let-row>
+            {{ row.createdAt | appDateTime }}
+          </ng-template>
+          <ng-template genericTableCell="action" let-row>
+            <span class="cell-stack">
+              <generic-badge
+                [tone]="row.action === 'ROLLBACK' ? 'gold' : 'primary'"
+                appearance="soft"
+                size="sm"
+              >
+                {{ actionText(row.action) }}
+              </generic-badge>
+              <span class="muted">
+                @if (row.previous) {
+                  {{
+                    'admin.moderation.policy.log.fromTo'
+                      | t: { from: row.previous, to: row.version }
+                  }}
+                } @else {
+                  {{ 'admin.moderation.policy.log.firstTo' | t: { to: row.version } }}
+                }
+              </span>
+            </span>
+          </ng-template>
+          <ng-template genericTableCell="reason" let-row>
+            <span class="cell-stack">
+              <span>{{ row.reason }}</span>
+              @if (row.exception) {
+                <span class="muted">
+                  {{ 'admin.moderation.policy.log.exception' | t: { reason: row.exception } }}
+                </span>
+              }
+            </span>
+          </ng-template>
+        </generic-table>
+      } @else {
+        <p class="note">{{ 'admin.moderation.policy.log.empty' | t }}</p>
+      }
+    </generic-disclosure>
+  </section>
+</section>
+
+@if (confirmCompletion(); as provider) {
+  <generic-confirm-modal
+    [open]="true"
+    [title]="'admin.moderation.policy.responses.confirmTitle' | t: { provider: provider.provider }"
+    [message]="completionMessage(provider)"
+    [confirmLabel]="
+      'admin.moderation.policy.responses.confirm' | t: { count: provider.missingCalls }
+    "
+    [cancelLabel]="'admin.moderation.common.cancel' | t"
+    (confirmed)="complete(provider)"
+    (cancelled)="confirmCompletion.set(null)"
+  />
+}
+
+@if (versionDrawer()) {
+  @let start = draftStart();
+  <app-policy-version-drawer
+    [categories]="categories.value()"
+    [initialMap]="start.map"
+    [initialThresholds]="start.thresholds"
+    [calibratedProviders]="start.calibrated"
+    [targets]="start.targets"
+    [basedOn]="start.basedOn"
+    [busy]="savingVersion()"
+    [error]="versionError()"
+    (saved)="saveVersion($event)"
+    (closed)="closeVersionDrawer()"
+  />
+}
+
+@if (previewState(); as state) {
+  <app-policy-preview-drawer
+    [version]="state.version"
+    [preview]="state.preview"
+    [loading]="state.loading"
+    [error]="state.error"
+    [missing]="state.missing"
+    [activeVersion]="activeVersion()"
+    [canActivate]="canEdit()"
+    (closed)="closePreview()"
+    (retried)="openPreview(state.version)"
+    (activateRequested)="askActivation()"
+  />
+}
+
+@if (activation(); as state) {
+  <app-reason-dialog
+    [title]="activationTitle(state)"
+    [message]="activationMessage(state)"
+    [confirmLabel]="
+      (isRollback(state.version)
+        ? 'admin.moderation.policy.activate.rollbackConfirm'
+        : 'admin.moderation.policy.activate.confirm'
+      ) | t: { version: state.version.version }
+    "
+    [reasonHint]="'admin.moderation.policy.activate.reasonHint' | t"
+    [askException]="state.askException"
+    [exceptionHint]="'admin.moderation.policy.activate.exceptionHint' | t"
+    [busy]="activating()"
+    [error]="state.error"
+    (confirmed)="activate($event)"
+    (cancelled)="cancelActivation()"
+  />
+}

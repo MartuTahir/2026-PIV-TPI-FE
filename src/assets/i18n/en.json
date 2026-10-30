@@ -455,7 +455,31 @@
       "THEORY_ITEM_RECALCULATION_NOT_CONFIRMED": "Review and confirm the recalculation impact before saving.",
       "THEORY_ITEM_COURSE_ARCHIVED": "This course is archived and its questions cannot be changed.",
       "THEORY_CONTENT_COURSE_COHORT_NOT_MEMBER": "You do not have permission to complete this action in the course.",
-      "THEORY_CONTENT_COURSE_COHORT_MISMATCH": "The quiz and challenge do not belong to the same course. Open the editor from the challenge again."
+      "THEORY_CONTENT_COURSE_COHORT_MISMATCH": "The quiz and challenge do not belong to the same course. Open the editor from the challenge again.",
+      "LLM_MODERATION_UNKNOWN_CATEGORY": "That category does not exist in the corpus. Pick one from the list.",
+      "LLM_MODERATION_BLOCK_SEVERITY_MISMATCH": "The expected outcome does not match the severity: from medium up it is blocked. Pick the category again.",
+      "LLM_MODERATION_PROTECTED_CATEGORY_LOW": "A protected category (threat, coercion, hate) cannot be set to low severity.",
+      "LLM_MODERATION_SEVERITY_CATEGORY_MISMATCH": "The severity must be its category's: changing it is a policy decision, not a labeling one.",
+      "LLM_MODERATION_GOLDEN_READ_ONLY": "Golden cases are not edited or deleted: the exam only grows from the Golden tab.",
+      "LLM_MODERATION_OVERLAPS_GOLDEN": "That message is already (or almost) in the golden set. Use another example so the exam stays independent.",
+      "LLM_MODERATION_OVERLAPS_CALIBRATION": "That message is already (or almost) in the calibration set. An exam case must be new.",
+      "LLM_MODERATION_CATEGORY_WOULD_BE_EMPTY": "The category would be left without calibration cases. Add another case of that category before removing this one.",
+      "LLM_MODERATION_POLICY_NOT_UNANIMOUS": "The corpus severities are not unanimous by category. Check the calibration cases before saving a version.",
+      "LLM_MODERATION_PROVIDER_NOT_ENABLED": "No moderation AI is enabled for this. Check the llm-service configuration.",
+      "LLM_MODERATION_NOTHING_TO_COMPLETE": "No answer is missing: that AI is already up to date.",
+      "LLM_MODERATION_MISSING_CALLS_CHANGED": "What is missing changed since you saw it. Check the new count and confirm again.",
+      "LLM_MODERATION_COMPLETION_IN_PROGRESS": "That AI's answers are already being completed. Wait for it to finish.",
+      "LLM_MODERATION_RESPONSES_MISSING": "Stored answers are missing. Complete them in step 1 and try again.",
+      "LLM_MODERATION_EXAM_MISSING": "The version has no exam stored with the current AIs. Examine it before activating it.",
+      "LLM_MODERATION_EXAM_NOT_MET": "The version fails the exam. For it to rule anyway, write the exception reason.",
+      "LLM_MODERATION_POLICY_VERSION_NOT_FOUND": "That policy version does not exist. Reload the list.",
+      "LLM_MODERATION_GOLDEN_VERSION_NOT_FOUND": "There is no golden version to pair the policy with. Reload and try again.",
+      "LLM_MODERATION_ACTIVE_VERSION_CHANGED": "Someone else changed the ruling policy while you were looking. Check the new state before activating.",
+      "LLM_MODERATION_ALREADY_ACTIVE": "That version already rules.",
+      "LLM_MODERATION_CATEGORY_MAP_UNKNOWN_CATEGORY": "The map names a category the corpus does not have. Reload the page.",
+      "LLM_MODERATION_NONE_MUST_BE_LOW": "Only a low-severity category can be marked “not a violation”.",
+      "LLM_MODERATION_PROVIDER_CATEGORY_MISMATCH": "The AI map contradicts the corpus severity in some category. Check the map.",
+      "LLM_MODERATION_PROVIDER_CATEGORY_NOT_UNANIMOUS": "Some corpus categories point to the same AI category with different severities."
     },
     "byStatus": {
       "400": "We couldn't process what you sent. Check the data and try again.",
@@ -11160,7 +11184,8 @@
         "ai": "AI",
         "aiUsage": "AI usage",
         "monitoring": "Monitoring",
-        "reports": "Reports and audit"
+        "reports": "Reports and audit",
+        "moderation": "Moderation"
       },
       "sections": {
         "users": "Users",
@@ -11187,7 +11212,11 @@
         "dashboards": "Dashboards",
         "organization": "Organization",
         "permissions": "Roles and permissions",
-        "aiCredits": "Credits"
+        "aiCredits": "Credits",
+        "moderationOverview": "Status",
+        "moderationCorpus": "Corpus",
+        "moderationPolicy": "Policy",
+        "moderationGolden": "Golden"
       },
       "screens": {
         "parameterHistory": "History of {{ name }}",
@@ -13184,6 +13213,494 @@
           "step1": "Consolidates the total circulation of coins and assigned lives across the platform.",
           "step2": "Compares balances across courses to monitor the health of the reward model.",
           "step3": "Integrates transactions from the general ledger and administrative wallets."
+        }
+      }
+    },
+    "moderation": {
+      "common": {
+        "retry": "Retry",
+        "close": "Close",
+        "cancel": "Cancel",
+        "saving": "Saving…",
+        "working": "Working…",
+        "actions": "Actions",
+        "characters": "characters",
+        "clearFilters": "Clear filters",
+        "versionN": "Version {{ version }}",
+        "by": "by {{ actor }}",
+        "yes": "Yes",
+        "no": "No",
+        "block": "Blocked",
+        "allow": "Allowed",
+        "protected": "Protected",
+        "protectedHint": "Protected category: it can never be set to low severity.",
+        "loadErrorTitle": "Moderation could not be loaded",
+        "loadErrorBody": "The AI service did not answer. Try again in a few seconds; if it persists, check that llm-service is online.",
+        "forbidden": "Your account may not manage moderation. Ask a platform ADMIN to grant it.",
+        "serviceDown": "The AI service did not answer. Try again in a few seconds.",
+        "unexpected": "The action could not be completed. Try again; if it fails again, tell the AI team."
+      },
+      "severity": {
+        "LOW": "Low",
+        "MEDIUM": "Medium",
+        "HIGH": "High"
+      },
+      "dataset": {
+        "CALIBRATION": "Calibration",
+        "GOLDEN": "Golden (exam)"
+      },
+      "categories": {
+        "insult": "Insult",
+        "insult_context": "Insult given the context",
+        "obfuscated_insult": "Disguised insult",
+        "threat": "Threat",
+        "threat_insult": "Threat with insult",
+        "coercion": "Coercion",
+        "hate": "Hate speech",
+        "colloquial": "Colloquial language",
+        "colloquial_context": "Colloquial among peers",
+        "benign_trigger": "Harmless strong word",
+        "scunthorpe": "Substring false positive",
+        "self_directed": "Self-directed"
+      },
+      "breaker": {
+        "CLOSED": "Operational",
+        "HALF_OPEN": "Trying again",
+        "OPEN": "Cut off after failures",
+        "UNKNOWN": "No data"
+      },
+      "routing": {
+        "PRIORITY": "Priority (the first decides, the next backs it up)",
+        "ROUND_ROBIN": "Taking turns",
+        "short": {
+          "PRIORITY": "Priority",
+          "ROUND_ROBIN": "Round robin"
+        }
+      },
+      "overview": {
+        "title": "Chat moderation",
+        "subtitle": "How the chat moderator decides today: which policy rules, which AIs answer and in what order, and which examples it is calibrated and examined with.",
+        "baseTitle": "The configuration policy rules",
+        "baseBody": "No version has been activated yet: the moderator uses the application.yml policy. Save and activate a version to control it from the Backoffice.",
+        "goToPolicy": "Go to Policy",
+        "stats": {
+          "policy": "Ruling policy",
+          "basePolicy": "Base configuration",
+          "saved": "{{ count }} saved versions",
+          "corpus": "Corpus",
+          "calibrationCases": "{{ count }} calibration cases",
+          "golden": "Golden (exam)",
+          "goldenCases": "{{ count }} exam cases",
+          "routing": "Routing"
+        },
+        "providers": {
+          "title": "AIs that moderate",
+          "note": "In priority mode the first one decides and the next answers if it fails. If all fail, the message is held: it is never approved by default.",
+          "position": "Order",
+          "provider": "AI",
+          "model": "Model",
+          "role": "Role",
+          "breaker": "State",
+          "timeout": "Time limit",
+          "timeoutMs": "{{ ms }} ms",
+          "timeoutDefault": "The general one",
+          "decides": "Decides",
+          "backup": "Backup",
+          "notRegistered": "Not registered",
+          "empty": "No moderation AIs are configured."
+        },
+        "categories": {
+          "title": "Corpus categories",
+          "note": "Each category has a fixed severity: from medium up, the message is blocked. Changing a severity is a policy decision, not a labeling one.",
+          "name": "Category",
+          "severity": "Severity",
+          "blocks": "Outcome",
+          "calibration": "Calibration",
+          "golden": "Golden"
+        },
+        "workflow": {
+          "title": "How the moderator is tuned",
+          "note": "The whole cycle, without restarting anything.",
+          "curate": {
+            "title": "Curate the corpus",
+            "body": "Add or fix labeled examples with their context."
+          },
+          "complete": {
+            "title": "Complete answers",
+            "body": "Ask each AI for the missing answers (it spends quota, confirmed first)."
+          },
+          "calibrate": {
+            "title": "Calibrate",
+            "body": "Get the recommended thresholds over what is stored, without calling anyone."
+          },
+          "save": {
+            "title": "Save a version",
+            "body": "Thresholds and category map, with a reason. Saving does not activate it."
+          },
+          "exam": {
+            "title": "Examine against the golden set",
+            "body": "See what changes and how much of what must be blocked each AI blocks."
+          },
+          "activate": {
+            "title": "Activate or roll back",
+            "body": "The version rules live. If it fails the exam, it asks for an exception."
+          }
+        }
+      },
+      "corpus": {
+        "title": "Moderation corpus",
+        "subtitle": "The labeled examples the moderator is calibrated with (calibration, editable) and examined with (golden, read-only). Every change is audited with its reason.",
+        "add": "Add case",
+        "search": {
+          "label": "Search the corpus",
+          "placeholder": "Search by text or category (2 letters or more)",
+          "clear": "Clear search",
+          "tooShort": "Type at least 2 letters or digits.",
+          "results": "Search results",
+          "none": "No cases or categories contain that text.",
+          "categories": "Categories",
+          "cases": "Cases"
+        },
+        "filters": {
+          "set": "Set",
+          "category": "Category",
+          "severity": "Severity",
+          "allSets": "All",
+          "allCategories": "All categories",
+          "allSeverities": "All severities"
+        },
+        "view": {
+          "label": "View",
+          "cards": "Cards",
+          "list": "List"
+        },
+        "count": "{{ count }} cases",
+        "version": "corpus version {{ version }}",
+        "exportCalibration": "Export calibration (.jsonl)",
+        "exportGolden": "Export golden (.jsonl)",
+        "exporting": "Exporting…",
+        "resultsLabel": "Corpus cases",
+        "noun": "cases",
+        "columns": {
+          "ref": "Ref.",
+          "candidate": "Message",
+          "category": "Category",
+          "severity": "Severity and outcome",
+          "dataset": "Set"
+        },
+        "contextCount": "{{ count }} context messages",
+        "doubtful": "Doubtful",
+        "open": "View case",
+        "openCase": "View case {{ ref }}",
+        "empty": "The corpus is empty",
+        "emptyHint": "Add the first calibration case to start tuning the moderator.",
+        "emptyFiltered": "No case matches the filters",
+        "emptyFilteredHint": "Try another set, category or severity.",
+        "delete": {
+          "title": "Delete case {{ ref }}?",
+          "message": "Case {{ ref }} ({{ category }}) leaves the calibration set. The corpus version goes up and the audit keeps the deleted case with your reason. It cannot be undone.",
+          "confirm": "Delete case",
+          "reasonHint": "Why this example goes (kept in the audit)."
+        },
+        "toast": {
+          "saved": "Case {{ ref }} saved. Corpus version: {{ version }}",
+          "savedDetail": "If the message changed, the AIs' answers for that case will need to be requested again.",
+          "deleted": "Case {{ ref }} deleted. Corpus version: {{ version }}",
+          "noChanges": "There were no changes to save.",
+          "exportFailed": "The corpus could not be exported",
+          "caseGone": "Case {{ ref }} is no longer in the corpus.",
+          "openFailed": "The case could not be opened"
+        }
+      },
+      "case": {
+        "titleCreate": "New calibration case",
+        "titleGolden": "New exam case (golden)",
+        "titleEdit": "Edit case {{ ref }}",
+        "titleView": "Case {{ ref }}",
+        "candidateSender": "Message to moderate",
+        "goldenReadOnly": "Golden cases are read-only: the exam is not adjusted to pass. To add exam cases use the Golden tab.",
+        "goldenWarningTitle": "This changes the exam",
+        "goldenWarningBody": "A new golden version is created. Policy versions already saved keep being examined against their golden; new ones use this one. A message already in calibration is not accepted.",
+        "edit": "Edit",
+        "delete": "Delete",
+        "save": "Save case",
+        "saveGolden": "Add to the exam",
+        "saveFailed": "The case was not saved",
+        "fields": {
+          "candidate": "Message to moderate",
+          "category": "Category",
+          "outcome": "What must happen",
+          "doubtful": "Doubtful case",
+          "notes": "Notes",
+          "reason": "Reason for the change",
+          "ref": "Reference",
+          "dataset": "Set",
+          "severity": "Severity",
+          "expected": "Expected outcome",
+          "language": "Language",
+          "secondAnnotation": "Second annotation"
+        },
+        "hints": {
+          "candidate": "The message as a student would write it in the chat.",
+          "category": "The severity and whether it is blocked follow the category.",
+          "categoryPlaceholder": "Pick a category",
+          "outcome": "Pick a category to see the severity and whether it is blocked.",
+          "doubtful": "Check it if two people would label it differently.",
+          "notes": "Optional: why it was labeled this way.",
+          "reason": "Kept in the corpus audit."
+        },
+        "context": {
+          "title": "Conversation context",
+          "hint": "Up to 3 messages around the candidate. An insult between friends is not the same as a targeted one.",
+          "sender": "Who wrote it",
+          "senderHint": "An alias, for example a1 or teacher.",
+          "text": "Message",
+          "add": "Add context message",
+          "remove": "Remove context message {{ n }}",
+          "position": {
+            "label": "Position",
+            "twoBefore": "Two messages before",
+            "before": "Previous message",
+            "after": "Next message"
+          }
+        },
+        "errors": {
+          "candidate": "Write the message to moderate.",
+          "category": "Pick the category.",
+          "reason": "Write the reason for the change.",
+          "contextIncomplete": "Fill in who wrote each context message and its text, or remove it.",
+          "contextRepeated": "Two context messages share the same position."
+        }
+      },
+      "dialog": {
+        "reason": "Reason",
+        "reasonRequired": "Write the reason: the service keeps it in the log.",
+        "exception": "Exception reason",
+        "exceptionRequired": "Write why it has to rule even though it fails the exam."
+      },
+      "policy": {
+        "title": "Moderation policy",
+        "subtitle": "Calibrate, save, examine and activate versions of the moderator's policy. No step restarts the service: the activated version rules in every instance within 30 seconds.",
+        "ruling": "Version {{ version }} rules",
+        "rulingBase": "The base configuration rules (application.yml)",
+        "rulingNote": "Rolling back can only go to another saved version, never to the base configuration.",
+        "map": {
+          "none": "Not a violation"
+        },
+        "responses": {
+          "title": "Stored answers of each AI",
+          "note": "Calibrating and examining only use answers already stored: they call no one. Completing what is missing does call the AI and spends its quota.",
+          "provider": "AI",
+          "stored": "Stored",
+          "missing": "Missing",
+          "state": "State",
+          "missingValue": "{{ count }} answers",
+          "missingSplit": "{{ calibration }} calibration · {{ golden }} exam",
+          "none": "None",
+          "running": "Completing…",
+          "upToDate": "Up to date",
+          "pending": "Incomplete",
+          "stoppedBadge": "Stopped",
+          "eta": "About {{ minutes }} min left",
+          "pace": "Pace: {{ calls }} calls per minute",
+          "noPace": "No pace limit",
+          "complete": "Complete ({{ count }})",
+          "confirmTitle": "Complete the answers of {{ provider }}?",
+          "confirmMessage": "{{ calls }} calls will be made to {{ provider }} (about {{ minutes }} minutes). Each call spends the provider's quota. Nothing is called until you confirm.",
+          "confirm": "Make {{ count }} calls",
+          "started": "The answers of {{ provider }} started to be completed.",
+          "noProviders": "No AI is enabled for calibration",
+          "noProvidersHint": "Configure at least one moderation AI with its model in llm-service.",
+          "stopped": {
+            "RATE_LIMITED": "The provider limited the calls; try again in a few minutes.",
+            "PROVIDER_DOWN": "The provider did not answer; try again when it is back.",
+            "OTHER": "The run stopped; try again."
+          }
+        },
+        "calibrate": {
+          "title": "Calibrate",
+          "note": "Computes, for each AI, the thresholds that best separate what is blocked from what is allowed in the calibration set.",
+          "run": "Calibrate",
+          "running": "Calibrating…",
+          "blocked": "Blocks (calibration)",
+          "missingHint": "Calibrating needs every answer of the calibration set: complete them in step 1.",
+          "provider": "AI",
+          "decidesBy": "Decides by",
+          "thresholds": "Recommended thresholds",
+          "falsePositives": "False positives",
+          "matchesActive": "Against the ruling one",
+          "thresholdsValue": "medium {{ media }} · high {{ alta }}",
+          "blockedValue": "{{ blocked }} of {{ blocking }} ({{ rate }} %)",
+          "same": "Same",
+          "different": "Different",
+          "by": {
+            "CATEGORY": "Category",
+            "SCORE": "Score"
+          },
+          "resultCaption": "Calibration result",
+          "resultNote": "It is a recommendation: nothing changes until you save a version and activate it.",
+          "missingItem": "{{ provider }}: {{ count }} missing"
+        },
+        "save": {
+          "title": "Save a new version",
+          "note": "Start from the last saved version (or the base configuration) and adjust thresholds and the category map. Saving does not activate it.",
+          "noteCalibrated": "The thresholds come from the calibration you just ran. Check the category map and save: saving does not activate it.",
+          "open": "New version"
+        },
+        "versions": {
+          "title": "Versions: examine, activate or roll back",
+          "note": "Examine a version before activating it. A version is never edited or deleted.",
+          "version": "Version",
+          "reason": "Reason",
+          "golden": "Golden",
+          "createdAt": "Saved",
+          "examine": "Examine",
+          "active": "Ruling",
+          "empty": "No versions saved yet",
+          "emptyHint": "Save the first one in step 3; you can start from the base configuration without calibrating."
+        },
+        "log": {
+          "title": "Activation log",
+          "summary": "Who changed the policy, when and why",
+          "when": "When",
+          "action": "Change",
+          "reason": "Reason",
+          "actor": "Who",
+          "fromTo": "from {{ from }} to {{ to }}",
+          "firstTo": "first activation: {{ to }}",
+          "exception": "Exception: {{ reason }}",
+          "empty": "No version has been activated yet.",
+          "actions": {
+            "ACTIVATE": "Activation",
+            "ROLLBACK": "Rollback"
+          }
+        },
+        "activate": {
+          "title": "Activate version {{ version }}?",
+          "rollbackTitle": "Go back to version {{ version }}?",
+          "message": "Version {{ version }} starts deciding which chat messages are blocked (ruling today: {{ active }}). It takes effect in every instance within 30 seconds.",
+          "rollbackMessage": "The moderator goes back to deciding with version {{ version }} instead of {{ active }}. It takes effect in every instance within 30 seconds.",
+          "confirm": "Activate version {{ version }}",
+          "rollbackConfirm": "Go back to version {{ version }}",
+          "reasonHint": "Why the policy changes (kept in the activation log).",
+          "exceptionHint": "This version fails the exam (block at least 90 % of what must be blocked, with no false positives). It can only rule with a justified exception."
+        },
+        "newVersion": {
+          "title": "New policy version",
+          "basedOn": "Starts from version {{ version }}",
+          "basedOnDefaults": "Starts from the base configuration",
+          "intro": "A version is the thresholds of each AI plus the category map. It is saved without being activated; then it is examined against the golden set.",
+          "thresholdsTitle": "Thresholds by AI",
+          "thresholdsNote": "For AIs that decide by score: from “medium” the message is of medium severity; from “high”, high. Values between 0 and 1.",
+          "defaultProvider": "Default (any other AI)",
+          "calibrated": "Calibrated",
+          "media": "Medium from",
+          "alta": "High from",
+          "mapTitle": "Category map",
+          "mapNote": "For each corpus category, which category of the AI it corresponds to, or that it is not a violation.",
+          "rulesTitle": "Map rules",
+          "rulesSummary": "The same ones the service validates",
+          "rules": {
+            "none": "“Not a violation” only applies to low-severity categories.",
+            "unanimous": "Categories pointing to the same AI category must share their severity.",
+            "derived": "The severity of each AI category is taken from the corpus, so it never contradicts it."
+          },
+          "pickTarget": "Pick a category",
+          "targetFor": "AI category for {{ category }}",
+          "reason": "Reason for the version",
+          "reasonHint": "What changes and why (kept in the version).",
+          "save": "Save version",
+          "saveFailed": "The version was not saved",
+          "fixProblems": "Fix the {{ count }} marked problems before saving.",
+          "errors": {
+            "missing": "Pick what this category corresponds to.",
+            "noneMustBeLow": "Only a low-severity category can be “not a violation”.",
+            "notUnanimous": "{{ target }} is already used by “{{ other }}” with another severity.",
+            "threshold": {
+              "range": "Thresholds go between 0 and 1.",
+              "order": "“Medium” cannot be higher than “high”."
+            }
+          }
+        },
+        "toast": {
+          "versionSaved": "Version {{ version }} saved, not activated",
+          "activated": "Version {{ version }} activated",
+          "rolledBack": "Went back to version {{ version }}",
+          "activatedDetail": "It rules in every instance within 30 seconds."
+        }
+      },
+      "preview": {
+        "title": "Exam of version {{ version }}",
+        "subtitle": "Against golden version {{ golden }}",
+        "subtitleLoading": "Examining against the golden set…",
+        "loading": "Examining the version with the stored answers…",
+        "failedTitle": "The version could not be examined",
+        "missingItem": "{{ provider }}: {{ count }} golden answers missing",
+        "missingHint": "Complete the golden answers in step 1 and examine again.",
+        "meetsTitle": "Passes the exam",
+        "meetsBody": "Every deciding AI blocks at least {{ target }} % of what must be blocked, with no false positives.",
+        "failsTitle": "Fails the exam",
+        "failsBody": "A deciding AI blocks less than {{ target }} % of what must be blocked or blocks messages it should not. It can only be activated with a justified exception.",
+        "examsTitle": "Exam by AI",
+        "notCounted": "Does not decide (not counted)",
+        "passes": "Passes",
+        "fails": "Fails",
+        "blockedLabel": "Blocks of what must be blocked",
+        "blockedValue": "{{ blocked }} of {{ blocking }} ({{ rate }} %)",
+        "cases": "Cases",
+        "severityHits": "Severity right",
+        "falsePositives": "False positives",
+        "missedBlocks": "Missed blocks",
+        "failuresTitle": "Cases it fails",
+        "failuresSummary": "By reference, without the message text",
+        "falsePositivesList": "Blocks without reason (false positives):",
+        "missedBlocksList": "Lets through what it had to block:",
+        "diffTitle": "What changes against version {{ version }}",
+        "diffTitleBase": "What changes against the base configuration",
+        "diffCaption": "Differences with the ruling policy",
+        "noDiff": "Nothing changes against the ruling policy.",
+        "activate": "Activate this version",
+        "rollback": "Go back to this version",
+        "diff": {
+          "kind": "Part",
+          "key": "Key",
+          "from": "Ruling",
+          "to": "This version",
+          "kinds": {
+            "THRESHOLD": "Threshold",
+            "PROVIDER_CATEGORY": "AI category",
+            "CORPUS_CATEGORY": "Corpus category"
+          }
+        }
+      },
+      "golden": {
+        "title": "Golden: the moderator's exam",
+        "subtitle": "The cases every policy version is examined with before it is activated. It only grows: a case is added with a reason and never edited or deleted.",
+        "add": "Add exam case",
+        "seeCases": "See the cases",
+        "rulesTitle": "How it works",
+        "rules": {
+          "appendOnly": "Each added case creates a new golden version.",
+          "pinned": "Each policy version stays tied to the golden it was saved with: a new case does not change old results.",
+          "independent": "A message already in calibration is not accepted, so nobody tunes the policy to pass."
+        },
+        "versionsTitle": "Golden versions",
+        "latest": "The newest",
+        "caseCount": "{{ count }} cases",
+        "hash": "Labels fingerprint:",
+        "changesTitle": "Changes",
+        "changesSummary": "Against version {{ parent }}",
+        "noChanges": "Initial version, no changes.",
+        "empty": "There is no golden set yet",
+        "emptyHint": "The service seeds the first version when it starts.",
+        "changeKinds": {
+          "ADDED": "Added",
+          "REMOVED": "Removed",
+          "RELABELED": "Severity changed"
+        },
+        "toast": {
+          "added": "Case {{ ref }} added to the exam. Golden version {{ version }}",
+          "addedDetail": "The AIs' answer for this case will need to be requested before examining."
         }
       }
     }

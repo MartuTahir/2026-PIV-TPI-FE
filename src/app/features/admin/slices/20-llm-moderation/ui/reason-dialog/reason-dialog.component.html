@@ -1,0 +1,62 @@
+<generic-modal
+  [open]="true"
+  size="md"
+  [title]="title()"
+  [tone]="destructive() ? 'danger' : 'primary'"
+  [dismissable]="!busy()"
+  [closeLabel]="'admin.moderation.common.close' | t"
+  (closed)="close()"
+>
+  <form class="dialog" novalidate (submit)="$event.preventDefault(); confirm()">
+    <p class="message">{{ message() }}</p>
+
+    <generic-textarea
+      [label]="reasonLabel() || ('admin.moderation.dialog.reason' | t)"
+      [hint]="reasonHint()"
+      [required]="true"
+      [rows]="3"
+      [maxLength]="limit"
+      [showCount]="true"
+      [countLabel]="'admin.moderation.common.characters' | t"
+      [error]="reasonError()"
+      [value]="reason()"
+      (valueChange)="reason.set($event)"
+    />
+
+    @if (askException()) {
+      <generic-callout tone="warning" density="compact">
+        <p>{{ exceptionHint() }}</p>
+      </generic-callout>
+      <generic-textarea
+        [label]="'admin.moderation.dialog.exception' | t"
+        [required]="true"
+        [rows]="3"
+        [maxLength]="limit"
+        [showCount]="true"
+        [countLabel]="'admin.moderation.common.characters' | t"
+        [error]="exceptionError()"
+        [value]="exception()"
+        (valueChange)="exception.set($event)"
+      />
+    }
+
+    @if (error()) {
+      <generic-callout tone="danger" [live]="true">
+        <p>{{ error() }}</p>
+      </generic-callout>
+    }
+
+    <div class="actions">
+      <generic-button variant="ghost" [disabled]="busy()" (click)="close()" cdkFocusInitial>
+        {{ 'admin.moderation.common.cancel' | t }}
+      </generic-button>
+      <generic-button
+        [variant]="destructive() ? 'danger' : 'primary'"
+        type="submit"
+        [disabled]="busy()"
+      >
+        {{ busy() ? ('admin.moderation.common.working' | t) : confirmLabel() }}
+      </generic-button>
+    </div>
+  </form>
+</generic-modal>

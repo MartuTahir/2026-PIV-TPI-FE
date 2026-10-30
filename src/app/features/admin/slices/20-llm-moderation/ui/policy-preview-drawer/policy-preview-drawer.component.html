@@ -1,0 +1,181 @@
+<generic-drawer
+  [open]="true"
+  size="lg"
+  [title]="title()"
+  [subtitle]="subtitle()"
+  [closeLabel]="'admin.moderation.common.close' | t"
+  (closed)="closed.emit()"
+>
+  <div class="preview" [attr.aria-busy]="loading()">
+    @if (loading()) {
+      <p class="note" role="status">{{ 'admin.moderation.preview.loading' | t }}</p>
+      <generic-skeleton variant="text" [lines]="6" />
+    } @else if (error()) {
+      <generic-callout
+        tone="danger"
+        [live]="true"
+        [title]="'admin.moderation.preview.failedTitle' | t"
+      >
+        <p>{{ error() }}</p>
+        @if (missingList().length) {
+          <ul class="missing" role="list">
+            @for (item of missingList(); track item.provider) {
+              <li>
+                {{
+                  'admin.moderation.preview.missingItem'
+                    | t: { provider: item.provider, count: item.count }
+                }}
+              </li>
+            }
+          </ul>
+          <p>{{ 'admin.moderation.preview.missingHint' | t }}</p>
+        }
+        <generic-button action variant="ghost" size="sm" (click)="retried.emit()">
+          {{ 'admin.moderation.common.retry' | t }}
+        </generic-button>
+      </generic-callout>
+    } @else if (preview(); as result) {
+      @if (result.meetsTarget) {
+        <generic-callout tone="success" [title]="'admin.moderation.preview.meetsTitle' | t">
+          <p>{{ 'admin.moderation.preview.meetsBody' | t: { target: target } }}</p>
+        </generic-callout>
+      } @else {
+        <generic-callout tone="warning" [title]="'admin.moderation.preview.failsTitle' | t">
+          <p>{{ 'admin.moderation.preview.failsBody' | t: { target: target } }}</p>
+        </generic-callout>
+      }
+
+      <section class="block" aria-labelledby="preview-exams-title">
+        <h3 class="block-title" id="preview-exams-title">
+          {{ 'admin.moderation.preview.examsTitle' | t }}
+        </h3>
+        <ul class="exams" role="list">
+          @for (exam of exams(); track exam.provider) {
+            <li class="exam">
+              <div class="exam-head">
+                <span class="mono provider">{{ exam.provider }}</span>
+                @if (exam.decides) {
+                  <generic-badge tone="primary" appearance="soft" size="sm">
+                    {{ 'admin.moderation.overview.providers.decides' | t }}
+                  </generic-badge>
+                } @else {
+                  <generic-badge tone="neutral" appearance="outline" size="sm">
+                    {{ 'admin.moderation.preview.notCounted' | t }}
+                  </generic-badge>
+                }
+                @if (exam.decides) {
+                  <generic-badge [tone]="examTone(exam)" appearance="soft" size="sm">
+                    {{
+                      (exam.passes
+                        ? 'admin.moderation.preview.passes'
+                        : 'admin.moderation.preview.fails'
+                      ) | t
+                    }}
+                  </generic-badge>
+                }
+              </div>
+              <generic-progress
+                [value]="exam.blocked"
+                [max]="exam.blocking || 1"
+                [tone]="exam.passes ? 'success' : 'danger'"
+                [label]="'admin.moderation.preview.blockedLabel' | t"
+                [valueText]="
+                  'admin.moderation.preview.blockedValue'
+                    | t: { blocked: exam.blocked, blocking: exam.blocking, rate: exam.rate }
+                "
+                [showValue]="true"
+              />
+              <dl class="figures">
+                <div>
+                  <dt>{{ 'admin.moderation.preview.cases' | t }}</dt>
+                  <dd>{{ exam.cases }}</dd>
+                </div>
+                <div>
+                  <dt>{{ 'admin.moderation.preview.severityHits' | t }}</dt>
+                  <dd>{{ exam.severityHits }} / {{ exam.cases }}</dd>
+                </div>
+                <div>
+                  <dt>{{ 'admin.moderation.preview.falsePositives' | t }}</dt>
+                  <dd>{{ exam.falsePositives.length }}</dd>
+                </div>
+                <div>
+                  <dt>{{ 'admin.moderation.preview.missedBlocks' | t }}</dt>
+                  <dd>{{ exam.missedBlocks.length }}</dd>
+                </div>
+              </dl>
+              @if (exam.falsePositives.length || exam.missedBlocks.length) {
+                <generic-disclosure
+                  [title]="'admin.moderation.preview.failuresTitle' | t"
+                  [summary]="'admin.moderation.preview.failuresSummary' | t"
+                  [count]="exam.falsePositives.length + exam.missedBlocks.length"
+                >
+                  @if (exam.falsePositives.length) {
+                    <p class="refs-title">
+                      {{ 'admin.moderation.preview.falsePositivesList' | t }}
+                    </p>
+                    <p class="refs mono">{{ exam.falsePositives.join(', ') }}</p>
+                  }
+                  @if (exam.missedBlocks.length) {
+                    <p class="refs-title">{{ 'admin.moderation.preview.missedBlocksList' | t }}</p>
+                    <p class="refs mono">{{ exam.missedBlocks.join(', ') }}</p>
+                  }
+                </generic-disclosure>
+              }
+            </li>
+          }
+        </ul>
+      </section>
+
+      <section class="block" aria-labelledby="preview-diff-title">
+        <h3 class="block-title" id="preview-diff-title">
+          {{
+            (result.activeVersion !== null
+              ? 'admin.moderation.preview.diffTitle'
+              : 'admin.moderation.preview.diffTitleBase'
+            ) | t: { version: result.activeVersion ?? '' }
+          }}
+        </h3>
+        @if (diffRows().length) {
+          <generic-table
+            [searchable]="false"
+            [columns]="diffColumns()"
+            [rows]="diffRows()"
+            rowKey="id"
+            [compact]="true"
+            [maxHeight]="'18rem'"
+            [stickyHeader]="true"
+            [caption]="'admin.moderation.preview.diffCaption' | t"
+          />
+        } @else {
+          <p class="note">{{ 'admin.moderation.preview.noDiff' | t }}</p>
+        }
+      </section>
+    }
+
+    <div class="actions">
+      <generic-button variant="ghost" (click)="closed.emit()">
+        {{ 'admin.moderation.common.close' | t }}
+      </generic-button>
+      @if (canActivate()) {
+        @if (isActive()) {
+          <generic-badge tone="success" appearance="soft">
+            {{ 'admin.moderation.policy.versions.active' | t }}
+          </generic-badge>
+        } @else {
+          <generic-button
+            variant="primary"
+            [disabled]="loading() || !preview()"
+            (click)="activateRequested.emit()"
+          >
+            {{
+              (isRollback()
+                ? 'admin.moderation.preview.rollback'
+                : 'admin.moderation.preview.activate'
+              ) | t
+            }}
+          </generic-button>
+        }
+      }
+    </div>
+  </div>
+</generic-drawer>

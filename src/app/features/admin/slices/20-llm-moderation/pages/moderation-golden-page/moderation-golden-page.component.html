@@ -1,0 +1,151 @@
+<section class="page" aria-labelledby="moderation-golden-title">
+  <header class="page-head">
+    <div class="title-row">
+      <generic-title id="moderation-golden-title" [level]="1">
+        {{ 'admin.moderation.golden.title' | t }}
+      </generic-title>
+      <div class="head-actions">
+        <a
+          genericButton
+          variant="ghost"
+          size="sm"
+          routerLink="/admin/llm/moderation/corpus"
+          [queryParams]="{ dataset: 'GOLDEN' }"
+        >
+          <generic-icon name="eye" [size]="16" />
+          {{ 'admin.moderation.golden.seeCases' | t }}
+        </a>
+        <generic-button variant="ghost" size="sm" [disabled]="exporting()" (click)="export()">
+          <generic-icon name="arrow-down" [size]="16" />
+          {{
+            (exporting()
+              ? 'admin.moderation.corpus.exporting'
+              : 'admin.moderation.corpus.exportGolden'
+            ) | t
+          }}
+        </generic-button>
+        @if (canEdit()) {
+          <generic-button variant="primary" (click)="openAdd()">
+            <generic-icon name="plus" [size]="16" />
+            {{ 'admin.moderation.golden.add' | t }}
+          </generic-button>
+        }
+      </div>
+    </div>
+    <p class="page-subtitle">{{ 'admin.moderation.golden.subtitle' | t }}</p>
+  </header>
+
+  <generic-callout tone="info" density="compact" [title]="'admin.moderation.golden.rulesTitle' | t">
+    <ul class="rules">
+      <li>{{ 'admin.moderation.golden.rules.appendOnly' | t }}</li>
+      <li>{{ 'admin.moderation.golden.rules.pinned' | t }}</li>
+      <li>{{ 'admin.moderation.golden.rules.independent' | t }}</li>
+    </ul>
+  </generic-callout>
+
+  <section
+    class="block"
+    aria-labelledby="golden-versions-title"
+    [attr.aria-busy]="versions.isLoading()"
+  >
+    <h2 class="block-title" id="golden-versions-title">
+      {{ 'admin.moderation.golden.versionsTitle' | t }}
+    </h2>
+
+    @if (versions.isLoading() && !items().length) {
+      <generic-skeleton variant="text" [lines]="4" />
+    } @else if (versions.error()) {
+      <generic-empty-state
+        role="alert"
+        [title]="'admin.moderation.common.loadErrorTitle' | t"
+        [description]="'admin.moderation.common.loadErrorBody' | t"
+      >
+        <generic-button action variant="ghost" size="sm" (click)="versions.reload()">
+          {{ 'admin.moderation.common.retry' | t }}
+        </generic-button>
+      </generic-empty-state>
+    } @else if (!items().length) {
+      <generic-empty-state
+        [title]="'admin.moderation.golden.empty' | t"
+        [description]="'admin.moderation.golden.emptyHint' | t"
+      />
+    } @else {
+      <ol class="versions" role="list">
+        @for (item of items(); track item.version; let first = $first) {
+          <li class="version">
+            <div class="version-head">
+              <span class="strong">
+                {{ 'admin.moderation.common.versionN' | t: { version: item.version } }}
+              </span>
+              @if (first) {
+                <generic-badge tone="success" appearance="soft" size="sm">
+                  {{ 'admin.moderation.golden.latest' | t }}
+                </generic-badge>
+              }
+              <span class="muted">
+                {{ 'admin.moderation.golden.caseCount' | t: { count: item.caseCount } }}
+              </span>
+              @if (item.createdAt) {
+                <span class="muted">{{ item.createdAt | appDateTime }}</span>
+              }
+            </div>
+            @if (item.reason) {
+              <p class="reason">
+                {{ item.reason }}
+                @if (item.actor) {
+                  <span class="muted">
+                    · {{ 'admin.moderation.common.by' | t: { actor: item.actorShort } }}
+                  </span>
+                }
+              </p>
+            }
+            <p class="hash">
+              <span class="muted">{{ 'admin.moderation.golden.hash' | t }}</span>
+              <span class="mono">{{ item.labelsHash.slice(0, 12) }}</span>
+            </p>
+            @if (item.changes.length) {
+              <generic-disclosure
+                [title]="'admin.moderation.golden.changesTitle' | t"
+                [summary]="
+                  item.parentVersion
+                    ? ('admin.moderation.golden.changesSummary' | t: { parent: item.parentVersion })
+                    : ''
+                "
+                [count]="item.changes.length"
+              >
+                <ul class="changes" role="list">
+                  @for (change of item.changes; track $index) {
+                    <li class="change">
+                      <span class="mono strong">{{ change.caseRef }}</span>
+                      <generic-badge tone="neutral" appearance="outline" size="sm">
+                        {{ changeKind(change.kind) }}
+                      </generic-badge>
+                      @if (change.from || change.to) {
+                        <span class="muted">
+                          {{ changeValue(change.from) }} → {{ changeValue(change.to) }}
+                        </span>
+                      }
+                    </li>
+                  }
+                </ul>
+              </generic-disclosure>
+            } @else {
+              <p class="muted">{{ 'admin.moderation.golden.noChanges' | t }}</p>
+            }
+          </li>
+        }
+      </ol>
+    }
+  </section>
+</section>
+
+@if (adding()) {
+  <app-corpus-case-drawer
+    mode="golden"
+    [categories]="categories.value()"
+    [busy]="busy()"
+    [error]="error()"
+    (saved)="add($event)"
+    (closed)="closeAdd()"
+  />
+}

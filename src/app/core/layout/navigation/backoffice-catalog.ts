@@ -114,6 +114,39 @@ export const GROUPS: readonly BackofficeGroup[] = [
     ],
   },
   {
+    // Chat moderator administration (EP-08 llm-service): corpus, policy versions and golden set.
+    // Its own group so its four screens are the tabs.
+    id: 'moderation',
+    labelKey: 'admin.backoffice.groups.moderation',
+    icon: 'chat',
+    sections: [
+      {
+        id: 'moderation-overview',
+        labelKey: `${NAV}.moderationOverview`,
+        route: '/admin/llm/moderation',
+        capability: 'viewAiModeration',
+      },
+      {
+        id: 'moderation-corpus',
+        labelKey: `${NAV}.moderationCorpus`,
+        route: '/admin/llm/moderation/corpus',
+        capability: 'viewAiModeration',
+      },
+      {
+        id: 'moderation-policy',
+        labelKey: `${NAV}.moderationPolicy`,
+        route: '/admin/llm/moderation/policy',
+        capability: 'viewAiModeration',
+      },
+      {
+        id: 'moderation-golden',
+        labelKey: `${NAV}.moderationGolden`,
+        route: '/admin/llm/moderation/golden',
+        capability: 'viewAiModeration',
+      },
+    ],
+  },
+  {
     // AI usage and cost (T07 llm-service). Its own group so its seven screens are the tabs, not a
     // second row of tabs nested inside "IA".
     id: 'ai-usage',

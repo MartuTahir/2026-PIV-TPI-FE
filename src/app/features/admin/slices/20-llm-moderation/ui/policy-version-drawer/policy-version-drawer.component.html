@@ -1,0 +1,156 @@
+<generic-drawer
+  [open]="true"
+  size="xl"
+  [title]="'admin.moderation.policy.newVersion.title' | t"
+  [subtitle]="
+    basedOn() !== null
+      ? ('admin.moderation.policy.newVersion.basedOn' | t: { version: basedOn() ?? '' })
+      : ('admin.moderation.policy.newVersion.basedOnDefaults' | t)
+  "
+  [closeLabel]="'admin.moderation.common.close' | t"
+  (closed)="closed.emit()"
+>
+  <form class="form" novalidate (submit)="$event.preventDefault(); save()">
+    <generic-callout tone="info" density="compact">
+      <p>{{ 'admin.moderation.policy.newVersion.intro' | t }}</p>
+    </generic-callout>
+
+    <section class="block" aria-labelledby="version-thresholds-title">
+      <div class="block-head">
+        <h3 class="block-title" id="version-thresholds-title">
+          {{ 'admin.moderation.policy.newVersion.thresholdsTitle' | t }}
+        </h3>
+        <p class="note">{{ 'admin.moderation.policy.newVersion.thresholdsNote' | t }}</p>
+      </div>
+      <ul class="thresholds" role="list">
+        @for (row of thresholdRows(); track row.provider) {
+          <li class="threshold">
+            <span class="provider">
+              <span class="mono">
+                {{
+                  row.provider === 'default'
+                    ? ('admin.moderation.policy.newVersion.defaultProvider' | t)
+                    : row.provider
+                }}
+              </span>
+              @if (row.calibrated) {
+                <generic-badge tone="success" appearance="soft" size="sm">
+                  {{ 'admin.moderation.policy.newVersion.calibrated' | t }}
+                </generic-badge>
+              }
+            </span>
+            <generic-input
+              type="number"
+              inputmode="decimal"
+              [min]="0"
+              [max]="1"
+              [step]="0.01"
+              [label]="'admin.moderation.policy.newVersion.media' | t"
+              [value]="row.media"
+              [error]="thresholdErrors()[row.provider] ?? ''"
+              (valueChange)="setThreshold(row.provider, 'media', $event)"
+            />
+            <generic-input
+              type="number"
+              inputmode="decimal"
+              [min]="0"
+              [max]="1"
+              [step]="0.01"
+              [label]="'admin.moderation.policy.newVersion.alta' | t"
+              [value]="row.alta"
+              (valueChange)="setThreshold(row.provider, 'alta', $event)"
+            />
+          </li>
+        }
+      </ul>
+    </section>
+
+    <section class="block" aria-labelledby="version-map-title">
+      <div class="block-head">
+        <h3 class="block-title" id="version-map-title">
+          {{ 'admin.moderation.policy.newVersion.mapTitle' | t }}
+        </h3>
+        <p class="note">{{ 'admin.moderation.policy.newVersion.mapNote' | t }}</p>
+      </div>
+      <generic-disclosure
+        [title]="'admin.moderation.policy.newVersion.rulesTitle' | t"
+        [summary]="'admin.moderation.policy.newVersion.rulesSummary' | t"
+      >
+        <ul class="rules">
+          <li>{{ 'admin.moderation.policy.newVersion.rules.none' | t }}</li>
+          <li>{{ 'admin.moderation.policy.newVersion.rules.unanimous' | t }}</li>
+          <li>{{ 'admin.moderation.policy.newVersion.rules.derived' | t }}</li>
+        </ul>
+      </generic-disclosure>
+      <ul class="map" role="list">
+        @for (row of rows(); track row.category) {
+          <li class="map-row">
+            <span class="category">
+              <span class="category-name">{{ row.label }}</span>
+              <span class="mono muted">{{ row.category }}</span>
+            </span>
+            <span class="badges">
+              <generic-badge [tone]="row.tone" appearance="soft" size="sm">
+                {{ row.severityText }}
+              </generic-badge>
+              @if (row.isProtected) {
+                <generic-badge tone="danger" appearance="outline" size="sm">
+                  {{ 'admin.moderation.common.protected' | t }}
+                </generic-badge>
+              }
+            </span>
+            <generic-select
+              [label]="'admin.moderation.policy.newVersion.targetFor' | t: { category: row.label }"
+              [labelHidden]="true"
+              [options]="targetOptions()"
+              [value]="map()[row.category] ?? ''"
+              [error]="mapErrors()[row.category] ?? ''"
+              (valueChange)="setTarget(row.category, $event)"
+            />
+          </li>
+        }
+      </ul>
+    </section>
+
+    <generic-textarea
+      [label]="'admin.moderation.policy.newVersion.reason' | t"
+      [hint]="'admin.moderation.policy.newVersion.reasonHint' | t"
+      [required]="true"
+      [rows]="2"
+      [maxLength]="limit"
+      [showCount]="true"
+      [countLabel]="'admin.moderation.common.characters' | t"
+      [error]="reasonError()"
+      [value]="reason()"
+      (valueChange)="reason.set($event)"
+    />
+
+    @if (submitted() && problemCount() > 0) {
+      <generic-callout tone="danger" [live]="true">
+        <p>{{ 'admin.moderation.policy.newVersion.fixProblems' | t: { count: problemCount() } }}</p>
+      </generic-callout>
+    }
+
+    @if (error()) {
+      <generic-callout
+        tone="danger"
+        [live]="true"
+        [title]="'admin.moderation.policy.newVersion.saveFailed' | t"
+      >
+        <p>{{ error() }}</p>
+      </generic-callout>
+    }
+
+    <div class="actions">
+      <generic-button variant="ghost" [disabled]="busy()" (click)="closed.emit()">
+        {{ 'admin.moderation.common.cancel' | t }}
+      </generic-button>
+      <generic-button variant="primary" type="submit" [disabled]="busy()">
+        {{
+          (busy() ? 'admin.moderation.common.saving' : 'admin.moderation.policy.newVersion.save')
+            | t
+        }}
+      </generic-button>
+    </div>
+  </form>
+</generic-drawer>

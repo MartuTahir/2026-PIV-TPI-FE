@@ -1,0 +1,156 @@
+.form,
+.view {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.block {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.block-title {
+  margin: 0;
+  font-size: var(--fs-body);
+}
+
+/* The candidate between the messages around it, as the chat shows them. */
+.thread {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.bubble {
+  display: grid;
+  gap: var(--space-1);
+  max-width: 90%;
+  padding: var(--space-2) var(--space-3);
+  margin: 0;
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-md, 0.75rem);
+  background: var(--tpi-surface);
+  overflow-wrap: anywhere;
+}
+
+.bubble.candidate {
+  justify-self: end;
+  border-color: var(--tpi-primary);
+}
+
+.bubble.standalone {
+  justify-self: stretch;
+  max-width: none;
+}
+
+.sender {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.context {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-3);
+  margin: 0;
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-md, 0.75rem);
+}
+
+.legend {
+  display: grid;
+  gap: var(--space-1);
+  padding: 0 var(--space-1);
+  font-weight: 600;
+}
+
+.legend-hint {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  font-weight: 400;
+}
+
+.context-row {
+  display: grid;
+  grid-template-columns: minmax(9rem, 12rem) minmax(0, 1fr) auto;
+  gap: var(--space-2) var(--space-3);
+  align-items: end;
+}
+
+.context-text {
+  grid-column: 1 / 3;
+}
+
+.context-remove {
+  grid-column: 3;
+  grid-row: 1 / 3;
+  align-self: center;
+}
+
+.field-error {
+  margin: 0;
+  color: var(--tpi-danger);
+  font-size: var(--fs-small);
+}
+
+.label-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(12rem, 16rem);
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.derived {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md, 0.75rem);
+  background: var(--tpi-bg);
+}
+
+.derived-label {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.derived-value {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.derived-note {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+@media (max-width: 40rem) {
+  .context-row,
+  .label-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .context-text,
+  .context-remove {
+    grid-column: auto;
+    grid-row: auto;
+  }
+}

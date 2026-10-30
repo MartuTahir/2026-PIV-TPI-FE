@@ -1,0 +1,319 @@
+<section class="page" aria-labelledby="moderation-corpus-title">
+  <header class="page-head">
+    <div class="title-row">
+      <generic-title id="moderation-corpus-title" [level]="1">
+        {{ 'admin.moderation.corpus.title' | t }}
+      </generic-title>
+      @if (canEdit()) {
+        <generic-button variant="primary" (click)="openCreate()">
+          <generic-icon name="plus" [size]="16" />
+          {{ 'admin.moderation.corpus.add' | t }}
+        </generic-button>
+      }
+    </div>
+    <p class="page-subtitle">{{ 'admin.moderation.corpus.subtitle' | t }}</p>
+  </header>
+
+  <div class="toolbar">
+    <div class="search">
+      <generic-search-field
+        [label]="'admin.moderation.corpus.search.label' | t"
+        [placeholder]="'admin.moderation.corpus.search.placeholder' | t"
+        [clearLabel]="'admin.moderation.corpus.search.clear' | t"
+        [showLabel]="false"
+        [value]="searchInput()"
+        (valueChange)="onSearch($event)"
+      />
+      @if (searchTooShort()) {
+        <p class="search-hint" role="status">{{ 'admin.moderation.corpus.search.tooShort' | t }}</p>
+      } @else if (suggestions.value(); as found) {
+        @if (searchInput().trim()) {
+          <div
+            class="suggestions"
+            role="region"
+            [attr.aria-label]="'admin.moderation.corpus.search.results' | t"
+          >
+            @if (!found.cases.length && !found.categories.length) {
+              <p class="search-hint" role="status">
+                {{ 'admin.moderation.corpus.search.none' | t }}
+              </p>
+            }
+            @if (found.categories.length) {
+              <div class="suggestion-group">
+                <span class="suggestion-title">
+                  {{ 'admin.moderation.corpus.search.categories' | t }}
+                </span>
+                <ul class="chips" role="list">
+                  @for (category of found.categories; track category) {
+                    <li>
+                      <generic-button
+                        variant="secondary"
+                        size="sm"
+                        (click)="pickCategory(category)"
+                      >
+                        {{ suggestionCategory(category) }}
+                      </generic-button>
+                    </li>
+                  }
+                </ul>
+              </div>
+            }
+            @if (found.cases.length) {
+              <div class="suggestion-group">
+                <span class="suggestion-title">
+                  {{ 'admin.moderation.corpus.search.cases' | t }}
+                </span>
+                <ul class="suggestion-list" role="list">
+                  @for (item of found.cases; track item.id) {
+                    <li>
+                      <button
+                        genericButton
+                        variant="quiet"
+                        size="sm"
+                        class="suggestion"
+                        type="button"
+                        (click)="pickCase(item)"
+                      >
+                        <span class="mono">{{ item.caseRef }}</span>
+                        <span class="snippet">{{ item.snippet }}</span>
+                        <span class="muted">
+                          {{ datasetText(item.dataset) }} · {{ suggestionCategory(item.category) }}
+                        </span>
+                      </button>
+                    </li>
+                  }
+                </ul>
+              </div>
+            }
+          </div>
+        }
+      }
+    </div>
+
+    <div class="filters">
+      <generic-segmented
+        [label]="'admin.moderation.corpus.filters.set' | t"
+        [options]="datasetOptions()"
+        [value]="dataset()"
+        size="sm"
+        (valueChange)="setDataset($event)"
+      />
+      <generic-select
+        [label]="'admin.moderation.corpus.filters.category' | t"
+        [labelHidden]="true"
+        [options]="categoryOptions()"
+        [value]="category()"
+        (valueChange)="setCategory($event)"
+      />
+      <generic-select
+        [label]="'admin.moderation.corpus.filters.severity' | t"
+        [labelHidden]="true"
+        [options]="severityOptions()"
+        [value]="severity()"
+        (valueChange)="setSeverity($event)"
+      />
+      <generic-view-toggle
+        [mode]="mode()"
+        (modeChange)="setMode($event)"
+        [groupLabel]="'admin.moderation.corpus.view.label' | t"
+        [cardsLabel]="'admin.moderation.corpus.view.cards' | t"
+        [cardsTitle]="'admin.moderation.corpus.view.cards' | t"
+        [listLabel]="'admin.moderation.corpus.view.list' | t"
+        [listTitle]="'admin.moderation.corpus.view.list' | t"
+      />
+    </div>
+  </div>
+
+  <div class="meta" role="status">
+    <span>
+      {{ 'admin.moderation.corpus.count' | t: { count: total() } }}
+      @if (corpusVersion() !== null) {
+        · {{ 'admin.moderation.corpus.version' | t: { version: corpusVersion() ?? '' } }}
+      }
+    </span>
+    <span class="exports">
+      <generic-button
+        variant="ghost"
+        size="sm"
+        [disabled]="exporting() !== null"
+        (click)="export('CALIBRATION')"
+      >
+        <generic-icon name="arrow-down" [size]="16" />
+        {{
+          (exporting() === 'CALIBRATION'
+            ? 'admin.moderation.corpus.exporting'
+            : 'admin.moderation.corpus.exportCalibration'
+          ) | t
+        }}
+      </generic-button>
+      <generic-button
+        variant="ghost"
+        size="sm"
+        [disabled]="exporting() !== null"
+        (click)="export('GOLDEN')"
+      >
+        <generic-icon name="arrow-down" [size]="16" />
+        {{
+          (exporting() === 'GOLDEN'
+            ? 'admin.moderation.corpus.exporting'
+            : 'admin.moderation.corpus.exportGolden'
+          ) | t
+        }}
+      </generic-button>
+    </span>
+  </div>
+
+  <section
+    class="results"
+    [attr.aria-label]="'admin.moderation.corpus.resultsLabel' | t"
+    [attr.aria-busy]="cases.isLoading()"
+  >
+    @if (cases.isLoading() && !cases.value()) {
+      <div class="skeletons" [class.cards]="mode() === 'cards'">
+        @for (i of [1, 2, 3, 4, 5, 6]; track i) {
+          <generic-skeleton [variant]="mode() === 'cards' ? 'card' : 'text'" [lines]="2" />
+        }
+      </div>
+    } @else if (cases.error()) {
+      <generic-empty-state
+        role="alert"
+        [title]="'admin.moderation.common.loadErrorTitle' | t"
+        [description]="'admin.moderation.common.loadErrorBody' | t"
+      >
+        <generic-button action variant="ghost" size="sm" (click)="cases.reload()">
+          {{ 'admin.moderation.common.retry' | t }}
+        </generic-button>
+      </generic-empty-state>
+    } @else if (total() === 0 && filtered()) {
+      <generic-empty-state
+        [title]="'admin.moderation.corpus.emptyFiltered' | t"
+        [description]="'admin.moderation.corpus.emptyFilteredHint' | t"
+      >
+        <generic-button action variant="ghost" size="sm" (click)="clearFilters()">
+          {{ 'admin.moderation.common.clearFilters' | t }}
+        </generic-button>
+      </generic-empty-state>
+    } @else if (total() === 0) {
+      <generic-empty-state
+        [title]="'admin.moderation.corpus.empty' | t"
+        [description]="'admin.moderation.corpus.emptyHint' | t"
+      />
+    } @else if (mode() === 'cards') {
+      <ul class="cards" role="list">
+        @for (item of items(); track item.id) {
+          <li>
+            <app-corpus-case-card [corpusCase]="item" (opened)="openCase(item)" />
+          </li>
+        }
+      </ul>
+    } @else {
+      <generic-table
+        [searchable]="false"
+        [columns]="columns()"
+        [rows]="rows()"
+        rowKey="id"
+        [caption]="'admin.moderation.corpus.resultsLabel' | t"
+        [expandOnRowClick]="false"
+        (rowClick)="openRow($event)"
+      >
+        <ng-template genericTableCell="ref" let-row>
+          <button
+            genericButton
+            variant="link"
+            size="sm"
+            type="button"
+            class="mono"
+            (click)="openRow(row)"
+          >
+            {{ row.ref }}
+          </button>
+        </ng-template>
+        <ng-template genericTableCell="candidate" let-row>
+          <span class="candidate">{{ row.candidate }}</span>
+          <span class="row-meta">
+            @if (row.contextCount) {
+              <span class="muted">
+                {{ 'admin.moderation.corpus.contextCount' | t: { count: row.contextCount } }}
+              </span>
+            }
+            @if (row.doubtful) {
+              <generic-badge tone="gold" appearance="outline" size="sm">
+                {{ 'admin.moderation.corpus.doubtful' | t }}
+              </generic-badge>
+            }
+          </span>
+        </ng-template>
+        <ng-template genericTableCell="severity" let-row>
+          <span class="outcome">
+            <generic-badge [tone]="severityToneOf(row.severity)" appearance="soft" size="sm">
+              {{ severityText(row.severity) }}
+            </generic-badge>
+            <span class="muted">
+              {{
+                (row.blocks ? 'admin.moderation.common.block' : 'admin.moderation.common.allow') | t
+              }}
+            </span>
+          </span>
+        </ng-template>
+        <ng-template genericTableCell="dataset" let-row>
+          <generic-badge
+            [tone]="row.dataset === 'GOLDEN' ? 'gold' : 'primary'"
+            appearance="outline"
+            size="sm"
+          >
+            {{ datasetText(row.dataset) }}
+          </generic-badge>
+        </ng-template>
+      </generic-table>
+    }
+
+    @if (total() > pageSize()) {
+      <div class="pagination">
+        <generic-pagination
+          appAnnouncePagination
+          [(page)]="page"
+          [pageSize]="pageSize()"
+          [pageSizeOptions]="[]"
+          [total]="total()"
+          [noun]="'admin.moderation.corpus.noun' | t"
+          [showingLabel]="'admin.llm.common.pagination.showing' | t"
+          [ofLabel]="'admin.llm.common.pagination.of' | t"
+          [pageSizeLabel]="'admin.llm.common.pagination.pageSize' | t"
+          [navLabel]="'admin.llm.common.pagination.nav' | t"
+          [previousLabel]="'admin.llm.common.pagination.previous' | t"
+          [nextLabel]="'admin.llm.common.pagination.next' | t"
+          [pageLabel]="'admin.llm.common.pagination.page' | t"
+        />
+      </div>
+    }
+  </section>
+</section>
+
+@if (overlay(); as open) {
+  @if (open.kind === 'drawer') {
+    <app-corpus-case-drawer
+      [mode]="open.mode"
+      [corpusCase]="open.corpusCase"
+      [categories]="categoriesForForm()"
+      [busy]="busy()"
+      [error]="actionError()"
+      [canEdit]="canEdit()"
+      (saved)="save(open.mode, open.corpusCase, $event)"
+      (closed)="closeOverlay()"
+      (editRequested)="open.corpusCase && edit(open.corpusCase)"
+      (deleteRequested)="open.corpusCase && askDelete(open.corpusCase)"
+    />
+  } @else {
+    <app-reason-dialog
+      [title]="'admin.moderation.corpus.delete.title' | t: { ref: open.corpusCase.caseRef }"
+      [message]="deleteMessage(open.corpusCase)"
+      [confirmLabel]="'admin.moderation.corpus.delete.confirm' | t"
+      [reasonHint]="'admin.moderation.corpus.delete.reasonHint' | t"
+      [destructive]="true"
+      [busy]="busy()"
+      [error]="actionError()"
+      (confirmed)="confirmDelete(open.corpusCase, $event)"
+      (cancelled)="closeOverlay()"
+    />
+  }
+}

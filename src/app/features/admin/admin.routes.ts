@@ -100,6 +100,41 @@ export const ADMIN_ROUTES: Routes = [
             m => m.LlmModelsPageComponent,
           ),
       },
+      // 20-llm-moderation (ADMIN-only): the chat moderator's corpus, policy versions and golden
+      // set, llm-service /api/llm/admin/moderation/**. Its own Backoffice group: the four
+      // screens are the tabs.
+      {
+        path: 'llm/moderation',
+        canMatch: [permissionGuard('viewAiModeration')],
+        loadComponent: () =>
+          import('./slices/20-llm-moderation/pages/moderation-overview-page/moderation-overview-page.component').then(
+            m => m.ModerationOverviewPageComponent,
+          ),
+      },
+      {
+        path: 'llm/moderation/corpus',
+        canMatch: [permissionGuard('viewAiModeration')],
+        loadComponent: () =>
+          import('./slices/20-llm-moderation/pages/moderation-corpus-page/moderation-corpus-page.component').then(
+            m => m.ModerationCorpusPageComponent,
+          ),
+      },
+      {
+        path: 'llm/moderation/policy',
+        canMatch: [permissionGuard('viewAiModeration')],
+        loadComponent: () =>
+          import('./slices/20-llm-moderation/pages/moderation-policy-page/moderation-policy-page.component').then(
+            m => m.ModerationPolicyPageComponent,
+          ),
+      },
+      {
+        path: 'llm/moderation/golden',
+        canMatch: [permissionGuard('viewAiModeration')],
+        loadComponent: () =>
+          import('./slices/20-llm-moderation/pages/moderation-golden-page/moderation-golden-page.component').then(
+            m => m.ModerationGoldenPageComponent,
+          ),
+      },
       // 12-golden-set-cases (ADMIN-only): the institutional golden set, llm-service
       // /api/llm/admin/golden-sets. Under golden-set so the "Calibración" tab stays selected.
       {

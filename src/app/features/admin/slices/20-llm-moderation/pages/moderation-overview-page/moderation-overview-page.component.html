@@ -1,0 +1,197 @@
+<section class="page" aria-labelledby="moderation-overview-title">
+  <header class="page-head">
+    <generic-title id="moderation-overview-title" [level]="1">
+      {{ 'admin.moderation.overview.title' | t }}
+    </generic-title>
+    <p class="page-subtitle">{{ 'admin.moderation.overview.subtitle' | t }}</p>
+  </header>
+
+  @if (versions.error() || routing.error() || categories.error()) {
+    <generic-callout tone="danger" [title]="'admin.moderation.common.loadErrorTitle' | t">
+      <p>{{ 'admin.moderation.common.loadErrorBody' | t }}</p>
+      <generic-button action variant="ghost" size="sm" (click)="reloadAll()">
+        {{ 'admin.moderation.common.retry' | t }}
+      </generic-button>
+    </generic-callout>
+  }
+
+  @if (versions.value() && activeVersion() === null) {
+    <generic-callout tone="info" [title]="'admin.moderation.overview.baseTitle' | t">
+      <p>{{ 'admin.moderation.overview.baseBody' | t }}</p>
+      <a
+        genericButton
+        action
+        variant="secondary"
+        size="sm"
+        routerLink="/admin/llm/moderation/policy"
+      >
+        {{ 'admin.moderation.overview.goToPolicy' | t }}
+      </a>
+    </generic-callout>
+  }
+
+  <div class="stats" [attr.aria-busy]="versions.isLoading() || corpus.isLoading()">
+    <generic-stat
+      [label]="'admin.moderation.overview.stats.policy' | t"
+      [value]="
+        activeVersion() !== null
+          ? ('admin.moderation.common.versionN' | t: { version: activeVersion() ?? '' })
+          : ('admin.moderation.overview.stats.basePolicy' | t)
+      "
+      [hint]="'admin.moderation.overview.stats.saved' | t: { count: savedVersions() }"
+      icon="sliders"
+    />
+    <generic-stat
+      [label]="'admin.moderation.overview.stats.corpus' | t"
+      [value]="
+        corpus.value()
+          ? ('admin.moderation.common.versionN' | t: { version: corpus.value()!.corpusVersion })
+          : '—'
+      "
+      [hint]="'admin.moderation.overview.stats.calibrationCases' | t: { count: calibrationCases() }"
+      icon="book"
+    />
+    <generic-stat
+      [label]="'admin.moderation.overview.stats.golden' | t"
+      [value]="
+        latestGolden()
+          ? ('admin.moderation.common.versionN' | t: { version: latestGolden()!.version })
+          : '—'
+      "
+      [hint]="
+        'admin.moderation.overview.stats.goldenCases' | t: { count: latestGolden()?.caseCount ?? 0 }
+      "
+      icon="trophy"
+    />
+    <generic-stat
+      [label]="'admin.moderation.overview.stats.routing' | t"
+      [value]="routingMode() || '—'"
+      [hint]="routingDetail()"
+      icon="bot"
+    />
+  </div>
+
+  <section class="block" aria-labelledby="moderation-providers-title">
+    <div class="block-head">
+      <h2 class="block-title" id="moderation-providers-title">
+        {{ 'admin.moderation.overview.providers.title' | t }}
+      </h2>
+      <p class="block-note">{{ 'admin.moderation.overview.providers.note' | t }}</p>
+    </div>
+    @if (routing.isLoading() && !routing.value()) {
+      <div aria-busy="true"><generic-skeleton variant="text" [lines]="3" /></div>
+    } @else if (providerRows().length) {
+      <generic-table
+        [searchable]="false"
+        [columns]="providerColumns()"
+        [rows]="providerRows()"
+        rowKey="id"
+        [caption]="'admin.moderation.overview.providers.title' | t"
+      >
+        <ng-template genericTableCell="provider" let-row>
+          <span class="mono">{{ row.provider }}</span>
+          @if (!row.registered) {
+            <generic-badge tone="danger" appearance="soft" size="sm">
+              {{ 'admin.moderation.overview.providers.notRegistered' | t }}
+            </generic-badge>
+          }
+        </ng-template>
+        <ng-template genericTableCell="model" let-row>
+          <span class="mono">{{ row.model }}</span>
+        </ng-template>
+        <ng-template genericTableCell="role" let-row>
+          @if (row.role) {
+            <generic-badge tone="primary" appearance="soft" size="sm">
+              {{ 'admin.moderation.overview.providers.decides' | t }}
+            </generic-badge>
+          } @else {
+            <generic-badge tone="neutral" appearance="outline" size="sm">
+              {{ 'admin.moderation.overview.providers.backup' | t }}
+            </generic-badge>
+          }
+        </ng-template>
+        <ng-template genericTableCell="breaker" let-row>
+          <generic-badge [tone]="breakerToneOf(row.breaker)" appearance="soft" size="sm">
+            {{ breakerText(row.breaker) }}
+          </generic-badge>
+        </ng-template>
+      </generic-table>
+    } @else if (!routing.error()) {
+      <p class="empty">{{ 'admin.moderation.overview.providers.empty' | t }}</p>
+    }
+  </section>
+
+  <div class="split">
+    <section class="block" aria-labelledby="moderation-categories-title">
+      <div class="block-head">
+        <h2 class="block-title" id="moderation-categories-title">
+          {{ 'admin.moderation.overview.categories.title' | t }}
+        </h2>
+        <p class="block-note">{{ 'admin.moderation.overview.categories.note' | t }}</p>
+      </div>
+      @if (categories.isLoading() && !categoryRows().length) {
+        <div aria-busy="true"><generic-skeleton variant="text" [lines]="6" /></div>
+      } @else {
+        <generic-table
+          [searchable]="false"
+          [columns]="categoryColumns()"
+          [rows]="categoryRows()"
+          rowKey="id"
+          [compact]="true"
+          [caption]="'admin.moderation.overview.categories.title' | t"
+        >
+          <ng-template genericTableCell="name" let-row>
+            <span class="category">
+              <span>{{ row.name }}</span>
+              <span class="mono muted">{{ row.code }}</span>
+            </span>
+            @if (row.isProtected) {
+              <generic-badge
+                tone="danger"
+                appearance="outline"
+                size="sm"
+                [explanation]="'admin.moderation.common.protectedHint' | t"
+              >
+                {{ 'admin.moderation.common.protected' | t }}
+              </generic-badge>
+            }
+          </ng-template>
+          <ng-template genericTableCell="severity" let-row>
+            <generic-badge [tone]="severityToneOf(row.severity)" appearance="soft" size="sm">
+              {{ severityText(row.severity) }}
+            </generic-badge>
+          </ng-template>
+          <ng-template genericTableCell="blocks" let-row>
+            {{
+              (row.blocks ? 'admin.moderation.common.block' : 'admin.moderation.common.allow') | t
+            }}
+          </ng-template>
+        </generic-table>
+      }
+    </section>
+
+    <section class="block workflow" aria-labelledby="moderation-workflow-title">
+      <div class="block-head">
+        <h2 class="block-title" id="moderation-workflow-title">
+          {{ 'admin.moderation.overview.workflow.title' | t }}
+        </h2>
+        <p class="block-note">{{ 'admin.moderation.overview.workflow.note' | t }}</p>
+      </div>
+      <ol class="steps">
+        @for (step of workflow; track step.key; let i = $index) {
+          <li class="step">
+            <span class="step-number" aria-hidden="true">{{ i + 1 }}</span>
+            <span class="step-body">
+              <a class="step-link" [routerLink]="step.link">
+                {{ 'admin.moderation.overview.workflow.' + step.key + '.title' | t }}
+              </a>
+              <span class="step-text">
+                {{ 'admin.moderation.overview.workflow.' + step.key + '.body' | t }}
+              </span>
+            </span>
+          </li>
+        }
+      </ol>
+    </section>
+  </div>
+</section>

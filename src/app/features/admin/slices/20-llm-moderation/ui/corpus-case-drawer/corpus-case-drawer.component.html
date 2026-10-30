@@ -1,0 +1,233 @@
+<generic-drawer
+  [open]="true"
+  size="lg"
+  [title]="title()"
+  [subtitle]="subtitle()"
+  [closeLabel]="'admin.moderation.common.close' | t"
+  (closed)="closed.emit()"
+>
+  @if (readOnly()) {
+    @let current = corpusCase();
+    @if (current) {
+      <div class="view">
+        <section class="block" aria-labelledby="case-view-message">
+          <h3 class="block-title" id="case-view-message">
+            {{ 'admin.moderation.case.fields.candidate' | t }}
+          </h3>
+          @if (current.context.length) {
+            <ol class="thread" role="list">
+              @for (message of current.context; track $index) {
+                @if (message.position < 0) {
+                  <li class="bubble context">
+                    <span class="sender">{{ message.senderId }}</span>
+                    <span>{{ message.text }}</span>
+                  </li>
+                }
+              }
+              <li class="bubble candidate">
+                <span class="sender">{{ 'admin.moderation.case.candidateSender' | t }}</span>
+                <span>{{ current.candidate }}</span>
+              </li>
+              @for (message of current.context; track $index) {
+                @if (message.position > 0) {
+                  <li class="bubble context">
+                    <span class="sender">{{ message.senderId }}</span>
+                    <span>{{ message.text }}</span>
+                  </li>
+                }
+              }
+            </ol>
+          } @else {
+            <p class="bubble candidate standalone">{{ current.candidate }}</p>
+          }
+        </section>
+
+        <generic-data-list [items]="facts()">
+          <ng-template genericDataValue="mono" let-item>
+            <span class="mono">{{ item.value }}</span>
+          </ng-template>
+        </generic-data-list>
+
+        @if (current.dataset === 'GOLDEN') {
+          <generic-callout tone="info" density="compact">
+            <p>{{ 'admin.moderation.case.goldenReadOnly' | t }}</p>
+          </generic-callout>
+        } @else if (canEdit()) {
+          <div class="actions">
+            <generic-button variant="danger" (click)="deleteRequested.emit()">
+              <generic-icon name="trash" [size]="16" />
+              {{ 'admin.moderation.case.delete' | t }}
+            </generic-button>
+            <generic-button variant="primary" (click)="editRequested.emit()">
+              <generic-icon name="edit" [size]="16" />
+              {{ 'admin.moderation.case.edit' | t }}
+            </generic-button>
+          </div>
+        }
+      </div>
+    }
+  } @else {
+    <form class="form" novalidate (submit)="$event.preventDefault(); save()">
+      @if (mode() === 'golden') {
+        <generic-callout tone="warning" [title]="'admin.moderation.case.goldenWarningTitle' | t">
+          <p>{{ 'admin.moderation.case.goldenWarningBody' | t }}</p>
+        </generic-callout>
+      }
+
+      <generic-textarea
+        [label]="'admin.moderation.case.fields.candidate' | t"
+        [hint]="'admin.moderation.case.hints.candidate' | t"
+        [required]="true"
+        [rows]="3"
+        [maxLength]="limits.candidate"
+        [showCount]="true"
+        [countLabel]="'admin.moderation.common.characters' | t"
+        [error]="errors().candidate ?? ''"
+        [value]="candidate()"
+        (valueChange)="candidate.set($event)"
+      />
+
+      <fieldset class="context">
+        <legend class="legend">
+          {{ 'admin.moderation.case.context.title' | t }}
+          <span class="legend-hint">{{ 'admin.moderation.case.context.hint' | t }}</span>
+        </legend>
+        @for (row of context(); track row.key; let i = $index) {
+          <div class="context-row">
+            <generic-select
+              [label]="'admin.moderation.case.context.position.label' | t"
+              [options]="positionOptions()"
+              [value]="positionValue(row.position)"
+              (valueChange)="setPosition(row.key, $event)"
+            />
+            <generic-input
+              [label]="'admin.moderation.case.context.sender' | t"
+              [hint]="'admin.moderation.case.context.senderHint' | t"
+              [maxlength]="limits.senderId"
+              [value]="row.senderId"
+              (valueChange)="updateContext(row.key, { senderId: $event })"
+            />
+            <generic-textarea
+              class="context-text"
+              [label]="'admin.moderation.case.context.text' | t"
+              [rows]="2"
+              [maxLength]="limits.contextText"
+              [value]="row.text"
+              (valueChange)="updateContext(row.key, { text: $event })"
+            />
+            <generic-button
+              class="context-remove"
+              variant="ghost"
+              size="sm"
+              [iconOnly]="true"
+              [ariaLabel]="'admin.moderation.case.context.remove' | t: { n: i + 1 }"
+              (click)="removeContext(row.key)"
+            >
+              <generic-icon name="trash" [size]="16" />
+            </generic-button>
+          </div>
+        }
+        @if (errors().context) {
+          <p class="field-error" role="alert">{{ errors().context }}</p>
+        }
+        @if (canAddContext()) {
+          <generic-button variant="secondary" size="sm" (click)="addContext()">
+            <generic-icon name="plus" [size]="16" />
+            {{ 'admin.moderation.case.context.add' | t }}
+          </generic-button>
+        }
+      </fieldset>
+
+      <div class="label-grid">
+        <generic-select
+          [label]="'admin.moderation.case.fields.category' | t"
+          [placeholder]="'admin.moderation.case.hints.categoryPlaceholder' | t"
+          [hint]="'admin.moderation.case.hints.category' | t"
+          [required]="true"
+          variant="listbox"
+          [options]="categoryOptions()"
+          [error]="errors().category ?? ''"
+          [value]="category()"
+          (valueChange)="category.set($event)"
+        />
+        <div class="derived" aria-live="polite">
+          <span class="derived-label">{{ 'admin.moderation.case.fields.outcome' | t }}</span>
+          @if (severity(); as sev) {
+            <span class="derived-value">
+              <generic-badge [tone]="toneOf(sev)" appearance="soft" size="sm">
+                {{ 'admin.moderation.severity.' + sev | t }}
+              </generic-badge>
+              <strong>
+                {{
+                  (sev === 'LOW'
+                    ? 'admin.moderation.common.allow'
+                    : 'admin.moderation.common.block'
+                  ) | t
+                }}
+              </strong>
+            </span>
+            @if (selectedCategory()?.isProtected) {
+              <span class="derived-note">{{ 'admin.moderation.common.protectedHint' | t }}</span>
+            }
+          } @else {
+            <span class="derived-note">{{ 'admin.moderation.case.hints.outcome' | t }}</span>
+          }
+        </div>
+      </div>
+
+      <generic-checkbox
+        [label]="'admin.moderation.case.fields.doubtful' | t"
+        [description]="'admin.moderation.case.hints.doubtful' | t"
+        [checked]="doubtful()"
+        (checkedChange)="doubtful.set($event)"
+      />
+
+      <generic-textarea
+        [label]="'admin.moderation.case.fields.notes' | t"
+        [hint]="'admin.moderation.case.hints.notes' | t"
+        [rows]="2"
+        [value]="notes()"
+        (valueChange)="notes.set($event)"
+      />
+
+      <generic-textarea
+        [label]="'admin.moderation.case.fields.reason' | t"
+        [hint]="'admin.moderation.case.hints.reason' | t"
+        [required]="true"
+        [rows]="2"
+        [maxLength]="limits.reason"
+        [showCount]="true"
+        [countLabel]="'admin.moderation.common.characters' | t"
+        [error]="errors().reason ?? ''"
+        [value]="reason()"
+        (valueChange)="reason.set($event)"
+      />
+
+      @if (error()) {
+        <generic-callout
+          tone="danger"
+          [live]="true"
+          [title]="'admin.moderation.case.saveFailed' | t"
+        >
+          <p>{{ error() }}</p>
+        </generic-callout>
+      }
+
+      <div class="actions">
+        <generic-button variant="ghost" [disabled]="busy()" (click)="closed.emit()">
+          {{ 'admin.moderation.common.cancel' | t }}
+        </generic-button>
+        <generic-button variant="primary" type="submit" [disabled]="busy()">
+          {{
+            (busy()
+              ? 'admin.moderation.common.saving'
+              : mode() === 'golden'
+                ? 'admin.moderation.case.saveGolden'
+                : 'admin.moderation.case.save'
+            ) | t
+          }}
+        </generic-button>
+      </div>
+    </form>
+  }
+</generic-drawer>
