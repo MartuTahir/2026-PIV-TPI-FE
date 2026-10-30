@@ -295,6 +295,28 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
     expect(options()[3].getAttribute('aria-pressed')).toBe('true');
   });
 
+  it('HU92 - closes the review after the questions, saying what approving the set does', () => {
+    const fixture = render(draftOf([question({ reviewStatus: 'APPROVED' })]));
+    const host = fixture.nativeElement as HTMLElement;
+    const closing = host.querySelector('.approve-set');
+    const lastQuestion = host.querySelector('.question-list');
+
+    expect(host.querySelector('.toolbar')?.textContent).not.toContain('Aprobar el conjunto');
+    expect(closing?.textContent).toContain('Aprobar el conjunto y continuar');
+    expect(closing?.textContent).toContain('añadir las preguntas aprobadas al banco');
+    expect(
+      lastQuestion!.compareDocumentPosition(closing!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('HU92 - has no closing of the review once the version is approved', () => {
+    const fixture = render(
+      draftOf([question({ reviewStatus: 'APPROVED' })], { status: 'APPROVED' }),
+    );
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('.approve-set')).toBeNull();
+  });
+
   it('HU92 - hides "Aprobar todas las pendientes" when no pending question can be approved', () => {
     const fixture = render(draftOf([question({ reviewStatus: 'APPROVED' })]));
 

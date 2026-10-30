@@ -205,13 +205,6 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
                   {{ 'theoretical.draftReview.approvePending' | t }}
                 </generic-button>
               }
-              <generic-button
-                variant="primary"
-                [disabled]="working() || !draftApprovable()"
-                (click)="confirming.set('approveSet')"
-              >
-                {{ 'theoretical.draftReview.approveSet' | t }}
-              </generic-button>
             } @else {
               <generic-button variant="secondary" [disabled]="working()" (click)="openVersion()">
                 {{ 'theoretical.draftReview.openVersion' | t }}
@@ -441,6 +434,22 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
               </ul>
             }
           </div>
+          @if (current.status === 'IN_REVIEW') {
+            <!-- HU92: the last step of the review, after the questions it closes. -->
+            <div class="approve-set">
+              <p id="approve-set-hint" class="hint">
+                {{ 'theoretical.draftReview.approveSetHint' | t }}
+              </p>
+              <generic-button
+                variant="primary"
+                ariaDescribedBy="approve-set-hint"
+                [disabled]="working() || !draftApprovable()"
+                (click)="confirming.set('approveSet')"
+              >
+                {{ 'theoretical.draftReview.approveSet' | t }}
+              </generic-button>
+            </div>
+          }
         </section>
       }
 
@@ -513,6 +522,19 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
       }
 
       /* The selection and its actions on one line, above the list. */
+      .approve-set {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-end;
+        gap: var(--space-3);
+        margin-block-start: var(--space-3);
+      }
+
+      .approve-set .hint {
+        flex: 1 1 16rem;
+      }
+
       .filter-row {
         display: flex;
         flex-wrap: wrap;
