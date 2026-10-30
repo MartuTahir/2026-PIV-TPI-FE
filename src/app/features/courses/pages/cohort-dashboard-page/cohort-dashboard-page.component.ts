@@ -11,13 +11,15 @@ import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-heade
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortDashboardService } from '../../data-access/cohort-dashboard.service';
 import { COHORT_ID_PARAM } from '../../data-access/cohort-membership.guard';
-import { lastIsoWeeksRange, dayInStudentZone } from '../../data-access/cohort-xp-weeks';
 import { errorStatus } from '../../data-access/http-error.utils';
 import { COURSES_HELP_TOPICS } from '../../help-topics';
 import { CohortCommunitySummaryComponent } from '../../ui/cohort-community-summary/cohort-community-summary.component';
 import { CohortCoursesSummaryComponent } from '../../ui/cohort-courses-summary/cohort-courses-summary.component';
+import { CohortDashboardFiltersComponent } from '../../ui/cohort-dashboard-filters/cohort-dashboard-filters.component';
 import { CohortProgressSummaryComponent } from '../../ui/cohort-progress-summary/cohort-progress-summary.component';
+import { CohortStudentAttendanceComponent } from '../../ui/cohort-student-attendance/cohort-student-attendance.component';
 import { CohortXpTimelineComponent } from '../../ui/cohort-xp-timeline/cohort-xp-timeline.component';
+import { createCohortDashboardFilters } from './cohort-dashboard-filters.state';
 
 /** Status Courses and Roadmap answer to someone who may not read the summary of the cohort. */
 const FORBIDDEN = 403;
@@ -26,7 +28,7 @@ const FORBIDDEN = 403;
 const NOT_FOUND = 404;
 
 /** What a block of the tab needs from its request to be drawn. */
-interface DashboardBlock<T> {
+export interface DashboardBlock<T> {
   state: Signal<BlockState>;
   /** The answer, only once it is the one of this cohort. */
   data: Signal<T | undefined>;
@@ -44,7 +46,9 @@ interface DashboardBlock<T> {
   imports: [
     CohortCommunitySummaryComponent,
     CohortCoursesSummaryComponent,
+    CohortDashboardFiltersComponent,
     CohortProgressSummaryComponent,
+    CohortStudentAttendanceComponent,
     CohortXpTimelineComponent,
     CourseTabHeaderComponent,
     HelpHintComponent,
@@ -79,8 +83,8 @@ export class CohortDashboardPageComponent {
     return id && this.facade.cohort()?.id === id && this.facade.canViewDashboard() ? id : undefined;
   });
 
-  /** The weeks of the XP chart: fixed for the life of the page, so a retry asks for the same ones. */
-  private readonly xpRange = lastIsoWeeksRange(dayInStudentZone());
+  /** Student and period of the tab, kept in the URL; they apply to the weekly XP and attendance. */
+  protected readonly filters = createCohortDashboardFilters(this.cohortId);
 
   /** Enrollments, attendance, groups and team: Courses. */
   protected readonly courses = this.blockOf(
@@ -94,10 +98,12 @@ export class CohortDashboardPageComponent {
     progress => progress.courseId,
   );
 
-  /** XP generated per week: Roadmap. */
-  protected readonly xpTimeline = this.blockOf(
-    this.dashboard.xpTimelineResource(this.cohortId, () => this.xpRange),
-    timeline => timeline.courseId,
+  /** XP generated per week in the period, of the cohort or of the chosen student: Roadmap. */
+  protected readonly xpTimeline = this.filters.xpBlock(
+    this.blockOf(
+      this.dashboard.xpTimelineResource(this.filters.cohortXpId, this.filters.period),
+      timeline => timeline.courseId,
+    ),
   );
 
   /** Posts, questions, reports and activity of the community of the cohort: Community. */

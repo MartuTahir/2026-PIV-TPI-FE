@@ -212,7 +212,8 @@ export const COURSES_HELP_SOURCES: Readonly<Record<CoursesHelpTopicId, HelpSourc
     'defined and approved by 412252-Chapeta (Tema 07, llm-service), 2026-10-27',
   ],
   dashboardSummary: [
-    `${SCREEN}/pages/cohort-dashboard-page/cohort-dashboard-page.component.html (L1-37 the five blocks: enrollment, attendance, progress, weekly XP and community)`,
+    `${SCREEN}/pages/cohort-dashboard-page/cohort-dashboard-page.component.html (L22-66 the five blocks: enrollment, attendance, progress, weekly XP and community; L9-21 the filters of student and period)`,
+    `${SCREEN}/pages/cohort-dashboard-page/cohort-dashboard-filters.state.ts (L179-199 the period and the student apply to the weekly XP and the attendance of the student; L234 the cohort blocks keep the whole cohort)`,
     `${SUMMARY_COMMUNITY}/services/CohortStatsService.java (L100-116: 404 without a community, NO_DATA without posts, median hidden below the minimum)`,
     `${SUMMARY_COMMUNITY}/dtos/CohortStatsResponse.java (L7-32: the figures of the block; null is never zero)`,
     `${SUMMARY_COURSES_DOC} (L25 generated_at is the moment of the read, L39 enrollment and attendance counts, L23 no data is not zero, L78 average hidden below PAR-18)`,
