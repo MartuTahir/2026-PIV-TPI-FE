@@ -388,8 +388,17 @@ export class TeacherPanelPageComponent {
     computation: () => null,
   });
 
-  /** Students the reminder modal is about: one from a row, the whole list from the toolbar. */
-  readonly remindStudents = signal<readonly StudentRowView[]>([]);
+  /**
+   * Students the reminder modal is about: one from a row, the whole list from the toolbar. They
+   * belong to the course on screen, so asking for another course empties them.
+   */
+  readonly remindStudents = linkedSignal<string | undefined, readonly StudentRowView[]>({
+    source: () => this.course(),
+    computation: () => [],
+  });
+
+  /** Course the modal was opened on: the notice only goes out while it is still on screen. */
+  private remindCourseId: string | null = null;
 
   /** What the modal shows as the recipient: the student's name, or how many students. */
   readonly remindRecipientLabel = computed(() => {
@@ -412,14 +421,24 @@ export class TeacherPanelPageComponent {
       this.rows().length <= MANUAL_ALERT_MAX_SELECTED_STUDENTS,
   );
 
-  /** Whether the reminder modal is open. */
-  readonly remindModalOpen = signal(false);
+  /** Whether the reminder modal is open; asking for another course closes it. */
+  readonly remindModalOpen = linkedSignal<string | undefined, boolean>({
+    source: () => this.course(),
+    computation: () => false,
+  });
 
-  /** Whether a notice submission is in flight. */
+  /** Whether a notice of the modal is in flight. */
   readonly remindSending = signal(false);
 
-  /** Idempotency key generated when the modal opens and kept across retries. */
+  /**
+   * Idempotency key generated when the modal opens. A retry of the same notice keeps it; another
+   * reason, list or course gets a new one, or the backend would answer 409 for the changed body.
+   */
   readonly remindIdempotencyKey = signal('');
+  private remindPayload: { courseId: string; studentIds: string; reason: string } | null = null;
+
+  /** Whether a notice of the detail form is in flight; it guards that form against a double send. */
+  readonly inlineNoticeSending = signal(false);
 
   /** Idempotency key generated for inline notices and kept across retries. */
   readonly inlineNoticeIdempotencyKey = signal('');
@@ -735,7 +754,9 @@ export class TeacherPanelPageComponent {
       return;
     }
     this.remindStudents.set(students);
+    this.remindCourseId = this.course() ?? null;
     this.remindIdempotencyKey.set(crypto.randomUUID());
+    this.remindPayload = null;
     this.remindModalOpen.set(true);
   }
 
@@ -745,6 +766,7 @@ export class TeacherPanelPageComponent {
     }
     this.remindModalOpen.set(false);
     this.remindIdempotencyKey.set('');
+    this.remindPayload = null;
   }
 
   /** Whether the cross-student comparator drawer is open (Taiga #11598). */
@@ -762,10 +784,10 @@ export class TeacherPanelPageComponent {
 
   onInlineSendNotice(event: { student: StudentRowView; reason: string }): void {
     const currentCourse = this.course();
-    if (!currentCourse || this.remindSending()) {
+    if (!currentCourse || this.inlineNoticeSending()) {
       return;
     }
-    this.remindSending.set(true);
+    this.inlineNoticeSending.set(true);
 
     const currentPayload = {
       courseId: currentCourse,
@@ -789,14 +811,14 @@ export class TeacherPanelPageComponent {
       .sendManualNotice(currentCourse, event.student.studentId, event.reason, idempotencyKey)
       .subscribe({
         next: () => {
-          this.remindSending.set(false);
+          this.inlineNoticeSending.set(false);
           this.inlineNoticeIdempotencyKey.set('');
           this.inlineNoticePayload = null;
           this.inlineNoticeSent.set(Date.now());
           this.toastService.success(this.i18n.t('admin.teacherPanel.notice.sent'));
         },
         error: (error: unknown) => {
-          this.remindSending.set(false);
+          this.inlineNoticeSending.set(false);
           this.toastService.error(
             `${this.i18n.t('admin.teacherPanel.notice.failed')} ${backofficeErrorText(error, this.i18n).message}`,
           );
@@ -810,13 +832,30 @@ export class TeacherPanelPageComponent {
     if (students.length === 0 || !currentCourse || this.remindSending()) {
       return;
     }
+    // Another course on screen than the one the modal was opened on: its students are not this
+    // course's, so nothing is sent and the modal closes.
+    if (this.remindCourseId !== currentCourse) {
+      this.closeRemindModal();
+      return;
+    }
 
     this.remindSending.set(true);
+    const payload = {
+      courseId: currentCourse,
+      studentIds: students.map(student => student.studentId).join(','),
+      reason,
+    };
+    const samePayload =
+      this.remindPayload !== null &&
+      this.remindPayload.courseId === payload.courseId &&
+      this.remindPayload.studentIds === payload.studentIds &&
+      this.remindPayload.reason === payload.reason;
     let idempotencyKey = this.remindIdempotencyKey();
-    if (!idempotencyKey) {
+    if (!idempotencyKey || (this.remindPayload !== null && !samePayload)) {
       idempotencyKey = crypto.randomUUID();
       this.remindIdempotencyKey.set(idempotencyKey);
     }
+    this.remindPayload = payload;
 
     this.teacherPanel
       .sendManualNotices(
@@ -830,6 +869,7 @@ export class TeacherPanelPageComponent {
           this.remindSending.set(false);
           this.remindModalOpen.set(false);
           this.remindIdempotencyKey.set('');
+          this.remindPayload = null;
           this.toastService.success(
             students.length === 1
               ? this.i18n.t('admin.teacherPanel.notice.sent')

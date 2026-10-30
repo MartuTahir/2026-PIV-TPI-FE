@@ -257,7 +257,7 @@
   <app-teacher-panel-student-detail
     [row]="selectedRow()"
     [canOpenProgress]="selectedProgressLink() !== null"
-    [sendingNotice]="remindSending()"
+    [sendingNotice]="inlineNoticeSending()"
     [noticeSent]="inlineNoticeSent()"
     [canNotify]="canSendNotices()"
     (closed)="closeDetail()"

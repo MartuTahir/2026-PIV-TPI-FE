@@ -3142,6 +3142,80 @@ describe('TeacherPanelPageComponent', () => {
       expect(toastSpy).toHaveBeenCalledWith('admin.teacherPanel.notice.sentMany');
     });
 
+    it('confirmRemindNotice_lostResponseThenEditedReason_sendsTheEditedNoticeWithANewKey', async () => {
+      // GIVEN: the first notice may have been stored, but its answer was lost
+      openCourse();
+      await answer(panel());
+      const comp = fixture.componentInstance;
+      comp.openRemindModal([comp.rows()[0]]);
+      comp.confirmRemindNotice('Primer texto');
+      const first = http.expectOne('/api/backoffice/reports/alerts/manual');
+      const firstKey = first.request.headers.get('Idempotency-Key');
+      first.error(new ProgressEvent('error'));
+      expect(comp.remindModalOpen()).toBe(true);
+
+      // WHEN: the teacher edits the text and sends again
+      comp.confirmRemindNotice('Texto corregido');
+
+      // THEN: another body travels with another key, so the backend does not answer 409
+      const second = http.expectOne('/api/backoffice/reports/alerts/manual');
+      expect((second.request.body as ManualAlertRequest).message).toBe('Texto corregido');
+      expect(second.request.headers.get('Idempotency-Key')).not.toBe(firstKey);
+      second.error(new ProgressEvent('error'));
+
+      // WHEN: the same edited notice is retried
+      const secondKey = comp.remindIdempotencyKey();
+      comp.confirmRemindNotice('Texto corregido');
+
+      // THEN: an unchanged retry keeps its key
+      const third = http.expectOne('/api/backoffice/reports/alerts/manual');
+      expect(third.request.headers.get('Idempotency-Key')).toBe(secondKey);
+      third.flush(FLUSHED_ALERT);
+    });
+
+    it('confirmRemindNotice_afterAnotherCourseIsRequested_sendsNothingForTheOldStudents', async () => {
+      // GIVEN: the modal opened on CURS-1 with its students
+      openCourse();
+      await answer(panel());
+      const comp = fixture.componentInstance;
+      comp.openRemindModal(comp.rows());
+
+      // WHEN: the browser history takes the page to CURS-2 with the modal open
+      fixture.componentRef.setInput('courseId', 'CURS-2');
+      fixture.detectChanges();
+      comp.confirmRemindNotice('Recordatorio para todos');
+
+      // THEN: the modal is closed and no notice of CURS-1 students goes to CURS-2
+      expect(comp.remindModalOpen()).toBe(false);
+      expect(comp.remindStudents()).toEqual([]);
+      http.expectNone('/api/backoffice/reports/alerts/manual');
+      http
+        .expectOne('/api/backoffice/reports/courses/CURS-2/teacher')
+        .flush(panel({ courseId: 'CURS-2' }));
+    });
+
+    it('confirmRemindNotice_whenTheCourseChangedButTheStudentsWereKept_sendsNothing', async () => {
+      // GIVEN: the modal opened on CURS-1
+      openCourse();
+      await answer(panel());
+      const comp = fixture.componentInstance;
+      const students = comp.rows();
+      comp.openRemindModal(students);
+      fixture.componentRef.setInput('courseId', 'CURS-2');
+      fixture.detectChanges();
+
+      // WHEN: something puts the old selection back without reopening the modal
+      comp.remindStudents.set(students);
+      comp.confirmRemindNotice('Recordatorio');
+
+      // THEN: the course it was opened on is no longer on screen, so nothing is sent
+      http.expectNone('/api/backoffice/reports/alerts/manual');
+      expect(comp.remindModalOpen()).toBe(false);
+      http
+        .expectOne('/api/backoffice/reports/courses/CURS-2/teacher')
+        .flush(panel({ courseId: 'CURS-2' }));
+    });
+
     it('canNoticeList_whenTheListIsOverWhatOneAlertNames_isNotOffered', async () => {
       // GIVEN: more students on screen than the 500 one alert can name
       TestBed.inject(TokenStoreService).setFromMe(meWithRole('ADMIN'));
@@ -3371,7 +3445,7 @@ describe('TeacherPanelPageComponent', () => {
       expect(toastErrorSpy).toHaveBeenCalledWith(
         'admin.teacherPanel.notice.failed admin.backoffice.errors.messages.server',
       );
-      expect(comp.remindSending()).toBe(false);
+      expect(comp.inlineNoticeSending()).toBe(false);
       expect(comp.inlineNoticeIdempotencyKey()).toBe(key1!);
 
       // WHEN - Retry with the same call
@@ -3392,7 +3466,7 @@ describe('TeacherPanelPageComponent', () => {
         createdAt: '2026-10-20T12:00:00Z',
         replayed: false,
       });
-      expect(comp.remindSending()).toBe(false);
+      expect(comp.inlineNoticeSending()).toBe(false);
       expect(comp.inlineNoticeIdempotencyKey()).toBe('');
     });
 
@@ -3434,6 +3508,35 @@ describe('TeacherPanelPageComponent', () => {
       expect(comp.inlineNoticeIdempotencyKey()).toBe('');
     });
 
+    it('onInlineSendNotice_whileItsNoticeIsInFlight_doesNotSendItTwice', async () => {
+      // GIVEN
+      openCourse();
+      await answer(panel());
+      const comp = fixture.componentInstance;
+      const testStudent = comp.rows()[0];
+
+      // WHEN: the form is sent twice before the first answer
+      comp.onInlineSendNotice({ student: testStudent, reason: 'Doble envio' });
+      comp.onInlineSendNotice({ student: testStudent, reason: 'Doble envio' });
+
+      // THEN: one request, and the modal keeps its own state
+      const req = http.expectOne('/api/backoffice/reports/alerts/manual');
+      expect(comp.inlineNoticeSending()).toBe(true);
+      expect(comp.remindSending()).toBe(false);
+      req.flush({
+        id: 'notice-once',
+        courseId: 'CURS-1',
+        title: 'Aviso del docente',
+        message: 'Aviso',
+        recipients: 'SELECTED',
+        noticesCount: 1,
+        createdBy: 'prof-1',
+        createdAt: '2026-10-20T12:00:00Z',
+        replayed: false,
+      });
+      expect(comp.inlineNoticeSending()).toBe(false);
+    });
+
     it('onInlineSendNotice_sendsNoticeAndShowsSuccessToast', async () => {
       // GIVEN
       openCourse();
@@ -3468,7 +3571,7 @@ describe('TeacherPanelPageComponent', () => {
 
       // THEN
       expect(toastSpy).toHaveBeenCalledWith('admin.teacherPanel.notice.sent');
-      expect(comp.remindSending()).toBe(false);
+      expect(comp.inlineNoticeSending()).toBe(false);
       // Luciano review: confirm modal remains closed and single POST occurs
       expect(comp.remindModalOpen()).toBe(false);
     });
