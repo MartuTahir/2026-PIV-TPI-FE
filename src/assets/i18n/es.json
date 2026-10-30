@@ -11468,8 +11468,8 @@
         "emptyCourseTitle": "Este curso usa las claves de la plataforma",
         "emptyCourse": "Cargá una clave propia si querés que el proveedor le cobre a la cuenta del curso.",
         "vault": {
-          "up": "Claves protegidas",
-          "down": "No podemos acceder a las claves protegidas",
+          "up": "Claves activas",
+          "down": "Claves inactivas",
           "downBody": "Podés ver los proveedores, pero no agregar ni cambiar claves hasta que vuelva.",
           "downShort": "No podemos acceder a las claves protegidas",
           "counts": "Proveedores: {{ providers }} · Claves: {{ keys }}"

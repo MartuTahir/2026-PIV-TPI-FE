@@ -26,7 +26,7 @@ export const LLM_PROVIDERS_HELP_TOPICS = {
   },
   vault: {
     id: 'providers-vault',
-    titleKey: 'admin.llm.providers.vault.up',
+    titleKey: 'admin.llm.providers.secure.label',
     stepKeys: [
       'admin.llm.providers.help.vault.step1',
       'admin.llm.providers.help.vault.step2',

@@ -11468,8 +11468,8 @@
         "emptyCourseTitle": "This course uses the platform keys",
         "emptyCourse": "Add a key of your own if you want the provider to bill the course's account.",
         "vault": {
-          "up": "Protected keys",
-          "down": "We cannot reach the protected keys",
+          "up": "Keys active",
+          "down": "Keys inactive",
           "downBody": "You can see the providers, but you cannot add or change keys until it is back.",
           "downShort": "We cannot reach the protected keys",
           "counts": "Providers: {{ providers }} · Keys: {{ keys }}"

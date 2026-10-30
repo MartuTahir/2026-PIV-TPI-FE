@@ -47,10 +47,14 @@
   text-align: start;
   text-decoration: none;
   overflow-wrap: anywhere;
+  transition: color 0.15s ease;
 }
 
-.open:hover {
-  text-decoration: underline;
+/* Like the function cards: the name turns blue, with no underline. */
+.open:hover,
+.open:focus-visible {
+  color: var(--tpi-primary);
+  text-decoration: none;
 }
 
 /* The card draws the focus ring, so the button does not draw a second one inside it. */

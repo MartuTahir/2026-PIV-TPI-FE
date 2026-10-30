@@ -11467,8 +11467,8 @@
         "emptyCourseTitle": "Este curso usa as chaves da plataforma",
         "emptyCourse": "Carregue uma chave própria se quiser que o provedor cobre da conta do curso.",
         "vault": {
-          "up": "Chaves protegidas",
-          "down": "Não conseguimos acessar as chaves protegidas",
+          "up": "Chaves ativas",
+          "down": "Chaves inativas",
           "downBody": "Você pode ver os provedores, mas não pode adicionar nem trocar chaves até que volte.",
           "downShort": "Não conseguimos acessar as chaves protegidas",
           "counts": "Provedores: {{ providers }} · Chaves: {{ keys }}"

@@ -191,16 +191,17 @@ describe('LlmProvidersPanelComponent', () => {
     const text = host.textContent ?? '';
 
     expect(host.querySelectorAll('app-llm-provider-card').length).toBe(3);
-    expect(text).toContain('Claves protegidas');
+    expect(text).toContain('Claves activas');
     expect(text).toContain('Proveedores: 3 · Claves: 2');
     // The platform note now lives in the help beside the title.
     expect(text).not.toContain('Configuración global.');
     expect(host.querySelector('.note')).toBeNull();
-    // The title keeps its "i"; how the keys are kept moved to a button of its own.
+    // The title keeps its "i"; how the keys are kept is a lock beside the status, with no text.
     expect(host.querySelectorAll('app-help-hint').length).toBe(1);
-    expect(host.querySelector('.secure-trigger')?.textContent).toContain(
-      'Tus claves se guardan de forma segura',
-    );
+    expect(host.querySelector('.secure-trigger')?.textContent?.trim()).toBe('');
+    expect(
+      host.querySelector('button[aria-label="Tus claves se guardan de forma segura"]'),
+    ).not.toBeNull();
     expect(panel.destination(GROQ_CARD)).toBe('api.groq.com');
     expect(panel.destination(ANTHROPIC_CARD)).toBe('api.anthropic.com');
     expect(panel.destination(ONNX_CARD)).toBe('dentro de llm-service');
@@ -233,7 +234,10 @@ describe('LlmProvidersPanelComponent', () => {
     status.value.set({ store: 'VAULT', reachable: false });
     fixture.detectChanges();
 
-    expect(host.textContent).toContain('No podemos acceder a las claves protegidas');
+    expect(host.textContent).toContain('Claves inactivas');
+    expect(host.textContent).not.toContain('Claves activas');
+    // The lock stays the same grey: only the dot and the text tell the state.
+    expect(host.querySelector('.secure-trigger')).not.toBeNull();
     expect(panel.vaultDown()).toBe(true);
   });
 

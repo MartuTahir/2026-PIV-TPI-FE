@@ -36,34 +36,32 @@
   min-width: 0;
 }
 
-.secure {
-  justify-self: start;
-}
-
+/* A plain grey lock beside the status, whatever the status is: it only opens the explanation. */
 .secure-trigger {
   display: inline-flex;
-  gap: var(--space-2);
   align-items: center;
-  padding: var(--space-1) var(--space-3);
-  font-size: var(--fs-small);
-  font-weight: 600;
-  color: var(--tpi-success);
-  background: var(--tpi-success-soft);
-  border: 1px solid color-mix(in srgb, var(--tpi-success) 40%, transparent);
-  border-radius: var(--tpi-radius-lg);
+  justify-content: center;
+  color: var(--tpi-text-secondary);
+  cursor: pointer;
+}
+
+.secure-trigger:hover {
+  color: var(--tpi-text);
 }
 
 .secure-help {
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
 }
 
 .secure-steps {
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-3);
   margin: 0;
   padding-left: var(--space-4);
   font-size: var(--fs-small);
+  line-height: 1.6;
 }
 
 .strip {
