@@ -77,8 +77,9 @@ describe('ChallengeListPageComponent', () => {
     incomplete: false,
   };
   const teachingLoad = vi.fn();
-  const poolSelect = vi.fn<(cohortId: string | undefined) => void>();
+  const poolSelect = vi.fn<(cohortIds: readonly string[]) => void>();
   const poolCounts = signal<ReadonlyMap<string, number>>(new Map());
+  const poolEnabled = signal(false);
   const teachingReload = vi.fn();
   const teachingOptions = signal<TeachingOptions>({ courses: [], cohorts: [] });
   const teachingLoading = signal(false);
@@ -101,6 +102,7 @@ describe('ChallengeListPageComponent', () => {
     teachingLoad.mockClear();
     poolSelect.mockClear();
     poolCounts.set(new Map());
+    poolEnabled.set(false);
     teachingReload.mockClear();
     getOwnChallenges.mockReset();
     teachingOptions.set({ courses: [], cohorts: [] });
@@ -192,7 +194,7 @@ describe('ChallengeListPageComponent', () => {
         { provide: ChallengeMarketplaceService, useValue: { publish, withdraw } },
         {
           provide: ChallengePoolCountService,
-          useValue: { select: poolSelect, variantCounts: poolCounts },
+          useValue: { select: poolSelect, variantCounts: poolCounts, enabled: poolEnabled },
         },
       ],
     });
@@ -1279,17 +1281,53 @@ describe('ChallengeListPageComponent', () => {
   });
 
   describe('pool badge', () => {
-    it('counts the pools of the tracking cohort and hands the counts to the catalog', () => {
+    it('loads the teacher cohorts with the catalog when the badge is enabled', () => {
+      poolEnabled.set(true);
       TestBed.tick();
-      expect(poolSelect).toHaveBeenLastCalledWith(undefined);
 
+      expect(teachingLoad).toHaveBeenCalled();
+    });
+
+    it('counts the pools of every teacher cohort without choosing one for tracking', () => {
+      poolEnabled.set(true);
+      teachingOptions.set({
+        courses: [],
+        cohorts: [
+          { value: 'cohort-9', label: 'Algoritmos — 2026', courseId: 'course-1' },
+          { value: 'cohort-4', label: 'Algoritmos — 2025', courseId: 'course-1' },
+        ],
+      });
+      TestBed.tick();
+
+      expect(poolSelect).toHaveBeenLastCalledWith(['cohort-9', 'cohort-4']);
+    });
+
+    it('counts nothing while the teacher cohorts are loading', () => {
+      poolEnabled.set(true);
+      teachingLoading.set(true);
       teachingOptions.set({
         courses: [],
         cohorts: [{ value: 'cohort-9', label: 'Algoritmos — 2026', courseId: 'course-1' }],
       });
-      page.trackingSelection.set({ courseId: 'course-1', cohortId: 'cohort-9' });
       TestBed.tick();
-      expect(poolSelect).toHaveBeenLastCalledWith('cohort-9');
+
+      expect(poolSelect).toHaveBeenLastCalledWith([]);
+    });
+
+    it('neither loads the cohorts nor counts pools while the badge is disabled', () => {
+      teachingOptions.set({
+        courses: [],
+        cohorts: [{ value: 'cohort-9', label: 'Algoritmos — 2026', courseId: 'course-1' }],
+      });
+      TestBed.tick();
+
+      expect(teachingLoad).not.toHaveBeenCalled();
+      expect(poolSelect).toHaveBeenLastCalledWith([]);
+    });
+
+    it('hands the merged counts to the catalog', () => {
+      poolEnabled.set(true);
+      TestBed.tick();
 
       poolCounts.set(new Map([['challenge-2', 3]]));
       expect(page.variantCounts().get('challenge-2')).toBe(3);

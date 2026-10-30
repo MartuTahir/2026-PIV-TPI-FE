@@ -1,8 +1,8 @@
-import { HttpResourceRequest } from '@angular/common/http';
-import { WritableSignal, signal } from '@angular/core';
+import { HttpContext } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
+import { Observable, Subject, of, throwError } from 'rxjs';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HttpGenericService } from '../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
@@ -24,22 +24,18 @@ const summary = (id: string, variantCount: number): PracticalChallengeSummary =>
 });
 
 describe('ChallengePoolCountService', () => {
-  let rows: WritableSignal<PracticalChallengeSummary[] | undefined>;
-  let failed: WritableSignal<boolean>;
   let granted: Set<string>;
-  let request: () => HttpResourceRequest | string | undefined;
+  let answer: (cohortId: string) => Observable<PracticalChallengeSummary[]>;
+  interface GetOptions {
+    params: { course_cohort_id: string };
+    context: HttpContext;
+  }
+  const get =
+    vi.fn<(endpoint: string, options: GetOptions) => Observable<PracticalChallengeSummary[]>>();
 
   const httpStub = {
-    resource: (fn: () => HttpResourceRequest | string | undefined) => {
-      request = fn;
-      return {
-        hasValue: (): boolean => rows() !== undefined && !failed(),
-        value: (): PracticalChallengeSummary[] | undefined => rows(),
-        error: (): unknown => (failed() ? new Error('forbidden') : undefined),
-        isLoading: (): boolean => false,
-        reload: (): boolean => true,
-      };
-    },
+    get: (endpoint: string, options: GetOptions): Observable<PracticalChallengeSummary[]> =>
+      get(endpoint, options),
   };
 
   const service = (enabled = true): ChallengePoolCountService => {
@@ -53,81 +49,133 @@ describe('ChallengePoolCountService', () => {
     return TestBed.inject(ChallengePoolCountService);
   };
 
+  const requestedCohorts = (): string[] =>
+    get.mock.calls.map(([, options]) => options.params.course_cohort_id);
+
   beforeEach(() => {
-    rows = signal<PracticalChallengeSummary[] | undefined>(undefined);
-    failed = signal(false);
     granted = new Set(['readChallengeVariants']);
-    request = () => undefined;
+    answer = () => of([]);
+    get.mockReset();
+    get.mockImplementation((_endpoint, options) => answer(options.params.course_cohort_id));
   });
 
   afterEach(() => {
     TestBed.resetTestingModule();
   });
 
-  it('requests the base challenges of the selected cohort with the pool quiet context', () => {
+  it('requests the base challenges of each selected cohort with the pool quiet context', () => {
     const counts = service();
-    counts.select('cohort-1');
+    counts.select(['cohort-1', 'cohort-2']);
 
-    const sent = request();
-    expect(sent).toMatchObject({
-      url: '/practical-challenge/challenges',
-      params: { course_cohort_id: 'cohort-1' },
-    });
-    expect(typeof sent === 'object' && sent.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(get).toHaveBeenCalledWith(
+      '/practical-challenge/challenges',
+      expect.objectContaining({ params: { course_cohort_id: 'cohort-1' } }),
+    );
+    const context = get.mock.calls[0][1].context;
+    expect(context.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('sends no request while no cohort is selected', () => {
-    service();
+    const counts = service();
+    counts.select([]);
 
-    expect(request()).toBeUndefined();
+    expect(get).not.toHaveBeenCalled();
+    expect(counts.variantCounts().size).toBe(0);
   });
 
   it('sends no request while the variants flag is off', () => {
     const counts = service(false);
-    counts.select('cohort-1');
+    counts.select(['cohort-1']);
 
-    expect(request()).toBeUndefined();
+    expect(counts.enabled()).toBe(false);
+    expect(get).not.toHaveBeenCalled();
   });
 
   it('sends no request without the readChallengeVariants capability', () => {
     granted = new Set();
     const counts = service();
-    counts.select('cohort-1');
+    counts.select(['cohort-1']);
 
-    expect(request()).toBeUndefined();
+    expect(counts.enabled()).toBe(false);
+    expect(get).not.toHaveBeenCalled();
   });
 
-  it('maps every listed challenge to its pool size, the base included', () => {
+  it('merges the answers of every cohort into one map of pool rows', () => {
+    answer = cohort =>
+      of(
+        cohort === 'cohort-1'
+          ? [summary('demo-pool', 3), summary('demo-ready', 1)]
+          : [summary('other-pool', 2)],
+      );
     const counts = service();
-    counts.select('cohort-1');
-    rows.set([summary('demo-pool', 3), summary('demo-ready', 1)]);
+    counts.select(['cohort-1', 'cohort-2']);
 
     expect(counts.variantCounts()).toEqual(
       new Map([
         ['demo-pool', 3],
         ['demo-ready', 1],
+        ['other-pool', 2],
       ]),
     );
   });
 
-  it('keeps no count for a challenge the list does not name', () => {
+  it('keeps no count for a challenge that no selected cohort lists', () => {
+    answer = () => of([summary('demo-ready', 1)]);
     const counts = service();
-    counts.select('cohort-1');
-    rows.set([summary('demo-ready', 1)]);
+    counts.select(['cohort-1']);
 
     expect(counts.variantCounts().get('demo-pool')).toBeUndefined();
   });
 
-  it('yields an empty map while unread and after a failed read', () => {
+  it('lets a failed cohort contribute nothing while the others still count', () => {
+    answer = cohort =>
+      cohort === 'cohort-broken'
+        ? throwError(() => new Error('forbidden'))
+        : of([summary('demo-pool', 3)]);
     const counts = service();
-    counts.select('cohort-1');
-    expect(counts.variantCounts().size).toBe(0);
+    counts.select(['cohort-broken', 'cohort-1']);
 
-    rows.set([summary('demo-pool', 3)]);
+    expect(counts.variantCounts()).toEqual(new Map([['demo-pool', 3]]));
+  });
+
+  it('drops the counts of a cohort that is no longer selected', () => {
+    answer = cohort =>
+      of(cohort === 'cohort-1' ? [summary('demo-pool', 3)] : [summary('other', 2)]);
+    const counts = service();
+    counts.select(['cohort-1']);
     expect(counts.variantCounts().size).toBe(1);
 
-    failed.set(true);
-    expect(counts.variantCounts().size).toBe(0);
+    counts.select(['cohort-2']);
+
+    expect(counts.variantCounts()).toEqual(new Map([['other', 2]]));
+  });
+
+  it('reads each cohort once for a repeated selection in another order', () => {
+    const counts = service();
+    counts.select(['cohort-1', 'cohort-2']);
+    counts.select(['cohort-2', 'cohort-1']);
+
+    expect(requestedCohorts().sort()).toEqual(['cohort-1', 'cohort-2']);
+  });
+
+  it('keeps the previous counts until the new selection answers', () => {
+    const pending = new Subject<PracticalChallengeSummary[]>();
+    answer = cohort => (cohort === 'cohort-1' ? of([summary('demo-pool', 3)]) : pending);
+    const counts = service();
+    counts.select(['cohort-1']);
+
+    counts.select(['cohort-1', 'cohort-2']);
+    expect(counts.variantCounts()).toEqual(new Map([['demo-pool', 3]]));
+
+    pending.next([summary('other', 2)]);
+    pending.complete();
+    expect(counts.variantCounts()).toEqual(
+      new Map([
+        ['demo-pool', 3],
+        ['other', 2],
+      ]),
+    );
   });
 });
 
