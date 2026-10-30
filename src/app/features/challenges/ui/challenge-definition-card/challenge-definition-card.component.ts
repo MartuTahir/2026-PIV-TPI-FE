@@ -53,6 +53,8 @@ export class ChallengeDefinitionCardComponent {
   readonly type = model<'PRACTICAL' | 'THEORETICAL'>('PRACTICAL');
   readonly difficulty = model<'BASIC' | 'MEDIUM' | 'ADVANCED'>('MEDIUM');
   readonly practicalType = model('');
+  /** Explanation of the chosen modality the creation flow passes down to the select. */
+  readonly modalityHint = input('');
   readonly programmingLanguage = model('');
   readonly mode = model<'rich' | 'manual'>('rich');
   readonly practicalTypeOptions = input<{ value: string; label: string }[]>([]);

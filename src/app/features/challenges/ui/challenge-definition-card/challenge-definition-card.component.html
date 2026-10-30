@@ -88,6 +88,7 @@
             [value]="practicalType()"
             (valueChange)="practicalType.set($event)"
             [options]="practicalTypeOptions()"
+            [hint]="modalityHint()"
             [disabled]="disabled() || readOnly()"
             [required]="true"
           />

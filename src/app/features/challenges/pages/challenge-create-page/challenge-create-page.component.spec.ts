@@ -774,7 +774,7 @@ describe('ChallengeCreatePageComponent', () => {
       'challenge-123',
       'course-base-2',
       PracticalChallengeType.AlgorithmsWithAutomaticTests,
-      'cohort-2',
+      'cohort-3',
       undefined,
       undefined,
       JAVA_COMPOSITION,
