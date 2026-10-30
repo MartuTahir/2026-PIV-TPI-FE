@@ -45,7 +45,8 @@ describe('StudentCourseCardComponent', () => {
   it('renders the grid card by default without invented gamified data', () => {
     expect(element().querySelector('.grid-card')).not.toBeNull();
     expect(element().textContent).toContain('Metodología de Sistemas II');
-    expect(element().textContent).toContain('Modo Aventura');
+    expect(element().querySelector('.grid-card')?.getAttribute('tabindex')).toBe('0');
+    expect(element().querySelector('generic-button[variant="gold"]')).toBeNull();
     expect(element().querySelector('generic-progress')).toBeNull();
   });
 
@@ -56,7 +57,8 @@ describe('StudentCourseCardComponent', () => {
     expect(element().querySelector('.row-card')).not.toBeNull();
     expect(element().querySelector('.grid-card')).toBeNull();
     expect(element().querySelector('[role="button"]')).toBeNull();
-    expect(element().querySelectorAll('.row-action generic-button').length).toBe(1);
+    expect(element().querySelectorAll('.row-action a[href="/ranking/cohort-1"]').length).toBe(1);
+    expect(element().querySelector('.row-card')?.getAttribute('tabindex')).toBe('0');
   });
 
   it('renders a ranking link with /ranking/:id and accessible label in both views (T-45.9)', () => {
