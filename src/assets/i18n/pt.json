@@ -10983,7 +10983,7 @@
           "retry": "Tentar novamente"
         },
         "manager": {
-          "lead": "A partir daqui você gerencia as contas da plataforma.",
+          "lead": "A partir daqui você gerencia as contas, os acessos e os cursos da instituição.",
           "navLabel": "Acessos rápidos",
           "none": "Seu papel não tem seções do Backoffice disponíveis."
         },
@@ -26758,7 +26758,7 @@
     "manager": {
       "pendingAccess": "Solicitações de acesso",
       "pendingAccounts": "Contas pendentes",
-      "activeCourses": "Meus cursos ativos",
+      "activeCourses": "Cursos gerenciados",
       "accessTitle": "Solicitações da lista de permissões",
       "viewWhitelist": "Abrir lista de permissões",
       "noRequests": "Não há solicitações pendentes.",
@@ -26768,8 +26768,8 @@
       "viewUsers": "Ver usuários",
       "pendingEmail": "E-mail pendente",
       "pendingCourse": "Curso pendente",
-      "coursesTitle": "Meus cursos ativos",
-      "noCourses": "Você não tem cursos ativos em sua lista."
+      "coursesTitle": "Cursos que você gerencia",
+      "noCourses": "Você não tem cursos gerenciados."
     }
   },
   "iaGovernance": {

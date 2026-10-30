@@ -11026,7 +11026,7 @@
           "retry": "Try again"
         },
         "manager": {
-          "lead": "From here you manage the accounts of the platform.",
+          "lead": "From here you manage the accounts, access and courses of the institution.",
           "navLabel": "Quick links",
           "none": "Your role has no Backoffice sections available."
         },
@@ -26670,7 +26670,7 @@
     "manager": {
       "pendingAccess": "Access requests",
       "pendingAccounts": "Pending accounts",
-      "activeCourses": "My active courses",
+      "activeCourses": "Managed courses",
       "accessTitle": "Whitelist requests",
       "viewWhitelist": "Open whitelist",
       "noRequests": "No pending requests.",
@@ -26680,8 +26680,8 @@
       "viewUsers": "View users",
       "pendingEmail": "Pending email",
       "pendingCourse": "Pending course",
-      "coursesTitle": "My active courses",
-      "noCourses": "You have no active courses in your list."
+      "coursesTitle": "Courses you manage",
+      "noCourses": "You have no managed courses."
     }
   },
   "iaGovernance": {
