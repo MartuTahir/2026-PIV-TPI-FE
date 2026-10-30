@@ -35,6 +35,8 @@ const DICTIONARY: Record<string, string> = {
   'challengeVariants.columns.status': 'Estado',
   'challengeVariants.columns.created': 'Creada',
   'challengeVariants.columns.actions': 'Acciones',
+  'challengeVariants.recalculation.open': 'Recalcular notas',
+  'challengeVariants.recalculation.openAria': 'Recalcular las notas de {{ label }}',
 };
 
 const BASE: ChallengeVariantRow = {
@@ -242,5 +244,33 @@ describe('ChallengeVariantsPanelComponent', () => {
     fixture.detectChanges();
 
     expect(host().querySelector('[role="alert"]')?.textContent).toContain('Sin permiso.');
+  });
+
+  it('offers the recalculation only on READY rows and only when the page allows it', () => {
+    mount({ rows: [BASE, READY_VARIANT, FAILED_VARIANT] });
+    expect(button('Recalcular notas')).toBeUndefined();
+
+    fixture.componentRef.setInput('canRecalculate', true);
+    fixture.detectChanges();
+    const buttons = Array.from(host().querySelectorAll<HTMLButtonElement>('button')).filter(item =>
+      item.textContent?.includes('Recalcular notas'),
+    );
+    expect(buttons).toHaveLength(2);
+    expect(buttons[0].getAttribute('aria-label')).toBe('Recalcular las notas de Base');
+    expect(buttons[1].getAttribute('aria-label')).toBe('Recalcular las notas de Variante 1');
+  });
+
+  it('emits the row id when the teacher asks to recalculate a READY row', () => {
+    mount({ rows: [BASE, READY_VARIANT] });
+    fixture.componentRef.setInput('canRecalculate', true);
+    fixture.detectChanges();
+    const requested = vi.fn();
+    fixture.componentInstance.recalculateRequested.subscribe(requested);
+
+    const buttons = Array.from(host().querySelectorAll<HTMLButtonElement>('button')).filter(item =>
+      item.textContent?.includes('Recalcular notas'),
+    );
+    buttons[1].click();
+    expect(requested).toHaveBeenCalledWith('variant-a');
   });
 });

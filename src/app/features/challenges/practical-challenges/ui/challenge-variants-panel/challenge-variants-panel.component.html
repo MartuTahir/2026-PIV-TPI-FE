@@ -107,6 +107,17 @@
                 {{ 'challengeVariants.retry' | t }}
               </generic-button>
             }
+            @if (canRecalculate() && row['status'] === 'READY') {
+              <generic-button
+                variant="secondary"
+                size="sm"
+                type="button"
+                [ariaLabel]="textOf(row['recalculateLabel'])"
+                (click)="requestRecalculate(row['id'])"
+              >
+                {{ 'challengeVariants.recalculation.open' | t }}
+              </generic-button>
+            }
           </div>
         </ng-template>
       </generic-table>

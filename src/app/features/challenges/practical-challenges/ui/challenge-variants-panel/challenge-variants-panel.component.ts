@@ -60,6 +60,7 @@ interface VariantTableRow extends GenericTableRow {
   retryable: boolean;
   editLabel: string;
   retryLabel: string;
+  recalculateLabel: string;
 }
 
 /**
@@ -105,10 +106,14 @@ export class ChallengeVariantsPanelComponent {
   readonly actionError = input<VariantErrorKind | null>(null);
   /** Id of the row an add just created: focus moves to its edit link. */
   readonly focusRowId = input<string | null>(null);
+  /** Whether the page lets this teacher recalculate grades: the READY rows then offer the action. */
+  readonly canRecalculate = input(false);
 
   readonly addRequested = output<void>();
   readonly retryRequested = output<string>();
   readonly reloadRequested = output<void>();
+  /** A READY row asked to recalculate its grades; the page opens the recalculation screen for its id. */
+  readonly recalculateRequested = output<string>();
 
   readonly pageSize = TABLE_PAGE_SIZE;
 
@@ -159,6 +164,7 @@ export class ChallengeVariantsPanelComponent {
         retryable: row.retryable && row.provisioningStatus === 'FAILED',
         editLabel: this.i18n.t('challengeVariants.editAria', { label }),
         retryLabel: this.i18n.t('challengeVariants.retryAria', { label }),
+        recalculateLabel: this.i18n.t('challengeVariants.recalculation.openAria', { label }),
       };
     });
   });
@@ -188,5 +194,10 @@ export class ChallengeVariantsPanelComponent {
   /** Forwards a retry for the row id the table template holds as an untyped value. */
   requestRetry(id: unknown): void {
     if (typeof id === 'string') this.retryRequested.emit(id);
+  }
+
+  /** Forwards a recalculation for the row id the table template holds as an untyped value. */
+  requestRecalculate(id: unknown): void {
+    if (typeof id === 'string') this.recalculateRequested.emit(id);
   }
 }

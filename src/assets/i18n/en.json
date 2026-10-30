@@ -24409,6 +24409,140 @@
       "notAllowed": "The action could not be completed. Check that the base is ready, that the challenge is not a variant, and that its type supports variants (Sokoban does not).",
       "server": "A server error occurred. Try again in a few minutes.",
       "unknown": "We could not complete the action. Try again."
+    },
+    "recalculation": {
+      "open": "Recalculate grades",
+      "openAria": "Recalculate the grades of {{ label }}",
+      "routeTitle": "Recalculate grades",
+      "title": "Recalculate grades",
+      "subtitle": "Challenge {{ title }}",
+      "back": "Back to the challenge",
+      "loading": "Loading the recalculation…",
+      "notAvailable": {
+        "title": "Recalculation not available",
+        "description": "The challenge does not exist or you cannot see it."
+      },
+      "loadError": {
+        "title": "We could not load the page",
+        "description": "Check your connection and try again.",
+        "retry": "Try again"
+      },
+      "intro": {
+        "title": "How it works",
+        "body": "When the grading plan changes, graded submissions may need a new grade. Here you see what would change before you confirm. Nothing changes until you confirm."
+      },
+      "steps": {
+        "version": "You review the active plan version.",
+        "preview": "You see which submissions would change.",
+        "confirm": "You write the reason and confirm once.",
+        "result": "You review the result and decide the conflicts."
+      },
+      "activePlan": {
+        "heading": "1. Active plan version",
+        "loading": "Reading the plan…",
+        "readError": "We could not read the grading plan. Try reloading the page.",
+        "none": "This challenge has no active grading plan version. Publish and activate a version before recalculating.",
+        "body": "It recalculates with version {{ version }}, saved on {{ date }}. If you publish another one, come back here to see it."
+      },
+      "preview": {
+        "heading": "2. What would change",
+        "refresh": "Refresh",
+        "needsPlan": "You first need an active plan version.",
+        "loading": "Calculating what would change…",
+        "loadError": "We could not calculate the preview. Try again.",
+        "explain": "Only automatically graded submissions are recalculated. Manual grades are never overwritten.",
+        "affected": {
+          "none": "No submission would change with this version.",
+          "one": "1 affected submission.",
+          "many": "{{ count }} affected submissions."
+        },
+        "compatible": "All affected submissions can be recalculated with this version.",
+        "incompatible": "It cannot be recalculated: this version changes something that requires re-evaluating the submissions. No grade would change.",
+        "pinnedCount": "{{ count }} submissions graded with an earlier version:"
+      },
+      "item": "Item {{ item }}",
+      "problems": {
+        "NEW_ITEM": "You added a new item. The submissions would have to be re-evaluated, which cannot be done from here.",
+        "REFERENCE_CHANGED": "The reference of an item changed (its source, type or identity). It needs re-evaluation.",
+        "CONFIGURATION_CHANGED": "The configuration of an item changed. It needs re-evaluation.",
+        "ADAPTER_POLICY_CHANGED": "The version of the automatic evaluator changed. It needs re-evaluation.",
+        "LLM_VERSION_CHANGED": "The version of the AI rubric changed. It needs re-evaluation.",
+        "MINIMUM_OR_THRESHOLD_CHANGED": "A minimum or the passing grade changed. Motor could not reflect that change.",
+        "unknown": "The plan has a change that the recalculation cannot apply."
+      },
+      "confirm": {
+        "heading": "3. Reason and confirmation",
+        "reasonLabel": "Reason for the recalculation",
+        "reasonHelp": "It is saved with the recalculation. For example: “I changed the weight of the style check”.",
+        "reasonRequired": "Write the reason to recalculate.",
+        "action": {
+          "none": "Recalculate",
+          "one": "Recalculate 1 submission",
+          "many": "Recalculate {{ count }} submissions"
+        },
+        "nothingToDo": "There are no submissions to recalculate with this version.",
+        "blockedByPlan": "You cannot confirm while this version has changes that require re-evaluating.",
+        "forbidden": "Your role in this cohort is read-only: you cannot recalculate grades.",
+        "modalTitle": "Recalculate the grades?",
+        "modalMessage": "Grades that change with the active version are saved as a new revision, and Motor receives the new grade. Manual grades are not overwritten: they are left for you to decide.",
+        "submit": "Yes, recalculate",
+        "cancel": "Cancel"
+      },
+      "reject": {
+        "problems": "The version cannot be used to recalculate. No grade changed. These are the reasons:",
+        "notActive": "The active plan version changed while you were looking at the page. Refresh the page and review the preview.",
+        "unknown": "We could not recalculate. No grade changed. Try again."
+      },
+      "result": {
+        "heading": "4. Result",
+        "running": {
+          "title": "Recalculation in progress",
+          "body": "It has not finished yet. Reload the result in a few seconds.",
+          "reload": "Reload result"
+        },
+        "summary": "Updated: {{ applied }} · Unchanged: {{ unchanged }} · Skipped: {{ skipped }} · To decide: {{ conflict }} · Resolved: {{ resolved }}",
+        "empty": "This recalculation has no submissions.",
+        "caption": "Result per submission",
+        "columns": {
+          "attempt": "Submission",
+          "status": "Status",
+          "details": "Details",
+          "decision": "Decision"
+        }
+      },
+      "status": {
+        "APPLIED": "Updated",
+        "UNCHANGED": "Unchanged",
+        "CONFLICT": "To decide",
+        "SKIPPED": "Skipped",
+        "RESOLVED": "Resolved"
+      },
+      "detail": {
+        "applied": "The grade went from {{ previous }} to {{ next }}.",
+        "unchanged": "The new grade is the same: {{ next }}.",
+        "conflict": "There is a manual grade after the automatic one. Choose which one stays.",
+        "resolved": "Decision recorded."
+      },
+      "skip": {
+        "NO_ORIGINAL_RUN": "There is no original run of this submission, so it cannot be recalculated.",
+        "NOT_CALCULABLE": "With the new version, its results are not enough to calculate a grade.",
+        "BASE_NOT_ANNOUNCED": "Its grade was never published to Motor, so there is no base to recalculate.",
+        "unknown": "This submission could not be recalculated."
+      },
+      "resolution": {
+        "KEEP_MANUAL": "The manual grade was kept.",
+        "TAKE_RECALCULATED": "The recalculated grade was taken."
+      },
+      "resolve": {
+        "keepManual": "Keep the manual",
+        "takeRecalculated": "Take the recalculated",
+        "keepManualAria": "Keep the manual grade of attempt {{ attempt }}",
+        "takeRecalculatedAria": "Take the recalculated grade of attempt {{ attempt }}",
+        "help": "Keeping the manual grade does not change it. Taking the recalculated one adds a new grade to the history.",
+        "stale": "The grade changed after the recalculation, or this conflict was already resolved. Recalculate again to see the current state.",
+        "failed": "We could not save your decision. Try again.",
+        "recalculateAgain": "Recalculate again"
+      }
     }
   },
   "challengeProvisioning": {

@@ -63,6 +63,27 @@ challenges; the badge only shows once the page has a cohort selected for trackin
 
 `MOCK_AUTH_PORT` also overrides the port of the mock login server (default 8001).
 
+## Recalculate grades (teacher page)
+
+`/challenges/practical/recalculation/<row id>` (also reached from the "Recalcular notas" button of a
+READY row in "Variantes") serves the bulk grade recalculation of a row, from
+`practical-grading-recalculation-api.mjs`. Both demo rows have an active plan version, seeded by the
+grading plan mock (`practical-grading-plan-api.mjs`, `DEMO_ACTIVE_PLAN_VERSIONS`).
+
+| Open                                                      | What you see                                                                                                                                                                                                  |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/challenges/practical/recalculation/demo-pool-variant-1` | Preview of 5 affected attempts, compatible. Confirm with a reason: `201` with 1 updated (`attempt-001`), 1 unchanged, 1 skipped (`NO_ORIGINAL_RUN`) and 2 conflicts (`attempt-004`, `attempt-005`) to decide. |
+| `/challenges/practical/recalculation/demo-pool`           | Preview of 2 attempts graded with a version that has a new item and a changed threshold: "No se puede recalcular", with each reason. The confirmation is off.                                                 |
+
+Reason words on a demo row: a reason with `reject` answers `422` `PRACTICAL_GRADING_RECALCULATION_REJECTED`
+with `params.problems` (the plan changed after the preview); a reason with `running` answers `201` with
+status `RUNNING` and no outcomes, and the same recalculation reads `COMPLETED` after 3 s
+(`PRACTICAL_RECALCULATION_MOCK_RUNNING_MS`). Deciding a conflict twice answers `409`
+`PRACTICAL_GRADING_RECALCULATION_CONFLICT` (the "recalculate again" path). An attempt that was never a
+conflict answers the same `409`; an unknown attempt or recalculation answers `404`
+`PRACTICAL_GRADING_RECALCULATION_NOT_FOUND`. Rows outside the demo pool answer `404`
+`PRACTICAL_CHALLENGE_NOT_FOUND`. Decisions and recalculations are in memory and reset on restart.
+
 ## Fix the bug screenshot scenarios
 
 Use the same authoring mock and proxy commands above, from the branch being reviewed. Leave

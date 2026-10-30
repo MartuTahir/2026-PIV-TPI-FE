@@ -1200,9 +1200,11 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
               [retryingId]="variants.retryingId()"
               [actionError]="variants.actionError()"
               [focusRowId]="variants.focusRowId()"
+              [canRecalculate]="variantsRecalculateAllowed()"
               (addRequested)="variants.createVariant()"
               (retryRequested)="variants.retryVariant($event)"
               (reloadRequested)="variants.reload()"
+              (recalculateRequested)="openGradeRecalculation($event)"
             />
           </section>
         }
@@ -1517,6 +1519,15 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       supportsVariants: this.challengeType() !== ChallengeType.SokobanCodeGates,
     }),
   );
+  /** Recalculating grades needs the capability and the cohort write role, like adding a variant. */
+  readonly variantsRecalculateAllowed = computed(
+    () => this.permissions.can('recalculateGrades') && this.calibrationCanWrite(),
+  );
+
+  /** Opens the grade recalculation screen of a row of the pool (the base or one of its variants). */
+  openGradeRecalculation(rowId: string): void {
+    void this.router.navigate(['/challenges/practical/recalculation', rowId]);
+  }
 
   /** Course of the challenge's calibration: the course it was opened from, else its own cohort. */
   readonly calibrationCourseId = computed(() => {

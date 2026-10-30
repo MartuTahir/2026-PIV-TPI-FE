@@ -36,6 +36,12 @@ const RULES = {
   manageChallengeVariants: ['PROFESSOR'],
   /** Listing the pool rows (`practical-challenge.challenge.read`); a read-only teacher of the cohort may read them. */
   readChallengeVariants: ['PROFESSOR'],
+  /**
+   * Recalculating the grades of a challenge row after its grading plan changed (preview, start and conflict
+   * decisions). The backend's edit rule decides per challenge (`practical-challenge.challenge.write`), as for the
+   * variants, and the recalculation controller has no permission annotation of its own.
+   */
+  recalculateGrades: ['PROFESSOR'],
   readBugFixBaseline: ['PROFESSOR'],
   runBugFixBaseline: ['PROFESSOR'],
   readRefactoringBaseline: ['PROFESSOR'],
@@ -403,6 +409,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   authorChallenges: ['practical-challenge.challenge.write'],
   manageChallengeVariants: ['practical-challenge.challenge.write'],
   readChallengeVariants: ['practical-challenge.challenge.read'],
+  recalculateGrades: ['practical-challenge.challenge.write'],
   readBugFixBaseline: ['practical-challenge.bugfix-baseline.read'],
   runBugFixBaseline: ['practical-challenge.bugfix-baseline.write'],
   readRefactoringBaseline: ['practical-challenge.refactoring-baseline.read'],
