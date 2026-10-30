@@ -124,6 +124,7 @@
                   @if (getPostMenuItems(p).length > 0) {
                     <generic-dropdown
                       id="post-actions-dropdown"
+                      align="right"
                       [iconOnly]="true"
                       [label]="'community.thread.actions.postLabel' | t"
                       [items]="getPostMenuItems(p)"
@@ -387,19 +388,19 @@
       <section class="answers-section" aria-labelledby="answers-heading">
         <div class="answers-section-header">
           <h2 id="answers-heading" class="answers-heading">
-            {{ 'community.thread.answersCount' | t: { count: p.totalAnswers } }}
+            {{ 'community.thread.answersCount' | t: { count: totalAnswersCount() } }}
           </h2>
           <app-help-hint [topic]="helpTopics.answers" />
         </div>
 
-        @if (answers().length === 0) {
+        @if (visibleAnswers().length === 0) {
           <generic-empty-state
             [title]="'community.thread.emptyAnswers.title' | t"
             [description]="'community.thread.emptyAnswers.description' | t"
           />
         } @else {
           <div class="answers-list" role="list">
-            @for (answer of answers(); track answer.id) {
+            @for (answer of visibleAnswers(); track answer.id) {
               <article
                 [id]="'answer-' + answer.id"
                 class="answer-card"
@@ -661,6 +662,7 @@
                         @if (getAnswerMenuItems(answer).length > 0) {
                           <generic-dropdown
                             [id]="'answer-actions-dropdown-' + answer.id"
+                            align="right"
                             [iconOnly]="true"
                             [label]="'community.thread.actions.answerLabel' | t"
                             [items]="getAnswerMenuItems(answer)"

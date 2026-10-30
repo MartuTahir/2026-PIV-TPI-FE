@@ -32,11 +32,16 @@ export interface FeedQuery {
 /** The single status a card shows (Resuelta / Respondida / Sin respuesta). */
 export type FeedCardStatus = 'resolved' | 'answered' | 'unanswered';
 
+/** Moderation lifecycle state shown alongside the resolution status when applicable. */
+export type FeedCardLifecycleStatus = 'DUPLICATE' | 'LOCKED' | 'CLOSED';
+
 /** What a feed card shows, already split into parts so the template never joins strings. */
 export interface FeedCard {
   id: string;
   title: string;
   status: FeedCardStatus;
+  /** Moderation lifecycle status (`DUPLICATE`, `LOCKED`, `CLOSED`), or null for `OPEN` / `HIDDEN`. */
+  lifecycleStatus?: FeedCardLifecycleStatus | null;
   isFeatured: boolean;
   isHidden: boolean;
   /** At most {@link MAX_CARD_TAGS}; the rest is {@link extraTagCount}. */
@@ -165,6 +170,7 @@ export function toFeedCard(
     id: post.id,
     title: post.title,
     status: statusOf(post),
+    lifecycleStatus: lifecycleStatusOf(post),
     isFeatured: post.isFeatured,
     isHidden: post.status === 'HIDDEN',
     tags: post.tags.slice(0, MAX_CARD_TAGS).map(tag => tag.name),
@@ -228,6 +234,12 @@ function isFeedTab(value: string | null): value is FeedTab {
 function statusOf(post: FeedPost): FeedCardStatus {
   if (post.hasAcceptedAnswer) return 'resolved';
   return post.answersCount > 0 ? 'answered' : 'unanswered';
+}
+
+function lifecycleStatusOf(post: FeedPost): FeedCardLifecycleStatus | null {
+  return post.status === 'DUPLICATE' || post.status === 'LOCKED' || post.status === 'CLOSED'
+    ? post.status
+    : null;
 }
 
 /**

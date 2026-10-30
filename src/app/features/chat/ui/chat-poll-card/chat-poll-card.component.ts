@@ -8,7 +8,7 @@ import {
   output,
 } from '@angular/core';
 
-import { GenericBadge, GenericButton } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButtonStyle } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ChatPoll } from '../../data-access/chat.models';
@@ -24,7 +24,7 @@ let nextPollCardId = 0;
 @Component({
   selector: 'app-chat-poll-card',
   standalone: true,
-  imports: [GenericBadge, GenericButton, TPipe],
+  imports: [GenericBadge, GenericButtonStyle, TPipe],
   template: `
     <section class="poll" [attr.aria-labelledby]="questionId">
       <header class="poll__head">
