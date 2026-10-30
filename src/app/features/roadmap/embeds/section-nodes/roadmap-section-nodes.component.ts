@@ -1,4 +1,4 @@
-import { DOCUMENT, Location, NgTemplateOutlet } from '@angular/common';
+﻿import { DOCUMENT, Location, NgTemplateOutlet } from '@angular/common';
 import { HttpContext } from '@angular/common/http';
 import {
   afterNextRender,
@@ -32,15 +32,12 @@ import {
   type GenericIconName,
   type GenericMenuItem,
   GenericModal,
-  GenericSwitch,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
-import { AuthService } from '../../../../core/auth/auth.service';
-import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
@@ -173,7 +170,7 @@ interface Editing extends Pick<
  * section that has no node yet. Both look and act the same; the node of a resource is created the
  * first time it is edited or given rules.
  */
-export type NodeRow =
+type NodeRow =
   | { readonly kind: 'node'; readonly node: EditableActivity; readonly resource?: SectionResource }
   | { readonly kind: 'resource'; readonly resource: SectionResource };
 
@@ -248,7 +245,6 @@ export type ResourceTarget = 'file' | 'html' | 'repository';
     GenericDropdown,
     GenericIcon,
     GenericModal,
-    GenericSwitch,
     GenericTitle,
     NgTemplateOutlet,
     TPipe,
@@ -273,11 +269,6 @@ export class RoadmapSectionNodesComponent {
   private readonly i18n = inject(I18nPort);
   private readonly challenges = inject(ChallengesService);
   private readonly permissions = inject(PermissionsService);
-  private readonly auth = inject(AuthService);
-  private readonly tokenStore = inject(TokenStoreService);
-  /** Viewer identity for the node dialog: only the author of a challenge edits its quiz questions. */
-  readonly currentUserId = computed(() => this.auth.currentUser()?.id ?? null);
-  readonly isAdmin = this.tokenStore.isAdmin;
   private readonly feedback = inject(SaveFeedbackService);
   /** Motor challenge pool (HU-47) read for the assistant. */
   readonly challengePoolStore = inject(ChallengePoolStore);
@@ -440,7 +431,6 @@ export class RoadmapSectionNodesComponent {
 
   /** Row (a node or a material without node) whose removal is waiting for the confirmation. */
   readonly pendingRemoval = signal<NodeRow | null>(null);
-  readonly alsoDeleteResource = signal(true);
 
   /** Whether the node dialog, the assistant, the rules or a removal confirmation are open. */
   readonly dialogOpen = computed(
@@ -1189,71 +1179,17 @@ export class RoadmapSectionNodesComponent {
   }
 
   /**
-   * Removes a row. A material without node is deleted from Courses, so it always asks first. A node
-   * nothing depends on leaves the roadmap at once; one other nodes require opens the dialog that
-   * names them, to edit their rules first or remove it anyway.
+   * Asks to remove a node (from the roadmap) or a material (from Courses, when it is not a node
+   * yet). Both are destructive — a material without node is deleted from the course, not just
+   * unlinked — so both wait for the confirmation modal.
    */
   removeRow(row: NodeRow): void {
-    if (row.kind === 'node') {
-      const unit = this.unit();
-      if (!unit) return;
-      if (this.dependentsOf(row.node.id).length === 0) {
-        this.store.removeActivity(unit.id, row.node.id);
-        return;
-      }
-    }
+    if (row.kind === 'node' && !this.unit()) return;
     this.pendingRemoval.set(row);
-  }
-
-  /** Nodes whose rule requires `nodeId`, in course order: what blocks a clean removal. */
-  dependentsOf(nodeId: string): { id: string; name: string }[] {
-    const dependents = new Set(
-      connectionsWithoutBoundary(this.store.sections(), this.store.connections())
-        .filter(connection => connection.nodeOriginId === nodeId)
-        .map(connection => connection.nodeDestinationId),
-    );
-    return activitiesOf(this.store.sections())
-      .filter(activity => dependents.has(activity.id))
-      .map(activity => ({ id: activity.id, name: activity.name }));
-  }
-
-  /**
-   * «Editar dependientes»: the requirements picker of each node that requires the one to remove,
-   * one after the other (each returns to the next), and finally back to this page.
-   */
-  editDependents(row: NodeRow): void {
-    if (row.kind !== 'node') return;
-    const dependents = this.dependentsOf(row.node.id);
-    const course = this.store.courseCohortId();
-    this.pendingRemoval.set(null);
-    if (!course || dependents.length === 0) return;
-    const first = dependents.reduceRight<string>(
-      (next, dependent) =>
-        this.router.serializeUrl(
-          this.router.createUrlTree(['/roadmap/teacher/course', course, 'requirements'], {
-            queryParams: {
-              owner: 'node',
-              id: dependent.id,
-              roadmap: this.store.roadmapId(),
-              returnUrl: next,
-            },
-          }),
-        ),
-      this.router.url,
-    );
-    void this.router.navigateByUrl(first);
   }
 
   /** Texts of the confirmation: a node only leaves the map, a material is deleted from Courses. */
   removalTexts(row: NodeRow): { title: string; lead: string; aria: string; confirm: string } {
-    if (row.kind === 'node' && row.resource) {
-      return {
-        title: 'roadmapNodes.removeNodeAndResourceConfirmTitle',
-        lead: 'roadmapNodes.removeNodeAndResourceConfirmLead',
-        aria: 'roadmapNodes.removeConfirmAria',
-        confirm: 'roadmapNodes.removeConfirm',
-      };
-    }
     return row.kind === 'node'
       ? {
           title: 'roadmapNodes.removeConfirmTitle',
@@ -1272,7 +1208,6 @@ export class RoadmapSectionNodesComponent {
   /** Closes the removal confirmation without touching anything. */
   cancelRemoval(): void {
     this.pendingRemoval.set(null);
-    this.alsoDeleteResource.set(true);
   }
 
   /** Removes the node or deletes the material the confirmation was about. */
@@ -1286,10 +1221,6 @@ export class RoadmapSectionNodesComponent {
     }
     const unit = this.unit();
     if (unit) this.store.removeActivity(unit.id, row.node.id);
-    if (row.resource && this.alsoDeleteResource()) {
-      this.removeResource.emit(row.resource.id);
-    }
-    this.alsoDeleteResource.set(true);
   }
 
   edit(row: NodeRow): void {

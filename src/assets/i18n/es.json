@@ -22140,11 +22140,7 @@
     "removeConfirmAria": "Confirmar la eliminación del nodo {{ name }}",
     "removeConfirm": "Eliminar nodo",
     "editHtml": "Editar código",
-    "editHtmlAria": "Editar el código HTML de «{{ name }}»",
-    "alsoDeleteResource": "Eliminar también el material del curso",
-    "alsoDeleteResourceHint": "Si se desactiva, el nodo se quita del mapa pero el material queda guardado en la sección.",
-    "removeNodeAndResourceConfirmTitle": "¿Eliminar este elemento?",
-    "removeNodeAndResourceConfirmLead": "Podés eliminar el nodo del mapa y también el material del curso en una sola acción."
+    "editHtmlAria": "Editar el código HTML de «{{ name }}»"
   },
   "islandCard": {
     "complete": "✅ Completada",
