@@ -33,16 +33,16 @@ Java source, statement and editable answer key. Template and statement saves sta
 reset when the mock restarts. The authoring mock also serves empty chat, notifications and system
 settings for the authenticated shell, plus a Java language catalog.
 
-| Open                                                     | What you see                                                                                                                                                              |
-| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/challenges/practical/setup/<any-id>?courseId=course-1` | `POST /challenges` (201, `PROVISIONING`), then the editor opens at once with the snapshot files and the banner; `READY` after ~4 s (`PRACTICAL_AUTHORING_MOCK_READY_MS`). |
-| `/challenges/practical/edit/demo-failed`                 | `PROVISIONING` for 2 s, then `FAILED` (`GITHUB_RATE_LIMIT`). "Reintentar" goes back to `PROVISIONING` and then `READY` after 3 s.                                         |
-| `/challenges/practical/edit/demo-mismatch`               | `READY` with `baseline_matches=false`: the repository changed `Util.java`. Edit `Main.java` meanwhile: both are kept.                                                     |
-| `/challenges/practical/edit/demo-conflict`               | Same, but the repository changed `Main.java`. Edit `Main.java` meanwhile: the conflict notice lists it.                                                                   |
-| `/challenges/practical/edit/demo-ready`                  | Already `READY`, no banner.                                                                                                                                               |
-| `/challenges/practical/edit/demo-validating`             | Already `READY`; the first `template/sync` answers `202` with `operation_id`/`validation_id`, and the resend with that `operation_id` commits.                            |
+| Open                                                     | What you see                                                                                                                                                                                                                |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/challenges/practical/setup/<any-id>?courseId=course-1` | `POST /challenges` (201, `PROVISIONING`), then the editor opens at once with the snapshot files and the banner; `READY` after ~4 s (`PRACTICAL_AUTHORING_MOCK_READY_MS`).                                                   |
+| `/challenges/practical/edit/demo-failed`                 | `PROVISIONING` for 2 s, then `FAILED` (`GITHUB_RATE_LIMIT`). "Reintentar" goes back to `PROVISIONING` and then `READY` after 3 s.                                                                                           |
+| `/challenges/practical/edit/demo-mismatch`               | `READY` with `baseline_matches=false`: the repository changed `Util.java`. Edit `Main.java` meanwhile: both are kept.                                                                                                       |
+| `/challenges/practical/edit/demo-conflict`               | Same, but the repository changed `Main.java`. Edit `Main.java` meanwhile: the conflict notice lists it.                                                                                                                     |
+| `/challenges/practical/edit/demo-ready`                  | Already `READY`, no banner.                                                                                                                                                                                                 |
+| `/challenges/practical/edit/demo-validating`             | Already `READY`; the first `template/sync` answers `202` with `operation_id`/`validation_id`, and the resend with that `operation_id` commits.                                                                              |
 | `/challenges/practical/edit/demo-pool`                   | Base `READY` with two variants in "Variantes": `demo-pool-variant-1` is `READY`, `demo-pool-variant-2` is `FAILED` (`GITHUB_RATE_LIMIT`, retryable). "Reintentar" on variant 2 goes `PROVISIONING`, then `READY` after 3 s. |
-| `/challenges/practical/edit/demo-ready`                  | Already `READY`, with no variants: "Agregar variante" in "Variantes" answers `201` `PROVISIONING`, then `READY` after ~4 s. The variant copies the base statement and files. |
+| `/challenges/practical/edit/demo-ready`                  | Already `READY`, with no variants: "Agregar variante" in "Variantes" answers `201` `PROVISIONING`, then `READY` after ~4 s. The variant copies the base statement and files.                                                |
 
 Behaviours reproduced: `template/files` is a bare array with `X-Template-Source: SNAPSHOT` and
 `X-Template-Snapshot-Id` while provisioning; `template/sync` requires a nonblank JSON
@@ -53,6 +53,13 @@ every state and takes no commit message; an unknown id answers `404` on `GET /ch
 (demo ids are created on first touch). `GET .../variants` lists the base first, then its variants in
 creation order; `POST .../variants` answers `201` with a `PROVISIONING` variant, and `422`
 `PRACTICAL_CHALLENGE_VARIANT_NOT_ALLOWED` when the target is a variant or its base is not `READY`.
+
+`GET /challenges?course_cohort_id=<id>` lists the base challenges of that cohort (variants hidden)
+with `variant_count` counting every pool row, the base included: `demo-pool` answers 3, a challenge
+without variants 1. The teacher catalog reads it for the "N variantes" badge. The demo ids of the
+cohort `mock-course-cohort` are created when the list is first read. The mock does not serve the
+teacher catalog itself (`/engine-challenge/challenges`), so the catalog page of the mock lists no
+challenges; the badge only shows once the page has a cohort selected for tracking.
 
 `MOCK_AUTH_PORT` also overrides the port of the mock login server (default 8001).
 

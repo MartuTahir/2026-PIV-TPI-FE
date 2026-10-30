@@ -46,6 +46,7 @@ import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.compo
 import { ChallengesService } from '../../data-access/challenges.service';
 import { AuthoringParametersService } from '../../data-access/authoring-parameters.service';
 import { ChallengeMarketplaceService } from '../../data-access/challenge-marketplace.service';
+import { ChallengePoolCountService } from '../../practical-challenges/data-access/challenge-pool-count.service';
 import {
   Challenge,
   ChallengeResponse,
@@ -152,6 +153,9 @@ export class ChallengeListPageComponent {
   private readonly tokenStore = inject(TokenStoreService);
   private readonly permissionsService = inject(PermissionsService);
   private readonly authoringParameters = inject(AuthoringParametersService);
+  private readonly poolCounts = inject(ChallengePoolCountService);
+  /** Pool rows per challenge of the tracking cohort, for the variant badge of the catalog. */
+  readonly variantCounts = this.poolCounts.variantCounts;
   /** Backoffice experience by difficulty, for the settings shown in the side panel. */
   protected readonly xpByDifficulty = computed(
     () => this.authoringParameters.parameters()?.xpByDifficulty ?? null,
@@ -333,6 +337,12 @@ export class ChallengeListPageComponent {
   );
 
   constructor() {
+    // The catalog has no cohort of its own: the cohort the teacher chose for tracking is the one whose
+    // pools are counted. Without a chosen cohort no badge is shown.
+    effect(() => {
+      this.poolCounts.select(this.trackingSelection()?.cohortId);
+    });
+
     effect(() => {
       const p = this.page();
       untracked(() => {

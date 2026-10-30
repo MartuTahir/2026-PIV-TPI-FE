@@ -362,3 +362,41 @@ test('retrying the FAILED demo variant goes PROVISIONING and then READY', async 
     assert.equal(status.status, 'READY');
   });
 });
+
+test('the teacher list answers cohort bases with their pool size, variants hidden', async () => {
+  await withMock(async origin => {
+    const list = await (
+      await fetch(`${origin}/challenges?course_cohort_id=mock-course-cohort`)
+    ).json();
+    const byId = new Map(list.map(row => [row.id, row]));
+    // The pool count includes the base: demo-pool is the base plus two variants.
+    assert.equal(byId.get('demo-pool')?.variant_count, 3);
+    assert.equal(byId.get('demo-ready')?.variant_count, 1);
+    assert.equal(byId.has('demo-pool-variant-1'), false);
+    for (const row of list) {
+      assert.deepEqual(Object.keys(row).sort(), [
+        'creation_datetime',
+        'difficulty',
+        'id',
+        'test_count',
+        'title',
+        'variant_count',
+      ]);
+    }
+  });
+});
+
+test('the teacher list lists only the cohort asked for and follows a new variant', async () => {
+  await withMock(async origin => {
+    assert.deepEqual(
+      await (await fetch(`${origin}/challenges?course_cohort_id=other-cohort`)).json(),
+      [],
+    );
+    const added = await fetch(`${origin}/challenges/demo-ready/variants`, { method: 'POST' });
+    assert.equal(added.status, 201);
+    const list = await (
+      await fetch(`${origin}/challenges?course_cohort_id=mock-course-cohort`)
+    ).json();
+    assert.equal(list.find(row => row.id === 'demo-ready')?.variant_count, 2);
+  });
+});

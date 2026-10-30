@@ -182,6 +182,7 @@ describe('PracticalReviewPageComponent', () => {
             'core.helpHint',
             'practicalReview.gradingFeedback',
             'practicalReview.refactoring',
+            'challengeVariants',
           ),
         ),
         provideRouter([]),
@@ -543,6 +544,53 @@ describe('PracticalReviewPageComponent', () => {
       await answerName();
 
       expect(fixture.componentInstance.title()).toBe('Árbol binario');
+    });
+
+    describe('variant of the attempt', () => {
+      const poolRow = (id: string): Record<string, unknown> => ({
+        id,
+        challenge_id: 'c1',
+        provisioning_status: 'READY',
+        creation_datetime: '2026-10-01T10:00:00Z',
+      });
+      const openVariantAttempt = async (variantId: string): Promise<void> => {
+        challengeBody = { id: 'c1', language: 'JAVA', title: 'Árbol binario' };
+        await open({ challengeId: 'c1', cohortId: 'cohort-1' }, { reviewMode: 'teacher' });
+        http.expectOne(REVIEW('a1')).flush(review({ variant_id: variantId }));
+        await tick();
+      };
+
+      it('names the variant in the header by its number in the pool of the base', async () => {
+        await openVariantAttempt('c1-variant-2');
+        http
+          .expectOne(req => req.url.endsWith('/challenges/c1/variants'))
+          .flush([poolRow('c1'), poolRow('c1-variant-1'), poolRow('c1-variant-2')]);
+        await answerTeacherReads();
+        await answerDelivery();
+        await answerSummary();
+        await answerName();
+        await tick();
+
+        expect(fixture.componentInstance.variantHeader()).toBe(
+          'Desafío Árbol binario · Variante 2',
+        );
+      });
+
+      it('names the variant by its short id when the pool cannot be read', async () => {
+        await openVariantAttempt('b7f3c2d9-4e5a');
+        http
+          .expectOne(req => req.url.endsWith('/challenges/c1/variants'))
+          .flush({}, { status: 403, statusText: 'Forbidden' });
+        await answerTeacherReads();
+        await answerDelivery();
+        await answerSummary();
+        await answerName();
+        await tick();
+
+        expect(fixture.componentInstance.variantHeader()).toBe(
+          'Desafío Árbol binario · Variante b7f3c2d9',
+        );
+      });
     });
 
     it('reads the history and the progress of the student, never the own lists or the mark', async () => {

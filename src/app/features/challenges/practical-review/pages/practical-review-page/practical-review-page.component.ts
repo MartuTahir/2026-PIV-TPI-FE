@@ -10,7 +10,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { NgTemplateOutlet } from '@angular/common';
 import { Observable, of, switchMap } from 'rxjs';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -32,10 +32,15 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../../core/format';
+import { HttpGenericService } from '../../../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { BreadcrumbService } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 
+import { ChallengeVariant } from '../../../practical-challenges/data-access/challenge-variants.models';
+import { variantLabel } from '../../../practical-challenges/data-access/challenge-variants.rules';
+import { variantsEndpoint } from '../../../practical-challenges/data-access/challenge-variants.service';
 import { InlineResultComponent } from '../../../practical-challenges/ui/inline-result/inline-result.component';
 import { toInlineResult } from '../../../practical-challenges/data-access/inline-attempt.models';
 import { InlineAttemptService } from '../../../practical-challenges/data-access/inline-attempt.service';
@@ -242,6 +247,7 @@ export class PracticalReviewPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly service = inject(AttemptFeedbackService);
+  private readonly httpService = inject(HttpGenericService);
   private readonly reviews = inject(CodeReviewService);
   private readonly llmRubric = inject(LlmGradingRubricService);
   private readonly reviewMarks = inject(ReviewMarksService);
@@ -435,6 +441,44 @@ export class PracticalReviewPageComponent {
   private readonly breakdownStudentId = computed(() =>
     this.isTeacher ? safeId(this.query().get('studentId')) : null,
   );
+
+  // ---- teacher only: the variant the student drew, numbered in the pool of its base ----
+  /** The base and the variant of the attempt, only when the attempt ran on a variant. */
+  private readonly variantRequest = computed(() => {
+    const base = this.challengeId();
+    const variantId = this.current()?.variantId;
+    return this.isTeacher && base && variantId && variantId !== base
+      ? { base, variantId }
+      : undefined;
+  });
+  /** The pool of the base, read only for a variant attempt; a refused read names the variant by id. */
+  private readonly variantPool = this.httpService.resource<ChallengeVariant[]>(() => {
+    const request = this.variantRequest();
+    return request
+      ? {
+          url: variantsEndpoint(request.base),
+          context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+        }
+      : undefined;
+  });
+  /** Header line of a variant attempt: the challenge and its variant, or undefined for other attempts. */
+  readonly variantHeader = computed<string | undefined>(() => {
+    this.i18n.lang();
+    const request = this.variantRequest();
+    if (!request) return undefined;
+    const pool = this.variantPool.hasValue() ? (this.variantPool.value() ?? []) : [];
+    const { base, variantId } = request;
+    const label = pool.some(row => row.id === variantId)
+      ? variantLabel({ id: variantId, challengeId: base }, pool)
+      : undefined;
+    const variant =
+      label?.kind === 'variant'
+        ? this.i18n.t('challengeVariants.variantNumber', { number: label.number })
+        : this.i18n.t('challengeVariants.review.variantFallback', {
+            id: variantId.slice(0, 8),
+          });
+    return this.i18n.t('challengeVariants.review.header', { challenge: this.title(), variant });
+  });
 
   // ---- teacher only: the student's name, read from the evidence summary of the attempt ----
   private readonly evidenceSummary = computed(() => {

@@ -24307,6 +24307,9 @@
     },
     "base": "Base",
     "variantNumber": "Variante {{ number }}",
+    "poolBadgeOne": "1 variante",
+    "poolBadgeMany": "{{ count }} variantes",
+    "poolFact": "Pool de variantes",
     "status": {
       "PROVISIONING": "Criando",
       "READY": "Pronta",
@@ -24332,6 +24335,10 @@
       "title": "Não foi possível carregar as variantes",
       "description": "Verifique a sua conexão e tente de novo.",
       "retry": "Tentar de novo"
+    },
+    "review": {
+      "header": "Desafio {{ challenge }} · {{ variant }}",
+      "variantFallback": "Variante {{ id }}"
     },
     "notFound": {
       "title": "Variantes indisponíveis",

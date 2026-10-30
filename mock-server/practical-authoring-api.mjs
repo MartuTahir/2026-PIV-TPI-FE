@@ -298,6 +298,34 @@ export function registerPracticalAuthoringMock(app, { requireSession }) {
     res.status(201).json(detail(state));
   });
 
+  /**
+   * Base challenges for the teacher catalog pool badge. Variants are not listed; `variant_count`
+   * counts every pool row, the base included (1 for a challenge without variants). With
+   * `course_cohort_id` only that cohort's bases are listed; without it, every base is.
+   */
+  app.get(`${BASE}/challenges`, (req, res) => {
+    if (!requireSession(req, res)) return;
+    for (const id of DEMO_IDS) {
+      if (!challenges.has(id)) create(id);
+    }
+    const cohort =
+      typeof req.query.course_cohort_id === 'string' ? req.query.course_cohort_id : null;
+    res.json(
+      [...challenges.values()]
+        .filter(
+          state => state.variantOf === null && (cohort === null || state.courseCohortId === cohort),
+        )
+        .map(state => ({
+          id: state.id,
+          title: state.title,
+          difficulty: 'BASIC',
+          creation_datetime: new Date(state.createdAt).toISOString(),
+          test_count: null,
+          variant_count: poolRows(state).length,
+        })),
+    );
+  });
+
   app.get(`${BASE}/challenges/:id`, (req, res) => {
     const state = find(req, res);
     if (state) res.json(detail(state));

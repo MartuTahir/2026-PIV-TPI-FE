@@ -215,6 +215,7 @@
               [isAdmin]="isAdmin()"
               [canViewHistory]="canViewHistory()"
               [canViewTracking]="canViewTracking()"
+              [variantCounts]="variantCounts()"
               [sharingBusyId]="sharingBusyId()"
               [publishingChallengeId]="publishingChallengeId()"
               (selectChallenge)="openDetail($event)"
@@ -255,6 +256,7 @@
           >
             <app-challenge-side-panel
               [challenge]="item"
+              [variantCount]="variantCounts().get(item.id)"
               [drawerMode]="true"
               [readOnlyView]="true"
               [xpByDifficulty]="xpByDifficulty()"

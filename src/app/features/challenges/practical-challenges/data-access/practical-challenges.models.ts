@@ -197,6 +197,9 @@ export enum CorrectionReason {
  */
 export interface EvaluationResult {
   readonly attemptId: string;
+  /** Base challenge of the attempt, and the variant it was drawn on (equal when there is no pool). */
+  readonly challengeId?: string | null;
+  readonly variantId?: string | null;
   readonly status: EvaluationStatus;
   readonly verdict: EvaluationVerdict | null;
   readonly quality: number | null;
