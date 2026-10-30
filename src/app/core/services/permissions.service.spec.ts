@@ -572,7 +572,6 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['editCourseCatalog', 'market.offer.write'],
     ['requestWhitelist', 'users.whitelist-requests.write'],
     ['correctAttempts', 'engine-challenge.attempt.grade'],
-    ['readChallengePool', 'roadmap.challenge.read'],
     ['viewOwnWallet', 'course.enrollment.self'],
     ['respondSurveys', 'course.surveys.respond'],
     ['viewOwnAttempts', 'engine-challenge.my-attempt.read'],
@@ -595,6 +594,18 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['previewChallenges', 'engine-challenge.challenge.read'],
     ['readAdministrativeAudit', 'backoffice.audit.read'],
   ];
+
+  it('reads the challenge pool by role, because its code is not in the catalogue', () => {
+    // `roadmap.challenge.read` was dropped from the backend catalogue: a ready snapshot never
+    // grants it, so asking for the pool depended on a code nobody holds and no request left.
+    const admin = permissionsFor('ADMIN', 'ready', []);
+    expect(admin.can('readChallengePool')).toBe(true);
+  });
+
+  it('never lets a student read the challenge pool', () => {
+    const student = permissionsFor('STUDENT', 'ready', ['roadmap.graph.write']);
+    expect(student.can('readChallengePool')).toBe(false);
+  });
 
   for (const [capability, code] of MAPPED) {
     it(`${capability} follows ${code} once the snapshot is ready, whatever the role`, () => {
