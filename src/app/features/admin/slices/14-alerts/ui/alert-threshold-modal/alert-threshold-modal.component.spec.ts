@@ -418,6 +418,7 @@ describe('AlertThresholdModalComponent', () => {
       courseId: 'CURS-2W2',
       minValue: 0,
       maxValue: 30,
+      durationMinutes: null,
       enabled: true,
     });
   });
@@ -430,6 +431,7 @@ describe('AlertThresholdModalComponent', () => {
       courseId: 'CURS-1',
       minValue: 1,
       maxValue: 10,
+      durationMinutes: 45,
       enabled: false,
       createdAt: '2026-10-07T12:00:00Z',
       updatedAt: null,
@@ -445,6 +447,8 @@ describe('AlertThresholdModalComponent', () => {
     expect(component.courseId()).toBe('CURS-1');
     expect(component.minValue()).toBe(1);
     expect(component.maxValue()).toBe(10);
+    expect(component.durationMinutes()).toBe(45);
+    expect(component.durationText()).toBe('45');
     expect(component.enabled()).toBe(false);
   });
 
@@ -453,6 +457,7 @@ describe('AlertThresholdModalComponent', () => {
     component.indicator.set('INACTIVITY_DAYS');
     component.courseId.set('CURS-OLD');
     component.minValue.set(5);
+    component.durationMinutes.set(30);
 
     // WHEN
     fixture.componentRef.setInput('isOpen', true);
@@ -463,6 +468,162 @@ describe('AlertThresholdModalComponent', () => {
     expect(component.indicator()).toBe('FAILURE_RATE');
     expect(component.courseId()).toBe('');
     expect(component.minValue()).toBeNull();
+    expect(component.durationMinutes()).toBeNull();
+  });
+
+  it('validate_durationMinutesLessThan15_returnsError', () => {
+    // GIVEN
+    component.onDurationChange('10');
+
+    // WHEN
+    const error = component.durationError();
+
+    // THEN
+    expect(error).toBe('La duración debe ser de al menos 15 minutos y múltiplo de 15.');
+  });
+
+  it('validate_durationMinutesNotMultipleOf15_returnsError', () => {
+    // GIVEN
+    component.onDurationChange('20');
+
+    // WHEN
+    const error = component.durationError();
+
+    // THEN
+    expect(error).toBe('La duración debe ser de al menos 15 minutos y múltiplo de 15.');
+  });
+
+  it('validate_durationMinutesValidMultiple_hasNoError', () => {
+    // GIVEN
+    component.onDurationChange('45');
+
+    // WHEN
+    const error = component.durationError();
+
+    // THEN
+    expect(error).toBe('');
+    expect(component.durationMinutes()).toBe(45);
+  });
+
+  describe('duration on edit (backend ignores a null duration on update)', () => {
+    const withDuration = (durationMinutes: number | null): AlertThreshold => ({
+      id: 'th-1',
+      indicator: 'INACTIVITY_DAYS',
+      courseId: 'CURS-1',
+      minValue: 1,
+      maxValue: 10,
+      durationMinutes,
+      enabled: true,
+      createdAt: '2026-10-07T12:00:00Z',
+      updatedAt: null,
+    });
+
+    function openEditing(existing: AlertThreshold): void {
+      fixture.componentRef.setInput('isOpen', true);
+      fixture.componentRef.setInput('initialThreshold', existing);
+      fixture.detectChanges();
+    }
+
+    it('edit_clearingAnExistingDuration_isInvalidWithAHintAndCannotSave', () => {
+      // GIVEN a threshold that has a 45 minute duration
+      openEditing(withDuration(45));
+      const emitted = vi.fn();
+      component.save.subscribe(emitted);
+
+      // WHEN the duration is emptied
+      component.onDurationChange('');
+      fixture.detectChanges();
+
+      // THEN the form explains why it cannot be saved and nothing is emitted
+      expect(component.durationError()).toBe(
+        'No se puede quitar la duración de un umbral existente; ingresá un valor en minutos.',
+      );
+      expect(component.validationError()).not.toBeNull();
+      const saveButton = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        '[footer] generic-button[variant="primary"] button',
+      );
+      expect(saveButton?.disabled).toBe(true);
+      component.onSave();
+      expect(emitted).not.toHaveBeenCalled();
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+        'No se puede quitar la duración de un umbral existente',
+      );
+    });
+
+    it('edit_changingTheDuration_sendsTheNewValue', () => {
+      // GIVEN
+      openEditing(withDuration(45));
+      let payload: unknown;
+      component.save.subscribe(p => {
+        payload = p;
+      });
+
+      // WHEN
+      component.onDurationChange('30');
+      component.onSave();
+
+      // THEN
+      expect(component.durationError()).toBe('');
+      expect(payload).toEqual({
+        indicator: 'INACTIVITY_DAYS',
+        courseId: 'CURS-1',
+        minValue: 1,
+        maxValue: 10,
+        durationMinutes: 30,
+        enabled: true,
+      });
+    });
+
+    it('edit_unchangedDuration_canStillBeSaved', () => {
+      // GIVEN
+      openEditing(withDuration(45));
+      const emitted = vi.fn();
+      component.save.subscribe(emitted);
+
+      // WHEN
+      component.onSave();
+
+      // THEN
+      expect(component.durationError()).toBe('');
+      expect(emitted).toHaveBeenCalledTimes(1);
+    });
+
+    it('edit_thresholdThatNeverHadADuration_emptyDurationStaysValid', () => {
+      // GIVEN a threshold without duration: sending null on update is a harmless no-op
+      openEditing(withDuration(null));
+      let payload: { durationMinutes?: number | null } | undefined;
+      component.save.subscribe(p => {
+        payload = p;
+      });
+
+      // WHEN
+      component.onDurationChange('');
+      component.onSave();
+
+      // THEN
+      expect(component.durationError()).toBe('');
+      expect(payload?.durationMinutes).toBeNull();
+    });
+
+    it('create_emptyDuration_stillMeansNoLimitAndSendsNull', () => {
+      // GIVEN
+      fixture.componentRef.setInput('isOpen', true);
+      fixture.componentRef.setInput('initialThreshold', null);
+      fixture.detectChanges();
+      let payload: { durationMinutes?: number | null } | undefined;
+      component.save.subscribe(p => {
+        payload = p;
+      });
+      component.minValue.set(5);
+
+      // WHEN
+      component.onDurationChange('');
+      component.onSave();
+
+      // THEN
+      expect(component.durationError()).toBe('');
+      expect(payload?.durationMinutes).toBeNull();
+    });
   });
 
   it('render_creationMode_rendersCreateButtonLabel', () => {

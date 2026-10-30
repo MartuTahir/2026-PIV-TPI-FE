@@ -89,6 +89,7 @@ export interface BugFixBaseline {
   readonly failingTests: readonly string[];
   readonly passingTests: readonly string[];
   readonly reason: string | null;
+  readonly errorCode?: string | null;
   readonly requestedAt: string;
   readonly completedAt: string | null;
 }
@@ -118,6 +119,7 @@ export interface BugFixPreview {
   readonly visibleTests?: BugFixTestOutcome;
   readonly privateTests?: BugFixTestOutcome;
   readonly reason: string | null;
+  readonly errorCode?: string | null;
   readonly requestedAt: string;
   readonly completedAt: string | null;
 }
@@ -151,6 +153,10 @@ export interface RefactoringBaseline {
   readonly status: RefactoringBaselineStatus;
   readonly templateCommitSha: string;
   readonly testsCommitSha: string | null;
+  /** Starter identity hash; absent on a pre-source-hash response. */
+  readonly sourceHash?: string | null;
+  /** Language of the starter; absent on a pre-source-hash response. */
+  readonly language?: string | null;
   readonly failingTests: readonly string[];
   readonly passingTests: readonly string[];
   readonly metrics: RefactoringMetrics | null;

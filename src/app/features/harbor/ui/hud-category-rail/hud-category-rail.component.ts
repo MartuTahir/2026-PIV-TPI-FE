@@ -7,7 +7,6 @@ import { TPipe } from '../../../../core/i18n';
 /** One editor category tab of the avatar HUD rail. */
 export interface HudRailCategory {
   readonly id: string;
-  readonly icon: string;
   readonly labelKey: string;
   readonly hintKey: string;
 }
@@ -19,7 +18,7 @@ export interface HudRailCategory {
   imports: [GenericButtonStyle, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <nav class="hud-rail" [attr.aria-label]="ariaLabel()">
+    <nav class="hud-rail" [class.inline]="inline()" [attr.aria-label]="ariaLabel()">
       @for (cat of categories(); track cat.id) {
         <button
           genericButton
@@ -31,7 +30,7 @@ export interface HudRailCategory {
           [title]="cat.hintKey | t"
           (click)="selected.emit(cat.id)"
         >
-          <span class="hud-tab-icon" aria-hidden="true">{{ cat.icon }}</span>
+          <!-- Text-only category controls keep the editor compact and avoid emoji decoration. -->
           <span class="hud-tab-label">{{ cat.labelKey | t }}</span>
         </button>
       }
@@ -40,6 +39,7 @@ export interface HudRailCategory {
   styleUrl: './hud-category-rail.component.css',
 })
 export class HudCategoryRailComponent {
+  readonly inline = input(false);
   /** Categories to render. */
   readonly categories = input.required<readonly HudRailCategory[]>();
 

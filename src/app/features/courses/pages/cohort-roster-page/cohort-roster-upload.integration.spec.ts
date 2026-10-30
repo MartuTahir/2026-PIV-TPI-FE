@@ -18,6 +18,7 @@ import {
 } from '../../data-access/roster-upload.models';
 import { RosterUploadService } from '../../data-access/roster-upload.service';
 import { CohortRosterPageComponent } from './cohort-roster-page.component';
+import { ToastService } from '../../../../core/services/toast.service';
 
 /**
  * Page-level tests for the roster upload flow.
@@ -125,6 +126,13 @@ function manualResult(overrides: Partial<ManualEnrollmentResult> = {}): ManualEn
   };
 }
 
+/** Texts of the toasts on screen. */
+function toastMessages(): string[] {
+  return TestBed.inject(ToastService)
+    .toasts()
+    .map(toast => toast.message);
+}
+
 describe('Roster upload (Frontend-Backend integration)', () => {
   let fixture: ComponentFixture<CohortRosterPageComponent>;
   let transport: FakeTransport;
@@ -198,7 +206,7 @@ describe('Roster upload (Frontend-Backend integration)', () => {
     expect(fixture.componentInstance.rosterReloadCount()).toBe(1);
     const table = fixture.nativeElement as HTMLElement;
     expect(table.querySelector('app-roster-table')?.textContent).toContain('nuevo@utn.edu.ar');
-    expect(fixture.componentInstance.uploadNotice()).toContain('Se agregaron 1 alumnos');
+    expect(toastMessages().join(' ')).toContain('Se agregaron 1 alumnos');
   });
 
   it('does not refetch the roster when the CSV only produced duplicates and rejects', () => {
@@ -213,7 +221,7 @@ describe('Roster upload (Frontend-Backend integration)', () => {
     fixture.detectChanges();
 
     expect(facade.reloadCount).toBe(0);
-    expect(fixture.componentInstance.uploadNotice()).toContain('no agregó alumnos nuevos');
+    expect(toastMessages().join(' ')).toContain('no agregó alumnos nuevos');
   });
 
   it('refetches the roster after a successful manual enrollment', () => {
@@ -241,7 +249,7 @@ describe('Roster upload (Frontend-Backend integration)', () => {
       '/course/course-cohorts/cohort-101/student-roster/entries',
     );
     expect(facade.reloadCount).toBe(1);
-    expect(fixture.componentInstance.uploadNotice()).toContain('manual@alumnos.frc.utn.edu.ar');
+    expect(toastMessages().join(' ')).toContain('manual@alumnos.frc.utn.edu.ar');
   });
 
   it('does not refetch the roster when the manual enrollment was a duplicate', () => {
@@ -268,7 +276,7 @@ describe('Roster upload (Frontend-Backend integration)', () => {
     fixture.detectChanges();
 
     expect(facade.reloadCount).toBe(0);
-    expect(fixture.componentInstance.uploadNotice()).toContain('ya estaba en el padrón');
+    expect(toastMessages().join(' ')).toContain('ya estaba en el padrón');
   });
 
   it('renders the summary metrics returned by the API after an import', () => {

@@ -41,9 +41,11 @@ import { challengeEndpoint } from '../../practical-challenges/data-access/practi
 import { CourseAiPermission, courseAiPermission } from '../../utils/course-ai-permission';
 
 import {
+  compositionFailureKey,
   languageFailureKey,
   WriteHttpError,
 } from '../../practical-challenges/data-access/write-http-error';
+import { TechnologySelectionStore } from '../../practical-challenges/data-access/technology-selection.store';
 import { AuthoringParametersService } from '../../data-access/authoring-parameters.service';
 import { TeachingOptionsService } from '../../data-access/teaching-options.service';
 import { TeachingDestination } from '../../data-access/teaching-options.models';
@@ -51,7 +53,6 @@ import { ChallengeAuthoringService } from '../../practical-challenges/data-acces
 import {
   ChallengeType as PracticalChallengeType,
   ProgrammingLanguage,
-  isCreatablePracticalType,
 } from '../../practical-challenges/data-access/practical-challenges.models';
 import { ChallengesService } from '../../data-access/challenges.service';
 import { watchChallengeResourceRetries } from '../../data-access/challenge-resource-retries';
@@ -111,6 +112,7 @@ import { challengeAuthoringDestination } from '../../utils/challenge-authoring-d
     GenericIcon,
     GenericSkeleton,
   ],
+  providers: [TechnologySelectionStore],
   templateUrl: './challenge-create-page.component.html',
   // Split in cascade order so each sheet stays under the per-stylesheet budget.
   styleUrls: [
@@ -148,6 +150,13 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   readonly languageOptions = this.form.languageOptions;
   readonly practicalTypeOptions = this.form.practicalTypeOptions;
   readonly practicalTypeHint = this.form.practicalTypeHint;
+  /** The technologies picked and the backend's answer; the language and frontend follow it. */
+  readonly selection = this.form.selection;
+  /** Modality the resolved technologies offer instead of the current one, until the author confirms. */
+  readonly pendingType = this.form.pendingType;
+  readonly creatableTypes = this.form.creatableTypes;
+  readonly confirmTypeReplacement = this.form.confirmTypeReplacement;
+  readonly typeLabel = this.form.typeLabel;
   private readonly createdDestination = signal<TeachingDestination | undefined>(undefined);
   readonly hasCourseDestinationContext = computed(
     () => this.queryParamMap()?.get('courseCohortId') != null,
@@ -468,6 +477,16 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     return refused?.settings === this.settings() ? refused.fields : [];
   });
 
+  /** The engine's item refusal stays next to the switch until the submitted settings change. */
+  readonly itemsRefusalMessage = computed(() => {
+    this.i18n.lang();
+    return this.refusedSettingsFields().some(
+      field => field === 'itemsAllowed' || field === 'allowedItemEffects',
+    )
+      ? this.i18n.t('challengeSettings.validation.effectsRefused')
+      : '';
+  });
+
   readonly maximumThreshold = this.form.maximumThreshold;
   readonly typeOptions = this.form.typeOptions;
   readonly difficultyOptions = this.form.difficultyOptions;
@@ -574,8 +593,10 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     this.retries.set(String(values.retries));
     this.approvalThreshold.set(String(values.approvalThreshold));
     if (values.practicalType) this.practicalType.set(values.practicalType);
-    if (values.language) this.programmingLanguage.set(values.language);
-    if (values.frontendKind) this.frontendKind.set(values.frontendKind);
+    // The imported language and frontend only name technologies: the backend resolves them.
+    if (values.language) {
+      this.selection.replace(this.form.technologiesFor(values.language, values.frontendKind));
+    }
     this.settings.update(current => ({
       ...withXp(current, values.xp),
       xpSemantics: values.xpSemantics,
@@ -766,8 +787,25 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       this.focusFirstInvalidField();
       return;
     }
+    if (this.needsPracticalPreparation() && !this.languageCatalog.ready()) {
+      this.errorMessage.set(this.i18n.t('languageCatalog.notReady'));
+      return;
+    }
+    if (this.needsPracticalPreparation() && !this.selection.resolved()) {
+      this.errorMessage.set(this.i18n.t('technologySelector.notResolved'));
+      return;
+    }
     if (this.needsPracticalPreparation() && !this.practicalConfigurationValid()) {
-      this.errorMessage.set(this.i18n.t('challengeForm.practical.destinationRequired'));
+      // A cohort that resolved but a modality the language does not offer is the author's to fix.
+      const modalityOnly =
+        !!this.practicalDestination() && !this.form.isCreatableType(this.practicalType());
+      this.errorMessage.set(
+        this.i18n.t(
+          modalityOnly
+            ? 'challengeForm.practical.modalityUnavailable'
+            : 'challengeForm.practical.destinationRequired',
+        ),
+      );
       return;
     }
 
@@ -877,7 +915,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     if (
       !destination ||
       !this.practicalConfigurationValid() ||
-      !isCreatablePracticalType(practicalType, this.programmingLanguage())
+      !this.form.isCreatableType(practicalType)
     ) {
       this.submitting.set(false);
       this.errorMessage.set(this.i18n.t('challengeForm.practical.destinationRequired'));
@@ -891,6 +929,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
         practicalType,
         destination.cohortId,
         ...this.form.creationArguments(practicalType),
+        this.form.composition(),
       )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -912,7 +951,8 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
           this.errorMessage.set(
             this.i18n.t(
               error instanceof WriteHttpError
-                ? (languageFailureKey(error.code ?? error.type) ??
+                ? (compositionFailureKey(error.code ?? error.type) ??
+                    languageFailureKey(error.code ?? error.type) ??
                     'challengeForm.practical.prepareFailed')
                 : 'challengeForm.practical.prepareFailed',
             ),

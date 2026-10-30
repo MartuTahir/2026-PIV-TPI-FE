@@ -136,13 +136,37 @@
                         [(programmingLanguage)]="form.programmingLanguage"
                         [(frontendKind)]="form.frontendKind"
                         [practicalTypeOptions]="form.practicalTypeOptions()"
-                        [languageOptions]="form.languageOptions()"
                         [disabled]="saving()"
                         [titleError]="titleError()"
                         [descriptionError]="form.descriptionError()"
                         [typeError]="form.typeError()"
                         [difficultyError]="form.difficultyError()"
                       />
+                      @if (form.pendingType(); as replacement) {
+                        <generic-callout
+                          tone="warning"
+                          [title]="'technologySelector.typeReplace.title' | t"
+                        >
+                          <p>
+                            {{
+                              'technologySelector.typeReplace.body'
+                                | t: { type: form.typeLabel(replacement) }
+                            }}
+                          </p>
+                          <generic-button
+                            action
+                            variant="secondary"
+                            size="sm"
+                            type="button"
+                            (click)="form.confirmTypeReplacement()"
+                          >
+                            {{
+                              'technologySelector.typeReplace.confirm'
+                                | t: { type: form.typeLabel(replacement) }
+                            }}
+                          </generic-button>
+                        </generic-callout>
+                      }
                     </div>
                   </div>
                 } @else {

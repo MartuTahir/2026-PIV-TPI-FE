@@ -133,4 +133,69 @@ describe('RubricWeightSliderComponent', () => {
       expect(atEnd.querySelectorAll<HTMLButtonElement>('button')[1].disabled).toBe(true);
     });
   });
+
+  describe('field layout', () => {
+    const createField = (value: number, disabled = false): Rendered => {
+      const fixture = TestBed.createComponent(RubricWeightSliderComponent);
+      fixture.componentRef.setInput('label', 'Correctness');
+      fixture.componentRef.setInput('layout', 'field');
+      fixture.componentRef.setInput('value', value);
+      fixture.componentRef.setInput('disabled', disabled);
+      const emitted: number[] = [];
+      fixture.componentInstance.valueChange.subscribe(next => emitted.push(next));
+      fixture.detectChanges();
+      return {
+        slider: fixture.componentInstance,
+        emitted,
+        root: fixture.nativeElement as HTMLElement,
+      };
+    };
+
+    it('draws the bar and a box with the exact weight, and no minus or plus buttons', () => {
+      const { root } = createField(37.5);
+
+      expect(root.querySelector('[role="slider"]')?.getAttribute('aria-valuenow')).toBe('37.5');
+      expect(root.querySelector<HTMLInputElement>('input[type="number"]')?.value).toBe('37.5');
+      expect(root.querySelector('button')).toBeNull();
+    });
+
+    it('moves one point per arrow key instead of five', () => {
+      const { root, emitted } = createField(50);
+      const track = root.querySelector('[role="slider"]')!;
+
+      track.dispatchEvent(key('ArrowRight'));
+      track.dispatchEvent(key('ArrowLeft'));
+
+      expect(emitted).toEqual([51, 49]);
+    });
+
+    it('takes any typed weight, with a comma or a point, kept to two decimals', () => {
+      const { slider, emitted } = createField(50);
+
+      slider.onTyped('33');
+      slider.onTyped('12,5');
+      slider.onTyped('7.256');
+
+      expect(emitted).toEqual([33, 12.5, 7.26]);
+    });
+
+    it('keeps a typed weight inside 0 to 100 and ignores an empty or unreadable box', () => {
+      const { slider, emitted } = createField(50);
+
+      slider.onTyped('150');
+      slider.onTyped('-4');
+      slider.onTyped('');
+      slider.onTyped('abc');
+
+      expect(emitted).toEqual([100, 0]);
+    });
+
+    it('ignores typing when read-only', () => {
+      const { slider, emitted } = createField(50, true);
+
+      slider.onTyped('20');
+
+      expect(emitted).toEqual([]);
+    });
+  });
 });

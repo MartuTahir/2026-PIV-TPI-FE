@@ -15,6 +15,7 @@ import { ChallengesService } from '../../../challenges/data-access/challenges.se
 import { TeachingOptionsService } from '../../../challenges/data-access/teaching-options.service';
 import { ChallengeAuthoringService } from '../../../challenges/practical-challenges/data-access/challenge-authoring.service';
 import { provideFakeLanguageCatalog } from '../../../challenges/practical-challenges/data-access/language-catalog-testing';
+import { provideFakeTechnologySelection } from '../../../challenges/practical-challenges/data-access/technology-selection-testing';
 import { CHALLENGE_ITEM_EFFECTS } from '../../../challenges/types/challenge-settings';
 import { CREATED_CHALLENGE_STATE_KEY } from '../../../challenges/utils/challenge-authoring-context.util';
 import type {
@@ -128,7 +129,13 @@ describe('ChallengeNodeCreatePageComponent', () => {
     success.mockReset();
 
     TestBed.overrideComponent(ChallengeNodeCreatePageComponent, {
-      set: { template: '', imports: [], styleUrls: [], styles: [] },
+      set: {
+        template: '',
+        imports: [],
+        styleUrls: [],
+        styles: [],
+        providers: [provideFakeTechnologySelection()],
+      },
     });
     await TestBed.configureTestingModule({
       imports: [ChallengeNodeCreatePageComponent],

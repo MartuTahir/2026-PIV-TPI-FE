@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 
 import { I18nPort } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
-import { courseCodeMessage } from '../http-error.utils';
+import { courseCodeMessage, isConnectionFailure } from '../http-error.utils';
 
 /**
  * Status of a rejected attendance request. `authInterceptor` turns problem bodies into an
@@ -34,6 +34,7 @@ export function attendanceErrorCode(error: unknown): string {
 export function attendanceErrorMessage(error: unknown, i18n: I18nPort): string {
   const specific = courseCodeMessage(error, i18n);
   if (specific) return specific;
+  if (isConnectionFailure(error)) return i18n.t('errors.connection');
 
   const status = attendanceErrorStatus(error);
   if (status === 403) return i18n.t('courses.attendance.errors.forbidden');

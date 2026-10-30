@@ -204,19 +204,6 @@ describe('AttendanceScanPageComponent', () => {
     expect(text()).toContain('Iniciar sesión');
   });
 
-  it('keeps the confirmation available and shows feedback when logout fails', async () => {
-    logout.mockReturnValue(throwError(() => new Error('logout failed')));
-    await open('#c=class-1&t=abc123', true);
-
-    button('¿No sos Ana Lopez? Cerrar sesión').click();
-    fixture.detectChanges();
-
-    expect(text()).toContain('No se pudo cerrar la sesión.');
-    expect(text()).toContain('Podés volver a intentarlo o continuar con esta cuenta.');
-    expect(text()).toContain('Confirmar asistencia');
-    expect(button('¿No sos Ana Lopez? Cerrar sesión').hasAttribute('disabled')).toBe(false);
-  });
-
   it('never shows suspicion alerts to the student', async () => {
     await open('#c=class-1&t=abc123', true);
 

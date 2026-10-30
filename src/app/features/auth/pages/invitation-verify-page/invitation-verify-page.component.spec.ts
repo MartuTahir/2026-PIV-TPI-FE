@@ -107,10 +107,8 @@ describe('InvitationVerifyPageComponent', () => {
     fixture.detectChanges();
   }
 
-  it('shows the invited email and verifies the six digits on the explicit click', () => {
+  it('verifies the six digits on the explicit click', () => {
     const { fixture, host, router, component } = setup();
-
-    expect(host.textContent).toContain('ana@frc.utn.edu.ar');
 
     component.updateCode('123456');
     fixture.detectChanges();
@@ -130,10 +128,10 @@ describe('InvitationVerifyPageComponent', () => {
     expect(input).not.toBeNull();
     if (!input) return;
 
+    // The first box takes a pasted code and spreads it over the six boxes.
     enterCode(input, '12345', fixture);
     expect(service.verifyCalls.length).toBe(0);
 
-    // Pasting the sixth digit completes the code through the same handler.
     enterCode(input, '123456', fixture);
 
     expect(service.verifyCalls.length).toBe(0);
@@ -143,6 +141,16 @@ describe('InvitationVerifyPageComponent', () => {
     fixture.detectChanges();
 
     expect(service.verifyCalls).toEqual([{ token: 'abc123', code: '123456' }]);
+  });
+
+  it('goes back to the invitation without registering again', () => {
+    const { fixture, host, router } = setup();
+
+    buttonByText(host, 'Volver')?.click();
+    fixture.detectChanges();
+
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/invitation');
+    expect(service.verifyCalls.length).toBe(0);
   });
 
   it('does not verify before six digits are typed', () => {

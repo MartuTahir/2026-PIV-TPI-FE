@@ -211,6 +211,7 @@
           id="itemsSwitch"
           [checked]="settings().itemsAllowed"
           [disabled]="disabled()"
+          [hint]="errors()['allowedItemEffects'] || validationErrors()['itemsAllowed'] || ''"
           [label]="
             (settings().itemsAllowed
               ? 'challengeCreate.rules.itemsAllowed'

@@ -72,8 +72,10 @@ import type { TeachingDestination } from '../../../challenges/data-access/teachi
 import type { LeaveConfirmable } from '../../../challenges/data-access/unsaved-changes.guard';
 import { ChallengeAuthoringService } from '../../../challenges/practical-challenges/data-access/challenge-authoring.service';
 import type { ChallengeType as PracticalChallengeType } from '../../../challenges/practical-challenges/data-access/practical-challenges.models';
+import { TechnologySelectionStore } from '../../../challenges/practical-challenges/data-access/technology-selection.store';
 import {
   WriteHttpError,
+  compositionFailureKey,
   languageFailureKey,
 } from '../../../challenges/practical-challenges/data-access/write-http-error';
 import { AuthoringParametersService } from '../../../challenges/data-access/authoring-parameters.service';
@@ -260,6 +262,8 @@ const NOTHING_SAVED: Progress = {
     SearchableSelectComponent,
     TPipe,
   ],
+  // The definition card and the shared form read the technologies picked for a practical challenge.
+  providers: [TechnologySelectionStore],
   templateUrl: './challenge-node-create-page.component.html',
   // The challenge cards are styled by the challenge editor's sheets (unencapsulated, under
   // `.create-page`): the same look on both screens without a copy. This page's own sheet goes last.
@@ -1152,6 +1156,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
         modality,
         destination.cohortId,
         ...this.form.creationArguments(modality),
+        this.form.composition(),
       )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -1167,7 +1172,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable {
           this.fail(
             this.i18n.t(
               error instanceof WriteHttpError
-                ? (languageFailureKey(error.code ?? error.type) ??
+                ? (compositionFailureKey(error.code ?? error.type) ??
+                    languageFailureKey(error.code ?? error.type) ??
                     'challengeForm.practical.prepareFailed')
                 : 'challengeForm.practical.prepareFailed',
             ),

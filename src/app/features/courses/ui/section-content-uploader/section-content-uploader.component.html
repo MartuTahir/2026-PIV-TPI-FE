@@ -38,13 +38,25 @@
     }
 
     @if (selectedType() === 'FILE') {
-      <div class="file-panel">
-        <generic-import-button
-          [label]="'courses.resourcesEditor.selectFile' | t"
-          accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.txt,.png,.jpg,.jpeg,.webp"
-          [multiple]="false"
-          (filesSelected)="selectFiles($event)"
-        />
+      <div
+        class="file-panel dropzone"
+        [class.is-dragging]="isDragging()"
+        (dragover)="onDragOver($event)"
+        (dragleave)="onDragLeave($event)"
+        (drop)="onDrop($event)"
+      >
+        <div class="dropzone-content">
+          <generic-icon name="upload" [size]="28" class="dropzone-icon" />
+          <p class="dropzone-prompt">
+            {{ 'courses.resourcesEditor.dropOrSelect' | t }}
+          </p>
+          <generic-import-button
+            [label]="'courses.resourcesEditor.selectFile' | t"
+            accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.txt,.png,.jpg,.jpeg,.webp"
+            [multiple]="false"
+            (filesSelected)="selectFiles($event)"
+          />
+        </div>
         <p class="hint">{{ 'courses.resourcesEditor.fileHint' | t }}</p>
         @if (selectedFiles()[0]; as file) {
           <p class="selected-file" role="status">
@@ -58,14 +70,16 @@
         <generic-input
           [label]="'courses.sectionForm.title' | t"
           [value]="title()"
-          (valueChange)="title.set($event)"
+          [error]="titleError()"
+          (valueChange)="title.set($event); titleError.set('')"
         />
         <generic-input
           [label]="'courses.resourcesEditor.urlLabel' | t"
           type="url"
           [placeholder]="'courses.resourcesEditor.urlPlaceholder' | t"
           [value]="externalUrl()"
-          (valueChange)="externalUrl.set($event)"
+          [error]="urlError()"
+          (valueChange)="externalUrl.set($event); urlError.set('')"
         />
       </div>
     }

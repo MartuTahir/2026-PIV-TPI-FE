@@ -1,12 +1,27 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 
-import { GenericButtonStyle } from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericIcon } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
+import { AttemptSettlementStep } from '../../data-access/attempt-settlement.service';
+
+/** How long the amount of coins takes to count up from 0 to the prize. */
+export const COIN_COUNT_MS = 1600;
+
+/** Tick of the count; coarse on purpose, the digits of a pixel sign do not need more. */
+const COUNT_TICK_MS = 50;
 
 @Component({
   selector: 'section[arcadeFinishSign]',
-  imports: [GenericButtonStyle, TPipe],
+  imports: [GenericButtonStyle, GenericIcon, TPipe],
   templateUrl: './arcade-finish-sign.component.html',
   styleUrl: './arcade-finish-sign.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -21,6 +36,62 @@ export class ArcadeFinishSignComponent {
   readonly pendingCount = input(0);
   /** Whether the attempt came from a roadmap unit, which the way out then leads back to; else it leads home. */
   readonly hasRoadmap = input(false);
+  /**
+   * What the delivery changed in the account: while it is calculated the sign says so, and once it
+   * came in the coins count up to the prize, with the rain of coins over the scene.
+   */
+  readonly reward = input<AttemptSettlementStep | null>(null);
   readonly detail = output<void>();
   readonly back = output<void>();
+
+  /** The coins shown now: they climb from 0 to the prize while the rain falls. */
+  protected readonly shownCoins = signal(0);
+
+  /** Whether the prize is still being calculated (correction or movements pending). */
+  protected readonly calculating = computed(() => {
+    const kind = this.reward()?.kind;
+    return kind === 'correcting' || kind === 'settling';
+  });
+
+  /** The coins won; 0 when there is nothing settled to show. */
+  protected readonly coinsWon = computed(() => {
+    const step = this.reward();
+    return step?.kind === 'settled' ? step.coins : 0;
+  });
+
+  /** The lives lost or won, shown beside the coins. */
+  protected readonly livesChange = computed(() => {
+    const step = this.reward();
+    return step?.kind === 'settled' ? step.lives : 0;
+  });
+
+  constructor() {
+    effect(onCleanup => {
+      const target = this.coinsWon();
+      const reduced =
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (target <= 0 || reduced) {
+        this.shownCoins.set(target);
+        return;
+      }
+      const startedAt = Date.now();
+      this.shownCoins.set(0);
+      const timer = setInterval(() => {
+        const progress = Math.min(1, (Date.now() - startedAt) / COIN_COUNT_MS);
+        this.shownCoins.set(Math.round(target * progress));
+        if (progress >= 1) clearInterval(timer);
+      }, COUNT_TICK_MS);
+      onCleanup(() => clearInterval(timer));
+    });
+  }
+
+  /**
+   * Formats a change with its sign, e.g. "+50" or "-1".
+   * @param value the signed amount
+   * @returns the amount with an explicit sign for gains
+   */
+  protected signed(value: number): string {
+    return value > 0 ? `+${value}` : `${value}`;
+  }
 }

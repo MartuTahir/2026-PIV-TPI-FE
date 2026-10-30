@@ -173,6 +173,7 @@ describe('BackofficeShellComponent', () => {
       expect(tabButtons(host).map(tabName)).toEqual([
         'Proveedores LLM',
         'Modelos LLM',
+        'Golden set institucional',
         'Calibración',
       ]);
     });
@@ -232,7 +233,7 @@ describe('BackofficeShellComponent', () => {
       TestBed.inject(HttpTestingController).expectNone(() => true);
     });
 
-    it('skips platform-only source freshness for an organization ADMIN', () => {
+    it('reads the source freshness and the alerts for an organization ADMIN', () => {
       configure([
         {
           provide: TokenStoreService,
@@ -249,12 +250,15 @@ describe('BackofficeShellComponent', () => {
       shell.detectChanges();
 
       const http = TestBed.inject(HttpTestingController);
-      http.expectNone(request => request.url.includes('freshness'));
+      http.expectOne(request => request.url.includes('freshness')).flush([]);
       http.expectOne(request => request.url.includes('alerts')).flush([]);
     });
 
     it('shows the teacher panel on its own capability, without the governance sections', async () => {
-      const { host } = await renderAt('/admin/reports/teacher', [allowing(['viewTeacherPanel'])]);
+      // The menu (and the breadcrumb built from it) only names the Backoffice to who can open it.
+      const { host } = await renderAt('/admin/reports/teacher', [
+        allowing(['openBackoffice', 'openTeacherPanel']),
+      ]);
 
       // A lone section needs no tab to be chosen: the top bar breadcrumb already says where the user is.
       expect(tabButtons(host)).toEqual([]);
@@ -264,7 +268,9 @@ describe('BackofficeShellComponent', () => {
 
     it('draws no tab bar when only one section of the group is left to the user', async () => {
       // Parameters and system settings need readParameters and manageSystemSettings, so the terms are left alone.
-      const { host } = await renderAt('/admin/legal/terms', [allowing(['manageTerms'])]);
+      const { host } = await renderAt('/admin/legal/terms', [
+        allowing(['openBackoffice', 'manageTerms']),
+      ]);
 
       expect(tabButtons(host)).toEqual([]);
       expect(host.querySelector('generic-nav-tabs')).toBeNull();
@@ -449,6 +455,11 @@ describe('BackofficeShellComponent', () => {
       expect(matchScreen('/admin/parameters/%E0%A4%A/history', segments)).toBe('%E0%A4%A');
       expect(matchScreen('/admin/parameters/PAR%2D01/history', segments)).toBe('PAR-01');
       expect(matchScreen('/admin/alerts', segments)).toBeNull();
+    });
+
+    it('names the GoldenSet section once on its list page', async () => {
+      const { shell } = await openAt('/admin/llm/golden-set/cases');
+      expect(trail(shell)).toBe('IA / Golden set institucional');
     });
 
     it('keeps the calibration section as the parent of its runs', async () => {

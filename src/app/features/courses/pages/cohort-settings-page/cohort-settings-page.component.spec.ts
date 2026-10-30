@@ -30,6 +30,7 @@ import { ExternalGroupsService } from '../../../notifications/data-access/servic
 import { CoursesService } from '../../data-access/courses.service';
 import { CohortSettingsFormComponent } from '../../ui/cohort-settings-form/cohort-settings-form.component';
 import { CohortSettingsPageComponent } from './cohort-settings-page.component';
+import { ToastService } from '../../../../core/services/toast.service';
 
 class ExternalGroupsServiceStub {
   watch(): {
@@ -112,6 +113,13 @@ const ACTIVATION_CONFLICT =
 /** The error the interceptor hands over for a problem, with the slug it derives from the type. */
 function interceptedProblem(problem: ProblemDetails): ApiError {
   return new ApiError(problem, problemSlug(problem));
+}
+
+/** Texts of the toasts on screen. */
+function toastMessages(): string[] {
+  return TestBed.inject(ToastService)
+    .toasts()
+    .map(toast => toast.message);
 }
 
 describe('CohortSettingsPageComponent', () => {
@@ -361,7 +369,7 @@ describe('CohortSettingsPageComponent', () => {
       component.openConfirmation();
       fixture.detectChanges();
 
-      expect(service.getCohortById).toHaveBeenCalledExactlyOnceWith('cohort-1');
+      expect(service.getCohortById).toHaveBeenCalledExactlyOnceWith('cohort-1', { quiet: true });
       expect(component.calibrationRequirement()).toBe('checking');
       expect(component.confirmActivationDisabled()).toBe(true);
 
@@ -694,9 +702,9 @@ describe('CohortSettingsPageComponent', () => {
 
     failWith(503);
     expect(component.saveError()).toBe(
-      'No se pudo guardar la configuración. Revisá que el backend esté activo.',
+      'No pudimos guardar la configuración y los cambios siguen sin guardar. Esperá unos segundos y volvé a intentar.',
     );
-    expect(text()).toContain('No se pudo guardar');
+    expect(text()).toContain('No se guardaron los cambios');
     expect(component.saveSuccess()).toBe(false);
     expect(cohortList.reload).not.toHaveBeenCalled();
   });
@@ -779,7 +787,7 @@ describe('CohortSettingsPageComponent', () => {
     expect(requestedCohortId).toBe('cohort-1');
     expect(facade.cohort()?.status).toBe('ACTIVE');
     expect(facade.cohort()?.invitationCode).toBe('PIV-2026');
-    expect(component.successMessage()).toContain('quedó activ');
+    expect(toastMessages().join(' ')).toContain('quedó activ');
     expect(component.isConfirmationOpen()).toBe(false);
   });
 
@@ -820,10 +828,10 @@ describe('CohortSettingsPageComponent', () => {
       component.activateCohort();
 
       expect(service.activateCourseCohort).toHaveBeenCalledTimes(1);
-      expect(service.getCohortById).toHaveBeenCalledWith('cohort-1');
+      expect(service.getCohortById).toHaveBeenCalledWith('cohort-1', { quiet: true });
       expect(facade.cohort()?.status).toBe('ACTIVE');
       expect(facade.cohort()?.invitationCode).toBe('PIV-2026');
-      expect(component.successMessage()).toContain('quedó activ');
+      expect(toastMessages().join(' ')).toContain('quedó activ');
       expect(component.errorMessage()).toBe('');
       expect(component.isActivating()).toBe(false);
     });
@@ -836,7 +844,7 @@ describe('CohortSettingsPageComponent', () => {
 
       expect(service.activateCourseCohort).toHaveBeenCalledTimes(1);
       expect(facade.cohort()?.status).toBe('DRAFT');
-      expect(component.successMessage()).toBe('');
+      expect(toastMessages()).toEqual([]);
       expect(component.errorMessage()).not.toBe('');
     });
 
@@ -848,7 +856,7 @@ describe('CohortSettingsPageComponent', () => {
       component.openConfirmation();
       component.activateCohort();
 
-      expect(component.successMessage()).toBe('');
+      expect(toastMessages()).toEqual([]);
       expect(component.errorMessage()).not.toBe('');
     });
 
@@ -1247,7 +1255,7 @@ describe('CohortSettingsPageComponent', () => {
     expect(component.isArchiveConfirmationOpen()).toBe(false);
     expect(component.isArchiving()).toBe(false);
     expect(cohortList.reload).toHaveBeenCalled();
-    expect(text()).toContain('El curso quedó archivado y en solo lectura.');
+    expect(toastMessages().join(' ')).toContain('El curso quedó archivado');
     expect(component.readOnlyReason()).toContain('El curso está archivado');
   });
 
@@ -1273,7 +1281,7 @@ describe('CohortSettingsPageComponent', () => {
     expect(component.archiveError()).toContain('Hay alumnos sin situación académica final');
     expect(text()).toContain('No se pudo archivar el curso');
     expect(facade.cohort()?.status).toBe('ACTIVE');
-    expect(component.isArchiveConfirmationOpen()).toBe(false);
+    expect(component.isArchiveConfirmationOpen()).toBe(true);
     expect(cohortList.reload).not.toHaveBeenCalled();
   });
 
@@ -1393,7 +1401,9 @@ describe('CohortSettingsPageComponent', () => {
     component.isDeleteModalOpen.set(true);
     component.confirmDeactivateDraft();
 
-    expect(component.deleteError()).toBe('No se puede dar de baja el curso en su estado actual.');
+    expect(component.deleteError()).toBe(
+      'No se puede dar de baja el curso en su estado actual: solo se dan de baja los cursos en Borrador.',
+    );
   });
 
   it('explains a refused removal without permission', () => {
@@ -1435,7 +1445,9 @@ describe('CohortSettingsPageComponent', () => {
     component.isDeleteModalOpen.set(true);
     component.confirmDeactivateDraft();
 
-    expect(component.deleteError()).toBe('No se puede dar de baja el curso en su estado actual.');
+    expect(component.deleteError()).toBe(
+      'No se puede dar de baja el curso en su estado actual: solo se dan de baja los cursos en Borrador.',
+    );
   });
 
   it('does nothing when there is no active cohort', () => {

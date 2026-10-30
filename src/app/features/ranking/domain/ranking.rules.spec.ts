@@ -3,6 +3,7 @@ import { defaultAvatar } from '../../roadmap/data-access/avatar/avatar.models';
 import { RankingRow } from '../data-access/ranking.models';
 import {
   activeCutoffs,
+  coursePlacement,
   censorRow,
   inRiskRegularity,
   isCandidatePromotion,
@@ -326,5 +327,16 @@ describe('censorRow', () => {
     for (const key of ['studentId', 'name', 'lastName', 'fileNumber', 'photoUrl']) {
       expect(censored).not.toHaveProperty(key);
     }
+  });
+});
+
+describe('coursePlacement', () => {
+  it('shares consecutive course zones and percentiles at both cutoffs', () => {
+    expect(coursePlacement(1, 24)).toEqual({ zone: 'p90', percentile: 100 });
+    expect(coursePlacement(2, 24)).toEqual({ zone: 'p90', percentile: 96 });
+    expect(coursePlacement(3, 24)).toEqual({ zone: 'none', percentile: 92 });
+    expect(coursePlacement(23, 24)).toEqual({ zone: 'p10', percentile: 8 });
+    expect(coursePlacement(1, 9)).toEqual({ zone: 'none', percentile: 100 });
+    expect(coursePlacement(1, 0)).toEqual({ zone: 'none', percentile: 0 });
   });
 });

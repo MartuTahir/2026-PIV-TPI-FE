@@ -39,7 +39,7 @@ import {
   socialLinkError,
 } from '../../data-access/profile-details.models';
 import {
-  cityOptions,
+  regionOptions,
   countryOptions,
   timeZoneOptions,
 } from '../../data-access/profile-details.options';
@@ -108,10 +108,10 @@ export class ProfileDetailsCardComponent {
     timeZoneOptions(this.details().timeZone, this.i18n, this.offsetDate()),
   );
 
-  /** The city list while the country has one (Argentina); null means the city is typed by hand. */
-  protected readonly cities = computed(() => {
+  /** The province list while the country has one (Argentina); null means the city is typed by hand. */
+  protected readonly regions = computed(() => {
     const value = this.formValue();
-    return cityOptions(value.country ?? '', value.city ?? '');
+    return regionOptions(value.country ?? '', value.city ?? '');
   });
 
   protected readonly form = this.fb.nonNullable.group({

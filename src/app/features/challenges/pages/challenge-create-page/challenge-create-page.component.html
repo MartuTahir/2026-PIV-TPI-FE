@@ -88,7 +88,6 @@
           [(programmingLanguage)]="programmingLanguage"
           [(frontendKind)]="frontendKind"
           [practicalTypeOptions]="practicalTypeOptions()"
-          [languageOptions]="languageOptions()"
           [disabled]="fieldsDisabled()"
           [isTypeLocked]="isEditing() || isTypeLocked()"
           [hidePracticalFields]="isEditing()"
@@ -98,6 +97,22 @@
           [typeError]="typeError()"
           [difficultyError]="difficultyError()"
         />
+        @if (pendingType(); as replacement) {
+          <generic-callout tone="warning" [title]="'technologySelector.typeReplace.title' | t">
+            <p>
+              {{ 'technologySelector.typeReplace.body' | t: { type: typeLabel(replacement) } }}
+            </p>
+            <generic-button
+              action
+              variant="secondary"
+              size="sm"
+              type="button"
+              (click)="confirmTypeReplacement()"
+            >
+              {{ 'technologySelector.typeReplace.confirm' | t: { type: typeLabel(replacement) } }}
+            </generic-button>
+          </generic-callout>
+        }
         @if (needsPracticalPreparation() && !teaching.loading() && !practicalDestination()) {
           <p class="create-blocked" role="alert">
             @if (teaching.error() || !teaching.enabled()) {
@@ -130,6 +145,7 @@
           [validationErrors]="{
             approvalThreshold: approvalThresholdError(),
             retries: retriesError(),
+            itemsAllowed: itemsRefusalMessage(),
           }"
           [aiPermission]="aiPermission()"
           [aiHidden]="aiHidden()"

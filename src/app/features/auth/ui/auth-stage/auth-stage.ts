@@ -12,7 +12,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
+import { ActivatedRoute, NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
 
 import { OrganizationBrandComponent } from '../../../../core/layout/organization-brand/organization-brand.component';
@@ -41,6 +41,7 @@ export class AuthStage {
   protected readonly controller = inject(AuthStageController);
 
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly organizationContext = inject(OrganizationContextService);
   private readonly url = toSignal(
     this.router.events.pipe(
@@ -49,6 +50,13 @@ export class AuthStage {
     ),
     { initialValue: this.router.url },
   );
+  /** A step asks for the roomier card (two columns of fields) with `data: { authWide: true }`. */
+  protected readonly wide = computed(() => {
+    this.url();
+    let step = this.route.firstChild;
+    while (step?.firstChild) step = step.firstChild;
+    return step?.snapshot.data['authWide'] === true;
+  });
   /** Organization identity appears only on the organization sign-in step. */
   protected readonly organizationBrand = computed(() => {
     const path = this.url().split(/[?#]/, 1)[0] ?? '';

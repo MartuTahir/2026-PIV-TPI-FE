@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ZONE_ISLAND_RADIUS, buildZoneIsland, zoneDock, zoneIslandSpots } from './zone-island';
+import { ZONE_ISLAND_RADIUS, buildZoneIsland, zoneApproach, zoneIslandSpots } from './zone-island';
 
 describe('zone islands of the archipelago (HU-58)', () => {
   it('floats the zones beside their unit, on its open-sea side, without touching it', () => {
@@ -40,15 +40,15 @@ describe('zone islands of the archipelago (HU-58)', () => {
     }
   });
 
-  it('docks the boat off the far coast, facing the island', () => {
+  it('places the boat off the far coast, facing the island', () => {
     const spot = { x: 30, z: 0, angle: 0 };
 
-    const dock = zoneDock(spot);
+    const approach = zoneApproach(spot);
 
-    expect(dock.x).toBeGreaterThan(30 + ZONE_ISLAND_RADIUS);
-    expect(dock.z).toBeCloseTo(0);
+    expect(approach.x).toBeGreaterThan(30 + ZONE_ISLAND_RADIUS);
+    expect(approach.z).toBeCloseTo(0);
     // Heading west (back to the island): sin(heading) < 0
-    expect(Math.sin(dock.heading)).toBeLessThan(0);
+    expect(Math.sin(approach.heading)).toBeLessThan(0);
   });
 
   it('crowns the island with a portal that faces its unit', () => {

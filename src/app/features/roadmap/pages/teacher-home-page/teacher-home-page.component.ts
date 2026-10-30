@@ -68,7 +68,7 @@ export class TeacherHomePageComponent {
   private readonly port = inject(RoadmapDataPort);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
-  /** The badge catalogue asks `roadmap.badge.read`, which the GESTOR pack does not hold. */
+  /** The badge catalogue asks `roadmap.badges.read`, which the GESTOR pack does not hold. */
   protected readonly permissions = inject(PermissionsService);
 
   /** Teacher's courses with the real size of their roadmap. */

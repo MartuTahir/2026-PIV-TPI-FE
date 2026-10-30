@@ -23,16 +23,23 @@ import { TPipe } from '../../../../../core/i18n';
 
 export type ScoreTone = 'success' | 'danger' | 'gold';
 
-/** Colour of the score bar for a total against the full score, both in cents. */
-export function scoreTone(totalCents: number, fullScoreCents: number): ScoreTone {
-  if (totalCents === fullScoreCents) return 'success';
+/**
+ * Colour of the score bar for a total against the full score, both in cents. A total within the
+ * tolerance the backend accepts (99,99 of 100) is green too, as the exact one.
+ */
+export function scoreTone(
+  totalCents: number,
+  fullScoreCents: number,
+  withinTolerance = false,
+): ScoreTone {
+  if (withinTolerance || totalCents === fullScoreCents) return 'success';
   if (totalCents > fullScoreCents || totalCents * 2 < fullScoreCents) return 'danger';
   return 'gold';
 }
 
 /**
  * The footer of the composer's question step: one row, in this order: how the student moves
- * through the quiz, whether the questions come in a random order, the score bar, "Repartir parejo"
+ * through the quiz, whether the questions come in a random order, the score bar, "Repartir equitativamente"
  * and "Revisar y guardar". Presentational: the page owns the points, the settings and the steps.
  */
 @Component({
@@ -55,6 +62,8 @@ export class QuizScoreFooterComponent {
   readonly totalCents = input.required<number>();
   /** The full score, in cents of the scale. */
   readonly fullScore = input.required<number>();
+  /** Whether the total is within the tolerance of the full score: the bar is green then. */
+  readonly withinTolerance = input(false);
   readonly totalLabel = input.required<string>();
   readonly fullScoreLabel = input.required<string>();
   /** Whether the quiz has questions to split the score among. */
@@ -78,7 +87,9 @@ export class QuizScoreFooterComponent {
    * The bar's colour follows how much of the full score is given out: under half it is red, up to
    * the full score it is gold, exactly the full score it is green, and over it red again.
    */
-  readonly tone = computed<ScoreTone>(() => scoreTone(this.totalCents(), this.fullScore()));
+  readonly tone = computed<ScoreTone>(() =>
+    scoreTone(this.totalCents(), this.fullScore(), this.withinTolerance()),
+  );
 
   readonly split = output<void>();
   readonly navigationChange = output<string>();

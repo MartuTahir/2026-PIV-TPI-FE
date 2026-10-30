@@ -7,11 +7,15 @@ import { LanguageCatalogService } from '../practical-challenges/data-access/lang
 import {
   ChallengeType as PracticalChallengeType,
   CREATABLE_WORKSPACE_TYPES,
+  FORM_PRACTICAL_TYPES,
   ProgrammingLanguage,
-  creatablePracticalTypes,
   fixedLanguageOf,
-  isCreatablePracticalType,
 } from '../practical-challenges/data-access/practical-challenges.models';
+import {
+  type ChallengeComposition,
+  publishedChallengeTypes,
+} from '../practical-challenges/data-access/technology-selection.models';
+import { TechnologySelectionStore } from '../practical-challenges/data-access/technology-selection.store';
 import {
   CHALLENGE_SETTINGS_DEFAULTS,
   type ChallengeSettings,
@@ -45,12 +49,15 @@ const DIFFICULTIES: readonly ChallengeDifficulty[] = ['BASIC', 'MEDIUM', 'ADVANC
  * The definition and rules of a challenge as the authoring screens ask for them: the values, the
  * engine's validation and the request they become. Shared by the challenge creation page and the
  * course page that adds a challenge to a section, so both validate and send the same thing.
- * Call it in an injection context (a field initializer of a component).
+ * Call it in an injection context (a field initializer of a component) whose providers include a
+ * `TechnologySelectionStore`: the practical language and frontend follow what it resolves.
  */
 export function createChallengeDraftForm() {
   const i18n = inject(I18nPort);
   const authoringParameters = inject(AuthoringParametersService);
   const languageCatalog = inject(LanguageCatalogService);
+  /** The technologies picked and the backend's answer; the language and frontend follow it. */
+  const selection = inject(TechnologySelectionStore);
 
   const title = signal('');
   const description = signal('');
@@ -72,21 +79,32 @@ export function createChallengeDraftForm() {
   const hasSubmitted = signal(false);
   /** Values the engine refused on the last submit; each field shows it until it changes. */
   const refused = signal<RefusedValues>({});
+  /** Modality the resolved technologies offer instead of the current one, until the author confirms. */
+  const pendingType = signal<string | null>(null);
 
   const languageOptions = computed<GenericSelectOption[]>(() =>
     languageCatalog.languages().map(language => ({ value: language.code, label: language.name })),
   );
   /**
-   * Types offered for the chosen language: bug fixing, refactoring and the inline ones (bug
-   * hunting, code completion) need Java.
+   * Types the form has a flow for that the technology catalog publishes for the resolved language
+   * (`challenge_types`); which language accepts which type is never decided here.
    */
+  const creatableTypes = computed<readonly PracticalChallengeType[]>(() => {
+    const published = publishedChallengeTypes(selection.options(), programmingLanguage());
+    return FORM_PRACTICAL_TYPES.filter(value => published.has(value));
+  });
+  /** Whether the catalog publishes the type for the resolved language and the form has its flow. */
+  const isCreatableType = (value: string): value is PracticalChallengeType =>
+    (creatableTypes() as readonly string[]).includes(value);
   const practicalTypeOptions = computed<GenericSelectOption[]>(() => {
     i18n.lang();
-    return creatablePracticalTypes(programmingLanguage()).map(value => ({
+    return creatableTypes().map(value => ({
       value,
       label: i18n.t('contentPage.type.' + value),
     }));
   });
+  /** Name of a modality, as the selector shows it. */
+  const typeLabel = (value: string): string => i18n.t('contentPage.type.' + value);
   /** What the chosen type asks of the professor beyond the general flow; empty when nothing. */
   const practicalTypeHint = computed(() => {
     i18n.lang();
@@ -101,12 +119,42 @@ export function createChallengeDraftForm() {
       ? i18n.t('challengeForm.practical.sqlHint')
       : '';
   });
-  /** Whether the language and modality are a pair the practical service can prepare. */
+  /** Whether the resolved technologies and the modality are a pair the service can prepare. */
   const practicalChoiceValid = computed(
     () =>
+      selection.resolved() &&
       languageCatalog.languages().some(language => language.code === programmingLanguage()) &&
-      isCreatablePracticalType(practicalType(), programmingLanguage()),
+      isCreatableType(practicalType()),
   );
+  /** The composition the backend resolved, sent back at creation; undefined while unresolved. */
+  const composition = computed<ChallengeComposition | undefined>(() => {
+    const answer = selection.result();
+    return selection.resolved() && answer
+      ? {
+          technologies: answer.selection,
+          compositionVersion: answer.compositionVersion,
+          executionFunction: answer.executionFunction,
+          persistenceKind: answer.persistenceKind,
+        }
+      : undefined;
+  });
+
+  /** Catalog technologies an imported language and frontend kind name; the resolver judges them. */
+  const technologiesFor = (language: string, kind: string | null | undefined): string[] => {
+    const options = selection.options();
+    const base = options.find(option => option.language === language);
+    const frontend =
+      kind && kind !== 'none' ? options.find(option => option.id === kind) : undefined;
+    return [base, frontend].flatMap(option => (option ? [option.id] : []));
+  };
+
+  /** Applies the modality the resolved technologies offer, after the author agreed to it. */
+  const confirmTypeReplacement = (): void => {
+    const next = pendingType();
+    if (!next) return;
+    practicalType.set(next);
+    pendingType.set(null);
+  };
 
   /** Score scale of the form: the threshold has to stay inside it. */
   const maximumThreshold = computed(() => settings().maxScore);
@@ -293,23 +341,54 @@ export function createChallengeDraftForm() {
    */
   const creationArguments = (
     modality: PracticalChallengeType,
-  ): [] | [string] | [undefined, string] => {
+  ): [language: string | undefined, frontendKind: string | undefined] => {
     const language = fixedLanguageOf(modality) ?? programmingLanguage();
-    if (language !== String(ProgrammingLanguage.Java)) return [language];
+    // Refactoring is a single-project challenge: it never carries a frontend.
+    if (
+      modality === PracticalChallengeType.Refactoring ||
+      language !== String(ProgrammingLanguage.Java)
+    ) {
+      return [language, undefined];
+    }
     const frontend = frontendKind();
-    return frontend === 'none' ? [] : [undefined, frontend];
+    return [undefined, frontend === 'none' ? undefined : frontend];
   };
 
-  // A language that does not offer the chosen type (an inline one outside Java, anything but a
-  // query for SQL) falls back to the first type it offers, so the form never prepares a pair its
-  // selector does not show.
+  // The resolved technologies are the source of the language and the frontend; the backend judges
+  // them for the chosen modality, so a modality change asks again.
   effect(() => {
-    const language = programmingLanguage();
+    const answer = selection.result();
+    if (!selection.resolved() || !answer) return;
     untracked(() => {
-      if (!isCreatablePracticalType(practicalType(), language)) {
-        const offered = creatablePracticalTypes(language);
-        practicalType.set(offered[0] ?? PracticalChallengeType.AlgorithmsWithAutomaticTests);
-      }
+      programmingLanguage.set(answer.language ?? '');
+      frontendKind.set((answer.frontendKind ?? 'none').toLowerCase());
+    });
+  });
+  effect(() => {
+    const chosen = practicalType();
+    untracked(() => selection.challengeType.set(chosen));
+  });
+  // Picking a technology the chosen modality does not accept (SQL under algorithms) moves the
+  // modality to one it accepts, so the pick and the modality are never a circular restriction.
+  effect(() => {
+    const chosen = selection.challengeType();
+    if (!chosen || !(FORM_PRACTICAL_TYPES as readonly string[]).includes(chosen)) return;
+    untracked(() => {
+      if (practicalType() !== chosen) practicalType.set(chosen);
+    });
+  });
+  // A resolved language that does not offer the chosen modality (a query technology only offers
+  // the query) never swaps it silently: the author confirms the replacement or changes the pick.
+  effect(() => {
+    const creatable = creatableTypes();
+    const chosen = practicalType();
+    const resolved = selection.resolved();
+    untracked(() => {
+      pendingType.set(
+        resolved && !(creatable as readonly string[]).includes(chosen)
+          ? (creatable[0] ?? null)
+          : null,
+      );
     });
   });
 
@@ -329,8 +408,16 @@ export function createChallengeDraftForm() {
     hasSubmitted,
     refused,
     languageCatalog,
+    selection,
+    pendingType,
     languageOptions,
+    creatableTypes,
+    isCreatableType,
     practicalTypeOptions,
+    typeLabel,
+    composition,
+    technologiesFor,
+    confirmTypeReplacement,
     practicalTypeHint,
     practicalChoiceValid,
     maximumThreshold,

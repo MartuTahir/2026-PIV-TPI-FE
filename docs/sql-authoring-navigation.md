@@ -8,6 +8,11 @@ adapter converts owned request keys to snake_case. The creation page opens
 course context (origin, courseCohortId, sectionId, safe returnUrl, and language).
 Java and JavaScript project challenges continue to open edit.
 
+An SQL challenge can also be bug hunting or code completion: the definition card asks for the
+modality in SQL too, and those types open setup with the inline answer key editor on
+`starter.sql` instead of SqlKeyEditorComponent. See
+[inline-challenge-authoring.md](inline-challenge-authoring.md).
+
 ChallengeContentPageComponent owns SQL authoring. It renders SqlKeyEditorComponent,
 which edits the schema, visible/hidden datasets, reference solution, comparison rules,
 optional verification query, and starter script. This is separate from the student's

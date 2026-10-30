@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import {
   ActivatedRouteSnapshot,
@@ -134,13 +135,22 @@ describe('cohortProfessorGuard', () => {
     expect(router.lastParsedUrl).toBe('/courses/cohort-123/general');
   });
 
-  it('redirects to Access Denied when the membership cannot be resolved', async () => {
-    membershipService.membershipResponse = throwError(() => new Error('403 Forbidden'));
+  it('redirects to Access Denied when the membership read is refused', async () => {
+    membershipService.membershipResponse = throwError(() => new HttpErrorResponse({ status: 403 }));
 
     const result = await resolveGuard(createRouteSnapshot('cohort-123'));
 
     expect(result).toBe(router.mockRedirectTree);
     expect(router.lastParsedUrl).toBe(ACCESS_DENIED_PATH);
+  });
+
+  it('sends a failed membership read to the general tab, which explains it and retries', async () => {
+    membershipService.membershipResponse = throwError(() => new HttpErrorResponse({ status: 0 }));
+
+    const result = await resolveGuard(createRouteSnapshot('cohort-123'));
+
+    expect(result).toBe(router.mockRedirectTree);
+    expect(router.lastParsedUrl).toBe('/courses/cohort-123/general');
   });
 
   it('reuses the membership cached in the facade for the same cohort without calling the membership service', async () => {

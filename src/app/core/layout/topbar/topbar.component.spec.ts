@@ -306,6 +306,10 @@ describe('TopbarComponent', () => {
       expect(chatTrigger()?.getAttribute('aria-label')).toContain('chat.panel.triggerUnread');
     });
 
+    it('names the trigger as the chat, not as the community, when nothing is unread', () => {
+      expect(chatTrigger()?.getAttribute('aria-label')).toBe('navbar.items.chat');
+    });
+
     it('closes the panel when the user navigates to the full chat', async () => {
       const state = TestBed.inject(ChatPanelStateService);
       state.open();

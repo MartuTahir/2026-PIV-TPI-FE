@@ -99,6 +99,8 @@ export class ReportButtonComponent {
 
   /** Files the report and keeps the dialog open when the backend refuses it. */
   protected submit(draft: ReportDraft): void {
+    // A double click lands before the disabled button is rendered: one report, one request.
+    if (this.submitting()) return;
     this.submitting.set(true);
     this.errorKey.set(null);
     this.community
