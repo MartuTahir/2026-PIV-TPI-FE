@@ -7,17 +7,16 @@ import {
   OnInit,
   signal,
 } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 
-import { GenericButton, GenericCallout, GenericInput } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericOtpInput } from '@2026-p4-fe/ui';
 
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { authScopedPath } from '../../../../core/auth/auth-navigation.util';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { CodeFieldDirective } from '../../../../core/ui/code-field/code-field.directive';
 import {
   VERIFICATION_CODE,
-  VERIFICATION_CODE_CHAR,
   VERIFICATION_CODE_LENGTH,
 } from '../../../../core/utils/verification-code';
 import { InvitationFlowState } from '../../data-access/invitation-flow-state.service';
@@ -26,7 +25,12 @@ import {
   isFatalInvitationError,
 } from '../../data-access/invitation-errors';
 import { InvitationService } from '../../data-access/invitation.service';
-import { AuthShell } from '../../ui/auth-shell/auth-shell';
+import { AuthCardHead } from '../../ui/auth-card-head/auth-card-head';
+import { AuthStageController } from '../../ui/auth-stage/auth-stage.controller';
+import { AuthSteps } from '../../ui/auth-steps/auth-steps';
+
+/** How long the mascot stays startled after a wrong code. */
+const OOPS_MS = 600;
 
 /** Seconds the resend button stays locked after asking for a new code. */
 const RESEND_COOLDOWN_SECONDS = 30;
@@ -34,46 +38,40 @@ const RESEND_COOLDOWN_SECONDS = 30;
 /**
  * Email-code step of the invitation flow, tied to the invitation token
  * instead of a login challenge, with an explicit resend action. It reuses
- * the shared auth shell so it stays visually in line with its neighbours.
+ * the auth stage so it stays visually in line with its neighbours.
  */
 @Component({
   selector: 'app-invitation-verify-page',
   standalone: true,
-  imports: [AuthShell, CodeFieldDirective, GenericButton, GenericCallout, GenericInput, TPipe],
+  imports: [
+    AuthCardHead,
+    AuthSteps,
+    FormsModule,
+    GenericButton,
+    GenericCallout,
+    GenericOtpInput,
+    TPipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-auth-shell [title]="'invitation.verify.title' | t" [subtitle]="subtitle()">
-      <generic-input
+    <app-auth-steps flow="student" current="verification" />
+    <app-auth-card-head titleId="invitation-verify-title" [title]="'invitation.verify.title' | t" />
+
+    <form class="step" (ngSubmit)="submit()" aria-labelledby="invitation-verify-title" novalidate>
+      <generic-otp-input
+        [length]="codeLength"
         [label]="'invitation.verify.code' | t"
-        type="tel"
-        [appCodeField]="codeChar"
-        [maxlength]="codeLength"
-        class="verification-code"
         [value]="code()"
         [disabled]="loading() || fatal()"
         (valueChange)="updateCode($event)"
       />
 
-      @if (resentMessage()) {
-        <p class="resent" role="status">{{ resentMessage() }}</p>
-      }
-
-      @if (errorMessage()) {
-        <generic-callout tone="danger">{{ errorMessage() }}</generic-callout>
-      }
-
-      <div class="actions">
+      <div class="column">
         <generic-button
           type="button"
-          variant="primary"
-          [disabled]="!codeComplete() || loading() || fatal()"
-          (click)="submit()"
-        >
-          {{ (loading() ? 'invitation.verify.verifying' : 'invitation.verify.verify') | t }}
-        </generic-button>
-        <generic-button
-          type="button"
-          variant="ghost"
+          variant="link"
+          size="sm"
+          class="resend"
           [disabled]="resending() || resendCooldown() > 0 || fatal()"
           (click)="resend()"
         >
@@ -85,13 +83,36 @@ const RESEND_COOLDOWN_SECONDS = 30;
             {{ 'invitation.verify.resend' | t }}
           }
         </generic-button>
+
+        @if (resentMessage()) {
+          <p class="resent" role="status">{{ resentMessage() }}</p>
+        }
+
+        @if (errorMessage()) {
+          <generic-callout tone="danger">{{ errorMessage() }}</generic-callout>
+        }
+
+        <div class="actions">
+          <generic-button type="button" variant="ghost" size="lg" (click)="back()">
+            {{ 'auth.invitationFlow.back' | t }}
+          </generic-button>
+          <generic-button
+            type="submit"
+            variant="primary"
+            size="lg"
+            [disabled]="!codeComplete() || loading() || fatal()"
+          >
+            {{ (loading() ? 'invitation.verify.verifying' : 'invitation.verify.verify') | t }}
+          </generic-button>
+        </div>
+
         @if (fatal()) {
           <generic-button type="button" variant="ghost" (click)="backToLogin()">
             {{ 'invitation.verify.goToLogin' | t }}
           </generic-button>
         }
       </div>
-    </app-auth-shell>
+    </form>
   `,
   styleUrl: './invitation-verify-page.component.css',
 })
@@ -100,18 +121,11 @@ export class InvitationVerifyPageComponent implements OnInit, OnDestroy {
   private readonly invitationService = inject(InvitationService);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
+  /** Present when the page renders inside the auth stage; without it every change is immediate. */
+  private readonly stage = inject(AuthStageController, { optional: true });
 
-  protected readonly email = computed(() => this.flow.peek()?.email ?? '');
-  protected readonly subtitle = computed(() => {
-    const email = this.email();
-    this.i18n.lang();
-    return email
-      ? this.i18n.t('invitation.verify.subtitleWithEmail', { email })
-      : this.i18n.t('invitation.verify.subtitle');
-  });
   protected readonly code = signal('');
   protected readonly codeLength = VERIFICATION_CODE_LENGTH;
-  protected readonly codeChar = VERIFICATION_CODE_CHAR;
   protected readonly codeComplete = computed(() => VERIFICATION_CODE.test(this.code()));
   protected readonly loading = signal(false);
   protected readonly resending = signal(false);
@@ -150,10 +164,13 @@ export class InvitationVerifyPageComponent implements OnInit, OnDestroy {
     this.invitationService.verifyOtp(token, this.code()).subscribe({
       next: () => {
         this.loading.set(false);
-        void this.router.navigateByUrl(authScopedPath(this.router, 'invitation/redeem'));
+        const next = authScopedPath(this.router, 'invitation/redeem');
+        if (this.stage) this.stage.turn(() => void this.router.navigateByUrl(next));
+        else void this.router.navigateByUrl(next);
       },
       error: (error: unknown) => {
         this.loading.set(false);
+        this.stage?.react('oops', OOPS_MS);
         if (error instanceof ApiError && error.slug === 'too-many-attempts') {
           const seconds = error.problem.retryAfterSeconds ?? 60;
           this.errorMessage.set(this.i18n.t('invitation.verify.tooManyAttempts', { seconds }));
@@ -192,6 +209,18 @@ export class InvitationVerifyPageComponent implements OnInit, OnDestroy {
         );
       },
     });
+  }
+
+  /**
+   * Back to the invitation screen. The account already exists, so the registration is not
+   * repeated: the invitation is read again and it offers to resume where it was left.
+   */
+  back(): void {
+    if (this.loading()) return;
+    this.flow.setPeek(null);
+    const target = authScopedPath(this.router, 'invitation');
+    if (this.stage) this.stage.turn(() => void this.router.navigateByUrl(target));
+    else void this.router.navigateByUrl(target);
   }
 
   backToLogin(): void {

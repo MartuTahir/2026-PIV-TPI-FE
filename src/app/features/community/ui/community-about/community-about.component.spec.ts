@@ -1,5 +1,13 @@
+// @vitest-environment jsdom
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
+
+try {
+  TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
+} catch {
+  // Already initialized
+}
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { CommunityAboutComponent, humanDuration } from './community-about.component';
@@ -20,22 +28,33 @@ describe('CommunityAboutComponent', () => {
   let fixture: ComponentFixture<CommunityAboutComponent>;
   const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
-  beforeEach(() => {
-    TestBed.configureTestingModule({
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
       imports: [CommunityAboutComponent],
       providers: [provideFakeI18n()],
-    });
+    }).compileComponents();
     fixture = TestBed.createComponent(CommunityAboutComponent);
   });
 
-  it('shows the name and the rules placeholder with a badge, and not the forum description (the hero has it)', () => {
+  it('hides the rules section when there is no description', () => {
     fixture.componentRef.setInput('name', 'Programación IV');
+    fixture.componentRef.setInput('description', null);
     fixture.detectChanges();
 
     expect(root().querySelector('.about-name')?.textContent).toContain('Programación IV');
-    expect(root().querySelector('.about-description')).toBeNull();
-    expect(root().querySelector('.rules generic-badge')?.textContent).toContain(
-      'community.about.rules.soon',
+    expect(root().querySelector('.rules')).toBeNull();
+  });
+
+  it('shows the rules section when a description is provided', () => {
+    fixture.componentRef.setInput('name', 'Programación IV');
+    fixture.componentRef.setInput('description', 'Espacio para consultas sobre la cátedra.');
+    fixture.detectChanges();
+
+    expect(root().querySelector('.about-name')?.textContent).toContain('Programación IV');
+    const rulesSection = root().querySelector('.rules');
+    expect(rulesSection).not.toBeNull();
+    expect(rulesSection?.querySelector('.rules-body')?.textContent).toContain(
+      'Espacio para consultas sobre la cátedra.',
     );
   });
 
@@ -62,6 +81,5 @@ describe('CommunityAboutComponent', () => {
 
     expect(root().querySelector('generic-callout')).not.toBeNull();
     expect(root().querySelector('.stats')).toBeNull();
-    expect(root().querySelector('.rules')).not.toBeNull();
   });
 });

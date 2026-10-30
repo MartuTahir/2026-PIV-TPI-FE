@@ -13,7 +13,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 
 import { finalize } from 'rxjs';
 
@@ -34,6 +34,7 @@ import {
 
 import { userErrorMessage } from '../../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { ExportService } from '../../../../../core/services/export.service';
 import {
   QUESTION_EXPORT_FORMATS,
@@ -98,6 +99,7 @@ export const OPEN_EXISTING_ACTION = 'open';
     GenericSelect,
     GenericStat,
     GenericTable,
+    PageComponent,
     TPipe,
   ],
   templateUrl: './question-import-page.component.html',
@@ -109,6 +111,7 @@ export class QuestionImportPageComponent {
   private readonly bank = inject(TheoryBankService);
   private readonly files = inject(ExportService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
@@ -128,6 +131,17 @@ export class QuestionImportPageComponent {
     maxQuestions: String(QUESTION_IMPORT_MAX_QUESTIONS),
     maxSize: formatMegabytes(QUESTION_IMPORT_MAX_BYTES),
   };
+
+  /** Any added questions invalidate the previous list context, even across subsequent imports. */
+  private readonly hasImportedQuestions = signal(false);
+
+  /** Preserve the previous bank context only while no questions have been added. */
+  readonly bankReturnTree = computed(() =>
+    this.router.createUrlTree(bankUrl(this.cohortId()), {
+      queryParams: this.hasImportedQuestions() ? {} : this.route.snapshot.queryParams,
+    }),
+  );
+  readonly bankReturnLink = computed(() => this.router.serializeUrl(this.bankReturnTree()));
 
   private readonly _selectedFile = signal<File | undefined>(undefined);
   private readonly _fileProblem = signal<ImportFileProblem | undefined>(undefined);
@@ -420,6 +434,7 @@ export class QuestionImportPageComponent {
           this._selectedFile.set(undefined);
           this.focusAfterRender(this.resultHeading);
           if (result.addedCount > 0) {
+            this.hasImportedQuestions.set(true);
             // The bank lists the new questions when the professor goes back to it.
             this.bank.reload();
           }
@@ -454,7 +469,7 @@ export class QuestionImportPageComponent {
 
   /** Goes back to the bank of the course. */
   backToBank(): void {
-    void this.router.navigate(bankUrl(this.cohortId()));
+    void this.router.navigateByUrl(this.bankReturnLink());
   }
 
   /**

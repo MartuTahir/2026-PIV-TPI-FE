@@ -42,6 +42,50 @@
     </span>
   </ng-template>
 
+  <ng-template genericTableCell="challengeScore" let-row>
+    @if (row['challengeScoreLabel']; as score) {
+      <span
+        class="challenge-score"
+        [class.passed]="row['challengeScoreState'] === 'passed'"
+        [class.failed]="row['challengeScoreState'] === 'failed'"
+      >
+        {{ score }}
+      </span>
+    } @else {
+      <span class="challenge-no-score">—</span>
+    }
+  </ng-template>
+
+  <ng-template genericTableCell="challengeStatus" let-row>
+    <span class="trailing-cell">
+      <span class="cell">
+        @if (row['showChallengeBadge']) {
+          <generic-badge [tone]="row['challengeStatusTone']" size="sm">
+            {{ row['challengeStatusLabel'] }}
+          </generic-badge>
+        } @else {
+          <span class="challenge-status-text">
+            {{ row['challengeStatusLabel'] }}
+          </span>
+        }
+      </span>
+      <button
+        type="button"
+        genericButton
+        variant="quiet"
+        size="sm"
+        iconOnly
+        class="row-detail"
+        aria-haspopup="dialog"
+        [attr.data-student]="row['id']"
+        [attr.aria-label]="'courses.grades.table.viewBreakdown' | t: { name: row['student'] }"
+        (click)="select(row)"
+      >
+        <generic-icon name="eye" [size]="16" label="" />
+      </button>
+    </span>
+  </ng-template>
+
   <ng-template genericTableCell="practical" let-row>
     @let summary = modality(row, 'PRACTICAL');
     <span class="cell" aria-hidden="true">
@@ -97,7 +141,6 @@
         aria-haspopup="dialog"
         [attr.data-student]="row['id']"
         [attr.aria-label]="'courses.grades.table.viewBreakdown' | t: { name: row['student'] }"
-        [attr.title]="'courses.grades.table.viewBreakdown' | t: { name: row['student'] }"
         (click)="select(row)"
       >
         <generic-icon name="eye" [size]="16" label="" />

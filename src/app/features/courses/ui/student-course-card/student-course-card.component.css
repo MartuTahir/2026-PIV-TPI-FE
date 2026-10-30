@@ -210,6 +210,11 @@
   margin-top: auto;
 }
 
+.tile-foot.grid-foot {
+  display: flex;
+  justify-content: flex-end;
+}
+
 .tile-foot generic-button,
 .row-action generic-button {
   min-width: 0;
