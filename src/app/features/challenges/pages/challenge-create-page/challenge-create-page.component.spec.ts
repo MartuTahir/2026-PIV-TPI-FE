@@ -199,7 +199,7 @@ describe('ChallengeCreatePageComponent', () => {
         { provide: ChallengesService, useValue: serviceStub },
         { provide: TeachingOptionsService, useValue: teaching },
         { provide: ChallengeAuthoringService, useValue: { ensureFromMotor } },
-        { provide: Router, useValue: { navigate, navigateByUrl } },
+        { provide: Router, useValue: { navigate, navigateByUrl, events: new Subject(), url: '/' } },
         provideSpanishI18n({
           'challengeCreate.ui.validation.descriptionHtmlTooLong':
             'La descripción HTML no puede superar los 20.000 caracteres.',
@@ -1332,7 +1332,10 @@ describe('ChallengeCreatePageComponent', () => {
           { provide: ChallengesService, useValue: serviceStub },
           { provide: TeachingOptionsService, useValue: teaching },
           { provide: ChallengeAuthoringService, useValue: { ensureFromMotor } },
-          { provide: Router, useValue: { navigate, navigateByUrl } },
+          {
+            provide: Router,
+            useValue: { navigate, navigateByUrl, events: new Subject(), url: '/' },
+          },
           provideSpanishI18n({
             'challengeCreate.ui.validation.descriptionHtmlTooLong':
               'La descripción HTML no puede superar los 20.000 caracteres.',
@@ -1960,7 +1963,10 @@ describe('ChallengeCreatePageComponent', () => {
           { provide: ChallengesService, useValue: serviceStub },
           { provide: TeachingOptionsService, useValue: teaching },
           { provide: ChallengeAuthoringService, useValue: { ensureFromMotor } },
-          { provide: Router, useValue: { navigate, navigateByUrl } },
+          {
+            provide: Router,
+            useValue: { navigate, navigateByUrl, events: new Subject(), url: '/' },
+          },
           ...extraProviders,
           provideSpanishI18n({
             'challengeCreate.ui.validation.descriptionHtmlTooLong':

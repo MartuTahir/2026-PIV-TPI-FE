@@ -27,15 +27,14 @@ import {
   GenericBadge,
   GenericButton,
   GenericButtonStyle,
+  GenericConfirmModal,
   GenericDropdown,
   GenericIcon,
   type GenericIconName,
   type GenericMenuItem,
-  GenericModal,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -238,15 +237,14 @@ export type ResourceTarget = 'file' | 'html' | 'repository';
   imports: [
     EntityEditorDialogComponent,
     NodeCreationWizardComponent,
-    OverlayFocusDirective,
     PrerequisiteChipsComponent,
     RulesWizardComponent,
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
+    GenericConfirmModal,
     GenericDropdown,
     GenericIcon,
-    GenericModal,
     GenericTitle,
     NgTemplateOutlet,
     TPipe,
@@ -1217,6 +1215,11 @@ export class RoadmapSectionNodesComponent {
     this.pendingRemoval.set(null);
   }
 
+  /** The kit closed the confirmation (Esc, backdrop or its close button): the same as cancelling. */
+  onRemovalDismissed(): void {
+    this.cancelRemoval();
+  }
+
   /** Removes the node or deletes the material the confirmation was about. */
   confirmRemoval(): void {
     const row = this.pendingRemoval();
@@ -1648,17 +1651,19 @@ export class RoadmapSectionNodesComponent {
     this.retriesRequests.next(undefined);
   }
 
-  /** Retries of a challenge: its academic history, or the catalogue when it is not the author's. */
+  /** Retries of a challenge: its preview, or the catalogue when even that read fails. */
   private retriesOf(challengeId: string): Observable<number | null> {
-    // Retries live in the academic version, and only its author (or an admin) can read
-    // the history. A professor editing someone else's node falls back to the catalogue,
-    // so that refusal is not worth a toast.
+    // Retries live in the academic version, and only its author (or an admin) can read the
+    // history, so a professor editing someone else's node used to get a 403 here that the
+    // console still shows even though SKIP_ERROR_TOAST hides the notice. The preview of
+    // teaching staff (issue #302) answers for any challenge, so the refusal never happens;
+    // the catalogue keeps covering a preview the Motor still refuses (archived, unpublished).
     return this.challenges
-      .getChallengeVersions(challengeId, {
+      .getChallengePreview(challengeId, {
         context: new HttpContext().set(SKIP_ERROR_TOAST, true),
       })
       .pipe(
-        map(versions => versions[0]?.retries ?? null),
+        map(preview => preview.retries),
         catchError(() => this.catalogRetriesOf(challengeId)),
       );
   }

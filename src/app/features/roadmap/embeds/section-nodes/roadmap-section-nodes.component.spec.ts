@@ -48,7 +48,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
         {
           provide: ChallengesService,
           useValue: {
-            getChallengeVersions: (): Observable<{ retries: number }[]> => of([{ retries: 2 }]),
+            getChallengePreview: (): Observable<{ retries: number }> => of({ retries: 2 }),
             getOwnChallenges: (): Observable<{ content: never[] }> => of({ content: [] }),
           },
         },
@@ -1384,7 +1384,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(component.retriesFromMotor()).toBeNull();
 
     const challenges = TestBed.inject(ChallengesService);
-    vi.spyOn(challenges, 'getChallengeVersions').mockReturnValue(
+    vi.spyOn(challenges, 'getChallengePreview').mockReturnValue(
       throwError(() => new Error('403 forbidden')),
     );
     vi.spyOn(challenges, 'getOwnChallenges').mockReturnValue(
@@ -1410,13 +1410,13 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     const [first, second] = nodes;
     if (!first || !second) throw new Error('the seed needs two nodes with a challenge');
 
-    const firstRead = new Subject<{ retries: number }[]>();
-    const secondRead = new Subject<{ retries: number }[]>();
+    const firstRead = new Subject<{ retries: number }>();
+    const secondRead = new Subject<{ retries: number }>();
     const challenges = TestBed.inject(ChallengesService);
-    vi.spyOn(challenges, 'getChallengeVersions').mockImplementation(
+    vi.spyOn(challenges, 'getChallengePreview').mockImplementation(
       challengeId =>
         (challengeId === first.node.challengeId ? firstRead : secondRead) as unknown as ReturnType<
-          ChallengesService['getChallengeVersions']
+          ChallengesService['getChallengePreview']
         >,
     );
 
@@ -1424,8 +1424,8 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     component.editNode(first.section.id, first.node);
     component.editNode(second.section.id, second.node);
 
-    secondRead.next([{ retries: 5 }]);
-    firstRead.next([{ retries: 9 }]);
+    secondRead.next({ retries: 5 });
+    firstRead.next({ retries: 9 });
 
     expect(component.retriesFromMotor()).toBe(5);
   });
