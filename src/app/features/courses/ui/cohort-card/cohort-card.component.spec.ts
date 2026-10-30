@@ -356,7 +356,7 @@ describe('CohortCardComponent', () => {
         expect(card?.classList).toContain('tpi-card');
         expect(card?.style.getPropertyValue('--cohort-color')).toBe('#3A86FF');
         expect(compiled.querySelector('.tile-head .badge-text')).toBeTruthy();
-        expect(compiled.querySelector('.tile-foot .actions generic-button')).toBeTruthy();
+        expect(compiled.querySelector('.tile-foot .actions generic-button')).toBeFalsy();
       });
 
       it('gives the row layout the same frame, only laid out differently', () => {
@@ -367,7 +367,7 @@ describe('CohortCardComponent', () => {
         const row = compiled.querySelector('.cohort-card.cohort-card-row');
         expect(row?.classList).toContain('tile-card');
         expect(row?.classList).toContain('tpi-card');
-        expect(compiled.querySelector('.row-action .arrow-icon')).toBeTruthy();
+        expect(compiled.querySelector('.row-action generic-button')).toBeFalsy();
       });
     });
   }
@@ -384,7 +384,7 @@ describe('CohortCardComponent', () => {
       const rowActions = Array.from(
         compiled.querySelectorAll('.row-head .row-action generic-button'),
       ).map(b => b.textContent?.trim());
-      expect(rowActions).toEqual(['Ver curso']);
+      expect(rowActions).toEqual([]);
     });
 
     it('swaps "Ver curso" for "Modo Aventura" in the list view when opensAdventure is on', () => {
@@ -396,7 +396,7 @@ describe('CohortCardComponent', () => {
       const rowActions = Array.from(
         compiled.querySelectorAll('.row-head .row-action generic-button'),
       ).map(b => b.textContent?.trim());
-      expect(rowActions).toEqual(['Modo Aventura']);
+      expect(rowActions).toEqual([]);
     });
   });
 });

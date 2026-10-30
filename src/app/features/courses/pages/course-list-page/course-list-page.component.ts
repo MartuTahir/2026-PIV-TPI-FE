@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import { Router } from '@angular/router';
 import { Observable, catchError, finalize, forkJoin, of, switchMap, tap } from 'rxjs';
 
@@ -622,13 +630,19 @@ export class CourseListPageComponent {
   });
 
   constructor() {
-    if (this.isStudentView()) {
-      // The student list tabs (En curso / Historial) filter client-side, so
-      // load every cohort in one page instead of the board's paginated view.
-      this.facade.pageSize.set(STUDENT_COHORTS_PAGE_SIZE);
-      this.facade.setTab('ALL');
-      this.checkPendingSurveys();
-    }
+    effect(() => {
+      const isStudent = this.isStudentView();
+      untracked(() => {
+        if (isStudent) {
+          // The student list tabs (En curso / Historial) filter client-side, so
+          // load every cohort in one page instead of the board's paginated view.
+          this.facade.reset('ALL', STUDENT_COHORTS_PAGE_SIZE);
+          this.checkPendingSurveys();
+        } else {
+          this.facade.reset('ACTIVE', 10);
+        }
+      });
+    });
   }
 
   checkPendingSurveys(): void {

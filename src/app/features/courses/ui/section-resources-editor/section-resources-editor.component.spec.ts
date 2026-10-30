@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CONTENT_FILE_ACCEPT } from '../../data-access/course-content.models';
@@ -46,24 +47,29 @@ describe('SectionResourcesEditorComponent', () => {
     expect(emitted).toEqual([{ type: 'LINK', title: 'Guía', externalUrl: 'https://example.com' }]);
   });
 
-  it('opens the generic modal from the choose-file button', () => {
+  it('displays the dropzone when file resource is selected and accepts dropped files', () => {
     const host = fixture.nativeElement as HTMLElement;
-    const chooseFileButton = host.querySelector<HTMLButtonElement>(
-      '.publish-panel generic-button button',
-    );
-    expect(chooseFileButton).not.toBeNull();
+    const dropzone = host.querySelector('.dropzone');
+    expect(dropzone).not.toBeNull();
 
-    chooseFileButton?.click();
-    fixture.detectChanges();
-
-    expect(host.querySelector('[role="dialog"]')).not.toBeNull();
     const importButton = host.querySelector('generic-import-button');
     expect(importButton).not.toBeNull();
     expect(importButton?.querySelector('input[type="file"]')?.getAttribute('accept')).toBe(
       CONTENT_FILE_ACCEPT,
     );
     expect(CONTENT_FILE_ACCEPT).toContain('.md,.markdown');
-    expect(host.querySelector('generic-button[footer]')).not.toBeNull();
+
+    const file = new File(['content'], 'document.pdf', { type: 'application/pdf' });
+    const dropEvent = {
+      preventDefault: vi.fn(),
+      stopPropagation: vi.fn(),
+      dataTransfer: { files: [file] },
+    } as unknown as DragEvent;
+    fixture.componentInstance.onDrop(dropEvent);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.selectedFiles()).toEqual([file]);
+    expect(host.querySelector('.selected-file')?.textContent).toContain('document.pdf');
   });
 
   it('emits the selected file as chosen', () => {
@@ -122,5 +128,19 @@ describe('SectionResourcesEditorComponent', () => {
     ]);
     fixture.detectChanges();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Código HTML · READY');
+  });
+
+  it('rejects invalid dropped file and displays validation error', () => {
+    const invalidFile = new File(['binary'], 'virus.exe', { type: 'application/x-msdownload' });
+    const dropEvent = {
+      preventDefault: vi.fn(),
+      stopPropagation: vi.fn(),
+      dataTransfer: { files: [invalidFile] },
+    } as unknown as DragEvent;
+    fixture.componentInstance.onDrop(dropEvent);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.selectedFiles()).toEqual([]);
+    expect(fixture.componentInstance.validationError()).toBeTruthy();
   });
 });
