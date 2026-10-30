@@ -28,7 +28,6 @@ const INTRO: ChallengeIntro = {
   dueDate: null,
   approvalThreshold: 60,
   thresholdInclusive: false,
-  mandatory: true,
   xp: 120,
   coins: 15,
   itemsAllowed: true,
@@ -187,18 +186,22 @@ describe('ChallengeIntroPageComponent', () => {
       expect(root().textContent).toContain('no escribió una consigna');
     });
 
-    it('labels the type, the difficulty and whether it is mandatory', () => {
+    it('labels the type and the difficulty', () => {
       const badges = root().querySelector('.badges')!.textContent;
       expect(badges).toContain('Práctico');
       expect(badges).toContain('Media');
-      expect(badges).toContain('Obligatorio');
     });
 
-    it('shows an optional challenge as optional', () => {
-      setIntro({ mandatory: false, type: 'THEORETICAL' });
+    it('labels a theoretical challenge as theoretical', () => {
+      setIntro({ type: 'THEORETICAL' });
+      expect(root().querySelector('.badges')!.textContent).toContain('Teórico');
+    });
+
+    it('never claims whether the challenge is mandatory: that belongs to the roadmap node', () => {
       const badges = root().querySelector('.badges')!.textContent;
-      expect(badges).toContain('Teórico');
       expect(badges).not.toContain('Obligatorio');
+      expect(badges).not.toContain('Optativo');
+      expect(root().querySelectorAll('.badges generic-badge')).toHaveLength(2);
     });
 
     it('offers a way back to the course', () => {

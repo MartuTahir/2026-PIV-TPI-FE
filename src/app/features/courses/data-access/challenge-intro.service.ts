@@ -25,7 +25,6 @@ export interface ChallengeIntro {
   dueDate: string | null;
   approvalThreshold: number | null;
   thresholdInclusive: boolean | null;
-  mandatory: boolean | null;
   xp: number | null;
   coins: number | null;
   itemsAllowed: boolean | null;

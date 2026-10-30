@@ -39,16 +39,6 @@
               @if (difficultyLabel()) {
                 <generic-badge size="sm">{{ difficultyLabel() }}</generic-badge>
               }
-              @if (challenge.mandatory !== null) {
-                <generic-badge [tone]="challenge.mandatory ? 'gold' : 'neutral'" size="sm">
-                  {{
-                    (challenge.mandatory
-                      ? 'courses.grades.breakdown.mandatory'
-                      : 'courses.grades.breakdown.optional'
-                    ) | t
-                  }}
-                </generic-badge>
-              }
             </div>
           </header>
 
