@@ -74,6 +74,14 @@ describe('ChallengeContentPageComponent', () => {
     templateResourceRefs: vi.fn((): { ref: string; sha: string | null }[] => []),
   };
 
+  const SETUP_COMMIT_MESSAGE = 'Update challenge content';
+  const expectSynced = (
+    files: readonly { path: string; content: string }[],
+    deleted: readonly string[] = [],
+  ): void => {
+    expect(serviceStub.syncTemplate).toHaveBeenCalledWith(files, deleted, SETUP_COMMIT_MESSAGE);
+  };
+
   const readyChallenge = {
     id: 'challenge-1',
     title: 'Suma',
@@ -765,7 +773,7 @@ describe('ChallengeContentPageComponent', () => {
     expect(page.canLeave('/challenges')).toBe(true);
   });
 
-  it('saves an edited statement with the content, before the files', () => {
+  it('keeps an isolated statement edit as a PATCH without an artificial file commit', () => {
     seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
     fixture.detectChanges();
 
@@ -773,23 +781,42 @@ describe('ChallengeContentPageComponent', () => {
     fixture.componentInstance.saveContent();
 
     expect(serviceStub.updateStatement).toHaveBeenCalledWith('Nueva consigna');
-    expect(serviceStub.syncTemplate).toHaveBeenCalledTimes(1);
-    expect(serviceStub.updateStatement.mock.invocationCallOrder[0]).toBeLessThan(
-      serviceStub.syncTemplate.mock.invocationCallOrder[0],
-    );
+    expect(serviceStub.syncTemplate).not.toHaveBeenCalled();
     expect(serviceStub.challenge.reload).toHaveBeenCalled();
     expect(serviceStub.contentStatus.reload).toHaveBeenCalled();
     expect(fixture.componentInstance.contentSaved()).toBe(true);
   });
 
-  it('does not resend a statement that did not change', () => {
+  it('saves a changed file with the authorized generic commit message after the statement', () => {
+    seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
+    fixture.detectChanges();
+
+    fixture.componentInstance.onStatementChange('Nueva consigna');
+    fixture.componentInstance.onFileContent(
+      'src/main/java/ar/edu/utn/Main.java',
+      'class Main { int x; }',
+    );
+    fixture.componentInstance.saveContent();
+
+    expect(serviceStub.updateStatement).toHaveBeenCalledWith('Nueva consigna');
+    expect(serviceStub.syncTemplate).toHaveBeenCalledWith(
+      [{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main { int x; }' }],
+      [],
+      SETUP_COMMIT_MESSAGE,
+    );
+    expect(serviceStub.updateStatement.mock.invocationCallOrder[0]).toBeLessThan(
+      serviceStub.syncTemplate.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('does not resend a statement or commit files that did not change', () => {
     seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
     fixture.detectChanges();
 
     fixture.componentInstance.saveContent();
 
     expect(serviceStub.updateStatement).not.toHaveBeenCalled();
-    expect(serviceStub.syncTemplate).toHaveBeenCalledTimes(1);
+    expect(serviceStub.syncTemplate).not.toHaveBeenCalled();
   });
 
   it('stops the save with an inline error while the statement is empty', () => {
@@ -923,13 +950,17 @@ describe('ChallengeContentPageComponent', () => {
       'src/main/java/ar/edu/utn/Main.java',
     );
 
+    fixture.componentInstance.onFileContent(
+      'src/main/java/ar/edu/utn/Main.java',
+      'class Main { int x; }',
+    );
     fixture.componentInstance.saveContent();
 
-    expect(serviceStub.syncTemplate).toHaveBeenCalledWith(
+    expectSynced(
       [
         { path: 'README.md', content: '# Readme' },
         { path: 'pom.xml', content: '<project />' },
-        { path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' },
+        { path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main { int x; }' },
         {
           path: 'tests/src/test/java/ar/edu/utn/hidden/HiddenTest.java',
           content: 'class HiddenTest {}',
@@ -1148,7 +1179,7 @@ describe('ChallengeContentPageComponent', () => {
     fixture.componentInstance.removeFile('src/test/java/ar/edu/utn/visible/case-1.java');
     fixture.componentInstance.saveContent();
 
-    expect(serviceStub.syncTemplate).toHaveBeenCalledWith(
+    expectSynced(
       [{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' }],
       ['src/test/java/ar/edu/utn/visible/case-1.java'],
     );
@@ -1285,6 +1316,10 @@ describe('ChallengeContentPageComponent', () => {
       ),
     );
     fixture.detectChanges();
+    fixture.componentInstance.onFileContent(
+      'src/main/java/ar/edu/utn/Main.java',
+      'class Main { int x; }',
+    );
 
     fixture.componentInstance.saveContent();
 
@@ -1298,6 +1333,10 @@ describe('ChallengeContentPageComponent', () => {
       throwError(() => new ChallengeAuthoringWriteError(400, 'incomplete')),
     );
     fixture.detectChanges();
+    fixture.componentInstance.onFileContent(
+      'src/main/java/ar/edu/utn/Main.java',
+      'class Main { int x; }',
+    );
 
     fixture.componentInstance.saveContent();
 
@@ -1319,6 +1358,10 @@ describe('ChallengeContentPageComponent', () => {
       ),
     );
     fixture.detectChanges();
+    fixture.componentInstance.onFileContent(
+      'src/main/java/ar/edu/utn/Main.java',
+      'class Main { int x; }',
+    );
 
     fixture.componentInstance.saveContent();
 
@@ -1337,6 +1380,10 @@ describe('ChallengeContentPageComponent', () => {
       throwError(() => new WriteHttpResponseError('empty-body', 'POST /template/sync')),
     );
     fixture.detectChanges();
+    fixture.componentInstance.onFileContent(
+      'src/main/java/ar/edu/utn/Main.java',
+      'class Main { int x; }',
+    );
 
     fixture.componentInstance.saveContent();
 
@@ -1465,7 +1512,7 @@ describe('ChallengeContentPageComponent', () => {
     ).toBe(true);
   });
 
-  it('only offers bug fixing, refactoring and the inline types for Java and falls back to algorithms when the language changes', () => {
+  it('only offers bug fixing and refactoring for Java and falls back to algorithms when the language changes', () => {
     const component = fixture.componentInstance;
     fixture.detectChanges();
     const typeValues = (): string[] =>
@@ -1477,7 +1524,11 @@ describe('ChallengeContentPageComponent', () => {
     component.courseForm.controls.language.setValue('JAVASCRIPT');
     fixture.detectChanges();
 
-    expect(typeValues()).toEqual(['ALGORITHMS_WITH_AUTOMATIC_TESTS']);
+    expect(typeValues()).toEqual([
+      'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+      'BUG_HUNTING',
+      'CODE_COMPLETION',
+    ]);
     expect(component.courseForm.controls.type.value).toBe(
       ChallengeType.AlgorithmsWithAutomaticTests,
     );
@@ -1691,6 +1742,60 @@ describe('ChallengeContentPageComponent', () => {
     expect(files[2].content).toContain('# Suma');
   });
 
+  it('authors an inline challenge on the main source of its language', () => {
+    serviceStub.challenge.hasValue = (): boolean => true;
+    serviceStub.challenge.value = (): unknown => ({
+      ...readyChallenge,
+      type: ChallengeType.BugHunting,
+      language: 'JAVASCRIPT',
+    });
+    serviceStub.templateFiles.hasValue = (): boolean => true;
+    serviceStub.templateFiles.value = (): unknown => [
+      { path: 'src/index.js', content: 'a\nb\nc\n' },
+    ];
+    setChallenge();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.inlineSource()).toBe('a\nb\nc\n');
+
+    fixture.componentInstance.onInlineKey({
+      type: ChallengeType.BugHunting,
+      scoringMode: 'ALL_OR_NOTHING',
+      answerMode: 'OPTIONS',
+      bugs: [{ id: 'bug-1', lines: { from: 2, to: 3 } }],
+      blanks: [],
+    });
+
+    const key = fixture.componentInstance
+      .draft()
+      .find(file => file.path === 'tests/answer-key.yml');
+    expect((JSON.parse(key?.content ?? '{}') as { source: string }).source).toBe('src/index.js');
+  });
+
+  it('authors an SQL inline challenge on its starter script', () => {
+    serviceStub.challenge.hasValue = (): boolean => true;
+    serviceStub.challenge.value = (): unknown => ({
+      ...readyChallenge,
+      type: ChallengeType.CodeCompletion,
+      language: 'SQL',
+    });
+    serviceStub.templateFiles.hasValue = (): boolean => true;
+    serviceStub.templateFiles.value = (): unknown => [];
+    setChallenge();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.isInline()).toBe(true);
+    expect(fixture.componentInstance.isSql()).toBe(false);
+    fixture.componentInstance.onInlineSource('SELECT /*@blank id=col@*/ FROM t;');
+
+    const draft = fixture.componentInstance.draft();
+    expect(draft.find(file => file.path === 'starter.sql')?.content).toBe(
+      'SELECT /*@blank id=col@*/ FROM t;',
+    );
+    const key = draft.find(file => file.path === 'tests/answer-key.yml');
+    expect((JSON.parse(key?.content ?? '{}') as { source: string }).source).toBe('starter.sql');
+  });
+
   it('adopts the refs of the template at seeding and those of the repository after a save', () => {
     serviceStub.challenge.hasValue = (): boolean => true;
     serviceStub.challenge.value = (): unknown => ({
@@ -1870,6 +1975,10 @@ describe('ChallengeContentPageComponent', () => {
     useContext();
     seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' }]);
     fixture.detectChanges();
+    fixture.componentInstance.onFileContent(
+      'src/main/java/ar/edu/utn/Main.java',
+      'class Main { int x; }',
+    );
     const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
 
     fixture.componentInstance.saveAndReturnToCatalog();
@@ -1884,6 +1993,10 @@ describe('ChallengeContentPageComponent', () => {
     );
     seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' }]);
     fixture.detectChanges();
+    fixture.componentInstance.onFileContent(
+      'src/main/java/ar/edu/utn/Main.java',
+      'class Main { int x; }',
+    );
     const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
 
     fixture.componentInstance.saveAndReturnToCatalog();
@@ -1905,6 +2018,10 @@ describe('ChallengeContentPageComponent', () => {
       throwError(() => new ChallengeAuthoringWriteError(400, 'incomplete')),
     );
     fixture.detectChanges();
+    fixture.componentInstance.onFileContent(
+      'src/main/java/ar/edu/utn/Main.java',
+      'class Main { int x; }',
+    );
     const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
 
     fixture.componentInstance.saveAndReturnToCatalog();
@@ -1916,6 +2033,10 @@ describe('ChallengeContentPageComponent', () => {
   it('keeps the challenge catalog as the return destination when standalone', () => {
     seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' }]);
     fixture.detectChanges();
+    fixture.componentInstance.onFileContent(
+      'src/main/java/ar/edu/utn/Main.java',
+      'class Main { int x; }',
+    );
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
     const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
 

@@ -725,6 +725,31 @@ describe('AttemptPageComponent', () => {
     expect(page.saveState()).toBe('error');
   });
 
+  it('keeps the typed answer after an unconfirmed save without submitting it automatically', () => {
+    service.saveDraft.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
+    const page = render();
+
+    page.answer(7, { value: true });
+    vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+
+    expect(page.saveError()).toBe('theoretical.attempt.errors.save');
+    expect(page.answers()).toEqual({ 7: { value: true } });
+    expect(service.saveDraft).toHaveBeenCalledTimes(1);
+    expect(service.submit).not.toHaveBeenCalled();
+  });
+
+  it('does not report an unconfirmed submission as accepted or resubmit it automatically', () => {
+    service.submit.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
+    const page = render();
+
+    page.submit();
+
+    expect(page.submitError()).toBe('theoretical.attempt.errors.submit');
+    expect(service.submit).toHaveBeenCalledTimes(1);
+    expect(page.submitted()).toBe(false);
+    expect(page.submitting()).toBe(false);
+  });
+
   it('translates the 409 of a forward only draft by its key (HU74)', () => {
     service.saveDraft.mockReturnValue(
       throwError(
@@ -758,7 +783,7 @@ describe('AttemptPageComponent', () => {
     vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
 
     // The fake i18n answers with the key: the raw text of the backend is not shown.
-    expect(page.saveError()).toBe('theoretical.attempt.errors.save');
+    expect(page.saveError()).toBe('theoretical.attempt.errors.writeConflict');
   });
 
   describe('problem responses wrapped by the HTTP interceptor', () => {
@@ -796,7 +821,7 @@ describe('AttemptPageComponent', () => {
       vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
 
       expect(page.saveState()).toBe('error');
-      expect(page.saveError()).toBe('theoretical.attempt.errors.save');
+      expect(page.saveError()).toBe('theoretical.attempt.errors.writeConflict');
     });
 
     it('never shows the generic engine placeholder as the save error', () => {
@@ -807,7 +832,7 @@ describe('AttemptPageComponent', () => {
       vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
 
       expect(page.saveError()).not.toBe('The request is invalid.');
-      expect(page.saveError()).toBe('theoretical.attempt.errors.save');
+      expect(page.saveError()).toBe('theoretical.attempt.errors.saveFailed');
     });
 
     /** A problem with a `code` the shared dictionary has no text for, as the interceptor throws it. */
@@ -844,7 +869,7 @@ describe('AttemptPageComponent', () => {
       page.answer(7, { value: true });
       vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
 
-      expect(page.saveError()).toBe('theoretical.attempt.errors.save');
+      expect(page.saveError()).toBe('theoretical.attempt.errors.saveFailed');
       expect(page.saveError()).not.toContain('NullPointerException');
     });
 
@@ -854,7 +879,7 @@ describe('AttemptPageComponent', () => {
 
       page.submit();
 
-      expect(page.submitError()).toBe('theoretical.attempt.errors.submit');
+      expect(page.submitError()).toBe('theoretical.attempt.errors.submitFailed');
     });
 
     it('shows the screen text when the load fails with a code the dictionary does not know', () => {
@@ -863,14 +888,14 @@ describe('AttemptPageComponent', () => {
       expect(render().loadError()).toBe('theoretical.attempt.errors.generic');
     });
 
-    it('shows the agreed text of an access-denied save, never its detail', () => {
+    it('shows the contextual permission text of an access-denied save, never its detail', () => {
       service.saveDraft.mockReturnValue(throwError(() => accessDenied()));
       const page = render();
 
       page.answer(7, { value: true });
       vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
 
-      expect(page.saveError()).toBe('No tenés permisos para realizar esta acción.');
+      expect(page.saveError()).toBe('theoretical.attempt.errors.writeForbidden');
       expect(page.saveError()).not.toContain('user 42');
     });
 
@@ -879,7 +904,7 @@ describe('AttemptPageComponent', () => {
       expect(render().loadError()).toBe('theoretical.attempt.errors.notFound');
     });
 
-    it("explains a 403 as someone else's attempt", () => {
+    it('explains a 403 as missing permission without asserting ownership', () => {
       service.view.mockReturnValue(throwError(() => problem(403, 'Forbidden')));
       expect(render().loadError()).toBe('theoretical.attempt.errors.forbidden');
     });
@@ -1389,7 +1414,7 @@ describe('AttemptPageComponent', () => {
     expect(pageText()).not.toContain('Tu nota');
   });
 
-  it("explains a 403 as someone else's attempt", () => {
+  it('explains a 403 as missing permission without asserting ownership', () => {
     service.view.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 403 })));
     const page = render();
 
@@ -2387,7 +2412,7 @@ describe('AttemptPageComponent', () => {
 
       const notice = host().querySelector('.bar .notice');
       expect(notice?.getAttribute('role')).toBe('alert');
-      expect(notice?.textContent).toContain('theoretical.attempt.errors.save');
+      expect(notice?.textContent).toContain('theoretical.attempt.errors.saveFailed');
       expect(host().querySelector('.attempt-footer')).toBeNull();
     });
   });
@@ -2808,8 +2833,8 @@ describe('AttemptPageComponent', () => {
       vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
       fixture.detectChanges();
 
-      expect(page.saveError()).toBe('theoretical.attempt.errors.save');
-      expect(pageText()).toContain('theoretical.attempt.errors.save');
+      expect(page.saveError()).toBe('theoretical.attempt.errors.writeConflict');
+      expect(pageText()).toContain('theoretical.attempt.errors.writeConflict');
     });
 
     it('gives the walkway the fixed questions when the student comes back to it (HU74)', () => {

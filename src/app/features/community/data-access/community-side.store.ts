@@ -47,7 +47,10 @@ export class CommunitySideStore {
 
   private readonly tagsResource = this.service.popularTags(this.cohortId);
   private readonly statsResource = this.service.stats(this.cohortId);
-  private readonly unansweredResource = this.service.postsPreview(() => this.preview('unanswered'));
+  // «Help your peers» lists questions students can answer, so staff-written posts are left out.
+  private readonly unansweredResource = this.service.postsPreview(() =>
+    this.preview('unanswered', 'students'),
+  );
   private readonly featuredResource = this.service.postsPreview(() => this.preview('featured'));
 
   readonly tags = computed(() =>
@@ -84,9 +87,15 @@ export class CommunitySideStore {
 
   readonly featured = computed(() => this.toSidePosts(valueOf(this.featuredResource)));
 
-  private preview(tab: FeedTab): { cohortId: string; tab: FeedTab; size: number } | undefined {
+  private preview(
+    tab: FeedTab,
+    authorScope?: 'students',
+  ): { cohortId: string; tab: FeedTab; size: number; authorScope?: 'students' } | undefined {
     const cohortId = this.cohortId();
-    return cohortId ? { cohortId, tab, size: PREVIEW_SIZE } : undefined;
+    if (!cohortId) return undefined;
+    return authorScope
+      ? { cohortId, tab, size: PREVIEW_SIZE, authorScope }
+      : { cohortId, tab, size: PREVIEW_SIZE };
   }
 
   private toSidePosts(page: FeedPage | undefined): SidePost[] {

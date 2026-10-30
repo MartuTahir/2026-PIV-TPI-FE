@@ -69,12 +69,6 @@ export abstract class RoadmapDataPort {
     options?: RoadmapReadOptions,
   ): Observable<Roadmap>;
   /**
-   * Builds the course's roadmap from the standard template (units with reading, practice and
-   * final challenge) — mirrors POST /courses/{courseId}/init-mvp. Idempotent: a course that
-   * already has a roadmap is left untouched.
-   */
-  abstract initFromTemplate(courseCohortId: string): Observable<void>;
-  /**
    * Reconciles the units with the active sections of Courses (HU-37, T-37.2) and returns the
    * roadmap as it is left — mirrors POST /courses/{courseId}/sections/sync. Idempotent: nodes,
    * rules and student progress are kept. Fails with 503 when Courses does not answer (nothing is

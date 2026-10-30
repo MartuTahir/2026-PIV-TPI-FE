@@ -2,28 +2,13 @@
   display: block;
 }
 
+/* Same gap as the Reportes tab leaves between its filter bar and its table. */
 .audit-toolbar {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--space-4);
-  margin-block-end: var(--space-6);
-}
-
-.audit-filters {
-  display: flex;
-  align-items: flex-end;
-  flex-wrap: wrap;
-  gap: var(--space-4);
+  margin-block-end: var(--space-5);
 }
 
 .filter-select {
   min-inline-size: 14rem;
-}
-
-.reset-btn {
-  align-self: flex-end;
 }
 
 .audit-loading {
@@ -35,12 +20,12 @@
   overflow-x: auto;
 }
 
-.target-link {
-  color: inherit;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-}
-
 .reason-cell {
   overflow-wrap: anywhere;
+}
+
+/* Same gap as the reports tab leaves between its table and its pager. */
+.pagination {
+  display: block;
+  margin-block-start: var(--space-5);
 }

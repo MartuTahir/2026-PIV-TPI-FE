@@ -8,6 +8,7 @@ import { AuthService } from '../../../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { LoggerService } from '../../../../../../core/logger/logger.service';
 import { ApiError } from '../../../../../../core/models/problem-details.model';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import {
   ANTHROPIC_CARD,
@@ -55,6 +56,8 @@ describe('LlmFunctionsPanelComponent', () => {
   let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
   let logger: { warn: ReturnType<typeof vi.fn> };
   let resources: Record<string, FakeResource<unknown>>;
+  let canWriteCatalog = true;
+  let canReadCalibration = true;
 
   function render(
     scope: LlmScope = GLOBAL_SCOPE,
@@ -144,6 +147,13 @@ describe('LlmFunctionsPanelComponent', () => {
         { provide: ToastService, useValue: toast },
         { provide: LoggerService, useValue: logger },
         { provide: AuthService, useValue: { currentUser: signal({ id: 'me' }) } },
+        {
+          provide: PermissionsService,
+          useValue: {
+            can: (flag: string) =>
+              flag === 'viewAiCalibration' ? canReadCalibration : canWriteCatalog,
+          },
+        },
       ],
     });
     fixture = TestBed.createComponent(LlmFunctionsPanelComponent);
@@ -153,6 +163,33 @@ describe('LlmFunctionsPanelComponent', () => {
     TestBed.tick();
     return fixture.nativeElement as HTMLElement;
   }
+
+  it('thePlatformEvaluatorIsReadOnlyWithoutTheCatalogWriteCode', () => {
+    canWriteCatalog = false;
+    render();
+
+    expect(panel.editable('EVALUATOR')).toBe(false);
+    expect(panel.editable('TUTOR')).toBe(true);
+    canWriteCatalog = true;
+  });
+
+  it('readsTheCalibrationTargetOnlyWithTheCalibrationReadCode', () => {
+    render();
+    const when = (models['evaluatorCandidateResource'].mock.calls[0] as [() => boolean])[0];
+    expect(when()).toBe(true);
+
+    canReadCalibration = false;
+    expect(when()).toBe(false);
+    canReadCalibration = true;
+  });
+
+  it('aCourseEvaluatorStaysEditableWithoutTheCatalogWriteCode', () => {
+    canWriteCatalog = false;
+    render(COURSE);
+
+    expect(panel.editable('EVALUATOR')).toBe(true);
+    canWriteCatalog = true;
+  });
 
   function renderCourseWithModel(): void {
     const courseCard: ProviderCard = {
@@ -453,6 +490,34 @@ describe('LlmFunctionsPanelComponent', () => {
 
     expect(panel.savedDrafts().GENERATOR).toEqual({ principal: null, backups: [] });
     expect(host.querySelectorAll('app-llm-function-card').length).toBe(9);
+    expect(host.textContent).not.toContain('No se pudieron cargar los modelos');
+  });
+
+  it('aTutorWithoutModel_isEmpty_andNeverBreaksTheScreenOrDuplicatesTheChatModerator', () => {
+    const host = render();
+    // Like the real httpResource of Angular 22, value() throws while the resource is in error.
+    const failedRead = (name: string): void => {
+      resources[name].error.set(problem(409));
+      (resources[name] as unknown as { value: () => never }).value = (): never => {
+        throw new Error(`ResourceValueError: ${name}`);
+      };
+    };
+    failedRead('tutor');
+    failedRead('active');
+    failedRead('candidate');
+    failedRead('overrides');
+    resources['practical_grader'].isLoading.set(true);
+    resources['practical_grader'].value.set(undefined);
+    fixture.detectChanges();
+    // The practical grader answers later: the chat moderator moves before it.
+    resources['practical_grader'].isLoading.set(false);
+    failedRead('practical_grader');
+
+    expect(() => fixture.detectChanges()).not.toThrow();
+    expect(panel.savedDrafts().TUTOR).toEqual({ principal: null, backups: [] });
+    expect(panel.evaluatorState().activeLabel).toBeNull();
+    expect(panel.overridesOf('TUTOR')).toBe(0);
+    expect(host.querySelectorAll('app-chat-moderation-card').length).toBe(1);
     expect(host.textContent).not.toContain('No se pudieron cargar los modelos');
   });
 
