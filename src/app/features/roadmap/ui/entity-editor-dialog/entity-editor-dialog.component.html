@@ -375,15 +375,15 @@
           }
           @if (kind() === 'node' && supportsChallengeConfig()) {
             <div class="icon-field">
+              <span class="icon-preview" aria-hidden="true">
+                <app-icon-3d [iconKey]="effectiveIconKey()" [size]="24" />
+              </span>
               <generic-select
                 class="icon-select"
                 [label]="'entityEditor.icon' | t"
                 [options]="iconOptions()"
                 [(value)]="iconValue"
               />
-              <span class="icon-preview" aria-hidden="true">
-                <app-icon-3d [iconKey]="effectiveIconKey()" [size]="24" />
-              </span>
             </div>
           }
         </fieldset>
@@ -803,7 +803,7 @@
           (openChange)="setGroupOpen('timeLimit', $event)"
         >
           <div disclosureActions>
-            <generic-tooltip [text]="'entityEditor.windowHint' | t">
+            <generic-tooltip [text]="'entityEditor.groupHelp.timeLimit' | t">
               <generic-button
                 variant="quiet"
                 size="sm"
@@ -861,7 +861,7 @@
           (openChange)="setGroupOpen('retries', $event)"
         >
           <div disclosureActions>
-            <generic-tooltip [text]="'entityEditor.windowHint' | t">
+            <generic-tooltip [text]="'entityEditor.groupHelp.retries' | t">
               <generic-button
                 variant="quiet"
                 size="sm"
@@ -938,7 +938,7 @@
             (openChange)="setGroupOpen('difficulty', $event)"
           >
             <div disclosureActions>
-              <generic-tooltip [text]="'entityEditor.difficultyXp' | t">
+              <generic-tooltip [text]="'entityEditor.groupHelp.difficulty' | t">
                 <generic-button
                   variant="quiet"
                   size="sm"
@@ -1002,7 +1002,7 @@
               (openChange)="setGroupOpen('lives', $event)"
             >
               <div disclosureActions>
-                <generic-tooltip [text]="'entityEditor.livesHint' | t">
+                <generic-tooltip [text]="'entityEditor.groupHelp.lives' | t">
                   <generic-button
                     variant="quiet"
                     size="sm"
@@ -1094,7 +1094,7 @@
             (openChange)="setGroupOpen('items', $event)"
           >
             <div disclosureActions>
-              <generic-tooltip [text]="'entityEditor.allowedItemsHint' | t">
+              <generic-tooltip [text]="'entityEditor.groupHelp.items' | t">
                 <generic-button
                   variant="quiet"
                   size="sm"

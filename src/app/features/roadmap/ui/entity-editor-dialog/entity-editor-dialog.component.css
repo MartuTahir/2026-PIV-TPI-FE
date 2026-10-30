@@ -21,8 +21,9 @@
 }
 
 .icon-select {
-  flex: 0 1 18rem;
+  flex: 1 1 auto;
   min-width: 0;
+  max-width: 18rem;
 }
 
 .field {
