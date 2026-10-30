@@ -2368,16 +2368,18 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.aiQuizCohortId()).toBeUndefined();
     });
 
-    it('brings the AI questions in, splits the points to 100,00 and opens the review (CA2, CA7)', async () => {
+    it('brings the AI questions in, splits the points evenly and opens the review (CA2, CA7)', async () => {
       await start();
       page.onAiQuizCompleted(aiResult());
       fixture.detectChanges();
 
       expect(page.step()).toBe('review');
       expect(page.selected().map(selection => selection.kind)).toEqual(['bank', 'bank', 'bank']);
-      // The cents that do not divide go to the first ones, as the composer always does.
-      expect(points()).toEqual(['33,34', '33,33', '33,33']);
-      expect(element.querySelector('.review-facts')?.textContent).toContain('100,00 / 100,00');
+      // Each question gets the same share rounded to the cent, as the composer does: 3 x 33,33 is
+      // 99,99, a sum the backend accepts within its tolerance.
+      expect(points()).toEqual(['33,33', '33,33', '33,33']);
+      expect(page.totalLabel()).toBe('99,99');
+      expect(element.querySelector('.review-facts')?.textContent).toContain('99,99 / 100,00');
       expect(element.textContent).toContain('Se agregaron 3 preguntas generadas con IA');
       // Nothing is saved until the professor says so (CA3).
       expect(compose).not.toHaveBeenCalled();
