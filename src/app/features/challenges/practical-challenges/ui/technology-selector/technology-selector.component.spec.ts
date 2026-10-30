@@ -92,14 +92,21 @@ describe('TechnologySelectorComponent', () => {
 
     beforeEach(() => fixture.componentRef.setInput('single', true));
 
-    it('is one radio group per technology instead of checkboxes, with the single hint', () => {
+    it('keeps the same cards and badges, with a radio in place of each checkbox', () => {
       fixture.componentRef.setInput('selection', ['java']);
       fixture.detectChanges();
       expect(host().querySelectorAll('input[type="checkbox"]').length).toBe(0);
-      expect(radios().length).toBe(4);
+      expect(items().length).toBe(4);
+      expect(items().every(item => item.querySelectorAll('input[type="radio"]').length === 1)).toBe(
+        true,
+      );
+      const badges = items().map(item => item.querySelector('generic-badge')?.textContent?.trim());
+      expect(badges).toEqual(['Backend', 'Frontend o backend', 'Frontend', 'Consulta']);
+      expect(host().querySelector('.query-group')).not.toBeNull();
       expect(radios()[0]?.checked).toBe(true);
+      expect(new Set(radios().map(radio => radio.name)).size).toBe(1);
       expect(host().querySelector('.hint')?.textContent).toContain('elegí un único lenguaje');
-      expect(host().textContent).toContain('Frontend o backend');
+      expect(host().querySelector('.group-hint')?.textContent).toContain('no cambia la modalidad');
     });
 
     it('emits a tick of the entry picked', () => {

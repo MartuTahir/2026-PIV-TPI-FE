@@ -28,7 +28,8 @@ const KIND_TONE = {
 } as const satisfies Record<TechnologyKind, string>;
 
 /**
- * Multiselect of the catalog technologies: a labelled group of checkboxes. The colour of each entry
+ * Multiselect of the catalog technologies: a labelled group of checkboxes, or of radios when the
+ * challenge type takes a single language (`single`). The colour of each entry
  * is only a reinforcement, since its capability is always written next to it; an entry that cannot be
  * ticked stays visible, disabled, with the reason the catalog published. It owns no state: the
  * container holds the pick and the backend's answer.
@@ -38,64 +39,68 @@ const KIND_TONE = {
   imports: [GenericBadge, GenericCheckbox, GenericRadioGroup, NgTemplateOutlet, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    @if (single()) {
-      <div class="selector">
-        <p class="hint" [id]="hintId">{{ 'technologySelector.singleHint' | t }}</p>
-        <generic-radio-group
-          name="technology"
-          [label]="'technologySelector.legend' | t"
-          [options]="radioOptions()"
-          [value]="selection()[0]"
-          (valueChange)="pick($event)"
-        />
-      </div>
-    } @else {
-      <ng-container [ngTemplateOutlet]="multiple" />
-    }
-    <ng-template #multiple>
-      <fieldset class="selector" [disabled]="disabled()" [attr.aria-describedby]="hintId">
-        <legend class="legend">{{ 'technologySelector.legend' | t }}</legend>
-        <p class="hint" [id]="hintId">{{ 'technologySelector.hint' | t }}</p>
-        <ul class="options" [attr.aria-label]="'technologySelector.group.languages' | t">
-          @for (option of languageOptions(); track option.id) {
-            <ng-container
-              [ngTemplateOutlet]="entry"
-              [ngTemplateOutletContext]="{ $implicit: option }"
-            />
-          }
-        </ul>
-        @if (queryOptions().length) {
-          <section class="query-group" [attr.aria-labelledby]="queryTitleId">
-            <h3 class="group-title" [id]="queryTitleId">
-              {{ 'technologySelector.group.query' | t }}
-            </h3>
-            <p class="group-hint">{{ 'technologySelector.group.queryHint' | t }}</p>
-            <ul class="options" [attr.aria-labelledby]="queryTitleId">
-              @for (option of queryOptions(); track option.id) {
-                <ng-container
-                  [ngTemplateOutlet]="entry"
-                  [ngTemplateOutletContext]="{ $implicit: option }"
-                />
-              }
-            </ul>
-          </section>
+    <fieldset class="selector" [disabled]="disabled()" [attr.aria-describedby]="hintId">
+      <legend class="legend">{{ 'technologySelector.legend' | t }}</legend>
+      <p class="hint" [id]="hintId">
+        {{ (single() ? 'technologySelector.singleHint' : 'technologySelector.hint') | t }}
+      </p>
+      <ul class="options" [attr.aria-label]="'technologySelector.group.languages' | t">
+        @for (option of languageOptions(); track option.id) {
+          <ng-container
+            [ngTemplateOutlet]="entry"
+            [ngTemplateOutletContext]="{ $implicit: option }"
+          />
         }
-      </fieldset>
-    </ng-template>
+      </ul>
+      @if (queryOptions().length) {
+        <section class="query-group" [attr.aria-labelledby]="queryTitleId">
+          <h3 class="group-title" [id]="queryTitleId">
+            {{ 'technologySelector.group.query' | t }}
+          </h3>
+          <p class="group-hint">
+            {{
+              (single()
+                ? 'technologySelector.group.queryHintSingle'
+                : 'technologySelector.group.queryHint'
+              ) | t
+            }}
+          </p>
+          <ul class="options" [attr.aria-labelledby]="queryTitleId">
+            @for (option of queryOptions(); track option.id) {
+              <ng-container
+                [ngTemplateOutlet]="entry"
+                [ngTemplateOutletContext]="{ $implicit: option }"
+              />
+            }
+          </ul>
+        </section>
+      }
+    </fieldset>
     <ng-template #entry let-option>
       <li
         class="option"
         [class.with-reason]="reasonText(option) !== ''"
         [attr.data-kind]="option.kind"
       >
-        <generic-checkbox
-          class="box"
-          [label]="option.name"
-          [description]="reasonText(option)"
-          [checked]="selection().includes(option.id)"
-          [disabled]="isBlocked(option)"
-          (checkedChange)="toggled.emit({ id: option.id, checked: $event })"
-        />
+        @if (single()) {
+          <!-- One kit radio per card; the shared name makes every card one native radio group. -->
+          <generic-radio-group
+            class="box"
+            [name]="radioName"
+            [options]="radioOptions().get(option.id) ?? []"
+            [value]="selection()[0]"
+            (valueChange)="pick($event)"
+          />
+        } @else {
+          <generic-checkbox
+            class="box"
+            [label]="option.name"
+            [description]="reasonText(option)"
+            [checked]="selection().includes(option.id)"
+            [disabled]="isBlocked(option)"
+            (checkedChange)="toggled.emit({ id: option.id, checked: $event })"
+          />
+        }
         <generic-badge [tone]="tone(option.kind)" appearance="soft" size="sm">
           {{ 'technologySelector.kind.' + option.kind | t }}
         </generic-badge>
@@ -206,18 +211,26 @@ export class TechnologySelectorComponent {
     this.options().filter(option => isQueryKind(option.kind)),
   );
 
-  /** The entries as radios, languages first; the capability and any reason go in the description. */
-  protected readonly radioOptions = computed<GenericRadioOption[]>(() => {
-    this.i18n.lang();
-    return [...this.languageOptions(), ...this.queryOptions()].map(option => ({
-      value: option.id,
-      label: option.name,
-      description: [this.i18n.t('technologySelector.kind.' + option.kind), this.reasonText(option)]
-        .filter(text => text !== '')
-        .join(' · '),
-      disabled: this.disabled() || this.isBlocked(option),
-    }));
-  });
+  /** Name shared by the radio of every card, so they form one group. */
+  protected readonly radioName = 'technology';
+
+  /** The one-option list each card hands its kit radio, by id; built once per change, not per check. */
+  protected readonly radioOptions = computed(
+    () =>
+      new Map<string, GenericRadioOption[]>(
+        this.options().map(option => [
+          option.id,
+          [
+            {
+              value: option.id,
+              label: option.name,
+              description: this.reasonText(option),
+              disabled: this.isBlocked(option),
+            },
+          ],
+        ]),
+      ),
+  );
 
   protected pick(id: string | undefined): void {
     if (id) this.toggled.emit({ id, checked: true });

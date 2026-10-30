@@ -8385,7 +8385,8 @@
     "group": {
       "languages": "Languages and frameworks",
       "query": "SQL query and persistence",
-      "queryHint": "SQL is a standalone query challenge: it is picked on its own. H2 persistence is different: the database of a Java application, and it shows up only when the platform offers it. If ticking an option changes the modality, you are asked to confirm first and nothing is lost."
+      "queryHint": "SQL is a standalone query challenge: it is picked on its own. H2 persistence is different: the database of a Java application, and it shows up only when the platform offers it. If ticking an option changes the modality, you are asked to confirm first and nothing is lost.",
+      "queryHintSingle": "In a bug hunting or code completion challenge, SQL is the language of the file the student sees: picking it does not change the mode."
     },
     "kind": {
       "frontend": "Frontend",

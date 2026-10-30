@@ -375,9 +375,38 @@ describe('TechnologySelectionStore', () => {
       option('javascript', { language: 'JAVASCRIPT', kind: 'dual' }),
       option('angular', { language: 'TYPESCRIPT', framework: 'angular', kind: 'frontend' }),
       option('h2', { kind: 'persistence' }),
+      // The catalog publishes SQL as a SQL query language only, as the preview mock does.
+      option('sql-query', {
+        language: 'SQL',
+        kind: 'neutral',
+        combinations: [pair('SQL_QUERY', true), pair('BUG_HUNTING', false, 'No template')],
+      }),
     ];
 
     beforeEach(() => fakeLanguageCatalog().options.set(LANGUAGES));
+
+    it('keeps the inline type when SQL is picked: SQL is the language of the file', async () => {
+      store.challengeType.set('CODE_COMPLETION');
+      store.toggle('sql-query', true);
+      await settle();
+
+      expect(store.challengeType()).toBe('CODE_COMPLETION');
+      expect(store.selection()).toEqual(['sql-query']);
+      const request = http.expectOne(URL);
+      expect(request.request.body).toEqual({
+        technologies: ['sql-query'],
+        challenge_type: 'CODE_COMPLETION',
+      });
+    });
+
+    it('still moves another type to SQL_QUERY when SQL is picked', async () => {
+      store.challengeType.set('ALGORITHMS_WITH_AUTOMATIC_TESTS');
+      store.toggle('sql-query', true);
+      await settle();
+
+      expect(store.challengeType()).toBe('SQL_QUERY');
+      http.match(URL);
+    });
 
     it('replaces the pick instead of adding to it', async () => {
       store.challengeType.set('BUG_HUNTING');

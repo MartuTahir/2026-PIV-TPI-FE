@@ -8385,7 +8385,8 @@
     "group": {
       "languages": "Lenguajes y frameworks",
       "query": "Consulta SQL y persistencia",
-      "queryHint": "SQL es un desafío de consulta independiente: se elige solo. La persistencia H2 es otra cosa: la base de datos de una aplicación Java, y aparece solo si la plataforma la ofrece. Si marcar una opción cambia la modalidad, se te pide confirmación antes y no se pierde nada."
+      "queryHint": "SQL es un desafío de consulta independiente: se elige solo. La persistencia H2 es otra cosa: la base de datos de una aplicación Java, y aparece solo si la plataforma la ofrece. Si marcar una opción cambia la modalidad, se te pide confirmación antes y no se pierde nada.",
+      "queryHintSingle": "En un desafío de búsqueda de errores o de completar código, SQL es el lenguaje del archivo que ve el alumno: elegirlo no cambia la modalidad."
     },
     "kind": {
       "frontend": "Frontend",
