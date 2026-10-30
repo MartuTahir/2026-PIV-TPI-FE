@@ -220,7 +220,7 @@ describe('summarizeImport and importFailureReason (HU87 CA4)', () => {
       new ApiError(
         {
           type: 'about:blank',
-          title: 'Error',
+          title: 'No pudimos completar la corrección',
           detail: message,
           instance: '/api/theoretical-challenge/items',
           requestId: '',
@@ -237,7 +237,7 @@ describe('summarizeImport and importFailureReason (HU87 CA4)', () => {
       importFailureReason(
         bankProblem(400, 'criterion.answers: item.criterion.short_answer.answers_min_size'),
       ),
-    ).toBe('El banco la rechazó: Debe ingresar al menos una respuesta válida');
+    ).toBe('El banco la rechazó: Ingresá al menos una respuesta válida.');
   });
 
   it('HU111 - a 403 says that importing needs a teacher of the course with write access', () => {
@@ -253,7 +253,11 @@ describe('summarizeImport and importFailureReason (HU87 CA4)', () => {
   });
 
   it('HU111 - a 503 says the courses service did not answer, so it can be retried', () => {
-    expect(importFailureReason(rejection(503))).toBe(
+    expect(
+      importFailureReason(
+        new HttpErrorResponse({ status: 503, error: { params: { dependency: 'courses' } } }),
+      ),
+    ).toBe(
       'No pudimos confirmar el curso porque el servicio de cursos no responde. Volvé a importar en unos minutos.',
     );
   });

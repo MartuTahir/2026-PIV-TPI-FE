@@ -49,6 +49,12 @@ export interface StudentOption {
 
 const ERROR_PREFIX = 'community.moderators.assign.errors.';
 
+/** Data of a past assignment the drawer opens with, to designate the same student again. */
+export interface AssignPrefill {
+  readonly student: StudentOption;
+  readonly reason: string | null;
+}
+
 /**
  * Form that assigns a cohort student as moderator, hosted in a side drawer. It only
  * validates and emits; the host sends the request, shows server errors and closes it.
@@ -72,7 +78,12 @@ const ERROR_PREFIX = 'community.moderators.assign.errors.';
       (openChange)="open.set($event)"
       (closed)="closed.emit()"
       side="right"
-      [title]="'community.moderators.assign.title' | t"
+      [title]="
+        (prefill()
+          ? 'community.moderators.assign.reassignTitle'
+          : 'community.moderators.assign.title'
+        ) | t
+      "
       [subtitle]="'community.moderators.assign.subtitle' | t"
       [closeLabel]="'community.moderators.assign.closeLabel' | t"
     >
@@ -122,7 +133,7 @@ const ERROR_PREFIX = 'community.moderators.assign.errors.';
       </form>
 
       <div footer class="assign-actions">
-        <button genericButton type="button" variant="secondary" (click)="cancel()">
+        <button genericButton type="button" variant="ghost" (click)="cancel()">
           {{ 'community.moderators.assign.cancel' | t }}
         </button>
         <button
@@ -163,6 +174,12 @@ export class ModeratorAssignDrawerComponent {
 
   /** i18n key of a failure that belongs to no field, or `null`. */
   readonly actionError = input<string | null>(null);
+
+  /**
+   * A past assignment to reassign: on opening, the student is already chosen and the reason
+   * written. The expiration starts empty, since the old one has passed. `null` for a new one.
+   */
+  readonly prefill = input<AssignPrefill | null>(null);
 
   /** The valid request the user submitted. */
   readonly submitted = output<AssignModeratorRequest>();
@@ -253,6 +270,11 @@ export class ModeratorAssignDrawerComponent {
     effect(() => {
       if (!this.open()) untracked(() => this.reset());
     });
+    // Reassigning opens with the data of the past assignment already in the form.
+    effect(() => {
+      const prefill = this.prefill();
+      if (this.open() && prefill) untracked(() => this.fill(prefill));
+    });
     // The submit button is disabled while saving, so a rejected save leaves the focus on the
     // page body: send it to the first field the server flagged (DOM order = field order).
     effect(() => {
@@ -318,6 +340,12 @@ export class ModeratorAssignDrawerComponent {
     this.studentSearch.emit('');
     this.reason.set('');
     this.expiresAt.set('');
+  }
+
+  private fill(prefill: AssignPrefill): void {
+    this.student.set(prefill.student.value);
+    this.chosen.set(prefill.student);
+    this.reason.set(prefill.reason ?? '');
   }
 
   private focusFirstInvalid(): void {

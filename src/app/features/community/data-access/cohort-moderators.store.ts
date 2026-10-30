@@ -5,7 +5,13 @@ import type { CohortParticipant } from '../../courses/data-access/cohort-partici
 import { CohortParticipantsService } from '../../courses/data-access/cohort-participants.service';
 import { CohortModeratorsService } from './cohort-moderators.service';
 import { describeCommunityFailure } from './community.errors';
-import type { AssignModeratorRequest, CohortModerator } from './community.models';
+import type {
+  AssignModeratorRequest,
+  CohortModerator,
+  ModeratorQuery,
+  ModeratorSortColumn,
+  ModeratorStatusCode,
+} from './community.models';
 import { CommunityStore } from './community.store';
 
 /** Where an assignment stands, for the history table. */
@@ -22,6 +28,9 @@ export type ModeratorField = 'student' | 'expiresAt' | 'reason' | 'revocationRea
 
 /** Translation key of the error shown next to each field, when there is one. */
 export type ModeratorFieldErrors = Partial<Record<ModeratorField, string>>;
+
+/** Assignments per page of the history, like the reports and the audit. */
+export const MODERATORS_PAGE_SIZE = 10;
 
 /** Students per request: only the first page is read, the rest is reached by searching. */
 const STUDENTS_PAGE_SIZE = 20;
@@ -50,6 +59,16 @@ export class CohortModeratorsStore {
 
   private readonly cohortId = this.communityStore.currentCohortId;
   private readonly assignments = signal<readonly CohortModerator[]>([]);
+  private readonly query = signal<ModeratorQuery>({
+    page: 0,
+    size: MODERATORS_PAGE_SIZE,
+    sort: 'ASSIGNED_AT',
+    direction: 'DESC',
+  });
+  private readonly totalState = signal(0);
+  private readonly activeIds = signal<ReadonlySet<string>>(new Set());
+  /** Answers of a load that was overtaken by a newer one are dropped. */
+  private loadSequence = 0;
   private readonly loadingModerators = signal(false);
   private readonly moderatorsError = signal<string | null>(null);
   private readonly studentSearch = signal('');
@@ -71,6 +90,24 @@ export class CohortModeratorsStore {
     () => 0,
     () => STUDENTS_PAGE_SIZE,
   );
+
+  /** Zero-based page on screen. */
+  readonly page = computed(() => this.query().page);
+
+  /** Assignments per page. */
+  readonly pageSize = computed(() => this.query().size);
+
+  /** Assignments matching the filters across every page. */
+  readonly total = this.totalState.asReadonly();
+
+  /** Term the history is searched by; empty while not searching. */
+  readonly search = computed(() => this.query().search ?? '');
+
+  /** Status the history is filtered by, or `null` for every status. */
+  readonly status = computed(() => this.query().status ?? null);
+
+  /** Students with a valid assignment in the whole cohort, whatever page or filter is shown. */
+  readonly activeStudentIds = this.activeIds.asReadonly();
 
   /** Whether the assignments are being read. */
   readonly loading = this.loadingModerators.asReadonly();
@@ -105,7 +142,7 @@ export class CohortModeratorsStore {
   readonly rows = computed<readonly ModeratorRow[]>(() => {
     const names = this.knownNames();
     const now = Date.now();
-    return this.assignments().map(a => ({
+    return (this.assignments() ?? []).map(a => ({
       ...a,
       studentName: a.studentName ?? names.get(a.studentUserId) ?? null,
       status: statusOf(a, now),
@@ -114,11 +151,7 @@ export class CohortModeratorsStore {
 
   /** Students without an active assignment, ready for the select. */
   readonly studentOptions = computed(() => {
-    const taken = new Set(
-      this.rows()
-        .filter(r => r.status === 'active')
-        .map(r => r.studentUserId),
-    );
+    const taken = this.activeIds();
     return this.studentResults()
       .filter(s => !taken.has(s.userId))
       .map(s => ({
@@ -136,11 +169,12 @@ export class CohortModeratorsStore {
       const answered = this.studentsQuery.value();
       if (!answered) return;
       untracked(() => {
-        this.studentResults.set(answered.content);
+        const content = answered.content ?? (Array.isArray(answered) ? answered : []);
+        this.studentResults.set(content);
         // Names seen once stay known, so the history keeps them after the search moves on.
         this.knownNames.update(known => {
           const next = new Map(known);
-          for (const s of answered.content) if (s.fullName) next.set(s.userId, s.fullName);
+          for (const s of content) if (s.fullName) next.set(s.userId, s.fullName);
           return next;
         });
       });
@@ -163,16 +197,52 @@ export class CohortModeratorsStore {
     this.loadingModerators.set(true);
     this.moderatorsError.set(null);
     if (this.studentsQuery.error()) this.studentsQuery.reload();
-    this.service.list(cohortId).subscribe({
-      next: list => {
-        this.assignments.set(list);
+    const sequence = ++this.loadSequence;
+    this.service.list(cohortId, untracked(this.query)).subscribe({
+      next: page => {
+        if (sequence !== this.loadSequence) return;
+        const parsed = parseModeratorPage(page);
+        this.assignments.set(parsed.items);
+        this.totalState.set(parsed.total);
+        this.activeIds.set(new Set(parsed.activeStudentIds));
         this.loadingModerators.set(false);
       },
       error: (error: unknown) => {
+        if (sequence !== this.loadSequence) return;
         this.moderatorsError.set(describeCommunityFailure(error, 'load'));
         this.loadingModerators.set(false);
       },
     });
+  }
+
+  /** Searches the history from its first page; an empty term drops the search. */
+  setSearch(term: string): void {
+    const search = term.trim() || undefined;
+    if (search === untracked(this.query).search) return;
+    this.requery({ search, page: 0 });
+  }
+
+  /** Keeps one status from the first page, or every status with `null`. */
+  setStatus(status: ModeratorStatusCode | null): void {
+    const next = status ?? undefined;
+    if (next === untracked(this.query).status) return;
+    this.requery({ status: next, page: 0 });
+  }
+
+  /** Orders the history by a column from its first page. */
+  setSort(sort: ModeratorSortColumn, direction: 'ASC' | 'DESC'): void {
+    this.requery({ sort, direction, page: 0 });
+  }
+
+  /** Moves to another page of the same filters and order. */
+  selectPage(page: number): void {
+    if (page === untracked(this.query).page) return;
+    this.requery({ page });
+  }
+
+  private requery(change: Partial<ModeratorQuery>): void {
+    this.query.update(current => ({ ...current, ...change }));
+    this.load();
   }
 
   /**
@@ -223,7 +293,8 @@ export class CohortModeratorsStore {
     action: 'assign' | 'revoke',
   ): Promise<boolean> {
     const cohortId = this.cohortId();
-    if (!cohortId || !this.canAssign()) return false;
+    // A double click lands before the disabled button is rendered: one change, one request.
+    if (!cohortId || !this.canAssign() || this.saving()) return false;
     this.clearFieldErrors();
     this.saving.set(true);
     try {
@@ -253,7 +324,58 @@ function fieldOfKey(key: string): string | null {
  * list kept open past the expiry instant shows as expired without refetching.
  */
 function statusOf(a: CohortModerator, now: number): ModeratorStatus {
-  if (a.revokedAt) return 'revoked';
-  if (!a.active || (a.expiresAt !== null && Date.parse(a.expiresAt) <= now)) return 'expired';
-  return 'active';
+  const statusStr = (a as { status?: string }).status?.toLowerCase();
+  if (a.revokedAt || statusStr === 'revoked') return 'revoked';
+  const isActive = a.active === true || statusStr === 'active';
+  if (
+    (a.active === false && statusStr !== 'active') ||
+    (a.expiresAt !== null && Date.parse(a.expiresAt) <= now)
+  ) {
+    return 'expired';
+  }
+  if (isActive || a.active !== false) return 'active';
+  return 'expired';
+}
+
+interface RawModeratorWirePage {
+  readonly items?: readonly CohortModerator[];
+  readonly content?: readonly CohortModerator[];
+  readonly total?: number;
+  readonly totalElements?: number;
+  readonly total_elements?: number;
+  readonly activeStudentIds?: readonly string[];
+  readonly active_student_ids?: readonly string[];
+}
+
+function parseModeratorPage(raw: unknown): {
+  readonly items: readonly CohortModerator[];
+  readonly total: number;
+  readonly activeStudentIds: readonly string[];
+} {
+  if (!raw) return { items: [], total: 0, activeStudentIds: [] };
+  const wire = raw as RawModeratorWirePage;
+  let items: readonly CohortModerator[] = [];
+  if (Array.isArray(raw)) {
+    items = raw;
+  } else if (Array.isArray(wire.items)) {
+    items = wire.items;
+  } else if (Array.isArray(wire.content)) {
+    items = wire.content;
+  }
+
+  const rawTotal = !Array.isArray(raw)
+    ? (wire.total ?? wire.totalElements ?? wire.total_elements)
+    : undefined;
+  const total = typeof rawTotal === 'number' ? rawTotal : items.length;
+
+  const now = Date.now();
+  const rawActiveIds = !Array.isArray(raw)
+    ? (wire.activeStudentIds ?? wire.active_student_ids)
+    : undefined;
+  const activeStudentIds =
+    Array.isArray(rawActiveIds) && rawActiveIds.length > 0
+      ? rawActiveIds
+      : items.filter(a => statusOf(a, now) === 'active').map(a => a.studentUserId);
+
+  return { items, total, activeStudentIds };
 }

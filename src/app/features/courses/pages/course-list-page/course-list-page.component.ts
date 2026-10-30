@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import { Router } from '@angular/router';
 import { Observable, catchError, finalize, forkJoin, of, switchMap, tap } from 'rxjs';
 
@@ -18,6 +26,7 @@ import {
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { CourseStudentStatsService } from '../../data-access/course-student-stats.service';
 import {
@@ -522,6 +531,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
 })
 export class CourseListPageComponent {
   readonly facade = inject(CohortFacade);
+  private readonly permissions = inject(PermissionsService);
   private readonly service = inject(CoursesService);
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
@@ -620,13 +630,19 @@ export class CourseListPageComponent {
   });
 
   constructor() {
-    if (this.isStudentView()) {
-      // The student list tabs (En curso / Historial) filter client-side, so
-      // load every cohort in one page instead of the board's paginated view.
-      this.facade.pageSize.set(STUDENT_COHORTS_PAGE_SIZE);
-      this.facade.setTab('ALL');
-      this.checkPendingSurveys();
-    }
+    effect(() => {
+      const isStudent = this.isStudentView();
+      untracked(() => {
+        if (isStudent) {
+          // The student list tabs (En curso / Historial) filter client-side, so
+          // load every cohort in one page instead of the board's paginated view.
+          this.facade.reset('ALL', STUDENT_COHORTS_PAGE_SIZE);
+          this.checkPendingSurveys();
+        } else {
+          this.facade.reset('ACTIVE', 10);
+        }
+      });
+    });
   }
 
   checkPendingSurveys(): void {
@@ -684,7 +700,10 @@ export class CourseListPageComponent {
   readonly emptyStateDescription = this.facade.emptyStateDescription;
   readonly isGestor = this.facade.isGestor;
   readonly isAdmin = this.facade.isAdmin;
-  readonly canCreateSubject = this.facade.isGestor;
+  /** The permission grants it to any role; a cohort manager keeps the entry point they already had. */
+  readonly canCreateSubject = computed(
+    () => this.permissions.can('createSubject') || this.facade.isGestor(),
+  );
   readonly canCreateCohort = computed(() => !this.isAdmin());
   /**
    * Professors may also create a subject, but only from inside the cohort form; the page header

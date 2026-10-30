@@ -2348,6 +2348,30 @@ describe('PracticalReviewPageComponent', () => {
       await drain();
     });
 
+    it("reads the counted attempt of the reviewed student in teacher mode, never the teacher's own", async () => {
+      await openTeacher({ ...DELIVERED, node_id: 'n1' });
+      http.expectNone(COUNTED('n1'));
+      http
+        .expectOne(
+          '/api/engine-challenge/courses/course/students/student-1/nodes/n1/challenges/c1/counted-attempt',
+        )
+        .flush({ state: 'COUNTED', counted_attempt_id: 'a1' });
+      await drain();
+    });
+
+    it('asks Practical for the AI evaluation in teacher mode too, once the details are open', async () => {
+      await openTeacher();
+      http.expectNone(PRACTICAL('a1', 'ai-evaluation'));
+      fixture.componentInstance.detailsOpen.set(true);
+      await tick();
+      http
+        .expectOne(PRACTICAL('a1', 'ai-evaluation'))
+        .flush(null, { status: 404, statusText: 'Not Found' });
+      await tick();
+      expect(text()).toContain('practicalReview.aiEvaluation.title');
+      await drain();
+    });
+
     it('marks the reviewed attempt as the one that counts for its node', async () => {
       await open();
       http.expectOne(REVIEW('a1')).flush(review({ node_id: 'n1' }));

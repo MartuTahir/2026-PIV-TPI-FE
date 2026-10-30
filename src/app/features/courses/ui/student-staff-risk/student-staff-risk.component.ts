@@ -74,6 +74,7 @@ export class StudentStaffRiskComponent {
       : new Intl.DateTimeFormat(this.i18n.locale(), {
           dateStyle: 'short',
           timeStyle: 'short',
+          hourCycle: 'h23',
         }).format(date);
   }
 

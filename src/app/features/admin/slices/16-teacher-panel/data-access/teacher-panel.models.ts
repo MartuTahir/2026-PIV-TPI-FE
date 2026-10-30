@@ -13,8 +13,11 @@ import { SourceIngestionStats } from '../../06-ingestion-monitor/data-access/ing
 export const teacherPanelEndpoint = (courseId: string): string =>
   `/backoffice/reports/courses/${encodeURIComponent(courseId)}/teacher`;
 
-/** Endpoint to post manual pedagogical notices (S3-31 / S3-33). */
-export const NOTICES_ENDPOINT = '/backoffice/reports/notices';
+/**
+ * Title of the manual alert behind a notice to one student. Students receive only the message;
+ * the title names the alert in the Backoffice list (`ManualAlertRequestDto`).
+ */
+export const MANUAL_NOTICE_TITLE = 'Aviso del docente';
 
 /**
  * Panel as the backend really answers: `freshness` is declared on the DTO but the service does
@@ -287,10 +290,9 @@ export function toFreshnessStats(freshness: DataFreshness | null): SourceIngesti
   }));
 }
 
-/** Result of a manual notice after passing through caseConverterInterceptor. */
+/** Result of a manual notice: the manual alert the Backoffice stored for it. */
 export interface ManualNoticeResult {
   noticeId: string;
-  eventId: string;
   createdAt: string;
   replayed: boolean;
 }

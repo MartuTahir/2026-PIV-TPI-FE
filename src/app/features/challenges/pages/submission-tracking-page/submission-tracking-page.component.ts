@@ -307,11 +307,14 @@ export class SubmissionTrackingPageComponent {
         error: (error: unknown) => {
           if (!this.sameContext(context)) return;
           this.mutationError.set(
-            this.i18n.t(
-              challengeErrorStatus(error) === 409
-                ? 'submissionTracking.closedError'
-                : 'submissionTracking.annulError',
-            ),
+            errorCodeMessage(error, this.i18n) ??
+              this.i18n.t(
+                challengeErrorStatus(error) === 409
+                  ? 'submissionTracking.closedError'
+                  : challengeErrorStatus(error) === 403
+                    ? 'submissionTracking.forbidden'
+                    : 'submissionTracking.annulError',
+              ),
           );
         },
       });
