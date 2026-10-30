@@ -307,7 +307,8 @@
               (cdkDropListDropped)="dropSlot($event)"
             >
               @for (slot of slots(); track slot.index) {
-                <div class="tier" cdkDrag cdkDragPreviewContainer="parent">
+                <!-- The title stays where it is: only the box below it travels when dragged. -->
+                <div class="tier-title">
                   @if (slot.index > 0) {
                     <div class="tier-connector" aria-hidden="true">
                       <div class="connector-line"></div>
@@ -320,63 +321,55 @@
                       <div class="connector-line"></div>
                     </div>
                   }
-                  <div
-                    class="tier-card"
-                    [class.tier-primary]="slot.index === 0"
-                    [class.tier-backup]="slot.index > 0"
-                  >
-                    <div class="tier-card-head">
-                      <div class="tier-badge-label">
-                        @if (canReorder()) {
-                          <button
-                            #dragHandle
-                            genericButton
-                            variant="quiet"
-                            size="sm"
-                            iconOnly
-                            type="button"
-                            class="drag-handle"
-                            cdkDragHandle
-                            [attr.aria-label]="
-                              'admin.llm.functions.moveSlot' | t: { slot: slot.label }
-                            "
-                            (keydown.arrowup)="moveWithKeyboard($event, slot.index, -1)"
-                            (keydown.arrowdown)="moveWithKeyboard($event, slot.index, 1)"
-                          >
-                            <generic-icon name="sort" [size]="16" />
-                          </button>
-                        }
-                        <generic-badge [tone]="slot.index === 0 ? 'primary' : 'neutral'" size="sm">
-                          {{ slot.index + 1 }}
-                        </generic-badge>
-                        <span class="tier-label">{{ slot.label }}</span>
-                      </div>
-                      @if (slot.removable) {
-                        <generic-button
-                          variant="ghost"
-                          size="sm"
-                          class="tier-remove-btn"
-                          [ariaLabel]="'admin.llm.functions.removeBackup' | t: { n: slot.index }"
-                          (click)="removeBackup(slot.index)"
-                        >
-                          {{ 'admin.llm.functions.remove' | t }}
-                        </generic-button>
-                      }
-                    </div>
+                  <div class="tier-badge-label">
+                    <generic-badge [tone]="slot.index === 0 ? 'primary' : 'neutral'" size="sm">
+                      {{ slot.index + 1 }}
+                    </generic-badge>
+                    <span class="tier-label">{{ slot.label }}</span>
+                  </div>
+                </div>
 
-                    <div class="tier-card-body">
-                      <generic-select
-                        variant="listbox"
-                        [placeholder]="'admin.llm.functions.pickModel' | t"
-                        [options]="slot.options"
-                        [value]="slot.ref ?? ''"
-                        (valueChange)="pick(slot.index, $event)"
-                      />
-                    </div>
+                <div
+                  class="tier-card"
+                  cdkDrag
+                  cdkDragPreviewContainer="parent"
+                  [class.tier-primary]="slot.index === 0"
+                  [class.tier-backup]="slot.index > 0"
+                  [class.is-sortable]="canReorder()"
+                >
+                  @if (canReorder()) {
+                    <!-- Six dots in the top right corner, shown on hover or focus, as in Claude. -->
+                    <button
+                      #dragHandle
+                      genericButton
+                      variant="quiet"
+                      size="sm"
+                      iconOnly
+                      type="button"
+                      class="drag-handle"
+                      cdkDragHandle
+                      [attr.aria-label]="'admin.llm.functions.moveSlot' | t: { slot: slot.label }"
+                      (keydown.arrowup)="moveWithKeyboard($event, slot.index, -1)"
+                      (keydown.arrowdown)="moveWithKeyboard($event, slot.index, 1)"
+                    >
+                      <span aria-hidden="true">⠿</span>
+                    </button>
+                  }
 
-                    @if (slot.ref) {
-                      <div class="tier-card-foot" aria-live="polite">
-                        <div class="slot-actions">
+                  <div class="tier-card-body">
+                    <generic-select
+                      variant="listbox"
+                      [placeholder]="'admin.llm.functions.pickModel' | t"
+                      [options]="slot.options"
+                      [value]="slot.ref ?? ''"
+                      (valueChange)="pick(slot.index, $event)"
+                    />
+                  </div>
+
+                  @if (slot.ref || slot.removable) {
+                    <div class="tier-card-foot" aria-live="polite">
+                      <div class="slot-actions">
+                        @if (slot.ref) {
                           <generic-button
                             class="tier-test-btn"
                             [variant]="testButtonVariant(slot.ref)"
@@ -408,10 +401,21 @@
                             [ngTemplateOutlet]="chatButton"
                             [ngTemplateOutletContext]="{ ref: slot.ref, label: slot.label }"
                           />
-                        </div>
+                        }
+                        @if (slot.removable) {
+                          <generic-button
+                            variant="ghost"
+                            size="sm"
+                            class="tier-remove-btn"
+                            [ariaLabel]="'admin.llm.functions.removeBackup' | t: { n: slot.index }"
+                            (click)="removeBackup(slot.index)"
+                          >
+                            {{ 'admin.llm.functions.remove' | t }}
+                          </generic-button>
+                        }
                       </div>
-                    }
-                  </div>
+                    </div>
+                  }
                 </div>
               }
             </div>

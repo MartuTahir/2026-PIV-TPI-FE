@@ -262,6 +262,17 @@ describe('LlmFunctionCardComponent', () => {
     expect(handles().length).toBe(3);
     expect(handles()[0].getAttribute('aria-label')).toContain('Mover Principal');
 
+    // The titles stay put: they are not inside the boxes that travel when dragged.
+    const boxes = Array.from(document.querySelectorAll('.tier-card'));
+    expect(boxes.length).toBe(3);
+    expect(boxes.every(box => box.querySelector('.tier-label') === null)).toBe(true);
+    expect(document.querySelectorAll('.tier-title .tier-label').length).toBe(3);
+
+    // "Quitar" sits with the other actions of the box, and only the backups have it.
+    expect(boxes[0].querySelector('.slot-actions .tier-remove-btn')).toBeNull();
+    expect(boxes[1].querySelector('.slot-actions .tier-remove-btn')).not.toBeNull();
+    expect(boxes[2].querySelector('.slot-actions .tier-remove-btn')).not.toBeNull();
+
     // Dropping the second backup on top makes it the principal; the rest keep their order.
     card.dropSlot({ previousIndex: 2, currentIndex: 0 } as never);
     expect(card.draft()).toEqual({ principal: 'c', backups: ['a', 'b'] });

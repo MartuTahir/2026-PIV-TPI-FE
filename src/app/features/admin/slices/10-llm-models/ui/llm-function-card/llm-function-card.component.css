@@ -379,6 +379,7 @@ generic-select {
 }
 
 .tier-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -393,13 +394,6 @@ generic-select {
   border-color: color-mix(in srgb, var(--tpi-primary) 30%, var(--tpi-border));
 }
 
-.tier-card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
 .tier-badge-label {
   display: flex;
   align-items: center;
@@ -411,9 +405,31 @@ generic-select {
   flex-direction: column;
 }
 
+/* The box leaves room on top for the handle, so it never covers the selector. */
+.tier-card.is-sortable {
+  padding-top: var(--space-6);
+}
+
+.tier-title {
+  display: flex;
+  flex-direction: column;
+}
+
+.tier-title .tier-badge-label {
+  padding: var(--space-2) 0;
+}
+
+/* Six dots in the top right corner: they show when the pointer is over the box or on focus. */
 .drag-handle {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
   color: var(--tpi-text-secondary);
+  font-size: var(--fs-body);
+  line-height: 1;
   cursor: grab;
+  opacity: 0;
+  transition: opacity 0.15s ease;
   touch-action: none;
 }
 
@@ -421,14 +437,23 @@ generic-select {
   cursor: grabbing;
 }
 
+.drag-handle:focus-visible,
+.cdk-drag-preview .drag-handle,
+.tier-card:hover .drag-handle {
+  opacity: 1;
+}
+
+/* No hover on touch screens: the handle is always there. */
+@media (hover: none) {
+  .drag-handle {
+    opacity: 1;
+  }
+}
+
 .tier-label {
   font-size: var(--fs-small);
   font-weight: 600;
   color: var(--tpi-text);
-}
-
-.tier-remove-btn {
-  margin-left: auto;
 }
 
 .tier-card-body {
@@ -563,12 +588,7 @@ generic-select {
   border-top: 1px solid var(--tpi-border);
 }
 
-/* While dragging, the model travels alone: the "si falla" arrow above it stays out of the copy. */
-.cdk-drag-preview .tier-connector {
-  display: none;
-}
-
-.cdk-drag-preview .tier-card {
+.cdk-drag-preview {
   box-shadow: var(--shadow-card);
 }
 
@@ -576,12 +596,12 @@ generic-select {
   opacity: 0.35;
 }
 
-.cdk-drop-list-dragging .tier:not(.cdk-drag-placeholder) {
+.cdk-drop-list-dragging .tier-card:not(.cdk-drag-placeholder) {
   transition: transform 200ms ease;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cdk-drop-list-dragging .tier:not(.cdk-drag-placeholder) {
+  .cdk-drop-list-dragging .tier-card:not(.cdk-drag-placeholder) {
     transition: none;
   }
 }
