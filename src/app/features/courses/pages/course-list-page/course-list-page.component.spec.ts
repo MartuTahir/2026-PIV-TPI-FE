@@ -531,8 +531,8 @@ describe('CourseListPageComponent', () => {
   });
 
   describe('Home Mis Cursos — Tabs & Cohorts Grid (US-14 / T03)', () => {
-    it('renders the page title "Mis Cursos" and filter tabs', () => {
-      expect(compiled.querySelector('h1')?.textContent).toContain('Mis Cursos');
+    it('renders the page title "Mis cursos" and filter tabs', () => {
+      expect(compiled.querySelector('h1')?.textContent).toContain('Mis cursos');
 
       const tabs = compiled.querySelector('generic-tabs');
       expect(tabs).toBeTruthy();

@@ -3527,7 +3527,7 @@
     "language": "Idioma",
     "items": {
       "dashboard": "Página inicial",
-      "courses": "Cursos",
+      "courses": "Meus cursos",
       "challenges": "Desafios",
       "accounting": "Inventário",
       "marketplace": "Mercado",
@@ -14206,7 +14206,7 @@
       "copy": "Copiar",
       "copyFailed": "O código não pôde ser copiado. Selecione-o e copie-o manualmente.",
       "viewCourseAria": "Ver curso {{ name }}",
-      "viewCourse": "Ver curso",
+      "viewCourse": "Abrir curso",
       "roadmap": "Modo Aventura",
       "roadmapAria": "Abrir {{ name }} no Modo Aventura (Roadmap 3D)",
       "readOnly": "Somente leitura",
@@ -16038,8 +16038,8 @@
         "aria": "Seções de presença",
         "take": "Registrar presença",
         "history": "Histórico e alertas",
-        "ranking": "Classificação",
-        "settings": "Configurações"
+        "ranking": "Ranking de presença",
+        "settings": "Regras de presença"
       },
       "studentNav": {
         "mine": "Minha presença"
@@ -16464,7 +16464,7 @@
         "islandsOne": "1 ilha",
         "islandsMany": "{{ count }} ilhas",
         "noDescription": "Expedição de aprendizagem sem descrição carregada.",
-        "openCourse": "Ver curso",
+        "openCourse": "Abrir curso",
         "openRoadmap": "Zarpar",
         "expandDrawer": "Ver cursos",
         "collapseDrawer": "Ocultar cursos"

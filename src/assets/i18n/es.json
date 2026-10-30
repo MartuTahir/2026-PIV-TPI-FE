@@ -3534,7 +3534,7 @@
     "language": "Idioma",
     "items": {
       "dashboard": "Inicio",
-      "courses": "Cursos",
+      "courses": "Mis cursos",
       "challenges": "Desafíos",
       "accounting": "Inventario",
       "marketplace": "Mercado",
@@ -13649,13 +13649,13 @@
     "greetingNamed": "¡Bienvenido, {{ name }}!",
     "subtitle": "Área personal",
     "subtitleStudent": "Área personal · Resumen de cursada y actividades pendientes.",
-    "viewCourses": "Ver Mis Cursos",
+    "viewCourses": "Ver mis cursos",
     "loadingCourses": "Cargando tus cursos...",
     "loadErrorTitle": "No pudimos cargar tus cursos",
     "loadErrorHint": "Probá de nuevo en unos segundos.",
     "retry": "Reintentar",
     "emptyTitle": "Tu inicio todavía no tiene resumen",
-    "emptyDescription": "Gestioná tus cursos desde Mis Cursos.",
+    "emptyDescription": "Gestioná tus cursos desde Mis cursos.",
     "recentCourses": {
       "title": "Mis cursos activos",
       "emptyTitle": "Sin cursos activos",
@@ -14162,7 +14162,7 @@
         "enterFormal": "Continuar cursada",
         "enterWorld": "Entrar al mundo"
       },
-      "title": "Mis Cursos",
+      "title": "Mis cursos",
       "subtitle": "Visualizá y gestioná las materias y cursos a los que estás asociado según tus permisos.",
       "createSubject": "Crear materia",
       "createCourse": "Crear curso",
@@ -14246,7 +14246,7 @@
       "copy": "Copiar",
       "copyFailed": "No se pudo copiar el código. Seleccionalo y copialo manualmente.",
       "viewCourseAria": "Ver curso {{ name }}",
-      "viewCourse": "Ver curso",
+      "viewCourse": "Abrir curso",
       "roadmap": "Modo Aventura",
       "roadmapAria": "Abrir {{ name }} en Modo Aventura (Roadmap 3D)",
       "readOnly": "Solo lectura",
@@ -14578,7 +14578,7 @@
     "layout": {
       "loading": "Cargando datos del curso...",
       "errorTitle": "Error al cargar el curso",
-      "backToCourses": "Volver a Mis Cursos",
+      "backToCourses": "Volver a Mis cursos",
       "archivedTitle": "Curso archivado",
       "archivedBody": "Este curso está archivado: podés consultar su información, pero ya no se puede modificar.",
       "readOnlyTitle": "Acceso de solo lectura",
@@ -16079,8 +16079,8 @@
         "aria": "Secciones de asistencia",
         "take": "Tomar asistencia",
         "history": "Historial y alertas",
-        "ranking": "Ranking",
-        "settings": "Configuración"
+        "ranking": "Ranking de asistencia",
+        "settings": "Reglas de asistencia"
       },
       "studentNav": {
         "mine": "Mi asistencia"
@@ -16482,13 +16482,13 @@
       "day": "Día",
       "sunset": "Atardecer",
       "night": "Noche",
-      "back": "Volver a Mis Cursos",
-      "backToCourses": "Volver a Mis Cursos",
+      "back": "Volver a Mis cursos",
+      "backToCourses": "Volver a Mis cursos",
       "loading": "Cargando muelle...",
       "sidebar": {
         "aria": "Contenido del curso",
         "badge": "Base de Exploración",
-        "title": "Mis Cursos",
+        "title": "Mis cursos",
         "subtitle": "Elegí una expedición para zarpar con tu barco y explorar sus islas.",
         "footer": "Puerto del Archipiélago · Muelle 1",
         "loading": "Cargando cursos...",
@@ -16505,7 +16505,7 @@
         "islandsOne": "1 isla",
         "islandsMany": "{{ count }} islas",
         "noDescription": "Expedición de aprendizaje sin descripción cargada.",
-        "openCourse": "Ver curso",
+        "openCourse": "Abrir curso",
         "openRoadmap": "Zarpar",
         "expandDrawer": "Ver cursos",
         "collapseDrawer": "Ocultar cursos"
@@ -19947,7 +19947,7 @@
     "backToArchipelago": "Volver al archipiélago",
     "pageHeading": "Unidad del roadmap",
     "castleBackWorlds": "Volver al Archipiélago",
-    "castleBackCourses": "Volver a Mis Cursos",
+    "castleBackCourses": "Volver a Mis cursos",
     "viewChallenge": "Ver desafío"
   },
   "roadmapLabels": {

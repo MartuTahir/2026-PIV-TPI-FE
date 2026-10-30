@@ -73,7 +73,6 @@ export interface RoleNavigation {
 
 const dashboard: NavItem = { path: '/dashboard', labelKey: 'navbar.items.dashboard', icon: 'home' };
 const courses: NavItem = { path: '/courses', labelKey: 'navbar.items.courses', icon: 'book' };
-const ranking: NavItem = { path: '/ranking', labelKey: 'navbar.items.ranking', icon: 'trophy' };
 /** Community chat: lives in the top bar, not in the rail, for the roles that have it. */
 export const CHAT_ITEM: NavItem = {
   path: '/chat',
@@ -84,11 +83,6 @@ export const CHAT_ITEM: NavItem = {
 /** Roles that get the chat shortcut in the top bar. */
 /** Gestor has no conversations, so the chat icon stays hidden for that role. */
 export const ROLES_WITH_CHAT: readonly Role[] = ['STUDENT', 'PROFESSOR', 'ADMIN'];
-const marketplace: NavItem = {
-  path: '/marketplace',
-  labelKey: 'navbar.items.marketplace',
-  icon: 'bag',
-};
 
 /**
  * Navigation of the Backoffice roles: the overview, then one rail item per group of sections the
@@ -189,14 +183,14 @@ const ADMIN_NAVIGATION: RoleNavigation = backofficeNavigation(() => true);
  * the mock's sidebar, the secondary ones keep the rest of each role's features reachable.
  */
 export const NAVIGATION_BY_ROLE: Record<Role, RoleNavigation> = {
-  // NAV-15: ranking, market and inventory live in each course, so the student's bar only opens the
-  // home and the courses.
+  // NAV-15: ranking, market and inventory live in each course, so the bar only opens the home and
+  // the courses. The professor manages each course's market and sees its ranking from its tabs.
   STUDENT: {
     primary: [dashboard, courses],
     secondary: [],
   },
   PROFESSOR: {
-    primary: [dashboard, courses, ranking, marketplace],
+    primary: [dashboard, courses],
     secondary: [],
   },
   GESTOR: ADMIN_NAVIGATION,

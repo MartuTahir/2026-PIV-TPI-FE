@@ -61,7 +61,7 @@ describe('StudentCoursesComponent', () => {
   });
 
   it('renders the header with the active tab subtitle', () => {
-    expect(element().textContent).toContain('Mis Cursos');
+    expect(element().textContent).toContain('Mis cursos');
     expect(element().textContent).toContain('activas en curso');
     expect(element().textContent).not.toContain('Ir a Desafíos');
     const hintButton = element().querySelector('.title-row app-help-hint button');

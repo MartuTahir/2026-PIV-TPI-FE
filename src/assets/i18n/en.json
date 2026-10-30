@@ -3534,7 +3534,7 @@
     "language": "Language",
     "items": {
       "dashboard": "Dashboard",
-      "courses": "Courses",
+      "courses": "My courses",
       "challenges": "Challenges",
       "accounting": "Inventory",
       "marketplace": "Marketplace",
@@ -13649,7 +13649,7 @@
     "greetingNamed": "Welcome, {{ name }}!",
     "subtitle": "Personal area",
     "subtitleStudent": "Personal area · Overview of your studies and pending activities.",
-    "viewCourses": "View My Courses",
+    "viewCourses": "View my courses",
     "loadingCourses": "Loading your courses...",
     "loadErrorTitle": "We couldn't load your courses",
     "loadErrorHint": "Please try again in a few seconds.",
@@ -14162,7 +14162,7 @@
         "enterFormal": "Continue course",
         "enterWorld": "Enter the world"
       },
-      "title": "My Courses",
+      "title": "My courses",
       "subtitle": "View and manage the subjects and courses you are associated with according to your permissions.",
       "createSubject": "Create subject",
       "createCourse": "Create course",
@@ -14246,7 +14246,7 @@
       "copy": "Copy",
       "copyFailed": "The code could not be copied. Select it and copy it manually.",
       "viewCourseAria": "View course {{ name }}",
-      "viewCourse": "View course",
+      "viewCourse": "Open course",
       "roadmap": "Adventure Mode",
       "roadmapAria": "Open {{ name }} in Adventure Mode (3D Roadmap)",
       "readOnly": "Read only",
@@ -16079,8 +16079,8 @@
         "aria": "Attendance sections",
         "take": "Take attendance",
         "history": "History and alerts",
-        "ranking": "Ranking",
-        "settings": "Settings"
+        "ranking": "Attendance ranking",
+        "settings": "Attendance rules"
       },
       "studentNav": {
         "mine": "My attendance"
@@ -16488,7 +16488,7 @@
       "sidebar": {
         "aria": "Course contents",
         "badge": "Exploration Base",
-        "title": "My Courses",
+        "title": "My courses",
         "subtitle": "Pick an expedition to set sail with your ship and explore its islands.",
         "footer": "Archipelago Harbor · Pier 1",
         "loading": "Loading courses...",
@@ -16505,7 +16505,7 @@
         "islandsOne": "1 island",
         "islandsMany": "{{ count }} islands",
         "noDescription": "Learning expedition without a description.",
-        "openCourse": "View course",
+        "openCourse": "Open course",
         "openRoadmap": "Set sail",
         "expandDrawer": "View courses",
         "collapseDrawer": "Hide courses"

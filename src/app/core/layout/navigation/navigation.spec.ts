@@ -30,13 +30,8 @@ describe('shell navigation', () => {
     expect(NAVIGATION_BY_ROLE.STUDENT.secondary).toEqual([]);
   });
 
-  it('gives professors the home first, then course management', () => {
-    expect(primaryPaths('PROFESSOR')).toEqual([
-      '/dashboard',
-      '/courses',
-      '/ranking',
-      '/marketplace',
-    ]);
+  it('gives professors only the home and the courses: ranking and market are course tabs', () => {
+    expect(primaryPaths('PROFESSOR')).toEqual(['/dashboard', '/courses']);
     expect(NAVIGATION_BY_ROLE.PROFESSOR.secondary).toEqual([]);
   });
 

@@ -66,14 +66,20 @@ describe('CourseMarketHeaderComponent', () => {
       .items()
       .map(item => item.label);
 
-    expect(labels).toEqual(['Cursos', 'Programación IV', 'Mercado', 'Metas colaborativas', 'Meta']);
+    expect(labels).toEqual([
+      'Mis cursos',
+      'Programación IV',
+      'Mercado',
+      'Metas colaborativas',
+      'Meta',
+    ]);
   });
 
   it('shows the course hierarchy in every market section', async () => {
     await render('Curso uno');
     const breadcrumb = TestBed.inject(BreadcrumbService);
     expect(breadcrumb.items().map(item => item.label)).toEqual([
-      'Cursos',
+      'Mis cursos',
       'Curso uno',
       'Mercado',
       'Vitrina',
@@ -86,7 +92,7 @@ describe('CourseMarketHeaderComponent', () => {
           .items()
           .slice(0, 3)
           .map(item => item.label),
-      ).toEqual(['Cursos', 'Curso uno', 'Mercado']);
+      ).toEqual(['Mis cursos', 'Curso uno', 'Mercado']);
     }
   });
 
