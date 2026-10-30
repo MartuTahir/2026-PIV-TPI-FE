@@ -184,9 +184,32 @@
           (retry)="reloadParticipants()"
         />
       } @else {
+        @if (canWrite() && selectedParticipantIds().length > 0) {
+          <div
+            class="bulk-actions-bar"
+            role="toolbar"
+            [attr.aria-label]="'courses.participants.bulkAria' | t"
+          >
+            <div class="bulk-actions-info">
+              <generic-badge tone="neutral">
+                {{
+                  'courses.participants.bulkSelected'
+                    | t: { count: selectedParticipantIds().length }
+                }}
+              </generic-badge>
+            </div>
+            <div class="bulk-actions-controls">
+              <generic-button variant="ghost" size="sm" (click)="clearSelection()">
+                {{ 'courses.participants.bulkClear' | t }}
+              </generic-button>
+            </div>
+          </div>
+        }
+
         <app-cohort-participants-table
           [participants]="paginatedParticipants()"
           [availableGroups]="availableGroups()"
+          [selectedIds]="selectedParticipantIds()"
           [currentUserId]="currentUserId()"
           [currentUserRole]="currentUserRole()"
           [page]="page()"
@@ -207,6 +230,7 @@
               ? 'courses.participants.noMatchesDescription'
               : 'courses.participants.emptyDescription'
           "
+          (selectionChange)="onSelectionChange($event)"
           (sortChange)="onSortChange($event)"
           (pageChange)="onPageChange($event)"
           (changeRole)="onDirectRoleChange($event)"

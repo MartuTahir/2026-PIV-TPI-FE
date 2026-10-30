@@ -1,3 +1,4 @@
+import { describe, it, expect, beforeEach } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -65,12 +66,12 @@ describe('CourseBaseFormModalComponent', () => {
   });
 
   it('shows error when name exceeds max length or shortName exceeds max length', () => {
-    component.name.set('a'.repeat(201));
+    component.name.set('a'.repeat(101));
     component.submit(new Event('submit') as SubmitEvent);
     expect(component.nameError()).toBeTruthy();
 
     component.name.set('Programación IV');
-    component.shortName.set('a'.repeat(51));
+    component.shortName.set('a'.repeat(21));
     component.submit(new Event('submit') as SubmitEvent);
     expect(component.shortNameError()).toBeTruthy();
   });

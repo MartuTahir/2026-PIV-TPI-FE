@@ -15472,9 +15472,11 @@
       "creating": "Creating...",
       "submit": "Create subject",
       "errors": {
-        "shortNameLength": "The short name can have up to 50 characters.",
+        "shortNameLength": "The short name can have up to 20 characters.",
         "nameRequired": "The name is required.",
-        "nameLength": "The name can have up to 200 characters."
+        "nameLength": "The name can have up to 100 characters.",
+        "shortDescriptionLength": "The short description can have up to 255 characters.",
+        "longDescriptionLength": "The long description can have up to 4000 characters."
       }
     },
     "options": {
@@ -16544,7 +16546,12 @@
         "CARD": "Card",
         "BANNER": "Featured banner",
         "COMPACT": "Compact"
-      }
+      },
+      "editorMode": "Editor mode",
+      "modeVisual": "Visual",
+      "modeCode": "HTML Code",
+      "htmlCode": "HTML Code",
+      "codeHelp": "Write HTML code directly (tags like <button>, <div>, tables and styles)."
     },
     "resourcesEditor": {
       "title": "Section resources",
@@ -16779,7 +16786,10 @@
       "filtersTitle": "Participant filters",
       "filtersDone": "Done",
       "activeAndPendingFilter": "Active and pending",
-      "pendingFilter": "Pending"
+      "pendingFilter": "Pending",
+      "bulkSelected": "{{ count }} selected",
+      "bulkClear": "Deselect all",
+      "bulkAria": "Bulk participant actions"
     },
     "participantsTable": {
       "paginationNoun": "participants",
@@ -16811,7 +16821,9 @@
       },
       "reactivate": "Reactivate participant",
       "reactivateAria": "Reactivate {{ name }}",
-      "rowActionsAria": "Actions for {{ name }}"
+      "rowActionsAria": "Actions for {{ name }}",
+      "selectAllAria": "Select all participants on this page",
+      "selectRowAria": "Select {{ name }}"
     },
     "roster": {
       "title": "Course roster",

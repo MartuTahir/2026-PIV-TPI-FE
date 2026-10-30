@@ -15472,9 +15472,11 @@
       "creating": "Creando...",
       "submit": "Crear materia",
       "errors": {
-        "shortNameLength": "El nombre corto puede tener hasta 50 caracteres.",
+        "shortNameLength": "El nombre corto puede tener hasta 20 caracteres.",
         "nameRequired": "El nombre es obligatorio.",
-        "nameLength": "El nombre puede tener hasta 200 caracteres."
+        "nameLength": "El nombre puede tener hasta 100 caracteres.",
+        "shortDescriptionLength": "La descripción corta puede tener hasta 255 caracteres.",
+        "longDescriptionLength": "La descripción larga puede tener hasta 4000 caracteres."
       }
     },
     "options": {
@@ -16544,7 +16546,12 @@
         "CARD": "Tarjeta",
         "BANNER": "Banner destacado",
         "COMPACT": "Compacta"
-      }
+      },
+      "editorMode": "Modo de edición",
+      "modeVisual": "Visual",
+      "modeCode": "Código HTML",
+      "htmlCode": "Código HTML",
+      "codeHelp": "Escribí código HTML directamente (etiquetas como <button>, <div>, tablas y estilos)."
     },
     "resourcesEditor": {
       "title": "Recursos de la sección",
@@ -16779,7 +16786,10 @@
       "filtersTitle": "Filtros de participantes",
       "filtersDone": "Listo",
       "activeAndPendingFilter": "Activos y pendientes",
-      "pendingFilter": "Pendientes"
+      "pendingFilter": "Pendientes",
+      "bulkSelected": "{{ count }} seleccionados",
+      "bulkClear": "Desmarcar todos",
+      "bulkAria": "Acciones por lote de participantes"
     },
     "participantsTable": {
       "paginationNoun": "participantes",
@@ -16811,7 +16821,9 @@
       },
       "reactivate": "Volver a activar participante",
       "reactivateAria": "Volver a activar a {{ name }}",
-      "rowActionsAria": "Acciones de {{ name }}"
+      "rowActionsAria": "Acciones de {{ name }}",
+      "selectAllAria": "Seleccionar todos los participantes de la página",
+      "selectRowAria": "Seleccionar a {{ name }}"
     },
     "roster": {
       "title": "Padrón del curso",

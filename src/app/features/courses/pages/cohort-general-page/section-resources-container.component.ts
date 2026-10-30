@@ -17,7 +17,6 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
-  GenericConfirmModal,
   GenericIcon,
   type GenericIconName,
 } from '@2026-p4-fe/ui';
@@ -98,7 +97,7 @@ function roadmapKindOf(content: CourseContent): SectionResource['kind'] {
     GenericBadge,
     GenericButton,
     GenericCallout,
-    GenericConfirmModal,
+
     GenericIcon,
     PrerequisiteChipsComponent,
     RepositoryFolderTreeComponent,
@@ -622,23 +621,6 @@ export class SectionResourcesContainerComponent {
     this.nodes()?.openUnitRules();
   }
 
-  /** Opens a file the roadmap nodes list points at by its content id. */
-  /** Material the professor asked to remove, waiting for the confirmation. */
-  readonly resourceToRemove = signal<string | null>(null);
-  readonly resourceToRemoveTitle = computed(
-    () => this.contents().find(item => item.id === this.resourceToRemove())?.title ?? '',
-  );
-
-  askRemoveResource(contentId: string): void {
-    this.resourceToRemove.set(contentId);
-  }
-
-  confirmRemoveResource(): void {
-    const contentId = this.resourceToRemove();
-    this.resourceToRemove.set(null);
-    if (contentId) this.removeResource(contentId);
-  }
-
   /**
    * Deletes a material of the section listed as a pending node (a Courses content). A one-off
    * action: a failure is the global toast.
@@ -651,6 +633,7 @@ export class SectionResourcesContainerComponent {
     });
   }
 
+  /** Opens a file the roadmap nodes list points at by its content id. */
   openFileById(contentId: string): void {
     const content = this.contents().find(item => item.id === contentId);
     if (content) this.openFile(content);
