@@ -452,6 +452,38 @@ describe('ThreadPageComponent', () => {
     component = fixture.componentInstance;
   });
 
+  it('provides fresh, isolated coordinator instances per component instance (no singleton leakage)', () => {
+    const fixture1 = TestBed.createComponent(ThreadPageComponent);
+    const fixture2 = TestBed.createComponent(ThreadPageComponent);
+
+    const comp1 = fixture1.componentInstance;
+    const comp2 = fixture2.componentInstance;
+
+    // Coordinators are scoped to each component instance
+    expect(comp1.attachments).not.toBe(comp2.attachments);
+    expect(comp1.reactions).not.toBe(comp2.reactions);
+    expect(comp1.agent).not.toBe(comp2.agent);
+    expect(comp1.moderation).not.toBe(comp2.moderation);
+
+    // Modifying state in comp1 does not affect comp2
+    comp1.moderation.isEditingPost.set(true);
+    expect(comp2.moderation.isEditingPost()).toBe(false);
+
+    comp1.attachments.attachmentUploads.set([
+      {
+        id: 'upload-1',
+        file: new File([], 'test.png'),
+        status: 'queued',
+        progress: 0,
+        errorKey: null,
+      },
+    ]);
+    expect(comp2.attachments.attachmentUploads()).toEqual([]);
+
+    fixture1.destroy();
+    fixture2.destroy();
+  });
+
   it('shows a single comments counter in the post footer and no separate answers counter', async () => {
     fixture.detectChanges();
     await fixture.whenStable();
@@ -804,7 +836,9 @@ describe('ThreadPageComponent', () => {
     fixture.detectChanges();
 
     expect(
-      (fixture.nativeElement as HTMLElement).querySelector('app-post-attachment-upload'),
+      (fixture.nativeElement as HTMLElement).querySelector(
+        '.post-content-col app-post-attachment-upload',
+      ),
     ).toBeTruthy();
 
     store.setMe({
@@ -814,8 +848,40 @@ describe('ThreadPageComponent', () => {
     fixture.detectChanges();
 
     expect(
-      (fixture.nativeElement as HTMLElement).querySelector('app-post-attachment-upload'),
+      (fixture.nativeElement as HTMLElement).querySelector(
+        '.post-content-col app-post-attachment-upload',
+      ),
     ).toBeNull();
+  });
+
+  it('renders attachments in answers and comments when present', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    component.answers.set([
+      {
+        ...mockPost.answers[0],
+        id: 'answer-1',
+        attachments: [
+          {
+            id: 'att-ans-1',
+            answerId: 'answer-1',
+            filename: 'doc.pdf',
+            fileSize: 2048,
+            contentType: 'application/pdf',
+            uploadedByUserId: 'u-1',
+            previewUrl: 'https://garage.example.com/doc.pdf',
+          },
+        ],
+      },
+    ]);
+    fixture.detectChanges();
+
+    const answerArticle = (fixture.nativeElement as HTMLElement).querySelector('#answer-answer-1');
+    expect(answerArticle).not.toBeNull();
+    const answerAttachments = answerArticle?.querySelector('app-post-attachments');
+    expect(answerAttachments).not.toBeNull();
   });
 
   it('uploads an author-selected Java file and appends the confirmed attachment to the thread', async () => {
@@ -1156,7 +1222,7 @@ describe('ThreadPageComponent', () => {
     await fixture.whenStable();
 
     const downloadSpy = vi
-      .spyOn(component, 'triggerBrowserDownload')
+      .spyOn(component.attachments, 'triggerBrowserDownload')
       .mockImplementation(() => undefined);
 
     component.onDownloadAttachment(mockPost.attachments[0]);

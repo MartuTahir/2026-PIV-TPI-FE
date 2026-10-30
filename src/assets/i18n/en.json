@@ -6906,7 +6906,26 @@
           "publishedSuccess": "Chest published successfully.",
           "deactivatedSuccess": "Chest deactivated successfully.",
           "deletedSuccess": "Chest discarded successfully.",
-          "prizesFrozenNotice": "Prizes and weights are frozen because the chest has already been published."
+          "prizesFrozenNotice": "Prizes and weights are frozen because the chest has already been published.",
+          "groups": {
+            "prizesLabel": "Prizes",
+            "prizesInRarities": "{{ prizes }} in {{ rarities }}",
+            "raritiesOne": "1 rarity",
+            "raritiesMany": "{{ count }} rarities",
+            "averageLabel": "Average value",
+            "averageOfPrice": "{{ percent }} of the price",
+            "abovePrice": "Above the price",
+            "noAverage": "No possible draw",
+            "caption": "Chest prizes grouped by rarity, from Legendary to Common, with their probability",
+            "empty": "The chest has no prizes yet.",
+            "columnPrize": "Prize",
+            "columnType": "Type",
+            "columnValue": "Store price",
+            "columnProbability": "Probability",
+            "share": "Weight {{ weight }} · {{ share }} of the draw",
+            "notDrawn": "Weight 0 · never drawn",
+            "worthMore": "(worth more than the chest)"
+          }
         },
         "status": {
           "DRAFT": "Draft",
@@ -6980,7 +6999,43 @@
           "viewToggleCards": "Cards",
           "viewToggleList": "List",
           "viewToggleCardsTitle": "View as cards",
-          "viewToggleListTitle": "View as list"
+          "viewToggleListTitle": "View as list",
+          "actions": {
+            "viewDetail": "View details",
+            "publish": "Publish",
+            "publishing": "Publishing…",
+            "edit": "Edit",
+            "discardDraft": "Discard draft",
+            "discarding": "Discarding…",
+            "deactivate": "Deactivate",
+            "deactivating": "Deactivating…",
+            "reactivate": "Reactivate",
+            "reactivating": "Reactivating…",
+            "rowLabel": "{{ action }}: {{ name }}"
+          },
+          "modals": {
+            "publishTitle": "Publish the chest?",
+            "publishBody": "“{{ name }}” will be on sale in the course market. After that, its prizes and weights are fixed.",
+            "publishConfirm": "Publish",
+            "publishKeep": "Not yet",
+            "discardTitle": "Discard the draft?",
+            "discardBody": "“{{ name }}” and its prizes are deleted and cannot be recovered.",
+            "discardConfirm": "Discard draft",
+            "keepDraft": "Keep draft"
+          },
+          "toasts": {
+            "published": "You published “{{ name }}”.",
+            "reactivated": "You reactivated “{{ name }}”: it is on sale again.",
+            "deactivated": "You deactivated “{{ name }}”: it can no longer be bought.",
+            "discarded": "You discarded the draft “{{ name }}”.",
+            "notDrawable": "It cannot be published: the chest needs at least one prize and one rarity with weight and prizes. Edit it and try again.",
+            "failed": {
+              "publish": "The chest could not be published. Try again in a few seconds.",
+              "reactivate": "The chest could not be reactivated. Try again in a few seconds.",
+              "deactivate": "The chest could not be deactivated. Try again in a few seconds.",
+              "discardDraft": "The draft could not be discarded. Try again in a few seconds."
+            }
+          }
         },
         "warningTexts": {
           "PRIZE_WORTH_MORE_THAN_CHEST": {
@@ -15598,6 +15653,7 @@
       "urlPlaceholder": "https://…",
       "type": "Resource type",
       "chooseFile": "Choose file",
+      "dropOrSelect": "Drag and drop a file here, or",
       "fileHint": "PDF, Word, Excel, PowerPoint, CSV, TXT, Markdown, PNG, JPG or WEBP. Up to 20 MB.",
       "publishResource": "Publish resource",
       "uploadTitle": "Upload file",
@@ -20445,8 +20501,6 @@
     "visitedCount": "{{ n }} visited",
     "edit": "Edit",
     "delete": "Delete",
-    "deleteConfirmTitle": "Delete this node?",
-    "deleteConfirmMessage": "You are about to delete \"{{ name }}\" from the roadmap. This cannot be undone.",
     "moveUp": "↑ Move up",
     "moveDown": "↓ Move down",
     "newNodeHere": "+ Node in this unit",
@@ -20543,8 +20597,11 @@
     "factVisited": "Visited",
     "deleteBlockedTitle": "This node cannot be deleted",
     "deleteBlockedBody": "It would leave these without a path from the start: {{ names }}. Connect that content to the rest of the path and try again.",
-    "deleteConnectedTitle": "This node is connected",
-    "deleteConnectedBody": "It is a prerequisite of: {{ names }}. Deleting it removes that relationship from the path.",
+    "deleteDependentsTitle": "«{{ name }}» is a prerequisite of other nodes",
+    "deleteDependentsLead": "These nodes need it to open:",
+    "deleteDependentsAnywayNote": "You can edit their rules first: we take you to each one and then back here. Or remove it anyway: it leaves the plain prerequisites of those nodes; if one uses it inside a rule group, it is not removed from there.",
+    "deleteAnyway": "Remove anyway",
+    "editDependents": "Edit dependents",
     "deleteChangePrerequisites": "Change prerequisites",
     "deleteBackToPrerequisites": "Choose prerequisites again",
     "deleteSure": "Are you sure?",
@@ -26533,7 +26590,11 @@
           "position": "Image {{ current }} of {{ total }}",
           "loading": "Loading preview",
           "error": "Could not show {{ filename }}. Try downloading it.",
-          "thumbnailError": "No preview"
+          "thumbnailError": "No preview",
+          "viewPdf": "View PDF",
+          "viewPdfAria": "Open preview of {{ filename }}",
+          "openInNewTab": "Open in new tab",
+          "pdfError": "Could not display the PDF \"{{ filename }}\". Try downloading it."
         },
         "text": {
           "copy": "Copy",

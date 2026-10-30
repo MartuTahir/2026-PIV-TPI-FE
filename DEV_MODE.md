@@ -22,7 +22,7 @@ Los tres comparten el mismo código y el mismo build; lo único que cambia es el
 ## Por qué existe
 
 1. **Tema 01 (Identidad) todavía no existe.** El login se resuelve con el mock server de
-   `mock-server/` en `http://localhost:8001`. `proxy.conf.json` ya apunta `/api/v1/auth`
+   `mock-server/` en `http://localhost:8001`. `proxy.conf.json` ya apunta `/api/users`
    a ese puerto, así que el mock de auth es necesario en los tres modos.
 2. **El tutor externo todavía es un fake.** El backend de Tema 05 expone las rutas del
    tutor, pero el proveedor LLM real aún no está integrado. El mock permite simular la
@@ -40,7 +40,7 @@ Los tres comparten el mismo código y el mismo build; lo único que cambia es el
 ### `npm run dev` (backend real, alumno)
 
 - Proxy por defecto: `/api/practical-challenge` → `http://localhost:8086` (backend real,
-  con header fijo `STUDENT`); `/api/v1/auth` → `http://localhost:8001` (mock de auth).
+  con header fijo `STUDENT`); `/api/users` → `http://localhost:8001` (mock de auth).
 - La apertura del intento, el guardado y la entrega se ejecutan contra el backend real y,
   a través de él, contra GitHub con el proveedor configurado.
 - El desafío y el intento del launcher son reales (los crea el backend de forma
@@ -220,7 +220,7 @@ npm run verify  # lint, formato y pruebas
 
 | Ruta                                                                  | `npm run dev`                                | `npm run dev:mock`               | `npm run dev:professor`       |
 | --------------------------------------------------------------------- | -------------------------------------------- | -------------------------------- | ----------------------------- |
-| `/api/v1/auth`                                                        | mock `:8001`                                 | mock `:8001`                     | mock `:8001`                  |
+| `/api/users`                                                          | mock `:8001`                                 | mock `:8001`                     | mock `:8001`                  |
 | `/api/practical-challenge` (intento, desafío, archivos, sync, submit) | backend `:8086` (`STUDENT`)                  | mock `:8001` → reenvía a `:8086` | backend `:8086` (`PROFESSOR`) |
 | `/api/practical-challenge/engine/evaluate` (solo reintento manual)    | backend `:8086`                              | mock `:8001` → reenvía a `:8086` | backend `:8086`               |
 | `/api/practical-challenge/attempts/{id}/correction`                   | backend `:8086`                              | mock `:8001` → reenvía a `:8086` | backend `:8086`               |
