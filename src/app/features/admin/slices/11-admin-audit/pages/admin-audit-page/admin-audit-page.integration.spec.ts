@@ -93,11 +93,11 @@ describe('AdminAuditPageComponent with the real filters and service (cross-testi
     // WHEN
     const request = answerAudit();
 
-    // THEN one request, bounded to the week on screen (answerAudit expects exactly one)
+    // THEN one request, from a week ago up to the present (answerAudit expects exactly one)
     const from = new Date(request.request.params.get('from') ?? '');
-    const to = new Date(request.request.params.get('to') ?? '');
-    const days = (to.getTime() - from.getTime()) / 86_400_000;
+    const days = (Date.now() - from.getTime()) / 86_400_000;
     expect(filters.period()).toBe('7d');
+    expect(request.request.params.has('to')).toBe(false);
     expect(days).toBeGreaterThan(7);
     expect(days).toBeLessThan(8);
   });
@@ -132,20 +132,20 @@ describe('AdminAuditPageComponent with the real filters and service (cross-testi
     expect(request.request.params.get('eventType')).toBe('PARAMETER_CHANGED');
   });
 
-  it('changingTheTheme_dropsTheEventsOfAnotherTheme', () => {
-    // GIVEN an event of the parameters group already chosen
+  it('everyOfferedEvent_isOneTheBackofficeAuditAnswers', () => {
+    // GIVEN
     answerAudit();
-    filters.toggleEvent('PARAMETER_CHANGED');
-    filters.setEntity('security');
+    filters.setEntity('parameters');
     filters.period.set('any');
 
     // WHEN
     fixture.detectChanges();
     const request = answerAudit();
 
-    // THEN: the parameter event does not travel with the security theme
-    expect(request.request.params.get('eventType')).toBe(eventsOf('security'));
-    expect(request.request.params.get('eventType')).not.toContain('PARAMETER_CHANGED');
+    // THEN: no theme sends a type that GET /backoffice/audit can only answer with an empty page
+    expect(request.request.params.get('eventType')).toBe(
+      'PARAMETER_CHANGED,PARAMETER_DEFINITION_CREATED',
+    );
   });
 
   it('newThemeFromAnotherPage_startsAgainFromTheFirstPage', () => {
@@ -156,20 +156,20 @@ describe('AdminAuditPageComponent with the real filters and service (cross-testi
     expect(thirdPage.request.params.get('offset')).toBe(String(2 * AUDIT_PAGE_SIZE));
 
     // WHEN
-    filters.setEntity('credentials');
+    filters.setEntity('parameters');
     filters.period.set('any');
     fixture.detectChanges();
     const request = answerAudit();
 
     // THEN
     expect(request.request.params.get('offset')).toBe('0');
-    expect(request.request.params.get('eventType')).toBe(eventsOf('credentials'));
+    expect(request.request.params.get('eventType')).toBe(eventsOf('parameters'));
   });
 
   it('clear_afterATheme_sendsNoEventTypeFilterAgain', () => {
     // GIVEN
     answerAudit();
-    filters.setEntity('system');
+    filters.setEntity('parameters');
     filters.period.set('any');
     fixture.detectChanges();
     answerAudit();

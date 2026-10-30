@@ -45,8 +45,9 @@ describe('Feature: Badges Catalog (BDD)', (): void => {
     type: 'CROSS_CUTTING',
     name: 'Insignia Inicial',
     description: 'Insignia inicial del curso',
-    criterion: 'ZONE_P90',
-    criterionValue: null,
+    // Its rule is not the one the scenarios create: a repeated rule cannot be saved (the backend says 409).
+    criterion: 'MIN_XP',
+    criterionValue: 100,
     nodeId: null,
     iconCode: 'GENERIC_STAR',
   };
@@ -64,7 +65,7 @@ describe('Feature: Badges Catalog (BDD)', (): void => {
         provideSpanishI18n(),
         HttpBadgesAdapter,
         { provide: BadgesDataPort, useExisting: HttpBadgesAdapter },
-        // A teacher with `roadmap.badge.read`: without it the page sends no catalog request.
+        // A teacher with `roadmap.badges.read`: without it the page sends no catalog request.
         { provide: PermissionsService, useValue: { can: (): boolean => true } },
         {
           provide: RoadmapRoleService,
@@ -95,6 +96,10 @@ describe('Feature: Badges Catalog (BDD)', (): void => {
       timestamp: '2026-10-06T00:00:00Z',
     };
     initReq.flush(envelope);
+    // The editor also asks for the course's level curve, to know how many levels a badge can ask for.
+    httpTesting
+      .match(`/api/roadmap/courses/${COURSE_ID}/effective-parameters`)
+      .forEach(req => req.flush({ level_curve: [] }));
     await harness.fixture.whenStable();
 
     fixture = {
@@ -116,7 +121,7 @@ describe('Feature: Badges Catalog (BDD)', (): void => {
         comp.name.set('Maestro del Algoritmo');
         comp.iconSel.set('GENERIC_GEM');
         comp.type.set('CROSS_CUTTING');
-        comp.criterion.set('ZONE_P90');
+        comp.criterion.set('FIRST_ON_NODE');
         fixture.detectChanges();
       });
 
@@ -130,12 +135,13 @@ describe('Feature: Badges Catalog (BDD)', (): void => {
           expect(postReq.request.method).toBe('POST');
           expect(postReq.request.body).toEqual({
             name: 'Maestro del Algoritmo',
-            description: 'Entrada a zona P90',
+            description: 'Primero en completar un nodo',
             type: 'CROSS_CUTTING',
-            criterion: 'ZONE_P90',
+            criterion: 'FIRST_ON_NODE',
             criterionValue: null,
             nodeId: null,
             iconCode: 'GENERIC_GEM',
+            iconTier: null,
           });
 
           const createdBadgeDto: BackendBadgeResponse = {
@@ -143,8 +149,8 @@ describe('Feature: Badges Catalog (BDD)', (): void => {
             origin: 'TEACHER',
             type: 'CROSS_CUTTING',
             name: 'Maestro del Algoritmo',
-            description: 'Entrada a zona P90',
-            criterion: 'ZONE_P90',
+            description: 'Primero en completar un nodo',
+            criterion: 'FIRST_ON_NODE',
             criterionValue: null,
             nodeId: null,
             iconCode: 'GENERIC_GEM',
@@ -178,7 +184,7 @@ describe('Feature: Badges Catalog (BDD)', (): void => {
           // Form closes and saving resets
           expect(comp.saving()).toBe(false);
           expect(comp.showForm()).toBe(false);
-          expect(root.querySelector('form.catalog-form')).toBeNull();
+          expect(root.querySelector('form.editor-modal')).toBeNull();
 
           // Catalog refreshes with updated badge list
           expect(comp.badges().length).toBe(2);
@@ -198,7 +204,7 @@ describe('Feature: Badges Catalog (BDD)', (): void => {
         comp.name.set('Insignia Invalida');
         comp.iconSel.set('GENERIC_STAR');
         comp.type.set('CROSS_CUTTING');
-        comp.criterion.set('ZONE_P90');
+        comp.criterion.set('FIRST_ON_NODE');
         fixture.detectChanges();
       });
 
@@ -227,7 +233,7 @@ describe('Feature: Badges Catalog (BDD)', (): void => {
           // Form stays open
           expect(comp.saving()).toBe(false);
           expect(comp.showForm()).toBe(true);
-          expect(root.querySelector('form.catalog-form')).toBeTruthy();
+          expect(root.querySelector('form.editor-modal')).toBeTruthy();
 
           // A role=alert shows the error
           const alertEl = root.querySelector('[role="alert"]');
@@ -239,7 +245,10 @@ describe('Feature: Badges Catalog (BDD)', (): void => {
           // Nothing added to the catalog
           expect(comp.badges().length).toBe(1);
           expect(comp.badges()[0].name).toBe('Insignia Inicial');
-          expect(root.textContent).not.toContain('Insignia Invalida');
+          // The form's preview shows what is being typed, so only the catalog is checked.
+          expect(root.querySelector('.catalog-grid')?.textContent).not.toContain(
+            'Insignia Invalida',
+          );
           expect(root.querySelector('.catalog-count')?.textContent).toContain('1 en total');
         });
       });
@@ -254,7 +263,7 @@ describe('Feature: Badges Catalog (BDD)', (): void => {
         comp.name.set('Insignia Ajena');
         comp.iconSel.set('GENERIC_STAR');
         comp.type.set('CROSS_CUTTING');
-        comp.criterion.set('ZONE_P90');
+        comp.criterion.set('FIRST_ON_NODE');
         fixture.detectChanges();
       });
 
@@ -288,7 +297,7 @@ describe('Feature: Badges Catalog (BDD)', (): void => {
           // Form stays open
           expect(comp.saving()).toBe(false);
           expect(comp.showForm()).toBe(true);
-          expect(root.querySelector('form.catalog-form')).toBeTruthy();
+          expect(root.querySelector('form.editor-modal')).toBeTruthy();
 
           // Catalog is unchanged
           expect(comp.badges().length).toBe(1);

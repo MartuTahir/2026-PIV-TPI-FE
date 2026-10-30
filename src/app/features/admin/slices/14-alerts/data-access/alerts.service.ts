@@ -34,14 +34,15 @@ export class AlertsService {
    * Reactive resource to list alert thresholds, optionally filtered by course identifier.
    *
    * @param courseId optional signal providing the course filter.
-   * @param enabled false when the account cannot read the thresholds: nothing is requested.
+   * @param enabled optional signal or boolean controlling whether requests should be issued.
    */
   thresholdsResource(
     courseId?: Signal<string | null>,
-    enabled = true,
+    enabled: Signal<boolean> | boolean = true,
   ): HttpResourceRef<AlertThreshold[] | undefined> {
     return this.http.resource<AlertThreshold[]>(() => {
-      if (!enabled) return undefined;
+      const isEnabled = typeof enabled === 'function' ? enabled() : enabled;
+      if (!isEnabled) return undefined;
       const course = courseId?.();
       return course
         ? `${ALERT_THRESHOLDS_ENDPOINT}?courseId=${encodeURIComponent(course)}`

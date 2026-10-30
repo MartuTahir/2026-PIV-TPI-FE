@@ -100,6 +100,27 @@ export interface AuctionPage {
   readonly page: PageMetadata;
 }
 
+/** State of one bid amount in the staff history: winning, current, raised since, or withdrawn. */
+export type AuctionBidStatus = 'WINNING' | 'ACTIVE' | 'REPLACED' | 'WITHDRAWN';
+
+/** One bid of an auction as staff read it (`GET /auctions/{id}/bids`), amounts always visible. */
+export interface AuctionBidHistoryItem {
+  /** Id of this confirmed amount: every raise of a student is its own row. */
+  readonly bidId: number;
+  readonly studentId: string;
+  /** Name from the cohort roster; `null` when the roster cannot resolve it. */
+  readonly displayName?: string | null;
+  readonly amount: number;
+  readonly placedAt: string;
+  readonly status: AuctionBidStatus;
+}
+
+/** Every bid of an auction, newest first. */
+export interface AuctionBidHistoryPage {
+  readonly content: readonly AuctionBidHistoryItem[];
+  readonly page: PageMetadata;
+}
+
 /** Swagger `AuctionLaunchShieldConfiguration`. */
 export interface AuctionShieldConfiguration {
   readonly charges?: number;

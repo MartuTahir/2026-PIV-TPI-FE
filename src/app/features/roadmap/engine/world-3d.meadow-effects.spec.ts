@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LoggerService } from '../../../core/logger/logger.service';
 import { AssetCacheService } from './asset-cache.service';
 import { AvatarModularService } from './avatar-modular.service';
+import { provideWorldAudioTesting } from './world-audio.testing';
 import { TabletopBuilder } from './tabletop-props';
 import { World3dService } from './world-3d.service';
 import { WorldTextures } from './world-3d.textures';
@@ -82,6 +83,7 @@ describe('World3dService meadow immersive surroundings', () => {
           },
         },
         { provide: AvatarModularService, useValue: { resetCaches: vi.fn() } },
+        provideWorldAudioTesting(),
         { provide: LoggerService, useValue: logger },
       ],
     });

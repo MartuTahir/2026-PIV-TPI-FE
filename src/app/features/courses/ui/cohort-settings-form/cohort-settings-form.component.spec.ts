@@ -76,6 +76,13 @@ describe('CohortSettingsFormComponent', () => {
     );
   }
 
+  function saveErrorCallout(): string {
+    return (
+      (fixture.nativeElement as HTMLElement).querySelector('generic-callout[tone="danger"]')
+        ?.textContent ?? ''
+    );
+  }
+
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [CohortSettingsFormComponent],
@@ -466,7 +473,6 @@ describe('CohortSettingsFormComponent', () => {
       'links',
       'integrations',
       'ai',
-      'advanced',
       'danger',
     ]);
   });
@@ -510,7 +516,7 @@ describe('CohortSettingsFormComponent', () => {
 
     submit();
 
-    expect(component.openSection()).toBe('advanced');
+    expect(component.openSection()).toBe('enrollment');
   });
 
   it('tells in the save bar that there are unsaved changes and only then enables saving', () => {
@@ -529,10 +535,11 @@ describe('CohortSettingsFormComponent', () => {
     expect(saveButton().disabled).toBe(false);
   });
 
-  it('shows the save result in the save bar and hides the bar when read-only', () => {
+  it('shows the save result next to the save bar and hides the bar when read-only', () => {
     fixture.componentRef.setInput('saveError', 'No tenés permiso para modificar este curso.');
     render();
-    expect(saveStatus()).toBe('No tenés permiso para modificar este curso.');
+    // A failed save is a danger callout above the bar, not a line of the status text.
+    expect(saveErrorCallout()).toContain('No tenés permiso para modificar este curso.');
 
     fixture.componentRef.setInput('saveError', '');
     fixture.componentRef.setInput('saveSuccess', true);
@@ -874,7 +881,7 @@ describe('CohortSettingsFormComponent', () => {
       component.displayName.set('x'.repeat(101));
       component.registrationAlertDays.set('0');
 
-      expect([...component.invalidSections()]).toEqual(['general', 'advanced']);
+      expect([...component.invalidSections()]).toEqual(['general', 'enrollment']);
     });
 
     it('draws the danger zone in its own tone and never marks it', () => {
@@ -985,13 +992,14 @@ describe('CohortSettingsFormComponent', () => {
       expect(buttons()[1].textContent).toContain('Guardando');
     });
 
-    it('prefers the save error over the change count', () => {
+    it('keeps the change count while the save error is shown above the bar', () => {
       fixture.componentRef.setInput('saveError', 'No se pudo guardar.');
       render();
       component.displayName.set('Otra');
       fixture.detectChanges();
 
-      expect(saveStatus()).toBe('No se pudo guardar.');
+      expect(saveErrorCallout()).toContain('No se pudo guardar.');
+      expect(saveStatus()).toBe('Tenés 1 cambio sin guardar');
     });
   });
 
@@ -1064,14 +1072,13 @@ describe('CohortSettingsFormComponent', () => {
       expect(component.summaries().enrollment).toContain('Inscripción: cerrada');
     });
 
-    it('labels the AI usage and the advanced alert', () => {
+    it('labels the AI usage', () => {
       render();
       component.aiSwitch.set(false);
 
       expect(component.summaries().ai).toBe(
         'Modificado · IA: deshabilitada · Autoría: deshabilitada',
       );
-      expect(component.summaries().advanced).toBe('Alerta de inscripción: a los 7 días');
     });
   });
 });

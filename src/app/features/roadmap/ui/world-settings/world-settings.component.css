@@ -55,26 +55,12 @@ generic-modal.world-settings-modal .tpi-modal-foot {
   border-right: var(--border-width) solid var(--border-subtle);
 }
 
-.world-menu-group-title,
 .world-settings-nav generic-button button {
   font-size: var(--fs-small);
   display: flex;
   justify-content: flex-start;
   align-items: center;
   gap: var(--space-2);
-}
-
-.world-menu-group-title {
-  padding: var(--space-2);
-  font-size: var(--fs-small);
-  font-weight: 600;
-}
-
-.world-menu-subnav {
-  display: grid;
-  gap: var(--space-1);
-  padding-left: var(--space-3);
-  margin-bottom: var(--space-2);
 }
 
 .world-settings-content {
@@ -113,7 +99,6 @@ generic-modal.world-settings-modal .tpi-modal-foot {
 }
 
 .world-volume-heading output,
-.world-menu-balances strong,
 .world-menu-ranking strong {
   font-variant-numeric: tabular-nums;
 }
@@ -173,30 +158,6 @@ generic-modal.world-settings-modal .tpi-modal-foot {
   outline: 2px solid var(--text-primary);
   outline-offset: var(--space-1);
   border-radius: var(--radius-pill);
-}
-
-.world-menu-summary,
-.world-menu-balances,
-.world-menu-balances > span {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.world-menu-summary,
-.world-menu-balances {
-  flex-wrap: wrap;
-  justify-content: space-between;
-  margin-bottom: var(--space-4);
-}
-
-.world-menu-score {
-  font-size: var(--fs-h2);
-}
-
-.world-menu-feedback {
-  margin: var(--space-4) 0;
-  line-height: 1.5;
 }
 
 .world-menu-wellbeing-panel {
@@ -454,22 +415,6 @@ generic-modal.world-settings-modal .tpi-modal-foot {
   min-height: 0;
 }
 
-/* Reuse the real inventory and equipment flow in the menu, without its page chrome. */
-.world-menu-inventory .bar,
-.world-menu-inventory app-inventory-hud > .title {
-  display: none;
-}
-
-.world-menu-inventory app-inventory-hud > .stage {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.world-menu-inventory app-inventory-board,
-.world-menu-inventory app-inventory-dock {
-  position: static;
-  padding: var(--space-3);
-}
-
 @media (width <= 600px) {
   .world-settings-layout {
     grid-template-columns: 9rem minmax(0, 1fr);
@@ -517,31 +462,11 @@ generic-modal.world-settings-modal .tpi-modal-foot {
   font-size: var(--fs-micro);
 }
 
-.world-menu-ranking-columns .world-menu-top-ten {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  margin: 0;
-}
-
-.world-menu-ranking-columns .world-menu-top-ten li {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: var(--space-2);
-  padding: var(--space-2);
-  font-size: var(--fs-micro);
-}
-
-@media (width <= 600px) {
-  .world-menu-ranking-columns {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 .world-menu-ranking-columns generic-table.world-menu-top-ten {
   --fs-micro: calc(var(--fs-small) * 0.85);
 
   display: block;
+  margin: 0;
   min-width: 0;
   max-width: 100%;
   height: 100%;

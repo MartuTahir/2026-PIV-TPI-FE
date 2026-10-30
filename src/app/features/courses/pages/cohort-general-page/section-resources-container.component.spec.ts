@@ -268,40 +268,18 @@ describe('SectionResourcesContainerComponent', () => {
   });
 
   describe('removing a resource node', () => {
-    function confirmButton(label: string): HTMLElement | undefined {
-      return Array.from(
-        document.querySelectorAll<HTMLElement>('generic-confirm-modal button'),
-      ).find(button => button.textContent?.includes(label));
-    }
-
     beforeEach(() => {
       fixture.componentRef.setInput('editNodes', true);
       fixture.detectChanges();
     });
 
-    it('asks before deleting and does not call the service until confirmed', () => {
-      fixture.componentInstance.askRemoveResource(FILE_CONTENT.id);
+    it('deletes the content through the service and reloads contents', () => {
+      fixture.componentInstance.removeResource(FILE_CONTENT.id);
       fixture.detectChanges();
 
-      expect(document.body.textContent).toContain('¿Querés eliminar «Guía.pdf» de la sección?');
-      expect(service.deleteContent).not.toHaveBeenCalled();
-
-      confirmButton('Eliminar')?.click();
-      fixture.detectChanges();
-
+      // A one-off action: a failure is the global toast.
       expect(service.deleteContent).toHaveBeenCalledWith(FILE_CONTENT.id);
       expect(service.contentsResource.reload).toHaveBeenCalled();
-      expect(document.body.textContent).not.toContain('¿Querés eliminar');
-    });
-
-    it('keeps the resource when the professor cancels', () => {
-      fixture.componentInstance.askRemoveResource(FILE_CONTENT.id);
-      fixture.detectChanges();
-      confirmButton('Cancelar')?.click();
-      fixture.detectChanges();
-
-      expect(service.deleteContent).not.toHaveBeenCalled();
-      expect(document.body.textContent).not.toContain('¿Querés eliminar');
     });
   });
 

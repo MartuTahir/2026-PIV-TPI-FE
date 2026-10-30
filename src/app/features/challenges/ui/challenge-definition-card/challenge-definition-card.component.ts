@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 
 import {
+  GenericCallout,
   GenericCarousel,
   GenericCarouselOption,
   GenericSegmented,
@@ -20,12 +21,16 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { FieldHelpComponent } from '../field-help/field-help.component';
 import { ChallengeRichTextFieldComponent } from '../challenge-rich-text-field/challenge-rich-text-field.component';
 import { LanguageCatalogService } from '../../practical-challenges/data-access/language-catalog.service';
-import { ChallengeType } from '../../practical-challenges/data-access/practical-challenges.models';
+import { TechnologySelectionStore } from '../../practical-challenges/data-access/technology-selection.store';
+import { LanguageCatalogNoticeComponent } from '../../practical-challenges/ui/language-catalog-notice/language-catalog-notice.component';
+import { TechnologyCompositionSummaryComponent } from '../../practical-challenges/ui/technology-composition-summary/technology-composition-summary.component';
+import { TechnologySelectorComponent } from '../../practical-challenges/ui/technology-selector/technology-selector.component';
 
 @Component({
   selector: 'app-challenge-definition-card',
   standalone: true,
   imports: [
+    GenericCallout,
     GenericCarousel,
     GenericSegmented,
     GenericSelect,
@@ -33,6 +38,9 @@ import { ChallengeType } from '../../practical-challenges/data-access/practical-
     ChallengeRichTextFieldComponent,
     TPipe,
     FieldHelpComponent,
+    LanguageCatalogNoticeComponent,
+    TechnologyCompositionSummaryComponent,
+    TechnologySelectorComponent,
   ],
   templateUrl: './challenge-definition-card.component.html',
   styleUrl: './challenge-definition-card.component.css',
@@ -50,9 +58,18 @@ export class ChallengeDefinitionCardComponent {
   readonly programmingLanguage = model('');
   readonly mode = model<'rich' | 'manual'>('rich');
   readonly practicalTypeOptions = input<{ value: string; label: string }[]>([]);
-  readonly languageOptions = input<{ value: string; label: string }[]>([]);
   readonly frontendKind = model('none');
-  private readonly languageCatalog = inject(LanguageCatalogService);
+  protected readonly languageCatalog = inject(LanguageCatalogService);
+  /** The pick and the backend's answer; provided by the page so the page can read them too. */
+  protected readonly selection = inject(TechnologySelectionStore);
+  protected readonly reasons = computed(() =>
+    Object.fromEntries(
+      this.selection.options().map(option => [option.id, this.selection.disabledReason(option)]),
+    ),
+  );
+  protected readonly availableCount = computed(
+    () => this.selection.options().filter(option => option.available).length,
+  );
 
   readonly disabled = input(false);
   readonly isTypeLocked = input(false);
@@ -62,34 +79,6 @@ export class ChallengeDefinitionCardComponent {
   readonly descriptionError = input('');
   readonly typeError = input('');
   readonly difficultyError = input('');
-
-  /** Refactoring is a single-project challenge: the frontend selector does not apply. */
-  readonly isRefactoring = computed(
-    () => this.practicalType() === String(ChallengeType.Refactoring),
-  );
-
-  readonly frontendKinds = computed(() =>
-    this.isRefactoring()
-      ? ['none']
-      : (this.languageCatalog.descriptor(this.programmingLanguage())?.availableFrontendKinds ?? [
-          'none',
-        ]),
-  );
-
-  readonly offersFrontendChoices = computed(() =>
-    this.frontendKinds().some(frontendKind => frontendKind !== 'none'),
-  );
-
-  readonly frontendOptions = computed(() => {
-    this.i18n.lang();
-    return this.frontendKinds().map(frontendKind => {
-      const key = `practicalFrontend.options.${frontendKind}`;
-      return {
-        value: frontendKind,
-        label: this.i18n.has(key) ? this.i18n.t(key) : frontendKind,
-      };
-    });
-  });
 
   readonly modeOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
@@ -168,18 +157,5 @@ export class ChallengeDefinitionCardComponent {
   onDifficultyChange(difficulty: string): void {
     if (this.disabled() || this.readOnly()) return;
     this.difficulty.set(difficulty as 'BASIC' | 'MEDIUM' | 'ADVANCED');
-  }
-
-  onLanguageChange(language: string): void {
-    if (this.disabled() || this.readOnly()) return;
-    this.programmingLanguage.set(language);
-    if (!this.frontendKinds().includes(this.frontendKind())) this.frontendKind.set('none');
-  }
-
-  /** The parent controls the type through the model; keep the frontend reset here too. */
-  onPracticalTypeChange(practicalType: string): void {
-    if (this.disabled() || this.readOnly()) return;
-    this.practicalType.set(practicalType);
-    if (this.isRefactoring()) this.frontendKind.set('none');
   }
 }

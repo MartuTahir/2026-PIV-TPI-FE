@@ -138,6 +138,19 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
       ),
   },
   {
+    // Grading (10.2/10.3b/10.6): the professor reviews the attempt and corrects its grades. With
+    // unapplied changes, the page asks before leaving. It lives under `teacher/`, not `attempts/`,
+    // because the student view requires the STUDENT role.
+    path: 'teacher/attempts/:attemptId',
+    canActivate: [localRoleGuard('PROFESSOR')],
+    canDeactivate: [unsavedChangesGuard],
+    title: () => inject(I18nPort).t('teacherAttempt.title'),
+    loadComponent: () =>
+      import('./pages/teacher-attempt-detail-page/teacher-attempt-detail-page.component').then(
+        m => m.TeacherAttemptDetailPageComponent,
+      ),
+  },
+  {
     // HU36/HU56: la cola de correccion manual del profesor, sin datos del alumno.
     path: 'corrections',
     canActivate: [localRoleGuard('PROFESSOR')],
@@ -154,6 +167,16 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
     loadComponent: () =>
       import('./pages/rectify-answers-page/rectify-answers-page.component').then(
         m => m.RectifyAnswersPageComponent,
+      ),
+  },
+  {
+    // O-6 and HU53: the professor resolves grade recalculation conflicts without student data.
+    path: 'recalculation-conflicts',
+    canActivate: [localRoleGuard('PROFESSOR')],
+    title: () => inject(I18nPort).t('recalculationConflicts.title'),
+    loadComponent: () =>
+      import('./pages/recalculation-conflicts-page/recalculation-conflicts-page.component').then(
+        m => m.RecalculationConflictsPageComponent,
       ),
   },
   {

@@ -1,19 +1,19 @@
 import type { HelpSources } from '../../../../core/ui/help-hint/help-hint.models';
 import type { ADMIN_AUDIT_HELP_TOPICS } from './help-topics';
 
-/**
- * What the audit endpoint serves: the parameter history, with its two event types; a creation is
- * the first version of a definition no migration seeded, whoever wrote it.
- */
+/** What the audit endpoint serves: the parameter history, with its event types. */
 const CONTRACT = 'tpi-backoffice@d3b04d89:docs/Contracts/CONTRATOS.md';
 
-/** A seeded definition is never a creation, so its first value shows as a change. */
+/**
+ * The history is the one of the caller's organization (`OrganizationContext.requireOrganizationId`
+ * and the organization's history repository), and every row it serves is a `PARAMETER_CHANGED`.
+ */
 const AUDIT_QUERY =
-  'tpi-backoffice@d3b04d89:src/main/java/ar/edu/utn/frc/tup/p4/administration/services/impl/AdministrativeAuditQueryServiceImpl.java';
+  'tpi-backoffice@2c3fd221:src/main/java/ar/edu/utn/frc/tup/p4/administration/services/impl/AdministrativeAuditQueryServiceImpl.java';
 
-/** The platform also rewrites values on its own (`SYSTEM_ALIGN`), with a new version each time. */
-const PLATFORM_ADJUSTMENTS =
-  'tpi-backoffice@d3b04d89:src/main/resources/db/migration/V24__global_parameter_skillhub_alignment.sql';
+/** `GET /backoffice/audit` needs `backoffice.audit.read` at organization scope. */
+const AUDIT_CONTROLLER =
+  'tpi-backoffice@2c3fd221:src/main/java/ar/edu/utn/frc/tup/p4/administration/controllers/audit/AdministrativeAuditController.java';
 
 /** Before is the previous version and after the one of the row; a creation lists its definition. */
 const MAPPER =
@@ -30,9 +30,9 @@ const SYSTEM_ACTOR = '2026-PIV-TPI-FE@d388c7a7:src/app/features/admin/data-acces
 const DIFF_VIEW =
   '2026-PIV-TPI-FE@d388c7a7:src/app/features/admin/slices/11-admin-audit/data-access/audit-diff.view.ts';
 
-/** "Cambió" on a changed row, and "nuevo registro" whenever there is no previous value. */
+/** "Cambió" on a changed row, "Valor inicial" for a created record, "Sin valor previo" otherwise. */
 const DIFF_TABLE =
-  '2026-PIV-TPI-FE@eaaf41da:src/app/features/admin/slices/11-admin-audit/ui/audit-diff/audit-diff.component.ts';
+  '2026-PIV-TPI-FE@1bca98998:src/app/features/admin/slices/11-admin-audit/ui/audit-diff/audit-diff.component.ts';
 
 /** The definitions were written and approved by the owner of the screen. */
 const OWNER =
@@ -49,8 +49,8 @@ export const ADMIN_AUDIT_HELP_SOURCES: Readonly<
 > = {
   overview: [
     `${CONTRACT} (L98-102)`,
-    `${AUDIT_QUERY} (L57, L152-176)`,
-    `${PLATFORM_ADJUSTMENTS} (L14, L20)`,
+    `${AUDIT_QUERY} (L33-34, L84, L91-94)`,
+    `${AUDIT_CONTROLLER} (L56, L72-73)`,
     `${EVENT_TYPES} (L10-15, L111)`,
     `${SYSTEM_ACTOR} (L6)`,
     OWNER,

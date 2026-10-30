@@ -7,6 +7,7 @@ import { API } from '../../../core/config/api.config';
 import { HttpGenericService } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import {
+  AuctionBidHistoryPage,
   AuctionCancelRequest,
   AuctionCloseRequest,
   AuctionDetail,
@@ -103,6 +104,28 @@ export class AuctionManageService {
       const auction = auctionId();
       return id && auction
         ? { url: API.marketAuctionDetail(id, auction), context: quiet() }
+        : undefined;
+    });
+  }
+
+  /**
+   * `GET /auctions/{id}/bids`: every bid of the auction, newest first, with the student's name.
+   * shortcut: one page of 100 that the table pages locally; ask the server per page if an auction
+   * ever gets more bids than that.
+   */
+  bids(
+    courseId: () => string | undefined,
+    auctionId: () => string | undefined,
+  ): HttpResourceRef<AuctionBidHistoryPage | undefined> {
+    return this.http.resource<AuctionBidHistoryPage>(() => {
+      const id = courseId();
+      const auction = auctionId();
+      return id && auction
+        ? {
+            url: API.marketAuctionBids(id, auction),
+            params: { page: '0', size: '100' },
+            context: quiet(),
+          }
         : undefined;
     });
   }

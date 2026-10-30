@@ -76,6 +76,10 @@ export class NotificationFiltersComponent {
   /** The tab whose codes are exactly the ones applied. A second press clears it at once. */
   protected readonly activeTab = linkedSignal(() => activeFilterTab(this.filters().categories));
 
+  /** Local drafts for the date pickers so typing or selecting does not lose state when invalid. */
+  protected readonly fromDraft = linkedSignal(() => this.filters().from ?? '');
+  protected readonly toDraft = linkedSignal(() => this.filters().to ?? '');
+
   protected tabAccent(id: NotificationFilterTabId): string {
     return filterTabAccent(id);
   }
@@ -86,8 +90,9 @@ export class NotificationFiltersComponent {
   }
 
   protected readonly invalidRange = computed(() => {
-    const { from, to } = this.filters();
-    return from !== null && to !== null && from > to;
+    const from = this.fromDraft();
+    const to = this.toDraft();
+    return from.length > 0 && to.length > 0 && from > to;
   });
 
   constructor() {
@@ -127,16 +132,29 @@ export class NotificationFiltersComponent {
   }
 
   protected setFrom(value: string): void {
-    this.emit({ from: value || null });
+    this.fromDraft.set(value);
+    this.emitDates();
   }
 
   protected setTo(value: string): void {
-    this.emit({ to: value || null });
+    this.toDraft.set(value);
+    this.emitDates();
+  }
+
+  private emitDates(): void {
+    if (this.invalidRange()) {
+      return;
+    }
+    const from = this.fromDraft() || null;
+    const to = this.toDraft() || null;
+    this.emit({ from, to });
   }
 
   protected clear(): void {
     this.cancelSearch();
     this.query.set('');
+    this.fromDraft.set('');
+    this.toDraft.set('');
     this.filtersChange.emit(EMPTY_NOTIFICATION_FILTERS);
   }
 

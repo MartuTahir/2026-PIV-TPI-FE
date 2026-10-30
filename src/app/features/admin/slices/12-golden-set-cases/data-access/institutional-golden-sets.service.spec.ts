@@ -1,4 +1,5 @@
 import { HttpContext, HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { EMPTY, Observable } from 'rxjs';
 import { expect } from 'vitest';
@@ -6,6 +7,7 @@ import { expect } from 'vitest';
 import { HttpGenericService } from '../../../../../core/http/http-generic.service';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { SKIP_CASE_CONVERSION } from '../../../../../core/interceptors/case-converter.interceptor';
+import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { GoldenSetCaseInput } from '../../../../course-calibration/data-access/calibration.models';
 
 import {
@@ -64,11 +66,16 @@ const CASE: GoldenSetCaseInput = {
 describe('InstitutionalGoldenSetsService', () => {
   let http: HttpGenericServiceStub;
   let service: InstitutionalGoldenSetsService;
+  const readGranted = signal(true);
 
   beforeEach(() => {
     http = new HttpGenericServiceStub();
+    readGranted.set(true);
     TestBed.configureTestingModule({
-      providers: [{ provide: HttpGenericService, useValue: http }],
+      providers: [
+        { provide: HttpGenericService, useValue: http },
+        { provide: PermissionsService, useValue: { can: (): boolean => readGranted() } },
+      ],
     });
     service = TestBed.inject(InstitutionalGoldenSetsService);
   });
@@ -76,6 +83,16 @@ describe('InstitutionalGoldenSetsService', () => {
   function lastCall(): Call {
     return http.calls[http.calls.length - 1];
   }
+
+  it('keeps list and detail requests idle without GoldenSet read access and reacts to revocation', () => {
+    service.goldenSetsResource();
+    service.detailResource(() => 'gs1');
+    expect(http.requestFns.every(request => request() !== undefined)).toBe(true);
+    readGranted.set(false);
+    expect(http.requestFns.map(request => request())).toEqual([undefined, undefined]);
+    readGranted.set(true);
+    expect(http.requestFns.every(request => request() !== undefined)).toBe(true);
+  });
 
   it('lists the institutional versions keeping the wire casing and without the global toast', () => {
     service.goldenSetsResource();

@@ -14,6 +14,15 @@
     role="search"
     [attr.aria-label]="'admin.dashboards.filters.label' | t"
   >
+    <div class="toolbar-field toolbar-field-course">
+      <app-course-picker
+        [label]="'admin.dashboards.filters.course' | t"
+        [allowAll]="true"
+        [allLabel]="'admin.courseCatalog.allCourses' | t"
+        [value]="selectedCourseId()"
+        (valueChange)="setCourseId($event)"
+      />
+    </div>
     <div class="toolbar-field">
       <generic-input
         type="date"
@@ -37,7 +46,7 @@
     </div>
     @if (hasCustomFilter()) {
       <div class="toolbar-actions">
-        <generic-button variant="ghost" size="md" (click)="resetDates()">
+        <generic-button variant="ghost" size="md" (click)="resetFilters()">
           {{ 'admin.dashboards.filters.reset' | t }}
         </generic-button>
       </div>
@@ -70,15 +79,17 @@
         </div>
       </div>
 
-      @if (coursesState() === 'loading') {
+      @if (coursesLoading() || coursesState() === 'loading') {
         <div class="space-y-4" data-testid="courses-loading">
           <generic-skeleton variant="card" />
           <generic-skeleton variant="card" />
         </div>
-      } @else if (coursesState() === 'error') {
+      } @else if (coursesState() === 'error' || coursesError()) {
         <generic-callout tone="danger" [live]="true" data-testid="courses-error">
-          {{ 'admin.courseCatalog.loadError' | t }}
+          {{ coursesError() || ('admin.courseCatalog.loadError' | t) }}
         </generic-callout>
+      } @else if (courseMetrics().totalCourses === 0) {
+        <generic-empty-state [title]="'dashboards.common.empty' | t" />
       } @else {
         <section class="kpi-grid" [attr.aria-label]="'admin.dashboards.courses.title' | t">
           <generic-card class="kpi-card" fill stack>
@@ -96,6 +107,18 @@
           <generic-card class="kpi-card" fill stack>
             <div class="kpi-header">{{ 'admin.dashboards.courses.finishedCourses' | t }}</div>
             <div class="kpi-value">{{ courseMetrics().finishedCourses }}</div>
+          </generic-card>
+          <generic-card class="kpi-card" fill stack>
+            <div class="kpi-header">{{ 'admin.dashboards.courses.totalEnrollments' | t }}</div>
+            <div class="kpi-value">{{ courseMetrics().totalEnrollments }}</div>
+          </generic-card>
+          <generic-card class="kpi-card" fill stack>
+            <div class="kpi-header">{{ 'admin.dashboards.courses.activeEnrollments' | t }}</div>
+            <div class="kpi-value">{{ courseMetrics().activeEnrollments }}</div>
+          </generic-card>
+          <generic-card class="kpi-card" fill stack>
+            <div class="kpi-header">{{ 'admin.dashboards.courses.totalProfessors' | t }}</div>
+            <div class="kpi-value">{{ courseMetrics().totalProfessors }}</div>
           </generic-card>
         </section>
 
@@ -140,6 +163,8 @@
         <generic-callout tone="danger" [live]="true" data-testid="users-error">
           {{ usersError() }}
         </generic-callout>
+      } @else if (userMetrics().totalUsers === 0 && selectedCourseId() !== '') {
+        <generic-empty-state [title]="'dashboards.common.empty' | t" />
       } @else {
         <section class="kpi-grid" [attr.aria-label]="'admin.dashboards.users.title' | t">
           <generic-card class="kpi-card" fill stack>
@@ -149,6 +174,33 @@
           <generic-card class="kpi-card" fill stack>
             <div class="kpi-header">{{ 'admin.dashboards.users.activeUsers' | t }}</div>
             <div class="kpi-value">{{ userMetrics().activeUsers }}</div>
+          </generic-card>
+          <generic-card class="kpi-card" fill stack>
+            <div class="kpi-header">{{ 'admin.dashboards.users.activeLast24h' | t }}</div>
+            <div
+              class="kpi-value"
+              [class.kpi-value-unavailable]="userMetrics().activeLast24h === null"
+            >
+              {{ figure(userMetrics().activeLast24h) }}
+            </div>
+          </generic-card>
+          <generic-card class="kpi-card" fill stack>
+            <div class="kpi-header">{{ 'admin.dashboards.users.activeLast7d' | t }}</div>
+            <div
+              class="kpi-value"
+              [class.kpi-value-unavailable]="userMetrics().activeLast7d === null"
+            >
+              {{ figure(userMetrics().activeLast7d) }}
+            </div>
+          </generic-card>
+          <generic-card class="kpi-card" fill stack>
+            <div class="kpi-header">{{ 'admin.dashboards.users.twoFactorEnabledPct' | t }}</div>
+            <div
+              class="kpi-value"
+              [class.kpi-value-unavailable]="userMetrics().twoFactorEnabledPct === null"
+            >
+              {{ figure(userMetrics().twoFactorEnabledPct, '%') }}
+            </div>
           </generic-card>
         </section>
 
@@ -193,28 +245,156 @@
         </div>
       </div>
 
-      <section class="kpi-grid" [attr.aria-label]="'admin.dashboards.accounting.title' | t">
-        <generic-card class="kpi-card" fill stack>
-          <div class="kpi-header">{{ 'admin.dashboards.accounting.totalCoins' | t }}</div>
-          <div class="kpi-value">{{ accountingMetrics().totalCoins }}</div>
-        </generic-card>
-        <generic-card class="kpi-card" fill stack>
-          <div class="kpi-header">{{ 'admin.dashboards.accounting.totalLives' | t }}</div>
-          <div class="kpi-value">{{ accountingMetrics().totalLives }}</div>
-        </generic-card>
-      </section>
+      @if (accountingLoading()) {
+        <div class="space-y-4" data-testid="accounting-loading">
+          <generic-skeleton variant="card" />
+          <generic-skeleton variant="card" />
+        </div>
+      } @else if (accountingError()) {
+        <generic-callout tone="danger" [live]="true" data-testid="accounting-error">
+          {{ accountingError() }}
+        </generic-callout>
+      } @else if (
+        accountingMetrics().cohortsWithAccounts === 0 &&
+        accountingMetrics().totalCoins === 0 &&
+        selectedCourseId() !== ''
+      ) {
+        <generic-empty-state [title]="'dashboards.common.empty' | t" />
+      } @else {
+        <section class="kpi-grid" [attr.aria-label]="'admin.dashboards.accounting.title' | t">
+          <generic-card class="kpi-card" fill stack>
+            <div class="kpi-header">{{ 'admin.dashboards.accounting.totalCoins' | t }}</div>
+            <div
+              class="kpi-value"
+              [class.kpi-value-unavailable]="accountingMetrics().totalCoins === null"
+            >
+              {{ figure(accountingMetrics().totalCoins) }}
+            </div>
+          </generic-card>
+          <generic-card class="kpi-card" fill stack>
+            <div class="kpi-header">{{ 'admin.dashboards.accounting.totalLives' | t }}</div>
+            <div
+              class="kpi-value"
+              [class.kpi-value-unavailable]="accountingMetrics().totalLives === null"
+            >
+              {{ figure(accountingMetrics().totalLives) }}
+            </div>
+          </generic-card>
+          <generic-card class="kpi-card" fill stack>
+            <div class="kpi-header">{{ 'admin.dashboards.accounting.coinsEarned' | t }}</div>
+            <div
+              class="kpi-value"
+              [class.kpi-value-unavailable]="accountingMetrics().coinsEarned === null"
+            >
+              {{ figure(accountingMetrics().coinsEarned) }}
+            </div>
+          </generic-card>
+          <generic-card class="kpi-card" fill stack>
+            <div class="kpi-header">{{ 'admin.dashboards.accounting.coinsSpent' | t }}</div>
+            <div
+              class="kpi-value"
+              [class.kpi-value-unavailable]="accountingMetrics().coinsSpent === null"
+            >
+              {{ figure(accountingMetrics().coinsSpent) }}
+            </div>
+          </generic-card>
+          <generic-card class="kpi-card" fill stack>
+            <div class="kpi-header">
+              {{ 'admin.dashboards.accounting.cohortsWithAccounts' | t }}
+            </div>
+            <div
+              class="kpi-value"
+              [class.kpi-value-unavailable]="accountingMetrics().cohortsWithAccounts === null"
+            >
+              {{ figure(accountingMetrics().cohortsWithAccounts) }}
+            </div>
+          </generic-card>
+          <generic-card class="kpi-card" fill stack>
+            <div class="kpi-header">
+              {{ 'admin.dashboards.accounting.studentsWithoutLives' | t }}
+            </div>
+            <div
+              class="kpi-value"
+              [class.kpi-value-unavailable]="accountingMetrics().studentsWithoutLives === null"
+            >
+              {{ figure(accountingMetrics().studentsWithoutLives) }}
+            </div>
+          </generic-card>
+        </section>
 
-      <section class="charts-grid">
-        <generic-card class="chart-card" fill stack>
-          <app-dashboard-accessible-chart
-            chartType="bar"
-            [heading]="'admin.dashboards.accounting.distributionChart' | t"
-            [caption]="'admin.dashboards.accounting.caption' | t"
-            [chartData]="accountingChartPoints()"
-            [height]="280"
-          />
-        </generic-card>
-      </section>
+        <section class="charts-grid">
+          <generic-card class="chart-card" fill stack>
+            <app-dashboard-accessible-chart
+              chartType="bar"
+              [heading]="'admin.dashboards.accounting.distributionChart' | t"
+              [caption]="'admin.dashboards.accounting.caption' | t"
+              [chartData]="accountingChartPoints()"
+              [height]="280"
+            />
+          </generic-card>
+        </section>
+      }
+    </div>
+  }
+
+  @if (selectedTab() === 'market') {
+    <div
+      role="tabpanel"
+      id="admin-dashboards-panel-market"
+      aria-labelledby="admin-dashboards-tab-market"
+      tabindex="0"
+      class="tab-panel"
+    >
+      <div class="tab-header">
+        <div class="title-row">
+          <generic-title [level]="2">
+            {{ 'admin.dashboards.market.title' | t }}
+          </generic-title>
+          <app-help-hint [topic]="help.marketOverview" />
+        </div>
+      </div>
+
+      @if (marketLoading()) {
+        <div class="space-y-4" data-testid="market-loading">
+          <generic-skeleton variant="card" />
+          <generic-skeleton variant="card" />
+        </div>
+      } @else if (marketError()) {
+        <generic-callout tone="danger" [live]="true" data-testid="market-error">
+          {{ marketError() }}
+        </generic-callout>
+      } @else {
+        <section class="kpi-grid" [attr.aria-label]="'admin.dashboards.market.title' | t">
+          <generic-card class="kpi-card" fill stack>
+            <div class="kpi-header">{{ 'admin.dashboards.market.coursesWithSales' | t }}</div>
+            <div class="kpi-value">{{ marketMetrics().coursesWithSales }}</div>
+          </generic-card>
+          <generic-card class="kpi-card" fill stack>
+            <div class="kpi-header">{{ 'admin.dashboards.market.totalSales' | t }}</div>
+            <div class="kpi-value">{{ marketMetrics().totalSales }}</div>
+          </generic-card>
+          <generic-card class="kpi-card" fill stack>
+            <div class="kpi-header">{{ 'admin.dashboards.market.grossRevenue' | t }}</div>
+            <div class="kpi-value">{{ marketMetrics().grossRevenue }}</div>
+          </generic-card>
+          <generic-card class="kpi-card" fill stack>
+            <div class="kpi-header">{{ 'admin.dashboards.market.activeOffers' | t }}</div>
+            <div class="kpi-value">{{ marketMetrics().activeOffers }}</div>
+          </generic-card>
+        </section>
+
+        <section class="charts-grid">
+          <generic-card class="chart-card" fill stack>
+            <app-dashboard-accessible-chart
+              chartType="bar"
+              [heading]="'admin.dashboards.market.orderStatusChart' | t"
+              [caption]="'admin.dashboards.market.caption' | t"
+              [chartData]="marketChartPoints()"
+              [height]="280"
+            />
+          </generic-card>
+        </section>
+      }
     </div>
   }
 </main>

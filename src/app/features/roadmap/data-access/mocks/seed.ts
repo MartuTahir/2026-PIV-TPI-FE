@@ -1,3 +1,4 @@
+import { DEMO_LIFE_POLICY } from './mock-life-policy';
 import {
   Activity,
   Student,
@@ -220,7 +221,7 @@ export function seedProgress(studentId: string): Progress {
     studentId,
     courseCohortId: COURSE_SEED_ID,
     xpTotal: studentId === 'stu-01' ? 350 : 0,
-    currentLives: 3,
+    currentLives: DEMO_LIFE_POLICY.initialLives,
     currentStreak: studentId === 'stu-01' ? 3 : 0,
     maxStreak: studentId === 'stu-01' ? 5 : 0,
     nodes,

@@ -142,7 +142,7 @@ export class CohortModeratorsStore {
   readonly rows = computed<readonly ModeratorRow[]>(() => {
     const names = this.knownNames();
     const now = Date.now();
-    return this.assignments().map(a => ({
+    return (this.assignments() ?? []).map(a => ({
       ...a,
       studentName: a.studentName ?? names.get(a.studentUserId) ?? null,
       status: statusOf(a, now),
@@ -169,11 +169,12 @@ export class CohortModeratorsStore {
       const answered = this.studentsQuery.value();
       if (!answered) return;
       untracked(() => {
-        this.studentResults.set(answered.content);
+        const content = answered.content ?? (Array.isArray(answered) ? answered : []);
+        this.studentResults.set(content);
         // Names seen once stay known, so the history keeps them after the search moves on.
         this.knownNames.update(known => {
           const next = new Map(known);
-          for (const s of answered.content) if (s.fullName) next.set(s.userId, s.fullName);
+          for (const s of content) if (s.fullName) next.set(s.userId, s.fullName);
           return next;
         });
       });
@@ -200,9 +201,10 @@ export class CohortModeratorsStore {
     this.service.list(cohortId, untracked(this.query)).subscribe({
       next: page => {
         if (sequence !== this.loadSequence) return;
-        this.assignments.set(page.items);
-        this.totalState.set(page.total);
-        this.activeIds.set(new Set(page.activeStudentIds));
+        const parsed = parseModeratorPage(page);
+        this.assignments.set(parsed.items);
+        this.totalState.set(parsed.total);
+        this.activeIds.set(new Set(parsed.activeStudentIds));
         this.loadingModerators.set(false);
       },
       error: (error: unknown) => {
@@ -322,7 +324,58 @@ function fieldOfKey(key: string): string | null {
  * list kept open past the expiry instant shows as expired without refetching.
  */
 function statusOf(a: CohortModerator, now: number): ModeratorStatus {
-  if (a.revokedAt) return 'revoked';
-  if (!a.active || (a.expiresAt !== null && Date.parse(a.expiresAt) <= now)) return 'expired';
-  return 'active';
+  const statusStr = (a as { status?: string }).status?.toLowerCase();
+  if (a.revokedAt || statusStr === 'revoked') return 'revoked';
+  const isActive = a.active === true || statusStr === 'active';
+  if (
+    (a.active === false && statusStr !== 'active') ||
+    (a.expiresAt !== null && Date.parse(a.expiresAt) <= now)
+  ) {
+    return 'expired';
+  }
+  if (isActive || a.active !== false) return 'active';
+  return 'expired';
+}
+
+interface RawModeratorWirePage {
+  readonly items?: readonly CohortModerator[];
+  readonly content?: readonly CohortModerator[];
+  readonly total?: number;
+  readonly totalElements?: number;
+  readonly total_elements?: number;
+  readonly activeStudentIds?: readonly string[];
+  readonly active_student_ids?: readonly string[];
+}
+
+function parseModeratorPage(raw: unknown): {
+  readonly items: readonly CohortModerator[];
+  readonly total: number;
+  readonly activeStudentIds: readonly string[];
+} {
+  if (!raw) return { items: [], total: 0, activeStudentIds: [] };
+  const wire = raw as RawModeratorWirePage;
+  let items: readonly CohortModerator[] = [];
+  if (Array.isArray(raw)) {
+    items = raw;
+  } else if (Array.isArray(wire.items)) {
+    items = wire.items;
+  } else if (Array.isArray(wire.content)) {
+    items = wire.content;
+  }
+
+  const rawTotal = !Array.isArray(raw)
+    ? (wire.total ?? wire.totalElements ?? wire.total_elements)
+    : undefined;
+  const total = typeof rawTotal === 'number' ? rawTotal : items.length;
+
+  const now = Date.now();
+  const rawActiveIds = !Array.isArray(raw)
+    ? (wire.activeStudentIds ?? wire.active_student_ids)
+    : undefined;
+  const activeStudentIds =
+    Array.isArray(rawActiveIds) && rawActiveIds.length > 0
+      ? rawActiveIds
+      : items.filter(a => statusOf(a, now) === 'active').map(a => a.studentUserId);
+
+  return { items, total, activeStudentIds };
 }

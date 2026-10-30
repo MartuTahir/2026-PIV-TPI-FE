@@ -50,12 +50,6 @@
   gap: var(--space-2);
 }
 
-.summary-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-4);
-}
-
 .card-inner {
   display: flex;
   flex-direction: column;
@@ -207,8 +201,92 @@
   padding: var(--space-4) 0;
 }
 
-@media (width <= 768px) {
-  .summary-grid {
-    grid-template-columns: 1fr;
-  }
+.stats {
+  margin: 0;
+}
+
+.stats dd {
+  margin: 0;
+}
+
+.stat-text {
+  font-family: inherit;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.average-val {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+.average-coins {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-gold);
+}
+
+.stat-hint {
+  font-family: inherit;
+  font-size: var(--fs-micro);
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.prizes-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.section-title {
+  margin: 0;
+  font-size: var(--fs-small);
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.prize-info {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.prize-texts {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+
+  /* A long prize name wraps inside its cell instead of widening the table. */
+  overflow-wrap: anywhere;
+}
+
+.prize-desc,
+.suggested-tag {
+  font-size: var(--fs-micro);
+  color: var(--text-muted);
+}
+
+.worth-more {
+  display: inline-flex;
+  vertical-align: middle;
+  color: var(--accent-gold-fill);
 }

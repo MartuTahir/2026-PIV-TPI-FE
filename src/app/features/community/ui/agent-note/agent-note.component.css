@@ -26,7 +26,6 @@
 
 .agent-note-text {
   color: var(--tpi-text);
-  white-space: pre-line;
 }
 
 .agent-note-status {

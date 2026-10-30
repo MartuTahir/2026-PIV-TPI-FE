@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   isPlatformOnly,
   isTerminalExportStatus,
+  needsDefinition,
   REPORT_EXPORT_FORMATS,
   REPORT_EXPORT_OPTIONS,
   ReportExportJob,
@@ -42,6 +43,14 @@ describe('report-export.models', () => {
     expect(isPlatformOnly('TEACHER_PANEL')).toBe(false);
     expect(isPlatformOnly('STUDENTS_AT_RISK')).toBe(false);
     expect(isPlatformOnly('DYNAMIC_METRICS')).toBe(false);
+  });
+
+  it('exports only the dynamic metrics from the definition of a report', () => {
+    expect(needsDefinition('DYNAMIC_METRICS')).toBe(true);
+    expect(needsDefinition('COHORT_SUMMARY')).toBe(false);
+    expect(needsDefinition('TEACHER_PANEL')).toBe(false);
+    expect(needsDefinition('STUDENTS_AT_RISK')).toBe(false);
+    expect(needsDefinition('PARAMETERS_AUDIT')).toBe(false);
   });
 
   it('labels every report in Spanish', () => {

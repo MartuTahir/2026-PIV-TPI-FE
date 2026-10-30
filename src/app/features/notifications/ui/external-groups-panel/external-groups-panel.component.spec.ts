@@ -179,7 +179,7 @@ describe('ExternalGroupsPanelComponent', () => {
     expect(host().textContent).toContain('Actualizar estado');
 
     const bindButton = [...host().querySelectorAll('button, generic-button')].find(element =>
-      element.textContent?.includes('Generar bind-code'),
+      element.textContent?.includes('Generar código de vinculación'),
     );
     bindButton?.dispatchEvent(new Event('click'));
     fixture.detectChanges();

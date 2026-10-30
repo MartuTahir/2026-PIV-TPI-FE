@@ -1,0 +1,654 @@
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ApplicationRef, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { API } from '../../../../../../core/config/api.config';
+import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { caseConverterInterceptor } from '../../../../../../core/interceptors/case-converter.interceptor';
+import { ExportService } from '../../../../../../core/services/export.service';
+import { TokenStoreService } from '../../../../../../core/services/token-store.service';
+import { meWithRole } from '../../../../../../testing/me-with-role.testing';
+import { UserLookup, UserLookupService } from '../../../../data-access/user-lookup.service';
+import { By } from '@angular/platform-browser';
+import { GenericCombobox } from '@2026-p4-fe/ui';
+
+import { AUDIT_REFRESH_MS } from '../../data-access/audit-live-refresh';
+import { PEOPLE_SEARCH_DEBOUNCE_MS, UsersAuditPanelComponent } from './users-audit-panel.component';
+
+const ADMIN = '0b6f6a1e-6d1c-4c52-9a52-6f2f7f4d1c11';
+const OTHER_ADMIN = '33333333-3333-4333-8333-333333333333';
+const STUDENT = '22222222-2222-4222-8222-222222222222';
+
+const ROLE_CHANGE_WIRE = {
+  entity_type: 'USER',
+  entity_id: STUDENT,
+  version: 7,
+  changed_at: '2026-10-27T15:00:00Z',
+  actor_user: ADMIN,
+  actor_service: null,
+  snapshot: { first_names: 'Beto', last_names: 'Gómez', role: 'PROFESSOR' },
+  current: false,
+  changed_fields: ['role'],
+};
+
+/** A local day as `yyyy-MM-dd`, `offsetDays` from today, built apart from the code under test. */
+function dayOf(offsetDays: number): string {
+  const now = new Date();
+  const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offsetDays);
+  const pad = (n: number): string => String(n).padStart(2, '0');
+  return `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
+}
+
+describe('UsersAuditPanelComponent', () => {
+  let fixture: ComponentFixture<UsersAuditPanelComponent>;
+  let http: HttpTestingController;
+  let lookup: {
+    users: ReturnType<typeof signal<ReadonlyMap<string, UserLookup>>>;
+    request: ReturnType<typeof vi.fn>;
+  };
+
+  /** Answers the open request for the users history and returns its parameters. */
+  async function answer(
+    body: Record<string, unknown> = { items: [ROLE_CHANGE_WIRE], total: 1 },
+  ): Promise<URLSearchParams> {
+    TestBed.tick();
+    // The list, not the previous state of an open detail (which asks for a single entry)
+    const request = http.expectOne(
+      candidate => candidate.url === API.usersAdminAudit && candidate.params.get('size') !== '1',
+    );
+    request.flush(body);
+    await TestBed.inject(ApplicationRef).whenStable();
+    fixture.detectChanges();
+    return new URLSearchParams(request.request.params.toString());
+  }
+
+  let exportService: {
+    exportToCsv: ReturnType<typeof vi.fn>;
+    exportToJson: ReturnType<typeof vi.fn>;
+  };
+
+  beforeEach(() => {
+    lookup = { users: signal(new Map()), request: vi.fn() };
+    exportService = { exportToCsv: vi.fn(), exportToJson: vi.fn() };
+    TestBed.configureTestingModule({
+      imports: [UsersAuditPanelComponent],
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+        provideSpanishI18n(),
+        provideSystemSettingsTesting(),
+        { provide: ExportService, useValue: exportService },
+        {
+          provide: UserLookupService,
+          useValue: {
+            ...lookup,
+            unknown: signal(new Set()),
+            failed: signal(new Set()),
+            pending: signal(false),
+          },
+        },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(UsersAuditPanelComponent);
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    http.verify();
+  });
+
+  it('firstLoad_asksTheFirstPageOfTheLast7DaysOfEveryKind', async () => {
+    // GIVEN / WHEN
+    const params = await answer();
+
+    // THEN
+    expect(params.get('page')).toBe('0');
+    expect(params.get('size')).toBe('10');
+    expect(params.has('entity')).toBe(false);
+    // From the start of the day a week ago up to the present: no upper bound
+    const days = (Date.now() - Date.parse(params.get('from') ?? '')) / 86_400_000;
+    expect(params.has('to')).toBe(false);
+    expect(days).toBeGreaterThan(7);
+    expect(days).toBeLessThan(8);
+  });
+
+  it('sessionMovesToAnotherOrganization_dropsTheRowsAndAsksAgain', async () => {
+    // GIVEN the history of one organization on screen (the panel asked once before the session)
+    await answer({ items: [], total: 0 });
+    const tokenStore = TestBed.inject(TokenStoreService);
+    tokenStore.setFromMe({ ...meWithRole('ADMIN'), organizationId: 'org-tup' });
+    await answer();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Beto Gómez');
+
+    // WHEN the session turns into one of another organization, with the tab still open
+    tokenStore.setFromMe({ ...meWithRole('ADMIN'), organizationId: 'org-tup-2w2' });
+    TestBed.tick();
+    fixture.detectChanges();
+
+    // THEN the rows of the first organization are gone at once
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Beto Gómez');
+    // AND the history is asked again, now answered for the new organization
+    await answer({ items: [], total: 0 });
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Beto Gómez');
+  });
+
+  it('firstLoad_asksTheActorsByNameAndShowsTheRecord', async () => {
+    // GIVEN / WHEN
+    await answer();
+
+    // THEN
+    expect(lookup.request).toHaveBeenLastCalledWith([ADMIN]);
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Beto Gómez');
+    expect(text).toContain('Actualización de rol');
+  });
+
+  it('severalModulesChosen_asksOnlyThoseKindsFromTheFirstPage', async () => {
+    // GIVEN
+    await answer();
+    fixture.componentInstance.goToPage(2);
+    await answer();
+
+    // WHEN
+    fixture.componentInstance.setKinds(['USER', 'STAFF_INVITATION']);
+    const params = await answer({ items: [], total: 0 });
+
+    // THEN users-service filters the whole log by any of them
+    expect(params.get('entity')).toBe('USER,STAFF_INVITATION');
+    expect(params.get('page')).toBe('0');
+  });
+
+  it('modules_areOfferedInAMultiSelect', async () => {
+    // GIVEN / WHEN
+    await answer();
+
+    // THEN
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('app-multi-select-dropdown')).not.toBeNull();
+    expect(fixture.componentInstance.kindOptions().map(option => option.label)).toContain(
+      'Invitaciones de personal',
+    );
+  });
+
+  it('kindFilter_offersOnlyTheFiveOrganizationKinds', async () => {
+    // GIVEN / WHEN an organization ADMIN opens the tab
+    await answer();
+
+    // THEN the platform-only kinds are not offered
+    const options = fixture.componentInstance.kindOptions();
+    expect(options.map(option => option.value)).toEqual([
+      'USER',
+      'WHITELIST_ENTRY',
+      'WHITELIST_REQUEST',
+      'STAFF_INVITATION',
+      'GIT_PROVIDER_LINK',
+    ]);
+    expect(options.map(option => option.label)).toEqual([
+      'Cuentas',
+      'Lista blanca',
+      'Solicitudes de acceso',
+      'Invitaciones de personal',
+      'Vínculos con Git',
+    ]);
+  });
+
+  it('entryOfAPlatformKind_stillRendersWithItsLabel', async () => {
+    // GIVEN / WHEN an old entry of a kind the filter no longer offers comes back
+    await answer({
+      items: [
+        {
+          entity_type: 'SERVICE_CLIENT',
+          entity_id: 'accounting-service',
+          version: 2,
+          changed_at: '2026-10-27T15:00:00Z',
+          actor_user: null,
+          actor_service: 'users-service',
+          snapshot: { client_id: 'accounting-service' },
+          current: false,
+          changed_fields: ['description'],
+        },
+      ],
+      total: 1,
+    });
+
+    // THEN it is listed by its module and record, with no error
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Clientes de servicio');
+    expect(text).toContain('accounting-service');
+    expect(fixture.componentInstance.failure()).toBeNull();
+  });
+
+  it('dateRange_asksFromTheFirstDayToTheEndOfTheLastOne', async () => {
+    // GIVEN
+    await answer();
+
+    // WHEN
+    fixture.componentInstance.setPeriod('custom');
+    fixture.componentInstance.customFrom.set('2026-10-20');
+    fixture.componentInstance.customTo.set('2026-10-27');
+    const params = await answer({ items: [], total: 0 });
+
+    // THEN `to` is exclusive in users-service: the whole last day is included
+    expect(params.get('from')).toBe(new Date('2026-10-20T00:00').toISOString());
+    expect(params.get('to')).toBe(new Date('2026-10-28T00:00').toISOString());
+    const dates = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('generic-input input[type="date"]'),
+    );
+    expect(dates).toHaveLength(2);
+  });
+
+  it('customPeriodChosen_prefillsTheLastWeekAndAsksForIt', async () => {
+    // GIVEN the tab on its default period
+    await answer();
+
+    // WHEN the ADMIN picks "Rango de fechas"
+    fixture.componentInstance.setPeriod('custom');
+    const params = await answer({ items: [], total: 0 });
+
+    // THEN the days are filled in, from a week ago up to today, and shown in the date inputs
+    expect(fixture.componentInstance.customFrom()).toBe(dayOf(-7));
+    expect(fixture.componentInstance.customTo()).toBe(dayOf(0));
+    const dates = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>(
+        'generic-input input[type="date"]',
+      ),
+    );
+    expect(dates.map(date => date.value)).toEqual([dayOf(-7), dayOf(0)]);
+    // AND the range is valid, so it is asked: `to` is exclusive in users-service, today included
+    expect(fixture.componentInstance.rangeError()).toBe('');
+    expect(params.get('from')).toBe(new Date(`${dayOf(-7)}T00:00`).toISOString());
+    expect(params.get('to')).toBe(new Date(`${dayOf(1)}T00:00`).toISOString());
+  });
+
+  it('customPeriodChosen_withADayAlreadyChosen_keepsItAndFillsTheOther', async () => {
+    // GIVEN a "from" day that was already there
+    await answer();
+    fixture.componentInstance.customFrom.set('2026-09-01');
+
+    // WHEN
+    fixture.componentInstance.setPeriod('custom');
+    await answer({ items: [], total: 0 });
+
+    // THEN only the empty one is filled in
+    expect(fixture.componentInstance.customFrom()).toBe('2026-09-01');
+    expect(fixture.componentInstance.customTo()).toBe(dayOf(0));
+  });
+
+  it('invertedDateRange_asksNothingAndSaysWhy', async () => {
+    // GIVEN
+    await answer();
+
+    // WHEN
+    fixture.componentInstance.setPeriod('custom');
+    fixture.componentInstance.customFrom.set('2026-10-27');
+    fixture.componentInstance.customTo.set('2026-10-20');
+    fixture.detectChanges();
+    TestBed.tick();
+
+    // THEN
+    http.expectNone(candidate => candidate.url === API.usersAdminAudit);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'La fecha "desde" debe ser anterior a la fecha "hasta".',
+    );
+  });
+
+  it('responsibleChosen_asksOnlyWhatThatPersonDid', async () => {
+    // GIVEN
+    await answer();
+
+    // WHEN
+    fixture.componentInstance.setActor(ADMIN);
+    const params = await answer({ items: [], total: 0 });
+
+    // THEN users-service filters the whole log by who wrote each state
+    expect(params.get('actor')).toBe(ADMIN);
+    expect(params.get('page')).toBe('0');
+  });
+
+  it('accountChosen_asksOnlyTheChangesOfThatAccount', async () => {
+    // GIVEN
+    await answer();
+
+    // WHEN
+    fixture.componentInstance.setAccount(STUDENT);
+    const params = await answer({ items: [], total: 0 });
+
+    // THEN for an account entry the record id is the account itself
+    expect(params.get('entity_id')).toBe(STUDENT);
+  });
+
+  it('typingInTheResponsibleSearch_offersTheMatchingActiveAccounts', async () => {
+    // GIVEN (fake timers only after the first answer: whenStable waits on real ones)
+    await answer();
+    vi.useFakeTimers();
+    const picker = fixture.debugElement.query(By.css('generic-combobox.actor-picker'))
+      .componentInstance as GenericCombobox;
+
+    // WHEN the ADMIN types and stops
+    picker.query.set('ana');
+    fixture.detectChanges();
+    TestBed.tick();
+    await vi.advanceTimersByTimeAsync(PEOPLE_SEARCH_DEBOUNCE_MS);
+    const search = http.expectOne(candidate => candidate.url === API.users);
+    search.flush({
+      items: [{ id: ADMIN, first_names: 'Ana', last_names: 'Pérez', email: 'ana@utn.edu.ar' }],
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+    vi.useRealTimers();
+
+    // THEN
+    expect(search.request.params.get('q')).toBe('ana');
+    expect(fixture.componentInstance.actorOptions()).toContainEqual(
+      expect.objectContaining({ value: ADMIN, label: 'Ana Pérez', description: 'ana@utn.edu.ar' }),
+    );
+  });
+
+  it('exportCsv_namesEveryColumnAsTheTableDoes', async () => {
+    // GIVEN the role change on screen, its actor already named
+    lookup.users.set(
+      new Map([[ADMIN, { id: ADMIN, firstNames: 'Ana', lastNames: 'Pérez', email: null }]]),
+    );
+    await answer();
+
+    // WHEN
+    fixture.componentInstance.exportHistory('csv');
+    TestBed.tick();
+    http
+      .expectOne(candidate => candidate.params.get('size') === '100')
+      .flush({ items: [ROLE_CHANGE_WIRE], total: 1 });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    // THEN
+    const [rows, , columns] = exportService.exportToCsv.mock.calls[0] as [
+      Record<string, unknown>[],
+      string,
+      { header: string }[],
+    ];
+    expect(columns.map(column => column.header)).toEqual([
+      'Fecha y hora',
+      'Responsable',
+      'Tipo de evento',
+      'Módulo / Entidad',
+      'Registro afectado',
+      'Campos modificados',
+    ]);
+    expect(rows[0]).toEqual(
+      expect.objectContaining({
+        actor: 'Ana Pérez',
+        action: 'Actualización de rol',
+        kind: 'Cuentas',
+        subject: 'Beto Gómez',
+        changes: 'Rol',
+      }),
+    );
+    expect(JSON.stringify(rows)).not.toContain(ADMIN);
+  });
+
+  it('exportJson_savesTheSameIdFreeRowsAsTheCsvAndNeverTheRawEntries', async () => {
+    // GIVEN the role change on screen, its actor already named
+    lookup.users.set(
+      new Map([[ADMIN, { id: ADMIN, firstNames: 'Ana', lastNames: 'Pérez', email: null }]]),
+    );
+    await answer();
+
+    // WHEN the history is exported as JSON; users-service sends traces and internal ids too
+    fixture.componentInstance.exportHistory('json');
+    TestBed.tick();
+    http
+      .expectOne(candidate => candidate.params.get('size') === '100')
+      .flush({
+        items: [
+          {
+            ...ROLE_CHANGE_WIRE,
+            trace_id: '00-abc-01',
+            snapshot: {
+              ...ROLE_CHANGE_WIRE.snapshot,
+              organization_id: 'org-secret-1',
+              external_user_id: 'ext-secret-2',
+              generation: 41,
+              whitelist_entry_id: 'wl-secret-3',
+            },
+          },
+        ],
+        total: 1,
+      });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    // THEN the file holds the rows the CSV holds: the texts of the table
+    expect(exportService.exportToJson).toHaveBeenCalledTimes(1);
+    const [rows, fileName] = exportService.exportToJson.mock.calls[0] as [
+      Record<string, unknown>[],
+      string,
+    ];
+    expect(fileName).toMatch(/^auditoria-usuarios-accesos-\d{4}-\d{2}-\d{2}$/);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toEqual(
+      expect.objectContaining({
+        actor: 'Ana Pérez',
+        action: 'Actualización de rol',
+        kind: 'Cuentas',
+        subject: 'Beto Gómez',
+        changes: 'Rol',
+      }),
+    );
+    // AND no trace, no raw snapshot and none of the ids behind the names
+    const json = JSON.stringify(rows);
+    for (const hidden of [
+      '00-abc-01',
+      'org-secret-1',
+      'ext-secret-2',
+      'wl-secret-3',
+      'organization_id',
+      'external_user_id',
+      'whitelist_entry_id',
+      'generation',
+      'snapshot',
+      ADMIN,
+      STUDENT,
+    ]) {
+      expect(json).not.toContain(hidden);
+    }
+  });
+
+  it('exportJson_asksForTheNamesOfTheAccountsOfTheWholeExportLikeTheCsvDoes', async () => {
+    // GIVEN the role change on screen
+    await answer();
+
+    // WHEN the history is exported as JSON and an older page has another actor
+    fixture.componentInstance.exportHistory('json');
+    TestBed.tick();
+    http
+      .expectOne(candidate => candidate.params.get('size') === '100')
+      .flush({ items: [{ ...ROLE_CHANGE_WIRE, actor_user: OTHER_ADMIN }], total: 1 });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    // THEN the actor of the export, not on screen, was asked for by name
+    expect(lookup.request).toHaveBeenCalledWith(expect.arrayContaining([OTHER_ADMIN]));
+  });
+
+  it('inactive_theTenSecondRefreshAsksNothingUntilItIsActiveAgain', async () => {
+    // GIVEN a panel made under a fake clock (the timer is created with it), its first page read
+    await answer();
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    fixture = TestBed.createComponent(UsersAuditPanelComponent);
+    fixture.detectChanges();
+    await answer();
+    // AND the page hides it: another tab is on screen
+    fixture.componentRef.setInput('active', false);
+    fixture.detectChanges();
+
+    // WHEN the refresh timer runs
+    vi.advanceTimersByTime(3 * AUDIT_REFRESH_MS);
+    TestBed.tick();
+
+    // THEN nothing is asked; shown again, the next tick asks
+    http.expectNone(candidate => candidate.url === API.usersAdminAudit);
+    fixture.componentRef.setInput('active', true);
+    fixture.detectChanges();
+    vi.advanceTimersByTime(AUDIT_REFRESH_MS);
+    TestBed.tick();
+    http
+      .expectOne(candidate => candidate.url === API.usersAdminAudit)
+      .flush({ items: [ROLE_CHANGE_WIRE], total: 1 });
+  });
+
+  it('listFails_wordsTheErrorForTheUsersServiceAndNotTheBackoffice', async () => {
+    // GIVEN / WHEN the users history cannot be read
+    TestBed.tick();
+    http
+      .expectOne(candidate => candidate.url === API.usersAdminAudit)
+      .flush('unavailable', { status: 503, statusText: 'Service Unavailable' });
+    await TestBed.inject(ApplicationRef).whenStable();
+    fixture.detectChanges();
+
+    // THEN
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain(
+      'El servicio de usuarios no está disponible. Reintentá en unos minutos.',
+    );
+    expect(text).not.toContain('Backoffice');
+  });
+
+  /** Answers the open request for the users history with a failure and renders it. */
+  async function fail(status: number): Promise<void> {
+    TestBed.tick();
+    http
+      .expectOne(
+        candidate => candidate.url === API.usersAdminAudit && candidate.params.get('size') !== '1',
+      )
+      .flush('failure', { status, statusText: 'Failure' });
+    await TestBed.inject(ApplicationRef).whenStable();
+    fixture.detectChanges();
+  }
+
+  function retryButton(): HTMLButtonElement | undefined {
+    return Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button'),
+    ).find(button => button.textContent?.trim() === 'Reintentar');
+  }
+
+  it('firstLoadFails_showsAnErrorStateWhoseRetryReloadsTheHistory', async () => {
+    // GIVEN the first load fails, so there is nothing else to show
+    await fail(503);
+    const element = fixture.nativeElement as HTMLElement;
+
+    // THEN an alert region states the failure in the users wording
+    const state = element.querySelector('app-error-state');
+    expect(state?.textContent).toContain('No se pudo cargar el historial de usuarios y accesos');
+    expect(state?.textContent).toContain('El servicio de usuarios no está disponible');
+    expect(state?.querySelector('[role="alert"]')).not.toBeNull();
+    expect(element.querySelector('app-users-audit-table')).toBeNull();
+    // The filters stay on screen, so the ADMIN can change them
+    expect(element.querySelector('app-multi-select-dropdown')).not.toBeNull();
+
+    // WHEN the ADMIN retries
+    retryButton()?.click();
+    await answer();
+
+    // THEN the history is asked again and replaces the error
+    const text = element.textContent ?? '';
+    expect(element.querySelector('app-error-state')).toBeNull();
+    expect(text).toContain('Beto Gómez');
+  });
+
+  it('firstLoadFailsWithoutPermission_showsTheErrorStateWithoutRetry', async () => {
+    // GIVEN / WHEN a 403: asking again cannot help
+    await fail(403);
+
+    // THEN
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('app-error-state')?.textContent).toContain(
+      'No tenés permisos para ver el historial de usuarios y accesos de tu organización.',
+    );
+    expect(retryButton()).toBeUndefined();
+  });
+
+  it('refreshFailsWithEntriesOnScreen_showsADangerCalloutAndKeepsTheTable', async () => {
+    // GIVEN the history on screen
+    await answer();
+
+    // WHEN a refresh of the same query fails
+    fixture.componentInstance.retry();
+    await fail(503);
+
+    // THEN the failure is inline above the table, which keeps what was read
+    const element = fixture.nativeElement as HTMLElement;
+    const callout = element.querySelector('generic-callout');
+    expect(callout?.textContent).toContain('No se pudo cargar el historial de usuarios y accesos');
+    expect(callout?.textContent).toContain('El servicio de usuarios no está disponible');
+    expect(element.querySelector('app-error-state')).toBeNull();
+    expect(element.querySelector('app-users-audit-table')?.textContent).toContain('Beto Gómez');
+  });
+
+  it('newFilterFails_doesNotKeepTheTableOfTheOldFilter', async () => {
+    // GIVEN the history on screen
+    await answer();
+
+    // WHEN another filter is chosen and its first answer fails
+    fixture.componentInstance.setKinds(['STAFF_INVITATION']);
+    await fail(500);
+
+    // THEN the old rows are not shown under the new filter: it is a first-load failure
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('app-error-state')).not.toBeNull();
+    expect(element.querySelector('app-users-audit-table')).toBeNull();
+    expect(element.textContent).not.toContain('Beto Gómez');
+  });
+
+  it('exportFails_wordsTheErrorForTheUsersServiceAndNotTheBackoffice', async () => {
+    // GIVEN the history on screen
+    await answer();
+
+    // WHEN the export is refused
+    fixture.componentInstance.exportHistory('json');
+    TestBed.tick();
+    http
+      .expectOne(candidate => candidate.params.get('size') === '100')
+      .flush('forbidden', { status: 403, statusText: 'Forbidden' });
+    await TestBed.inject(ApplicationRef).whenStable();
+    fixture.detectChanges();
+
+    // THEN the callout speaks of the users history of the organization
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain(
+      'No tenés permisos para ver el historial de usuarios y accesos de tu organización.',
+    );
+    expect(text).not.toContain('auditoría administrativa');
+  });
+
+  it('detailOpened_readsThePreviousStateOfThatRecord', async () => {
+    // GIVEN
+    await answer();
+
+    // WHEN
+    fixture.componentInstance.showDetail(`USER:${STUDENT}:7`);
+    fixture.detectChanges();
+    TestBed.tick();
+    const previous = http.expectOne(candidate => candidate.params.get('entity_id') === STUDENT);
+    previous.flush({
+      items: [
+        {
+          ...ROLE_CHANGE_WIRE,
+          version: 6,
+          snapshot: { ...ROLE_CHANGE_WIRE.snapshot, role: 'STUDENT' },
+        },
+      ],
+      total: 7,
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+    fixture.detectChanges();
+
+    // THEN the drawer compares the role against the state right before
+    expect(previous.request.params.get('to')).toBe('2026-10-27T15:00:00Z');
+    expect(fixture.componentInstance.previousStatus()).toBe('loaded');
+    const drawer = document.body.querySelector('app-users-audit-drawer')?.textContent ?? '';
+    expect(drawer).toContain('Alumno');
+    expect(drawer).toContain('Profesor');
+  });
+});

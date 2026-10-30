@@ -249,3 +249,27 @@ function stringProperty(
   const value = record?.[key];
   return typeof value === 'string' && value.trim() ? value.trim() : undefined;
 }
+
+const COMPOSITION_FAILURES: Readonly<Record<string, string>> = {
+  TECHNOLOGY_SELECTION_UNRESOLVED: 'unresolved',
+  TECHNOLOGY_SELECTION_INCONSISTENT: 'inconsistent',
+  TECHNOLOGY_SELECTION_INVALID: 'invalid',
+  TECHNOLOGY_UNKNOWN: 'unknown',
+  COMPOSITION_CONFLICT: 'conflict',
+  COMPOSITION_VERSION_UNSUPPORTED: 'versionUnsupported',
+  COMPOSITION_VERSION_REQUIRED: 'versionRequired',
+  EXECUTION_FUNCTION_REQUIRED: 'functionRequired',
+  EXECUTION_FUNCTION_NOT_APPLICABLE: 'functionNotApplicable',
+};
+
+/**
+ * Dictionary key explaining why the backend refused a technology composition, by its stable code or
+ * problem slug; undefined for any other failure. The backend text is never shown.
+ * @param code `code` or `type` of the failed request
+ * @returns the key under `technologySelector.failure`
+ */
+export function compositionFailureKey(code: string | undefined): string | undefined {
+  const slug =
+    COMPOSITION_FAILURES[code?.split('/').pop()?.toUpperCase().replaceAll('-', '_') ?? ''];
+  return slug ? `technologySelector.failure.${slug}` : undefined;
+}
