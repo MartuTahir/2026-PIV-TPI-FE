@@ -13,7 +13,11 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import type { HelpTopic } from '../../../../core/ui/help-hint/help-hint.models';
 
-import { badgeDescription, badgeName } from '../../data-access/badges/badge-text';
+import {
+  type BadgeNodeRef,
+  badgeDescription,
+  badgeName,
+} from '../../data-access/badges/badge-text';
 import {
   type BadgeCatalog,
   badgeCategory,
@@ -47,6 +51,8 @@ import { PixelIconComponent } from '../pixel-icon/pixel-icon.component';
 })
 export class BadgeCatalogCardComponent {
   readonly badge = input.required<BadgeCatalog>();
+  /** The node the badge is tied to; the sentence of its rule names it and its unit when known. */
+  readonly node = input<BadgeNodeRef>();
   /** Rendered insignia image; without it the pixel icon is drawn. */
   readonly imageUrl = input<string>();
   readonly pixelIcon = input.required<BadgeIcon | PixelIconData>();
@@ -73,7 +79,7 @@ export class BadgeCatalogCardComponent {
   });
   protected readonly description = computed(() => {
     this.i18n.lang();
-    return badgeDescription(this.i18n, this.badge());
+    return badgeDescription(this.i18n, { ...this.badge(), node: this.node() });
   });
 
   protected readonly isSystem = computed(() => this.badge().origin === 'SYSTEM');

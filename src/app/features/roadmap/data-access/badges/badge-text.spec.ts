@@ -52,6 +52,44 @@ describe('badge text', () => {
       );
     });
 
+    it('names the node of a badge of a node when its name is known', () => {
+      const node: BadgeTextSource = {
+        ...base,
+        type: 'PER_NODE',
+        criterion: undefined,
+        node: { name: 'Variables y tipos', unit: 'Unidad 1' },
+      };
+
+      expect(badgeDescription(i18n, { ...node, description: describeBadge(node) })).toBe(
+        'T(badges.rule.perNodeInUnit|{"node":"Variables y tipos","unit":"Unidad 1"})',
+      );
+    });
+
+    it('names only the node when its unit is not known', () => {
+      const node: BadgeTextSource = {
+        ...base,
+        type: 'PER_NODE',
+        criterion: undefined,
+        node: { name: 'Variables y tipos', unit: '' },
+      };
+
+      expect(badgeDescription(i18n, { ...node, description: describeBadge(node) })).toBe(
+        'T(badges.rule.perNode|{"node":"Variables y tipos","unit":""})',
+      );
+    });
+
+    it('names the node of a specific-node badge when its name is known', () => {
+      const node: BadgeTextSource = {
+        ...base,
+        criterion: 'SPECIFIC_MANDATORY_NODE',
+        node: { name: 'Bucles', unit: 'Unidad 2' },
+      };
+
+      expect(badgeDescription(i18n, { ...node, description: describeBadge(node) })).toBe(
+        'T(badges.rule.specificNodeInUnit|{"node":"Bucles","unit":"Unidad 2"})',
+      );
+    });
+
     it('says the rule of a badge of a node the same way', () => {
       const node: BadgeTextSource = { ...base, type: 'PER_NODE', criterion: undefined };
 

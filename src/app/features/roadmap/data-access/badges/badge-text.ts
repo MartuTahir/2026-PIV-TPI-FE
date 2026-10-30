@@ -10,6 +10,14 @@ export interface BadgeTextSource {
   type: BadgeType;
   criterion?: BadgeCriterion;
   valueCriterion?: number;
+  /** The node the badge is tied to, when the caller knows it (the roadmap of the course). */
+  node?: BadgeNodeRef;
+}
+
+/** A node of the roadmap and the unit it belongs to. */
+export interface BadgeNodeRef {
+  name: string;
+  unit: string;
 }
 
 /**
@@ -61,12 +69,37 @@ export function badgeDescription(i18n: I18nPort, badge: BadgeTextSource): string
   return ruleText(i18n, badge) || stored;
 }
 
+/**
+ * The sentence of a rule tied to a node: it names the node and, when known, its unit.
+ * @param i18n translation port
+ * @param kind a badge of a node, or one of the specific mandatory node
+ * @param node the node and its unit
+ * @returns the sentence, e.g. «Se gana al completar el nodo «A» de la unidad «B».»
+ */
+export function nodeRule(
+  i18n: I18nPort,
+  kind: 'perNode' | 'SPECIFIC_MANDATORY_NODE',
+  node: BadgeNodeRef,
+): string {
+  const params = { node: node.name, unit: node.unit };
+  if (!node.unit) return i18n.t(`badges.rule.${kind}`, params);
+  return i18n.t(
+    kind === 'perNode' ? 'badges.rule.perNodeInUnit' : 'badges.rule.specificNodeInUnit',
+    params,
+  );
+}
+
 /** The rule of a badge as a sentence, for a description the system built. */
 function ruleText(i18n: I18nPort, badge: BadgeTextSource): string {
-  if (badge.type === 'PER_NODE') return i18n.t('badges.rule.perNodeAuto');
+  const node = badge.node?.name.trim() ? badge.node : undefined;
+  if (badge.type === 'PER_NODE') {
+    return node ? nodeRule(i18n, 'perNode', node) : i18n.t('badges.rule.perNodeAuto');
+  }
   const criterion = badge.criterion;
   if (!criterion) return '';
-  if (criterion === 'SPECIFIC_MANDATORY_NODE') return i18n.t(`badges.criteria.${criterion}`);
+  if (criterion === 'SPECIFIC_MANDATORY_NODE') {
+    return node ? nodeRule(i18n, criterion, node) : i18n.t(`badges.criteria.${criterion}`);
+  }
   const key = `badges.rule.${criterion}`;
   return i18n.has(key) ? i18n.t(key, { value: badge.valueCriterion ?? '', node: '' }) : '';
 }

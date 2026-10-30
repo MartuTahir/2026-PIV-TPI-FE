@@ -3549,6 +3549,7 @@
       "sortShort": "Ordem"
     },
     "mine": {
+      "backLabel": "Curso",
       "earned": "Insígnias obtidas",
       "loading": "Carregando suas insígnias...",
       "pending": "Insígnias pendentes",
@@ -3596,7 +3597,9 @@
       "FIRST_ON_NODE": "Ganha-se ao ser o primeiro do curso a superar um nó.",
       "MAX_STREAK": "Ganha-se ao manter uma sequência de {{ value }} dias seguidos.",
       "perNodeAuto": "Insígnia por nó — concedida ao concluir o nó escolhido.",
-      "perNode": "Ganha-se ao concluir o nó «{{ node }}»."
+      "perNode": "Ganha-se ao concluir o nó «{{ node }}».",
+      "perNodeInUnit": "Ganha-se ao concluir o nó «{{ node }}» da unidade «{{ unit }}».",
+      "specificNodeInUnit": "Ganha-se ao concluir o nó obrigatório «{{ node }}» da unidade «{{ unit }}»."
     },
     "stats": {
       "title": "Estatísticas das insígnias",

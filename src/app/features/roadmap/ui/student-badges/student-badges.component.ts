@@ -48,7 +48,11 @@ import {
   writeSeen,
 } from '../../data-access/badges/badge-celebration';
 import { badgeDate, badgeReason, badgeShowcaseItem } from '../../data-access/badges/badge-showcase';
-import { badgeDescription, badgeName } from '../../data-access/badges/badge-text';
+import {
+  type BadgeNodeRef,
+  badgeDescription,
+  badgeName,
+} from '../../data-access/badges/badge-text';
 import type { StudentBadge } from '../../data-access/badges/badges.models';
 import { ThemeService as RoadmapThemeService } from '../../data-access/theme/theme.service';
 import { insignia3dImageOf } from '../badge-icons/insignia-3d';
@@ -84,6 +88,8 @@ const VIEW_KEY = 'tpi.view.roadmap.mybadges';
 export class StudentBadgesComponent {
   /** Course-cohort whose badges are shown. */
   readonly courseCohortId = input.required<string>();
+  /** Each node of the course by its id, so a badge of a node says which node and unit earn it. */
+  readonly nodes = input<ReadonlyMap<string, BadgeNodeRef>>(new Map());
 
   private readonly data = inject(BadgesDataPort);
   private readonly auth = inject(AuthService);
@@ -103,6 +109,11 @@ export class StudentBadgesComponent {
     ].join('|');
   }
 
+  /** The badge with its node, when the roadmap of the course has it. */
+  private withNode(badge: StudentBadge): StudentBadge & { node?: BadgeNodeRef } {
+    return { ...badge, node: badge.nodeId ? this.nodes().get(badge.nodeId) : undefined };
+  }
+
   /** The signed-in student's badges of the course (never another student's). */
   protected readonly badges = rxResource({
     params: () => {
@@ -120,7 +131,7 @@ export class StudentBadgesComponent {
       badgeShowcaseItem(
         this.i18n,
         this.regional,
-        b,
+        this.withNode(b),
         true,
         insignia3dImageOf(b.code, themeKey, b.iconTier),
       ),
@@ -154,7 +165,7 @@ export class StudentBadgesComponent {
     return (this.badges.hasValue() ? this.badges.value().earned : []).map(b => ({
       badgeId: b.badgeId,
       name: badgeName(this.i18n, b),
-      how: badgeReason(this.i18n, b),
+      how: badgeReason(this.i18n, this.withNode(b)),
       date: badgeDate(this.regional, b.grantedIn),
     }));
   });
@@ -164,7 +175,7 @@ export class StudentBadgesComponent {
     return (this.badges.hasValue() ? this.badges.value().pending : []).map(b => ({
       badgeId: b.badgeId,
       name: badgeName(this.i18n, b),
-      how: badgeReason(this.i18n, b),
+      how: badgeReason(this.i18n, this.withNode(b)),
     }));
   });
 
@@ -203,8 +214,9 @@ export class StudentBadgesComponent {
     const earnedBadge = value?.earned.find(b => b.badgeId === id);
     const badge = earnedBadge ?? value?.pending.find(b => b.badgeId === id);
     if (!badge) return null;
-    const how = badgeReason(this.i18n, badge);
-    const about = badgeDescription(this.i18n, badge).trim();
+    const named = this.withNode(badge);
+    const how = badgeReason(this.i18n, named);
+    const about = badgeDescription(this.i18n, named).trim();
     const date = earnedBadge ? badgeDate(this.regional, badge.grantedIn) : '';
     return {
       name: badgeName(this.i18n, badge),
@@ -245,7 +257,7 @@ export class StudentBadgesComponent {
       badgeShowcaseItem(
         this.i18n,
         this.regional,
-        b,
+        this.withNode(b),
         true,
         insignia3dImageOf(b.code, themeKey, b.iconTier),
       ),
@@ -311,7 +323,7 @@ export class StudentBadgesComponent {
       badgeShowcaseItem(
         this.i18n,
         this.regional,
-        b,
+        this.withNode(b),
         false,
         insignia3dImageOf(b.code, themeKey, b.iconTier),
       ),

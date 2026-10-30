@@ -3,7 +3,7 @@ import type { GenericAchievementBadge } from '@2026-p4-fe/ui';
 import type { RegionalFormatService } from '../../../../core/format';
 import type { I18nPort } from '../../../../core/i18n';
 import { insigniaArtOf, insigniaColorOf } from '../../ui/badge-icons/insignia-art';
-import { badgeDescription, badgeName } from './badge-text';
+import { type BadgeTextSource, badgeDescription, badgeName } from './badge-text';
 import { CRITERIA_WITH_VALUE, type StudentBadge } from './badges.models';
 
 /** Longest free description a showcase card shows; a longer one would overflow the card. */
@@ -30,7 +30,14 @@ export function clampReason(text: string): string {
  * @param badge the student's badge
  * @returns the reason, or empty when there is none
  */
-export function badgeReason(i18n: I18nPort, badge: StudentBadge): string {
+export function badgeReason(
+  i18n: I18nPort,
+  badge: StudentBadge & Pick<BadgeTextSource, 'node'>,
+): string {
+  // With the node's name known, the sentence names it instead of the generic criterion label.
+  if (badge.node && badge.criterion === 'SPECIFIC_MANDATORY_NODE') {
+    return clampReason(badgeDescription(i18n, badge));
+  }
   const key = `badges.criteria.${badge.criterion}`;
   if (!badge.criterion || !i18n.has(key)) return clampReason(badgeDescription(i18n, badge));
   const label = i18n.t(key);
@@ -61,7 +68,7 @@ export function badgeDate(format: Pick<RegionalFormatService, 'date'>, isoDate?:
 export function badgeShowcaseItem(
   i18n: I18nPort,
   format: Pick<RegionalFormatService, 'date'>,
-  badge: StudentBadge,
+  badge: StudentBadge & Pick<BadgeTextSource, 'node'>,
   earned: boolean,
   imageUrl?: string,
 ): GenericAchievementBadge {

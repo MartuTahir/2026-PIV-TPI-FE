@@ -53,6 +53,19 @@ describe('BadgeCatalogCardComponent', () => {
     expect(tags).not.toContain('Por nodo');
   });
 
+  it('says which node earns a badge of a node when the name of the node is known', () => {
+    const { fixture, el } = render(TEACHER_BADGE, true);
+    expect(el.querySelector('.description')?.textContent).toContain('nodo elegido');
+
+    fixture.componentRef.setInput('node', { name: 'Variables y tipos', unit: 'Unidad 1' });
+    fixture.detectChanges();
+
+    const text = el.querySelector('.description')?.textContent ?? '';
+    expect(text).toContain('Variables y tipos');
+    expect(text).toContain('Unidad 1');
+    expect(text).not.toContain('nodo elegido');
+  });
+
   it('explains what each tag means', () => {
     const { fixture } = render(TEACHER_BADGE, true);
     // The kit keeps the explanation out of the text (it shows on hover and focus): read the input.

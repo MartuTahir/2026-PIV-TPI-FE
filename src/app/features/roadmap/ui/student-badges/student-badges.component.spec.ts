@@ -88,6 +88,34 @@ describe('StudentBadgesComponent («Mis insignias»)', () => {
     expect(text).toContain('XP mínimo acumulado: 500');
   });
 
+  it('says which node earns a pending badge of a node, whether or not it is unlocked', async () => {
+    const nodeBadges: StudentBadges = {
+      earned: [],
+      pending: [
+        {
+          badgeId: 'b-3',
+          code: 'GENERIC_STAR',
+          name: 'Coleccionista',
+          description: 'Insignia por nodo — se otorga al completar el nodo elegido.',
+          type: 'PER_NODE',
+          nodeId: 'n-1',
+        },
+      ],
+    };
+    const { fixture, el } = await render(() => of(nodeBadges));
+    expect(el.textContent).toContain('nodo elegido');
+
+    fixture.componentRef.setInput(
+      'nodes',
+      new Map([['n-1', { name: 'Variables y tipos', unit: 'Unidad 1' }]]),
+    );
+    fixture.detectChanges();
+
+    expect(el.textContent).toContain('Variables y tipos');
+    expect(el.textContent).toContain('Unidad 1');
+    expect(el.textContent).not.toContain('nodo elegido');
+  });
+
   describe('detail of a badge', () => {
     const card = (el: HTMLElement, name: string): HTMLButtonElement | null =>
       el.querySelector<HTMLButtonElement>(`button[aria-label^="Insignia: ${name}"]`);

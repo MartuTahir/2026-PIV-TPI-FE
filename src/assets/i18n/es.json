@@ -3556,6 +3556,7 @@
       "sortShort": "Orden"
     },
     "mine": {
+      "backLabel": "Curso",
       "earned": "Insignias obtenidas",
       "loading": "Cargando tus insignias...",
       "pending": "Insignias pendientes",
@@ -3603,7 +3604,9 @@
       "FIRST_ON_NODE": "Se gana al ser el primero del curso en superar un nodo.",
       "MAX_STREAK": "Se gana al mantener una racha de {{ value }} días seguidos.",
       "perNodeAuto": "Insignia por nodo — se otorga al completar el nodo elegido.",
-      "perNode": "Se gana al completar el nodo «{{ node }}»."
+      "perNode": "Se gana al completar el nodo «{{ node }}».",
+      "perNodeInUnit": "Se gana al completar el nodo «{{ node }}» de la unidad «{{ unit }}».",
+      "specificNodeInUnit": "Se gana al completar el nodo obligatorio «{{ node }}» de la unidad «{{ unit }}»."
     },
     "stats": {
       "title": "Estadísticas de las insignias",

@@ -194,6 +194,17 @@ describe('BadgesCatalogPageComponent', () => {
       expect(page.textContent).not.toContain('Pionero');
     });
 
+    it('has a link back to the course, which the teacher does not need', async () => {
+      await setup([SAMPLE_BADGE], 'STUDENT');
+      await harness.navigateByUrl(`/roadmap/badges/${COURSE_ID}`);
+      harness.detectChanges();
+
+      const back = harness.routeNativeElement!.querySelector('a.back');
+
+      expect(back?.getAttribute('href')).toBe(`/courses/${COURSE_ID}/general`);
+      expect(back?.textContent).toContain('Curso');
+    });
+
     it('a teacher without the badge catalogue (the GESTOR pack) sends no request', async () => {
       canManageBadges = false;
       await setup([SAMPLE_BADGE], 'TEACHER');
@@ -419,18 +430,27 @@ describe('BadgesCatalogPageComponent', () => {
     },
   );
 
-  it.each([
-    ['STUDENT', `/badges/${COURSE_ID}`],
-    ['TEACHER', '/badges'],
-  ] as const)('does not open the roadmap on retry for %s at %s', async (role, url) => {
-    await setup([], role);
+  it('does not open the roadmap on retry for TEACHER at /badges, a route without a course', async () => {
+    await setup([], 'TEACHER');
     const openRoadmap = vi.spyOn(TestBed.inject(RoadmapStore), 'open');
-    component = await harness.navigateByUrl(url, BadgesCatalogPageComponent);
+    component = await harness.navigateByUrl('/badges', BadgesCatalogPageComponent);
     const page = component as unknown as BadgesCatalogInternals;
     expect(page.store).toBe(TestBed.inject(RoadmapStore));
     page.retry();
     await harness.fixture.whenStable();
     expect(openRoadmap).not.toHaveBeenCalled();
+    expect(badgesDataMock.getCatalog).not.toHaveBeenCalled();
+  });
+
+  it('opens the roadmap of the course once for a STUDENT, to name the node of a badge, and never asks for the catalog', async () => {
+    await setup([], 'STUDENT');
+    const openRoadmap = vi.spyOn(TestBed.inject(RoadmapStore), 'open');
+    component = await harness.navigateByUrl(`/badges/${COURSE_ID}`, BadgesCatalogPageComponent);
+    const page = component as unknown as BadgesCatalogInternals;
+    page.retry();
+    await harness.fixture.whenStable();
+    expect(openRoadmap).toHaveBeenCalledTimes(1);
+    expect(openRoadmap).toHaveBeenCalledWith(COURSE_ID);
     expect(badgesDataMock.getCatalog).not.toHaveBeenCalled();
   });
 
@@ -1264,6 +1284,35 @@ describe('BadgesCatalogPageComponent', () => {
       expect(comp.name()).toBe('');
     });
 
+    it('asks before closing when the teacher clicks outside the panel, but not when clicking inside it', async () => {
+      const comp = await open([SAMPLE_BADGE]);
+      comp.showForm.set(true);
+      comp.name.set('Medalla a medias');
+      harness.detectChanges();
+      const root = harness.routeNativeElement!;
+
+      root.querySelector<HTMLElement>('.panel')!.click();
+      expect(comp.discardOpen()).toBe(false);
+
+      root.querySelector<HTMLElement>('.backdrop')!.click();
+      harness.detectChanges();
+
+      expect(comp.discardOpen()).toBe(true);
+      expect(comp.showForm()).toBe(true);
+    });
+
+    it('closes an untouched form at once when the teacher clicks outside the panel', async () => {
+      const comp = await open([SAMPLE_BADGE]);
+      comp.showForm.set(true);
+      harness.detectChanges();
+
+      harness.routeNativeElement!.querySelector<HTMLElement>('.backdrop')!.click();
+      harness.detectChanges();
+
+      expect(comp.discardOpen()).toBe(false);
+      expect(comp.showForm()).toBe(false);
+    });
+
     it('asks to discard an edit only when something changed from what was saved', async () => {
       const comp = await open([SAMPLE_BADGE]);
 
@@ -1316,7 +1365,7 @@ describe('BadgesCatalogPageComponent', () => {
       expect(comp.ruleSentence()).toBe('Se gana al acumular 500 XP en el curso.');
     });
 
-    it('names the chosen node in the rule of a badge earned on completing a node', async () => {
+    it('names the chosen node and its unit in the rule of a badge earned on completing a node', async () => {
       const comp = await openForm();
       (comp.store as unknown as { sections: WritableSignal<unknown[]> }).sections.set([
         { id: 'u-1', name: 'Unidad 1', activities: [{ id: 'node-1', name: 'Variables' }] },
@@ -1326,7 +1375,9 @@ describe('BadgesCatalogPageComponent', () => {
       expect(comp.ruleSentence()).toBe('');
       comp.nodeId.set('node-1');
 
-      expect(comp.ruleSentence()).toBe('Se gana al completar el nodo «Variables».');
+      expect(comp.ruleSentence()).toBe(
+        'Se gana al completar el nodo «Variables» de la unidad «Unidad 1».',
+      );
     });
 
     it('previews the badge with the name being typed, and a placeholder while it is empty', async () => {

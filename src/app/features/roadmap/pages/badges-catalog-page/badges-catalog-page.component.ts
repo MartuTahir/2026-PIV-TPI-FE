@@ -62,6 +62,7 @@ import {
 import { VisionService } from '../../../../core/a11y/vision.service';
 import { AccentService } from '../../../../core/accent/accent.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PageComponent } from '../../../../core/layout/page/page.component';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import {
@@ -88,7 +89,12 @@ import {
   badgeCategory,
 } from '../../data-access/badges/badges.models';
 import { badgeReason } from '../../data-access/badges/badge-showcase';
-import { badgeDescription, badgeName } from '../../data-access/badges/badge-text';
+import {
+  type BadgeNodeRef,
+  badgeDescription,
+  badgeName,
+  nodeRule,
+} from '../../data-access/badges/badge-text';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { RoadmapRoleService } from '../../data-access/session/roadmap-role.service';
 import { ThemeService as RoadmapThemeService } from '../../data-access/theme/theme.service';
@@ -255,6 +261,7 @@ function createErrorKey(err: unknown, editing = false): string {
     BadgeStatsComponent,
     GenericBadge,
     GenericSegmented,
+    PageComponent,
     PixelIconComponent,
     StudentBadgesComponent,
     GenericButton,
@@ -451,7 +458,7 @@ export class BadgesCatalogPageComponent {
             normalizeSearch(
               [
                 badgeName(this.i18n, b),
-                badgeDescription(this.i18n, b),
+                badgeDescription(this.i18n, this.withNode(b)),
                 this.categoryText(b),
                 this.originText(b),
               ].join(' '),
@@ -535,7 +542,7 @@ export class BadgesCatalogPageComponent {
       name: b.hidden
         ? `${badgeName(this.i18n, b)} · ${this.i18n.t('badges.catalog.hiddenTag')}`
         : badgeName(this.i18n, b),
-      description: badgeDescription(this.i18n, b),
+      description: badgeDescription(this.i18n, this.withNode(b)),
       category: this.categoryText(b),
       origin: this.originText(b),
       actions: '',
@@ -561,8 +568,24 @@ export class BadgesCatalogPageComponent {
 
   private openRoadmap(): void {
     const id = this.courseCohortId();
-    if (id && !this.isStudent()) untracked(() => this.store.open(id));
+    // The student needs it too: a badge of a node says which node earns it.
+    if (id) untracked(() => this.store.open(id));
   }
+
+  /** The course the student goes back to from «Mis insignias». */
+  protected readonly courseLink = computed(() => ['/courses', this.courseCohortId(), 'general']);
+
+  /** Every node of the roadmap with its unit, by id, for the badges that are tied to a node. */
+  protected readonly nodes = computed(
+    () =>
+      new Map(
+        this.store
+          .sections()
+          .flatMap(u =>
+            u.activities.map(a => [a.id, { name: a.name, unit: u.name }] as [string, BadgeNodeRef]),
+          ),
+      ),
+  );
 
   // ── creation ("ï¼‹ New badge") ──────────────────────────────
   protected readonly showForm = signal(false);
@@ -649,14 +672,14 @@ export class BadgesCatalogPageComponent {
       .flatMap(u => u.activities.map(a => ({ value: a.id, label: a.name, description: u.name }))),
   );
 
-  private nodeName(id: string | null): string {
-    if (!id) return '';
-    return (
-      this.store
-        .sections()
-        .flatMap(u => u.activities)
-        .find(a => a.id === id)?.name ?? ''
-    );
+  /** The node a badge is tied to with its unit; none when it has none or it is not in the roadmap. */
+  protected badgeNode(badge: BadgeCatalog): BadgeNodeRef | undefined {
+    return badge.nodeId ? this.nodes().get(badge.nodeId) : undefined;
+  }
+
+  /** The badge with its node, so its sentence says which node and unit earn it. */
+  private withNode(badge: BadgeCatalog): BadgeCatalog & { node?: BadgeNodeRef } {
+    return { ...badge, node: this.badgeNode(badge) };
   }
 
   /**
@@ -666,15 +689,22 @@ export class BadgesCatalogPageComponent {
    */
   protected readonly ruleSentence = computed(() => {
     this.i18n.lang();
-    const node = this.nodeName(this.nodeId()) || '…';
+    const id = this.nodeId();
+    const node = id ? this.nodes().get(id) : undefined;
     if (this.type() === 'PER_NODE') {
-      return this.nodeId() ? this.i18n.t('badges.rule.perNode', { node }) : '';
+      if (!id) return '';
+      return node
+        ? nodeRule(this.i18n, 'perNode', node)
+        : this.i18n.t('badges.rule.perNode', { node: '…' });
     }
     const criterion = this.criterion();
     if (!criterion) return '';
+    if (criterion === 'SPECIFIC_MANDATORY_NODE' && node) {
+      return nodeRule(this.i18n, criterion, node);
+    }
     return this.i18n.t(`badges.rule.${criterion}`, {
       value: this.valueCriterion() ?? '…',
-      node,
+      node: node?.name ?? '…',
     });
   });
 
@@ -1264,6 +1294,17 @@ export class BadgesCatalogPageComponent {
     this.requestClose();
   }
 
+  /**
+   * A click outside the panel. The modal is not dismissable, so the kit does nothing with its
+   * backdrop; the click reaches the modal's host and only the backdrop itself counts, not the panel.
+   */
+  protected onFormBackdrop(event: Event): void {
+    const target = event.target;
+    if (!(target instanceof HTMLElement) || !target.classList.contains('backdrop')) return;
+    if (this.saving()) return;
+    this.requestClose();
+  }
+
   /** What the edit form opened with, to tell whether the teacher changed something. */
   private editBaseline: {
     name: string;
@@ -1358,8 +1399,9 @@ export class BadgesCatalogPageComponent {
     this.i18n.lang();
     const badge = this.badges().find(b => b.badgeId === this.detailId());
     if (!badge) return null;
-    const how = badgeReason(this.i18n, badge);
-    const about = badgeDescription(this.i18n, badge).trim();
+    const named = this.withNode(badge);
+    const how = badgeReason(this.i18n, named);
+    const about = badgeDescription(this.i18n, named).trim();
     return {
       badge,
       name: badgeName(this.i18n, badge),

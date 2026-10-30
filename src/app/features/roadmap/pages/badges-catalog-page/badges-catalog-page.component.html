@@ -1,19 +1,26 @@
-<header class="catalog-header">
-  <div class="catalog-heading">
-    <generic-title [level]="1">
-      {{ (isStudent() ? 'badges.mine.title' : 'badges.catalog.bar') | t }}
-    </generic-title>
-    @if (!isStudent() && !loadError() && !loading()) {
-      <generic-subtitle class="catalog-count">
-        {{ 'badges.catalog.total' | t: { n: badges().length } }}
-      </generic-subtitle>
-    }
-  </div>
-</header>
+@if (isStudent()) {
+  <!-- The way back to the course: the header of the page draws the link, as in every screen. -->
+  <app-page
+    [title]="'badges.mine.title' | t"
+    [backLink]="courseLink()"
+    [backLabel]="'badges.mine.backLabel' | t"
+  />
+} @else {
+  <header class="catalog-header">
+    <div class="catalog-heading">
+      <generic-title [level]="1">{{ 'badges.catalog.bar' | t }}</generic-title>
+      @if (!loadError() && !loading()) {
+        <generic-subtitle class="catalog-count">
+          {{ 'badges.catalog.total' | t: { n: badges().length } }}
+        </generic-subtitle>
+      }
+    </div>
+  </header>
+}
 
 <!-- The student sees their own badges of the course; the catalog is the professor's -->
 @if (isStudent()) {
-  <app-student-badges [courseCohortId]="courseCohortId()" />
+  <app-student-badges [courseCohortId]="courseCohortId()" [nodes]="nodes()" />
 } @else {
   @if (roles.role() === 'TEACHER') {
     <generic-button
@@ -38,6 +45,7 @@
       size="xl"
       [dismissable]="false"
       [title]="(editing() ? 'badges.catalog.editTitle' : 'badges.catalog.newTitle') | t"
+      (click)="onFormBackdrop($event)"
     >
       @if (showForm()) {
         <form class="editor-modal" (submit)="submit($event)" (keydown.escape)="onEscape($event)">
@@ -477,6 +485,7 @@
           <li class="catalog-item">
             <app-badge-catalog-card
               [badge]="i"
+              [node]="badgeNode(i)"
               [imageUrl]="insigniaImage(i.code, i.iconTier)"
               [pixelIcon]="icon(i)"
               [canManage]="roles.role() === 'TEACHER'"

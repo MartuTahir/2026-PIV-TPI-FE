@@ -3556,6 +3556,7 @@
       "sortShort": "Order"
     },
     "mine": {
+      "backLabel": "Course",
       "earned": "Earned badges",
       "loading": "Loading your badges...",
       "pending": "Pending badges",
@@ -3603,7 +3604,9 @@
       "FIRST_ON_NODE": "Earned on being the first in the course to pass a node.",
       "MAX_STREAK": "Earned on keeping a streak of {{ value }} days in a row.",
       "perNodeAuto": "Badge for a node — earned on completing the chosen node.",
-      "perNode": "Earned on completing the node «{{ node }}»."
+      "perNode": "Earned on completing the node «{{ node }}».",
+      "perNodeInUnit": "Earned on completing the node «{{ node }}» of the unit «{{ unit }}».",
+      "specificNodeInUnit": "Earned on completing the mandatory node «{{ node }}» of the unit «{{ unit }}»."
     },
     "stats": {
       "title": "Badge statistics",
