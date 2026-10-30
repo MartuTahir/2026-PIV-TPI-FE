@@ -1182,6 +1182,7 @@ export class ThreadPageComponent implements OnInit {
       return title ? [community, { label: title }] : [community];
     });
     effect(() => {
+      this.i18n.lang();
       const postTitle = this.post()?.title;
       const communityLabel = this.i18n.t('community.title');
       this.titleService.setTitle(postTitle ? `${postTitle} · ${communityLabel}` : communityLabel);
