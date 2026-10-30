@@ -4754,6 +4754,7 @@
       "removeQuestion": "Quitar la pregunta {{ position }}",
       "bankTitle": "Banco de preguntas",
       "bankToggle": "Banco de preguntas",
+      "aiQuiz": "Crear con IA",
       "closeBank": "Cerrar el banco",
       "closeBankBack": "Volver al cuestionario",
       "toolsLabel": "Herramientas de la lista",
@@ -7243,6 +7244,7 @@
       "openError": "No se pudo abrir el chat.",
       "institutionalLabel": "Mensaje Institucional Docente",
       "institutionalAria": "Mensaje institucional enviado por el docente",
+      "broadcastLabel": "Mensaje de difusión",
       "conversationTitle": "Conversación con el docente",
       "loadingConversation": "Cargando conversación",
       "errorTitle": "Error",
@@ -8087,6 +8089,38 @@
       "restoreSelected": "Volver a pendiente ({{ count }})",
       "backToTop": "Volver arriba",
       "dismissImport": "Cerrar el resumen de la importación"
+    },
+    "aiQuiz": {
+      "title": "Crear cuestionario con IA",
+      "subtitle": "Pedí las preguntas y el cuestionario queda armado para que lo revises antes de guardarlo.",
+      "close": "Cerrar",
+      "notice": "Las preguntas se aprueban solas y se guardan en el banco de este curso. El cuestionario recién se crea cuando lo guardás.",
+      "loadingMaterial": "Cargando el material del curso…",
+      "noMaterialTitle": "Este curso no tiene material",
+      "noMaterial": "Para generar preguntas hace falta material en el curso. Subí documentos y volvé a intentarlo.",
+      "progressLabel": "Avance de la creación del cuestionario",
+      "steps": {
+        "requesting": "Enviando el pedido",
+        "generating": "Generando las preguntas",
+        "reviewing": "Revisando las preguntas",
+        "reviewingCount": "Revisando las preguntas ({{ done }} de {{ total }})",
+        "importing": "Guardando las preguntas en el banco",
+        "importingCount": "Guardando las preguntas en el banco ({{ done }} de {{ total }})"
+      },
+      "cancel": "Cancelar",
+      "cancelHint": "Si cancelás, el generador sigue con el pedido, pero no se arma el cuestionario.",
+      "failedTitle": "No se pudo crear el cuestionario",
+      "back": "Volver al pedido",
+      "reviewDraft": "Revisar el borrador",
+      "errors": {
+        "nothing": "El generador no dejó ninguna pregunta que se pueda aprobar sola. Revisá el borrador a mano.",
+        "importAll": "Ninguna de las preguntas se pudo guardar en el banco del curso. Revisá el borrador e importalas desde ahí."
+      },
+      "done": {
+        "added": "Se agregaron {{ count }} preguntas generadas con IA. Revisalas antes de guardar el cuestionario.",
+        "partial": "Se agregaron {{ count }} preguntas generadas con IA. {{ missing }} no entraron: las que no se pudieron generar, las que el generador marcó como sospechosas y las que el banco rechazó. Revisalas antes de guardar el cuestionario.",
+        "title": "Cuestionario armado con IA"
+      }
     },
     "generator": {
       "validation": {
@@ -16921,7 +16955,7 @@
         "title": "Agente del curso",
         "lede": "Cuando alguien escribe @agente en el canal del curso o en un foro, el agente responde con el material del curso que ven todos los alumnos y cita sus fuentes.",
         "switch": "El agente responde en el canal y en los foros",
-        "hint": "Apagado, nadie del curso puede usar el @agente.",
+        "hint": "Apagado, el @agente no aparece para mencionarlo en el canal ni en los foros del curso.",
         "turnedOn": "El agente quedó encendido en el curso",
         "turnedOff": "El agente quedó apagado en el curso",
         "saveError": "No se pudo cambiar el agente del curso. Probá de nuevo.",
@@ -20501,8 +20535,6 @@
     "visitedCount": "{{ n }} visitados",
     "edit": "Editar",
     "delete": "Borrar",
-    "deleteConfirmTitle": "¿Borrar este nodo?",
-    "deleteConfirmMessage": "Vas a borrar «{{ name }}» del roadmap. Esta acción no se puede deshacer.",
     "moveUp": "↑ Subir",
     "moveDown": "↓ Bajar",
     "newNodeHere": "+ Nodo en esta unidad",
@@ -20599,8 +20631,11 @@
     "factVisited": "Visitados",
     "deleteBlockedTitle": "No se puede borrar este nodo",
     "deleteBlockedBody": "Dejaría sin camino desde el inicio a: {{ names }}. Conectá ese contenido con el resto del recorrido y volvé a intentar.",
-    "deleteConnectedTitle": "Este nodo está conectado",
-    "deleteConnectedBody": "Es prerrequisito de: {{ names }}. Si lo borrás, se quita esa relación del recorrido.",
+    "deleteDependentsTitle": "«{{ name }}» es prerrequisito de otros nodos",
+    "deleteDependentsLead": "Estos nodos lo piden para abrirse:",
+    "deleteDependentsAnywayNote": "Podés editar sus reglas primero: te llevamos a cada una y después volvés acá. O borrarlo igual: se quita de los prerrequisitos simples de esos nodos; si alguno lo usa dentro de un grupo de reglas, ahí no se quita.",
+    "deleteAnyway": "Borrar igual",
+    "editDependents": "Editar dependientes",
     "deleteChangePrerequisites": "Cambiar prerrequisitos",
     "deleteBackToPrerequisites": "Volver a seleccionar prerrequisitos",
     "deleteSure": "¿Estás seguro?",

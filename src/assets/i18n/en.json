@@ -4754,6 +4754,7 @@
       "removeQuestion": "Remove question {{ position }}",
       "bankTitle": "Question bank",
       "bankToggle": "Question bank",
+      "aiQuiz": "Create with AI",
       "closeBank": "Close the bank",
       "closeBankBack": "Back to the quiz",
       "toolsLabel": "List tools",
@@ -7243,6 +7244,7 @@
       "openError": "Could not open the chat.",
       "institutionalLabel": "Institutional Teacher Message",
       "institutionalAria": "Institutional message sent by the teacher",
+      "broadcastLabel": "Broadcast message",
       "conversationTitle": "Conversation with the teacher",
       "loadingConversation": "Loading conversation",
       "errorTitle": "Error",
@@ -8087,6 +8089,38 @@
       "restoreSelected": "Back to pending ({{ count }})",
       "backToTop": "Back to top",
       "dismissImport": "Close the import summary"
+    },
+    "aiQuiz": {
+      "title": "Create a quiz with AI",
+      "subtitle": "Ask for the questions and the quiz is built for you to review before saving it.",
+      "close": "Close",
+      "notice": "Questions are approved automatically and saved in this course's bank. The quiz only exists once you save it.",
+      "loadingMaterial": "Loading the course material…",
+      "noMaterialTitle": "This course has no material",
+      "noMaterial": "Generating questions needs material in the course. Upload documents and try again.",
+      "progressLabel": "Progress of the quiz creation",
+      "steps": {
+        "requesting": "Sending the request",
+        "generating": "Generating the questions",
+        "reviewing": "Reviewing the questions",
+        "reviewingCount": "Reviewing the questions ({{ done }} of {{ total }})",
+        "importing": "Saving the questions in the bank",
+        "importingCount": "Saving the questions in the bank ({{ done }} of {{ total }})"
+      },
+      "cancel": "Cancel",
+      "cancelHint": "If you cancel, the generator keeps working on the request, but the quiz is not built.",
+      "failedTitle": "The quiz could not be created",
+      "back": "Back to the request",
+      "reviewDraft": "Review the draft",
+      "errors": {
+        "nothing": "The generator left no question that can be approved automatically. Review the draft by hand.",
+        "importAll": "None of the questions could be saved in the course bank. Review the draft and import them from there."
+      },
+      "done": {
+        "added": "{{ count }} AI-generated questions were added. Review them before saving the quiz.",
+        "partial": "{{ count }} AI-generated questions were added. {{ missing }} did not make it: the ones that could not be generated, the ones the generator flagged as suspect and the ones the bank rejected. Review them before saving the quiz.",
+        "title": "Quiz built with AI"
+      }
     },
     "generator": {
       "validation": {
@@ -16921,7 +16955,7 @@
         "title": "Course agent",
         "lede": "When someone writes @agente in the course channel or in a forum, the agent answers with the course material every student can see and cites its sources.",
         "switch": "The agent answers in the channel and the forums",
-        "hint": "When it is off, nobody in the course can use @agente.",
+        "hint": "When it is off, @agente is not offered in the course channel or the forums.",
         "turnedOn": "The agent is now on in the course",
         "turnedOff": "The agent is now off in the course",
         "saveError": "The course agent could not be changed. Try again.",
@@ -20501,8 +20535,6 @@
     "visitedCount": "{{ n }} visited",
     "edit": "Edit",
     "delete": "Delete",
-    "deleteConfirmTitle": "Delete this node?",
-    "deleteConfirmMessage": "You are about to delete \"{{ name }}\" from the roadmap. This cannot be undone.",
     "moveUp": "↑ Move up",
     "moveDown": "↓ Move down",
     "newNodeHere": "+ Node in this unit",
@@ -20599,8 +20631,11 @@
     "factVisited": "Visited",
     "deleteBlockedTitle": "This node cannot be deleted",
     "deleteBlockedBody": "It would leave these without a path from the start: {{ names }}. Connect that content to the rest of the path and try again.",
-    "deleteConnectedTitle": "This node is connected",
-    "deleteConnectedBody": "It is a prerequisite of: {{ names }}. Deleting it removes that relationship from the path.",
+    "deleteDependentsTitle": "«{{ name }}» is a prerequisite of other nodes",
+    "deleteDependentsLead": "These nodes need it to open:",
+    "deleteDependentsAnywayNote": "You can edit their rules first: we take you to each one and then back here. Or remove it anyway: it leaves the plain prerequisites of those nodes; if one uses it inside a rule group, it is not removed from there.",
+    "deleteAnyway": "Remove anyway",
+    "editDependents": "Edit dependents",
     "deleteChangePrerequisites": "Change prerequisites",
     "deleteBackToPrerequisites": "Choose prerequisites again",
     "deleteSure": "Are you sure?",
