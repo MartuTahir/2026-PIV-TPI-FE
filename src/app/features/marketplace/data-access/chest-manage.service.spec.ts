@@ -94,6 +94,48 @@ describe('ChestManageService', () => {
       expect(result?.page.totalElements).toBe(1);
     });
 
+    describe('name search (Taiga #14158)', () => {
+      function requestFor(search: string): string {
+        inContext(() => service.chests(() => 'COURSE_1', { search: () => search }));
+        TestBed.tick();
+        const req = http.expectOne(r => r.url.startsWith('/api/market/courses/COURSE_1/chests'));
+        req.flush({
+          content: [],
+          page: { number: 0, size: 20, total_elements: 0, total_pages: 0 },
+        });
+        return req.request.urlWithParams;
+      }
+
+      it('sends the trimmed term as `search` next to the paging', () => {
+        const url = requestFor('  Práctica  ');
+        const query = new URL(url, 'http://localhost').searchParams;
+
+        expect(query.get('search')).toBe('Práctica');
+        expect(query.get('page')).toBe('0');
+        expect(query.get('size')).toBe('20');
+      });
+
+      it('leaves `search` out when the term is empty or only spaces', () => {
+        expect(requestFor('')).not.toContain('search=');
+        expect(requestFor('   ')).not.toContain('search=');
+      });
+
+      it('encodes a plus sign, so Tomcat does not read it as a space', () => {
+        const url = requestFor('C++');
+
+        expect(url).toContain('search=C%2B%2B');
+        expect(new URL(url, 'http://localhost').searchParams.get('search')).toBe('C++');
+      });
+
+      it('keeps the query separators and quotes of the term inside its value', () => {
+        const term = `100% a_b & c=d #1 !"'\\`;
+        const query = new URL(requestFor(term), 'http://localhost').searchParams;
+
+        expect(query.get('search')).toBe(term);
+        expect([...query.keys()].sort()).toEqual(['page', 'search', 'size']);
+      });
+    });
+
     it('stays idle for single chest when courseId or chestId is missing', () => {
       inContext(() =>
         service.chest(

@@ -14,6 +14,23 @@
       [activeFilters]="activeFiltersCount()"
       (filtersCleared)="clearPanelFilters()"
     >
+      <div search class="search">
+        <generic-search-field
+          #searchField
+          [label]="'marketplace.chests.manage.list.searchLabel' | t"
+          [clearLabel]="'marketplace.manage.clearSearch' | t"
+          [placeholder]="'marketplace.chests.manage.list.searchPlaceholder' | t"
+          [(value)]="searchQuery"
+          (keydown.enter)="applySearchNow()"
+        />
+        <!-- Mounted from the start, so a screen reader announces the hint when it appears. -->
+        <p class="search-hint" role="status">
+          @if (searchTruncated()) {
+            {{ 'marketplace.chests.manage.list.searchTruncated' | t: { max: searchMaxLength } }}
+          }
+        </p>
+      </div>
+
       <ng-container filters>
         <app-manage-market-filter
           [label]="'marketplace.chests.manage.list.statusLabel' | t"
@@ -80,7 +97,12 @@
         } @else if (allChests().length === 0) {
           @if (hasFilters()) {
             <generic-empty-state
-              [title]="'marketplace.chests.manage.list.filteredEmptyTitle' | t"
+              [title]="
+                quotedSearch()
+                  ? ('marketplace.chests.manage.list.searchEmptyTitle'
+                    | t: { term: quotedSearch() })
+                  : ('marketplace.chests.manage.list.filteredEmptyTitle' | t)
+              "
               [description]="'marketplace.chests.manage.list.filteredEmptyDescription' | t"
             >
               <generic-button action variant="ghost" size="sm" (click)="clearFilters()">

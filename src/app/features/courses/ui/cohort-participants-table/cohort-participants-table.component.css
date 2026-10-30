@@ -25,6 +25,21 @@
   text-align: left;
 }
 
+col.select-col,
+th.select-col,
+td.select-cell {
+  width: 44px;
+  min-width: 44px;
+  max-width: 44px;
+  text-align: center;
+  padding: 0 var(--space-2);
+}
+
+td.select-cell generic-checkbox {
+  display: inline-flex;
+  vertical-align: middle;
+}
+
 col.name-col,
 th.name-col,
 td.name-cell {
@@ -155,6 +170,10 @@ th[aria-sort='ascending'] .tpi-sort-icon {
 
 .participant-row:hover {
   background-color: rgb(255 255 255 / 3%);
+}
+
+.participant-row.selected-row {
+  background-color: color-mix(in srgb, var(--tpi-primary) 10%, var(--tpi-surface));
 }
 
 .name-cell {

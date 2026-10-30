@@ -71,10 +71,10 @@ export class ImportDrawerComponent {
   readonly existingCards = input<readonly TestCard[]>([]);
 
   /** Name of the class selector in the profile ("Clase de test" or "Archivo de tests"). */
-  readonly classLabel = input<string>('Clase de test');
+  readonly classLabel = input.required<string>();
 
   /** Plural noun of what a class holds ("métodos" or "tests"). */
-  readonly methodsLabel = input<string>('métodos');
+  readonly methodsLabel = input.required<string>();
 
   /** The valid rows to turn into tests, when the user confirms. */
   readonly imported = output<readonly ImportRow[]>();
@@ -107,7 +107,7 @@ export class ImportDrawerComponent {
     if (result === null || this.errorText() !== '' || result.rows.length === 0) {
       return '';
     }
-    const ready = this.i18n.t('autoGrading.listTools.importDialog.summaryReady', {
+    const ready = this.i18n.t('autoGrading.listTools.importDrawer.summaryReady', {
       count: result.validCount,
       testLabel: this.testLabel(result.validCount),
       added: result.newCount,
@@ -115,7 +115,7 @@ export class ImportDrawerComponent {
     });
     const omitted =
       result.errorCount > 0
-        ? this.i18n.t('autoGrading.listTools.importDialog.summaryOmitted', {
+        ? this.i18n.t('autoGrading.listTools.importDrawer.summaryOmitted', {
             count: result.errorCount,
           })
         : '';
@@ -128,12 +128,12 @@ export class ImportDrawerComponent {
     if (this.errorText() !== '' || updates === 0) {
       return '';
     }
-    return this.i18n.t('autoGrading.listTools.importDialog.replaceWarning', {
+    return this.i18n.t('autoGrading.listTools.importDrawer.replaceWarning', {
       count: updates,
       testLabel: this.i18n.t(
         updates === 1
-          ? 'autoGrading.listTools.importDialog.existingSingular'
-          : 'autoGrading.listTools.importDialog.existingPlural',
+          ? 'autoGrading.listTools.importDrawer.existingSingular'
+          : 'autoGrading.listTools.importDrawer.existingPlural',
       ),
     });
   });
@@ -142,8 +142,8 @@ export class ImportDrawerComponent {
     this.i18n.lang();
     const count = this.validRows().length;
     return count === 0 || !this.canImport()
-      ? this.i18n.t('autoGrading.listTools.importDialog.okButtonEmpty')
-      : this.i18n.t('autoGrading.listTools.importDialog.okButton', {
+      ? this.i18n.t('autoGrading.listTools.importDrawer.okButtonEmpty')
+      : this.i18n.t('autoGrading.listTools.importDrawer.okButton', {
           count,
           testLabel: this.testLabel(count),
         });
@@ -151,7 +151,7 @@ export class ImportDrawerComponent {
 
   protected readonly helpText = computed(() => {
     this.i18n.lang();
-    return this.i18n.t('autoGrading.listTools.importDialog.help', {
+    return this.i18n.t('autoGrading.listTools.importDrawer.help', {
       classLabel: this.classLabel().toLowerCase(),
       methodsLabel: this.methodsLabel(),
     });
@@ -160,7 +160,7 @@ export class ImportDrawerComponent {
   protected readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
     const header = (key: string): string =>
-      this.i18n.t('autoGrading.listTools.importDialog.' + key);
+      this.i18n.t('autoGrading.listTools.importDrawer.' + key);
     return [
       { key: 'number', header: header('tableNumber'), width: '3rem' },
       { key: 'name', header: header('tableName') },
@@ -307,7 +307,7 @@ export class ImportDrawerComponent {
 
   /** What happens to a row, as words (never only a color): new, update, or its errors. */
   private statusText(item: ImportRow): string {
-    const prefix = 'autoGrading.listTools.importDialog.';
+    const prefix = 'autoGrading.listTools.importDrawer.';
     if (item.errors.length > 0) {
       return `${this.i18n.t(prefix + 'badgeError')}: ${item.errors
         .map(error => this.translate(error))

@@ -14,6 +14,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PageComponent } from '../../../../core/layout/page/page.component';
+import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
 
@@ -24,7 +25,7 @@ import {
   validateGithubToken,
 } from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
-import { courseCodeMessage } from '../../data-access/http-error.utils';
+import { courseCodeMessage, isConnectionFailure } from '../../data-access/http-error.utils';
 import {
   normalizeRepositoryPath,
   parentFolderOf,
@@ -116,15 +117,6 @@ import { RepositoryBrowserComponent } from '../../ui/repository-browser/reposito
           <p class="page-details">{{ 'courses.repository.privateNote' | t }}</p>
         }
 
-        <p class="visually-hidden" role="status">{{ refreshMessage() }}</p>
-        @if (refreshMessage()) {
-          <generic-callout tone="success" [title]="refreshMessage()" />
-        }
-        @if (refreshError()) {
-          <generic-callout tone="danger" [title]="'courses.repository.refreshErrorTitle' | t">
-            <p>{{ refreshError() }}</p>
-          </generic-callout>
-        }
         @if (tokenPanelOpen()) {
           <!-- Inline, not a modal: the token is a short form and the repository stays in sight. -->
           <generic-card padding="md">
@@ -195,6 +187,7 @@ export class RepositoryViewerPageComponent {
   private readonly contentService = inject(CourseContentService);
   private readonly facade = inject(CohortContextFacade);
   private readonly i18n = inject(I18nPort);
+  private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
 
@@ -216,6 +209,7 @@ export class RepositoryViewerPageComponent {
     () => this.cohortId(),
     () => this.sectionId(),
     () => !this.sectionId(),
+    { quiet: true },
   );
 
   /** The published repository; any other kind of content has another viewer. */
@@ -289,8 +283,6 @@ export class RepositoryViewerPageComponent {
   });
 
   readonly refreshing = signal(false);
-  readonly refreshMessage = signal('');
-  readonly refreshError = signal('');
 
   /** A private repository was published with a token that was not kept: refreshing asks again. */
   readonly isPrivate = computed(() => {
@@ -344,14 +336,13 @@ export class RepositoryViewerPageComponent {
 
   /**
    * Moves the repository to the latest commit of its branch. When the commit changed, the tree on
-   * screen may not exist any more, so the browser goes back to the root.
+   * screen may not exist any more, so the browser goes back to the root. A one-off action: the
+   * outcome is one toast, also for a failure (the request skips the global toast).
    */
   refresh(content: CourseContent, repositoryToken?: string): void {
     if (!this.canWrite() || this.refreshing()) return;
     const previous = content.repository?.commitSha;
     this.refreshing.set(true);
-    this.refreshMessage.set('');
-    this.refreshError.set('');
     this.contentService
       .refreshRepository(content.id, repositoryToken)
       .pipe(finalize(() => this.refreshing.set(false)))
@@ -359,10 +350,10 @@ export class RepositoryViewerPageComponent {
         next: updated => {
           const commit = updated.repository?.commitSha;
           if (!commit || commit === previous) {
-            this.refreshMessage.set(this.i18n.t('courses.repository.upToDate'));
+            this.toast.info(this.i18n.t('courses.repository.upToDate'));
             return;
           }
-          this.refreshMessage.set(
+          this.toast.success(
             this.i18n.t('courses.repository.refreshed', { commit: shortCommit(commit) }),
           );
           this.contentsResource.reload();
@@ -370,7 +361,11 @@ export class RepositoryViewerPageComponent {
           this.folderResource.reload();
         },
         error: (error: unknown) =>
-          this.refreshError.set(this.messageOf(error, 'courses.repository.refreshErrorBody')),
+          this.toast.error(
+            isConnectionFailure(error)
+              ? this.i18n.t('errors.connection')
+              : this.messageOf(error, 'courses.repository.refreshErrorBody'),
+          ),
       });
   }
 

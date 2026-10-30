@@ -86,7 +86,7 @@ export const API = {
     `${API_BASE}/api/users/admin/legal/terms-versions/${encodeURIComponent(id)}/cancel`,
   adminTermsAudit: `${API_BASE}/api/users/admin/legal/terms-audit`,
   adminLegalSettings: `${API_BASE}/api/users/admin/legal/settings`,
-  adminGlobalGitIntegration: `${API_BASE}/api/backoffice/git-integrations/global-repository`,
+  adminOrganizationGitIntegration: `${API_BASE}/api/backoffice/git-integrations/organization-repository`,
   adminGitLinkSettings: `${API_BASE}/api/users/admin/settings/git-link`,
   // Public cohort invitation flow. The invitation token travels in the URL
   // fragment (`/invitation#token=...`), never as a query parameter.
@@ -177,6 +177,8 @@ export const API = {
   organizationAccountPermission: (id: string, code: string) =>
     `${API_BASE}/api/users/access/${encodeURIComponent(id)}/permissions/${encodeURIComponent(code)}`,
   usersPaged: `${API_BASE}/api/users/paged`,
+  // GET: ADMIN audit log of users-service (accounts, whitelist, invitations, service clients...).
+  usersAdminAudit: `${API_BASE}/api/users/admin/audit`,
   userById: (id: string) => `${API_BASE}/api/users/${id}`,
   userRole: (id: string) => `${API_BASE}/api/users/${id}/role`,
   // whitelist: POST (ADMIN/GESTOR direct add) / GET (whitelist contents) — DEC-29.
@@ -238,4 +240,9 @@ export const API = {
     `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/catalog/chests/${encodeURIComponent(String(chestId))}`,
   marketStudentChestPurchase: (courseId: string, chestId: string | number) =>
     `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/catalog/chests/${encodeURIComponent(String(chestId))}/orders`,
+  // Platform Admin Global Dashboards (Module G: U1 Users, C1 Courses, A2 Economy, M1 Market)
+  adminUserStats: `${API_BASE}/api/users/admin/stats`,
+  courseCohortsSummary: `${API_BASE}/api/course/course-cohorts/summary`,
+  accountingEconomySummary: `${API_BASE}/api/accounting/economy/summary`,
+  marketSalesSummary: `${API_BASE}/api/market/sales/summary`,
 } as const;

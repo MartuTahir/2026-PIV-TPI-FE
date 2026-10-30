@@ -1814,6 +1814,36 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       expect(component.rows().some(r => r.kind === 'resource')).toBe(false);
     });
 
+    it('deletes a unique attached resource when its node is deleted', () => {
+      const { fixture, section } = mountWith([FILE]);
+      const component = fixture.componentInstance;
+      const resourceRow = component.rows().find(r => r.kind === 'resource');
+      if (!resourceRow) throw new Error('no resource row');
+
+      component.edit(resourceRow);
+      component.onSave({
+        title: FILE.title,
+        description: '',
+        nodeType: 'theory',
+        contentId: FILE.id,
+      });
+      fixture.detectChanges();
+
+      const nodeRow = component.rows().find(r => r.kind === 'node' && r.resource?.id === FILE.id);
+      if (nodeRow?.kind !== 'node') throw new Error('no linked node row');
+      const removed: string[] = [];
+      component.removeResource.subscribe(id => removed.push(id));
+
+      component.removeRow(nodeRow);
+
+      expect(component.pendingRemoval()).toBe(nodeRow);
+      expect(section.activities.some(activity => activity.name === FILE.title)).toBe(true);
+      component.confirmRemoval();
+
+      expect(removed).toEqual([FILE.id]);
+      expect(section.activities.some(activity => activity.name === FILE.title)).toBe(false);
+    });
+
     it('opens an HTML or Markdown resource directly in the rich-content side sheet', () => {
       const richResource = { ...FILE, richContentFormat: 'markdown' as const };
       const { fixture, section } = mountWith([richResource]);
@@ -1892,6 +1922,22 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       rowOf(fixture, FILE.title).querySelector<HTMLElement>('.node-title-link')?.click();
 
       expect(opened).toBe(FILE.id);
+    });
+
+    it.each(['html', 'markdown'] as const)('opens a %s resource from the node title', format => {
+      const richResource: SectionResource = {
+        ...FILE,
+        kind: 'LINK',
+        url: null,
+        richContentFormat: format,
+      };
+      const { fixture } = mountWith([richResource]);
+      let opened = '';
+      fixture.componentInstance.openResource.subscribe(id => (opened = id));
+
+      rowOf(fixture, richResource.title).querySelector<HTMLElement>('.node-title-link')?.click();
+
+      expect(opened).toBe(richResource.id);
     });
 
     it('hides unit configuration, drag hint, and editing actions when canWrite is false', () => {

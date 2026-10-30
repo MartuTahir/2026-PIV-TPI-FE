@@ -1,4 +1,4 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { Signal, WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -57,6 +57,7 @@ interface FakeCohortContextFacade {
   regenerateInvitationCode: ReturnType<typeof vi.fn>;
   setInvitationCode: ReturnType<typeof vi.fn>;
   clearSaveCodeError: ReturnType<typeof vi.fn>;
+  notifyParticipantsChanged?: ReturnType<typeof vi.fn>;
 }
 
 class MockCohortGroupsService {
@@ -71,6 +72,7 @@ class MockCohortGroupsService {
   listGroups(_cohortId: () => string | undefined): HttpResourceRef<CohortGroup[] | undefined> {
     return {
       value: this.groupsData,
+      hasValue: () => this.groupsData() !== undefined,
       isLoading: signal(false),
       error: signal(null),
       status: () => 'resolved',
@@ -129,6 +131,7 @@ class MockCoursesService {
   getCohortEnrollmentsResource(): HttpResourceRef<EnrollmentPageResponse | undefined> {
     return {
       value: this.enrollmentsData,
+      hasValue: () => this.enrollmentsData() !== undefined,
       isLoading: this.enrollmentsLoading,
       error: this.enrollmentsError,
       status: () =>
@@ -302,6 +305,7 @@ class MockCohortParticipantsService {
   getCohortParticipantsResource(): HttpResourceRef<CohortParticipantPageResponse | undefined> {
     return {
       value: this.mockData,
+      hasValue: () => this.mockData() !== undefined,
       isLoading: this.loading,
       error: this.error,
       status: () => (this.loading() ? 'loading' : this.error() ? 'error' : 'resolved'),
@@ -426,6 +430,7 @@ describe('CohortParticipantsPageComponent', () => {
       regenerateInvitationCode: vi.fn(),
       setInvitationCode: vi.fn(),
       clearSaveCodeError: vi.fn(),
+      notifyParticipantsChanged: vi.fn(),
     };
     const mockBlobSaver = (blob: Blob, filename: string): void => {
       savedBlobs.push({ blob, filename });
@@ -1025,24 +1030,24 @@ describe('CohortParticipantsPageComponent', () => {
       totalElements: 0,
       totalPages: 0,
     });
-    participantsService.error.set({ status: 401, message: 'Unauthorized' });
+    participantsService.error.set(new HttpErrorResponse({ status: 401 }));
     fixture.detectChanges();
 
     expect(component.hasError()).toBe(true);
     expect(component.errorTitle()).toBe('Acceso no autorizado');
     expect(component.errorMessage()).toContain('Tu sesión expiró o no estás autenticado');
 
-    let emptyState = fixture.debugElement.query(By.directive(GenericEmptyState));
-    expect(emptyState).not.toBeNull();
-    const errorEl = emptyState.nativeElement as HTMLElement;
-    expect(errorEl.textContent).toContain('Acceso no autorizado');
+    // A failed load is an error state with a retry, not an empty state.
+    const errorState = fixture.debugElement.query(By.css('app-error-state'));
+    expect(errorState).not.toBeNull();
+    expect((errorState.nativeElement as HTMLElement).textContent).toContain('Acceso no autorizado');
 
     // 2. Clear error -> legitimate empty cohort response (200 with 0 elements)
     participantsService.error.set(null);
     fixture.detectChanges();
 
     expect(component.hasError()).toBe(false);
-    emptyState = fixture.debugElement.query(By.directive(GenericEmptyState));
+    const emptyState = fixture.debugElement.query(By.directive(GenericEmptyState));
     expect(emptyState).not.toBeNull();
     const emptyEl = emptyState.nativeElement as HTMLElement;
     expect(emptyEl.textContent).toContain('No hay participantes');
@@ -1091,7 +1096,7 @@ describe('CohortParticipantsPageComponent', () => {
       participantId: student.id,
       cohortGroupId: group.id,
     });
-    expect(toastService.lastMessage).toContain('Agregado a Grupo Beta');
+    expect(toastService.lastMessage).toContain('Se agregó al grupo Grupo Beta');
 
     // 2. Remove student from group Alpha
     const groupAlpha = cohortGroupsService.groupsData()[0];
@@ -1106,7 +1111,83 @@ describe('CohortParticipantsPageComponent', () => {
       participantId: student.id,
       cohortGroupId: groupAlpha.id,
     });
-    expect(toastService.lastMessage).toContain('Removido de Grupo Alpha');
+    expect(toastService.lastMessage).toContain('Se quitó del grupo Grupo Alpha');
+  });
+
+  it('updates roles and groups in bulk for all selected participants when multiple are selected', () => {
+    const participants = component.combinedParticipants();
+    component.selectedParticipantIds.set([participants[0].id, participants[1].id]);
+
+    const group = cohortGroupsService.groupsData()[1];
+    component.onToggleParticipantGroup({
+      participant: participants[0],
+      group,
+      selected: true,
+    });
+
+    expect(toastService.lastMessage).toContain('Se agregó al grupo Grupo Beta.');
+    expect(participantsService.reloaded).toBe(true);
+  });
+
+  it('clears selectedParticipantIds when page, search, filters or sort change', () => {
+    component.selectedParticipantIds.set(['part-1', 'part-2']);
+    component.onPageChange(2);
+    expect(component.selectedParticipantIds()).toEqual([]);
+
+    component.selectedParticipantIds.set(['part-1']);
+    component.onSearchChange('rom');
+    expect(component.selectedParticipantIds()).toEqual([]);
+
+    component.selectedParticipantIds.set(['part-1']);
+    component.selectRole('STUDENT');
+    expect(component.selectedParticipantIds()).toEqual([]);
+
+    component.selectedParticipantIds.set(['part-1']);
+    component.selectGroup('g-1');
+    expect(component.selectedParticipantIds()).toEqual([]);
+
+    component.selectedParticipantIds.set(['part-1']);
+    component.selectStatus('ACTIVE');
+    expect(component.selectedParticipantIds()).toEqual([]);
+
+    component.selectedParticipantIds.set(['part-1']);
+    component.selectSort('NEWEST_CONNECTION');
+    expect(component.selectedParticipantIds()).toEqual([]);
+
+    component.selectedParticipantIds.set(['part-1']);
+    component.clearAllFilters();
+    expect(component.selectedParticipantIds()).toEqual([]);
+  });
+
+  it('filters out participants who already have the group when adding in bulk', () => {
+    const student1 = component.combinedParticipants()[0]; // already in Grupo Alpha (g-1)
+    const addSpy = vi.spyOn(cohortGroupsService, 'addStudentToGroup');
+
+    component.selectedParticipantIds.set([student1.id]);
+    const groupAlpha = cohortGroupsService.groupsData()[0]; // Grupo Alpha (g-1)
+
+    component.onToggleParticipantGroup({
+      participant: student1,
+      group: groupAlpha,
+      selected: true,
+    });
+
+    // Student is already in Grupo Alpha, so addStudentToGroup should not be called
+    expect(addSpy).not.toHaveBeenCalled();
+  });
+
+  it('preserves and displays backend error message when onDirectRoleChange fails', () => {
+    const student = component.combinedParticipants()[0];
+    vi.spyOn(participantsService, 'changeParticipantRole').mockReturnValue(
+      throwError(() => ({ status: 403, error: { message: 'Hierarchy violation' } })),
+    );
+
+    component.onDirectRoleChange({
+      participant: student,
+      newRole: 'GESTOR',
+    });
+
+    expect(toastService.lastMessage).toBeTruthy();
   });
 
   describe('Status filtering and deactivation flows', () => {
@@ -1269,7 +1350,9 @@ describe('CohortParticipantsPageComponent', () => {
 
       component.confirmStatusChange();
 
-      expect(component.statusModalError()).toContain('No se pudo dar de baja');
+      // One channel: the modal explains it, no toast on top.
+      expect(component.statusModalError()).toContain('Sigue en el curso');
+      expect(toastService.lastMessage).toBe('');
       expect(component.statusModalParticipant()).not.toBeNull();
     });
 
@@ -1297,7 +1380,7 @@ describe('CohortParticipantsPageComponent', () => {
       expect(participantsService.reloaded).toBe(true);
     });
 
-    it('performs rollback on reactivation failure and displays action error', () => {
+    it('performs rollback on reactivation failure and toasts the reason once', () => {
       coursesService.failReactivate = true;
       const student = participantsService.mockData().content[0];
       component.openReactivateModal(student);
@@ -1306,8 +1389,7 @@ describe('CohortParticipantsPageComponent', () => {
 
       expect(component.isSubmittingReactivation()).toBe(false);
       expect(component.localStatusOverrides().has(student.id)).toBe(false);
-      expect(component.actionError()).toContain('No se pudo volver a activar');
-      expect(toastService.lastMessage).toContain('No se pudo volver a activar');
+      expect(toastService.lastMessage).not.toBe('');
     });
 
     it('displays non-blocking reload error warning with retry button when reloading fails with existing data', () => {

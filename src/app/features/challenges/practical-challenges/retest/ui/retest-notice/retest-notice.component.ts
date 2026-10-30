@@ -1,0 +1,81 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
+
+import { GenericButtonStyle, GenericCallout } from '@2026-p4-fe/ui';
+
+import { TPipe } from '../../../../../../core/i18n';
+import { isOutdated } from '../../data-access/challenge-retest.models';
+import { ChallengeRetestService } from '../../data-access/challenge-retest.service';
+
+/**
+ * Tells the professor, on the screen where the tests are edited, that some submitted attempts were graded with
+ * tests or a rubric the challenge no longer has, and leads to the retest page.
+ *
+ * It compares when the screen opens: there is no webhook, the backend compares the tests each attempt was graded
+ * with against the ones the challenge has now. It shows nothing while it reads, when there is nothing outdated and
+ * when the read fails, so it never gets in the way of editing.
+ */
+@Component({
+  selector: 'tpi-retest-notice',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [GenericButtonStyle, GenericCallout, RouterLink, TPipe],
+  template: `
+    @if (outdated() > 0) {
+      <generic-callout tone="warning" [title]="'challengeRetest.notice.title' | t">
+        {{ 'challengeRetest.notice.body' | t: { count: outdated() } }}
+        <a
+          action
+          genericButton
+          variant="secondary"
+          [routerLink]="['/challenges', 'practical', 'retest', challengeId()]"
+        >
+          {{ 'challengeRetest.notice.action' | t }}
+        </a>
+      </generic-callout>
+    }
+  `,
+})
+export class RetestNoticeComponent {
+  private readonly service = inject(ChallengeRetestService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  /** The challenge whose attempts are compared. */
+  readonly challengeId = input.required<string>();
+
+  /** How many eligible attempts were graded with older tests or an older rubric. */
+  protected readonly outdated = signal(0);
+
+  constructor() {
+    effect(() => {
+      const id = this.challengeId();
+      untracked(() => this.read(id));
+    });
+  }
+
+  private read(id: string): void {
+    this.outdated.set(0);
+    if (!id) {
+      return;
+    }
+    this.service
+      .candidates(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: response =>
+          this.outdated.set(
+            response.candidates.filter(candidate => isOutdated(candidate, true)).length,
+          ),
+        error: () => this.outdated.set(0),
+      });
+  }
+}
