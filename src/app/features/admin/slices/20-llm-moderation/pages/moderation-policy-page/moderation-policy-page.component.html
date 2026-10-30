@@ -399,7 +399,7 @@
 
 @if (activation(); as state) {
   <app-reason-dialog
-    [title]="activationTitle(state)"
+    [heading]="activationTitle(state)"
     [message]="activationMessage(state)"
     [confirmLabel]="
       (isRollback(state.version)

@@ -48,7 +48,7 @@ export class ReasonDialogComponent {
   private readonly i18n = inject(I18nPort);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
-  readonly title = input.required<string>();
+  readonly heading = input.required<string>();
   /** Consequence of the action, in plain language. */
   readonly message = input.required<string>();
   readonly confirmLabel = input.required<string>();

@@ -15,7 +15,7 @@ describe('ReasonDialogComponent', () => {
     });
     fixture = TestBed.createComponent(ReasonDialogComponent);
     dialog = fixture.componentInstance;
-    fixture.componentRef.setInput('title', '¿Activar la versión 2?');
+    fixture.componentRef.setInput('heading', '¿Activar la versión 2?');
     fixture.componentRef.setInput('message', 'Pasa a decidir.');
     fixture.componentRef.setInput('confirmLabel', 'Activar');
     fixture.componentRef.setInput('askException', askException);

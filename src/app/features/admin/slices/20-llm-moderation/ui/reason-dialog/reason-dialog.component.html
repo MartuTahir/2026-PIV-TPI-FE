@@ -1,8 +1,7 @@
 <generic-modal
   [open]="true"
   size="md"
-  [title]="title()"
-  [tone]="destructive() ? 'danger' : 'primary'"
+  [title]="heading()"
   [dismissable]="!busy()"
   [closeLabel]="'admin.moderation.common.close' | t"
   (closed)="close()"

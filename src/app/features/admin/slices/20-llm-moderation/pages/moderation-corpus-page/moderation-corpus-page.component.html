@@ -305,7 +305,7 @@
     />
   } @else {
     <app-reason-dialog
-      [title]="'admin.moderation.corpus.delete.title' | t: { ref: open.corpusCase.caseRef }"
+      [heading]="'admin.moderation.corpus.delete.title' | t: { ref: open.corpusCase.caseRef }"
       [message]="deleteMessage(open.corpusCase)"
       [confirmLabel]="'admin.moderation.corpus.delete.confirm' | t"
       [reasonHint]="'admin.moderation.corpus.delete.reasonHint' | t"
