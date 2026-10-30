@@ -82,7 +82,7 @@ export class ProfileDetailsViewComponent {
       },
       {
         key: 'city',
-        label: placeLabelKey(details.country),
+        label: placeLabelKey(details.country, details.city),
         value: textOrNull(details.city),
         wide: false,
       },

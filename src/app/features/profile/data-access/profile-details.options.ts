@@ -318,9 +318,17 @@ export function regionOptions(country: string, current: string): GenericSelectOp
   return names.map(name => ({ value: name, label: name }));
 }
 
-/** What the place field is called: a province where the list holds provinces, a city elsewhere. */
-export function placeLabelKey(country: string | null | undefined): string {
-  return country === REGION_LIST_COUNTRY ? 'profile.details.province' : 'profile.details.city';
+/**
+ * What the place field is called: a province where the list holds provinces, a city elsewhere.
+ * A value saved earlier that is not a province (an Argentine "Rosario") still reads as a city.
+ */
+export function placeLabelKey(
+  country: string | null | undefined,
+  place: string | null | undefined = null,
+): string {
+  const isProvince =
+    country === REGION_LIST_COUNTRY && (!place || ARGENTINE_PROVINCES.includes(place));
+  return isProvince ? 'profile.details.province' : 'profile.details.city';
 }
 
 /**

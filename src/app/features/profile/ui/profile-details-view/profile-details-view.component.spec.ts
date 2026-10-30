@@ -56,6 +56,15 @@ describe('ProfileDetailsViewComponent', () => {
     expect(labels()).not.toContain('Provincia');
   });
 
+  it('keeps calling a city saved before the province list a city', () => {
+    render({ ...details, country: 'AR', city: 'Rosario' });
+    const labels = Array.from(host.querySelectorAll('.detail-item dt')).map(
+      dt => dt.textContent?.trim() ?? '',
+    );
+    expect(labels).toContain('Ciudad');
+    expect(labels).not.toContain('Provincia');
+  });
+
   it('shows "not set" for what the account never filled in', () => {
     render({ ...details, country: null, city: '  ', workplace: null, socialLinks: [] });
 
