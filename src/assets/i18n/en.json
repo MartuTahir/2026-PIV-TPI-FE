@@ -19428,7 +19428,7 @@
       "days": "in {{ days }} days"
     },
     "group": {
-      "untitled": "Challenge {{ position }}",
+      "untitled": "Untitled challenge ({{ position }})",
       "teacherDue": "Your deadline ends {{ timeLeft }}; after that, the answers go to the AI",
       "teacherDueWithDate": "Your deadline ends {{ timeLeft }} ({{ when }})",
       "closes": "Grading closes {{ timeLeft }}",
@@ -19443,7 +19443,9 @@
       "since": "Open since {{ from }}",
       "done": "All graded",
       "start": "Grade",
-      "review": "See graded"
+      "review": "See graded",
+      "urgent": "Due {{ timeLeft }}",
+      "actionOn": "{{ action }}: {{ subject }}"
     },
     "focus": {
       "back": "Back",
@@ -19460,7 +19462,7 @@
       "stateCurrent": "the one you are viewing",
       "gradedBadge": "Graded",
       "doneTitle": "Done! You graded every answer of this challenge",
-      "doneDescription": "The grades are settled. Tap a number to see how you graded each one."
+      "nextChallenge": "Continue with {{ title }}"
     },
     "row": {
       "suspect": "Suspicious",
@@ -19521,6 +19523,31 @@
       "gradeRange": "The grade must be between 0 and {{ max }}.",
       "gradeDecimals": "Use up to 2 decimals."
     },
+    "gradeHint": "Enter settles the grade and moves to the next answer.",
+    "presets": {
+      "label": "Grade shortcuts",
+      "zero": "0",
+      "half": "Half",
+      "max": "Maximum",
+      "set": "Set the grade to {{ value }}"
+    },
+    "view": {
+      "label": "View of the challenges to grade",
+      "cards": "Cards",
+      "cardsTitle": "Show the challenges as cards",
+      "list": "List",
+      "listTitle": "Show the challenges in a table"
+    },
+    "table": {
+      "challenge": "Challenge",
+      "pending": "Status",
+      "progress": "Graded",
+      "teacherDue": "Your deadline",
+      "closes": "Grading closes",
+      "action": "Action"
+    },
+    "listNoun": "challenges",
+    "listPagination": "Pages of challenges to grade",
     "errors": {
       "forbidden": "You do not have permission to grade this answer.",
       "notAvailable": "This answer is not available for grading from this account.",
@@ -27092,6 +27119,7 @@
 
       "back": "Back to the integrity review"
     },
+    "flagsExplanation": "Open integrity alerts on this answer, such as text pasted from outside or leaving the exam. They do not change the grade: review them in Integrity review.",
     "refreshState": "Refresh alert status",
     "refreshingState": "Checking status…"
   },
