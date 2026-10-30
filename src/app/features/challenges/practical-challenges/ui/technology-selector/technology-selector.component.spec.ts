@@ -145,7 +145,7 @@ describe('TechnologySelectorComponent', () => {
     expect(text).toContain('independiente');
     expect(text).toContain('H2');
     expect(text).toContain('solo si la plataforma la ofrece');
-    expect(text).toContain('confirmación');
+    expect(text).toContain('se te avisa');
     expect(host().textContent).not.toContain('Persistencia H2 disponible');
     expect(host().querySelectorAll('li.option').length).toBe(4);
   });
@@ -170,5 +170,22 @@ describe('TechnologySelectorComponent', () => {
     fixture.detectChanges();
     expect(host().querySelector('.query-group')).toBeNull();
     expect(host().querySelectorAll('ul.options').length).toBe(1);
+  });
+  it('says which tick moved the modality, in a status region, and shows nothing otherwise', () => {
+    fixture.detectChanges();
+    expect(host().querySelector('generic-callout')).toBeNull();
+
+    fixture.componentRef.setInput('typeChange', {
+      technologyId: 'sql-query',
+      from: 'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+      to: 'SQL_QUERY',
+    });
+    fixture.detectChanges();
+
+    const notice = host().querySelector('generic-callout');
+    expect(notice?.querySelector('[role="status"]') ?? notice).not.toBeNull();
+    expect(host().querySelector('[role="status"]')?.textContent).toContain(
+      'La modalidad cambió de Algoritmos con tests automáticos a Consulta SQL porque SQL',
+    );
   });
 });

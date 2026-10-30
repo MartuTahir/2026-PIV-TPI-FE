@@ -371,6 +371,7 @@ const writeEditorHeight = (key: string, height: number): void => {
             <app-technology-selector
               [options]="selection.options()"
               [selection]="selection.selection()"
+              [typeChange]="selection.typeChange()"
               [reasons]="technologyReasons()"
               [disabled]="ensuring()"
               (toggled)="selection.toggle($event.id, $event.checked)"

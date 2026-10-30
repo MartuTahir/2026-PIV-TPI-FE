@@ -2,6 +2,7 @@ import { Provider, computed, inject, signal } from '@angular/core';
 
 import { LanguageCatalogService } from './language-catalog.service';
 import {
+  ChallengeTypeChange,
   ExecutionFunction,
   SelectionResolution,
   TechnologyOption,
@@ -43,6 +44,7 @@ export class FakeTechnologySelectionStore {
   readonly result = signal<SelectionResolution | undefined>(resolvedSelection(['java']));
   readonly state = signal<SelectionState>('answered');
   readonly challengeType = signal<string | undefined>(undefined);
+  readonly typeChange = signal<ChallengeTypeChange | null>(null);
   readonly chosenFunction = signal<ExecutionFunction | null>(null);
   readonly questions = computed(() => this.result()?.questions ?? []);
   readonly asksFunction = computed(() =>

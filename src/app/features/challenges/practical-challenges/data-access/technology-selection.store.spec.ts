@@ -318,6 +318,43 @@ describe('TechnologySelectionStore', () => {
       store.challengeType.set('ALGORITHMS');
       store.toggle('java', true);
       expect(store.challengeType()).toBe('ALGORITHMS');
+      expect(store.typeChange()).toBeNull();
+    });
+
+    it('records the modality it moved, until the author picks another one', () => {
+      store.challengeType.set('ALGORITHMS');
+      store.toggle('sql', true);
+      expect(store.typeChange()).toEqual({
+        technologyId: 'sql',
+        from: 'ALGORITHMS',
+        to: 'SQL_QUERY',
+      });
+      store.challengeType.set('ALGORITHMS');
+      expect(store.typeChange()).toBeNull();
+    });
+
+    it('records the move back when the next tick needs the previous modality', () => {
+      store.challengeType.set('ALGORITHMS');
+      store.toggle('sql', true);
+      store.toggle('java', true);
+      expect(store.typeChange()).toEqual({
+        technologyId: 'java',
+        from: 'SQL_QUERY',
+        to: 'ALGORITHMS',
+      });
+    });
+
+    it('forgets the move on the next tick or when the pick is replaced', () => {
+      store.challengeType.set('ALGORITHMS');
+      store.toggle('sql', true);
+      store.toggle('sql', false);
+      expect(store.challengeType()).toBe('SQL_QUERY');
+      expect(store.typeChange()).toBeNull();
+
+      store.challengeType.set('ALGORITHMS');
+      store.toggle('sql', true);
+      store.replace(['java']);
+      expect(store.typeChange()).toBeNull();
     });
 
     it('still rejects an incompatible pair through the resolver answer', async () => {

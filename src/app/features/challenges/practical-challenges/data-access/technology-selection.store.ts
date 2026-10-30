@@ -8,6 +8,7 @@ import { HttpGenericService } from '../../../../core/http/http-generic.service';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { LanguageCatalogService } from './language-catalog.service';
 import {
+  ChallengeTypeChange,
   EXECUTION_FUNCTION_QUESTION,
   ExecutionFunction,
   SelectionQuestion,
@@ -40,9 +41,19 @@ export class TechnologySelectionStore {
 
   private readonly picked = signal<ReadonlySet<string>>(new Set());
   private readonly answer = signal<ExecutionFunction | null>(null);
+  private readonly moved = signal<ChallengeTypeChange | null>(null);
 
   /** Challenge type the resolver judges the selection for; undefined asks for the language default. */
   readonly challengeType = signal<string | undefined>(undefined);
+
+  /**
+   * The type the last tick moved, so the screen can say so; null once the author picks another
+   * type or touches the pick again.
+   */
+  readonly typeChange = computed<ChallengeTypeChange | null>(() => {
+    const moved = this.moved();
+    return moved && this.challengeType() === moved.to ? moved : null;
+  });
 
   /** Technologies the catalog lists, in backend order. */
   readonly options = this.catalog.options;
@@ -143,19 +154,26 @@ export class TechnologySelectionStore {
   /**
    * Ticks or unticks one technology; the answer to a function question never outlives its pick.
    * Ticking one the current challenge type does not accept (SQL under algorithms) moves the type to
-   * one it does, so the pick and the type are chosen together instead of blocking each other.
+   * one it does, so the pick and the type are chosen together instead of blocking each other, and
+   * records the move in `typeChange` so the author is told.
    */
   toggle(id: string, checked: boolean): void {
     const next = new Set(this.picked());
+    let moved: ChallengeTypeChange | null = null;
     if (checked) {
       next.add(id);
       const option = this.options().find(entry => entry.id === id);
       const current = this.challengeType();
       const compatible = option ? compatibleTypeOf(option, current) : null;
-      if (compatible && compatible !== current) this.challengeType.set(compatible);
+      if (compatible && compatible !== current) {
+        this.challengeType.set(compatible);
+        // The move is never silent: the screen announces it (see `typeChange`).
+        if (current) moved = { technologyId: id, from: current, to: compatible };
+      }
     } else {
       next.delete(id);
     }
+    this.moved.set(moved);
     this.picked.set(next);
     this.answer.set(null);
   }
@@ -175,6 +193,7 @@ export class TechnologySelectionStore {
 
   /** Replaces the pick, for a challenge that was already saved with technologies. */
   replace(ids: readonly string[]): void {
+    this.moved.set(null);
     this.picked.set(new Set(ids));
     this.answer.set(null);
   }

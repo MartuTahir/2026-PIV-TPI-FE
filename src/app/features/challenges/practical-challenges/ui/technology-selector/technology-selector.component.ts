@@ -1,11 +1,15 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
-import { GenericBadge, GenericCheckbox } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericCallout, GenericCheckbox } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
-import { TechnologyKind, TechnologyOption } from '../../data-access/technology-selection.models';
+import {
+  ChallengeTypeChange,
+  TechnologyKind,
+  TechnologyOption,
+} from '../../data-access/technology-selection.models';
 
 /** One tick or untick of a technology. */
 export interface TechnologyToggle {
@@ -30,7 +34,7 @@ const KIND_TONE = {
  */
 @Component({
   selector: 'app-technology-selector',
-  imports: [GenericBadge, GenericCheckbox, NgTemplateOutlet, TPipe],
+  imports: [GenericBadge, GenericCallout, GenericCheckbox, NgTemplateOutlet, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <fieldset class="selector" [disabled]="disabled()" [attr.aria-describedby]="hintId">
@@ -61,6 +65,11 @@ const KIND_TONE = {
         </section>
       }
     </fieldset>
+    @if (typeChangeText(); as text) {
+      <generic-callout class="type-change" tone="info" density="compact">
+        {{ text }}
+      </generic-callout>
+    }
     <ng-template #entry let-option>
       <li
         class="option"
@@ -93,6 +102,10 @@ const KIND_TONE = {
       padding: 0;
       border: 0;
       min-width: 0;
+    }
+    .type-change {
+      display: block;
+      margin-block-start: var(--space-2);
     }
     .legend {
       padding: 0;
@@ -168,6 +181,8 @@ export class TechnologySelectorComponent {
    */
   readonly reasons = input<Readonly<Record<string, string | null>>>({});
   readonly disabled = input(false);
+  /** The challenge type the last tick moved on its own; the selector says so, never silently. */
+  readonly typeChange = input<ChallengeTypeChange | null>(null);
   readonly toggled = output<TechnologyToggle>();
 
   private readonly i18n = inject(I18nPort);
@@ -182,6 +197,20 @@ export class TechnologySelectorComponent {
   protected readonly queryOptions = computed(() =>
     this.options().filter(option => isQueryKind(option.kind)),
   );
+
+  /** The sentence that tells the author which tick moved the type, from which and to which. */
+  protected readonly typeChangeText = computed(() => {
+    const change = this.typeChange();
+    if (!change) return '';
+    this.i18n.lang();
+    const technology =
+      this.options().find(option => option.id === change.technologyId)?.name ?? change.technologyId;
+    return this.i18n.t('technologySelector.typeChanged', {
+      technology,
+      from: this.i18n.t('contentPage.type.' + change.from),
+      to: this.i18n.t('contentPage.type.' + change.to),
+    });
+  });
 
   protected tone(kind: TechnologyKind): (typeof KIND_TONE)[TechnologyKind] {
     return KIND_TONE[kind];

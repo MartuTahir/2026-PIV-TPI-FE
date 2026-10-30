@@ -1389,6 +1389,7 @@
       "retry": "Continue to content",
       "destinationRequired": "We couldn't find a cohort to attach the practical challenge to. If you already have one assigned, retry the lookup.",
       "modalityUnavailable": "The resolved language does not offer the selected modality. Pick another modality or change the technologies.",
+      "languageUnavailable": "The platform does not offer the language of the chosen technologies right now. Change the technologies or try again later.",
       "bugFixingHint": "The starter code must carry the bug: when you save the content, the platform runs the hidden tests against that code, and the ones that fail are what the student must fix.",
       "refactoringHint": "The starter code must work: when you save the content, the platform runs the hidden tests against that code, freezes its metrics and the student must improve maintainability without changing behavior.",
       "sqlHint": "It is solved in the browser: the server runs and grades the student script against the data you load. You load it on the next screen.",
@@ -8365,7 +8366,7 @@
     "group": {
       "languages": "Languages and frameworks",
       "query": "SQL query and persistence",
-      "queryHint": "SQL is a standalone query challenge: it is picked on its own. H2 persistence is different: the database of a Java application, and it shows up only when the platform offers it. If ticking an option changes the modality, you are asked to confirm first and nothing is lost."
+      "queryHint": "SQL is a standalone query challenge: it is picked on its own. H2 persistence is different: the database of a Java application, and it shows up only when the platform offers it. If ticking an option changes the modality, you are told below and nothing is lost."
     },
     "kind": {
       "frontend": "Frontend",
@@ -8376,6 +8377,7 @@
     },
     "unavailableWithReason": "Not available: {{ reason }}",
     "notOffered": "Not offered for this challenge type",
+    "typeChanged": "The modality changed from {{ from }} to {{ to }} because {{ technology }} does not support {{ from }}. If that is not what you wanted, untick {{ technology }} or pick another modality.",
     "role": {
       "BACKEND": "Runs as backend",
       "FRONTEND": "Runs as frontend"

@@ -1389,6 +1389,7 @@
       "retry": "Continuar para o conteúdo",
       "destinationRequired": "Não encontramos nenhuma comissão disponível para associar o desafio prático. Se você já possui uma comissão atribuída, tente novamente a consulta.",
       "modalityUnavailable": "A linguagem resolvida não oferece a modalidade selecionada. Escolha outra modalidade ou altere as tecnologias.",
+      "languageUnavailable": "A plataforma não oferece no momento a linguagem das tecnologias escolhidas. Mude as tecnologias ou tente novamente mais tarde.",
       "bugFixingHint": "O código inicial deve conter o bug: ao salvar o conteúdo, a plataforma executa os testes ocultos naquele código e aqueles que falham são os que o aluno deve corrigir.",
       "refactoringHint": "O código inicial tem que funcionar: ao salvar o conteúdo, a plataforma executa os testes ocultos naquele código, congela suas métricas e o aluno deve melhorar a manutenibilidade sem alterar o comportamento.",
       "sqlHint": "É resolvido no navegador: o servidor roda e corrige o script do aluno com os dados que você carregar. Você os carrega na tela seguinte.",
@@ -8364,7 +8365,7 @@
     "group": {
       "languages": "Linguagens e frameworks",
       "query": "Consulta SQL e persistência",
-      "queryHint": "SQL é um desafio de consulta independente: é escolhido sozinho. A persistência H2 é outra coisa: o banco de dados de uma aplicação Java, e só aparece se a plataforma a oferecer. Se marcar uma opção mudar a modalidade, a confirmação é pedida antes e nada se perde."
+      "queryHint": "SQL é um desafio de consulta independente: é escolhido sozinho. A persistência H2 é outra coisa: o banco de dados de uma aplicação Java, e só aparece se a plataforma a oferecer. Se marcar uma opção mudar a modalidade, você é avisado abaixo e nada se perde."
     },
     "kind": {
       "frontend": "Frontend",
@@ -8375,6 +8376,7 @@
     },
     "unavailableWithReason": "Indisponível: {{ reason }}",
     "notOffered": "Não é oferecida para este tipo de desafio",
+    "typeChanged": "A modalidade mudou de {{ from }} para {{ to }} porque {{ technology }} não aceita {{ from }}. Se não era isso que você queria, desmarque {{ technology }} ou escolha outra modalidade.",
     "role": {
       "BACKEND": "Executa como backend",
       "FRONTEND": "Executa como frontend"

@@ -75,6 +75,14 @@ export interface SelectionResolution {
 }
 
 /** Body of `POST /technology-catalog/composition`; `technologies` is a set, never an ordered list. */
+/** A challenge type the store moved on its own because a ticked technology did not accept it. */
+export interface ChallengeTypeChange {
+  /** The technology whose tick moved the type. */
+  readonly technologyId: string;
+  readonly from: string;
+  readonly to: string;
+}
+
 export interface SelectionRequest {
   readonly technologies: readonly string[];
   readonly challengeType?: string;

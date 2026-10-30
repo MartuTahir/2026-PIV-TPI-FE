@@ -108,7 +108,11 @@ The modalities offered are the types the form has a flow for that the catalog pu
 resolved language (`challenge_types` of its entries); the client keeps no language/type matrix.
 A modality the resolved language does not offer (for example the SQL query for SQL) is never swapped
 silently: the form keeps the author's choice, explains the change and blocks creation until the author
-confirms it or changes the technologies. The edit screen of an existing challenge does not show the
+confirms it or changes the technologies. Ticking a technology that does not accept the current
+modality (SQL under algorithms) moves the modality to one it accepts, so the two never block each
+other; that move is not silent either: the selector says which technology moved it, from which
+modality to which, in a status region, until the author ticks again or picks another modality.
+The edit screen of an existing challenge does not show the
 selector: a published composition cannot be replaced, and a legacy challenge without
 `composition_version` or `execution_function` stays readable as it is.
 
