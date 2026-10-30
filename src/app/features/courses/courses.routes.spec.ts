@@ -367,17 +367,23 @@ describe('COURSES_ROUTES', () => {
     expect(editor('')?.canDeactivate).toBeUndefined();
   });
 
-  it('embeds the course market under a professor guard, handing it the cohort id as courseId', () => {
-    const market = (routeAt(':cohortId').children ?? []).find(child => child.path === 'market');
-    const resolveCourseId = market?.resolve?.['courseId'] as (
-      route: ActivatedRouteSnapshot,
-    ) => string;
+  it('hands the cohort id as courseId to both market screens, each under its own guard', () => {
+    // Two routes share the path: the managing one (professor) and the embedded student one, which
+    // the `canMatch` on the catalog capability keeps apart.
+    const markets = (routeAt(':cohortId').children ?? []).filter(child => child.path === 'market');
     const route = {
       pathFromRoot: [{ params: {} }, { params: { cohortId: 'c-7' } }, { params: {} }],
     } as unknown as ActivatedRouteSnapshot;
+    const resolveOf = (market: Route | undefined): ((snapshot: ActivatedRouteSnapshot) => string) =>
+      market?.resolve?.['courseId'] as (snapshot: ActivatedRouteSnapshot) => string;
 
-    expect(market?.canActivate).toEqual([cohortProfessorGuard]);
-    expect(resolveCourseId(route)).toBe('c-7');
+    const managing = markets.find(market => market.canActivate?.includes(cohortProfessorGuard));
+    const embedded = markets.find(market => market.data?.['embedded'] === true);
+
+    expect(managing?.canActivate).toEqual([cohortProfessorGuard]);
+    expect(embedded?.canActivate).toEqual([cohortStudentGuard]);
+    expect(resolveOf(managing)(route)).toBe('c-7');
+    expect(resolveOf(embedded)(route)).toBe('c-7');
   });
 
   it('hangs every calibration screen from Configuración › Calibración, under one professor guard', () => {

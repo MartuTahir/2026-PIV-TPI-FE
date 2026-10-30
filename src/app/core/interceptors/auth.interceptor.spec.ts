@@ -926,6 +926,35 @@ describe('authInterceptor', () => {
   });
 
   describe('503 service-unavailable retry', () => {
+    it('waits the seconds the body asks for when there is no Retry-After header', async () => {
+      vi.useFakeTimers();
+      try {
+        httpClient.get('/api/data').subscribe();
+
+        const req1 = httpTestingController.expectOne('/api/data');
+        req1.flush(
+          {
+            type: 'https://api.example.com/errors/service-unavailable',
+            status: 503,
+            code: 'SERVICE_UNAVAILABLE',
+            title: 'Service Unavailable',
+            detail: 'The service is not responding',
+            params: { retryAfterSeconds: 10 },
+          },
+          { status: 503, statusText: 'Service Unavailable' },
+        );
+
+        // Nothing is retried before the wait the contract states.
+        await vi.advanceTimersByTimeAsync(9_000);
+        httpTestingController.expectNone('/api/data');
+
+        await vi.advanceTimersByTimeAsync(1_500);
+        httpTestingController.expectOne('/api/data').flush({ success: true });
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('retries and succeeds when the retry request succeeds', async () => {
       let result: unknown;
 
