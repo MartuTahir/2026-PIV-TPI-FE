@@ -20981,7 +20981,8 @@
       "lives": "Consumes a life per attempt, or recovers them.",
       "ai": "Whether the node uses the course AI, and which assistants it may ask for.",
       "items": "Market items the student may use in this challenge."
-    }
+    },
+    "editResourceAria": "Edit {{ name }}"
   },
   "courseEditor": {
     "backToCourse": "Back to the course",
@@ -21055,8 +21056,8 @@
     "caption": "Course roadmaps",
     "primary": "Primary",
     "readOnly": {
-      "title": "Archived course: read-only",
-      "body": "The course is archived in Courses, so its roadmaps cannot be changed. You can still open the map of each one."
+      "title": "Course archived",
+      "body": "The course is archived in Courses, so the content of its roadmaps cannot be changed from the map. The roadmaps themselves are still managed from here."
     },
     "multiple": {
       "label": "Allow several roadmaps",

@@ -1,4 +1,13 @@
-import { AfterViewInit, Component, ElementRef, OnDestroy, input, viewChild } from '@angular/core';
+import {
+  AfterViewInit,
+  Component,
+  ElementRef,
+  OnDestroy,
+  effect,
+  input,
+  signal,
+  viewChild,
+} from '@angular/core';
 import * as THREE from 'three';
 
 import type { IconKey } from '../../data-access/roadmap/roadmap.models';
@@ -25,8 +34,26 @@ export class Icon3dComponent implements AfterViewInit, OnDestroy {
 
   private readonly canvasRef = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   private renderer?: THREE.WebGLRenderer;
+  /** Set once the canvas exists, so the effect below never draws before AfterViewInit. */
+  private readonly viewReady = signal(false);
+
+  constructor() {
+    // The icon and its size are inputs: a picker that swaps them has to repaint, not only the
+    // first render. Without this the canvas kept the icon it was created with.
+    effect(() => {
+      this.iconKey();
+      this.size();
+      if (!this.viewReady()) return;
+      try {
+        this.render();
+      } catch {
+        /* WebGL unavailable — blank canvas, no crash. */
+      }
+    });
+  }
 
   ngAfterViewInit(): void {
+    this.viewReady.set(true);
     try {
       this.render();
     } catch {

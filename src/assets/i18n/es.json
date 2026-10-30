@@ -20981,7 +20981,8 @@
       "lives": "Consume una vida por intento, o las recupera.",
       "ai": "Si el nodo usa la IA del curso, y qué asistentes puede pedir.",
       "items": "Ítems del mercado que el alumno puede usar en este desafío."
-    }
+    },
+    "editResourceAria": "Editar {{ name }}"
   },
   "courseEditor": {
     "backToCourse": "Volver al curso",
@@ -21055,8 +21056,8 @@
     "caption": "Roadmaps del curso",
     "primary": "Principal",
     "readOnly": {
-      "title": "Curso archivado: solo lectura",
-      "body": "El curso está archivado en Materias, así que sus roadmaps no se pueden cambiar. Igual podés abrir el mapa de cada uno."
+      "title": "Curso archivado",
+      "body": "El curso está archivado en Materias, así que el contenido de sus roadmaps no se puede cambiar desde el mapa. Los roadmaps en sí se siguen administrando desde acá."
     },
     "multiple": {
       "label": "Permitir varios roadmaps",

@@ -548,6 +548,8 @@ export class EntityEditorDialogComponent implements OnInit {
   private resourcePublishedNoticeTimer: ReturnType<typeof setTimeout> | null = null;
   readonly fileAccept = CONTENT_FILE_ACCEPT;
   readonly externalModalOpen = signal(false);
+  /** Resource being edited in place: its URL is rewritten on the node, nothing is published. */
+  private readonly editingResource = signal<PublishedResource | null>(null);
   readonly externalResourceType = signal<ExternalResourceType>('LINK');
   readonly externalUrl = signal('');
   readonly externalError = signal('');
@@ -1199,6 +1201,32 @@ export class EntityEditorDialogComponent implements OnInit {
     }
   }
 
+  /**
+   * A resource the teacher can open again to change it: the one the node has, and only when it is
+   * a written page (HTML/Markdown) or an external link/video. An uploaded file is replaced, not
+   * edited, so it offers no pencil.
+   */
+  canEditResource(resource: PublishedResource): boolean {
+    if (resource.id !== this.contentId()) return false;
+    // An external link/video is rewritten here; a written page reopens its editor. A file has no
+    // in-place edit: it is removed and another one uploaded.
+    return !!this.url().trim() || this.openRichContentFormat() !== null;
+  }
+
+  /** Reopens the flow of the chosen resource: the URL form, or the page editor. */
+  editResource(resource: PublishedResource): void {
+    if (!this.canEditResource(resource)) return;
+    if (this.url().trim()) {
+      this.editingResource.set(resource);
+      this.externalResourceType.set('LINK');
+      this.externalUrl.set(this.url().trim());
+      this.externalError.set('');
+      this.externalModalOpen.set(true);
+      return;
+    }
+    this.openHtmlEditor(this.richContentFormat());
+  }
+
   /** Replaces the drawer body with the HTML authoring workspace, preserving the node draft. */
   openHtmlEditor(format: RichContentFormat): void {
     this.htmlSaveError.set('');
@@ -1377,6 +1405,7 @@ export class EntityEditorDialogComponent implements OnInit {
   closeExternalModal(): void {
     if (this.uploadingResource()) return;
     this.externalModalOpen.set(false);
+    this.editingResource.set(null);
     this.clearMaterialSourceSelection();
   }
 
@@ -1386,6 +1415,18 @@ export class EntityEditorDialogComponent implements OnInit {
   }
 
   submitExternalResource(): void {
+    // Editing the resource the node already has only rewrites its link; nothing new is published.
+    if (this.editingResource()) {
+      const edited = this.externalUrl().trim();
+      if (!this.isValidExternalUrl(edited)) {
+        this.externalError.set(this.i18n.t('entityEditor.externalResourceError'));
+        return;
+      }
+      this.url.set(edited);
+      this.externalError.set('');
+      this.closeExternalModal();
+      return;
+    }
     const cohortId = this.courseCohortId();
     const sectionId = normalizeCourseSectionId(this.courseSectionId());
     const title = this.title().trim();

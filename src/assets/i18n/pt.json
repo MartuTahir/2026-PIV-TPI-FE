@@ -20979,7 +20979,8 @@
       "lives": "Consome uma vida por tentativa, ou as recupera.",
       "ai": "Se o nó usa a IA do curso e quais assistentes pode pedir.",
       "items": "Itens do mercado que o aluno pode usar neste desafio."
-    }
+    },
+    "editResourceAria": "Editar {{ name }}"
   },
   "courseEditor": {
     "backToCourse": "Voltar ao curso",
@@ -21053,8 +21054,8 @@
     "caption": "Roteiros do curso",
     "primary": "Principal",
     "readOnly": {
-      "title": "Curso arquivado: somente leitura",
-      "body": "O curso fica arquivado em Disciplinas, portanto seus roteiros não podem ser alterados. Você ainda pode abrir o mapa de cada um."
+      "title": "Curso arquivado",
+      "body": "O curso está arquivado em Matérias, então o conteúdo dos seus roadmaps não pode ser alterado no mapa. Os roadmaps em si continuam sendo gerenciados aqui."
     },
     "multiple": {
       "label": "Permitir vários roteiros",

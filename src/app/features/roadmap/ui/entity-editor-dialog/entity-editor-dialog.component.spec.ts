@@ -2590,4 +2590,30 @@ describe('EntityEditorDialogComponent — resources already published for a read
 
     expect(component.hasAssociatedResource()).toBe(true);
   });
+
+  it('edits the linked link in place instead of publishing another one', async () => {
+    await open('mat-1');
+    // The link of a saved reading lives in its own field; the dialog copies it on init.
+    component.url.set('https://example.com/guia');
+
+    const linked = component.visibleResources()[0];
+    expect(component.canEditResource(linked)).toBe(true);
+
+    component.editResource(linked);
+    expect(component.externalModalOpen()).toBe(true);
+    expect(component.externalUrl()).toBe('https://example.com/guia');
+
+    component.externalUrl.set('https://example.com/guia-v2');
+    component.submitExternalResource();
+
+    // The node's link changed; nothing was published, so the one-resource rule still holds.
+    expect(component.url()).toBe('https://example.com/guia-v2');
+    expect(component.externalModalOpen()).toBe(false);
+  });
+
+  it('does not offer to edit an uploaded file, which is replaced instead', async () => {
+    await open('mat-1');
+
+    expect(component.canEditResource(component.visibleResources()[0])).toBe(false);
+  });
 });

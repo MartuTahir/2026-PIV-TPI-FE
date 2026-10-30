@@ -437,6 +437,19 @@
                         <strong>{{ resource.title }}</strong>
                         <span>{{ 'entityEditor.uploadedResourceStatus' | t }}</span>
                       </span>
+                      @if (canEditResource(resource)) {
+                        <generic-button
+                          variant="quiet"
+                          size="sm"
+                          [iconOnly]="true"
+                          [ariaLabel]="
+                            'entityEditor.editResourceAria' | t: { name: resource.title }
+                          "
+                          (click)="editResource(resource)"
+                        >
+                          <generic-icon name="edit" [size]="16" />
+                        </generic-button>
+                      }
                       <generic-button
                         variant="quiet"
                         size="sm"
