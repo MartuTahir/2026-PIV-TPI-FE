@@ -3868,8 +3868,7 @@
       "admin": "Admin",
       "profile": "Profile",
       "economy": "Inventory",
-      "wallet": "Inventory",
-      "community": "Community"
+      "wallet": "Inventory"
     },
     "mainNav": "Main navigation",
     "more": "More",
@@ -7301,6 +7300,8 @@
           "prizesCountMany": "{{ count }} prizes",
           "searchPlaceholder": "Search by name...",
           "searchLabel": "Search chests",
+          "searchEmptyTitle": "No chests match “{{ term }}”",
+          "searchTruncated": "Only the first {{ max }} characters are searched.",
           "statusLabel": "Status",
           "statusAll": "All",
           "emptyTitle": "No chests created",
@@ -9057,7 +9058,8 @@
       }
     },
     "otp": {
-      "label": "Verification code"
+      "label": "Verification code",
+      "digit": "Digit {{ position }} of {{ total }}"
     },
     "parameterValues": {
       "yes": "Yes",
@@ -9295,10 +9297,15 @@
           "minAboveMax": "The minimum value cannot be greater than the maximum value.",
           "maxNegative": "The maximum value cannot be negative.",
           "maxPercent": "The maximum percentage cannot be over 100%.",
-          "noLimit": "Set at least one limit (minimum or maximum)."
+          "noLimit": "Set at least one limit (minimum or maximum).",
+          "durationMinMultiple": "Duration must be at least 15 minutes and a multiple of 15.",
+          "durationCannotClear": "The duration of an existing threshold cannot be removed; enter a value in minutes."
         },
         "editImmutableTitle": "Threshold rule",
-        "editImmutableBody": "The indicator and course define what this metric applies to and cannot be modified on an existing threshold. If you need to change them, you can create a new threshold."
+        "editImmutableBody": "The indicator and course define what this metric applies to and cannot be modified on an existing threshold. If you need to change them, you can create a new threshold.",
+        "durationLabel": "Duration (minutes)",
+        "durationPlaceholder": "Optional (e.g. 60)",
+        "durationHint": "Must be at least 15 and a multiple of 15."
       },
       "notifyModal": {
         "title": "Notify at-risk students",
@@ -9523,7 +9530,8 @@
         "emptyTitle": "No results",
         "emptyBody": "There is no data for the chosen period and filters.",
         "allCourses": "All courses",
-        "unnamedCourse": "Unnamed course"
+        "unnamedCourse": "Unnamed course",
+        "unknownChallenge": "Unidentified challenge"
       },
       "form": {
         "label": "Report definition",
@@ -9640,8 +9648,6 @@
         "daysAgo": "{{ count }} days ago",
         "unknownSource": "Other source",
         "delayedSources": "Delayed sources: {{ sources }}.",
-        "unknownTitle": "Data freshness not reported",
-        "unknownBody": "The cutoff of this report’s data was not reported.",
         "noEvents": "None of the sources has published events yet.",
         "cutoff": "The report includes events received through {{ cutoff }}.",
         "threshold": "A source has had no updates for more than {{ minutes }} minutes.",
@@ -9748,10 +9754,6 @@
     },
     "kpiDashboard": {
       "title": "Satisfaction KPIs",
-      "anonymity": {
-        "title": "Anonymity protected",
-        "body": "Results are shown aggregated by course; who answered is never published."
-      },
       "period": {
         "from": "From",
         "to": "To",
@@ -9849,7 +9851,7 @@
           "title": "Satisfaction KPIs",
           "step1": "Satisfaction is the percentage of answers with 4 or 5 stars; Detractors, with 1 or 2. 3-star answers only count in the total.",
           "step2": "Abstentions are counted apart and do not enter the percentages; the whole platform adds up only the courses that show their values.",
-          "step3": "A course hides percentages, abstentions and distribution with fewer responses than the minimum (5 by default) or before its survey closes."
+          "step3": "Answers are anonymous and who answered is never shown: a course hides percentages, abstentions and distribution with fewer responses than the minimum (5 by default) or before its survey closes."
         },
         "starDistribution": {
           "title": "Distribution by stars",
@@ -10958,7 +10960,9 @@
           "GLOBAL_CONFIGURATION_CHANGED": "Global configuration changed",
           "MODEL_CHANGED": "AI model changed",
           "STUDENT_AT_HIGH_RISK": "Student at high risk",
-          "EXPORT_READY": "Export ready"
+          "EXPORT_READY": "Export ready",
+          "COIN_LEDGER_REVERSAL_REQUESTED": "Coin reversal requested",
+          "COIN_LEDGER_REVERSAL_COMPLETED": "Coin reversal completed"
         },
         "vocabulary": {
           "ABANDONED": "abandoned",
@@ -11118,15 +11122,15 @@
         "help": {
           "dataMonitor": {
             "title": "Data monitor",
-            "step1": "It shows the events the other topics of the platform send to the Backoffice, grouped by the topic that publishes them.",
-            "step2": "Processed are the accepted events; Duplicates, resends of an event already received, which are discarded; Errors, the ones that could not be processed.",
-            "step3": "They are cumulative totals. Last hour counts the ones accepted in the last 60 minutes. The screen updates itself every 5 seconds while it is on screen."
+            "step1": "It shows the events the other systems of the platform send to the Backoffice. The figures are of the chosen period, except the ones marked as total.",
+            "step2": "An error is an event that could not be stored. It stays unresolved until the same event arrives fine, then it is resolved. Repeated events are discarded and are not errors.",
+            "step3": "The error rate is the share of the events of the period that could not be stored; without events it shows \"No data\". The screen refreshes on its own every 10 seconds."
           },
           "sourceStates": {
-            "title": "State of each topic",
-            "step1": "Delayed: more minutes than the freshness threshold (PAR-23, 15 by default) went by without accepted events. No events: the topic has none accepted yet.",
-            "step2": "With errors: it is up to date, but more than 5% of its events failed. The error ratio is Errors ÷ (Processed + Errors) since the start; duplicates do not count.",
-            "step3": "Up to date: it received events within the threshold and no more than 5% failed. Topics that need attention come first."
+            "title": "State of each source",
+            "step1": "Turned off: the Backoffice does not receive events from that source. Disconnected: it should receive them, but they are not arriving.",
+            "step2": "Failing: it has unresolved errors in the period. Working: events arrived and no error is pending.",
+            "step3": "No events: it is connected and without errors, but sent nothing in the period. Not a problem by itself."
           }
         },
         "health": {
@@ -11145,6 +11149,204 @@
             "label": "Up to date",
             "detail": "Up to date: it received events in the last {{ minutes }} min.",
             "detailWithErrors": "Up to date: it received events in the last {{ minutes }} min and no more than {{ percent }}% of its events failed."
+          }
+        },
+        "monitor": {
+          "pageDescription": "Shows whether the events the other systems of the platform send arrive and are stored correctly, what failed and what to do.",
+          "close": "Close",
+          "updatedAt": "Updated at {{ time }}",
+          "overviewStale": "Could not refresh. The data is from {{ time }}.",
+          "overviewError": "Could not load the state of the events. Try again in a few seconds.",
+          "period": {
+            "label": "Period",
+            "1h": "Last hour",
+            "24h": "Last 24 h",
+            "7d": "Last 7 days",
+            "30d": "Last 30 days"
+          },
+          "tabs": {
+            "failures": "Errors",
+            "history": "Received events"
+          },
+          "summary": {
+            "sourcesLabel": "Sources with problems",
+            "sourcesValue": "{{ problems }} of {{ total }}",
+            "sourcesHint": "Failing or disconnected. {{ active }} working, {{ idle }} without events, {{ disabled }} turned off.",
+            "processedLabel": "Received events",
+            "processedHint": "Received and stored in the period. Repeated ones are not counted.",
+            "openLabel": "Unresolved errors",
+            "openHint": "Of the period, still pending. {{ recovered }} were already resolved.",
+            "rateLabel": "Error rate",
+            "rateHint": "Share of the events of the period that could not be stored ({{ failures }} errors).",
+            "rateNoDataHint": "There were no events in the period, so it cannot be computed.",
+            "noData": "No data",
+            "lastLabel": "Last received event",
+            "lastHint": "From any source: {{ at }}.",
+            "never": "Never",
+            "neverHint": "No source has sent events yet."
+          },
+          "sources": {
+            "title": "Event sources",
+            "caption": "State of each system that sends events to the Backoffice",
+            "actions": "Actions",
+            "actionsOf": "Actions of {{ source }}",
+            "viewFailures": "View errors",
+            "viewHistory": "View events",
+            "colSource": "Source",
+            "colStatus": "State",
+            "colLastEvent": "Last event",
+            "colProcessed": "Received events",
+            "colOpenFailures": "Unresolved errors",
+            "colRecovered": "Resolved errors",
+            "colDuplicates": "Repeated, discarded (total)",
+            "neverPublished": "Never sent events",
+            "cardLastEvent": "Last event {{ age }}",
+            "cardOpen": "unresolved",
+            "cardRecovered": "resolved",
+            "cardNever": "Has not sent events yet",
+            "cardInPeriod": "received in the period",
+            "cardErrorRate": "of errors in the period",
+            "cardDuplicates": "repeated (total)"
+          },
+          "status": {
+            "ACTIVE": "Working",
+            "ACTIVE_description": "Receives events normally.",
+            "IDLE": "No events",
+            "IDLE_description": "It is connected, but sent no events in this period. Not a problem by itself.",
+            "FAILING": "Failing",
+            "FAILING_description": "Has errors that are not resolved yet.",
+            "DISCONNECTED": "Disconnected",
+            "DISCONNECTED_description": "The Backoffice is not receiving the events of this source.",
+            "DISABLED": "Turned off",
+            "DISABLED_description": "The Backoffice does not receive events from this source."
+          },
+          "connection": {
+            "NO_PARTITIONS": "The Backoffice is not receiving its events. It may be starting or there may be a connection problem.",
+            "STOPPED": "The reception of its events is stopped.",
+            "NO_LISTENER": "Nothing is listening to its events."
+          },
+          "disabledReason": {
+            "FLAG_OFF": "The reception of events from this source is turned off.",
+            "NO_AGREED_EVENT_TYPES": "Which events of this source are stored has not been agreed yet."
+          },
+          "stage": {
+            "ENVELOPE": "Message format",
+            "PAYLOAD": "Event data",
+            "PROCESSING": "Storing"
+          },
+          "failureStatus": {
+            "FAILED": "Unresolved",
+            "RECOVERED": "Resolved"
+          },
+          "reason": {
+            "MALFORMED_ENVELOPE": {
+              "label": "Unreadable message",
+              "cause": "The message arrived damaged or in a format the Backoffice cannot read.",
+              "action": "Let the {{ source }} team know so they check how they send their events."
+            },
+            "MISSING_IDENTIFIERS": {
+              "label": "Incomplete message",
+              "cause": "The message lacks the data that identifies the event.",
+              "action": "Let the {{ source }} team know so they fill in the required data of the event."
+            },
+            "MISSING_PRODUCER": {
+              "label": "Unknown origin",
+              "cause": "The message does not say which system sent it, so it cannot be attributed.",
+              "action": "Let the {{ source }} team know so they state the system that sends the event."
+            },
+            "ORGANIZATION_MISMATCH": {
+              "label": "Organization does not match",
+              "cause": "The organization the message carries does not match its context or the one of the course already registered, so it cannot be attributed to any.",
+              "action": "Let the {{ source }} team know so they send the event with the right organization, the same in the header and in the envelope."
+            },
+            "INVALID_PAYLOAD": {
+              "label": "Data in the wrong format",
+              "cause": "Some data of the event does not have the agreed format (for example, text where a number was expected).",
+              "action": "Let the {{ source }} team know. If they resend the fixed event, the error is marked as resolved on its own."
+            },
+            "PROCESSING_ERROR": {
+              "label": "Could not be stored",
+              "cause": "The message was correct, but the Backoffice could not store it. The exact cause could not be determined.",
+              "action": "Check that the Backoffice and its database are working. If it happens again, tell the Backoffice team, with the technical detail."
+            }
+          },
+          "filters": {
+            "source": "Source",
+            "status": "State",
+            "stage": "Kind of problem",
+            "eventType": "Event",
+            "order": "Order",
+            "allSources": "All sources",
+            "allStages": "All problems",
+            "allTypes": "All events",
+            "statusOpen": "Unresolved",
+            "statusRecovered": "Resolved",
+            "statusAll": "All",
+            "newestFirst": "Newest first",
+            "oldestFirst": "Oldest first"
+          },
+          "failures": {
+            "filtersLabel": "Error filters",
+            "caption": "Errors of the period",
+            "noun": "errors",
+            "navLabel": "Error pages",
+            "loading": "Loading errors",
+            "errorTitle": "Could not load the errors",
+            "error": "Try again in a few seconds.",
+            "reloadFailed": "Could not refresh the list: showing the last one that loaded.",
+            "emptyTitle": "No errors",
+            "emptyDescription": "No errors match these filters in the period.",
+            "withoutDetailTitle": "Earlier errors without detail",
+            "withoutDetail": "There are {{ count }} earlier errors of which only the number is known: they happened before the monitor kept the detail of each one.",
+            "colFailedAt": "Date",
+            "colSource": "Source",
+            "colEventType": "Event",
+            "colReason": "What happened",
+            "colStatus": "State",
+            "unknownType": "Unknown",
+            "whatHappened": "What happened",
+            "whatHappenedUnknown": "What happened (cause not determined)",
+            "action": "What to do",
+            "fieldSource": "Source",
+            "fieldEventType": "Event",
+            "fieldProblem": "Kind of problem",
+            "fieldFailedAt": "When it happened",
+            "fieldRecoveredAt": "Resolved",
+            "fieldAttempts": "Attempts",
+            "attempts": "It was tried {{ attempts }} times before it was discarded.",
+            "technicalTitle": "Technical detail",
+            "technicalSummary": "For the development team",
+            "techMessage": "System message",
+            "techLocation": "Location of the message",
+            "techLocationValue": "{{ topic }}, partition {{ partition }}, position {{ offset }}",
+            "techCopy": "Copy of the message",
+            "copyYes": "Kept in {{ topic }}",
+            "copyNo": "No copy was kept: it was discarded after retrying"
+          },
+          "history": {
+            "filtersLabel": "Event filters",
+            "noun": "events",
+            "navLabel": "Event pages",
+            "reloadFailed": "Could not refresh the list: showing the last one that loaded.",
+            "emptyDescription": "No events match these filters in the period.",
+            "colReceivedAt": "Received",
+            "colSource": "Source",
+            "colEventType": "Event",
+            "colScope": "Scope",
+            "unnamedCourse": "Unnamed course",
+            "detailTitle": "Event detail",
+            "detailLoading": "Loading the event",
+            "detailErrorTitle": "Could not load the event",
+            "detailError": "Try again in a few seconds.",
+            "fieldResult": "Result",
+            "processed": "Stored correctly",
+            "fieldSource": "Source",
+            "fieldEventType": "Event",
+            "fieldOccurredAt": "Happened",
+            "fieldReceivedAt": "Reached the Backoffice",
+            "trace": "History of this event",
+            "noFailures": "It arrived and was stored without errors.",
+            "traceFailed": "Failed: {{ reason }}"
           }
         }
       },
@@ -11222,7 +11424,14 @@
             "confirm": "Leave without saving",
             "cancel": "Keep editing"
           },
-          "submit": "Save change"
+          "submit": "Save change",
+          "keyLabel": "Parameter key",
+          "nameLabel": "Parameter name",
+          "descriptionLabel": "Functional description",
+          "metadataReadOnlyHint": "The name and description are set when the parameter is created: today only the value can be changed.",
+          "affectedServices": "Affected services",
+          "affectedHint": "Microservices that read or consume this parameter:",
+          "noAffected": "No registered consumer microservices."
         },
         "history": {
           "title": "History of {{ key }}",
@@ -11268,7 +11477,8 @@
           "dynamicBadge": "Dynamic",
           "noMicroBadge": "Not connected yet",
           "plannedBadge": "Waiting for {{ micro }}",
-          "driftBadge": "Differs from declared"
+          "driftBadge": "Differs from declared",
+          "deprecatedBadge": "Deprecated"
         },
         "create": {
           "button": "Create parameter",
@@ -11441,6 +11651,21 @@
             "step2": "If a new one grants less XP than any base one, you are asked to confirm it before saving.",
             "step3": "The level curve (PAR-09) can have 1 to 10 levels. Level 1 always starts at 0 XP and cannot be deleted or changed; you set the XP of the others, and deleting a level renumbers the ones after it."
           }
+        },
+        "restore": {
+          "actionLabel": "Restore shared value",
+          "modalTitle": "Restore the shared value of {{ key }}",
+          "modalMessage": "Your organization's own value is removed and the shared value applies again. The parameter is not deleted.",
+          "affectedWarningTitle": "Impact on consumer services",
+          "affectedWarningBody": "The following platform services directly depend on this parameter:",
+          "affectedWarningNotice": "When the shared value is restored, these services stop using your organization's value and use the shared one.",
+          "noConsumersNotice": "No registered consumer microservices depend on this parameter.",
+          "confirmButton": "Restore shared value",
+          "cancelButton": "Cancel",
+          "successToast": "The shared value of {{ key }} was restored.",
+          "requestErrorTitle": "Could not restore the shared value",
+          "forbidden": "You do not have permission to restore the shared value of parameters.",
+          "noOverride": "This parameter already uses the shared value: there is no organization value to restore."
         }
       },
       "home": {
@@ -11459,7 +11684,7 @@
           },
           "recentChanges": {
             "title": "Recent changes",
-            "step1": "Chronological log of recent configuration and platform events.",
+            "step1": "Short log of the most recent changes to the parameters of your organization.",
             "step2": "Displays the timestamp and type of action or parameter modified.",
             "step3": "The 'View audit' button opens the full audit log with filters and detailed diffs."
           },
@@ -11506,7 +11731,7 @@
             "label": "High-risk students",
             "of": "of {{ total }}",
             "hint": "Course {{ course }}",
-            "noCourse": "No course selected"
+            "platform": "Whole platform (enrollments)"
           },
           "csat": {
             "label": "Satisfaction",
@@ -11539,7 +11764,10 @@
             "titleOne": "1 high-risk student",
             "titleMany": "{{ count }} high-risk students",
             "detail": "Course {{ course }}",
-            "action": "View students"
+            "action": "View students",
+            "titlePlatformOne": "1 high-risk enrollment",
+            "titlePlatformMany": "{{ count }} high-risk enrollments",
+            "detailPlatform": "Whole platform"
           },
           "stale": {
             "title": "{{ source }} is not sending events",
@@ -11565,7 +11793,7 @@
           "title": "Latest changes",
           "link": "View audit",
           "empty": "No changes recorded yet.",
-          "parameterChanged": "Parameter {{ key }} changed",
+          "parameterChanged": "Parameter {{ key }} updated",
           "parameterConfirmed": "Parameter {{ key }} confirmed"
         },
         "riskChart": {
@@ -11582,8 +11810,6 @@
           "chartCaption": "Students with a computed risk",
           "levelLink": "{{ level }}: view {{ count }} in the teacher panel",
           "share": "{{ share }} % of students with a computed risk",
-          "emptyTitle": "No courses with data",
-          "emptyDescription": "Choose a course to see its students’ risk.",
           "noStudentsTitle": "No students with a computed risk",
           "noStudentsDescription": "Risk shows up once the students of the course start solving challenges.",
           "approval": "Course approval {{ rate }}%",
@@ -11603,7 +11829,13 @@
             "LIVES_EXHAUSTED": "Ran out of lives",
             "INSUFFICIENT_SAMPLE": "Fewer than 3 challenges assessed",
             "MODERATE_PERFORMANCE_GAP": "Performance somewhat below expected"
-          }
+          },
+          "sharePlatform": "{{ share }} % of enrollments with a computed risk",
+          "approvalPlatform": "Platform approval {{ rate }}%",
+          "insufficientTitle": "Not enough data",
+          "insufficientDescription": "There are too few students to show the risk of the whole platform without identifying them.",
+          "noStudentsPlatformDescription": "Risk shows up once the students of the platform start solving challenges.",
+          "chartCaptionPlatform": "Enrollments with a computed risk across the whole platform"
         },
         "csatChart": {
           "title": "Satisfaction by course",
@@ -11647,15 +11879,16 @@
           "invalidFilter": "One of the search filters is not valid. Check the dates and the other filters, and search again.",
           "invalidSession": "Your session is not valid. Sign in again.",
           "forbidden": "You do not have permission to see the administrative audit.",
+          "notFound": "Audit is not available in this context. Open it from inside an organization.",
           "network": "We could not reach the Backoffice. Check your internet connection and try again.",
           "unavailable": "The Backoffice is not available. Try again in a few minutes.",
           "timeout": "The Backoffice could not return the audit history in time. Try again in a few moments.",
           "generic": "The administrative audit could not be loaded. Try again in a few moments; if it keeps happening, tell the Backoffice team."
         },
         "events": {
-          "parameterChanged": "Parameter change",
+          "parameterChanged": "Parameter update",
           "parameterConfirmed": "Parameter confirmed",
-          "parameterDefinitionCreated": "Parameter created",
+          "parameterDefinitionCreated": "Parameter creation",
           "systemSettingChanged": "System setting changed",
           "adminAssigned": "Administrator added",
           "adminRevoked": "Administrator removed",
@@ -11688,15 +11921,15 @@
         "help": {
           "overview": {
             "title": "Audit",
-            "step1": "For now it only records the global parameters: every value saved and every parameter created from the catalog.",
-            "step2": "“Parameter created” is one created from the catalog; “Parameter change”, every value saved after that, and also the platform’s initial values.",
-            "step3": "What the platform writes itself, such as the initial values and the automatic adjustments, shows as “System”."
+            "step1": "For now it only records the parameters of your organization: every value saved in it.",
+            "step2": "“Parameter update” is every value saved in your organization.",
+            "step3": "What the system writes itself, rather than a person, shows as “System”."
           },
           "beforeAfter": {
             "title": "Before and after",
-            "step1": "“Before” is the previous value and “After”, the one that stayed; for a new parameter, “After” lists its definition.",
+            "step1": "“Before” is the previous value and “After”, the one that stayed.",
             "step2": "If the value is an object, each field gets its own row, and the ones that changed say “Changed”.",
-            "step3": "When there is no previous value, as in a new parameter or the first value loaded, “Before” says “— (new record)”."
+            "step3": "When there is no previous value, as in a new parameter or the first value loaded, the table has no “Before” column and shows only the “Initial value”; in an update, a field with no previous value says “No previous value”."
           }
         },
         "page": {
@@ -11706,6 +11939,10 @@
           "exportErrorTitle": "The audit could not be exported",
           "noun": "records",
           "navLabel": "Audit pagination"
+        },
+        "platformScope": {
+          "title": "The audit is read inside an organization",
+          "description": "The history of parameters and of users and access belongs to each organization. Enter an organization as an administrator to see it."
         },
         "export": {
           "truncated": "The first {{ max }} records were exported. Narrow the filters to export the rest.",
@@ -11718,29 +11955,152 @@
         "table": {
           "caption": "Administrative audit history",
           "loading": "Loading the audit history…",
-          "range": "Showing {{ from }}–{{ to }} of {{ total }}",
+          "range": "Showing {{ from }}–{{ to }} of {{ total }} records",
           "rangeOpen": "Showing {{ from }}–{{ to }}",
           "columns": {
-            "occurredAt": "When",
-            "user": "User",
-            "event": "Event",
-            "resource": "Resource and detail",
+            "occurredAt": "Date and time",
+            "user": "Responsible",
+            "event": "Event type",
+            "resource": "Affected record",
+            "resourceKey": "Key",
+            "change": "Change",
             "actions": "Actions"
           },
           "emptyTitle": "No audit records",
           "emptyDescription": "There are no administrative actions for the chosen filters.",
           "unnamedPerson": "Unnamed user",
-          "viewChange": "View change",
-          "viewChangeOf": "View change of {{ name }}",
-          "viewDetail": "View detail",
-          "viewDetailOf": "View detail of {{ name }}",
+          "viewDetail": "View details",
+          "viewDetailOf": "View details of {{ name }}",
           "createdFields": "Fields of the new record: {{ count }}",
           "changedFields": "Fields that changed: {{ count }}",
           "removedFields": "Removed fields: {{ count }}",
           "createdValue": "New: {{ value }}",
-          "removedValue": "Removed: {{ value }}"
+          "removedValue": "Removed: {{ value }}",
+          "rangeSingle": "Showing 1 of 1 record"
+        },
+        "tabs": {
+          "label": "Audit sources",
+          "parameters": "Parameters",
+          "users": "Users and access"
+        },
+        "users": {
+          "filters": {
+            "label": "Users and access filters",
+            "kind": "Module / Entity",
+            "allKinds": "All modules",
+            "period": "Period",
+            "from": "From",
+            "to": "To",
+            "actor": "Responsible",
+            "account": "Affected account",
+            "anyone": "All",
+            "peoplePlaceholder": "Name, email or file number",
+            "noPeople": "No active account matches"
+          },
+          "errors": {
+            "invalidFilter": "One of the filters of the users and access history is not valid. Check the dates and the other filters, and search again.",
+            "invalidSession": "Your session is not valid. Sign in again.",
+            "forbidden": "You do not have permission to see the users and access history of your organization.",
+            "notFound": "The users and access history is not available in this context. Open it from inside an organization.",
+            "network": "We could not reach the users service. Check your internet connection and try again.",
+            "unavailable": "The users service is not available. Try again in a few minutes.",
+            "timeout": "The users service could not return the history in time. Try again in a few moments.",
+            "generic": "The users and access history could not be loaded. Try again in a few moments; if it keeps happening, tell the users team."
+          },
+          "kinds": {
+            "USER": "Accounts",
+            "WHITELIST_ENTRY": "Whitelist",
+            "WHITELIST_REQUEST": "Access requests",
+            "STAFF_INVITATION": "Staff invitations",
+            "SERVICE_CLIENT": "Service clients",
+            "GIT_PROVIDER_LINK": "Git links",
+            "PLATFORM_SETTINGS": "Platform settings",
+            "LEGAL_SETTINGS": "Legal settings"
+          },
+          "actions": {
+            "created": "Creation",
+            "removed": "Removal",
+            "restored": "Restoration",
+            "roleChanged": "Role update",
+            "statusChanged": "Status update",
+            "updated": "Data update",
+            "unchanged": "Saved without changes"
+          },
+          "summary": {
+            "created": "{{ actor }} created “{{ subject }}”.",
+            "createdNoActor": "“{{ subject }}” was created.",
+            "removed": "{{ actor }} removed “{{ subject }}”.",
+            "removedNoActor": "“{{ subject }}” was removed.",
+            "restored": "{{ actor }} restored “{{ subject }}”.",
+            "restoredNoActor": "“{{ subject }}” was restored.",
+            "roleChanged": "{{ actor }} updated the role of “{{ subject }}”.",
+            "roleChangedNoActor": "The role of “{{ subject }}” was updated.",
+            "statusChanged": "{{ actor }} updated the status of “{{ subject }}”.",
+            "statusChangedNoActor": "The status of “{{ subject }}” was updated.",
+            "updated": "{{ actor }} updated the data of “{{ subject }}”.",
+            "updatedNoActor": "The data of “{{ subject }}” was updated.",
+            "unchanged": "{{ actor }} saved “{{ subject }}” without changes.",
+            "unchangedNoActor": "“{{ subject }}” was saved without changes."
+          },
+          "table": {
+            "caption": "Users and access history",
+            "columns": {
+              "changedAt": "Date and time",
+              "actor": "Responsible",
+              "action": "Event type",
+              "kind": "Module / Entity",
+              "subject": "Affected record",
+              "actions": "Actions"
+            },
+            "emptyTitle": "No activity",
+            "emptyDescription": "There are no user or access changes with these filters.",
+            "viewDetail": "View details",
+            "viewDetailOf": "View details of {{ name }}",
+            "loading": "Loading the users and access history…",
+            "loadErrorTitle": "The users and access history could not be loaded",
+            "noun": "entries",
+            "navLabel": "Users and access history pagination",
+            "range": "Showing {{ from }}–{{ to }} of {{ total }} records"
+          },
+          "actor": {
+            "noActor": "Responsible not identified",
+            "service": "Service: {{ name }}"
+          },
+          "detail": {
+            "who": "Responsible",
+            "what": "Event type",
+            "kind": "Record",
+            "subject": "Affected",
+            "when": "Date and time",
+            "changes": "What changed",
+            "initialValues": "Data it was created with",
+            "loadingPrevious": "Reading the previous state…",
+            "previousFailed": "The previous state could not be read, so the comparison is not shown.",
+            "unchanged": "This write did not change any audited data.",
+            "close": "Close"
+          },
+          "values": {
+            "yes": "Yes",
+            "no": "No"
+          },
+          "actionWithResult": "{{ action }}: {{ result }}",
+          "export": {
+            "changes": "Changed fields"
+          }
         },
         "diff": {
+          "who": "Responsible",
+          "noActor": "Responsible not identified",
+          "noReason": "No reason recorded",
+          "summary": {
+            "created": "{{ actor }} created the parameter “{{ name }}”.",
+            "createdNoActor": "The parameter “{{ name }}” was created.",
+            "changedValue": "{{ actor }} updated “{{ name }}” from {{ before }} to {{ after }}.",
+            "changedValueNoActor": "“{{ name }}” was updated from {{ before }} to {{ after }}.",
+            "changed": "{{ actor }} updated “{{ name }}”.",
+            "changedNoActor": "“{{ name }}” was updated."
+          },
+          "currentNameNote": "This is the current name: it may have been different when the change was recorded.",
           "heading": "Before and after",
           "caption": "Before and after comparison",
           "captionOf": "Before and after comparison of {{ name }}",
@@ -11748,16 +12108,46 @@
           "before": "Before",
           "after": "After",
           "changed": "Changed",
-          "newRecord": "— (new record)",
+          "initialValue": "Initial value",
+          "initialNote": "New record: these are the values it was created with.",
+          "noPreviousValue": "No previous value",
           "removed": "— (removed)",
           "noDetail": "This entry does not carry the detail of the change.",
-          "reason": "Reason:",
-          "support": "Technical details (support)",
-          "trace": "Trace",
-          "noTrace": "No trace recorded",
-          "copyTrace": "Copy trace",
-          "traceCopied": "Trace copied",
+          "reason": "Reason",
           "fields": {
+            "firstNames": "First names",
+            "lastNames": "Last names",
+            "legajo": "File number",
+            "email": "Email",
+            "secondaryEmail": "Secondary email",
+            "secondaryEmailVerified": "Secondary email verified",
+            "googleEmail": "Google email",
+            "role": "Role",
+            "accountStatus": "Account status",
+            "emailVerified": "Email verified",
+            "mustChangePassword": "Must change password",
+            "passwordChangedAt": "Last password change",
+            "githubUsername": "GitHub user",
+            "deletedAt": "Removed",
+            "addedBy": "Added by",
+            "requestedEmail": "Requested email",
+            "requestedBy": "Requested by",
+            "reason": "Reason",
+            "resolvedBy": "Resolved by",
+            "rejectionReason": "Rejection reason",
+            "resolvedAt": "Resolved on",
+            "inviterId": "Invited by",
+            "state": "Status",
+            "expiresAt": "Expires on",
+            "acceptedAt": "Accepted on",
+            "revokedAt": "Revoked on",
+            "clientId": "Client id",
+            "userId": "User",
+            "provider": "Provider",
+            "username": "Provider user name",
+            "gitLinkRequired": "Git link required",
+            "minDaysBetweenVersions": "Minimum days between versions",
+            "fallbackLocale": "Default language",
             "paramKey": "Key",
             "name": "Name",
             "description": "Description",
@@ -11792,8 +12182,8 @@
         },
         "filters": {
           "label": "Audit filters",
-          "searchLabel": "Search the audit",
-          "searchPlaceholder": "Search by user, email or resource…",
+          "searchLabel": "Search by parameter key",
+          "searchPlaceholder": "Exact key, e.g. PAR-13",
           "eventType": "Event type",
           "allEvents": "All events",
           "selectedOne": "1 selected",
@@ -11807,10 +12197,9 @@
             "last24Hours": "Last 24 hours",
             "last30Days": "Last 30 days",
             "any": "Any date",
-            "custom": "Custom…"
+            "custom": "Date range (from / to)"
           },
           "clear": "Clear filters",
-          "refresh": "Refresh",
           "customRange": "Custom range:",
           "from": "From:",
           "to": "To:",
@@ -11823,7 +12212,8 @@
       "notifications": {
         "region": "Administrative notifications",
         "dismiss": "Dismiss",
-        "dismissNamed": "Dismiss {{ title }}"
+        "dismissNamed": "Dismiss {{ title }}",
+        "errorTitle": "Error"
       },
       "errors": {
         "titles": {
@@ -12487,7 +12877,18 @@
       "restoreError": "The system value could not be restored. Try again.",
       "restoreErrorTitle": "The value could not be restored",
       "saved": "The value of {{ name }} was saved.",
-      "restored": "{{ name }} went back to the system value."
+      "restored": "{{ name }} went back to the system value.",
+      "searchLabel": "Search parameters",
+      "searchPlaceholder": "Search by name or key (e.g. PAR-12)...",
+      "statusFilterLabel": "Filter by status",
+      "filter": {
+        "active": "Active",
+        "inactive": "Inactive",
+        "all": "All"
+      },
+      "statusBadge": {
+        "inactive": "Inactive"
+      }
     },
     "teacherPanel": {
       "help": {
@@ -12533,7 +12934,8 @@
         "student": "Student",
         "challenges": "Attempts",
         "status": "Academic status",
-        "gamification": "Gamification"
+        "gamification": "Gamification",
+        "course": "Course"
       },
       "notice": {
         "open": "Send reminder",
@@ -12608,7 +13010,6 @@
         "statusLoaded": "Panel loaded. Showing {{ shown }} of {{ total }} students.",
         "title": "Teacher panel",
         "context": "The students of the course with their risk level, to know who to support first.",
-        "freshnessUnknown": "Freshness not reported",
         "pickCourseTitle": "Pick a course",
         "pickCourseBody": "Pick a course from the list to see the panel of its students.",
         "refreshFailedTitle": "The panel could not be updated",
@@ -12628,7 +13029,9 @@
         "noMatchHint": "Try another name or adjust the filters.",
         "noFilterMatchTitle": "No student with those filters",
         "noFilterMatchBody": "Pick other options or go back to seeing all students.",
-        "compare": "Compare students"
+        "compare": "Compare students",
+        "platformTitle": "Whole platform",
+        "platformDetail": "The students of every course. A student enrolled in two courses shows up once per course."
       },
       "courseForm": {
         "course": "Course",
@@ -13012,6 +13415,7 @@
       }
     },
     "goldenSetCases": {
+      "readOnlyPermission": "Your access allows you to view reference cases, but not create, edit, delete or publish versions.",
       "title": "Institutional golden set",
       "subtitle": "The cases the platform evaluator is calibrated with: sample conversations with the score a teacher would give in the five institutional dimensions. Every course can copy a published version as its base.",
       "rule": "It is published with 3 to 5 cases, each with its five scores. A published version is not edited: to change it, create the next one.",
@@ -13092,10 +13496,12 @@
     "dashboards": {
       "title": "Dashboards",
       "subtitle": "Comprehensive visualization of academic, user, and economic indicators",
+      "unavailable": "Not available",
       "tabs": {
         "courses": "Courses",
         "users": "Users",
-        "accounting": "Economy"
+        "accounting": "Economy",
+        "market": "Market"
       },
       "courses": {
         "title": "Course Metrics",
@@ -13106,7 +13512,10 @@
         "finishedCourses": "Finished courses",
         "statusChart": "Distribution by course status",
         "statusCol": "Status",
-        "countCol": "Number of courses"
+        "countCol": "Number of courses",
+        "totalEnrollments": "Total enrollments",
+        "activeEnrollments": "Active enrollments",
+        "totalProfessors": "Total professors"
       },
       "userStatuses": {
         "ACTIVE": "Active",
@@ -13138,7 +13547,10 @@
         "roleCol": "Role",
         "statusCol": "Status",
         "countCol": "Total users",
-        "error": "Could not load user metrics."
+        "error": "Could not load user metrics.",
+        "activeLast24h": "Active in last 24h",
+        "activeLast7d": "Active in last 7 days",
+        "twoFactorEnabledPct": "Users with 2FA enabled"
       },
       "accounting": {
         "title": "Economy Metrics",
@@ -13149,7 +13561,12 @@
         "distributionChart": "Comparison of balances and lives by course",
         "courseCol": "Course",
         "coinsCol": "Available coins",
-        "livesCol": "Lives"
+        "livesCol": "Lives",
+        "coinsEarned": "Coins earned",
+        "coinsSpent": "Coins spent",
+        "cohortsWithAccounts": "Cohorts with active accounts",
+        "studentsWithoutLives": "Students without lives",
+        "error": "Could not load economy metrics."
       },
       "filters": {
         "label": "Date filter",
@@ -13158,7 +13575,8 @@
         "reset": "Reset to one week",
         "missing": "Complete the start and end dates.",
         "reversed": "The end date cannot be earlier than the start date.",
-        "future": "The period cannot include future dates."
+        "future": "The period cannot include future dates.",
+        "course": "Course"
       },
       "help": {
         "overview": {
@@ -13184,7 +13602,27 @@
           "step1": "Consolidates the total circulation of coins and assigned lives across the platform.",
           "step2": "Compares balances across courses to monitor the health of the reward model.",
           "step3": "Integrates transactions from the general ledger and administrative wallets."
+        },
+        "marketOverview": {
+          "title": "Market metrics",
+          "step1": "Consolidates sales volume, gross revenue, and active offers in the institutional marketplace.",
+          "step2": "Tracks success rates between confirmed and failed orders to detect operational anomalies.",
+          "step3": "Data is retrieved from the centralized market service and filtered by the selected date range."
         }
+      },
+      "market": {
+        "title": "Market Metrics",
+        "caption": "Summary of sales, orders, and offers in institutional market",
+        "coursesWithSales": "Courses with sales",
+        "totalSales": "Total sales",
+        "grossRevenue": "Gross revenue",
+        "activeOffers": "Active offers",
+        "orderStatusChart": "Order distribution by status",
+        "error": "Failed to load market metrics."
+      },
+      "marketOrderStatuses": {
+        "CONFIRMED": "Confirmed",
+        "FAILED": "Failed"
       }
     }
   },
@@ -14764,8 +15202,8 @@
       },
       "dashboardSummary": {
         "title": "Cohort summary",
-        "step1": "The summary gathers the numbers of the whole cohort in four blocks: enrollment, attendance, progress and weekly XP.",
-        "step2": "Courses counts enrollment and attendance; Roadmap calculates progress and XP, and each block says the date of its data.",
+        "step1": "The summary gathers the numbers of the whole cohort in eight blocks: enrollment, attendance, progress, weekly XP, community, academic risk, AI usage and surveys. With the filters you can see the XP and the attendance of one student in the period you choose; the AI usage follows that period too.",
+        "step2": "Courses counts enrollment and attendance; Roadmap calculates progress and XP; Community counts the forum activity; Backoffice reports the risk and the surveys, and the AI service the AI usage. Each block says the date of its data.",
         "step3": "When something cannot be calculated or the group is too small, you see «Not available» with the reason: it does not mean zero."
       }
     },
@@ -26097,6 +26535,10 @@
       },
       "announce": {
         "ready": "The agent answered. Its note is under the message that mentioned it."
+      },
+      "timeout": {
+        "message": "The agent is taking longer than usual. Its note may arrive in a few minutes.",
+        "keepWaiting": "Keep waiting"
       }
     },
     "attachments": {
@@ -28001,6 +28443,62 @@
       "summary": {
         "loading": "Loading the cohort summary…",
         "sectionLoading": "Loading…",
+        "filters": {
+          "label": "Summary filters",
+          "student": "Student",
+          "wholeCohort": "Whole cohort",
+          "studentNotFound": "The student in the link isn't in this cohort: showing the whole cohort.",
+          "studentsLoading": "Loading students…",
+          "studentsError": {
+            "title": "We couldn't load the students",
+            "description": "You can keep viewing the data of the whole cohort. Try again in a few minutes."
+          },
+          "studentsForbidden": {
+            "title": "You don't have access to the student list",
+            "description": "You can keep viewing the data of the whole cohort."
+          },
+          "from": "From",
+          "to": "To",
+          "periodHint": "Up to 53 weeks, no later than today. It changes the weekly XP and the attendance of the chosen student.",
+          "outOfRange": "Pick a date up to today.",
+          "problem": {
+            "incomplete": "Check both dates: they must be complete and no later than today.",
+            "inverted": "The start date must be on or before the end date.",
+            "future": "Pick dates up to today.",
+            "tooLong": "The period can cover up to 53 weeks."
+          },
+          "stale": {
+            "title": "We didn't update the summary",
+            "description": "{{ problem }} What you see is still from {{ from }} to {{ to }}."
+          },
+          "reset": "Reset filters",
+          "viewProgress": "View full progress",
+          "applied": "Showing {{ scope }}, from {{ from }} to {{ to }}.",
+          "appliedCohort": "the whole cohort",
+          "cohortOnly": "Enrollment, cohort attendance and progress cover the whole cohort: they don't depend on the chosen period.",
+          "cohortOnlyStudent": "Enrollment, cohort attendance and progress still cover the whole cohort, not {{ name }}, and don't depend on the chosen period."
+        },
+        "studentAttendance": {
+          "title": "Attendance of {{ name }}",
+          "summary": "{{ percent }} · Present in {{ present }} of {{ total }} classes",
+          "summaryEmpty": "No classes in the period",
+          "loading": "Loading the student's attendance…",
+          "percent": "Attendance in the period",
+          "present": "Classes present",
+          "presentValue": "{{ present }} of {{ total }}",
+          "noClasses": "No classes",
+          "noClassesHint": "There were no counted classes in the period.",
+          "period": "From {{ from }} to {{ to }}. A QR class that is still open does not count yet.",
+          "notInRoster": "This student isn't in the attendance of the cohort.",
+          "error": {
+            "title": "We couldn't load the student's attendance",
+            "description": "The courses service didn't respond. Try again in a few minutes."
+          },
+          "forbidden": {
+            "title": "You don't have access to the student's attendance",
+            "description": "It is visible to course managers and the teaching team."
+          }
+        },
         "updatedAt": "Courses data as of {{ date }}",
         "progress": {
           "title": "Progress and activity",
@@ -28026,17 +28524,57 @@
             "description": "It's available to whoever manages the course and to the teacher who owns the cohort."
           }
         },
+        "community": {
+          "title": "Community",
+          "summary": "Posts: {{ posts }} · Unanswered questions: {{ unanswered }}",
+          "summaryNoData": "No posts yet",
+          "summaryNotProvisioned": "Not active yet",
+          "loading": "Loading the community activity…",
+          "updatedAt": "Community data as of {{ date }}",
+          "posts": "Posts",
+          "questionsUnanswered": "Unanswered questions",
+          "answersValidated": "Answers validated by teachers",
+          "openReports": "Open reports",
+          "activeParticipants": "Active participants (7 days)",
+          "medianFirstResponse": "First response (median)",
+          "notAvailable": "Not available",
+          "noData": "There are no posts in the community yet.",
+          "notProvisioned": "The community of this cohort is not active yet. It opens when the cohort is activated.",
+          "reason": {
+            "insufficientSample": "Hidden because there are still few answers.",
+            "noAnswers": "No question has been answered yet.",
+            "unavailable": "The service did not report this figure."
+          },
+          "duration": {
+            "seconds": "{{ count }} s",
+            "minutes": "{{ count }} min",
+            "hours": "{{ count }} h",
+            "days": "{{ count }} d"
+          },
+          "goToCommunity": "Go to the community",
+          "error": {
+            "title": "We couldn't load the community activity",
+            "description": "The community service didn't respond. Try again in a few minutes."
+          },
+          "forbidden": {
+            "title": "You don't have access to the community activity",
+            "description": "It's available to whoever manages the course and to the teaching team of the cohort."
+          }
+        },
         "xp": {
           "title": "XP generated per week",
           "summary": "Last {{ weeks }} weeks, up to {{ to }}",
           "loading": "Loading the weekly XP…",
           "updatedAt": "Roadmap data as of {{ date }}",
-          "period": "Last {{ weeks }} weeks, up to {{ to }}. It doesn't change the rest of the summary.",
+          "period": "Last {{ weeks }} weeks, up to {{ to }}. It only changes the weekly XP and the attendance of the chosen student.",
           "caption": "XP generated per week in the last {{ weeks }} weeks, up to {{ to }}",
           "weekColumn": "Week",
           "xpColumn": "XP generated",
           "activeColumn": "Active students",
           "weekLabel": "Week {{ week }} ({{ range }})",
+          "studentTitle": "XP earned per week: {{ name }}",
+          "studentCaption": "XP earned per week by {{ name }} in the last {{ weeks }} weeks, up to {{ to }}",
+          "negativeNote": "The chart shows weeks with negative XP from corrections as 0; the real value is in the table.",
           "notAvailable": "Not available",
           "noData": {
             "title": "There is no XP in these weeks yet",
@@ -28095,6 +28633,78 @@
             "noData": "No classes have been given yet.",
             "insufficientSample": "Average not available because of the minimum sample rule.",
             "unavailable": "The service did not report the average."
+          }
+        },
+        "risk": {
+          "title": "Academic Risk",
+          "loading": "Loading the risk panel...",
+          "approvalRate": "Approval rate",
+          "approvalRateHint": "Percentage of students with regular or promoted performance.",
+          "lowRisk": "Low risk",
+          "mediumRisk": "Medium risk",
+          "highRisk": "High risk",
+          "highRiskAlert": "There are {{ count }} student(s) at high academic risk requiring follow-up.",
+          "caption": "Distribution of students by academic risk level in the cohort",
+          "notAvailable": "Not available",
+          "error": {
+            "title": "We could not load the risk panel",
+            "description": "The Backoffice reporting service did not respond. Try again in a few minutes."
+          },
+          "forbidden": {
+            "title": "You do not have access to this risk panel",
+            "description": "Only administrators and professors assigned to this cohort can view it."
+          }
+        },
+        "ai": {
+          "title": "AI Tutor Usage",
+          "loading": "Loading AI metrics...",
+          "calls": "Model calls",
+          "tokens": "Tokens consumed",
+          "tokensHint": "Sum of prompt and completion tokens.",
+          "cost": "Estimated cost",
+          "costHint": "Estimated accumulated spend in USD.",
+          "providersChartTitle": "Calls by provider",
+          "caption": "Distribution of AI model calls by provider in the cohort",
+          "noData": {
+            "title": "No AI usage recorded yet",
+            "description": "When students or teachers interact with AI tutors, usage will appear here."
+          },
+          "error": {
+            "title": "We could not load AI usage",
+            "description": "The AI service did not respond. Try again in a few minutes."
+          },
+          "forbidden": {
+            "title": "You do not have access to AI usage",
+            "description": "Only administrators and professors assigned to the cohort can view it."
+          }
+        },
+        "survey": {
+          "title": "Satisfaction Surveys (CSAT / NPS)",
+          "loading": "Loading survey metrics...",
+          "responses": "Responses received",
+          "abstentions": "Abstentions",
+          "satisfied": "Satisfaction (CSAT)",
+          "satisfiedHint": "Percentage of positive ratings (4 and 5 stars).",
+          "detractors": "Detractors",
+          "detractorsHint": "Percentage of critical ratings (1 and 2 stars).",
+          "caption": "Rating distribution by star count (1 to 5)",
+          "starLabel": "{{ stars }} stars",
+          "downloadCsv": "Download anonymous CSV",
+          "insufficientSample": {
+            "title": "Results not available due to minimum sample rule",
+            "description": "At least 5 responses (PAR-18 rule) are required to protect participant anonymity."
+          },
+          "pendingClose": {
+            "title": "Survey in progress",
+            "description": "Consolidated metrics will be published once the course period ends and the survey closes."
+          },
+          "error": {
+            "title": "We could not load surveys",
+            "description": "The survey service did not respond. Try again in a few minutes."
+          },
+          "forbidden": {
+            "title": "You do not have access to these surveys",
+            "description": "Only administrators and assigned teachers can view them."
           }
         }
       },

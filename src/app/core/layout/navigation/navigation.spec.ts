@@ -15,6 +15,16 @@ describe('shell navigation', () => {
   const primaryPaths = (role: keyof typeof NAVIGATION_BY_ROLE): string[] =>
     NAVIGATION_BY_ROLE[role].primary.map(item => item.path);
 
+  it('offers GoldenSet directly without requiring calibration permission', () => {
+    const navigation = backofficeNavigation(capability =>
+      ['viewInstitutionalGoldenSet'].includes(capability),
+    );
+    expect(navigation.primary.map(item => item.path)).toContain('/admin/llm/golden-set/cases');
+    expect(navigation.primary.map(item => item.path)).not.toContain(
+      '/admin/llm/golden-set/profile',
+    );
+  });
+
   it('picks the most privileged role of the session', () => {
     expect(primaryRole(['STUDENT', 'ADMIN'])).toBe('ADMIN');
     expect(primaryRole(['PROFESSOR', 'GESTOR'])).toBe('GESTOR');
@@ -114,7 +124,7 @@ describe('shell navigation', () => {
   it('offers the teacher panel from the existing Backoffice menu when reports are granted', () => {
     const professor = navigationForRole(
       'PROFESSOR',
-      capability => capability === 'openBackoffice' || capability === 'viewTeacherPanel',
+      capability => capability === 'openBackoffice' || capability === 'openTeacherPanel',
     );
 
     expect(professor.secondary.flatMap(item => item.match ?? [item.path])).toContain(
@@ -122,10 +132,28 @@ describe('shell navigation', () => {
     );
   });
 
+  // #1716: an ADMIN with only the organization-wide report code reads the panel of every course.
+  it('offers the teacher panel to whoever can open it, with the capability of its route', () => {
+    const paths = (granted: readonly string[]): string[] =>
+      backofficeNavigation(capability => granted.includes(capability)).primary.map(
+        item => item.path,
+      );
+    const entry = (granted: readonly string[]): boolean =>
+      backofficeNavigation(capability => granted.includes(capability))
+        .primary.flatMap(item => item.match ?? [item.path])
+        .includes('/admin/reports/teacher');
+
+    expect(entry(['openTeacherPanel'])).toBe(true);
+    // Neither code of the panel: the entry is left out, as the route would turn the person away.
+    expect(entry(['openBackoffice'])).toBe(false);
+    expect(entry(['viewTeacherPanel'])).toBe(false);
+    expect(paths([])).not.toContain('/admin/reports/teacher');
+  });
+
   it('hides the AI-governance Backoffice entry when its permission is denied', () => {
     const professor = navigationForRole(
       'PROFESSOR',
-      capability => capability === 'openBackoffice' || capability === 'viewTeacherPanel',
+      capability => capability === 'openBackoffice' || capability === 'openTeacherPanel',
     );
 
     expect(professor.secondary.flatMap(item => item.match ?? [item.path])).not.toContain(

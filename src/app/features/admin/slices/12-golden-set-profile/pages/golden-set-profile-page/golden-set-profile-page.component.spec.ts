@@ -126,6 +126,7 @@ function setup(
   state: ResourceState = { value: PROFILE },
   lists: { templates?: unknown; goldenSets?: unknown; templatesError?: unknown } = {},
   isAdmin = true,
+  canReadGoldenSet = true,
 ): SetupResult {
   const profileResource = stubResource(state);
   const templatesList = stubList(lists.templates ?? TEMPLATES, lists.templatesError);
@@ -137,7 +138,13 @@ function setup(
     providers: [
       provideRouter([]),
       provideSwitchableI18n(),
-      { provide: PermissionsService, useValue: { can: (): boolean => isAdmin } },
+      {
+        provide: PermissionsService,
+        useValue: {
+          can: (capability: string): boolean =>
+            capability === 'viewInstitutionalGoldenSet' ? canReadGoldenSet : isAdmin,
+        },
+      },
       {
         provide: CalibrationProfileService,
         useValue: {
@@ -661,5 +668,14 @@ describe('GoldenSetProfilePageComponent', () => {
       retryButton(fixture)?.click();
       expect(templatesList.reloads).toBe(1);
     });
+  });
+});
+
+describe('GoldenSet profile navigation permissions', () => {
+  it('does not offer the cases link with calibration access alone', () => {
+    const { fixture } = setup({ value: PROFILE }, {}, true, false);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('a[href="/admin/llm/golden-set/cases"]'),
+    ).toBeNull();
   });
 });
