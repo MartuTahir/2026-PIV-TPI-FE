@@ -2611,9 +2611,17 @@ describe('EntityEditorDialogComponent — resources already published for a read
     expect(component.externalModalOpen()).toBe(false);
   });
 
-  it('does not offer to edit an uploaded file, which is replaced instead', async () => {
+  it('offers to replace an uploaded file, which has no in-place edit', async () => {
     await open('mat-1');
 
-    expect(component.canEditResource(component.visibleResources()[0])).toBe(false);
+    const file = component.visibleResources()[0];
+    expect(component.canEditResource(file)).toBe(false);
+    expect(component.canReplaceResource(file)).toBe(true);
+
+    component.replaceResource(file);
+    expect(component.uploadModalOpen()).toBe(true);
+
+    component.closeUploadModal();
+    expect(component.uploadModalOpen()).toBe(false);
   });
 });

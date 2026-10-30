@@ -20988,7 +20988,8 @@
       "ai": "Si el nodo usa la IA del curso, y qué asistentes puede pedir.",
       "items": "Ítems del mercado que el alumno puede usar en este desafío."
     },
-    "editResourceAria": "Editar {{ name }}"
+    "editResourceAria": "Editar {{ name }}",
+    "replaceResourceAria": "Reemplazar {{ name }}"
   },
   "courseEditor": {
     "backToCourse": "Volver al curso",

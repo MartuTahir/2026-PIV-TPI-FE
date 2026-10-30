@@ -20988,7 +20988,8 @@
       "ai": "Whether the node uses the course AI, and which assistants it may ask for.",
       "items": "Market items the student may use in this challenge."
     },
-    "editResourceAria": "Edit {{ name }}"
+    "editResourceAria": "Edit {{ name }}",
+    "replaceResourceAria": "Replace {{ name }}"
   },
   "courseEditor": {
     "backToCourse": "Back to the course",

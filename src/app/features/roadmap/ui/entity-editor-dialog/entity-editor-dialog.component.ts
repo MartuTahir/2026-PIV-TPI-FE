@@ -552,6 +552,8 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly externalModalOpen = signal(false);
   /** Resource being edited in place: its URL is rewritten on the node, nothing is published. */
   private readonly editingResource = signal<PublishedResource | null>(null);
+  /** File being replaced: the new upload takes its place and the old content is removed. */
+  private readonly replacingResource = signal<PublishedResource | null>(null);
   readonly externalResourceType = signal<ExternalResourceType>('LINK');
   readonly externalUrl = signal('');
   readonly externalError = signal('');
@@ -1215,6 +1217,24 @@ export class EntityEditorDialogComponent implements OnInit {
     return !!this.url().trim() || this.openRichContentFormat() !== null;
   }
 
+  /**
+   * A file the node already has. A file has no in-place edit, so it is replaced: the new upload is
+   * linked and the previous content is removed once it is stored.
+   */
+  canReplaceResource(resource: PublishedResource): boolean {
+    if (resource.id !== this.contentId()) return false;
+    return !this.url().trim() && this.openRichContentFormat() === null;
+  }
+
+  /** Opens the upload flow to swap the file of the node. */
+  replaceResource(resource: PublishedResource): void {
+    if (!this.canReplaceResource(resource)) return;
+    this.replacingResource.set(resource);
+    this.selectedUploadFiles.set([]);
+    this.uploadError.set('');
+    this.uploadModalOpen.set(true);
+  }
+
   /** Reopens the flow of the chosen resource: the URL form, or the page editor. */
   editResource(resource: PublishedResource): void {
     if (!this.canEditResource(resource)) return;
@@ -1396,6 +1416,7 @@ export class EntityEditorDialogComponent implements OnInit {
     if (this.uploadingResource()) return;
     this.uploadModalOpen.set(false);
     this.selectedUploadFiles.set([]);
+    this.replacingResource.set(null);
     this.clearMaterialSourceSelection();
   }
 
@@ -1489,8 +1510,22 @@ export class EntityEditorDialogComponent implements OnInit {
       .pipe(finalize(() => this.uploadingResource.set(false)))
       .subscribe({
         next: content => {
+          const replaced = this.replacingResource();
           this.contentId.set(content.id);
           this.recordPublishedResource(content.id, content.title);
+          // Replacing: the node already points at the new file, so the old one is dropped quietly.
+          if (replaced && replaced.id !== content.id) {
+            service.deleteContent(replaced.id).subscribe({
+              next: () => {
+                this.publishedResources.update(list =>
+                  list.filter(item => item.id !== replaced.id),
+                );
+                this.resourceUploaded.emit(content.title);
+              },
+              error: () => undefined,
+            });
+          }
+          this.replacingResource.set(null);
           // The success callback runs before `finalize` clears the busy flag, so close directly.
           this.uploadModalOpen.set(false);
           this.selectedUploadFiles.set([]);

@@ -20986,7 +20986,8 @@
       "ai": "Se o nó usa a IA do curso e quais assistentes pode pedir.",
       "items": "Itens do mercado que o aluno pode usar neste desafio."
     },
-    "editResourceAria": "Editar {{ name }}"
+    "editResourceAria": "Editar {{ name }}",
+    "replaceResourceAria": "Substituir {{ name }}"
   },
   "courseEditor": {
     "backToCourse": "Voltar ao curso",
