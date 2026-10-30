@@ -1,6 +1,5 @@
 import { HttpRequest, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, Routes, provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -89,6 +88,7 @@ const LAZY_PAGES_WARM_UP_MS = 60_000;
 describe('Question generator, from the request to the bank (HU92)', () => {
   let http: HttpTestingController;
   let harness: RouterTestingHarness;
+  const originalScrollIntoView = Element.prototype.scrollIntoView;
 
   // The router imports each lazy page on its first navigation. Done here, the scenarios
   // only time their own flow and do not depend on running first or on the suite's load.
@@ -99,6 +99,8 @@ describe('Question generator, from the request to the bank (HU92)', () => {
   }, LAZY_PAGES_WARM_UP_MS);
 
   beforeEach(() => {
+    // jsdom has no layout; the flow still exercises the real navigation and HTTP contract.
+    Element.prototype.scrollIntoView = vi.fn();
     // Only the timers: Angular and the router rely on promises, which stay real.
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
     TestBed.configureTestingModule({
@@ -115,16 +117,14 @@ describe('Question generator, from the request to the bank (HU92)', () => {
           ],
           withComponentInputBinding(),
         ),
-        {
-          provide: TokenStoreService,
-          useValue: {
-            hasAnyRole: (): boolean => true,
-            isAuthenticated: signal(true),
-            userId: signal(null),
-          },
-        },
+        TokenStoreService,
       ],
     });
+    // Keep the real session contract (organization storage and remote cleanup), faking only the identity boundary.
+    const tokenStore = TestBed.inject(TokenStoreService);
+    vi.spyOn(tokenStore, 'hasAnyRole').mockReturnValue(true);
+    vi.spyOn(tokenStore, 'isAuthenticated').mockReturnValue(true);
+    vi.spyOn(tokenStore, 'organizationId').mockReturnValue('00000000-0000-4000-8000-000000000092');
     http = TestBed.inject(HttpTestingController);
   });
 
@@ -133,6 +133,8 @@ describe('Question generator, from the request to the bank (HU92)', () => {
       http.verify();
     } finally {
       vi.useRealTimers();
+      vi.restoreAllMocks();
+      Element.prototype.scrollIntoView = originalScrollIntoView;
     }
   });
 

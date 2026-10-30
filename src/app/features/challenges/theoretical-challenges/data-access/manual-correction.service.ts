@@ -83,12 +83,16 @@ export class ManualCorrectionService {
   private readonly httpService = inject(HttpGenericService);
 
   /** The pending open answers of the professor's contents, oldest first. */
-  readonly pending = this.httpService.resource<PendingCorrection[]>(() => QUEUE_WITH_GRADED_PATH);
+  readonly pending = this.httpService.resource<PendingCorrection[]>(() => ({
+    url: QUEUE_WITH_GRADED_PATH,
+    context: skipErrorToast(),
+  }));
 
   /** How many answers wait in each content. */
-  readonly pendingByContent = this.httpService.resource<PendingByContent[]>(
-    () => PENDING_BY_CONTENT_PATH,
-  );
+  readonly pendingByContent = this.httpService.resource<PendingByContent[]>(() => ({
+    url: PENDING_BY_CONTENT_PATH,
+    context: skipErrorToast(),
+  }));
 
   /**
    * HU123: the professor's theoretical challenges, to name each group of the
@@ -164,7 +168,9 @@ export class ManualCorrectionService {
    * @returns an Observable of the history entries in chronological order
    */
   history(correctionId: string): Observable<CorrectionHistoryEntry[]> {
-    return this.httpService.get<CorrectionHistoryEntry[]>(correctionHistoryEndpoint(correctionId));
+    return this.httpService.get<CorrectionHistoryEntry[]>(correctionHistoryEndpoint(correctionId), {
+      context: skipErrorToast(),
+    });
   }
 
   /** Reloads the queue and the counts after a grade is settled. */

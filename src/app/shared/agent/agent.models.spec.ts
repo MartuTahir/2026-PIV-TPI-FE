@@ -61,6 +61,11 @@ describe('agent models', () => {
     expect(mentionsAgent('`código` y @agente')).toBe(true);
   });
 
+  it('does not treat backticks that span a line break as inline code', () => {
+    expect(mentionsAgent('`algo\n@agente`')).toBe(true);
+    expect(mentionsAgent('`@agente`')).toBe(false);
+  });
+
   it('detects an edit that adds the mention', () => {
     expect(addedAgentMention('sin mención', 'ahora @agente')).toBe(true);
     expect(addedAgentMention('ya @agente', 'sigue @agente')).toBe(false);

@@ -47,8 +47,8 @@ export function agentReasonKey(reason: AgentUnavailableReason): string {
 /** Fenced code blocks (``` or ~~~, closed by the same fence or by the end of the text). */
 const FENCED_CODE = /(```|~~~)[\s\S]*?(?:\1|$)/g;
 
-/** Inline code spans between backticks. */
-const INLINE_CODE = /`[^`]*`/g;
+/** Inline code spans between backticks on a single line, like the backend's `INLINE_CODE`. */
+const INLINE_CODE = /`[^`\n]*`/g;
 
 /** `@agente` not preceded by a letter, digit, `_`, `@` or `.` and not followed by a letter, digit or `_`. */
 const AGENT_MENTION = /(?<![\p{L}\p{N}_@.])@agente(?![\p{L}\p{N}_])/iu;

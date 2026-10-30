@@ -19,6 +19,7 @@ try {
 }
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { LoggerService } from '../../../../core/logger/logger.service';
@@ -31,8 +32,10 @@ import {
   ThreadAnswer,
   Forum,
 } from '../../data-access/community.models';
+import { CohortChallengesService } from '../../data-access/cohort-challenges.service';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
+import { ChallengeResolutionLinkComponent } from '../../ui/challenge-resolution-link/challenge-resolution-link.component';
 import { ReportButtonComponent } from '../../ui/report-button/report-button.component';
 import { AGENT_MAX_CHECKS, ThreadPageComponent } from './thread-page.component';
 
@@ -66,6 +69,8 @@ describe('ThreadPageComponent', () => {
     validateAnswer: ReturnType<typeof vi.fn>;
     invalidateAnswer: ReturnType<typeof vi.fn>;
   };
+  let cohortChallenges: { list: ReturnType<typeof vi.fn> };
+  let permissions: { can: ReturnType<typeof vi.fn> };
   let toastService: {
     error: ReturnType<typeof vi.fn>;
     success: ReturnType<typeof vi.fn>;
@@ -169,19 +174,12 @@ describe('ThreadPageComponent', () => {
     'community.thread.actions.delete': 'Eliminar',
     'community.thread.edit.title': 'Editar publicación',
     'community.thread.edit.answerTitle': 'Editar respuesta',
-    'community.thread.edit.titleLabel': 'Título',
-    'community.thread.edit.titleHint': 'Entre 10 y 255 caracteres.',
-    'community.thread.edit.tagsLabel': 'Etiquetas',
-    'community.thread.edit.tagsHint': 'Entre 1 y 5, separadas por coma.',
     'community.thread.edit.contentLabel': 'Contenido',
     'community.thread.edit.reasonLabel': 'Motivo de la edición',
     'community.thread.edit.reasonHint': 'Obligatorio al editar contenido ajeno.',
     'community.thread.edit.save': 'Guardar cambios',
     'community.thread.edit.saving': 'Guardando...',
     'community.thread.edit.cancel': 'Cancelar',
-    'community.thread.edit.errors.titleRequired': 'El título no puede estar vacío.',
-    'community.thread.edit.errors.titleLength': 'El título debe tener entre 10 y 255 caracteres.',
-    'community.thread.edit.errors.tagsCount': 'Debe incluir entre 1 y 5 etiquetas.',
     'community.thread.edit.errors.contentRequired': 'El contenido no puede estar vacío.',
     'community.thread.edit.errors.contentLength':
       'El contenido no puede superar los 30.000 caracteres.',
@@ -374,6 +372,9 @@ describe('ThreadPageComponent', () => {
       invalidateAnswer: vi.fn().mockReturnValue(of(void 0)),
     };
 
+    cohortChallenges = { list: vi.fn().mockReturnValue(of([])) };
+    permissions = { can: vi.fn().mockReturnValue(false) };
+
     toastService = {
       error: vi.fn(),
       success: vi.fn(),
@@ -388,6 +389,8 @@ describe('ThreadPageComponent', () => {
         provideFakeI18n(fakeDictionary),
         provideRouter([]),
         { provide: CommunityService, useValue: communityService },
+        { provide: CohortChallengesService, useValue: cohortChallenges },
+        { provide: PermissionsService, useValue: permissions },
         { provide: ToastService, useValue: toastService },
         {
           provide: ActivatedRoute,
@@ -1430,58 +1433,45 @@ describe('ThreadPageComponent', () => {
     });
   });
 
-  describe('HU-C2.6-T3: inline editing', () => {
+  describe('editing the post from the thread menu', () => {
     beforeEach(async () => {
       fixture.detectChanges();
       await fixture.whenStable();
     });
 
-    it('starts and cancels post inline editing', () => {
-      component.startEditPost();
-      expect(component.isEditingPost()).toBe(true);
-      expect(component.editPostTitle()).toBe(mockPost.title);
-      expect(component.editPostContent()).toBe(mockPost.contentMarkdown);
+    it('navigates to the unified editor route when Edit is selected', () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
-      component.cancelEditPost();
-      expect(component.isEditingPost()).toBe(false);
+      component.onPostMenuSelect({ id: 'edit', label: 'Editar' });
+
+      expect(navigate).toHaveBeenCalledWith([
+        '/courses',
+        'c-100',
+        'community',
+        'posts',
+        'post-1',
+        'edit',
+      ]);
     });
 
-    it('validates post edit fields and blocks submission when invalid', () => {
-      component.startEditPost();
-      component.editPostTitle.set('corta'); // < 10 chars
-      component.editPostTags.set(''); // 0 tags
+    it('does not open an inline post form any more', async () => {
+      vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
-      component.submitEditPost();
-      expect(component.editPostSubmitted()).toBe(true);
-      expect(component.editPostIssues().title).toBe('community.thread.edit.errors.titleLength');
-      expect(component.editPostIssues().tags).toBe('community.thread.edit.errors.tagsCount');
-      expect(component.editPostSummary().length).toBeGreaterThan(0);
-      expect(communityService.updatePost).not.toHaveBeenCalled();
+      component.onPostMenuSelect({ id: 'edit', label: 'Editar' });
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('#edit-post-title-input')).toBeNull();
+      expect(host.querySelector('.post-content-col .inline-edit-form')).toBeNull();
+      expect(host.querySelector('app-page generic-title')).not.toBeNull();
     });
+  });
 
-    it('submits valid post edit and updates post state', () => {
-      const updatedPost: PostDetail = {
-        ...mockPost,
-        title: 'Título actualizado correctamente',
-        contentMarkdown: 'Nuevo contenido extendido',
-      };
-      communityService.updatePost.mockReturnValue(of(updatedPost));
-
-      component.startEditPost();
-      component.editPostTitle.set('Título actualizado correctamente');
-      component.editPostContent.set('Nuevo contenido extendido');
-      component.editPostTags.set('angular, signals');
-
-      component.submitEditPost();
-
-      expect(communityService.updatePost).toHaveBeenCalledWith('post-1', {
-        title: 'Título actualizado correctamente',
-        tags: ['angular', 'signals'],
-        contentMarkdown: 'Nuevo contenido extendido',
-      });
-      expect(component.isEditingPost()).toBe(false);
-      expect(component.post()?.title).toBe('Título actualizado correctamente');
-      expect(toastService.success).toHaveBeenCalledWith('Publicación actualizada correctamente.');
+  describe('HU-C2.6-T3: answer inline editing', () => {
+    beforeEach(async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
     });
 
     it('starts, validates and submits answer inline editing', () => {
@@ -1569,17 +1559,6 @@ describe('ThreadPageComponent', () => {
         component.submitEditAnswer();
       }
 
-      function editPost(previous: string, next: string): void {
-        component.post.set({ ...mockPost, contentMarkdown: previous });
-        communityService.updatePost.mockReturnValue(
-          of({ ...mockPost, contentMarkdown: next, answers: [] }),
-        );
-        component.startEditPost();
-        component.editPostContent.set(next);
-        component.editPostTags.set('angular');
-        component.submitEditPost();
-      }
-
       function readsNotesAgain(): boolean {
         communityService.getPostThread.mockClear();
         communityService.getPostThread.mockReturnValue(of({ ...mockPost, agentNotes: [] }));
@@ -1598,17 +1577,6 @@ describe('ThreadPageComponent', () => {
         expect(component.agentAnnouncement()).toBe('community.agentNote.announce.ready');
       });
 
-      it('waits for the note of the question when an edit adds @agente', () => {
-        editPost('Pregunta sin mención', 'Pregunta ahora con @agente');
-
-        expect(component.agentAnnouncement()).toBe(PENDING);
-        communityService.getPostThread.mockReturnValue(
-          of({ ...mockPost, agentNotes: [agentNote('POST', 'post-1')] }),
-        );
-        component.refreshAgentNotes();
-        expect(component.agentAnnouncement()).toBe('community.agentNote.announce.ready');
-      });
-
       it('does not wait when the answer already had the mention', () => {
         editAnswer('Ya con @agente', 'Sigue con @agente y más texto');
 
@@ -1616,22 +1584,8 @@ describe('ThreadPageComponent', () => {
         expect(readsNotesAgain()).toBe(false);
       });
 
-      it('does not wait when the question already had the mention', () => {
-        editPost('Ya con @agente', 'Sigue con @agente y más texto');
-
-        expect(component.agentAnnouncement()).toBe('');
-        expect(readsNotesAgain()).toBe(false);
-      });
-
       it('does not wait when the edited answer has no mention', () => {
         editAnswer('Respuesta sin mención', 'Otra respuesta sin mención');
-
-        expect(component.agentAnnouncement()).toBe('');
-        expect(readsNotesAgain()).toBe(false);
-      });
-
-      it('does not wait when the edited question has no mention', () => {
-        editPost('Pregunta sin mención', 'Otra pregunta sin mención');
 
         expect(component.agentAnnouncement()).toBe('');
         expect(readsNotesAgain()).toBe(false);
@@ -1673,72 +1627,6 @@ describe('ThreadPageComponent', () => {
         expect(component.agentAnnouncement()).toBe('');
         expect(readsNotesAgain()).toBe(false);
       });
-
-      it('does not wait when the question edit fails', () => {
-        component.post.set({ ...mockPost, contentMarkdown: 'Sin mención' });
-        communityService.updatePost.mockReturnValue(throwError(() => new Error('boom')));
-        component.startEditPost();
-        component.editPostContent.set('Ahora con @agente');
-        component.editPostTags.set('angular');
-        component.submitEditPost();
-
-        expect(component.agentAnnouncement()).toBe('');
-        expect(readsNotesAgain()).toBe(false);
-      });
-    });
-
-    it('handles server errors when editing post', () => {
-      communityService.updatePost.mockReturnValue(
-        throwError(
-          () =>
-            new ApiError(
-              {
-                type: 'https://api.example.com/errors/conflict',
-                title: 'Conflict',
-                status: 409,
-                detail: 'Post is locked',
-                instance: '/posts/post-1',
-                requestId: 'req-conflict',
-              },
-              'conflict',
-            ),
-        ),
-      );
-
-      component.startEditPost();
-      component.editPostTitle.set('Nuevo título válido de más de diez letras');
-      component.editPostTags.set('tag1');
-      component.submitEditPost();
-
-      expect(component.isUpdatingPost()).toBe(false);
-      expect(toastService.error).toHaveBeenCalledWith('Esta publicación está cerrada.');
-    });
-
-    it('handles 422 validation server error when editing post', () => {
-      communityService.updatePost.mockReturnValue(
-        throwError(
-          () =>
-            new ApiError(
-              {
-                type: 'https://api.example.com/errors/validation',
-                title: 'Validation Failed',
-                status: 422,
-                detail: 'Invalid content format',
-                instance: '/posts/post-1',
-                requestId: 'req-val-1',
-              },
-              'validation',
-            ),
-        ),
-      );
-
-      component.startEditPost();
-      component.editPostTitle.set('Nuevo título válido de más de diez letras');
-      component.editPostTags.set('tag1');
-      component.submitEditPost();
-
-      expect(component.isUpdatingPost()).toBe(false);
-      expect(toastService.error).toHaveBeenCalledWith('Revisá los datos ingresados en la edición.');
     });
 
     it('handles server errors when editing answer', () => {
@@ -1797,34 +1685,6 @@ describe('ThreadPageComponent', () => {
 
       expect(component.isUpdatingAnswer()).toBe(false);
       expect(toastService.error).toHaveBeenCalledWith('Revisá los datos ingresados en la edición.');
-    });
-
-    it('warns and does not start answer edit when post edit has unsaved changes', () => {
-      component.startEditPost();
-      component.editPostTitle.set('Título modificado pero sin guardar');
-
-      const answer = mockPost.answers[0];
-      component.startEditAnswer(answer);
-
-      expect(toastService.info).toHaveBeenCalledWith(
-        'Tenés cambios sin guardar en la edición actual. Guardá o cancelá antes de editar otro contenido.',
-      );
-      expect(component.editingAnswerId()).toBeNull();
-      expect(component.isEditingPost()).toBe(true);
-    });
-
-    it('warns and does not start post edit when answer edit has unsaved changes', () => {
-      const answer = mockPost.answers[0];
-      component.startEditAnswer(answer);
-      component.editAnswerContent.set('Respuesta modificada pero sin guardar');
-
-      component.startEditPost();
-
-      expect(toastService.info).toHaveBeenCalledWith(
-        'Tenés cambios sin guardar en la edición actual. Guardá o cancelá antes de editar otro contenido.',
-      );
-      expect(component.isEditingPost()).toBe(false);
-      expect(component.editingAnswerId()).toBe('answer-1');
     });
   });
 
@@ -3707,6 +3567,156 @@ describe('ThreadPageComponent', () => {
       expect(toastService.error).toHaveBeenCalledWith(
         'No se pudo actualizar la validación docente.',
       );
+    });
+  });
+
+  describe('challenge of a resolution', () => {
+    const resolution: PostDetail = {
+      ...mockPost,
+      postType: 'CHALLENGE_RESOLUTION',
+      challengeId: 'ch-1',
+    };
+
+    const open = async (post: PostDetail = resolution): Promise<HTMLElement> => {
+      communityService.getPostThread.mockReturnValue(of(post));
+      fixture = TestBed.createComponent(ThreadPageComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    };
+
+    const block = (): ChallengeResolutionLinkComponent | undefined =>
+      fixture.debugElement.query(By.directive(ChallengeResolutionLinkComponent))
+        ?.componentInstance as ChallengeResolutionLinkComponent | undefined;
+
+    it('shows the title of the challenge before the body of a resolution', async () => {
+      cohortChallenges.list.mockReturnValue(of([{ challengeId: 'ch-1', title: 'Grafos: BFS' }]));
+      const host = await open();
+
+      expect(cohortChallenges.list).toHaveBeenCalledWith('c-100');
+      expect(block()?.title()).toBe('Grafos: BFS');
+      expect(block()?.challengeId()).toBe('ch-1');
+      const children = Array.from(host.querySelector('.post-content-col')!.children);
+      const blockIndex = children.findIndex(el => el.tagName === 'APP-CHALLENGE-RESOLUTION-LINK');
+      const bodyIndex = children.findIndex(el => el.classList.contains('thread-body'));
+      expect(blockIndex).toBeGreaterThan(-1);
+      expect(blockIndex).toBeLessThan(bodyIndex);
+    });
+
+    it('links staff to the preview of the challenge', async () => {
+      permissions.can.mockImplementation(
+        (capability: string) => capability === 'previewChallenges',
+      );
+      cohortChallenges.list.mockReturnValue(of([{ challengeId: 'ch-1', title: 'Grafos: BFS' }]));
+      const host = await open();
+
+      expect(block()?.canLink()).toBe(true);
+      expect(host.querySelector('app-challenge-resolution-link a')?.getAttribute('href')).toBe(
+        '/challenges/ch-1/preview',
+      );
+    });
+
+    it('shows a student the title without a link', async () => {
+      cohortChallenges.list.mockReturnValue(of([{ challengeId: 'ch-1', title: 'Grafos: BFS' }]));
+      const host = await open();
+
+      expect(block()?.canLink()).toBe(false);
+      expect(host.querySelector('app-challenge-resolution-link a')).toBeNull();
+    });
+
+    it('has no title when the challenge has none or is not in the list', async () => {
+      cohortChallenges.list.mockReturnValue(of([{ challengeId: 'ch-1', title: null }]));
+      await open();
+      expect(block()?.title()).toBeNull();
+
+      cohortChallenges.list.mockReturnValue(of([{ challengeId: 'other', title: 'Otro' }]));
+      await open();
+      expect(block()?.title()).toBeNull();
+    });
+
+    it('keeps the thread readable when the lookup fails', async () => {
+      cohortChallenges.list.mockReturnValue(throwError(() => new Error('503')));
+      const host = await open();
+
+      expect(host.querySelector('app-page generic-title')?.textContent?.trim()).toBe(
+        '¿Cómo funciona la recursión?',
+      );
+      expect(block()).toBeDefined();
+      expect(block()?.title()).toBeNull();
+    });
+
+    it('shows nothing for a question and does not look the challenges up', async () => {
+      const host = await open(mockPost);
+
+      expect(block()).toBeUndefined();
+      expect(host.querySelector('app-challenge-resolution-link')).toBeNull();
+      expect(cohortChallenges.list).not.toHaveBeenCalled();
+    });
+
+    it('does not overwrite the title when a previous cohort response arrives late', () => {
+      const pendingOld = new Subject<{ challengeId: string; title: string | null }[]>();
+      cohortChallenges.list.mockReturnValue(pendingOld);
+
+      communityService.getPostThread.mockReturnValue(
+        of({ ...resolution, id: 'post-1', cohortId: 'c-100', challengeId: 'ch-1' }),
+      );
+      fixture = TestBed.createComponent(ThreadPageComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+
+      cohortChallenges.list.mockReturnValue(of([{ challengeId: 'ch-2', title: 'Árboles: AVL' }]));
+      communityService.getPostThread.mockReturnValue(
+        of({ ...resolution, id: 'post-2', cohortId: 'c-200', challengeId: 'ch-2' }),
+      );
+      component.loadThread('post-2');
+      fixture.detectChanges();
+      fixture.detectChanges();
+
+      expect(block()?.title()).toBe('Árboles: AVL');
+
+      pendingOld.next([{ challengeId: 'ch-1', title: 'Grafos: BFS' }]);
+      pendingOld.complete();
+      fixture.detectChanges();
+      fixture.detectChanges();
+
+      expect(block()?.title()).toBe('Árboles: AVL');
+    });
+
+    it('does not list the challenges again when moving between threads of one cohort', async () => {
+      cohortChallenges.list.mockReturnValue(
+        of([
+          { challengeId: 'ch-1', title: 'Grafos: BFS' },
+          { challengeId: 'ch-2', title: 'Árboles: AVL' },
+        ]),
+      );
+      await open({ ...resolution, id: 'post-1', challengeId: 'ch-1' });
+      expect(block()?.title()).toBe('Grafos: BFS');
+      const listedOnOpen = cohortChallenges.list.mock.calls.length;
+
+      communityService.getPostThread.mockReturnValue(
+        of({ ...resolution, id: 'post-2', challengeId: 'ch-2' }),
+      );
+      component.loadThread('post-2');
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(block()?.title()).toBe('Árboles: AVL');
+      expect(cohortChallenges.list).toHaveBeenCalledTimes(listedOnOpen);
+    });
+
+    it('does not reset the title to null when reloading for the same challengeId', async () => {
+      cohortChallenges.list.mockReturnValue(of([{ challengeId: 'ch-1', title: 'Grafos: BFS' }]));
+      await open();
+      expect(block()?.title()).toBe('Grafos: BFS');
+
+      const pending = new Subject<{ challengeId: string; title: string | null }[]>();
+      cohortChallenges.list.mockReturnValue(pending);
+      component.loadThread();
+      fixture.detectChanges();
+
+      expect(block()?.title()).toBe('Grafos: BFS');
     });
   });
 });
