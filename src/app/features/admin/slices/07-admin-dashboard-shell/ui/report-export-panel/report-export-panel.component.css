@@ -30,7 +30,8 @@
   font-weight: 600;
 }
 
-.dynamic-note {
+/* Live region of the dynamic metrics report: no gap while it is empty. */
+.dynamic-note:not(:empty) {
   margin-bottom: var(--space-4);
 }
 

@@ -279,10 +279,16 @@ describe('ReportExportPanelComponent', () => {
       expect(button('Generar CSV')?.disabled).toBe(true);
       expect(note()).toContain('Primero generá un reporte');
       expect(note()).toContain('Constructor dinámico');
-      expect(courseInput().value).toBe('');
       submitForm();
 
       expect(requested).not.toHaveBeenCalled();
+    });
+
+    it('leaves the course field out without a report, instead of an empty locked one', () => {
+      chooseReport('DYNAMIC_METRICS');
+
+      expect(host().querySelector('app-course-picker')).toBeNull();
+      expect(host().querySelector('app-course-picker .field-hint')).toBeNull();
     });
 
     it('turns the button on as soon as the host hands over a report', () => {
@@ -293,6 +299,55 @@ describe('ReportExportPanelComponent', () => {
 
       expect(button('Generar CSV')?.disabled).toBe(false);
       expect(note()).not.toContain('Primero generá un reporte');
+      expect(courseInput().value).toBe('Programación IV');
+    });
+
+    describe('announcement of the report to export', () => {
+      function region(): HTMLElement {
+        return host().querySelector<HTMLElement>('.dynamic-note')!;
+      }
+
+      it('keeps one live region in the page, so the change of report is announced', () => {
+        const before = region();
+        expect(before.getAttribute('role')).toBe('status');
+        expect(before.textContent?.trim()).toBe('');
+
+        chooseReport('DYNAMIC_METRICS');
+        setReport(REPORT);
+
+        expect(region()).toBe(before);
+        expect(region().textContent).toContain('Se exporta el reporte que generaste');
+      });
+
+      it('announces through the region only: its callouts are not live regions themselves', () => {
+        chooseReport('DYNAMIC_METRICS');
+        expect(region().querySelector('[role="status"], [role="alert"], [aria-live]')).toBeNull();
+
+        setReport(REPORT);
+
+        expect(region().querySelector('[role="status"], [role="alert"], [aria-live]')).toBeNull();
+      });
+
+      it('points the button that is off at the reason, and only while it is off', () => {
+        chooseReport('DYNAMIC_METRICS');
+
+        const generate = button('Generar CSV')!;
+        expect(generate.disabled).toBe(true);
+        expect(generate.getAttribute('aria-describedby')).toBe(region().id);
+        expect(region().id).not.toBe('');
+        expect(region().textContent).toContain('Primero generá un reporte');
+
+        setReport(REPORT);
+
+        expect(button('Generar CSV')!.hasAttribute('aria-describedby')).toBe(false);
+      });
+
+      it('has no description on the button for the other reports', () => {
+        chooseReport('TEACHER_PANEL');
+
+        expect(button('Generar CSV')!.hasAttribute('aria-describedby')).toBe(false);
+        expect(region().textContent?.trim()).toBe('');
+      });
     });
 
     it('goes back to asking for the course when the admin picks another report', () => {

@@ -53,23 +53,29 @@
       (valueChange)="onTypeChange($event)"
     />
 
-    <!-- With a report of the builder the course is the one of that report: shown, never asked. -->
-    <app-course-picker
-      [label]="'admin.reportExport.fields.course' | t"
-      [allowAll]="!courseRequired() && !definitionMissing()"
-      [required]="courseRequired()"
-      [disabled]="platformOnly() || definitionRequired()"
-      [hint]="
-        platformOnly()
-          ? ('admin.reportExport.platformOnlyHint' | t)
-          : definition() && definitionRequired()
-            ? ('admin.reportExport.dynamic.courseHint' | t)
-            : ''
-      "
-      [error]="courseMissing() ? ('admin.reportExport.courseRequired' | t) : ''"
-      [value]="shownCourseId()"
-      (valueChange)="onCourseChange($event)"
-    />
+    <!--
+      With a report of the builder the course is the one of that report: shown, never asked. With
+      none there is no course to show, so the field is left out (a locked, empty one says nothing)
+      and the note under the form says why.
+    -->
+    @if (!definitionMissing()) {
+      <app-course-picker
+        [label]="'admin.reportExport.fields.course' | t"
+        [allowAll]="!courseRequired()"
+        [required]="courseRequired()"
+        [disabled]="platformOnly() || definitionRequired()"
+        [hint]="
+          platformOnly()
+            ? ('admin.reportExport.platformOnlyHint' | t)
+            : definitionRequired()
+              ? ('admin.reportExport.dynamic.courseHint' | t)
+              : ''
+        "
+        [error]="courseMissing() ? ('admin.reportExport.courseRequired' | t) : ''"
+        [value]="shownCourseId()"
+        (valueChange)="onCourseChange($event)"
+      />
+    }
 
     @if (formatOptions.length > 1) {
       <generic-select
@@ -89,6 +95,7 @@
         variant="primary"
         size="md"
         [disabled]="submitting() || definitionMissing()"
+        [ariaDescribedBy]="definitionMissing() ? dynamicNoteId : null"
       >
         {{
           submitting()
@@ -99,13 +106,19 @@
     </div>
   </form>
 
-  <!-- Under the form, so choosing the report does not push the fields down. -->
-  @if (definitionRequired()) {
-    <div class="dynamic-note">
+  <!--
+    Under the form, so choosing the report does not push the fields down. The live region is always
+    in the page and its callouts are not live themselves: a region that appears together with its
+    text is often not announced, and this way the change of report (the summary, or the reason the
+    button is off) is read once. The button points at it while it is off.
+  -->
+  <div class="dynamic-note" role="status" [id]="dynamicNoteId">
+    @if (definitionRequired()) {
       @if (definition()) {
         <generic-callout
           tone="info"
           density="compact"
+          [live]="false"
           [title]="'admin.reportExport.dynamic.readyTitle' | t"
         >
           <p>{{ definitionSummary() }}</p>
@@ -114,13 +127,14 @@
         <generic-callout
           tone="warning"
           density="compact"
+          [live]="false"
           [title]="'admin.reportExport.dynamic.missingTitle' | t"
         >
           <p>{{ 'admin.reportExport.dynamic.missingBody' | t }}</p>
         </generic-callout>
       }
-    </div>
-  }
+    }
+  </div>
 
   @if (error(); as message) {
     <generic-callout tone="danger" density="compact" [title]="'admin.reportExport.error.title' | t">

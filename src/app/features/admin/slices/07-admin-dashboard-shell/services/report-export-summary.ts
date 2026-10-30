@@ -1,11 +1,8 @@
 import { formatIsoDay } from '../../../../../core/format';
 import { I18nPort } from '../../../../../core/i18n';
+import { dimensionLabel, metricLabel } from '../../../data-access/report-labels';
 import { ReportConfig } from '../../../data-access/reports.models';
 import { riskLevelLabel } from '../../../data-access/risk-labels';
-import {
-  dimensionLabel,
-  metricLabel,
-} from '../../15-report-builder/data-access/report-builder.models';
 
 const SUMMARY_KEYS = 'admin.reportExport.dynamic.summary';
 

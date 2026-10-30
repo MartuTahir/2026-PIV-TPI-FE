@@ -120,6 +120,9 @@ export class ReportExportPanelComponent {
   /** Emits when the admin closes the ready notice. */
   readonly readyDismissed = output<void>();
 
+  /** Id of the live region that says which report the dynamic export comes from, or why it cannot. */
+  protected readonly dynamicNoteId = 'report-export-dynamic-note';
+
   /** Formats of the export panel. */
   readonly formats = REPORT_EXPORT_FORMATS;
 

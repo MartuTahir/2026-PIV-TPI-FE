@@ -212,6 +212,16 @@ describe('ReportExportTracker', () => {
       expect(tracker.error()).toBe('Elegí al menos una métrica para el reporte.');
     });
 
+    it('words the refusal of a course that does not match the report by its code', () => {
+      tracker.request({ exportType: 'DYNAMIC_METRICS', config: REPORT });
+      requestSubject.error(backofficeError(400, 'BACKOFFICE_EXPORT_COURSE_MISMATCH'));
+
+      expect(tracker.error()).toBe(
+        'El curso de la exportación no coincide con el del reporte. Pedí la exportación de nuevo desde el reporte que está en pantalla.',
+      );
+      expect(tracker.error()).not.toContain('Backend technical detail');
+    });
+
     it('keeps the text of the status for a report to run refused with no code of its own', () => {
       tracker.request({ exportType: 'DYNAMIC_METRICS', config: REPORT });
       requestSubject.error(apiError(422));
