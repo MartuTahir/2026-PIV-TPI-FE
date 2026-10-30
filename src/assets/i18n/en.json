@@ -7142,7 +7142,24 @@
           "hourLabel": "Hour",
           "minuteLabel": "Minutes"
         },
-        "viewLabel": "Auctions view"
+        "viewLabel": "Auctions view",
+        "bids": {
+          "title": "Bids",
+          "empty": "Nobody has bid on this auction yet.",
+          "error": "We could not load the bids.",
+          "retry": "Retry",
+          "student": "Student",
+          "amount": "Amount",
+          "placedAt": "Date and time",
+          "statusHeader": "Status",
+          "status": {
+            "WINNING": "Winning",
+            "ACTIVE": "Current",
+            "REPLACED": "Replaced",
+            "WITHDRAWN": "Withdrawn",
+            "UNKNOWN": "No status"
+          }
+        }
       },
       "time": {
         "dayUnit": "d",
@@ -7273,6 +7290,7 @@
           "descriptionLabel": "Description",
           "descriptionPlaceholder": "Briefly explain what this chest offers...",
           "priceLabel": "Price in coins",
+          "pricePlaceholder": "e.g. 150",
           "showProbabilitiesLabel": "Show probabilities to students",
           "showProbabilitiesHint": "Students will be able to see the probability of each prize before opening the chest.",
           "weightsSectionTitle": "Rarity weights",
@@ -7427,6 +7445,7 @@
         "limitReached": "You reached the allowed purchase limit for this period.",
         "spinning": "Drawing reward...",
         "youWon": "You won: {{ name }}!",
+        "lifeNotCredited": "You drew {{ name }}, but it could not be credited: you already have the maximum lives.",
         "emptyTitle": "No chests available",
         "emptyDescription": "The professor has not published any chests for this course yet.",
         "errorTitle": "Error loading chests",
@@ -13834,7 +13853,45 @@
         "REJECTED": "The coin hold was rejected"
       }
     },
-    "footnote": "Orders rejected at creation for lack of stock are not recorded, so they do not appear in this list."
+    "footnote": "Orders rejected at creation for lack of stock are not recorded, so they do not appear in this list.",
+    "history": {
+      "title": "Purchase history",
+      "hint": "Who bought what and when. Filter by person or by item to see how much they spent and how many units they bought.",
+      "filters": {
+        "student": "Person",
+        "item": "Item",
+        "sort": "Sort by",
+        "allStudents": "Everyone",
+        "allItems": "All items",
+        "clear": "Clear filters",
+        "optionWithCoins": "{{ label }} · {{ coins }} coins"
+      },
+      "sort": {
+        "newest": "Newest first",
+        "oldest": "Oldest first",
+        "mostCoins": "Most coins first",
+        "fewestCoins": "Fewest coins first"
+      },
+      "totals": {
+        "orders": "Purchases",
+        "units": "Units",
+        "coins": "Coins spent"
+      },
+      "columns": {
+        "purchasedAt": "Date and time",
+        "student": "Person",
+        "item": "Item",
+        "units": "Units",
+        "coins": "Coins"
+      },
+      "chestItem": "Chest: {{ name }}",
+      "empty": "No purchases in this period yet.",
+      "noMatch": "No purchase matches the filters.",
+      "error": "We could not load the purchase history.",
+      "pager": {
+        "noun": "purchases"
+      }
+    }
   },
   "ranking": {
     "groups": {
