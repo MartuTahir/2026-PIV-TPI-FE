@@ -16458,11 +16458,17 @@
             "clear": "Clear the search"
           }
         },
+        "tokenUnavailableTitle": "The QR is unavailable",
+        "tokenUnavailableBody": "We could not obtain a valid code. Try again or record attendance manually from the panel.",
+        "tokenLoading": "Getting a valid QR…",
         "wifiNotice": "To register your attendance, use the university wifi."
       },
       "scan": {
+        "invalidCode": "The QR link is incomplete or invalid. Scan the QR on the projector again.",
+        "missingOrganization": "We could not identify the institution for this link. Scan the current QR on the projector.",
+        "manualFallback": "If you cannot complete the scan, ask your teacher to record your attendance manually.",
         "title": "Attendance",
-        "claiming": "Confirming your attendance…",
+        "claiming": "Validating the scanned code…",
         "loginBody": "Sign in to confirm your attendance to this class.",
         "login": "Sign in",
         "account": "You are about to register the attendance of {{ name }}.",
@@ -16473,7 +16479,7 @@
         "logoutErrorTitle": "You could not be signed out.",
         "logoutErrorBody": "You can try again or continue with this account.",
         "registered": "Attendance registered",
-        "expired": "The code expired",
+        "expired": "Scan the QR again",
         "expiredBody": "Scan the QR on the projector again.",
         "errorTitle": "We could not register your attendance"
       },

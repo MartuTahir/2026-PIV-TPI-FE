@@ -1,14 +1,16 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Observable, of } from 'rxjs';
 import { vi } from 'vitest';
 
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { HttpGenericService } from '../../../../core/http';
 
 import { DEFAULT_ALERT_RULES } from './attendance.models';
 import { AttendanceService } from './attendance.service';
 
 class HttpStub {
+  readonly contexts: HttpContext[] = [];
   resourceUrls: (string | undefined)[] = [];
   captured: { method: string; endpoint: string; body?: unknown }[] = [];
 
@@ -17,12 +19,14 @@ class HttpStub {
     return {} as HttpResourceRef<T | undefined>;
   }
 
-  get<T>(endpoint: string): Observable<T> {
+  get<T>(endpoint: string, options?: { context: HttpContext }): Observable<T> {
+    if (options) this.contexts.push(options.context);
     this.captured.push({ method: 'GET', endpoint });
     return of([] as T);
   }
 
-  post<T>(endpoint: string, body: unknown): Observable<T> {
+  post<T>(endpoint: string, body: unknown, options?: { context: HttpContext }): Observable<T> {
+    if (options) this.contexts.push(options.context);
     this.captured.push({ method: 'POST', endpoint, body });
     return of({} as T);
   }
@@ -187,5 +191,13 @@ describe('AttendanceService', () => {
     });
     expect(http.captured[1]).toEqual({ method: 'GET', endpoint: '/course/attendance/claim' });
     expect(http.captured[2].endpoint).toBe('/course/attendance/confirm');
+  });
+  it('keeps QR errors inline without a duplicate interceptor toast', () => {
+    service.qrToken('class-1');
+    service.claim('class-1', 'token');
+    service.currentClaim();
+    service.confirm();
+    expect(http.contexts.length).toBe(4);
+    expect(http.contexts.every(context => context.get(SKIP_ERROR_TOAST))).toBe(true);
   });
 });

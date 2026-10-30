@@ -188,7 +188,9 @@ export class AttendanceService {
 
   /** Current QR token of an open QR class; ask again after `expiresInSeconds`. */
   qrToken(classId: string): Observable<AttendanceQrToken> {
-    return this.http.get<AttendanceQrToken>(`${this.classUrl(classId)}/qr`);
+    return this.http.get<AttendanceQrToken>(`${this.classUrl(classId)}/qr`, {
+      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+    });
   }
 
   /**
@@ -227,17 +229,24 @@ export class AttendanceService {
     return this.http.post<void, { classId: string; token: string }>(
       '/course/public/attendance/claims',
       { classId, token },
+      { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
     );
   }
 
   /** Class of the ticket cookie, for the confirmation screen. It registers nothing. */
   currentClaim(): Observable<AttendanceClaim> {
-    return this.http.get<AttendanceClaim>('/course/attendance/claim');
+    return this.http.get<AttendanceClaim>('/course/attendance/claim', {
+      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+    });
   }
 
   /** Registers the attendance of the signed-in student. */
   confirm(): Observable<AttendanceClaim> {
-    return this.http.post<AttendanceClaim, Record<string, never>>('/course/attendance/confirm', {});
+    return this.http.post<AttendanceClaim, Record<string, never>>(
+      '/course/attendance/confirm',
+      {},
+      { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
+    );
   }
 
   private classUrl(classId: string): string {
