@@ -1,4 +1,6 @@
-<span class="door-sign">{{ letter() }}</span>
+@if (letter(); as sign) {
+  <span class="door-sign">{{ sign }}</span>
+}
 @if (gapLabel(); as label) {
   <span class="gap-tag">{{ label }}</span>
 }

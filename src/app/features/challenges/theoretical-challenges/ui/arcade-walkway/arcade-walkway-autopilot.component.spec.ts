@@ -112,6 +112,16 @@ describe('ArcadeWalkwayComponent with the autopilot', () => {
     expect(distance / seconds).toBeLessThanOrEqual(pace * 1.1);
   });
 
+  it('shows no hint over the characters or chests: nobody presses a key to talk or to choose', () => {
+    render();
+    runUntil(() => walkway.openIndex() === 0);
+    walkway.closeDialog();
+    fixture.detectChanges();
+
+    expect(walkway.promptLabel()).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.prompt')).toBeNull();
+  });
+
   it('goes on to the next character, within the walk limit, when the dialog is closed', () => {
     render();
     runUntil(() => walkway.openIndex() === 0);
@@ -307,6 +317,57 @@ describe('ArcadeWalkwayComponent with the autopilot', () => {
       runUntil(() => walkway.openIndex() === 2);
 
       expect(walkway.openIndex()).toBe(2);
+    });
+
+    it('crosses a plateau on foot when jumping between two questions on the same level', () => {
+      const hilly = [1, 2, 3, 4, 5].map(itemVersionId => ({
+        itemVersionId,
+        statement: `Pregunta ${itemVersionId}`,
+        type: 'TRUE_FALSE' as const,
+        points: 0,
+        payload: {},
+      }));
+      fixture = TestBed.createComponent(ArcadeWalkwayComponent);
+      fixture.componentRef.setInput('questions', hilly);
+      fixture.componentRef.setInput('answers', {});
+      fixture.componentRef.setInput('navigation', 'FREE');
+      fixture.componentRef.setInput('sceneOverride', {
+        ...FLAT_SCENE,
+        terrain: sceneArt('PIRATE_ISLAND').terrain,
+      });
+      fixture.componentRef.setInput('autopilot', true);
+      fixture.detectChanges();
+      walkway = fixture.componentInstance;
+      fixture.detectChanges();
+      runUntil(() => walkway.openIndex() === 0);
+      expect(levelAt(walkway.terrain(), walkway.npcX(0))).toBe(
+        levelAt(walkway.terrain(), walkway.npcX(4)),
+      );
+
+      walkway.jumpTo(4);
+      let biggestStep = 0;
+      let previous = walkway.playerX();
+      let peak = walkway.playerLevel();
+      for (let i = 0; i < 400 && walkway.openIndex() !== 4; i++) {
+        const oldest = frames.keys().next();
+        if (oldest.done) {
+          vi.advanceTimersByTime(FRAME_MS);
+          continue;
+        }
+        const callback = frames.get(oldest.value);
+        frames.delete(oldest.value);
+        now += FRAME_MS;
+        callback?.(now);
+        biggestStep = Math.max(biggestStep, Math.abs(walkway.playerX() - previous));
+        previous = walkway.playerX();
+        peak = Math.max(peak, walkway.playerLevel());
+      }
+      fixture.detectChanges();
+
+      expect(walkway.openIndex()).toBe(4);
+      expect(peak).toBeGreaterThan(0);
+      // Nobody is carried to the goal: no frame moves the player further than the walk can.
+      expect(biggestStep).toBeLessThan(SPEED * 2 * (FRAME_MS / 1000) * 2);
     });
 
     it('does not let the student go back in a forward-only walkway', () => {

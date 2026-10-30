@@ -94,6 +94,7 @@ import {
   LADDER_REACH,
   levelAt,
   onGround,
+  peakLevelBetween,
   PlayerMode,
   PlayerState,
   stepPlayer,
@@ -1208,10 +1209,13 @@ export class ArcadeWalkwayComponent {
     nearbyCharacter(this.layout(), this.playerX(), this.grounded(), x => this.atPlayerLevel(x)),
   );
 
-  /** The floating hint over the player: the ladder in reach when nothing else is near. */
+  /**
+   * The floating hint over the player: the ladder in reach when nothing else is near. The autopilot
+   * walks and talks on its own, so the student presses nothing and no hint is shown.
+   */
   readonly promptLabel = computed(() => {
     this.i18n.lang();
-    if (this.submitted()) {
+    if (this.autopilot() || this.submitted()) {
       return null;
     }
     const near = this.nearby();
@@ -3018,7 +3022,9 @@ export class ArcadeWalkwayComponent {
   private autoStep(x: number, speed: number, seconds: number): boolean | null {
     const terrain = this.terrain();
     const state = this.playerState();
-    const goal = levelAt(terrain, x);
+    // A plateau in between has to be climbed even when the goal is on the player's own level: the
+    // walk goes over it by its ladder instead of pushing against its wall.
+    const goal = Math.max(levelAt(terrain, x), peakLevelBetween(terrain, state.x, x));
     const here = state.x;
     const toward = (to: number): number =>
       here + Math.sign(to - here) * Math.min(Math.abs(to - here), speed * seconds);
@@ -3050,7 +3056,8 @@ export class ArcadeWalkwayComponent {
   }
 
   /**
-   * The ladder that leads up from a level towards a goal: the one that makes the shortest way.
+   * The ladder that leads up from a level towards a goal: the one that makes the shortest way, and
+   * the nearest to the player when two make the same one (a plateau between two points on one level).
    * @param x the goal, in world pixels
    * @param level the level the player stands on
    * @returns the ladder, or undefined when none starts at that level
@@ -3060,7 +3067,7 @@ export class ArcadeWalkwayComponent {
     const cost = (ladder: Ladder): number => Math.abs(ladder.x - here) + Math.abs(x - ladder.x);
     return this.terrain()
       .ladders.filter(ladder => ladder.low === level)
-      .sort((a, b) => cost(a) - cost(b))[0];
+      .sort((a, b) => cost(a) - cost(b) || Math.abs(a.x - here) - Math.abs(b.x - here))[0];
   }
 
   private stopAutoWalk(): void {

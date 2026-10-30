@@ -10,6 +10,7 @@ import {
   ladderPrompt,
   levelAt,
   onGround,
+  peakLevelBetween,
   stepPlayer,
 } from './walkway-terrain';
 
@@ -115,6 +116,15 @@ describe('walkway terrain', () => {
     expect(levelAt(terrain, 0)).toBe(0);
     expect(levelAt(terrain, 105)).toBe(1);
     expect(levelAt(terrain, 250)).toBe(2);
+  });
+
+  it('reads the highest level between two points, even when both are on the ground', () => {
+    expect(levelAt(terrain, 50)).toBe(0);
+    expect(levelAt(terrain, 450)).toBe(0);
+    expect(peakLevelBetween(terrain, 50, 450)).toBe(2);
+    expect(peakLevelBetween(terrain, 450, 50)).toBe(2);
+    expect(peakLevelBetween(terrain, 50, 90)).toBe(0);
+    expect(peakLevelBetween(terrain, 110, 150)).toBe(1);
   });
 
   it('stops a walker before a higher wall', () => {

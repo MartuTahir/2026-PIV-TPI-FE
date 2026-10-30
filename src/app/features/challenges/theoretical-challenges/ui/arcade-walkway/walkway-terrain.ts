@@ -124,6 +124,22 @@ export function levelAt(terrain: Terrain, x: number): number {
 }
 
 /**
+ * The highest level of the walkway between two points, both included: the height the player has to
+ * reach to get across, even when the two points are on the same level.
+ * @param terrain the walkway
+ * @param a one point, in px
+ * @param b the other point, in px
+ * @returns the highest level of a segment that touches the stretch between them
+ */
+export function peakLevelBetween(terrain: Terrain, a: number, b: number): number {
+  const low = Math.min(a, b);
+  const high = Math.max(a, b);
+  return terrain.segments
+    .filter(segment => segment.from <= high && segment.to > low)
+    .reduce((peak, segment) => Math.max(peak, segment.level), 0);
+}
+
+/**
  * Moves the player for `seconds`, according to what they are doing.
  * Walking goes towards `targetX`, stops before a wall, and falls over an
  * edge down; a `climb` input grabs a ladder in reach at the right level;

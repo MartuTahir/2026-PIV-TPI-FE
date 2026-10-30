@@ -155,7 +155,7 @@
             [class.chosen]="chestOpen(i, k, spot)"
             [class.near]="isNear(i, k)"
             [class.locked]="isLocked(i)"
-            [letter]="spot.letter"
+            [letter]="autopilot() ? null : spot.letter"
             [gapLabel]="firstOfGapLabel(i, k)"
             [style.left.px]="screenLeft(spotX(i, k), levelOf(spotX(i, k)))"
             [style.bottom]="screenLift(spotX(i, k), levelOf(spotX(i, k)))"

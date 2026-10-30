@@ -7,6 +7,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ArcadeChoiceDoorComponent {
-  readonly letter = input.required<string>();
+  /** Letter of the chest; null when nobody picks it by hand (the autopilot answers), so no sign is drawn. */
+  readonly letter = input<string | null>(null);
   readonly gapLabel = input<string | null>(null);
 }
