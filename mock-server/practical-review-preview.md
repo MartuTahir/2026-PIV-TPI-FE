@@ -32,8 +32,13 @@ Then open a scenario (the review mock selects the data from the attempt id):
 | Approved (83/100), XP item x2; final award 80 XP    | `http://127.0.0.1:4300/attempts/attempt-review-demo-passed-boost-80/review`   |
 | Approved (83/100), no item; final award 70 XP       | `http://127.0.0.1:4300/attempts/attempt-review-demo-passed-no-item-80/review` |
 | Approved (83/100), XP item x2; high award 10,000 XP | `http://127.0.0.1:4300/attempts/attempt-review-demo-high-xp/review`           |
+| Failed (45/100); the attempt cost a life            | `http://127.0.0.1:4300/attempts/attempt-review-demo-failed-life-lost/review`  |
 
-Each URL changes only the mock attempt result. Both examples have 70 XP before the boost. The boosted example adds 10 XP from the item and reaches 80/100 XP; the no-item example stays at 70/100.
+Each URL changes only the mock attempt result. The lives ledger of the student has a deduction
+only for the failed attempt, so its review says it lost a life. The other scenarios say no life
+was lost once the review stops looking for a deduction, about 30 seconds after the page opens.
+
+The two approved examples have 70 XP before the boost. The boosted example adds 10 XP from the item and reaches 80/100 XP; the no-item example stays at 70/100.
 
 The mock covers the existing read endpoints used by the student review route, including the AI-use
 evaluation section at the bottom of the result details. That section shows a fictional score of
