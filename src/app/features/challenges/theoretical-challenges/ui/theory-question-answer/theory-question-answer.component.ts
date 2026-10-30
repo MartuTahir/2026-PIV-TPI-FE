@@ -478,6 +478,7 @@ import {
       }
     `,
   ],
+  host: { '(pointerdown)': 'rememberPressed($event)', '(click)': 'clearRepeated($event)' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TheoryQuestionAnswerComponent {
@@ -796,6 +797,49 @@ export class TheoryQuestionAnswerComponent {
    */
   protected setOpenAnswer(text: string): void {
     this.response.set(text.trim() === '' ? undefined : { answer: text });
+  }
+
+  /** The radio that was already picked when the student pressed on it, to tell a repeat press. */
+  private pressedPicked: HTMLInputElement | null = null;
+
+  /**
+   * Remembers whether the press landed on the option already picked: by the time the click
+   * arrives the radio is checked either way.
+   * @param event the press
+   */
+  protected rememberPressed(event: Event): void {
+    const radio = this.radioOf(event);
+    this.pressedPicked = radio?.checked ? radio : null;
+  }
+
+  /**
+   * Pressing the picked option of a single choice or a true/false again clears the answer, so
+   * the student is not stuck with the first click when they prefer not to answer.
+   * @param event the click
+   */
+  protected clearRepeated(event: Event): void {
+    const radio = this.radioOf(event);
+    if (!radio || radio !== this.pressedPicked || this.disabled()) {
+      return;
+    }
+    this.pressedPicked = null;
+    // Stops the label from clicking the radio again, which would pick it back.
+    event.preventDefault();
+    this.response.set(undefined);
+  }
+
+  private radioOf(event: Event): HTMLInputElement | null {
+    if (this.disabled() || !(event.target instanceof Element)) {
+      return null;
+    }
+    const single = this.type() === 'TRUE_FALSE' || !this.isMultipleAnswers();
+    if (!single || (this.type() !== 'TRUE_FALSE' && this.type() !== 'MULTIPLE_CHOICE')) {
+      return null;
+    }
+    const holder = event.target.closest('label');
+    const radio =
+      event.target instanceof HTMLInputElement ? event.target : holder?.querySelector('input');
+    return radio instanceof HTMLInputElement && radio.type === 'radio' ? radio : null;
   }
 
   /**
