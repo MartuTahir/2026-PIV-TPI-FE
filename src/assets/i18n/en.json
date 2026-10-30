@@ -11167,7 +11167,7 @@
             "label": "High-risk students",
             "of": "of {{ total }}",
             "hint": "Course {{ course }}",
-            "noCourse": "No course selected"
+            "platform": "Whole platform (enrollments)"
           },
           "csat": {
             "label": "Satisfaction",
@@ -11200,7 +11200,10 @@
             "titleOne": "1 high-risk student",
             "titleMany": "{{ count }} high-risk students",
             "detail": "Course {{ course }}",
-            "action": "View students"
+            "action": "View students",
+            "titlePlatformOne": "1 high-risk enrollment",
+            "titlePlatformMany": "{{ count }} high-risk enrollments",
+            "detailPlatform": "Whole platform"
           },
           "stale": {
             "title": "{{ source }} is not sending events",
@@ -11243,8 +11246,6 @@
           "chartCaption": "Students with a computed risk",
           "levelLink": "{{ level }}: view {{ count }} in the teacher panel",
           "share": "{{ share }} % of students with a computed risk",
-          "emptyTitle": "No courses with data",
-          "emptyDescription": "Choose a course to see its students’ risk.",
           "noStudentsTitle": "No students with a computed risk",
           "noStudentsDescription": "Risk shows up once the students of the course start solving challenges.",
           "approval": "Course approval {{ rate }}%",
@@ -11264,7 +11265,13 @@
             "LIVES_EXHAUSTED": "Ran out of lives",
             "INSUFFICIENT_SAMPLE": "Fewer than 3 challenges assessed",
             "MODERATE_PERFORMANCE_GAP": "Performance somewhat below expected"
-          }
+          },
+          "sharePlatform": "{{ share }} % of enrollments with a computed risk",
+          "approvalPlatform": "Platform approval {{ rate }}%",
+          "insufficientTitle": "Not enough data",
+          "insufficientDescription": "There are too few students to show the risk of the whole platform without identifying them.",
+          "noStudentsPlatformDescription": "Risk shows up once the students of the platform start solving challenges.",
+          "chartCaptionPlatform": "Enrollments with a computed risk across the whole platform"
         },
         "csatChart": {
           "title": "Satisfaction by course",

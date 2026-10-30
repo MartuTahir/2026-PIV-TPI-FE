@@ -300,17 +300,4 @@ describe('TeacherPanelService', () => {
       },
     });
   });
-
-  it('overviewResource_whenEnabled_queriesPlatformOverview', () => {
-    const enabled = signal(true);
-    service.overviewResource(enabled);
-    const req = httpService.capturedRequestFns[0]() as { url: string; context: unknown };
-    expect(req.url).toBe('/backoffice/reports/platform/overview');
-  });
-
-  it('overviewResource_whenDisabled_returnsUndefined', () => {
-    const enabled = signal(false);
-    service.overviewResource(enabled);
-    expect(httpService.capturedRequestFns[0]()).toBeUndefined();
-  });
 });

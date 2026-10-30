@@ -104,6 +104,11 @@ const RULES = {
    * so the PROFESSOR pack that holds `backoffice.csat.read` would only get 403s.
    */
   viewPlatformKpis: ['ADMIN'],
+  /**
+   * The aggregates of every course of the organization in the Backoffice overview (Backoffice
+   * `GET /reports/platform/overview`, `backoffice.overview.read`, legacy role ADMIN).
+   */
+  viewPlatformOverview: ['ADMIN'],
   /** The dynamic report builder and its exports. */
   useReportBuilder: ['ADMIN'],
   /**
@@ -388,6 +393,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   viewAlerts: ['backoffice.alerts.read', 'backoffice.alerts.write'],
   manageAlertThresholds: ['backoffice.alerts.write'],
   viewPlatformKpis: ['backoffice.csat.read'],
+  viewPlatformOverview: ['backoffice.overview.read'],
   useReportBuilder: ['backoffice.reports.read', 'backoffice.reports.write'],
   saveReportTemplates: ['backoffice.reports.write'],
   manageNotificationTriggers: ['notifications.triggers.write'],

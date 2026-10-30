@@ -10,8 +10,7 @@
         <app-course-picker
           class="course"
           [label]="'admin.backoffice.home.course.label' | t"
-          [allowAll]="true"
-          [allLabel]="'admin.courseCatalog.allCourses' | t"
+          [allowAll]="canReadPlatformOverview"
           [value]="selectedCourse() ?? ''"
           [extraIds]="seenCourseIds()"
           (valueChange)="selectCourse($event)"
@@ -55,7 +54,7 @@
           [hint]="
             selectedCourse()
               ? ('admin.backoffice.home.stats.risk.hint' | t: { course: selectedCourseName() })
-              : ('admin.courseCatalog.allCourses' | t)
+              : ('admin.backoffice.home.stats.risk.platform' | t)
           "
         />
       </a>
@@ -330,10 +329,21 @@
                 <ng-container *ngTemplateOutlet="failedBlock; context: { $implicit: reloadRisk }" />
               }
               @default {
-                @if (studentsWithRisk() === 0) {
+                @if (platformRiskGap() === 'INSUFFICIENT_SAMPLE') {
+                  <!-- Too few students to tell them apart (PAR-18): the backend sends no values. -->
+                  <generic-empty-state
+                    [title]="'admin.backoffice.home.riskChart.insufficientTitle' | t"
+                    [description]="'admin.backoffice.home.riskChart.insufficientDescription' | t"
+                  />
+                } @else if (studentsWithRisk() === 0) {
                   <generic-empty-state
                     [title]="'admin.backoffice.home.riskChart.noStudentsTitle' | t"
-                    [description]="'admin.backoffice.home.riskChart.noStudentsDescription' | t"
+                    [description]="
+                      (isPlatformView()
+                        ? 'admin.backoffice.home.riskChart.noStudentsPlatformDescription'
+                        : 'admin.backoffice.home.riskChart.noStudentsDescription'
+                      ) | t
+                    "
                   />
                 } @else {
                   <!-- One view at a time: the donut by default, or a card per level that links to it. -->
@@ -350,18 +360,18 @@
                       class="risk-donut"
                       type="donut"
                       [data]="riskSlices()"
-                      [caption]="'admin.backoffice.home.riskChart.chartCaption' | t"
+                      [caption]="
+                        (isPlatformView()
+                          ? 'admin.backoffice.home.riskChart.chartCaptionPlatform'
+                          : 'admin.backoffice.home.riskChart.chartCaption'
+                        ) | t
+                      "
                     />
                   } @else {
                     <ul class="risk-levels">
                       @for (row of riskRows(); track row.key) {
                         <li>
-                          <a
-                            class="risk-level"
-                            [routerLink]="riskRoute()"
-                            [queryParams]="{ risk: row.level }"
-                            [attr.aria-label]="row.linkLabel"
-                          >
+                          <ng-template #levelStat>
                             <!-- No bar: the stat draws it gold whatever its tone (kit bug). -->
                             <generic-stat
                               [label]="row.label"
@@ -370,8 +380,23 @@
                               [tone]="row.tone"
                               [hint]="row.hint"
                             />
-                            <generic-icon name="arrow-right" />
-                          </a>
+                          </ng-template>
+                          @if (isPlatformView() && !canOpenPlatformPanel) {
+                            <!-- Without the platform panel (#1716) the level is read, not opened. -->
+                            <div class="risk-level">
+                              <ng-container *ngTemplateOutlet="levelStat" />
+                            </div>
+                          } @else {
+                            <a
+                              class="risk-level"
+                              [routerLink]="riskRoute()"
+                              [queryParams]="{ risk: row.level }"
+                              [attr.aria-label]="row.linkLabel"
+                            >
+                              <ng-container *ngTemplateOutlet="levelStat" />
+                              <generic-icon name="arrow-right" />
+                            </a>
+                          }
                         </li>
                       }
                     </ul>

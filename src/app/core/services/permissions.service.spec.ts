@@ -129,6 +129,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'viewAlerts',
     'manageAlertThresholds',
     'viewPlatformKpis',
+    'viewPlatformOverview',
     'useReportBuilder',
     'saveReportTemplates',
     'viewAiProviders',

@@ -13,29 +13,6 @@ import { SourceIngestionStats } from '../../06-ingestion-monitor/data-access/ing
 export const teacherPanelEndpoint = (courseId: string): string =>
   `/backoffice/reports/courses/${encodeURIComponent(courseId)}/teacher`;
 
-/** Endpoint of the platform overview snapshot (B3). */
-export const PLATFORM_OVERVIEW_ENDPOINT = '/backoffice/reports/platform/overview';
-
-/** Platform-wide risk distribution across all courses. */
-export interface PlatformOverviewRiskDistribution {
-  readonly status: 'AVAILABLE' | 'NO_DATA' | 'INSUFFICIENT_SAMPLE';
-  readonly enrollments: number | null;
-  readonly levels: Partial<Record<RiskLevel, number>> | null;
-}
-
-/** Platform-wide approval rate across all courses. */
-export interface PlatformOverviewApprovalRate {
-  readonly status: 'AVAILABLE' | 'NO_DATA' | 'INSUFFICIENT_SAMPLE';
-  readonly rate: number | null;
-}
-
-/** Snapshot of platform-wide indicators when no specific course is selected. */
-export interface PlatformOverview {
-  readonly generatedAt?: string;
-  readonly riskDistribution?: PlatformOverviewRiskDistribution;
-  readonly approvalRate?: PlatformOverviewApprovalRate;
-}
-
 /**
  * Endpoint of the teacher panel of every course of the organization together (ADMIN only). Each
  * student row keeps its course, and a student enrolled in two courses has a row in each.
