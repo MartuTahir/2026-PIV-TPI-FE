@@ -254,7 +254,10 @@ describe('BackofficeShellComponent', () => {
     });
 
     it('shows the teacher panel on its own capability, without the governance sections', async () => {
-      const { host } = await renderAt('/admin/reports/teacher', [allowing(['viewTeacherPanel'])]);
+      // The menu (and the breadcrumb built from it) only names the Backoffice to who can open it.
+      const { host } = await renderAt('/admin/reports/teacher', [
+        allowing(['openBackoffice', 'viewTeacherPanel']),
+      ]);
 
       // A lone section needs no tab to be chosen: the top bar breadcrumb already says where the user is.
       expect(tabButtons(host)).toEqual([]);
@@ -264,7 +267,9 @@ describe('BackofficeShellComponent', () => {
 
     it('draws no tab bar when only one section of the group is left to the user', async () => {
       // Parameters and system settings need readParameters and manageSystemSettings, so the terms are left alone.
-      const { host } = await renderAt('/admin/legal/terms', [allowing(['manageTerms'])]);
+      const { host } = await renderAt('/admin/legal/terms', [
+        allowing(['openBackoffice', 'manageTerms']),
+      ]);
 
       expect(tabButtons(host)).toEqual([]);
       expect(host.querySelector('generic-nav-tabs')).toBeNull();

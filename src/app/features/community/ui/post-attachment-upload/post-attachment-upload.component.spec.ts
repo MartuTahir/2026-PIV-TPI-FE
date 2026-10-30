@@ -226,4 +226,54 @@ describe('PostAttachmentUploadComponent', () => {
     expect(revokeUrl).toHaveBeenCalledTimes(2);
     vi.unstubAllGlobals();
   });
+  it('collapses into a compact trigger button when there are no items to save vertical space', () => {
+    fixture.componentRef.setInput('items', []);
+    fixture.detectChanges();
+
+    const trigger = (fixture.nativeElement as HTMLElement).querySelector(
+      '.upload-trigger generic-button',
+    );
+    expect(trigger).toBeTruthy();
+    expect(trigger?.textContent).toContain('Adjuntar archivos');
+    expect((fixture.nativeElement as HTMLElement).querySelector('.attachment-upload')).toBeNull();
+  });
+
+  it('expands into the full upload section when items are present in the queue', () => {
+    const item: AttachmentUploadItem = {
+      id: 'upload-1',
+      file: new File(['code'], 'Main.java'),
+      progress: 0,
+      status: 'queued',
+      errorKey: null,
+    };
+    fixture.componentRef.setInput('items', [item]);
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('.upload-trigger')).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.attachment-upload')).toBeTruthy();
+  });
+
+  it('uses "Subir archivos" and emits uploadRequested on confirm when showUploadAction is true', () => {
+    fixture.componentRef.setInput('showUploadAction', true);
+    component.pickerOpen.set(true);
+    fixture.detectChanges();
+
+    const confirmBtn = (fixture.nativeElement as HTMLElement).querySelector(
+      'generic-file-modal [footer] generic-button[variant="primary"]',
+    );
+    expect(confirmBtn?.textContent).toContain('Subir archivos');
+
+    const file = new File(['code'], 'Main.java');
+    const filesSelected = vi.fn();
+    const uploadRequested = vi.fn();
+    component.filesSelected.subscribe(filesSelected);
+    component.uploadRequested.subscribe(uploadRequested);
+    component.pickerFiles.set([file]);
+
+    component.confirmSelection();
+
+    expect(filesSelected).toHaveBeenCalledWith([file]);
+    expect(uploadRequested).toHaveBeenCalledTimes(1);
+    expect(component.pickerOpen()).toBe(false);
+  });
 });

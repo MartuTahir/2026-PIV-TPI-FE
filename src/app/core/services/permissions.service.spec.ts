@@ -63,6 +63,10 @@ const EXPECTED: Record<Role, Capability[]> = {
     'requestWhitelist',
     'managePersonalAiKeys',
     'authorChallenges',
+    'readBugFixBaseline',
+    'runBugFixBaseline',
+    'readRefactoringBaseline',
+    'runRefactoringBaseline',
     'readChallengePool',
     'previewChallenges',
     'correctAttempts',
@@ -581,7 +585,7 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['readCohortById', 'course.cohort.read'],
     ['pickTeacherPanelCourse', 'course.cohort.read'],
     ['viewCourseAttempts', 'engine-challenge.course-attempt.read'],
-    ['manageBadges', 'roadmap.badge.read'],
+    ['manageBadges', 'roadmap.badges.read'],
     ['readGoalContributors', 'market.goal-contributors.read'],
     ['viewUserStats', 'users.stats.read'],
     ['viewOrganizationEconomy', 'accounting.economy.read'],
@@ -710,6 +714,27 @@ describe('PermissionsService · role-bound cohort and inventory screens', () => 
   ] as const) {
     it(`keeps ${capability} closed to an ADMIN that holds ${code}`, () => {
       expect(permissionsFor('ADMIN', 'ready', [code]).can(capability)).toBe(false);
+    });
+  }
+});
+
+describe('PermissionsService · baseline permissions', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  for (const [capability, code] of [
+    ['readBugFixBaseline', 'practical-challenge.bugfix-baseline.read'],
+    ['runBugFixBaseline', 'practical-challenge.bugfix-baseline.write'],
+    ['readRefactoringBaseline', 'practical-challenge.refactoring-baseline.read'],
+    ['runRefactoringBaseline', 'practical-challenge.refactoring-baseline.write'],
+  ] as const) {
+    it(`requires the specific permission for ${capability}`, () => {
+      expect(
+        permissionsFor('PROFESSOR', 'ready', ['practical-challenge.challenge.write']).can(
+          capability,
+        ),
+      ).toBe(false);
+      TestBed.resetTestingModule();
+      expect(permissionsFor('PROFESSOR', 'ready', [code]).can(capability)).toBe(true);
     });
   }
 });

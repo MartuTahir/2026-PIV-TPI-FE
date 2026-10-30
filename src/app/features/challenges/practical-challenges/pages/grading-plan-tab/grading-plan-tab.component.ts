@@ -72,7 +72,6 @@ import {
   planBase,
 } from '../../data-access/grading-plan.models';
 import { GradingPlanService, GradingPlanWriteError } from '../../data-access/grading-plan.service';
-import { JAVA_LANGUAGE } from '../../data-access/language-registry';
 import { LanguageCatalogService } from '../../data-access/language-catalog.service';
 import { RubricStyleCheck } from '../../data-access/rubric-authoring.models';
 import { CatalogCriterion, paramKey } from '../../data-access/rubric-document.models';
@@ -92,6 +91,7 @@ import {
 import { GradingPlanPromptComponent } from '../../ui/grading-plan-prompt/grading-plan-prompt.component';
 import { GradingPlanSimulationComponent } from '../../ui/grading-plan-simulation/grading-plan-simulation.component';
 import { GradingPlanTemplateDialogComponent } from '../../ui/grading-plan-template-dialog/grading-plan-template-dialog.component';
+import { LanguageCatalogNoticeComponent } from '../../ui/language-catalog-notice/language-catalog-notice.component';
 import { PlanNavComponent } from '../../ui/plan-nav/plan-nav.component';
 import { PlanTotalComponent } from '../../ui/plan-total/plan-total.component';
 
@@ -131,6 +131,7 @@ const DRAFT_PROMPT_DEBOUNCE_MS = 600;
     GenericTabs,
     GradingPlanAddDialogComponent,
     GradingPlanItemPanelComponent,
+    LanguageCatalogNoticeComponent,
     GradingPlanPromptComponent,
     GradingPlanSimulationComponent,
     GradingPlanTemplateDialogComponent,
@@ -171,7 +172,13 @@ export class GradingPlanTabComponent {
 
   readonly ready = computed(() => this.state.hasValue());
   readonly loadFailed = computed(() => !!this.state.error());
-  readonly loading = computed(() => !this.ready() && !this.loadFailed());
+  /** Without the language catalog the plan's dimensions are unknown: nothing is assumed or saved. */
+  readonly catalogFailed = computed(() => this.languageCatalog.failed());
+  readonly loading = computed(
+    () =>
+      (!this.ready() && !this.loadFailed()) ||
+      (!this.catalogFailed() && !this.languageCatalog.ready()),
+  );
   private readonly stored = computed<GradingPlanState | undefined>(() =>
     this.state.hasValue() ? this.state.value() : undefined,
   );
@@ -212,21 +219,25 @@ export class GradingPlanTabComponent {
 
   // Language: what it weighs and which style checks it offers.
   private readonly descriptor = computed(() => this.languageCatalog.descriptor(this.language()));
-  private readonly isJava = computed(() => this.language().toUpperCase() === 'JAVA');
-  private readonly applicableDimensions = computed<readonly string[]>(
-    () =>
-      this.descriptor()?.applicableDimensions ??
-      (this.isJava() ? JAVA_LANGUAGE.applicableDimensions : ['correctness']),
+  /**
+   * Without a descriptor (the catalog failed or does not offer the language) what the language
+   * weighs is unknown: the saved plan is shown as stored, never reduced to correctness, and
+   * nothing can be edited or saved until the descriptor is back.
+   */
+  readonly languageKnown = computed(() => this.descriptor() !== undefined);
+  /** The plan is read-only because the language metadata is missing (not because a save is running). */
+  readonly languageLocked = computed(() => !this.languageKnown());
+  /** Display name of the challenge language, for the notice. */
+  readonly languageName = computed(() => this.languageCatalog.definition(this.language()).label);
+  private readonly applicableDimensions = computed<readonly string[] | undefined>(
+    () => this.descriptor()?.applicableDimensions,
   );
+  // Locked without a descriptor: the checks the plan already stores stay shown as chosen.
   readonly allStyleChecks = computed<readonly RubricStyleCheck[]>(
-    () =>
-      this.descriptor()?.availableStyleChecks ??
-      (this.isJava() ? JAVA_LANGUAGE.availableStyleChecks : []),
+    () => this.descriptor()?.availableStyleChecks ?? this.styleChecks(),
   );
   readonly defaultStyleChecks = computed<readonly RubricStyleCheck[]>(
-    () =>
-      this.descriptor()?.defaultStyleChecks ??
-      (this.isJava() ? JAVA_LANGUAGE.defaultStyleChecks : []),
+    () => this.descriptor()?.defaultStyleChecks ?? [],
   );
 
   // Problems.
@@ -269,9 +280,12 @@ export class GradingPlanTabComponent {
   });
   readonly isDirty = computed(() => this.pendingChanges() > 0);
   readonly isSaving = computed(() => this.saving());
+  /** Disables every control: a save is running or the language metadata is missing. */
+  readonly locked = computed(() => this.saving() || this.languageLocked());
   readonly canSaveChanges = computed(
     () =>
       this.ready() &&
+      this.languageKnown() &&
       !this.saving() &&
       this.approving() === null &&
       this.clientIssues().length === 0 &&
@@ -313,7 +327,7 @@ export class GradingPlanTabComponent {
     const items = this.draft()?.items ?? [];
     return PLAN_DIMENSIONS.map(value => ({
       value,
-      blocked: !this.applicableDimensions().includes(value.toLowerCase())
+      blocked: !this.applicableDimensions()?.includes(value.toLowerCase())
         ? 'notApplicable'
         : items.some(item => item.refType === 'DIMENSION' && item.refId === value)
           ? 'added'
@@ -429,7 +443,11 @@ export class GradingPlanTabComponent {
   );
   /** Saving as a template needs a plan the editor already accepts. */
   readonly templateSaveDisabled = computed(
-    () => !this.planValid() || this.templates.saving() || this.draft() === null,
+    () =>
+      !this.planValid() ||
+      this.templates.saving() ||
+      this.draft() === null ||
+      this.languageLocked(),
   );
   readonly deleteTitle = computed(() => {
     this.i18n.lang();
@@ -562,6 +580,10 @@ export class GradingPlanTabComponent {
 
   reload(): void {
     this.state.reload();
+  }
+
+  reloadLanguageCatalog(): void {
+    this.languageCatalog.reload();
   }
 
   simulate(cases: readonly PlanSimulationCaseInput[]): void {
@@ -697,6 +719,8 @@ export class GradingPlanTabComponent {
       return;
     }
     const draft = this.draft();
+    const applicable = this.applicableDimensions();
+    if (!applicable) return;
     const presets = this.presetsResource.hasValue() ? this.presetsResource.value().presets : [];
     const preset = presets.find(candidate => candidate.id === id);
     if (!draft || !preset) {
@@ -707,13 +731,7 @@ export class GradingPlanTabComponent {
       criterion => criterionSupport(criterion, this.language()).applicability !== 'NOT_APPLICABLE',
     );
     this.edit(
-      planFromPreset(
-        preset,
-        draft.language,
-        this.applicableDimensions(),
-        criteria,
-        draft.instructionSections,
-      ),
+      planFromPreset(preset, draft.language, applicable, criteria, draft.instructionSections),
     );
     this.presetKey.set(id);
     this.appliedTemplateId.set(null);
@@ -1000,6 +1018,7 @@ export class GradingPlanTabComponent {
 
   /** Every edit by hand clears what the backend said about the previous version of the draft. */
   private edit(next: GradingPlanDocument): void {
+    if (this.languageLocked()) return;
     this.draft.set(next);
     this.clearSimulation();
     this.serverIssues.set([]);

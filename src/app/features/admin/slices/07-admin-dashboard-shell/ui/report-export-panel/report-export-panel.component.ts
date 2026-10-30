@@ -23,9 +23,11 @@ import {
 import { AppDateTimePipe } from '../../../../../../core/format';
 import { I18nParams, I18nPort, TPipe } from '../../../../../../core/i18n';
 import { StatusFamily, StatusView, statusView } from '../../../../../../core/ui/status/status-tone';
+import { ReportConfig } from '../../../../data-access/reports.models';
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
 import {
   isPlatformOnly,
+  needsDefinition,
   REPORT_EXPORT_FORMATS,
   REPORT_EXPORT_OPTIONS,
   ReportExportFormat,
@@ -36,6 +38,7 @@ import {
   ReportExportType,
   requiresCourse,
 } from '../../services/report-export.models';
+import { reportDefinitionSummary } from '../../services/report-export-summary';
 
 /**
  * i18n key of the label and shared status family of each export status. The family decides the
@@ -108,8 +111,17 @@ export class ReportExportPanelComponent {
   /** Names of the courses by id: an export is shown by the name of its course, never by its id. */
   readonly courseNames = input<ReadonlyMap<string, string>>(new Map());
 
+  /**
+   * Report the dynamic metrics export runs: the one on screen in the builder, null when there is
+   * none. The course of the export is the one of this report, so the panel does not ask for it.
+   */
+  readonly definition = input<ReportConfig | null>(null);
+
   /** Emits when the admin closes the ready notice. */
   readonly readyDismissed = output<void>();
+
+  /** Id of the live region that says which report the dynamic export comes from, or why it cannot. */
+  protected readonly dynamicNoteId = 'report-export-dynamic-note';
 
   /** Formats of the export panel. */
   readonly formats = REPORT_EXPORT_FORMATS;
@@ -164,6 +176,27 @@ export class ReportExportPanelComponent {
   /** Whether the selected report is strictly platform-wide and never takes a course. */
   readonly platformOnly = computed(() => isPlatformOnly(this.selectedType()));
 
+  /** Whether the selected report is exported from the report of the builder, not from a course. */
+  readonly definitionRequired = computed(() => needsDefinition(this.selectedType()));
+
+  /** Whether the selected report needs the report of the builder and there is none yet. */
+  readonly definitionMissing = computed(() => this.definitionRequired() && !this.definition());
+
+  /** Course the field shows: the one of the report with a definition, the picked one otherwise. */
+  readonly shownCourseId = computed(() => {
+    if (this.definitionRequired()) {
+      return this.definition()?.courseId ?? '';
+    }
+    return this.platformOnly() ? '' : this.courseId();
+  });
+
+  /** What the report of the builder holds, in words; empty without one. */
+  readonly definitionSummary = computed(() => {
+    const report = this.definition();
+    this.i18n.lang();
+    return report ? reportDefinitionSummary(report, this.i18n) : '';
+  });
+
   onTypeChange(value: string): void {
     const known = this.options.find(option => option.type === value);
     if (known) {
@@ -202,7 +235,11 @@ export class ReportExportPanelComponent {
     if (this.submitting()) {
       return;
     }
-    const courseId = this.platformOnly() ? '' : this.courseId().trim();
+    const report = this.definitionRequired() ? this.definition() : null;
+    if (this.definitionRequired() && !report) {
+      return;
+    }
+    const courseId = this.platformOnly() || report ? '' : this.courseId().trim();
     if (this.courseRequired() && !courseId) {
       this.courseMissing.set(true);
       // The error is shown under the picker: take the keyboard there instead of leaving it on the button.
@@ -213,6 +250,7 @@ export class ReportExportPanelComponent {
       exportType: this.selectedType(),
       format: this.selectedFormat(),
       ...(courseId ? { courseId } : {}),
+      ...(report ? { config: report } : {}),
     });
   }
 
@@ -266,6 +304,18 @@ export class ReportExportPanelComponent {
 
   statusLabel(job: ReportExportJob): string {
     return this.text(STATUS_PRESENTATION[job.status].labelKey);
+  }
+
+  /**
+   * What the list says about a failed export. The server's own detail is never shown; a dynamic
+   * metrics report that fails most likely covers too much data, so it also says what to narrow.
+   */
+  failureDetail(job: ReportExportJob): string {
+    return this.text(
+      needsDefinition(job.exportType)
+        ? 'admin.reportExport.failedDynamicDetail'
+        : 'admin.reportExport.failedDetail',
+    );
   }
 
   /** Safe, localized notice for an expired link or a tracked synthetic failure. */

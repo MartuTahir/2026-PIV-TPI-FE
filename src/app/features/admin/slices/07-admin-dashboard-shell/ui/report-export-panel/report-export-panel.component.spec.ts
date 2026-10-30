@@ -6,8 +6,19 @@ import { provideSwitchableI18n } from '../../../../../../core/i18n/i18n-testing'
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { statusView } from '../../../../../../core/ui/status/status-tone';
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
+import { ReportConfig } from '../../../../data-access/reports.models';
 import { ReportExportJob, ReportExportRequest } from '../../services/report-export.models';
 import { ReportExportPanelComponent } from './report-export-panel.component';
+
+/** Report of the builder that the dynamic metrics export runs. */
+const REPORT: ReportConfig = {
+  courseId: 'CURS-2W2',
+  metrics: ['APPROVAL_RATE', 'ACTIVE_STUDENTS'],
+  groupBy: ['WEEK', 'RISK_LEVEL'],
+  riskLevels: [],
+  from: '2026-10-01',
+  to: '2026-10-28',
+};
 
 function job(overrides: Partial<ReportExportJob> = {}): ReportExportJob {
   return {
@@ -170,26 +181,244 @@ describe('ReportExportPanelComponent', () => {
     expect(courseInput().value).toBe('');
   });
 
-  it('requests the dynamic metrics of the whole platform without a course', () => {
-    chooseReport('DYNAMIC_METRICS');
+  describe('dynamic metrics: the export runs the report on display', () => {
+    function setReport(report: ReportConfig | null): void {
+      fixture.componentRef.setInput('definition', report);
+      fixture.detectChanges();
+    }
 
-    expect(courseInput().value).toBe('Toda la plataforma');
-    expect(courseInput().getAttribute('aria-required')).toBeNull();
-    submitForm();
+    function note(): string {
+      return host().querySelector('.dynamic-note')?.textContent ?? '';
+    }
 
-    expect(requested).toHaveBeenCalledWith({ exportType: 'DYNAMIC_METRICS', format: 'CSV' });
-  });
+    it('does not ask for the course: it shows the one of the report, locked, and says why', () => {
+      setReport(REPORT);
 
-  it('requests the dynamic metrics of a picked course when one is chosen', () => {
-    chooseReport('DYNAMIC_METRICS');
-    pickCourse('Programación IV');
+      chooseReport('DYNAMIC_METRICS');
 
-    submitForm();
+      expect(courseInput().value).toBe('Programación IV');
+      expect(courseInput().disabled).toBe(true);
+      expect(courseInput().getAttribute('aria-required')).toBeNull();
+      expect(host().querySelector('app-course-picker .field-hint')?.textContent).toContain(
+        'El curso sale del reporte que generaste.',
+      );
+    });
 
-    expect(requested).toHaveBeenCalledWith({
-      exportType: 'DYNAMIC_METRICS',
-      format: 'CSV',
-      courseId: 'CURS-2W2',
+    it('shows a report of the whole platform as the whole platform', () => {
+      setReport({ ...REPORT, courseId: null });
+
+      chooseReport('DYNAMIC_METRICS');
+
+      expect(courseInput().value).toBe('Toda la plataforma');
+      expect(courseInput().disabled).toBe(true);
+    });
+
+    it('sends the report on display as config, with no course beside it', () => {
+      setReport(REPORT);
+      chooseReport('DYNAMIC_METRICS');
+
+      submitForm();
+
+      expect(requested).toHaveBeenCalledTimes(1);
+      expect(requested).toHaveBeenCalledWith({
+        exportType: 'DYNAMIC_METRICS',
+        format: 'CSV',
+        config: REPORT,
+      });
+      expect(requested.mock.calls[0][0]).not.toHaveProperty('courseId');
+    });
+
+    it('ignores a course picked for another report and keeps the one of the report', () => {
+      setReport({ ...REPORT, courseId: null });
+      pickCourse('Programación IV');
+      chooseReport('DYNAMIC_METRICS');
+
+      submitForm();
+
+      expect(requested).toHaveBeenCalledWith({
+        exportType: 'DYNAMIC_METRICS',
+        format: 'CSV',
+        config: { ...REPORT, courseId: null },
+      });
+      expect(requested.mock.calls[0][0]).not.toHaveProperty('courseId');
+    });
+
+    it('says which report the file comes from: metrics, grouping and period', () => {
+      setReport(REPORT);
+
+      chooseReport('DYNAMIC_METRICS');
+
+      expect(note()).toContain('Se exporta el reporte que generaste');
+      expect(note()).toContain(
+        'Métricas: Tasa de aprobación, Alumnos activos. Agrupado por: Semana, Nivel de riesgo. ' +
+          'Período: del 01/10/2026 al 28/10/2026.',
+      );
+      expect(note()).not.toContain('Niveles de riesgo');
+    });
+
+    it('names the risk levels only when the report is limited to some of them', () => {
+      setReport({ ...REPORT, riskLevels: ['RED', 'YELLOW'] });
+
+      chooseReport('DYNAMIC_METRICS');
+
+      expect(note()).toContain('Niveles de riesgo: Riesgo alto, Riesgo medio.');
+    });
+
+    it('says so when the report is not grouped', () => {
+      setReport({ ...REPORT, groupBy: [] });
+
+      chooseReport('DYNAMIC_METRICS');
+
+      expect(note()).toContain('Sin agrupar.');
+      expect(note()).not.toContain('Agrupado por');
+    });
+
+    it('cannot be requested without a report: the button is off and the notice says what to do', () => {
+      chooseReport('DYNAMIC_METRICS');
+
+      expect(button('Generar CSV')?.disabled).toBe(true);
+      expect(note()).toContain('Primero generá un reporte');
+      expect(note()).toContain('Constructor dinámico');
+      submitForm();
+
+      expect(requested).not.toHaveBeenCalled();
+    });
+
+    it('leaves the course field out without a report, instead of an empty locked one', () => {
+      chooseReport('DYNAMIC_METRICS');
+
+      expect(host().querySelector('app-course-picker')).toBeNull();
+      expect(host().querySelector('app-course-picker .field-hint')).toBeNull();
+    });
+
+    it('turns the button on as soon as the host hands over a report', () => {
+      chooseReport('DYNAMIC_METRICS');
+      expect(button('Generar CSV')?.disabled).toBe(true);
+
+      setReport(REPORT);
+
+      expect(button('Generar CSV')?.disabled).toBe(false);
+      expect(note()).not.toContain('Primero generá un reporte');
+      expect(courseInput().value).toBe('Programación IV');
+    });
+
+    describe('announcement of the report to export', () => {
+      function region(): HTMLElement {
+        return host().querySelector<HTMLElement>('.dynamic-note')!;
+      }
+
+      it('keeps one live region in the page, so the change of report is announced', () => {
+        const before = region();
+        expect(before.getAttribute('role')).toBe('status');
+        expect(before.textContent?.trim()).toBe('');
+
+        chooseReport('DYNAMIC_METRICS');
+        setReport(REPORT);
+
+        expect(region()).toBe(before);
+        expect(region().textContent).toContain('Se exporta el reporte que generaste');
+      });
+
+      it('announces through the region only: its callouts are not live regions themselves', () => {
+        chooseReport('DYNAMIC_METRICS');
+        expect(region().querySelector('[role="status"], [role="alert"], [aria-live]')).toBeNull();
+
+        setReport(REPORT);
+
+        expect(region().querySelector('[role="status"], [role="alert"], [aria-live]')).toBeNull();
+      });
+
+      it('points the button that is off at the reason, and only while it is off', () => {
+        chooseReport('DYNAMIC_METRICS');
+
+        const generate = button('Generar CSV')!;
+        expect(generate.disabled).toBe(true);
+        expect(generate.getAttribute('aria-describedby')).toBe(region().id);
+        expect(region().id).not.toBe('');
+        expect(region().textContent).toContain('Primero generá un reporte');
+
+        setReport(REPORT);
+
+        expect(button('Generar CSV')!.hasAttribute('aria-describedby')).toBe(false);
+      });
+
+      it('has no description on the button for the other reports', () => {
+        chooseReport('TEACHER_PANEL');
+
+        expect(button('Generar CSV')!.hasAttribute('aria-describedby')).toBe(false);
+        expect(region().textContent?.trim()).toBe('');
+      });
+    });
+
+    it('goes back to asking for the course when the admin picks another report', () => {
+      setReport(REPORT);
+      chooseReport('DYNAMIC_METRICS');
+
+      chooseReport('TEACHER_PANEL');
+
+      expect(note()).toBe('');
+      expect(courseInput().disabled).toBe(false);
+      expect(courseInput().getAttribute('aria-required')).toBe('true');
+    });
+
+    it('leaves the other reports as they were, with a report on display', () => {
+      setReport(REPORT);
+      chooseReport('TEACHER_PANEL');
+      pickCourse('Programación IV');
+
+      submitForm();
+
+      expect(requested).toHaveBeenCalledWith({
+        exportType: 'TEACHER_PANEL',
+        format: 'CSV',
+        courseId: 'CURS-2W2',
+      });
+      expect(requested.mock.calls[0][0]).not.toHaveProperty('config');
+    });
+
+    it('words the notice and the dates in the language of the admin', async () => {
+      const i18n = TestBed.inject(I18nPort);
+      await i18n.setLang('en');
+      // The test port answers `has` from the Spanish dictionary: ask the active one, as the app does.
+      vi.spyOn(i18n, 'has').mockImplementation(key => i18n.t(key) !== key);
+      setReport({ ...REPORT, riskLevels: ['RED'] });
+
+      chooseReport('DYNAMIC_METRICS');
+
+      expect(note()).toContain('The report you generated is exported');
+      expect(note()).toContain(
+        'Metrics: Pass rate, Active students. Grouped by: Week, Risk level. ' +
+          'Risk levels: High risk. Period: from 10/01/2026 to 10/28/2026.',
+      );
+    });
+
+    it('tells what to narrow when a dynamic metrics export fails, and only then', () => {
+      fixture.componentRef.setInput('jobs', [
+        job({ jobId: 'a', status: 'FAILED', exportType: 'DYNAMIC_METRICS', errorMessage: 'sql' }),
+        job({ jobId: 'b', status: 'FAILED' }),
+      ]);
+      fixture.detectChanges();
+
+      const details = Array.from(host().querySelectorAll('li.job .job-error')).map(detail =>
+        detail.textContent?.trim(),
+      );
+      expect(details).toEqual([
+        'La exportación del reporte no pudo completarse. Si abarca muchos datos, probá con un período más corto o con un solo curso y pedila de nuevo.',
+        'La exportación del reporte no pudo completarse. Por favor, solicitá una nueva descarga.',
+      ]);
+      expect(host().textContent).not.toContain('sql');
+    });
+
+    it('tells what to narrow in English too', async () => {
+      await TestBed.inject(I18nPort).setLang('en');
+      fixture.componentRef.setInput('jobs', [
+        job({ status: 'FAILED', exportType: 'DYNAMIC_METRICS' }),
+      ]);
+      fixture.detectChanges();
+
+      expect(host().querySelector('li.job .job-error')?.textContent).toContain(
+        'If it covers a lot of data, try a shorter period or a single course',
+      );
     });
   });
 
@@ -484,12 +713,14 @@ describe('ReportExportPanelComponent', () => {
       chooseFormat('XLSX');
       expect(button('Generar XLSX')).toBeDefined();
 
+      fixture.componentRef.setInput('definition', REPORT);
       chooseReport('DYNAMIC_METRICS');
       submitForm();
 
       expect(requested).toHaveBeenCalledWith({
         exportType: 'DYNAMIC_METRICS',
         format: 'XLSX',
+        config: REPORT,
       });
     });
 

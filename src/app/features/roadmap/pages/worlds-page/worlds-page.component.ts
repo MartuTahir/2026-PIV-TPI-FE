@@ -18,6 +18,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subscription, catchError, map, of } from 'rxjs';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { LoggerService } from '../../../../core/logger/logger.service';
 import { StageMusicService } from '../../../../core/services/stage-music.service';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
@@ -47,8 +48,8 @@ import {
   type UnitRouteStop,
 } from '../../domain/world-gen/unit-route';
 import { IslandDockCardComponent } from '../../ui/island-card/island-dock-card.component';
+import { archipelagoPages, type PassageDirection } from '../../domain/archipelago-navigation';
 import { IslandHoverCardComponent } from '../../ui/island-card/island-hover-card.component';
-import { InventoryLinkComponent } from '../../ui/inventory-link/inventory-link.component';
 import { LevelHudComponent } from '../../ui/level-hud/level-hud.component';
 import { StreakComponent } from '../../ui/streak/streak.component';
 import { UnlockBannerComponent } from '../../ui/unlock-banner/unlock-banner.component';
@@ -98,7 +99,6 @@ function supportsWebgl(): boolean {
     RouterLink,
     IslandHoverCardComponent,
     IslandDockCardComponent,
-    InventoryLinkComponent,
     WorldSettingsComponent,
     LevelHudComponent,
     StreakComponent,
@@ -170,9 +170,6 @@ function supportsWebgl(): boolean {
                 <app-streak class="worlds-streak" [current]="streak()" [max]="maxStreak()" />
               }
             </div>
-            @if (studentSession()) {
-              <app-inventory-link [courseId]="courseId" />
-            }
             <generic-button
               variant="secondary"
               [ariaLabel]="'worldMenu.title' | t"
@@ -185,7 +182,45 @@ function supportsWebgl(): boolean {
         </header>
 
         <!-- Main Navigation Area -->
-        <main class="worlds-stage">
+        <main class="worlds-stage" [class.worlds-stage-fallback]="!webgl">
+          @if (!webgl && pages().length > 1) {
+            <nav class="worlds-sections" [attr.aria-label]="'worldsPage.sectionsAria' | t">
+              <generic-button
+                variant="quiet"
+                [disabled]="pageIndex() === 0"
+                (click)="requestPage('previous')"
+              >
+                <generic-icon name="arrow-down" [size]="18" />
+                {{ 'worldsPage.previousSection' | t }}
+              </generic-button>
+              <span role="status">
+                {{
+                  'worldsPage.sectionPosition'
+                    | t: { current: pageIndex() + 1, total: pages().length }
+                }}
+              </span>
+              <generic-button
+                variant="quiet"
+                [disabled]="pageIndex() >= pages().length - 1"
+                (click)="requestPage('next')"
+              >
+                {{ 'worldsPage.nextSection' | t }}
+                <generic-icon name="arrow-up" [size]="18" />
+              </generic-button>
+            </nav>
+          }
+          @if (nearbyPassage(); as direction) {
+            <div class="worlds-passage" role="status">
+              <generic-button variant="primary" (click)="changePage(direction)">
+                {{
+                  (direction === 'next'
+                    ? 'worldsPage.confirmNextSection'
+                    : 'worldsPage.confirmPreviousSection'
+                  ) | t
+                }}
+              </generic-button>
+            </div>
+          }
           @if (webgl) {
             <!-- Three.js 3D Canvas -->
             <div class="worlds-3d" (pointerleave)="hoveredId.set(null)">
@@ -216,7 +251,7 @@ function supportsWebgl(): boolean {
             <p class="worlds-route-hint">{{ 'worldsPage.routeHint' | t }}</p>
             <div class="worlds-route-scroll">
               <div class="worlds-route" role="group" [attr.aria-label]="'worldsPage.routeAria' | t">
-                @for (stop of routeStops(); track stop.id) {
+                @for (stop of visibleRouteStops(); track stop.id) {
                   <button
                     type="button"
                     genericButton
@@ -248,6 +283,24 @@ function supportsWebgl(): boolean {
               </div>
             </div>
           </div>
+          @if (visibleZones().length) {
+            <div
+              class="worlds-zone-controls"
+              [class.worlds-zone-controls-3d]="webgl"
+              role="group"
+              [attr.aria-label]="'worldsPage.zonesAria' | t"
+            >
+              @for (zone of visibleZones(); track zone.id) {
+                <generic-button
+                  variant="quiet"
+                  (click)="choose(zone.id, true)"
+                  [attr.aria-current]="chosenId() === zone.id ? 'true' : null"
+                >
+                  {{ zone.title }}
+                </generic-button>
+              }
+            </div>
+          }
         </main>
 
         <!-- Floating Glassmorphism Arcade Card (Bottom) -->
@@ -258,7 +311,6 @@ function supportsWebgl(): boolean {
             [complete]="complete(u.id)"
             [visited]="visitedOf(u.id)"
             [total]="attachmentsOf(u.id)"
-            [docking]="docking()"
             [label]="enterLabel(u.id)"
             [orderLabel]="routeOrderLabel(u.id)"
             [lockedMessage]="lockMessage(u.id)"
@@ -355,8 +407,6 @@ export class WorldsPageComponent implements OnDestroy {
   private readonly courseRoadmaps = inject(CourseRoadmapsService);
   readonly store = inject(RoadmapStore);
   protected readonly student = computed(() => this.auth.currentUser()?.role === 'STUDENT');
-  /** Same check as the inventory page, so the link shows only where that page has an inventory. */
-  protected readonly studentSession = computed(() => this.auth.roles() === 'student');
   protected readonly activeRoadmapId = signal('');
   protected readonly roadmapChoicesResource = this.courseRoadmaps.listResource(() =>
     this.student() ? this.courseId : '',
@@ -403,9 +453,10 @@ export class WorldsPageComponent implements OnDestroy {
     return courseId ? ['/courses', courseId] : ['/courses'];
   });
   private readonly visits = inject(VisitService);
+  private readonly logger = inject(LoggerService);
   protected readonly archipelago3d = inject(Archipelago3dService);
   private readonly syncChannel = inject(SyncChannelService);
-  /** Where the boat was docked: coming back from a unit puts it there, not at the start. */
+  /** Last visited island, retained solely as the return location for this course. */
   private readonly docks = inject(ArchipelagoDockService);
   /** Last unlock state of this screen, so coming back from a unit still celebrates what opened. */
   private readonly unlockBaselines = inject(UnlockBaselineStore);
@@ -426,12 +477,22 @@ export class WorldsPageComponent implements OnDestroy {
   protected readonly webgl = supportsWebgl();
   /** Course name from Courses (the roadmap only knows the cohort id); empty until it arrives, `null` if Courses fails. */
   protected readonly courseName: Signal<string | null>;
-  protected readonly docking = signal(false);
+  protected readonly pageIndex = signal(0);
+  protected readonly nearbyPassage = signal<PassageDirection | null>(null);
+  protected readonly pages = computed(() => archipelagoPages(this.course()?.sections ?? []));
+  protected readonly visibleSections = computed(() => this.pages()[this.pageIndex()] ?? []);
+  protected readonly visibleZones = computed(() => this.visibleSections().filter(s => s.parentId));
+  protected readonly visibleRouteStops = computed(() => {
+    const ids = new Set(this.visibleSections().map(s => s.id));
+    return this.routeStops().filter(stop => ids.has(stop.id));
+  });
   protected readonly toast = signal<string | null>(null);
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
   private syncSub?: Subscription;
   // Guards the automatic first init of the 3D engine.
   private engineStarted = false;
+  private engineStarting = false;
+  private destroyed = false;
   // What the 3D engine last drew (see `progressKey`), to skip rebuilding identical islands.
   private drawnProgressKey = '';
 
@@ -534,16 +595,31 @@ export class WorldsPageComponent implements OnDestroy {
       }
     });
 
-    // First start of the 3D engine. `store.open(id)` above is an HTTP call: `course()` (and the
-    // canvas behind its `@if`) are not there yet on the first tick, so this effect keeps
-    // re-checking both `course()` and the `cv3d` viewChild until they are both ready, then starts
-    // it once, without depending on a fixed delay.
     effect(() => {
-      if (this.engineStarted || !this.webgl) return;
+      const pages = this.pages();
+      untracked(() => {
+        if (this.pageIndex() >= pages.length) this.pageIndex.set(Math.max(0, pages.length - 1));
+        if (!this.webgl && !this.chosenId()) {
+          this.chosenId.set(this.startingIsland());
+          this.revealSection(this.chosenId());
+        }
+      });
+    });
+
+    // Wait for the roadmap and its canvas, then initialize the visible page once.
+    effect(() => {
+      if (this.engineStarted || this.engineStarting || !this.webgl) return;
       if (!this.course() || !this.cv3d()) return;
-      this.engineStarted = true;
-      this.startEngine3d();
-      this.archipelago3d.setSelectedSection(this.chosenId());
+      this.chosenId.set(this.startingIsland());
+      this.revealSection(this.chosenId());
+      this.engineStarting = true;
+      void this.startEngine3d()
+        .catch((error: unknown) => {
+          this.logger.error('Archipelago initialization failed', error);
+        })
+        .finally(() => {
+          this.engineStarting = false;
+        });
     });
 
     // The student's real progress (RoadmapStore.completedNodeIds) arrives after the islands are
@@ -562,10 +638,12 @@ export class WorldsPageComponent implements OnDestroy {
       if (!this.engineStarted) return;
       untracked(() => {
         const sections = this.sections3d();
+        if (!sections.some(s => s.id === this.chosenId())) this.chooseNearby(null);
         const key = this.progressKey(sections);
         if (key === this.drawnProgressKey) return;
         this.drawnProgressKey = key;
         this.archipelago3d.updateSections(sections);
+        this.configurePassages();
       });
     });
 
@@ -620,6 +698,7 @@ export class WorldsPageComponent implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.destroyed = true;
     this.stageMusic.stop();
     document.removeEventListener('visibilitychange', this.onUnlockVisibility);
     this.syncSub?.unsubscribe();
@@ -635,6 +714,7 @@ export class WorldsPageComponent implements OnDestroy {
    * but the sign still says what opened and closes on its own.
    */
   private playCelebration(target: UnlockTarget, done: () => void): boolean {
+    this.revealSection(target.id);
     this.celebrationDone = done;
     const finish = (): void => {
       // Cancelled (Escape, another roadmap): the runner is the one that moved on, nothing to do.
@@ -700,17 +780,17 @@ export class WorldsPageComponent implements OnDestroy {
 
   private reloadCourseHot(): void {
     this.store.open(this.courseId, this.activeRoadmapId() || null);
-    const currentSections = this.course()?.sections ?? [];
+    const currentSections = this.visibleSections();
 
     if (this.engineStarted) {
       const sections = this.sections3d();
       this.drawnProgressKey = this.progressKey(sections);
       this.archipelago3d.updateSections(sections);
+      this.configurePassages();
     }
 
     if (!currentSections.some(u => u.id === this.chosenId())) {
-      this.chosenId.set(currentSections[0]?.id ?? null);
-      this.archipelago3d.setSelectedSection(this.chosenId());
+      this.chooseNearby(null);
     }
 
     this.showToast(this.i18n.t('worldsPage.updated'));
@@ -724,21 +804,25 @@ export class WorldsPageComponent implements OnDestroy {
     }, 3200);
   }
 
-  private startEngine3d(): void {
+  private async startEngine3d(): Promise<void> {
     const canvas = this.cv3d()?.nativeElement;
     if (!canvas || !this.course()) return;
 
     const sections = this.sections3d();
     this.drawnProgressKey = this.progressKey(sections);
     this.stageMusic.select('archipelago');
-    this.archipelago3d.init(
+    await this.archipelago3d.init(
       canvas,
       sections,
       {
         onSelect: id => this.choose(id, true),
-        onDock: id => {
-          this.docks.remember(this.courseId, id);
-          this.choose(id, false);
+        onNearby: id => {
+          if (id) this.docks.remember(this.courseId, id);
+          this.chooseNearby(id);
+        },
+        onPassage: direction => {
+          this.nearbyPassage.set(direction);
+          if (direction) this.chooseNearby(null);
         },
         onDeselect: () => this.closeCard(),
         onHover: (id, x, y) => {
@@ -751,6 +835,19 @@ export class WorldsPageComponent implements OnDestroy {
       // The chosen island, or the one the boat was docked at before entering a unit
       this.chosenId() ?? this.docks.lastOf(this.courseId),
     );
+    if (this.destroyed) return;
+
+    this.engineStarted = true;
+    this.archipelago3d.setSelectedSection(this.chosenId());
+    // Progress may finish while the first board frame is being painted. Apply that
+    // newer state once the island set is fully available.
+    const currentSections = this.sections3d();
+    const currentProgressKey = this.progressKey(currentSections);
+    if (currentProgressKey !== this.drawnProgressKey) {
+      this.drawnProgressKey = currentProgressKey;
+      this.archipelago3d.updateSections(currentSections);
+    }
+    this.configurePassages();
     // The world is drawn: the unlock celebration held since the route opened can play now.
     if (document.visibilityState === 'visible') this.celebrations.resume();
   }
@@ -789,14 +886,24 @@ export class WorldsPageComponent implements OnDestroy {
 
     // Keys 1-9 to select islands quickly
     const num = parseInt(e.key, 10);
-    const sections = this.course()?.sections ?? [];
+    const sections = this.visibleSections();
     if (!isNaN(num) && num >= 1 && num <= sections.length) {
       this.choose(sections[num - 1].id, true);
-    } else if (e.key === 'Enter') {
-      this.enter();
+    } else if (
+      e.key === 'Enter' &&
+      !(e.target instanceof Element && e.target.closest('button, a'))
+    ) {
+      e.preventDefault();
+      const passage = this.nearbyPassage();
+      if (passage) this.changePage(passage);
+      else this.enter();
     } else if (e.key === 'Escape') {
       // The unlock celebration is the topmost layer: Escape drops it (and the queue) first.
       if (this.cancelCelebrations()) return;
+      if (this.nearbyPassage()) {
+        this.nearbyPassage.set(null);
+        return;
+      }
       if (this.chosenId()) this.closeCard();
       else {
         e.preventDefault();
@@ -815,50 +922,79 @@ export class WorldsPageComponent implements OnDestroy {
     return sections.find(u => u.id === last)?.id ?? sections[0]?.id ?? null;
   }
 
-  /**
-   * Closes the unit's card: a click outside the islands, or Escape. Never while the boat docks to
-   * open that unit, so the trip is not left without its card.
-   */
+  /** Closes the selected island card without opening or stopping navigation. */
   protected closeCard(): void {
-    if (this.docking()) return;
     this.chosenId.set(null);
     if (this.engineStarted) this.archipelago3d.setSelectedSection(null);
   }
 
-  protected choose(id: string, navigate = true): void {
-    const prev = this.chosenId();
+  private chooseNearby(id: string | null): void {
     this.chosenId.set(id);
     if (this.engineStarted) this.archipelago3d.setSelectedSection(id);
-    if (this.engineStarted && navigate && prev !== id && !this.docking()) {
+  }
+
+  protected choose(id: string, navigate = true): void {
+    this.revealSection(id);
+    if (this.engineStarted && navigate) {
       this.archipelago3d.sailToward(id);
+    } else {
+      this.chooseNearby(id);
     }
   }
 
   protected enter(): void {
-    const a = this.course();
-    const uid = this.chosenId();
-    if (!a || !uid || this.docking()) return;
-    // A unit that waits for others is not entered: the card already says which ones.
-    if (this.lockMessage(uid)) return;
-    // Back from the unit, the boat waits at its island
-    this.docks.remember(a.id, uid);
+    const course = this.course();
+    const id = this.chosenId();
+    if (!course || !id || this.lockMessage(id)) return;
+    this.docks.remember(course.id, id);
+    void this.router.navigate(['/roadmap/play', course.id, id], { queryParams: this.unitQuery() });
+  }
 
-    // Without the 3D engine there is no boat to sail: the dock card enters the island directly.
-    if (this.engineStarted) {
-      if (this.archipelago3d.isDockedIn(uid)) {
-        void this.router.navigate(['/roadmap/play', a.id, uid], { queryParams: this.unitQuery() });
-      } else {
-        this.docking.set(true);
-        this.archipelago3d.sailYDock(uid, () => {
-          this.docking.set(false);
-          void this.router.navigate(['/roadmap/play', a.id, uid], {
-            queryParams: this.unitQuery(),
-          });
-        });
-      }
-    } else {
-      void this.router.navigate(['/roadmap/play', a.id, uid], { queryParams: this.unitQuery() });
+  private configurePassages(): void {
+    if (this.engineStarted)
+      this.archipelago3d.setPassages(
+        this.pageIndex() > 0,
+        this.pageIndex() < this.pages().length - 1,
+      );
+  }
+
+  private renderPage(): void {
+    this.hoveredId.set(null);
+    this.nearbyPassage.set(null);
+    if (!this.engineStarted) return;
+    const sections = this.sections3d();
+    this.drawnProgressKey = this.progressKey(sections);
+    this.archipelago3d.updateSections(sections);
+    this.configurePassages();
+  }
+
+  private revealSection(id: string | null): void {
+    if (!id) return;
+    const index = this.pages().findIndex(page => page.some(s => s.id === id));
+    if (index < 0 || index === this.pageIndex()) return;
+    const arrival = index > this.pageIndex() ? 'previous' : 'next';
+    this.pageIndex.set(index);
+    // During initial setup the engine has not received its canvas yet.
+    if (this.drawnProgressKey) {
+      this.chooseNearby(null);
+      this.renderPage();
+      this.archipelago3d.placeAtPassage(arrival);
     }
+  }
+
+  protected requestPage(direction: PassageDirection): void {
+    if (this.webgl) this.archipelago3d.sailToPassage(direction);
+    else this.changePage(direction);
+  }
+
+  protected changePage(direction: PassageDirection): void {
+    const next = this.pageIndex() + (direction === 'next' ? 1 : -1);
+    if (next < 0 || next >= this.pages().length) return;
+    this.chooseNearby(null);
+    this.pageIndex.set(next);
+    this.renderPage();
+    if (this.engineStarted)
+      this.archipelago3d.placeAtPassage(direction === 'next' ? 'previous' : 'next');
   }
 
   /**
@@ -994,7 +1130,8 @@ export class WorldsPageComponent implements OnDestroy {
         locked: this.isLocked(u.id),
         ...(u.parentId ? { parentId: u.parentId } : {}),
       }));
-    return [...units, ...zones];
+    const visible = new Set(this.visibleSections().map(s => s.id));
+    return [...units, ...zones].filter(s => visible.has(s.id));
   }
 
   /** Fingerprint of the islands as drawn: equal keys mean `updateSections` would change nothing. */
@@ -1013,14 +1150,9 @@ export class WorldsPageComponent implements OnDestroy {
     return this.attachmentIds(sectionId).filter(id => done.has(id)).length;
   }
 
-  /** Text of the button of the island card, depending on whether the boat is already docked there. */
-  protected enterLabel(sectionId: string): string {
+  protected enterLabel(_sectionId: string): string {
     this.i18n.lang();
-    return this.i18n.t(
-      this.engineStarted && !this.archipelago3d.isDockedIn(sectionId)
-        ? 'worldsPage.enterDock'
-        : 'worldsPage.enterIn',
-    );
+    return this.i18n.t('worldsPage.enterIn');
   }
 
   /**

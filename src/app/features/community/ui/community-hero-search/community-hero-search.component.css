@@ -31,6 +31,13 @@
   min-width: 0;
 }
 
+.suggestions-slot {
+  min-height: 2.25rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
 .suggestions {
   display: grid;
   gap: var(--space-2);

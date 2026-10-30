@@ -17,13 +17,20 @@ import {
 import {
   GenericButtonStyle,
   GenericCallout,
+  GenericConfirmModal,
   GenericIcon,
+  GenericIconButton,
   GenericTextarea,
   GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
-import { MAX_COMMENT_LENGTH, PostComment } from '../../data-access/community.models';
+import {
+  MAX_COMMENT_LENGTH,
+  PostAttachment,
+  PostComment,
+} from '../../data-access/community.models';
+import { PostAttachmentsComponent } from '../post-attachments/post-attachments.component';
 import { CommunityAuthorComponent } from '../community-author/community-author.component';
 import { RelativeTimePipe } from '../relative-time.pipe';
 
@@ -42,9 +49,12 @@ import { RelativeTimePipe } from '../relative-time.pipe';
     CommunityAuthorComponent,
     GenericButtonStyle,
     GenericCallout,
+    GenericConfirmModal,
     GenericIcon,
+    GenericIconButton,
     GenericTextarea,
     GenericTooltip,
+    PostAttachmentsComponent,
     RelativeTimePipe,
   ],
   templateUrl: './comment-thread.component.html',
@@ -62,6 +72,8 @@ export class CommentThreadComponent {
 
   /** Whether deleting is allowed at all (false while the community is read only). */
   readonly canDelete = input(false, { transform: booleanAttribute });
+  readonly isReadOnly = input(false, { transform: booleanAttribute });
+  readonly isLocked = input(false, { transform: booleanAttribute });
 
   /** Whether the composer is shown. */
   readonly composerOpen = input(false, { transform: booleanAttribute });
@@ -78,13 +90,13 @@ export class CommentThreadComponent {
   /** Emitted when the person gives up writing. */
   readonly cancelled = output<void>();
 
-  /** ID of the comment whose inline delete confirmation is open, or an empty string. */
+  /** ID of the comment whose delete confirmation modal is open, or an empty string. */
   readonly confirmingCommentId = input('');
 
   /** Whether the host is deleting the comment under confirmation. */
   readonly deleting = input(false, { transform: booleanAttribute });
 
-  /** Failure of the last delete attempt, already translated, shown in that comment. */
+  /** Failure of the last delete attempt, already translated, shown in the confirm modal. */
   readonly deleteFailure = input<{ commentId: string; message: string } | null>(null);
 
   /** Emitted when the person asks to delete one of their comments (opens the confirmation). */
@@ -95,6 +107,8 @@ export class CommentThreadComponent {
 
   /** Emitted when the person dismisses the confirmation without deleting. */
   readonly deleteCancelled = output<PostComment>();
+  readonly downloadAttachmentRequested = output<PostAttachment>();
+  readonly deleteAttachmentRequested = output<PostAttachment>();
 
   protected readonly maxLength = MAX_COMMENT_LENGTH;
 
@@ -112,23 +126,33 @@ export class CommentThreadComponent {
   /** Error shown under the field: only after the first submit, then always up to date. */
   protected readonly errorKey = computed(() => (this.attempted() ? this.issueKey() : ''));
 
-  /** ID of the confirming comment when it belongs to this thread, or an empty string. */
-  private readonly confirmingOwnId = computed(() => {
+  /** Non-deleted comments visible in the thread. */
+  protected readonly visibleComments = computed(() =>
+    this.comments().filter(comment => !comment.isDeleted),
+  );
+
+  /** Comment being confirmed when it belongs to this thread, or null. */
+  protected readonly confirmingComment = computed<PostComment | null>(() => {
     const id = this.confirmingCommentId();
-    return this.comments().some(comment => comment.id === id) ? id : '';
+    if (!id) return null;
+    return this.comments().find(comment => comment.id === id) ?? null;
+  });
+
+  /** Error message for the active confirmation when the failure belongs to this comment. */
+  protected readonly activeDeleteFailure = computed<string | null>(() => {
+    const target = this.confirmingComment();
+    const failure = this.deleteFailure();
+    if (!target || failure?.commentId !== target.id) return null;
+    return failure.message;
   });
 
   constructor() {
     let previousConfirming = '';
     effect(() => {
-      const current = this.confirmingOwnId();
+      const current = this.confirmingComment()?.id ?? '';
       const before = previousConfirming;
       previousConfirming = current;
-      if (current) {
-        afterNextRender(() => this.focusInComment(current, '.comment-confirm-cancel'), {
-          injector: this.injector,
-        });
-      } else if (before) {
+      if (!current && before) {
         // No-op when the comment was deleted: the host then moves the focus on its own
         afterNextRender(() => this.focusInComment(before, '.comment-delete'), {
           injector: this.injector,
@@ -166,8 +190,15 @@ export class CommentThreadComponent {
     this.submitted.emit(this.draft().trim());
   }
 
-  protected cancelDelete(comment: PostComment): void {
-    if (this.deleting()) return;
+  protected confirmDelete(): void {
+    const comment = this.confirmingComment();
+    if (!comment || this.deleting()) return;
+    this.deleteConfirmed.emit(comment);
+  }
+
+  protected cancelDelete(): void {
+    const comment = this.confirmingComment();
+    if (!comment || this.deleting()) return;
     this.deleteCancelled.emit(comment);
   }
 

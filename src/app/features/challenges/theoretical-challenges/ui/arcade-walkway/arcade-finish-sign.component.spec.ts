@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
-import { ArcadeFinishSignComponent } from './arcade-finish-sign.component';
+import { ArcadeFinishSignComponent, COIN_COUNT_MS } from './arcade-finish-sign.component';
 
 describe('ArcadeFinishSignComponent', () => {
   let fixture: ComponentFixture<ArcadeFinishSignComponent>;
@@ -60,5 +60,48 @@ describe('ArcadeFinishSignComponent', () => {
     host.querySelector<HTMLButtonElement>('.finish-back')!.click();
 
     expect(back).toHaveBeenCalledTimes(1);
+  });
+
+  describe('rewards', () => {
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+
+    it('says the coins are being calculated while Accounting answers', () => {
+      fixture.componentRef.setInput('reward', { kind: 'settling' });
+      fixture.detectChanges();
+
+      expect(host().querySelector('.finish-reward')?.textContent).toContain(
+        'Calculando tus monedas',
+      );
+    });
+
+    it('counts the coins up to the prize and then shows them, with the coin icon', () => {
+      vi.useFakeTimers();
+      try {
+        fixture.componentRef.setInput('reward', {
+          kind: 'settled',
+          coins: 50,
+          lives: 0,
+          adjusted: false,
+        });
+        fixture.detectChanges();
+        TestBed.tick();
+        vi.advanceTimersByTime(COIN_COUNT_MS + 200);
+        fixture.detectChanges();
+
+        const chip = host().querySelector('.reward-chip');
+        expect(chip?.querySelector('strong')?.textContent?.trim()).toBe('+50');
+        expect(chip?.querySelector('generic-icon')).not.toBeNull();
+        expect(host().querySelector('.finish-reward')?.textContent).toContain('Recompensas');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('shows nothing about rewards when there are none to tell', () => {
+      fixture.componentRef.setInput('reward', { kind: 'nothing' });
+      fixture.detectChanges();
+
+      expect(host().querySelector('.finish-reward')).toBeNull();
+    });
   });
 });

@@ -24,7 +24,7 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { VoteValue } from '../../data-access/community.models';
-import { FEED_PAGE_SIZES, FeedTab } from '../../data-access/feed.models';
+import { FeedTab } from '../../data-access/feed.models';
 import { FeedCard, FeedQuery, viewOfTab } from '../../data-access/feed-view';
 import { ThreadViewerContext } from '../../data-access/thread-permissions';
 import { CommunityPostCardComponent } from '../community-post-card/community-post-card.component';
@@ -102,7 +102,6 @@ export class CommunityFeedComponent {
   /** The card whose «Destacar» or «Quitar destacado» was clicked. */
   readonly featureRequested = output<FeedCard>();
 
-  protected readonly pageSizes = [...FEED_PAGE_SIZES];
   protected readonly skeletons = SKELETON_CARDS;
 
   private readonly i18n = inject(I18nPort);

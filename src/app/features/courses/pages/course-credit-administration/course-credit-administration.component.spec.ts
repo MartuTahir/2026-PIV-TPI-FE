@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 
-import { of, Subject, throwError } from 'rxjs';
+import { of, Subject, throwError, TimeoutError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -187,6 +187,60 @@ describe('CourseCreditAdministrationComponent', () => {
       mode: 'topUp',
     });
   });
+  it('offers both operations and says that a total replaces, never multiplying it', async () => {
+    await create();
+    const page = draft();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(page.modeOptions().map(option => [option.value, option.title])).toEqual([
+      ['topUp', 'Agregar créditos'],
+      ['allocation', 'Fijar total asignado'],
+    ]);
+    expect(host.textContent).toContain('Créditos a agregar por alumno');
+    page.toggleAll(true);
+    page.setMode('allocation');
+    page.reason.set('');
+    fixture.detectChanges();
+    // Switching the operation keeps who was chosen and how much was typed.
+    expect([page.recipients(), page.credits()]).toEqual([['a', 'b'], '50000']);
+    expect(host.textContent).toContain('Nuevo total asignado por alumno');
+    expect(host.textContent).toContain('no se suma a lo anterior');
+    expect(host.textContent).toContain('Revisar asignación');
+    page.review();
+    expect(page.confirmation()).toContain('Se fijará en 50.000 créditos');
+    expect(page.confirmation()).toContain('2 alumno(s)');
+    expect(page.confirmation()).not.toContain('100.000');
+    expect(page.confirmation()).not.toContain('Motivo');
+    page.save();
+    expect(commands.execute).toHaveBeenCalledWith({
+      subjectId: 'teacher',
+      cohortId: 'course',
+      studentIds: ['a', 'b'],
+      mode: 'allocation',
+      credits: '50000',
+      reason: '',
+    });
+  });
+  it('keeps the operation of a pending command and locks the choice while it waits', async () => {
+    commands.pending.mockReturnValue({
+      subjectId: 'teacher',
+      cohortId: 'course',
+      studentIds: ['a'],
+      mode: 'allocation',
+      credits: '20000',
+      reason: 'Ajuste',
+    });
+    await create();
+    const page = fixture.componentInstance;
+    expect(page.shownMode()).toBe('allocation');
+    expect(page.confirmation()).toContain('Motivo: Ajuste');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'reintentar la misma asignación',
+    );
+    expect(page.modeOptions().every(option => option.disabled)).toBe(true);
+    page.setMode('topUp');
+    expect(page.mode()).toBe('topUp');
+    expect(page.shownMode()).toBe('allocation');
+  });
   it('pages through every search match', async () => {
     await create();
     fixture.componentRef.setInput(
@@ -233,6 +287,51 @@ describe('CourseCreditAdministrationComponent', () => {
     page.review();
     page.save();
     expect(commands.execute).not.toHaveBeenCalled();
+  });
+  it('shows only a short notice instead of the form in a course without budget', async () => {
+    await create();
+    const host = fixture.nativeElement as HTMLElement;
+    const text = (): string => host.textContent ?? '';
+    expect(text()).not.toContain('Todavía no podés distribuir créditos');
+    expect(host.querySelector('form')).not.toBeNull();
+    fixture.componentRef.setInput('poolReady', false);
+    fixture.componentRef.setInput('poolUnconfigured', true);
+    fixture.detectChanges();
+    expect(text()).toContain('Todavía no podés distribuir créditos');
+    expect(text()).toContain('El curso todavía no tiene presupuesto de Créditos.');
+    expect(host.querySelector('form')).toBeNull();
+    expect(text()).not.toContain('Destinatarios');
+    expect(fixture.componentInstance.editable()).toBe(false);
+    // A pending operation keeps its form and retry: retrying it is what the professor must do.
+    commands.pending.mockReturnValue({
+      subjectId: 'teacher',
+      cohortId: 'course',
+      studentIds: ['a'],
+      mode: 'topUp',
+      credits: '50000',
+      reason: 'Authorized allocation',
+    });
+    fixture.componentRef.setInput('scope', {
+      subjectId: 'teacher',
+      cohortId: 'course',
+      granularity: 'week',
+    });
+    fixture.detectChanges();
+    expect(text()).not.toContain('Todavía no podés distribuir créditos');
+    expect(host.querySelector('form')).not.toBeNull();
+  });
+  it('tells an empty cohort apart from a search without matches', async () => {
+    await create();
+    fixture.componentRef.setInput('students', []);
+    fixture.detectChanges();
+    const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text()).toContain('Todavía no hay alumnos activos en la cohorte');
+    expect(text()).not.toContain('Ningún alumno activo coincide');
+    fixture.componentRef.setInput('students', [{ id: 'a', name: 'Ana' }]);
+    fixture.componentInstance.query.set('nadie');
+    fixture.detectChanges();
+    expect(text()).toContain('Ningún alumno activo coincide');
+    expect(text()).not.toContain('Todavía no hay alumnos activos');
   });
   it('blocks writes after a permission loss or incomplete roster', async () => {
     await create();
@@ -385,6 +484,56 @@ describe('CourseCreditAdministrationComponent', () => {
     fixture.detectChanges();
     expect(page.error()).toContain('12.340');
     expect(page.error()).not.toContain('PRIVATE');
+    expect(page.saving()).toBe(false);
+  });
+  /** Sends the draft and answers it with the given failure. */
+  async function fail(failure: unknown): Promise<CourseCreditAdministrationComponent> {
+    await create();
+    const page = draft();
+    commands.execute.mockReturnValue(throwError(() => failure));
+    page.review();
+    page.save();
+    fixture.detectChanges();
+    return page;
+  }
+  function problem(status: number, body: Record<string, unknown>): HttpErrorResponse {
+    return new HttpErrorResponse({ status, error: { status, detail: 'PRIVATE', ...body } });
+  }
+  it('says the minimum a total can go down to, only when the service sends it', async () => {
+    const page = await fail(
+      problem(422, {
+        code: 'LLM_AMOUNT_BELOW_MINIMUM',
+        error: 'invalid_amount',
+        minimumCredits: '25000',
+        params: { minimumCredits: '25000' },
+      }),
+    );
+    expect(page.error()).toContain('no puede bajar de 25.000 créditos');
+    expect(page.error()).not.toContain('PRIVATE');
+  });
+  it('falls back to the general message when the minimum did not come', async () => {
+    const page = await fail(
+      problem(422, { code: 'LLM_AMOUNT_BELOW_MINIMUM', error: 'invalid_amount' }),
+    );
+    expect(page.error()).not.toContain('no puede bajar');
+    expect(page.error()).not.toBe('');
+  });
+  it('explains an idempotency conflict without asking to wait when no wait came', async () => {
+    const page = await fail(
+      problem(409, { code: 'LLM_IDEMPOTENCY_KEY_REUSED', error: 'idempotency_conflict' }),
+    );
+    expect(page.error()).toContain('todavía se está procesando');
+    expect(page.error()).not.toContain('Probá de nuevo');
+  });
+  it('adds the wait the service asks for', async () => {
+    const page = await fail(
+      problem(503, { error: 'dependency_unavailable', retryAfter: 5, params: {} }),
+    );
+    expect(page.error()).toContain('Probá de nuevo en 5 segundos.');
+  });
+  it('says a timed-out operation may have applied and must be retried as the same one', async () => {
+    const page = await fail(new TimeoutError());
+    expect(page.error()).toContain('no sabemos si se aplicó');
     expect(page.saving()).toBe(false);
   });
   it('keeps an unscoped 422 at form level instead of blaming the amount', async () => {

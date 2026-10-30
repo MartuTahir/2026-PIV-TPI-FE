@@ -55,7 +55,15 @@ describe('QuestionImportPageComponent (HU108)', () => {
     snapshot: { queryParams: Record<string, string> };
   } => ({
     pathFromRoot: [{ paramMap: of(convertToParamMap({ cohortId })) }],
-    snapshot: { queryParams: { search: 'testing', page: '2' } },
+    snapshot: {
+      queryParams: {
+        q: 'testing',
+        type: 'MULTIPLE_CHOICE',
+        category: '7',
+        sort: 'updated_at,desc',
+        page: '2',
+      },
+    },
   });
 
   const csv = (name = 'preguntas.csv'): File => new File(['type,statement\n'], name);
@@ -212,13 +220,59 @@ describe('QuestionImportPageComponent (HU108)', () => {
     render();
 
     expect(fixture.componentInstance.bankReturnLink()).toBe(
-      '/courses/course-1/question-bank?search=testing&page=2',
+      '/courses/course-1/question-bank?q=testing&type=MULTIPLE_CHOICE&category=7&sort=updated_at,desc&page=2',
     );
     const backLink = (fixture.nativeElement as HTMLElement).querySelector('app-back-link');
     expect(backLink?.textContent).toContain('Volver al banco');
     expect(backLink?.querySelector('a')?.getAttribute('href')).toBe(
-      '/courses/course-1/question-bank?search=testing&page=2',
+      '/courses/course-1/question-bank?q=testing&type=MULTIPLE_CHOICE&category=7&sort=updated_at,desc&page=2',
     );
+  });
+
+  it('clears bank filters and pagination after importing questions through either return link', () => {
+    importFile.mockReturnValue(of(result()));
+    const page = render();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+
+    importOn(page, csv());
+
+    expect(page.bankReturnTree().queryParams).toEqual({});
+    const backLink = (fixture.nativeElement as HTMLElement).querySelector('app-back-link a');
+    expect(backLink?.getAttribute('href')).toBe('/courses/course-1/question-bank');
+    page.backToBank();
+    expect(navigate).toHaveBeenCalledWith('/courses/course-1/question-bank');
+  });
+
+  it('keeps the original bank context when an import adds no questions or fails', () => {
+    importFile.mockReturnValue(of(result({ addedCount: 0, added: [] })));
+    const page = render();
+    const originalReturn = page.bankReturnLink();
+
+    importOn(page, csv());
+    expect(page.bankReturnLink()).toBe(originalReturn);
+    page.importAnother();
+    importFile.mockReturnValue(throwError(() => new Error('Unavailable')));
+    importOn(page, csv());
+    expect(page.bankReturnLink()).toBe(originalReturn);
+  });
+
+  it('keeps the bank unfiltered after importing again without adding questions', () => {
+    importFile.mockReturnValue(of(result()));
+    const page = render();
+    importOn(page, csv());
+
+    page.importAnother();
+    refresh();
+    expect(page.bankReturnTree().queryParams).toEqual({});
+    importFile.mockReturnValue(of(result({ addedCount: 0, added: [] })));
+    importOn(page, csv('second.csv'));
+    expect(page.bankReturnTree().queryParams).toEqual({});
+    page.onFilesSelected([csv('third.csv')]);
+    expect(page.bankReturnTree().queryParams).toEqual({});
+    importFile.mockReturnValue(throwError(() => new Error('Unavailable')));
+    page.submit();
+    refresh();
+    expect(page.bankReturnTree().queryParams).toEqual({});
   });
 
   it('prevents concurrent exports and offers JSON after a format compatibility rejection', () => {
@@ -730,7 +784,7 @@ describe('QuestionImportPageComponent (HU108)', () => {
 
     page.backToBank();
     expect(navigateByUrlSpy).toHaveBeenCalledWith(
-      '/courses/course-1/question-bank?search=testing&page=2',
+      '/courses/course-1/question-bank?q=testing&type=MULTIPLE_CHOICE&category=7&sort=updated_at,desc&page=2',
     );
   });
 

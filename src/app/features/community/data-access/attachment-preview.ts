@@ -1,7 +1,7 @@
 import type { GenericIconName } from '@2026-p4-fe/ui';
 
 /** How an attachment is previewed: complete image, plain-text block, or only a download chip. */
-export type AttachmentPreviewKind = 'image' | 'text' | 'none';
+export type AttachmentPreviewKind = 'image' | 'text' | 'pdf' | 'none';
 
 /**
  * Extensions the backend signs a preview URL for. The kind comes from the extension, never from
@@ -14,6 +14,7 @@ const PREVIEW_KIND_BY_EXTENSION: Readonly<Record<string, AttachmentPreviewKind>>
   sql: 'text',
   json: 'text',
   txt: 'text',
+  pdf: 'pdf',
 };
 
 /** Schemes a preview URL may use: the `/_s3` proxy signs `https://`, or `http://` on localhost. */
