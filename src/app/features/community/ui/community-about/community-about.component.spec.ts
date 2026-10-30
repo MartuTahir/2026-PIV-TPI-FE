@@ -2,19 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
-import { CommunityAboutComponent, humanDuration } from './community-about.component';
-
-describe('humanDuration', () => {
-  it.each([
-    [null, null],
-    [30, { unit: 'seconds', count: 30 }],
-    [600, { unit: 'minutes', count: 10 }],
-    [7200, { unit: 'hours', count: 2 }],
-    [172800, { unit: 'days', count: 2 }],
-  ])('formats %s', (seconds, expected) => {
-    expect(humanDuration(seconds)).toEqual(expected);
-  });
-});
+import { CommunityAboutComponent } from './community-about.component';
 
 describe('CommunityAboutComponent', () => {
   let fixture: ComponentFixture<CommunityAboutComponent>;

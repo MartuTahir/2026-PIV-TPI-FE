@@ -14405,8 +14405,8 @@
       },
       "dashboardSummary": {
         "title": "Cohort summary",
-        "step1": "The summary gathers the numbers of the whole cohort in four blocks: enrollment, attendance, progress and weekly XP.",
-        "step2": "Courses counts enrollment and attendance; Roadmap calculates progress and XP, and each block says the date of its data.",
+        "step1": "The summary gathers the numbers of the whole cohort in five blocks: enrollment, attendance, progress, weekly XP and community.",
+        "step2": "Courses counts enrollment and attendance; Roadmap calculates progress and XP; Community counts the forum activity. Each block says the date of its data.",
         "step3": "When something cannot be calculated or the group is too small, you see «Not available» with the reason: it does not mean zero."
       }
     },
@@ -27540,6 +27540,43 @@
           "forbidden": {
             "title": "You don't have access to this progress",
             "description": "It's available to whoever manages the course and to the teacher who owns the cohort."
+          }
+        },
+        "community": {
+          "title": "Community",
+          "summary": "Posts: {{ posts }} · Unanswered questions: {{ unanswered }}",
+          "summaryNoData": "No posts yet",
+          "summaryNotProvisioned": "Not active yet",
+          "loading": "Loading the community activity…",
+          "updatedAt": "Community data as of {{ date }}",
+          "posts": "Posts",
+          "questionsUnanswered": "Unanswered questions",
+          "answersValidated": "Answers validated by teachers",
+          "openReports": "Open reports",
+          "activeParticipants": "Active participants (7 days)",
+          "medianFirstResponse": "First response (median)",
+          "notAvailable": "Not available",
+          "noData": "There are no posts in the community yet.",
+          "notProvisioned": "The community of this cohort is not active yet. It opens when the cohort is activated.",
+          "reason": {
+            "insufficientSample": "Hidden because there are still few answers.",
+            "noAnswers": "No question has been answered yet.",
+            "unavailable": "The service did not report this figure."
+          },
+          "duration": {
+            "seconds": "{{ count }} s",
+            "minutes": "{{ count }} min",
+            "hours": "{{ count }} h",
+            "days": "{{ count }} d"
+          },
+          "goToCommunity": "Go to the community",
+          "error": {
+            "title": "We couldn't load the community activity",
+            "description": "The community service didn't respond. Try again in a few minutes."
+          },
+          "forbidden": {
+            "title": "You don't have access to the community activity",
+            "description": "It's available to whoever manages the course and to the teaching team of the cohort."
           }
         },
         "xp": {

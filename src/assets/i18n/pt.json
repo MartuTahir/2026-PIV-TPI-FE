@@ -14403,8 +14403,8 @@
       },
       "dashboardSummary": {
         "title": "Resumo da coorte",
-        "step1": "O resumo reúne os números de toda a coorte em quatro blocos: matrículas, presença, progresso e XP semanal.",
-        "step2": "Cursos conta as matrículas e a presença; Roadmap calcula o progresso e o XP, e cada bloco informa a data dos dados.",
+        "step1": "O resumo reúne os números de toda a coorte em cinco blocos: matrículas, presença, progresso, XP semanal e comunidade.",
+        "step2": "Cursos conta as matrículas e a presença; Roadmap calcula o progresso e o XP; Comunidade conta a atividade do fórum. Cada bloco informa a data dos dados.",
         "step3": "Quando não é possível calcular algo ou o grupo é pequeno demais, você vê «Não disponível» com o motivo: isso não significa zero."
       }
     },
@@ -27671,6 +27671,43 @@
           "forbidden": {
             "title": "Você não tem acesso a este progresso",
             "description": "Quem administra o curso e quem o leciona, se for dono da coorte, o vê."
+          }
+        },
+        "community": {
+          "title": "Comunidade",
+          "summary": "Publicações: {{ posts }} · Perguntas sem resposta: {{ unanswered }}",
+          "summaryNoData": "Ainda não há publicações",
+          "summaryNotProvisioned": "Ainda não está ativa",
+          "loading": "Carregando a atividade da comunidade…",
+          "updatedAt": "Dados de Comunidade em {{ date }}",
+          "posts": "Publicações",
+          "questionsUnanswered": "Perguntas sem resposta",
+          "answersValidated": "Respostas validadas por docentes",
+          "openReports": "Denúncias abertas",
+          "activeParticipants": "Participantes ativos (7 dias)",
+          "medianFirstResponse": "Primeira resposta (mediana)",
+          "notAvailable": "Não disponível",
+          "noData": "Ainda não há publicações na comunidade.",
+          "notProvisioned": "A comunidade desta coorte ainda não está ativa. Ela é habilitada quando a coorte é ativada.",
+          "reason": {
+            "insufficientSample": "Oculto porque ainda há poucas respostas.",
+            "noAnswers": "Ainda não há perguntas respondidas.",
+            "unavailable": "O serviço não informou este dado."
+          },
+          "duration": {
+            "seconds": "{{ count }} s",
+            "minutes": "{{ count }} min",
+            "hours": "{{ count }} h",
+            "days": "{{ count }} d"
+          },
+          "goToCommunity": "Ir para a comunidade",
+          "error": {
+            "title": "Não conseguimos carregar a atividade da comunidade",
+            "description": "O serviço de comunidade não respondeu. Tente novamente em alguns minutos."
+          },
+          "forbidden": {
+            "title": "Você não tem acesso à atividade da comunidade",
+            "description": "Quem administra o curso e a equipe docente da coorte a veem."
           }
         },
         "xp": {

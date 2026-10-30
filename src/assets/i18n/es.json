@@ -14405,8 +14405,8 @@
       },
       "dashboardSummary": {
         "title": "Resumen de la cohorte",
-        "step1": "El Resumen junta los números de toda la cohorte en cuatro bloques: matrícula, asistencia, avance y XP semanal.",
-        "step2": "Matrícula y asistencia las cuenta Cursos; el avance y la XP los calcula Roadmap, y cada bloque dice a qué fecha están los datos.",
+        "step1": "El Resumen junta los números de toda la cohorte en cinco bloques: matrícula, asistencia, avance, XP semanal y comunidad.",
+        "step2": "Matrícula y asistencia las cuenta Cursos; el avance y la XP los calcula Roadmap; la actividad del foro, Comunidad. Cada bloque dice a qué fecha están los datos.",
         "step3": "Si algo no se puede calcular o el grupo es muy chico, ves «No disponible» con el motivo: no significa que valga cero."
       }
     },
@@ -27540,6 +27540,43 @@
           "forbidden": {
             "title": "No tenés acceso a este avance",
             "description": "Lo ven quienes administran el curso y quien lo dicta, si es dueño de la cohorte."
+          }
+        },
+        "community": {
+          "title": "Comunidad",
+          "summary": "Publicaciones: {{ posts }} · Preguntas sin responder: {{ unanswered }}",
+          "summaryNoData": "Todavía no hay publicaciones",
+          "summaryNotProvisioned": "Todavía no está activa",
+          "loading": "Cargando la actividad de la comunidad…",
+          "updatedAt": "Datos de Comunidad al {{ date }}",
+          "posts": "Publicaciones",
+          "questionsUnanswered": "Preguntas sin responder",
+          "answersValidated": "Respuestas validadas por docentes",
+          "openReports": "Reportes abiertos",
+          "activeParticipants": "Participantes activos (7 días)",
+          "medianFirstResponse": "Primera respuesta (mediana)",
+          "notAvailable": "No disponible",
+          "noData": "Todavía no hay publicaciones en la comunidad.",
+          "notProvisioned": "La comunidad de esta cohorte todavía no está activa. Se habilita cuando se activa la cohorte.",
+          "reason": {
+            "insufficientSample": "Se oculta porque todavía hay pocas respuestas.",
+            "noAnswers": "Todavía no hay preguntas respondidas.",
+            "unavailable": "El servicio no informó este dato."
+          },
+          "duration": {
+            "seconds": "{{ count }} s",
+            "minutes": "{{ count }} min",
+            "hours": "{{ count }} h",
+            "days": "{{ count }} d"
+          },
+          "goToCommunity": "Ir a la comunidad",
+          "error": {
+            "title": "No pudimos cargar la actividad de la comunidad",
+            "description": "El servicio de comunidad no respondió. Probá de nuevo en unos minutos."
+          },
+          "forbidden": {
+            "title": "No tenés acceso a la actividad de la comunidad",
+            "description": "La ven quienes administran el curso y el equipo docente de la cohorte."
           }
         },
         "xp": {
