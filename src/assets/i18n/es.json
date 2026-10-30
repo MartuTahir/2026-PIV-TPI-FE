@@ -18924,6 +18924,7 @@
         },
         "errors": {
           "VERIFICATION_ALREADY_OPEN": "Ya hay una verificación en curso para este curso.",
+          "statusUnavailable": "No pudimos actualizar el estado de la verificación. Lo que ves puede estar desactualizado.",
           "CALIBRATION_ACTIVATION_NOT_ACTIVE": "La calibración ya no está activa. Recargá la página.",
           "CALIBRATED_PROVIDER_UNAVAILABLE": "El modelo calibrado no está disponible ahora. Probá más tarde.",
           "CALIBRATION_VERIFICATION_PENDING": "La calibración tiene una verificación pendiente.",
