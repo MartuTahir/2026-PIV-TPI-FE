@@ -1,10 +1,14 @@
+import { CdkDrag, CdkDragDrop, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
   effect,
+  ElementRef,
   inject,
+  Injector,
   input,
   linkedSignal,
   output,
@@ -90,6 +94,17 @@ const VIEW_KEY = 'tpi.view.admin.llmProviders';
 const CARDS_PAGE_SIZE = 6;
 const LIST_PAGE_SIZE = 10;
 
+const orderKey = (scope: string): string => `tpi.order.admin.llmProviders.${scope}`;
+
+function savedOrder(scope: string): readonly string[] {
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(orderKey(scope)) ?? '[]');
+    return Array.isArray(raw) ? raw.filter((id): id is string => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
 function savedView(): ViewMode {
   try {
     return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'cards';
@@ -149,6 +164,8 @@ const ONNX_PROTOCOL = 'onnx-local';
   selector: 'app-llm-providers-panel',
   imports: [
     AnnouncePaginationDirective,
+    CdkDrag,
+    CdkDropList,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
@@ -191,7 +208,21 @@ export class LlmProvidersPanelComponent {
   readonly protocols = this.service.protocolsResource(() => this.scope());
   readonly status = this.service.statusResource(() => this.scope());
 
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+
   readonly mode = signal<ViewMode>(savedView());
+  /** The ids of the providers in the order the person left them, kept per scope in this browser. */
+  private readonly order = linkedSignal<readonly string[]>(() => savedOrder(this.scope().kind));
+  /** Every provider in the chosen order; the ones without a saved place go last, as they came. */
+  private readonly sorted = computed(() => {
+    const order = this.order();
+    const rank = (card: ProviderCard): number => {
+      const index = order.indexOf(card.id);
+      return index < 0 ? Number.MAX_SAFE_INTEGER : index;
+    };
+    return [...this.cards.value()].sort((a, b) => rank(a) - rank(b));
+  });
   readonly pageSize = computed(() => (this.mode() === 'cards' ? CARDS_PAGE_SIZE : LIST_PAGE_SIZE));
   /**
    * Keeps the first visible provider on screen when the page size changes with the view (cards
@@ -236,8 +267,52 @@ export class LlmProvidersPanelComponent {
   readonly vaultDown = computed(() => this.status.value()?.reachable === false);
   readonly total = computed(() => this.cards.value().length);
   readonly visible = computed(() =>
-    this.cards.value().slice(this.page() * this.pageSize(), (this.page() + 1) * this.pageSize()),
+    this.sorted().slice(this.page() * this.pageSize(), (this.page() + 1) * this.pageSize()),
   );
+
+  /** @param event a provider dropped in its new place of the page */
+  drop(event: CdkDragDrop<unknown>): void {
+    const offset = this.page() * this.pageSize();
+    this.reorder(offset + event.previousIndex, offset + event.currentIndex);
+  }
+
+  /**
+   * Keyboard alternative to dragging: the handle moves the provider one place inside its page
+   * and keeps the focus on it.
+   *
+   * @param index the place of the provider in the page now
+   * @param offset -1 to move it earlier, 1 later
+   */
+  moveCard(index: number, offset: -1 | 1): void {
+    const id = this.visible()[index]?.id;
+    const target = index + offset;
+    if (!id || target < 0 || target >= this.visible().length) {
+      return;
+    }
+    const base = this.page() * this.pageSize();
+    this.reorder(base + index, base + target);
+    afterNextRender(
+      () =>
+        this.host.nativeElement
+          .querySelector<HTMLElement>(`[data-item="${id}"] .card-handle`)
+          ?.focus(),
+      { injector: this.injector },
+    );
+  }
+
+  private reorder(from: number, to: number): void {
+    const ids = this.sorted().map(card => card.id);
+    if (from === to || to < 0 || to >= ids.length) {
+      return;
+    }
+    moveItemInArray(ids, from, to);
+    this.order.set(ids);
+    try {
+      localStorage.setItem(orderKey(this.scope().kind), JSON.stringify(ids));
+    } catch {
+      // The order is a convenience: without storage it lasts until the page is reloaded.
+    }
+  }
   readonly keyCount = computed(
     () => this.cards.value().filter(card => this.needsKeyFor(card)).length,
   );

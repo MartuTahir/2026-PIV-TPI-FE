@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Event as RouterEvent, NavigationStart, Router } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
-import { it, vi } from 'vitest';
+import { afterEach, beforeEach, it, vi } from 'vitest';
 
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideEnglishI18n, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
@@ -137,6 +137,53 @@ describe('LlmProvidersPanelComponent', () => {
     render(MINE_SCOPE);
 
     expect(panel.addableProtocols().map(protocol => protocol.key)).not.toContain('onnx-local');
+  });
+
+  describe('reordering the providers', () => {
+    beforeEach(() => localStorage.clear());
+    afterEach(() => localStorage.clear());
+
+    const names = (host: HTMLElement): string[] =>
+      Array.from(host.querySelectorAll('li[data-item]')).map(li => li.getAttribute('data-item')!);
+
+    it('draggingAProvider_changesTheOrder_andTheNextVisitFindsItThere', () => {
+      const host = render();
+      const first = names(host);
+      expect(first.length).toBe(3);
+
+      panel.drop({ previousIndex: 2, currentIndex: 0 } as never);
+      fixture.detectChanges();
+
+      const moved = names(host);
+      expect(moved).toEqual([first[2], first[0], first[1]]);
+
+      // A new visit reads the saved order.
+      fixture.destroy();
+      TestBed.resetTestingModule();
+      expect(names(render())).toEqual(moved);
+    });
+
+    it('theHandleMovesAProviderOnePlaceWithTheKeyboard_andTheEndsDoNotMove', () => {
+      const host = render();
+      const first = names(host);
+
+      panel.moveCard(1, -1);
+      fixture.detectChanges();
+      expect(names(host)).toEqual([first[1], first[0], first[2]]);
+
+      panel.moveCard(0, -1);
+      panel.moveCard(2, 1);
+      fixture.detectChanges();
+      expect(names(host)).toEqual([first[1], first[0], first[2]]);
+    });
+
+    it('everyCardHasAHandleWithItsOwnName', () => {
+      const host = render();
+
+      const handles = Array.from(host.querySelectorAll('.card-handle'));
+      expect(handles.length).toBe(3);
+      expect(handles[0].getAttribute('aria-label')).toContain('Mover');
+    });
   });
 
   it('showsOneCardPerProviderAndTheVaultLine', () => {

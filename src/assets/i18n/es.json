@@ -11509,6 +11509,7 @@
           "custom": "Ollama u otro servidor compatible. Pedís la URL base y la clave."
         },
         "card": {
+          "move": "Mover {{ name }}. Arrastralo o usá las flechas para cambiar el orden.",
           "actions": "Acciones",
           "createdAt": "Cargada el {{ date }}",
           "rotatedAt": "Rotada el {{ date }}",

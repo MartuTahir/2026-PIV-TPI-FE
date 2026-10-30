@@ -41,6 +41,25 @@
       [live]="!detailOpen()"
       [compact]="true"
     />
+    @if (sortable()) {
+      <!-- Six dots, shown on hover or focus; the arrow keys move the card. -->
+      <button
+        genericButton
+        variant="quiet"
+        size="sm"
+        iconOnly
+        type="button"
+        class="card-handle"
+        cdkDragHandle
+        [attr.aria-label]="'admin.llm.providers.card.move' | t: { name: provider.displayName }"
+        (keydown.arrowup)="onMoveKey($event, -1)"
+        (keydown.arrowleft)="onMoveKey($event, -1)"
+        (keydown.arrowdown)="onMoveKey($event, 1)"
+        (keydown.arrowright)="onMoveKey($event, 1)"
+      >
+        <span class="grip" aria-hidden="true"></span>
+      </button>
+    }
     <generic-dropdown
       align="right"
       iconOnly

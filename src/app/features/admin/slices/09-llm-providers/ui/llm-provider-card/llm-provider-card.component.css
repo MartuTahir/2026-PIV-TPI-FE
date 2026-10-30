@@ -163,3 +163,36 @@
     justify-self: start;
   }
 }
+
+/* Six dots in the row of the menu: they show when the pointer is over the card or on focus. */
+.card-handle {
+  color: var(--tpi-text-secondary);
+  cursor: grab;
+  opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease-out);
+  touch-action: none;
+}
+
+.card-handle:active {
+  cursor: grabbing;
+}
+
+.card-handle:focus-visible,
+.provider:hover .card-handle {
+  opacity: 1;
+}
+
+/* No hover on touch screens: the handle is always there. */
+@media (hover: none) {
+  .card-handle {
+    opacity: 1;
+  }
+}
+
+/* Six small dots (2 x 3) drawn in CSS, so their size does not depend on a font. */
+.grip {
+  display: block;
+  width: 10px;
+  height: 15px;
+  background: radial-gradient(circle, currentcolor 1px, transparent 1.4px) 0 0 / 5px 5px;
+}

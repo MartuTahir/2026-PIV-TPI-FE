@@ -112,10 +112,19 @@
   } @else if (total() === 0) {
     <generic-empty-state [title]="copy().emptyTitle | t" [description]="copy().empty | t" />
   } @else {
-    <ul class="list" [class.cards]="mode() === 'cards'" role="list">
-      @for (card of visible(); track card.id) {
-        <li>
+    <ul
+      class="list"
+      [class.cards]="mode() === 'cards'"
+      role="list"
+      cdkDropList
+      [cdkDropListOrientation]="mode() === 'cards' ? 'mixed' : 'vertical'"
+      (cdkDropListDropped)="drop($event)"
+    >
+      @for (card of visible(); track card.id; let index = $index) {
+        <li cdkDrag cdkDragPreviewContainer="parent" [attr.data-item]="card.id">
           <app-llm-provider-card
+            [sortable]="true"
+            (moveRequested)="moveCard(index, $event)"
             [card]="card"
             [protocolName]="protocolName(card)"
             [destination]="destination(card)"

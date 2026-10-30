@@ -11509,6 +11509,7 @@
           "custom": "Ollama or another compatible server. You provide the base URL and key."
         },
         "card": {
+          "move": "Move {{ name }}. Drag it or use the arrow keys to change the order.",
           "actions": "Actions",
           "createdAt": "Loaded on {{ date }}",
           "rotatedAt": "Rotated on {{ date }}",
