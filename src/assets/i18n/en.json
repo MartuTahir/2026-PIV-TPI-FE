@@ -11027,6 +11027,7 @@
         },
         "manager": {
           "lead": "From here you manage the accounts, access and courses of the institution.",
+          "leadRestricted": "From here you access the institution's management.",
           "navLabel": "Quick links",
           "none": "Your role has no Backoffice sections available."
         },
@@ -26670,7 +26671,7 @@
     "manager": {
       "pendingAccess": "Access requests",
       "pendingAccounts": "Pending accounts",
-      "activeCourses": "Managed courses",
+      "activeCourses": "Active managed courses",
       "accessTitle": "Whitelist requests",
       "viewWhitelist": "Open whitelist",
       "noRequests": "No pending requests.",
@@ -26681,7 +26682,7 @@
       "pendingEmail": "Pending email",
       "pendingCourse": "Pending course",
       "coursesTitle": "Courses you manage",
-      "noCourses": "You have no managed courses."
+      "noCourses": "You have no active courses to manage."
     }
   },
   "iaGovernance": {

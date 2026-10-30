@@ -11027,6 +11027,7 @@
         },
         "manager": {
           "lead": "Desde acá gestionás las cuentas, los accesos y los cursos de la institución.",
+          "leadRestricted": "Desde acá accedés a la gestión de la institución.",
           "navLabel": "Accesos rápidos",
           "none": "Tu rol no tiene secciones del Backoffice disponibles."
         },
@@ -26670,7 +26671,7 @@
     "manager": {
       "pendingAccess": "Solicitudes de acceso",
       "pendingAccounts": "Cuentas pendientes",
-      "activeCourses": "Cursos gestionados",
+      "activeCourses": "Cursos activos gestionados",
       "accessTitle": "Solicitudes de whitelist",
       "viewWhitelist": "Abrir whitelist",
       "noRequests": "No hay solicitudes pendientes.",
@@ -26681,7 +26682,7 @@
       "pendingEmail": "Pendiente de email",
       "pendingCourse": "Pendiente de curso",
       "coursesTitle": "Cursos que gestionás",
-      "noCourses": "No tenés cursos gestionados."
+      "noCourses": "No tenés cursos activos para gestionar."
     }
   },
   "iaGovernance": {
