@@ -549,3 +549,104 @@ describe('LearningMapCanvasComponent node movement', () => {
     expect(moved).not.toHaveBeenCalled();
   });
 });
+
+describe('manual region placement', () => {
+  beforeEach(() => {
+    localStorage.removeItem('roadmap.visual-layout.test');
+    mount(['A']);
+    fixture.componentRef.setInput('connectMode', false);
+    fixture.componentRef.setInput('manualEditing', true);
+    fixture.componentRef.setInput('manualLayoutKey', 'roadmap.visual-layout.test');
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    localStorage.removeItem('roadmap.visual-layout.test');
+    localStorage.removeItem('roadmap.visual-layout.test.edges');
+  });
+
+  it('moves the region and its node by pointer and saves a local visual preference', () => {
+    const beforeRegion = layout().regions.get('u1')!;
+    const beforeNode = layout().nodes.get('A')!;
+    const move = host().querySelector<HTMLElement>('.region-move')!;
+    pointer(move, 'pointerdown', 100, 100);
+    pointer(move, 'pointermove', 150, 130);
+    pointer(move, 'pointerup', 150, 130);
+    fixture.detectChanges();
+    expect(layout().regions.get('u1')!.x).toBe(beforeRegion.x + 50);
+    expect(layout().regions.get('u1')!.y).toBe(beforeRegion.y + 30);
+    expect(layout().nodes.get('A')!.x).toBe(beforeNode.x + 50);
+    expect(layout().nodes.get('A')!.y).toBe(beforeNode.y + 30);
+    expect(JSON.parse(localStorage.getItem('roadmap.visual-layout.test')!)).toEqual([
+      ['u1', { x: 50, y: 30 }],
+    ]);
+  });
+
+  it('moves with arrow keys and restores the automatic map on reset', () => {
+    const before = layout().regions.get('u1')!;
+    const move = host().querySelector<HTMLElement>('.region-move')!;
+    move.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    fixture.detectChanges();
+    expect(layout().regions.get('u1')!.x).toBe(before.x + 10);
+    const reset = [
+      ...host().querySelectorAll<HTMLButtonElement>('app-learning-map-toolbar button'),
+    ].find(button => button.textContent?.includes('Restablecer mapa'));
+    expect(reset).toBeDefined();
+    reset!.click();
+    fixture.detectChanges();
+    expect(layout().regions.get('u1')!.x).toBe(before.x);
+    expect(localStorage.getItem('roadmap.visual-layout.test')).toBeNull();
+  });
+
+  it('does not offer placement controls in read-only mode', () => {
+    fixture.componentRef.setInput('manualEditing', false);
+    fixture.detectChanges();
+    expect(host().querySelector('.region-move')).toBeNull();
+  });
+
+  it('restores offsets for the same layout key without leaking to another map', () => {
+    const before = layout().regions.get('u1')!;
+    const move = host().querySelector<HTMLElement>('.region-move')!;
+    move.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    fixture.detectChanges();
+    fixture.componentRef.setInput('manualLayoutKey', 'roadmap.visual-layout.other');
+    fixture.detectChanges();
+    expect(layout().regions.get('u1')!.x).toBe(before.x);
+    fixture.componentRef.setInput('manualLayoutKey', 'roadmap.visual-layout.test');
+    fixture.detectChanges();
+    expect(layout().regions.get('u1')!.x).toBe(before.x + 10);
+  });
+
+  it('moves a selected relation using its separate drag handle', () => {
+    fixture.componentRef.setInput('units', [
+      { id: 'u1', name: 'U1', icon: '🌲', accent: 'success', nodes: [node('A')] },
+      { id: 'u2', name: 'U2', icon: '🌲', accent: 'success', nodes: [node('B')] },
+    ]);
+    fixture.componentRef.setInput('relations', [
+      {
+        key: 'a-b',
+        sourceId: 'A',
+        targetId: 'B',
+        kind: 'requires',
+        lineStyle: 'solid',
+        directed: true,
+        label: 'Requiere',
+        sentence: 'B requiere A',
+        hidden: false,
+      },
+    ]);
+    fixture.componentRef.setInput('selectedRelationKey', 'a-b');
+    fixture.detectChanges();
+    const move = host().querySelector<HTMLElement>('.edge-move')!;
+    expect(move).not.toBeNull();
+    const before = host().querySelector('path.edge')!.getAttribute('d');
+    pointer(move, 'pointerdown', 100, 100);
+    pointer(move, 'pointermove', 100, 90);
+    pointer(move, 'pointerup', 100, 90);
+    fixture.detectChanges();
+    expect(host().querySelector('path.edge')!.getAttribute('d')).not.toBe(before);
+    expect(JSON.parse(localStorage.getItem('roadmap.visual-layout.test.edges')!)).toEqual([
+      ['a-b', { x: 0, y: -10 }],
+    ]);
+  });
+});

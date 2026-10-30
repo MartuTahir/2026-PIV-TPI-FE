@@ -318,6 +318,8 @@
           </generic-empty-state>
         }
         <app-learning-map-canvas
+          [manualEditing]="canCreateSections()"
+          [manualLayoutKey]="manualLayoutKey()"
           [nodeShape]="nodeShape()"
           (nodeShapeChange)="setNodeShape($event)"
           [batchSelectedKeys]="batchActive() ? batchSelectedKeys() : []"

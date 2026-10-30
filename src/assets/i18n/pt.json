@@ -31153,6 +31153,7 @@
   "graphEditor": {
     "batch": {
       "start": "Conectar várias fontes",
+      "close": "Fechar conexão de requisitos",
       "heading": "Conectar requisitos",
       "instructions": "Selecione fontes no mapa ou na lista e escolha um destino.",
       "target": "Destino",
@@ -31522,6 +31523,12 @@
       "source": "Origem da relação",
       "pickTarget": "Origem: «{{ name }}». Escolha o destino.",
       "nodeCount": "{{ n }} nós",
+      "moveSection": "Mover seção {{ name }}. Use as setas do teclado para ajustar sua posição",
+      "moveEdge": "Mover trajeto de {{ name }}. Use as setas do teclado para ajustar sua posição",
+      "edgeRouteBlocked": "O trajeto não pode atravessar um nó nem sair do mapa.",
+      "sectionPosition": "Seção {{ name }} movida para X {{ x }}, Y {{ y }}.",
+      "edgePosition": "Trajeto movido para X {{ x }}, Y {{ y }}.",
+      "resetLayout": "Restaurar mapa",
       "emptyUnit": "Ainda sem nós.",
       "view": {
         "collapsedAnnounce": "«{{ unit }}» recolhida.",

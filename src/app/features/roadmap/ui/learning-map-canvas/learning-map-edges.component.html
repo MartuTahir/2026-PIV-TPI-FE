@@ -1,0 +1,79 @@
+<svg
+  class="edges"
+  role="group"
+  [attr.aria-label]="'graphEditor.graph.caption' | t"
+  [attr.width]="width()"
+  [attr.height]="height()"
+  [attr.viewBox]="'0 0 ' + width() + ' ' + height()"
+>
+  <defs>
+    @for (tone of ['normal', 'focus', 'info']; track tone) {
+      <marker
+        [attr.id]="'lm-arrow-' + tone"
+        viewBox="0 0 10 10"
+        refX="9"
+        refY="5"
+        markerWidth="8"
+        markerHeight="8"
+        markerUnits="userSpaceOnUse"
+        orient="auto"
+      >
+        <path [attr.class]="'arrow-head is-' + tone" d="M 0 0 L 10 5 L 0 10 z" />
+      </marker>
+    }
+  </defs>
+  @for (item of drawn(); track item.relation.key) {
+    <g
+      class="edge-group"
+      [attr.data-emphasis]="item.emphasis"
+      [attr.data-kind]="item.relation.kind"
+      [attr.data-style]="item.relation.lineStyle"
+      (pointerenter)="hovered.emit(item.members[0])"
+      (pointerleave)="hovered.emit(null)"
+    >
+      <path
+        class="edge"
+        [attr.d]="item.route.d"
+        [class.is-hidden]="item.relation.hidden"
+        [attr.marker-end]="
+          item.relation.directed
+            ? item.emphasis === 'focus'
+              ? 'url(#lm-arrow-focus)'
+              : item.relation.kind === 'info'
+                ? 'url(#lm-arrow-info)'
+                : 'url(#lm-arrow-normal)'
+            : null
+        "
+      />
+      <!-- Wide invisible stroke: easy to click; keyboard users use the inspector list. -->
+      <path
+        class="edge-hit"
+        role="button"
+        tabindex="0"
+        [attr.aria-label]="item.relation.sentence"
+        [attr.data-edge-key]="item.relation.key"
+        [attr.aria-pressed]="selectedRelationKey() === item.relation.key"
+        [attr.d]="item.route.d"
+        (keydown)="edgeKeydown.emit({ event: $event, item })"
+        (focus)="hovered.emit(item.members[0]); focused.emit(item.relation.key)"
+        (blur)="edgeBlurred.emit($event)"
+        (keydown.enter)="edgeChosen.emit(item)"
+        (keydown.space)="$event.preventDefault(); edgeChosen.emit(item)"
+        (click)="edgeChosen.emit(item)"
+      >
+        <title>{{ item.relation.sentence }}</title>
+      </path>
+    </g>
+  }
+  @for (pending of pendingPaths(); track pending.key) {
+    <path class="pending-link" [attr.d]="pending.d" marker-end="url(#lm-arrow-info)" />
+  }
+  @if (previewPath(); as preview) {
+    <path
+      class="preview-link"
+      [class.is-valid]="previewValid()"
+      [attr.d]="preview"
+      marker-end="url(#lm-arrow-focus)"
+    />
+  }
+</svg>

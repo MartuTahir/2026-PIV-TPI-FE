@@ -1133,3 +1133,58 @@ describe('typed edge endpoints', () => {
     ).toBe(true);
   });
 });
+
+describe('manual relation routing', () => {
+  afterEach(() => {
+    localStorage.removeItem('roadmap.visual-layout.edge-test.edges');
+    TestBed.resetTestingModule();
+  });
+
+  it('exposes a keyboard handle only for an editable selected edge', () => {
+    fixture = mount(UNITS, [REQUIRES_A_E], {
+      manualEditing: true,
+      manualLayoutKey: 'roadmap.visual-layout.edge-test',
+      selectedRelationKey: REQUIRES_A_E.key,
+    });
+    const handle = host().querySelector<HTMLButtonElement>('.edge-move');
+    expect(handle).not.toBeNull();
+    const pathBefore = host().querySelector('path.edge')!.getAttribute('d');
+    handle!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    fixture.detectChanges();
+    expect(host().querySelector('path.edge')!.getAttribute('d')).not.toBe(pathBefore);
+    expect(JSON.parse(localStorage.getItem('roadmap.visual-layout.edge-test.edges')!)).toEqual([
+      [REQUIRES_A_E.key, { x: 0, y: -10 }],
+    ]);
+    setInput('manualEditing', false);
+    expect(host().querySelector('.edge-move')).toBeNull();
+  });
+
+  it('keeps the relation attached when its region moves', () => {
+    fixture = mount(UNITS, [REQUIRES_A_E], { manualEditing: true });
+    const read = fixture.componentInstance as unknown as {
+      drawn: () => { route: { points: readonly { x: number; y: number }[] } }[];
+    };
+    const before = read.drawn()[0].route.points[0];
+    const handle = region('u1').querySelector<HTMLButtonElement>('.region-move')!;
+    handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    fixture.detectChanges();
+    const moved = layout().nodes.get('A')!;
+    expect([moved.x, moved.x + moved.width]).toContain(read.drawn()[0].route.points[0].x);
+    expect(read.drawn()[0].route.points[0].y).toBe(before.y);
+  });
+
+  it('rejects an edited route that would cross a node', () => {
+    fixture = mount(UNITS, [REQUIRES_A_E], {
+      manualEditing: true,
+      selectedRelationKey: REQUIRES_A_E.key,
+    });
+    const before = host().querySelector('path.edge')!.getAttribute('d');
+    const handle = host().querySelector<HTMLButtonElement>('.edge-move')!;
+    handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    fixture.detectChanges();
+    expect(host().querySelector('path.edge')!.getAttribute('d')).toBe(before);
+    expect(host().querySelector('p.visually-hidden[aria-live="polite"]')?.textContent).toContain(
+      'No se puede mover el recorrido',
+    );
+  });
+});

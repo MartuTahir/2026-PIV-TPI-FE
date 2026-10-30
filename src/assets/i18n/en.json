@@ -31979,6 +31979,7 @@
   "graphEditor": {
     "batch": {
       "start": "Connect multiple sources",
+      "close": "Close connect prerequisites",
       "heading": "Connect requirements",
       "instructions": "Select sources on the map or in the list and choose a destination.",
       "target": "Destination",
@@ -32348,6 +32349,12 @@
       "source": "Source of the relation",
       "pickTarget": "Source: “{{ name }}”. Choose the target.",
       "nodeCount": "{{ n }} nodes",
+      "moveSection": "Move section {{ name }}. Use the arrow keys to adjust its position",
+      "moveEdge": "Move path of {{ name }}. Use the arrow keys to adjust its position",
+      "edgeRouteBlocked": "The path cannot cross a node or leave the map.",
+      "sectionPosition": "Section {{ name }} moved to X {{ x }}, Y {{ y }}.",
+      "edgePosition": "Path moved to X {{ x }}, Y {{ y }}.",
+      "resetLayout": "Reset map",
       "emptyUnit": "No nodes yet.",
       "view": {
         "collapsedAnnounce": "“{{ unit }}” collapsed.",

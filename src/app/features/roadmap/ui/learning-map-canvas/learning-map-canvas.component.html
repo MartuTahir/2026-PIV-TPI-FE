@@ -1,82 +1,20 @@
 <!-- TODO(ui-kit): replace with the institutional graph once it has regions and typed edges -->
 <div class="frame">
-  <div class="hud zoom-tools" role="group" [attr.aria-label]="'graphEditor.canvas.zoomTools' | t">
-    <button
-      type="button"
-      genericButton
-      variant="quiet"
-      size="sm"
-      [attr.aria-label]="'graphEditor.graph.zoomOut' | t"
-      (click)="zoomBy(1 / 1.15)"
-    >
-      −
-    </button>
-    @if (keyboardSource()) {
-      <button type="button" genericButton variant="quiet" size="sm" (click)="createFromKeyboard()">
-        {{ 'graphEditor.connect.create' | t }}
-      </button>
-    }
-    @if (keyboardSource()) {
-      <button
-        type="button"
-        genericButton
-        variant="quiet"
-        size="sm"
-        (click)="cancelTouchConnection()"
-      >
-        {{ 'graphEditor.overview.cancel' | t }}
-      </button>
-    }
-    @if (keyboardSource() && keyboardTarget()) {
-      <button type="button" genericButton variant="quiet" size="sm" (click)="confirmTouchTarget()">
-        {{ 'graphEditor.overview.confirm' | t }}
-      </button>
-    }
-    <span class="zoom-value" aria-live="polite">{{ zoomPercent() }}%</span>
-    <button
-      type="button"
-      genericButton
-      variant="quiet"
-      size="sm"
-      [attr.aria-label]="'graphEditor.graph.zoomIn' | t"
-      (click)="zoomBy(1.15)"
-    >
-      +
-    </button>
-    <button
-      type="button"
-      genericButton
-      variant="quiet"
-      size="sm"
-      [attr.aria-label]="'graphEditor.canvas.fit' | t"
-      [attr.title]="'graphEditor.canvas.fit' | t"
-      (click)="fit()"
-    >
-      <svg
-        class="hud-icon"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        aria-hidden="true"
-      >
-        <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
-      </svg>
-    </button>
-    <generic-segmented
-      class="hud-shape"
-      size="sm"
-      [label]="'graphEditor.nodeShape.label' | t"
-      [options]="shapeOptions()"
-      [value]="nodeShape()"
-      (valueChange)="setShape($event)"
-    />
-    <p class="hud-legend">
-      <span class="hud-swatch" aria-hidden="true"></span>
-      {{ 'graphEditor.legend.hud' | t }}
-    </p>
-  </div>
+  <app-learning-map-toolbar
+    [hasSource]="keyboardSource() !== null"
+    [hasTarget]="keyboardTarget() !== null"
+    [zoomPercent]="zoomPercent()"
+    [shapeOptions]="shapeOptions()"
+    [nodeShape]="nodeShape()"
+    [manualEditing]="manualEditing()"
+    (zoomRequested)="zoomBy($event)"
+    (fitRequested)="fit()"
+    (shapeChanged)="setShape($event)"
+    (createRequested)="createFromKeyboard()"
+    (cancelRequested)="cancelTouchConnection()"
+    (confirmRequested)="confirmTouchTarget()"
+    (resetLayoutRequested)="resetRegionLayout()"
+  />
 
   <div
     #viewport
@@ -174,6 +112,24 @@
                 {{ unit.name }}
               </button>
             </h3>
+            @if (manualEditing()) {
+              <button
+                type="button"
+                genericButton
+                variant="quiet"
+                size="sm"
+                class="region-move"
+                [attr.aria-label]="'graphEditor.canvas.moveSection' | t: { name: unit.name }"
+                [attr.title]="'graphEditor.canvas.moveSection' | t: { name: unit.name }"
+                (pointerdown)="startRegionMove($event, unit.id)"
+                (pointermove)="continueRegionMove($event)"
+                (pointerup)="finishRegionMove($event)"
+                (pointercancel)="finishRegionMove($event)"
+                (keydown)="moveRegionWithKey($event, unit.id)"
+              >
+                <span aria-hidden="true">↕</span>
+              </button>
+            }
             @if (viewOf(unit) === 'summary' && hiddenCount(unit) > 0) {
               <button
                 type="button"
@@ -367,85 +323,51 @@
         </section>
       }
 
-      <svg
-        class="edges"
-        role="group"
-        [attr.aria-label]="'graphEditor.graph.caption' | t"
-        [attr.width]="layout().width"
-        [attr.height]="layout().height"
-        [attr.viewBox]="'0 0 ' + layout().width + ' ' + layout().height"
-      >
-        <defs>
-          @for (tone of ['normal', 'focus', 'info']; track tone) {
-            <marker
-              [attr.id]="'lm-arrow-' + tone"
-              viewBox="0 0 10 10"
-              refX="9"
-              refY="5"
-              markerWidth="8"
-              markerHeight="8"
-              markerUnits="userSpaceOnUse"
-              orient="auto"
-            >
-              <path [attr.class]="'arrow-head is-' + tone" d="M 0 0 L 10 5 L 0 10 z" />
-            </marker>
-          }
-        </defs>
+      <app-learning-map-edges
+        [width]="layout().width"
+        [height]="layout().height"
+        [drawn]="drawn()"
+        [selectedRelationKey]="selectedRelationKey()"
+        [pendingPaths]="pendingPaths()"
+        [previewPath]="previewPath()"
+        [previewValid]="relationDrag()?.valid ?? false"
+        (hovered)="hoveredRelation.set($event)"
+        (focused)="focusedEdgeKey.set($event)"
+        (edgeBlurred)="onEdgeBlur($event)"
+        (edgeKeydown)="onEdgeKeydown($event.event, $event.item)"
+        (edgeChosen)="chooseRelation($event)"
+      />
+
+      @if (manualEditing()) {
         @for (item of drawn(); track item.relation.key) {
-          <g
-            class="edge-group"
-            [attr.data-emphasis]="item.emphasis"
-            [attr.data-kind]="item.relation.kind"
-            [attr.data-style]="item.relation.lineStyle"
-            (pointerenter)="hoveredRelation.set(item.members[0])"
-            (pointerleave)="hoveredRelation.set(null)"
-          >
-            <path
-              class="edge"
-              [attr.d]="item.route.d"
-              [class.is-hidden]="item.relation.hidden"
-              [attr.marker-end]="
-                item.relation.directed
-                  ? item.emphasis === 'focus'
-                    ? 'url(#lm-arrow-focus)'
-                    : item.relation.kind === 'info'
-                      ? 'url(#lm-arrow-info)'
-                      : 'url(#lm-arrow-normal)'
-                  : null
+          @if (
+            item.members.length === 1 &&
+            !item.hiddenRegions.length &&
+            selectedRelationKey() === item.relation.key
+          ) {
+            <button
+              type="button"
+              genericButton
+              variant="quiet"
+              size="sm"
+              class="edge-move"
+              [style.left.px]="item.route.label.x"
+              [style.top.px]="item.route.label.y"
+              [attr.aria-label]="
+                'graphEditor.canvas.moveEdge' | t: { name: item.relation.sentence }
               "
-            />
-            <!-- Wide invisible stroke: easy to click; keyboard users use the inspector list. -->
-            <path
-              class="edge-hit"
-              role="button"
-              tabindex="0"
-              [attr.aria-label]="item.relation.sentence"
-              [attr.data-edge-key]="item.relation.key"
-              [attr.aria-pressed]="selectedRelationKey() === item.relation.key"
-              [attr.d]="item.route.d"
-              (keydown)="onEdgeKeydown($event, item)"
-              (focus)="hoveredRelation.set(item.members[0]); focusedEdgeKey.set(item.relation.key)"
-              (blur)="onEdgeBlur($event)"
-              (keydown.enter)="chooseRelation(item)"
-              (keydown.space)="$event.preventDefault(); chooseRelation(item)"
-              (click)="chooseRelation(item)"
+              [attr.title]="'graphEditor.canvas.moveEdge' | t: { name: item.relation.sentence }"
+              (pointerdown)="startEdgeMove($event, item.relation.key)"
+              (pointermove)="continueEdgeMove($event)"
+              (pointerup)="finishEdgeMove($event)"
+              (pointercancel)="finishEdgeMove($event)"
+              (keydown)="moveEdgeWithKey($event, item.relation.key)"
             >
-              <title>{{ item.relation.sentence }}</title>
-            </path>
-          </g>
+              <span aria-hidden="true">↕</span>
+            </button>
+          }
         }
-        @for (pending of pendingPaths(); track pending.key) {
-          <path class="pending-link" [attr.d]="pending.d" marker-end="url(#lm-arrow-info)" />
-        }
-        @if (previewPath(); as preview) {
-          <path
-            class="preview-link"
-            [class.is-valid]="relationDrag()?.valid"
-            [attr.d]="preview"
-            marker-end="url(#lm-arrow-focus)"
-          />
-        }
-      </svg>
+      }
 
       @if (relationDrag(); as drag) {
         @if (drag.target) {
@@ -540,36 +462,15 @@
   </div>
 
   @if (layout().width > 0) {
-    <svg
-      class="minimap"
-      role="img"
-      [attr.aria-label]="'graphEditor.graph.minimap' | t"
-      [attr.viewBox]="minimapBox()"
-      preserveAspectRatio="xMidYMid meet"
-      (pointerdown)="onMinimapPointerDown($event)"
-      (pointermove)="onMinimapPointerMove($event)"
-      (pointerup)="onMinimapPointerUp($event)"
-      (pointercancel)="onMinimapPointerUp($event)"
-    >
-      @for (unit of visibleUnits(); track unit.id) {
-        <rect
-          class="minimap-region"
-          [attr.data-accent]="unit.accent"
-          [attr.x]="regionRect(unit.id).x"
-          [attr.y]="regionRect(unit.id).y"
-          [attr.width]="regionRect(unit.id).width"
-          [attr.height]="regionRect(unit.id).height"
-          rx="18"
-        />
-      }
-      <rect
-        class="minimap-view"
-        [attr.x]="visibleArea().x"
-        [attr.y]="visibleArea().y"
-        [attr.width]="visibleArea().width"
-        [attr.height]="visibleArea().height"
-      />
-    </svg>
+    <app-learning-map-minimap
+      [units]="visibleUnits()"
+      [regions]="layout().regions"
+      [box]="minimapBox()"
+      [visibleArea]="visibleArea()"
+      (pointerStarted)="onMinimapPointerDown($event)"
+      (pointerMoved)="onMinimapPointerMove($event)"
+      (pointerEnded)="onMinimapPointerUp($event)"
+    />
   }
 </div>
 

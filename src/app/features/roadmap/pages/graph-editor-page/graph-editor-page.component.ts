@@ -1342,6 +1342,15 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     () =>
       this.cohortContext.cohort()?.id === this.courseCohortId() && this.cohortContext.canWrite(),
   );
+  readonly manualLayoutKey = computed(() => {
+    const user = this.tokenStore.userId();
+    const organization = this.tokenStore.organizationId();
+    const course = this.courseCohortId();
+    const roadmap = this.activeRoadmapId() || this.store.roadmapId();
+    return user && organization && course && roadmap
+      ? `roadmap.visual-layout.${encodeURIComponent(JSON.stringify([organization, user, course, roadmap]))}`
+      : '';
+  });
 
   /** «Nueva sección» (structure pane, empty map): the chooser's section path, without the chooser. */
   openNewSection(): void {
@@ -2166,8 +2175,10 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     return [
       {
         id: 'batch',
-        label: this.i18n.t('graphEditor.batch.start'),
-        disabled: this.batchActive() || !!this.savingOwner(),
+        label: this.i18n.t(
+          this.batchActive() ? 'graphEditor.batch.close' : 'graphEditor.batch.start',
+        ),
+        disabled: !!this.savingOwner(),
       },
       ...(['all', 'requires', 'info'] as const).map(value => ({
         id: `filter:${value}`,
@@ -2186,8 +2197,10 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   });
 
   onViewMenu(id: string): void {
-    if (id === 'batch') this.startBatch();
-    else if (id === 'hidden') this.showHidden.update(value => !value);
+    if (id === 'batch') {
+      if (this.batchActive()) this.cancelBatch();
+      else this.startBatch();
+    } else if (id === 'hidden') this.showHidden.update(value => !value);
     else if (id.startsWith('filter:')) this.setFilter(id.slice('filter:'.length));
   }
 

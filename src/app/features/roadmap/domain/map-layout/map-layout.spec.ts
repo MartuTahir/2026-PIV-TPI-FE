@@ -107,6 +107,24 @@ describe('learning map layout pipeline', () => {
   const big = chain('b', 18);
   const small = chain('s', 3);
   const tiny = chain('t', 2);
+  it('gives small regions ample default space while collapsed regions keep only their header', () => {
+    const engine = new DagreLayoutEngine();
+    const expanded = engine.calculate(region(['node'])).regions.get('R')!;
+    const empty = engine.calculate(region([])).regions.get('R')!;
+    const collapsed = engine
+      .calculate({
+        ...region(['node']),
+        regions: [{ id: 'R', nodeIds: ['node'], shownIds: ['node'], collapsed: true }],
+      })
+      .regions.get('R')!;
+
+    expect(expanded.width).toBe(M.minRegionWidth);
+    expect(expanded.height).toBe(M.minRegionHeight);
+    expect(empty.width).toBe(M.minRegionWidth);
+    expect(empty.height).toBe(M.emptyRegionHeight);
+    expect(collapsed.width).toBe(M.minRegionWidth);
+    expect(collapsed.height).toBe(M.regionHeader);
+  });
   const input = (bigShown: string[]): LayoutInput => ({
     regions: [
       { id: 'S', nodeIds: small.ids, shownIds: small.ids, collapsed: false },

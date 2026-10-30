@@ -31979,6 +31979,7 @@
   "graphEditor": {
     "batch": {
       "start": "Conectar varias fuentes",
+      "close": "Cerrar conectar requisitos",
       "heading": "Conectar requisitos",
       "instructions": "Seleccioná fuentes en el mapa o en la lista y elegí un destino.",
       "target": "Destino",
@@ -32348,6 +32349,12 @@
       "source": "Origen de la relación",
       "pickTarget": "Origen: «{{ name }}». Elegí el destino.",
       "nodeCount": "{{ n }} nodos",
+      "moveSection": "Mover sección {{ name }}. Usá las flechas del teclado para ajustar su posición",
+      "moveEdge": "Mover recorrido de {{ name }}. Usá las flechas del teclado para ajustar su posición",
+      "edgeRouteBlocked": "No se puede mover el recorrido por encima de un nodo o fuera del mapa.",
+      "sectionPosition": "Sección {{ name }} movida a X {{ x }}, Y {{ y }}.",
+      "edgePosition": "Recorrido movido a X {{ x }}, Y {{ y }}.",
+      "resetLayout": "Restablecer mapa",
       "emptyUnit": "Sin nodos todavía.",
       "view": {
         "collapsedAnnounce": "«{{ unit }}» colapsada.",

@@ -961,6 +961,19 @@ describe('graph connection requests', () => {
     );
   });
 
+  it('closes and resets the batch panel from the view menu', () => {
+    const { page } = mount();
+    page.onViewMenu('batch');
+    expect(page.batchActive()).toBe(true);
+    expect(page.viewMenuItems().find(item => item.id === 'batch')?.disabled).toBe(false);
+    page.batchSources.set([{ id: 'A', kind: 'node' }]);
+    page.batchTarget.set({ id: 'u2', kind: 'section' });
+    page.onViewMenu('batch');
+    expect(page.batchActive()).toBe(false);
+    expect(page.batchSources()).toEqual([]);
+    expect(page.batchTarget()).toBeNull();
+  });
+
   it('uses the same connection command when picking a section prerequisite', () => {
     const { page, saveUnitRules } = mount();
     page.selectedUnitId.set('u2');

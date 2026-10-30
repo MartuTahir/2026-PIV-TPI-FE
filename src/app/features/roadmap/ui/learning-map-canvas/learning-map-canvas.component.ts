@@ -19,13 +19,17 @@ import {
 import {
   GenericButtonStyle,
   GenericDropdown,
-  GenericSegmented,
   type GenericMenuItem,
   type GenericSegmentedOption,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { DagreLayoutEngine } from '../../domain/map-layout/dagre-layout.engine';
+import {
+  offsetMapRegions,
+  routeViaWaypoint,
+  type RegionOffset,
+} from '../../domain/map-layout/manual-map-layout';
 import { ARROW_GAP, routeBoundedEdges, type RoutedEdge } from '../../domain/map-layout/edge-router';
 import {
   MAP_LAYOUT_ENGINE,
@@ -43,6 +47,9 @@ import {
   type MapCamera,
 } from '../../domain/map-layout/map-camera';
 import type { RegionAccent } from '../../domain/region-theme';
+import { LearningMapEdgesComponent } from './learning-map-edges.component';
+import { LearningMapToolbarComponent } from './learning-map-toolbar.component';
+import { LearningMapMinimapComponent } from './learning-map-minimap.component';
 
 /** Endpoint of a prerequisite connection on the map. */
 export interface LearningMapEndpoint {
@@ -203,7 +210,7 @@ export type RegionView = 'collapsed' | 'summary' | 'expanded';
 type Emphasis = 'focus' | 'normal' | 'dim';
 
 /** A line the template draws: one relation, or a group of them when an end is hidden. */
-interface DrawnRelation {
+export interface DrawnRelation {
   /** The relation drawn; for a group, the first one with the group's label. */
   readonly relation: LearningMapRelation;
   /** Keys of every relation this line stands for: more than one when grouped. */
@@ -255,7 +262,14 @@ const LABELS_ALL_FROM = 0.95;
   selector: 'app-learning-map-canvas',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [GenericDropdown, GenericButtonStyle, GenericSegmented, TPipe],
+  imports: [
+    GenericDropdown,
+    GenericButtonStyle,
+    TPipe,
+    LearningMapEdgesComponent,
+    LearningMapToolbarComponent,
+    LearningMapMinimapComponent,
+  ],
   templateUrl: './learning-map-canvas.component.html',
   styleUrl: './learning-map-canvas.component.css',
 })
@@ -277,6 +291,31 @@ export class LearningMapCanvasComponent {
    * them from the store with their theme and each card's rule in words (`canvasUnits`).
    */
   readonly units = input.required<readonly LearningMapUnit[]>();
+  /** Manual placement is an editor-only visual preference, not a roadmap mutation. */
+  readonly manualEditing = input(false);
+  readonly manualLayoutKey = input('');
+  private readonly regionOffsets = linkedSignal<string, ReadonlyMap<string, RegionOffset>>({
+    source: this.manualLayoutKey,
+    computation: key => this.readRegionOffsets(key),
+  });
+  private readonly edgeOffsets = linkedSignal<string, ReadonlyMap<string, RegionOffset>>({
+    source: this.manualLayoutKey,
+    computation: key => this.readRegionOffsets(key ? `${key}.edges` : ''),
+  });
+  private edgeMove: {
+    pointer: number;
+    id: string;
+    startX: number;
+    startY: number;
+    offset: RegionOffset;
+  } | null = null;
+  private regionMove: {
+    pointer: number;
+    id: string;
+    startX: number;
+    startY: number;
+    offset: RegionOffset;
+  } | null = null;
   readonly sectionMenus = input<ReadonlyMap<string, GenericMenuItem[]>>(new Map());
   readonly sectionAction = output<{ id: string; action: string }>();
   readonly nodeMenus = input<ReadonlyMap<string, GenericMenuItem[]>>(new Map());
@@ -521,7 +560,7 @@ export class LearningMapCanvasComponent {
    * One pipeline: inner layout of every region (from its full graph, showing the current view),
    * measured regions packed into the map, then relations routed on the reserved channels.
    */
-  protected readonly layout = computed<LayoutResult>(() => {
+  private readonly automaticLayout = computed<LayoutResult>(() => {
     const visible = this.visibleNodes();
     return this.engine.calculate({
       nodeShape: this.nodeShape(),
@@ -545,6 +584,206 @@ export class LearningMapCanvasComponent {
       labelWidth: this.labelWidth(),
     });
   });
+  protected readonly layout = computed(() =>
+    offsetMapRegions(this.automaticLayout(), this.regionOffsets()),
+  );
+
+  private readRegionOffsets(key: string): ReadonlyMap<string, RegionOffset> {
+    if (!key || typeof localStorage === 'undefined') return new Map();
+    try {
+      const parsed: unknown = JSON.parse(localStorage.getItem(key) ?? '[]');
+      if (!Array.isArray(parsed)) return new Map();
+      const offsets = new Map<string, RegionOffset>();
+      for (const entry of parsed) {
+        if (!Array.isArray(entry) || typeof entry[0] !== 'string') continue;
+        const point: unknown = entry[1];
+        if (!point || typeof point !== 'object' || !('x' in point) || !('y' in point)) continue;
+        if (typeof point.x !== 'number' || typeof point.y !== 'number') continue;
+        if (Number.isFinite(point.x) && Number.isFinite(point.y))
+          offsets.set(entry[0], point as RegionOffset);
+      }
+      return offsets;
+    } catch {
+      return new Map();
+    }
+  }
+
+  private writeRegionOffset(id: string, offset: RegionOffset, edge = false): void {
+    const next = new Map(edge ? this.edgeOffsets() : this.regionOffsets());
+    next.set(id, offset);
+    if (edge) this.edgeOffsets.set(next);
+    else this.regionOffsets.set(next);
+    const key = this.manualLayoutKey() ? `${this.manualLayoutKey()}${edge ? '.edges' : ''}` : '';
+    if (!key || typeof localStorage === 'undefined') return;
+    try {
+      localStorage.setItem(key, JSON.stringify([...next]));
+    } catch {
+      // Visual changes remain usable for this session if storage is unavailable.
+    }
+  }
+
+  protected resetRegionLayout(): void {
+    this.regionOffsets.set(new Map());
+    this.edgeOffsets.set(new Map());
+    const key = this.manualLayoutKey();
+    if (!key || typeof localStorage === 'undefined') return;
+    try {
+      localStorage.removeItem(key);
+      localStorage.removeItem(`${key}.edges`);
+    } catch {
+      // The automatic layout still takes effect for this session.
+    }
+  }
+
+  private moveRegionBy(id: string, offset: RegionOffset, dx: number, dy: number): void {
+    const region = this.layout().regions.get(id);
+    if (!region) return;
+    const parent = region.parentId ? this.layout().regions.get(region.parentId) : undefined;
+    const minimumX = parent ? parent.x + MAP_METRICS.regionPadding : 0;
+    const minimumY = parent ? parent.y + MAP_METRICS.regionHeader : 0;
+    const maxX = parent ? parent.x + parent.width - region.width : Number.POSITIVE_INFINITY;
+    const maxY = parent ? parent.y + parent.height - region.height : Number.POSITIVE_INFINITY;
+    const nextX = Math.max(minimumX, Math.min(maxX, region.x + dx));
+    const nextY = Math.max(minimumY, Math.min(maxY, region.y + dy));
+    this.writeRegionOffset(id, { x: offset.x + nextX - region.x, y: offset.y + nextY - region.y });
+    this.announcement.set(
+      this.i18n.t('graphEditor.canvas.sectionPosition', {
+        name: this.units().find(unit => unit.id === id)?.name ?? id,
+        x: Math.round(nextX),
+        y: Math.round(nextY),
+      }),
+    );
+  }
+
+  protected startRegionMove(event: PointerEvent, id: string): void {
+    if (!this.manualEditing() || event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const handle = event.currentTarget as HTMLElement;
+    handle.focus();
+    handle.setPointerCapture?.(event.pointerId);
+    this.regionMove = {
+      pointer: event.pointerId,
+      id,
+      startX: event.clientX,
+      startY: event.clientY,
+      offset: this.regionOffsets().get(id) ?? { x: 0, y: 0 },
+    };
+  }
+
+  protected continueRegionMove(event: PointerEvent): void {
+    const drag = this.regionMove;
+    if (drag?.pointer !== event.pointerId) return;
+    event.stopPropagation();
+    const current = this.regionOffsets().get(drag.id) ?? { x: 0, y: 0 };
+    const x = drag.offset.x + (event.clientX - drag.startX) / this.zoom();
+    const y = drag.offset.y + (event.clientY - drag.startY) / this.zoom();
+    this.moveRegionBy(drag.id, current, x - current.x, y - current.y);
+  }
+
+  protected finishRegionMove(event: PointerEvent): void {
+    if (this.regionMove?.pointer !== event.pointerId) return;
+    event.stopPropagation();
+    this.regionMove = null;
+  }
+
+  protected moveRegionWithKey(event: KeyboardEvent, id: string): void {
+    if (!this.manualEditing()) return;
+    const step = event.shiftKey ? 40 : 10;
+    const delta =
+      event.key === 'ArrowLeft'
+        ? [-step, 0]
+        : event.key === 'ArrowRight'
+          ? [step, 0]
+          : event.key === 'ArrowUp'
+            ? [0, -step]
+            : event.key === 'ArrowDown'
+              ? [0, step]
+              : null;
+    if (!delta) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.moveRegionBy(id, this.regionOffsets().get(id) ?? { x: 0, y: 0 }, delta[0], delta[1]);
+  }
+
+  protected startEdgeMove(event: PointerEvent, id: string): void {
+    if (!this.manualEditing() || event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const handle = event.currentTarget as HTMLElement;
+    handle.focus();
+    handle.setPointerCapture?.(event.pointerId);
+    this.edgeMove = {
+      pointer: event.pointerId,
+      id,
+      startX: event.clientX,
+      startY: event.clientY,
+      offset: this.edgeOffsets().get(id) ?? { x: 0, y: 0 },
+    };
+  }
+
+  protected continueEdgeMove(event: PointerEvent): void {
+    const drag = this.edgeMove;
+    if (drag?.pointer !== event.pointerId) return;
+    event.stopPropagation();
+    this.tryMoveEdge(drag.id, {
+      x: drag.offset.x + (event.clientX - drag.startX) / this.zoom(),
+      y: drag.offset.y + (event.clientY - drag.startY) / this.zoom(),
+    });
+  }
+
+  protected finishEdgeMove(event: PointerEvent): void {
+    if (this.edgeMove?.pointer !== event.pointerId) return;
+    event.stopPropagation();
+    this.edgeMove = null;
+  }
+
+  protected moveEdgeWithKey(event: KeyboardEvent, id: string): void {
+    if (!this.manualEditing()) return;
+    const step = event.shiftKey ? 40 : 10;
+    const delta =
+      event.key === 'ArrowLeft'
+        ? [-step, 0]
+        : event.key === 'ArrowRight'
+          ? [step, 0]
+          : event.key === 'ArrowUp'
+            ? [0, -step]
+            : event.key === 'ArrowDown'
+              ? [0, step]
+              : null;
+    if (!delta) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const current = this.edgeOffsets().get(id) ?? { x: 0, y: 0 };
+    this.tryMoveEdge(id, { x: current.x + delta[0], y: current.y + delta[1] });
+  }
+
+  private tryMoveEdge(id: string, offset: RegionOffset): void {
+    const before = this.drawn().find(item => item.relation.key === id);
+    if (!before) return;
+    const previous = this.edgeOffsets();
+    const current = previous.get(id) ?? { x: 0, y: 0 };
+    const expected = {
+      x: before.route.label.x - current.x + offset.x,
+      y: before.route.label.y - current.y + offset.y,
+    };
+    const candidate = new Map(previous);
+    candidate.set(id, offset);
+    this.edgeOffsets.set(candidate);
+    const routed = this.drawn().find(item => item.relation.key === id)?.route.label;
+    if (routed?.x !== expected.x || routed?.y !== expected.y) {
+      this.edgeOffsets.set(previous);
+      this.announcement.set(this.i18n.t('graphEditor.canvas.edgeRouteBlocked'));
+      return;
+    }
+    this.writeRegionOffset(id, offset, true);
+    this.announcement.set(
+      this.i18n.t('graphEditor.canvas.edgePosition', {
+        x: Math.round(routed.x),
+        y: Math.round(routed.y),
+      }),
+    );
+  }
 
   /** What the selection brings forward: nodes and relations at full strength. */
   private readonly focus = computed<{
@@ -721,8 +960,17 @@ export class LearningMapCanvasComponent {
     const selectedRelation = this.selectedRelationKey();
     // Bus members are drawn first so the shared run is labelled once, by its first member.
     return ordered.flatMap(([key, group]) => {
-      const route = routes.get(key);
-      if (!route) return [];
+      const automaticRoute = routes.get(key);
+      if (!automaticRoute) return [];
+      const offset = group.relations.length === 1 ? this.edgeOffsets().get(key) : undefined;
+      const input = offset ? routeInputs.find(candidate => candidate.id === key) : undefined;
+      const route =
+        input && offset
+          ? (routeViaWaypoint(input, automaticRoute, {
+              x: automaticRoute.label.x + offset.x,
+              y: automaticRoute.label.y + offset.y,
+            }) ?? automaticRoute)
+          : automaticRoute;
       const first = group.relations[0];
       const members = group.relations.map(relation => relation.key);
       const count = members.length;

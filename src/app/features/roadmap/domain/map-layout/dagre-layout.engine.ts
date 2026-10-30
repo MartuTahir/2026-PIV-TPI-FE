@@ -327,7 +327,7 @@ function innerLayout(
   const contentWidth = columnsPerBand * nodeWidth + (columnsPerBand - 1) * columnGap;
   const width = Math.max(M.minRegionWidth, contentWidth + 2 * M.regionPadding);
   // The last band lane already clears the cards, so half the padding closes the region.
-  const height = top + M.regionPadding / 2;
+  const height = Math.max(M.minRegionHeight, top + M.regionPadding / 2);
 
   // The n-th non-empty rank lands in band n / maxColumns, column n % maxColumns.
   const nodes = new Map<string, Omit<NodeLayout, 'regionId'>>();

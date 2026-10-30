@@ -189,9 +189,11 @@ export const MAP_METRICS = {
    * Narrowest region in px, so the header (toggle, name, node count, «+» and the actions menu)
    * still gives the name room when the region is collapsed, empty or one column wide.
    */
-  minRegionWidth: 340,
+  minRegionWidth: 480,
+  /** Minimum height in px for an expanded region with visible nodes. */
+  minRegionHeight: 200,
   /** Height in px of a region without nodes: its header plus the «+ Agregar primer nodo» action. */
-  emptyRegionHeight: 92,
+  emptyRegionHeight: 130,
   /** Map margin around everything, in px; {@link LayoutResult.content} excludes it. */
   margin: 40,
 } as const;
