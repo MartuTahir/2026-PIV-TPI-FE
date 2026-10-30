@@ -30,6 +30,44 @@ const progressUrl = (cohortId: string): string =>
   `/api/roadmap/courses/${cohortId}/progress/summary`;
 const timelineUrl = (cohortId: string): string => `/api/roadmap/courses/${cohortId}/xp-timeline`;
 const communityUrl = (cohortId: string): string => `/api/community/cohorts/${cohortId}/stats`;
+const riskUrl = (cohortId: string): string => `/api/backoffice/reports/courses/${cohortId}/teacher`;
+const aiUrl = (cohortId: string): string => `/api/llm/courses/${cohortId}/ai-consumption`;
+const surveyUrl = (cohortId: string): string => `/api/backoffice/reports/courses/${cohortId}/kpis`;
+
+/** Reads of the risk, AI and survey blocks (#1734), which most cases here do not look at. */
+const isRiskAiOrSurveyRead = (url: string): boolean =>
+  url.endsWith('/teacher') || url.endsWith('/ai-consumption') || url.endsWith('/kpis');
+
+const wireRisk = (cohortId: string): Record<string, unknown> => ({
+  course_id: cohortId,
+  risk_distribution: { GREEN: 30, YELLOW: 7, RED: 3 },
+  course_approval_rate: 85,
+});
+
+const wireAi = (cohortId: string, from: string, to: string): Record<string, unknown> => ({
+  course_cohort_id: cohortId,
+  period: { from, to },
+  include_non_ai: false,
+  estimated: true,
+  calls: 120,
+  tokens_in: 30000,
+  tokens_out: 15000,
+  cost_usd: '1.45',
+  providers: [
+    { provider: 'OPENAI', calls: 120, tokens_in: 30000, tokens_out: 15000, cost_usd: '1.45' },
+  ],
+});
+
+const wireSurvey = (cohortId: string): Record<string, unknown> => ({
+  course_id: cohortId,
+  distribution: { 1: 1, 2: 1, 3: 2, 4: 10, 5: 14 },
+  responses: 28,
+  abstentions: 12,
+  satisfied_pct: 85.7,
+  detractor_pct: 7.1,
+  insufficient_sample: false,
+  available_after_course_close: false,
+});
 
 const wireSummary = (cohortId: string, validated = 38): Record<string, unknown> => ({
   cohort_id: cohortId,
@@ -226,6 +264,16 @@ describe('CohortDashboardPageComponent', () => {
     };
   }
 
+  /** Answers the risk, AI and survey reads (#1734) of a cohort with good data. */
+  function answerRiskAiAndSurvey(cohortId: string): void {
+    http.expectOne(riskUrl(cohortId)).flush(wireRisk(cohortId));
+    const ai = http.expectOne(req => req.url === aiUrl(cohortId));
+    ai.flush(
+      wireAi(cohortId, ai.request.params.get('from') ?? '', ai.request.params.get('to') ?? ''),
+    );
+    http.expectOne(surveyUrl(cohortId)).flush(wireSurvey(cohortId));
+  }
+
   /** Answers the reads of a cohort with good data. */
   function answerAll(cohortId: string): void {
     const { summary, progress, xp, community } = reads(cohortId);
@@ -233,6 +281,7 @@ describe('CohortDashboardPageComponent', () => {
     progress.flush(wireProgress(cohortId));
     xp.flush(wireTimeline(cohortId));
     community.flush(wireCommunity(cohortId));
+    answerRiskAiAndSurvey(cohortId);
   }
 
   beforeEach(async () => {
@@ -277,7 +326,14 @@ describe('CohortDashboardPageComponent', () => {
     fixture = TestBed.createComponent(CohortDashboardPageComponent);
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    // The risk, AI and survey blocks read on their own; the cases about them answer them first.
+    http
+      .match(req => isRiskAiOrSurveyRead(req.url))
+      .filter(req => !req.cancelled)
+      .forEach(req => req.flush(null));
+    http.verify();
+  });
 
   it('page_cohortLoadedAndReadable_readsEveryBlockAndDrawsThem', async () => {
     // GIVEN / WHEN
@@ -291,9 +347,11 @@ describe('CohortDashboardPageComponent', () => {
     expect(text()).toContain('Avance promedio');
     expect(text()).toContain('820,5');
     expect(text()).toContain('XP generada por semana');
-    expect(el().querySelector('app-dashboard-accessible-chart')).toBeNull();
+    expect(el().querySelector('app-cohort-xp-timeline app-dashboard-accessible-chart')).toBeNull();
     await openXp();
-    expect(el().querySelector('app-dashboard-accessible-chart')).not.toBeNull();
+    expect(
+      el().querySelector('app-cohort-xp-timeline app-dashboard-accessible-chart'),
+    ).not.toBeNull();
   });
 
   it('page_header_hasTheHelpOfTheSummaryBesideTheTitleAndNotInsideIt', () => {
@@ -333,7 +391,7 @@ describe('CohortDashboardPageComponent', () => {
 
     // THEN
     http.expectNone(() => true);
-    expect(el().querySelectorAll('[role="status"]').length).toBe(4);
+    expect(el().querySelectorAll('[role="status"]').length).toBe(7);
   });
 
   it('page_userCannotReadTheSummary_sendsNothing', () => {
@@ -364,7 +422,7 @@ describe('CohortDashboardPageComponent', () => {
     expect(text()).not.toContain('Inscripciones validadas');
     expect(text()).not.toContain('820,5');
     expect(communityText()).not.toContain('Publicaciones: 64');
-    expect(el().querySelector('app-dashboard-accessible-chart')).toBeNull();
+    expect(el().querySelector('app-cohort-xp-timeline app-dashboard-accessible-chart')).toBeNull();
 
     // WHEN: B finishes loading in the context
     loadedCohort.set({ id: 'cohort-b' });
@@ -425,7 +483,9 @@ describe('CohortDashboardPageComponent', () => {
     expect(text()).toContain('No pudimos cargar el avance');
     expect(text()).toContain('Inscripciones validadas');
     await openXp();
-    expect(el().querySelector('app-dashboard-accessible-chart')).not.toBeNull();
+    expect(
+      el().querySelector('app-cohort-xp-timeline app-dashboard-accessible-chart'),
+    ).not.toBeNull();
   });
 
   it('page_coursesForbiddenButRoadmapAnswers_failsOnlyTheCoursesBlock', async () => {
@@ -441,7 +501,9 @@ describe('CohortDashboardPageComponent', () => {
     expect(text()).toContain('No tenés acceso a este resumen');
     expect(text()).toContain('820,5');
     await openXp();
-    expect(el().querySelector('app-dashboard-accessible-chart')).not.toBeNull();
+    expect(
+      el().querySelector('app-cohort-xp-timeline app-dashboard-accessible-chart'),
+    ).not.toBeNull();
   });
 
   it('page_roadmapRefusesAProfessorWhoDoesNotOwnTheCohort_failsOnlyTheRoadmapBlocks', async () => {
@@ -479,7 +541,9 @@ describe('CohortDashboardPageComponent', () => {
     await settle();
     expect(text()).not.toContain('No pudimos cargar la XP semanal');
     await openXp();
-    expect(el().querySelector('app-dashboard-accessible-chart')).not.toBeNull();
+    expect(
+      el().querySelector('app-cohort-xp-timeline app-dashboard-accessible-chart'),
+    ).not.toBeNull();
   });
 
   it('page_coursesServerError_showsRetryAndRetryReadsAgain', async () => {
@@ -535,6 +599,53 @@ describe('CohortDashboardPageComponent', () => {
     expect(block?.textContent).toContain('La comunidad de esta cohorte todavía no está activa');
     expect(el().querySelectorAll('app-error-state').length).toBe(0);
     expect(text()).toContain('820,5');
+  });
+
+  it('page_riskAiAndSurveyAnswer_drawsTheirBlocksWithTheNumbersOfTheCohort', async () => {
+    // GIVEN / WHEN
+    fixture.detectChanges();
+    answerAll('cohort-a');
+    await settle();
+
+    // THEN
+    expect(el().querySelector('app-cohort-risk-summary')?.textContent).toContain('Hay 3 alumno(s)');
+    expect(el().querySelector('app-cohort-ai-summary')?.textContent).toContain('$1.45');
+    expect(el().querySelector('app-cohort-survey-summary')?.textContent).toContain('28');
+  });
+
+  it('page_aiUsage_readsThePeriodOfTheTabWithTutorCallsOnly', () => {
+    // GIVEN / WHEN
+    fixture.detectChanges();
+
+    // THEN: the same query as the AI consumption section (T07), over the period of the filters
+    const range = lastIsoWeeksRange(dayInStudentZone());
+    const ai = http.expectOne(req => req.url === aiUrl('cohort-a'));
+    expect(ai.request.params.get('from')).toBe(range.from);
+    expect(ai.request.params.get('to')).toBe(range.to);
+    expect(ai.request.params.get('include_non_ai')).toBe('false');
+    ai.flush(wireAi('cohort-a', range.from, range.to));
+    // Matched before reading their URLs above, so the other reads are answered by hand.
+    http.match(req => !isRiskAiOrSurveyRead(req.url)).forEach(req => req.flush(null));
+  });
+
+  it('page_riskForbidden_failsOnlyTheRiskBlockWithoutRetry', async () => {
+    // GIVEN / WHEN
+    fixture.detectChanges();
+    const { summary, progress, xp, community } = reads('cohort-a');
+    summary.flush(wireSummary('cohort-a'));
+    progress.flush(wireProgress('cohort-a'));
+    xp.flush(wireTimeline('cohort-a'));
+    community.flush(wireCommunity('cohort-a'));
+    http
+      .expectOne(riskUrl('cohort-a'))
+      .flush({ title: 'Forbidden' }, { status: 403, statusText: 'Forbidden' });
+    await settle();
+
+    // THEN
+    const risk = el().querySelector('app-cohort-risk-summary');
+    expect(risk?.textContent).toContain('No tenés acceso a este panel de riesgo');
+    expect(risk?.querySelector('app-error-state button')).toBeNull();
+    expect(text()).toContain('Inscripciones validadas');
   });
 
   it('page_communityForbidden_failsOnlyTheCommunityBlockWithoutRetry', async () => {

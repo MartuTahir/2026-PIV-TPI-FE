@@ -15,7 +15,9 @@ import {
   CohortDashboardService,
   cohortCommunityStatsEndpoint,
   cohortProgressEndpoint,
+  cohortRiskEndpoint,
   cohortSummaryEndpoint,
+  cohortSurveyKpiEndpoint,
   cohortXpTimelineEndpoint,
 } from './cohort-dashboard.service';
 
@@ -42,6 +44,33 @@ const WIRE_SUMMARY = {
   attendance: { status: 'OK', classes_given: 12, average_percent: 81.5, flagged_students: 4 },
   last_connection_buckets: null,
   generated_at: '2026-10-22T23:00:00Z',
+};
+
+const WIRE_RISK = {
+  course_id: 'cohort-1',
+  course_approval_rate: 85.0,
+  risk_distribution: {
+    GREEN: 30,
+    YELLOW: 7,
+    RED: 3,
+  },
+};
+
+const WIRE_SURVEY_KPI = {
+  course_id: 'cohort-1',
+  responses: 28,
+  abstentions: 12,
+  satisfied_pct: 92.5,
+  detractor_pct: 5.0,
+  insufficient_sample: false,
+  available_after_course_close: false,
+  distribution: {
+    1: 1,
+    2: 1,
+    3: 2,
+    4: 10,
+    5: 14,
+  },
 };
 
 describe('cohortSummaryEndpoint', () => {
@@ -598,5 +627,85 @@ describe('CohortDashboardService (Community)', () => {
 
     // THEN
     expect((stats.error() as HttpErrorResponse).status).toBe(404);
+  });
+});
+
+describe('Backoffice endpoints of the cohort summary', () => {
+  it('cohortRiskEndpoint_cohortId_pointsAtBackofficeTeacherPanel', () => {
+    expect(cohortRiskEndpoint('c-1')).toBe('/backoffice/reports/courses/c-1/teacher');
+    expect(cohortRiskEndpoint('c/1')).toBe('/backoffice/reports/courses/c%2F1/teacher');
+  });
+
+  it('cohortSurveyKpiEndpoint_cohortId_pointsAtBackofficeKpis', () => {
+    expect(cohortSurveyKpiEndpoint('c-1')).toBe('/backoffice/reports/courses/c-1/kpis');
+    expect(cohortSurveyKpiEndpoint('c/1')).toBe('/backoffice/reports/courses/c%2F1/kpis');
+  });
+});
+
+describe('CohortDashboardService (Risk, Survey)', () => {
+  let service: CohortDashboardService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+      ],
+    });
+    service = TestBed.inject(CohortDashboardService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('riskResource_noCohortYet_sendsNoRequest', () => {
+    const cohortId = signal<string | undefined>(undefined);
+    TestBed.runInInjectionContext(() => service.riskResource(cohortId));
+    TestBed.tick();
+    http.expectNone(() => true);
+  });
+
+  it('riskResource_cohortKnown_readsTheRiskDataWithoutToast', async () => {
+    const cohortId = signal<string | undefined>('cohort-1');
+    const risk = TestBed.runInInjectionContext(() => service.riskResource(cohortId));
+    TestBed.tick();
+
+    const req = http.expectOne('/api/backoffice/reports/courses/cohort-1/teacher');
+    expect(req.request.method).toBe('GET');
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    req.flush(WIRE_RISK);
+    await settle();
+
+    const val = risk.value();
+    expect(val?.courseId).toBe('cohort-1');
+    expect(val?.courseApprovalRate).toBe(85.0);
+    expect(val?.riskDistribution?.['GREEN']).toBe(30);
+    expect(val?.riskDistribution?.['RED']).toBe(3);
+  });
+
+  it('surveyKpiResource_noCohortYet_sendsNoRequest', () => {
+    const cohortId = signal<string | undefined>(undefined);
+    TestBed.runInInjectionContext(() => service.surveyKpiResource(cohortId));
+    TestBed.tick();
+    http.expectNone(() => true);
+  });
+
+  it('surveyKpiResource_cohortKnown_readsTheSurveyKpisWithoutToast', async () => {
+    const cohortId = signal<string | undefined>('cohort-1');
+    const survey = TestBed.runInInjectionContext(() => service.surveyKpiResource(cohortId));
+    TestBed.tick();
+
+    const req = http.expectOne('/api/backoffice/reports/courses/cohort-1/kpis');
+    expect(req.request.method).toBe('GET');
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    req.flush(WIRE_SURVEY_KPI);
+    await settle();
+
+    const val = survey.value();
+    expect(val?.courseId).toBe('cohort-1');
+    expect(val?.responses).toBe(28);
+    expect(val?.satisfiedPct).toBe(92.5);
+    expect(val?.distribution[5]).toBe(14);
   });
 });

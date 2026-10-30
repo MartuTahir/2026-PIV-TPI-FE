@@ -14637,8 +14637,8 @@
       },
       "dashboardSummary": {
         "title": "Resumen de la cohorte",
-        "step1": "El Resumen junta los números de toda la cohorte en cinco bloques: matrícula, asistencia, avance, XP semanal y comunidad. Con los filtros podés ver la XP y la asistencia de un alumno en el período que elijas.",
-        "step2": "Matrícula y asistencia las cuenta Cursos; el avance y la XP los calcula Roadmap; la actividad del foro, Comunidad. Cada bloque dice a qué fecha están los datos.",
+        "step1": "El Resumen junta los números de toda la cohorte en ocho bloques: matrícula, asistencia, avance, XP semanal, comunidad, riesgo académico, uso de IA y encuestas. Con los filtros podés ver la XP y la asistencia de un alumno en el período que elijas; el uso de IA también sigue ese período.",
+        "step2": "Matrícula y asistencia las cuenta Cursos; el avance y la XP los calcula Roadmap; la actividad del foro, Comunidad; el riesgo y las encuestas, Backoffice, y el uso de IA, el servicio de IA. Cada bloque dice a qué fecha están los datos.",
         "step3": "Si algo no se puede calcular o el grupo es muy chico, ves «No disponible» con el motivo: no significa que valga cero."
       }
     },
@@ -27939,6 +27939,78 @@
             "noData": "Todavía no se dieron clases.",
             "insufficientSample": "Promedio no disponible por la regla de muestra mínima.",
             "unavailable": "El servicio no informó el promedio."
+          }
+        },
+        "risk": {
+          "title": "Riesgo académico",
+          "loading": "Cargando el panel de riesgo...",
+          "approvalRate": "Tasa de aprobación",
+          "approvalRateHint": "Porcentaje de alumnos con rendimiento regular o promovido.",
+          "lowRisk": "Bajo riesgo",
+          "mediumRisk": "Riesgo medio",
+          "highRisk": "Alto riesgo",
+          "highRiskAlert": "Hay {{ count }} alumno(s) en situación de alto riesgo académico que requieren seguimiento.",
+          "caption": "Distribución de alumnos por nivel de riesgo académico en la cohorte",
+          "notAvailable": "No disponible",
+          "error": {
+            "title": "No pudimos cargar el panel de riesgo",
+            "description": "El servicio de reportes de Backoffice no respondió. Probá de nuevo en unos minutos."
+          },
+          "forbidden": {
+            "title": "No tenés acceso a este panel de riesgo",
+            "description": "Lo ven los administradores y docentes a cargo de esta cohorte."
+          }
+        },
+        "ai": {
+          "title": "Consumo de tutores de IA",
+          "loading": "Cargando métricas de IA...",
+          "calls": "Llamadas a modelos",
+          "tokens": "Tokens consumidos",
+          "tokensHint": "Suma de tokens de entrada y salida.",
+          "cost": "Costo estimado",
+          "costHint": "Gasto acumulado estimado en dólares.",
+          "providersChartTitle": "Llamadas por proveedor",
+          "caption": "Distribución de llamadas a modelos de IA por proveedor en la cohorte",
+          "noData": {
+            "title": "Todavía no hay consumo de IA registrado",
+            "description": "Cuando los alumnos o docentes interactúen con los tutores de IA, los consumos se reflejarán aquí."
+          },
+          "error": {
+            "title": "No pudimos cargar el consumo de IA",
+            "description": "El servicio de IA no respondió. Probá de nuevo en unos minutos."
+          },
+          "forbidden": {
+            "title": "No tenés acceso al consumo de IA",
+            "description": "Lo ven los administradores y docentes asignados a la cohorte."
+          }
+        },
+        "survey": {
+          "title": "Encuestas de satisfacción (CSAT / NPS)",
+          "loading": "Cargando métricas de encuestas...",
+          "responses": "Respuestas recibidas",
+          "abstentions": "Abstenciones",
+          "satisfied": "Satisfacción (CSAT)",
+          "satisfiedHint": "Porcentaje de valoraciones positivas (4 y 5 estrellas).",
+          "detractors": "Detractores",
+          "detractorsHint": "Porcentaje de valoraciones críticas (1 y 2 estrellas).",
+          "caption": "Distribución de calificaciones por cantidad de estrellas (1 a 5)",
+          "starLabel": "{{ stars }} estrellas",
+          "downloadCsv": "Descargar CSV anónimo",
+          "insufficientSample": {
+            "title": "Resultados no disponibles por muestra mínima",
+            "description": "Se requieren al menos 5 respuestas (regla PAR-18) para garantizar el anonimato de los participantes."
+          },
+          "pendingClose": {
+            "title": "Encuesta en curso",
+            "description": "Las métricas consolidadas se publicarán una vez finalizado el período de cursada y cerrada la encuesta."
+          },
+          "error": {
+            "title": "No pudimos cargar las encuestas",
+            "description": "El servicio de encuestas no respondió. Probá de nuevo en unos minutos."
+          },
+          "forbidden": {
+            "title": "No tenés acceso a estas encuestas",
+            "description": "Lo ven los administradores y docentes asignados."
           }
         }
       },

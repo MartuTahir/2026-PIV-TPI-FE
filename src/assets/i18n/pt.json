@@ -14635,8 +14635,8 @@
       },
       "dashboardSummary": {
         "title": "Resumo da coorte",
-        "step1": "O resumo reúne os números de toda a coorte em cinco blocos: matrículas, presença, progresso, XP semanal e comunidade. Com os filtros você pode ver o XP e a presença de um aluno no período que escolher.",
-        "step2": "Cursos conta as matrículas e a presença; Roadmap calcula o progresso e o XP; Comunidade conta a atividade do fórum. Cada bloco informa a data dos dados.",
+        "step1": "O resumo reúne os números de toda a coorte em oito blocos: matrículas, presença, progresso, XP semanal, comunidade, risco acadêmico, uso de IA e pesquisas. Com os filtros você pode ver o XP e a presença de um aluno no período que escolher; o uso de IA também segue esse período.",
+        "step2": "Cursos conta as matrículas e a presença; Roadmap calcula o progresso e o XP; Comunidade conta a atividade do fórum; o Backoffice informa o risco e as pesquisas, e o serviço de IA, o uso de IA. Cada bloco informa a data dos dados.",
         "step3": "Quando não é possível calcular algo ou o grupo é pequeno demais, você vê «Não disponível» com o motivo: isso não significa zero."
       }
     },
@@ -27959,7 +27959,8 @@
           "forbidden": {
             "title": "Você não tem acesso a este progresso",
             "description": "Quem administra o curso e quem o leciona, se for dono da coorte, o vê."
-          }
+          },
+          "summary": "Avance promedio: {{ progress }} · Activos en 7 días: {{ active }}"
         },
         "community": {
           "title": "Comunidade",
@@ -28032,7 +28033,8 @@
           "forbidden": {
             "title": "Você não tem acesso ao XP semanal",
             "description": "Quem administra o curso e quem o leciona, se for dono da coorte, o vê."
-          }
+          },
+          "summary": "Últimas {{ weeks }} semanas, hasta el {{ to }}"
         },
         "error": {
           "title": "Não conseguimos carregar o resumo",
@@ -28056,7 +28058,8 @@
           "unfinishedHintDays": "Dias de aviso da coorte: {{ days }}. Ainda não terminaram de se inscrever.",
           "groups": "Grupos",
           "team": "Pessoas da equipe atribuídas",
-          "teamHint": "Inclui quem gerencia o curso."
+          "teamHint": "Inclui quem gerencia o curso.",
+          "summary": "Validadas: {{ validated }} · Pendientes: {{ pending }} · Bajas: {{ withdrawn }}"
         },
         "attendance": {
           "title": "Presença",
@@ -28070,8 +28073,82 @@
             "noData": "Ainda não houve aulas.",
             "insufficientSample": "Média indisponível pela regra de amostra mínima.",
             "unavailable": "O serviço não informou a média."
+          },
+          "summary": "Promedio: {{ average }} · Clases dadas: {{ classes }}"
+        },
+        "risk": {
+          "title": "Risco acadêmico",
+          "loading": "Carregando o painel de risco...",
+          "approvalRate": "Taxa de aprovação",
+          "approvalRateHint": "Porcentagem de alunos com desempenho regular ou promovido.",
+          "lowRisk": "Baixo risco",
+          "mediumRisk": "Risco médio",
+          "highRisk": "Alto risco",
+          "highRiskAlert": "Há {{ count }} aluno(s) em situação de alto risco acadêmico que exigem acompanhamento.",
+          "caption": "Distribuição de alunos por nível de risco acadêmico na coorte",
+          "notAvailable": "Não disponível",
+          "error": {
+            "title": "Não foi possível carregar o painel de risco",
+            "description": "O serviço de relatórios do Backoffice não respondeu. Tente novamente em alguns minutos."
+          },
+          "forbidden": {
+            "title": "Você não tem acesso a este painel de risco",
+            "description": "Apenas administradores e professores desta coorte podem visualizá-lo."
           }
-        }
+        },
+        "ai": {
+          "title": "Consumo de tutores de IA",
+          "loading": "Carregando métricas de IA...",
+          "calls": "Chamadas de modelos",
+          "tokens": "Tokens consumidos",
+          "tokensHint": "Soma de tokens de entrada e saída.",
+          "cost": "Custo estimado",
+          "costHint": "Gasto acumulado estimado em dólares.",
+          "providersChartTitle": "Chamadas por provedor",
+          "caption": "Distribuição de chamadas a modelos de IA por provedor na coorte",
+          "noData": {
+            "title": "Ainda não há consumo de IA registrado",
+            "description": "Quando alunos ou professores interagirem com os tutores de IA, os consumos aparecerão aqui."
+          },
+          "error": {
+            "title": "Não foi possível carregar o consumo de IA",
+            "description": "O serviço de IA não respondeu. Tente novamente em alguns minutos."
+          },
+          "forbidden": {
+            "title": "Você não tem acesso ao consumo de IA",
+            "description": "Apenas administradores e professores atribuídos à coorte podem visualizá-lo."
+          }
+        },
+        "survey": {
+          "title": "Pesquisas de satisfação (CSAT / NPS)",
+          "loading": "Carregando métricas de pesquisas...",
+          "responses": "Respostas recebidas",
+          "abstentions": "Abstenções",
+          "satisfied": "Satisfação (CSAT)",
+          "satisfiedHint": "Porcentagem de avaliações positivas (4 e 5 estrelas).",
+          "detractors": "Detratores",
+          "detractorsHint": "Porcentagem de avaliações críticas (1 e 2 estrelas).",
+          "caption": "Distribuição de avaliações por quantidade de estrelas (1 a 5)",
+          "starLabel": "{{ stars }} estrelas",
+          "downloadCsv": "Baixar CSV anônimo",
+          "insufficientSample": {
+            "title": "Resultados não disponíveis por amostra mínima",
+            "description": "São necessárias pelo menos 5 respostas (regra PAR-18) para garantir o anonimato dos participantes."
+          },
+          "pendingClose": {
+            "title": "Pesquisa em andamento",
+            "description": "As métricas consolidadas serão publicadas após o término do período letivo e encerramento da pesquisa."
+          },
+          "error": {
+            "title": "Não foi possível carregar as pesquisas",
+            "description": "O serviço de pesquisas não respondeu. Tente novamente em alguns minutos."
+          },
+          "forbidden": {
+            "title": "Você não tem acesso a estas pesquisas",
+            "description": "Apenas administradores e professores atribuídos podem visualizá-las."
+          }
+        },
+        "sectionLoading": "Cargando…"
       },
       "kpis": {
         "enrollment": "Matrícula total",

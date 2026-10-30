@@ -5,7 +5,7 @@ import { HttpGenericService } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { ApiResponse } from '../../../core/models/api-response.model';
 import { CohortCommunityStats, parseCohortCommunityStats } from './cohort-community-stats.models';
-import { CohortSummary } from './cohort-dashboard.models';
+import { CohortRiskSummary, CohortSummary, CohortSurveyKpi } from './cohort-dashboard.models';
 import {
   RoadmapCohortProgress,
   RoadmapCohortProgressWire,
@@ -50,6 +50,24 @@ export const cohortXpTimelineEndpoint = (cohortId: string): string =>
  */
 export const cohortCommunityStatsEndpoint = (cohortId: string): string =>
   `/community/cohorts/${encodeURIComponent(cohortId)}/stats`;
+
+/**
+ * Path of the teacher panel (risk and approval) of one cohort in Backoffice.
+ *
+ * @param cohortId cohort whose risk is read.
+ * @returns the path of the teacher panel.
+ */
+export const cohortRiskEndpoint = (cohortId: string): string =>
+  `/backoffice/reports/courses/${encodeURIComponent(cohortId)}/teacher`;
+
+/**
+ * Path of the CSAT/NPS survey KPIs of one cohort in Backoffice.
+ *
+ * @param cohortId cohort whose survey KPIs are read.
+ * @returns the path of the KPIs.
+ */
+export const cohortSurveyKpiEndpoint = (cohortId: string): string =>
+  `/backoffice/reports/courses/${encodeURIComponent(cohortId)}/kpis`;
 
 /**
  * A read whose failure the block of the tab explains by itself, so the global error toast stays
@@ -163,5 +181,31 @@ export class CohortDashboardService {
       },
       { parse: parseCohortCommunityStats },
     );
+  }
+
+  /**
+   * Risk levels, approval rate and student risk metrics of one cohort (Backoffice).
+   *
+   * @param cohortId id of the cohort, or `undefined` while it is not ready to be read.
+   */
+  riskResource(cohortId: () => string | undefined): HttpResourceRef<CohortRiskSummary | undefined> {
+    return this.http.resource<CohortRiskSummary>(() => {
+      const id = cohortId();
+      return id ? quietRead(cohortRiskEndpoint(id)) : undefined;
+    });
+  }
+
+  /**
+   * CSAT / NPS satisfaction metrics and rating distribution of one cohort (Backoffice).
+   *
+   * @param cohortId id of the cohort, or `undefined` while it is not ready to be read.
+   */
+  surveyKpiResource(
+    cohortId: () => string | undefined,
+  ): HttpResourceRef<CohortSurveyKpi | undefined> {
+    return this.http.resource<CohortSurveyKpi>(() => {
+      const id = cohortId();
+      return id ? quietRead(cohortSurveyKpiEndpoint(id)) : undefined;
+    });
   }
 }

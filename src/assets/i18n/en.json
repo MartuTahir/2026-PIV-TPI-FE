@@ -14637,8 +14637,8 @@
       },
       "dashboardSummary": {
         "title": "Cohort summary",
-        "step1": "The summary gathers the numbers of the whole cohort in five blocks: enrollment, attendance, progress, weekly XP and community. With the filters you can see the XP and the attendance of one student in the period you choose.",
-        "step2": "Courses counts enrollment and attendance; Roadmap calculates progress and XP; Community counts the forum activity. Each block says the date of its data.",
+        "step1": "The summary gathers the numbers of the whole cohort in eight blocks: enrollment, attendance, progress, weekly XP, community, academic risk, AI usage and surveys. With the filters you can see the XP and the attendance of one student in the period you choose; the AI usage follows that period too.",
+        "step2": "Courses counts enrollment and attendance; Roadmap calculates progress and XP; Community counts the forum activity; Backoffice reports the risk and the surveys, and the AI service the AI usage. Each block says the date of its data.",
         "step3": "When something cannot be calculated or the group is too small, you see «Not available» with the reason: it does not mean zero."
       }
     },
@@ -27939,6 +27939,78 @@
             "noData": "No classes have been given yet.",
             "insufficientSample": "Average not available because of the minimum sample rule.",
             "unavailable": "The service did not report the average."
+          }
+        },
+        "risk": {
+          "title": "Academic Risk",
+          "loading": "Loading the risk panel...",
+          "approvalRate": "Approval rate",
+          "approvalRateHint": "Percentage of students with regular or promoted performance.",
+          "lowRisk": "Low risk",
+          "mediumRisk": "Medium risk",
+          "highRisk": "High risk",
+          "highRiskAlert": "There are {{ count }} student(s) at high academic risk requiring follow-up.",
+          "caption": "Distribution of students by academic risk level in the cohort",
+          "notAvailable": "Not available",
+          "error": {
+            "title": "We could not load the risk panel",
+            "description": "The Backoffice reporting service did not respond. Try again in a few minutes."
+          },
+          "forbidden": {
+            "title": "You do not have access to this risk panel",
+            "description": "Only administrators and professors assigned to this cohort can view it."
+          }
+        },
+        "ai": {
+          "title": "AI Tutor Usage",
+          "loading": "Loading AI metrics...",
+          "calls": "Model calls",
+          "tokens": "Tokens consumed",
+          "tokensHint": "Sum of prompt and completion tokens.",
+          "cost": "Estimated cost",
+          "costHint": "Estimated accumulated spend in USD.",
+          "providersChartTitle": "Calls by provider",
+          "caption": "Distribution of AI model calls by provider in the cohort",
+          "noData": {
+            "title": "No AI usage recorded yet",
+            "description": "When students or teachers interact with AI tutors, usage will appear here."
+          },
+          "error": {
+            "title": "We could not load AI usage",
+            "description": "The AI service did not respond. Try again in a few minutes."
+          },
+          "forbidden": {
+            "title": "You do not have access to AI usage",
+            "description": "Only administrators and professors assigned to the cohort can view it."
+          }
+        },
+        "survey": {
+          "title": "Satisfaction Surveys (CSAT / NPS)",
+          "loading": "Loading survey metrics...",
+          "responses": "Responses received",
+          "abstentions": "Abstentions",
+          "satisfied": "Satisfaction (CSAT)",
+          "satisfiedHint": "Percentage of positive ratings (4 and 5 stars).",
+          "detractors": "Detractors",
+          "detractorsHint": "Percentage of critical ratings (1 and 2 stars).",
+          "caption": "Rating distribution by star count (1 to 5)",
+          "starLabel": "{{ stars }} stars",
+          "downloadCsv": "Download anonymous CSV",
+          "insufficientSample": {
+            "title": "Results not available due to minimum sample rule",
+            "description": "At least 5 responses (PAR-18 rule) are required to protect participant anonymity."
+          },
+          "pendingClose": {
+            "title": "Survey in progress",
+            "description": "Consolidated metrics will be published once the course period ends and the survey closes."
+          },
+          "error": {
+            "title": "We could not load surveys",
+            "description": "The survey service did not respond. Try again in a few minutes."
+          },
+          "forbidden": {
+            "title": "You do not have access to these surveys",
+            "description": "Only administrators and assigned teachers can view them."
           }
         }
       },

@@ -57,6 +57,25 @@
       [student]="filters.student()?.name ?? null"
       (retry)="xpTimeline.reload()"
     />
+    <app-cohort-risk-summary
+      [state]="risk.state()"
+      [risk]="risk.data()"
+      [forbidden]="risk.forbidden()"
+      (retry)="risk.reload()"
+    />
+    <app-cohort-ai-summary
+      [state]="aiSummary.state()"
+      [aiSummary]="aiSummary.data()"
+      [forbidden]="aiSummary.forbidden()"
+      (retry)="aiSummary.reload()"
+    />
+    <app-cohort-survey-summary
+      [state]="survey.state()"
+      [survey]="survey.data()"
+      [cohortId]="cohortId()"
+      [forbidden]="survey.forbidden()"
+      (retry)="survey.reload()"
+    />
     <app-cohort-community-summary
       [state]="community.state()"
       [stats]="community.data()"

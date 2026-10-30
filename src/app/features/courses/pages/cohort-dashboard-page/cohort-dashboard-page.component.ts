@@ -11,13 +11,18 @@ import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-heade
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortDashboardService } from '../../data-access/cohort-dashboard.service';
 import { COHORT_ID_PARAM } from '../../data-access/cohort-membership.guard';
+import type { CourseAiQuery } from '../../data-access/course-ai-consumption.models';
+import { CourseAiConsumptionService } from '../../data-access/course-ai-consumption.service';
 import { errorStatus } from '../../data-access/http-error.utils';
 import { COURSES_HELP_TOPICS } from '../../help-topics';
 import { CohortCommunitySummaryComponent } from '../../ui/cohort-community-summary/cohort-community-summary.component';
+import { CohortAiSummaryComponent } from '../../ui/cohort-ai-summary/cohort-ai-summary.component';
 import { CohortCoursesSummaryComponent } from '../../ui/cohort-courses-summary/cohort-courses-summary.component';
 import { CohortDashboardFiltersComponent } from '../../ui/cohort-dashboard-filters/cohort-dashboard-filters.component';
 import { CohortProgressSummaryComponent } from '../../ui/cohort-progress-summary/cohort-progress-summary.component';
 import { CohortStudentAttendanceComponent } from '../../ui/cohort-student-attendance/cohort-student-attendance.component';
+import { CohortRiskSummaryComponent } from '../../ui/cohort-risk-summary/cohort-risk-summary.component';
+import { CohortSurveySummaryComponent } from '../../ui/cohort-survey-summary/cohort-survey-summary.component';
 import { CohortXpTimelineComponent } from '../../ui/cohort-xp-timeline/cohort-xp-timeline.component';
 import { createCohortDashboardFilters } from './cohort-dashboard-filters.state';
 
@@ -45,10 +50,13 @@ export interface DashboardBlock<T> {
   selector: 'app-cohort-dashboard-page',
   imports: [
     CohortCommunitySummaryComponent,
+    CohortAiSummaryComponent,
     CohortCoursesSummaryComponent,
     CohortDashboardFiltersComponent,
     CohortProgressSummaryComponent,
     CohortStudentAttendanceComponent,
+    CohortRiskSummaryComponent,
+    CohortSurveySummaryComponent,
     CohortXpTimelineComponent,
     CourseTabHeaderComponent,
     HelpHintComponent,
@@ -63,6 +71,7 @@ export class CohortDashboardPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly facade = inject(CohortContextFacade);
   private readonly dashboard = inject(CohortDashboardService);
+  private readonly aiConsumption = inject(CourseAiConsumptionService);
 
   /**
    * Cohort of the URL. The layout route owns `:cohortId` and this page is its child, which does
@@ -83,7 +92,10 @@ export class CohortDashboardPageComponent {
     return id && this.facade.cohort()?.id === id && this.facade.canViewDashboard() ? id : undefined;
   });
 
-  /** Student and period of the tab, kept in the URL; they apply to the weekly XP and attendance. */
+  /**
+   * Student and period of the tab, kept in the URL; they apply to the weekly XP and attendance, and
+   * the period also to the AI usage.
+   */
   protected readonly filters = createCohortDashboardFilters(this.cohortId);
 
   /** Enrollments, attendance, groups and team: Courses. */
@@ -114,6 +126,35 @@ export class CohortDashboardPageComponent {
   protected readonly communityNotProvisioned = computed(
     () =>
       this.community.state() === 'error' && errorStatus(this.communityStats.error()) === NOT_FOUND,
+  );
+
+  /** Student risk distribution and course approval rate: Backoffice. */
+  protected readonly risk = this.blockOf(
+    this.dashboard.riskResource(this.cohortId),
+    riskSummary => riskSummary.courseId,
+  );
+
+  /**
+   * AI tutor usage (calls, tokens, estimated cost and providers) of the period of the tab: LLM
+   * service, read with the same query as the AI consumption section (T07), tutor calls only.
+   */
+  private readonly aiQuery = computed<CourseAiQuery | undefined>(() => {
+    const cohortId = this.cohortId();
+    if (!cohortId) {
+      return undefined;
+    }
+    const { from, to } = this.filters.period();
+    return { cohortId, from, to, includeNonAi: false };
+  });
+  protected readonly aiSummary = this.blockOf(
+    this.aiConsumption.summaryResource(this.aiQuery),
+    summary => summary.courseCohortId,
+  );
+
+  /** CSAT / NPS satisfaction metrics and rating distribution: Backoffice. */
+  protected readonly survey = this.blockOf(
+    this.dashboard.surveyKpiResource(this.cohortId),
+    survey => survey.courseId,
   );
 
   /**
