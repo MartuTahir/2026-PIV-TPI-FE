@@ -375,9 +375,10 @@
 .create-page .rt-doc {
   position: relative;
 
-  /* A fixed box while the card is narrow (the page scrolls then). On a wide card the definition card
-   sets the three custom properties so the editor fills the column beside it, above its reserve. */
-  height: var(--rt-doc-height, 200px);
+  /* While the card is narrow the box keeps its clamp: up to 300px, shrinking with the screen height
+   (the old single-column reserve). On a wide card the page sheet declares the three custom properties
+   (see the definition-card container block in overrides.css) so the editor fills the column beside it. */
+  height: var(--rt-doc-height, clamp(120px, calc(100dvh - 683px), 300px));
   min-height: var(--rt-doc-min, 0);
   flex-grow: var(--rt-doc-grow, 0);
   display: flex;
