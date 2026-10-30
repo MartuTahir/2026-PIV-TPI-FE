@@ -1,343 +1,3 @@
-/* Fills its (positioned) container whatever its layout: the map is the whole workspace. */
-:host {
-  position: absolute;
-  inset: 0;
-  display: block;
-  min-width: 0;
-  user-select: none;
-}
-
-/* The workspace: the viewport fills all the room the page gives it. */
-.frame {
-  container-type: inline-size;
-  position: relative;
-  height: 100%;
-  min-width: 0;
-}
-
-/* The world: a dark canvas with a very soft dot grid. */
-.viewport {
-  position: relative;
-  height: 100%;
-  overflow: hidden;
-  border-radius: var(--radius-card);
-  background-color: color-mix(in srgb, var(--tpi-bg) 88%, var(--tpi-text) 2%);
-  background-image: radial-gradient(
-    color-mix(in srgb, var(--tpi-text) 7%, transparent) 1px,
-    transparent 1px
-  );
-  background-size: 24px 24px;
-  cursor: grab;
-  touch-action: none;
-}
-
-.viewport.is-dragging {
-  cursor: grabbing;
-}
-
-.viewport:focus-visible {
-  outline: 3px solid var(--tpi-text);
-  outline-offset: 2px;
-}
-
-.world {
-  position: absolute;
-  top: 0;
-  left: 0;
-  transform-origin: 0 0;
-}
-
-/* Layers: region backgrounds (auto), relations (1), cards and headers (2), labels (3). */
-
-/* ---------------------------------------------------------------------------------------- */
-
-/* Regions                                                                                   */
-
-/* ---------------------------------------------------------------------------------------- */
-
-.region {
-  --accent: var(--tpi-text-secondary);
-
-  position: absolute;
-  box-sizing: border-box;
-  border: 1px solid var(--tpi-border);
-  border-top: 3px solid var(--accent);
-  border-radius: var(--radius-card);
-  background: color-mix(in srgb, var(--tpi-surface) 90%, transparent);
-}
-
-.region[data-accent='primary'] {
-  --accent: var(--tpi-primary);
-}
-
-.region[data-accent='secondary'] {
-  --accent: var(--tpi-secondary);
-}
-
-.region[data-accent='success'] {
-  --accent: var(--tpi-success);
-}
-
-.region[data-accent='gold'] {
-  --accent: var(--accent-gold);
-}
-
-.region[data-accent='warning'] {
-  --accent: var(--tpi-warning);
-}
-
-/* Dimmed without opacity, so the region never becomes a layer above or below the relations. */
-.region.is-dimmed {
-  border-color: color-mix(in srgb, var(--accent) 14%, transparent);
-  background: color-mix(in srgb, var(--accent) 3%, var(--tpi-surface));
-}
-
-.region.is-selected {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
-}
-
-.region-head {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  box-sizing: border-box;
-  flex-wrap: nowrap;
-  gap: var(--space-1);
-  padding: 0 var(--space-2);
-  overflow: hidden;
-}
-
-/* Like the reference frame, the header spends its width on the name, not on the biome glyph. */
-.region-icon {
-  display: none;
-  flex: none;
-  place-items: center;
-  border-radius: var(--radius-control);
-  background: color-mix(in srgb, var(--accent) 22%, transparent);
-  font-size: var(--fs-ui);
-  width: 24px;
-  height: 24px;
-}
-
-.region-title {
-  min-width: 8ch;
-  margin: 0;
-  font-size: var(--fs-h3);
-  flex: 1 1 auto;
-}
-
-.region-name {
-  display: block;
-  width: 100%;
-  min-width: 0;
-  max-width: 100%;
-  padding-inline: var(--space-1);
-  overflow: hidden;
-  font-weight: 700;
-  letter-spacing: 0.01em;
-  text-align: start;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.region-head > * {
-  max-width: 100%;
-  min-width: 0;
-}
-
-.region-head > .region-title {
-  min-width: 8ch;
-}
-
-.region-move {
-  flex: none;
-  cursor: move;
-  touch-action: none;
-}
-
-.region-count {
-  padding: 1px var(--space-2);
-  border-radius: var(--radius-pill);
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-micro);
-  flex: none;
-  border: 1px solid var(--tpi-border);
-  background: var(--tpi-surface);
-  white-space: nowrap;
-}
-
-.region-more {
-  font-size: var(--fs-micro);
-  flex: none;
-}
-
-.region-toggle {
-  flex: none;
-}
-
-.region-empty {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  justify-content: center;
-}
-
-/* ---------------------------------------------------------------------------------------- */
-
-/* Node cards                                                                                */
-
-/* ---------------------------------------------------------------------------------------- */
-
-.cards {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.card-slot {
-  position: absolute;
-  z-index: 2;
-  align-items: center;
-  gap: var(--space-1);
-  min-width: 0;
-  display: block;
-}
-
-/* Compact card: glyph, name, subordinate metadata. Opaque, so lines never cross the text. */
-.card {
-  position: relative;
-  align-items: center;
-  flex: 1 1 auto;
-  min-width: 0;
-  height: 100%;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-control);
-  background: var(--tpi-surface);
-  text-align: start;
-  white-space: normal;
-  box-sizing: border-box;
-  display: grid;
-  grid-template-columns: 34px minmax(0, 1fr) auto;
-  width: 100%;
-  gap: var(--space-2);
-  border: 1px solid var(--tpi-border);
-}
-
-.card.is-manual-editing {
-  cursor: grab;
-}
-
-.card.is-manual-editing.is-moving {
-  cursor: grabbing;
-}
-
-.card.is-circle {
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-start;
-  gap: var(--space-1);
-  padding: var(--space-1) 0 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
-.card-glyph {
-  flex: none;
-  font-size: var(--fs-ui);
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: var(--radius-control);
-  background: color-mix(in srgb, var(--accent) 15%, var(--tpi-surface));
-  color: var(--accent);
-}
-
-.card-text {
-  display: grid;
-  flex: 1;
-  min-width: 0;
-}
-
-.card-name {
-  overflow: hidden;
-  color: var(--tpi-text);
-  font-size: var(--fs-small);
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.card-meta {
-  overflow: hidden;
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-micro);
-  font-weight: 400;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.card-lock {
-  flex: none;
-  align-self: start;
-  font-size: var(--fs-micro);
-}
-
-.card.is-circle .card-text {
-  flex: none;
-  max-width: 100%;
-  width: 100%;
-  text-align: center;
-}
-
-.card.is-circle .card-lock {
-  align-self: center;
-  position: absolute;
-  top: 0;
-  left: calc(50% + 16px);
-}
-
-.card.is-optional {
-  border-style: dashed;
-}
-
-.card.is-landmark {
-  border-color: color-mix(in srgb, var(--accent-gold) 60%, transparent);
-}
-
-.card[data-emphasis='focus'] {
-  border-color: color-mix(in srgb, var(--tpi-primary) 60%, transparent);
-}
-
-.card[data-emphasis='dim'] {
-  opacity: 0.6;
-}
-
-/* Selected: brighter border in the region's accent, a soft glow and a slight lift. */
-.card.is-selected {
-  border-color: var(--accent);
-  box-shadow:
-    0 0 0 1px var(--accent),
-    0 6px 18px color-mix(in srgb, var(--accent) 30%, transparent);
-  transform: translateY(-1px);
-}
-
-.card.is-source {
-  border-style: dashed;
-  border-color: var(--tpi-primary);
-}
-
-.card:focus-visible {
-  outline: 3px solid var(--tpi-text);
-  outline-offset: 2px;
-}
-
 /* ---------------------------------------------------------------------------------------- */
 
 /* Relations: hierarchy by weight and pattern, never by colour alone                         */
@@ -433,8 +93,29 @@
 .region-handle {
   min-width: 24px;
   min-height: 24px;
-  top: 11px;
-  right: -12px;
+  top: calc(50% - 1px);
+  right: -1px;
+  visibility: hidden;
+}
+
+/* The SVG dot remains visible; this transparent 24px control is centred on it. */
+.handle,
+.node-handle,
+.region-handle {
+  top: 50%;
+  right: 0;
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  transform: translate(50%, -50%);
+}
+
+.region.is-zone .region-handle {
+  top: 50%;
 }
 
 .region-handle::after {
@@ -543,15 +224,16 @@
 }
 
 /* Hidden controls cannot receive focus; focusing the card reveals its actions. */
-.node-menu,
-.node-add,
-.node-handle {
+:is(.node-add, .node-handle) {
   visibility: hidden;
   opacity: 0;
 }
 
 .node-add {
   z-index: 4;
+  top: auto;
+  right: -10px;
+  bottom: -14px;
 }
 
 .edge-actions {
@@ -609,7 +291,6 @@
   -webkit-line-clamp: 2;
 }
 
-.region-toggle,
 .region-add {
   flex: none;
 }
@@ -646,7 +327,7 @@
 .handle::after {
   position: absolute;
   inset: -15px;
-  content: '';
+  content: none;
 }
 
 .node-handle::after {
@@ -654,13 +335,13 @@
 }
 
 .node-handle {
-  top: calc(50% - 7px);
-  right: -8px;
+  top: 50%;
+  right: 0;
 }
 
 .card-slot:has(.is-circle) .node-handle {
-  top: 28px;
-  right: calc(50% - 37px);
+  top: 33px;
+  right: calc(50% - 29px);
 }
 
 .region:hover .region-handle,
@@ -670,8 +351,9 @@
 }
 
 .card-slot:has(.is-circle) .node-add {
-  top: 23px;
-  right: calc(50% - 68px);
+  top: auto;
+  right: -10px;
+  bottom: -14px;
 }
 
 @media (hover: none) {
@@ -680,21 +362,26 @@
   }
 }
 
-.node-menu {
-  position: absolute;
-  inset-block-start: var(--space-1);
-  inset-inline-end: var(--space-1);
-  z-index: 3;
-}
-
-.card-slot:is(.is-selected, .is-connecting, :focus-within)
-  :is(.node-menu, .node-add, .node-handle) {
+.card-slot:is(.is-selected, .is-connecting, :focus-within) :is(.node-add, .node-handle) {
   visibility: visible;
   opacity: 1;
 }
 
 @media (hover: none) {
-  :is(.node-menu, .node-add, .node-handle) {
+  :is(.node-add, .node-handle) {
+    visibility: visible;
+    opacity: 1;
+  }
+}
+
+.region:is(.is-selected, :focus-within) .region-handle,
+.region-handle[aria-pressed='true'] {
+  visibility: visible;
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .region-handle {
     visibility: visible;
     opacity: 1;
   }

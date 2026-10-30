@@ -51,6 +51,7 @@
       @for (unit of visibleUnits(); track unit.id) {
         <section
           class="region"
+          [class.is-manual-editing]="manualEditing()"
           [attr.data-accent]="unit.accent"
           [attr.data-view]="viewOf(unit)"
           [class.is-empty]="isEmptyRegion(unit)"
@@ -67,29 +68,20 @@
           [style.width.px]="regionRect(unit.id).width"
           [style.height.px]="regionRect(unit.id).height"
           [attr.aria-labelledby]="'lm-region-' + unit.id"
+          (pointerdown)="selectRegionBackground($event, unit.id)"
+          (pointermove)="continueRegionMove($event)"
+          (pointerup)="finishRegionMove($event)"
+          (pointercancel)="finishRegionMove($event)"
         >
           <header
             [class.is-selected]="selectedUnitId() === unit.id"
             class="region-head"
-            [style.height.px]="metrics.regionHeader"
+            [style.height.px]="metrics.regionHeader - ((unit.depth ?? 0) > 0 ? 1 : 3)"
+            (pointerdown)="startRegionHeaderMove($event, unit.id)"
+            (pointermove)="continueRegionMove($event)"
+            (pointerup)="finishRegionMove($event)"
+            (pointercancel)="finishRegionMove($event)"
           >
-            <button
-              type="button"
-              genericButton
-              variant="quiet"
-              size="sm"
-              class="region-toggle"
-              [attr.aria-expanded]="viewOf(unit) !== 'collapsed'"
-              [attr.aria-label]="
-                (viewOf(unit) === 'collapsed'
-                  ? 'graphEditor.canvas.expandAria'
-                  : 'graphEditor.canvas.collapseAria'
-                ) | t: { unit: unit.name }
-              "
-              (click)="toggleCollapsed(unit)"
-            >
-              <span aria-hidden="true">{{ viewOf(unit) === 'collapsed' ? '▸' : '▾' }}</span>
-            </button>
             <span class="region-icon" aria-hidden="true">{{ unit.icon }}</span>
             <h3 class="region-title">
               <button
@@ -108,86 +100,23 @@
                   selectedUnitId() === unit.id || batchSelectedKeys().includes('section:' + unit.id)
                 "
                 (click)="activateSection(unit.id)"
+                (keydown)="moveRegionWithKey($event, unit.id)"
               >
                 {{ unit.name }}
               </button>
             </h3>
-            @if (manualEditing()) {
-              <button
-                type="button"
-                genericButton
-                variant="quiet"
-                size="sm"
-                class="region-move"
-                [attr.aria-label]="'graphEditor.canvas.moveSection' | t: { name: unit.name }"
-                [attr.title]="'graphEditor.canvas.moveSection' | t: { name: unit.name }"
-                (pointerdown)="startRegionMove($event, unit.id)"
-                (pointermove)="continueRegionMove($event)"
-                (pointerup)="finishRegionMove($event)"
-                (pointercancel)="finishRegionMove($event)"
-                (keydown)="moveRegionWithKey($event, unit.id)"
-              >
-                <span aria-hidden="true">↕</span>
-              </button>
-            }
-            @if (viewOf(unit) === 'summary' && hiddenCount(unit) > 0) {
-              <button
-                type="button"
-                genericButton
-                variant="quiet"
-                size="sm"
-                class="region-more"
-                (click)="setView(unit, 'expanded')"
-              >
-                {{ 'graphEditor.canvas.showMore' | t: { n: hiddenCount(unit) } }}
-              </button>
-            } @else if (viewOf(unit) === 'expanded' && unit.nodes.length > summaryThreshold) {
-              <button
-                type="button"
-                genericButton
-                variant="quiet"
-                size="sm"
-                class="region-more"
-                (click)="setView(unit, 'summary')"
-              >
-                {{ 'graphEditor.canvas.summarise' | t }}
-              </button>
-            }
-            @if (keyboardSource()) {
-              <button
-                type="button"
-                genericButton
-                variant="quiet"
-                size="sm"
-                (click)="createFromKeyboard(unit.id)"
-              >
-                {{ 'graphEditor.connect.createHere' | t }}
-              </button>
-            }
-            <span class="region-count">
-              {{ 'graphEditor.canvas.nodeCount' | t: { n: unit.nodes.length } }}
-            </span>
-            <button
-              type="button"
-              genericButton
-              variant="quiet"
-              size="sm"
-              class="region-add"
-              [attr.aria-label]="'graphEditor.frame.addSection' | t: { name: unit.name }"
-              (click)="requestCreation(unit.id, undefined, $event)"
-            >
-              <span aria-hidden="true">+</span>
-            </button>
-            @if (sectionMenus().get(unit.id); as menu) {
-              <generic-dropdown
-                iconOnly
-                align="right"
-                [label]="'graphEditor.sectionActions.menu' | t: { name: unit.name }"
-                [items]="menu"
-                (itemSelect)="sectionAction.emit({ id: unit.id, action: $event.id })"
-              />
-            }
           </header>
+          <button
+            type="button"
+            genericButton
+            variant="quiet"
+            size="sm"
+            class="region-add"
+            [attr.aria-label]="'graphEditor.frame.addSection' | t: { name: unit.name }"
+            (click)="requestCreation(unit.id, undefined, $event)"
+          >
+            <span aria-hidden="true">+</span>
+          </button>
           <button
             type="button"
             genericButton
@@ -205,20 +134,7 @@
             <span aria-hidden="true"></span>
           </button>
 
-          @if (isEmptyRegion(unit) && viewOf(unit) !== 'collapsed') {
-            <div class="region-empty">
-              <span>{{ 'graphEditor.canvas.emptyUnit' | t }}</span>
-              <button
-                type="button"
-                genericButton
-                variant="quiet"
-                size="sm"
-                (click)="requestCreation(unit.id, undefined, $event); addNode.emit(unit.id)"
-              >
-                {{ 'graphEditor.canvas.addFirstNode' | t }}
-              </button>
-            </div>
-          } @else if (viewOf(unit) !== 'collapsed') {
+          @if (viewOf(unit) !== 'collapsed') {
             <ul class="cards">
               @for (node of visibleNodes().get(unit.id) ?? []; track node.id) {
                 <li
@@ -271,12 +187,6 @@
                       <span class="card-name">{{ node.name }}</span>
                       <span class="card-meta">
                         {{ node.typeLabel }}
-                        @if (node.optional) {
-                          · {{ 'graphEditor.node.optional' | t }}
-                        }
-                        @if (node.draft) {
-                          · {{ 'graphEditor.canvas.draftShort' | t }}
-                        }
                       </span>
                     </span>
                     @if (node.summary) {
@@ -286,16 +196,6 @@
                       {{ cardDescription(node) }}
                     </span>
                   </button>
-                  @if (nodeMenus().get(node.id); as menu) {
-                    <generic-dropdown
-                      class="node-menu"
-                      iconOnly
-                      align="right"
-                      [label]="'graphEditor.nodeActions.menu' | t: { name: node.name }"
-                      [items]="menu"
-                      (itemSelect)="nodeAction.emit({ id: node.id, action: $event.id })"
-                    />
-                  }
                   <button
                     type="button"
                     genericButton
@@ -328,6 +228,121 @@
             </ul>
           }
         </section>
+      }
+
+      @if (popover(); as current) {
+        <div
+          class="map-popover"
+          data-map-popover
+          role="dialog"
+          tabindex="-1"
+          [attr.aria-label]="'graphEditor.canvas.infoActions' | t"
+          [class.is-below]="popoverRect().y * zoom() + pan().y < 180"
+          [style.left.px]="popoverRect().x + popoverRect().width / 2"
+          [style.top.px]="
+            popoverRect().y * zoom() + pan().y < 180
+              ? popoverRect().y + popoverRect().height
+              : popoverRect().y
+          "
+          (pointerdown)="$event.stopPropagation()"
+        >
+          @if (current.kind === 'section') {
+            @for (unit of visibleUnits(); track unit.id) {
+              @if (unit.id === current.id) {
+                <strong>{{ unit.name }}</strong>
+                <span>
+                  {{
+                    ((unit.depth ?? 0) > 0
+                      ? 'graphEditor.canvas.subsection'
+                      : 'graphEditor.canvas.section'
+                    ) | t
+                  }}
+                </span>
+                <span>{{ 'graphEditor.canvas.nodeCount' | t: { n: unit.nodes.length } }}</span>
+                @if (viewOf(unit) === 'summary' && hiddenCount(unit) > 0) {
+                  <button
+                    genericButton
+                    variant="quiet"
+                    size="sm"
+                    (click)="setView(unit, 'expanded')"
+                  >
+                    {{ 'graphEditor.canvas.showMore' | t: { n: hiddenCount(unit) } }}
+                  </button>
+                } @else if (viewOf(unit) === 'expanded' && unit.nodes.length > summaryThreshold) {
+                  <button
+                    genericButton
+                    variant="quiet"
+                    size="sm"
+                    (click)="setView(unit, 'summary')"
+                  >
+                    {{ 'graphEditor.canvas.summarise' | t }}
+                  </button>
+                }
+                <button
+                  genericButton
+                  variant="quiet"
+                  size="sm"
+                  (click)="requestCreation(unit.id, undefined, $event)"
+                >
+                  {{ 'graphEditor.canvas.add' | t }}
+                </button>
+                <button
+                  genericButton
+                  variant="quiet"
+                  size="sm"
+                  (click)="activatePort({ id: unit.id, kind: 'section' }); closePopover()"
+                >
+                  {{ 'graphEditor.canvas.connect' | t }}
+                </button>
+                @if (sectionMenus().get(unit.id); as menu) {
+                  <generic-dropdown
+                    [label]="'graphEditor.sectionActions.menu' | t: { name: unit.name }"
+                    [items]="menu"
+                    (itemSelect)="sectionAction.emit({ id: unit.id, action: $event.id })"
+                  />
+                }
+              }
+            }
+          } @else {
+            @for (unit of visibleUnits(); track unit.id) {
+              @for (node of unit.nodes; track node.id) {
+                @if (node.id === current.id) {
+                  <strong>{{ node.name }}</strong>
+                  <span>{{ node.typeLabel }}</span>
+                  @if (node.optional) {
+                    <span>{{ 'graphEditor.canvas.optional' | t }}</span>
+                  }
+                  @if (node.draft) {
+                    <span>{{ 'graphEditor.canvas.draft' | t }}</span>
+                  }
+                  <button
+                    genericButton
+                    variant="quiet"
+                    size="sm"
+                    (click)="requestCreation(unit.id, node.id, $event)"
+                  >
+                    {{ 'graphEditor.canvas.add' | t }}
+                  </button>
+                  <button
+                    genericButton
+                    variant="quiet"
+                    size="sm"
+                    (click)="activatePort({ id: node.id, kind: 'node' }); closePopover()"
+                  >
+                    {{ 'graphEditor.canvas.connect' | t }}
+                  </button>
+                  @if (nodeMenus().get(node.id); as menu) {
+                    <generic-dropdown
+                      [label]="'graphEditor.nodeActions.menu' | t: { name: node.name }"
+                      [items]="menu"
+                      (itemSelect)="nodeAction.emit({ id: node.id, action: $event.id })"
+                    />
+                  }
+                }
+              }
+            }
+          }
+        </div>
       }
 
       <app-learning-map-edges
@@ -368,43 +383,17 @@
           </span>
         }
       }
-      @if (manualEditing()) {
-        @for (item of drawn(); track item.relation.key) {
-          @if (
-            (editingEdge() === item.relation.key || selectedRelationKey() === item.relation.key) &&
-            item.members.length === 1 &&
-            !(item.route.bundle && item.route.bundleSize > 1)
-          ) {
-            <div
-              class="edge-actions"
-              [style.left.px]="item.route.label.x"
-              [style.top.px]="item.route.label.y + 30"
-            >
-              <button
-                type="button"
-                genericButton
-                variant="quiet"
-                size="sm"
-                (click)="resetEdgeRoute(item.relation.key)"
-              >
-                {{ 'graphEditor.canvas.resetRoute' | t }}
-              </button>
-            </div>
-          }
-        }
-      }
       @for (item of drawn(); track item.relation.key) {
         @if (
-          item.relation.kind === 'requires' &&
           item.members.length === 1 &&
-          !item.hiddenRegions.length &&
-          (focusedEdgeKey() ?? selectedRelationKey()) === item.relation.key
+          (item.relation.kind === 'requires' || manualEditing()) &&
+          (focusedEdgeKey() ?? selectedRelationKey() ?? editingEdge()) === item.relation.key
         ) {
           <div
             class="edge-actions"
             tabindex="-1"
             [style.left.px]="item.route.label.x"
-            [style.top.px]="item.route.label.y"
+            [style.top.px]="item.route.label.y + 36"
             (keydown.escape)="cancelEdgeRemoval()"
           >
             @if (edgeConfirmation() === item.relation.key) {
@@ -437,15 +426,26 @@
                   {{ 'graphEditor.connect.remove.cancel' | t }}
                 </button>
               </div>
-            } @else {
+            } @else if (item.relation.kind === 'requires') {
               <button
                 type="button"
                 genericButton
-                variant="secondary"
+                variant="danger"
                 size="sm"
                 (click)="beginEdgeRemoval(item)"
               >
                 {{ 'graphEditor.connect.remove.action' | t }}
+              </button>
+            }
+            @if (manualEditing() && !(item.route.bundle && item.route.bundleSize > 1)) {
+              <button
+                type="button"
+                genericButton
+                variant="quiet"
+                size="sm"
+                (click)="resetEdgeRoute(item.relation.key)"
+              >
+                {{ 'graphEditor.canvas.resetRoute' | t }}
               </button>
             }
           </div>

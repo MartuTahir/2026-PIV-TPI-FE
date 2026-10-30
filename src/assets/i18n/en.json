@@ -32344,6 +32344,12 @@
       "stay": "Keep editing"
     },
     "canvas": {
+      "infoActions": "Information and actions",
+      "section": "Section",
+      "subsection": "Subsection",
+      "optional": "Optional",
+      "add": "Add",
+      "connect": "Connect",
       "resetRoute": "Reset route",
       "routeSegment": "Move route segment with arrow keys",
       "routeSource": "Move source port with arrow keys",

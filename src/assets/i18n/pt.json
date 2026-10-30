@@ -31518,6 +31518,12 @@
       "stay": "Continuar editando"
     },
     "canvas": {
+      "infoActions": "Informações e ações",
+      "section": "Seção",
+      "subsection": "Subseção",
+      "optional": "Opcional",
+      "add": "Adicionar",
+      "connect": "Conectar",
       "resetRoute": "Redefinir trajeto",
       "routeSegment": "Mover segmento com as setas",
       "routeSource": "Mover origem com as setas",

@@ -6,12 +6,24 @@ export type EdgeSide = 'left' | 'right' | 'top' | 'bottom';
 
 /** A user-defined orthogonal route, in world coordinates. */
 export interface EdgeCustomRoute {
+  readonly geometry?: string;
   readonly sourceSide: EdgeSide;
   readonly targetSide: EdgeSide;
   readonly waypoints: readonly Point[];
   /** Exact endpoints kept from the automatic route; the side centre when absent. */
   readonly start?: Point;
   readonly end?: Point;
+}
+
+/** Stable snapshot of every rectangle that determines a custom route. */
+export function edgeGeometry(edge: BoundedEdgeInput): string {
+  const rect = (box: MapRect): string => [box.x, box.y, box.width, box.height].join(',');
+  return JSON.stringify([
+    rect(edge.source),
+    rect(edge.target),
+    rect(edge.frame),
+    edge.obstacles.map(rect).sort(),
+  ]);
 }
 
 /** Centre of a side, optionally offset outward to leave room for the arrowhead. */
@@ -50,8 +62,12 @@ export function buildCustomEdgeRoute(
   automatic: RoutedEdge,
   custom: EdgeCustomRoute,
 ): RoutedEdge | null {
-  const sides: readonly string[] = ['left', 'right', 'top', 'bottom'];
-  if (!sides.includes(custom.sourceSide) || !sides.includes(custom.targetSide)) return null;
+  if (
+    custom.geometry !== edgeGeometry(edge) ||
+    custom.sourceSide !== 'right' ||
+    custom.targetSide !== 'left'
+  )
+    return null;
   const points = [
     custom.start ?? edgeAnchor(edge.source, custom.sourceSide),
     ...custom.waypoints,

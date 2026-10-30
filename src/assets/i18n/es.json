@@ -32344,6 +32344,12 @@
       "stay": "Seguir editando"
     },
     "canvas": {
+      "infoActions": "Información y acciones",
+      "section": "Sección",
+      "subsection": "Subsección",
+      "optional": "Opcional",
+      "add": "Añadir",
+      "connect": "Conectar",
       "resetRoute": "Restablecer recorrido",
       "routeSegment": "Mover segmento con las flechas",
       "routeSource": "Mover origen con las flechas",

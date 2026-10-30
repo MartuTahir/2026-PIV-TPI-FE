@@ -26,6 +26,7 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   buildCustomEdgeRoute,
+  edgeGeometry,
   edgeAnchor,
   nearestEdgeSide,
   type EdgeCustomRoute,
@@ -281,7 +282,11 @@ const LABELS_ALL_FROM = 0.95;
     LearningMapMinimapComponent,
   ],
   templateUrl: './learning-map-canvas.component.html',
-  styleUrl: './learning-map-canvas.component.css',
+  styleUrls: [
+    './learning-map-canvas.component.css',
+    './learning-map-canvas.surface.css',
+    './learning-map-canvas.popover.css',
+  ],
 })
 export class LearningMapCanvasComponent {
   /** Translates the texts built here: announcements, card descriptions, grouped and bus labels. */
@@ -320,12 +325,39 @@ export class LearningMapCanvasComponent {
     startY: number;
     points: readonly Point[];
   } | null = null;
+  protected readonly popover = signal<{
+    kind: 'node' | 'section';
+    id: string;
+    unitId: string;
+  } | null>(null);
+
+  protected openPopover(kind: 'node' | 'section', id: string, unitId: string): void {
+    this.popover.set({ kind, id, unitId });
+    setTimeout(() =>
+      this.viewport().nativeElement.querySelector<HTMLElement>('[data-map-popover]')?.focus(),
+    );
+  }
+
+  protected closePopover(restore = false): void {
+    const current = this.popover();
+    this.popover.set(null);
+    if (restore && current) this.focusEndpoint({ kind: current.kind, id: current.id });
+  }
+
+  protected popoverRect(): MapRect {
+    const current = this.popover();
+    return current?.kind === 'node'
+      ? (this.layout().nodes.get(current.id) ?? this.regionRect(current.unitId))
+      : this.regionRect(current?.id ?? '');
+  }
+
   private regionMove: {
     pointer: number;
     id: string;
     startX: number;
     startY: number;
     offset: RegionOffset;
+    moved: boolean;
   } | null = null;
   readonly sectionMenus = input<ReadonlyMap<string, GenericMenuItem[]>>(new Map());
   readonly sectionAction = output<{ id: string; action: string }>();
@@ -622,6 +654,8 @@ export class LearningMapCanvasComponent {
   }
 
   private writeRegionOffset(id: string, offset: RegionOffset): void {
+    const previous = this.regionOffsets().get(id);
+    if (previous?.x !== offset.x || previous?.y !== offset.y) this.writeEdgeRoutes(new Map());
     const next = new Map(this.regionOffsets());
     next.set(id, offset);
     this.regionOffsets.set(next);
@@ -705,12 +739,21 @@ export class LearningMapCanvasComponent {
     );
   }
 
+  protected selectRegionBackground(event: PointerEvent, id: string): void {
+    if (event.target !== event.currentTarget || event.button !== 0) return;
+    event.stopPropagation();
+    this.startRegionMove(event, id);
+  }
+
+  protected startRegionHeaderMove(event: PointerEvent, id: string): void {
+    if ((event.target as Element).closest('button:not(.region-name), generic-dropdown')) return;
+    this.startRegionMove(event, id);
+  }
+
   protected startRegionMove(event: PointerEvent, id: string): void {
-    if (!this.manualEditing() || event.button !== 0) return;
-    event.preventDefault();
+    if (event.button !== 0) return;
     event.stopPropagation();
     const handle = event.currentTarget as HTMLElement;
-    handle.focus();
     handle.setPointerCapture?.(event.pointerId);
     this.regionMove = {
       pointer: event.pointerId,
@@ -718,6 +761,7 @@ export class LearningMapCanvasComponent {
       startX: event.clientX,
       startY: event.clientY,
       offset: this.regionOffsets().get(id) ?? { x: 0, y: 0 },
+      moved: false,
     };
   }
 
@@ -725,6 +769,11 @@ export class LearningMapCanvasComponent {
     const drag = this.regionMove;
     if (drag?.pointer !== event.pointerId) return;
     event.stopPropagation();
+    if (!this.manualEditing()) return;
+    if (!drag.moved && Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 4)
+      return;
+    drag.moved = true;
+    this.closePopover();
     const current = this.regionOffsets().get(drag.id) ?? { x: 0, y: 0 };
     const x = drag.offset.x + (event.clientX - drag.startX) / this.zoom();
     const y = drag.offset.y + (event.clientY - drag.startY) / this.zoom();
@@ -734,7 +783,9 @@ export class LearningMapCanvasComponent {
   protected finishRegionMove(event: PointerEvent): void {
     if (this.regionMove?.pointer !== event.pointerId) return;
     event.stopPropagation();
+    const drag = this.regionMove;
     this.regionMove = null;
+    if (!drag.moved) this.activateSection(drag.id);
   }
 
   protected moveRegionWithKey(event: KeyboardEvent, id: string): void {
@@ -824,9 +875,10 @@ export class LearningMapCanvasComponent {
   }
 
   private saveEdgeCandidate(item: DrawnRelation, custom: EdgeCustomRoute): boolean {
-    if (!buildCustomEdgeRoute(item.routeInput, item.route, custom)) return false;
+    const candidate = { ...custom, geometry: edgeGeometry(item.routeInput) };
+    if (!buildCustomEdgeRoute(item.routeInput, item.route, candidate)) return false;
     const routes = new Map(this.edgeRoutes());
-    routes.set(item.relation.key, custom);
+    routes.set(item.relation.key, candidate);
     this.writeEdgeRoutes(routes);
     return true;
   }
@@ -1103,6 +1155,9 @@ export class LearningMapCanvasComponent {
         })),
       ).map(route => [route.id, route]),
     );
+    for (const route of initial) {
+      if (!routes.has(route.id)) routes.set(route.id, route);
+    }
     const placed: MapRect[] = [];
     const labelledBuses = new Set<string>();
     const selectedRelation = this.selectedRelationKey();
@@ -1261,14 +1316,9 @@ export class LearningMapCanvasComponent {
    * nodes and expanded otherwise.
    */
   protected viewOf(unit: LearningMapUnit): RegionView {
-    return (
-      this.views().get(unit.id) ??
-      (this.initiallyCollapsed().includes(unit.id)
-        ? 'collapsed'
-        : unit.nodes.length > SUMMARY_THRESHOLD
-          ? 'summary'
-          : 'expanded')
-    );
+    // Sections are always open: a stored or initial 'collapsed' view is ignored.
+    const view = this.views().get(unit.id);
+    return view && view !== 'collapsed' ? view : 'expanded';
   }
 
   protected isEmptyRegion(unit: LearningMapUnit): boolean {
@@ -1294,7 +1344,18 @@ export class LearningMapCanvasComponent {
     const region = this.regionRect(unitId);
     const node = this.layout().nodes.get(nodeId);
     return node
-      ? { x: node.x - region.x, y: node.y - region.y, width: node.width, height: node.height }
+      ? {
+          x:
+            node.x -
+            region.x -
+            ((this.visibleUnits().find(unit => unit.id === unitId)?.depth ?? 0) > 0 ? 3 : 1),
+          y:
+            node.y -
+            region.y -
+            ((this.visibleUnits().find(unit => unit.id === unitId)?.depth ?? 0) > 0 ? 1 : 3),
+          width: node.width,
+          height: node.height,
+        }
       : { x: 0, y: 0, width: 0, height: 0 };
   }
 
@@ -1382,6 +1443,8 @@ export class LearningMapCanvasComponent {
     }
     if (!this.connectMode()) {
       this.selectNode.emit(node.id);
+      const unit = this.units().find(item => item.nodes.some(n => n.id === node.id));
+      if (unit) this.openPopover('node', node.id, unit.id);
       return;
     }
     const from = this.connectFrom();
@@ -1618,7 +1681,10 @@ export class LearningMapCanvasComponent {
 
   protected activateSection(id: string): void {
     if (this.keyboardSource()) this.chooseTouchTarget({ id, kind: 'section' });
-    else this.selectUnit.emit(id);
+    else {
+      this.selectUnit.emit(id);
+      this.openPopover('section', id, id);
+    }
   }
 
   /** A port click provides a keyboard and single-pointer alternative to dragging. */
@@ -1832,7 +1898,7 @@ export class LearningMapCanvasComponent {
     if (!source) return null;
     const start = {
       x: source.x + source.width,
-      y: source.y + (drag.sourceKind === 'section' ? MAP_METRICS.regionHeader : source.height) / 2,
+      y: source.y + source.height / 2,
     };
     const target =
       drag.valid && drag.target
@@ -1843,9 +1909,7 @@ export class LearningMapCanvasComponent {
     const end = target
       ? {
           x: target.x - ARROW_GAP,
-          y:
-            target.y +
-            (drag.targetKind === 'section' ? MAP_METRICS.regionHeader : target.height) / 2,
+          y: target.y + target.height / 2,
         }
       : drag.pointer;
     const middle = (start.x + end.x) / 2;
@@ -2048,31 +2112,6 @@ export class LearningMapCanvasComponent {
   protected startNodeMove(event: PointerEvent, nodeId: string, sectionId: string): void {
     if (event.button !== 0 || this.connectMode() || this.keyboardSource() || this.relationDrag())
       return;
-    if (event.pointerType === 'touch') {
-      this.clearLongPress();
-      const pointerId = event.pointerId;
-      const x = event.clientX;
-      const y = event.clientY;
-      const target = event.currentTarget as Element;
-      const timer = setTimeout(() => {
-        this.longPress = null;
-        this.nodeMove.set({
-          nodeId,
-          sectionId,
-          pointerId,
-          x,
-          y,
-          moved: false,
-          targetSectionId: null,
-          targetIndex: -1,
-          reason: '',
-          valid: false,
-        });
-        target.setPointerCapture?.(pointerId);
-      }, 500);
-      this.longPress = { pointerId, x, y, timer };
-      return;
-    }
     this.nodeMove.set({
       nodeId,
       sectionId,
@@ -2097,6 +2136,7 @@ export class LearningMapCanvasComponent {
     const drag = this.nodeMove();
     if (drag?.pointerId !== event.pointerId) return;
     const moved = drag.moved || Math.hypot(event.clientX - drag.x, event.clientY - drag.y) >= 4;
+    if (moved) this.closePopover();
     const point = this.toWorld(event.clientX, event.clientY);
     const targetSectionId = moved ? (this.sectionAt(point)?.id ?? null) : null;
     const targetNodeId = this.nodeAt(point);
@@ -2143,6 +2183,7 @@ export class LearningMapCanvasComponent {
    */
   protected onPointerDown(event: PointerEvent): void {
     const target = event.target as Element | null;
+    if (!target?.closest('.region, [data-map-popover], .edge-actions')) this.closePopover();
     if (!target?.closest('.edge-hit, .route-handle, .port-dot, .edge-actions'))
       this.editingEdge.set(null);
     if (event.pointerType === 'touch' && !target?.closest('.zoom-tools, .minimap, [data-handle]')) {
@@ -2310,6 +2351,12 @@ export class LearningMapCanvasComponent {
       target?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')
     )
       return;
+    if (event.key === 'Escape' && this.popover()) {
+      event.preventDefault();
+      event.stopPropagation();
+      this.closePopover(true);
+      return;
+    }
     if (event.key === 'Escape' && this.relationDrag()) {
       event.preventDefault();
       this.cancelRelationDrag();

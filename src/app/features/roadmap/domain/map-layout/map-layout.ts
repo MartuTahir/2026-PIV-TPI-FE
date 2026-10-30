@@ -145,23 +145,23 @@ export interface MapLayoutEngine {
 /** Sizes shared by the layout, the edge router and the canvas, in world pixels. */
 export const MAP_METRICS = {
   /** Card width in px: a compact card with its glyph, name and type. */
-  cardWidth: 208,
+  cardWidth: 240,
   /** Card height in px: room for the name line and the meta line (type, «opcional», «borrador»). */
-  cardHeight: 56,
+  cardHeight: 72,
   /** Square layout slot for a circular node and its label, in world px. */
   circleDiameter: 136,
   /**
    * Region header band in px; relations never route through it. A collapsed region is only this
    * tall.
    */
-  regionHeader: 46,
+  regionHeader: 56,
   /**
    * Entry lane under the header, in px: relations from other regions come in here, along its
    * centre line ({@link RegionLayout.topLaneY}).
    */
   topLane: 22,
   /** Inner padding in px on the left and right of the cards; half of it closes the bottom. */
-  regionPadding: 16,
+  regionPadding: 80,
   /** Smallest gap between card columns, in px; it grows to fit the widest relation label. */
   columnGap: 56,
   /** Widest the gap may grow, in px, so labels never blow regions up. */
@@ -170,7 +170,7 @@ export const MAP_METRICS = {
    * Gap between cards of one column, in px: a free channel for relations that skip columns, wide
    * enough for one horizontal lane.
    */
-  rowGap: 24,
+  rowGap: 36,
   /**
    * Lane under each band of cards, in px, where longer relations travel: backward ones, band
    * changes and exits towards other regions.
