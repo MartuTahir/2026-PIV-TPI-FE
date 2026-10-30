@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LoggerService } from '../../../core/logger/logger.service';
 import { AssetCacheService } from './asset-cache.service';
-import { AudioService } from './audio.service';
+import { provideWorldAudioTesting } from './world-audio.testing';
 import { AvatarModularService } from './avatar-modular.service';
 import { World3dService } from './world-3d.service';
 import type { WorldLayout } from '../domain/world-gen/world-gen';
@@ -118,7 +118,7 @@ describe('complete desert gunslingers', () => {
           useValue: { load, loadClips: clips },
         },
         { provide: AvatarModularService, useValue: { buildAvatar: modular } },
-        { provide: AudioService, useValue: { playFootstep: vi.fn() } },
+        provideWorldAudioTesting(),
         { provide: LoggerService, useValue: { warn: vi.fn(), error: vi.fn() } },
       ],
     });
