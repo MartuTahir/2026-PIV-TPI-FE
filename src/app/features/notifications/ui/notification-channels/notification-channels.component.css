@@ -228,7 +228,7 @@
 
 .prefs-row {
   display: grid;
-  grid-template-columns: minmax(12rem, 2fr) repeat(3, minmax(8rem, 1fr));
+  grid-template-columns: minmax(12rem, 2fr) repeat(2, minmax(8rem, 1fr));
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-2);
