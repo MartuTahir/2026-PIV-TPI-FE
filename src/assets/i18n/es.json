@@ -363,6 +363,7 @@
       "COURSE_ENROLLMENT_PERIOD_INVALID": "Revisá el período de inscripción: tiene que cerrar después de abrir y antes del fin de la cursada.",
       "COURSE_MAX_STUDENTS_BELOW_ENROLLED": "El cupo no puede ser menor que los {{ enrolled }} alumnos que ya están inscriptos o esperando aprobación.",
       "COURSE_BASE_NAME_TAKEN": "Ya existe una materia activa con ese nombre en la institución. Elegí otro nombre.",
+      "COURSE_BASE_NOT_FOUND": "La materia elegida ya no está disponible: puede que la hayan dado de baja. Elegí otra.",
       "COURSE_BASE_SHORT_NAME_TAKEN": "Ya existe una materia activa con esa sigla en la institución. Elegí otra sigla.",
       "COURSE_COHORT_NAME_TAKEN": "Ya existe un curso con ese nombre. Elegí otro nombre.",
       "DUPLICATE_LETTER": "Esa letra ya la usa otro estado. Elegí otra.",
@@ -15026,6 +15027,10 @@
       }
     },
     "settingsForm": {
+      "subject": "Materia",
+      "subjectHint": "Podés pasar el curso a otra materia activa. Se mantienen sus alumnos, profesores y contenido.",
+      "subjectChangeHint": "Al guardar, el curso pasa a «{{ name }}» con sus alumnos, profesores y contenido.",
+      "subjectUnavailable": "No pudimos cargar las materias. Por ahora el curso sigue en la materia actual.",
       "identification": "Identificación",
       "displayName": "Nombre del curso",
       "displayNameHint": "Si lo dejás vacío se muestra el nombre de la materia{{ suffix }}.",

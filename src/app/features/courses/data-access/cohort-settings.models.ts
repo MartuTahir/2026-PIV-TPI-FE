@@ -81,10 +81,12 @@ export type CohortSettingsChanges = {
 } & Record<string, unknown>;
 
 /**
- * Payload of PATCH /course-cohorts/{id}: the dates and the AI flag, which are
+ * Payload of PATCH /course-cohorts/{id}: the subject, the dates and the AI flag, which are
  * cohort columns, and the settings keys that changed. Omitted fields keep their value.
  */
 export interface UpdateCohortConfigurationRequest {
+  /** Active subject (Course Base) the cohort moves to. Omit it to keep the current one. */
+  courseBaseId?: string;
   startDate?: string;
   endDate?: string;
   aiEnabled?: boolean;

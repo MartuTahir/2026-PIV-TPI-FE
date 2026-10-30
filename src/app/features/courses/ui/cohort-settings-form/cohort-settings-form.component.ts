@@ -49,6 +49,7 @@ import {
   UpdateCohortConfigurationRequest,
 } from '../../data-access/cohort-settings.models';
 import { toLocalIsoDate } from '../../data-access/cohort-archive.models';
+import { CourseBaseResponse } from '../../data-access/course-base.models';
 import { CohortModality } from '../../data-access/course-cohort.models';
 import { CohortColorPickerComponent } from '../cohort-color-picker/cohort-color-picker.component';
 import { COURSES_HELP_TOPICS } from '../../help-topics';
@@ -88,6 +89,7 @@ const SECTION_ORDER = Object.keys(SECTION_ICONS) as CohortSettingsSection[];
 
 /** Section that holds each field the form can send, so a pending change marks it. */
 const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
+  courseBaseId: 'general',
   displayName: 'general',
   visibility: 'general',
   description: 'general',
@@ -150,6 +152,16 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
           (openChange)="toggleSection('general', $event)"
         >
           <div class="group">
+            <generic-select
+              class="subject-select"
+              [label]="'courses.settingsForm.subject' | t"
+              [hint]="subjectHint()"
+              [options]="subjectOptions()"
+              [disabled]="locked() || subjectOptions().length < 2"
+              [value]="selectsReady() ? courseBaseId() : ''"
+              (valueChange)="courseBaseId.set($event)"
+            />
+
             <div class="two-columns">
               <div>
                 <generic-input
@@ -166,7 +178,10 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
                       <span class="tpi-hint">
                         {{
                           'courses.settingsForm.displayNameHint'
-                            | t: { suffix: courseBaseName() ? ' (' + courseBaseName() + ')' : '' }
+                            | t
+                              : {
+                                  suffix: subjectName() ? ' (' + subjectName() + ')' : '',
+                                }
                         }}
                       </span>
                     </span>
@@ -239,7 +254,7 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
         >
           <app-cohort-color-picker
             [disabled]="locked()"
-            [courseName]="displayName() || courseBaseName()"
+            [courseName]="displayName() || subjectName()"
             [(color)]="color"
           />
         </app-cohort-settings-section>
@@ -530,6 +545,12 @@ export class CohortSettingsFormComponent {
   readonly initialStartDate = input.required<string>();
   readonly initialEndDate = input.required<string>();
   readonly courseBaseName = input('');
+  /** Subject the cohort belongs to, as saved. */
+  readonly initialCourseBaseId = input('');
+  /** Active subjects the cohort can move to. */
+  readonly courseBases = input<CourseBaseResponse[]>([]);
+  /** The subjects could not be read: only the current one is offered. */
+  readonly courseBasesUnavailable = input(false);
   readonly readOnly = input(false);
   readonly submitting = input(false);
   /** External groups (Telegram, Discord) that are already linked. */
@@ -583,9 +604,40 @@ export class CohortSettingsFormComponent {
     }));
   });
 
+  /**
+   * Subjects offered, sorted by name. The current subject is always one of them, even when it
+   * was deactivated or the list could not be read, so the select never shows an empty value.
+   */
+  readonly subjectOptions = computed<GenericSelectOption[]>(() => {
+    const options = this.courseBases()
+      .map(base => ({ value: base.id, label: base.name }))
+      .sort((a, b) => a.label.localeCompare(b.label, 'es', { sensitivity: 'base' }));
+    const currentId = this.initialCourseBaseId();
+    if (currentId && !options.some(option => option.value === currentId)) {
+      options.unshift({ value: currentId, label: this.courseBaseName() });
+    }
+    return options;
+  });
+
   /** The only open section; all of them start closed so the screen opens on the summaries. */
   readonly openSection = signal<CohortSettingsSection | null>(null);
 
+  readonly courseBaseId = linkedSignal(() => this.initialCourseBaseId());
+  /** Name of the subject picked in the form, which the name hint and the summary show. */
+  readonly subjectName = computed(
+    () =>
+      this.subjectOptions().find(option => option.value === this.courseBaseId())?.label ??
+      this.courseBaseName(),
+  );
+  /** Tells what moving the course keeps, or why there is nothing else to pick. */
+  readonly subjectHint = computed(() => {
+    this.i18n.lang();
+    if (this.courseBasesUnavailable())
+      return this.i18n.t('courses.settingsForm.subjectUnavailable');
+    return this.courseBaseId() !== this.initialCourseBaseId()
+      ? this.i18n.t('courses.settingsForm.subjectChangeHint', { name: this.subjectName() })
+      : this.i18n.t('courses.settingsForm.subjectHint');
+  });
   readonly displayName = linkedSignal(() => this.settings().displayName);
   readonly shortDescription = linkedSignal(() => this.settings().shortDescription);
   readonly longDescription = linkedSignal(() => this.settings().longDescription);
@@ -846,6 +898,9 @@ export class CohortSettingsFormComponent {
       }
     }
     const changes: UpdateCohortConfigurationRequest = {};
+    if (this.courseBaseId() && this.courseBaseId() !== this.initialCourseBaseId()) {
+      changes.courseBaseId = this.courseBaseId();
+    }
     if (this.startDate() !== this.initialStartDate()) changes.startDate = this.startDate();
     if (this.endDate() !== this.initialEndDate()) changes.endDate = this.endDate();
     if (this.aiSwitch() !== this.aiEnabled()) changes.aiEnabled = this.aiSwitch();
@@ -937,7 +992,7 @@ export class CohortSettingsFormComponent {
   private generalSummary(): string[] {
     const tags = this.parsedTags().length;
     return [
-      this.displayName().trim() || this.courseBaseName(),
+      this.displayName().trim() || this.subjectName(),
       this.i18n.t('courses.settings.sections.general.visibleFor', {
         audience: this.i18n.t(`courses.settings.sections.general.audience.${this.visibility()}`),
       }),
@@ -1049,6 +1104,7 @@ export class CohortSettingsFormComponent {
 
   discard(): void {
     const saved = this.settings();
+    this.courseBaseId.set(this.initialCourseBaseId());
     this.displayName.set(saved.displayName);
     this.shortDescription.set(saved.shortDescription);
     this.longDescription.set(saved.longDescription);

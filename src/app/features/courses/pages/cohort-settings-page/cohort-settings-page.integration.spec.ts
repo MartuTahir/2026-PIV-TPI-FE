@@ -614,6 +614,11 @@ describe('CohortSettingsPageComponent (authoring HTTP boundary)', () => {
       error: signal<unknown>(null),
       reload: vi.fn(),
     } as unknown as HttpResourceRef<undefined>);
+    // The subjects offered to move the course are outside this HTTP boundary.
+    vi.spyOn(service, 'getInstitutionByName').mockReturnValue(
+      of({ id: 'institution-1', name: 'Universidad Tecnológica Nacional' }),
+    );
+    vi.spyOn(service, 'getCourseBasesByInstitution').mockReturnValue(of([]));
     facade = TestBed.inject(CohortContextFacade);
     harness = await RouterTestingHarness.create();
   });

@@ -335,6 +335,28 @@ describe('CohortContextFacade', () => {
     expect(facade.cohort()?.calibrationStatus).toBe('APPROVED');
   });
 
+  it('applies the subject the cohort moved to', () => {
+    facade.setCohort(mockCohort);
+
+    facade.applyConfiguration({
+      ...mockCohort,
+      courseBaseId: 'base-eng',
+      courseBaseName: 'Inglés I',
+    });
+
+    expect(facade.cohort()?.courseBaseId).toBe('base-eng');
+    expect(facade.cohort()?.courseBaseName).toBe('Inglés I');
+  });
+
+  it('keeps the subject when the saved configuration does not carry it', () => {
+    facade.setCohort(mockCohort);
+
+    facade.applyConfiguration({ ...mockCohort, courseBaseId: '', courseBaseName: '' });
+
+    expect(facade.cohort()?.courseBaseId).toBe(mockCohort.courseBaseId);
+    expect(facade.cohort()?.courseBaseName).toBe(mockCohort.courseBaseName);
+  });
+
   it('ignores a configuration saved for a different cohort', () => {
     facade.setCohort(mockCohort);
 
