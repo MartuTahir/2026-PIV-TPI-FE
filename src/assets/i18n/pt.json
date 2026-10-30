@@ -28265,6 +28265,8 @@
         "NONE": "Não arredondado"
       },
       "approvalThresholdLabel": "Nota para aprovar",
+      "thresholdOver": "Aprova com mais de {{ value }}.",
+      "thresholdAtLeast": "Aprova com {{ value }} ou mais.",
       "scoreOutOf": "de {{ max }}",
       "coinsLabel": "Moedas ao aprovar",
       "coinsSuffix": "moedas",

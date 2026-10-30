@@ -36,3 +36,9 @@
 .ai-retry {
   margin-left: var(--space-1);
 }
+
+.threshold-hint {
+  margin: var(--space-1) 0 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}

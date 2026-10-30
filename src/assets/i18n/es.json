@@ -28134,6 +28134,8 @@
         "NONE": "Sin redondear"
       },
       "approvalThresholdLabel": "Nota para aprobar",
+      "thresholdOver": "Aprueba con más de {{ value }}.",
+      "thresholdAtLeast": "Aprueba con {{ value }} o más.",
       "scoreOutOf": "de {{max}}",
       "coinsLabel": "Monedas al aprobar",
       "coinsSuffix": "monedas",
