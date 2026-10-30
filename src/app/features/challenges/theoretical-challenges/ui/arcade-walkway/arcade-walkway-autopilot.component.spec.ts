@@ -4,7 +4,7 @@ import { afterEach, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
 import { StudentQuestion } from '../../data-access/student-attempt.models';
-import { ArcadeWalkwayComponent, SPEED, START_X, TALK_RANGE } from './arcade-walkway.component';
+import { ArcadeWalkwayComponent, SPEED, START_X } from './arcade-walkway.component';
 import { SceneArt, sceneArt } from './arcade-scenes';
 import { isChosen } from './walkway-stations';
 import { levelAt } from './walkway-terrain';
@@ -100,12 +100,12 @@ describe('ArcadeWalkwayComponent with the autopilot', () => {
 
   it('walks to the first character at the pace of the other walks, not faster', () => {
     render();
-    const distance = walkway.npcX(0) - TALK_RANGE / 2 - START_X;
+    const distance = walkway.npcX(0) - walkway.talkDistance() - START_X;
 
     const seconds = runUntil(() => walkway.openIndex() === 0);
 
     expect(walkway.openIndex()).toBe(0);
-    expect(walkway.playerX()).toBe(walkway.npcX(0) - TALK_RANGE / 2);
+    expect(walkway.playerX()).toBe(walkway.npcX(0) - walkway.talkDistance());
     expect(seconds).toBeLessThanOrEqual(LEG_SECONDS + 0.2);
     // The first walk used to be squeezed into 1,5 s: a far character made the player race.
     const pace = Math.max(SPEED, distance / LEG_SECONDS);

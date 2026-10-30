@@ -436,6 +436,7 @@
       [style.--sign-art-ribbon]="signArt('ribbon')"
       [style.--sign-ribbon-ink]="art().sign.art?.ribbonInk"
       [style.--sign-ribbon-outline]="art().sign.art?.ribbonOutline"
+      [class.review]="dialog.review"
       [attr.aria-label]="
         'theoretical.arcade.walkway.questionNamed'
           | t: { number: dialog.index + 1, statement: dialog.question.statement | statementText }
@@ -461,14 +462,33 @@
             [type]="dialog.question.type"
             [payload]="dialog.question.payload"
             [points]="dialog.question.points"
-            [disabled]="disabled()"
+            [disabled]="disabled() || dialog.review"
+            [reveal]="dialog.review ? keyOf(dialog.question) : undefined"
             [response]="answers()[dialog.question.itemVersionId]"
-            (responseChange)="answerFromDialog(dialog.index, $event)"
+            (responseChange)="!dialog.review && answerFromDialog(dialog.index, $event)"
           />
         </div>
-        <button type="button" class="pixel-button" (click)="closeDialog()">
-          {{ 'theoretical.arcade.walkway.deliver' | t }}
-        </button>
+        <!-- "Entregar" closes the question. In the review the same board has its options off (the
+             tick marks the right ones): the state says how it went and the buttons walk the
+             questions. -->
+        <div class="dialog-actions" [class.review-bar]="dialog.review">
+          @if (dialog.review) {
+            <span class="review-status" aria-live="polite">{{ reviewView()?.status }}</span>
+          }
+          @for (action of dialogActions(dialog.review); track action) {
+            <button
+              type="button"
+              class="pixel-button"
+              [class.review-previous]="action === 'previous'"
+              [class.review-next]="action === 'next'"
+              [class.review-close]="action === 'close'"
+              [disabled]="dialogActionOff(action, dialog.index)"
+              (click)="runDialogAction(action)"
+            >
+              {{ dialogActionLabel(action) | t }}
+            </button>
+          }
+        </div>
       </div>
     </section>
   }
@@ -637,52 +657,6 @@
     <app-arcade-coin-rain [amount]="rainCoins()" />
   }
 </div>
-
-<generic-modal
-  [open]="reviewIndex() !== null"
-  (openChange)="!$event && closeReview()"
-  [title]="'theoretical.attempt.review.title' | t"
-  [closeLabel]="'common.actions.close' | t"
-  size="md"
->
-  @if (reviewView(); as review) {
-    <div class="review-content" aria-live="polite">
-      <h3>{{ 'theoretical.attempt.review.question' | t: { number: review.index + 1 } }}</h3>
-      <p class="review-status">{{ review.status }}</p>
-      <h4>{{ 'theoretical.attempt.review.yourAnswer' | t }}</h4>
-      @if (review.lines.length === 0) {
-        <p>{{ 'theoretical.attempt.review.noAnswer' | t }}</p>
-      } @else {
-        @for (line of review.lines; track $index) {
-          <p>
-            @if (line.label) {
-              <strong>{{ line.label }}:</strong>
-            }
-            {{ line.text }}
-          </p>
-        }
-      }
-      <nav class="review-navigation" [attr.aria-label]="'theoretical.attempt.review.listLabel' | t">
-        <generic-button
-          class="review-previous"
-          variant="secondary"
-          [disabled]="review.index === 0"
-          (click)="moveReview(-1)"
-        >
-          {{ 'common.actions.previous' | t }}
-        </generic-button>
-        <generic-button
-          class="review-next"
-          variant="secondary"
-          [disabled]="review.index === questions().length - 1"
-          (click)="moveReview(1)"
-        >
-          {{ 'common.actions.next' | t }}
-        </generic-button>
-      </nav>
-    </div>
-  }
-</generic-modal>
 
 <generic-modal
   [open]="choiceIndex() !== null"

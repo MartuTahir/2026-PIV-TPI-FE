@@ -33,6 +33,10 @@ export interface WalkLayout {
    * is one spot gap after the previous one.
    */
   spotOffsets?: readonly (readonly number[])[];
+  /** How close the player has to be to a character or the door; `TALK_RANGE` without it. */
+  reach?: number;
+  /** How far from a character the player stands to talk to it; half `TALK_RANGE` without it. */
+  stand?: number;
 }
 
 /** How wide a hole's stretch of bridge is, in spot gaps: a spot is 1, a hole is this many. */
@@ -201,11 +205,12 @@ export function nearbyCharacter(
     return null;
   }
   const doorX = npcXAt(layout, layout.spotCounts.length);
-  if (Math.abs(playerX - doorX) <= TALK_RANGE && atLevel(doorX)) {
+  const reach = layout.reach ?? TALK_RANGE;
+  if (Math.abs(playerX - doorX) <= reach && atLevel(doorX)) {
     return 'door';
   }
   const index = layout.spotCounts.findIndex(
-    (_, i) => Math.abs(playerX - npcXAt(layout, i)) <= TALK_RANGE && atLevel(npcXAt(layout, i)),
+    (_, i) => Math.abs(playerX - npcXAt(layout, i)) <= reach && atLevel(npcXAt(layout, i)),
   );
   return index === -1 ? null : index;
 }
@@ -267,7 +272,9 @@ export function nextWalkTarget(
   playerX: number,
   navigation: WalkNavigation,
 ): number | 'door' {
-  const ahead = pending.find(index => npcXAt(layout, index) > playerX + TALK_RANGE / 2);
+  // The player stands `stand` away from the character they talk to: that one is not ahead.
+  const stand = layout.stand ?? TALK_RANGE / 2;
+  const ahead = pending.find(index => npcXAt(layout, index) > playerX + stand);
   const target = ahead ?? (navigation === 'FREE' ? pending[0] : undefined);
   return target ?? 'door';
 }

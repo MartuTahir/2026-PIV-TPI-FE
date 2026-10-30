@@ -412,6 +412,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               [disabled]="!canAnswer() || needsModeChoice()"
               [submitted]="submitted()"
               [outcomes]="walkwayOutcomes()"
+              [keys]="answerKeys()"
               [awaitingReview]="result()?.status === 'UNDER_REVIEW'"
               [hasRoadmap]="roadmapLink !== null"
               [gradeLabel]="gradeLabel()"
@@ -1173,6 +1174,33 @@ export class AttemptPageComponent {
    */
   readonly walkwayOutcomes = computed(() => (this.delivery() === 'idle' ? this.outcomes() : null));
 
+  /**
+   * The key of each question by its version, once the attempt is graded in full: the arcade review
+   * marks the right options with it. Null until the review answers with the keys revealed.
+   */
+  readonly answerKeys = signal<Record<number, unknown> | null>(null);
+
+  /** Reads the keys the back reveals when the correction ends; the arcade review marks the options. */
+  private loadAnswerKeys(): void {
+    if (this.answerKeys() !== null) return;
+    this.attempts
+      .review(this.attemptId())
+      .pipe(takeUntil(this.attemptChanged), takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: review => {
+          if (!review.answersRevealed) return;
+          const keys: Record<number, unknown> = {};
+          for (const question of review.questions) {
+            if (question.correctAnswer != null)
+              keys[question.itemVersionId] = question.correctAnswer;
+          }
+          this.answerKeys.set(keys);
+        },
+        // Without the keys the review still opens, just without the marks.
+        error: () => undefined,
+      });
+  }
+
   /** Whether the arcade view is offered at all (HU97). */
   private readonly arcadeEnabled = inject(ARCADE_ENABLED);
 
@@ -1384,6 +1412,11 @@ export class AttemptPageComponent {
     effect(() => {
       const attemptId = this.attemptId();
       untracked(() => this.load(attemptId));
+    });
+    effect(() => {
+      if (this.arcade() && this.result()?.status === 'GRADED') {
+        untracked(() => this.loadAnswerKeys());
+      }
     });
     // The picker opens with the focus on its marked option; the kit's modal puts it on the dialog
     // first, so this waits one tick for the kit to finish.
@@ -1936,6 +1969,7 @@ export class AttemptPageComponent {
     this.sendingSince = 0;
     this.view.set(null);
     this.result.set(null);
+    this.answerKeys.set(null);
     this.answers.set({});
     this.committed.set(new Set());
     this.showDetail.set(false);

@@ -51,11 +51,22 @@
   margin: 0;
 }
 
-.review-navigation {
+.dialog-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
-  justify-content: space-between;
+  gap: 0.5rem;
+  align-items: center;
+  justify-self: end;
+}
+
+.review-bar {
+  justify-self: stretch;
+  justify-content: flex-end;
+}
+
+.review-status {
+  margin-right: auto;
+  color: var(--sign-ink);
 }
 
 .scene:focus-visible {

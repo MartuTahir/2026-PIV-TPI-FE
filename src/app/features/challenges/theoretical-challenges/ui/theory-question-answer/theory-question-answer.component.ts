@@ -122,7 +122,7 @@ import {
                 @for (opt of choiceOptions(); track opt.id) {
                   <div class="checkbox-option-row">
                     <generic-checkbox
-                      [label]="opt.label"
+                      [label]="markedLabel(+opt.id, opt.label)"
                       [disabled]="disabled()"
                       [checked]="isOptionChecked(+opt.id)"
                       (checkedChange)="toggleOption(+opt.id, $event)"
@@ -140,19 +140,36 @@ import {
                 [options]="choiceOptions()"
                 [disabled]="disabled()"
                 [value]="selectedChoice()"
+                [showResult]="correctChoice() !== null"
+                [correctOptionId]="correctChoice()"
                 (valueChange)="chooseOption($event)"
               />
             }
           }
           @case ('TRUE_FALSE') {
-            <generic-radio-group
-              class="named-choice"
-              [label]="statement()"
-              [name]="'tf-' + index()"
-              [options]="trueFalseOptions()"
-              [value]="trueFalseValue()"
-              (valueChange)="chooseTrueFalse($event)"
-            />
+            @if (correctChoice() !== null) {
+              <!-- With the key revealed, the kit's choice marks the right one and the picked one. -->
+              <generic-multiple-choice
+                [correctLabel]="'kit.choice.correct' | t"
+                [incorrectLabel]="'kit.choice.incorrect' | t"
+                class="named-choice"
+                [question]="statement() | statementText"
+                [options]="trueFalseChoices()"
+                [disabled]="true"
+                [value]="trueFalseValue() ?? null"
+                [showResult]="true"
+                [correctOptionId]="correctChoice()"
+              />
+            } @else {
+              <generic-radio-group
+                class="named-choice"
+                [label]="statement()"
+                [name]="'tf-' + index()"
+                [options]="trueFalseOptions()"
+                [value]="trueFalseValue()"
+                (valueChange)="chooseTrueFalse($event)"
+              />
+            }
           }
           @case ('SHORT_ANSWER') {
             <generic-input
@@ -214,6 +231,8 @@ import {
               [options]="calculatedChoices()"
               [disabled]="disabled()"
               [value]="selectedChoice()"
+              [showResult]="correctChoice() !== null"
+              [correctOptionId]="correctChoice()"
               (valueChange)="chooseOption($event)"
             />
           }
@@ -488,6 +507,69 @@ export class TheoryQuestionAnswerComponent {
 
   /** The answer, in the shape the backend corrector reads; undefined until answered. */
   readonly response = model<unknown>();
+
+  /**
+   * The key of the question (its criterion) once the attempt is graded, to mark the right
+   * options; undefined while there is none and for the types that have no option to mark.
+   */
+  readonly reveal = input<unknown>(undefined);
+
+  /** The right option id of a single choice, a true/false or a calculated choice; null without a key. */
+  protected readonly correctChoice = computed<string | null>(() => {
+    const key = this.reveal();
+    if (key === undefined || key === null) {
+      return null;
+    }
+    switch (this.type()) {
+      case 'MULTIPLE_CHOICE': {
+        const index = responseField(key, 'correctIndex');
+        return !this.isMultipleAnswers() && typeof index === 'number' ? String(index) : null;
+      }
+      case 'TRUE_FALSE': {
+        const value = responseField(key, 'correctValue');
+        return typeof value === 'boolean' ? String(value) : null;
+      }
+      case 'CALCULATED_MULTIPLE_CHOICE': {
+        const expected = responseField(key, 'expectedValue');
+        const options = (responseField(key, 'options') ?? []) as unknown[];
+        const index = options.findIndex(
+          option => typeof expected === 'number' && Math.abs(Number(option) - expected) < 0.005,
+        );
+        return index === -1 ? null : String(index);
+      }
+      default:
+        return null;
+    }
+  });
+
+  /** The right indexes of a multiple-answers question; empty without a key. */
+  private readonly correctIndexes = computed<number[]>(() => {
+    const many = responseField(this.reveal(), 'correctIndexes');
+    return Array.isArray(many)
+      ? many.filter((index): index is number => typeof index === 'number')
+      : [];
+  });
+
+  /**
+   * The label of a checkbox with its mark once the key is known: a tick on a right option, a
+   * cross on a wrong one the student picked.
+   * @param index the option index
+   * @param label the option text
+   */
+  protected markedLabel(index: number, label: string): string {
+    if (this.correctIndexes().length === 0) {
+      return label;
+    }
+    if (this.correctIndexes().includes(index)) {
+      return `✓ ${label}`;
+    }
+    return this.isOptionChecked(index) ? `✗ ${label}` : label;
+  }
+
+  /** The true/false options as the kit's choice reads them. */
+  protected readonly trueFalseChoices = computed<GenericChoiceOption[]>(() =>
+    this.booleanChoices().map(option => ({ id: String(option.value), label: option.label })),
+  );
 
   /** Whether this front has an input for {@link type}. */
   protected readonly answerable = computed(() => isAnswerable(this.type()));

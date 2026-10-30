@@ -30,7 +30,6 @@ import {
   StatementViewComponent,
 } from '../statement-view/statement-view.component';
 import { RoadmapWorld } from '../../data-access/roadmap-world';
-import { describeResponse } from '../../data-access/attempt-review';
 import { StudentQuestion } from '../../data-access/student-attempt.models';
 import { QuestionOutcome } from './question-outcome';
 import {
@@ -288,6 +287,11 @@ const TOUR_PAUSES_MS = 6000;
 /** How long the gold of a chest takes to spill, in ms: the CSS animation lasts the same. */
 const GOLD_MS = 1400;
 
+/** A button under the question board: "Entregar" when asking, these three when reviewing it. */
+type DialogAction = 'deliver' | 'previous' | 'next' | 'close';
+const DELIVER_ACTIONS: readonly DialogAction[] = ['deliver'];
+const REVIEW_ACTIONS: readonly DialogAction[] = ['previous', 'next', 'close'];
+
 /** The mark on a character's bubble once its answer is graded. */
 const OUTCOME_MARKS: Readonly<Record<QuestionOutcome, string>> = {
   correct: '✓',
@@ -408,6 +412,12 @@ export class ArcadeWalkwayComponent {
    * Null until then: nothing is revealed before the grade.
    */
   readonly outcomes = input<Readonly<Record<number, QuestionOutcome>> | null>(null);
+
+  /**
+   * The key of each question by its version, once the attempt is graded in full: the review marks
+   * the right options with it. Empty while a professor still owes a grade.
+   */
+  readonly keys = input<Readonly<Record<number, unknown>> | null>(null);
 
   /** Whether characters already talked to can be answered again. */
   readonly navigation = input<WalkwayNavigation>('FREE');
@@ -551,7 +561,7 @@ export class ArcadeWalkwayComponent {
       : null;
   });
 
-  /** Estado y respuesta enviados por la página, sin calcular correcciones en el juego. */
+  /** El estado de la pregunta que se revisa; la respuesta y las marcas las dibuja el mismo cartel. */
   readonly reviewView = computed(() => {
     const index = this.reviewIndex();
     if (index === null) return null;
@@ -562,12 +572,6 @@ export class ArcadeWalkwayComponent {
     return {
       index,
       status: this.i18n.t(OUTCOME_NAMES[outcome]),
-      lines: describeResponse(
-        question.type,
-        question.payload,
-        this.answers()[question.itemVersionId],
-        (key, params) => this.i18n.t(key, params),
-      ),
     };
   });
 
@@ -836,6 +840,21 @@ export class ArcadeWalkwayComponent {
   );
 
   /** The fixed positions of the walkway: the characters, the door and the spots. */
+  /**
+   * How far from a character the player stands to talk to it: side by side, the sprites apart.
+   * It follows the rendered size because the sprites grow with the height of the scene and the
+   * world pixels do not, so a fixed distance would put one on top of the other.
+   */
+  readonly talkDistance = computed(() =>
+    Math.max(
+      TALK_RANGE * 0.75,
+      ((this.playerSize() + this.art().spriteSize) * this.viewportHeight()) / 200 + 12,
+    ),
+  );
+
+  /** How close the player has to be to talk: the standing distance with some room to spare. */
+  readonly talkReach = computed(() => Math.max(TALK_RANGE, this.talkDistance() + 20));
+
   private readonly layout = computed<WalkLayout>(() => {
     const spotCounts = this.stations().map(station => station?.spots.length ?? 0);
     // A hole takes the room of a whole bridge, so the planks of the next gap lie past its end.
@@ -854,6 +873,9 @@ export class ArcadeWalkwayComponent {
       spotGap: this.spotGap(),
       spotCounts,
       spotOffsets,
+      reach: this.talkReach(),
+      // One pixel of margin: the player stands exactly there and that character is not ahead.
+      stand: this.talkDistance() + 1,
     };
   });
 
@@ -1005,7 +1027,7 @@ export class ArcadeWalkwayComponent {
     const x = this.playerX();
     let reached = 0;
     this.questions().forEach((_question, i) => {
-      if (this.npcX(i) - TALK_RANGE <= x) {
+      if (this.npcX(i) - this.talkReach() <= x) {
         reached = i;
       }
     });
@@ -1025,13 +1047,13 @@ export class ArcadeWalkwayComponent {
   private readonly stationInReach = computed(() => {
     const x = this.playerX();
     return this.stations().findIndex((station, i) => {
-      if (station === null || x < this.npcX(i) - TALK_RANGE) {
+      if (station === null || x < this.npcX(i) - this.talkReach()) {
         return false;
       }
       const last = station.spots.length - 1;
       const reachEnd =
         last < 0
-          ? this.npcX(i) + TALK_RANGE
+          ? this.npcX(i) + this.talkReach()
           : this.spotX(i, last) + (this.spotGap() * spanOfSpot(station.spots[last])) / 2;
       return x <= reachEnd;
     });
@@ -1281,13 +1303,44 @@ export class ArcadeWalkwayComponent {
 
   /** The question of the open dialog. */
   readonly openQuestion = computed(() => {
-    const index = this.openIndex();
+    const reviewing = this.reviewIndex();
+    const index = reviewing ?? this.openIndex();
     if (index === null) {
       return null;
     }
     const question = this.questions().at(index);
-    return question ? { index, question } : null;
+    return question ? { index, question, review: reviewing !== null } : null;
   });
+
+  /** What the buttons under the question board do: deliver it, or walk the review. */
+  dialogActions(review: boolean): readonly DialogAction[] {
+    return review ? REVIEW_ACTIONS : DELIVER_ACTIONS;
+  }
+
+  /** Whether a button of the board is off: the review stops at its first and last question. */
+  dialogActionOff(action: DialogAction, index: number): boolean {
+    return (
+      (action === 'previous' && index === 0) ||
+      (action === 'next' && index === this.questions().length - 1)
+    );
+  }
+
+  /** The i18n key of the label of a button of the board. */
+  dialogActionLabel(action: DialogAction): string {
+    return action === 'deliver' ? 'theoretical.arcade.walkway.deliver' : `common.actions.${action}`;
+  }
+
+  /** Runs a button of the board. */
+  runDialogAction(action: DialogAction): void {
+    if (action === 'previous') this.moveReview(-1);
+    else if (action === 'next') this.moveReview(1);
+    else this.closeDialog();
+  }
+
+  /** The key of a question for the review, undefined when it is not revealed. */
+  keyOf(question: StudentQuestion): unknown {
+    return this.keys()?.[question.itemVersionId];
+  }
 
   readonly answeredCount = computed(
     () => this.questions().filter(question => this.isAnswered(question.itemVersionId)).length,
@@ -1365,7 +1418,7 @@ export class ArcadeWalkwayComponent {
       }
       const start = this.startIndex();
       if (start > 0 && start < this.questions().length) {
-        this.placeOnGround(this.npcX(start) - TALK_RANGE / 2);
+        this.placeOnGround(this.npcX(start) - this.talkDistance());
       }
       // The keys work as soon as the scene shows: nobody has to click it first.
       if (this.interactive()) {
@@ -1494,6 +1547,8 @@ export class ArcadeWalkwayComponent {
       keys.forEach(key => next.delete(key));
       return next;
     });
+    // The walking player opened a chest: its gold flies out now.
+    this.spillGold(index);
   }
 
   /** The blank a spot answers in a `CLOZE`, for the template (see `blankOf`). */
@@ -2488,6 +2543,8 @@ export class ArcadeWalkwayComponent {
     this.direction.set(0);
     this.stopWalking();
     this.choiceIndex.set(index);
+    // The chest spills its gold as it opens, not when the answer is confirmed.
+    this.spillGold(index);
   }
 
   /** Confirma la opción por la misma ruta de guardado de las puertas anteriores. */
@@ -2507,7 +2564,6 @@ export class ArcadeWalkwayComponent {
     this.setChestsUnopened(index, false);
     this.answerSpot(index, undefined, spot.options[position].response);
     this.closeChoiceSelector();
-    this.spillGold(index);
   }
 
   /**
@@ -2520,6 +2576,7 @@ export class ArcadeWalkwayComponent {
       return;
     }
     this.goldSpent.add(index);
+    this.sound.coins();
     this.goldPlaying.update(current => new Set(current).add(index));
     this.goldTimers.push(
       setTimeout(() => {
@@ -2566,6 +2623,10 @@ export class ArcadeWalkwayComponent {
 
   /** Closes the dialog: the character counts as talked to. */
   closeDialog(): void {
+    if (this.reviewIndex() !== null) {
+      this.closeReview();
+      return;
+    }
     const index = this.openIndex();
     if (index === null) {
       return;
@@ -2609,10 +2670,7 @@ export class ArcadeWalkwayComponent {
   private talkTo(index: number): void {
     const npc = this.npcX(index);
     const side = this.playerX() <= npc ? -1 : 1;
-    const renderedWidth =
-      ((this.playerSize() + this.art().spriteSize) * this.viewportHeight()) / 200;
-    const distance = Math.min(TALK_RANGE, Math.max(TALK_RANGE * 0.75, renderedWidth + 8));
-    this.placeOnGround(npc + side * distance);
+    this.placeOnGround(npc + side * this.talkDistance());
     this.facingLeft.set(side > 0);
     this.talkOrShowSign(index);
     if (this.signIndex() === index) {
@@ -3043,7 +3101,7 @@ export class ArcadeWalkwayComponent {
     if (this.submitted() || this.isLocked(index) || this.autoFrame !== null) {
       return;
     }
-    this.autoWalkTo(this.npcX(index) - TALK_RANGE / 2, () => this.openDialog(index));
+    this.autoWalkTo(this.npcX(index) - this.talkDistance(), () => this.openDialog(index));
   }
 
   /**

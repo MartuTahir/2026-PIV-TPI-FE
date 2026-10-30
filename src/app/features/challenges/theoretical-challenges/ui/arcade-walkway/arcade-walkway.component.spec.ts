@@ -210,9 +210,11 @@ describe('ArcadeWalkwayComponent', () => {
     render();
     walkway.goToNext();
 
+    // Side by side: the sprites apart, whatever the size of the scene, and still within reach.
     const distance = walkway.npcX(0) - walkway.playerX();
+    expect(distance).toBeCloseTo(walkway.talkDistance());
     expect(distance).toBeGreaterThan(TALK_RANGE / 2);
-    expect(distance).toBeLessThanOrEqual(TALK_RANGE);
+    expect(distance).toBeLessThanOrEqual(walkway.talkReach());
     expect(walkway.facingLeft()).toBe(false);
     expect(walkway.nearby()).toBe(0);
   });
@@ -224,8 +226,9 @@ describe('ArcadeWalkwayComponent', () => {
     walkway.goToNext();
 
     const distance = walkway.playerX() - walkway.npcX(0);
+    expect(distance).toBeCloseTo(walkway.talkDistance());
     expect(distance).toBeGreaterThan(TALK_RANGE / 2);
-    expect(distance).toBeLessThanOrEqual(TALK_RANGE);
+    expect(distance).toBeLessThanOrEqual(walkway.talkReach());
     expect(walkway.facingLeft()).toBe(true);
     expect(walkway.nearby()).toBe(0);
   });
@@ -922,17 +925,17 @@ describe('ArcadeWalkwayComponent', () => {
       }
     });
 
-    it('opens the selector without answering or spilling gold until an option is confirmed', () => {
+    it('spills the gold as the chest opens, before any option is confirmed, and answers nothing', () => {
       renderDoors('FREE');
       const answered = vi.fn();
       walkway.answer.subscribe(answered);
 
       standAtDoor(0, 0);
       walkway.useSpot(0, 0);
-      walkway.closeChoiceSelector();
 
+      expect(walkway.goldPlaying().has(0)).toBe(true);
+      walkway.closeChoiceSelector();
       expect(answered).not.toHaveBeenCalled();
-      expect(walkway.goldPlaying().size).toBe(0);
     });
 
     it('keeps the player at the same door when the screen is resized', () => {
@@ -2092,17 +2095,43 @@ describe('ArcadeWalkwayComponent', () => {
       host.querySelector<HTMLButtonElement>('.finish-detail')?.click();
       fixture.detectChanges();
 
-      const panel = host.querySelector('generic-modal');
-      expect(panel?.textContent).toContain('Pregunta 1');
-      expect(panel?.textContent).toContain('Correcta');
-      expect(panel?.textContent).toContain('a');
+      // The same board as when the question was asked, with its options off.
+      const panel = host.querySelector('.question-dialog.review');
+      expect(panel).not.toBeNull();
+      expect(panel?.textContent).toContain('1. ');
+      expect(panel?.querySelector('.review-status')?.textContent).toContain('Correcta');
+      expect(panel?.querySelector('.review-previous')?.hasAttribute('disabled')).toBe(true);
 
       host.querySelector<HTMLButtonElement>('.review-next')?.click();
       fixture.detectChanges();
-      expect(panel?.textContent).toContain('Pregunta 2');
-      expect(panel?.textContent).toContain('Pendiente de corrección');
-      expect(panel?.textContent).toContain('b');
-      expect(panel?.textContent).not.toContain('respuesta correcta');
+      const next = host.querySelector('.question-dialog.review');
+      expect(next?.textContent).toContain('2. ');
+      expect(next?.querySelector('.review-status')?.textContent).toContain(
+        'Pendiente de corrección',
+      );
+
+      host.querySelector<HTMLButtonElement>('.review-close')?.click();
+      fixture.detectChanges();
+      expect(host.querySelector('.question-dialog')).toBeNull();
+    });
+
+    it('does not let the student change an answer from the review board', () => {
+      setReducedMotion(true);
+      const host = renderGraded({ 7: 'correct', 8: 'incorrect', 9: 'partial' });
+      fixture.componentRef.setInput('answers', { 7: { selectedIndexes: [0] } });
+      fixture.detectChanges();
+      const answered = vi.fn();
+      walkway.answer.subscribe(answered);
+
+      host.querySelector<HTMLButtonElement>('.finish-detail')?.click();
+      fixture.detectChanges();
+      const board = host.querySelector('.question-dialog.review');
+      board
+        ?.querySelector<HTMLInputElement>('input[type="checkbox"], input[type="radio"]')
+        ?.click();
+      fixture.detectChanges();
+
+      expect(answered).not.toHaveBeenCalled();
     });
 
     describe('an attempt under review, with open answers a professor grades', () => {
@@ -2167,7 +2196,9 @@ describe('ArcadeWalkwayComponent', () => {
         host.querySelector<HTMLButtonElement>('.finish-detail')!.click();
         walkway.moveReview(1);
         fixture.detectChanges();
-        expect(host.querySelector('generic-modal')?.textContent).toContain('Pendiente');
+        expect(host.querySelector('.question-dialog.review .review-status')?.textContent).toContain(
+          'Pendiente',
+        );
         walkway.closeReview();
         fixture.detectChanges();
         expect(walkway.reviewIndex()).toBeNull();
@@ -2346,7 +2377,7 @@ describe('ArcadeWalkwayComponent', () => {
       fixture.detectChanges();
       walkway = fixture.componentInstance;
 
-      expect(walkway.playerX()).toBe(walkway.npcX(2) - TALK_RANGE / 2);
+      expect(walkway.playerX()).toBe(walkway.npcX(2) - walkway.talkDistance());
     });
 
     it('tells the page the last character the player walked up to', () => {

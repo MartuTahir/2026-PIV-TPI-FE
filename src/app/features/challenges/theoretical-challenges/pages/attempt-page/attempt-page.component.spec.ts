@@ -82,6 +82,7 @@ describe('AttemptPageComponent', () => {
     submit: vi.fn(),
     challengeTitle: vi.fn(),
     awaitEngineClosure: vi.fn(),
+    review: vi.fn(),
   };
 
   let fixture: ComponentFixture<AttemptPageComponent>;
@@ -119,6 +120,8 @@ describe('AttemptPageComponent', () => {
     service.view.mockReturnValue(of(view));
     service.challengeTitle.mockReturnValue(of(null));
     service.result.mockReturnValue(of(open));
+    // The keys of the arcade review: not revealed unless a spec says so.
+    service.review.mockReturnValue(of({ answersRevealed: false, questions: [] }));
     // The real polling, over the mocked result, so the specs count the requests it makes.
     service.awaitEngineClosure.mockImplementation((attemptId: string) =>
       pollEngineClosure(() => service.result(attemptId) as Observable<AttemptResult>),

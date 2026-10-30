@@ -18,6 +18,7 @@ describe('TheoryQuestionAnswerComponent', () => {
       points: number;
       disabled: boolean;
       response: unknown;
+      reveal: unknown;
     }>,
   ): {
     fixture: ComponentFixture<TheoryQuestionAnswerComponent>;
@@ -33,6 +34,9 @@ describe('TheoryQuestionAnswerComponent', () => {
     if (inputs.response !== undefined) {
       fixture.componentRef.setInput('response', inputs.response);
     }
+    if (inputs.reveal !== undefined) {
+      fixture.componentRef.setInput('reveal', inputs.reveal);
+    }
     fixture.detectChanges();
     return { fixture, component: fixture.componentInstance };
   };
@@ -47,6 +51,74 @@ describe('TheoryQuestionAnswerComponent', () => {
     expect(el.querySelector('.statement-text')?.textContent?.trim()).toBe('3. ¿Qué imprime?');
     expect(el.querySelector('generic-code-block')).not.toBeNull();
     expect(el.textContent).not.toContain('```');
+  });
+
+  describe('with the key revealed (the review of the arcade)', () => {
+    it('marks the right option of a single choice and the wrong one the student picked', () => {
+      const { fixture } = render({
+        payload: { options: ['Opt A', 'Opt B'] },
+        response: { selectedIndex: 1 },
+        reveal: { correctIndex: 0 },
+        disabled: true,
+      });
+      const choice = (fixture.nativeElement as HTMLElement).querySelector(
+        'generic-multiple-choice',
+      );
+
+      expect(choice).not.toBeNull();
+      expect(choice?.textContent).toContain('Correcta');
+      expect(choice?.textContent).toContain('Incorrecta');
+    });
+
+    it('shows a true or false with the kit choice, marking its right value', () => {
+      const { fixture } = render({
+        type: 'TRUE_FALSE',
+        payload: {},
+        response: { value: false },
+        reveal: { correctValue: true },
+        disabled: true,
+      });
+      const el = fixture.nativeElement as HTMLElement;
+
+      expect(el.querySelector('generic-multiple-choice')).not.toBeNull();
+      expect(el.querySelector('generic-radio-group')).toBeNull();
+    });
+
+    it('ticks the right checkboxes and crosses the wrong one picked', () => {
+      const { fixture } = render({
+        payload: { options: ['Opt A', 'Opt B', 'Opt C'], multipleAnswers: true },
+        response: { selectedIndexes: [1, 2] },
+        reveal: { correctIndexes: [0, 2] },
+        disabled: true,
+      });
+      const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+      expect(text).toContain('✓ Opt A');
+      expect(text).toContain('✗ Opt B');
+      expect(text).toContain('✓ Opt C');
+    });
+
+    it('marks the option that equals the result of a calculated choice', () => {
+      const { fixture } = render({
+        type: 'CALCULATED_MULTIPLE_CHOICE',
+        payload: { values: { a: 2 }, options: [5, 8, 12] },
+        response: { selectedIndex: 0 },
+        reveal: { expectedValue: 8, options: [5, 8, 12] },
+        disabled: true,
+      });
+      const choice = (fixture.nativeElement as HTMLElement).querySelector(
+        'generic-multiple-choice',
+      );
+
+      expect(choice?.textContent).toContain('Correcta');
+    });
+
+    it('leaves the answer plain without a key', () => {
+      const { fixture } = render({ response: { selectedIndex: 1 }, disabled: true });
+      const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+      expect(text).not.toContain('Incorrecta');
+    });
   });
 
   it('renders generic-multiple-choice when multipleAnswers is false or omitted', () => {

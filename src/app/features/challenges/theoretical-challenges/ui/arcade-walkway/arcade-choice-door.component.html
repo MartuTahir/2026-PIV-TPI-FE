@@ -6,8 +6,14 @@
 }
 @if (gold()) {
   <span class="gold" aria-hidden="true">
-    @for (coin of coins; track coin) {
-      <i class="coin" [style.--i]="coin"></i>
+    <i class="glint"></i>
+    @for (coin of coins; track $index) {
+      <i
+        class="coin"
+        [style.--dx.cqh]="coin.dx"
+        [style.--rise.cqh]="coin.rise"
+        [style.--delay.s]="coin.delay"
+      ></i>
     }
   </span>
 }

@@ -82,42 +82,98 @@
   white-space: nowrap;
 }
 
-/* The gold of the chest: a few coins fly up and to the sides and fade, once. */
+/*
+ * The gold of the chest, from its mouth as it opens: a spray of coins that rise, spin on their
+ * edge and fall with gravity, over a flash of light. It plays once per question.
+ */
 .gold {
   position: absolute;
   left: 50%;
-  top: 20%;
+  top: 28%;
   width: 0;
   height: 0;
   pointer-events: none;
+  z-index: 3;
 }
 
 .coin {
   position: absolute;
-  width: 2.4cqh;
-  height: 2.4cqh;
-  background: var(--walk-gold);
-  border: 0.4cqh solid var(--walk-ink);
+  left: -1.6cqh;
+  top: -1.6cqh;
+  width: 3.2cqh;
+  height: 3.2cqh;
+  background: radial-gradient(
+    circle at 35% 30%,
+    color-mix(in srgb, var(--walk-gold) 40%, white) 0 18%,
+    var(--walk-gold) 19% 100%
+  );
+  border: 0.45cqh solid var(--walk-ink);
   border-radius: 50%;
   opacity: 0;
-  animation: coin-spill 1.4s ease-out forwards;
-  animation-delay: calc(var(--i) * 0.08s);
+  animation:
+    coin-rise 1.2s cubic-bezier(0.2, 0.7, 0.4, 1) forwards,
+    coin-spin 0.32s steps(4) infinite;
+  animation-delay: var(--delay), var(--delay);
 }
 
-@keyframes coin-spill {
+.glint {
+  position: absolute;
+  left: -6cqh;
+  top: -6cqh;
+  width: 12cqh;
+  height: 12cqh;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--walk-gold) 40%, white) 0,
+    color-mix(in srgb, var(--walk-gold) 55%, transparent) 35%,
+    transparent 70%
+  );
+  border-radius: 50%;
+  opacity: 0;
+  animation: glint 0.6s ease-out forwards;
+}
+
+/* Up fast, slowing at the top, then down past the mouth of the chest while fading out. */
+@keyframes coin-rise {
   0% {
     opacity: 1;
     translate: 0 0;
   }
 
-  45% {
+  40% {
     opacity: 1;
-    translate: calc((var(--i) - 2.5) * 3.2cqh) -14cqh;
+    translate: calc(var(--dx) * 0.6) calc(var(--rise) * -1);
   }
 
   100% {
     opacity: 0;
-    translate: calc((var(--i) - 2.5) * 4.6cqh) 4cqh;
+    translate: var(--dx) 9cqh;
+  }
+}
+
+@keyframes coin-spin {
+  0% {
+    scale: 1 1;
+  }
+
+  50% {
+    scale: 0.15 1;
+  }
+
+  100% {
+    scale: 1 1;
+  }
+}
+
+@keyframes glint {
+  0% {
+    opacity: 0.9;
+    scale: 0.3;
+  }
+
+  100% {
+    opacity: 0;
+    scale: 1.3;
   }
 }
 
