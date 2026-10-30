@@ -118,6 +118,9 @@ export interface CategoryRename {
                     [(value)]="editName"
                   />
                   <div class="row-actions">
+                    <generic-button variant="ghost" size="sm" (click)="editingId.set(null)">
+                      {{ 'theoryBankUi.categories.cancel' | t }}
+                    </generic-button>
                     <generic-button
                       variant="primary"
                       size="sm"
@@ -125,9 +128,6 @@ export interface CategoryRename {
                       [disabled]="busy() || !editName().trim()"
                     >
                       {{ 'theoryBankUi.categories.save' | t }}
-                    </generic-button>
-                    <generic-button variant="ghost" size="sm" (click)="editingId.set(null)">
-                      {{ 'theoryBankUi.categories.cancel' | t }}
                     </generic-button>
                   </div>
                 </form>
