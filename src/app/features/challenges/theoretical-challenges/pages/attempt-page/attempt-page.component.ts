@@ -277,6 +277,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
           [challengeId]="view()?.challengeId ?? null"
           [attemptId]="attemptId()"
           [settled]="submitted()"
+          [pending]="result()?.status === 'UNDER_REVIEW'"
         />
       </ng-template>
       <!-- HU97: Clásico or Arcade while answering, the same control in the header and over the scene.
@@ -366,7 +367,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
             <ng-container [ngTemplateOutlet]="modeControl" />
           </div>
           <!-- With which equipped items the student entered, and once submitted which were spent:
-               a row of its own under the header, closed while answering. -->
+               a row of its own under the header, its detail floating under it. -->
           <app-attempt-items
             class="entry-items"
             [courseId]="entryCourseId"
@@ -446,9 +447,8 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                   </generic-button>
                 }
                 <ng-container [ngTemplateOutlet]="modeControl" />
-                <!-- Over the scene the entry items are a button: the detail floats under it. -->
+                <!-- Over the scene too the entry items are a button: the detail floats under it. -->
                 <app-attempt-items
-                  mode="overlay"
                   [courseId]="entryCourseId"
                   [challengeId]="view()?.challengeId ?? null"
                   [attemptId]="attemptId()"

@@ -14,16 +14,16 @@ import {
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericConfirmModal,
   GenericIcon,
   GenericIconButton,
   GenericItemIcon,
   GenericSkeleton,
+  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../core/i18n';
-import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
-import type { HelpTopic } from '../../../../core/ui/help-hint/help-hint.models';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { AccountingApiService } from '../../data-access/accounting-http/accounting-api.service';
 import {
   type AttemptEntry,
@@ -66,12 +66,11 @@ let nextId = 0;
  * them out of RESERVED. Each one shows where it stands, read from the inventory; reserved, the
  * normal state while the attempt runs, gets no badge.
  *
- * Closed it is a single line: the hide button and the help, then a button with the sprites and the
- * count that opens the detail. The help says what happens to the items at each moment. While the
- * result is being settled the inventory is read again on its own, a few times.
- * `inline` opens it below the line (classic view, open by default once there is a result);
- * `overlay` opens it floating under the button (arcade view, over the scene). The student can
- * hide it for the attempt after a confirmation. The entry kept by the roadmap draws it at once,
+ * It is a single line: the hide button and a "?" that says what happens to the items at each
+ * moment, then a button with the sprites and the count that opens the detail, floating under it
+ * so the line never grows (in the sticky header of the classic view as over the arcade scene).
+ * While the result is being settled the inventory is read again on its own, a few times. The
+ * student can hide it for the attempt after a confirmation. The entry kept by the roadmap draws it at once,
  * with placeholders until the inventory answers; without items or without the course it renders
  * nothing.
  *
@@ -83,17 +82,17 @@ let nextId = 0;
   imports: [
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericConfirmModal,
     GenericIcon,
     GenericIconButton,
     GenericItemIcon,
     GenericSkeleton,
-    HelpHintComponent,
+    GenericTooltip,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
-    '[class.overlay]': "mode() === 'overlay'",
     '(keydown.escape)': 'closeFromKeyboard()',
   },
   template: `
@@ -109,7 +108,20 @@ let nextId = 0;
           >
             <generic-icon name="close" [size]="16" />
           </button>
-          <app-help-hint [topic]="help()" [placement]="mode() === 'overlay' ? 'bottom' : 'right'" />
+          <!-- The same small "?" as the Clásico / Arcade control of the attempt. -->
+          <generic-tooltip [text]="helpText()" position="bottom">
+            <button
+              genericButton
+              variant="quiet"
+              size="sm"
+              iconOnly
+              type="button"
+              class="help-dot"
+              [attr.aria-label]="'attemptItems.help' | t"
+            >
+              ?
+            </button>
+          </generic-tooltip>
           <generic-button
             class="toggle"
             variant="ghost"
@@ -175,10 +187,9 @@ export class AttemptItemsComponent {
   readonly attemptId = input.required<string>();
   /** True once the attempt has its result: the items are then read again to tell what was spent. */
   readonly settled = input(false);
-  /** `inline` opens the detail below the line; `overlay` floats it under the button. */
-  readonly mode = input<'inline' | 'overlay'>('inline');
 
   private readonly accounting = inject(AccountingApiService);
+  private readonly i18n = inject(I18nPort);
 
   protected readonly items = this.accounting.myItemsResource(() =>
     this.hidden() ? undefined : (this.course() ?? undefined),
@@ -202,11 +213,8 @@ export class AttemptItemsComponent {
     source: this.attemptId,
     computation: attemptId => isAttemptItemsHidden(attemptId),
   });
-  /**
-   * Closed while the attempt runs, so it does not take room from the questions; open with a
-   * result in the classic view. Over the scene it opens only when asked.
-   */
-  protected readonly expanded = linkedSignal(() => this.settled() && this.mode() === 'inline');
+  /** The detail floats over the page, so it opens only when asked. */
+  protected readonly expanded = signal(false);
   protected readonly confirmingHide = signal(false);
 
   constructor() {
@@ -289,16 +297,15 @@ export class AttemptItemsComponent {
     this.settled() ? 'attemptItems.settledTitle' : 'attemptItems.enteredTitle',
   );
 
-  /** What the help says now: how the items are spent, or why they still wait. */
-  protected readonly help = computed((): HelpTopic => ({
-    id: 'attemptItems',
-    titleKey: this.title(),
-    stepKeys: this.settled()
+  /** What the "?" says now: how the items are spent, or why they still wait. */
+  protected readonly helpText = computed(() => {
+    const keys = this.settled()
       ? [this.pending() ? 'attemptItems.pendingNote' : 'attemptItems.settledNote']
       : this.notTaken()
         ? ['attemptItems.spentNote', 'attemptItems.notTakenNote']
-        : ['attemptItems.spentNote'],
-  }));
+        : ['attemptItems.spentNote'];
+    return keys.map(key => this.i18n.t(key)).join(' ');
+  });
 
   protected toneOf(outcome: AttemptItemOutcome): 'primary' | 'gold' | 'success' | 'neutral' {
     return OUTCOME_TONE[outcome];
@@ -306,7 +313,7 @@ export class AttemptItemsComponent {
 
   /** `Esc` closes the floating detail and gives the focus back to its button. */
   protected closeFromKeyboard(): void {
-    if (this.mode() !== 'overlay' || !this.expanded()) return;
+    if (!this.expanded()) return;
     this.expanded.set(false);
     this.host.nativeElement.querySelector<HTMLButtonElement>('.toggle button')?.focus();
   }

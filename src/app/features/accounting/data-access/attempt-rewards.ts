@@ -3,8 +3,9 @@ import type { BackendLivesMovement } from './accounting-http/backend-accounting.
 /**
  * Waits before reading again while the result is still being settled: Motor corrects and
  * Accounting settles a closure within seconds, so a few growing retries cover it without a button.
+ * The first ones come soon: most closures are settled in a second or two.
  */
-export const SETTLE_RETRY_MS: readonly number[] = [2000, 4000, 8000, 16000];
+export const SETTLE_RETRY_MS: readonly number[] = [1000, 2000, 4000, 8000, 15000];
 
 /**
  * The fields of `GET /engine-challenge/challenges/{challengeId}/intentos/{attemptId}` the rewards

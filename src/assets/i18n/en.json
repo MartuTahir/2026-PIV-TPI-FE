@@ -21962,12 +21962,13 @@
     }
   },
   "attemptItems": {
+    "help": "What happens to the items of the attempt",
     "enteredTitle": "You entered with these items",
     "settledTitle": "Items of the attempt",
     "spentNote": "They are reserved for this attempt and spent by its result.",
     "pendingNote": "The attempt is still being settled: the items are still reserved.",
     "settledNote": "With the result, each item says whether it was used or went back to your backpack.",
-    "notTakenNote": "The challenge did not take the items marked “Not taken”: they are still equipped.",
+    "notTakenNote": "Items marked «Not used in this challenge» stay equipped and are not spent.",
     "hide": "Hide the attempt items",
     "hideConfirm": {
       "title": "Hide the attempt items?",
@@ -21977,7 +21978,7 @@
     },
     "outcome": {
       "reserved": "Reserved",
-      "notTaken": "Not taken",
+      "notTaken": "Not used in this challenge",
       "consumed": "Used",
       "returned": "Back in your backpack",
       "pending": "Settling"
@@ -21991,6 +21992,7 @@
     "lifeLost": "You lost 1 life",
     "lifeKept": "You lost no lives",
     "lifeLoading": "Checking whether the attempt cost you a life",
+    "pending": "The rewards are worked out once the attempt is graded.",
     "loading": "Working out the rewards of the attempt"
   },
   "avatarEditor": {

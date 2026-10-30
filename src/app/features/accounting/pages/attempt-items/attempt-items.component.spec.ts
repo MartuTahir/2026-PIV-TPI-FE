@@ -5,8 +5,9 @@ import { By } from '@angular/platform-browser';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { GenericTooltip } from '@2026-p4-fe/ui';
+
 import { HttpGenericService } from '../../../../core/http';
-import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import type { BackendInventoryItem } from '../../data-access/accounting-http/backend-accounting.dto';
 import { readAttemptItems, saveAttemptItems } from '../../data-access/attempt-items';
@@ -77,12 +78,12 @@ describe('AttemptItemsComponent', () => {
   const text = (): string => box()?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
   const toggle = (): HTMLButtonElement | null =>
     box()?.querySelector<HTMLButtonElement>('.toggle button') ?? null;
-  /** What the "i" next to the hide button explains right now, as its dictionary keys. */
-  const helpSteps = (): readonly string[] =>
+  /** What the "?" next to the hide button explains right now. */
+  const helpText = (): string =>
     (
-      fixture.debugElement.query(By.directive(HelpHintComponent))?.componentInstance as
-        HelpHintComponent | undefined
-    )?.topic()?.stepKeys ?? [];
+      fixture.debugElement.query(By.directive(GenericTooltip))?.componentInstance as
+        GenericTooltip | undefined
+    )?.text() ?? '';
   const rowsText = (): (string | undefined)[] =>
     [...(box()?.querySelectorAll('li') ?? [])].map(li =>
       li.textContent?.replace(/\s+/g, ' ').trim(),
@@ -107,10 +108,13 @@ describe('AttemptItemsComponent', () => {
     ]);
 
     expect(text()).toContain('Entraste con estos ítems');
-    expect(rowsText()).toEqual(['Escudo', 'Poción No entró']);
-    // The explanations live in the "i", not under the list.
+    expect(rowsText()).toEqual(['Escudo', 'Poción No se usa en este desafío']);
+    // The explanations live in the "?", not under the list.
     expect(text()).not.toContain('se gastan según el resultado');
-    expect(helpSteps()).toEqual(['attemptItems.spentNote', 'attemptItems.notTakenNote']);
+    expect(helpText()).toBe(
+      'Quedan reservados para este intento y se gastan según el resultado. ' +
+        'Los ítems marcados «No se usa en este desafío» siguen equipados y no se gastan.',
+    );
     expect(toggle()?.getAttribute('aria-expanded')).toBe('false');
   });
 
@@ -119,7 +123,7 @@ describe('AttemptItemsComponent', () => {
     render();
     await answer([unit('a', 'Escudo', 'EQUIPPED')]);
 
-    expect(rowsText()).toEqual(['Escudo No entró']);
+    expect(rowsText()).toEqual(['Escudo No se usa en este desafío']);
     expect(text()).not.toContain('Actualizar');
   });
 
@@ -152,7 +156,7 @@ describe('AttemptItemsComponent', () => {
     expect(readAttemptItems('att-1')?.items.map(item => item.id)).toEqual(['a']);
   });
 
-  it('tells, open, which items the result spent and which went back, once it is settled', async () => {
+  it('tells which items the result spent and which went back, once it is settled', async () => {
     enteredWith(['a', 'Escudo'], ['b', 'Bomba']);
     render();
     await answer([unit('a', 'Escudo', 'RESERVED'), unit('b', 'Bomba', 'RESERVED')]);
@@ -162,7 +166,8 @@ describe('AttemptItemsComponent', () => {
     await answer([unit('a', 'Escudo', 'CONSUMED'), unit('b', 'Bomba', 'EQUIPPED')]);
 
     expect(text()).toContain('Ítems del intento');
-    expect(toggle()?.getAttribute('aria-expanded')).toBe('true');
+    // The detail floats over the page, so a result does not open it on its own.
+    expect(toggle()?.getAttribute('aria-expanded')).toBe('false');
     expect(rowsText()).toEqual(['Escudo Usado', 'Bomba Volvió a tu mochila']);
   });
 
@@ -176,7 +181,7 @@ describe('AttemptItemsComponent', () => {
     await answer([unit('a', 'Escudo', 'RESERVED')]);
 
     expect(text()).toContain('Liquidando');
-    expect(helpSteps()).toEqual(['attemptItems.pendingNote']);
+    expect(helpText()).toBe('Todavía se está liquidando el intento: los ítems siguen reservados.');
     expect(text()).not.toContain('Actualizar');
     http.expectNone(ITEMS_URL);
 
@@ -186,7 +191,7 @@ describe('AttemptItemsComponent', () => {
 
     expect(text()).toContain('Usado');
     expect(text()).not.toContain('Liquidando');
-    expect(helpSteps()).toEqual(['attemptItems.settledNote']);
+    expect(helpText()).toBe('Con el resultado, cada ítem dice si se usó o volvió a tu mochila.');
   });
 
   it('stops reading again once the retries run out', async () => {
@@ -238,7 +243,7 @@ describe('AttemptItemsComponent', () => {
     expect(bar?.firstElementChild?.getAttribute('aria-label')).toBe(
       'Ocultar los ítems del intento',
     );
-    expect(bar?.children[1]?.tagName.toLowerCase()).toBe('app-help-hint');
+    expect(bar?.children[1]?.tagName.toLowerCase()).toBe('generic-tooltip');
     box()
       ?.querySelector<HTMLButtonElement>('button[aria-label="Ocultar los ítems del intento"]')
       ?.click();
@@ -289,9 +294,8 @@ describe('AttemptItemsComponent', () => {
     expect(panel()?.hidden).toBe(false);
   });
 
-  it('over the scene opens only when asked, even with a result, and closes with Esc', async () => {
+  it('opens only when asked, even with a result, and closes with Esc', async () => {
     enteredWith(['a', 'Escudo']);
-    fixture.componentRef.setInput('mode', 'overlay');
     render({ settled: true });
     await answer([unit('a', 'Escudo', 'CONSUMED')]);
 

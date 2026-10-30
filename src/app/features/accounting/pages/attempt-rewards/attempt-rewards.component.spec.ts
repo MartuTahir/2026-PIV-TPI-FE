@@ -58,22 +58,21 @@ describe('AttemptRewardsComponent', () => {
     fixture.detectChanges();
   }
 
-  async function settle(): Promise<void> {
-    await fixture.whenStable();
-    fixture.detectChanges();
-  }
-
   /**
-   * Motor's answer opens the read of the lives ledger, which the test answers next: `whenStable`
-   * would wait for it, so only the effects are run here.
+   * Runs the effects after an answer. Motor and the lives ledger are read at the same time and the
+   * test answers them one by one: `whenStable` would wait for the other, so only the effects run.
    */
-  async function motorAnswers(body: object): Promise<void> {
-    http.expectOne(MOTOR_URL).flush(body);
+  async function settle(): Promise<void> {
     for (let turn = 0; turn < 5; turn++) {
       await Promise.resolve();
       TestBed.tick();
     }
     fixture.detectChanges();
+  }
+
+  async function motorAnswers(body: object): Promise<void> {
+    http.expectOne(MOTOR_URL).flush(body);
+    await settle();
   }
 
   async function livesAnswer(content: BackendLivesMovement[]): Promise<void> {
@@ -94,10 +93,21 @@ describe('AttemptRewardsComponent', () => {
     http.expectNone(MOTOR_URL);
   });
 
+  it('draws the three boxes as placeholders and reads the life at the same time as Motor', () => {
+    render(true);
+
+    expect(card()?.querySelectorAll('generic-skeleton').length).toBe(3);
+    expect(card()?.querySelector('[role="status"]')?.getAttribute('aria-label')).toBe(
+      'Calculando las recompensas del intento',
+    );
+    http.expectOne(MOTOR_URL).flush({ status: 'COMPLETED', coins: 500, experience: 250 });
+    http.expectOne(req => req.url === LIVES_URL).flush({ content: [] });
+  });
+
   it('shows the coins, the experience and the life the attempt cost', async () => {
     render(true);
-    await motorAnswers({ status: 'COMPLETED', coins: '500.00', experience: 250 });
     await livesAnswer([deduction('att-1')]);
+    await motorAnswers({ status: 'COMPLETED', coins: '500.00', experience: 250 });
 
     expect(text()).toContain('Recompensas del intento');
     expect(text()).toContain('+500');
@@ -108,19 +118,41 @@ describe('AttemptRewardsComponent', () => {
   it('waits for the correction, reading Motor again on its own', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     render(true);
+    await livesAnswer([deduction('att-1')]);
     await motorAnswers({ status: 'SUBMITTED', coins: null, experience: null });
 
-    expect(card()?.querySelector('[role="status"]')?.getAttribute('aria-label')).toBe(
-      'Calculando las recompensas del intento',
-    );
-    http.expectNone(req => req.url === LIVES_URL);
-
+    expect(text()).not.toContain('+');
     vi.advanceTimersByTime(SETTLE_RETRY_MS[0]);
     fixture.detectChanges();
     await motorAnswers({ status: 'COMPLETED', coins: 0, experience: 100 });
-    await livesAnswer([deduction('att-1')]);
 
     expect(text()).toContain('+0');
     expect(text()).toContain('+100');
+  });
+
+  it('says the rewards come with the correction while the professor has not graded it', () => {
+    fixture.componentRef.setInput('pending', true);
+    render(true);
+
+    expect(text()).toContain('Las recompensas se calculan cuando se corrija el intento.');
+    expect(card()?.querySelector('generic-skeleton')).toBeNull();
+    http.expectNone(MOTOR_URL);
+    http.expectNone(req => req.url === LIVES_URL);
+  });
+
+  it('stops waiting, and says so, when Motor still has no award after the retries', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    render(true);
+    await livesAnswer([deduction('att-1')]);
+    await motorAnswers({ status: 'SUBMITTED', coins: null, experience: null });
+    for (const wait of SETTLE_RETRY_MS) {
+      vi.advanceTimersByTime(wait);
+      fixture.detectChanges();
+      await motorAnswers({ status: 'SUBMITTED', coins: null, experience: null });
+    }
+
+    expect(text()).toContain('Las recompensas se calculan cuando se corrija el intento.');
+    vi.advanceTimersByTime(60_000);
+    http.expectNone(MOTOR_URL);
   });
 });

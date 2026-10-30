@@ -56,7 +56,7 @@ const LIVES_PAGE_SIZE = 100;
       @default {
         @if (ready() && courseId()) {
           <div role="status" [attr.aria-label]="'attemptRewards.lifeLoading' | t">
-            <generic-skeleton class="placeholder" variant="text" [lines]="1" />
+            <generic-skeleton class="placeholder" variant="card" />
           </div>
         }
       }
