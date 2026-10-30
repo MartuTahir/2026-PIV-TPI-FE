@@ -2,12 +2,37 @@
   <div class="head">
     <div class="intro">
       <div class="title-row">
-        <h2 class="title" [id]="'providers-title-' + scope().kind">
+        <generic-title [id]="'providers-title-' + scope().kind" [level]="headingLevel()">
           {{ copy().title | t }}
-        </h2>
+        </generic-title>
         <app-help-hint [topic]="introHelp()" />
       </div>
-      <p class="note">{{ copy().note | t }}</p>
+      @if (copy().note; as note) {
+        <p class="note">{{ note | t }}</p>
+      }
+      <!-- How the keys are kept, on purpose more visible than an "i": it is what people ask first. -->
+      <generic-popover
+        class="secure"
+        [triggerLabel]="'admin.llm.providers.secure.label' | t"
+        [panelLabel]="vaultHelp.titleKey | t"
+        placement="bottom"
+        alignment="start"
+        [width]="340"
+        [(open)]="secureHelpOpen"
+      >
+        <span popoverTrigger class="secure-trigger">
+          <generic-icon name="lock" [size]="14" />
+          {{ 'admin.llm.providers.secure.label' | t }}
+        </span>
+        <div class="secure-help">
+          <generic-title [level]="3">{{ vaultHelp.titleKey | t }}</generic-title>
+          <ol class="secure-steps">
+            @for (step of vaultHelp.stepKeys; track step) {
+              <li>{{ step | t }}</li>
+            }
+          </ol>
+        </div>
+      </generic-popover>
     </div>
     @if (canEdit()) {
       <generic-button
@@ -53,7 +78,6 @@
           <span class="dot ok" aria-hidden="true"></span>
           <b>{{ 'admin.llm.providers.vault.up' | t }}</b>
         </span>
-        <app-help-hint [topic]="vaultHelp" />
       }
       <span class="muted count">
         {{ 'admin.llm.providers.vault.counts' | t: { providers: total(), keys: keyCount() } }}

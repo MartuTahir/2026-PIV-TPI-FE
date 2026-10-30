@@ -21,8 +21,11 @@ import {
   GenericButton,
   GenericCallout,
   GenericEmptyState,
+  GenericIcon,
   GenericPagination,
+  GenericPopover,
   GenericSkeleton,
+  GenericTitle,
   GenericViewToggle,
   ViewMode,
 } from '@2026-p4-fe/ui';
@@ -107,7 +110,8 @@ const PANEL_COPY: Readonly<
     {
       readonly title: string;
       readonly lede: string;
-      readonly note: string;
+      /** Shown under the title; null when the help beside the title already says it. */
+      readonly note: string | null;
       readonly emptyTitle: string;
       readonly empty: string;
     }
@@ -116,7 +120,7 @@ const PANEL_COPY: Readonly<
   global: {
     title: 'admin.llm.providers.title',
     lede: 'admin.llm.providers.lede',
-    note: 'admin.llm.providers.globalNote',
+    note: null,
     emptyTitle: 'admin.llm.providers.emptyTitle',
     empty: 'admin.llm.providers.empty',
   },
@@ -148,8 +152,11 @@ const ONNX_PROTOCOL = 'onnx-local';
     GenericButton,
     GenericCallout,
     GenericEmptyState,
+    GenericIcon,
     GenericPagination,
+    GenericPopover,
     GenericSkeleton,
+    GenericTitle,
     GenericViewToggle,
     HelpHintComponent,
     KeyFundsDrawerComponent,
@@ -206,6 +213,8 @@ export class LlmProvidersPanelComponent {
   readonly tests = signal<Readonly<Record<string, ProviderTestState>>>({});
 
   readonly isCourse = computed(() => this.scope().kind === 'course');
+  /** The page title on the Backoffice screen; a section under the host page title elsewhere. */
+  readonly headingLevel = computed(() => (this.scope().kind === 'global' ? 1 : 2));
   /**
    * The global providers are written with `llm.provider.write` and their key funds with
    * `llm.consumption.write`, codes an organization ADMIN does not hold: it reads them only.
@@ -221,7 +230,9 @@ export class LlmProvidersPanelComponent {
   readonly copy = computed(() => PANEL_COPY[this.scope().kind]);
   /** What this list is, behind the "i" beside the title (the scope picks the topic). */
   readonly introHelp = computed(() => LLM_PROVIDERS_HELP_TOPICS[this.scope().kind]);
+  /** How the keys are kept, behind the "Tus claves se guardan de forma segura" button. */
   readonly vaultHelp = LLM_PROVIDERS_HELP_TOPICS.vault;
+  readonly secureHelpOpen = signal(false);
   readonly vaultDown = computed(() => this.status.value()?.reachable === false);
   readonly total = computed(() => this.cards.value().length);
   readonly visible = computed(() =>

@@ -22,11 +22,6 @@
   min-width: 0;
 }
 
-.title {
-  margin: 0;
-  font-size: var(--fs-h2);
-}
-
 .note {
   max-width: 62ch;
   margin: 0;
@@ -39,6 +34,36 @@
   gap: var(--space-1);
   align-items: center;
   min-width: 0;
+}
+
+.secure {
+  justify-self: start;
+}
+
+.secure-trigger {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--tpi-success);
+  background: var(--tpi-success-soft);
+  border: 1px solid color-mix(in srgb, var(--tpi-success) 40%, transparent);
+  border-radius: var(--tpi-radius-lg);
+}
+
+.secure-help {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.secure-steps {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-left: var(--space-4);
+  font-size: var(--fs-small);
 }
 
 .strip {

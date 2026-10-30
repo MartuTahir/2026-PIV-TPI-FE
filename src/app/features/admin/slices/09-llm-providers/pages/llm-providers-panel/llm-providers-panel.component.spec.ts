@@ -100,14 +100,14 @@ describe('LlmProvidersPanelComponent', () => {
 
   afterEach(() => fixture?.destroy());
 
-  it('theHelpBesideTheTitleShowsTheTranslatedLede', () => {
+  it('theHelpBesideTheTitleExplainsWhatAProviderIs', () => {
     const host = render();
 
     host.querySelector<HTMLButtonElement>('app-help-hint button[aria-haspopup="dialog"]')?.click();
     fixture.detectChanges();
 
     expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
-      'Las conexiones a proveedores de modelos.',
+      'Un proveedor es la empresa que ofrece los modelos de IA',
     );
   });
 
@@ -144,10 +144,16 @@ describe('LlmProvidersPanelComponent', () => {
     const text = host.textContent ?? '';
 
     expect(host.querySelectorAll('app-llm-provider-card').length).toBe(3);
-    expect(text).toContain('Vault conectado');
+    expect(text).toContain('Claves protegidas');
     expect(text).toContain('Proveedores: 3 · Claves: 2');
-    expect(text).toContain('Configuración global.');
-    expect(host.querySelectorAll('app-help-hint').length).toBe(2);
+    // The platform note now lives in the help beside the title.
+    expect(text).not.toContain('Configuración global.');
+    expect(host.querySelector('.note')).toBeNull();
+    // The title keeps its "i"; how the keys are kept moved to a button of its own.
+    expect(host.querySelectorAll('app-help-hint').length).toBe(1);
+    expect(host.querySelector('.secure-trigger')?.textContent).toContain(
+      'Tus claves se guardan de forma segura',
+    );
     expect(panel.destination(GROQ_CARD)).toBe('api.groq.com');
     expect(panel.destination(ANTHROPIC_CARD)).toBe('api.anthropic.com');
     expect(panel.destination(ONNX_CARD)).toBe('dentro de llm-service');
@@ -180,7 +186,7 @@ describe('LlmProvidersPanelComponent', () => {
     status.value.set({ store: 'VAULT', reachable: false });
     fixture.detectChanges();
 
-    expect(host.textContent).toContain('El vault no responde');
+    expect(host.textContent).toContain('No podemos acceder a las claves protegidas');
     expect(panel.vaultDown()).toBe(true);
   });
 
@@ -210,7 +216,7 @@ describe('LlmProvidersPanelComponent', () => {
     status.error.set(new Error('SECRET: vault topology and credentials'));
     fixture.detectChanges();
 
-    expect(host.textContent).toContain('No se pudo verificar el estado del Vault');
+    expect(host.textContent).toContain('No pudimos verificar las claves protegidas');
     expect(host.textContent).toContain(
       'Pod\u00e9s seguir viendo los proveedores, pero no pudimos confirmar si el servicio de claves est\u00e1 disponible. Reintent\u00e1 la consulta.',
     );
@@ -326,7 +332,7 @@ describe('LlmProvidersPanelComponent', () => {
     panel.add(NEW_GROQ);
 
     expect(panel.drawerError()).toEqual({
-      title: 'El vault no responde',
+      title: 'No podemos acceder a las claves protegidas',
       body: 'No se guardó nada. Probá de nuevo en unos minutos.',
     });
     expect(status.reload).toHaveBeenCalled();
@@ -501,7 +507,7 @@ describe('LlmProvidersPanelComponent', () => {
 
     panel.add(NEW_GROQ);
 
-    expect(panel.drawerError()?.title).toBe('The vault is not responding');
+    expect(panel.drawerError()?.title).toBe('We cannot reach the protected keys');
   });
 
   it('aNewUrlIsTestedWithTheStoredKeyRightAfterSaving_andTheNameAloneIsNot', () => {

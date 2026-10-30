@@ -11455,26 +11455,39 @@
         "courseTitle": "Claves del curso",
         "courseLede": "Claves de API propias del curso. Con una clave propia, el proveedor le cobra a la cuenta del curso.",
         "courseBudget": "El consumo con estas claves también descuenta del presupuesto de IA del curso.",
-        "globalNote": "Configuración global. Cada curso puede usar sus propias claves desde su configuración.",
         "add": "Agregar proveedor",
         "insideService": "dentro de llm-service",
         "noun": "proveedores",
         "loadError": "No se pudieron cargar los proveedores",
         "protocolsLoadFailedTitle": "No se pudieron cargar los proveedores disponibles",
         "protocolsLoadFailedBody": "No podés agregar un proveedor hasta que se recupere la lista. Reintentá la consulta.",
-        "vaultStatusLoadFailedTitle": "No se pudo verificar el estado del Vault",
+        "vaultStatusLoadFailedTitle": "No pudimos verificar las claves protegidas",
         "vaultStatusLoadFailedBody": "Podés seguir viendo los proveedores, pero no pudimos confirmar si el servicio de claves está disponible. Reintentá la consulta.",
         "emptyTitle": "Todavía no hay proveedores",
         "empty": "Agregá un proveedor con su clave para que las funciones de IA tengan modelos para elegir.",
         "emptyCourseTitle": "Este curso usa las claves de la plataforma",
         "emptyCourse": "Cargá una clave propia si querés que el proveedor le cobre a la cuenta del curso.",
         "vault": {
-          "up": "Vault conectado",
-          "upBody": "Las claves se guardan en el vault.",
-          "down": "El vault no responde",
-          "downBody": "Podés ver los proveedores, pero no agregar ni rotar claves hasta que vuelva.",
-          "downShort": "El vault no responde",
+          "up": "Claves protegidas",
+          "down": "No podemos acceder a las claves protegidas",
+          "downBody": "Podés ver los proveedores, pero no agregar ni cambiar claves hasta que vuelva.",
+          "downShort": "No podemos acceder a las claves protegidas",
           "counts": "Proveedores: {{ providers }} · Claves: {{ keys }}"
+        },
+        "secure": {
+          "label": "Tus claves se guardan de forma segura"
+        },
+        "help": {
+          "global": {
+            "step1": "Un proveedor es la empresa que ofrece los modelos de IA que usa la plataforma, como OpenAI, Anthropic o Groq.",
+            "step2": "Para conectarlo, cargás la clave que te da esa empresa. Después, en Modelos LLM, elegís qué modelo usa cada función (por ejemplo, el Tutor o el Evaluador).",
+            "step3": "Lo que configurás acá vale para toda la plataforma. Cada curso puede cargar sus propias claves desde su configuración."
+          },
+          "vault": {
+            "step1": "Las claves de los proveedores se guardan en un depósito seguro de la plataforma, separado del resto de los datos.",
+            "step2": "Se cargan una sola vez. Después nadie puede volver a verlas completas, ni siquiera vos: solo se muestra una parte, por ejemplo gsk_…a91f.",
+            "step3": "Si el depósito no responde, podés seguir viendo los proveedores, pero no vas a poder agregar ni cambiar claves hasta que vuelva."
+          }
         },
         "view": {
           "label": "Vista de proveedores",
@@ -11601,7 +11614,7 @@
           "providerNotFound": "El proveedor ya no está disponible. Actualizá la lista e intentá de nuevo.",
           "rotateRejectedTitle": "El proveedor rechazó la clave nueva",
           "rotateRejectedBody": "La clave actual sigue activa. Revisá la clave e intentá de nuevo.",
-          "vaultDownTitle": "El vault no responde",
+          "vaultDownTitle": "No podemos acceder a las claves protegidas",
           "vaultDownBody": "No se guardó nada. Probá de nuevo en unos minutos.",
           "vaultDownRotate": "La clave actual sigue activa. Probá de nuevo en unos minutos.",
           "saveFailed": "No pudimos guardar el proveedor. Revisá los datos ingresados y volvé a intentar.",

@@ -2,13 +2,17 @@ import type { HelpTopic } from '../../../../core/ui/help-hint/help-hint.models';
 
 /**
  * Help topics of Administración › LLM › Proveedores, behind the "i" beside the title (one per
- * scope, the platform, a course or the teacher's own keys) and beside the Vault status.
+ * scope, the platform, a course or the teacher's own keys) and beside the protected keys status.
  */
 export const LLM_PROVIDERS_HELP_TOPICS = {
   global: {
     id: 'providers-global',
     titleKey: 'admin.llm.providers.title',
-    stepKeys: ['admin.llm.providers.lede'],
+    stepKeys: [
+      'admin.llm.providers.help.global.step1',
+      'admin.llm.providers.help.global.step2',
+      'admin.llm.providers.help.global.step3',
+    ],
   },
   course: {
     id: 'providers-course',
@@ -23,6 +27,10 @@ export const LLM_PROVIDERS_HELP_TOPICS = {
   vault: {
     id: 'providers-vault',
     titleKey: 'admin.llm.providers.vault.up',
-    stepKeys: ['admin.llm.providers.vault.upBody'],
+    stepKeys: [
+      'admin.llm.providers.help.vault.step1',
+      'admin.llm.providers.help.vault.step2',
+      'admin.llm.providers.help.vault.step3',
+    ],
   },
 } as const satisfies Record<string, HelpTopic>;

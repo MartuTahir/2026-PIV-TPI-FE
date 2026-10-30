@@ -11455,26 +11455,39 @@
         "courseTitle": "Course keys",
         "courseLede": "API keys of this course. With its own key, the provider bills the course's account.",
         "courseBudget": "Usage with these keys also counts against the course's AI budget.",
-        "globalNote": "Platform-wide settings. Each course can use its own keys from its settings.",
         "add": "Add provider",
         "insideService": "inside llm-service",
         "noun": "providers",
         "loadError": "The providers could not be loaded",
         "protocolsLoadFailedTitle": "Could not load available providers",
         "protocolsLoadFailedBody": "You cannot add a provider until the list is available. Try loading it again.",
-        "vaultStatusLoadFailedTitle": "Could not check Vault status",
+        "vaultStatusLoadFailedTitle": "We could not check the protected keys",
         "vaultStatusLoadFailedBody": "You can still view providers, but we could not confirm whether the key service is available. Try the check again.",
         "emptyTitle": "No providers yet",
         "empty": "Add a provider with its key so the AI functions have models to choose from.",
         "emptyCourseTitle": "This course uses the platform keys",
         "emptyCourse": "Add a key of your own if you want the provider to bill the course's account.",
         "vault": {
-          "up": "Vault connected",
-          "upBody": "Keys are stored in the vault.",
-          "down": "The vault is not responding",
-          "downBody": "You can see the providers, but you cannot add or rotate keys until it is back.",
-          "downShort": "The vault is not responding",
+          "up": "Protected keys",
+          "down": "We cannot reach the protected keys",
+          "downBody": "You can see the providers, but you cannot add or change keys until it is back.",
+          "downShort": "We cannot reach the protected keys",
           "counts": "Providers: {{ providers }} · Keys: {{ keys }}"
+        },
+        "secure": {
+          "label": "Your keys are stored securely"
+        },
+        "help": {
+          "global": {
+            "step1": "A provider is the company that offers the AI models the platform uses, such as OpenAI, Anthropic or Groq.",
+            "step2": "To connect it, you add the key that company gives you. Then, in LLM models, you choose which model each function uses (for example, the Tutor or the Evaluator).",
+            "step3": "What you set here applies to the whole platform. Each course can add its own keys from its settings."
+          },
+          "vault": {
+            "step1": "Provider keys are kept in a secure store of the platform, separate from the rest of the data.",
+            "step2": "They are entered only once. After that nobody can see them in full again, not even you: only a part is shown, for example gsk_…a91f.",
+            "step3": "If the store does not respond, you can still see the providers, but you cannot add or change keys until it is back."
+          }
         },
         "view": {
           "label": "Providers view",
@@ -11601,7 +11614,7 @@
           "providerNotFound": "The provider is no longer available. Refresh the list and try again.",
           "rotateRejectedTitle": "The provider rejected the new key",
           "rotateRejectedBody": "The current key stays active. Check the key and try again.",
-          "vaultDownTitle": "The vault is not responding",
+          "vaultDownTitle": "We cannot reach the protected keys",
           "vaultDownBody": "Nothing was stored. Try again in a few minutes.",
           "vaultDownRotate": "The current key stays active. Try again in a few minutes.",
           "saveFailed": "We couldn't save the provider. Check the data you entered and try again.",
