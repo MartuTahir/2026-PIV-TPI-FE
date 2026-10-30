@@ -15533,7 +15533,13 @@
         "titleRequired": "O título é obrigatório.",
         "titleLength": "O título pode ter até {{ max }} caracteres.",
         "descriptionLength": "A descrição pode ter até {{ max }} caracteres."
-      }
+      },
+      "tabs": {
+        "information": "Informação",
+        "prerequisites": "Pré-requisitos"
+      },
+      "prerequisitesHint": "Unidades que o aluno precisa completar antes desta.",
+      "prerequisitesLabel": "Unidades que podem ser pré-requisito"
     },
     "sectionEditor": {
       "aria": "Editar seção",

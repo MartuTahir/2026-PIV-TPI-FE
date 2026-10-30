@@ -15535,7 +15535,13 @@
         "titleRequired": "The title is required.",
         "titleLength": "The title can have up to {{ max }} characters.",
         "descriptionLength": "The description can have up to {{ max }} characters."
-      }
+      },
+      "tabs": {
+        "information": "Information",
+        "prerequisites": "Prerequisites"
+      },
+      "prerequisitesHint": "Units the student has to complete before this one.",
+      "prerequisitesLabel": "Units that can be a prerequisite"
     },
     "sectionEditor": {
       "aria": "Edit section",

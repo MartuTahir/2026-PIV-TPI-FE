@@ -21,9 +21,8 @@
 }
 
 .icon-select {
-  flex: 1 1 auto;
+  flex: 0 1 18rem;
   min-width: 0;
-  max-width: 18rem;
 }
 
 .field {
@@ -1059,4 +1058,13 @@
 /* Air between the challenge card and the node options that follow it. */
 .node-card + generic-disclosure {
   margin-top: var(--space-5);
+}
+
+/*
+ * Text fields keep their height: a draggable corner made the drawer jump and pushed the fields
+ * below out of view. The control scrolls inside and follows the caret instead.
+ * TODO(ui-kit): expose a `resize` input on `GenericTextarea` instead of reaching into it.
+ */
+generic-textarea ::ng-deep textarea {
+  resize: none;
 }
