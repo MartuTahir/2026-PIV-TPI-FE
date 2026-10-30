@@ -22189,6 +22189,9 @@
     "removeConfirmLead": "El nodo se quita del mapa. El material, si lo tiene, queda en el curso y podés volver a agregarlo.",
     "removeConfirmAria": "Confirmar la eliminación del nodo {{ name }}",
     "removeConfirm": "Eliminar nodo",
+    "removeNodeWithResourceConfirmLead": "Se va a eliminar el nodo y el material que tiene adjunto. Los estudiantes dejarán de verlo y no se podrá recuperar desde acá.",
+    "removeNodeWithResourceConfirmAria": "Confirmar la eliminación del nodo y su material {{ name }}",
+    "removeNodeWithResourceConfirm": "Eliminar nodo y material",
     "editHtml": "Editar código",
     "editHtmlAria": "Editar el código HTML de «{{ name }}»"
   },
