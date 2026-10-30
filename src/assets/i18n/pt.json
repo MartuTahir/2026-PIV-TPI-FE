@@ -356,7 +356,7 @@
       "COURSE_SECTION_NESTING_NOT_ALLOWED": "As subseções podem ser aninhadas até {{ max }} níveis.",
       "COURSE_SELF_MODIFICATION_NOT_ALLOWED": "Você não pode alterar seu próprio papel nem se desligar do curso.",
       "COURSE_ROLE_CHANGE_NOT_ALLOWED": "Seu papel não permite fazer essa mudança neste participante.",
-      "COURSE_LAST_TITULAR_PROFESSOR": "O curso precisa ter pelo menos um professor titular ativo.",
+      "COURSE_LAST_TITULAR_PROFESSOR": "O curso precisa ter pelo menos um responsável ativo: um Gestor ou um Professor com permissão de edição.",
       "COURSE_TEACHING_ASSIGNMENT_INVALID_STATE": "O professor já está nesse estado. Recarregue a lista.",
       "COURSE_ENROLLMENT_INVALID_STATE": "A inscrição já está nesse estado ou não suporta esta alteração. Recarregue a lista.",
       "COURSE_STUDENT_ALREADY_ENROLLED": "O aluno já tem uma matrícula ativa neste curso.",
@@ -15902,8 +15902,8 @@
       "clonedTitle": "Curso clonado",
       "activatedTitle": "Curso ativado",
       "activateErrorTitle": "Não foi possível ativar o curso",
-      "activateHelpAi": "Revise a lista e a calibração antes de tentar de novo.",
-      "activateHelp": "Revise a lista antes de tentar de novo.",
+      "activateHelpAi": "Verifique se a calibração da IA continua aprovada antes de tentar de novo.",
+      "activateHelp": "Toque em «Ativar curso» para revisar os requisitos e tente de novo.",
       "archivedTitle": "Curso arquivado",
       "archivedBody": "O curso ficou arquivado e em somente leitura.",
       "archiveErrorTitle": "Não foi possível arquivar o curso",
@@ -15917,11 +15917,10 @@
       "requirementState": {
         "met": "Cumprido",
         "unmet": "Falta",
-        "checking": "Verificando…",
-        "unknown": "Não foi possível verificar"
+        "checking": "Verificando…"
       },
       "requirements": {
-        "roster": "A lista deve ter pelo menos um aluno ativo.",
+        "saved": "As configurações não têm alterações sem salvar.",
         "calibration": "A calibração da IA deve estar aprovada."
       },
       "activate": "Ativar curso",
@@ -15931,7 +15930,6 @@
       "aiSwitch": "Usar IA",
       "aiBlocked": "Para ativar o curso, a calibração da IA deve estar aprovada.",
       "aiBlockedActive": "Para habilitar a IA em um curso ativo, a calibração da IA deve ser aprovada.",
-      "activateUnsaved": "Salve ou descarte as alterações antes de ativar o curso.",
       "aiEnabled": "IA habilitada",
       "aiDisabled": "IA desativada",
       "authoringSwitch": "Permitir autoria de práticos com IA",
@@ -15939,8 +15937,7 @@
       "authoringNeedsAiHint": "A autoria foi salva; para usá-la, ative a IA do curso.",
       "activateModalTitle": "Ativar curso",
       "activateModalSubtitle": "Esta ação habilitará o curso e gerará seu código de convite.",
-      "activateQuestionAi": "Você confirma que a lista e a calibração estão prontas para ativar",
-      "activateQuestion": "Você confirma que a lista está pronta para ativar",
+      "activateQuestion": "Você confirma que deseja ativar",
       "activatingAria": "Ativando curso",
       "activating": "Ativando...",
       "confirmActivation": "Confirmar ativação",
@@ -16054,17 +16051,7 @@
         "cancel": "Continuar editando"
       },
       "aiRequested": "Pedido de IA registrado. A IA liga sozinha quando a calibração estiver ativa.",
-      "aiRequestOnSave": "Sem uma calibração aprovada, ao salvar registra-se o pedido de IA e ela se liga quando a calibração ficar ativa.",
-      "activationReadiness": {
-        "title": "Status dos requisitos para ativação",
-        "description": "Revise as condições prévias antes de passar a coorte ao estado Ativo.",
-        "datesValid": "Intervalo de datas da cursada configurado",
-        "datesInvalid": "Faltam definir datas de início e fim válidas",
-        "calibrationApproved": "Calibração de IA aprovada",
-        "calibrationPending": "Calibração de IA pendente de aprovação",
-        "calibrationNotRequired": "Calibração de IA não necessária (IA desativada)",
-        "rosterInfo": "Lista de alunos (opcional para ativar)"
-      }
+      "aiRequestOnSave": "Sem uma calibração aprovada, ao salvar registra-se o pedido de IA e ela se liga quando a calibração ficar ativa."
     },
     "settingsForm": {
       "identification": "Identificação",
