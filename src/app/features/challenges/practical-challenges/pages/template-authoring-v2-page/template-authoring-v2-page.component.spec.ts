@@ -810,6 +810,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(top!.querySelector('.challenge-actions')).not.toBeNull();
       expect(top!.querySelector('generic-tabs')).toBeNull();
       expect(tabs).not.toBeNull();
+      expect(host.querySelectorAll('generic-tabs.authoring-tabs')).toHaveLength(1);
       expect(top!.compareDocumentPosition(tabs!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
       const saveBlock = top!.querySelector<HTMLElement>('.save-block');
@@ -1687,7 +1688,57 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(fixture.componentInstance.saveError()).toContain('No se');
       expect(fixture.componentInstance.saveError()).toContain('compilaci');
       expect(api.syncTemplate).toHaveBeenCalledTimes(1);
+      fixture.componentInstance.selectTab('execution');
+      fixture.detectChanges();
+      const alert = page().querySelector<HTMLElement>('generic-callout[role="alert"]');
+      expect(alert?.textContent).toContain('No se guardó');
+      expect(alert?.closest('.tab-panel')).toBeNull();
     });
+
+    for (const code of [
+      'PRACTICAL_BUG_FIX_PREVIEW_COMPILATION_FAILED',
+      'PRACTICAL_TEST_SOURCE_MISPLACED',
+    ]) {
+      it(`replaces preview and save feedback in both directions for ${code}`, () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        renderBugFixing(COMPLETE_DRAFT);
+        const component = fixture.componentInstance;
+        component.editContent('class Main { int changed; }');
+        const failure = new ChallengeAuthoringWriteError(
+          code === 'PRACTICAL_TEST_SOURCE_MISPLACED' ? 400 : 409,
+          'Rejected',
+          { code, type: undefined, title: undefined, detail: undefined, retryAfter: undefined },
+        );
+        const previewFailure = (): void => {
+          if (code === 'PRACTICAL_TEST_SOURCE_MISPLACED') {
+            api.rerunBugFixBaseline.mockReturnValueOnce(throwError(() => failure));
+          }
+          component.rerunBugFixBaseline();
+          if (code !== 'PRACTICAL_TEST_SOURCE_MISPLACED') {
+            givenPreview({ status: 'FAILED', errorCode: code });
+          }
+          fixture.detectChanges();
+        };
+        previewFailure();
+        expect(page().querySelector('[data-testid="bug-fix-preview-error"]')).not.toBeNull();
+        api.syncTemplate.mockReturnValueOnce(throwError(() => failure));
+
+        saveWithPrompt();
+
+        expect(component.saveError()).toBeTruthy();
+        expect(page().querySelector('[data-testid="bug-fix-preview-error"]')).toBeNull();
+        expect(page().querySelectorAll('generic-callout[role="alert"]').length).toBe(1);
+        expect(component.isDirty()).toBe(true);
+
+        previewFailure();
+
+        expect(component.saveError()).toBe('');
+        expect(component.saveMessage()).toBe('');
+        expect(page().querySelector('[data-testid="bug-fix-preview-error"]')).not.toBeNull();
+        expect(page().querySelectorAll('generic-callout[role="alert"]').length).toBe(1);
+        expect(component.isDirty()).toBe(true);
+      });
+    }
 
     it('tells nothing and offers no new run for an algorithms challenge', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
@@ -1833,10 +1884,51 @@ describe('TemplateAuthoringV2PageComponent', () => {
       renderBugFixing();
 
       expect(text('[data-testid="bug-fix-preview-status"]')).toBe('Borrador: Estado no disponible');
-      expect(toast.error).toHaveBeenCalledWith(
-        'No se pudo leer el resultado de la prueba del borrador. Volvé a probarlo.',
+      expect(toast.error.mock.lastCall?.[0]).toContain(
+        'El servicio no pudo completar la solicitud',
       );
+      expect(text('[data-testid="bug-fix-preview-error"]')).toContain('Conservamos tu borrador');
       expect(rerunButton()?.disabled).toBe(false);
+    });
+
+    it('bounds a pending draft preview and keeps its timeout visible until a new result', async () => {
+      vi.useFakeTimers();
+      try {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        givenRun({ status: 'READY' });
+        givenPreview({ status: 'PENDING' });
+        renderBugFixing(COMPLETE_DRAFT);
+
+        await vi.advanceTimersByTimeAsync(300_001);
+        fixture.detectChanges();
+
+        expect(fixture.componentInstance.bugFixPreviewPending()).toBe(false);
+        expect(rerunButton()?.disabled).toBe(false);
+        expect(text('[data-testid="bug-fix-preview-error"]')).toContain('tiempo de espera');
+        expect(fixture.componentInstance.draftFiles().length).toBe(COMPLETE_DRAFT.length);
+
+        givenPreview({ previewId: 'preview-2', status: 'READY' });
+        fixture.detectChanges();
+        expect(page().querySelector('[data-testid="bug-fix-preview-error"]')).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('shows stable compilation feedback persistently without exposing backend diagnostics', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenRun({ status: 'READY' });
+      givenPreview({
+        status: 'FAILED',
+        errorCode: 'PRACTICAL_BUG_FIX_PREVIEW_COMPILATION_FAILED',
+        reason: 'internal compiler diagnostics',
+      });
+      renderBugFixing(COMPLETE_DRAFT);
+
+      const message = text('[data-testid="bug-fix-preview-error"]');
+      expect(message).toContain('no compilan');
+      expect(message).not.toContain('internal compiler diagnostics');
+      expect(fixture.componentInstance.draftFiles().length).toBe(COMPLETE_DRAFT.length);
     });
 
     it('lists the tests of the saved validation outside the editor', () => {
@@ -1903,6 +1995,24 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(api.retryStoredBugFixBaseline).toHaveBeenCalledTimes(1);
       expect(api.syncTemplate).not.toHaveBeenCalled();
       expect(fixture.componentInstance.isDirty()).toBe(true);
+    });
+
+    it('clears the previous preview error while retrying the saved validation', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenRun({ status: 'FAILED' });
+      renderBugFixing(COMPLETE_DRAFT);
+      const component = fixture.componentInstance;
+      api.rerunBugFixBaseline.mockReturnValueOnce(throwError(() => new Error('down')));
+      component.rerunBugFixBaseline();
+      expect(component.bugFixPreviewFeedback()?.key).toBe(
+        'practicalAuthoringV2.bugFixBaseline.previewRequestFailed',
+      );
+      api.retryStoredBugFixBaseline.mockReturnValueOnce(NEVER);
+
+      component.retryStoredBugFixBaseline();
+
+      expect(component.bugFixPreviewFeedback()).toBeNull();
+      expect(component.rerunningBaseline()).toBe(true);
     });
 
     it('reads the run again after each save', () => {

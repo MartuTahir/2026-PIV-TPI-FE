@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
+import es from '../../../../../assets/i18n/es.json';
+import en from '../../../../../assets/i18n/en.json';
+
 import { BugFixBaseline, BugFixBaselineStatus, BugFixPreview } from './challenge-authoring.models';
 import { WriteHttpError } from './write-http-error';
 import {
@@ -10,6 +13,7 @@ import {
   bugFixPreviewStatus,
   bugFixRunStatus,
   bugFixSaveRequestProblem,
+  bugFixAuthoringRequestProblem,
   bugFixSnapshotKey,
 } from './bug-fix-baseline-notice';
 
@@ -45,9 +49,93 @@ describe('bug-fixing save validation', () => {
       );
     },
   );
+
+  it.each([
+    [400, 'PRACTICAL_BUG_FIX_PREVIEW_INVALID', 'errors.invalidDraft'],
+    [400, 'PRACTICAL_TEST_SOURCE_MISPLACED', 'saveGate.misplaced'],
+    [400, 'PRACTICAL_CHALLENGE_CONTENT_INCOMPLETE', 'saveGate.incomplete'],
+    [400, 'PRACTICAL_WORKSPACE_PATH_INVALID', 'errors.invalidPath'],
+    [400, 'PRACTICAL_BUG_FIX_PREVIEW_TOO_LARGE', 'errors.tooLarge'],
+    [409, 'PRACTICAL_BUG_FIX_PREVIEW_COMPILATION_FAILED', 'saveGate.compilationFailed'],
+    [409, 'PRACTICAL_BUG_FIX_PREVIEW_NO_PRIVATE_TESTS', 'previewNoPrivateTests'],
+    [409, 'PRACTICAL_BUG_FIX_PREVIEW_NO_TESTS', 'errors.noTests'],
+    [409, 'PRACTICAL_BUG_FIX_PREVIEW_EXECUTION_INCOMPLETE', 'errors.executionIncomplete'],
+    [409, 'PRACTICAL_BUG_FIX_PREVIEW_TIMEOUT', 'errors.timeout'],
+    [409, 'PRACTICAL_BUG_FIX_PREVIEW_EXECUTION_UNAVAILABLE', 'errors.executionUnavailable'],
+    [409, 'PRACTICAL_REPOSITORY_CONFLICT', 'errors.versionConflict'],
+    [409, 'PRACTICAL_TEMPLATE_COMMIT_INCOMPLETE', 'errors.partialSave'],
+    [503, 'PRACTICAL_BUG_FIX_PREVIEW_GRADING_UNAVAILABLE', 'previewGradingUnavailable'],
+  ])(
+    'distinguishes save failure %s %s without relying on backend prose',
+    (status, code, expected) => {
+      const failure = new WriteHttpError(status, 'Raw technical diagnostics', {
+        code,
+        type: undefined,
+        title: undefined,
+        detail: 'Raw technical diagnostics',
+        retryAfter: undefined,
+      });
+      const key = bugFixSaveRequestProblem(failure);
+      expect(key).toBe(`practicalAuthoringV2.bugFixBaseline.${expected}`);
+      expectTranslation(key!);
+    },
+  );
+
+  it.each([
+    [0, 'connection'],
+    [401, 'sessionExpired'],
+    [403, 'forbidden'],
+    [404, 'notFound'],
+    [408, 'timeout'],
+    [409, 'versionConflict'],
+    [412, 'versionConflict'],
+    [413, 'tooLarge'],
+    [429, 'rateLimited'],
+    [500, 'serviceUnavailable'],
+    [502, 'serviceUnavailable'],
+    [503, 'serviceUnavailable'],
+    [504, 'timeout'],
+  ])('offers recovery instructions for HTTP %s', (status, expected) => {
+    const key = bugFixAuthoringRequestProblem(
+      new WriteHttpError(status, 'Internal diagnostics'),
+      'fallback',
+    );
+    expect(key).toBe(`practicalAuthoringV2.bugFixBaseline.errors.${expected}`);
+    expectTranslation(key);
+  });
 });
 
+function expectTranslation(key: string): void {
+  for (const dictionary of [es, en]) {
+    const value = key
+      .split('.')
+      .reduce<unknown>(
+        (node, part) =>
+          node && typeof node === 'object' ? (node as Record<string, unknown>)[part] : undefined,
+        dictionary,
+      );
+    expect(typeof value).toBe('string');
+    expect(value).not.toBe(key);
+  }
+}
+
 describe('bugFixBaselineNotice', () => {
+  it('explains a post-save compilation failure without claiming the commit was rejected', () => {
+    const result = bugFixBaselineNotice(
+      run('FAILED', {
+        errorCode: 'PRACTICAL_BUG_FIX_PREVIEW_COMPILATION_FAILED',
+        reason: 'internal compiler diagnostics',
+      }),
+      false,
+    );
+    expect(result?.detailKey).toBe('practicalAuthoringV2.bugFixBaseline.previewCompilationFailed');
+    expect(es.practicalAuthoringV2.bugFixBaseline.previewCompilationFailed).not.toContain(
+      'No se guardó',
+    );
+    expect(en.practicalAuthoringV2.bugFixBaseline.previewCompilationFailed).not.toContain(
+      'Nothing was saved',
+    );
+  });
   it('tells in green how many tests pass and how many the student must fix', () => {
     expect(bugFixBaselineNotice(run('READY'), false)).toEqual({
       key: 'run-1:READY',
@@ -279,6 +367,7 @@ describe('bugFixPreviewNotice with visible and private tests', () => {
     );
 
     expect(notice?.detailKey).toBe('practicalAuthoringV2.bugFixBaseline.previewInvalidVisibleOnly');
+    expectTranslation(notice!.detailKey);
   });
 
   it('keeps the generic message when every test passes', () => {
@@ -293,29 +382,27 @@ describe('bugFixPreviewNotice with visible and private tests', () => {
   });
 
   it.each([
-    [
-      'The original code or its tests do not compile: javac diagnostics',
-      'previewCompilationFailed',
-    ],
-    ['No private test ran; add at least one private test', 'previewNoPrivateTests'],
-    [
-      'Complete draft previews require Sandbox; local execution cannot apply grading.yml',
-      'previewLocalUnsupported',
-    ],
-  ])('explains the failed execution: %s', (reason, key) => {
-    expect(bugFixPreviewNotice(preview({ status: 'FAILED', reason }))?.detailKey).toBe(
-      `practicalAuthoringV2.bugFixBaseline.${key}`,
-    );
+    ['PRACTICAL_BUG_FIX_PREVIEW_COMPILATION_FAILED', 'previewCompilationFailed'],
+    ['PRACTICAL_BUG_FIX_PREVIEW_NO_PRIVATE_TESTS', 'previewNoPrivateTests'],
+    ['PRACTICAL_BUG_FIX_PREVIEW_TIMEOUT', 'errors.timeout'],
+    ['UNKNOWN_NEW_ERROR', 'previewFailed'],
+  ])('explains the failed execution using its stable code: %s', (errorCode, key) => {
+    expect(
+      bugFixPreviewNotice(preview({ status: 'FAILED', errorCode, reason: 'Untrusted diagnostics' }))
+        ?.detailKey,
+    ).toBe(`practicalAuthoringV2.bugFixBaseline.${key}`);
   });
 });
 
 describe('bugFixPreviewRequestProblem', () => {
   it.each([
+    [400, 'PRACTICAL_TEST_SOURCE_MISPLACED', 'previewMisplaced'],
+    [400, 'PRACTICAL_MISPLACED_TEST_SOURCE', 'previewMisplaced'],
     [400, 'PRACTICAL_BUG_FIX_PREVIEW_GRADING_INVALID', 'previewGradingInvalid'],
     [503, 'PRACTICAL_BUG_FIX_PREVIEW_GRADING_UNAVAILABLE', 'previewGradingUnavailable'],
     [400, 'https://example.test/problems/bug-fix-preview-grading-invalid', 'previewGradingInvalid'],
     [400, undefined, 'previewRejected'],
-    [500, undefined, 'previewRequestFailed'],
+    [500, undefined, 'errors.serviceUnavailable'],
   ])('maps status %s and code %s to recovery copy', (status, code, key) => {
     const failure = new WriteHttpError(status, 'Untranslated server detail', {
       code,

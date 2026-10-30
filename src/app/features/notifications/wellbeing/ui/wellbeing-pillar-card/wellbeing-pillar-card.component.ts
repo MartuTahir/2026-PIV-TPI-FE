@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import {
   AppearanceService,
   GenericBadge,
-  GenericButton,
+  GenericButtonStyle,
   GenericCard,
   GenericIcon,
   GenericProgress,
@@ -29,7 +29,7 @@ import {
 @Component({
   selector: 'app-wellbeing-pillar-card',
   standalone: true,
-  imports: [GenericBadge, GenericButton, GenericCard, GenericIcon, GenericProgress, TPipe],
+  imports: [GenericBadge, GenericButtonStyle, GenericCard, GenericIcon, GenericProgress, TPipe],
   template: `
     <generic-card padding="md" class="pillar-card" [class.pillar-card--weak]="weak()">
       <article class="pillar" [class.pillar--xp]="component().key === 'XP'">
