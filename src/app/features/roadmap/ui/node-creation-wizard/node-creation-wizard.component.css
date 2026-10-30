@@ -108,23 +108,3 @@
   font-weight: 600;
   overflow-wrap: anywhere;
 }
-
-/* Challenge source fills the row with equally sized choices. */
-.challenge-source-field {
-  display: block;
-  min-width: 0;
-}
-
-.challenge-source-field > generic-segmented {
-  display: block;
-  width: 100%;
-}
-
-.challenge-source-field ::ng-deep .tpi-seg {
-  width: 100%;
-}
-
-.challenge-source-field ::ng-deep .tpi-seg button {
-  flex: 1 1 50%;
-  justify-content: center;
-}

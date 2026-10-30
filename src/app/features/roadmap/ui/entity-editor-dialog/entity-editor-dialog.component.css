@@ -5,12 +5,6 @@
   font-weight: 600;
 }
 
-.field-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: var(--space-3);
-}
-
 /* Node panels: two columns when the drawer is wide enough, one on a narrow screen (320 px). */
 .form-grid {
   display: grid;
@@ -620,6 +614,26 @@
     align-items: flex-start;
     flex-direction: column;
   }
+}
+
+/* The lives policy is a decision of its own: it takes the whole row, never half a column. */
+.lives-field {
+  display: block;
+  min-width: 0;
+}
+
+.lives-field > generic-segmented {
+  display: block;
+  width: 100%;
+}
+
+.lives-field ::ng-deep .tpi-seg {
+  width: 100%;
+}
+
+.lives-field ::ng-deep .tpi-seg button {
+  flex: 1 1 50%;
+  justify-content: center;
 }
 
 /* The type and difficulty filters are menus in the column titles of the list. */
