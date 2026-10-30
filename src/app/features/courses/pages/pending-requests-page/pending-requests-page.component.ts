@@ -119,7 +119,8 @@ import {
                         | t
                           : {
                               date:
-                                (request.createdAt | date: 'short' : undefined : locale()) ?? '',
+                                (request.createdAt
+                                  | date: 'dd/MM/yyyy HH:mm' : undefined : locale()) ?? '',
                             }
                     }}
                   </span>

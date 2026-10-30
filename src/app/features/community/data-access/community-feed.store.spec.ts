@@ -144,7 +144,7 @@ describe('CommunityFeedStore', () => {
       expect(params.get('forum_id')).toBe(FORUM);
       expect(params.get('tab')).toBe('recent');
       expect(params.get('page')).toBe('0');
-      expect(params.get('size')).toBe('20');
+      expect(params.get('size')).toBe('12');
       expect(params.has('q')).toBe(false);
       expect(params.has('tag')).toBe(false);
     });
