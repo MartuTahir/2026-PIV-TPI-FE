@@ -97,21 +97,40 @@ export class BreadcrumbService {
     const section = [...menu.primary, ...menu.secondary].find(item => isNavItemActive(item, url));
     // The home shortcut already is the role's first destination: do not say it twice.
     const sources = this.sources();
-    if (
+    const sectionPath =
+      section && section.path !== '/platform'
+        ? scopeOrganizationPath(organizationPathPrefix(url), section.path)
+        : null;
+    const sectionLabel = section ? this.i18n.t(section.labelKey) : null;
+    const sectionAdded = Boolean(
       section &&
       section.path !== '/platform' &&
       !HOME_PATHS.has(section.path) &&
-      !sources.some(s => s.replacesSection)
-    ) {
+      !sources.some(s => s.replacesSection),
+    );
+    if (sectionAdded && sectionLabel && sectionPath) {
       trail.push({
-        label: this.i18n.t(section.labelKey),
-        path: scopeOrganizationPath(organizationPathPrefix(url), section.path),
+        label: sectionLabel,
+        path: sectionPath,
       });
     }
 
     trail.push(...sources.filter(s => s.leading).flatMap(s => s.crumbs()));
 
-    trail.push(...this.withPageParent(this.routeCrumbs(this.router.routerState.snapshot.root)));
+    const rawRouteCrumbs = this.withPageParent(
+      this.routeCrumbs(this.router.routerState.snapshot.root),
+    );
+    const routeCrumbs =
+      sectionAdded && section && sectionLabel && sectionPath
+        ? rawRouteCrumbs.filter(
+            crumb =>
+              !(
+                (crumb.path === section.path || crumb.path === sectionPath) &&
+                crumb.label === sectionLabel
+              ),
+          )
+        : rawRouteCrumbs;
+    trail.push(...routeCrumbs);
     trail.push(...sources.filter(s => !s.leading).flatMap(s => s.crumbs()));
 
     // A crumb titled like the one before it (a route named like its section) would repeat it.

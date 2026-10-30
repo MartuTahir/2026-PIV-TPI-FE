@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
 import {
-  GenericBadge,
   GenericCallout,
   GenericIcon,
   GenericIconName,
@@ -22,19 +21,20 @@ interface AboutRow {
 
 /**
  * «Acerca de la comunidad»: the community name, the activity
- * numbers (icon + value + label) and a placeholder for the purpose and rules of the forum. The
+ * numbers (icon + value + label) and the purpose and rules of the forum when defined. The
  * numbers have their own loading and error state, so the rest of the block always shows.
  */
 @Component({
   selector: 'app-community-about',
-  imports: [GenericBadge, GenericCallout, GenericIcon, GenericSectionCard, GenericSkeleton, TPipe],
+  imports: [GenericCallout, GenericIcon, GenericSectionCard, GenericSkeleton, TPipe],
   templateUrl: './community-about.component.html',
   styleUrl: './community-about.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CommunityAboutComponent {
   readonly name = input<string | null>(null);
-  /** Description of the selected forum, or empty. */
+  /** Description / purpose and rules of the selected forum, or empty. */
+  readonly description = input<string | null>(null);
   readonly stats = input<CommunityActivity | null>(null);
   readonly statsLoading = input(false);
   readonly statsFailed = input(false);

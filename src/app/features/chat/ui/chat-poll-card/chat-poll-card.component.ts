@@ -39,42 +39,44 @@ let nextPollCardId = 0;
       <ul class="poll__options" [attr.aria-label]="poll().question">
         @for (option of poll().options; track option.optionId; let index = $index) {
           <li class="poll__option" [attr.data-tone]="index % 6">
-            @if (!closed()) {
-              @if (poll().selectionMode === 'SINGLE') {
-                <!-- ui-kit#149: GenericRadioGroup is one fieldset, so the vote cannot sit beside its bar -->
-                <input
-                  class="poll__choice"
-                  type="radio"
-                  [name]="questionId + '-options'"
-                  [checked]="selection()[0] === option.optionId"
-                  [disabled]="busy()"
-                  [attr.aria-label]="option.text"
-                  (change)="pickSingle(option.optionId)"
-                />
-              } @else {
-                <!-- ui-kit#149: GenericCheckbox draws its own row, so the vote cannot sit beside its bar -->
-                <input
-                  class="poll__choice"
-                  type="checkbox"
-                  [checked]="selection().includes(option.optionId)"
-                  [disabled]="busy() || (!selection().includes(option.optionId) && full())"
-                  [attr.aria-label]="option.text"
-                  (change)="toggle(option.optionId, $any($event.target).checked)"
-                />
+            <div class="poll__option-top">
+              @if (!closed()) {
+                @if (poll().selectionMode === 'SINGLE') {
+                  <!-- ui-kit#149: GenericRadioGroup is one fieldset, so the vote cannot sit beside its bar -->
+                  <input
+                    class="poll__choice"
+                    type="radio"
+                    [name]="questionId + '-options'"
+                    [checked]="selection()[0] === option.optionId"
+                    [disabled]="busy()"
+                    [attr.aria-label]="option.text"
+                    (change)="pickSingle(option.optionId)"
+                  />
+                } @else {
+                  <!-- ui-kit#149: GenericCheckbox draws its own row, so the vote cannot sit beside its bar -->
+                  <input
+                    class="poll__choice"
+                    type="checkbox"
+                    [checked]="selection().includes(option.optionId)"
+                    [disabled]="busy() || (!selection().includes(option.optionId) && full())"
+                    [attr.aria-label]="option.text"
+                    (change)="toggle(option.optionId, $any($event.target).checked)"
+                  />
+                }
               }
-            }
-            <span class="poll__label">
-              {{ option.text }}
-              @if (poll().myOptionIds.includes(option.optionId)) {
-                <generic-badge tone="primary" appearance="solid" size="sm">
-                  {{ 'chat.poll.yourVote' | t }}
-                </generic-badge>
-              }
-            </span>
+              <span class="poll__label">
+                {{ option.text }}
+                @if (poll().myOptionIds.includes(option.optionId)) {
+                  <generic-badge tone="primary" appearance="solid" size="sm">
+                    {{ 'chat.poll.yourVote' | t }}
+                  </generic-badge>
+                }
+              </span>
+              <span class="poll__count">{{ resultText(option.votes) }}</span>
+            </div>
             <span class="poll__meter" aria-hidden="true">
               <span class="poll__fill" [style.width.%]="share(option.votes)"></span>
             </span>
-            <span class="poll__count">{{ resultText(option.votes) }}</span>
           </li>
         }
       </ul>
@@ -147,25 +149,36 @@ let nextPollCardId = 0;
 
     .poll__options {
       display: grid;
-      gap: var(--space-2);
+      gap: var(--space-1);
       margin: 0;
       padding: 0;
       list-style: none;
     }
 
     .poll__option {
-      display: grid;
-      grid-template-columns: auto minmax(4.5rem, 0.8fr) minmax(3.5rem, 1.2fr) auto;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-1);
+      padding: var(--space-2) var(--space-3);
+      border-radius: var(--radius-md, 0.5rem);
+      background: color-mix(in srgb, var(--poll-tone, var(--tpi-primary)) 8%, transparent);
+      min-width: 0;
+      transition: background 0.2s ease;
+    }
+
+    .poll__option:hover {
+      background: color-mix(in srgb, var(--poll-tone, var(--tpi-primary)) 14%, transparent);
+    }
+
+    .poll__option-top {
+      display: flex;
       align-items: center;
       gap: var(--space-2);
       min-width: 0;
     }
 
-    .poll__option:not(:has(.poll__choice)) {
-      grid-template-columns: minmax(4.5rem, 0.8fr) minmax(3.5rem, 1.2fr) auto;
-    }
-
     .poll__choice {
+      flex-shrink: 0;
       width: 1rem;
       height: 1rem;
       margin: 0;
@@ -173,6 +186,11 @@ let nextPollCardId = 0;
       border: 0;
       background: transparent;
       accent-color: var(--poll-tone, var(--tpi-primary));
+      cursor: pointer;
+    }
+
+    .poll__choice:disabled {
+      cursor: not-allowed;
     }
 
     .poll__label {
@@ -180,15 +198,25 @@ let nextPollCardId = 0;
       flex-wrap: wrap;
       align-items: center;
       gap: var(--space-1);
+      flex: 1;
       min-width: 0;
       overflow-wrap: anywhere;
+      font-size: var(--fs-body);
+    }
+
+    .poll__count {
+      flex-shrink: 0;
+      color: color-mix(in srgb, var(--poll-ink) 60%, transparent);
+      font-size: var(--fs-micro);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
     }
 
     .poll__meter {
-      height: 0.45rem;
+      height: 0.625rem;
       overflow: hidden;
       border-radius: 999px;
-      background: color-mix(in srgb, var(--poll-ink) 14%, transparent);
+      background: color-mix(in srgb, var(--poll-ink) 12%, transparent);
     }
 
     .poll__fill {
@@ -196,6 +224,7 @@ let nextPollCardId = 0;
       height: 100%;
       border-radius: inherit;
       background: var(--poll-tone, var(--tpi-primary));
+      transition: width 0.35s ease;
     }
 
     .poll__option[data-tone='0'] {
@@ -215,12 +244,6 @@ let nextPollCardId = 0;
     }
     .poll__option[data-tone='5'] {
       --poll-tone: #facc15;
-    }
-
-    .poll__count {
-      color: color-mix(in srgb, var(--poll-ink) 72%, transparent);
-      font-size: var(--fs-micro);
-      white-space: nowrap;
     }
 
     /* The small kit button leaves 12px at each side, which is tight on the bubble. */

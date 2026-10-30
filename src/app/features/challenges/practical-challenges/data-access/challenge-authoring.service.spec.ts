@@ -552,6 +552,62 @@ describe('ChallengeAuthoringService', () => {
       });
     });
 
+    it('sends the technologies the backend resolved with its version and execution function', async () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      postResult$ = of({ id: 'challenge-1' });
+      await firstValueFrom(
+        service.ensureFromMotor(
+          'challenge-1',
+          'course-1',
+          ChallengeType.AlgorithmsWithAutomaticTests,
+          'cohort-1',
+          'JAVASCRIPT',
+          undefined,
+          {
+            technologies: ['javascript'],
+            compositionVersion: 1,
+            executionFunction: 'FRONTEND',
+          },
+        ),
+      );
+      expect(lastPost?.body).toEqual({
+        challengeId: 'challenge-1',
+        courseId: 'course-1',
+        type: 'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+        courseCohortId: 'cohort-1',
+        language: 'JAVASCRIPT',
+        technologies: ['javascript'],
+        compositionVersion: 1,
+        executionFunction: 'FRONTEND',
+      });
+      expect(camelToSnake('compositionVersion')).toBe('composition_version');
+      expect(camelToSnake('executionFunction')).toBe('execution_function');
+    });
+
+    it('omits the version and function the answer did not carry', async () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      postResult$ = of({ id: 'challenge-1' });
+      await firstValueFrom(
+        service.ensureFromMotor(
+          'challenge-1',
+          'course-1',
+          ChallengeType.AlgorithmsWithAutomaticTests,
+          'cohort-1',
+          undefined,
+          'angular',
+          { technologies: ['java', 'angular'], compositionVersion: null, executionFunction: null },
+        ),
+      );
+      expect(lastPost?.body).toEqual({
+        challengeId: 'challenge-1',
+        courseId: 'course-1',
+        type: 'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+        courseCohortId: 'cohort-1',
+        frontendKind: 'ANGULAR',
+        technologies: ['java', 'angular'],
+      });
+    });
+
     it('sends the frontendKind when explicitly specified and distinct from none', async () => {
       const service = TestBed.inject(ChallengeAuthoringService);
       postResult$ = of({ id: 'challenge-1' });

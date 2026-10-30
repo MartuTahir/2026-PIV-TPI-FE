@@ -185,7 +185,7 @@ describe('ProfilePageComponent accent colour', () => {
     pickPreset(4);
     expect(root.style.getPropertyValue('--accent-primary')).toBe(ACCENT_PRESETS[4].hex);
 
-    openTab('Mi cuenta y cursada');
+    openTab('Mi cuenta');
     expect(root.style.getPropertyValue('--accent-primary')).toBe(ACCENT_PRESETS[3].hex);
   });
 

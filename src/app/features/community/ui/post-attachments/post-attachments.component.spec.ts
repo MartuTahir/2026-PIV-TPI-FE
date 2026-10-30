@@ -201,6 +201,18 @@ describe('PostAttachmentsComponent', () => {
     expect(downloadSpy).toHaveBeenCalledWith(sampleAttachments[1]);
   });
 
+  it('renders download button as icon-only ghost with tooltip for non-image files', () => {
+    const items = host().querySelectorAll('.attachment-item');
+    const downloadButton = items[0].querySelector<HTMLButtonElement>(
+      '.item-actions generic-tooltip button',
+    );
+    expect(downloadButton).toBeTruthy();
+    expect(downloadButton?.getAttribute('variant')).toBe('ghost');
+    expect(downloadButton?.hasAttribute('icononly')).toBe(true);
+    expect(downloadButton?.querySelector('generic-icon[name="arrow-down"]')).toBeTruthy();
+    expect(items[0].querySelector('button[variant="link"]')).toBeNull();
+  });
+
   it('shows delete only for attachments uploaded by the current user', () => {
     const tiles = host().querySelectorAll('.image-tile');
     expect(tiles[0].querySelectorAll('.tile-actions button').length).toBe(2);
@@ -209,20 +221,20 @@ describe('PostAttachmentsComponent', () => {
     expect(host().querySelectorAll('.text-tile .tile-actions button').length).toBe(2);
 
     const items = host().querySelectorAll('.attachment-item');
-    expect(items[0].querySelector('.item-actions generic-tooltip button')).toBeNull();
-    expect(items[1].querySelector('.item-actions generic-tooltip button')).toBeTruthy();
+    expect(items[0].querySelector('.item-actions generic-icon[name="trash"]')).toBeNull();
+    expect(items[1].querySelector('.item-actions generic-icon[name="trash"]')).toBeTruthy();
   });
 
   it('hides delete buttons when community is read-only or post is locked', () => {
     fixture.componentRef.setInput('isReadOnly', true);
     fixture.detectChanges();
-    expect(host().querySelectorAll('.item-actions generic-tooltip button').length).toBe(0);
+    expect(host().querySelectorAll('.item-actions generic-icon[name="trash"]').length).toBe(0);
     expect(host().querySelectorAll('.tile-actions button').length).toBe(3);
 
     fixture.componentRef.setInput('isReadOnly', false);
     fixture.componentRef.setInput('isLocked', true);
     fixture.detectChanges();
-    expect(host().querySelectorAll('.item-actions generic-tooltip button').length).toBe(0);
+    expect(host().querySelectorAll('.item-actions generic-icon[name="trash"]').length).toBe(0);
     expect(host().querySelectorAll('.tile-actions button').length).toBe(3);
   });
 

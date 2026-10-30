@@ -452,6 +452,38 @@ describe('ThreadPageComponent', () => {
     component = fixture.componentInstance;
   });
 
+  it('provides fresh, isolated coordinator instances per component instance (no singleton leakage)', () => {
+    const fixture1 = TestBed.createComponent(ThreadPageComponent);
+    const fixture2 = TestBed.createComponent(ThreadPageComponent);
+
+    const comp1 = fixture1.componentInstance;
+    const comp2 = fixture2.componentInstance;
+
+    // Coordinators are scoped to each component instance
+    expect(comp1.attachments).not.toBe(comp2.attachments);
+    expect(comp1.reactions).not.toBe(comp2.reactions);
+    expect(comp1.agent).not.toBe(comp2.agent);
+    expect(comp1.moderation).not.toBe(comp2.moderation);
+
+    // Modifying state in comp1 does not affect comp2
+    comp1.moderation.isEditingPost.set(true);
+    expect(comp2.moderation.isEditingPost()).toBe(false);
+
+    comp1.attachments.attachmentUploads.set([
+      {
+        id: 'upload-1',
+        file: new File([], 'test.png'),
+        status: 'queued',
+        progress: 0,
+        errorKey: null,
+      },
+    ]);
+    expect(comp2.attachments.attachmentUploads()).toEqual([]);
+
+    fixture1.destroy();
+    fixture2.destroy();
+  });
+
   it('shows a single comments counter in the post footer and no separate answers counter', async () => {
     fixture.detectChanges();
     await fixture.whenStable();
@@ -471,6 +503,7 @@ describe('ThreadPageComponent', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const title = compiled.querySelector('app-page generic-title');
     expect(title?.textContent?.trim()).toBe('¿Cómo funciona la recursión?');
+    expect(document.title).toBe('¿Cómo funciona la recursión? · Comunidad');
 
     const author = compiled.querySelector('.author-name');
     expect(author?.textContent?.trim()).toBe('Ada Lovelace');
@@ -1155,7 +1188,7 @@ describe('ThreadPageComponent', () => {
     await fixture.whenStable();
 
     const downloadSpy = vi
-      .spyOn(component, 'triggerBrowserDownload')
+      .spyOn(component.attachments, 'triggerBrowserDownload')
       .mockImplementation(() => undefined);
 
     component.onDownloadAttachment(mockPost.attachments[0]);
@@ -1719,7 +1752,7 @@ describe('ThreadPageComponent', () => {
       expect(communityService.deletePost).not.toHaveBeenCalled();
     });
 
-    it('opens confirm modal for answer and soft deletes on confirm, staying on the thread', () => {
+    it('opens confirm modal for answer and deletes on confirm, staying on the thread', () => {
       const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
       const answer = mockPost.answers[0];
       component.requestDeleteAnswer(answer);
@@ -1730,7 +1763,11 @@ describe('ThreadPageComponent', () => {
 
       expect(communityService.deleteAnswer).toHaveBeenCalledWith('answer-1');
       expect(component.isDeleteConfirmOpen()).toBe(false);
-      expect(component.answers()[0].isDeleted).toBe(true);
+      expect(component.answers()).toHaveLength(0);
+      expect(component.visibleAnswers()).toHaveLength(0);
+      expect(component.post()?.totalAnswers).toBe(0);
+      expect(component.post()?.answersCount).toBe(0);
+      expect(component.conversationSize()).toBe(0);
       expect(toastService.success).toHaveBeenCalledWith('Respuesta eliminada correctamente.');
       expect(navigate).not.toHaveBeenCalled();
     });
@@ -2505,7 +2542,7 @@ describe('ThreadPageComponent', () => {
       const lists = root().querySelectorAll('app-comment-thread');
       expect(lists.length).toBe(2);
       expect(lists[0].textContent).toContain('Mi aclaración');
-      expect(lists[0].textContent).toContain('Comentario eliminado');
+      expect(lists[0].textContent).not.toContain('Comentario eliminado');
       expect(lists[1].textContent).toContain('Sobre tu respuesta');
     });
 
@@ -2750,8 +2787,8 @@ describe('ThreadPageComponent', () => {
       expect(communityService.deleteComment).toHaveBeenCalledWith('comment-mine');
       expect(component.confirmingCommentId()).toBe('');
       const removed = component.post()?.comments.find(c => c.id === 'comment-mine');
-      expect(removed?.isDeleted).toBe(true);
-      expect(removed?.contentText).toBeNull();
+      expect(removed).toBeUndefined();
+
       expect(component.postCommentCount()).toBe(1);
       expect(toastService.success).toHaveBeenCalledWith('Comentario eliminado.');
     });
@@ -2763,7 +2800,9 @@ describe('ThreadPageComponent', () => {
       component.confirmDeleteComment(answerComment);
 
       expect(communityService.deleteComment).toHaveBeenCalledWith('comment-on-answer');
-      expect(component.answers()[0].comments?.[0].isDeleted).toBe(true);
+      expect(
+        component.answers()[0].comments?.find(c => c.id === 'comment-on-answer'),
+      ).toBeUndefined();
     });
 
     it('moves the focus to the next comment after deleting', async () => {
