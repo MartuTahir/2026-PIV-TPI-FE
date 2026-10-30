@@ -1525,7 +1525,7 @@
       "title": "Sair sem salvar as alterações?",
       "description": "As alterações que você enviou serão perdidas.",
       "warning": "Ainda não foram salvos.",
-      "stay": "Continuar editando",
+      "stay": "Cancelar",
       "confirm": "Sair sem salvar"
     },
     "publishSuccess": "Desafio publicado com sucesso.",
@@ -18739,6 +18739,7 @@
   },
   "practicalFrontend": {
     "label": "Frontend",
+    "requiresJava": "Frontend somente está disponível com Java.",
     "options": {
       "none": "Sem front-end",
       "angular": "Angular",
@@ -28299,7 +28300,7 @@
       "timeLimitPlaceholder": "Sem limite",
       "xpStandardHint": "Vazio usa o XP padrão desta dificuldade: {{baseXp}}. Você pode informar entre {{min}} e {{max}}.",
       "xpChangedHint": "Com pontuação completa concede até o XP indicado; com uma pontuação de aprovação menor, concede a parte proporcional. O padrão é {{baseXp}}. Informe entre {{min}} e {{max}}.",
-      "xpFlatHint": "Concede {{ value }} XP fixos ao aprovar, independentemente da pontuação. Informe entre {{ min }} e {{ max }}.",
+      "xpFlatHint": "Concede {{ value }} XP fixos ao aprovar, independentemente da pontuação. O padrão é {{ baseXp }}. Informe entre {{ min }} e {{ max }}.",
       "itemsAllowed": "Permitido",
       "itemsNotAllowed": "Não permitido",
       "aiGroupLabel": "Onde a IA é usada",
@@ -28339,6 +28340,7 @@
         "description": "Descrição (opcional)",
         "descriptionPlaceholder": "Breve descrição do desafio",
         "modality": "Modalidade",
+        "modalityLocked": "Com {{ language }}, somente {{ modality }} está disponível.",
         "type": "Tipo de desafio",
         "practical": "Prático",
         "theoretical": "Teórico",

@@ -19,6 +19,7 @@
     [hidden]="isEditing() && !isFormInitialized()"
     [attr.aria-busy]="submitting()"
     (submit)="$event.preventDefault(); onSubmit()"
+    (keydown.enter)="submitOnEnter($event)"
     novalidate
   >
     @if (errorMessage()) {
@@ -95,6 +96,7 @@
           [descriptionError]="descriptionError()"
           [typeError]="typeError()"
           [difficultyError]="difficultyError()"
+          [modalityHint]="practicalTypeHint()"
         />
         @if (cohortPickerVisible()) {
           <app-teaching-destination-picker

@@ -141,7 +141,7 @@ export class ChallengeRulesCardComponent {
     const xp = settings.xp;
     const { min, max } = this.xpRange();
     if (xp !== null && settings.xpSemantics !== 'MAX_PROPORTIONAL')
-      return this.i18n.t('challengeCreate.rules.xpFlatHint', { value: xp, min, max });
+      return this.i18n.t('challengeCreate.rules.xpFlatHint', { value: xp, baseXp, min, max });
     return this.i18n.t(
       xp === null ? 'challengeCreate.rules.xpStandardHint' : 'challengeCreate.rules.xpChangedHint',
       { baseXp, min, max },

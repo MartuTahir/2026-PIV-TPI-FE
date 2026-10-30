@@ -1525,7 +1525,7 @@
       "title": "Leave without saving the changes?",
       "description": "The changes you entered will be lost.",
       "warning": "They have not been saved yet.",
-      "stay": "Keep editing",
+      "stay": "Cancel",
       "confirm": "Leave without saving"
     },
     "publishSuccess": "Challenge published successfully.",
@@ -18741,6 +18741,7 @@
   },
   "practicalFrontend": {
     "label": "Frontend",
+    "requiresJava": "Frontend is only available with Java.",
     "options": {
       "none": "None",
       "angular": "Angular",
@@ -28168,7 +28169,7 @@
       "timeLimitPlaceholder": "No limit",
       "xpStandardHint": "Empty uses the standard XP of this difficulty: {{baseXp}}. You can enter {{min}} to {{max}}.",
       "xpChangedHint": "A full score earns up to the entered XP; lower passing scores earn proportionally. The standard is {{baseXp}}. Enter {{min}} to {{max}}.",
-      "xpFlatHint": "Awards a fixed {{ value }} XP when the student passes, regardless of score. Enter {{ min }} to {{ max }}.",
+      "xpFlatHint": "Awards a fixed {{ value }} XP when the student passes, regardless of score. The standard is {{ baseXp }}. Enter {{ min }} to {{ max }}.",
       "itemsAllowed": "Allowed",
       "itemsNotAllowed": "Not allowed",
       "aiGroupLabel": "Where AI is used",
@@ -28208,6 +28209,7 @@
         "description": "Description (optional)",
         "descriptionPlaceholder": "Brief description of the challenge",
         "modality": "Modality",
+        "modalityLocked": "With {{ language }}, only {{ modality }} is available.",
         "type": "Challenge type",
         "practical": "Practical",
         "theoretical": "Theoretical",

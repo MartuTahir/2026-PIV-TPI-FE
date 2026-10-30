@@ -12,7 +12,10 @@
   --tpi-warning-soft: color-mix(in srgb, var(--tpi-warning) 14%, transparent);
   --tpi-danger-soft: color-mix(in srgb, var(--tpi-danger) 14%, transparent);
   --radius: 10px;
-  --font: var(--font-body);
+
+  /* The appearance's own text font: Chakra Petch in arcade, Inter in sober.
+     Pinning font-body here made the form always read sober (error sheet row). */
+  --font: var(--font-arcade);
 }
 
 .create-page button,

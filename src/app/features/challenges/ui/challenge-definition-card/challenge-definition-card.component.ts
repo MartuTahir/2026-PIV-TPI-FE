@@ -58,6 +58,8 @@ export class ChallengeDefinitionCardComponent {
   readonly isTypeLocked = input(false);
   readonly hidePracticalFields = input(false);
   readonly readOnly = input(false);
+  /** Explanation of the chosen modality (what a bug-fixing challenge is), computed by the page. */
+  readonly modalityHint = input('');
   readonly titleError = input('');
   readonly descriptionError = input('');
   readonly typeError = input('');
@@ -78,6 +80,20 @@ export class ChallengeDefinitionCardComponent {
 
   readonly offersFrontendChoices = computed(() =>
     this.frontendKinds().some(frontendKind => frontendKind !== 'none'),
+  );
+
+  /**
+   * A language left with a single modality (JavaScript its algorithms, SQL its query): the
+   * field stays on screen disabled and names that pair instead of silently forcing it. When
+   * several modalities are offered — SQL query and inline among them — the field stays open.
+   */
+  readonly modalityLocked = computed(() => this.practicalTypeOptions().length === 1);
+
+  /** Label of the chosen language, to name it in the reason its modality is locked. */
+  readonly languageLabel = computed(
+    () =>
+      this.languageOptions().find(option => option.value === this.programmingLanguage())?.label ??
+      this.programmingLanguage(),
   );
 
   readonly frontendOptions = computed(() => {

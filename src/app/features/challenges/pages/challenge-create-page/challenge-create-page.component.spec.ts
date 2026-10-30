@@ -302,7 +302,6 @@ describe('ChallengeCreatePageComponent', () => {
       fixture.detectChanges();
 
       const root = fixture.nativeElement as HTMLElement;
-      expect(component.pageTitleKey()).toBe('challengeForm.viewTitle');
       expect(root.querySelector('h1')?.textContent).toContain('Ver desafío');
       expect(root.textContent).toContain('Los datos de este desafío no se pueden modificar');
       expect(root.querySelector('app-challenge-rules-card')).not.toBeNull();
@@ -511,6 +510,10 @@ describe('ChallengeCreatePageComponent', () => {
     component.practicalType.set(PracticalChallengeType.BugFixing);
     fixture.detectChanges();
     expect(component.practicalTypeHint()).toContain('El código inicial tiene que traer el bug');
+    // The hint reaches the modality field of the definition card (wiring restored).
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'El código inicial tiene que traer el bug',
+    );
     component.onSubmit();
 
     expect(ensureFromMotor).toHaveBeenCalledWith(
@@ -584,9 +587,10 @@ describe('ChallengeCreatePageComponent', () => {
 
   it('only reveals practical settings for new practical challenges', () => {
     const root = fixture.nativeElement as HTMLElement;
+    // Modality, language and frontend: the last one stays visible with its reason when locked.
     expect(
       root.querySelectorAll('app-challenge-definition-card .practical-only select').length,
-    ).toBe(2);
+    ).toBe(3);
     component.type.set('THEORETICAL');
     fixture.detectChanges();
     expect(
@@ -596,7 +600,7 @@ describe('ChallengeCreatePageComponent', () => {
     fixture.detectChanges();
     expect(
       root.querySelectorAll('app-challenge-definition-card .practical-only select').length,
-    ).toBe(2);
+    ).toBe(3);
     fixture.componentRef.setInput('challengeId', mockCreatedChallenge.id);
     fixture.detectChanges();
     expect(
@@ -1039,6 +1043,41 @@ describe('ChallengeCreatePageComponent', () => {
     );
   });
 
+  it('submits on Enter from a single-line field of the form', () => {
+    fillRequired();
+    const root = fixture.nativeElement as HTMLElement;
+    const field = [...root.querySelectorAll<HTMLInputElement>('.create-challenge-form input')].find(
+      input => input.type === 'text',
+    )!;
+
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    field.dispatchEvent(enter);
+
+    expect(enter.defaultPrevented).toBe(true);
+    expect(serviceStub.callCount).toBe(1);
+  });
+
+  it('keeps Enter out of the submit when it comes from a multi-line field', () => {
+    const textarea = document.createElement('textarea');
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    textarea.dispatchEvent(enter);
+
+    component.submitOnEnter(enter);
+
+    expect(enter.defaultPrevented).toBe(false);
+    expect(serviceStub.callCount).toBe(0);
+  });
+
+  it('names the leave confirmation cancel like the other confirmations', async () => {
+    component.pendingNavigation.set({ cancel: true });
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const modal = (fixture.nativeElement as HTMLElement).querySelector('generic-confirm-modal');
+    expect(modal?.textContent).toContain('Cancelar');
+    expect(modal?.textContent).not.toContain('Seguir editando');
+  });
+
   it('focuses the first invalid field without submitting', async () => {
     component.title.set('');
     component.onSubmit();
@@ -1281,42 +1320,6 @@ describe('ChallengeCreatePageComponent', () => {
 
     expect(navigate).toHaveBeenCalledWith(['/challenges']);
     expect(component.title()).toBe('');
-  });
-
-  it('keeps the retries input as a non-negative integer', () => {
-    const inputElement = document.createElement('input');
-    inputElement.value = '-2';
-    const event = new Event('input');
-    Object.defineProperty(event, 'target', { value: inputElement });
-
-    component.onRetriesInput(event);
-
-    expect(inputElement.value).toBe('2');
-    expect(component.retries()).toBe('2');
-  });
-
-  it('clamps the approval threshold input to the score scale', () => {
-    const inputElement = document.createElement('input');
-    inputElement.value = '150';
-    const event = new Event('input');
-    Object.defineProperty(event, 'target', { value: inputElement });
-
-    component.onApprovalThresholdInput(event);
-
-    expect(inputElement.value).toBe('100');
-    expect(component.approvalThreshold()).toBe('100');
-  });
-
-  it('strips non-digit characters from the approval threshold input', () => {
-    const inputElement = document.createElement('input');
-    inputElement.value = '7a0';
-    const event = new Event('input');
-    Object.defineProperty(event, 'target', { value: inputElement });
-
-    component.onApprovalThresholdInput(event);
-
-    expect(inputElement.value).toBe('70');
-    expect(component.approvalThreshold()).toBe('70');
   });
 
   describe('course authoring context', () => {

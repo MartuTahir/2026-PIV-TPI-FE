@@ -10,6 +10,7 @@
                 variant="quiet"
                 type="button"
                 class="title-toggle"
+                [disabled]="rowInFlight(item)"
                 [attr.aria-expanded]="item.id === selectedChallengeId()"
                 aria-controls="challenge-side-panel"
                 [attr.data-challenge-trigger]="item.id"
@@ -27,6 +28,7 @@
               <generic-dropdown
                 iconOnly
                 align="right"
+                [disabled]="rowInFlight(item)"
                 [label]="'teacherCatalog.actionsOf' | t: { title: item.title }"
                 [items]="rowActionsFor(item)"
                 (itemSelect)="onActionSelect(item, $event.id)"
@@ -109,6 +111,7 @@
               variant="quiet"
               type="button"
               class="title-toggle"
+              [disabled]="rowInFlight(item)"
               [class.is-selected]="item.id === selectedChallengeId()"
               [attr.aria-expanded]="item.id === selectedChallengeId()"
               aria-controls="challenge-side-panel"
@@ -204,6 +207,7 @@
           <generic-dropdown
             iconOnly
             align="right"
+            [disabled]="rowInFlight(item)"
             [label]="'teacherCatalog.actionsOf' | t: { title: item.title }"
             [items]="rowActionsFor(item)"
             (itemSelect)="onActionSelect(item, $event.id)"
