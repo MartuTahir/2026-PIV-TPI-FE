@@ -1,6 +1,7 @@
 import type { LanguageDefinition } from './language-registry';
 import { WorkspaceFileDto } from './practical-challenges.models';
 import { isRefactoringTestPath } from './refactoring-baseline-notice';
+import { sha256HexOfBytes } from './sha256-hex';
 
 const STATEMENT_FILE = 'consigna.md';
 const README_FILE = 'readme.md';
@@ -47,7 +48,7 @@ export const isRefactoringIdentityDocumentation = (
  * hashes the path it stored.
  * @param files files of the saved template
  * @param language language definition used to leave tests out
- * @returns the hash, or null when Web Crypto is unavailable
+ * @returns the hash, computed with a JavaScript fallback when Web Crypto is unavailable
  */
 export async function refactoringSourceHash(
   files: readonly WorkspaceFileDto[],
@@ -72,9 +73,15 @@ export async function refactoringSourceHash(
     offset += part.length;
   });
   const subtle = globalThis.crypto?.subtle;
-  if (!subtle) return null;
-  const digest = await subtle.digest('SHA-256', bytes);
-  return Array.from(new Uint8Array(digest))
-    .map(byte => byte.toString(16).padStart(2, '0'))
-    .join('');
+  if (subtle) {
+    try {
+      const digest = await subtle.digest('SHA-256', bytes);
+      return Array.from(new Uint8Array(digest))
+        .map(byte => byte.toString(16).padStart(2, '0'))
+        .join('');
+    } catch {
+      // An insecure context may expose subtle but reject the digest; use the same standard fallback.
+    }
+  }
+  return sha256HexOfBytes(bytes);
 }
