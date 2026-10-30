@@ -224,6 +224,11 @@
                 <li
                   class="card-slot"
                   [class.is-selected]="selectedId() === node.id"
+                  [class.is-connecting]="
+                    (keyboardSource()?.kind === 'node' && keyboardSource()?.id === node.id) ||
+                    (relationDrag()?.sourceKind === 'node' && relationDrag()?.source === node.id) ||
+                    (relationDrag()?.targetKind === 'node' && relationDrag()?.target === node.id)
+                  "
                   [style.left.px]="cardRect(unit.id, node.id).x"
                   [style.top.px]="cardRect(unit.id, node.id).y"
                   [style.width.px]="cardRect(unit.id, node.id).width"
@@ -234,6 +239,8 @@
                     genericButton
                     variant="secondary"
                     class="card"
+                    [class.is-manual-editing]="manualEditing()"
+                    [class.is-moving]="nodeMove()?.nodeId === node.id && nodeMove()?.moved"
                     [class.is-circle]="nodeShape() === 'circle'"
                     [attr.data-node]="node.id"
                     [attr.data-emphasis]="nodeEmphasis(node.id)"
@@ -324,10 +331,17 @@
       }
 
       <app-learning-map-edges
+        [manualEditing]="manualEditing()"
+        (handleDown)="startEdgeMove($event.event, $event.item, $event.index)"
+        (handleMove)="continueEdgeMove($event)"
+        (handleUp)="finishEdgeMove($event)"
+        (handleKeydown)="moveEdgeWithKey($event.event, $event.item, $event.index)"
         [width]="layout().width"
         [height]="layout().height"
         [drawn]="drawn()"
+        [ports]="ports()"
         [selectedRelationKey]="selectedRelationKey()"
+        [editingKey]="editingEdge()"
         [pendingPaths]="pendingPaths()"
         [previewPath]="previewPath()"
         [previewValid]="relationDrag()?.valid ?? false"
@@ -337,37 +351,6 @@
         (edgeKeydown)="onEdgeKeydown($event.event, $event.item)"
         (edgeChosen)="chooseRelation($event)"
       />
-
-      @if (manualEditing()) {
-        @for (item of drawn(); track item.relation.key) {
-          @if (
-            item.members.length === 1 &&
-            !item.hiddenRegions.length &&
-            selectedRelationKey() === item.relation.key
-          ) {
-            <button
-              type="button"
-              genericButton
-              variant="quiet"
-              size="sm"
-              class="edge-move"
-              [style.left.px]="item.route.label.x"
-              [style.top.px]="item.route.label.y"
-              [attr.aria-label]="
-                'graphEditor.canvas.moveEdge' | t: { name: item.relation.sentence }
-              "
-              [attr.title]="'graphEditor.canvas.moveEdge' | t: { name: item.relation.sentence }"
-              (pointerdown)="startEdgeMove($event, item.relation.key)"
-              (pointermove)="continueEdgeMove($event)"
-              (pointerup)="finishEdgeMove($event)"
-              (pointercancel)="finishEdgeMove($event)"
-              (keydown)="moveEdgeWithKey($event, item.relation.key)"
-            >
-              <span aria-hidden="true">↕</span>
-            </button>
-          }
-        }
-      }
 
       @if (relationDrag(); as drag) {
         @if (drag.target) {
@@ -383,6 +366,31 @@
                 : drag.reason || ('graphEditor.connect.invalid' | t)
             }}
           </span>
+        }
+      }
+      @if (manualEditing()) {
+        @for (item of drawn(); track item.relation.key) {
+          @if (
+            (editingEdge() === item.relation.key || selectedRelationKey() === item.relation.key) &&
+            item.members.length === 1 &&
+            !(item.route.bundle && item.route.bundleSize > 1)
+          ) {
+            <div
+              class="edge-actions"
+              [style.left.px]="item.route.label.x"
+              [style.top.px]="item.route.label.y + 30"
+            >
+              <button
+                type="button"
+                genericButton
+                variant="quiet"
+                size="sm"
+                (click)="resetEdgeRoute(item.relation.key)"
+              >
+                {{ 'graphEditor.canvas.resetRoute' | t }}
+              </button>
+            </div>
+          }
         }
       }
       @for (item of drawn(); track item.relation.key) {

@@ -10,7 +10,8 @@
 }
 
 .tree-head {
-  justify-content: space-between;
+  align-items: flex-start;
+  flex-direction: column;
   gap: var(--space-1);
   margin-bottom: var(--space-2);
 }
@@ -48,9 +49,9 @@
   justify-content: flex-start;
   width: 100%;
   min-width: 0;
-  min-height: 2rem;
+  min-height: 2.75rem;
   gap: var(--space-1);
-  padding: var(--space-1) var(--space-1) var(--space-1) calc(var(--space-1) + var(--depth) * 14px);
+  padding: var(--space-2) var(--space-1) var(--space-2) calc(var(--space-1) + var(--depth) * 14px);
   border: 0;
   border-radius: var(--radius-control);
   background: transparent;
@@ -79,7 +80,8 @@
 }
 
 .tree-item.section {
-  font-weight: 600;
+  font-size: var(--fs-ui);
+  font-weight: 700;
 }
 
 .tree-item.subsection {
@@ -131,7 +133,7 @@
 
 .tree-count {
   flex: none;
-  padding-inline: var(--space-1);
+  padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-control);
   background: var(--tpi-surface-2, var(--tpi-bg));
   color: var(--tpi-text-secondary);
@@ -143,8 +145,42 @@
   display: flex;
   align-items: center;
   min-width: 0;
+  border-bottom: 1px solid var(--tpi-border);
 }
 
 .tree-row .tree-item {
   flex: 1;
+}
+
+.node-icon[data-type='theory'] {
+  color: var(--tpi-primary);
+}
+
+.node-icon[data-type='practical-challenge'] {
+  color: var(--tpi-success);
+}
+
+.node-icon[data-type='boss'] {
+  color: var(--tpi-danger);
+}
+
+.node-icon[data-type='milestone'] {
+  color: var(--tpi-warning);
+}
+
+.tree-row generic-dropdown {
+  flex: none;
+  opacity: 0;
+}
+
+.tree-row:hover generic-dropdown,
+.tree-row:focus-within generic-dropdown,
+.tree-row.selected generic-dropdown {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .tree-row generic-dropdown {
+    opacity: 1;
+  }
 }

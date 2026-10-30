@@ -1536,8 +1536,6 @@ describe('EntityEditorDialogComponent — challenge handed back by the authoring
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('.challenge-chosen-name')?.textContent,
     ).toContain('Práctica recién creada');
-    component.chooseAnotherChallenge();
-    fixture.detectChanges();
   }
 
   function selectedOption(): HTMLElement | null {

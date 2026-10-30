@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
 import { TPipe } from '../../../../core/i18n';
 import type { MapRect, RegionLayout } from '../../domain/map-layout/map-layout';
 import type { LearningMapUnit } from './learning-map-canvas.component';
@@ -16,6 +16,8 @@ export class LearningMapMinimapComponent {
   readonly regions = input.required<ReadonlyMap<string, RegionLayout>>();
   readonly box = input.required<string>();
   readonly visibleArea = input.required<MapRect>();
+  /** Folded by default: the overview only takes space when asked for. */
+  protected readonly open = signal(false);
   readonly pointerStarted = output<PointerEvent>();
   readonly pointerMoved = output<PointerEvent>();
   readonly pointerEnded = output<PointerEvent>();

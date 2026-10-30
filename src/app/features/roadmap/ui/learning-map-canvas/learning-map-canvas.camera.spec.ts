@@ -660,6 +660,8 @@ describe('LearningMapCanvasComponent minimap', () => {
 
   beforeEach(() => {
     resize(800, 600);
+    host().querySelector<HTMLButtonElement>('.minimap-toggle')!.click();
+    fixture.detectChanges();
     fakeMinimapGeometry();
   });
 

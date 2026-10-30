@@ -106,24 +106,6 @@
                   {{ connections.requirements.join(', ') }}
                 </generic-badge>
               }
-              <generic-disclosure [title]="'roadmap.sectionNodes.connections.title' | t">
-                <p>
-                  {{ 'roadmap.sectionNodes.connections.requirements' | t }}:
-                  {{
-                    connections.requirements.length
-                      ? connections.requirements.join(', ')
-                      : ('roadmap.sectionNodes.connections.none' | t)
-                  }}
-                </p>
-                <p>
-                  {{ 'roadmap.sectionNodes.connections.dependents' | t }}:
-                  {{
-                    connections.dependents.length
-                      ? connections.dependents.join(', ')
-                      : ('roadmap.sectionNodes.connections.none' | t)
-                  }}
-                </p>
-              </generic-disclosure>
             }
             @if (node?.challengeUnavailable) {
               <generic-badge class="node-flag" tone="danger" size="sm">

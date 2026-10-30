@@ -225,7 +225,11 @@
       [hidden]="hasNoVisibleRoadmaps()"
       #workspace
       class="workspace"
+      [class.is-tree-folded]="!treeVisible()"
+      [class.is-side-folded]="!inspectorOpen()"
       [style.height.px]="workspaceHeight()"
+      [style.--structure-width.px]="structureWidth()"
+      [class.is-resizing-structure]="resizingStructure()"
     >
       <ng-template #treeContent>
         <app-graph-structure-tree
@@ -240,20 +244,7 @@
           (toggle)="toggleTree($event)"
           (expandAll)="collapsedTreeIds.set([])"
           (collapseAll)="collapseAllTree()"
-        >
-          @if (canCreateSections()) {
-            <button
-              type="button"
-              genericIconButton
-              size="sm"
-              [attr.aria-label]="'graphEditor.sectionActions.new' | t"
-              [attr.title]="'graphEditor.sectionActions.new' | t"
-              (click)="openNewSection()"
-            >
-              <span aria-hidden="true">+</span>
-            </button>
-          }
-        </app-graph-structure-tree>
+        />
       </ng-template>
       @if (isMobile()) {
         <generic-drawer
@@ -270,8 +261,62 @@
         <aside id="graph-structure" class="structure-pane" [hidden]="!treeVisible()">
           <ng-container *ngTemplateOutlet="treeContent" />
         </aside>
+        @if (treeVisible()) {
+          <div
+            class="structure-resize"
+            role="separator"
+            tabindex="0"
+            aria-orientation="vertical"
+            aria-controls="graph-structure"
+            [attr.aria-label]="'graphEditor.tree.resize' | t"
+            [attr.aria-valuenow]="structureWidth()"
+            [attr.aria-valuemin]="structureMinWidth()"
+            [attr.aria-valuemax]="structureMaxWidth()"
+            (pointerdown)="startStructureResize($event)"
+            (pointermove)="moveStructureResize($event)"
+            (pointerup)="endStructureResize($event)"
+            (pointercancel)="endStructureResize($event)"
+            (lostpointercapture)="endStructureResize($event)"
+            (keydown)="onStructureResizeKeydown($event)"
+            (dblclick)="resetStructureWidth()"
+          ></div>
+        }
       }
       <div class="graph-pane">
+        @if (!isMobile()) {
+          <button
+            type="button"
+            class="edge-toggle edge-toggle-tree"
+            aria-controls="graph-structure"
+            [attr.aria-expanded]="treeVisible()"
+            [attr.aria-label]="
+              (treeVisible() ? 'graphEditor.panels.treeClosed' : 'graphEditor.panels.treeOpen') | t
+            "
+            [attr.title]="
+              (treeVisible() ? 'graphEditor.panels.treeClosed' : 'graphEditor.panels.treeOpen') | t
+            "
+            (click)="toggleTreePanel()"
+          >
+            <span aria-hidden="true">{{ treeVisible() ? '‹' : '›' }}</span>
+          </button>
+          <button
+            type="button"
+            class="edge-toggle edge-toggle-side"
+            aria-controls="graph-panel"
+            [attr.aria-expanded]="inspectorOpen()"
+            [attr.aria-label]="
+              (inspectorOpen() ? 'graphEditor.panels.sideClosed' : 'graphEditor.panels.sideOpen')
+                | t
+            "
+            [attr.title]="
+              (inspectorOpen() ? 'graphEditor.panels.sideClosed' : 'graphEditor.panels.sideOpen')
+                | t
+            "
+            (click)="toggleInspector()"
+          >
+            <span aria-hidden="true">{{ inspectorOpen() ? '›' : '‹' }}</span>
+          </button>
+        }
         @if (removalError()) {
           <generic-callout tone="danger">{{ removalError() }}</generic-callout>
         }
@@ -964,13 +1009,38 @@
   />
 }
 
-<generic-confirm-modal
-  [open]="!!deletingNodeId()"
-  [destructive]="true"
-  [title]="'graphEditor.nodeActions.delete' | t"
-  [message]="nodeDeleteError() || ('graphEditor.nodeActions.confirmDelete' | t)"
-  [confirmLabel]="'graphEditor.nodeActions.delete' | t"
-  [cancelLabel]="'graphEditor.inspector.cancel' | t"
-  (confirmed)="deleteNode()"
-  (cancelled)="!editingNodeSaving() && deletingNodeId.set(null)"
-/>
+@if (showNodeDeleteDialog()) {
+  <generic-modal
+    [open]="true"
+    [title]="'courseMap.deleteDependentsTitle' | t: { name: nodesByIdForDeletion()?.name ?? '' }"
+    size="lg"
+    [closeLabel]="'common.actions.cancel' | t"
+    (openChange)="!$event && cancelNodeDelete()"
+  >
+    <p>{{ 'courseMap.deleteDependentsLead' | t }}</p>
+    <ul>
+      @for (dependent of nodeDependents(); track dependent.id) {
+        <li>{{ dependent.name }}</li>
+      }
+    </ul>
+    <p>{{ 'courseMap.deleteDependentsAnywayNote' | t }}</p>
+    @if (nodeDeleteError()) {
+      <generic-callout tone="danger">{{ nodeDeleteError() }}</generic-callout>
+    }
+    <div class="node-delete-actions" footer>
+      <generic-button variant="ghost" [disabled]="editingNodeSaving()" (click)="cancelNodeDelete()">
+        {{ 'common.actions.cancel' | t }}
+      </generic-button>
+      <generic-button variant="danger" [disabled]="editingNodeSaving()" (click)="deleteNode()">
+        {{ 'courseMap.deleteAnyway' | t }}
+      </generic-button>
+      <generic-button
+        variant="primary"
+        [disabled]="editingNodeSaving()"
+        (click)="editNodeDependents()"
+      >
+        {{ 'courseMap.editDependents' | t }}
+      </generic-button>
+    </div>
+  </generic-modal>
+}

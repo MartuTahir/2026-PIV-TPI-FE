@@ -142,11 +142,58 @@
 .workspace {
   display: grid;
   position: relative;
-  grid-template-columns: 14.75rem minmax(0, 1fr) 21.25rem;
+  grid-template-columns: var(--structure-width, 14.75rem) minmax(0, 1fr) 21.25rem;
   gap: var(--space-2);
   min-width: 0;
   min-height: 26rem;
   grid-template-rows: minmax(0, 1fr);
+}
+
+/* A folded column leaves the grid, so the map takes its width. */
+.workspace.is-tree-folded {
+  grid-template-columns: minmax(0, 1fr) 21.25rem;
+}
+
+.workspace.is-side-folded {
+  grid-template-columns: var(--structure-width, 14.75rem) minmax(0, 1fr);
+}
+
+.workspace.is-tree-folded.is-side-folded {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Edge arrows: fold or open each side column from the map's own border. */
+.edge-toggle {
+  display: grid;
+  position: absolute;
+  top: 50%;
+  z-index: 6;
+  place-items: center;
+  width: 1.25rem;
+  height: 3rem;
+  padding: 0;
+  border: 1px solid var(--tpi-border);
+  background: var(--tpi-surface);
+  color: var(--tpi-text-secondary);
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+
+.edge-toggle:hover,
+.edge-toggle:focus-visible {
+  color: var(--tpi-text);
+}
+
+.edge-toggle-tree {
+  left: 0;
+  border-inline-start: 0;
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+}
+
+.edge-toggle-side {
+  right: 0;
+  border-inline-end: 0;
+  border-radius: var(--radius-control) 0 0 var(--radius-control);
 }
 
 .structure-pane[hidden] {
@@ -383,4 +430,33 @@
   z-index: 3;
   display: grid;
   place-content: center;
+}
+
+.structure-resize {
+  position: absolute;
+  z-index: 7;
+  inset-block: 0;
+  left: var(--structure-width, 14.75rem);
+  width: var(--space-2);
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.structure-resize:hover,
+.structure-resize:focus-visible {
+  background: var(--tpi-primary);
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: -2px;
+}
+
+.workspace.is-resizing-structure {
+  user-select: none;
+  cursor: col-resize;
+}
+
+.node-delete-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  flex-wrap: wrap;
 }

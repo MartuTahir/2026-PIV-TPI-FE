@@ -10,12 +10,11 @@
     >
       {{ (allExpanded() ? 'graphEditor.tree.collapseAll' : 'graphEditor.tree.expandAll') | t }}
     </button>
-    <ng-content />
   </div>
 </div>
 <div role="tree" [attr.aria-label]="'graphEditor.tree.label' | t">
   @for (item of visibleItems(); track item.kind + item.id) {
-    <div class="tree-row" role="none">
+    <div class="tree-row" role="none" [class.selected]="selectedId() === item.id">
       <button
         genericButton
         variant="quiet"
@@ -46,6 +45,7 @@
         } @else {
           <svg
             class="node-icon"
+            [attr.data-type]="item.nodeType"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"

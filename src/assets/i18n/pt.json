@@ -31255,6 +31255,7 @@
     },
     "tree": {
       "label": "Estrutura",
+      "resize": "Redimensionar painel de estrutura",
       "expandAll": "Expandir tudo",
       "collapseAll": "Recolher tudo"
     },
@@ -31347,6 +31348,8 @@
       "cancelled": "Relação cancelada",
       "selected": "Selecionado",
       "minimap": "Minimapa",
+      "minimapShow": "Mostrar minimapa",
+      "minimapHide": "Ocultar minimapa",
       "rejected": {
         "self": "Um nó não pode se relacionar consigo mesmo.",
         "duplicate": "Essa relação já está desenhada.",
@@ -31515,6 +31518,10 @@
       "stay": "Continuar editando"
     },
     "canvas": {
+      "resetRoute": "Redefinir trajeto",
+      "routeSegment": "Mover segmento com as setas",
+      "routeSource": "Mover origem com as setas",
+      "routeTarget": "Mover destino com as setas",
       "collapsed": "«{{ unit }}» recolhida: seus nós ficam ocultos.",
       "expanded": "«{{ unit }}» expandida.",
       "unlocksWith": "Desbloqueia com {{ rule }}",

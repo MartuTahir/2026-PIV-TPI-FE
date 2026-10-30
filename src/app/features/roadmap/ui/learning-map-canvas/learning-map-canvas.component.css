@@ -4,6 +4,7 @@
   inset: 0;
   display: block;
   min-width: 0;
+  user-select: none;
 }
 
 /* The workspace: the viewport fills all the room the page gives it. */
@@ -225,6 +226,14 @@
   border: 1px solid var(--tpi-border);
 }
 
+.card.is-manual-editing {
+  cursor: grab;
+}
+
+.card.is-manual-editing.is-moving {
+  cursor: grabbing;
+}
+
 .card.is-circle {
   text-align: center;
   display: flex;
@@ -388,7 +397,7 @@
 
 /* ---------------------------------------------------------------------------------------- */
 
-/* Ports stay keyboard reachable and appear on hover or focus. */
+/* Region ports appear on hover or focus. */
 .handle {
   z-index: 4;
   opacity: 0;
@@ -441,10 +450,7 @@
   outline-offset: 2px;
 }
 
-.card-slot.is-selected .handle,
 .region-head.is-selected .handle,
-.card-slot:hover .handle,
-.card-slot:focus-within .handle,
 .region-head:hover .handle,
 .region-head:focus-within .handle,
 .handle[aria-pressed='true'] {
@@ -536,22 +542,16 @@
   outline-offset: 2px;
 }
 
-.node-add {
-  z-index: 4;
+/* Hidden controls cannot receive focus; focusing the card reveals its actions. */
+.node-menu,
+.node-add,
+.node-handle {
+  visibility: hidden;
   opacity: 0;
 }
 
-.node-add:focus-visible,
-.card-slot.is-selected .node-add,
-.card-slot:hover .node-add,
-.card-slot:focus-within .node-add {
-  opacity: 1;
-}
-
-@media (hover: none) {
-  .node-add {
-    opacity: 1;
-  }
+.node-add {
+  z-index: 4;
 }
 
 .edge-actions {
@@ -649,6 +649,10 @@
   content: '';
 }
 
+.node-handle::after {
+  content: none;
+}
+
 .node-handle {
   top: calc(50% - 7px);
   right: -8px;
@@ -671,7 +675,7 @@
 }
 
 @media (hover: none) {
-  .handle {
+  .region-handle {
     opacity: 1;
   }
 }
@@ -681,4 +685,17 @@
   inset-block-start: var(--space-1);
   inset-inline-end: var(--space-1);
   z-index: 3;
+}
+
+.card-slot:is(.is-selected, .is-connecting, :focus-within)
+  :is(.node-menu, .node-add, .node-handle) {
+  visibility: visible;
+  opacity: 1;
+}
+
+@media (hover: none) {
+  :is(.node-menu, .node-add, .node-handle) {
+    visibility: visible;
+    opacity: 1;
+  }
 }

@@ -32081,6 +32081,7 @@
     },
     "tree": {
       "label": "Structure",
+      "resize": "Resize structure panel",
       "expandAll": "Expand all",
       "collapseAll": "Collapse all"
     },
@@ -32173,6 +32174,8 @@
       "cancelled": "Relation cancelled",
       "selected": "Selected",
       "minimap": "Minimap",
+      "minimapShow": "Show minimap",
+      "minimapHide": "Hide minimap",
       "rejected": {
         "self": "A node cannot be related to itself.",
         "duplicate": "That relation is already drawn.",
@@ -32341,6 +32344,10 @@
       "stay": "Keep editing"
     },
     "canvas": {
+      "resetRoute": "Reset route",
+      "routeSegment": "Move route segment with arrow keys",
+      "routeSource": "Move source port with arrow keys",
+      "routeTarget": "Move target port with arrow keys",
       "collapsed": "“{{ unit }}” collapsed: its nodes are hidden.",
       "expanded": "“{{ unit }}” expanded.",
       "unlocksWith": "Unlocks with {{ rule }}",

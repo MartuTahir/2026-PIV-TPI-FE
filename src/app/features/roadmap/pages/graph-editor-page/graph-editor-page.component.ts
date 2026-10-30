@@ -15,10 +15,11 @@ import {
   viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink, type UrlTree } from '@angular/router';
 import { map } from 'rxjs';
 
 import {
+  GenericButton,
   GenericButtonStyle,
   GenericCallout,
   GenericCheckbox,
@@ -29,6 +30,7 @@ import {
   GenericEmptyState,
   GenericIconButton,
   GenericInput,
+  GenericModal,
   GenericPageLoading,
   GenericSearchField,
   GenericSelect,
@@ -316,6 +318,7 @@ interface PendingConnection {
     EntityEditorDialogComponent,
     SectionFormModalComponent,
     SectionDeleteConfirmModalComponent,
+    GenericButton,
     GenericButtonStyle,
     GenericCallout,
     GenericCheckbox,
@@ -326,6 +329,7 @@ interface PendingConnection {
     GenericEmptyState,
     GenericIconButton,
     GenericInput,
+    GenericModal,
     GenericPageLoading,
     GenericSearchField,
     GenericSelect,
@@ -637,6 +641,93 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
    * `null` on narrow screens, where the panels use overlays.
    */
   readonly workspaceHeight = signal<number | null>(null);
+  readonly structureWidth = signal(this.loadStructureWidth());
+  readonly resizingStructure = signal(false);
+  private structureDrag: { pointerId: number; startX: number; startWidth: number } | null = null;
+
+  structureMinWidth(): number {
+    return this.rootFontSize() * 12;
+  }
+
+  structureMaxWidth(): number {
+    return Math.max(
+      this.structureMinWidth(),
+      Math.min(this.rootFontSize() * 32, window.innerWidth * 0.45),
+    );
+  }
+
+  private rootFontSize(): number {
+    return typeof window === 'undefined'
+      ? 16
+      : Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  }
+
+  private clampStructureWidth(width: number): number {
+    if (typeof window === 'undefined') return width;
+    return Math.round(
+      Math.max(this.structureMinWidth(), Math.min(this.structureMaxWidth(), width)),
+    );
+  }
+
+  private loadStructureWidth(): number {
+    const fallback = this.rootFontSize() * 14.75;
+    try {
+      const saved = localStorage.getItem('roadmap.graphEditor.structureWidth');
+      const width = saved === null ? fallback : Number(saved);
+      return this.clampStructureWidth(Number.isFinite(width) && width > 0 ? width : fallback);
+    } catch {
+      return this.clampStructureWidth(fallback);
+    }
+  }
+
+  private setStructureWidth(width: number): void {
+    const clamped = this.clampStructureWidth(width);
+    this.structureWidth.set(clamped);
+    try {
+      localStorage.setItem('roadmap.graphEditor.structureWidth', String(clamped));
+    } catch {
+      // Storage may be unavailable in private browsing.
+    }
+  }
+
+  startStructureResize(event: PointerEvent): void {
+    if (event.button !== 0) return;
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    this.structureDrag = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startWidth: this.structureWidth(),
+    };
+    this.resizingStructure.set(true);
+    event.preventDefault();
+  }
+
+  moveStructureResize(event: PointerEvent): void {
+    const drag = this.structureDrag;
+    if (drag?.pointerId === event.pointerId)
+      this.setStructureWidth(drag.startWidth + event.clientX - drag.startX);
+  }
+
+  endStructureResize(event: PointerEvent): void {
+    if (this.structureDrag?.pointerId !== event.pointerId) return;
+    this.structureDrag = null;
+    this.resizingStructure.set(false);
+    const target = event.currentTarget as HTMLElement;
+    if (target.hasPointerCapture(event.pointerId)) target.releasePointerCapture(event.pointerId);
+  }
+
+  onStructureResizeKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.setStructureWidth(
+      this.structureWidth() + (event.key === 'ArrowLeft' ? -1 : 1) * (event.shiftKey ? 64 : 16),
+    );
+  }
+
+  resetStructureWidth(): void {
+    this.setStructureWidth(this.rootFontSize() * 14.75);
+  }
 
   readonly nodeShape = signal<NodeShape>('card');
   readonly nodeShapeOptions = computed<GenericSelectOption[]>(() => [
@@ -657,13 +748,17 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 767px)').matches,
   );
   readonly mobilePanel = signal<'tree' | 'inspector' | null>(null);
-  /** The structure and the inspector are always on screen on desktop; only mobile opens them as drawers. */
-  readonly treeVisible = computed(() => !this.isMobile() || this.mobilePanel() === 'tree');
+  /** On desktop the edge arrows fold each column away; mobile opens them as drawers. */
   readonly treeCollapsed = signal(false);
   readonly sidePanelCollapsed = signal(false);
+  readonly treeVisible = computed(() =>
+    this.isMobile() ? this.mobilePanel() === 'tree' : !this.treeCollapsed(),
+  );
   private readonly contextualPanelOpen = signal(false);
   private initialRequestedNodeOpened = false;
-  readonly inspectorOpen = computed(() => !this.isMobile() || this.mobilePanel() === 'inspector');
+  readonly inspectorOpen = computed(() =>
+    this.isMobile() ? this.mobilePanel() === 'inspector' : !this.sidePanelCollapsed(),
+  );
 
   private openContextualPanel(): void {
     this.contextualPanelOpen.set(true);
@@ -749,6 +844,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
    * the workspace, accounting for the shell padding and retaining a usable minimum height.
    */
   measureWorkspace(): void {
+    this.structureWidth.set(this.clampStructureWidth(this.structureWidth()));
     const mobile = !!window.matchMedia?.('(max-width: 767px)').matches;
     if (mobile !== this.isMobile()) {
       this.isMobile.set(mobile);
@@ -1009,6 +1105,26 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   readonly editingNodeError = signal('');
   readonly deletingNodeId = signal<string | null>(null);
   readonly nodeDeleteError = signal('');
+  readonly showNodeDeleteDialog = signal(false);
+  readonly nodesByIdForDeletion = computed(() => this.nodesById().get(this.deletingNodeId() ?? ''));
+  readonly nodeDependents = computed(() => {
+    const id = this.deletingNodeId();
+    const ids = new Set(
+      this.relations()
+        .filter(
+          relation =>
+            relation.kind === 'requires' &&
+            relation.sourceKind !== 'section' &&
+            relation.targetKind !== 'section' &&
+            relation.sourceId === id &&
+            relation.targetId !== id,
+        )
+        .map(relation => relation.targetId),
+    );
+    return [...ids]
+      .map(dependentId => this.nodesById().get(dependentId))
+      .filter((node): node is EditorNode => !!node);
+  });
   readonly nodeMenus = computed<ReadonlyMap<string, GenericMenuItem[]>>(() => {
     this.i18n.lang();
     const menus = new Map<string, GenericMenuItem[]>();
@@ -1077,6 +1193,8 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     } else if (request.action === 'delete') {
       this.nodeDeleteError.set('');
       this.deletingNodeId.set(node.id);
+      if (this.nodeDependents().length) this.showNodeDeleteDialog.set(true);
+      else this.deleteNode();
     } else if (request.action === 'move')
       this.focusAfterRender('app-node-inspector .move-section select');
     else this.moveSelectedActivity(request.action === 'up' ? -1 : 1);
@@ -1155,6 +1273,42 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     );
   }
 
+  cancelNodeDelete(): void {
+    if (this.editingNodeSaving()) return;
+    this.showNodeDeleteDialog.set(false);
+    this.deletingNodeId.set(null);
+  }
+
+  editNodeDependents(): void {
+    const id = this.deletingNodeId();
+    const dependents = this.nodeDependents();
+    if (!id || !dependents.length || this.editingNodeSaving()) return;
+    const back = this.router.createUrlTree([], {
+      relativeTo: this.route,
+      queryParams: { select: id, roadmap: this.store.roadmapId() },
+      queryParamsHandling: 'merge',
+    });
+    const first = dependents.reduceRight<UrlTree>(
+      (next, dependent) =>
+        this.router.createUrlTree(
+          ['/roadmap/teacher/course', this.courseCohortId(), 'requirements'],
+          {
+            queryParams: {
+              owner: 'node',
+              id: dependent.id,
+              roadmap: this.store.roadmapId(),
+              returnUrl: this.router.serializeUrl(next),
+            },
+          },
+        ),
+      back,
+    );
+    this.showNodeDeleteDialog.set(false);
+    void this.router.navigateByUrl(first).then(navigated => {
+      if (!navigated) this.showNodeDeleteDialog.set(true);
+    });
+  }
+
   deleteNode(): void {
     const id = this.deletingNodeId();
     const node = this.nodesById().get(id ?? '');
@@ -1168,6 +1322,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
           () => {
             this.editingNodeSaving.set(false);
             this.deletingNodeId.set(null);
+            this.showNodeDeleteDialog.set(false);
             this.selectedId.set(null);
             this.announce('graphEditor.nodeActions.deleted');
             this.focusAfterRender(
@@ -2112,8 +2267,12 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
 
   /** Node an entry point asked for, e.g. the course map's «Editar en el mapa de aprendizaje». */
   private readonly requestedNode = toSignal(
-    this.route.queryParamMap.pipe(map(params => params.get('node'))),
-    { initialValue: this.route.snapshot.queryParamMap.get('node') },
+    this.route.queryParamMap.pipe(map(params => params.get('select') ?? params.get('node'))),
+    {
+      initialValue:
+        this.route.snapshot.queryParamMap.get('select') ??
+        this.route.snapshot.queryParamMap.get('node'),
+    },
   );
 
   /**
@@ -2124,7 +2283,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   readonly selectedId = linkedSignal<EditorNode[], string | null>({
     source: this.nodes,
     computation: (nodes, previous) => {
-      if (previous)
+      if (previous && (previous.value || previous.source.length > 0))
         return previous.value && nodes.some(node => node.id === previous.value)
           ? previous.value
           : null;
@@ -2154,18 +2313,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
         kind: 'section' as const,
         reason: 'empty' as const,
       }));
-    const linked = new Set(
-      this.relations().flatMap(relation => [relation.sourceId, relation.targetId]),
-    );
-    const unconnected = this.nodes()
-      .filter(node => !linked.has(node.id))
-      .map(node => ({
-        id: node.id,
-        name: node.name,
-        kind: 'node' as const,
-        reason: 'unconnected' as const,
-      }));
-    return [...empty, ...unconnected].slice(0, 4);
+    return empty.slice(0, 4);
   });
 
   /** «⋯» menu: what the old toolbar offered besides the map itself. */

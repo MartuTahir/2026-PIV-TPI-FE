@@ -371,11 +371,11 @@ describe('GraphEditorPageComponent (six-node fixture)', () => {
     expect(page.treeCollapsed()).toBe(true);
   });
 
-  it('temporarily opens the inspector on selection without changing its preference', () => {
+  it('keeps the inspector collapsed on selection without changing its preference', () => {
     const { page } = mount({});
     page.sidePanelCollapsed.set(true);
     page.onSelectNode({ id: 'A' });
-    expect(page.inspectorOpen()).toBe(true);
+    expect(page.inspectorOpen()).toBe(false);
     expect(page.sidePanelCollapsed()).toBe(true);
   });
 

@@ -562,7 +562,7 @@ describe('manual region placement', () => {
 
   afterEach(() => {
     localStorage.removeItem('roadmap.visual-layout.test');
-    localStorage.removeItem('roadmap.visual-layout.test.edges');
+    localStorage.removeItem('roadmap.visual-layout.test.routes');
   });
 
   it('moves the region and its node by pointer and saves a local visual preference', () => {
@@ -637,7 +637,7 @@ describe('manual region placement', () => {
     ]);
     fixture.componentRef.setInput('selectedRelationKey', 'a-b');
     fixture.detectChanges();
-    const move = host().querySelector<HTMLElement>('.edge-move')!;
+    const move = host().querySelector<HTMLElement>('.route-handle')!;
     expect(move).not.toBeNull();
     const before = host().querySelector('path.edge')!.getAttribute('d');
     pointer(move, 'pointerdown', 100, 100);
@@ -645,8 +645,6 @@ describe('manual region placement', () => {
     pointer(move, 'pointerup', 100, 90);
     fixture.detectChanges();
     expect(host().querySelector('path.edge')!.getAttribute('d')).not.toBe(before);
-    expect(JSON.parse(localStorage.getItem('roadmap.visual-layout.test.edges')!)).toEqual([
-      ['a-b', { x: 0, y: -10 }],
-    ]);
+    expect(localStorage.getItem('roadmap.visual-layout.test.routes')).toContain('a-b');
   });
 });

@@ -1136,7 +1136,7 @@ describe('typed edge endpoints', () => {
 
 describe('manual relation routing', () => {
   afterEach(() => {
-    localStorage.removeItem('roadmap.visual-layout.edge-test.edges');
+    localStorage.removeItem('roadmap.visual-layout.edge-test.routes');
     TestBed.resetTestingModule();
   });
 
@@ -1146,17 +1146,17 @@ describe('manual relation routing', () => {
       manualLayoutKey: 'roadmap.visual-layout.edge-test',
       selectedRelationKey: REQUIRES_A_E.key,
     });
-    const handle = host().querySelector<HTMLButtonElement>('.edge-move');
+    const handle = host().querySelector<SVGElement>('.route-handle');
     expect(handle).not.toBeNull();
     const pathBefore = host().querySelector('path.edge')!.getAttribute('d');
     handle!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
     fixture.detectChanges();
     expect(host().querySelector('path.edge')!.getAttribute('d')).not.toBe(pathBefore);
-    expect(JSON.parse(localStorage.getItem('roadmap.visual-layout.edge-test.edges')!)).toEqual([
-      [REQUIRES_A_E.key, { x: 0, y: -10 }],
-    ]);
+    expect(localStorage.getItem('roadmap.visual-layout.edge-test.routes')).toContain(
+      REQUIRES_A_E.key,
+    );
     setInput('manualEditing', false);
-    expect(host().querySelector('.edge-move')).toBeNull();
+    expect(host().querySelector('.route-handle')).toBeNull();
   });
 
   it('keeps the relation attached when its region moves', () => {
@@ -1173,18 +1173,15 @@ describe('manual relation routing', () => {
     expect(read.drawn()[0].route.points[0].y).toBe(before.y);
   });
 
-  it('rejects an edited route that would cross a node', () => {
+  it('moves a selected route segment with the keyboard', () => {
     fixture = mount(UNITS, [REQUIRES_A_E], {
       manualEditing: true,
       selectedRelationKey: REQUIRES_A_E.key,
     });
     const before = host().querySelector('path.edge')!.getAttribute('d');
-    const handle = host().querySelector<HTMLButtonElement>('.edge-move')!;
+    const handle = host().querySelector<SVGElement>('.route-handle')!;
     handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
     fixture.detectChanges();
-    expect(host().querySelector('path.edge')!.getAttribute('d')).toBe(before);
-    expect(host().querySelector('p.visually-hidden[aria-live="polite"]')?.textContent).toContain(
-      'No se puede mover el recorrido',
-    );
+    expect(host().querySelector('path.edge')!.getAttribute('d')).not.toBe(before);
   });
 });

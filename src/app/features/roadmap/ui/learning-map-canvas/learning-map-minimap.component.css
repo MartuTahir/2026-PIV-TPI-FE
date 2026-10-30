@@ -2,11 +2,37 @@
   display: contents;
 }
 
-.minimap {
+.minimap-wrap {
   position: absolute;
   right: var(--space-3);
   bottom: var(--space-3);
   z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1);
+}
+
+.minimap-toggle {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--tpi-surface);
+  box-shadow: 0 0 0 1px var(--tpi-border);
+  color: var(--tpi-text-secondary);
+  cursor: pointer;
+}
+
+.minimap-toggle:hover,
+.minimap-toggle:focus-visible {
+  color: var(--tpi-text);
+}
+
+.minimap {
   width: 10rem;
   height: 6.25rem;
   border-radius: var(--radius-control);

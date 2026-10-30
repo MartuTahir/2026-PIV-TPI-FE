@@ -1264,8 +1264,11 @@ export interface BoundedEdgeInput {
 export function routeBoundedEdges(edges: readonly BoundedEdgeInput[]): RoutedEdge[] {
   const occupied: { a: Point; b: Point }[] = [];
   const result: RoutedEdge[] = [];
+  const arrivals = new Map<MapRect, number>();
   for (const edge of edges) {
-    const points = boundedPath(edge, occupied);
+    const arrival = arrivals.get(edge.target) ?? 0;
+    arrivals.set(edge.target, arrival + 1);
+    const points = boundedPath(edge, occupied, arrival);
     if (!points) continue;
     for (let i = 1; i < points.length; i++) occupied.push({ a: points[i - 1], b: points[i] });
     const anchor = labelAnchor(points, null);
@@ -1280,28 +1283,53 @@ export function routeBoundedEdges(edges: readonly BoundedEdgeInput[]): RoutedEdg
       crossesRegions: edge.crossesRegions ?? false,
     });
   }
-  return result;
+  return result.map(route => {
+    const hops = new Map<number, number[]>();
+    route.points.forEach((point, index) => {
+      const next = route.points[index + 1];
+      if (point.y !== next?.y) return;
+      const low = Math.min(point.x, next.x) + CORNER + HOP;
+      const high = Math.max(point.x, next.x) - CORNER - HOP;
+      const crossings = new Set<number>();
+      for (const other of result) {
+        if (other === route) continue;
+        other.points.forEach((a, i) => {
+          const b = other.points[i + 1];
+          if (
+            a.x === b?.x &&
+            a.x > low &&
+            a.x < high &&
+            point.y > Math.min(a.y, b.y) + 1 &&
+            point.y < Math.max(a.y, b.y) - 1
+          ) {
+            crossings.add(a.x);
+          }
+        });
+      }
+      if (crossings.size) hops.set(index, [...crossings]);
+    });
+    return { ...route, d: pathOf(route.points, hops) };
+  });
 }
 
 /** Route on a visibility grid with a heading-dependent cost. */
 function boundedPath(
   edge: BoundedEdgeInput,
   occupied: readonly { a: Point; b: Point }[],
+  arrival: number,
 ): Point[] | null {
   const { source, target, frame } = edge;
-  const right = target.x + target.width / 2 >= source.x + source.width / 2;
   const sourcePort = {
-    x: right ? source.x + source.width : source.x,
+    x: source.x + source.width,
     y: source.y + source.height / 2,
   };
   const targetPort = {
-    x: right ? target.x : target.x + target.width,
+    x: target.x,
     y: target.y + target.height / 2,
   };
-  const sign = right ? 1 : -1;
-  const start = { x: sourcePort.x + sign * 16, y: sourcePort.y };
-  const end = { x: targetPort.x - sign * (16 + ARROW_GAP), y: targetPort.y };
-  const tip = { x: targetPort.x - sign * ARROW_GAP, y: targetPort.y };
+  const start = { x: sourcePort.x + 16, y: sourcePort.y };
+  const tip = { x: targetPort.x - ARROW_GAP, y: targetPort.y };
+  const end = { x: tip.x - 16 - arrival * ENTRY_STEP, y: targetPort.y };
   const boxes = [...edge.obstacles, source, target];
   const inside = (p: Point): boolean =>
     p.x >= frame.x &&
@@ -1360,7 +1388,7 @@ function boundedPath(
   const costs = new Float64Array(cols * ys.length * 4).fill(Infinity);
   const prev = new Int32Array(costs.length).fill(-1);
   const heap = new StateHeap();
-  const first = firstNode * 4 + (right ? RIGHT : LEFT);
+  const first = firstNode * 4 + RIGHT;
   costs[first] = 0;
   heap.push(0, first);
   let last = -1;
@@ -1369,7 +1397,10 @@ function boundedPath(
     if (cost !== costs[state]) continue;
     const node = Math.floor(state / 4);
     const heading = state % 4;
-    if (node === lastNode && heading !== (right ? LEFT : RIGHT)) {
+    if (
+      node === lastNode &&
+      (heading === UP || heading === DOWN || (arrival === 0 && heading === RIGHT))
+    ) {
       last = state;
       break;
     }

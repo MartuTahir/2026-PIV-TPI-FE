@@ -317,7 +317,10 @@ interface PublishedResource {
     TPipe,
   ],
   templateUrl: './entity-editor-dialog.component.html',
-  styleUrls: ['./entity-editor-dialog.component.css', './entity-editor-dialog.fields.css'],
+  styleUrls: [
+    './entity-editor-dialog.component.css',
+    './entity-editor-dialog-content.component.css',
+  ],
 })
 export class EntityEditorDialogComponent implements OnInit {
   readonly presentation = input<'drawer' | 'inline'>('drawer');

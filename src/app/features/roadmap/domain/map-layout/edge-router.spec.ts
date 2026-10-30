@@ -1421,6 +1421,26 @@ describe('routeBoundedEdges', () => {
     expect(routes[0].points).not.toEqual(routes[1].points);
   });
 
+  it('leaves right and enters left even for backward and same-column relations', () => {
+    for (const destination of [source, { ...source, y: 30 }]) {
+      const origin = destination === source ? target : { ...source, y: 200 };
+      const [route] = routeBoundedEdges([
+        { id: 'reverse', source: origin, target: destination, frame, obstacles: [] },
+      ]);
+      expect(route).toBeDefined();
+      expect(route.points[0]).toEqual({
+        x: origin.x + origin.width,
+        y: origin.y + origin.height / 2,
+      });
+      expect(route.points.at(-1)).toEqual({
+        x: destination.x - ARROW_GAP,
+        y: destination.y + destination.height / 2,
+      });
+      expect(route.points[1].x).toBeGreaterThan(route.points[0].x);
+      expect(route.points.at(-2)!.x).toBeLessThan(route.points.at(-1)!.x);
+    }
+  });
+
   it('accepts a collapsed ancestor rectangle as a visible endpoint', () => {
     const collapsed = { x: 20, y: 110, width: 100, height: 50 };
     const routes = routeBoundedEdges([

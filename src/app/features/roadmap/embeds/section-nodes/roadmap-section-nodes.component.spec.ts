@@ -1519,7 +1519,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(connections.get(dependent.id)?.requirements.join(' ')).toContain(required.name);
     expect(connections.get(dependent.id)?.requirements.join(' ')).toContain(other.name);
     expect(connections.get(required.id)?.dependents).toContain(dependent.name);
-    expect(text(fixture)).toContain('Conexiones');
+    expect(text(fixture)).not.toContain('Conexiones');
   });
 
   describe('dependency focus (what a node needs, shown on hover or focus)', () => {
@@ -1650,7 +1650,6 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       const dependencyText = rows[1].textContent ?? '';
       expect(dependencyText).toContain(outside.name);
       expect(dependencyText).toContain(first.name);
-      expect(rows[1].querySelector('generic-disclosure')).not.toBeNull();
     });
 
     it('shows no dependencies for open nodes and keeps saved requirements readable', () => {
