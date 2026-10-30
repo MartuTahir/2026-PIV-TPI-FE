@@ -1232,6 +1232,25 @@ describe('AdminDashboardHomeComponent', () => {
       expect(HOME_REFRESH_MS).toBe(300000);
     });
 
+    it('reads nothing again before the 5 minutes and reads once when they are reached', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      try {
+        create('all');
+        await settle();
+
+        vi.advanceTimersByTime(HOME_REFRESH_MS - 1);
+        await tick();
+        http.expectNone(() => true);
+
+        vi.advanceTimersByTime(1);
+        await tick();
+        const again = http.match(() => true).map(req => req.request.url);
+        expect(again.filter(url => url.includes(ALERTS)).length).toBe(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('reads every block again every 5 minutes on its own, until the overview is left', async () => {
       // Only the interval is faked: settle() still waits on real timeouts.
       vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });

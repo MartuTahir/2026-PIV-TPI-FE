@@ -833,7 +833,10 @@ export class AdminDashboardHomeComponent {
     // overview left open reads them again on its own, silently: nothing on screen says it. A GESTOR
     // has no blocks, so nothing is polled. The blocks keep their data while they reload.
     if (this.isAdmin) {
-      pollEvery(() => this.reloadAll(), { isBusy: () => this.loading() });
+      pollEvery(() => this.reloadAll(), {
+        intervalMs: HOME_REFRESH_MS,
+        isBusy: () => this.loading(),
+      });
     }
   }
 
