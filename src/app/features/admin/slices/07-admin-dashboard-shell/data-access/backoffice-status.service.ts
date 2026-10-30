@@ -17,8 +17,8 @@ import { IngestionMonitorService } from '../../06-ingestion-monitor/data-access/
  *
  * The alerts counter reads every alert of the organization, which Backoffice answers only to the
  * organization-wide view (`editGlobalConfig`): anyone else gets a 403 without a course, so for them
- * there is no counter. Source freshness is available only without organization context. Requests
- * that the current context cannot use are not created.
+ * there is no counter. Source freshness needs `backoffice.ingestion.read`. Requests that the
+ * current context cannot use are not created.
  */
 @Injectable()
 export class BackofficeStatusService {

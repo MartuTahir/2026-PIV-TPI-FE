@@ -785,7 +785,7 @@ export class AdminDashboardHomeComponent {
     });
   });
 
-  /** Ingestion freshness is available only on the platform, without organization context. */
+  /** Ingestion freshness needs `backoffice.ingestion.read` in the organization. */
   readonly canReadSourcesFreshness = this.permissions.can('followSourcesFreshness');
 
   /** Latest audit changes, each named as the audit screen names it (the code when it has no name). */

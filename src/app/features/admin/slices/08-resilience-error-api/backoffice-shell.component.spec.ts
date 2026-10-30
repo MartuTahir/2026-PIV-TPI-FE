@@ -233,7 +233,7 @@ describe('BackofficeShellComponent', () => {
       TestBed.inject(HttpTestingController).expectNone(() => true);
     });
 
-    it('skips platform-only source freshness for an organization ADMIN', () => {
+    it('reads the source freshness and the alerts for an organization ADMIN', () => {
       configure([
         {
           provide: TokenStoreService,
@@ -250,7 +250,7 @@ describe('BackofficeShellComponent', () => {
       shell.detectChanges();
 
       const http = TestBed.inject(HttpTestingController);
-      http.expectNone(request => request.url.includes('freshness'));
+      http.expectOne(request => request.url.includes('freshness')).flush([]);
       http.expectOne(request => request.url.includes('alerts')).flush([]);
     });
 

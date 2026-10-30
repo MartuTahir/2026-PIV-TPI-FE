@@ -229,8 +229,9 @@ export const ADMIN_ROUTES: Routes = [
             m => m.AiCreditsCoursePageComponent,
           ),
       },
-      // 06-ingestion-monitor reads the platform-only freshness endpoint; a scoped ADMIN cannot open
-      // it from an organization context. The events of one source have their own path.
+      // 06-ingestion-monitor (backoffice.ingestion.read): the Backoffice serves it to organization
+      // admins and scopes failures and events to their organization. The events of one source have
+      // their own path.
       {
         path: 'ingestion/:team',
         canMatch: [permissionGuard('followSourcesFreshness')],

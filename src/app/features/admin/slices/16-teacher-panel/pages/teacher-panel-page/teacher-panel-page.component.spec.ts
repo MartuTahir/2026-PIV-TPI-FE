@@ -2126,11 +2126,12 @@ describe('TeacherPanelPageComponent', () => {
   });
 
   describe('freshness of the sources behind the panel', () => {
-    // The light read of the sources is ADMIN only on the backend, so only an ADMIN asks for it.
-    function openAsPlatformAdmin(): void {
+    // The light read of the sources needs backoffice.ingestion.read (ADMIN in legacy mode), which
+    // the Backoffice serves inside the organization.
+    function openAsOrganizationAdmin(): void {
       TestBed.inject(TokenStoreService).setFromMe({
         ...meWithRole('ADMIN'),
-        organizationId: null,
+        organizationId: 'org-tup',
       });
       openCourse();
     }
@@ -2196,11 +2197,11 @@ describe('TeacherPanelPageComponent', () => {
       expect(badge()).toContain('hace 20 min');
     });
 
-    it('should not ask for platform freshness for an organization ADMIN', async () => {
-      // GIVEN: an ADMIN with an organization scope, whose freshness endpoint is out of scope
+    it('should not ask for the freshness of the sources in a platform session', async () => {
+      // GIVEN: an ADMIN without organization, where no organization capability is offered
       TestBed.inject(TokenStoreService).setFromMe({
         ...meWithRole('ADMIN'),
-        organizationId: 'org-tup',
+        organizationId: null,
       });
       freshness = [stats('T03', 1)];
       openCourse();
@@ -2210,7 +2211,7 @@ describe('TeacherPanelPageComponent', () => {
       vi.advanceTimersByTime(FRESHNESS_REFRESH_MS * 11);
       fixture.detectChanges();
 
-      // THEN the panel continues to use its own freshness without a platform-only request
+      // THEN the panel keeps its own freshness and asks for nothing else
       http.expectNone(FRESHNESS_URL);
       expect(freshnessReads.length).toBe(0);
       expect(badge()).toContain('hace 20 min');
@@ -2219,7 +2220,7 @@ describe('TeacherPanelPageComponent', () => {
     it('should read the freshness of the sources on its own once the panel carries one', async () => {
       // GIVEN: the panel says T03 is late, and the light read says it caught up
       freshness = [stats('T03', 1)];
-      openAsPlatformAdmin();
+      openAsOrganizationAdmin();
 
       // WHEN
       await answer(withFreshness(source('T03', 'STALE', 20)));
@@ -2231,7 +2232,7 @@ describe('TeacherPanelPageComponent', () => {
 
     it('should not read the freshness on its own when the panel carries none', async () => {
       // GIVEN: a panel without freshness
-      openAsPlatformAdmin();
+      openAsOrganizationAdmin();
       await answer(panel({ freshness: null }));
 
       // WHEN: a long time passes
@@ -2245,7 +2246,7 @@ describe('TeacherPanelPageComponent', () => {
     it('should read the freshness again every five seconds, and not before', async () => {
       // GIVEN: a panel with freshness, read once
       freshness = [stats('T03', 1)];
-      openAsPlatformAdmin();
+      openAsOrganizationAdmin();
       await answer(withFreshness(source('T03', 'FRESH', 1)));
       expect(freshnessReads.length).toBe(1);
 
@@ -2263,7 +2264,7 @@ describe('TeacherPanelPageComponent', () => {
     it('should not read the whole panel every five seconds, only the freshness', async () => {
       // GIVEN: a panel with freshness
       freshness = [stats('T03', 1)];
-      openAsPlatformAdmin();
+      openAsOrganizationAdmin();
       await answer(withFreshness(source('T03', 'FRESH', 1)));
 
       // WHEN: eleven times five seconds pass, a moment short of the minute of the panel
@@ -2279,7 +2280,7 @@ describe('TeacherPanelPageComponent', () => {
     it('should show in the badge the minutes the last read of the sources says', async () => {
       // GIVEN: the sources are 21 minutes late
       freshness = [stats('T03', 21, true)];
-      openAsPlatformAdmin();
+      openAsOrganizationAdmin();
       await answer(withFreshness(source('T03', 'STALE', 20)));
       expect(badge()).toContain('hace 21 min');
 
@@ -2294,7 +2295,7 @@ describe('TeacherPanelPageComponent', () => {
     it('should judge only the sources the panel reads from, and keep the ones that never published', async () => {
       // GIVEN: the light read lists every source of the platform, T02 is very late
       freshness = [stats('T03', 1), stats('T02', 90, true)];
-      openAsPlatformAdmin();
+      openAsOrganizationAdmin();
 
       // WHEN: the panel reads T03, and T05 never published
       await answer(withFreshness(source('T03', 'FRESH', 1), source('T05', 'NO_EVENTS', null)));
@@ -2308,7 +2309,7 @@ describe('TeacherPanelPageComponent', () => {
     it('should skip the reads of a hidden tab and read the freshness once it is visible again', async () => {
       // GIVEN: a panel with freshness and the tab in the background
       freshness = [stats('T03', 1)];
-      openAsPlatformAdmin();
+      openAsOrganizationAdmin();
       await answer(withFreshness(source('T03', 'FRESH', 1)));
       setTabVisibility('hidden');
 
@@ -2329,7 +2330,7 @@ describe('TeacherPanelPageComponent', () => {
     it('should not read the freshness just because the tab became visible', async () => {
       // GIVEN: a panel with freshness
       freshness = [stats('T03', 1)];
-      openAsPlatformAdmin();
+      openAsOrganizationAdmin();
       await answer(withFreshness(source('T03', 'FRESH', 1)));
 
       // WHEN: the tab is hidden and shown again before any read is missed
@@ -2343,7 +2344,7 @@ describe('TeacherPanelPageComponent', () => {
     it('should keep the freshness of the panel, quietly, when the read of the sources fails', async () => {
       // GIVEN: the light read is denied (it is ADMIN only on the backend)
       freshness = 403;
-      openAsPlatformAdmin();
+      openAsOrganizationAdmin();
 
       // WHEN
       await answer(withFreshness(source('T03', 'STALE', 20)));
@@ -2358,7 +2359,7 @@ describe('TeacherPanelPageComponent', () => {
     it('should try again only once a minute after a failed read of the freshness', async () => {
       // GIVEN: a failed read
       freshness = 403;
-      openAsPlatformAdmin();
+      openAsOrganizationAdmin();
       await answer(withFreshness(source('T03', 'STALE', 20)));
 
       // WHEN: eleven times five seconds pass
@@ -2381,7 +2382,7 @@ describe('TeacherPanelPageComponent', () => {
 
     it('should not stack a read of the freshness on one that is still open', async () => {
       // GIVEN: the panel arrived and its freshness read has not been answered
-      openAsPlatformAdmin();
+      openAsOrganizationAdmin();
       http.expectOne(PANEL_URL).flush(withFreshness(source('T03', 'FRESH', 1)));
       let open: TestRequest[] = [];
       for (let attempt = 0; attempt < 20 && open.length === 0; attempt++) {
@@ -2403,7 +2404,7 @@ describe('TeacherPanelPageComponent', () => {
     it('should stop reading the freshness once the page is gone', async () => {
       // GIVEN: a panel with freshness
       freshness = [stats('T03', 1)];
-      openAsPlatformAdmin();
+      openAsOrganizationAdmin();
       await answer(withFreshness(source('T03', 'FRESH', 1)));
 
       // WHEN: the page is destroyed and time passes
@@ -2417,7 +2418,7 @@ describe('TeacherPanelPageComponent', () => {
     it('should not announce a freshness read to a screen reader', async () => {
       // GIVEN: a panel with freshness
       freshness = [stats('T03', 1)];
-      openAsPlatformAdmin();
+      openAsOrganizationAdmin();
       await answer(withFreshness(source('T03', 'FRESH', 1)));
       const announced = liveStatus();
 

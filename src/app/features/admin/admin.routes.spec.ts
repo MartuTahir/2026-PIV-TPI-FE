@@ -441,9 +441,16 @@ describe('ADMIN_ROUTES', () => {
       expect((result as UrlTree).toString()).toBe('/dashboard');
     });
 
+    // The Backoffice serves the ingestion monitor to organization admins (backoffice.ingestion.read).
     for (const path of ['ingestion', 'ingestion/:team']) {
-      it(`sends an organization ADMIN away from platform-only freshness route "${path}"`, () => {
+      it(`lets an organization ADMIN into "${path}"`, () => {
         signIn(['ADMIN']);
+
+        expect(runCanMatch(path)).toEqual([true]);
+      });
+
+      it(`sends a GESTOR away from "${path}" to /dashboard`, () => {
+        signIn(['GESTOR']);
 
         const [result] = runCanMatch(path);
 

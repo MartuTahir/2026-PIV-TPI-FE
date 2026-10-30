@@ -228,8 +228,9 @@ const RULES = {
    */
   readCohortById: ['GESTOR', 'PROFESSOR', 'STUDENT'],
   /**
-   * The light read of every source's freshness (T12 `GET /reports/health/freshness`). The backend
-   * serves it to ADMIN without organization context; an organization ADMIN gets no request.
+   * The ingestion monitor and the light read of every source's freshness (T12
+   * `GET /reports/health/freshness`, `/reports/ingestion/**`). The backend serves them to the
+   * organization ADMIN: the counters are platform-wide, failures and events are the organization's.
    */
   followSourcesFreshness: ['ADMIN'],
   editUsers: ['ADMIN', 'GESTOR'],
@@ -441,15 +442,8 @@ export class PermissionsService {
     const permissions = PERMISSION_CODES[capability];
     const isPlatformCapability = PLATFORM_CAPABILITIES.includes(capability);
     const organizationId = this.tokenStore.organizationId();
-    if (
-      organizationId === null &&
-      !isPlatformCapability &&
-      capability !== 'followSourcesFreshness'
-    ) {
-      return false;
-    }
+    if (organizationId === null && !isPlatformCapability) return false;
     if (isPlatformCapability && organizationId !== null) return false;
-    if (capability === 'followSourcesFreshness' && organizationId !== null) return false;
     // GoldenSet keeps ADMIN only when legacy roles are present; a role-less human is
     // decided by the permission snapshot (GoldenSetAuthorization in llm-service).
     if (

@@ -152,6 +152,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'createSubject',
     'viewIaGovernanceAlerts',
     'viewTeacherPanel',
+    'followSourcesFreshness',
     'viewPlatformTeacherPanel',
     'viewCourseAttempts',
     'pickTeacherPanelCourse',
@@ -182,10 +183,12 @@ describe('PermissionsService · capability table', () => {
     });
   }
 
-  it('allows source freshness only without organization context', () => {
-    expect(permissionsFor('ADMIN').can('followSourcesFreshness')).toBe(false);
+  // The Backoffice serves the monitor to organization admins (tpi-backoffice 0619c83c), and a
+  // platform session cannot open /admin at all: an organization capability like any other.
+  it('offers source freshness inside an organization and not to a platform session', () => {
+    expect(permissionsFor('ADMIN').can('followSourcesFreshness')).toBe(true);
     TestBed.resetTestingModule();
-    expect(permissionsFor('ADMIN', 'error', [], null).can('followSourcesFreshness')).toBe(true);
+    expect(permissionsFor('ADMIN', 'error', [], null).can('followSourcesFreshness')).toBe(false);
   });
 
   it('denies organization capabilities to platform sessions while allowing granted platform capabilities', () => {
@@ -707,15 +710,17 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     expect(permissionsFor('PROFESSOR', 'error').can('viewAiConsumption')).toBe(false);
   });
 
-  it('opens source freshness with backoffice.ingestion.read only without organization', () => {
+  it('opens source freshness inside an organization only with backoffice.ingestion.read', () => {
+    expect(
+      permissionsFor('ADMIN', 'ready', ['backoffice.ingestion.read']).can('followSourcesFreshness'),
+    ).toBe(true);
+    TestBed.resetTestingModule();
+    expect(permissionsFor('ADMIN', 'ready', []).can('followSourcesFreshness')).toBe(false);
+    TestBed.resetTestingModule();
     expect(
       permissionsFor('ADMIN', 'ready', ['backoffice.ingestion.read'], null).can(
         'followSourcesFreshness',
       ),
-    ).toBe(true);
-    TestBed.resetTestingModule();
-    expect(
-      permissionsFor('ADMIN', 'ready', ['backoffice.ingestion.read']).can('followSourcesFreshness'),
     ).toBe(false);
   });
 });
