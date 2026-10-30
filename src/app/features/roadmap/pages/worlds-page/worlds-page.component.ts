@@ -29,6 +29,10 @@ import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+} from '../../../../core/organization/organization-route.util';
 import { SyncChannelService } from '../../data-access/roadmap/sync-channel.service';
 import { UnlockBaselineStore } from '../../data-access/roadmap/unlock-baseline.store';
 import type { Biome, Section } from '../../domain/world-gen/world-types';
@@ -570,8 +574,9 @@ export class WorldsPageComponent implements OnDestroy {
     const node = this.recoveryNode();
     this.outOfLives.set(null);
     if (!node) return;
-    void this.router.navigate(['/roadmap/play', this.courseId, node.sectionId], {
-      queryParams: { node: node.nodeId },
+    const link = this.playLink(node.sectionId);
+    void this.router.navigate([link], {
+      queryParams: { ...this.noticeQuery(), node: node.nodeId },
     });
   }
 
@@ -579,7 +584,30 @@ export class WorldsPageComponent implements OnDestroy {
   protected backToRoadmapFromNotice(): void {
     const sectionId = this.outOfLives()?.sectionId;
     this.outOfLives.set(null);
-    if (sectionId) void this.router.navigate(['/roadmap/play', this.courseId, sectionId]);
+    if (sectionId) {
+      void this.router.navigate([this.playLink(sectionId)], {
+        queryParams: this.noticeQuery(),
+      });
+    }
+  }
+
+  /**
+   * 3D section in the active organization. Leaving the notice must not drop `?roadmap` and
+   * `?group`: the student has to land on the same roadmap and commission they were playing.
+   * @param sectionId unit to open
+   */
+  private playLink(sectionId: string): string {
+    return scopeOrganizationPath(
+      organizationPathPrefix(this.router.url),
+      `/roadmap/play/${this.courseId}/${sectionId}`,
+    );
+  }
+
+  private noticeQuery(): Record<string, string> {
+    const query: Record<string, string> = {};
+    if (this.roadmapId) query['roadmap'] = this.roadmapId;
+    if (this.groupId) query['group'] = this.groupId;
+    return query;
   }
 
   /** The student closed the notice: they keep browsing. */

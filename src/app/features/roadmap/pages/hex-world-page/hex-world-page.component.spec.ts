@@ -459,6 +459,24 @@ describe('PlayComponent', () => {
       return { fixture, navigate, http: TestBed.inject(HttpTestingController) };
     }
 
+    it('leaves the notice back to the same unit, roadmap and organization', async () => {
+      const { fixture, navigate } = await renderWithRealAttempts();
+      const comp = fixture.componentInstance as unknown as {
+        outOfLives: { set(value: { sectionId: string } | null): void };
+        backToRoadmapFromNotice(): void;
+      };
+      fixture.componentRef.setInput('roadmap', 'r-1');
+      await fixture.whenStable();
+
+      comp.outOfLives.set({ sectionId: 'u1-fundamentals' });
+      comp.backToRoadmapFromNotice();
+
+      // Sin `?roadmap` la vuelta abriría el roadmap principal, no el que el alumno usa.
+      expect(navigate).toHaveBeenCalledWith([`/roadmap/play/${COURSE_SEED_ID}/u1-fundamentals`], {
+        queryParams: { roadmap: 'r-1' },
+      });
+    });
+
     /** The native button of the tower action, the one a student actually clicks. */
     function towerButton(fixture: ComponentFixture<HexWorldPageComponent>): HTMLButtonElement {
       const button = html(fixture).querySelector<HTMLButtonElement>(

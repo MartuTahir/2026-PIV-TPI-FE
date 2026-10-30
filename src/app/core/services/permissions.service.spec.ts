@@ -585,6 +585,7 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['pickTeacherPanelCourse', 'course.cohort.read'],
     ['viewCourseAttempts', 'engine-challenge.course-attempt.read'],
     ['manageBadges', 'roadmap.badges.read'],
+    ['readChallengePool', 'roadmap.challenge-pool.read'],
     ['readGoalContributors', 'market.goal-contributors.read'],
     ['viewUserStats', 'users.stats.read'],
     ['viewOrganizationEconomy', 'accounting.economy.read'],
@@ -595,16 +596,15 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['readAdministrativeAudit', 'backoffice.audit.read'],
   ];
 
-  it('reads the challenge pool by role, because its code is not in the catalogue', () => {
-    // `roadmap.challenge.read` was dropped from the backend catalogue: a ready snapshot never
-    // grants it, so asking for the pool depended on a code nobody holds and no request left.
-    const admin = permissionsFor('ADMIN', 'ready', []);
-    expect(admin.can('readChallengePool')).toBe(true);
-  });
-
-  it('never lets a student read the challenge pool', () => {
-    const student = permissionsFor('STUDENT', 'ready', ['roadmap.graph.write']);
-    expect(student.can('readChallengePool')).toBe(false);
+  it('follows the challenge-pool code once the snapshot is ready', () => {
+    // El código vigente es `roadmap.challenge-pool.read`, el mismo que exige el controlador
+    // del pool. Antes se pedía `roadmap.challenge.read`, que ya no existe: con el snapshot
+    // cargado nadie lo tenía y el selector no pedía nada.
+    expect(permissionsFor('ADMIN', 'ready', []).can('readChallengePool')).toBe(false);
+    TestBed.resetTestingModule();
+    expect(
+      permissionsFor('ADMIN', 'ready', ['roadmap.challenge-pool.read']).can('readChallengePool'),
+    ).toBe(true);
   });
 
   for (const [capability, code] of MAPPED) {

@@ -894,6 +894,39 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
     expect(filters?.textContent).toContain('Dificultad');
   });
 
+  it('filters by a custom PAR-01 difficulty the cohort offers', async () => {
+    await openChallenge({
+      PRACTICAL: {
+        status: 'ready',
+        challenges: [
+          {
+            challengeId: 'c-1',
+            type: 'PRACTICAL',
+            title: 'Experta',
+            difficulty: 'expert',
+            authorId: 'a',
+          },
+          {
+            challengeId: 'c-2',
+            type: 'PRACTICAL',
+            title: 'Media',
+            difficulty: 'MEDIUM',
+            authorId: 'a',
+          },
+        ],
+      },
+      THEORETICAL: { status: 'ready', challenges: [] },
+    });
+    fixture.componentRef.setInput('difficultyOptionsInput', [{ key: 'expert', xp: 900 }]);
+    await fixture.whenStable();
+
+    component.setChallengeDifficultyFilter('EXPERT');
+
+    // La opción custom se ofrece en el select y el filtro la aplica de verdad.
+    expect(component.challengeDifficultyFilter()).toBe('EXPERT');
+    expect(component.filteredChallenges().map(c => c.title)).toEqual(['Experta']);
+  });
+
   it('names the column while its filter is off and shows only the chosen option once it is on', async () => {
     await openChallenge(CHALLENGE_POOL);
     expect(component.typeColumnLabel()).toBe('Tipo');

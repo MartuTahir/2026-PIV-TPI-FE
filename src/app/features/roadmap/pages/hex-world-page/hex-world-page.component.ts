@@ -158,6 +158,10 @@ import { UnlockBannerComponent } from '../../ui/unlock-banner/unlock-banner.comp
 import { OutOfLivesModalComponent } from '../../ui/out-of-lives-modal/out-of-lives-modal.component';
 import { recoveryNodeOf } from '../../domain/lives-recovery';
 import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+} from '../../../../core/organization/organization-route.util';
+import {
   LivesNoticeService,
   type OutOfLivesNotice,
 } from '../../data-access/lives/lives-notice.service';
@@ -1847,8 +1851,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const node = this.recoveryNode();
     this.outOfLives.set(null);
     if (!node) return;
-    void this.router.navigate(['/roadmap/play', this.aid(), node.sectionId], {
-      queryParams: { node: node.nodeId },
+    const link = this.playLink(node.sectionId);
+    void this.router.navigate([link], {
+      queryParams: { ...this.noticeQuery(), node: node.nodeId },
     });
   }
 
@@ -1856,7 +1861,25 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   protected backToRoadmapFromNotice(): void {
     const sectionId = this.outOfLives()?.sectionId ?? this.activeUnitId();
     this.outOfLives.set(null);
-    void this.router.navigate(['/roadmap/play', this.aid(), sectionId]);
+    void this.router.navigate([this.playLink(sectionId)], { queryParams: this.noticeQuery() });
+  }
+
+  /** 3D section in the active organization, keeping the roadmap and commission the student uses. */
+  private playLink(sectionId: string): string {
+    return scopeOrganizationPath(
+      organizationPathPrefix(this.router.url),
+      `/roadmap/play/${this.aid()}/${sectionId}`,
+    );
+  }
+
+  private noticeQuery(): Record<string, string> {
+    const params = this.route.snapshot.queryParamMap;
+    const query: Record<string, string> = {};
+    const roadmap = this.roadmap() ?? params.get('roadmap');
+    const group = params.get('group');
+    if (roadmap) query['roadmap'] = roadmap;
+    if (group) query['group'] = group;
+    return query;
   }
 
   /** The student closed the notice: they keep browsing the unit. */

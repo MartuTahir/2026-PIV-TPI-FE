@@ -34,6 +34,9 @@ interface WorldsInternals {
   nearbyPassage: WritableSignal<'previous' | 'next' | null>;
   changePage(direction: 'previous' | 'next'): void;
   enter(): void;
+  outOfLives: WritableSignal<{ sectionId: string | null } | null>;
+  backToRoadmapFromNotice(): void;
+  goToRecoveryNode(): void;
   selectRoadmap(roadmapId: string): void;
 }
 
@@ -68,6 +71,7 @@ describe('WorldsComponent (island map)', () => {
     localStorage.clear();
     sessionStorage.clear();
     routeRoadmapId = null;
+    routeGroupId = null;
     vi.clearAllMocks();
   });
   afterEach(() => {
@@ -79,6 +83,7 @@ describe('WorldsComponent (island map)', () => {
   // Course id in the simulated route; a test can change it before the page is created.
   let routeCourseId = COURSE_SEED_ID;
   let routeRoadmapId: string | null = null;
+  let routeGroupId: string | null = null;
 
   interface CreateOptions {
     /** Whether the browser supports WebGL (the test environment has none by itself). */
@@ -126,7 +131,8 @@ describe('WorldsComponent (island map)', () => {
                 get: (k: string): string | null => (k === 'id' ? routeCourseId : null),
               },
               queryParamMap: {
-                get: (k: string): string | null => (k === 'roadmap' ? routeRoadmapId : null),
+                get: (k: string): string | null =>
+                  k === 'roadmap' ? routeRoadmapId : k === 'group' ? routeGroupId : null,
               },
             },
           },
@@ -765,6 +771,26 @@ describe('WorldsComponent (island map)', () => {
 
       expect(navigateSpy).toHaveBeenCalledWith(['/roadmap/play', COURSE_SEED_ID, open.id], {
         queryParams: { roadmap: 'r-practice' },
+      });
+    });
+
+    it('keeps the roadmap and the commission when leaving the out-of-lives notice', async () => {
+      routeRoadmapId = 'r-practice';
+      routeGroupId = 'g-2';
+      const fixture = await create();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const router = TestBed.inject(Router);
+      const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      const comp = fixture.componentInstance as unknown as WorldsInternals;
+
+      comp.outOfLives.set({ sectionId: 's-9' });
+      comp.backToRoadmapFromNotice();
+
+      // Sin los query params, el destino volvería al roadmap principal y a otra comisión.
+      expect(navigateSpy).toHaveBeenCalledWith([`/roadmap/play/${COURSE_SEED_ID}/s-9`], {
+        queryParams: { roadmap: 'r-practice', group: 'g-2' },
       });
     });
 

@@ -921,7 +921,9 @@ export class EntityEditorDialogComponent implements OnInit {
   );
 
   setChallengeDifficultyFilter(value: string): void {
-    if (value === 'ALL' || value === 'BASIC' || value === 'MEDIUM' || value === 'ADVANCED') {
+    // La lista ofrece las claves base y las personalizadas de PAR-01: se acepta cualquiera
+    // que esté en las opciones vigentes, o Elegir una clave custom no filtraría nada.
+    if (this.challengeDifficultyOptions().some(option => option.value === value)) {
       this.challengeDifficultyFilter.set(value);
     }
   }
