@@ -25716,7 +25716,7 @@
       }
     },
     "invitations": {
-      "lead": "Invitations to the Telegram groups and Discord servers of your courses. Each group is accepted or declined on its own.",
+      "lead": "Invitations to the Telegram groups of your courses. Each group is accepted or declined on its own.",
       "what": "What an invitation is",
       "telegramTitle": "Telegram group of {{ course }}",
       "discordTitle": "Discord server of {{ course }}",
@@ -25933,11 +25933,11 @@
         },
         "send": {
           "step1Title": "1. Pick the course",
-          "step1Desc": "On Invitations you pick the course. There you see whether the Telegram group and the Discord server are ready.",
+          "step1Desc": "On Invitations you pick the course. There you see whether the Telegram group is ready.",
           "step2Title": "2. Save the link",
           "step2Desc": "When you paste a new link and tap Save groups, we tell the students of that course.",
           "step3Title": "3. Each person answers",
-          "step3Desc": "Each student gets their own invitation. Accept opens Telegram or Discord. Decline keeps them out of the group.",
+          "step3Desc": "Each student gets their own invitation. Accept opens Telegram. Decline keeps them out of the group.",
           "step4Title": "4. Grades do not go to the group",
           "step4Desc": "Joining the group does not send grades or private messages. Those reach the personal chat, if they linked it in Channel settings."
         }
@@ -25982,10 +25982,8 @@
         "step1Desc": "Every student can read the course group. Here you link a chat that is only yours: grades, messages and the rest reach you, not the group.",
         "step2Title": "2. Telegram",
         "step2Desc": "In Channel settings, tap Link Telegram and then Open in Telegram. In the app, press Start before the link expires.",
-        "step3Title": "3. Discord",
-        "step3Desc": "Tap Link Discord, authorize your account and paste the address of the page Discord redirected you to.",
-        "step4Title": "4. Choose what you want to receive",
-        "step4Desc": "Check Grades, Challenges, Alerts, Messages, Market or System on each channel. The web bell always receives them."
+        "step3Title": "3. Choose what you want to receive",
+        "step3Desc": "Check Grades, Challenges, Alerts, Messages, Market or System on each channel. The web bell always receives them."
       },
       "alerts": {
         "step1Title": "1. Notices when the course goes quiet",

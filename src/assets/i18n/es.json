@@ -25716,7 +25716,7 @@
       }
     },
     "invitations": {
-      "lead": "Invitaciones a los grupos de Telegram y Discord de tus cursos. Cada grupo se acepta o se rechaza por separado.",
+      "lead": "Invitaciones a los grupos de Telegram de tus cursos. Cada grupo se acepta o se rechaza por separado.",
       "what": "Qué es una invitación",
       "telegramTitle": "Grupo de Telegram de {{ course }}",
       "discordTitle": "Servidor de Discord de {{ course }}",
@@ -25933,11 +25933,11 @@
         },
         "send": {
           "step1Title": "1. Elegí el curso",
-          "step1Desc": "En Invitaciones elegís el curso. Ahí ves si el grupo de Telegram y el servidor de Discord están listos.",
+          "step1Desc": "En Invitaciones elegís el curso. Ahí ves si el grupo de Telegram está listo.",
           "step2Title": "2. Guardá el enlace",
           "step2Desc": "Cuando pegás un enlace nuevo y tocás Guardar grupos, les avisamos a los alumnos de ese curso.",
           "step3Title": "3. Cada uno responde",
-          "step3Desc": "La invitación le llega a cada alumno por separado. Aceptar abre Telegram o Discord. Rechazar no lo suma al grupo.",
+          "step3Desc": "La invitación le llega a cada alumno por separado. Aceptar abre Telegram. Rechazar no lo suma al grupo.",
           "step4Title": "4. Las notas no van al grupo",
           "step4Desc": "Entrar al grupo no manda notas ni mensajes privados. Eso llega al chat personal, si lo vinculó en Configuración de canales."
         }
@@ -25982,10 +25982,8 @@
         "step1Desc": "El grupo del curso lo leen todos los alumnos. Acá vinculás un chat solo tuyo: las notas, los mensajes y el resto te llegan a vos, no al grupo.",
         "step2Title": "2. Telegram",
         "step2Desc": "En Configuración de canales, tocá Vincular Telegram y después Abrir en Telegram. En la app, presioná Iniciar antes de que venza el enlace.",
-        "step3Title": "3. Discord",
-        "step3Desc": "Tocá Vincular Discord, autorizá tu cuenta y pegá la dirección de la página a la que Discord te redirige.",
-        "step4Title": "4. Elegí qué querés recibir",
-        "step4Desc": "Marcá Calificaciones, Desafíos, Alertas, Mensajes, Mercado o Sistema en cada canal. La campanita de la web los recibe siempre."
+        "step3Title": "3. Elegí qué querés recibir",
+        "step3Desc": "Marcá Calificaciones, Desafíos, Alertas, Mensajes, Mercado o Sistema en cada canal. La campanita de la web los recibe siempre."
       },
       "alerts": {
         "step1Title": "1. Avisos si el curso se enfría",

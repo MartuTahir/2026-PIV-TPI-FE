@@ -25787,7 +25787,7 @@
       }
     },
     "invitations": {
-      "lead": "Convites para os grupos Telegram e Discord dos seus cursos. Cada grupo é aceito ou rejeitado separadamente.",
+      "lead": "Convites para os grupos Telegram dos seus cursos. Cada grupo é aceito ou rejeitado separadamente.",
       "what": "O que é um convite",
       "telegramTitle": "Grupo do Telegram de {{ course }}",
       "discordTitle": "Servidor do Discord de {{ course }}",
@@ -26004,11 +26004,11 @@
         },
         "send": {
           "step1Title": "1. Escolha o curso",
-          "step1Desc": "Em Convites você escolhe o curso. Lá você vê se o grupo Telegram e o servidor Discord estão prontos.",
+          "step1Desc": "Em Convites você escolhe o curso. Lá você vê se o grupo Telegram está pronto.",
           "step2Title": "2. Salve o link",
           "step2Desc": "Quando você colar um novo link e tocar em Salvar grupos, avisamos os alunos desse curso.",
           "step3Title": "3. Cada um responde",
-          "step3Desc": "O convite chega a cada aluno separadamente. Aceitar abre o Telegram ou o Discord. Rejeitar não o inclui no grupo.",
+          "step3Desc": "O convite chega a cada aluno separadamente. Aceitar abre o Telegram. Rejeitar não o inclui no grupo.",
           "step4Title": "4. As notas não vão para o grupo",
           "step4Desc": "Entrar no grupo não envia notas nem mensagens privadas. Isso chega ao chat pessoal, se você o vinculou em Configuração de canais."
         }
@@ -26025,7 +26025,7 @@
         "step1Desc": "Na aba Convites você verá o grupo do Telegram de cada curso em que você está.",
         "step2Title": "2. Entre no Telegram",
         "step2Desc": "Aceite, abra o Telegram e envie seu pedido de entrada. Seu professor aprova no grupo.",
-        "step3Title": "3. Suas anotações não vão para o grupo",
+        "step3Title": "3. Suas notas não vão para o grupo",
         "step3Desc": "Entrar no grupo não envia para lá as notas nem as mensagens privadas. Para recebê-las, vincule seu chat em Configuração de canais."
       },
       "telegram": {
@@ -26053,10 +26053,8 @@
         "step1Desc": "O grupo do curso é lido por todos os alunos. Aqui você vincula um chat só seu: as notas, as mensagens e o resto chegam a você, não ao grupo.",
         "step2Title": "2. Telegram",
         "step2Desc": "Em Configuração de canais, toque em Vincular Telegram e depois em Abrir no Telegram. No app, pressione Iniciar antes que o link expire.",
-        "step3Title": "3. Discord",
-        "step3Desc": "Toque em Vincular Discord, autorize sua conta e cole o endereço da página para a qual o Discord redireciona você.",
-        "step4Title": "4. Escolha o que deseja receber",
-        "step4Desc": "Marque Notas, Desafios, Alertas, Mensagens, Mercado ou Sistema em cada canal. O sininho da web os recebe sempre."
+        "step3Title": "3. Escolha o que deseja receber",
+        "step3Desc": "Marque Notas, Desafios, Alertas, Mensagens, Mercado ou Sistema em cada canal. O sininho da web os recebe sempre."
       },
       "alerts": {
         "step1Title": "1. Avisos se o curso esfriar",
