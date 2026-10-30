@@ -135,10 +135,6 @@
     "color": 17,
     "font-family": 1
   },
-  "src/app/features/courses/ui/cohort-general-links/cohort-general-links.component.css": {
-    "color": 6,
-    "font-size": 2
-  },
   "src/app/features/onboarding/pages/git-link-callback-page/git-link-callback-page.component.css": {
     "color": 1
   },
