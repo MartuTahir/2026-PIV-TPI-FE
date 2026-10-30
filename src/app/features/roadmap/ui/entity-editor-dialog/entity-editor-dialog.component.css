@@ -15,7 +15,7 @@
 .icon-label {
   font-size: var(--fs-small);
   font-weight: 600;
-  color: var(--tpi-text-secondary);
+  color: var(--tpi-text);
 }
 
 .icon-row {
