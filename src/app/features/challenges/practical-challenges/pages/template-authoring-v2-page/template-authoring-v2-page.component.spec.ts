@@ -1997,6 +1997,24 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(fixture.componentInstance.isDirty()).toBe(true);
     });
 
+    it('clears the previous preview error while retrying the saved validation', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenRun({ status: 'FAILED' });
+      renderBugFixing(COMPLETE_DRAFT);
+      const component = fixture.componentInstance;
+      api.rerunBugFixBaseline.mockReturnValueOnce(throwError(() => new Error('down')));
+      component.rerunBugFixBaseline();
+      expect(component.bugFixPreviewFeedback()?.key).toBe(
+        'practicalAuthoringV2.bugFixBaseline.previewRequestFailed',
+      );
+      api.retryStoredBugFixBaseline.mockReturnValueOnce(NEVER);
+
+      component.retryStoredBugFixBaseline();
+
+      expect(component.bugFixPreviewFeedback()).toBeNull();
+      expect(component.rerunningBaseline()).toBe(true);
+    });
+
     it('reads the run again after each save', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       renderBugFixing();

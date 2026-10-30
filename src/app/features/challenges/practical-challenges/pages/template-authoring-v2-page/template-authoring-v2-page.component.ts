@@ -3883,6 +3883,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.feedbackAction.set('preview');
     this.saveError.set('');
     this.saveMessage.set('');
+    this.previewRequestError.set(null);
     this.rerunningBaseline.set(true);
     this.service.retryStoredBugFixBaseline().subscribe({
       next: () => {

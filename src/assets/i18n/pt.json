@@ -17607,7 +17607,6 @@
         "modelNotSelected": "Ainda não há um modelo para o Avaliador. Escolha-o em IA do curso ou peça a um administrador.",
         "goldenSetIncomplete": "O Golden Set precisa de pelo menos 3 casos com nota do docente em todas as dimensões da rubrica.",
         "previewInvalid": "O status de calibração mudou. Confira a nova lista e confirme novamente.",
-        "previewInvalidVisibleOnly": "Só falham testes visíveis, então nenhum teste privado detecta o bug no rascunho: adicione ou corrija um teste privado.",
         "activationConflict": "Outra pessoa ativou recentemente uma calibração. Confira a nova lista e confirme novamente.",
         "runNotPassed": "Esta calibração não está aprovada, portanto não pode ser ativada.",
         "recalibrationRequired": "A configuração do curso mudou desde a calibração. Inicie uma nova calibração."
@@ -23395,7 +23394,32 @@
       "previewResultsTitle": "Resultados do teste do rascunho",
       "previewPrivateTitle": "Testes privados (mostram se o bug é detectado)",
       "previewVisibleTitle": "Testes visíveis (o que os alunos veem)",
-      "previewOutdated": "O editor mudou depois deste teste: teste o rascunho de novo. Estes resultados não descrevem o código atual."
+      "previewOutdated": "O editor mudou depois deste teste: teste o rascunho de novo. Estes resultados não descrevem o código atual.",
+      "errors": {
+        "noTests": "A execução não retornou nenhum teste. Revise as suítes e os seletores de tests/grading.yml e valide novamente.",
+        "executionIncomplete": "A execução não concluiu todos os testes ou alguma suíte. Revise os limites de tempo e os resultados antes de validar novamente.",
+        "timeout": "O tempo de espera da validação esgotou. Suas alterações continuam no editor. Consulte o estado antes de tentar novamente; a execução pode continuar em andamento.",
+        "executionUnavailable": "O Sandbox não conseguiu iniciar a execução. Suas alterações continuam no editor. Tente novamente quando o serviço estiver disponível.",
+        "tooLarge": "A solicitação excede o tamanho permitido. Testar o rascunho admite até 100 arquivos e 512 KiB; os salvamentos também estão sujeitos ao limite do servidor. Reduza o conteúdo e tente novamente.",
+        "languageUnsupported": "A validação de correção de bugs admite Java. Revise a linguagem configurada para este desafio.",
+        "invalidPath": "Há um caminho de arquivo inválido. Use caminhos relativos ao projeto, sem segmentos .. nem unidades de disco, e tente novamente.",
+        "invalidDraft": "O conteúdo enviado não segue o formato esperado. Revise os arquivos, seus caminhos e o conteúdo obrigatório. Suas alterações continuam no editor.",
+        "versionConflict": "O repositório mudou desde que você o abriu. Atualize seu estado e revise os conflitos antes de salvar novamente; preservamos seu rascunho.",
+        "partialSave": "O salvamento ficou incompleto: parte do conteúdo pode ter sido salva. Preserve seu rascunho, atualize o estado do repositório e revise as diferenças antes de tentar novamente.",
+        "repositoryUnavailable": "Não é possível acessar o repositório do desafio. Revise sua configuração e as permissões do Git. Preservamos seu rascunho.",
+        "notSaved": "A validação salva ainda não existe. Salve primeiro o conteúdo do desafio.",
+        "wrongChallengeType": "Este desafio não é mais de correção de bugs. Atualize a página depois de preservar seu rascunho.",
+        "unconfirmed": "Não foi possível confirmar o resultado porque a resposta do servidor é inválida. Preserve seu rascunho e consulte o estado antes de salvar novamente.",
+        "connection": "Não foi possível comunicar com o servidor. Preservamos seu rascunho; revise a conexão e consulte o estado antes de tentar salvar novamente.",
+        "sessionExpired": "Sua sessão expirou. Preserve seu rascunho e entre novamente para continuar.",
+        "forbidden": "Você não tem permissão para realizar esta operação no desafio. Verifique a conta e as permissões; suas alterações continuam no editor.",
+        "notFound": "Não encontramos o desafio ou a validação solicitada. Preserve seu rascunho e atualize o estado antes de tentar novamente.",
+        "rateLimited": "O servidor recebeu solicitações demais. Aguarde alguns instantes e tente novamente; suas alterações continuam no editor.",
+        "serviceUnavailable": "O serviço não conseguiu concluir a solicitação. Preservamos seu rascunho. Consulte o estado antes de tentar salvar novamente."
+      },
+      "previewFailedTitle": "Não foi possível concluir a validação",
+      "previewMisplaced": "Não foi possível testar o rascunho porque há testes fora das pastas admitidas. Coloque os públicos em src/test/java e os privados em tests/src/test/java, e teste o rascunho novamente.",
+      "previewInvalidVisibleOnly": "Só falham testes públicos: nenhum teste privado detecta o bug no rascunho. Adicione ou corrija um teste privado e valide novamente."
     },
     "refactoringBaseline": {
       "panelTitle": "Validação do código inicial",
