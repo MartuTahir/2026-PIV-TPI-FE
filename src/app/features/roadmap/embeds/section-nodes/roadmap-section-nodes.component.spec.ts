@@ -1835,6 +1835,9 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       component.removeResource.subscribe(id => removed.push(id));
 
       component.removeRow(nodeRow);
+
+      expect(component.pendingRemoval()).toBe(nodeRow);
+      expect(section.activities.some(activity => activity.name === FILE.title)).toBe(true);
       component.confirmRemoval();
 
       expect(removed).toEqual([FILE.id]);

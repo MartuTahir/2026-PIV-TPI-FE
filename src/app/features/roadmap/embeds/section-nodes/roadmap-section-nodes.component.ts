@@ -27,6 +27,7 @@ import {
   GenericBadge,
   GenericButton,
   GenericButtonStyle,
+  GenericConfirmModal,
   GenericDropdown,
   GenericIcon,
   type GenericIconName,
@@ -244,6 +245,7 @@ export type ResourceTarget = 'file' | 'html' | 'repository';
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
+    GenericConfirmModal,
     GenericDropdown,
     GenericIcon,
     GenericModal,
@@ -1194,7 +1196,7 @@ export class RoadmapSectionNodesComponent {
     if (row.kind === 'node') {
       const unit = this.unit();
       if (!unit) return;
-      if (this.dependentsOf(row.node.id).length === 0) {
+      if (this.dependentsOf(row.node.id).length === 0 && !this.shouldDeleteAttachedResource(row)) {
         this.store.removeActivity(unit.id, row.node.id);
         return;
       }

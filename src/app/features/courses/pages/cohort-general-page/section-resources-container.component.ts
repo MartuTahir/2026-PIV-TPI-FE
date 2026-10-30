@@ -706,17 +706,6 @@ export class SectionResourcesContainerComponent {
       );
       return;
     }
-    // Markdown uses the same viewer route as other previewable files, but keep the kind explicit so
-    // it cannot be mistaken for an unsupported external resource in future changes.
-    if (content.type === 'FILE' && previewKind === 'markdown') {
-      void this.router.navigate(['/courses', this.courseCohortId(), 'files', content.id], {
-        queryParams: {
-          sectionId: content.courseSectionId ?? undefined,
-          returnUrl: this.router.url,
-        },
-      });
-      return;
-    }
     void this.router.navigate(['/courses', this.courseCohortId(), 'files', content.id], {
       queryParams: { sectionId: content.courseSectionId ?? undefined, returnUrl: this.router.url },
     });
