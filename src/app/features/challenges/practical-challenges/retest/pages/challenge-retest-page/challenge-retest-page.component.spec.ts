@@ -82,7 +82,10 @@ interface PageInternals {
   readonly excluded: { set(value: ReadonlySet<string>): void };
   readonly batch: { set(value: RetestBatch | null): void; (): RetestBatch | null };
   readonly failure: () => string | null;
+  readonly loadFailed: () => boolean;
+  readonly candidates: () => readonly RetestCandidate[];
   readonly reasonError: () => string;
+  loadCandidates(): void;
   selectOutdated(): void;
   clearSelection(): void;
   request(): void;
@@ -153,6 +156,20 @@ describe('ChallengeRetestPageComponent', () => {
     create();
 
     expect(service.candidates).toHaveBeenCalledWith(CHALLENGE);
+  });
+
+  it('clears the failure of a read that failed when the retry reads the attempts', () => {
+    service.candidates.mockReturnValueOnce(
+      throwError(() => new HttpErrorResponse({ status: 500 })),
+    );
+    create();
+    expect(page.failure()).toBe('challengeRetest.candidates.loadFailed');
+
+    page.loadCandidates();
+
+    expect(page.failure()).toBeNull();
+    expect(page.loadFailed()).toBe(false);
+    expect(page.candidates().length).toBe(4);
   });
 
   it('selects only the eligible attempts graded with older tests, and the older rubric ones when the current rubric applies', () => {

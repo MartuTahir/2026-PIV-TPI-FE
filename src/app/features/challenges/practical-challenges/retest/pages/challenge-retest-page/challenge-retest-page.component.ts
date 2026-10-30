@@ -276,6 +276,9 @@ export class ChallengeRetestPageComponent {
         next: response => {
           this.candidates.set(response.candidates);
           this.loading.set(false);
+          if (this.failure() === 'challengeRetest.candidates.loadFailed') {
+            this.failure.set(null);
+          }
         },
         error: () => {
           this.loading.set(false);
