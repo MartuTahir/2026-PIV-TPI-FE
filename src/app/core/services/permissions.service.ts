@@ -158,7 +158,7 @@ const RULES = {
   /** The teacher panel; T02 checks course membership for each request. */
   viewTeacherPanel: ['ADMIN'],
   /**
-   * The badge catalogue of a course (roadmap `/courses/{id}/badges`, `roadmap.badge.read`). The
+   * The badge catalogue of a course (roadmap `/courses/{id}/badges`, `roadmap.badges.read`). The
    * GESTOR pack holds no badge code, so a GESTOR acting as teacher would only get 403s.
    */
   manageBadges: ['PROFESSOR', 'ADMIN'],
@@ -387,7 +387,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   manageAiModels: ['llm.catalog.write'],
   manageAiFunds: ['llm.consumption.write'],
   startInstitutionalCalibration: ['llm.calibration.write'],
-  manageBadges: ['roadmap.badge.read'],
+  manageBadges: ['roadmap.badges.read'],
   readGoalContributors: ['market.goal-contributors.read'],
   viewUserStats: ['users.stats.read'],
   viewPlatformUserStats: ['platform.user-stats.read'],

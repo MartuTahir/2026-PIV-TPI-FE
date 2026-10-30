@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import { spanishI18n } from '../../../../core/i18n/i18n-testing';
-import { badgeDate, badgeReason, badgeShowcaseItem } from './badge-showcase';
+import {
+  MAX_REASON_LENGTH,
+  badgeDate,
+  badgeReason,
+  badgeShowcaseItem,
+  clampReason,
+} from './badge-showcase';
 import type { StudentBadge } from './badges.models';
 
 const i18n = spanishI18n();
@@ -43,6 +49,23 @@ describe('badge showcase', () => {
 
     it('is empty with neither criterion nor description', () => {
       expect(badgeReason(i18n, badge({ criterion: undefined, description: '' }))).toBe('');
+    });
+  });
+
+  describe('clampReason', () => {
+    it('leaves a short text as it is', () => {
+      expect(clampReason('Completaste tu primer nodo.')).toBe('Completaste tu primer nodo.');
+    });
+
+    it('shortens a long text at a word, with an ellipsis, so the card does not overflow', () => {
+      const long =
+        'Los criterios los completa el sistema con lo que escribiste en cada uno. '.repeat(5);
+
+      const clamped = clampReason(long);
+
+      expect(clamped.length).toBeLessThanOrEqual(MAX_REASON_LENGTH);
+      expect(clamped.endsWith('…')).toBe(true);
+      expect(clamped).not.toMatch(/\s…$/);
     });
   });
 

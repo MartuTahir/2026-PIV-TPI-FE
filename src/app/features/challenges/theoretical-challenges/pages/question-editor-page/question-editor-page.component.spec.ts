@@ -495,17 +495,20 @@ describe('QuestionEditorPageComponent', () => {
         expect(foot.querySelectorAll('button')).toHaveLength(itemId ? 3 : 2);
       });
 
-      it(`puts the statement on the left and the answer on the right, with no type select (${mode})`, () => {
+      it(`puts the statement full width above the answer, with no type select (${mode})`, () => {
         render(itemId);
         if (!itemId) chooseType('MULTIPLE_CHOICE');
         const itemForm = query<HTMLElement>('app-theory-item-form');
         const lead = query<HTMLElement>('.item-form-lead', itemForm);
         const answer = query<HTMLElement>('.item-form-answer', itemForm);
 
-        expect(itemForm.classList.contains('columns')).toBe(true);
+        expect(itemForm.classList.contains('columns')).toBe(false);
         expect(lead.querySelector('generic-select')).toBeNull();
         expect(lead.querySelector('generic-textarea')).not.toBeNull();
         expect(answer.querySelector('.options-list')).not.toBeNull();
+        expect(
+          lead.compareDocumentPosition(answer) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
       });
     }
 
@@ -1846,44 +1849,37 @@ describe('QuestionEditorPageComponent', () => {
       );
     });
 
-    it('creates an open answer with its instructions and rubric', () => {
+    it('creates an open answer from its statement alone, with no instructions key (CA1)', () => {
       render();
       chooseType('OPEN_ANSWER');
       typeInto(query('generic-textarea textarea'), '  Explain dependency inversion  ');
-      typeInTextarea(INSTRUCTIONS, '  Use an example of your own  ');
-      typeInTextarea(RUBRIC, ' Mentions abstractions ');
 
       submitForm();
 
       expect(sentRequest(createItem)).toEqual({
         statement: 'Explain dependency inversion',
         type: 'OPEN_ANSWER',
-        payload: { instructions: 'Use an example of your own' },
-        criterion: { rubric: 'Mentions abstractions' },
+        payload: {},
       });
+      expect(sentRequest(createItem).payload).not.toHaveProperty('instructions');
     });
 
-    it('sends no criterion when the rubric is left blank, since it is optional (CA3)', () => {
+    it('sends no criterion when nothing is written for the corrector, since it is optional (CA3)', () => {
       render();
       chooseType('OPEN_ANSWER');
       typeInto(query('generic-textarea textarea'), 'Explain dependency inversion');
-      typeInTextarea(INSTRUCTIONS, 'Use an example of your own');
-      typeInTextarea(RUBRIC, '   ');
 
       submitForm();
 
       expect(sentRequest(createItem)).not.toHaveProperty('criterion');
     });
 
-    it('says the instructions are missing before sending (CA1)', () => {
+    it('does not ask for instructions: the statement is the whole prompt (CA1)', () => {
       render();
       chooseType('OPEN_ANSWER');
       typeInto(query('generic-textarea textarea'), 'Explain dependency inversion');
 
-      expect(form().problems()).toEqual(['Falta la consigna.']);
-
-      typeInTextarea(INSTRUCTIONS, 'Use an example of your own');
-
+      expect(form().problems()).toEqual([]);
       expect(form().isComplete()).toBe(true);
     });
 
@@ -1910,14 +1906,14 @@ describe('QuestionEditorPageComponent', () => {
       expect(toastSuccess).toHaveBeenCalledWith('Pregunta guardada como v2');
     });
 
-    it('shows a missing instructions error from the backend under the instructions', () => {
-      createItem.mockReturnValue(
+    it('shows a missing instructions error from the backend in the corrector section of a saved question', () => {
+      getItem.mockReturnValue(of(OPEN_ITEM));
+      updateItem.mockReturnValue(
         throwError(() =>
           badRequest('payload.instructions: item.payload.open_answer.instructions_required'),
         ),
       );
-      render();
-      chooseType('OPEN_ANSWER');
+      render('7');
 
       submitForm();
 
@@ -2135,7 +2131,7 @@ describe('QuestionEditorPageComponent', () => {
     it('inserts a marker and adds a gap when clicking the button', () => {
       render();
       chooseType('MISSING_WORD');
-      clickButton('+ Insertar hueco «___»');
+      clickButton('+ Insertar espacio «___»');
 
       const textarea = query<HTMLTextAreaElement>(`textarea[placeholder="${MW_PLACEHOLDER}"]`);
       expect(textarea.value).toContain('___');

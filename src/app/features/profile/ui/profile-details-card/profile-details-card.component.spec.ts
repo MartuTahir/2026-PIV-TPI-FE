@@ -399,57 +399,67 @@ describe('ProfileDetailsCardComponent', () => {
       expect(names).not.toContain('Brasil');
     });
 
-    describe('city', () => {
-      it('offers the Argentine cities as a list when the country is Argentina', () => {
+    describe('place', () => {
+      it('offers the Argentine provinces, named as a province, when the country is Argentina', () => {
         const root = setUp(FILLED, true);
 
         expect(root.querySelector('#profile-city')).toBeNull();
-        const city = kitSelect(root, 1);
-        expect(city.textContent).toContain('Ciudad');
-        expect(city.querySelector('button')?.textContent).toContain('Córdoba');
-        city.querySelector<HTMLElement>('button')?.click();
+        const province = kitSelect(root, 1);
+        expect(province.textContent).toContain('Provincia');
+        expect(province.textContent).not.toContain('Ciudad');
+        expect(province.querySelector('button')?.textContent).toContain('Córdoba');
+        province.querySelector<HTMLElement>('button')?.click();
         fixture.detectChanges();
-        const names = Array.from(city.querySelectorAll('[role="option"]')).map(o =>
+        const names = Array.from(province.querySelectorAll('[role="option"]')).map(o =>
           o.textContent?.trim(),
         );
-        expect(names).toContain('Rosario');
-        expect(names).toContain('Ushuaia');
+        expect(names).toContain('Tucumán');
+        expect(names).toContain('Ciudad Autónoma de Buenos Aires');
+        // Provinces only: no city is offered.
+        expect(names).not.toContain('Rosario');
+        expect(names).not.toContain('Ushuaia');
       });
 
-      it('lists the cities A to Z, with each city once', () => {
+      it('lists the 24 provinces A to Z, each once', () => {
         const root = setUp(FILLED, true);
-        const city = kitSelect(root, 1);
-        city.querySelector<HTMLElement>('button')?.click();
+        const province = kitSelect(root, 1);
+        province.querySelector<HTMLElement>('button')?.click();
         fixture.detectChanges();
 
-        const names = Array.from(city.querySelectorAll('[role="option"]'))
+        const names = Array.from(province.querySelectorAll('[role="option"]'))
           .map(option => option.textContent?.trim() ?? '')
           .filter(name => name && !name.startsWith('Elegí'));
 
+        expect(names.length).toBe(24);
         expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, 'es')));
         expect(new Set(names).size).toBe(names.length);
-        expect(names).toContain('Catamarca');
-        expect(names).not.toContain('San Fernando del Valle de Catamarca');
       });
 
-      it('saves the city picked from the list', () => {
+      it('saves the province picked from the list', () => {
         const root = setUp(FILLED, true);
         const emitted: UpdateProfileDetailsRequest[] = [];
         fixture.componentInstance.saved.subscribe(body => emitted.push(body));
 
-        pick(root, 1, 'Rosario');
+        pick(root, 1, 'Mendoza');
         root.querySelector('form')?.dispatchEvent(new Event('submit'));
 
-        expect(emitted).toEqual([{ city: 'Rosario' }]);
+        expect(emitted).toEqual([{ city: 'Mendoza' }]);
       });
 
-      it('keeps a stored Argentine city that is not in the list, so editing does not hide it', () => {
-        const root = setUp({ ...FILLED, city: 'Cosquín' }, true);
+      it('keeps a stored place that is not a province (a city from before), so editing does not hide it', () => {
+        const root = setUp({ ...FILLED, city: 'Rosario' }, true);
 
-        expect(kitSelect(root, 1).querySelector('button')?.textContent).toContain('Cosquín');
+        expect(kitSelect(root, 1).querySelector('button')?.textContent).toContain('Rosario');
       });
 
-      it('clears the city when the country changes to any other one, so it is typed again', () => {
+      it('keeps the free-text field, named City, for any other country', () => {
+        const root = setUp(ABROAD, true);
+
+        expect(root.querySelector('#profile-city')?.tagName).toBe('INPUT');
+        expect(root.querySelector('label[for="profile-city"]')?.textContent).toContain('Ciudad');
+      });
+
+      it('clears the place when the country changes to any other one, so it is typed again', () => {
         const root = setUp(FILLED, true);
         const form = (fixture.componentInstance as unknown as { form: FormShape }).form;
 
@@ -460,7 +470,7 @@ describe('ProfileDetailsCardComponent', () => {
         expect(form.controls.city.value).toBe('');
       });
 
-      it('clears a typed city when the country changes to Argentina, which needs a pick', () => {
+      it('clears a typed city when the country changes to Argentina, which needs a province', () => {
         const root = setUp(ABROAD, true);
         const form = (fixture.componentInstance as unknown as { form: FormShape }).form;
 

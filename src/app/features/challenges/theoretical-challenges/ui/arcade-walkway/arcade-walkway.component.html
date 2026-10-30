@@ -554,6 +554,7 @@
       [score]="correctCount()"
       [total]="signTotal()"
       [grade]="gradeLabel()"
+      [reward]="reward()"
       [awaitingReview]="awaitingReview()"
       [pendingCount]="reviewPendingCount()"
       [hasRoadmap]="hasRoadmap()"
@@ -568,6 +569,9 @@
       (detail)="seeDetail()"
       (back)="leave.emit()"
     ></section>
+  }
+  @if (rainCoins() > 0) {
+    <app-arcade-coin-rain [amount]="rainCoins()" />
   }
   @if (pixelPhase() !== 'idle') {
     <!-- The pixel exit: blocks cover the scene, the page moves to the detail, the blocks clear. -->

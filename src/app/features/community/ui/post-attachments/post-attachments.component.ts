@@ -19,6 +19,7 @@ import {
 import { PostAttachment, getAttachmentDisplayName } from '../../data-access/community.models';
 import { AttachmentTextPreviewComponent } from '../attachment-text-preview/attachment-text-preview.component';
 import { ImageLightboxComponent, LightboxImage } from '../image-lightbox/image-lightbox.component';
+import { PdfViewerModalComponent } from '../pdf-viewer-modal/pdf-viewer-modal.component';
 
 /**
  * Presentational component displaying the attachments of a post, from the preview URL each one
@@ -36,6 +37,7 @@ import { ImageLightboxComponent, LightboxImage } from '../image-lightbox/image-l
     GenericIcon,
     GenericTooltip,
     ImageLightboxComponent,
+    PdfViewerModalComponent,
     TPipe,
   ],
   templateUrl: './post-attachments.component.html',
@@ -75,6 +77,8 @@ export class PostAttachmentsComponent {
 
   /** Position, among the images, of the one the larger preview shows. */
   readonly previewIndex = signal(0);
+  readonly pdfModalOpen = signal(false);
+  readonly selectedPdf = signal<PostAttachment | null>(null);
 
   /** Image attachments with a safe preview URL, shown complete. */
   readonly images = computed(() => this.attachments().filter(item => this.shownAs(item, 'image')));
@@ -145,6 +149,25 @@ export class PostAttachmentsComponent {
     }
     const userId = this.currentUserId();
     return !!userId && attachment.uploadedByUserId === userId;
+  }
+
+  /** Evaluates whether an attachment is a PDF with a valid signed preview URL. */
+  isPdf(attachment: PostAttachment): boolean {
+    return this.shownAs(attachment, 'pdf');
+  }
+
+  /** Opens the PDF viewer modal for the given PDF attachment. */
+  openPdfPreview(attachment: PostAttachment): void {
+    this.selectedPdf.set(attachment);
+    this.pdfModalOpen.set(true);
+  }
+
+  /** Triggers download from within the PDF viewer modal. */
+  onPdfModalDownload(): void {
+    const pdf = this.selectedPdf();
+    if (pdf) {
+      this.onDownload(pdf);
+    }
   }
 
   /** Opens the larger preview on the given image. */

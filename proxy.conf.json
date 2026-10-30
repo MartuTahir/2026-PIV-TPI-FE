@@ -2,14 +2,7 @@
   "_README_INSTRUCCIONES": "Configuración de desarrollo para proxy inverso de Angular. Cada grupo (Tema 01 al 12) debe cambiar el puerto del 'target' por el puerto donde corre su microservicio local (ej. http://localhost:8081). Esto permite levantar el frontend y pegarle directo a su propio servicio sin necesidad de levantar el API Gateway.",
 
   "/api/users": {
-    "_tema": "Tema 01 - Identidad y Usuarios (Auth/Registro/2FA/Perfil/Admin) - sin versionado en la ruta, ver core/config/api.config.ts",
-    "target": "http://localhost:8001",
-    "secure": false,
-    "changeOrigin": true,
-    "logLevel": "debug"
-  },
-  "/api/users": {
-    "_tema": "Tema 01 - Identidad y Usuarios (Directorio y Roles)",
+    "_tema": "Tema 01 - Identidad y Usuarios (Auth/Registro/2FA/Perfil/Admin/Directorio y Roles) - sin versionado en la ruta, ver core/config/api.config.ts",
     "target": "http://localhost:8001",
     "secure": false,
     "changeOrigin": true,
@@ -54,16 +47,22 @@
     "changeOrigin": true,
     "logLevel": "debug"
   },
-
+  "/api/engine-challenge": {
+    "_tema": "Tema 03 - Motor de Desafíos (Engine Challenge, ejecutado por el gateway en :8080). El micro no publica 8096; el gateway rutea /api/engine-challenge/** al servicio engine-challenge.",
+    "target": "http://localhost:8080",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug"
+  },
   "/api/v1/challenges": {
-    "_tema": "Tema 03 - Motor de Desafíos (Publicación/Entregas/Estados)",
+    "_tema": "Tema 03 - Motor de Desafíos (Publicación/Entregas/Estados). Puerto 8096 usado por la entrada legacy; el servicio real va por /api/engine-challenge al gateway :8080.",
     "target": "http://localhost:8096",
     "secure": false,
     "changeOrigin": true,
     "logLevel": "debug"
   },
   "/api/theoretical-challenge/attempts": {
-    "_tema": "Tema 04 - Intento del alumno. Va antes de la entrada general: en local el alumno es otra identidad fija",
+    "_tema": "Tema 04 - Intento del alumno. Va antes de la entrada general: en local el alumno es otra identidad fija. Puerto 8088 compartido con /api/theoretical-challenge (mismo microservicio).",
     "target": "http://localhost:8088",
     "secure": false,
     "changeOrigin": true,
@@ -75,7 +74,7 @@
     }
   },
   "/api/theoretical-challenge": {
-    "_tema": "Tema 04 - Desafíos Teóricos (Banco de preguntas/Contenidos/Borradores). X-User-Id es un UUID porque el banco (HU111) rechaza con 403 cualquier otro valor, y es el mismo docente que /api/llm, así el que pide las preguntas es el que las importa. Tiene que ser docente de la cohorte en Cursos local.",
+    "_tema": "Tema 04 - Desafíos Teóricos (Banco de preguntas/Contenidos/Borradores). X-User-Id es un UUID porque el banco (HU111) rechaza con 403 cualquier otro valor, y es el mismo docente que /api/llm, así el que pide las preguntas es el que las importa. Tiene que ser docente de la cohorte en Cursos local. Puerto 8088 compartido con /api/theoretical-challenge/attempts.",
     "target": "http://localhost:8088",
     "secure": false,
     "changeOrigin": true,
@@ -130,21 +129,21 @@
   },
 
   "/api/v1/ai-tutor": {
-    "_tema": "Tema 07 - Evaluación LLM (Tutor IA Asistente en Vivo)",
+    "_tema": "Tema 07 - Evaluación LLM (Tutor IA Asistente en Vivo). Puerto 8007 compartido con /api/v1/ai-eval y /api/llm (mismo servicio LLM).",
     "target": "http://localhost:8007",
     "secure": false,
     "changeOrigin": true,
     "logLevel": "debug"
   },
   "/api/v1/ai-eval": {
-    "_tema": "Tema 07 - Evaluación LLM (Evaluador Asíncrono y Calibración)",
+    "_tema": "Tema 07 - Evaluación LLM (Evaluador Asíncrono y Calibración). Puerto 8007 compartido con /api/v1/ai-tutor y /api/llm (mismo servicio LLM).",
     "target": "http://localhost:8007",
     "secure": false,
     "changeOrigin": true,
     "logLevel": "debug"
   },
   "/api/llm": {
-    "_tema": "Tema 07 - Evaluación LLM (Generador de preguntas teóricas, pedidos y borradores). Identidad fija de docente de desarrollo: el generador exige PROFESSOR y un UUID en X-User-Id.",
+    "_tema": "Tema 07 - Evaluación LLM (Generador de preguntas teóricas, pedidos y borradores). Identidad fija de docente de desarrollo: el generador exige PROFESSOR y un UUID en X-User-Id. Puerto 8007 compartido con /api/v1/ai-tutor y /api/v1/ai-eval (mismo servicio LLM).",
     "target": "http://localhost:8007",
     "secure": false,
     "changeOrigin": true,
@@ -157,14 +156,14 @@
   },
 
   "/api/v1/bank": {
-    "_tema": "Tema 08 - Banco (Ledger Contable, Monedas, XP, Vidas)",
+    "_tema": "Tema 08 - Banco (Ledger Contable, Monedas, XP, Vidas). Puerto 8008 compartido con /api/v1/ledger (mismo microservicio banking).",
     "target": "http://localhost:8008",
     "secure": false,
     "changeOrigin": true,
     "logLevel": "debug"
   },
   "/api/v1/ledger": {
-    "_tema": "Tema 08 - Banco (Historial de Transacciones)",
+    "_tema": "Tema 08 - Banco (Historial de Transacciones). Puerto 8008 compartido con /api/v1/bank (mismo microservicio banking).",
     "target": "http://localhost:8008",
     "secure": false,
     "changeOrigin": true,
@@ -245,14 +244,14 @@
   },
 
   "/api/v1/admin": {
-    "_tema": "Tema 12 - Backoffice (Panel de Administración y Proveedores LLM)",
+    "_tema": "Tema 12 - Backoffice (Panel de Administración y Proveedores LLM). Puerto 8098 compartido con /api/v1/parameters, /api/administration, /api/reports y /api/backoffice (mismo microservicio backoffice).",
     "target": "http://localhost:8098",
     "secure": false,
     "changeOrigin": true,
     "logLevel": "debug"
   },
   "/api/v1/parameters": {
-    "_tema": "Tema 12 - Backoffice (Catálogo de Parámetros Globales PAR)",
+    "_tema": "Tema 12 - Backoffice (Catálogo de Parámetros Globales PAR). Puerto 8098 compartido con /api/v1/admin, /api/administration, /api/reports y /api/backoffice (mismo microservicio backoffice).",
     "target": "http://localhost:8098",
     "secure": false,
     "changeOrigin": true,
@@ -260,7 +259,7 @@
   },
 
   "/api/administration": {
-    "_tema": "Tema 12 - Backoffice (rutas reales del microservicio, sin /v1: gobernanza y catálogo de parámetros globales PAR). Headers de identidad son un demo solo para levantar el back sin el API Gateway en local; el código real nunca los envía.",
+    "_tema": "Tema 12 - Backoffice (rutas reales del microservicio, sin /v1: gobernanza y catálogo de parámetros globales PAR). Headers de identidad son un demo solo para levantar el back sin el API Gateway en local; el código real nunca los envía. Puerto 8098 compartido con /api/v1/admin, /api/v1/parameters, /api/reports y /api/backoffice (mismo microservicio backoffice).",
     "target": "http://localhost:8098",
     "secure": false,
     "changeOrigin": true,
@@ -272,7 +271,7 @@
     }
   },
   "/api/reports": {
-    "_tema": "Tema 12 - Backoffice (rutas reales del microservicio, sin /v1: panel docente/analíticas/reportes; hoy sirve el monitor de ingesta: /reports/health/freshness y /reports/ingestion/events). Headers de identidad son un demo solo para levantar el back sin el API Gateway en local; el código real nunca los envía.",
+    "_tema": "Tema 12 - Backoffice (rutas reales del microservicio, sin /v1: panel docente/analíticas/reportes; hoy sirve el monitor de ingesta: /reports/health/freshness y /reports/ingestion/events). Headers de identidad son un demo solo para levantar el back sin el API Gateway en local; el código real nunca los envía. Puerto 8098 compartido con /api/v1/admin, /api/v1/parameters, /api/administration y /api/backoffice (mismo microservicio backoffice).",
     "target": "http://localhost:8098",
     "secure": false,
     "changeOrigin": true,
@@ -284,7 +283,7 @@
     }
   },
   "/api/backoffice": {
-    "_tema": "Tema 12 - Backoffice (prefijo del contrato del API Gateway: app.api.private-path = /api/backoffice; es la ruta que usa el Gateway en producción y las de arriba quedan como alias). Sirve la auditoría administrativa (/backoffice/audit), los proveedores LLM y los contratos de lectura (/backoffice/reports/contracts). Headers de identidad son un demo solo para levantar el back sin el API Gateway en local; el código real nunca los envía.",
+    "_tema": "Tema 12 - Backoffice (prefijo del contrato del API Gateway: app.api.private-path = /api/backoffice; es la ruta que usa el Gateway en producción y las de arriba quedan como alias). Sirve la auditoría administrativa (/backoffice/audit), los proveedores LLM y los contratos de lectura (/backoffice/reports/contracts). Headers de identidad son un demo solo para levantar el back sin el API Gateway en local; el código real nunca los envía. Puerto 8098 compartido con /api/v1/admin, /api/v1/parameters, /api/administration y /api/reports (mismo microservicio backoffice).",
     "target": "http://localhost:8098",
     "secure": false,
     "changeOrigin": true,

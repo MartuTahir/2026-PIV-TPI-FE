@@ -1,7 +1,7 @@
 <main class="stage">
   <app-auth-prefs class="prefs" />
 
-  <div class="wrap">
+  <div class="wrap" [class.wide]="wide()">
     <div
       class="rig"
       [class.spin]="controller.spinning()"

@@ -225,6 +225,13 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
                 }}
               </p>
             }
+            @if (current.manuallyAdjusted) {
+              <p>
+                <generic-badge tone="gold" appearance="soft" size="sm">
+                  {{ 'theoretical.attempt.review.manuallyAdjusted' | t }}
+                </generic-badge>
+              </p>
+            }
             <p>
               {{
                 'theoretical.attempt.review.summary'
