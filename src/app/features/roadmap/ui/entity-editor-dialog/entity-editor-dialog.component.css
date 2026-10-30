@@ -5,10 +5,23 @@
  * The preview is the 3D render the map already uses, so it never depends on an emoji font.
  */
 .icon-field {
+  display: grid;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+  min-width: 0;
+}
+
+/* The label lines up with the other fields; the preview only pushes the control, never the text. */
+.icon-label {
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--tpi-text-secondary);
+}
+
+.icon-row {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   gap: var(--space-2);
-  margin-top: 0;
   min-width: 0;
 }
 

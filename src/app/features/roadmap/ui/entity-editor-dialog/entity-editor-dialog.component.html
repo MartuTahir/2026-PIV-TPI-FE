@@ -375,15 +375,18 @@
           }
           @if (kind() === 'node' && supportsChallengeConfig()) {
             <div class="icon-field">
-              <span class="icon-preview" aria-hidden="true">
-                <app-icon-3d [iconKey]="effectiveIconKey()" [size]="24" />
-              </span>
-              <generic-select
-                class="icon-select"
-                [label]="'entityEditor.icon' | t"
-                [options]="iconOptions()"
-                [(value)]="iconValue"
-              />
+              <span class="icon-label">{{ 'entityEditor.icon' | t }}</span>
+              <div class="icon-row">
+                <span class="icon-preview" aria-hidden="true">
+                  <app-icon-3d [iconKey]="effectiveIconKey()" [size]="24" />
+                </span>
+                <generic-select
+                  class="icon-select"
+                  [ariaLabel]="'entityEditor.icon' | t"
+                  [options]="iconOptions()"
+                  [(value)]="iconValue"
+                />
+              </div>
             </div>
           }
         </fieldset>
