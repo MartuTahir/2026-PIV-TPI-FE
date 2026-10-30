@@ -4,6 +4,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, concatMap, from, map, of, tap, throwError, toArray } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
+import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import { inlineErrors } from '../../data-access/challenge-error-message';
 import { CorrectionHistoryEntry, SettledCorrection } from './manual-correction.models';
 import { correctionHistoryEndpoint, settleCorrectionEndpoint } from './manual-correction.service';
@@ -30,6 +31,7 @@ export interface BulkRectifyPartialFailure {
 @Injectable({ providedIn: 'root' })
 export class SettledCorrectionsService {
   private readonly http = inject(HttpGenericService);
+  private readonly cohortContext = inject(CohortContextFacade);
 
   settle(correctionId: string, points: number, reason: string): Observable<SettledCorrection> {
     return this.http.post<SettledCorrection>(
@@ -116,7 +118,12 @@ export class SettledCorrectionsService {
       return id
         ? {
             url: '/theoretical-challenge/corrections/settled',
-            params: { content_id: id },
+            params: {
+              content_id: id,
+              ...(this.cohortContext.cohort()?.id
+                ? { cohortId: this.cohortContext.cohort()!.id }
+                : {}),
+            },
             context: inlineErrors(),
           }
         : undefined;

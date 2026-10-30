@@ -3,6 +3,7 @@ import { HttpContext } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
+import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 
 import { PendingAppeal, ResolveAppealRequest, ResolvedAppeal } from './appeal.models';
@@ -29,9 +30,13 @@ export const resolveAppealEndpoint = (appealId: string): string =>
 @Injectable({ providedIn: 'root' })
 export class AppealQueueService {
   private readonly httpService = inject(HttpGenericService);
+  private readonly cohortContext = inject(CohortContextFacade);
 
   /** The pending appeals of the professor's contents, oldest first. */
-  readonly pending = this.httpService.resource<PendingAppeal[]>(() => APPEALS_PATH);
+  readonly pending = this.httpService.resource<PendingAppeal[]>(() => {
+    const id = this.cohortContext.cohort()?.id;
+    return id ? `${APPEALS_PATH}?cohortId=${encodeURIComponent(id)}` : APPEALS_PATH;
+  });
 
   /**
    * Resolves an appeal: keeps the grade or changes it, always with an answer for the student.

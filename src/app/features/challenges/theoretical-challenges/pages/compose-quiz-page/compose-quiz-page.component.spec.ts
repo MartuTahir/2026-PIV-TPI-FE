@@ -4,7 +4,7 @@ import {
   TestRequest,
   provideHttpClientTesting,
 } from '@angular/common/http/testing';
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import {
@@ -18,11 +18,16 @@ import { Observable, of, Subject, throwError } from 'rxjs';
 import { expect, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { AuthService } from '../../../../../core/auth/auth.service';
+import { providePermissionsFromAuthRole } from '../../testing-permissions';
 import { ApiError } from '../../../../../core/models/problem-details.model';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 import { EditableContent, TeacherContent } from '../../data-access/content-catalog.models';
 import { ContentCatalogService } from '../../data-access/content-catalog.service';
+import { ManualCorrectionService } from '../../data-access/manual-correction.service';
+import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
+import { ChallengesService } from '../../../data-access/challenges.service';
 import { ItemCategoryService } from '../../data-access/item-category.service';
 import {
   TheoryItem,
@@ -144,7 +149,45 @@ describe('ComposeQuizPageComponent', () => {
         provideHttpClientTesting(),
         provideSpanishI18n(),
         ...provideOpenAnswerRubricStub(),
-        { provide: ContentCatalogService, useValue: { compose, reload, loadForEdit, update } },
+        {
+          provide: ContentCatalogService,
+          useValue: {
+            compose,
+            reload,
+            loadForEdit,
+            update,
+            pointsImpact: vi.fn(() => of({ affectedCount: 0 })),
+            updatePoints: vi.fn(() => of({ contentId: 'content-1' })),
+            conflictsResource: () => ({ value: () => [], reload: vi.fn() }),
+            deactivationCheck: vi.fn(() => of({ allowed: true })),
+          },
+        },
+        { provide: ManualCorrectionService, useValue: { settle: vi.fn(() => of({})) } },
+        {
+          provide: AuthService,
+          useValue: { currentUser: signal({ id: 'teacher-1', role: 'PROFESSOR' }) },
+        },
+        providePermissionsFromAuthRole(),
+        {
+          provide: CohortContextFacade,
+          useValue: {
+            cohort: signal({ id: courseCohortId }),
+            canWrite: signal(true),
+            membership: signal(null),
+            loadCohort: vi.fn(),
+          },
+        },
+        {
+          provide: ChallengesService,
+          useValue: {
+            getChallengeResource: () => ({
+              value: () => ({ status: 'PUBLISHED' }),
+              reload: vi.fn(),
+            }),
+            getCatalogResource: () => ({ value: () => ({ content: [] }) }),
+            updateChallengeStatus: vi.fn(() => of({})),
+          },
+        },
         {
           provide: TheoryBankService,
           useValue: { getItem, createItem, updateItem, fetchAll, previewImpact },
@@ -1992,6 +2035,50 @@ describe('ComposeQuizPageComponent', () => {
         questionEdits: [],
       });
       expect(navigateByUrl).toHaveBeenCalledWith('/challenges');
+    });
+
+    it('guarda solo los puntajes por /points después de consultar el impacto', async () => {
+      loadForEdit.mockReturnValue(loaded());
+      await startEditing();
+      const catalog = TestBed.inject(ContentCatalogService);
+      const impact = vi.spyOn(catalog, 'pointsImpact');
+      const updatePoints = vi.spyOn(catalog, 'updatePoints');
+      page.selected.update(selections =>
+        selections.map((selection, index) => ({
+          ...selection,
+          pointsInput: index === 0 ? '7,00' : '3,00',
+        })),
+      );
+
+      page.save();
+
+      expect(impact).toHaveBeenCalledWith('content-1', [
+        { itemVersionId: 71, order: 1, points: 70 },
+        { itemVersionId: 82, order: 2, points: 30 },
+      ]);
+      expect(updatePoints).toHaveBeenCalledTimes(1);
+      expect(update).not.toHaveBeenCalled();
+      expect(page.pointsImpactCount()).toBeNull();
+    });
+
+    it('pide confirmación cuando el cambio de puntajes recalcula entregas', async () => {
+      loadForEdit.mockReturnValue(loaded());
+      await startEditing();
+      const catalog = TestBed.inject(ContentCatalogService);
+      vi.spyOn(catalog, 'pointsImpact').mockReturnValue(of({ affectedCount: 3 }));
+      const updatePoints = vi.spyOn(catalog, 'updatePoints');
+      page.selected.update(selections =>
+        selections.map((selection, index) => ({
+          ...selection,
+          pointsInput: index === 0 ? '7,00' : '3,00',
+        })),
+      );
+
+      page.save();
+      expect(page.pointsImpactCount()).toBe(3);
+      expect(updatePoints).not.toHaveBeenCalled();
+      page.confirmPoints();
+      expect(updatePoints).toHaveBeenCalledTimes(1);
     });
 
     it('sends the edit of a saved question with the replacement instead of writing it to the bank first', async () => {

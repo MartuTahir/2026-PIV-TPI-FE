@@ -1,14 +1,20 @@
+import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { inlineErrors } from '../../data-access/challenge-error-message';
 import { HttpGenericService } from '../../../../core/http';
+import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 
 import {
   ComposeContentRequest,
   ComposeQuestionRequest,
   ComposedContent,
   ContentPage,
+  ChallengeHistoryEntry,
+  ContentPointsImpact,
+  DeactivationCheck,
+  RecalculationConflict,
   EditContentRequest,
   EditableContent,
   LevelKind,
@@ -39,8 +45,8 @@ const DEFAULT_PAGE_SIZE = 20;
  * @param size how many contents per page
  * @returns the paginated listing endpoint
  */
-export const contentsEndpoint = (page: number, size: number): string =>
-  `${CONTENTS_PATH}?page=${page}&size=${size}`;
+export const contentsEndpoint = (page: number, size: number, cohortId?: string): string =>
+  `${CONTENTS_PATH}?page=${page}&size=${size}${cohortId ? `&cohortId=${encodeURIComponent(cohortId)}` : ''}`;
 
 /**
  * Access to "Mis cuestionarios": the professor's own composed contents.
@@ -51,11 +57,12 @@ export const contentsEndpoint = (page: number, size: number): string =>
 @Injectable({ providedIn: 'root' })
 export class ContentCatalogService {
   private readonly httpService = inject(HttpGenericService);
+  private readonly cohortContext = inject(CohortContextFacade);
   private readonly pageIndex = signal(0);
 
   /** The current page of the professor's own contents. */
   readonly page = this.httpService.resource<ContentPage>(() => ({
-    url: contentsEndpoint(this.pageIndex(), DEFAULT_PAGE_SIZE),
+    url: contentsEndpoint(this.pageIndex(), DEFAULT_PAGE_SIZE, this.cohortContext.cohort()?.id),
     context: inlineErrors(),
   }));
 
@@ -128,5 +135,68 @@ export class ContentCatalogService {
       request,
       { context: inlineErrors() },
     );
+  }
+
+  historyResource(
+    challengeId: () => string | undefined,
+  ): HttpResourceRef<ChallengeHistoryEntry[] | undefined> {
+    return this.httpService.resource<ChallengeHistoryEntry[]>(() => {
+      const id = challengeId();
+      return id
+        ? { url: `${contentByChallengeEndpoint(id)}/history`, context: inlineErrors() }
+        : undefined;
+    });
+  }
+
+  restore(challengeId: string, contentId: string): Observable<ComposedContent> {
+    return this.httpService.post<ComposedContent>(
+      `${contentByChallengeEndpoint(challengeId)}/restore`,
+      { contentId },
+      { context: inlineErrors() },
+    );
+  }
+
+  pointsImpact(
+    contentId: string,
+    items: readonly ComposeQuestionRequest[],
+  ): Observable<ContentPointsImpact> {
+    return this.httpService.post<ContentPointsImpact>(
+      `${CONTENTS_PATH}/${contentId}/points/impact`,
+      { items: items.map(({ itemVersionId, points }) => ({ itemVersionId, points })) },
+      { context: inlineErrors() },
+    );
+  }
+
+  updatePoints(
+    contentId: string,
+    items: readonly ComposeQuestionRequest[],
+  ): Observable<ComposedContent> {
+    return this.httpService.put<ComposedContent>(
+      `${CONTENTS_PATH}/${contentId}/points`,
+      { items: items.map(({ itemVersionId, points }) => ({ itemVersionId, points })) },
+      { context: inlineErrors() },
+    );
+  }
+
+  deactivationCheck(challengeId: string): Observable<DeactivationCheck> {
+    return this.httpService.get<DeactivationCheck>(
+      `${contentByChallengeEndpoint(challengeId)}/deactivation-check`,
+      { context: inlineErrors() },
+    );
+  }
+
+  conflictsResource(
+    cohortId: () => string | undefined,
+  ): HttpResourceRef<RecalculationConflict[] | undefined> {
+    return this.httpService.resource<RecalculationConflict[]>(() => {
+      const id = cohortId();
+      return id
+        ? {
+            url: '/theoretical-challenge/corrections/recalculation-conflicts',
+            params: { cohortId: id },
+            context: inlineErrors(),
+          }
+        : undefined;
+    });
   }
 }

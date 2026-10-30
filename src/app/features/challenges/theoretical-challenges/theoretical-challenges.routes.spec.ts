@@ -31,6 +31,7 @@ const EXPECTED_TITLES: Record<string, string> = {
   corrections: 'Corrección de preguntas abiertas',
   ':challengeId/rectify': 'Rectificar respuestas',
   'quizzes/:contentId/preview': 'Vista previa',
+  'history/:challengeId': 'Historial del cuestionario',
   integrity: 'Revisión de integridad',
   'integrity/:evaluationId': 'Detalle de integridad',
 };
@@ -78,6 +79,16 @@ describe('theoretical challenge authorization', () => {
     });
   });
 
+  // Quien entra lo decide la capacidad `readTheoreticalChallenges` (tabla de permissions.service.spec.ts:
+  // PROFESSOR, GESTOR y ADMIN); acá se verifica que el compositor y el historial la usen.
+  it('protege el compositor y el historial con permissionGuard', () => {
+    for (const path of ['authoring/:challengeId', 'history/:challengeId']) {
+      const route = ROUTES.find(candidate => candidate.path === path);
+      expect(route?.canMatch?.length).toBe(1);
+      expect(route?.canActivate).toBeUndefined();
+    }
+  });
+
   for (const required of ['PROFESSOR', 'STUDENT'] as const) {
     it(`allows the ${required} role`, () => {
       role.set(required);
@@ -100,6 +111,12 @@ describe('theoretical challenge authorization', () => {
 
   for (const route of ROUTES.filter(route => route.loadComponent)) {
     it(`protects the mounted ${route.path} route`, () => {
+      if (route.canMatch) {
+        // Course staff routes: the `readTheoreticalChallenges` capability decides, see permissions.service.spec.ts.
+        expect(route.canMatch.length).toBe(1);
+        expect(route.canActivate).toBeUndefined();
+        return;
+      }
       const required = route.path?.startsWith('attempts/') ? 'STUDENT' : 'PROFESSOR';
       // HU123: the review of a request also checks the course, after the role.
       expect(route.canActivate?.length).toBe(route.path === DRAFT_REVIEW_PATH ? 2 : 1);
@@ -150,7 +167,7 @@ describe('theoretical challenge authorization', () => {
     const authoring = ROUTES.find(route => route.path === 'authoring/:challengeId');
 
     expect(shortcut?.redirectTo).toMatch(/^authoring\//);
-    expect(authoring?.canActivate?.length).toBe(1);
+    expect(authoring?.canMatch?.length).toBe(1);
   });
 
   it('sends the crumb of each group to a screen the group contains', () => {

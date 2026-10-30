@@ -1,4 +1,7 @@
 import { provideSpanishI18n, spanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { AuthService } from '../../../../../core/auth/auth.service';
+import { providePermissionsFromAuthRole } from '../../testing-permissions';
+import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -177,8 +180,22 @@ describe('ManualCorrectionPageComponent', () => {
         provideSpanishI18n(),
         provideRouter([]),
         { provide: ManualCorrectionService, useValue: service },
+        { provide: AuthService, useValue: { currentUser: signal({ role: 'PROFESSOR' }) } },
+        providePermissionsFromAuthRole(),
+        {
+          provide: CohortContextFacade,
+          useValue: { cohort: signal(null), canWrite: signal(true) },
+        },
       ],
     });
+  });
+
+  it('oculta la acción de corregir al GESTOR', () => {
+    TestBed.inject(AuthService).currentUser.set({ role: 'GESTOR' } as never);
+    pendingValue.set([answer()]);
+    const fixture = render('content-1');
+    expect(text(fixture)).not.toContain('Asentar nota');
+    expect(host(fixture).querySelector('app-correction-grade-form')).not.toBeNull();
   });
 
   describe('the challenges (HU123)', () => {

@@ -30,7 +30,9 @@ import {
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
+import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
 import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { ChallengesService } from '../../../data-access/challenges.service';
@@ -93,6 +95,13 @@ import { AppealQueuePageComponent } from '../appeal-queue-page/appeal-queue-page
 })
 export class RectifyAnswersPageComponent {
   private readonly service = inject(SettledCorrectionsService);
+  private readonly permissions = inject(PermissionsService);
+  private readonly cohortContext = inject(CohortContextFacade);
+  readonly canCorrect = computed(
+    () =>
+      this.permissions.can('correctTheoreticalAnswers') &&
+      (!this.cohortContext.cohort() || this.cohortContext.canWrite()),
+  );
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly challenges = inject(ChallengesService);
@@ -353,6 +362,7 @@ export class RectifyAnswersPageComponent {
   }
 
   settle(item: SettledCorrectionAnswer): void {
+    if (!this.canCorrect()) return;
     if (this.submitting() !== null) return;
     const challengeId = this.challengeId();
     const typed = this.typed()[item.correctionId] ?? this.score(item.currentScore, item);
@@ -411,6 +421,7 @@ export class RectifyAnswersPageComponent {
   }
 
   openBulkDrawer(): void {
+    if (!this.canCorrect()) return;
     if (this.bulkDisabled()) return;
     this.bulkDrawerOpen.set(true);
     this.bulkMode.set('FULL_SCORE');
@@ -488,6 +499,7 @@ export class RectifyAnswersPageComponent {
 
   /** Sends the bulk rectification once the professor confirmed it. */
   submitBulk(): void {
+    if (!this.canCorrect()) return;
     this.bulkConfirmOpen.set(false);
     const contentId = this.contentId();
     const questionId = this.selectedQuestionId();

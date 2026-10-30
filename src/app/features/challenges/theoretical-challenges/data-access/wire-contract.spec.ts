@@ -6,6 +6,7 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
+import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 
 import { ComposedContent, EditableContent } from './content-catalog.models';
 import { ContentCatalogService } from './content-catalog.service';
@@ -40,6 +41,7 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
       providers: [
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
+        { provide: CohortContextFacade, useValue: { cohort: () => null } },
       ],
     });
     controller = TestBed.inject(HttpTestingController);
@@ -726,6 +728,7 @@ describe('HU51 wire contract (snake_case)', () => {
       providers: [
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
+        { provide: CohortContextFacade, useValue: { cohort: () => null } },
       ],
     });
     controller = TestBed.inject(HttpTestingController);

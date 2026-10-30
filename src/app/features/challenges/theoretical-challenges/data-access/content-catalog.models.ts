@@ -191,3 +191,44 @@ export interface EditableContent {
   /** Submissions, in any version of the quiz. */
   submittedAttempts: number;
 }
+
+export interface ChallengeHistoryEntry {
+  id: number;
+  contentId: string;
+  versionNumber: number;
+  operation:
+    | 'CREATE'
+    | 'EDIT_QUESTIONS'
+    | 'EDIT_QUESTION_TEXT'
+    | 'EDIT_POINTS'
+    | 'EDIT_CONFIG'
+    | 'RESTORE'
+    | 'DEACTIVATE';
+  actorId: string;
+  actorRole: string | null;
+  restoredFromContentId: string | null;
+  detail: Record<string, unknown>;
+  occurredAt: string;
+}
+
+export interface ContentPointsImpact {
+  affectedCount: number;
+}
+
+export interface DeactivationCheck {
+  allowed: boolean;
+  reasons: string[];
+  openAttempts: number;
+  pendingCorrections: number;
+  pendingAppeals: number;
+}
+
+export interface RecalculationConflict {
+  correctionId: string;
+  contentId: string;
+  statement: string;
+  pointsObtained: number;
+  currentPoints: number;
+  pendingPoints: number;
+  gradeScale: number;
+}

@@ -4706,7 +4706,75 @@
     "missing": "{{ xp }} XP left to level {{ next }}",
     "missingOne": "1 XP left to level {{ next }}"
   },
+  "quizHistory": {
+    "title": "Quiz history",
+    "action": "History",
+    "loading": "Loading history",
+    "loadFailed": "Could not load the history",
+    "retry": "Retry",
+    "empty": "No changes have been recorded yet",
+    "version": "Version {{ number }}",
+    "actor": "Changed by: {{ actor }} · role: {{ role }}",
+    "viewVersion": "View this version",
+    "restore": "Restore this version",
+    "confirmTitle": "Restore version",
+    "confirmMessage": "A new version will be created from version {{ number }}. Earlier submissions will keep their version.",
+    "cancel": "Cancel",
+    "actionFailed": "The action could not be completed",
+    "restoreFailed": "Could not restore this version. Reload the history and try again.",
+    "deactivated": "The challenge was permanently deactivated.",
+    "pointsDetail": "Scores changed; {{ count }} submissions were queued for recalculation.",
+    "questionDetail": "The quiz now has {{ count }} questions.",
+    "changeDetail": "The quiz was changed.",
+    "operations": {
+      "CREATE": "Created",
+      "EDIT_QUESTIONS": "Questions changed",
+      "EDIT_QUESTION_TEXT": "Question edited",
+      "EDIT_POINTS": "Scores changed",
+      "EDIT_CONFIG": "Settings changed",
+      "RESTORE": "Restored",
+      "DEACTIVATE": "Permanently deactivated"
+    }
+  },
   "myQuiz": {
+    "readOnly": {
+      "title": "Read-only quiz",
+      "description": "You can view this version and its history, but cannot change the challenge."
+    },
+    "pointsImpact": {
+      "title": "Submissions to recalculate",
+      "message": "{{ count }} submissions will be recalculated if you save these scores.",
+      "confirm": "Save scores",
+      "cancel": "Cancel"
+    },
+    "deactivation": {
+      "action": "Deactivate",
+      "blockedTitle": "Cannot deactivate",
+      "blocked": "There are {{ open }} active attempts, {{ corrections }} pending corrections and {{ appeals }} pending appeals. Resolve them before continuing.",
+      "reasons": {
+        "OPEN_ATTEMPTS": "There are {{ count }} active attempts.",
+        "PENDING_CORRECTIONS": "There are {{ count }} pending corrections.",
+        "PENDING_APPEALS": "There are {{ count }} pending appeals.",
+        "DEACTIVATED": "This challenge was already deactivated.",
+        "UNKNOWN": "This challenge cannot be deactivated now. Try again later."
+      },
+      "checkFailed": "Could not check whether this challenge can be deactivated. Retry.",
+      "confirmTitle": "Deactivate challenge",
+      "confirmMessage": "Deactivation is permanent. Existing submissions remain, but no new attempts can start.",
+      "confirm": "Deactivate permanently",
+      "cancel": "Cancel",
+      "failed": "Could not deactivate the challenge. Retry."
+    },
+    "conflicts": {
+      "title": "Scores to rectify",
+      "points": "Current score: {{ obtained }}. New maximum: {{ max }}.",
+      "rectify": "Rectify",
+      "newPoints": "New score (maximum {{ max }})",
+      "reason": "Reason for rectification",
+      "save": "Save rectification",
+      "invalid": "Enter a valid score within the maximum and explain the reason.",
+      "failed": "Could not rectify this answer. Retry."
+    },
     "composer": {
       "lockShort": "Fix",
       "unlockShort": "Release",

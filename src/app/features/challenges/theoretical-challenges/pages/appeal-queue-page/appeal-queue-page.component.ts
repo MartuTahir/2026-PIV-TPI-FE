@@ -28,6 +28,8 @@ import {
 import { focusFirstInvalid } from '../../../../../core/forms';
 import { errorCode, errorStatus } from '../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { PermissionsService } from '../../../../../core/services/permissions.service';
+import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { AppealQueueService } from '../../data-access/appeal-queue.service';
 import { appealResponseError } from '../../data-access/appeal-response';
 import {
@@ -84,6 +86,13 @@ interface AppealFormErrors {
 })
 export class AppealQueuePageComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly permissions = inject(PermissionsService);
+  private readonly cohortContext = inject(CohortContextFacade);
+  protected readonly canResolve = computed(
+    () =>
+      this.permissions.can('correctTheoreticalAnswers') &&
+      (!this.cohortContext.cohort() || this.cohortContext.canWrite()),
+  );
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly destroyRef = inject(DestroyRef);
@@ -167,6 +176,7 @@ export class AppealQueuePageComponent {
    * @param appeal the appeal to resolve
    */
   protected resolve(appeal: PendingAppeal): void {
+    if (!this.canResolve()) return;
     if (this.resolving() !== null) {
       return;
     }

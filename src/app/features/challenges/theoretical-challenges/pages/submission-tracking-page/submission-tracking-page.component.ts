@@ -62,7 +62,10 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
     this.challengeId,
   );
   readonly contentId = this.contentResources.contentId;
-  readonly appealsResource = this.appealsService.resource(this.contentId);
+  readonly appealsResource = this.appealsService.resource(
+    this.contentId,
+    () => this.context()?.cohortId,
+  );
 
   readonly appealsCount = computed(() => this.appealsResource.value()?.pending);
 

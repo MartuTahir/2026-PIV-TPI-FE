@@ -19,6 +19,28 @@
       </generic-title>
     </div>
 
+    @if (isEditing()) {
+      <div class="head-buttons">
+        <a
+          genericButton
+          variant="secondary"
+          [routerLink]="['/challenges/theoretical/history', challengeId()]"
+          [queryParams]="{ cohortId: authoringCohortId }"
+        >
+          {{ 'quizHistory.action' | t }}
+        </a>
+        @if (canDeactivate()) {
+          <generic-button
+            variant="danger"
+            [disabled]="checkingDeactivation() || deactivating()"
+            (click)="checkDeactivation()"
+          >
+            {{ 'myQuiz.deactivation.action' | t }}
+          </generic-button>
+        }
+      </div>
+    }
+
     <!-- The navigation of the quiz lives in the footer, next to the score and the save. The
          view (classic or arcade) is the student's to pick when the attempt opens. -->
   </header>
@@ -51,6 +73,83 @@
         </generic-callout>
       }
     }
+  }
+
+  @if (isEditing() && !canWriteQuiz() && editLoad() === 'ready') {
+    <generic-callout tone="info" [title]="'myQuiz.readOnly.title' | t">
+      <p>{{ 'myQuiz.readOnly.description' | t }}</p>
+      @if (currentContentId(); as contentId) {
+        <a
+          genericButton
+          variant="secondary"
+          [routerLink]="['/challenges/theoretical/quizzes', contentId, 'preview']"
+        >
+          {{ 'quizHistory.viewVersion' | t }}
+        </a>
+      }
+    </generic-callout>
+  }
+  @if (deactivationError()) {
+    <generic-callout tone="danger" [title]="'myQuiz.deactivation.blockedTitle' | t">
+      <p>{{ deactivationError() }}</p>
+    </generic-callout>
+  }
+  @if (isEditing() && conflicts().length > 0) {
+    <section class="conflicts" aria-labelledby="conflicts-title">
+      <h2 id="conflicts-title">{{ 'myQuiz.conflicts.title' | t }}</h2>
+      <ol>
+        @for (conflict of conflicts(); track conflict.correctionId) {
+          <li>
+            <p>{{ conflict.statement }}</p>
+            <p>
+              {{
+                'myQuiz.conflicts.points'
+                  | t
+                    : {
+                        obtained: conflictScore(conflict.pointsObtained, conflict.gradeScale),
+                        max: conflictScore(conflict.pendingPoints, conflict.gradeScale),
+                      }
+              }}
+            </p>
+            @if (canCorrect()) {
+              @if (selectedConflict() !== conflict.correctionId) {
+                <generic-button
+                  variant="secondary"
+                  size="sm"
+                  (click)="selectedConflict.set(conflict.correctionId)"
+                >
+                  {{ 'myQuiz.conflicts.rectify' | t }}
+                </generic-button>
+              } @else {
+                <generic-input
+                  [label]="
+                    'myQuiz.conflicts.newPoints'
+                      | t: { max: conflictScore(conflict.pendingPoints, conflict.gradeScale) }
+                  "
+                  [value]="conflictPoints()"
+                  (valueChange)="conflictPoints.set($event)"
+                />
+                <generic-textarea
+                  [label]="'myQuiz.conflicts.reason' | t"
+                  [value]="conflictReason()"
+                  (valueChange)="conflictReason.set($event)"
+                />
+                @if (conflictError()) {
+                  <p role="alert">{{ conflictError() }}</p>
+                }
+                <generic-button
+                  variant="primary"
+                  [disabled]="correctingConflict() !== null"
+                  (click)="rectifyConflict(conflict)"
+                >
+                  {{ 'myQuiz.conflicts.save' | t }}
+                </generic-button>
+              }
+            }
+          </li>
+        }
+      </ol>
+    </section>
   }
 
   @if (showComposer()) {
@@ -350,5 +449,29 @@
     [(reason)]="reason"
     (confirmed)="confirmRecalculation()"
     (cancelled)="cancelRecalculation()"
+  />
+}
+
+@if (pointsImpactCount(); as count) {
+  <generic-confirm-modal
+    [open]="true"
+    [title]="'myQuiz.pointsImpact.title' | t"
+    [message]="'myQuiz.pointsImpact.message' | t: { count }"
+    [confirmLabel]="'myQuiz.pointsImpact.confirm' | t"
+    [cancelLabel]="'myQuiz.pointsImpact.cancel' | t"
+    (confirmed)="confirmPoints()"
+    (cancelled)="cancelPoints()"
+  />
+}
+@if (confirmDeactivationOpen()) {
+  <generic-confirm-modal
+    destructive
+    [open]="true"
+    [title]="'myQuiz.deactivation.confirmTitle' | t"
+    [message]="'myQuiz.deactivation.confirmMessage' | t"
+    [confirmLabel]="'myQuiz.deactivation.confirm' | t"
+    [cancelLabel]="'myQuiz.deactivation.cancel' | t"
+    (confirmed)="deactivate()"
+    (cancelled)="confirmDeactivationOpen.set(false)"
   />
 }

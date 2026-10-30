@@ -45,6 +45,16 @@ const RULES = {
   readChallengePool: ['PROFESSOR', 'GESTOR', 'ADMIN'],
   /** Correcting attempts stays with the professor even when staff may author challenges. */
   correctAttempts: ['PROFESSOR'],
+  /**
+   * Theoretical quizzes and their queues are of the course: `content.read`, `correction.read` and
+   * `integrity.read` are held by PROFESSOR, GESTOR and ADMIN (tpi-theoristcal-challenge#149); the
+   * course role (read-only or not) is decided by Courses and the front asks the cohort context.
+   */
+  readTheoreticalChallenges: ['PROFESSOR', 'GESTOR', 'ADMIN'],
+  /** Compose, edit, restore and re-score a quiz: `content.write` (PROFESSOR, GESTOR); ADMIN reads only. */
+  writeTheoreticalQuizzes: ['PROFESSOR', 'GESTOR'],
+  /** Correct, rectify and resolve appeals: `correction.write` and a PROFESSOR of the course; GESTOR and ADMIN get 403. */
+  correctTheoreticalAnswers: ['PROFESSOR'],
   /** The catalogue management entry of a course in the market hub (picker and manage screens). */
   manageCourseCatalog: ['PROFESSOR'],
   editCourseCatalog: ['PROFESSOR', 'GESTOR', 'ADMIN'],
@@ -284,6 +294,8 @@ const ROLE_BOUND_CAPABILITIES: readonly Capability[] = [
   'readCohortById',
   // `/me/items` is authorized by the STUDENT role; a catalogue snapshot must not hide it.
   'viewOwnInventory',
+  // `requireCorrector` asks for the PROFESSOR role of the course on top of `correction.write`.
+  'correctTheoreticalAnswers',
 ];
 
 /** Permission codes delivered by the capability snapshot; unmigrated capabilities keep role fallback. */
@@ -335,6 +347,12 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   requestWhitelist: ['users.whitelist-requests.write'],
   managePersonalAiKeys: ['llm.provider-credential.write'],
   correctAttempts: ['engine-challenge.attempt.grade'],
+  readTheoreticalChallenges: [
+    'theoretical-challenge.content.read',
+    'theoretical-challenge.correction.read',
+  ],
+  writeTheoreticalQuizzes: ['theoretical-challenge.content.write'],
+  correctTheoreticalAnswers: ['theoretical-challenge.correction.write'],
   manageCourseCatalog: ['market.catalog-management.read'],
   editCourseCatalog: ['market.offer.write', 'market.goal.write'],
   viewOwnWallet: ['course.enrollment.self'],

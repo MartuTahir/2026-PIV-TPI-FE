@@ -14,6 +14,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GenericSelect } from '@2026-p4-fe/ui';
 import { ChallengesService } from '../../../data-access/challenges.service';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { AuthService } from '../../../../../core/auth/auth.service';
+import { providePermissionsFromAuthRole } from '../../testing-permissions';
+import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { AppealQueueService } from '../../data-access/appeal-queue.service';
 import { PendingAppeal } from '../../data-access/appeal.models';
 import {
@@ -167,6 +170,12 @@ describe('RectifyAnswersPageComponent', () => {
         provideSpanishI18n(),
         provideRouter([]),
         { provide: SettledCorrectionsService, useValue: service },
+        { provide: AuthService, useValue: { currentUser: signal({ role: 'PROFESSOR' }) } },
+        providePermissionsFromAuthRole(),
+        {
+          provide: CohortContextFacade,
+          useValue: { cohort: signal(null), canWrite: signal(true) },
+        },
         {
           provide: ChallengesService,
           useValue: {
@@ -193,6 +202,16 @@ describe('RectifyAnswersPageComponent', () => {
     fixture.detectChanges();
     return fixture;
   }
+
+  it('oculta las acciones de rectificación al GESTOR', () => {
+    TestBed.inject(AuthService).currentUser.set({ role: 'GESTOR' } as never);
+    const fixture = render();
+    expect(fixture.componentInstance.canCorrect()).toBe(false);
+    expect((fixture.nativeElement as HTMLElement).querySelector('.bulk-action-area')).toBeNull();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-correction-card .grade-row'),
+    ).toBeNull();
+  });
 
   it('combina filtros de URL, anuncia el conteo y conserva el orden y el anonimato', () => {
     const privateAnswer = Object.assign(answer({ questionNumber: 3 }), {

@@ -8,6 +8,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GenericInput, GenericRadioGroup, GenericTextarea } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n, spanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { AuthService } from '../../../../../core/auth/auth.service';
+import { providePermissionsFromAuthRole } from '../../testing-permissions';
+import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { AppealQueueService } from '../../data-access/appeal-queue.service';
 import { PendingAppeal } from '../../data-access/appeal.models';
 
@@ -81,8 +84,23 @@ describe('AppealQueuePageComponent (HU122)', () => {
     isLoading.set(false);
     error.set(undefined);
     TestBed.configureTestingModule({
-      providers: [provideSpanishI18n(), { provide: AppealQueueService, useValue: service }],
+      providers: [
+        provideSpanishI18n(),
+        { provide: AppealQueueService, useValue: service },
+        { provide: AuthService, useValue: { currentUser: signal({ role: 'PROFESSOR' }) } },
+        providePermissionsFromAuthRole(),
+        {
+          provide: CohortContextFacade,
+          useValue: { cohort: signal(null), canWrite: signal(true) },
+        },
+      ],
     });
+  });
+
+  it('oculta la resolución al GESTOR', () => {
+    TestBed.inject(AuthService).currentUser.set({ role: 'GESTOR' } as never);
+    render([pendingAppeal()]);
+    expect(host().querySelector('form.resolution')).toBeNull();
   });
 
   it('shows the question, the answer, the appealed grade in the scale and the reason', () => {
