@@ -71,10 +71,10 @@ export class ImportDrawerComponent {
   readonly existingCards = input<readonly TestCard[]>([]);
 
   /** Name of the class selector in the profile ("Clase de test" or "Archivo de tests"). */
-  readonly classLabel = input<string>('Clase de test');
+  readonly classLabel = input.required<string>();
 
   /** Plural noun of what a class holds ("métodos" or "tests"). */
-  readonly methodsLabel = input<string>('métodos');
+  readonly methodsLabel = input.required<string>();
 
   /** The valid rows to turn into tests, when the user confirms. */
   readonly imported = output<readonly ImportRow[]>();
