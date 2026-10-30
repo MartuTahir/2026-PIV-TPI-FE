@@ -130,20 +130,14 @@
     "font-size": 4,
     "color": 30
   },
-  "src/app/features/courses/pages/cohort-participants-page/cohort-participants-page.component.css": {
-    "font-size": 2
-  },
   "src/app/features/courses/ui/cohort-color-picker/cohort-color-picker.component.css": {
     "font-size": 4,
     "color": 17,
     "font-family": 1
   },
   "src/app/features/courses/ui/cohort-general-links/cohort-general-links.component.css": {
-    "font-size": 8,
-    "color": 18
-  },
-  "src/app/features/courses/ui/cohort-participants-table/cohort-participants-table.component.css": {
-    "color": 11
+    "color": 6,
+    "font-size": 2
   },
   "src/app/features/onboarding/pages/git-link-callback-page/git-link-callback-page.component.css": {
     "color": 1
