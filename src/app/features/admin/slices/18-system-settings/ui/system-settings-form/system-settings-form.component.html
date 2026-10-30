@@ -636,171 +636,176 @@
   </div>
 
   <!-- Last in the DOM on purpose: the keyboard reaches the actions after every field, Formats and
-       report period included. On a wide screen the grid puts it beside the first groups and fixed
-       while they scroll, so saving never needs a scroll; on a narrow one it stays below them. -->
-  <aside class="summary" aria-labelledby="h-settings-preview">
-    <generic-card padding="md">
-      <div class="summary-body">
-        <header class="group-head">
-          <span class="group-icon" aria-hidden="true">
-            <generic-icon name="eye" [size]="20" />
-          </span>
-          <div class="group-heading">
-            <generic-title id="h-settings-preview" [level]="2">
-              {{ 'admin.settings.preview.title' | t }}
-            </generic-title>
-            <p class="group-description">{{ 'admin.settings.preview.description' | t }}</p>
-          </div>
-        </header>
+       report period included. On a wide screen the grid puts it beside every group and fixed
+       while they scroll; on a narrow one it stays below them. -->
+  <div class="summary-column">
+    <aside class="summary" aria-labelledby="h-settings-preview">
+      <generic-card padding="md">
+        <div class="summary-body">
+          <header class="group-head">
+            <span class="group-icon" aria-hidden="true">
+              <generic-icon name="eye" [size]="20" />
+            </span>
+            <div class="group-heading">
+              <generic-title id="h-settings-preview" [level]="2">
+                {{ 'admin.settings.preview.title' | t }}
+              </generic-title>
+              <p class="group-description">{{ 'admin.settings.preview.description' | t }}</p>
+            </div>
+          </header>
 
-        <!-- The saved identity as the platform shows it: the logo and, in a browser tab, the favicon. -->
-        <div class="preview-brand">
-          <div class="preview-brand-id">
-            <span class="preview-logo">
-              @if (draft().organizationLogo) {
-                <img
-                  [src]="draft().organizationLogo"
-                  [alt]="'admin.settings.fields.organizationLogo.previewAlt' | t"
-                />
-              } @else {
-                <span class="logo-placeholder" aria-hidden="true">
-                  {{ 'organization.platform.navigation.brand' | t }}
-                </span>
-              }
-            </span>
-            <span class="preview-brand-name">
-              {{ 'admin.settings.preview.brandCaption' | t }}
-            </span>
+          <!-- The saved identity as the platform shows it: the logo and, in a browser tab, the favicon. -->
+          <div class="preview-brand">
+            <div class="preview-brand-id">
+              <span class="preview-logo">
+                @if (draft().organizationLogo) {
+                  <img
+                    [src]="draft().organizationLogo"
+                    [alt]="'admin.settings.fields.organizationLogo.previewAlt' | t"
+                  />
+                } @else {
+                  <span class="logo-placeholder" aria-hidden="true">
+                    {{ 'organization.platform.navigation.brand' | t }}
+                  </span>
+                }
+              </span>
+              <span class="preview-brand-name">
+                {{ 'admin.settings.preview.brandCaption' | t }}
+              </span>
+            </div>
+            <div class="preview-tab" [attr.aria-label]="'admin.settings.preview.faviconTab' | t">
+              <span class="preview-favicon">
+                @if (draft().organizationFavicon) {
+                  <img
+                    [src]="draft().organizationFavicon"
+                    [alt]="'admin.settings.fields.organizationFavicon.previewAlt' | t"
+                  />
+                } @else {
+                  <generic-icon name="home" [size]="14" />
+                }
+              </span>
+              <span class="preview-tab-title">{{ 'admin.settings.preview.brandCaption' | t }}</span>
+            </div>
           </div>
-          <div class="preview-tab" [attr.aria-label]="'admin.settings.preview.faviconTab' | t">
-            <span class="preview-favicon">
-              @if (draft().organizationFavicon) {
-                <img
-                  [src]="draft().organizationFavicon"
-                  [alt]="'admin.settings.fields.organizationFavicon.previewAlt' | t"
-                />
-              } @else {
-                <generic-icon name="home" [size]="14" />
-              }
-            </span>
-            <span class="preview-tab-title">{{ 'admin.settings.preview.brandCaption' | t }}</span>
-          </div>
-        </div>
 
-        <dl class="preview">
-          <div class="preview-row">
-            <dt>{{ 'admin.settings.preview.institutionalDomain' | t }}</dt>
-            <dd class="preview-sample">
-              @if (preview().institutionalDomains && preview().institutionalDomains!.length > 0) {
-                {{ preview().institutionalDomains!.join(', ') }}
-              } @else if (preview().institutionalDomain) {
-                {{ preview().institutionalDomain }}
-              } @else {
-                —
-              }
-            </dd>
-          </div>
-          <div class="preview-row">
-            <dt>{{ 'admin.settings.preview.globalGit' | t }}</dt>
-            <dd>
-              @if (globalGit().loading || globalGit().failed) {
-                —
-              } @else {
-                {{
-                  (globalGit().organization
-                    ? 'admin.settings.preview.globalGitLinked'
-                    : 'admin.settings.preview.globalGitUnlinked'
-                  ) | t
-                }}
-              }
-            </dd>
-          </div>
-          <div class="preview-row">
-            <dt>{{ 'admin.settings.preview.gitLink' | t }}</dt>
-            <dd>
-              @switch (preview().gitLinkRequired) {
-                @case (true) {
-                  {{ 'admin.settings.preview.gitLinkRequired' | t }}
-                }
-                @case (false) {
-                  {{ 'admin.settings.preview.gitLinkOptional' | t }}
-                }
-                @default {
+          <dl class="preview">
+            <div class="preview-row">
+              <dt>{{ 'admin.settings.preview.institutionalDomain' | t }}</dt>
+              <dd class="preview-sample">
+                @if (preview().institutionalDomains && preview().institutionalDomains!.length > 0) {
+                  {{ preview().institutionalDomains!.join(', ') }}
+                } @else if (preview().institutionalDomain) {
+                  {{ preview().institutionalDomain }}
+                } @else {
                   —
                 }
-              }
-            </dd>
-          </div>
-          <div class="preview-row">
-            <dt>{{ 'admin.settings.preview.trustedDevices' | t }}</dt>
-            <dd>
-              @let trustedDevicesPreview = preview().trustedDevices;
-              @if (trustedDevicesPreview === null) {
-                —
-              } @else if (trustedDevicesPreview === 0) {
-                {{ 'admin.settings.preview.trustedDevicesOff' | t }}
-              } @else {
-                {{
-                  'admin.settings.preview.trustedDevicesValue' | t: { count: trustedDevicesPreview }
-                }}
-              }
-            </dd>
-          </div>
-          <div class="preview-row">
-            <dt>{{ 'admin.settings.preview.language' | t }}</dt>
-            <dd>{{ preview().language }}</dd>
-          </div>
-          <div class="preview-row">
-            <dt>{{ 'admin.settings.preview.timeZone' | t }}</dt>
-            <dd>{{ preview().timeZone }}</dd>
-          </div>
-          <div class="preview-row">
-            <dt>{{ 'admin.settings.preview.date' | t }}</dt>
-            <dd class="preview-sample">{{ preview().date ?? '—' }}</dd>
-          </div>
-          <div class="preview-row">
-            <dt>{{ 'admin.settings.preview.number' | t }}</dt>
-            <dd class="preview-sample">{{ preview().number ?? '—' }}</dd>
-          </div>
-          <div class="preview-row">
-            <dt>{{ 'admin.settings.preview.period' | t }}</dt>
-            <dd>
-              @if (preview().period; as period) {
-                {{ 'admin.settings.preview.periodValue' | t: period }}
-              } @else {
-                —
-              }
-            </dd>
-          </div>
-        </dl>
+              </dd>
+            </div>
+            <div class="preview-row">
+              <dt>{{ 'admin.settings.preview.globalGit' | t }}</dt>
+              <dd>
+                @if (globalGit().loading || globalGit().failed) {
+                  —
+                } @else {
+                  {{
+                    (globalGit().organization
+                      ? 'admin.settings.preview.globalGitLinked'
+                      : 'admin.settings.preview.globalGitUnlinked'
+                    ) | t
+                  }}
+                }
+              </dd>
+            </div>
+            <div class="preview-row">
+              <dt>{{ 'admin.settings.preview.gitLink' | t }}</dt>
+              <dd>
+                @switch (preview().gitLinkRequired) {
+                  @case (true) {
+                    {{ 'admin.settings.preview.gitLinkRequired' | t }}
+                  }
+                  @case (false) {
+                    {{ 'admin.settings.preview.gitLinkOptional' | t }}
+                  }
+                  @default {
+                    —
+                  }
+                }
+              </dd>
+            </div>
+            <div class="preview-row">
+              <dt>{{ 'admin.settings.preview.trustedDevices' | t }}</dt>
+              <dd>
+                @let trustedDevicesPreview = preview().trustedDevices;
+                @if (trustedDevicesPreview === null) {
+                  —
+                } @else if (trustedDevicesPreview === 0) {
+                  {{ 'admin.settings.preview.trustedDevicesOff' | t }}
+                } @else {
+                  {{
+                    'admin.settings.preview.trustedDevicesValue'
+                      | t: { count: trustedDevicesPreview }
+                  }}
+                }
+              </dd>
+            </div>
+            <div class="preview-row">
+              <dt>{{ 'admin.settings.preview.language' | t }}</dt>
+              <dd>{{ preview().language }}</dd>
+            </div>
+            <div class="preview-row">
+              <dt>{{ 'admin.settings.preview.timeZone' | t }}</dt>
+              <dd>{{ preview().timeZone }}</dd>
+            </div>
+            <div class="preview-row">
+              <dt>{{ 'admin.settings.preview.date' | t }}</dt>
+              <dd class="preview-sample">{{ preview().date ?? '—' }}</dd>
+            </div>
+            <div class="preview-row">
+              <dt>{{ 'admin.settings.preview.number' | t }}</dt>
+              <dd class="preview-sample">{{ preview().number ?? '—' }}</dd>
+            </div>
+            <div class="preview-row">
+              <dt>{{ 'admin.settings.preview.period' | t }}</dt>
+              <dd>
+                @if (preview().period; as period) {
+                  {{ 'admin.settings.preview.periodValue' | t: period }}
+                } @else {
+                  —
+                }
+              </dd>
+            </div>
+          </dl>
 
-        <div class="actions">
-          <!-- Focused after a save, so the result is read where the admin is. -->
-          <p #status class="actions-note" tabindex="-1">
-            @if (dirty()) {
-              {{ pendingSummary() }}
-            } @else if (savedNote()) {
-              {{ savedNote() }}
-            } @else {
-              {{ 'admin.settings.actions.upToDate' | t }}
-            }
-          </p>
-          <!-- Cancel-like action first and quiet, the main action last (UI standards). -->
-          <div class="action-buttons">
-            <generic-button
-              type="button"
-              variant="ghost"
-              [disabled]="!dirty() || saving()"
-              (click)="discard.emit()"
-            >
-              {{ 'admin.settings.actions.discard' | t }}
-            </generic-button>
-            <generic-button type="submit" variant="primary" [disabled]="!dirty() || saving()">
-              {{ (saving() ? 'admin.settings.actions.saving' : 'admin.settings.actions.save') | t }}
-            </generic-button>
+          <div class="actions">
+            <!-- Focused after a save, so the result is read where the admin is. -->
+            <p #status class="actions-note" tabindex="-1">
+              @if (dirty()) {
+                {{ pendingSummary() }}
+              } @else if (savedNote()) {
+                {{ savedNote() }}
+              } @else {
+                {{ 'admin.settings.actions.upToDate' | t }}
+              }
+            </p>
+            <!-- Cancel-like action first and quiet, the main action last (UI standards). -->
+            <div class="action-buttons">
+              <generic-button
+                type="button"
+                variant="ghost"
+                [disabled]="!dirty() || saving()"
+                (click)="discard.emit()"
+              >
+                {{ 'admin.settings.actions.discard' | t }}
+              </generic-button>
+              <generic-button type="submit" variant="primary" [disabled]="!dirty() || saving()">
+                {{
+                  (saving() ? 'admin.settings.actions.saving' : 'admin.settings.actions.save') | t
+                }}
+              </generic-button>
+            </div>
           </div>
         </div>
-      </div>
-    </generic-card>
-  </aside>
+      </generic-card>
+    </aside>
+  </div>
 </form>

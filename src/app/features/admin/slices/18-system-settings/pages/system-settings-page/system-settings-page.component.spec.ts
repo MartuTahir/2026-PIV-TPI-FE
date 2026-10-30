@@ -235,6 +235,8 @@ describe('SystemSettingsPageComponent', () => {
 
     expect(follows(element.querySelector('.groups:not(.groups-wide)')!, summary)).toBe(true);
     expect(follows(element.querySelector('.groups-wide')!, summary)).toBe(true);
+    // The sticky preview needs its own stretched block: a grid area alone does not bound it.
+    expect(summary.parentElement?.classList.contains('summary-column')).toBe(true);
 
     const fieldsAfterActions = Array.from(
       element.querySelectorAll<HTMLElement>('input, select, textarea, button'),
