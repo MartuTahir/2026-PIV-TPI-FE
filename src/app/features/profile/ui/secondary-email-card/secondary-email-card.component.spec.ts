@@ -72,6 +72,35 @@ describe('SecondaryEmailCardComponent', () => {
     expect(host.textContent).not.toContain('Código');
   });
 
+  describe('closing the drawer when the request is done', () => {
+    it.each(['verification_resent', 'confirmed'] as const)(
+      'closes the drawer when the parent reports %s',
+      outcome => {
+        create();
+        expect(host.querySelector('generic-input')).toBeNull();
+        clickLabel('Agregar correo');
+        fixture.componentRef.setInput('outcome', 'code_required');
+        fixture.detectChanges();
+        expect(host.querySelector('generic-input')).not.toBeNull();
+
+        fixture.componentRef.setInput('outcome', outcome);
+        fixture.detectChanges();
+
+        expect(host.querySelector('generic-input')).toBeNull();
+      },
+    );
+
+    it('keeps the drawer open while the code is still being asked for', () => {
+      create();
+      clickLabel('Agregar correo');
+      fixture.componentRef.setInput('outcome', 'code_required');
+      fixture.detectChanges();
+
+      expect(host.querySelector('generic-input')).not.toBeNull();
+      expect(host.textContent).toContain('Código');
+    });
+  });
+
   it('shows the address, the pending badge, and resend next to remove, with no replace', () => {
     create('ada@gmail.com', false);
     expect(host.textContent).toContain('ada@gmail.com');

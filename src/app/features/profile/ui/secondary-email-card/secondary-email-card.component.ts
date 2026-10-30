@@ -24,6 +24,12 @@ import { TPipe } from '../../../../core/i18n';
 import { SecondaryEmailResult } from '../../data-access/secondary-email.api';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
+/**
+ * What the parent reports to the card: the server's answer to the address, or `confirmed` once the
+ * code was accepted. The card closes its drawer on `verification_resent` and `confirmed`.
+ */
+export type SecondaryEmailOutcome = SecondaryEmailResult | 'confirmed';
+
 /** Presentational backup-email card. It does not call the backend. */
 @Component({
   selector: 'app-secondary-email-card',
@@ -50,7 +56,7 @@ export class SecondaryEmailCardComponent {
   readonly email = input<string | null>(null);
   readonly verified = input(false);
   readonly busy = input(false);
-  readonly outcome = input<SecondaryEmailResult | null>(null);
+  readonly outcome = input<SecondaryEmailOutcome | null>(null);
   /** Whether a Google account is linked. Its address is the backup address while it is. */
   readonly googleLinked = input(false);
   readonly googleEmail = input<string | null>(null);
@@ -73,7 +79,8 @@ export class SecondaryEmailCardComponent {
 
   constructor() {
     effect(() => {
-      if (this.outcome() === 'verification_resent') {
+      const outcome = this.outcome();
+      if (outcome === 'verification_resent' || outcome === 'confirmed') {
         this.formOpen.set(false);
       }
     });
