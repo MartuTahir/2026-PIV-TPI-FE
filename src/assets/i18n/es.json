@@ -1388,6 +1388,7 @@
       "preparing": "Preparando contenido…",
       "retry": "Continuar al contenido",
       "destinationRequired": "No encontramos ninguna comisión disponible a la que asociar el desafío práctico. Si ya tenés una comisión asignada, reintentá la consulta.",
+      "modalityUnavailable": "El lenguaje elegido no ofrece la modalidad seleccionada. Elegí otra modalidad o cambiá las tecnologías.",
       "bugFixingHint": "El código inicial tiene que traer el bug: al guardar el contenido, la plataforma corre los tests ocultos contra ese código y los que fallan son los que el alumno tiene que arreglar.",
       "refactoringHint": "El código inicial tiene que funcionar: al guardar el contenido, la plataforma corre los tests ocultos contra ese código, congela sus métricas y el alumno debe mejorar la mantenibilidad sin cambiar el comportamiento.",
       "sqlHint": "Se resuelve en el navegador: el servidor corre y corrige el script del alumno contra los datos que cargues. Los cargás en la pantalla siguiente.",

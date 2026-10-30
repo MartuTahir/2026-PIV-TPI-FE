@@ -1103,7 +1103,16 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       return;
     }
     if (this.needsPracticalPreparation() && !this.practicalConfigurationValid()) {
-      this.errorMessage.set(this.i18n.t('challengeForm.practical.destinationRequired'));
+      // A cohort that resolved but a modality the language does not offer is the author's to fix.
+      const modalityOnly =
+        !!this.practicalDestination() && !this.isCreatableType(this.practicalType());
+      this.errorMessage.set(
+        this.i18n.t(
+          modalityOnly
+            ? 'challengeForm.practical.modalityUnavailable'
+            : 'challengeForm.practical.destinationRequired',
+        ),
+      );
       return;
     }
 
