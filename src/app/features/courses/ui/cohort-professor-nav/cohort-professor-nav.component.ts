@@ -1,9 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 
 import { GenericIcon, GenericIconName } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+} from '../../../../core/organization/organization-route.util';
 
 interface NavTab {
   id: string;
@@ -37,7 +41,7 @@ interface NavTab {
               <a
                 class="nav-link"
                 role="menuitem"
-                [routerLink]="['/courses', cohortId(), tab.path]"
+                [routerLink]="[coursesPath, cohortId(), tab.path]"
                 routerLinkActive="active"
                 ariaCurrentWhenActive="page"
                 [routerLinkActiveOptions]="{ exact: tab.exact ?? false }"
@@ -185,6 +189,11 @@ interface NavTab {
 })
 export class CohortProfessorNavComponent {
   readonly cohortId = input.required<string>();
+  /** `/courses` inside the active organization, so routerLinkActive matches the scoped URL. */
+  protected readonly coursesPath = scopeOrganizationPath(
+    organizationPathPrefix(inject(Router).url),
+    '/courses',
+  );
   readonly courseName = input<string>('');
   readonly isSticky = input<boolean>(false);
   readonly canWrite = input<boolean>(true);
@@ -211,8 +220,8 @@ export class CohortProfessorNavComponent {
    */
   private readonly allNavTabs: NavTab[] = [
     this.generalTab,
-    { id: 'dashboard', label: 'courses.nav.dashboard', path: 'dashboard', icon: 'home' },
-    { id: 'ranking', label: 'courses.nav.ranking', path: 'ranking', icon: 'trophy' },
+    { id: 'dashboard', label: 'courses.nav.dashboard', path: 'dashboard', icon: 'eye' },
+    { id: 'ranking', label: 'courses.nav.ranking', path: 'ranking', icon: 'star' },
     { id: 'market', label: 'courses.nav.market', path: 'market', icon: 'bag' },
     { id: 'community', label: 'courses.nav.community', path: 'community', icon: 'chat' },
   ];
@@ -230,7 +239,7 @@ export class CohortProfessorNavComponent {
       id: 'ranking',
       label: 'courses.nav.ranking',
       path: 'ranking',
-      icon: 'trophy',
+      icon: 'star',
     },
     { id: 'market', label: 'courses.nav.market', path: 'market', icon: 'bag' },
     {

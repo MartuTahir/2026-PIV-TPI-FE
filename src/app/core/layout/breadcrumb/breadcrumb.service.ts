@@ -18,6 +18,7 @@ import {
   isPlatformRoute,
   organizationPathPrefix,
   scopeOrganizationPath,
+  stripOrganizationRoutePrefix,
 } from '../../organization/organization-route.util';
 import { PermissionsService } from '../../services/permissions.service';
 import { TokenStoreService } from '../../services/token-store.service';
@@ -97,6 +98,14 @@ export class BreadcrumbService {
         ? navigationFor(this.tokenStore.roles(), can)
         : navigationForRole(role, can);
     const section = [...menu.primary, ...menu.secondary].find(item => isNavItemActive(item, url));
+    // The home page itself: the top bar's home shortcut already names it.
+    if (
+      section &&
+      HOME_PATHS.has(section.path) &&
+      stripOrganizationRoutePrefix(url) === section.path
+    ) {
+      return [];
+    }
     // The home shortcut already is the role's first destination: do not say it twice.
     const sources = this.sources();
     const sectionLabel =

@@ -99,6 +99,21 @@ describe('RouteTabsComponent', () => {
     expect(links[2].getAttribute('aria-current')).toBeNull();
   });
 
+  it('keeps the organization in the links and marks the active tab under /o/:slug', async () => {
+    const { fixture, host } = await createComponent();
+    const router = TestBed.inject(Router);
+    router.resetConfig([{ path: 'o/:slug/users', component: DummyComponent }]);
+
+    await router.navigateByUrl('/o/tup/users');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const links = host.querySelectorAll<HTMLAnchorElement>('a.tpi-tab');
+    expect(links[1].getAttribute('href')).toBe('/o/tup/users');
+    expect(links[1].getAttribute('aria-current')).toBe('page');
+    expect(links[0].getAttribute('aria-current')).toBeNull();
+  });
+
   it('marks the child tab, not its parent, on a nested route', async () => {
     const { fixture, host } = await createComponent({
       items: [

@@ -4,6 +4,11 @@ import { NavigationEnd, Params, Router, RouterLink } from '@angular/router';
 import { filter, map } from 'rxjs';
 
 import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+  stripOrganizationRoutePrefix,
+} from '../../organization/organization-route.util';
+import {
   GenericNavTabItem,
   GenericNavTabLink,
   GenericNavTabs,
@@ -30,7 +35,7 @@ import {
         <ng-template genericNavTabLink let-item let-active="active">
           <a
             class="tpi-tab"
-            [routerLink]="item.href"
+            [routerLink]="scoped(item.href)"
             [queryParams]="queryParams() ?? null"
             [attr.aria-current]="active ? 'page' : null"
           >
@@ -68,10 +73,16 @@ export class RouteTabsComponent {
   /** Query params forwarded to each link. */
   readonly queryParams = input<Params | null>(null);
 
+  /** A tab path inside the active organization, so the link needs no redirect to get there. */
+  protected scoped(href: string | undefined): string | undefined {
+    return href && scopeOrganizationPath(organizationPathPrefix(this.url()), href);
+  }
+
   protected readonly effectiveActiveId = computed(() => {
     const explicit = this.activeId();
     if (explicit !== undefined) return explicit;
-    const url = this.url().split(/[?#]/)[0] ?? '';
+    // Tabs name feature paths; under /o/:slug the URL carries the organization in front.
+    const url = stripOrganizationRoutePrefix(this.url());
     // Longest matching href wins, so a parent tab does not shadow its child tabs.
     const item = this.items()
       .filter(i => i.href !== undefined && (i.href === url || url.startsWith(`${i.href}/`)))
