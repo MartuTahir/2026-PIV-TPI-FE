@@ -4,7 +4,7 @@
     class="grid-card tile-card tpi-card tpi-studs summary-card"
     role="region"
     tabindex="0"
-    [attr.aria-label]="enterLabel() ? enterLabel() + ': ' + course().name : course().name"
+    [attr.aria-label]="course().name"
     [class.status-active]="course().active"
     [class.status-archived]="!course().active"
     [class.has-color]="!!course().color"
@@ -39,7 +39,7 @@
     class="row-card tile-card tpi-card tpi-studs"
     role="region"
     tabindex="0"
-    [attr.aria-label]="enterLabel() ? enterLabel() + ': ' + course().name : course().name"
+    [attr.aria-label]="course().name"
     [class.status-active]="course().active"
     [class.status-archived]="!course().active"
     [class.has-color]="!!course().color"
@@ -81,16 +81,6 @@
       }
 
       <div class="row-action">
-        <generic-button
-          variant="gold"
-          size="sm"
-          type="button"
-          [ariaLabel]="'courses.card.roadmapAria' | t: { name: course().name }"
-          (click)="openRoadmap.emit(course().id)"
-        >
-          <generic-icon name="star" [size]="14" />
-          {{ 'courses.card.roadmap' | t }}
-        </generic-button>
         <a
           genericButton
           variant="ghost"
@@ -109,7 +99,7 @@
     class="grid-card tile-card tpi-card tpi-studs"
     role="region"
     tabindex="0"
-    [attr.aria-label]="enterLabel() ? enterLabel() + ': ' + course().name : course().name"
+    [attr.aria-label]="course().name"
     [class.status-active]="course().active"
     [class.status-archived]="!course().active"
     [class.has-color]="!!course().color"
@@ -197,17 +187,6 @@
     </div>
 
     <footer class="tile-foot grid-foot">
-      <generic-button
-        block
-        variant="gold"
-        size="sm"
-        type="button"
-        [ariaLabel]="'courses.card.roadmapAria' | t: { name: course().name }"
-        (click)="openRoadmap.emit(course().id)"
-      >
-        <generic-icon name="star" [size]="14" />
-        {{ 'courses.card.roadmap' | t }}
-      </generic-button>
       <a
         genericButton
         variant="ghost"

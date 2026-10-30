@@ -1378,7 +1378,7 @@ describe('EntityEditorDialogComponent — challenge handed back by the authoring
   }
 
   function selectedOption(): HTMLElement | null {
-    return (fixture.nativeElement as HTMLElement).querySelector('.challenge-option.selected');
+    return (fixture.nativeElement as HTMLElement).querySelector('.challenge-chosen-name');
   }
 
   beforeEach(() => {
@@ -1396,6 +1396,12 @@ describe('EntityEditorDialogComponent — challenge handed back by the authoring
 
     expect(component.challengeCatalog().status).toBe('ready');
     expect(selectedOption()?.textContent).toContain('Práctica recién creada');
+    component.chooseAnotherChallenge();
+    fixture.detectChanges();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('[role="option"][aria-selected="true"]')
+        ?.textContent,
+    ).toContain('Práctica recién creada');
     expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
       es.challengePool.emptyTitle,
     );
@@ -2005,5 +2011,127 @@ describe('EntityEditorDialogComponent — portal input binding', () => {
     fixture.componentInstance.title.set('Edición posterior');
     fixture.detectChanges();
     expect(fixture.componentInstance.title()).toBe('Edición posterior');
+  });
+});
+
+describe('EntityEditorDialogComponent — quiz questions of the chosen theoretical challenge (G04)', () => {
+  let fixture: ComponentFixture<EntityEditorDialogComponent>;
+  let component: EntityEditorDialogComponent;
+
+  /** Renders a saved node with its challenge chosen, seen by the given professor. */
+  async function openSaved(options: {
+    nodeType: 'practical-challenge' | 'theoretical-challenge';
+    challengeId: string;
+    currentUserId: string | null;
+    isAdmin?: boolean;
+  }): Promise<void> {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', false);
+    fixture.componentRef.setInput('initialTitle', 'Desafío 1');
+    fixture.componentRef.setInput('initialNodeType', options.nodeType);
+    fixture.componentRef.setInput('initialChallengeId', options.challengeId);
+    fixture.componentRef.setInput('challengePool', CHALLENGE_POOL);
+    fixture.componentRef.setInput('canCreateChallenge', true);
+    fixture.componentRef.setInput('currentUserId', options.currentUserId);
+    fixture.componentRef.setInput('isAdmin', options.isAdmin ?? false);
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  function actions(): string {
+    const element = (fixture.nativeElement as HTMLElement).querySelector(
+      '.challenge-chosen-actions',
+    );
+    return element?.textContent ?? '';
+  }
+
+  const THEORETICAL_ID = '22222222-2222-2222-2222-222222222222';
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [provideSpanishI18n()],
+    });
+  });
+
+  it('offers its author "Editar preguntas" and opens the composer through the edit request', async () => {
+    await openSaved({
+      nodeType: 'theoretical-challenge',
+      challengeId: THEORETICAL_ID,
+      currentUserId: 'author-1',
+    });
+    let request: EditChallengeRequest | undefined;
+    component.editChallenge.subscribe(r => (request = r));
+
+    expect(component.chosenQuizEdit()).toBe('available');
+    expect(actions()).toContain(es.teacherCatalog.quizEdit.action);
+    expect(actions()).not.toContain(es.entityEditor.challengeSummary.edit);
+
+    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      'app-quiz-edit-action button',
+    );
+    button?.click();
+
+    expect(request?.challengeType).toBe('THEORETICAL');
+    expect(request?.result.challengeId).toBe(THEORETICAL_ID);
+  });
+
+  it('offers an administrator the questions of a challenge someone else authored', async () => {
+    await openSaved({
+      nodeType: 'theoretical-challenge',
+      challengeId: THEORETICAL_ID,
+      currentUserId: 'admin-1',
+      isAdmin: true,
+    });
+
+    expect(component.chosenQuizEdit()).toBe('available');
+  });
+
+  it('offers no edit of a theoretical challenge another professor authored', async () => {
+    await openSaved({
+      nodeType: 'theoretical-challenge',
+      challengeId: THEORETICAL_ID,
+      currentUserId: 'author-2',
+    });
+
+    expect(component.chosenQuizEdit()).toBeNull();
+    expect(actions()).not.toContain(es.teacherCatalog.quizEdit.action);
+    expect(actions()).not.toContain(es.entityEditor.challengeSummary.edit);
+    expect(actions()).toContain(es.entityEditor.challengeSummary.change);
+  });
+
+  it('opens the questions again once the author replaces an archived challenge with a published one', async () => {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', false);
+    fixture.componentRef.setInput('initialTitle', 'Desafío 1');
+    fixture.componentRef.setInput('initialNodeType', 'theoretical-challenge');
+    fixture.componentRef.setInput('initialChallengeId', 'challenge-archived');
+    fixture.componentRef.setInput('challengeUnavailable', true);
+    fixture.componentRef.setInput('challengePool', CHALLENGE_POOL);
+    fixture.componentRef.setInput('canCreateChallenge', true);
+    fixture.componentRef.setInput('currentUserId', 'author-1');
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    component.selectChallenge(CHALLENGE_POOL.THEORETICAL.challenges[0]);
+    fixture.detectChanges();
+
+    expect(component.archivedChallengeChosen()).toBe(false);
+    expect(component.chosenQuizEdit()).toBe('available');
+  });
+
+  it('keeps the generic "Editar" for a practical challenge', async () => {
+    await openSaved({
+      nodeType: 'practical-challenge',
+      challengeId: '11111111-1111-1111-1111-111111111111',
+      currentUserId: 'author-2',
+    });
+
+    expect(component.chosenQuizEdit()).toBeNull();
+    expect(actions()).toContain(es.entityEditor.challengeSummary.edit);
   });
 });

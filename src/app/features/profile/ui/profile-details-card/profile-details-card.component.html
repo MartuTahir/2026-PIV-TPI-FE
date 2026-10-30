@@ -33,13 +33,13 @@
             (focusout)="touchSelectOnLeave('country', $event)"
           />
 
-          @if (cities(); as cityList) {
+          @if (regions(); as regionList) {
             <generic-select
               class="kit-select"
               variant="listbox"
-              [label]="'profile.details.city' | t"
-              [placeholder]="'profile.details.cityPlaceholder' | t"
-              [options]="cityList"
+              [label]="'profile.details.province' | t"
+              [placeholder]="'profile.details.provincePlaceholder' | t"
+              [options]="regionList"
               [value]="selectValue('city')"
               [disabled]="saving()"
               (valueChange)="setSelect('city', $event)"

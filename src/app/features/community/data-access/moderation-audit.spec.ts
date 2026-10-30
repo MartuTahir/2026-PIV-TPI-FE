@@ -77,6 +77,32 @@ describe('moderation audit mapping', () => {
     expect(moderationAuditActionLabel(englishI18n(), '')).toBe('Unknown action');
   });
 
+  it('keeps the moderator name and the target the backend sends, and defaults them when absent', () => {
+    const [bare] = toModerationAuditPage({ items: [{ id: 'a-1', targetType: 'POST' }] }).items;
+    expect(bare).toMatchObject({
+      moderatorDisplayName: null,
+      targetPostId: null,
+      targetExcerpt: null,
+    });
+
+    const [named] = toModerationAuditPage({
+      items: [
+        {
+          id: 'a-2',
+          targetType: 'ANSWER',
+          moderatorDisplayName: 'Sofía Martínez',
+          targetPostId: 'p-9',
+          targetExcerpt: 'Una respuesta',
+        },
+      ],
+    }).items;
+    expect(named).toMatchObject({
+      moderatorDisplayName: 'Sofía Martínez',
+      targetPostId: 'p-9',
+      targetExcerpt: 'Una respuesta',
+    });
+  });
+
   it('returns an empty page when the body is not an audit page', () => {
     expect(toModerationAuditPage(null)).toEqual({ items: [], page: 0, size: 0, total: 0 });
   });

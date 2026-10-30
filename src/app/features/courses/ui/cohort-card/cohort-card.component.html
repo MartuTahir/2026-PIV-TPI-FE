@@ -92,17 +92,6 @@
 
       <div class="row-head-side">
         <div class="row-action">
-          @if (opensAdventure()) {
-            <generic-button
-              variant="gold"
-              size="sm"
-              [attr.aria-label]="'courses.card.roadmapAria' | t: { name: displayName() }"
-              (click)="openRoadmap.emit(cohort())"
-            >
-              <generic-icon name="star" [size]="14" />
-              {{ 'courses.card.roadmap' | t }}
-            </generic-button>
-          }
           @if (!canMutate()) {
             <span class="read-only-indicator">{{ 'courses.card.readOnly' | t }}</span>
           }
@@ -161,27 +150,12 @@
       }
     </div>
 
-    @if (opensAdventure() || !canMutate()) {
+    @if (!canMutate()) {
       <footer class="tile-foot">
         <div class="actions">
-          @if (opensAdventure()) {
-            <generic-button
-              block
-              class="action-roadmap"
-              variant="gold"
-              size="sm"
-              [attr.aria-label]="'courses.card.roadmapAria' | t: { name: displayName() }"
-              (click)="openRoadmap.emit(cohort())"
-            >
-              <generic-icon name="star" [size]="14" />
-              {{ 'courses.card.roadmap' | t }}
-            </generic-button>
-          }
-          @if (!canMutate()) {
-            <div class="actions-end">
-              <span class="read-only-indicator">{{ 'courses.card.readOnly' | t }}</span>
-            </div>
-          }
+          <div class="actions-end">
+            <span class="read-only-indicator">{{ 'courses.card.readOnly' | t }}</span>
+          </div>
         </div>
       </footer>
     }

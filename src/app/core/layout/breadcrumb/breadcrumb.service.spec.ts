@@ -172,6 +172,169 @@ describe('BreadcrumbService', () => {
     expect(service.items().map(item => item.label)).toEqual(['Cursos', 'Ajustes']);
   });
 
+  describe('route titled like the shell section', () => {
+    const titled = (): { service: BreadcrumbService; router: Router } => {
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([
+            {
+              path: 'courses',
+              title: 'Cursos',
+              children: [{ path: ':id/settings', component: PageStub, title: 'Ajustes' }],
+            },
+          ]),
+          provideFakeI18n({ 'navbar.items.courses': 'Cursos' }),
+        ],
+      });
+      return { service: TestBed.inject(BreadcrumbService), router: TestBed.inject(Router) };
+    };
+
+    it('is dropped when a page replaced the section, so it does not come back after the page crumbs', async () => {
+      const { service, router } = titled();
+      await router.navigateByUrl('/courses/7/settings');
+      TestBed.runInInjectionContext(() =>
+        service.bindPageCrumbs(
+          () => [{ label: 'Cursos' }, { label: 'Programación IV' }],
+          'section',
+        ),
+      );
+
+      expect(service.items().map(item => item.label)).toEqual([
+        'Cursos',
+        'Programación IV',
+        'Ajustes',
+      ]);
+    });
+
+    it('is dropped only once, so a later route crumb with the same title stays', async () => {
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([
+            {
+              path: 'courses',
+              title: 'Cursos',
+              children: [
+                {
+                  path: ':id',
+                  title: 'Detalle',
+                  children: [{ path: 'settings', component: PageStub, title: 'Cursos' }],
+                },
+              ],
+            },
+          ]),
+          provideFakeI18n({ 'navbar.items.courses': 'Cursos' }),
+        ],
+      });
+      const service = TestBed.inject(BreadcrumbService);
+      await TestBed.inject(Router).navigateByUrl('/courses/7/settings');
+      TestBed.runInInjectionContext(() =>
+        service.bindPageCrumbs(() => [{ label: 'Programación IV' }], 'section'),
+      );
+
+      expect(service.items().map(item => item.label)).toEqual([
+        'Programación IV',
+        'Detalle',
+        'Cursos',
+      ]);
+    });
+
+    it('is dropped together with the child routes that inherit its title', async () => {
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([
+            {
+              path: 'courses',
+              title: 'Cursos',
+              children: [{ path: ':id/settings', component: PageStub }],
+            },
+          ]),
+          provideFakeI18n({ 'navbar.items.courses': 'Cursos' }),
+        ],
+      });
+      const service = TestBed.inject(BreadcrumbService);
+      await TestBed.inject(Router).navigateByUrl('/courses/7/settings');
+      TestBed.runInInjectionContext(() =>
+        service.bindPageCrumbs(
+          () => [{ label: 'Cursos' }, { label: 'Programación IV' }],
+          'section',
+        ),
+      );
+
+      expect(service.items().map(item => item.label)).toEqual(['Cursos', 'Programación IV']);
+    });
+
+    it('is absorbed by the section when no page replaced it', async () => {
+      const { service, router } = titled();
+      await router.navigateByUrl('/courses/7/settings');
+
+      expect(service.items().map(item => item.label)).toEqual(['Cursos', 'Ajustes']);
+    });
+
+    it('is dropped after the crumbs a page binds before the routes, so the section is said once', async () => {
+      const { service, router } = titled();
+      await router.navigateByUrl('/courses/7/settings');
+      TestBed.runInInjectionContext(() =>
+        service.bindPageCrumbs(() => [{ label: 'Programación IV' }], 'before'),
+      );
+
+      expect(service.items().map(item => item.label)).toEqual([
+        'Cursos',
+        'Programación IV',
+        'Ajustes',
+      ]);
+    });
+
+    it('is dropped from the course market trail, under the course the course layout binds', async () => {
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([
+            {
+              path: 'courses',
+              title: 'Cursos',
+              children: [
+                {
+                  path: ':id',
+                  component: PageStub,
+                  children: [
+                    {
+                      path: 'market',
+                      title: 'Mercado',
+                      children: [
+                        { path: 'catalog', component: PageStub },
+                        { path: 'goals/:goalId', component: PageStub, title: 'Meta' },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+          ]),
+          provideFakeI18n({ 'navbar.items.courses': 'Cursos' }),
+        ],
+      });
+      const service = TestBed.inject(BreadcrumbService);
+      const router = TestBed.inject(Router);
+      TestBed.runInInjectionContext(() =>
+        service.bindPageCrumbs(() => [{ label: 'Programación IV' }], 'before'),
+      );
+
+      await router.navigateByUrl('/courses/7/market/catalog');
+      expect(service.items().map(item => item.label)).toEqual([
+        'Cursos',
+        'Programación IV',
+        'Mercado',
+      ]);
+
+      await router.navigateByUrl('/courses/7/market/goals/9');
+      expect(service.items().map(item => item.label)).toEqual([
+        'Cursos',
+        'Programación IV',
+        'Mercado',
+        'Meta',
+      ]);
+    });
+  });
+
   describe('parent crumb named by the page', () => {
     const grouped = (): { service: BreadcrumbService; router: Router } => {
       TestBed.configureTestingModule({
