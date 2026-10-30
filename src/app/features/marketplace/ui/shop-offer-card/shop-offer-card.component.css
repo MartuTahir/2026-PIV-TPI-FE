@@ -23,6 +23,12 @@
   cursor: pointer;
 }
 
+/* The whole card is the target, so hovering it must not underline the name like a text link. */
+.open-buy,
+.open-buy:hover {
+  text-decoration: none;
+}
+
 .card:has(.open-buy):hover {
   border-color: var(--border-highlight);
 }

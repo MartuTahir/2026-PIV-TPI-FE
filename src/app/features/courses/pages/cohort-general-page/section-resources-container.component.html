@@ -21,7 +21,7 @@
     (openResource)="openFileById($event)"
     (resourceUploaded)="contentsResource.reload()"
     (openChallenge)="viewChallenge($event)"
-    (removeResource)="askRemoveResource($event)"
+    (removeResource)="removeResource($event)"
     [resourceDetail]="repositoryTree"
   />
   <!-- The folders of a repository, drawn by the roadmap under the row of its reading. -->
@@ -153,14 +153,3 @@
     />
   }
 }
-
-<generic-confirm-modal
-  [open]="resourceToRemove() !== null"
-  [title]="'courses.resources.confirmDelete.title' | t"
-  [message]="'courses.resources.confirmDelete.body' | t: { title: resourceToRemoveTitle() }"
-  [confirmLabel]="'courses.resources.confirmDelete.confirm' | t"
-  [cancelLabel]="'courses.common.cancel' | t"
-  [destructive]="true"
-  (confirmed)="confirmRemoveResource()"
-  (cancelled)="resourceToRemove.set(null)"
-/>

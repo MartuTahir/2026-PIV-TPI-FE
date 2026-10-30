@@ -262,12 +262,6 @@ function deleteCohortErrorKey(status: number): string {
         </generic-callout>
       }
 
-      @if (archiveError()) {
-        <generic-callout tone="danger" [title]="'courses.settings.archiveErrorTitle' | t">
-          <p>{{ archiveError() }}</p>
-        </generic-callout>
-      }
-
       @if (deleteError()) {
         <generic-callout tone="danger" [title]="'courses.settings.deleteErrorTitle' | t">
           <p>{{ deleteError() }}</p>
@@ -371,6 +365,7 @@ function deleteCohortErrorKey(status: number): string {
               [endsInFuture]="endsInFuture()"
               [canWrite]="facade.canWrite()"
               [archiving]="isArchiving()"
+              [archiveError]="archiveError()"
               [(confirmationOpen)]="isArchiveConfirmationOpen"
               (archive)="archiveCohort()"
             />
@@ -932,7 +927,7 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
           this.cohortList.reload();
         },
         error: (error: unknown) => {
-          this.isArchiveConfirmationOpen.set(false);
+          this.isArchiveConfirmationOpen.set(true);
           const message = archiveErrorMessage(error, this.i18n.locale());
           this.archiveError.set(this.i18n.t(message.key, message.params));
         },

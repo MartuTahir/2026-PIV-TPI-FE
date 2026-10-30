@@ -8,11 +8,13 @@ import {
   GenericButtonStyle,
   GenericCard,
   GenericIcon,
+  GenericItemIcon,
   Tone,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { chestPrizeCountText } from '../../data-access/chest-count.text';
+import { chestPrizeIcons } from '../../data-access/chest-prize-icons';
 import {
   ChestAction,
   ChestCommand,
@@ -50,6 +52,7 @@ const CARD_VARIANTS: Readonly<Record<ChestAction, CurrentButtonVariant>> = {
     GenericButtonStyle,
     GenericCard,
     GenericIcon,
+    GenericItemIcon,
     TPipe,
   ],
   template: `
@@ -67,36 +70,56 @@ const CARD_VARIANTS: Readonly<Record<ChestAction, CurrentButtonVariant>> = {
             }
           </div>
 
-          <a class="chest-title-link" [routerLink]="detailLink()">
-            <h3 class="chest-title" [attr.title]="chest().name">{{ chest().name }}</h3>
-          </a>
-
-          @if (chest().description) {
-            <p class="chest-description" [attr.title]="chest().description">
-              {{ chest().description }}
-            </p>
-          }
+          <div class="identity">
+            <span class="chest-art" aria-hidden="true">
+              <generic-item-icon kind="chest" [size]="40" />
+            </span>
+            <div class="identity-text">
+              <!-- Stretched link: the whole card opens the detail; the actions stay above it. -->
+              <a class="chest-title-link" [routerLink]="detailLink()">
+                <!-- ui-review: a long name is clamped to two lines; the hover shows it whole and the heading keeps it for screen readers -->
+                <h3 class="chest-title" [attr.title]="chest().name">{{ chest().name }}</h3>
+              </a>
+              @if (chest().description) {
+                <!-- ui-review: the description is clamped to two lines; the hover shows it whole -->
+                <p class="chest-description" [attr.title]="chest().description">
+                  {{ chest().description }}
+                </p>
+              }
+            </div>
+          </div>
         </header>
 
-        <div class="card-body">
-          <div class="metric price-metric">
-            <span class="metric-label">{{ 'marketplace.chests.manage.form.priceLabel' | t }}</span>
-            <span class="price-value">
-              <generic-icon name="coin" [size]="16" />
-              <strong>{{ chest().coinPrice }}</strong>
-            </span>
+        <dl class="card-body">
+          <div class="metric">
+            <dt class="metric-label">{{ 'marketplace.chests.manage.form.priceLabel' | t }}</dt>
+            <dd class="price-value">
+              <generic-item-icon kind="coin" [size]="18" />
+              <strong class="tpi-num">{{ chest().coinPrice }}</strong>
+            </dd>
           </div>
 
-          <div class="metric prizes-metric">
-            <span class="metric-label">
-              {{ 'marketplace.chests.manage.detail.prizesTitle' | t }}
-            </span>
-            <span class="prizes-value">
-              <generic-icon name="chest" [size]="14" />
-              {{ prizesCountLabel() }}
-            </span>
+          <div class="metric">
+            <dt class="metric-label">{{ 'marketplace.chests.manage.detail.prizesTitle' | t }}</dt>
+            <dd class="prizes-value">
+              <!-- The sprites repeat what the count says, with the icon the professor chose. -->
+              <span class="prize-icons" aria-hidden="true">
+                @for (prize of prizeIcons().icons; track prize.key) {
+                  <generic-item-icon
+                    [kind]="prize.kind"
+                    [tier]="prize.icon.shape"
+                    [variant]="prize.icon.variant"
+                    [size]="24"
+                  />
+                }
+                @if (prizeIcons().hidden > 0) {
+                  <span class="more-prizes">+{{ prizeIcons().hidden }}</span>
+                }
+              </span>
+              <span>{{ prizesCountLabel() }}</span>
+            </dd>
           </div>
-        </div>
+        </dl>
 
         <footer class="card-footer">
           <p class="limit-text">
@@ -181,6 +204,8 @@ export class ChestManageCardComponent {
   protected readonly statusTone = computed<Tone>(
     () => STATUS_TONES[this.chest().status] ?? 'neutral',
   );
+
+  protected readonly prizeIcons = computed(() => chestPrizeIcons(this.chest().prizes));
 
   protected readonly prizesCountLabel = computed(() =>
     chestPrizeCountText(this.chest().prizes.length, this.i18n),

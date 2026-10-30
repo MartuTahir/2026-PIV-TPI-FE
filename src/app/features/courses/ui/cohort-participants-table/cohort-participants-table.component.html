@@ -5,6 +5,9 @@
     <div class="table-wrapper">
       <table class="participants-table">
         <colgroup>
+          @if (canEdit()) {
+            <col class="select-col" />
+          }
           <col class="name-col" />
           <col class="role-col" />
           <col class="group-col" />
@@ -16,6 +19,16 @@
         </colgroup>
         <thead>
           <tr>
+            @if (canEdit()) {
+              <th scope="col" class="select-col">
+                <generic-checkbox
+                  [checked]="isAllSelected()"
+                  [disabled]="selectableParticipants().length === 0"
+                  [attr.aria-label]="'courses.participantsTable.selectAllAria' | t"
+                  (checkedChange)="toggleSelectAll($event)"
+                />
+              </th>
+            }
             <th scope="col" class="name-col tpi-sortable-th" [attr.aria-sort]="ariaSort('name')">
               <!-- ui-kit#55: sortable header button in custom table matching users-list-page pattern -->
               <button type="button" class="tpi-th-content sort" (click)="toggleSort('name')">
@@ -84,9 +97,23 @@
           @for (participant of participants(); track participant.id) {
             <tr
               class="participant-row"
-              [class.editing-row]="activeEditId() === participant.id"
+              [class.editing-row]="isRowEditing(participant)"
               [class.inactive-row]="isInactive(participant)"
+              [class.selected-row]="isSelected(participant.id)"
             >
+              @if (canEdit()) {
+                <td class="select-cell">
+                  <generic-checkbox
+                    [checked]="isSelected(participant.id)"
+                    [disabled]="isInactive(participant)"
+                    [attr.aria-label]="
+                      'courses.participantsTable.selectRowAria'
+                        | t: { name: getDisplayName(participant) }
+                    "
+                    (checkedChange)="toggleSelect(participant.id, $event)"
+                  />
+                </td>
+              }
               <td class="name-cell">
                 @if (participant.userId) {
                   <app-user-mini-profile
@@ -113,7 +140,7 @@
                 </generic-tooltip>
               </td>
               <td class="role-cell">
-                @if (activeEditId() === participant.id && !isInactive(participant)) {
+                @if (isRowEditing(participant)) {
                   <div class="inline-dropdown-container">
                     <button
                       type="button"
@@ -181,7 +208,7 @@
               </td>
               <td class="group-cell">
                 @if (isStudent(participant)) {
-                  @if (activeEditId() === participant.id && !isInactive(participant)) {
+                  @if (isRowEditing(participant)) {
                     <div class="inline-dropdown-container">
                       <button
                         type="button"
@@ -275,7 +302,7 @@
                     [name]="getDisplayName(participant)"
                     [canEdit]="canEdit()"
                     [canViewProgress]="canViewProgress(participant)"
-                    [editing]="activeEditId() === participant.id"
+                    [editing]="isRowEditing(participant)"
                     [inactive]="isInactive(participant)"
                     [canWithdraw]="canManage(participant)"
                     (viewProgress)="viewProgress.emit(participant)"
