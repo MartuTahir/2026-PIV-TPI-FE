@@ -11981,6 +11981,9 @@
         "send": "Enviar",
         "sending": "Enviando…",
         "sent": "Recordatorio enviado.",
+        "sentMany": "Recordatorio enviado a {{ count }} alumnos.",
+        "manyRecipients": "{{ count }} alumnos de la lista",
+        "suggested": "Hola, vimos que hace unos días no avanzás en el curso. Si necesitás una mano, escribinos.",
         "failed": "No pudimos enviar el recordatorio.",
         "close": "Cerrar el recordatorio",
         "cancel": "Cancelar"
@@ -12064,7 +12067,8 @@
         "noMatchHint": "Probá con otro nombre o ajustá los filtros.",
         "noFilterMatchTitle": "Ningún alumno con esos filtros",
         "noFilterMatchBody": "Elegí otras opciones o volvé a ver a todos los alumnos.",
-        "compare": "Comparar alumnos"
+        "compare": "Comparar alumnos",
+        "noticeList": "Avisar a la lista ({{ count }})"
       },
       "courseForm": {
         "course": "Curso",
@@ -12083,6 +12087,7 @@
       "unknownStudent": "Alumno sin datos de cuenta",
       "filterAll": "Todos ({{ count }})",
       "detailAction": "Detalle",
+      "remindAction": "Enviar recordatorio",
       "courseNameUnavailable": "No se pudo leer el nombre del curso.",
       "trend": {
         "WORSENED": "Empeoró",

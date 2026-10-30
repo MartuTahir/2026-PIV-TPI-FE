@@ -566,19 +566,29 @@ export function buildStudentTableColumns(i18n?: I18nPort): GenericTableColumn[] 
 /** Id of the row action that opens the detail of a student. */
 export const DETAIL_ACTION = 'detail';
 
+/** Id of the row action that sends a reminder to one student. */
+export const REMIND_ACTION = 'remind';
+
 /** Row actions of the student table. */
 export const STUDENT_TABLE_ACTIONS: GenericTableAction[] = [
   { id: DETAIL_ACTION, label: 'Detalle' },
 ];
 
 /** Row actions of the student table in the active language. */
-export function buildStudentTableActions(i18n?: I18nPort): GenericTableAction[] {
-  return [
+export function buildStudentTableActions(i18n?: I18nPort, canRemind = false): GenericTableAction[] {
+  const actions: GenericTableAction[] = [
     {
       id: DETAIL_ACTION,
       label: translatedOr(i18n, 'admin.teacherPanel.detailAction', STUDENT_TABLE_ACTIONS[0].label),
     },
   ];
+  if (canRemind) {
+    actions.push({
+      id: REMIND_ACTION,
+      label: translatedOr(i18n, 'admin.teacherPanel.remindAction', 'Enviar recordatorio'),
+    });
+  }
+  return actions;
 }
 
 /**

@@ -6,15 +6,17 @@ import {
   input,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 
 import { GenericButton, GenericModal, GenericTextarea } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { MANUAL_ALERT_MESSAGE_MAX_LENGTH } from '../../../14-alerts/data-access/alerts.models';
 
-/** Maximum length of the notice reason, mirrored from the backend contract. */
-export const NOTICE_REASON_MAX_LENGTH = 500;
+/** Maximum length of the notice reason: the message of a manual alert in the backend contract. */
+export const NOTICE_REASON_MAX_LENGTH = MANUAL_ALERT_MESSAGE_MAX_LENGTH;
 
 /**
  * Accessible modal to send a manual pedagogical notice. It owns the reason and the sending state;
@@ -33,8 +35,11 @@ export class ManualNoticeModalComponent {
   /** Whether the modal is on screen. */
   readonly open = input(false);
 
-  /** Student the notice goes to (name shown, never the id). */
+  /** Who gets the notice: the student's name, or how many students (never the id). */
   readonly studentName = input('');
+
+  /** Text the field starts with each time the modal opens; the teacher edits it before sending. */
+  readonly suggestedReason = input('');
 
   /** Whether a submission is in flight. */
   readonly sending = input(false);
@@ -61,7 +66,7 @@ export class ManualNoticeModalComponent {
     // Clear the field every time the modal opens, so a leftover reason is never resent.
     effect(() => {
       if (this.open()) {
-        this.reason.set('');
+        this.reason.set(untracked(() => this.suggestedReason()));
         this.attempted.set(false);
         this.reasonError.set('');
       }

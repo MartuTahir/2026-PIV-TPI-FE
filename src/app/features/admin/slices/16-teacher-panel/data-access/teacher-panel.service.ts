@@ -96,10 +96,7 @@ export class TeacherPanelService {
 
   /**
    * Sends a manual pedagogical notice to one student. The Backoffice has no notice endpoint of its
-   * own: the notice is a manual alert of the course addressed to that one student
-   * (`POST /reports/alerts/manual`, `backoffice.alerts.read` plus teaching the course). The
-   * idempotency key makes the call safe to retry: the backend returns the stored alert instead of
-   * a duplicate.
+   * own: the notice is a manual alert of the course addressed to that one student.
    *
    * @param courseId course the student belongs to
    * @param studentId student who receives the notice
@@ -112,6 +109,26 @@ export class TeacherPanelService {
     reason: string,
     idempotencyKey: string,
   ): Observable<ManualNoticeResult> {
+    return this.sendManualNotices(courseId, [studentId], reason, idempotencyKey);
+  }
+
+  /**
+   * Sends one manual notice to several students of a course in a single call
+   * (`POST /reports/alerts/manual`, `backoffice.alerts.write` plus teaching the course). The
+   * backend keeps one alert for the whole send, so it shows in the history once, and the
+   * idempotency key makes the call safe to retry: it returns the stored alert, not a duplicate.
+   *
+   * @param courseId course the students belong to
+   * @param studentIds students who receive the notice (500 at most)
+   * @param reason text typed by the teacher
+   * @param idempotencyKey client key (one per attempt, reused on retry)
+   */
+  sendManualNotices(
+    courseId: string,
+    studentIds: readonly string[],
+    reason: string,
+    idempotencyKey: string,
+  ): Observable<ManualNoticeResult> {
     return this.httpService
       .post<ManualAlert, ManualAlertRequest>(
         MANUAL_ALERTS_ENDPOINT,
@@ -120,7 +137,7 @@ export class TeacherPanelService {
           title: MANUAL_NOTICE_TITLE,
           message: reason,
           recipients: 'SELECTED',
-          studentIds: [studentId],
+          studentIds: [...studentIds],
         },
         { headers: { 'Idempotency-Key': idempotencyKey } },
       )

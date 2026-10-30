@@ -138,6 +138,17 @@
             <generic-icon name="users" tone="primary" />
             {{ 'admin.teacherPanel.page.compare' | t }}
           </generic-button>
+          @if (canNoticeList()) {
+            <generic-button
+              variant="secondary"
+              size="sm"
+              type="button"
+              (click)="openRemindModal(rows())"
+            >
+              <generic-icon name="edit" tone="primary" />
+              {{ 'admin.teacherPanel.page.noticeList' | t: { count: rows().length } }}
+            </generic-button>
+          }
         </div>
       </div>
 
@@ -248,15 +259,16 @@
     [canOpenProgress]="selectedProgressLink() !== null"
     [sendingNotice]="remindSending()"
     [noticeSent]="inlineNoticeSent()"
+    [canNotify]="canSendNotices()"
     (closed)="closeDetail()"
     (openProgress)="openSelectedProgress()"
-    (remind)="openRemindModal($event)"
     (sendNotice)="onInlineSendNotice($event)"
   />
 
   <app-manual-notice-modal
     [open]="remindModalOpen()"
-    [studentName]="remindStudent()?.name ?? ''"
+    [studentName]="remindRecipientLabel()"
+    [suggestedReason]="'admin.teacherPanel.notice.suggested' | t"
     [sending]="remindSending()"
     (closed)="closeRemindModal()"
     (confirmed)="confirmRemindNotice($event)"

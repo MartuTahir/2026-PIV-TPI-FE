@@ -2930,11 +2930,11 @@ describe('TeacherPanelPageComponent', () => {
       const testStudent = testRow();
 
       // WHEN
-      comp.openRemindModal(testStudent);
+      comp.openRemindModal([testStudent]);
 
       // THEN
       expect(comp.remindModalOpen()).toBe(true);
-      expect(comp.remindStudent()).toEqual(testStudent);
+      expect(comp.remindStudents()).toEqual([testStudent]);
     });
 
     it('closeRemindModal_whenNotSending_closesModal', () => {
@@ -2970,7 +2970,7 @@ describe('TeacherPanelPageComponent', () => {
       await answer(panel());
       const comp = fixture.componentInstance;
       const testStudent = testRow();
-      comp.openRemindModal(testStudent);
+      comp.openRemindModal([testStudent]);
       const keyBeforeSend = comp.remindIdempotencyKey();
 
       // WHEN
@@ -3014,7 +3014,7 @@ describe('TeacherPanelPageComponent', () => {
       await answer(panel());
       const comp = fixture.componentInstance;
       const testStudent = testRow();
-      comp.openRemindModal(testStudent);
+      comp.openRemindModal([testStudent]);
       const initialKey = comp.remindIdempotencyKey();
 
       // WHEN - first try fails
@@ -3026,7 +3026,7 @@ describe('TeacherPanelPageComponent', () => {
       expect(comp.remindSending()).toBe(false);
       expect(comp.remindModalOpen()).toBe(true);
       expect(comp.remindIdempotencyKey()).toBe(initialKey);
-      expect(toastErrorSpy).toHaveBeenCalledWith('admin.teacherPanel.notice.failed');
+      expect(String(toastErrorSpy.mock.calls[0][0])).toContain('admin.teacherPanel.notice.failed');
 
       // WHEN - retry within the same modal session
       comp.confirmRemindNotice('Error test');
@@ -3055,13 +3055,106 @@ describe('TeacherPanelPageComponent', () => {
       const comp = fixture.componentInstance;
       const testStudent = testRow();
       comp.selectedStudentId.set('stu-1');
-      comp.openRemindModal(testStudent);
+      comp.openRemindModal([testStudent]);
 
       // WHEN
       comp.closeDetail();
 
       // THEN
       expect(comp.selectedStudentId()).toBe('stu-1');
+    });
+
+    const FLUSHED_ALERT = {
+      id: 'not-1',
+      courseId: 'CURS-1',
+      title: 'Aviso del docente',
+      message: 'Aviso',
+      recipients: 'SELECTED',
+      noticesCount: 3,
+      createdBy: 'prof-1',
+      createdAt: '2026-10-16T20:00:00Z',
+      replayed: false,
+    };
+
+    it('table_whenTheAccountCanNotify_offersTheReminderOnEveryRow', async () => {
+      // GIVEN: an ADMIN of an organization, who may send notices
+      TestBed.inject(TokenStoreService).setFromMe(meWithRole('ADMIN'));
+      openCourse();
+      await answer(panel());
+
+      // WHEN
+      const actionIds = fixture.componentInstance.actions().map(action => action.id);
+
+      // THEN
+      expect(actionIds).toEqual(['detail', 'remind']);
+    });
+
+    it('table_whenTheAccountCannotNotify_hidesTheReminderAndTheListNotice', async () => {
+      // GIVEN: a GESTOR, whom the backend refuses on the manual alerts
+      TestBed.inject(TokenStoreService).setFromMe(meWithRole('GESTOR'));
+      openCourse();
+      await answer(panel());
+
+      // THEN
+      const comp = fixture.componentInstance;
+      expect(comp.actions().map(action => action.id)).toEqual(['detail']);
+      expect(comp.canNoticeList()).toBe(false);
+    });
+
+    it('onTableAction_remindOnARow_opensTheModalForThatStudentOnly', async () => {
+      // GIVEN
+      TestBed.inject(TokenStoreService).setFromMe(meWithRole('ADMIN'));
+      openCourse();
+      await answer(panel());
+      const comp = fixture.componentInstance;
+      const row = comp.tableRows()[0];
+
+      // WHEN
+      comp.onTableAction({ row, action: { id: 'remind', label: 'Enviar recordatorio' } });
+
+      // THEN
+      expect(comp.remindModalOpen()).toBe(true);
+      expect(comp.remindStudents().map(student => student.studentId)).toEqual([String(row['id'])]);
+    });
+
+    it('confirmRemindNotice_forTheWholeList_sendsOneAlertWithEveryStudentOfTheList', async () => {
+      // GIVEN: the list on screen holds three students
+      TestBed.inject(TokenStoreService).setFromMe(meWithRole('ADMIN'));
+      const toastSpy = vi.spyOn(TestBed.inject(ToastService), 'success');
+      openCourse();
+      await answer(panel());
+      const comp = fixture.componentInstance;
+      const listed = comp.rows().map(row => row.studentId);
+      expect(comp.canNoticeList()).toBe(true);
+      comp.openRemindModal(comp.rows());
+
+      // WHEN
+      comp.confirmRemindNotice('Recordatorio para todos');
+
+      // THEN: one call, all the ids, and the toast says how many
+      const req = http.expectOne('/api/backoffice/reports/alerts/manual');
+      expect(req.request.body.studentIds).toEqual(listed);
+      expect(req.request.body.recipients).toBe('SELECTED');
+      expect(req.request.body.message).toBe('Recordatorio para todos');
+      req.flush(FLUSHED_ALERT);
+      expect(comp.remindModalOpen()).toBe(false);
+      expect(toastSpy).toHaveBeenCalledWith('admin.teacherPanel.notice.sentMany');
+    });
+
+    it('canNoticeList_whenTheListIsOverWhatOneAlertNames_isNotOffered', async () => {
+      // GIVEN: more students on screen than the 500 one alert can name
+      TestBed.inject(TokenStoreService).setFromMe(meWithRole('ADMIN'));
+      openCourse();
+      await answer(
+        panel({
+          students: Array.from({ length: 501 }, (_, index) =>
+            student({ studentId: `stu-${index}`, riskLevel: 'GREEN' }),
+          ),
+        }),
+      );
+
+      // THEN
+      expect(fixture.componentInstance.canNoticeList()).toBe(false);
     });
 
     it('table_rendersGenericProgressAndGenericBadge_forChallengesAndStatusColumns', async () => {

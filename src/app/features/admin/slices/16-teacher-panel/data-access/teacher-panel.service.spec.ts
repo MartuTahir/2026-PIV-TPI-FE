@@ -275,4 +275,25 @@ describe('TeacherPanelService', () => {
       },
     });
   });
+
+  it('sendManualNotices_postsOneManualAlertNamingEveryStudent', async () => {
+    // GIVEN
+    const studentIds = ['stu-1', 'stu-2', 'stu-3'];
+
+    // WHEN
+    await firstValueFrom(service.sendManualNotices('COH-1', studentIds, 'Para todos', 'key-9'));
+
+    // THEN: one request, one idempotency key, the students in the order given
+    expect(httpService.lastPost).toEqual({
+      url: '/backoffice/reports/alerts/manual',
+      body: {
+        courseId: 'COH-1',
+        title: 'Aviso del docente',
+        message: 'Para todos',
+        recipients: 'SELECTED',
+        studentIds: ['stu-1', 'stu-2', 'stu-3'],
+      },
+      options: { headers: { 'Idempotency-Key': 'key-9' } },
+    });
+  });
 });

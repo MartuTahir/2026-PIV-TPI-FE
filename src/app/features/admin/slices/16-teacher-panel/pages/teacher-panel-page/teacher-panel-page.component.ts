@@ -58,9 +58,11 @@ import {
   toIdentityMap,
 } from '../../data-access/teacher-panel.models';
 import { TeacherPanelService } from '../../data-access/teacher-panel.service';
+import { MANUAL_ALERT_MAX_SELECTED_STUDENTS } from '../../../14-alerts/data-access/alerts.models';
 import { TEACHER_PANEL_HELP_TOPICS } from '../../help-topics';
 import {
   DETAIL_ACTION,
+  REMIND_ACTION,
   STUDENT_PAGE_SIZE,
   buildStudentTableActions,
   StudentRowView,
@@ -386,8 +388,29 @@ export class TeacherPanelPageComponent {
     computation: () => null,
   });
 
-  /** Student whose reminder notice modal is open. */
-  readonly remindStudent = signal<StudentRowView | null>(null);
+  /** Students the reminder modal is about: one from a row, the whole list from the toolbar. */
+  readonly remindStudents = signal<readonly StudentRowView[]>([]);
+
+  /** What the modal shows as the recipient: the student's name, or how many students. */
+  readonly remindRecipientLabel = computed(() => {
+    this.i18n.lang();
+    const students = this.remindStudents();
+    if (students.length === 0) return '';
+    return students.length === 1
+      ? students[0].name
+      : this.i18n.t('admin.teacherPanel.notice.manyRecipients', { count: students.length });
+  });
+
+  /** Whether the account can send notices (`backoffice.alerts.write`). */
+  readonly canSendNotices = computed(() => this.permissions.can('sendStudentNotices'));
+
+  /** Whether the toolbar offers a notice to every student of the list on screen. */
+  readonly canNoticeList = computed(
+    () =>
+      this.canSendNotices() &&
+      this.rows().length > 0 &&
+      this.rows().length <= MANUAL_ALERT_MAX_SELECTED_STUDENTS,
+  );
 
   /** Whether the reminder modal is open. */
   readonly remindModalOpen = signal(false);
@@ -421,7 +444,7 @@ export class TeacherPanelPageComponent {
   });
   readonly actions = computed(() => {
     this.i18n.lang();
-    return buildStudentTableActions(this.i18n);
+    return buildStudentTableActions(this.i18n, this.canSendNotices());
   });
   readonly pageSize = STUDENT_PAGE_SIZE;
 
@@ -678,6 +701,13 @@ export class TeacherPanelPageComponent {
   onTableAction(event: { row: GenericTableRow; action: GenericTableAction }): void {
     if (event.action.id === DETAIL_ACTION) {
       this.openDetail(String(event.row['id']));
+      return;
+    }
+    if (event.action.id === REMIND_ACTION) {
+      const student = this.studentRow(event.row);
+      if (student) {
+        this.openRemindModal([student]);
+      }
     }
   }
 
@@ -700,8 +730,11 @@ export class TeacherPanelPageComponent {
     this.selectedStudentId.set(null);
   }
 
-  openRemindModal(student: StudentRowView): void {
-    this.remindStudent.set(student);
+  openRemindModal(students: readonly StudentRowView[]): void {
+    if (students.length === 0) {
+      return;
+    }
+    this.remindStudents.set(students);
     this.remindIdempotencyKey.set(crypto.randomUUID());
     this.remindModalOpen.set(true);
   }
@@ -772,9 +805,9 @@ export class TeacherPanelPageComponent {
   }
 
   confirmRemindNotice(reason: string): void {
-    const student = this.remindStudent();
+    const students = this.remindStudents();
     const currentCourse = this.course();
-    if (!student || !currentCourse || this.remindSending()) {
+    if (students.length === 0 || !currentCourse || this.remindSending()) {
       return;
     }
 
@@ -786,17 +819,28 @@ export class TeacherPanelPageComponent {
     }
 
     this.teacherPanel
-      .sendManualNotice(currentCourse, student.studentId, reason, idempotencyKey)
+      .sendManualNotices(
+        currentCourse,
+        students.map(student => student.studentId),
+        reason,
+        idempotencyKey,
+      )
       .subscribe({
         next: () => {
           this.remindSending.set(false);
           this.remindModalOpen.set(false);
           this.remindIdempotencyKey.set('');
-          this.toastService.success(this.i18n.t('admin.teacherPanel.notice.sent'));
+          this.toastService.success(
+            students.length === 1
+              ? this.i18n.t('admin.teacherPanel.notice.sent')
+              : this.i18n.t('admin.teacherPanel.notice.sentMany', { count: students.length }),
+          );
         },
-        error: () => {
+        error: (error: unknown) => {
           this.remindSending.set(false);
-          this.toastService.error(this.i18n.t('admin.teacherPanel.notice.failed'));
+          this.toastService.error(
+            `${this.i18n.t('admin.teacherPanel.notice.failed')} ${backofficeErrorText(error, this.i18n).message}`,
+          );
         },
       });
   }

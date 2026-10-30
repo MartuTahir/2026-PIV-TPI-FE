@@ -11981,6 +11981,9 @@
         "send": "Send",
         "sending": "Sending…",
         "sent": "Reminder sent.",
+        "sentMany": "Reminder sent to {{ count }} students.",
+        "manyRecipients": "{{ count }} students of the list",
+        "suggested": "Hi, we noticed you haven't moved forward in the course for a few days. If you need a hand, write to us.",
         "failed": "Could not send the reminder.",
         "close": "Close reminder",
         "cancel": "Cancel"
@@ -12064,7 +12067,8 @@
         "noMatchHint": "Try another name or adjust the filters.",
         "noFilterMatchTitle": "No student with those filters",
         "noFilterMatchBody": "Pick other options or go back to seeing all students.",
-        "compare": "Compare students"
+        "compare": "Compare students",
+        "noticeList": "Notify the list ({{ count }})"
       },
       "courseForm": {
         "course": "Course",
@@ -12083,6 +12087,7 @@
       "unknownStudent": "Student without account data",
       "filterAll": "All ({{ count }})",
       "detailAction": "Details",
+      "remindAction": "Send reminder",
       "courseNameUnavailable": "The course name could not be read.",
       "trend": {
         "WORSENED": "Got worse",

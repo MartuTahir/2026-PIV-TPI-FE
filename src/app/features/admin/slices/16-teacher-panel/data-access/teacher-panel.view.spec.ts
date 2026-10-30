@@ -38,7 +38,9 @@ import {
   rowStudentIds,
   sameIds,
   DETAIL_ACTION,
+  REMIND_ACTION,
   STUDENT_TABLE_ACTIONS,
+  buildStudentTableActions,
   STUDENT_TABLE_COLUMNS,
   toRiskFilter,
   toStudentRows,
@@ -1003,6 +1005,20 @@ describe('toTableRows', () => {
   it('studentTableActions_oneDetailAction_withTheIdThePageListensFor', () => {
     // GIVEN / WHEN / THEN
     expect(STUDENT_TABLE_ACTIONS).toEqual([{ id: DETAIL_ACTION, label: 'Detalle' }]);
+  });
+
+  it('buildStudentTableActions_withoutPermissionToNotify_offersOnlyTheDetail', () => {
+    // GIVEN / WHEN / THEN
+    expect(buildStudentTableActions().map(action => action.id)).toEqual([DETAIL_ACTION]);
+  });
+
+  it('buildStudentTableActions_withPermissionToNotify_addsTheReminderAfterTheDetail', () => {
+    // GIVEN / WHEN
+    const actions = buildStudentTableActions(undefined, true);
+
+    // THEN
+    expect(actions.map(action => action.id)).toEqual([DETAIL_ACTION, REMIND_ACTION]);
+    expect(actions[1].label).toBe('Enviar recordatorio');
   });
 
   it('studentTableColumns_everyColumn_isPlainTextAndNotSortable', () => {

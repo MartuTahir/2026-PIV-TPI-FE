@@ -25,6 +25,7 @@ import { StudentRowView, livesSourceNoteKey } from '../../data-access/teacher-pa
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { TPipe } from '../../../../../../core/i18n';
 import { TeacherPanelLivesHeartsComponent } from '../lives-hearts/lives-hearts.component';
+import { NOTICE_REASON_MAX_LENGTH } from '../manual-notice-modal/manual-notice-modal.component';
 
 /**
  * Everything the panel knows about one student (HU12), in a dialog: who they are, their challenges
@@ -66,8 +67,11 @@ export class TeacherPanelStudentDetailComponent {
   /** Emits when the user closes the dialog. */
   readonly closed = output<void>();
 
-  /** Emitted when the teacher asks to send a manual reminder for this student. */
-  readonly remind = output<StudentRowView>();
+  /** Whether the account may send notices; without it the section is not offered. */
+  readonly canNotify = input<boolean>(true);
+
+  /** Longest notice the backend accepts, shown as the limit of the field. */
+  readonly noticeMaxLength = NOTICE_REASON_MAX_LENGTH;
 
   /** Whether a notice is currently being dispatched through the backend outbox. */
   readonly sendingNotice = input<boolean>(false);
@@ -92,12 +96,12 @@ export class TeacherPanelStudentDetailComponent {
   readonly canSendNotice = computed(
     () =>
       this.noticeReasonTrimmed().length > 0 &&
-      this.noticeReasonTrimmed().length <= 500 &&
+      this.noticeReasonTrimmed().length <= NOTICE_REASON_MAX_LENGTH &&
       !this.sendingNotice(),
   );
 
   /** Remaining characters for the reason input. */
-  readonly remainingChars = computed(() => 500 - this.noticeReason().length);
+  readonly remainingChars = computed(() => NOTICE_REASON_MAX_LENGTH - this.noticeReason().length);
 
   /** i18n key of the note that says the hearts follow a maximum that is not the course's own. */
   readonly livesSourceNote = computed(() => livesSourceNoteKey(this.row()?.livesSource));

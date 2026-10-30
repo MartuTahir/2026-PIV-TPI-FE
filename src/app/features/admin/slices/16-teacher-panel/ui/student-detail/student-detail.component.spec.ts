@@ -549,15 +549,36 @@ describe('TeacherPanelStudentDetailComponent', () => {
     const form = fixture.debugElement.query(By.css('.notice-inline-form'));
     expect(form).not.toBeNull();
     expect(fixture.componentInstance.showNoticeForm()).toBe(true);
-    expect(fixture.componentInstance.remainingChars()).toBe(500);
+    expect(fixture.componentInstance.remainingChars()).toBe(450);
+  });
+
+  it('inlineNotice_whenTheAccountCannotNotify_isNotOffered', () => {
+    // GIVEN: the page says the account has no `backoffice.alerts.write`
+    fixture.componentRef.setInput('canNotify', false);
+    show(student());
+
+    // THEN
+    expect(fixture.debugElement.query(By.css('.notice-section'))).toBeNull();
+  });
+
+  it('inlineNotice_whenTheReasonPassesWhatTheBackendAccepts_cannotBeSent', () => {
+    // GIVEN: 451 characters, one over the 450 of a manual alert message
+    show(student());
+    fixture.componentInstance.toggleNoticeForm();
+
+    // WHEN
+    fixture.componentInstance.onReasonInput('a'.repeat(451));
+
+    // THEN
+    expect(fixture.componentInstance.canSendNotice()).toBe(false);
+    fixture.componentInstance.onReasonInput('a'.repeat(450));
+    expect(fixture.componentInstance.canSendNotice()).toBe(true);
   });
 
   it('inlineNotice_whenReasonTyped_updatesValidityAndEmitsOnSubmit', () => {
     // GIVEN
     let emittedNotice: { student: StudentRowView; reason: string } | null = null;
-    let emittedRemind: StudentRowView | null = null;
     fixture.componentInstance.sendNotice.subscribe(val => (emittedNotice = val));
-    fixture.componentInstance.remind.subscribe(val => (emittedRemind = val));
     const currentStudent = student();
     show(currentStudent);
     fixture.componentInstance.toggleNoticeForm();
@@ -579,8 +600,6 @@ describe('TeacherPanelStudentDetailComponent', () => {
       student: currentStudent,
       reason: 'Por favor entrega el TP 1',
     });
-    // Luciano review: submitting inline notice must NOT trigger remind event or open modal
-    expect(emittedRemind).toBeNull();
     // Draft stays open until confirmed success
     expect(fixture.componentInstance.showNoticeForm()).toBe(true);
     expect(fixture.componentInstance.noticeReason()).toBe('   Por favor entrega el TP 1   ');
