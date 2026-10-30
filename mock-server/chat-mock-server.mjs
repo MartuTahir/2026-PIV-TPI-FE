@@ -694,11 +694,13 @@ app.get('/api/engine-challenge/attempts/me', (_req, res) => {
   res.json({ content: [], total_elements: 0, total_pages: 0, number: 0, size: 10 });
 });
 
-// ── Stub: /api/notifications endpoints the app loads but chat mock doesn't need ─
+// ── Stub: endpoints the app loads but the chat mock doesn't implement ────────
 app.get('/api/notifications/external-invitations', (_req, res) => res.json([]));
 app.get('/api/notifications/bell', (_req, res) => res.json({ count: 0, items: [] }));
 app.get('/api/notifications/wellbeing', (_req, res) => res.json([]));
 app.get('/api/notifications/chat/directory/people', (_req, res) => res.json([]));
+app.get('/api/users/me/activity', (_req, res) => res.json([]));
+app.get('/api/users/preferences', (_req, res) => res.json({}));
 
 // Catch-all for any other /api/notifications path
 app.use((req, res, next) => {
@@ -896,13 +898,6 @@ setInterval(() => {
   });
 }, 15_000);
 
-// ── Stub: endpoints the platform loads but the chat mock doesn't implement ────
-app.get('/api/notifications/external-invitations', (_req, res) => res.json([]));
-app.get('/api/notifications/bell', (_req, res) => res.json({ count: 0, items: [] }));
-app.get('/api/notifications/wellbeing', (_req, res) => res.json([]));
-app.get('/api/users/me/activity', (_req, res) => res.json([]));
-app.get('/api/users/preferences', (_req, res) => res.json({}));
-app.get('/api/notifications/chat/directory/people', (_req, res) => res.json([]));
 
 // ─── Start ────────────────────────────────────────────────────────────────────
 
