@@ -7138,6 +7138,11 @@
           "rarities": "Rarezas",
           "review": "Revisar"
         },
+        "pending": {
+          "prizes": "Acá vas a elegir los premios del cofre. Este paso todavía no está disponible.",
+          "rarities": "Acá vas a definir el peso de cada rareza. Este paso todavía no está disponible.",
+          "review": "Acá vas a revisar el cofre antes de guardarlo o publicarlo. Este paso todavía no está disponible."
+        },
         "frozenNotice": "Los premios y pesos de rareza quedan fijos porque este cofre ya fue publicado.",
         "data": {
           "title": "Datos del cofre",

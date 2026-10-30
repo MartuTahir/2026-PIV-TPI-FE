@@ -79,7 +79,7 @@
 }
 
 .chest-name.is-fallback {
-  color: var(--tpi-text-muted);
+  color: var(--tpi-text-secondary);
   font-style: italic;
 }
 
@@ -93,7 +93,7 @@
 }
 
 .price-placeholder {
-  color: var(--tpi-text-muted);
+  color: var(--tpi-text-secondary);
 }
 
 .preview-meta {
@@ -126,6 +126,6 @@
 }
 
 .prizes-empty {
-  color: var(--tpi-text-muted);
+  color: var(--tpi-text-secondary);
   font-style: italic;
 }

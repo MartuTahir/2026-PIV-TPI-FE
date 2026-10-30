@@ -67,7 +67,8 @@ describe('ChestEditorComponent', () => {
     expect(component.step()).toBe(1);
     expect(component.prevStepLabel()).toBe('Volver a Datos');
     expect(component.nextStepLabel()).toBe('Siguiente: Rarezas');
-    expect(text()).toContain('Premios del cofre');
+    expect(text()).toContain('Acá vas a elegir los premios del cofre.');
+    expect(text()).not.toContain('Task #');
 
     component.back();
     fixture.detectChanges();

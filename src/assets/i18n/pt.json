@@ -7137,6 +7137,11 @@
           "rarities": "Raridades",
           "review": "Revisar"
         },
+        "pending": {
+          "prizes": "Aqui você vai escolher os prêmios do baú. Esta etapa ainda não está disponível.",
+          "rarities": "Aqui você vai definir o peso de cada raridade. Esta etapa ainda não está disponível.",
+          "review": "Aqui você vai revisar o baú antes de salvá-lo ou publicá-lo. Esta etapa ainda não está disponível."
+        },
         "frozenNotice": "Os prêmios e pesos de raridade ficam fixos porque este baú já foi publicado.",
         "data": {
           "title": "Dados do baú",

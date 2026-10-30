@@ -7,7 +7,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { Router, ActivatedRoute } from '@angular/router';
+import { Router } from '@angular/router';
 
 import {
   GenericButton,
@@ -26,6 +26,10 @@ import { ApiFieldErrors, CatalogManageService } from '../../data-access/catalog-
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { ChestManageService } from '../../data-access/chest-manage.service';
 import { ChestOfferOption, toChestOfferOptions } from '../../data-access/chest-prize-offers';
+import {
+  CHEST_STEP_EDITOR_ENABLED,
+  wizardRequested,
+} from '../../data-access/chest-step-editor.flag';
 import { ChestRequest, ChestWarning } from '../../data-access/chest.models';
 import { FormLeave } from '../../data-access/form-leave';
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
@@ -72,22 +76,18 @@ export class ChestEditManagePageComponent implements LeaveConfirmable {
   private readonly catalogManage = inject(CatalogManageService);
   private readonly contextService = inject(CourseMarketContextService);
   private readonly router = inject(Router);
-  private readonly route = inject(ActivatedRoute);
   private readonly permissions = inject(PermissionsService);
   private readonly toast = inject(ToastService);
+  private readonly stepEditorEnabled = inject(CHEST_STEP_EDITOR_ENABLED);
   protected readonly link = injectManageMarketLink();
 
   readonly courseId = input.required<string>();
   readonly chestId = input.required<string>();
 
-  /** Dev flag / query param (?wizard=true) to test the new step editor ahead of #14156. */
-  readonly wizard = input(false);
-  readonly useWizard = computed<boolean>(
-    () =>
-      this.wizard() ||
-      this.route.snapshot.queryParamMap.has('wizard') ||
-      this.route.snapshot.queryParamMap.get('editor') === 'stepper',
-  );
+  /** `?wizard=true` (bound by the router) asks for the step editor while it is built (Taiga #14153–#14156). */
+  readonly wizard = input(false, { transform: wizardRequested });
+  /** The step editor opens only where the environment allows it, so production keeps the form. */
+  readonly useWizard = computed<boolean>(() => this.stepEditorEnabled && this.wizard());
 
   private readonly form = viewChild(ChestFormComponent);
   private readonly editor = viewChild(ChestEditorComponent);

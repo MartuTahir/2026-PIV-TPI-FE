@@ -7138,6 +7138,11 @@
           "rarities": "Rarities",
           "review": "Review"
         },
+        "pending": {
+          "prizes": "Here you will choose the prizes of the chest. This step is not available yet.",
+          "rarities": "Here you will set the weight of each rarity. This step is not available yet.",
+          "review": "Here you will review the chest before saving or publishing it. This step is not available yet."
+        },
         "frozenNotice": "Prizes and rarity weights are locked because this chest was already published.",
         "data": {
           "title": "Chest details",

@@ -33,7 +33,16 @@
   padding: 0;
   border: 0;
   min-width: 0;
+}
+
+/* The pane takes the focus on each step change (tabindex="-1"): visible only for the keyboard. */
+.pane:focus {
   outline: none;
+}
+
+.pane:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 3px;
 }
 
 .placeholder-pane {
@@ -63,7 +72,7 @@
 .pane-hint {
   margin: 0;
   font-size: var(--fs-small);
-  color: var(--tpi-text-muted);
+  color: var(--tpi-text-secondary);
 }
 
 .actions {
