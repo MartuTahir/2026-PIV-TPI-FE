@@ -29,29 +29,18 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   MAX_MODERATION_REASON_LENGTH,
   type FeedItem,
-  type PostModerationAction,
+  type ModerationSubmission,
+  type PostModerationPanelAction,
 } from '../../data-access/community.models';
 import { reasonIsOptional } from '../../data-access/community.view';
+
+export type { ModerationSubmission, PostModerationPanelAction };
 
 /** Milliseconds the moderator stops typing before the search runs. */
 export const DUPLICATE_SEARCH_DEBOUNCE_MS = 300;
 
 /** Fewest characters worth searching for. */
 export const DUPLICATE_SEARCH_MIN_LENGTH = 2;
-
-/**
- * Action the panel can ask a reason for. Featuring is one backend action (`FEATURE` toggles
- * it), but the panel words turning it on and off differently; `DUPLICATE` also asks which
- * question is the original.
- */
-export type PostModerationPanelAction =
-  PostModerationAction | 'FEATURE' | 'UNFEATURE' | 'DUPLICATE';
-
-/** What the moderator wrote: the reason and, for a duplicate, the original question. */
-export interface ModerationSubmission {
-  readonly reason: string;
-  readonly canonicalPostId?: string;
-}
 
 /**
  * Inline panel of a moderation action on a question (close, reopen, lock, unlock, feature,
