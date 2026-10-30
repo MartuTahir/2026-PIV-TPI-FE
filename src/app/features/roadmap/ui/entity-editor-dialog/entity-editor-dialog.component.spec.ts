@@ -1850,14 +1850,12 @@ describe('EntityEditorDialogComponent — node type hidden when the challenge se
     return fixture;
   }
 
-  it('hides the node type when the challenge sets it', async () => {
+  it('never offers the node type: the menu that creates the node already chose it', async () => {
     const fixture = await openNewChallengeNode();
     const labels = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(labels()).toContain('Tipo de nodo');
 
-    fixture.componentRef.setInput('hideNodeType', true);
-    fixture.detectChanges();
-
+    // The header carries the type as a badge; a select would let the teacher change it from here
+    // and lose the chosen challenge on the way, which no screen offers any more.
     expect(labels()).not.toContain('Tipo de nodo');
   });
 });

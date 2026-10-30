@@ -221,9 +221,6 @@
       [isNew]="e.isNew"
       [canCreateChallenge]="canAuthorChallenges()"
       [challengeAuthoring]="challengeAuthoring()"
-      [hideNodeType]="
-        e.nodeType === 'theoretical-challenge' || e.nodeType === 'practical-challenge'
-      "
       [ruleCandidates]="e.nodeId ? nodeCandidates(e.nodeId) : []"
       [ruleOptions]="editingRuleOptions()"
       [initialRuleIds]="e.ruleIds ?? (e.nodeId ? savedPrerequisitesOf(e.nodeId) : [])"

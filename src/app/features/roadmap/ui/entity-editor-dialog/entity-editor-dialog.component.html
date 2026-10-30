@@ -199,6 +199,7 @@
               (click)="requestNewChallenge()"
               [disabled]="challengeAuthoring()"
             >
+              <generic-icon name="plus" [size]="16" />
               {{
                 (challengeAuthoring()
                   ? 'entityEditor.challengeOpening'
@@ -305,7 +306,7 @@
                   >
                     <span class="radio-dot" aria-hidden="true"></span>
                     <span class="challenge-option-copy">
-                      <strong class="item-name">
+                      <strong class="item-name picker-item-name">
                         {{ challenge.title || ('entityEditor.challengeList.untitled' | t) }}
                       </strong>
                       <span class="challenge-option-meta">
@@ -364,15 +365,6 @@
             [rows]="3"
             [(value)]="description"
           />
-
-          <!-- From «Actividad o recurso» the menu already chose the type. -->
-          @if (kind() === 'node' && !hideNodeType() && !contentFromMenu()) {
-            <generic-select
-              [label]="'entityEditor.nodeType' | t"
-              [options]="nodeTypeOptions()"
-              [(value)]="nodeTypeValue"
-            />
-          }
           @if (kind() === 'node' && supportsChallengeConfig()) {
             <div class="icon-field">
               <span class="icon-label">{{ 'entityEditor.icon' | t }}</span>

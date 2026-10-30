@@ -20826,7 +20826,6 @@
     },
     "type": "Type",
     "resourceUrl": "Resource URL",
-    "nodeType": "Node type",
     "materialsLoading": "Loading the materials of the unit",
     "materialsErrorTitle": "The materials could not be loaded",
     "materialsErrorBody": "The files service did not answer. The linked material stays unchanged until the connection is back.",

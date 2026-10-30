@@ -20813,7 +20813,6 @@
     },
     "type": "Tipo",
     "resourceUrl": "URL do recurso",
-    "nodeType": "Tipo de nó",
     "materialsLoading": "Carregando materiais da unidade",
     "materialsErrorTitle": "Não foi possível carregar os materiais",
     "materialsErrorBody": "O serviço de arquivo não respondeu. O material vinculado permanece inalterado até que a conexão seja restabelecida.",

@@ -418,7 +418,6 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly canCreateChallenge = input(false);
   readonly challengeAuthoring = input(false);
   /** Hides the node type: a challenge node takes it from the challenge chosen in the list. */
-  readonly hideNodeType = input(false);
 
   /**
    * Saved difficulty of a challenge node. Only the difficulty is offered: the backend does not
@@ -665,18 +664,6 @@ export class EntityEditorDialogComponent implements OnInit {
   );
   /** Set once the initial values are applied, so linking on the way back is not overwritten. */
   private readonly initialized = signal(false);
-
-  /**
-   * A new reading opened from «Añadir contenido → Actividad o recurso»: the menu already chose
-   * the type, so the dialog does not offer changing it.
-   */
-  readonly contentFromMenu = computed(
-    () =>
-      this.kind() === 'node' &&
-      this.isNew() &&
-      this.canAddResource() &&
-      this.initialNodeType() === 'theory',
-  );
 
   /** Offers every resource source when the hosting Courses section can publish it. */
   readonly offerResourceChoice = computed(
@@ -1872,19 +1859,6 @@ export class EntityEditorDialogComponent implements OnInit {
     }));
   });
 
-  /** Node types the dialog can set. */
-  readonly nodeTypeOptions = computed<GenericSelectOption[]>(() => {
-    this.i18n.lang();
-    // An exam is not a modality of its own: it is the «es un examen» switch of the node options,
-    // which keeps the chosen challenge instead of dropping it as a type change would.
-    return this.nodeTypes
-      .filter(type => type !== 'boss')
-      .map(type => ({
-        value: type,
-        label: this.i18n.t(this.nodeTypeLabel[type]),
-      }));
-  });
-
   /** Whether the node options card offers the exam switch: only a node that carries a challenge. */
   readonly showsExamOption = computed(
     () => this.kind() === 'node' && this.supportsChallengeConfig(),
@@ -2627,14 +2601,6 @@ export class EntityEditorDialogComponent implements OnInit {
     this.type.set(
       this.types.includes(value as AttachmentType) ? (value as AttachmentType) : 'document',
     );
-  }
-
-  get nodeTypeValue(): string {
-    return this.nodeType();
-  }
-  set nodeTypeValue(value: string) {
-    const type = this.nodeTypes.includes(value as NodeType) ? (value as NodeType) : 'theory';
-    if (type !== this.nodeType()) this.changeNodeType(type);
   }
 
   /** Value of the native color input (no `Generic*` colour picker exists yet). */
