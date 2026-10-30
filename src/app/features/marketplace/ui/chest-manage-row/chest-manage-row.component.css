@@ -1,11 +1,15 @@
 :host {
-  display: block;
+  /* A subgrid of `.chests-list` (chests-manage-page): the list owns the tracks and is the container. */
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
   min-width: 0;
 }
 
 .chest-row {
   display: grid;
-  grid-template-columns: auto 1fr auto auto;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
   align-items: center;
   gap: var(--space-4);
   padding: var(--space-3) var(--space-4);
@@ -104,20 +108,29 @@
 
 .actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
 }
 
-@media (width <= 768px) {
+/*
+ * Below the width the four tracks need (a draft offers four buttons), the row leaves the subgrid
+ * and stacks the facts and the actions under the name, like ui/goal-row.
+ */
+@container (width < 60rem) {
+  :host {
+    display: block;
+  }
+
   .chest-row {
-    grid-template-columns: auto 1fr;
-    grid-template-rows: auto auto auto;
+    grid-template-columns: auto minmax(0, 1fr);
+    row-gap: var(--space-2);
   }
 
-  .facts {
-    grid-column: 1 / -1;
-  }
-
+  .facts,
   .actions {
     grid-column: 1 / -1;
+    justify-content: flex-start;
   }
 }

@@ -17,7 +17,7 @@ describe('attachmentPreviewKind', () => {
     ['schema.sql', 'text'],
     ['data.json', 'text'],
     ['notes.txt', 'text'],
-    ['guide.pdf', 'none'],
+    ['guide.pdf', 'pdf'],
     ['source.zip', 'none'],
     ['logo.svg', 'none'],
     ['photo.jpeg', 'none'],

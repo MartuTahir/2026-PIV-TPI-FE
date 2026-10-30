@@ -41,7 +41,7 @@ The back link is **automatic**: with no `backLink` input it goes to the parent c
 </app-page>
 ```
 
-A help button (`app-help-hint`) that explains the screen goes beside the title: mark it `besideTitle` inside `<app-page>`.
+A help button (`app-help-hint`) that explains the screen goes beside the title: mark it `titleAside` inside `<app-page>`.
 
 Pass `backLink` (+ `backQueryParams`) only when the way back needs state the crumb drops (class S: a tab, filters, origin). The destination name still comes from the parent crumb, so `backLabel` is only needed when the destination is not the parent.
 

@@ -211,6 +211,8 @@ export class CohortGradesPageComponent {
   });
 
   /** A chosen challenge narrows the grade detail while student/group filters narrow the roster. */
+  readonly isChallengeFiltered = computed(() => Boolean(this.challengeFilter()));
+
   readonly shownColumns = computed(() => {
     const challengeId = this.challengeFilter();
     return challengeId

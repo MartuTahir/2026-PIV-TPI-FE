@@ -42,6 +42,26 @@ describe('correction queue (HU123)', () => {
       expect(groups[0]?.answers.map(answer => answer.item.correctionId)).toEqual(['a', 'c']);
     });
 
+    it('puts the answers to the same question together, in the order each question first showed up', () => {
+      const asked = (id: string, statement: string): PendingCorrection => ({
+        ...item(id),
+        statement,
+      });
+      const [group] = groupQueue(
+        [
+          asked('a', 'Polimorfismo'),
+          asked('b', 'Herencia'),
+          asked('c', 'Polimorfismo'),
+          asked('d', 'Herencia'),
+        ],
+        [],
+        [],
+        ['a', 'b', 'c', 'd'],
+      );
+
+      expect(group?.answers.map(answer => answer.item.correctionId)).toEqual(['a', 'c', 'b', 'd']);
+    });
+
     it('keeps a graded answer in its place instead of moving it to the end', () => {
       const b = item('b');
       const groups = groupQueue([item('a'), item('c')], [], [graded(b)], ['a', 'b', 'c']);

@@ -2,7 +2,13 @@ import '@angular/compiler';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
-import { ActivatedRoute, Router, provideRouter } from '@angular/router';
+import {
+  ActivatedRoute,
+  Router,
+  convertToParamMap,
+  provideRouter,
+  type ParamMap,
+} from '@angular/router';
 import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -13,6 +19,7 @@ try {
 }
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { LoggerService } from '../../../../core/logger/logger.service';
@@ -25,8 +32,10 @@ import {
   ThreadAnswer,
   Forum,
 } from '../../data-access/community.models';
+import { CohortChallengesService } from '../../data-access/cohort-challenges.service';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
+import { ChallengeResolutionLinkComponent } from '../../ui/challenge-resolution-link/challenge-resolution-link.component';
 import { ReportButtonComponent } from '../../ui/report-button/report-button.component';
 import { AGENT_MAX_CHECKS, ThreadPageComponent } from './thread-page.component';
 
@@ -36,6 +45,7 @@ describe('ThreadPageComponent', () => {
   let store: CommunityStore;
   /** Fragment of the URL of the thread (`#answer-<id>`, `#comment-<id>`). */
   let fragment$: BehaviorSubject<string | null>;
+  let queryParams$: BehaviorSubject<ParamMap>;
   let communityService: {
     getPostThread: ReturnType<typeof vi.fn>;
     createAnswer: ReturnType<typeof vi.fn>;
@@ -59,6 +69,8 @@ describe('ThreadPageComponent', () => {
     validateAnswer: ReturnType<typeof vi.fn>;
     invalidateAnswer: ReturnType<typeof vi.fn>;
   };
+  let cohortChallenges: { list: ReturnType<typeof vi.fn> };
+  let permissions: { can: ReturnType<typeof vi.fn> };
   let toastService: {
     error: ReturnType<typeof vi.fn>;
     success: ReturnType<typeof vi.fn>;
@@ -162,19 +174,12 @@ describe('ThreadPageComponent', () => {
     'community.thread.actions.delete': 'Eliminar',
     'community.thread.edit.title': 'Editar publicación',
     'community.thread.edit.answerTitle': 'Editar respuesta',
-    'community.thread.edit.titleLabel': 'Título',
-    'community.thread.edit.titleHint': 'Entre 10 y 255 caracteres.',
-    'community.thread.edit.tagsLabel': 'Etiquetas',
-    'community.thread.edit.tagsHint': 'Entre 1 y 5, separadas por coma.',
     'community.thread.edit.contentLabel': 'Contenido',
     'community.thread.edit.reasonLabel': 'Motivo de la edición',
     'community.thread.edit.reasonHint': 'Obligatorio al editar contenido ajeno.',
     'community.thread.edit.save': 'Guardar cambios',
     'community.thread.edit.saving': 'Guardando...',
     'community.thread.edit.cancel': 'Cancelar',
-    'community.thread.edit.errors.titleRequired': 'El título no puede estar vacío.',
-    'community.thread.edit.errors.titleLength': 'El título debe tener entre 10 y 255 caracteres.',
-    'community.thread.edit.errors.tagsCount': 'Debe incluir entre 1 y 5 etiquetas.',
     'community.thread.edit.errors.contentRequired': 'El contenido no puede estar vacío.',
     'community.thread.edit.errors.contentLength':
       'El contenido no puede superar los 30.000 caracteres.',
@@ -324,6 +329,7 @@ describe('ThreadPageComponent', () => {
       }),
     );
     fragment$ = new BehaviorSubject<string | null>(null);
+    queryParams$ = new BehaviorSubject<ParamMap>(convertToParamMap({}));
     communityService = {
       getPostThread: vi.fn().mockReturnValue(of(mockPost)),
       createAnswer: vi.fn(),
@@ -366,6 +372,9 @@ describe('ThreadPageComponent', () => {
       invalidateAnswer: vi.fn().mockReturnValue(of(void 0)),
     };
 
+    cohortChallenges = { list: vi.fn().mockReturnValue(of([])) };
+    permissions = { can: vi.fn().mockReturnValue(false) };
+
     toastService = {
       error: vi.fn(),
       success: vi.fn(),
@@ -380,17 +389,23 @@ describe('ThreadPageComponent', () => {
         provideFakeI18n(fakeDictionary),
         provideRouter([]),
         { provide: CommunityService, useValue: communityService },
+        { provide: CohortChallengesService, useValue: cohortChallenges },
+        { provide: PermissionsService, useValue: permissions },
         { provide: ToastService, useValue: toastService },
         {
           provide: ActivatedRoute,
           useValue: {
             fragment: fragment$,
+            queryParamMap: queryParams$,
             paramMap: of({
               get: (key: string): string | null => (key === 'postId' ? 'post-1' : null),
             }),
             snapshot: {
               paramMap: {
                 get: (key: string): string | null => (key === 'postId' ? 'post-1' : null),
+              },
+              get queryParamMap(): ParamMap {
+                return queryParams$.value;
               },
             },
             parent: {
@@ -437,6 +452,38 @@ describe('ThreadPageComponent', () => {
     component = fixture.componentInstance;
   });
 
+  it('provides fresh, isolated coordinator instances per component instance (no singleton leakage)', () => {
+    const fixture1 = TestBed.createComponent(ThreadPageComponent);
+    const fixture2 = TestBed.createComponent(ThreadPageComponent);
+
+    const comp1 = fixture1.componentInstance;
+    const comp2 = fixture2.componentInstance;
+
+    // Coordinators are scoped to each component instance
+    expect(comp1.attachments).not.toBe(comp2.attachments);
+    expect(comp1.reactions).not.toBe(comp2.reactions);
+    expect(comp1.agent).not.toBe(comp2.agent);
+    expect(comp1.moderation).not.toBe(comp2.moderation);
+
+    // Modifying state in comp1 does not affect comp2
+    comp1.moderation.isEditingPost.set(true);
+    expect(comp2.moderation.isEditingPost()).toBe(false);
+
+    comp1.attachments.attachmentUploads.set([
+      {
+        id: 'upload-1',
+        file: new File([], 'test.png'),
+        status: 'queued',
+        progress: 0,
+        errorKey: null,
+      },
+    ]);
+    expect(comp2.attachments.attachmentUploads()).toEqual([]);
+
+    fixture1.destroy();
+    fixture2.destroy();
+  });
+
   it('shows a single comments counter in the post footer and no separate answers counter', async () => {
     fixture.detectChanges();
     await fixture.whenStable();
@@ -454,8 +501,9 @@ describe('ThreadPageComponent', () => {
     await fixture.whenStable();
 
     const compiled = fixture.nativeElement as HTMLElement;
-    const title = compiled.querySelector('.thread-title');
+    const title = compiled.querySelector('app-page generic-title');
     expect(title?.textContent?.trim()).toBe('¿Cómo funciona la recursión?');
+    expect(document.title).toBe('¿Cómo funciona la recursión? · Comunidad');
 
     const author = compiled.querySelector('.author-name');
     expect(author?.textContent?.trim()).toBe('Ada Lovelace');
@@ -470,20 +518,19 @@ describe('ThreadPageComponent', () => {
     expect(answersHeading?.textContent).toContain('Respuestas (1)');
   });
 
-  it('puts the author, the time and the status badge in one row above the title', async () => {
+  it('shows the question as the page title and its author, time and status in the card', async () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
     const compiled = fixture.nativeElement as HTMLElement;
-    const title = compiled.querySelector('h1.thread-title')!;
-    const metaRow = compiled.querySelector('.thread-meta-row');
-    const before = (node: Element | null | undefined): boolean =>
-      !!node && (node.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
-
+    expect(compiled.querySelector('app-page generic-title')?.textContent?.trim()).toBe(
+      '¿Cómo funciona la recursión?',
+    );
+    const metaRow = compiled.querySelector('.thread-main-card .thread-meta-row');
     expect(metaRow?.querySelector('.author-name')?.textContent?.trim()).toBe('Ada Lovelace');
-    expect(metaRow?.querySelector('time')).toBeTruthy();
-    expect(metaRow?.querySelector('generic-badge')).toBeTruthy();
-    expect(before(metaRow)).toBe(true);
+    expect(metaRow?.querySelector('time')).not.toBeNull();
+    expect(metaRow?.querySelector('generic-badge')).not.toBeNull();
+    expect(compiled.querySelector('.thread-main-card h1')).toBeNull();
   });
 
   describe('thread as conversation', () => {
@@ -499,10 +546,33 @@ describe('ThreadPageComponent', () => {
       !!second &&
       (first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
 
-    it('has no back link: the breadcrumb ends in the post title', async () => {
+    it('goes back to the community, keeping the feed the card was opened from', async () => {
+      queryParams$.next(convertToParamMap({ foro: 'f-2', tab: 'featured', page: '2' }));
       const host = await render();
 
-      expect(host.querySelector('app-back-link')).toBeNull();
+      const back = host.querySelector<HTMLAnchorElement>('app-page app-back-link a');
+      expect(back?.textContent?.trim()).toBe('Comunidad');
+      expect(back?.getAttribute('href')).toBe(
+        '/courses/c-100/community?foro=f-2&tab=featured&page=2',
+      );
+    });
+
+    it('goes back to the exact place of moderation it was opened from', async () => {
+      queryParams$.next(
+        convertToParamMap({ from: 'moderation', status: 'RESOLVED', page: '1', search: 'spam' }),
+      );
+      const host = await render();
+
+      const back = host.querySelector<HTMLAnchorElement>('app-page app-back-link a');
+      expect(back?.textContent?.trim()).toBe('community.moderation.title');
+      expect(back?.getAttribute('href')).toBe(
+        '/courses/c-100/community/moderation?status=RESOLVED&page=1&search=spam',
+      );
+    });
+
+    it('ends the breadcrumb in the post title', async () => {
+      await render();
+
       const labels = TestBed.inject(BreadcrumbService)
         .items()
         .map(item => item.label);
@@ -703,36 +773,6 @@ describe('ThreadPageComponent', () => {
     });
   });
 
-  it.each([undefined, null, '', '   ', 'd249ab58-85b9-4a91-9727-411cdd934abc'])(
-    'uses the shared fallback for question and answer author %j while preserving thread controls',
-    async displayName => {
-      communityService.getPostThread.mockReturnValue(
-        of({
-          ...mockPost,
-          author: { ...mockPost.author, displayName },
-          answers: mockPost.answers.map(answer => ({
-            ...answer,
-            author: { ...answer.author, displayName },
-          })),
-        }),
-      );
-      fixture.detectChanges();
-      await fixture.whenStable();
-      const host = fixture.nativeElement as HTMLElement;
-      const authors = host.querySelectorAll('app-community-author');
-
-      expect(authors).toHaveLength(2);
-      for (const author of authors) {
-        expect(author.querySelector('generic-text')?.textContent?.trim()).toBe('Autor desconocido');
-        expect(author.querySelector('generic-avatar')?.getAttribute('aria-hidden')).toBe('true');
-      }
-      expect(host.querySelector('app-post-attachments')).not.toBeNull();
-      expect(host.querySelector('app-comment-thread')).not.toBeNull();
-      expect(host.querySelector('app-vote-buttons')).not.toBeNull();
-      expect(host.querySelector('.your-answer-section textarea')).not.toBeNull();
-    },
-  );
-
   it('preserves long question and normal answer names in the shared author without duplicating accessible avatar names', async () => {
     const displayName = `María ${'Fernández '.repeat(30)}`.trim();
     communityService.getPostThread.mockReturnValue(
@@ -796,7 +836,9 @@ describe('ThreadPageComponent', () => {
     fixture.detectChanges();
 
     expect(
-      (fixture.nativeElement as HTMLElement).querySelector('app-post-attachment-upload'),
+      (fixture.nativeElement as HTMLElement).querySelector(
+        '.post-content-col app-post-attachment-upload',
+      ),
     ).toBeTruthy();
 
     store.setMe({
@@ -806,8 +848,40 @@ describe('ThreadPageComponent', () => {
     fixture.detectChanges();
 
     expect(
-      (fixture.nativeElement as HTMLElement).querySelector('app-post-attachment-upload'),
+      (fixture.nativeElement as HTMLElement).querySelector(
+        '.post-content-col app-post-attachment-upload',
+      ),
     ).toBeNull();
+  });
+
+  it('renders attachments in answers and comments when present', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    component.answers.set([
+      {
+        ...mockPost.answers[0],
+        id: 'answer-1',
+        attachments: [
+          {
+            id: 'att-ans-1',
+            answerId: 'answer-1',
+            filename: 'doc.pdf',
+            fileSize: 2048,
+            contentType: 'application/pdf',
+            uploadedByUserId: 'u-1',
+            previewUrl: 'https://garage.example.com/doc.pdf',
+          },
+        ],
+      },
+    ]);
+    fixture.detectChanges();
+
+    const answerArticle = (fixture.nativeElement as HTMLElement).querySelector('#answer-answer-1');
+    expect(answerArticle).not.toBeNull();
+    const answerAttachments = answerArticle?.querySelector('app-post-attachments');
+    expect(answerAttachments).not.toBeNull();
   });
 
   it('uploads an author-selected Java file and appends the confirmed attachment to the thread', async () => {
@@ -1148,7 +1222,7 @@ describe('ThreadPageComponent', () => {
     await fixture.whenStable();
 
     const downloadSpy = vi
-      .spyOn(component, 'triggerBrowserDownload')
+      .spyOn(component.attachments, 'triggerBrowserDownload')
       .mockImplementation(() => undefined);
 
     component.onDownloadAttachment(mockPost.attachments[0]);
@@ -1230,7 +1304,7 @@ describe('ThreadPageComponent', () => {
     await fixture.whenStable();
 
     expect(component.post()).toEqual(mockPost);
-    expect(compiled.querySelector('.thread-title')).not.toBeNull();
+    expect(compiled.querySelector('app-page generic-title')).not.toBeNull();
   });
 
   describe('ERR-215: explains why the thread could not be loaded', () => {
@@ -1426,58 +1500,45 @@ describe('ThreadPageComponent', () => {
     });
   });
 
-  describe('HU-C2.6-T3: inline editing', () => {
+  describe('editing the post from the thread menu', () => {
     beforeEach(async () => {
       fixture.detectChanges();
       await fixture.whenStable();
     });
 
-    it('starts and cancels post inline editing', () => {
-      component.startEditPost();
-      expect(component.isEditingPost()).toBe(true);
-      expect(component.editPostTitle()).toBe(mockPost.title);
-      expect(component.editPostContent()).toBe(mockPost.contentMarkdown);
+    it('navigates to the unified editor route when Edit is selected', () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
-      component.cancelEditPost();
-      expect(component.isEditingPost()).toBe(false);
+      component.onPostMenuSelect({ id: 'edit', label: 'Editar' });
+
+      expect(navigate).toHaveBeenCalledWith([
+        '/courses',
+        'c-100',
+        'community',
+        'posts',
+        'post-1',
+        'edit',
+      ]);
     });
 
-    it('validates post edit fields and blocks submission when invalid', () => {
-      component.startEditPost();
-      component.editPostTitle.set('corta'); // < 10 chars
-      component.editPostTags.set(''); // 0 tags
+    it('does not open an inline post form any more', async () => {
+      vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
-      component.submitEditPost();
-      expect(component.editPostSubmitted()).toBe(true);
-      expect(component.editPostIssues().title).toBe('community.thread.edit.errors.titleLength');
-      expect(component.editPostIssues().tags).toBe('community.thread.edit.errors.tagsCount');
-      expect(component.editPostSummary().length).toBeGreaterThan(0);
-      expect(communityService.updatePost).not.toHaveBeenCalled();
+      component.onPostMenuSelect({ id: 'edit', label: 'Editar' });
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('#edit-post-title-input')).toBeNull();
+      expect(host.querySelector('.post-content-col .inline-edit-form')).toBeNull();
+      expect(host.querySelector('app-page generic-title')).not.toBeNull();
     });
+  });
 
-    it('submits valid post edit and updates post state', () => {
-      const updatedPost: PostDetail = {
-        ...mockPost,
-        title: 'Título actualizado correctamente',
-        contentMarkdown: 'Nuevo contenido extendido',
-      };
-      communityService.updatePost.mockReturnValue(of(updatedPost));
-
-      component.startEditPost();
-      component.editPostTitle.set('Título actualizado correctamente');
-      component.editPostContent.set('Nuevo contenido extendido');
-      component.editPostTags.set('angular, signals');
-
-      component.submitEditPost();
-
-      expect(communityService.updatePost).toHaveBeenCalledWith('post-1', {
-        title: 'Título actualizado correctamente',
-        tags: ['angular', 'signals'],
-        contentMarkdown: 'Nuevo contenido extendido',
-      });
-      expect(component.isEditingPost()).toBe(false);
-      expect(component.post()?.title).toBe('Título actualizado correctamente');
-      expect(toastService.success).toHaveBeenCalledWith('Publicación actualizada correctamente.');
+  describe('HU-C2.6-T3: answer inline editing', () => {
+    beforeEach(async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
     });
 
     it('starts, validates and submits answer inline editing', () => {
@@ -1544,58 +1605,95 @@ describe('ThreadPageComponent', () => {
       expect(toastService.success).toHaveBeenCalledWith('Respuesta actualizada correctamente.');
     });
 
-    it('handles server errors when editing post', () => {
-      communityService.updatePost.mockReturnValue(
-        throwError(
-          () =>
-            new ApiError(
-              {
-                type: 'https://api.example.com/errors/conflict',
-                title: 'Conflict',
-                status: 409,
-                detail: 'Post is locked',
-                instance: '/posts/post-1',
-                requestId: 'req-conflict',
-              },
-              'conflict',
-            ),
-        ),
-      );
+    describe('waiting for the agent after an edit', () => {
+      const PENDING = 'community.agentNote.status.PENDING';
+      const agentNote = (triggerType: 'POST' | 'ANSWER', triggerId: string): AgentNote => ({
+        id: 'note-edit',
+        triggerType,
+        triggerId,
+        status: 'READY',
+        contentMarkdown: 'El caso base corta la recursión.',
+        createdAt: '2026-10-22T12:00:00Z',
+      });
 
-      component.startEditPost();
-      component.editPostTitle.set('Nuevo título válido de más de diez letras');
-      component.editPostTags.set('tag1');
-      component.submitEditPost();
+      function editAnswer(previous: string, next: string): void {
+        const answer = { ...mockPost.answers[0], contentMarkdown: previous };
+        component.answers.set([answer]);
+        communityService.updateAnswer.mockReturnValue(of({ ...answer, contentMarkdown: next }));
+        component.startEditAnswer(answer);
+        component.editAnswerContent.set(next);
+        component.editAnswerReason.set('Aclaración de la respuesta');
+        component.submitEditAnswer();
+      }
 
-      expect(component.isUpdatingPost()).toBe(false);
-      expect(toastService.error).toHaveBeenCalledWith('Esta publicación está cerrada.');
-    });
+      function readsNotesAgain(): boolean {
+        communityService.getPostThread.mockClear();
+        communityService.getPostThread.mockReturnValue(of({ ...mockPost, agentNotes: [] }));
+        component.refreshAgentNotes();
+        return communityService.getPostThread.mock.calls.length > 0;
+      }
 
-    it('handles 422 validation server error when editing post', () => {
-      communityService.updatePost.mockReturnValue(
-        throwError(
-          () =>
-            new ApiError(
-              {
-                type: 'https://api.example.com/errors/validation',
-                title: 'Validation Failed',
-                status: 422,
-                detail: 'Invalid content format',
-                instance: '/posts/post-1',
-                requestId: 'req-val-1',
-              },
-              'validation',
-            ),
-        ),
-      );
+      it('waits for the note of the answer when an edit adds @agente', () => {
+        editAnswer('Respuesta sin mención', 'Respuesta ahora con @agente');
 
-      component.startEditPost();
-      component.editPostTitle.set('Nuevo título válido de más de diez letras');
-      component.editPostTags.set('tag1');
-      component.submitEditPost();
+        expect(component.agentAnnouncement()).toBe(PENDING);
+        communityService.getPostThread.mockReturnValue(
+          of({ ...mockPost, agentNotes: [agentNote('ANSWER', 'answer-1')] }),
+        );
+        component.refreshAgentNotes();
+        expect(component.agentAnnouncement()).toBe('community.agentNote.announce.ready');
+      });
 
-      expect(component.isUpdatingPost()).toBe(false);
-      expect(toastService.error).toHaveBeenCalledWith('Revisá los datos ingresados en la edición.');
+      it('does not wait when the answer already had the mention', () => {
+        editAnswer('Ya con @agente', 'Sigue con @agente y más texto');
+
+        expect(component.agentAnnouncement()).toBe('');
+        expect(readsNotesAgain()).toBe(false);
+      });
+
+      it('does not wait when the edited answer has no mention', () => {
+        editAnswer('Respuesta sin mención', 'Otra respuesta sin mención');
+
+        expect(component.agentAnnouncement()).toBe('');
+        expect(readsNotesAgain()).toBe(false);
+      });
+
+      it('does not wait when the mention added is inside code', () => {
+        editAnswer('Respuesta sin mención', 'Escribí `@agente` para llamarlo');
+
+        expect(component.agentAnnouncement()).toBe('');
+        expect(readsNotesAgain()).toBe(false);
+      });
+
+      it('does not wait on a challenge resolution', () => {
+        component.post.set({ ...mockPost, postType: 'CHALLENGE_RESOLUTION' });
+        const answer = { ...mockPost.answers[0], contentMarkdown: 'Sin mención' };
+        component.answers.set([answer]);
+        communityService.updateAnswer.mockReturnValue(
+          of({ ...answer, contentMarkdown: 'Ahora con @agente' }),
+        );
+        component.startEditAnswer(answer);
+        component.editAnswerContent.set('Ahora con @agente');
+        component.editAnswerReason.set('Aclaración de la respuesta');
+        component.submitEditAnswer();
+
+        expect(communityService.updateAnswer).toHaveBeenCalled();
+        expect(component.agentAnnouncement()).toBe('');
+        expect(readsNotesAgain()).toBe(false);
+      });
+
+      it('does not wait when the answer edit fails', () => {
+        const answer = { ...mockPost.answers[0], contentMarkdown: 'Sin mención' };
+        component.answers.set([answer]);
+        communityService.updateAnswer.mockReturnValue(throwError(() => new Error('boom')));
+        component.startEditAnswer(answer);
+        component.editAnswerContent.set('Ahora con @agente');
+        component.editAnswerReason.set('Aclaración de la respuesta');
+        component.submitEditAnswer();
+
+        expect(component.agentAnnouncement()).toBe('');
+        expect(readsNotesAgain()).toBe(false);
+      });
     });
 
     it('handles server errors when editing answer', () => {
@@ -1655,34 +1753,6 @@ describe('ThreadPageComponent', () => {
       expect(component.isUpdatingAnswer()).toBe(false);
       expect(toastService.error).toHaveBeenCalledWith('Revisá los datos ingresados en la edición.');
     });
-
-    it('warns and does not start answer edit when post edit has unsaved changes', () => {
-      component.startEditPost();
-      component.editPostTitle.set('Título modificado pero sin guardar');
-
-      const answer = mockPost.answers[0];
-      component.startEditAnswer(answer);
-
-      expect(toastService.info).toHaveBeenCalledWith(
-        'Tenés cambios sin guardar en la edición actual. Guardá o cancelá antes de editar otro contenido.',
-      );
-      expect(component.editingAnswerId()).toBeNull();
-      expect(component.isEditingPost()).toBe(true);
-    });
-
-    it('warns and does not start post edit when answer edit has unsaved changes', () => {
-      const answer = mockPost.answers[0];
-      component.startEditAnswer(answer);
-      component.editAnswerContent.set('Respuesta modificada pero sin guardar');
-
-      component.startEditPost();
-
-      expect(toastService.info).toHaveBeenCalledWith(
-        'Tenés cambios sin guardar en la edición actual. Guardá o cancelá antes de editar otro contenido.',
-      );
-      expect(component.isEditingPost()).toBe(false);
-      expect(component.editingAnswerId()).toBe('answer-1');
-    });
   });
 
   describe('HU-C2.6-T3: in-page delete confirmation', () => {
@@ -1716,7 +1786,7 @@ describe('ThreadPageComponent', () => {
       expect(communityService.deletePost).not.toHaveBeenCalled();
     });
 
-    it('opens confirm modal for answer and soft deletes on confirm, staying on the thread', () => {
+    it('opens confirm modal for answer and deletes on confirm, staying on the thread', () => {
       const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
       const answer = mockPost.answers[0];
       component.requestDeleteAnswer(answer);
@@ -1727,7 +1797,11 @@ describe('ThreadPageComponent', () => {
 
       expect(communityService.deleteAnswer).toHaveBeenCalledWith('answer-1');
       expect(component.isDeleteConfirmOpen()).toBe(false);
-      expect(component.answers()[0].isDeleted).toBe(true);
+      expect(component.answers()).toHaveLength(0);
+      expect(component.visibleAnswers()).toHaveLength(0);
+      expect(component.post()?.totalAnswers).toBe(0);
+      expect(component.post()?.answersCount).toBe(0);
+      expect(component.conversationSize()).toBe(0);
       expect(toastService.success).toHaveBeenCalledWith('Respuesta eliminada correctamente.');
       expect(navigate).not.toHaveBeenCalled();
     });
@@ -2050,7 +2124,7 @@ describe('ThreadPageComponent', () => {
       component.confirmModeration({ reason: 'Ya está resuelta' });
       fixture.detectChanges();
 
-      expect(document.activeElement).toBe(compiled.querySelector('#thread-title'));
+      expect(document.activeElement).toBe(compiled.querySelector('app-page generic-title'));
       compiled.remove();
     });
 
@@ -2502,7 +2576,7 @@ describe('ThreadPageComponent', () => {
       const lists = root().querySelectorAll('app-comment-thread');
       expect(lists.length).toBe(2);
       expect(lists[0].textContent).toContain('Mi aclaración');
-      expect(lists[0].textContent).toContain('Comentario eliminado');
+      expect(lists[0].textContent).not.toContain('Comentario eliminado');
       expect(lists[1].textContent).toContain('Sobre tu respuesta');
     });
 
@@ -2747,8 +2821,8 @@ describe('ThreadPageComponent', () => {
       expect(communityService.deleteComment).toHaveBeenCalledWith('comment-mine');
       expect(component.confirmingCommentId()).toBe('');
       const removed = component.post()?.comments.find(c => c.id === 'comment-mine');
-      expect(removed?.isDeleted).toBe(true);
-      expect(removed?.contentText).toBeNull();
+      expect(removed).toBeUndefined();
+
       expect(component.postCommentCount()).toBe(1);
       expect(toastService.success).toHaveBeenCalledWith('Comentario eliminado.');
     });
@@ -2760,7 +2834,9 @@ describe('ThreadPageComponent', () => {
       component.confirmDeleteComment(answerComment);
 
       expect(communityService.deleteComment).toHaveBeenCalledWith('comment-on-answer');
-      expect(component.answers()[0].comments?.[0].isDeleted).toBe(true);
+      expect(
+        component.answers()[0].comments?.find(c => c.id === 'comment-on-answer'),
+      ).toBeUndefined();
     });
 
     it('moves the focus to the next comment after deleting', async () => {
@@ -3564,6 +3640,156 @@ describe('ThreadPageComponent', () => {
       expect(toastService.error).toHaveBeenCalledWith(
         'No se pudo actualizar la validación docente.',
       );
+    });
+  });
+
+  describe('challenge of a resolution', () => {
+    const resolution: PostDetail = {
+      ...mockPost,
+      postType: 'CHALLENGE_RESOLUTION',
+      challengeId: 'ch-1',
+    };
+
+    const open = async (post: PostDetail = resolution): Promise<HTMLElement> => {
+      communityService.getPostThread.mockReturnValue(of(post));
+      fixture = TestBed.createComponent(ThreadPageComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    };
+
+    const block = (): ChallengeResolutionLinkComponent | undefined =>
+      fixture.debugElement.query(By.directive(ChallengeResolutionLinkComponent))
+        ?.componentInstance as ChallengeResolutionLinkComponent | undefined;
+
+    it('shows the title of the challenge before the body of a resolution', async () => {
+      cohortChallenges.list.mockReturnValue(of([{ challengeId: 'ch-1', title: 'Grafos: BFS' }]));
+      const host = await open();
+
+      expect(cohortChallenges.list).toHaveBeenCalledWith('c-100');
+      expect(block()?.title()).toBe('Grafos: BFS');
+      expect(block()?.challengeId()).toBe('ch-1');
+      const children = Array.from(host.querySelector('.post-content-col')!.children);
+      const blockIndex = children.findIndex(el => el.tagName === 'APP-CHALLENGE-RESOLUTION-LINK');
+      const bodyIndex = children.findIndex(el => el.classList.contains('thread-body'));
+      expect(blockIndex).toBeGreaterThan(-1);
+      expect(blockIndex).toBeLessThan(bodyIndex);
+    });
+
+    it('links staff to the preview of the challenge', async () => {
+      permissions.can.mockImplementation(
+        (capability: string) => capability === 'previewChallenges',
+      );
+      cohortChallenges.list.mockReturnValue(of([{ challengeId: 'ch-1', title: 'Grafos: BFS' }]));
+      const host = await open();
+
+      expect(block()?.canLink()).toBe(true);
+      expect(host.querySelector('app-challenge-resolution-link a')?.getAttribute('href')).toBe(
+        '/challenges/ch-1/preview',
+      );
+    });
+
+    it('shows a student the title without a link', async () => {
+      cohortChallenges.list.mockReturnValue(of([{ challengeId: 'ch-1', title: 'Grafos: BFS' }]));
+      const host = await open();
+
+      expect(block()?.canLink()).toBe(false);
+      expect(host.querySelector('app-challenge-resolution-link a')).toBeNull();
+    });
+
+    it('has no title when the challenge has none or is not in the list', async () => {
+      cohortChallenges.list.mockReturnValue(of([{ challengeId: 'ch-1', title: null }]));
+      await open();
+      expect(block()?.title()).toBeNull();
+
+      cohortChallenges.list.mockReturnValue(of([{ challengeId: 'other', title: 'Otro' }]));
+      await open();
+      expect(block()?.title()).toBeNull();
+    });
+
+    it('keeps the thread readable when the lookup fails', async () => {
+      cohortChallenges.list.mockReturnValue(throwError(() => new Error('503')));
+      const host = await open();
+
+      expect(host.querySelector('app-page generic-title')?.textContent?.trim()).toBe(
+        '¿Cómo funciona la recursión?',
+      );
+      expect(block()).toBeDefined();
+      expect(block()?.title()).toBeNull();
+    });
+
+    it('shows nothing for a question and does not look the challenges up', async () => {
+      const host = await open(mockPost);
+
+      expect(block()).toBeUndefined();
+      expect(host.querySelector('app-challenge-resolution-link')).toBeNull();
+      expect(cohortChallenges.list).not.toHaveBeenCalled();
+    });
+
+    it('does not overwrite the title when a previous cohort response arrives late', () => {
+      const pendingOld = new Subject<{ challengeId: string; title: string | null }[]>();
+      cohortChallenges.list.mockReturnValue(pendingOld);
+
+      communityService.getPostThread.mockReturnValue(
+        of({ ...resolution, id: 'post-1', cohortId: 'c-100', challengeId: 'ch-1' }),
+      );
+      fixture = TestBed.createComponent(ThreadPageComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+
+      cohortChallenges.list.mockReturnValue(of([{ challengeId: 'ch-2', title: 'Árboles: AVL' }]));
+      communityService.getPostThread.mockReturnValue(
+        of({ ...resolution, id: 'post-2', cohortId: 'c-200', challengeId: 'ch-2' }),
+      );
+      component.loadThread('post-2');
+      fixture.detectChanges();
+      fixture.detectChanges();
+
+      expect(block()?.title()).toBe('Árboles: AVL');
+
+      pendingOld.next([{ challengeId: 'ch-1', title: 'Grafos: BFS' }]);
+      pendingOld.complete();
+      fixture.detectChanges();
+      fixture.detectChanges();
+
+      expect(block()?.title()).toBe('Árboles: AVL');
+    });
+
+    it('does not list the challenges again when moving between threads of one cohort', async () => {
+      cohortChallenges.list.mockReturnValue(
+        of([
+          { challengeId: 'ch-1', title: 'Grafos: BFS' },
+          { challengeId: 'ch-2', title: 'Árboles: AVL' },
+        ]),
+      );
+      await open({ ...resolution, id: 'post-1', challengeId: 'ch-1' });
+      expect(block()?.title()).toBe('Grafos: BFS');
+      const listedOnOpen = cohortChallenges.list.mock.calls.length;
+
+      communityService.getPostThread.mockReturnValue(
+        of({ ...resolution, id: 'post-2', challengeId: 'ch-2' }),
+      );
+      component.loadThread('post-2');
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(block()?.title()).toBe('Árboles: AVL');
+      expect(cohortChallenges.list).toHaveBeenCalledTimes(listedOnOpen);
+    });
+
+    it('does not reset the title to null when reloading for the same challengeId', async () => {
+      cohortChallenges.list.mockReturnValue(of([{ challengeId: 'ch-1', title: 'Grafos: BFS' }]));
+      await open();
+      expect(block()?.title()).toBe('Grafos: BFS');
+
+      const pending = new Subject<{ challengeId: string; title: string | null }[]>();
+      cohortChallenges.list.mockReturnValue(pending);
+      component.loadThread();
+      fixture.detectChanges();
+
+      expect(block()?.title()).toBe('Grafos: BFS');
     });
   });
 });

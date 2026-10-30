@@ -119,7 +119,7 @@ describe('ExternalGroupsFormComponent', () => {
     await fixture.whenStable();
 
     const buttons = [...host().querySelectorAll('generic-button')];
-    const bindBtn = buttons.find(btn => btn.textContent?.includes('Generar bind-code'));
+    const bindBtn = buttons.find(btn => btn.textContent?.includes('Generar código de vinculación'));
     bindBtn?.dispatchEvent(new Event('click'));
 
     expect(requested).toBe(true);

@@ -46,6 +46,7 @@ export function validateGradingConfig(
   http: HttpGenericService,
   gradingConfig: string,
 ): Observable<GradingValidationResult> {
+  // SKIP_CASE_CONVERSION: body key grading_config (and the 422 body) is read in its wire shape
   const context = skipCaseConversion().set(SKIP_ERROR_TOAST, true);
   return http
     .post<unknown, GradingConfigValidateBody>(

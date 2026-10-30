@@ -179,7 +179,7 @@ describe('ProfilePageComponent (extended profile)', () => {
     expect(root.textContent).not.toContain('Datos del perfil');
     expect(root.textContent).not.toContain('Actividad de la cuenta');
     expect(root.textContent).toContain('Ana Perez');
-    expect(root.textContent).toContain('Mi cuenta y cursada');
+    expect(root.textContent).toContain('Mi cuenta');
     expect(root.textContent).toContain('Proveedores vinculados');
   });
 
@@ -211,7 +211,7 @@ describe('ProfilePageComponent (extended profile)', () => {
     it('starts on the account tab', () => {
       const root = setUp();
 
-      expect(tabNamingPanel(root)?.textContent?.trim()).toBe('Mi cuenta y cursada');
+      expect(tabNamingPanel(root)?.textContent?.trim()).toBe('Mi cuenta');
       expect(root.textContent).toContain('Datos del perfil');
     });
 

@@ -19,7 +19,7 @@ import { PageComponent } from './page.component';
       [focusTitle]="focusTitle()"
     >
       <div actions><button type="button" class="test-action">Crear</button></div>
-      <span besideTitle class="test-beside">i</span>
+      <span titleAside class="test-beside">i</span>
       <p class="test-body">Contenido principal</p>
     </app-page>
   `,
@@ -137,7 +137,7 @@ describe('PageComponent', () => {
     expect(subtitleEl?.textContent?.trim()).toBe('Subtítulo explicativo');
   });
 
-  it('puts what is marked besideTitle on the same line as the title, right after it', () => {
+  it('puts what is marked titleAside on the same line as the title, right after it', () => {
     fixture.detectChanges();
     const line = element.querySelector('.title-line');
     const title = element.querySelector('generic-title');
