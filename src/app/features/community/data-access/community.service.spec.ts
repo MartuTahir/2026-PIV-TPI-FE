@@ -31,6 +31,7 @@ import {
   ThreadAnswer,
   VoteResponse,
 } from './community.models';
+import { FeedAuthorScope } from './feed.models';
 import { MODERATION_AUDIT_BACKEND_PAGE } from './moderation-audit.fixtures';
 
 /** Arguments HttpGenericService.post / patch receive. */
@@ -880,7 +881,7 @@ describe('CommunityService', () => {
             cohortId: string;
             tab: 'unanswered';
             size: number;
-            authorScope?: 'students';
+            authorScope?: FeedAuthorScope;
           }
         | undefined
       >(undefined);
