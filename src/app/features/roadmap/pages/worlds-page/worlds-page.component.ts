@@ -182,7 +182,7 @@ function supportsWebgl(): boolean {
 
         <!-- Main Navigation Area -->
         <main class="worlds-stage" [class.worlds-stage-fallback]="!webgl">
-          @if (pages().length > 1) {
+          @if (!webgl && pages().length > 1) {
             <nav class="worlds-sections" [attr.aria-label]="'worldsPage.sectionsAria' | t">
               <generic-button
                 variant="quiet"

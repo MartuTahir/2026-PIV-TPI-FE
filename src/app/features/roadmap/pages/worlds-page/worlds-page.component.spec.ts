@@ -221,7 +221,12 @@ describe('WorldsComponent (island map)', () => {
     const comp = fixture.componentInstance as unknown as WorldsInternals;
     const callbacks = mock3d.init.mock.calls[0][2] as EngineCallbacks;
     expect(islandsDrawn().filter(s => !s.parentId).length).toBeLessThanOrEqual(5);
+    expect((fixture.nativeElement as HTMLElement).querySelector('.worlds-sections')).toBeNull();
     callbacks.onPassage('next');
+    fixture.detectChanges();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.worlds-passage')?.textContent,
+    ).toContain('Ir a la siguiente sección');
     expect(comp.pageIndex()).toBe(0);
     comp.changePage('next');
     expect(comp.pageIndex()).toBe(1);
@@ -237,6 +242,7 @@ describe('WorldsComponent (island map)', () => {
   it('offers section navigation and island entry without WebGL', async () => {
     const fixture = await create({ webgl: false });
     const comp = fixture.componentInstance as unknown as WorldsInternals;
+    expect((fixture.nativeElement as HTMLElement).querySelector('.worlds-sections')).not.toBeNull();
     comp.changePage('next');
     fixture.detectChanges();
     expect(comp.pageIndex()).toBe(1);
