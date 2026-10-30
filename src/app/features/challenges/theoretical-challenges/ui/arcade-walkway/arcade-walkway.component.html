@@ -35,6 +35,7 @@
   @for (layer of art().layers; track layer.image) {
     <div
       class="layer"
+      [class.panning]="panning()"
       [style.background-image]="'url(' + layer.image + ')'"
       [style.width.px]="layerWidth(layer.depth)"
       [style.transform]="parallax(layer.depth)"
@@ -44,6 +45,7 @@
 
   <div
     class="world"
+    [class.panning]="panning()"
     [style.width.px]="worldWidth()"
     [style.transform]="parallax(1)"
     [style.translate]="'0 ' + cameraY() + 'cqh'"
@@ -437,6 +439,7 @@
       [style.--sign-ribbon-ink]="art().sign.art?.ribbonInk"
       [style.--sign-ribbon-outline]="art().sign.art?.ribbonOutline"
       [class.review]="dialog.review"
+      [class.wide]="isLongQuestion(dialog.question)"
       [attr.aria-label]="
         'theoretical.arcade.walkway.questionNamed'
           | t: { number: dialog.index + 1, statement: dialog.question.statement | statementText }
@@ -473,20 +476,57 @@
              questions. -->
         <div class="dialog-actions" [class.review-bar]="dialog.review">
           @if (dialog.review) {
-            <span class="review-status" aria-live="polite">{{ reviewView()?.status }}</span>
+            <!-- The board already marks every option: the verdict is only said to screen readers. -->
+            <span class="review-status visually-hidden" aria-live="polite">
+              {{ reviewView()?.status }}
+            </span>
+          }
+          @if (!dialog.review && skipWarning() === dialog.index) {
+            <p class="skip-warning" role="alert">
+              {{ 'theoretical.arcade.walkway.skipWarning' | t }}
+            </p>
+            <button type="button" class="pixel-button skip-back" (click)="cancelSkip()">
+              {{ 'theoretical.arcade.walkway.skipBack' | t }}
+            </button>
+            <button type="button" class="pixel-button skip-confirm" (click)="skipQuestion()">
+              {{ 'theoretical.arcade.walkway.skipConfirm' | t }}
+            </button>
+          } @else {
+            @if (!dialog.review && !disabled() && !isAnswered(dialog.question.itemVersionId)) {
+              <button
+                type="button"
+                class="pixel-button skip"
+                [attr.title]="
+                  navigation() === 'FREE' ? ('theoretical.arcade.walkway.skipFreeHint' | t) : null
+                "
+                (click)="skipQuestion()"
+              >
+                {{ 'theoretical.arcade.walkway.skip' | t }}
+              </button>
+            }
           }
           @for (action of dialogActions(dialog.review); track action) {
-            <button
-              type="button"
-              class="pixel-button"
-              [class.review-previous]="action === 'previous'"
-              [class.review-next]="action === 'next'"
-              [class.review-close]="action === 'close'"
-              [disabled]="dialogActionOff(action, dialog.index)"
-              (click)="runDialogAction(action)"
-            >
-              {{ dialogActionLabel(action) | t }}
-            </button>
+            @if (skipWarning() !== dialog.index || dialog.review) {
+              <button
+                type="button"
+                class="pixel-button"
+                [class.review-previous]="action === 'previous'"
+                [class.review-next]="action === 'next'"
+                [class.review-close]="action === 'close'"
+                [disabled]="dialogActionOff(action, dialog.index)"
+                [attr.aria-label]="dialog.review ? (dialogActionLabel(action) | t) : null"
+                [attr.title]="dialog.review ? (dialogActionLabel(action) | t) : null"
+                (click)="runDialogAction(action)"
+              >
+                @if (dialog.review && action === 'previous') {
+                  <span aria-hidden="true">◀</span>
+                } @else if (dialog.review && action === 'next') {
+                  <span aria-hidden="true">▶</span>
+                } @else {
+                  {{ dialogActionLabel(action) | t }}
+                }
+              </button>
+            }
           }
         </div>
       </div>
@@ -626,7 +666,8 @@
       (goToNext)="goToNext()"
     />
   }
-  @if (tourDone()) {
+  <!-- The sign steps aside while the correction is open: the board and the sign share the screen. -->
+  @if (tourDone() && reviewIndex() === null) {
     <section
       arcadeFinishSign
       class="finish-sign"

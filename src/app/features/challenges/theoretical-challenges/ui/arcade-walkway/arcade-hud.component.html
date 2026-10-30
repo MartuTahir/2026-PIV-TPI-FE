@@ -15,7 +15,7 @@
     <span class="hud-count">
       {{ 'arcadeWalkway.answered' | t: { answered: answeredCount(), total: questionCount() } }}
     </span>
-    @if (autopilot() && chips().length > 1) {
+    @if ((autopilot() || submitted()) && chips().length > 1) {
       <ol class="chips" [attr.aria-label]="'arcadeWalkway.chipsLabel' | t">
         @for (chip of chips(); track chip.number; let i = $index) {
           <li>
@@ -27,11 +27,21 @@
               class="chip"
               [class.answered]="chip.answered"
               [class.current]="chip.current"
+              [class.outcome-correct]="chip.outcome === 'correct'"
+              [class.outcome-partial]="chip.outcome === 'partial'"
+              [class.outcome-incorrect]="
+                chip.outcome === 'incorrect' || chip.outcome === 'penalized'
+              "
+              [class.outcome-pending]="chip.outcome === 'pending'"
               [disabled]="!canJump() || submitted()"
               [attr.aria-current]="chip.current ? 'step' : null"
               [attr.aria-label]="
-                (chip.answered ? 'arcadeWalkway.chipAnswered' : 'arcadeWalkway.chipPending')
-                  | t: { number: chip.number }
+                (chip.outcome
+                  ? 'arcadeWalkway.chipOutcome.' + chip.outcome
+                  : chip.answered
+                    ? 'arcadeWalkway.chipAnswered'
+                    : 'arcadeWalkway.chipPending'
+                ) | t: { number: chip.number }
               "
               (click)="jump.emit(i)"
               (keydown.enter)="$event.stopPropagation()"

@@ -64,6 +64,30 @@
   background: var(--walk-gold);
 }
 
+.chip.outcome-correct,
+.chip.outcome-incorrect,
+.chip.outcome-partial,
+.chip.outcome-pending {
+  /* The chips are off while the tour runs; the verdict colors must not fade with them. */
+  opacity: 1;
+}
+
+.chip.outcome-correct {
+  color: var(--walk-night);
+  background: #4caf50;
+}
+
+.chip.outcome-incorrect {
+  color: #fff;
+  background: #d94141;
+}
+
+.chip.outcome-partial,
+.chip.outcome-pending {
+  color: var(--walk-night);
+  background: #e8a33d;
+}
+
 .chip.current {
   outline: 3px solid var(--walk-neon);
   outline-offset: 1px;

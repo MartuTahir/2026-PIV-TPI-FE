@@ -275,6 +275,16 @@ const DOWN_KEYS = new Set(['ArrowDown', 's', 'S']);
 /** Speed of the camera on the tour back, in pixels per second: a look at the walkway, not a race. */
 const TOUR_SPEED = 520;
 
+/**
+ * How far the camera may look left of the start, in px, once the attempt is delivered: the first
+ * character stands near the edge of the world, and without this room the camera could not center
+ * it, so the sign of the grade and the correction would only show landscape.
+ */
+export const REVIEW_LEFT_REACH = 520;
+
+/** From this many characters of statement and options a question opens on the wide board. */
+const LONG_QUESTION_CHARS = 700;
+
 /** The longest the tour back travels, in seconds: a long walkway moves faster instead of running on. */
 const TOUR_MAX_SECONDS = 5;
 
@@ -290,7 +300,7 @@ const GOLD_MS = 1400;
 /** A button under the question board: "Entregar" when asking, these three when reviewing it. */
 type DialogAction = 'deliver' | 'previous' | 'next' | 'close';
 const DELIVER_ACTIONS: readonly DialogAction[] = ['deliver'];
-const REVIEW_ACTIONS: readonly DialogAction[] = ['previous', 'next', 'close'];
+const REVIEW_ACTIONS: readonly DialogAction[] = ['close', 'previous', 'next'];
 
 /** The mark on a character's bubble once its answer is graded. */
 const OUTCOME_MARKS: Readonly<Record<QuestionOutcome, string>> = {
@@ -1207,10 +1217,15 @@ export class ArcadeWalkwayComponent {
       return Math.min(Math.max(tour, 0), maxCamera);
     }
     if (this.tourHold()) {
-      return 0;
+      // After the delivery the camera stays on a character: the one being corrected, or the first.
+      const focus = this.npcX(this.reviewIndex() ?? 0) - this.viewportWidth() / 2;
+      return Math.min(Math.max(focus, -REVIEW_LEFT_REACH), maxCamera);
     }
     return Math.min(Math.max(this.playerX() - this.viewportWidth() / 3, 0), maxCamera);
   });
+
+  /** Whether the camera glides between characters (after the delivery) instead of following the walk. */
+  readonly panning = computed(() => this.tourHold() && this.tourX() === null);
 
   /**
    * How far the world drops, in cqh: it follows the height of the player, so a high floor
@@ -1311,6 +1326,17 @@ export class ArcadeWalkwayComponent {
     const question = this.questions().at(index);
     return question ? { index, question, review: reviewing !== null } : null;
   });
+
+  /**
+   * Whether a question needs the wide board: it has code, or its statement and options together
+   * run long. The board then takes about half of the screen instead of a third.
+   * @param question the question of the open board
+   * @returns true when the board should open wide
+   */
+  isLongQuestion(question: StudentQuestion): boolean {
+    const size = question.statement.length + JSON.stringify(question.payload ?? {}).length;
+    return question.statement.includes('```') || size > LONG_QUESTION_CHARS;
+  }
 
   /** What the buttons under the question board do: deliver it, or walk the review. */
   dialogActions(review: boolean): readonly DialogAction[] {
@@ -1688,7 +1714,7 @@ export class ArcadeWalkwayComponent {
    */
   layerWidth(depth: number): number {
     const travel = Math.max(this.worldWidth() - this.viewportWidth(), 0) * depth;
-    return Math.ceil(travel + this.viewportWidth()) + 2;
+    return Math.ceil(travel + this.viewportWidth()) + REVIEW_LEFT_REACH + 2;
   }
 
   /**
@@ -1780,6 +1806,12 @@ export class ArcadeWalkwayComponent {
   onKeyDown(event: KeyboardEvent): void {
     // The keys of the page's own control over the scene (the view switch) are not the player's.
     if (!this.interactive() || this.fromSceneCorner(event)) {
+      return;
+    }
+    // In the correction the side arrows walk the questions, whoever is walking the scene.
+    if (this.reviewIndex() !== null && (LEFT_KEYS.has(event.key) || RIGHT_KEYS.has(event.key))) {
+      event.preventDefault();
+      this.moveReview(LEFT_KEYS.has(event.key) ? -1 : 1);
       return;
     }
     if (this.busy()) {
@@ -2380,6 +2412,8 @@ export class ArcadeWalkwayComponent {
       number: index + 1,
       answered: this.isAnswered(question.itemVersionId),
       current: index === at,
+      // Each chip takes its mark when the tour reaches its character, not all at once.
+      outcome: this.outcomeOf(index),
     }));
   });
 
@@ -2621,10 +2655,41 @@ export class ArcadeWalkwayComponent {
     this.sound.setEnabled(!this.soundOn());
   }
 
+  /** The question whose "Omitir" is waiting for confirmation (only in `FORWARD_ONLY`), or null. */
+  readonly skipWarning = signal<number | null>(null);
+
+  /**
+   * Skips the open question without answering it. In `FREE` it only moves on: the student can come
+   * back whenever they want. In `FORWARD_ONLY` the first press warns that the question stays
+   * incomplete and is worth 0, and the second one moves on for good.
+   */
+  skipQuestion(): void {
+    const index = this.openIndex();
+    if (index === null || this.isAnswered(this.questions()[index].itemVersionId)) {
+      return;
+    }
+    if (this.navigation() === 'FORWARD_ONLY' && this.skipWarning() !== index) {
+      this.skipWarning.set(index);
+      return;
+    }
+    this.skipWarning.set(null);
+    this.closeDialog();
+  }
+
+  /** Goes back to the question from the warning of "Omitir". */
+  cancelSkip(): void {
+    this.skipWarning.set(null);
+  }
+
   /** Closes the dialog: the character counts as talked to. */
   closeDialog(): void {
     if (this.reviewIndex() !== null) {
       this.closeReview();
+      return;
+    }
+    // Escape on the warning of "Omitir" goes back to the question instead of locking it.
+    if (this.skipWarning() !== null) {
+      this.skipWarning.set(null);
       return;
     }
     const index = this.openIndex();

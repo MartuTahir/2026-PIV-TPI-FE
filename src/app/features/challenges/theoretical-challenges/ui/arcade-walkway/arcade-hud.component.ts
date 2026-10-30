@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 import { GenericButtonStyle } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
+import { QuestionOutcome } from './question-outcome';
 
 @Component({
   selector: 'app-arcade-hud',
@@ -25,7 +26,15 @@ export class ArcadeHudComponent {
   /** The player walks by itself: the jump button has nothing left to do. */
   readonly autopilot = input(false);
   /** One chip per question, to go back to any of them when the walkway is free. */
-  readonly chips = input<readonly { number: number; answered: boolean; current: boolean }[]>([]);
+  readonly chips = input<
+    readonly {
+      number: number;
+      answered: boolean;
+      current: boolean;
+      /** How the question went, once the tour back reached its character; null before. */
+      outcome: QuestionOutcome | null;
+    }[]
+  >([]);
   readonly canJump = input(false);
   readonly nextLabel = input.required<string>();
 

@@ -64,22 +64,65 @@
   justify-content: flex-end;
 }
 
-.review-status {
+/* "Cerrar" on the left, the two arrows together on the right. */
+.review-bar .review-close {
   margin-right: auto;
-  color: var(--sign-ink);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The correction: the picked option reads light blue, a wrong pick red, the right one green. */
+/* The correction is read-only: no hover, no pointer, nothing to press. */
+.question-dialog.review .dialog-scroll ::ng-deep .tpi-choice {
+  pointer-events: none;
+}
+
+/* A disabled radio ignores accent-color and turns gray: the picked one is drawn by hand. */
+.question-dialog.review .dialog-scroll ::ng-deep .tpi-choice input:checked {
+  appearance: none;
+  border: 2px solid #5ec8f2;
+  border-radius: 50%;
+  background: radial-gradient(circle, #5ec8f2 0 45%, transparent 50%);
+  opacity: 1;
+}
+
+.question-dialog.review .dialog-scroll ::ng-deep .tpi-choice.incorrect {
+  border-color: #e0483f;
+  background: color-mix(in srgb, #e0483f 28%, #12161a);
+}
+
+.question-dialog.review .dialog-scroll ::ng-deep .tpi-choice.correct {
+  border-color: #4caf50;
+  background: color-mix(in srgb, #4caf50 22%, #12161a);
 }
 
 .scene:focus-visible {
   box-shadow: 0 0 0 3px var(--walk-neon);
 } /* * The layers and the world move with transform, on their own GPU layer: * the art is painted once and the camera only slides it. */
 .layer {
+  /* Reaches left of the start, so the camera can look there once the attempt is delivered. */
   position: absolute;
-  inset: 0 auto 0 0;
+  inset: 0 auto 0 -520px;
+  background-position-x: 520px;
   background-repeat: repeat-x;
   background-size: auto 100%;
   pointer-events: none;
   will-change: transform, translate;
   transition: translate 0.45s ease-out;
+}
+
+.layer.panning,
+.world.panning {
+  transition:
+    translate 0.45s ease-out,
+    transform 0.45s ease-out;
 }
 
 .world {
@@ -224,6 +267,11 @@
   grid-template-rows: minmax(0, 1fr);
 }
 
+/* A long question or one with code: about half of the screen, as the design allows. */
+.question-dialog.wide {
+  max-width: 82rem;
+}
+
 .question-dialog .dialog-portrait {
   align-self: start;
   width: clamp(3rem, 14cqh, 6rem);
@@ -300,6 +348,27 @@
   /* A reading size that does not shrink with the scene, and room between the lines. */
   font-size: var(--fs-body);
   line-height: 1.6;
+}
+
+/* The statement reads bigger than the options, so it does not get lost among them. */
+.question-dialog .dialog-scroll ::ng-deep .statement-text {
+  font-size: 1.25em;
+  line-height: 1.5;
+}
+
+/* "Omitir" on the left, opposite "Entregar"; its warning takes the whole bar. */
+.dialog-actions:has(.skip, .skip-warning) {
+  justify-self: stretch;
+}
+
+.dialog-actions .skip {
+  margin-right: auto;
+}
+
+.skip-warning {
+  flex: 1 1 18rem;
+  margin: 0;
+  color: var(--sign-ink);
 }
 
 /* A narrow scene (a phone) has no room for the portrait: the question takes all the width. */
