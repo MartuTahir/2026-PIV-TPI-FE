@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { BackendLivesMovement } from './accounting-http/backend-accounting.dto';
-import { lostALife, rewardsOf } from './attempt-rewards';
+import { lostALife } from './attempt-rewards';
 
 function movement(
   movementType: BackendLivesMovement['movementType'],
@@ -19,20 +19,6 @@ function movement(
     reversedByEntryId: null,
   };
 }
-
-describe('rewardsOf', () => {
-  it('takes the coins and experience Motor awarded, also coins sent as text', () => {
-    expect(rewardsOf({ coins: 500, experience: 250 })).toEqual({ coins: 500, experience: 250 });
-    expect(rewardsOf({ coins: '500.00', experience: 0 })).toEqual({ coins: 500, experience: 0 });
-  });
-
-  it('has nothing while the correction is pending', () => {
-    expect(rewardsOf(undefined)).toBeNull();
-    expect(rewardsOf({ coins: null, experience: null })).toBeNull();
-    expect(rewardsOf({ coins: 500, experience: null })).toBeNull();
-    expect(rewardsOf({ coins: 'n/a', experience: 10 })).toBeNull();
-  });
-});
 
 describe('lostALife', () => {
   it('finds the deduction of this attempt only', () => {

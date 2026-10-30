@@ -12,6 +12,7 @@ import {
   linkedSignal,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 
 import {
@@ -106,7 +107,11 @@ function cohortYear(startDate: string): number {
       <form class="modal-form" (submit)="submit($event)" novalidate>
         <p class="visually-hidden" role="status">{{ errorSummary() }}</p>
         @if (requestError()) {
-          <generic-callout tone="danger" [title]="'courses.cohortForm.errorTitle' | t">
+          <generic-callout
+            #requestErrorCallout
+            tone="danger"
+            [title]="'courses.cohortForm.errorTitle' | t"
+          >
             <p>{{ requestError() }}</p>
           </generic-callout>
         }
@@ -1424,6 +1429,7 @@ export class CourseCohortFormModalComponent {
   readonly initialCourseBaseId = input<string>('');
   readonly submitting = input(false);
   readonly requestError = input('');
+  private readonly requestErrorCallout = viewChild('requestErrorCallout', { read: ElementRef });
   /** Why part of the form's options could not be loaded; the form stays usable without them. */
   readonly loadError = input('');
   /** True when the backend rejected the last submit because the course name is taken. */
@@ -1832,6 +1838,12 @@ export class CourseCohortFormModalComponent {
 
   constructor() {
     afterNextRender(() => this.selectsReady.set(true));
+
+    // The submit button is at the bottom of a scrolled drawer: bring a failed save into view.
+    effect(() => {
+      const callout = this.requestErrorCallout()?.nativeElement as HTMLElement | undefined;
+      callout?.scrollIntoView?.({ block: 'nearest' });
+    });
 
     // Keep the clone name on MATERIA-AÑO (following the start date) until the user types another one.
     effect(() => {

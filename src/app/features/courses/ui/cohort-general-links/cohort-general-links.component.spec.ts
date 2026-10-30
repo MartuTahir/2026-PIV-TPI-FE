@@ -71,8 +71,11 @@ describe('CohortGeneralLinksComponent', () => {
     fixture.detectChanges();
 
     expect(emitted.length).toBe(0);
-    const formError = (component as unknown as { formError: () => string }).formError();
-    expect(formError).toContain(MAX_LINK_DESCRIPTION_LENGTH.toString());
+    // The error sits under the description field.
+    const descriptionError = (
+      component as unknown as { descriptionError: () => string }
+    ).descriptionError();
+    expect(descriptionError).toContain(MAX_LINK_DESCRIPTION_LENGTH.toString());
   });
 
   it('saves a valid link and emits updated links list', () => {

@@ -1,0 +1,248 @@
+import { signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { GenericTableRow } from '@2026-p4-fe/ui';
+
+import { vi } from 'vitest';
+
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { CourseLookupService } from '../../../../data-access/course-lookup.service';
+import { IngestionHistoryFilters } from '../../data-access/ingestion-monitor.model';
+import { IngestionMonitorService, PagedQuery } from '../../data-access/ingestion-monitor.service';
+import {
+  acceptedEvent,
+  failure,
+  MonitorFakes,
+  monitorFakes,
+  page,
+  sourceOverview,
+} from '../../testing/ingestion-monitor.testing';
+import { IngestionHistoryPanelComponent } from './ingestion-history-panel.component';
+
+const FROM = '2026-10-27T12:00:00.000Z';
+const TO = '2026-10-28T12:00:00.000Z';
+
+describe('IngestionHistoryPanelComponent', () => {
+  let fixture: ComponentFixture<IngestionHistoryPanelComponent>;
+  let fakes: MonitorFakes;
+  let requestCourses: ReturnType<typeof vi.fn>;
+
+  async function createFixture(): Promise<void> {
+    fakes = monitorFakes();
+    requestCourses = vi.fn();
+    await TestBed.configureTestingModule({
+      imports: [IngestionHistoryPanelComponent],
+      providers: [
+        { provide: IngestionMonitorService, useValue: fakes.service },
+        {
+          provide: CourseLookupService,
+          useValue: {
+            names: signal<ReadonlyMap<string, string>>(new Map([['c-1', 'Programación IV']])),
+            request: requestCourses,
+          },
+        },
+        provideSpanishI18n(),
+      ],
+    }).compileComponents();
+    fixture = TestBed.createComponent(IngestionHistoryPanelComponent);
+    fixture.componentRef.setInput('period', '24h');
+    fixture.componentRef.setInput('from', FROM);
+    fixture.componentRef.setInput('to', TO);
+    fixture.componentRef.setInput('sources', [
+      sourceOverview({
+        sourceTeam: 'T03',
+        eventTypes: [
+          { eventType: 'CHALLENGE_COMPLETED', events: 90 },
+          { eventType: 'CHALLENGE_ABORTED', events: 5 },
+        ],
+      }),
+      sourceOverview({
+        sourceTeam: 'T02',
+        eventTypes: [{ eventType: 'COURSE_CREATED', events: 1 }],
+      }),
+    ]);
+    fixture.detectChanges();
+  }
+
+  function query(): PagedQuery<IngestionHistoryFilters> {
+    return fakes.historyQuery[0]() as PagedQuery<IngestionHistoryFilters>;
+  }
+
+  /** A refresh of the page; the real resource reads its request on every change. */
+  function moveWindow(from: string, to: string): void {
+    fixture.componentRef.setInput('from', from);
+    fixture.componentRef.setInput('to', to);
+    query();
+  }
+
+  function goToPage(index: number): void {
+    fixture.componentInstance.page.set(index);
+    query();
+  }
+
+  function windowOf(q: { from: string; to: string; page: number }): object {
+    return { from: q.from, to: q.to, page: q.page };
+  }
+
+  function open(row: GenericTableRow): void {
+    (fixture.componentInstance as unknown as { open: (r: GenericTableRow) => void }).open(row);
+  }
+
+  it('init_requestsNewestFirstWithoutFilters', async () => {
+    // GIVEN / WHEN
+    await createFixture();
+
+    // THEN
+    expect(query()).toEqual({
+      from: FROM,
+      to: TO,
+      page: 0,
+      filters: { sourceTeam: '', eventType: '', order: 'DESC' },
+    });
+  });
+
+  it('nextPage_keepsTheWindowOfTheFirstPageSoInsertedRowsDoNotShiftTheOffsets', async () => {
+    // GIVEN
+    await createFixture();
+    moveWindow('2026-10-27T12:00:10.000Z', '2026-10-28T12:00:10.000Z');
+
+    // WHEN
+    goToPage(1);
+    moveWindow('2026-10-27T12:00:20.000Z', '2026-10-28T12:00:20.000Z');
+
+    // THEN
+    expect(windowOf(query())).toEqual({
+      from: '2026-10-27T12:00:10.000Z',
+      to: '2026-10-28T12:00:10.000Z',
+      page: 1,
+    });
+  });
+
+  it('periodChangeOnALaterPage_goesBackToTheFirstPageOfTheNewPeriod', async () => {
+    // GIVEN
+    await createFixture();
+    goToPage(1);
+
+    // WHEN
+    fixture.componentRef.setInput('period', '7d');
+    moveWindow('2026-10-21T12:00:00.000Z', TO);
+
+    // THEN
+    expect(windowOf(query())).toEqual({ from: '2026-10-21T12:00:00.000Z', to: TO, page: 0 });
+  });
+
+  it('sourceChangeThenRequestFails_showsNoRowOfThePreviousSource', async () => {
+    // GIVEN: the events of T03 on screen
+    await createFixture();
+    fakes.history.set({ value: page([acceptedEvent()]) });
+    fixture.detectChanges();
+
+    // WHEN: the admin picks T02 and that request fails
+    fixture.componentRef.setInput('sourceTeam', 'T02');
+    fakes.history.set({ error: new Error('down') });
+    fixture.detectChanges();
+
+    // THEN
+    expect(fixture.componentInstance.rows()).toEqual([]);
+    expect(fixture.componentInstance.hasPage()).toBe(false);
+  });
+
+  it('reloadOfTheSameQueryFails_keepsTheRows', async () => {
+    // GIVEN
+    await createFixture();
+    fakes.history.set({ value: page([acceptedEvent()]) });
+    fixture.detectChanges();
+
+    // WHEN
+    fakes.history.set({ error: new Error('down') });
+    fixture.detectChanges();
+
+    // THEN
+    expect(fixture.componentInstance.rows().length).toBe(1);
+    expect(fixture.componentInstance.reloadFailed()).toBe(true);
+  });
+
+  it('typeOptions_onlyOfferTheTypesSeenForTheFilteredSource', async () => {
+    // GIVEN
+    await createFixture();
+
+    // WHEN
+    fixture.componentRef.setInput('sourceTeam', 'T02');
+    fixture.detectChanges();
+
+    // THEN
+    const values = fixture.componentInstance.typeOptions().map(option => option.value);
+    expect(values).toEqual(['', 'COURSE_CREATED']);
+  });
+
+  it('rows_showTheCourseByNameAndAskForTheCourses', async () => {
+    // GIVEN
+    await createFixture();
+
+    // WHEN
+    fakes.history.set({ value: page([acceptedEvent({ scope: 'COURSE', courseId: 'c-1' })]) });
+    fixture.detectChanges();
+
+    // THEN
+    expect(fixture.componentInstance.rows()[0]['scope']).toBe('Programación IV');
+    expect(requestCourses).toHaveBeenCalledWith(new Set(['c-1']));
+  });
+
+  it('row_opensTheDetailByItsRowId', async () => {
+    // GIVEN
+    await createFixture();
+    fakes.history.set({ value: page([acceptedEvent()]) });
+    fixture.detectChanges();
+
+    // WHEN
+    open(fixture.componentInstance.rows()[0]);
+
+    // THEN
+    expect(fakes.detailId[0]()).toBe('5b0e7c1a-uuid');
+  });
+
+  it('rowOfAnOlderBackendWithoutId_doesNotOpenADetail', async () => {
+    // GIVEN
+    await createFixture();
+    fakes.history.set({ value: page([acceptedEvent({ id: undefined })]) });
+    fixture.detectChanges();
+
+    // WHEN
+    open(fixture.componentInstance.rows()[0]);
+
+    // THEN
+    expect(fakes.detailId[0]()).toBe('');
+  });
+
+  it('detail_showsTheTraceOfEarlierFailures', async () => {
+    // GIVEN
+    await createFixture();
+    fixture.componentInstance.selectedId.set('5b0e7c1a-uuid');
+
+    // WHEN
+    fakes.detail.set({
+      value: {
+        event: acceptedEvent(),
+        failures: [failure({ status: 'RECOVERED', recoveredAt: '2026-10-28T11:00:00Z' })],
+      },
+    });
+    fixture.detectChanges();
+
+    // THEN
+    const detail = fixture.componentInstance.detail();
+    expect(detail?.failures.length).toBe(1);
+    expect(detail?.failures[0].status).toBe('Resuelto');
+    expect(detail?.failures[0].reason).toBe('Falló: Datos con formato incorrecto');
+  });
+
+  it('detailOfAnotherEvent_isNotShownForTheSelectedOne', async () => {
+    // GIVEN
+    await createFixture();
+    fixture.componentInstance.selectedId.set('other');
+
+    // WHEN
+    fakes.detail.set({ value: { event: acceptedEvent(), failures: [] } });
+
+    // THEN
+    expect(fixture.componentInstance.detail()).toBeNull();
+  });
+});

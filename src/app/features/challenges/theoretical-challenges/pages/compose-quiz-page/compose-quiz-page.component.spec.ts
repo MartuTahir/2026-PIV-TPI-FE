@@ -25,6 +25,7 @@ import { EditableContent, TeacherContent } from '../../data-access/content-catal
 import { ContentCatalogService } from '../../data-access/content-catalog.service';
 import { ItemCategoryService } from '../../data-access/item-category.service';
 import {
+  EditImpactPreview,
   TheoryItem,
   TheoryItemImpact,
   TheoryItemRequest,
@@ -103,6 +104,7 @@ describe('ComposeQuizPageComponent', () => {
   let createItem: ReturnType<typeof vi.fn>;
   let updateItem: ReturnType<typeof vi.fn>;
   let previewImpact: ReturnType<typeof vi.fn>;
+  let previewEditsImpact: ReturnType<typeof vi.fn>;
   /** HU51: the authoring link of the page; a test swaps its snapshot to reuse the page elsewhere. */
   const route = {
     snapshot: { queryParamMap: convertToParamMap({}) },
@@ -119,6 +121,17 @@ describe('ComposeQuizPageComponent', () => {
     estimatedSubmissions: 0,
     requeuedAnswers: 0,
     affectedContents: [],
+  };
+  /** Fase 5.3.6: what the backend answers for the deliveries a recalculating edit changes; none here. */
+  const noStudents: EditImpactPreview = {
+    increased: 0,
+    decreased: 0,
+    unchanged: 0,
+    passedToFailed: null,
+    failedToPassed: null,
+    incompatibleCount: 0,
+    manualTotalCount: 0,
+    students: [],
   };
   let fetchAll: ReturnType<typeof vi.fn>;
   /** HU123: whether the course the composer writes for has AI; off unless a test says otherwise. */
@@ -137,6 +150,7 @@ describe('ComposeQuizPageComponent', () => {
     createItem = vi.fn().mockReturnValue(of(savedDetail));
     updateItem = vi.fn().mockReturnValue(of({ ...firstDetail, itemVersionId: 11 }));
     previewImpact = vi.fn().mockReturnValue(of(erratum));
+    previewEditsImpact = vi.fn().mockReturnValue(of(noStudents));
     fetchAll = vi.fn().mockReturnValue(of([firstQuestion, secondQuestion]));
     courseAiEnabled = false;
     await TestBed.configureTestingModule({
@@ -152,7 +166,14 @@ describe('ComposeQuizPageComponent', () => {
         { provide: ContentCatalogService, useValue: { compose, reload, loadForEdit, update } },
         {
           provide: TheoryBankService,
-          useValue: { getItem, createItem, updateItem, fetchAll, previewImpact },
+          useValue: {
+            getItem,
+            createItem,
+            updateItem,
+            fetchAll,
+            previewImpact,
+            previewEditsImpact,
+          },
         },
         { provide: ActivatedRoute, useValue: route },
         {
@@ -572,7 +593,7 @@ describe('ComposeQuizPageComponent', () => {
 
       page.addItem(secondQuestion);
       page.addItem(thirdQuestion);
-      expect(points()).toEqual(['33,34', '33,33', '33,33']);
+      expect(points()).toEqual(['33,33', '33,33', '33,33']);
       expect(page.canSave()).toBe(true);
 
       page.removeSelection('bank-20');
@@ -591,7 +612,76 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.questionRows()[0].locked).toBe(true);
 
       page.toggleLock('bank-10');
-      expect(points()).toEqual(['33,34', '33,33', '33,33']);
+      expect(points()).toEqual(['33,33', '33,33', '33,33']);
+    });
+
+    it('keeps a fixed score on screen while the others absorb the difference, through each edit', async () => {
+      const fourthQuestion: TheoryItemSummary = {
+        ...firstQuestion,
+        itemId: 5,
+        itemVersionId: 50,
+        statement: 'Dijkstra no admite pesos negativos.',
+        type: 'TRUE_FALSE',
+      };
+      await start([firstQuestion, secondQuestion, thirdQuestion, fourthQuestion]);
+      for (const item of [firstQuestion, secondQuestion, thirdQuestion, fourthQuestion]) {
+        page.addItem(item);
+      }
+      expect(points()).toEqual(['25,00', '25,00', '25,00', '25,00']);
+
+      // Typing "40" goes through "4"; the value that counts is the one the professor ends with.
+      page.setSelectionPoints('bank-10', '4');
+      page.setSelectionPoints('bank-10', '40');
+      expect(page.questionRows()[0].pointsInput).toBe('40');
+      expect(points()).toEqual(['40', '20,00', '20,00', '20,00']);
+
+      // An incomplete decimal ("40,") is not a value yet: the others keep their split.
+      page.setSelectionPoints('bank-10', '40,');
+      expect(points()).toEqual(['40,', '20,00', '20,00', '20,00']);
+      page.setSelectionPoints('bank-10', '40,5');
+      expect(points()).toEqual(['40,5', '19,83', '19,83', '19,83']);
+
+      // Editing the fixed score moves only the others; 35 + 3 x 21,67 is 100,01, inside the tolerance.
+      page.setSelectionPoints('bank-10', '35');
+      expect(points()).toEqual(['35', '21,67', '21,67', '21,67']);
+
+      // Removing a question keeps the fixed score as well.
+      page.removeSelection('bank-50');
+      expect(points()).toEqual(['35', '32,50', '32,50']);
+
+      // Giving the fixed score back splits the whole again: 3 x 33,33 is 99,99, which is accepted.
+      page.toggleLock('bank-10');
+      expect(points()).toEqual(['33,33', '33,33', '33,33']);
+      expect(page.totalLabel()).toBe('99,99');
+      expect(page.canSave()).toBe(true);
+
+      // "Repartir equitativamente" frees every row and splits them again, without forcing the 100.
+      page.setSelectionPoints('bank-10', '70');
+      page.splitPointsEvenly();
+      expect(points()).toEqual(['33,33', '33,33', '33,33']);
+      expect(page.questionRows().every(row => !row.locked)).toBe(true);
+    });
+
+    it('accepts a sum within the tolerance of the full score and refuses one outside it', async () => {
+      await start([firstQuestion, secondQuestion, thirdQuestion]);
+      page.addItem(firstQuestion);
+      page.addItem(secondQuestion);
+      page.addItem(thirdQuestion);
+      page.setSelectionPoints('bank-10', '33,33');
+      page.setSelectionPoints('bank-20', '33,33');
+      expect(points()).toEqual(['33,33', '33,33', '33,34']);
+      expect(page.canSave()).toBe(true);
+
+      // 3 questions tolerate a cent: 99,96 and 99,98 are refused, 99,99 is accepted.
+      page.setSelectionPoints('bank-40', '33,30');
+      expect(page.canSave()).toBe(false);
+      expect(page.problem()?.text).toContain('Faltan');
+      page.setSelectionPoints('bank-40', '33,32');
+      expect(page.canSave()).toBe(false);
+      page.setSelectionPoints('bank-40', '33,33');
+      expect(page.totalLabel()).toBe('99,99');
+      expect(page.sumWithinTolerance()).toBe(true);
+      expect(page.canSave()).toBe(true);
     });
 
     it('gives every question the same score again when asked to split evenly', async () => {
@@ -1031,6 +1121,14 @@ describe('ComposeQuizPageComponent', () => {
       );
     });
 
+    it('marks a question with a long statement as classic only and a short one as not (D-D, 6.3)', async () => {
+      await start();
+      page.addItem(firstQuestion);
+      page.addItem({ ...secondQuestion, statement: 'x'.repeat(400) });
+
+      expect(page.questionRows().map(row => row.classicOnly)).toEqual([false, true]);
+    });
+
     it('creates no version when a bank question is opened but not changed', async () => {
       await start();
       page.addItem(firstQuestion);
@@ -1095,6 +1193,78 @@ describe('ComposeQuizPageComponent', () => {
       page.save();
       expect(page.isConfirmOpen()).toBe(true);
       expect(updateItem).not.toHaveBeenCalled();
+    });
+
+    it('shows the deliveries a recalculation changes before it saves (fase 5.3.6)', async () => {
+      const students: EditImpactPreview = {
+        ...noStudents,
+        increased: 1,
+        decreased: 1,
+        students: [
+          {
+            deliveryId: 'delivery-aaaa-1111',
+            previousGrade: 60,
+            newGrade: 70,
+            status: 'INCREASED',
+          },
+          {
+            deliveryId: 'delivery-bbbb-2222',
+            previousGrade: 80,
+            newGrade: 50,
+            status: 'DECREASED',
+          },
+        ],
+      };
+      previewImpact.mockReturnValue(of(recalculationImpact()));
+      previewEditsImpact.mockReturnValue(of(students));
+      await start();
+      editBank(firstQuestion, '¿Complejidad de la búsqueda binaria?');
+
+      page.save();
+      fixture.detectChanges();
+
+      expect(previewEditsImpact).toHaveBeenCalledTimes(1);
+      const [previewed] = previewEditsImpact.mock.calls[0] as [
+        { questionEdits: { itemId: number; question: TheoryItemRequest }[] },
+      ];
+      expect(previewed.questionEdits).toHaveLength(1);
+      expect(previewed.questionEdits[0].itemId).toBe(1);
+      expect(previewed.questionEdits[0].question.statement).toBe(
+        '¿Complejidad de la búsqueda binaria?',
+      );
+      expect(page.studentImpact()).toEqual(students);
+      expect(page.isConfirmOpen()).toBe(true);
+      expect(updateItem).not.toHaveBeenCalled();
+      const dialog = element.querySelector('[role="alertdialog"]');
+      expect(dialog?.textContent).toContain('Entregas que cambian de nota');
+      expect(dialog?.textContent).toContain('Confirmar y recalcular');
+      // Only the short delivery id and the grades: never the full id.
+      expect(dialog?.textContent).toContain('delivery');
+      expect(dialog?.textContent).not.toContain('delivery-aaaa-1111');
+      expect(dialog?.textContent).toContain('70,00');
+    });
+
+    it('asks for the deliveries only when the edit recalculates', async () => {
+      await start();
+      editBank(firstQuestion, 'Nuevo enunciado sin cambio de nota');
+
+      page.save();
+
+      expect(previewEditsImpact).not.toHaveBeenCalled();
+      expect(page.studentImpact()).toBeNull();
+    });
+
+    it('writes nothing when the deliveries of a recalculation cannot be read', async () => {
+      previewImpact.mockReturnValue(of(recalculationImpact()));
+      previewEditsImpact.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+      await start();
+      editBank(firstQuestion, '¿Complejidad de la búsqueda binaria?');
+
+      page.save();
+
+      expect(page.isConfirmOpen()).toBe(false);
+      expect(updateItem).not.toHaveBeenCalled();
+      expect(page.submitting()).toBe(false);
     });
 
     it('a late impact while the question editor is open opens no dialog and writes nothing', async () => {
@@ -1952,7 +2122,12 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.editLoad()).toBe('ready');
       expect(page.selected().length).toBe(2);
       expect(page.editAttempts()).toEqual({ open: 1, submitted: 2 });
-      expect(element.textContent).toContain('En curso: 1 · Entregados: 2.');
+      expect(element.textContent).toContain('Este cuestionario tiene 2 entregas.');
+      expect(element.textContent).toContain(
+        '1 intento abierto conserva las preguntas y puntajes con los que empezó.',
+      );
+      expect(element.textContent).toContain('Agregar preguntas no cambia las notas ya dadas');
+      expect(element.textContent).toContain('pueden subir o bajar');
     });
 
     it('offers to try again when the quiz cannot be loaded', async () => {
@@ -2193,16 +2368,18 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.aiQuizCohortId()).toBeUndefined();
     });
 
-    it('brings the AI questions in, splits the points to 100,00 and opens the review (CA2, CA7)', async () => {
+    it('brings the AI questions in, splits the points evenly and opens the review (CA2, CA7)', async () => {
       await start();
       page.onAiQuizCompleted(aiResult());
       fixture.detectChanges();
 
       expect(page.step()).toBe('review');
       expect(page.selected().map(selection => selection.kind)).toEqual(['bank', 'bank', 'bank']);
-      // The cents that do not divide go to the first ones, as the composer always does.
-      expect(points()).toEqual(['33,34', '33,33', '33,33']);
-      expect(element.querySelector('.review-facts')?.textContent).toContain('100,00 / 100,00');
+      // Each question gets the same share rounded to the cent, as the composer does: 3 x 33,33 is
+      // 99,99, a sum the backend accepts within its tolerance.
+      expect(points()).toEqual(['33,33', '33,33', '33,33']);
+      expect(page.totalLabel()).toBe('99,99');
+      expect(element.querySelector('.review-facts')?.textContent).toContain('99,99 / 100,00');
       expect(element.textContent).toContain('Se agregaron 3 preguntas generadas con IA');
       // Nothing is saved until the professor says so (CA3).
       expect(compose).not.toHaveBeenCalled();

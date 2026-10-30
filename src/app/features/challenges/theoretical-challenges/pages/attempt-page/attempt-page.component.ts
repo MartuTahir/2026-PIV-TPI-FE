@@ -73,8 +73,13 @@ import {
   engineClosesAtTimeUp,
   isDeadlinePassed,
 } from '../../data-access/student-attempt.models';
+import { isArcadeCompatible } from '../../data-access/arcade-compatibility';
 import { readPreferredMode, storePreferredMode } from '../../data-access/preferred-mode';
 import { StudentAttemptService } from '../../data-access/student-attempt.service';
+import {
+  AttemptSettlementService,
+  AttemptSettlementStep,
+} from '../../data-access/attempt-settlement.service';
 import { IntegrityTelemetryService } from '../../data-access/integrity-telemetry.service';
 import { isClosedByEngine } from '../../data-access/engine-closure';
 import { SyncChannelService } from '../../../../roadmap/data-access/roadmap/sync-channel.service';
@@ -90,7 +95,7 @@ import { ARCADE_ENABLED } from '../../data-access/presentation-features';
 import { QuestionOutcome } from '../../ui/arcade-walkway/question-outcome';
 import { AttemptResultComponent } from '../../ui/attempt-result/attempt-result.component';
 import { AttemptItemsComponent } from '../../../../accounting/pages/attempt-items/attempt-items.component';
-import { AttemptRewardsComponent } from '../../../../accounting/pages/attempt-rewards/attempt-rewards.component';
+import { AttemptRewardComponent } from '../../ui/attempt-reward/attempt-reward.component';
 import { PresentationModePickerComponent } from '../../ui/presentation-mode-picker/presentation-mode-picker.component';
 import { SentCheckComponent } from '../../ui/sent-check/sent-check.component';
 import {
@@ -189,6 +194,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
     OverlayFocusDirective,
     ArcadeWalkwayComponent,
     AttemptResultComponent,
+    AttemptRewardComponent,
     AttemptQuestionNavComponent,
     AttemptStepperComponent,
     AttemptTimerComponent,
@@ -208,7 +214,6 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
     TPipe,
     NgTemplateOutlet,
     AttemptItemsComponent,
-    AttemptRewardsComponent,
   ],
   host: {
     '[class.arcade]': 'shownArcade()',
@@ -269,26 +274,15 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
           </div>
         }
       </ng-template>
-      <!-- What the result gave (coins, experience, a life), under the result in both modes. -->
-      <ng-template #rewards>
-        <app-attempt-rewards
-          class="attempt-rewards"
-          [courseId]="entryCourseId"
-          [challengeId]="view()?.challengeId ?? null"
-          [attemptId]="attemptId()"
-          [settled]="submitted()"
-          [pending]="result()?.status === 'UNDER_REVIEW'"
-        />
-      </ng-template>
       <!-- HU97: Clásico or Arcade while answering, the same control in the header and over the scene.
            The pressed option moves at once, so the click is seen before the view changes. -->
       <ng-template #modeControl>
         @if (canSwitchMode()) {
           <span class="mode-tool">
-            <!-- The same small "?" as "Repartir parejo" in the composer, left of the control: what
+            <!-- The same small "?" as "Repartir equitativamente" in the composer, left of the control: what
                  each view is. -->
             <generic-tooltip
-              [text]="'theoretical.attempt.modeSwitch.helpText' | t"
+              [text]="arcadeBlockedReason() ?? ('theoretical.attempt.modeSwitch.helpText' | t)"
               position="bottom"
             >
               <button
@@ -429,6 +423,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               [awaitingReview]="result()?.status === 'UNDER_REVIEW'"
               [hasRoadmap]="roadmapLink !== null"
               [gradeLabel]="gradeLabel()"
+              [reward]="reward()"
               [navigation]="view()?.navigation ?? 'FREE'"
               [lockedQuestions]="lockedQuestions()"
               [startIndex]="currentIndex()"
@@ -468,8 +463,10 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
           <!-- The detail comes below the walkway once the student asks for it, or at once when there is no grade. -->
           @if (arcadeDetail(); as attempt) {
             <div #detail class="attempt-detail" tabindex="-1">
+              @if (reward(); as step) {
+                <app-attempt-reward [step]="step" />
+              }
               <app-attempt-result [result]="attempt" [questions]="view()?.questions ?? []" />
-              <ng-container [ngTemplateOutlet]="rewards" />
               @if (attempt.items.length > 0) {
                 <div class="detail-actions">
                   <generic-button variant="primary" (click)="openReview()">
@@ -489,21 +486,27 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
             @if (result(); as attempt) {
               @if (attempt.status !== 'OPEN') {
                 <div #detail class="attempt-detail" tabindex="-1">
+                  <!-- With a grade the reward sits beside it, inside the result; without one it stands alone. -->
+                  @if (attempt.status !== 'GRADED' && reward(); as step) {
+                    <app-attempt-reward [step]="step" />
+                  }
                   <app-attempt-result
                     [result]="attempt"
+                    [reward]="reward()"
                     [questions]="view()?.questions ?? []"
                     [detail]="showDetail()"
                     [onTimeLimit]="view()?.onTimeLimit ?? null"
                   />
-                  <ng-container [ngTemplateOutlet]="rewards" />
-                  @if (attempt.submitted && !showDetail()) {
+                  @if (attempt.submitted) {
                     <div class="detail-actions">
                       <generic-button variant="primary" (click)="openReview()">
                         {{ 'theoretical.attempt.result.viewAnswers' | t }}
                       </generic-button>
-                      <generic-button variant="ghost" (click)="openDetail()">
-                        {{ 'theoretical.attempt.result.showDetail' | t }}
-                      </generic-button>
+                      @if (!showDetail()) {
+                        <generic-button variant="ghost" (click)="openDetail()">
+                          {{ 'theoretical.attempt.result.showDetail' | t }}
+                        </generic-button>
+                      }
                     </div>
                   }
                   @if (dev() && attempt.submitted) {
@@ -600,7 +603,11 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         [title]="'theoretical.attempt.modeChoice.title' | t"
       >
         <p class="mode-choice-hint">{{ 'theoretical.attempt.modeChoice.hint' | t }}</p>
-        <app-presentation-mode-picker [(value)]="pendingMode" [world]="worlds.world()" />
+        <app-presentation-mode-picker
+          [(value)]="pendingMode"
+          [world]="worlds.world()"
+          [blockedReason]="arcadeBlockedReason()"
+        />
         @if (roadmapLink) {
           <generic-button footer variant="ghost" (click)="backToRoadmap()">
             {{ 'theoretical.attempt.header.backToRoadmap' | t }}
@@ -787,7 +794,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         }
       }
 
-      /* Clásico / Arcade with its small "?", as "Repartir parejo" in the composer. */
+      /* Classic / Arcade with its small "?", as "Repartir equitativamente" in the composer. */
       .mode-tool {
         display: inline-flex;
         gap: 0.35rem;
@@ -1040,6 +1047,17 @@ export class AttemptPageComponent {
   /** Whether and how the attempt was submitted. */
   readonly result = signal<AttemptResult | null>(null);
 
+  private readonly settlement = inject(AttemptSettlementService);
+
+  /**
+   * What the delivery changed in the student's account, as the settlement reports it. Null until
+   * the attempt was delivered in this page, and when the challenge has no course to read it from.
+   */
+  readonly reward = signal<AttemptSettlementStep | null>(null);
+
+  /** Course of the challenge, read with its world: the account the settlement reads belongs to it. */
+  private worldCourse: string | null = null;
+
   /** Current answers, by question version. */
   readonly answers = signal<Record<number, unknown>>({});
 
@@ -1200,17 +1218,38 @@ export class AttemptPageComponent {
     () => this.arcadeEnabled && this.chosenMode() !== null && !this.submitted(),
   );
 
-  /** The two views of the mode control, in the language of the page (HU97). */
+  /**
+   * Why the arcade is not offered for this quiz: one of its questions is long or has code, so only
+   * the classic view can answer it (D-D). Null when the arcade is offered or not enabled at all.
+   */
+  readonly arcadeBlockedReason = computed<string | null>(() => {
+    this.i18n.lang();
+    const questions = this.view()?.questions ?? [];
+    if (!this.arcadeEnabled || questions.every(question => isArcadeCompatible(question))) {
+      return null;
+    }
+    return this.i18n.t('presentationMode.arcadeBlocked');
+  });
+
+  /** The two views of the mode control, in the language of the page (HU97, D-D). */
   readonly modeOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
+    const blocked = this.arcadeBlockedReason() !== null;
     return [
       { value: 'CLASSIC', label: this.i18n.t('theoretical.attempt.modeSwitch.classic') },
-      { value: 'ARCADE', label: this.i18n.t('theoretical.attempt.modeSwitch.arcade') },
+      {
+        value: 'ARCADE',
+        label: this.i18n.t('theoretical.attempt.modeSwitch.arcade'),
+        disabled: blocked,
+      },
     ];
   });
 
-  /** Whether the walkway is shown: the student picked the arcade view (HU97). */
-  readonly arcade = computed(() => this.arcadeEnabled && this.chosenMode() === 'ARCADE');
+  /** Whether the walkway is shown: the student picked the arcade view and the quiz allows it (HU97). */
+  readonly arcade = computed(
+    () =>
+      this.arcadeEnabled && this.arcadeBlockedReason() === null && this.chosenMode() === 'ARCADE',
+  );
 
   /**
    * Whether the page is drawn as the arcade: when the student plays it and, while they still choose,
@@ -1864,6 +1903,8 @@ export class AttemptPageComponent {
             this.syncChannel.broadcast({ type: 'roadmap_updated' });
           }
           this.finishSending();
+          // A real delivery shows what it changed in the account (a test attempt has no account).
+          if (!devData && result.submitted) this.startReward(attemptId);
         },
         error: (error: unknown) => {
           this.submitting.set(false);
@@ -1874,6 +1915,21 @@ export class AttemptPageComponent {
           this.submitError.set(this.errorText(error, 'submit'));
         },
       });
+  }
+
+  /**
+   * Starts the settlement of a delivery: what the attempt changed in the student's account, read
+   * from Motor and Accounting. It runs in the background, so the grade shows whatever it answers.
+   * @param attemptId the delivered attempt
+   */
+  private startReward(attemptId: string): void {
+    const challengeId = this.view()?.challengeId;
+    const courseId = this.worldCourse;
+    if (!challengeId || !courseId) return;
+    this.settlement
+      .settle(courseId, challengeId, attemptId)
+      .pipe(takeUntil(this.attemptChanged), takeUntilDestroyed(this.destroyRef))
+      .subscribe(step => this.reward.set(step));
   }
 
   /**
@@ -1902,6 +1958,8 @@ export class AttemptPageComponent {
     const tourNext = this.arcadeTourNext();
     this.delivery.set('idle');
     if (!tourNext) {
+      // Classic: the grade and the detail per question come at once, with no extra click.
+      this.showDetail.set(true);
       this.revealDetail();
     }
   }
@@ -1918,6 +1976,7 @@ export class AttemptPageComponent {
   private load(attemptId: string): void {
     this.attemptEpoch++;
     this.attemptChanged.next();
+    this.reward.set(null);
     if (this.integrityOn) {
       this.integrityOn = false;
       this.integrity.stop();
@@ -2049,6 +2108,7 @@ export class AttemptPageComponent {
     this.worlds
       .resolve(challengeId)
       .pipe(
+        tap(courseId => (this.worldCourse = courseId)),
         switchMap(courseId => this.pets.load(courseId)),
         takeUntil(this.attemptChanged),
         takeUntilDestroyed(this.destroyRef),

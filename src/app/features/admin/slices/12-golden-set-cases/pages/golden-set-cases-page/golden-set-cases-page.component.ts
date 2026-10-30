@@ -30,6 +30,7 @@ import {
 
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import {
   failureAnswer,
@@ -103,6 +104,9 @@ function savedView(): ViewMode {
 })
 export class GoldenSetCasesPageComponent {
   private readonly service = inject(InstitutionalGoldenSetsService);
+  private readonly permissions = inject(PermissionsService);
+
+  readonly canManage = computed(() => this.permissions.can('manageInstitutionalGoldenSet'));
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
@@ -139,11 +143,17 @@ export class GoldenSetCasesPageComponent {
 
   readonly name = signal('');
   readonly nameError = signal('');
-  readonly createOpen = signal(false);
+  readonly createOpen = linkedSignal(() => {
+    this.canManage();
+    return false;
+  });
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
   /** The draft the admin was asked to confirm deleting; null closes the dialog. */
-  readonly deleting = signal<GoldenSetVersion | null>(null);
+  readonly deleting = linkedSignal<GoldenSetVersion | null>(() => {
+    this.canManage();
+    return null;
+  });
   readonly deleteOpen = computed(() => this.deleting() !== null);
 
   /** @param mode cards or list, remembered for this screen */
@@ -176,6 +186,7 @@ export class GoldenSetCasesPageComponent {
 
   /** @param version a golden set version @returns the ⋮ entries it allows */
   actionsOf(version: GoldenSetVersion): GenericMenuItem[] {
+    if (!this.canManage()) return [];
     if (version.state === 'PUBLISHED') {
       return [{ id: NEXT_VERSION, label: this.i18n.t('admin.goldenSetCases.nextVersion') }];
     }
@@ -203,6 +214,7 @@ export class GoldenSetCasesPageComponent {
   }
 
   onAction(version: GoldenSetVersion, item: GenericMenuItem): void {
+    if (!this.canManage()) return;
     if (item.id === EDIT) {
       void this.router.navigateByUrl(this.hrefOf(version));
     } else if (item.id === NEXT_VERSION) {
@@ -227,7 +239,7 @@ export class GoldenSetCasesPageComponent {
   /** Deletes the draft the dialog asked about; the list refreshes without it. */
   confirmDelete(): void {
     const target = this.deleting();
-    if (!target || this.busy()) {
+    if (!this.canManage() || !target || this.busy()) {
       return;
     }
     this.busy.set(true);
@@ -256,6 +268,7 @@ export class GoldenSetCasesPageComponent {
 
   /** Creates an empty draft and opens it to load its cases. */
   create(): void {
+    if (!this.canManage() || this.busy()) return;
     const name = this.name().trim();
     if (!name) {
       this.nameError.set(this.i18n.t('admin.goldenSetCases.create.required'));

@@ -57,7 +57,6 @@ const STEP_ICONS: Record<GuideTabId, readonly GuideStepIcon[]> = {
   join: [
     { mark: 'icon', icon: 'inbox' },
     { mark: 'telegram', icon: 'chat' },
-    { mark: 'discord', icon: 'chat' },
     { mark: 'icon', icon: 'lock' },
   ],
   send: [
@@ -145,7 +144,6 @@ export class NotificationGuideDrawerComponent {
     if (this.forProfessor()) {
       return [
         { id: 'telegram', label: this.i18n.t('notifications.guide.tabs.telegram') },
-        { id: 'discord', label: this.i18n.t('notifications.guide.tabs.discord') },
         { id: 'personal', label: this.i18n.t('notifications.guide.tabs.personal') },
         { id: 'alerts', label: this.i18n.t('notifications.guide.tabs.alerts') },
       ];

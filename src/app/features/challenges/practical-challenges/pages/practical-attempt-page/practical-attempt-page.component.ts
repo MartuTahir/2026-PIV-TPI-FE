@@ -56,6 +56,7 @@ import { PracticalChallengesService } from '../../data-access/practical-challeng
 import { CodeLinePickerComponent } from '../../ui/code-line-picker/code-line-picker.component';
 import { AttemptEntryComponent } from '../attempt-entry/attempt-entry.component';
 import { SqlAttemptComponent } from '../sql-attempt/sql-attempt.component';
+import { GradeReviewNoticeComponent } from '../../retest/ui/grade-review-notice/grade-review-notice.component';
 import { AttemptItemsComponent } from '../../../../accounting/pages/attempt-items/attempt-items.component';
 
 /**
@@ -111,6 +112,7 @@ interface CodeSegment {
   host: { '[attr.data-editor-viewport]': 'view() && !isSql() ? "" : null' },
   imports: [
     AttemptEntryComponent,
+    GradeReviewNoticeComponent,
     CdkDrag,
     CdkDropList,
     CodeLinePickerComponent,
@@ -135,6 +137,7 @@ interface CodeSegment {
       [title]="'inlineAttempt.loading' | t"
       [loading]="!attemptDetail() || (!notInline() && viewResource.isLoading() && !view())"
     />
+    <tpi-grade-review-notice [attemptId]="attemptId()" />
     <!-- With which equipped items the student entered, and once graded which were spent. -->
     @if (attemptId(); as id) {
       <app-attempt-items

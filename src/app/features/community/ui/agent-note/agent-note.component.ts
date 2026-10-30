@@ -1,6 +1,23 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  inject,
+  input,
+  output,
+  viewChild,
+} from '@angular/core';
 
-import { GenericBadge, GenericCard, GenericSpinner } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericButton,
+  GenericCallout,
+  GenericCard,
+  GenericSpinner,
+} from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import { AgentSourcesComponent } from '../../../../shared/ui/agent-sources/agent-sources.component';
@@ -9,6 +26,8 @@ import {
   AgentNote,
   AgentNoteStatus,
 } from '../../data-access/community.models';
+import type { MarkdownHeadingLevel } from '../../data-access/markdown-renderer';
+import { CommunityMarkdownComponent } from '../community-markdown/community-markdown.component';
 
 /**
  * A note of the course @agente in a forum thread: its answer with its sources, a "writing"
@@ -18,12 +37,32 @@ import {
 @Component({
   selector: 'app-agent-note',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [GenericBadge, GenericCard, GenericSpinner, TPipe, AgentSourcesComponent],
+  imports: [
+    GenericBadge,
+    GenericButton,
+    GenericCallout,
+    GenericCard,
+    GenericSpinner,
+    TPipe,
+    AgentSourcesComponent,
+    CommunityMarkdownComponent,
+  ],
   templateUrl: './agent-note.component.html',
   styleUrl: './agent-note.component.css',
 })
 export class AgentNoteComponent {
+  private readonly injector = inject(Injector);
+
   readonly note = input.required<AgentNote>();
+
+  /** The page stopped waiting for the agent: a note still pending says it is taking longer. */
+  readonly timedOut = input(false);
+
+  /** Level of a Markdown `#` in the answer: one below the heading the note sits under. */
+  readonly topHeadingLevel = input<MarkdownHeadingLevel>(2);
+
+  /** The person asked to keep waiting for a note that is taking longer. */
+  readonly retry = output();
 
   /** Status of the note; one this screen does not know is shown as a failure. */
   readonly status = computed<AgentNoteStatus>(
@@ -37,4 +76,15 @@ export class AgentNoteComponent {
 
   /** i18n key of the line shown instead of a text. */
   readonly statusKey = computed(() => `community.agentNote.status.${this.status()}`);
+
+  private readonly waitingLine = viewChild<ElementRef<HTMLElement>>('waitingLine');
+
+  /**
+   * Asks the page to wait again. The button goes away with the timeout, so the focus moves to the
+   * "writing" line that replaces it instead of falling back to the page.
+   */
+  keepWaiting(): void {
+    this.retry.emit();
+    afterNextRender(() => this.waitingLine()?.nativeElement.focus(), { injector: this.injector });
+  }
 }

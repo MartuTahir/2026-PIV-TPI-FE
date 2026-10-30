@@ -1,11 +1,13 @@
-@if (fileOpenError()) {
-  <div class="resource-error">
-    <generic-callout tone="danger" [title]="'courses.resources.openErrorTitle' | t">
-      <p>{{ fileOpenError() }}</p>
-    </generic-callout>
-  </div>
-}
 @if (editNodes()) {
+  @if (contentsResource.error()) {
+    <!-- The nodes below are built from these resources: a failed read must not pass for none. -->
+    <generic-callout tone="danger" [title]="'courses.resources.loadErrorTitle' | t">
+      <p>{{ 'courses.resources.loadErrorBody' | t }}</p>
+      <generic-button variant="ghost" size="sm" (click)="contentsResource.reload()">
+        {{ 'common.actions.retry' | t }}
+      </generic-button>
+    </generic-callout>
+  }
   <!-- Whoever edits the course sees the resources as the reading nodes of the roadmap. -->
   <app-roadmap-section-nodes
     [sectionTitle]="sectionTitle()"
@@ -19,7 +21,7 @@
     (openResource)="openFileById($event)"
     (resourceUploaded)="contentsResource.reload()"
     (openChallenge)="viewChallenge($event)"
-    (removeResource)="askRemoveResource($event)"
+    (removeResource)="removeResource($event)"
     [resourceDetail]="repositoryTree"
   />
   <!-- The folders of a repository, drawn by the roadmap under the row of its reading. -->
@@ -124,34 +126,33 @@
       {{ 'attemptPreparing.opening' | t }}
     }
   </p>
-  <app-section-resource-list
-    [contents]="contents()"
-    [isLoading]="contentsResource.isLoading()"
-    [entries]="resourceEntries()"
-    [resourceRoles]="resourceRoles()"
-    (rowFocused)="onResourceFocus($event)"
-    [showCompletion]="showCompletion()"
-    [completionLabel]="completionLabel()"
-    [completionDescription]="completionDescription()"
-    [completionChecked]="completionChecked()"
-    [completionDisabled]="completionDisabled()"
-    [extraDetails]="resourceRequirements()"
-    (openFileRequested)="openFile($event)"
-    (prerequisiteChosen)="goToPrerequisite($event)"
-    (completionRequested)="completionRequested.emit()"
-  />
+  @if (contentsResource.error()) {
+    <!-- A failed read is not an empty section: say so, with a retry. -->
+    <generic-callout tone="danger" [title]="'courses.resources.loadErrorTitle' | t">
+      <p>{{ 'courses.resources.loadErrorBody' | t }}</p>
+      <generic-button variant="ghost" size="sm" (click)="contentsResource.reload()">
+        {{ 'common.actions.retry' | t }}
+      </generic-button>
+    </generic-callout>
+  } @else {
+    <app-section-resource-list
+      [contents]="contents()"
+      [isLoading]="contentsResource.isLoading()"
+      [entries]="resourceEntries()"
+      [resourceRoles]="resourceRoles()"
+      (rowFocused)="onResourceFocus($event)"
+      [showCompletion]="showCompletion()"
+      [completionLabel]="completionLabel()"
+      [completionDescription]="completionDescription()"
+      [completionChecked]="completionChecked()"
+      [completionDisabled]="completionDisabled()"
+      [extraDetails]="resourceRequirements()"
+      (openFileRequested)="openFile($event)"
+      (prerequisiteChosen)="goToPrerequisite($event)"
+      (completionRequested)="completionRequested.emit()"
+    />
+  }
 }
-
-<generic-confirm-modal
-  [open]="resourceToRemove() !== null"
-  [title]="'courses.resources.confirmDelete.title' | t"
-  [message]="'courses.resources.confirmDelete.body' | t: { title: resourceToRemoveTitle() }"
-  [confirmLabel]="'courses.resources.confirmDelete.confirm' | t"
-  [cancelLabel]="'courses.common.cancel' | t"
-  [destructive]="true"
-  (confirmed)="confirmRemoveResource()"
-  (cancelled)="resourceToRemove.set(null)"
-/>
 
 <app-challenge-entry-confirm
   [open]="entryConfirmation() !== null"
