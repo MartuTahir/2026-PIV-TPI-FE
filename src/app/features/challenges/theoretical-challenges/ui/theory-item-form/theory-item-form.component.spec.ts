@@ -114,14 +114,16 @@ describe('TheoryItemFormComponent', () => {
     component.updateClozeBlank(1, { points: '30' });
 
     expect(component.validationError()).toContain(
-      'Los huecos suman 90 puntos y tienen que sumar 100.',
+      'Los espacios suman 90 puntos y tienen que sumar 100.',
     );
   });
 
   it('rejects a text whose blanks do not match the blanks configured', () => {
     const { component } = render('CLOZE', clozeItem('Uno ___ dos', 2, [50, 50]));
 
-    expect(component.validationError()).toContain('Huecos en el texto: 1; huecos configurados: 2');
+    expect(component.validationError()).toContain(
+      'Espacios en el texto: 1; espacios configurados: 2',
+    );
   });
 
   it('takes a lone underscore as a blank and sends the canonical marker', () => {
@@ -136,14 +138,14 @@ describe('TheoryItemFormComponent', () => {
 
   it('rejects a text without any blank, and a blank without points', () => {
     const { component } = render('CLOZE');
-    component.statement.set('Sin huecos');
-    component.setClozeText('Un texto sin huecos');
+    component.statement.set('Sin espacios');
+    component.setClozeText('Un texto sin espacios');
 
-    expect(component.validationError()).toContain('El texto no tiene huecos');
+    expect(component.validationError()).toContain('El texto no tiene espacios');
 
     component.setClozeText('Un texto con ___');
     expect(component.validationError()).toContain(
-      'El hueco 1 tiene que valer un número entero de puntos',
+      'El espacio 1 tiene que valer un número entero de puntos',
     );
   });
 
@@ -157,7 +159,7 @@ describe('TheoryItemFormComponent', () => {
     expect(component.clozeBlanks()[0].points).toBe('100');
     expect(component.clozeBlanks()[1].points).toBe('');
 
-    component.setClozeText('sin huecos');
+    component.setClozeText('sin espacios');
     expect(component.clozeBlanks()).toEqual([]);
   });
 

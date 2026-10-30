@@ -18,6 +18,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subscription, catchError, map, of } from 'rxjs';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { LoggerService } from '../../../../core/logger/logger.service';
 import { StageMusicService } from '../../../../core/services/stage-music.service';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
@@ -452,6 +453,7 @@ export class WorldsPageComponent implements OnDestroy {
     return courseId ? ['/courses', courseId] : ['/courses'];
   });
   private readonly visits = inject(VisitService);
+  private readonly logger = inject(LoggerService);
   protected readonly archipelago3d = inject(Archipelago3dService);
   private readonly syncChannel = inject(SyncChannelService);
   /** Last visited island, retained solely as the return location for this course. */
@@ -489,6 +491,8 @@ export class WorldsPageComponent implements OnDestroy {
   private syncSub?: Subscription;
   // Guards the automatic first init of the 3D engine.
   private engineStarted = false;
+  private engineStarting = false;
+  private destroyed = false;
   // What the 3D engine last drew (see `progressKey`), to skip rebuilding identical islands.
   private drawnProgressKey = '';
 
@@ -602,18 +606,20 @@ export class WorldsPageComponent implements OnDestroy {
       });
     });
 
-    // First start of the 3D engine. `store.open(id)` above is an HTTP call: `course()` (and the
-    // canvas behind its `@if`) are not there yet on the first tick, so this effect keeps
-    // re-checking both `course()` and the `cv3d` viewChild until they are both ready, then starts
-    // it once, without depending on a fixed delay.
+    // Wait for the roadmap and its canvas, then initialize the visible page once.
     effect(() => {
-      if (this.engineStarted || !this.webgl) return;
+      if (this.engineStarted || this.engineStarting || !this.webgl) return;
       if (!this.course() || !this.cv3d()) return;
-      this.engineStarted = true;
       this.chosenId.set(this.startingIsland());
       this.revealSection(this.chosenId());
-      this.startEngine3d();
-      this.archipelago3d.setSelectedSection(this.chosenId());
+      this.engineStarting = true;
+      void this.startEngine3d()
+        .catch((error: unknown) => {
+          this.logger.error('Archipelago initialization failed', error);
+        })
+        .finally(() => {
+          this.engineStarting = false;
+        });
     });
 
     // The student's real progress (RoadmapStore.completedNodeIds) arrives after the islands are
@@ -692,6 +698,7 @@ export class WorldsPageComponent implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.destroyed = true;
     this.stageMusic.stop();
     document.removeEventListener('visibilitychange', this.onUnlockVisibility);
     this.syncSub?.unsubscribe();
@@ -797,14 +804,14 @@ export class WorldsPageComponent implements OnDestroy {
     }, 3200);
   }
 
-  private startEngine3d(): void {
+  private async startEngine3d(): Promise<void> {
     const canvas = this.cv3d()?.nativeElement;
     if (!canvas || !this.course()) return;
 
     const sections = this.sections3d();
     this.drawnProgressKey = this.progressKey(sections);
     this.stageMusic.select('archipelago');
-    this.archipelago3d.init(
+    await this.archipelago3d.init(
       canvas,
       sections,
       {
@@ -828,6 +835,18 @@ export class WorldsPageComponent implements OnDestroy {
       // The chosen island, or the one the boat was docked at before entering a unit
       this.chosenId() ?? this.docks.lastOf(this.courseId),
     );
+    if (this.destroyed) return;
+
+    this.engineStarted = true;
+    this.archipelago3d.setSelectedSection(this.chosenId());
+    // Progress may finish while the first board frame is being painted. Apply that
+    // newer state once the island set is fully available.
+    const currentSections = this.sections3d();
+    const currentProgressKey = this.progressKey(currentSections);
+    if (currentProgressKey !== this.drawnProgressKey) {
+      this.drawnProgressKey = currentProgressKey;
+      this.archipelago3d.updateSections(currentSections);
+    }
     this.configurePassages();
     // The world is drawn: the unlock celebration held since the route opened can play now.
     if (document.visibilityState === 'visible') this.celebrations.resume();

@@ -13,18 +13,63 @@
     </generic-button>
   </generic-empty-state>
 } @else {
-  <section class="mine-section" aria-labelledby="mine-earned">
+  <div class="mine-toolbar">
+    <generic-view-toggle
+      size="control"
+      [groupLabel]="'badges.mine.viewLabel' | t"
+      [cardsLabel]="'badges.mine.viewCards' | t"
+      [cardsTitle]="'badges.mine.viewCardsTitle' | t"
+      [listLabel]="'badges.mine.viewList' | t"
+      [listTitle]="'badges.mine.viewListTitle' | t"
+      [mode]="view()"
+      (modeChange)="onViewChange($event)"
+    />
+  </div>
+  <section #earnedSection class="mine-section" aria-labelledby="mine-earned" tabindex="-1">
     <generic-subtitle id="mine-earned">
       {{ 'badges.mine.earnedCount' | t: { n: earned().length } }}
     </generic-subtitle>
     @if (earned().length > 0) {
-      <generic-badge-showcase
-        [badges]="earned()"
-        [interactive]="false"
-        [earnedLabel]="'ranking.detail.earned' | t"
-        [lockedLabel]="'ranking.detail.locked' | t"
-        [badgeLabel]="'ranking.detail.badge' | t"
-      />
+      @if (view() === 'cards') {
+        <generic-badge-showcase
+          [badges]="earned()"
+          [interactive]="true"
+          (badgeClick)="openDetail($event)"
+          [earnedLabel]="'badges.mine.earnedLabel' | t"
+          [lockedLabel]="'badges.mine.lockedLabel' | t"
+          [badgeLabel]="'badges.mine.badgeLabel' | t"
+        />
+      } @else {
+        <generic-table
+          class="mine-table"
+          rowKey="badgeId"
+          [searchable]="false"
+          [caption]="'badges.mine.tableCaption' | t"
+          [columns]="earnedColumns()"
+          [rows]="earnedRows()"
+        >
+          <ng-template genericTableCell="name" let-row>
+            @if (badgeOf(row); as b) {
+              <div class="row-name">
+                @if (rowImage(b); as url) {
+                  <img class="row-insignia" [src]="url" alt="" />
+                } @else {
+                  <generic-insignia-icon [kind]="rowArt(b)" [color]="rowColor(b)" [size]="40" />
+                }
+                <button
+                  type="button"
+                  genericButton
+                  variant="link"
+                  class="row-open"
+                  (click)="showDetail(b.badgeId)"
+                >
+                  {{ row['name'] }}
+                </button>
+              </div>
+            }
+          </ng-template>
+        </generic-table>
+      }
     } @else {
       <generic-empty-state
         [title]="'badges.mine.emptyTitle' | t"
@@ -38,13 +83,108 @@
       <generic-subtitle id="mine-pending">
         {{ 'badges.mine.pendingCount' | t: { n: pending().length } }}
       </generic-subtitle>
-      <generic-badge-showcase
-        [badges]="pending()"
-        [interactive]="false"
-        [earnedLabel]="'ranking.detail.earned' | t"
-        [lockedLabel]="'ranking.detail.locked' | t"
-        [badgeLabel]="'ranking.detail.badge' | t"
-      />
+      @if (view() === 'cards') {
+        <generic-badge-showcase
+          [badges]="pending()"
+          [interactive]="true"
+          (badgeClick)="openDetail($event)"
+          [earnedLabel]="'badges.mine.earnedLabel' | t"
+          [lockedLabel]="'badges.mine.lockedLabel' | t"
+          [badgeLabel]="'badges.mine.badgeLabel' | t"
+        />
+      } @else {
+        <generic-table
+          class="mine-table"
+          rowKey="badgeId"
+          [searchable]="false"
+          [caption]="'badges.mine.tableCaption' | t"
+          [columns]="pendingColumns()"
+          [rows]="pendingRows()"
+        >
+          <ng-template genericTableCell="name" let-row>
+            @if (badgeOf(row); as b) {
+              <div class="row-name row-locked">
+                @if (rowImage(b); as url) {
+                  <img class="row-insignia" [src]="url" alt="" />
+                } @else {
+                  <generic-insignia-icon [kind]="rowArt(b)" [color]="rowColor(b)" [size]="40" />
+                }
+                <button
+                  type="button"
+                  genericButton
+                  variant="link"
+                  class="row-open"
+                  (click)="showDetail(b.badgeId)"
+                >
+                  {{ row['name'] }}
+                </button>
+              </div>
+            }
+          </ng-template>
+        </generic-table>
+      }
     </section>
   }
 }
+
+<generic-modal
+  [(open)]="celebrationOpen"
+  size="md"
+  [title]="celebrationTitle()"
+  [subtitle]="'badges.celebration.subtitle' | t"
+  [closeLabel]="'badges.celebration.close' | t"
+>
+  <div class="celebration" aria-hidden="true">
+    @for (piece of confetti; track piece) {
+      <span class="confetti" [style.--i]="piece"></span>
+    }
+  </div>
+  <generic-badge-showcase
+    [badges]="celebratedItems()"
+    [interactive]="false"
+    [earnedLabel]="'badges.mine.earnedLabel' | t"
+    [lockedLabel]="'badges.mine.lockedLabel' | t"
+    [badgeLabel]="'badges.mine.badgeLabel' | t"
+  />
+  <div footer class="celebration-footer">
+    <generic-button variant="ghost" size="md" type="button" (click)="celebrationOpen.set(false)">
+      {{ 'badges.celebration.close' | t }}
+    </generic-button>
+    <generic-button variant="primary" size="md" type="button" (click)="viewEarned()">
+      {{ 'badges.celebration.view' | t }}
+    </generic-button>
+  </div>
+</generic-modal>
+
+<generic-modal
+  [(open)]="detailOpen"
+  size="md"
+  [title]="detail()?.name ?? ''"
+  [closeLabel]="'badges.mine.detail.close' | t"
+>
+  @if (detail(); as d) {
+    <div class="detail">
+      @if (d.imageUrl) {
+        <img class="detail-image" [src]="d.imageUrl" alt="" />
+      } @else {
+        <generic-insignia-icon [kind]="d.art" [color]="d.color" [size]="128" />
+      }
+      <p class="detail-status">
+        {{ (d.earned ? 'badges.mine.earnedLabel' : 'badges.mine.lockedLabel') | t }}
+        @if (d.date) {
+          · {{ d.date }}
+        }
+      </p>
+      <section class="detail-section">
+        <generic-subtitle>{{ 'badges.mine.detail.how' | t }}</generic-subtitle>
+        <p class="detail-text">{{ d.how }}</p>
+      </section>
+      @if (d.about) {
+        <section class="detail-section">
+          <generic-subtitle>{{ 'badges.mine.detail.about' | t }}</generic-subtitle>
+          <p class="detail-text">{{ d.about }}</p>
+        </section>
+      }
+    </div>
+  }
+</generic-modal>

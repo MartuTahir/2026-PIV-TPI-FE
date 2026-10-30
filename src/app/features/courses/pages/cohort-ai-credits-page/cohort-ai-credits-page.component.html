@@ -127,6 +127,7 @@
       [students]="allocationStudents()"
       [canWrite]="context.canWrite()"
       [poolReady]="poolReady()"
+      [poolUnconfigured]="!pool.error() && pool.value()?.configured === false"
       [rosterComplete]="!roster.error() && roster.value()?.complete === true"
       (saved)="refreshAfterWrite()"
     />

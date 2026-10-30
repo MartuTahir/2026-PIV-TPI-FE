@@ -138,6 +138,9 @@ const BACKEND_KEYS_OF_EDITABLE_TYPES = [
   'content.wizard.single_correct',
   'content.wizard.penalty_not_allowed',
   'content.wizard.attempts_in_progress',
+  // A points or type change is rejected with 409 when attempts are open.
+  'content.points.has_attempts',
+  'content.edit.type_change_with_open_attempts',
   // HU110: the categories of the bank.
   'item.category.name.required',
   'item.category.name.too_long',
@@ -156,9 +159,9 @@ describe('ERROR_CODES', () => {
     }
   });
 
-  it('uses snake_case for every wizard quiz (HU52) and course cohort (HU51) error code segment', () => {
+  it('uses snake_case for every wizard quiz (HU52), course cohort (HU51) and open-attempts guard error code segment', () => {
     for (const key of [...ERROR_CODES].filter(key => key.startsWith('content.'))) {
-      expect(key).toMatch(/^content\.(wizard|course_cohort)(\.[a-z0-9_]+)+$/);
+      expect(key).toMatch(/^content\.(wizard|course_cohort|points|edit)(\.[a-z0-9_]+)+$/);
     }
   });
   it.each(BACKEND_KEYS_OF_EDITABLE_TYPES)('translates the backend key %s', key => {
@@ -375,8 +378,8 @@ describe('CLOZE text', () => {
   });
 
   it('has no blank in a text without ___', () => {
-    expect(countClozeBlanks('Sin huecos')).toBe(0);
-    expect(splitClozeText('Sin huecos')).toEqual(['Sin huecos']);
+    expect(countClozeBlanks('Sin espacios')).toBe(0);
+    expect(splitClozeText('Sin espacios')).toEqual(['Sin espacios']);
   });
 });
 
