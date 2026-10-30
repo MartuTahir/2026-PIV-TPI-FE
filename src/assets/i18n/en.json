@@ -8387,7 +8387,7 @@
         "unsupported": "This question type cannot be imported into the bank."
       },
       "title": "Review generated questions",
-      "subtitle": "Review each question: edit, regenerate or discard it. Only approved questions can be added to the bank.",
+      "subtitle": "Approve the valid questions and discard those that do not meet the criteria. Only approved questions are added to the bank.",
       "loading": "Loading the draft…",
       "loadErrorTitle": "We could not open the draft",
       "retry": "Retry",
@@ -8395,7 +8395,7 @@
       "approveSet": "Approve the set and continue",
       "addTitle": "{{ count }} questions will be added to the course bank",
       "addTitleNamed": "{{ count }} questions will be added to the bank of {{ course }}",
-      "byType": "Questions by type",
+      "byType": "By type",
       "bankNoDifficulty": "The bank does not keep the difficulty you requested: each question is added with its type, statement and options.",
       "importedCount": "{{ count }} questions are now in the bank",
       "newRequest": "Make another request",
@@ -8403,7 +8403,6 @@
       "addTitleNamedOne": "{{ count }} question will be added to the bank of {{ course }}",
       "importedCountOne": "{{ count }} question is now in the bank",
       "importButtonOne": "Add {{ count }} question to the bank",
-      "countPendingOne": "{{ count }} pending",
       "countApprovedOne": "{{ count }} approved",
       "countDiscardedOne": "{{ count }} discarded",
       "createdCountOne": "{{ count }} created in your bank.",
@@ -8446,11 +8445,8 @@
         "PENDING": "pending again"
       },
       "versionHeading": "Version {{ version }} · {{ status }}",
-      "countPending": "{{ count }} pending",
       "countApproved": "{{ count }} approved",
       "countDiscarded": "{{ count }} discarded",
-      "progressLabel": "Review progress",
-      "progressText": "{{ reviewed }} of {{ total }} questions reviewed",
       "importButton": "Add {{ count }} questions to the bank",
       "confirm": {
         "cancel": "Cancel",
@@ -8503,7 +8499,19 @@
       "discardSelected": "Discard selected ({{ count }})",
       "restoreSelected": "Back to pending ({{ count }})",
       "backToTop": "Back to top",
-      "dismissImport": "Close the summary"
+      "dismissImport": "Close the summary",
+      "addPageTitle": "Add the questions to the bank",
+      "addPageLead": "Last step: the approved questions go into the course bank and become available for challenges.",
+      "andMore": "and {{ count }} more",
+      "seeAll": "See all in the review",
+      "hideAll": "Hide the review",
+      "versionApprovedAt": "Version {{ version }} · approved on {{ date }}",
+      "showing": "Showing {{ shown }} of {{ total }} questions",
+      "showingOne": "Showing {{ shown }} of {{ total }} question",
+      "newCount": "{{ count }} new",
+      "newCountOne": "{{ count }} new",
+      "existingShort": "{{ count }} existing, not duplicated",
+      "existingShortOne": "{{ count }} existing, not duplicated"
     },
     "aiQuiz": {
       "title": "Create a quiz with AI",
@@ -8601,7 +8609,6 @@
         "generic": "Review the instructions and the generation parameters you entered."
       },
       "title": "Generate questions with AI",
-      "subtitle": "The AI generator writes theoretical questions from the course material. Review them individually; only approved questions enter your bank.",
       "cohortsLoading": "Loading your courses…",
       "cohortsError": "We could not load your courses",
       "connectionHint": "Check your connection and try again.",
@@ -8678,7 +8685,6 @@
         "generate": "Generate questions",
         "pages": "{{ count }} pages",
         "onePage": "1 page",
-        "chosen": "Chosen: {{ count }} of {{ max }}",
         "catalog": "Available material",
         "searchLabel": "Search the material",
         "searchPlaceholder": "Search {{ count }} documents",
@@ -8694,8 +8700,6 @@
         "addType": "Add type",
         "removeType": "Remove {{ type }}",
         "typesEmpty": "You have not chosen any question types yet. Add at least one.",
-        "totalOf": "{{ count }} of {{ max }}",
-        "assignedLabel": "Questions spread by difficulty",
         "assigned": "You spread {{ count }} of {{ total }} questions.",
         "spreadEvenly": "Split evenly",
         "documentsBadge": "{{ count }} documents",
@@ -8754,8 +8758,8 @@
       "undo": "Undo",
       "undoApproval": "Undo the approval of question {{ number }}",
       "answerLabel": "Answer:",
-      "expected": "Expected answer:",
-      "guideLabel": "Guide answer:",
+      "expected": "Expected answer",
+      "guideLabel": "Guide answer",
       "source": "Source material excerpt",
       "suspicious": "Suspicious excerpt",
       "suspiciousHint": "This excerpt appears to contain embedded instructions. Review the question carefully.",
@@ -8827,8 +8831,9 @@
       "blankValue": "Expected value of blank {{ number }}",
       "blankTolerance": "Margin (±) of blank {{ number }}",
       "pairTitle": "Pair {{ number }}",
-      "sourceLine": "Source: {{ name }}, p. {{ page }}",
-      "select": "Select question {{ number }}"
+      "sourceLine": "{{ name }} · p. {{ page }}",
+      "select": "Select question {{ number }}",
+      "moreActions": "More actions for question {{ number }}"
     }
   },
   "languageCatalog": {

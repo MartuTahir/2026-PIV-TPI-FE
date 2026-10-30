@@ -17,12 +17,11 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericCard,
   GenericConfirmModal,
   GenericEmptyState,
   GenericIcon,
   GenericIconButton,
-  GenericProgress,
-  GenericSectionCard,
   GenericSegmented,
   GenericSegmentedOption,
   GenericSkeleton,
@@ -30,9 +29,9 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../../core/format/regional-format.service';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
-import { MascotComponent } from '../../../../../core/ui/mascot/mascot.component';
 
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { cohortContextAiPermission } from '../../../utils/course-ai-permission';
@@ -67,7 +66,6 @@ import {
   DraftQuestionCardComponent,
 } from '../../ui/draft-question-card/draft-question-card.component';
 import { THEORY_HELP_TOPICS } from '../../help-topics';
-import { statusView } from '../../../../../core/ui/status/status-tone';
 import { GeneratorStepsComponent } from '../../ui/generator-steps/generator-steps.component';
 
 /** Filter of the question list. */
@@ -76,6 +74,9 @@ export type DraftFilter = 'ALL' | DraftQuestionReviewStatus;
 /** A bulk or irreversible action of the draft that asks before it runs. */
 export type DraftConfirmation =
   'approvePending' | 'approveSet' | 'forceApprove' | 'import' | 'discardSelected';
+
+/** How many questions the last step shows of those it adds. */
+const PREVIEW_QUESTIONS = 4;
 
 /** How far down the page goes before the back to top button shows. */
 const BACK_TO_TOP_FROM_PX = 600;
@@ -123,27 +124,48 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    GenericCard,
     GenericConfirmModal,
     GenericEmptyState,
     GenericIcon,
     GenericIconButton,
-    GenericProgress,
-    GenericSectionCard,
     GenericSegmented,
     GenericSkeleton,
     GenericSubtitle,
     GenericTitle,
     GeneratorStepsComponent,
     HelpHintComponent,
-    MascotComponent,
   ],
   template: `
     <section class="review-page">
       <header #pageHeader class="header" tabindex="-1">
-        <generic-title [level]="1">{{ 'theoretical.draftReview.title' | t }}</generic-title>
-        <!-- An approved version can no longer be edited, regenerated or discarded: no such hint. -->
-        @if (draft()?.status !== 'APPROVED') {
-          <generic-subtitle>{{ 'theoretical.draftReview.subtitle' | t }}</generic-subtitle>
+        <div class="header-text">
+          <generic-title [level]="1">
+            {{
+              (draft()?.status === 'APPROVED'
+                ? 'theoretical.draftReview.addPageTitle'
+                : 'theoretical.draftReview.title'
+              ) | t
+            }}
+          </generic-title>
+          <generic-subtitle>
+            {{
+              (draft()?.status === 'APPROVED'
+                ? 'theoretical.draftReview.addPageLead'
+                : 'theoretical.draftReview.subtitle'
+              ) | t
+            }}
+          </generic-subtitle>
+        </div>
+        @if (draft(); as current) {
+          @if (current.status === 'IN_REVIEW') {
+            <div class="heading-with-help">
+              <generic-badge tone="primary" appearance="soft" size="sm">
+                {{ versionText() }}
+              </generic-badge>
+              <app-help-hint [topic]="help.draftVersion" />
+            </div>
+          }
         }
       </header>
       @if (draft(); as current) {
@@ -168,50 +190,6 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
           </generic-button>
         </generic-empty-state>
       } @else if (draft(); as current) {
-        <section class="toolbar" aria-labelledby="version-heading">
-          <!-- One line: the version and its counts; the rules of approving go in its help. -->
-          <div class="title-row">
-            <div class="heading-with-help">
-              <h2 id="version-heading" class="section-title">
-                {{
-                  'theoretical.draftReview.versionHeading'
-                    | t
-                      : {
-                          version: current.version,
-                          status: ('theoretical.draftReview.versionStatus.' + current.status | t),
-                        }
-                }}
-              </h2>
-              <app-help-hint [topic]="help.draftVersion" />
-            </div>
-            <ul class="counts">
-              @for (count of countBadges(); track count.label) {
-                <li>
-                  <generic-badge [tone]="count.view.tone" [appearance]="count.view.appearance">
-                    @if (count.view.icon; as icon) {
-                      <generic-icon [name]="icon" [size]="14" />
-                    }
-                    {{ count.label }}
-                  </generic-badge>
-                </li>
-              }
-            </ul>
-          </div>
-          <div class="toolbar-actions">
-            @if (current.status === 'IN_REVIEW') {
-              @if (approvablePending().length > 0) {
-                <generic-button
-                  variant="ghost"
-                  [disabled]="working()"
-                  (click)="confirming.set('approvePending')"
-                >
-                  {{ 'theoretical.draftReview.approvePending' | t }}
-                </generic-button>
-              }
-            }
-          </div>
-        </section>
-
         @if (actionError(); as failure) {
           <generic-callout
             tone="danger"
@@ -248,34 +226,27 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
                 [title]="importTitle()"
                 [live]="true"
               >
-                <ul class="summary">
-                  <li>
-                    {{ countText('createdCount', summary.created) }}
-                  </li>
-                  <li>
-                    {{ countText('existingCount', summary.existing) }}
-                  </li>
-                  @if (summary.outsideCourse > 0) {
-                    <li>
-                      {{ countText('outsideCourseCount', summary.outsideCourse) }}
-                    </li>
-                  }
-                  @for (failure of summary.failed; track failure.position) {
-                    <li>
-                      {{
-                        'theoretical.draftReview.importFailure'
-                          | t: { position: failure.position, reason: failure.reason ?? '' }
-                      }}
-                    </li>
-                  }
-                </ul>
+                @if (summary.failed.length === 0) {
+                  <p class="summary-line">{{ summaryLine() }}</p>
+                } @else {
+                  <ul class="summary">
+                    <li>{{ countText('createdCount', summary.created) }}</li>
+                    <li>{{ countText('existingCount', summary.existing) }}</li>
+                    @if (summary.outsideCourse > 0) {
+                      <li>{{ countText('outsideCourseCount', summary.outsideCourse) }}</li>
+                    }
+                    @for (failure of summary.failed; track failure.position) {
+                      <li>
+                        {{
+                          'theoretical.draftReview.importFailure'
+                            | t: { position: failure.position, reason: failure.reason ?? '' }
+                        }}
+                      </li>
+                    }
+                  </ul>
+                }
                 <!-- One cell of the callout grid: each [action] takes its own, so apart they wrap. -->
                 <div action class="notice-actions">
-                  @if (summary.created > 0) {
-                    <a genericButton variant="primary" [routerLink]="bankLink()">
-                      {{ 'theoretical.draftReview.goToBank' | t }}
-                    </a>
-                  }
                   <a
                     genericButton
                     variant="ghost"
@@ -284,6 +255,11 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
                   >
                     {{ 'theoretical.draftReview.newRequest' | t }}
                   </a>
+                  @if (summary.created > 0) {
+                    <a genericButton variant="primary" [routerLink]="bankLink()">
+                      {{ 'theoretical.draftReview.goToBank' | t }}
+                    </a>
+                  }
                   <!-- HU120: the questions are already in the bank; closing only hides the summary. -->
                   <button
                     genericIconButton
@@ -301,18 +277,55 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
 
         @if (current.status === 'APPROVED' && !importedCleanly()) {
           <!-- HU92: the last step, one card that says what is added and what the bank does not keep. -->
-          <generic-section-card [title]="addTitle()" [headingLevel]="2">
+          <!-- TODO(ui-kit#K15): GenericSectionCard has no slot at the right of its header. -->
+          <generic-card padding="md">
             <div class="add-to-bank">
-              <ul class="type-chips" [attr.aria-label]="'theoretical.draftReview.byType' | t">
-                @for (chip of typeChips(); track chip.label) {
-                  <li>
-                    <generic-badge tone="neutral" appearance="outline" size="sm">
-                      {{ chip.count }} {{ chip.label }}
-                    </generic-badge>
+              <header class="add-head">
+                <h2 class="add-title">{{ addTitle() }}</h2>
+                <span class="hint">{{ versionApproved() }}</span>
+              </header>
+              <div class="by-type">
+                <span id="by-type" class="hint">{{ 'theoretical.draftReview.byType' | t }}</span>
+                <ul class="type-chips" aria-labelledby="by-type">
+                  @for (chip of typeChips(); track chip.label) {
+                    <li>
+                      <generic-badge tone="neutral" appearance="outline">
+                        <strong>{{ chip.count }}</strong>
+                        {{ chip.label }}
+                      </generic-badge>
+                    </li>
+                  }
+                </ul>
+              </div>
+              <p class="hint">{{ 'theoretical.draftReview.bankNoDifficulty' | t }}</p>
+              <ul class="preview">
+                @for (question of previewQuestions(); track question.id) {
+                  <li class="preview-row">
+                    <span class="preview-type">{{ typeLabels[question.type] | t }}</span>
+                    <span class="preview-statement">{{ question.statement }}</span>
                   </li>
                 }
+                <li class="preview-row">
+                  <span class="preview-more">
+                    @if (hiddenPreview() > 0) {
+                      {{ 'theoretical.draftReview.andMore' | t: { count: hiddenPreview() } }}
+                    }
+                  </span>
+                  <generic-button
+                    variant="link"
+                    size="sm"
+                    [ariaExpanded]="reviewOpen()"
+                    (click)="reviewOpen.set(!reviewOpen())"
+                  >
+                    {{
+                      (reviewOpen()
+                        ? 'theoretical.draftReview.hideAll'
+                        : 'theoretical.draftReview.seeAll'
+                      ) | t
+                    }}
+                  </generic-button>
+                </li>
               </ul>
-              <p class="hint">{{ 'theoretical.draftReview.bankNoDifficulty' | t }}</p>
               <div class="add-actions">
                 <generic-button variant="ghost" [disabled]="working()" (click)="openVersion()">
                   {{ 'theoretical.draftReview.openVersion' | t }}
@@ -333,147 +346,156 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
                 </div>
               </div>
             </div>
-          </generic-section-card>
+          </generic-card>
         }
 
-        <section class="questions" [attr.aria-label]="'theoretical.draftReview.questions' | t">
-          @if (questionTotal() > 0) {
-            <!-- Decorative summary of the counts above, which stay as the text of record. -->
-            <div class="progress">
-              <app-mascot inline class="progress-mascot" [mood]="reviewMood()" />
-              <generic-progress
-                class="progress-bar"
-                tone="success"
-                [value]="reviewedCount()"
-                [max]="questionTotal()"
-                [label]="'theoretical.draftReview.progressLabel' | t"
-                [valueText]="progressText()"
+        @if (current.status === 'IN_REVIEW' || reviewOpen()) {
+          <section class="questions" [attr.aria-label]="'theoretical.draftReview.questions' | t">
+            <!--
+            With counts, as the mockup asks: the standard goes without them, and the kit keeps the
+            input for compatibility. TODO(ui-kit#K9) once the standard settles this.
+          -->
+            <div class="filter-row">
+              <generic-segmented
+                [label]="'theoretical.draftReview.filterLabel' | t"
+                [options]="filterOptions()"
+                [value]="filter()"
+                (valueChange)="setFilter($event)"
               />
-            </div>
-          }
-          <!-- Without counts, the kit standard: the badges of the toolbar already say them. -->
-          <div class="filter-row">
-            <generic-segmented
-              [label]="'theoretical.draftReview.filterLabel' | t"
-              [options]="filterOptions()"
-              [value]="filter()"
-              (valueChange)="setFilter($event)"
-            />
-            @if (current.status === 'IN_REVIEW') {
-              <generic-button
-                variant="ghost"
-                size="sm"
-                [disabled]="working()"
-                (click)="toggleSelecting()"
-              >
-                {{
-                  (selecting()
-                    ? 'theoretical.draftReview.stopSelecting'
-                    : 'theoretical.draftReview.startSelecting'
-                  ) | t
-                }}
-              </generic-button>
-            }
-          </div>
-          <div class="filter-panel">
-            @if (shown().length === 0) {
-              <generic-empty-state
-                [title]="'theoretical.draftReview.filterEmpty' | t"
-                [description]="'theoretical.draftReview.filterHint' | t"
-              />
-            } @else {
-              @if (current.status === 'IN_REVIEW' && selecting()) {
-                <!-- HU120: review several questions at once; a review can be undone, so no confirmation. -->
-                <div class="selection-bar">
+              @if (current.status === 'IN_REVIEW') {
+                <div class="filter-actions">
+                  @if (approvablePending().length > 0) {
+                    <generic-button
+                      variant="ghost"
+                      size="sm"
+                      [disabled]="working()"
+                      (click)="confirming.set('approvePending')"
+                    >
+                      {{ 'theoretical.draftReview.approvePending' | t }}
+                    </generic-button>
+                  }
                   <generic-button
                     variant="ghost"
                     size="sm"
                     [disabled]="working()"
-                    (click)="toggleAll()"
+                    (click)="toggleSelecting()"
                   >
                     {{
-                      (allSelected()
-                        ? 'theoretical.draftReview.clearSelection'
-                        : 'theoretical.draftReview.selectAll'
+                      (selecting()
+                        ? 'theoretical.draftReview.stopSelecting'
+                        : 'theoretical.draftReview.startSelecting'
                       ) | t
-                    }}
-                  </generic-button>
-                  <span class="selection-count" aria-live="polite">
-                    {{ countText('selectedCount', selected().length) }}
-                  </span>
-                  <generic-button
-                    variant="secondary"
-                    size="sm"
-                    [disabled]="working() || selectedToApprove().length === 0"
-                    (click)="reviewSelected('APPROVED')"
-                  >
-                    {{
-                      'theoretical.draftReview.approveSelected'
-                        | t: { count: selectedToApprove().length }
-                    }}
-                  </generic-button>
-                  <generic-button
-                    variant="secondary"
-                    size="sm"
-                    [disabled]="working() || selectedToDiscard().length === 0"
-                    (click)="confirming.set('discardSelected')"
-                  >
-                    {{
-                      'theoretical.draftReview.discardSelected'
-                        | t: { count: selectedToDiscard().length }
-                    }}
-                  </generic-button>
-                  <generic-button
-                    variant="ghost"
-                    size="sm"
-                    [disabled]="working() || selectedToRestore().length === 0"
-                    (click)="reviewSelected('PENDING')"
-                  >
-                    {{
-                      'theoretical.draftReview.restoreSelected'
-                        | t: { count: selectedToRestore().length }
                     }}
                   </generic-button>
                 </div>
               }
-              <ul class="question-list">
-                @for (question of shown(); track question.id) {
-                  <li>
-                    <app-draft-question-card
-                      [question]="question"
-                      [editable]="current.status === 'IN_REVIEW'"
-                      [selectable]="current.status === 'IN_REVIEW' && selecting()"
-                      [selected]="selectedIds().has(question.id)"
-                      [busy]="busyIds().has(question.id) || working() || importing()"
-                      [highlighted]="highlightedIds().has(question.id)"
-                      [courseHasAi]="courseHasAi()"
-                      [aiCorrection]="aiCorrectionOf(question.id)"
-                      (aiCorrectionChange)="setAiCorrection(question.id, $event)"
-                      (selectedChange)="select(question.id, $event)"
-                      (action)="act(question, $event)"
-                    />
-                  </li>
-                }
-              </ul>
-            }
-          </div>
-          @if (current.status === 'IN_REVIEW') {
-            <!-- HU92: the last step of the review, after the questions it closes. -->
-            <div class="approve-set">
-              <p id="approve-set-hint" class="hint">
-                {{ 'theoretical.draftReview.approveSetHint' | t }}
-              </p>
-              <generic-button
-                variant="primary"
-                ariaDescribedBy="approve-set-hint"
-                [disabled]="working() || !draftApprovable()"
-                (click)="confirming.set('approveSet')"
-              >
-                {{ 'theoretical.draftReview.approveSet' | t }}
-              </generic-button>
             </div>
-          }
-        </section>
+            <div class="filter-panel">
+              @if (shown().length === 0) {
+                <generic-empty-state
+                  [title]="'theoretical.draftReview.filterEmpty' | t"
+                  [description]="'theoretical.draftReview.filterHint' | t"
+                />
+              } @else {
+                @if (current.status === 'IN_REVIEW' && selecting()) {
+                  <!-- HU120: review several questions at once; a review can be undone, so no confirmation. -->
+                  <div class="selection-bar">
+                    <generic-button
+                      variant="ghost"
+                      size="sm"
+                      [disabled]="working()"
+                      (click)="toggleAll()"
+                    >
+                      {{
+                        (allSelected()
+                          ? 'theoretical.draftReview.clearSelection'
+                          : 'theoretical.draftReview.selectAll'
+                        ) | t
+                      }}
+                    </generic-button>
+                    <span class="selection-count" aria-live="polite">
+                      {{ countText('selectedCount', selected().length) }}
+                    </span>
+                    <generic-button
+                      variant="secondary"
+                      size="sm"
+                      [disabled]="working() || selectedToApprove().length === 0"
+                      (click)="reviewSelected('APPROVED')"
+                    >
+                      {{
+                        'theoretical.draftReview.approveSelected'
+                          | t: { count: selectedToApprove().length }
+                      }}
+                    </generic-button>
+                    <generic-button
+                      variant="secondary"
+                      size="sm"
+                      [disabled]="working() || selectedToDiscard().length === 0"
+                      (click)="confirming.set('discardSelected')"
+                    >
+                      {{
+                        'theoretical.draftReview.discardSelected'
+                          | t: { count: selectedToDiscard().length }
+                      }}
+                    </generic-button>
+                    <generic-button
+                      variant="ghost"
+                      size="sm"
+                      [disabled]="working() || selectedToRestore().length === 0"
+                      (click)="reviewSelected('PENDING')"
+                    >
+                      {{
+                        'theoretical.draftReview.restoreSelected'
+                          | t: { count: selectedToRestore().length }
+                      }}
+                    </generic-button>
+                  </div>
+                }
+                <ul class="question-list">
+                  @for (question of shown(); track question.id) {
+                    <li>
+                      <app-draft-question-card
+                        [question]="question"
+                        [editable]="current.status === 'IN_REVIEW'"
+                        [selectable]="current.status === 'IN_REVIEW' && selecting()"
+                        [selected]="selectedIds().has(question.id)"
+                        [busy]="busyIds().has(question.id) || working() || importing()"
+                        [highlighted]="highlightedIds().has(question.id)"
+                        [courseHasAi]="courseHasAi()"
+                        [aiCorrection]="aiCorrectionOf(question.id)"
+                        (aiCorrectionChange)="setAiCorrection(question.id, $event)"
+                        (selectedChange)="select(question.id, $event)"
+                        (action)="act(question, $event)"
+                      />
+                    </li>
+                  }
+                </ul>
+              }
+            </div>
+            @if (shown().length > 0) {
+              <p class="showing" role="status">{{ showingText() }}</p>
+            }
+            @if (current.status === 'IN_REVIEW') {
+              <!-- HU92: the last step of the review, after the questions it closes. -->
+              <div class="approve-set">
+                @if (!draftApprovable()) {
+                  <p id="approve-set-hint" class="hint">
+                    {{ 'theoretical.draftReview.approveSetHint' | t }}
+                  </p>
+                }
+                <generic-button
+                  variant="primary"
+                  [ariaDescribedBy]="draftApprovable() ? '' : 'approve-set-hint'"
+                  [disabled]="working() || !draftApprovable()"
+                  (click)="confirming.set('approveSet')"
+                >
+                  {{ 'theoretical.draftReview.approveSet' | t }}
+                  <generic-icon name="arrow-right" [size]="16" />
+                </generic-button>
+              </div>
+            }
+          </section>
+        }
       }
 
       @if (scrolledFar()) {
@@ -515,13 +537,27 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
         gap: var(--page-gap);
       }
 
-      .header,
-      .toolbar,
       .import,
       .questions {
         display: grid;
         grid-template-columns: minmax(0, 1fr);
         gap: 0.75rem;
+      }
+
+      /* The title at the left and the version at the right, level with the subtitle. */
+      .header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: var(--space-2) var(--space-4);
+      }
+
+      .header-text {
+        display: grid;
+        flex: 1 1 20rem;
+        min-width: 0;
+        gap: var(--space-2);
       }
 
       /* The help beside its heading, never inside it, and never shrinking under a neighbour. */
@@ -559,25 +595,83 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
         list-style: none;
       }
 
+      .add-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: var(--space-1) var(--space-4);
+      }
+
+      .add-title {
+        min-width: 0;
+        margin: 0;
+        font-size: var(--fs-h3);
+        color: var(--tpi-text);
+      }
+
+      .by-type {
+        display: grid;
+        gap: var(--space-2);
+      }
+
+      /* What is added: the type in a column of its own, so the statements line up. */
+      .preview {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        border: 1px solid var(--tpi-border);
+        border-radius: var(--radius-control);
+        background: var(--tpi-bg);
+      }
+
+      .preview-row {
+        display: grid;
+        grid-template-columns: minmax(6rem, 10rem) minmax(0, 1fr);
+        align-items: center;
+        justify-items: start;
+        gap: var(--space-1) var(--space-3);
+        padding: var(--space-2) var(--space-3);
+        border-block-start: 1px solid var(--tpi-border);
+      }
+
+      .preview-row:first-child {
+        border-block-start: 0;
+      }
+
+      .preview-type {
+        color: var(--tpi-text-secondary);
+      }
+
+      .preview-more {
+        color: var(--tpi-primary);
+      }
+
+      .preview-statement {
+        overflow-wrap: anywhere;
+        color: var(--tpi-text);
+      }
+
+      /* The way out at the left and the step that adds them at the right. */
       .add-actions {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        justify-content: flex-end;
+        justify-content: space-between;
         gap: var(--space-2);
       }
 
-      .approve-set {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: flex-end;
-        gap: var(--space-3);
-        margin-block-start: var(--space-3);
+      .showing {
+        margin: var(--space-2) 0 0;
+        text-align: center;
+        color: var(--tpi-text-secondary);
       }
 
-      .approve-set .hint {
-        flex: 1 1 16rem;
+      .approve-set {
+        display: grid;
+        justify-items: center;
+        gap: var(--space-2);
+        text-align: center;
       }
 
       .filter-row {
@@ -585,6 +679,13 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
         flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
+        gap: var(--space-2);
+      }
+
+      .filter-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
         gap: var(--space-2);
       }
 
@@ -607,58 +708,14 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
         gap: var(--space-1);
       }
 
-      .title-row {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: baseline;
-        gap: var(--space-1) var(--space-3);
-      }
-
       .filter-panel {
         display: grid;
         gap: var(--space-3);
       }
 
-      .section-title {
-        margin: 0;
-        font-size: var(--fs-lead);
-        color: var(--tpi-text);
-      }
-
-      .counts {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--space-2);
-        margin: 0;
-        padding: 0;
-        list-style: none;
-      }
-
       .hint {
         margin: 0;
         color: var(--tpi-text-secondary);
-      }
-
-      .progress {
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
-      }
-
-      .progress-mascot {
-        width: 3.5rem;
-        flex: none;
-      }
-
-      .progress-bar {
-        flex: 1;
-        min-width: 0;
-      }
-
-      .toolbar-actions {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.5rem;
       }
 
       .question-list,
@@ -668,6 +725,10 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
         margin: 0;
         padding: 0;
         list-style: none;
+      }
+
+      .summary-line {
+        margin: 0;
       }
 
       /* The link to the bank and the close button, in the one action cell of the callout. */
@@ -711,6 +772,7 @@ export class DraftReviewPageComponent {
     return this.t(this.countKey(key, count), { count });
   }
 
+  private readonly regional = inject(RegionalFormatService);
   private readonly generator = inject(QuestionGeneratorService);
   private readonly importer = inject(QuestionImportService);
   private readonly course = inject(CohortContextFacade);
@@ -759,55 +821,96 @@ export class DraftReviewPageComponent {
     return counts ? counts.pending + counts.approved + counts.discarded : 0;
   });
 
-  /** Questions already decided, approved or discarded. */
-  protected readonly reviewedCount = computed(() => {
-    const counts = this.draft()?.counts;
-    return counts ? counts.approved + counts.discarded : 0;
-  });
-
-  protected readonly progressText = computed(() =>
-    this.t('theoretical.draftReview.progressText', {
-      reviewed: this.reviewedCount(),
-      total: this.questionTotal(),
-    }),
-  );
-
-  /** Happy once nothing is left to review. */
-  protected readonly reviewMood = computed(() =>
-    this.questionTotal() > 0 && this.reviewedCount() === this.questionTotal() ? 'happy' : 'idle',
-  );
-
   protected readonly filter = signal<DraftFilter>('ALL');
 
   /** HU120: the version and the import explain their rules here, not in paragraphs. */
   protected readonly help = THEORY_HELP_TOPICS;
 
-  protected readonly filterOptions = computed<GenericSegmentedOption[]>(() => [
-    { value: 'ALL', label: this.t('theoretical.draftReview.filters.all') },
-    { value: 'PENDING', label: this.t('theoretical.draftReview.filters.pending') },
-    { value: 'APPROVED', label: this.t('theoretical.draftReview.filters.approved') },
-    { value: 'DISCARDED', label: this.t('theoretical.draftReview.filters.discarded') },
-  ]);
-
-  /** The counts of the version as status badges, with the look of each state from the shared map. */
-  protected readonly countBadges = computed(() => {
+  protected readonly filterOptions = computed<GenericSegmentedOption[]>(() => {
     const counts = this.draft()?.counts;
-    return counts
+    return [
+      {
+        value: 'ALL',
+        label: this.t('theoretical.draftReview.filters.all'),
+        count: this.questionTotal(),
+      },
+      {
+        value: 'PENDING',
+        label: this.t('theoretical.draftReview.filters.pending'),
+        count: counts?.pending ?? 0,
+      },
+      {
+        value: 'APPROVED',
+        label: this.t('theoretical.draftReview.filters.approved'),
+        count: counts?.approved ?? 0,
+      },
+      {
+        value: 'DISCARDED',
+        label: this.t('theoretical.draftReview.filters.discarded'),
+        count: counts?.discarded ?? 0,
+      },
+    ];
+  });
+
+  protected readonly typeLabels = GENERATED_QUESTION_TYPE_LABELS;
+
+  /** On the last step the list stays folded behind "Ver todas en la revisión". */
+  protected readonly reviewOpen = signal(false);
+
+  /** A sample of what goes to the bank. */
+  protected readonly previewQuestions = computed(() =>
+    this.importable().slice(0, PREVIEW_QUESTIONS),
+  );
+
+  protected readonly hiddenPreview = computed(() =>
+    Math.max(0, this.importable().length - PREVIEW_QUESTIONS),
+  );
+
+  /** The version in review, as its badge says it. */
+  protected readonly versionText = computed(() => {
+    const current = this.draft();
+    return current
+      ? this.t('theoretical.draftReview.versionHeading', {
+          version: current.version,
+          status: this.t(`theoretical.draftReview.versionStatus.${current.status}`),
+        })
+      : '';
+  });
+
+  /** The approved version and, when llm-service says it, when it was approved. */
+  protected readonly versionApproved = computed(() => {
+    const current = this.draft();
+    if (!current) {
+      return '';
+    }
+    const date = current.approvedAt ? this.regional.dateTime(current.approvedAt) : '';
+    return date
+      ? this.t('theoretical.draftReview.versionApprovedAt', { version: current.version, date })
+      : this.versionText();
+  });
+
+  /** How many of the questions of the version the filter leaves on screen. */
+  protected readonly showingText = computed(() =>
+    this.t(
+      this.questionTotal() === 1
+        ? 'theoretical.draftReview.showingOne'
+        : 'theoretical.draftReview.showing',
+      { shown: this.shown().length, total: this.questionTotal() },
+    ),
+  );
+
+  /** What a clean import did, on one line. */
+  protected readonly summaryLine = computed(() => {
+    const summary = this.importSummary();
+    return summary
       ? [
-          {
-            label: this.countText('countPending', counts.pending),
-            view: statusView('attention'),
-          },
-          {
-            label: this.countText('countApproved', counts.approved),
-            view: statusView('done'),
-          },
-          {
-            label: this.countText('countDiscarded', counts.discarded),
-            view: statusView('failed'),
-          },
-        ]
-      : [];
+          this.countText('newCount', summary.created),
+          ...(summary.existing > 0 ? [this.countText('existingShort', summary.existing)] : []),
+          ...(summary.outsideCourse > 0
+            ? [this.countText('outsideCourseCount', summary.outsideCourse)]
+            : []),
+        ].join(' · ')
+      : '';
   });
 
   protected readonly shown = computed(() =>

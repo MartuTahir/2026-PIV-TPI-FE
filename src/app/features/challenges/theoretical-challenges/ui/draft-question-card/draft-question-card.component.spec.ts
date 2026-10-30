@@ -7,6 +7,7 @@ import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import {
   GenericBadge,
   GenericButton,
+  GenericDropdown,
   GenericCheckbox,
   GenericConfirmModal,
   GenericInput,
@@ -87,17 +88,26 @@ describe('DraftQuestionCardComponent (HU86)', () => {
 
   const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
 
-  const button = (label: string): GenericButton | undefined =>
-    fixture.debugElement
-      .queryAll(By.directive(GenericButton))
-      .find(element => (element.nativeElement as HTMLElement).textContent?.includes(label))
-      ?.componentInstance as GenericButton | undefined;
+  /** A review action, wherever the card has it: a button or an entry of the ⋯ menu. */
+  const action = (label: string): { disabled: () => boolean; click: () => void } | undefined => {
+    const element = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].find(
+      candidate => candidate.textContent?.includes(label),
+    );
+    if (element) {
+      return { disabled: () => element.disabled, click: () => element.click() };
+    }
+    const menu = fixture.debugElement.query(By.directive(GenericDropdown))?.componentInstance as
+      GenericDropdown | undefined;
+    const item = menu?.items().find(candidate => candidate.label.includes(label));
+    return item && menu
+      ? { disabled: () => item.disabled === true, click: () => menu.itemSelect.emit(item) }
+      : undefined;
+  };
+
+  const button = action;
 
   const click = (label: string): void => {
-    const element = fixture.debugElement
-      .queryAll(By.directive(GenericButton))
-      .find(candidate => (candidate.nativeElement as HTMLElement).textContent?.includes(label));
-    (element?.nativeElement as HTMLElement).dispatchEvent(new Event('click'));
+    action(label)!.click();
     fixture.detectChanges();
   };
 
@@ -108,21 +118,35 @@ describe('DraftQuestionCardComponent (HU86)', () => {
     });
   });
 
+  it('HU92 - marks each option with its letter and leaves editing in the menu', () => {
+    render(question());
+
+    const host = fixture.nativeElement as HTMLElement;
+    const letters = [...host.querySelectorAll('.letter')].map(item => item.textContent?.trim());
+    expect(letters.slice(0, 2)).toEqual(['A', 'B']);
+    expect(host.querySelector('.option.correct')?.textContent).toContain('Correcta');
+    const menu = fixture.debugElement.query(By.directive(GenericDropdown))
+      .componentInstance as GenericDropdown;
+    expect(menu.items().map(item => item.id)).toEqual(['edit', 'regenerate']);
+  });
+
   it('CA1 - shows the statement, the marked answer, the difficulty and the source page', () => {
     render(question());
 
-    expect(text()).toContain('Pregunta 2');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('h3')?.getAttribute('aria-label'),
+    ).toBe('Pregunta 2');
     expect(text()).toContain('Pedida: media');
     expect(text()).toContain('LIFO');
     expect(text()).toContain('Correcta');
-    expect(text()).toContain('Fuente: Apuntes.pdf, pág. 4');
+    expect(text()).toContain('Apuntes.pdf · pág. 4');
     expect(text()).toContain('Pendiente');
   });
 
   describe('the fragment of the material, a quiet footnote (HU120)', () => {
     const sourceButton = (): HTMLButtonElement =>
       [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].find(candidate =>
-        candidate.textContent?.includes('Fuente:'),
+        candidate.textContent?.includes('pág.'),
       )!;
     const quote = (): HTMLElement | null =>
       (fixture.nativeElement as HTMLElement).querySelector('blockquote.source');
@@ -130,7 +154,7 @@ describe('DraftQuestionCardComponent (HU86)', () => {
     it('starts folded, as a link that says the document and the page', () => {
       render(question());
 
-      expect(sourceButton().textContent?.trim()).toBe('Fuente: Apuntes.pdf, pág. 4');
+      expect(sourceButton().textContent?.trim()).toBe('Apuntes.pdf · pág. 4');
       expect(sourceButton().getAttribute('aria-expanded')).toBe('false');
       expect(quote()).toBeNull();
     });
@@ -319,7 +343,7 @@ describe('DraftQuestionCardComponent (HU86)', () => {
 
       expect(text()).toContain(approved().statement);
       expect(text()).not.toContain('Correcta');
-      expect(text()).not.toContain('Fuente:');
+      expect(text()).not.toContain('pág.');
       expect(button('Editar')).toBeUndefined();
       expect(button('Descartar')).toBeUndefined();
 
@@ -393,7 +417,14 @@ describe('DraftQuestionCardComponent, the types that use the course material (T0
           (candidate.componentInstance as GenericButton).ariaLabel() === label ||
           (candidate.nativeElement as HTMLElement).textContent?.trim() === label,
       );
-    (element?.nativeElement as HTMLElement).dispatchEvent(new Event('click'));
+    if (!element) {
+      const menu = fixture.debugElement.query(By.directive(GenericDropdown))
+        .componentInstance as GenericDropdown;
+      menu.itemSelect.emit(menu.items().find(item => item.label === label)!);
+      fixture.detectChanges();
+      return;
+    }
+    (element.nativeElement as HTMLElement).dispatchEvent(new Event('click'));
     fixture.detectChanges();
   };
 

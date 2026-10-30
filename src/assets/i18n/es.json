@@ -8387,7 +8387,7 @@
         "unsupported": "Este tipo de pregunta no se puede importar al banco."
       },
       "title": "Revisar preguntas generadas",
-      "subtitle": "Revisá cada pregunta: podés editarla, regenerarla o descartarla. Solo las que apruebes se pueden añadir al banco.",
+      "subtitle": "Aprobá las preguntas válidas y descartá las que no cumplan los criterios. Solo las preguntas aprobadas se añaden al banco.",
       "loading": "Cargando el borrador…",
       "loadErrorTitle": "No pudimos abrir el borrador",
       "retry": "Reintentar",
@@ -8395,7 +8395,7 @@
       "approveSet": "Aprobar el conjunto y continuar",
       "addTitle": "Se añadirán {{ count }} preguntas al banco del curso",
       "addTitleNamed": "Se añadirán {{ count }} preguntas al banco de {{ course }}",
-      "byType": "Preguntas por tipo",
+      "byType": "Por tipo",
       "bankNoDifficulty": "El banco no guarda la dificultad que pediste: cada pregunta se añade con su tipo, su enunciado y sus opciones.",
       "importedCount": "{{ count }} preguntas ya están en el banco",
       "newRequest": "Realizar otra solicitud",
@@ -8403,7 +8403,6 @@
       "addTitleNamedOne": "Se añadirá {{ count }} pregunta al banco de {{ course }}",
       "importedCountOne": "{{ count }} pregunta ya está en el banco",
       "importButtonOne": "Añadir {{ count }} pregunta al banco",
-      "countPendingOne": "{{ count }} pendiente",
       "countApprovedOne": "{{ count }} aprobada",
       "countDiscardedOne": "{{ count }} descartada",
       "createdCountOne": "{{ count }} creada en tu banco.",
@@ -8446,11 +8445,8 @@
         "PENDING": "vuelve a pendiente"
       },
       "versionHeading": "Versión {{ version }} · {{ status }}",
-      "countPending": "{{ count }} pendientes",
       "countApproved": "{{ count }} aprobadas",
       "countDiscarded": "{{ count }} descartadas",
-      "progressLabel": "Avance de la revisión",
-      "progressText": "{{ reviewed }} de {{ total }} preguntas revisadas",
       "importButton": "Añadir {{ count }} preguntas al banco",
       "confirm": {
         "cancel": "Cancelar",
@@ -8503,7 +8499,19 @@
       "discardSelected": "Descartar seleccionadas ({{ count }})",
       "restoreSelected": "Volver a pendiente ({{ count }})",
       "backToTop": "Volver arriba",
-      "dismissImport": "Cerrar el resumen"
+      "dismissImport": "Cerrar el resumen",
+      "addPageTitle": "Añadir las preguntas al banco",
+      "addPageLead": "Último paso: las preguntas aprobadas se incorporan al banco del curso y quedan disponibles para los desafíos.",
+      "andMore": "y {{ count }} más",
+      "seeAll": "Ver todas en la revisión",
+      "hideAll": "Ocultar la revisión",
+      "versionApprovedAt": "Versión {{ version }} · aprobada el {{ date }}",
+      "showing": "Mostrando {{ shown }} de {{ total }} preguntas",
+      "showingOne": "Mostrando {{ shown }} de {{ total }} pregunta",
+      "newCount": "{{ count }} nuevas",
+      "newCountOne": "{{ count }} nueva",
+      "existingShort": "{{ count }} existentes, no duplicadas",
+      "existingShortOne": "{{ count }} existente, no duplicada"
     },
     "aiQuiz": {
       "title": "Crear cuestionario con IA",
@@ -8601,7 +8609,6 @@
         "generic": "Revisá las instrucciones y los parámetros de generación ingresados."
       },
       "title": "Generar preguntas con IA",
-      "subtitle": "El generador de LLM escribe preguntas teóricas a partir del material del curso. Después las revisás una por una y solo las que apruebes pasan a tu banco.",
       "cohortsLoading": "Cargando tus cursos…",
       "cohortsError": "No pudimos cargar tus cursos",
       "connectionHint": "Revisá tu conexión y probá de nuevo.",
@@ -8678,7 +8685,6 @@
         "generate": "Generar preguntas",
         "pages": "{{ count }} páginas",
         "onePage": "1 página",
-        "chosen": "Elegidos: {{ count }} de {{ max }}",
         "catalog": "Material disponible",
         "searchLabel": "Buscar en el material",
         "searchPlaceholder": "Buscar en {{ count }} documentos",
@@ -8694,8 +8700,6 @@
         "addType": "Agregar tipo",
         "removeType": "Quitar {{ type }}",
         "typesEmpty": "Todavía no elegiste tipos de pregunta. Agregá al menos uno.",
-        "totalOf": "{{ count }} de {{ max }}",
-        "assignedLabel": "Preguntas repartidas por dificultad",
         "assigned": "Repartiste {{ count }} de {{ total }} preguntas.",
         "spreadEvenly": "Repartir en partes iguales",
         "documentsBadge": "{{ count }} documentos",
@@ -8754,8 +8758,8 @@
       "undo": "Deshacer",
       "undoApproval": "Deshacer la aprobación de la pregunta {{ number }}",
       "answerLabel": "Respuesta:",
-      "expected": "Respuesta esperada:",
-      "guideLabel": "Respuesta guía:",
+      "expected": "Respuesta esperada",
+      "guideLabel": "Respuesta guía",
       "source": "Fragmento del material usado",
       "suspicious": "Fragmento sospechoso",
       "suspiciousHint": "Este fragmento parece traer instrucciones incrustadas. Revisá la pregunta con más cuidado.",
@@ -8827,8 +8831,9 @@
       "blankValue": "Valor esperado del espacio {{ number }}",
       "blankTolerance": "Margen (±) del espacio {{ number }}",
       "pairTitle": "Par {{ number }}",
-      "sourceLine": "Fuente: {{ name }}, pág. {{ page }}",
-      "select": "Seleccionar la pregunta {{ number }}"
+      "sourceLine": "{{ name }} · pág. {{ page }}",
+      "select": "Seleccionar la pregunta {{ number }}",
+      "moreActions": "Más acciones de la pregunta {{ number }}"
     }
   },
   "languageCatalog": {

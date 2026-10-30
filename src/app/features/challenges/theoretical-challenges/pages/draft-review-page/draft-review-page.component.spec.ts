@@ -70,11 +70,19 @@ const apiError = (status: number, body: object): ApiError =>
 const conflict = (body: object): HttpErrorResponse =>
   new HttpErrorResponse({ status: 409, error: body });
 
-/** The texts of the count badges of the toolbar. */
-const countBadges = (fixture: ComponentFixture<DraftReviewPageComponent>): string[] =>
-  [...(fixture.nativeElement as HTMLElement).querySelectorAll('.counts generic-badge')].map(
-    badge => badge.textContent?.trim() ?? '',
-  );
+/** The filters of the list, each with its count; the first one is all the questions. */
+const filterCounts = (fixture: ComponentFixture<DraftReviewPageComponent>): string[] =>
+  [...(fixture.nativeElement as HTMLElement).querySelectorAll('generic-segmented button')]
+    .slice(1)
+    .map(option => option.textContent?.trim().replace(/\s+/g, ' ') ?? '');
+
+/** On the last step the list is folded: this opens it, when it is closed. */
+const openReview = (fixture: ComponentFixture<DraftReviewPageComponent>): void => {
+  [...(fixture.nativeElement as HTMLElement).querySelectorAll('generic-button')]
+    .find(button => button.textContent?.includes('Ver todas en la revisión'))
+    ?.dispatchEvent(new Event('click'));
+  fixture.detectChanges();
+};
 
 describe('filterQuestions', () => {
   it('keeps the questions of the filter in position order', () => {
@@ -191,84 +199,10 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
     );
 
     expect(cards(fixture)).toHaveLength(2);
-    expect(countBadges(fixture)).toEqual(['1 pendiente', '0 aprobadas', '1 descartada']);
+    expect(filterCounts(fixture)).toEqual(['Pendientes 1', 'Aprobadas 0', 'Descartadas 1']);
   });
 
-  describe('the review progress', () => {
-    const progress = (fixture: ComponentFixture<DraftReviewPageComponent>): HTMLElement | null =>
-      (fixture.nativeElement as HTMLElement).querySelector('generic-progress [role="progressbar"]');
-
-    const mood = (fixture: ComponentFixture<DraftReviewPageComponent>): string | null | undefined =>
-      (fixture.nativeElement as HTMLElement)
-        .querySelector('.progress [data-mood]')
-        ?.getAttribute('data-mood');
-
-    it('counts the approved and the discarded questions as reviewed', () => {
-      const fixture = render(
-        draftOf([
-          question(),
-          question({ id: 'q-2', position: 2, reviewStatus: 'APPROVED' }),
-          question({ id: 'q-3', position: 3, reviewStatus: 'DISCARDED' }),
-          question({ id: 'q-4', position: 4 }),
-        ]),
-      );
-
-      expect(progress(fixture)?.getAttribute('aria-valuetext')).toBe('2 de 4 preguntas revisadas');
-    });
-
-    it('keeps the counts as text next to the bar', () => {
-      const fixture = render(draftOf([question(), question({ id: 'q-2', position: 2 })]));
-
-      expect(progress(fixture)).not.toBeNull();
-      expect(countBadges(fixture)).toEqual(['2 pendientes', '0 aprobadas', '0 descartadas']);
-    });
-
-    it('rests while some question is pending', () => {
-      const fixture = render(
-        draftOf([question(), question({ id: 'q-2', position: 2, reviewStatus: 'APPROVED' })]),
-      );
-
-      expect(mood(fixture)).toBe('idle');
-    });
-
-    it('is happy once every question is approved or discarded', () => {
-      const fixture = render(
-        draftOf([
-          question({ reviewStatus: 'APPROVED' }),
-          question({ id: 'q-2', position: 2, reviewStatus: 'DISCARDED' }),
-        ]),
-      );
-
-      expect(mood(fixture)).toBe('happy');
-    });
-
-    it('is not shown for a draft without questions', () => {
-      const fixture = render(draftOf([]));
-
-      expect(progress(fixture)).toBeNull();
-      expect((fixture.nativeElement as HTMLElement).querySelector('.progress')).toBeNull();
-    });
-
-    it('goes back when an approved question is edited', () => {
-      const approved = question({ reviewStatus: 'APPROVED' });
-      generator['editQuestion'].mockReturnValue(
-        of({ ...approved, reviewStatus: 'PENDING', edited: true }),
-      );
-      const fixture = render(draftOf([approved]));
-      expect(mood(fixture)).toBe('happy');
-
-      cards(fixture)[0]?.action.emit({
-        kind: 'edit',
-        edit: { statement: 'Una pila sigue LIFO, ¿verdadero?', correctAnswer: true },
-      });
-      fixture.detectChanges();
-
-      expect(mood(fixture)).toBe('idle');
-      expect(progress(fixture)?.getAttribute('aria-valuetext')).toBe('0 de 1 preguntas revisadas');
-    });
-  });
-
-  it('HU92 - filters the questions with a segmented control, without counts', () => {
+  it('HU92 - filters the questions with a segmented control that says how many each one has', () => {
     const fixture = render(
       draftOf([question(), question({ id: 'q-2', position: 2, reviewStatus: 'DISCARDED' })]),
     );
@@ -277,11 +211,11 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
       ...host.querySelectorAll<HTMLButtonElement>('generic-segmented button'),
     ];
 
-    expect(options().map(option => option.textContent?.trim())).toEqual([
-      'Todas',
-      'Pendientes',
-      'Aprobadas',
-      'Descartadas',
+    expect(options().map(option => option.textContent?.trim().replace(/\s+/g, ' '))).toEqual([
+      'Todas 2',
+      'Pendientes 1',
+      'Aprobadas 0',
+      'Descartadas 1',
     ]);
     expect(host.querySelector('generic-segmented [role="group"]')?.getAttribute('aria-label')).toBe(
       'Filtrar preguntas',
@@ -345,25 +279,71 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
     );
 
     expect(text(fixture)).toContain('Se añadirá 1 pregunta al banco del curso');
-    expect(text(fixture)).toContain('1 aprobada');
 
     click(fixture, 'Añadir 1 pregunta al banco');
 
     expect(dialog(fixture)?.textContent).toContain('¿Añadir 1 pregunta al banco?');
   });
 
-  it('HU92 - closes the review after the questions, saying what approving the set does', () => {
-    const fixture = render(draftOf([question({ reviewStatus: 'APPROVED' })]));
+  it('HU92 - closes the review after the questions, saying why it cannot be approved yet', () => {
+    const fixture = render(draftOf([question()]));
     const host = fixture.nativeElement as HTMLElement;
     const closing = host.querySelector('.approve-set');
     const lastQuestion = host.querySelector('.question-list');
 
-    expect(host.querySelector('.toolbar')?.textContent).not.toContain('Aprobar el conjunto');
     expect(closing?.textContent).toContain('Aprobar el conjunto y continuar');
     expect(closing?.textContent).toContain('añadir las preguntas aprobadas al banco');
     expect(
       lastQuestion!.compareDocumentPosition(closing!) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+  });
+
+  it('HU92 - drops the explanation once the set can be approved', () => {
+    const fixture = render(draftOf([question({ reviewStatus: 'APPROVED' })]));
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('.approve-set .hint')).toBeNull();
+  });
+
+  it('HU92 - says the version in review in a badge beside the title', () => {
+    const fixture = render(draftOf([question()]));
+
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.header generic-badge')?.textContent,
+    ).toContain('Versión 1 · En revisión');
+  });
+
+  it('HU92 - says how many questions the filter leaves', () => {
+    const fixture = render(
+      draftOf([question(), question({ id: 'q-2', position: 2, reviewStatus: 'APPROVED' })]),
+    );
+
+    expect(text(fixture)).toContain('Mostrando 2 de 2 preguntas');
+  });
+
+  it('HU92 - the last step shows a sample of what it adds and folds the review', () => {
+    const fixture = render(
+      draftOf(
+        [1, 2, 3, 4, 5].map(position =>
+          question({
+            id: `q-${position}`,
+            position,
+            statement: `Enunciado ${position}`,
+            reviewStatus: 'APPROVED',
+          }),
+        ),
+        { status: 'APPROVED' },
+      ),
+    );
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(text(fixture)).toContain('Añadir las preguntas al banco');
+    expect(host.querySelectorAll('.preview-statement')).toHaveLength(4);
+    expect(text(fixture)).toContain('y 1 más');
+    expect(cards(fixture)).toHaveLength(0);
+
+    openReview(fixture);
+
+    expect(cards(fixture)).toHaveLength(5);
   });
 
   it('HU92 - has no closing of the review once the version is approved', () => {
@@ -397,7 +377,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
       statement: 'Una pila sigue LIFO, ¿verdadero?',
       correctAnswer: true,
     });
-    expect(countBadges(fixture)).toEqual(['1 pendiente', '0 aprobadas', '0 descartadas']);
+    expect(filterCounts(fixture)).toEqual(['Pendientes 1', 'Aprobadas 0', 'Descartadas 0']);
   });
 
   it('CA3 - reports regeneration_limit_reached without changing the question', () => {
@@ -502,7 +482,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
     answer(fixture, 'Aprobar 2');
 
     expect(generator['reviewQuestion']).toHaveBeenCalledTimes(2);
-    expect(countBadges(fixture)).toEqual(['1 pendiente', '2 aprobadas', '0 descartadas']);
+    expect(filterCounts(fixture)).toEqual(['Pendientes 1', 'Aprobadas 2', 'Descartadas 0']);
   });
 
   it('CA6 - an approved version is read-only and offers a new version', () => {
@@ -513,6 +493,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
       draftOf([question({ reviewStatus: 'APPROVED' })], { status: 'APPROVED' }),
     );
 
+    openReview(fixture);
     expect(cards(fixture)[0]?.editable()).toBe(false);
     click(fixture, 'Abrir una versión nueva');
 
@@ -582,7 +563,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
     );
     click(fixture, 'Añadir');
     answer(fixture, 'Añadir 1');
-    expect(text(fixture)).toContain('1 creada en tu banco.');
+    expect(text(fixture)).toContain('1 nueva');
 
     const close = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
       'button[aria-label="Cerrar el resumen"]',
@@ -613,8 +594,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
     click(fixture, 'Añadir');
     answer(fixture, 'Añadir 2');
 
-    expect(text(fixture)).toContain('1 creada en tu banco.');
-    expect(text(fixture)).toContain('1 ya estaba en el banco.');
+    expect(text(fixture)).toContain('1 nueva · 1 existente, no duplicada');
   });
 
   describe('AI correction of the open questions on import', () => {
@@ -638,10 +618,14 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
         { status: 'APPROVED' },
       );
 
-    const switches = (fixture: ComponentFixture<DraftReviewPageComponent>): GenericSwitch[] =>
-      fixture.debugElement
+    const switches = (fixture: ComponentFixture<DraftReviewPageComponent>): GenericSwitch[] => {
+      if (fixture.debugElement.queryAll(By.directive(GenericSwitch)).length === 0) {
+        openReview(fixture);
+      }
+      return fixture.debugElement
         .queryAll(By.directive(GenericSwitch))
         .map(element => element.componentInstance as GenericSwitch);
+    };
 
     const importAll = (fixture: ComponentFixture<DraftReviewPageComponent>): void => {
       click(fixture, 'Añadir');
@@ -956,7 +940,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
         ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
           'generic-segmented button',
         ),
-      ].find(candidate => candidate.textContent?.trim() === 'Pendientes');
+      ].find(candidate => candidate.textContent?.trim().startsWith('Pendientes'));
       option!.click();
       fixture.detectChanges();
 

@@ -14,11 +14,14 @@ import {
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericCheckbox,
   GenericConfirmModal,
+  GenericDropdown,
   GenericIcon,
   GenericInput,
+  GenericMenuItem,
   GenericRadioGroup,
   GenericRadioOption,
   GenericSwitch,
@@ -58,7 +61,7 @@ export const REVIEW_STATUS_LABELS: Record<DraftQuestionReviewStatus, string> = {
 
 /** The family of each review state in the shared status map, which decides how it looks. */
 const REVIEW_STATUS_FAMILIES: Record<DraftQuestionReviewStatus, StatusFamily> = {
-  PENDING: 'attention',
+  PENDING: 'idle',
   APPROVED: 'done',
   DISCARDED: 'failed',
 };
@@ -89,9 +92,11 @@ export type DraftQuestionAction =
     DraftAnswerViewComponent,
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericCheckbox,
     GenericConfirmModal,
+    GenericDropdown,
     GenericIcon,
     GenericInput,
     GenericRadioGroup,
@@ -107,8 +112,12 @@ export type DraftQuestionAction =
       [attr.aria-labelledby]="'question-' + q.id"
     >
       <header class="header">
-        <h3 class="title" [id]="'question-' + q.id">
-          {{ 'theoretical.draftQuestion.question' | t: { number: q.position } }}
+        <h3
+          class="title"
+          [id]="'question-' + q.id"
+          [attr.aria-label]="'theoretical.draftQuestion.question' | t: { number: q.position }"
+        >
+          {{ q.position }}
         </h3>
         <span class="meta">
           {{ typeLabels[q.type] | t }} ·
@@ -138,6 +147,7 @@ export type DraftQuestionAction =
         }
         @if (compact()) {
           <generic-button
+            class="undo"
             variant="ghost"
             size="sm"
             [ariaLabel]="'theoretical.draftQuestion.undoApproval' | t: { number: q.position }"
@@ -248,8 +258,9 @@ export type DraftQuestionAction =
             @case ('MULTIPLE_CHOICE') {
               <ol class="options">
                 @for (option of q.options ?? []; track $index) {
-                  <li [class.correct]="$index === q.correctOptionIndex">
-                    {{ option }}
+                  <li class="option" [class.correct]="$index === q.correctOptionIndex">
+                    <span class="letter" aria-hidden="true">{{ letter($index) }}</span>
+                    <span class="option-text">{{ option }}</span>
                     @if ($index === q.correctOptionIndex) {
                       <generic-badge tone="success" appearance="soft" size="sm">
                         {{ 'theoretical.draftQuestion.correctBadge' | t }}
@@ -260,28 +271,33 @@ export type DraftQuestionAction =
               </ol>
             }
             @case ('TRUE_FALSE') {
-              <p>
-                {{ 'theoretical.draftQuestion.answerLabel' | t }}
-                <strong>
+              <p class="true-false">
+                <span class="visually-hidden">
+                  {{ 'theoretical.draftQuestion.answerLabel' | t }}
+                </span>
+                <generic-badge tone="success" appearance="soft" size="sm">
                   {{
                     (q.correctAnswer
                       ? 'theoretical.draftQuestion.answer.true'
                       : 'theoretical.draftQuestion.answer.false'
                     ) | t
                   }}
-                </strong>
+                </generic-badge>
               </p>
             }
             @case ('SHORT_ANSWER') {
-              <p>
-                {{ 'theoretical.draftQuestion.expected' | t }}
-                <strong>{{ q.expectedAnswer }}</strong>
-              </p>
+              <div class="guide">
+                <strong class="guide-title">{{ 'theoretical.draftQuestion.expected' | t }}</strong>
+                <p>{{ q.expectedAnswer }}</p>
+              </div>
             }
             @case ('OPEN_ANSWER') {
-              <p class="guide">
-                {{ 'theoretical.draftQuestion.guideLabel' | t }} {{ q.expectedAnswer }}
-              </p>
+              <div class="guide">
+                <strong class="guide-title">
+                  {{ 'theoretical.draftQuestion.guideLabel' | t }}
+                </strong>
+                <p>{{ q.expectedAnswer }}</p>
+              </div>
             }
             @default {
               <app-draft-answer-view [question]="q" />
@@ -295,7 +311,6 @@ export type DraftQuestionAction =
           <!-- Still choosable on an approved version: the import is what carries it to the bank. -->
           <generic-switch
             [label]="'theoryForm.aiCorrectionLabel' | t"
-            [hint]="'theoryForm.aiCorrectionHint' | t"
             [disabled]="busy()"
             [checked]="aiCorrection()"
             (checkedChange)="aiCorrectionChange.emit($event)"
@@ -303,85 +318,89 @@ export type DraftQuestionAction =
         }
       }
 
-      @if (!compact() && q.source; as source) {
-        <!-- HU120: a quiet line, not a card; the warning stays in sight without opening it. -->
-        <div class="source-block">
-          @if (source.instructionSuspect) {
-            <generic-badge
-              tone="gold"
-              size="sm"
-              [explanation]="'theoretical.draftQuestion.suspiciousHint' | t"
-            >
-              {{ 'theoretical.draftQuestion.suspicious' | t }}
-            </generic-badge>
+      @if (!compact() && (q.source || (editable() && !editing()))) {
+        <footer class="footer">
+          @if (q.source; as source) {
+            <!-- HU120: a quiet line, not a card; the warning stays in sight without opening it. -->
+            <div class="source-line">
+              @if (source.instructionSuspect) {
+                <generic-badge
+                  tone="gold"
+                  size="sm"
+                  [explanation]="'theoretical.draftQuestion.suspiciousHint' | t"
+                >
+                  {{ 'theoretical.draftQuestion.suspicious' | t }}
+                </generic-badge>
+              }
+              <generic-icon name="pdf" [size]="14" />
+              <!-- A small link, not a disclosure: the kit draws a disclosure title too loud for a footnote. -->
+              <generic-button
+                variant="link"
+                size="sm"
+                [ariaExpanded]="sourceOpen()"
+                [ariaControls]="'source-' + q.id"
+                (click)="sourceOpen.set(!sourceOpen())"
+              >
+                {{
+                  'theoretical.draftQuestion.sourceLine'
+                    | t: { name: source.documentName, page: source.pageNumber }
+                }}
+              </generic-button>
+            </div>
           }
-          <!-- A small link, not a disclosure: the kit draws a disclosure title too loud for a footnote. -->
-          <generic-button
-            variant="link"
-            size="sm"
-            [ariaExpanded]="sourceOpen()"
-            [ariaControls]="'source-' + q.id"
-            (click)="sourceOpen.set(!sourceOpen())"
-          >
-            {{
-              'theoretical.draftQuestion.sourceLine'
-                | t: { name: source.documentName, page: source.pageNumber }
-            }}
-          </generic-button>
-          @if (sourceOpen()) {
-            <blockquote class="source" [id]="'source-' + q.id">{{ source.text }}</blockquote>
+          @if (editable() && !editing()) {
+            <div class="actions">
+              @if (q.reviewStatus !== 'DISCARDED') {
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  destructive
+                  [disabled]="busy()"
+                  (click)="confirmingDiscard.set(true)"
+                >
+                  {{ 'theoretical.draftQuestion.discard' | t }}
+                </generic-button>
+              }
+              @if (q.reviewStatus !== 'PENDING') {
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [disabled]="busy()"
+                  (click)="action.emit({ kind: 'review', status: 'PENDING' })"
+                >
+                  {{ 'theoretical.draftQuestion.pending' | t }}
+                </generic-button>
+              }
+              @if (q.reviewStatus !== 'APPROVED') {
+                <!-- TODO(ui-kit#K6): the kit has no outlined success button or an icon input. -->
+                <button
+                  genericButton
+                  type="button"
+                  class="approve"
+                  variant="ghost"
+                  size="sm"
+                  [disabled]="busy() || !approvable()"
+                  (click)="action.emit({ kind: 'review', status: 'APPROVED' })"
+                >
+                  <generic-icon name="check" [size]="14" />
+                  {{ 'theoretical.draftQuestion.approve' | t }}
+                </button>
+              }
+              <generic-dropdown
+                iconOnly
+                align="right"
+                [label]="'theoretical.draftQuestion.moreActions' | t: { number: q.position }"
+                [items]="menuItems()"
+                [disabled]="busy()"
+                (itemSelect)="onMenu($event)"
+              />
+            </div>
           }
-        </div>
-      }
-
-      @if (editable() && !editing() && !compact()) {
-        <div class="actions">
-          @if (q.reviewStatus !== 'APPROVED') {
-            <generic-button
-              variant="success"
-              size="sm"
-              [disabled]="busy() || !approvable()"
-              (click)="action.emit({ kind: 'review', status: 'APPROVED' })"
-            >
-              {{ 'theoretical.draftQuestion.approve' | t }}
-            </generic-button>
-          }
-          @if (q.reviewStatus !== 'DISCARDED') {
-            <generic-button
-              variant="ghost"
-              size="sm"
-              destructive
-              [disabled]="busy()"
-              (click)="confirmingDiscard.set(true)"
-            >
-              {{ 'theoretical.draftQuestion.discard' | t }}
-            </generic-button>
-          }
-          @if (q.reviewStatus !== 'PENDING') {
-            <generic-button
-              variant="ghost"
-              size="sm"
-              [disabled]="busy()"
-              (click)="action.emit({ kind: 'review', status: 'PENDING' })"
-            >
-              {{ 'theoretical.draftQuestion.pending' | t }}
-            </generic-button>
-          }
-          @if (!q.generationFailed) {
-            <generic-button variant="secondary" size="sm" [disabled]="busy()" (click)="startEdit()">
-              {{ 'theoretical.draftQuestion.edit' | t }}
-            </generic-button>
-          }
-          <generic-button
-            variant="secondary"
-            size="sm"
-            [disabled]="busy() || !regenerable()"
-            (click)="action.emit({ kind: 'regenerate' })"
-          >
-            {{ regenerateLabel() }}
-          </generic-button>
-        </div>
-        @if (!regenerable()) {
+        </footer>
+        @if (q.source && sourceOpen()) {
+          <blockquote class="source" [id]="'source-' + q.id">{{ q.source.text }}</blockquote>
+        }
+        @if (editable() && !editing() && !regenerable()) {
           <p class="hint">{{ 'theoretical.draftQuestion.limit' | t }}</p>
         }
       }
@@ -401,27 +420,16 @@ export type DraftQuestionAction =
     `
       .question {
         display: grid;
-        gap: 0.75rem;
-        padding: 1rem;
+        gap: var(--space-3);
+        padding: var(--space-4);
         border: 1px solid var(--tpi-border);
-        border-radius: 0.5rem;
+        border-radius: var(--radius-control);
+        background: var(--tpi-surface);
       }
 
       .question.highlighted {
         border-color: var(--tpi-warning);
         border-width: 2px;
-      }
-
-      /*
-       * The status also has its label and the buttons; the strip only helps to scan the list. An
-       * inset shadow, not a wider border, so the content does not shift when the status changes.
-       */
-      .question[data-status='APPROVED'] {
-        box-shadow: inset 4px 0 0 var(--tpi-success);
-      }
-
-      .question[data-status='DISCARDED'] {
-        box-shadow: inset 4px 0 0 var(--tpi-danger);
       }
 
       .header {
@@ -431,7 +439,8 @@ export type DraftQuestionAction =
         gap: 0.5rem 0.75rem;
       }
 
-      .select {
+      .select,
+      .undo {
         margin-inline-start: auto;
       }
 
@@ -452,26 +461,103 @@ export type DraftQuestionAction =
         color: var(--tpi-warning);
       }
 
-      .statement,
-      .guide {
+      .statement {
         margin: 0;
         white-space: pre-wrap;
+        font-size: var(--fs-lead);
         color: var(--tpi-text);
       }
 
       .options {
-        margin: 0;
-        padding-inline-start: 1.5rem;
-      }
-
-      .options .correct {
-        font-weight: 600;
-      }
-
-      .source-block {
         display: grid;
-        justify-items: start;
+        gap: var(--space-2);
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      /* A row per option: its letter, its text and, in the correct one, the badge at the right. */
+      .option {
+        display: flex;
+        align-items: center;
+        gap: var(--space-3);
+        padding: var(--space-2) var(--space-3);
+        border: 1px solid var(--tpi-border);
+        border-radius: var(--radius-control);
+        background: var(--tpi-bg);
+        color: var(--tpi-text);
+      }
+
+      .option.correct {
+        border-color: var(--tpi-success);
+        background: color-mix(in srgb, var(--tpi-success) 12%, transparent);
+      }
+
+      .letter {
+        flex: none;
+        font-weight: 600;
+        color: var(--tpi-text-secondary);
+      }
+
+      .option-text {
+        flex: 1;
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+
+      .true-false {
+        margin: 0;
+      }
+
+      .guide {
+        display: grid;
         gap: var(--space-1);
+        padding: var(--space-3);
+        border: 1px solid var(--tpi-border);
+        border-radius: var(--radius-control);
+        background: var(--tpi-bg);
+        color: var(--tpi-text);
+      }
+
+      .guide p {
+        margin: 0;
+        white-space: pre-wrap;
+      }
+
+      .guide-title {
+        color: var(--tpi-text-secondary);
+      }
+
+      /* The source at the left and the review at the right, on one line while they fit. */
+      .footer {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-2) var(--space-4);
+      }
+
+      .source-line {
+        display: flex;
+        flex: 1 1 14rem;
+        flex-wrap: wrap;
+        align-items: center;
+        min-width: 0;
+        gap: var(--space-1);
+        color: var(--tpi-text-secondary);
+      }
+
+      .question .approve {
+        border: 1px solid var(--tpi-success);
+        color: var(--tpi-success);
+      }
+
+      .visually-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
       }
 
       /* The fragment reads as a quiet quote, smaller than the question it backs. */
@@ -497,8 +583,10 @@ export type DraftQuestionAction =
       .actions {
         display: flex;
         flex-wrap: wrap;
+        align-items: center;
         justify-content: flex-end;
-        gap: 0.5rem;
+        margin-inline-start: auto;
+        gap: var(--space-2);
       }
     `,
   ],
@@ -601,6 +689,27 @@ export class DraftQuestionCardComponent {
     const left = this.question().regenerationsLeft;
     return this.t('theoretical.draftQuestion.regenerate', { count: left });
   });
+
+  /** What does not need to be at hand on every card: editing and regenerating. */
+  protected readonly menuItems = computed<GenericMenuItem[]>(() => [
+    ...(this.question().generationFailed
+      ? []
+      : [{ id: 'edit', label: this.t('theoretical.draftQuestion.edit') }]),
+    { id: 'regenerate', label: this.regenerateLabel(), disabled: !this.regenerable() },
+  ]);
+
+  protected onMenu(item: GenericMenuItem): void {
+    if (item.id === 'edit') {
+      this.startEdit();
+    } else {
+      this.action.emit({ kind: 'regenerate' });
+    }
+  }
+
+  /** The letter of an option, as the student sees it. */
+  protected letter(index: number): string {
+    return String.fromCodePoint('A'.codePointAt(0)! + index);
+  }
 
   protected readonly optionChoices = computed<GenericRadioOption[]>(() =>
     this.optionIndexes.map(index => {

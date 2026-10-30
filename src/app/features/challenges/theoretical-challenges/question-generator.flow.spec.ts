@@ -130,6 +130,8 @@ describe('Question generator, from the request to the bank (HU92)', () => {
 
   afterEach(() => {
     try {
+      // The regional format of the dates reads the settings of the platform, on its own.
+      http.match(request => request.url.includes('system-settings'));
       http.verify();
     } finally {
       vi.useRealTimers();
@@ -229,8 +231,8 @@ describe('Question generator, from the request to the bank (HU92)', () => {
   };
 
   const card = (position: number): HTMLElement => {
-    const found = Array.from(page().querySelectorAll<HTMLElement>('article')).find(article =>
-      article.querySelector('h3')?.textContent?.includes(`Pregunta ${position}`),
+    const found = Array.from(page().querySelectorAll<HTMLElement>('article')).find(
+      article => article.querySelector('h3')?.getAttribute('aria-label') === `Pregunta ${position}`,
     );
     if (!found) {
       throw new Error(`There is no card for question ${position}`);
@@ -363,9 +365,9 @@ describe('Question generator, from the request to the bank (HU92)', () => {
     for (const position of [1, 2, 3, 4, 5]) {
       expect(text()).toContain(`¿Cuál es la pregunta número ${position}?`);
     }
-    expect(text()).toContain('5 pendientes');
-    expect(text()).toContain('0 aprobadas');
-    expect(text()).toContain('0 descartadas');
+    expect(text()).toMatch(/Pendientes\s+5/);
+    expect(text()).toMatch(/Aprobadas\s+0/);
+    expect(text()).toMatch(/Descartadas\s+0/);
   });
 
   it('Scenario 4 - a request without enough material is adjusted with one more document and sent as a new request that becomes ready', async () => {
@@ -476,9 +478,9 @@ describe('Question generator, from the request to the bank (HU92)', () => {
       review.flush(wireQuestion(position, status));
       await settle();
     }
-    expect(text()).toContain('0 pendientes');
-    expect(text()).toContain('3 aprobadas');
-    expect(text()).toContain('2 descartadas');
+    expect(text()).toMatch(/Pendientes\s+0/);
+    expect(text()).toMatch(/Aprobadas\s+3/);
+    expect(text()).toMatch(/Descartadas\s+2/);
 
     // E8: the whole set is approved; the draft is frozen.
     buttonByText('Aprobar el conjunto').click();
@@ -515,7 +517,7 @@ describe('Question generator, from the request to the bank (HU92)', () => {
     ]);
     // Nothing else goes to the bank: the discarded ones (4 and 5) never leave the draft.
     expect(pending(ITEMS_URL, 'POST')).toHaveLength(0);
-    expect(text()).toContain('3 creadas en tu banco.');
-    expect(text()).toContain('0 ya estaban en el banco.');
+    expect(text()).toContain('3 preguntas ya están en el banco');
+    expect(text()).toContain('3 nuevas');
   });
 });
