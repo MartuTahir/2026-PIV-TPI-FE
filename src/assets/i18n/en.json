@@ -13861,10 +13861,10 @@
         "optionWithCoins": "{{ label }} · {{ coins }} coins"
       },
       "sort": {
-        "purchased_at_desc": "Newest first",
-        "purchased_at_asc": "Oldest first",
-        "coins_spent_desc": "Most coins first",
-        "coins_spent_asc": "Fewest coins first"
+        "newest": "Newest first",
+        "oldest": "Oldest first",
+        "mostCoins": "Most coins first",
+        "fewestCoins": "Fewest coins first"
       },
       "totals": {
         "orders": "Purchases",

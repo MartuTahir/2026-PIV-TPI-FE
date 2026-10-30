@@ -24,12 +24,13 @@ import {
   salesItemKey,
 } from '../../data-access/sales-summary.models';
 
-const SORTS: readonly SalesHistorySort[] = [
-  'purchased_at,desc',
-  'purchased_at,asc',
-  'coins_spent,desc',
-  'coins_spent,asc',
-];
+/** Each order the backend accepts, with the dictionary key (`salesSummary.history.sort.<key>`). */
+const SORT_KEYS: Readonly<Record<SalesHistorySort, string>> = {
+  'purchased_at,desc': 'newest',
+  'purchased_at,asc': 'oldest',
+  'coins_spent,desc': 'mostCoins',
+  'coins_spent,asc': 'fewestCoins',
+};
 
 /**
  * Purchase history of the course for the professor: who bought what and when, filterable by
@@ -216,9 +217,9 @@ export class SalesHistoryPanelComponent {
 
   protected readonly sortOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    return SORTS.map(value => ({
+    return (Object.keys(SORT_KEYS) as SalesHistorySort[]).map(value => ({
       value,
-      label: this.i18n.t(`salesSummary.history.sort.${value.replace(',', '_')}`),
+      label: this.i18n.t(`salesSummary.history.sort.${SORT_KEYS[value]}`),
     }));
   });
 

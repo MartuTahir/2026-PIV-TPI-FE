@@ -234,6 +234,7 @@ describe('AuctionDetailManagePageComponent', () => {
 
     expect(success).toHaveBeenCalledWith('Subasta cancelada. Se liberaron las monedas reservadas.');
     http.expectOne(DETAIL_URL).flush({ ...OPEN_DETAIL, status: 'CANCELLED', version: 5 });
+    http.expectOne(request => request.url === BIDS_URL).flush(NO_BIDS);
     await settle();
     expect(text()).toContain('Nadie recibe el lote y se devolvieron todas las monedas reservadas.');
   });
@@ -291,6 +292,7 @@ describe('AuctionDetailManagePageComponent', () => {
     expect(success).toHaveBeenCalledWith('Subasta cerrada: se está liquidando al ganador.');
     expect(fixture.componentInstance.busy()).toBe(false);
     http.expectOne(DETAIL_URL).flush({ ...OPEN_DETAIL, status: 'EVALUATING_WINNER', version: 5 });
+    http.expectOne(request => request.url === BIDS_URL).flush(NO_BIDS);
     await settle();
     expect(button('Cerrar subasta')).toBeUndefined();
   });
@@ -310,6 +312,7 @@ describe('AuctionDetailManagePageComponent', () => {
 
     expect(success).toHaveBeenCalledWith('Subasta cerrada sin ofertas (desierta).');
     http.expectOne(DETAIL_URL).flush({ ...OPEN_DETAIL, status: 'MARKED_DESERTED', version: 5 });
+    http.expectOne(request => request.url === BIDS_URL).flush(NO_BIDS);
     await settle();
   });
 
@@ -371,6 +374,7 @@ describe('AuctionDetailManagePageComponent', () => {
     http.expectNone('/api/market/courses/C1/auctions/a1/cancel');
     http.expectNone('/api/market/courses/C1/auctions/a1');
     http.expectOne(DETAIL_URL).flush({ ...OPEN_DETAIL, status: 'CANCELLED', version: 5 });
+    http.expectOne(request => request.url === BIDS_URL).flush(NO_BIDS);
     await settle();
     expect(button('Cerrar subasta')).toBeUndefined();
   });
@@ -448,6 +452,7 @@ describe('AuctionDetailManagePageComponent', () => {
     request.flush({ id: 'a1', status: 'CANCELLED', mode: 'VISIBLE', version: 10 });
     TestBed.tick();
     http.expectOne(DETAIL_URL).flush({ ...OPEN_DETAIL, status: 'CANCELLED', version: 10 });
+    http.expectOne(request => request.url === BIDS_URL).flush(NO_BIDS);
     await settle();
   });
 

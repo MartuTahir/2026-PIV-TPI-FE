@@ -532,6 +532,7 @@ export class AuctionDetailManagePageComponent {
             ),
           );
           this.detail.reload();
+          this.bids.reload();
         },
         error: (error: unknown) => {
           this.busy.set(false);
@@ -546,6 +547,7 @@ export class AuctionDetailManagePageComponent {
             }
             this.toast.error(this.i18n.t('marketplace.professor.auctions.toasts.closeConflict'));
             this.detail.reload();
+            this.bids.reload();
             return;
           }
           this.toast.error(
@@ -585,6 +587,7 @@ export class AuctionDetailManagePageComponent {
             ),
           );
           this.detail.reload();
+          this.bids.reload();
         },
         error: (error: unknown) => {
           this.busy.set(false);

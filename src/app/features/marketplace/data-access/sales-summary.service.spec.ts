@@ -7,6 +7,7 @@ import {
   SKIP_CASE_CONVERSION,
   caseConverterInterceptor,
 } from '../../../core/interceptors/case-converter.interceptor';
+import { SKIP_ERROR_TOAST } from '../../../core/http';
 import { SalesPeriod } from './sales-summary.models';
 import { SalesSummaryService } from './sales-summary.service';
 
@@ -150,6 +151,8 @@ describe('SalesSummaryService', () => {
     expect(req.request.params.get('offer_id')).toBe('5');
     expect(req.request.params.get('student_id')).toBeNull();
     expect(req.request.params.get('sort')).toBe('purchased_at,desc');
+    // The panel shows its own error with a retry: no second one from the interceptor.
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(req.request.params.get('page')).toBe('0');
     req.flush({});
   });

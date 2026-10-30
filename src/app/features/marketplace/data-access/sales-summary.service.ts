@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpResourceRef } from '@angular/common/http';
 
-import { HttpGenericService } from '../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../core/http';
 
 import {
   SalesHistoryPage,
@@ -72,7 +72,12 @@ export class SalesSummaryService {
       if (studentId) params['student_id'] = studentId;
       const [kind, itemId] = item?.split(':') ?? [];
       if (itemId) params[kind === 'chest' ? 'chest_id' : 'offer_id'] = itemId;
-      return { url: `/api/market/courses/${encodeURIComponent(id)}/sales/history`, params };
+      // The panel shows its own error with a retry, so the interceptor stays quiet.
+      return {
+        url: `/api/market/courses/${encodeURIComponent(id)}/sales/history`,
+        params,
+        context: skipErrorToast(),
+      };
     });
   }
 }
