@@ -334,6 +334,31 @@ describe('WorldsComponent (island map)', () => {
     expect(TestBed.inject(StageMusicService).select).toHaveBeenCalledWith('archipelago');
   });
 
+  it('applies progress received while the engine is still waiting for shader readiness', async () => {
+    let finishInitialization!: () => void;
+    mock3d.init.mockReturnValueOnce(
+      new Promise<void>(resolve => {
+        finishInitialization = resolve;
+      }),
+    );
+    const fixture = await create();
+    const comp = fixture.componentInstance as unknown as WorldsInternals;
+    const chestId = comp.store
+      .sections()
+      .flatMap(section => section.activities)
+      .find(activity => activity.type === 'theory')!.id;
+    comp.store.markContentRead(chestId);
+    TestBed.tick();
+    expect(mock3d.updateSections).not.toHaveBeenCalled();
+
+    finishInitialization();
+    await Promise.resolve();
+    TestBed.tick();
+    expect(mock3d.updateSections).toHaveBeenCalledTimes(1);
+    const initial = islandsDrawn();
+    expect(mock3d.updateSections.mock.calls[0][0]).not.toEqual(initial);
+  });
+
   it('stops music and ignores initialization finishing after the page is destroyed', async () => {
     let finishInitialization!: () => void;
     mock3d.init.mockReturnValueOnce(

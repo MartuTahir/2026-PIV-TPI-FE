@@ -320,12 +320,7 @@ export class Archipelago3dService {
     this.camera.lookAt(0, 0, 0);
 
     // Renderer with AAA render pipeline: sRGB + ACESFilmicToneMapping + soft shadows
-    this.renderer = new THREE.WebGLRenderer({
-      canvas,
-      antialias: true,
-      powerPreference: 'high-performance',
-      alpha: false,
-    });
+    this.renderer = this.createRenderer(canvas);
     this.renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -376,14 +371,25 @@ export class Archipelago3dService {
               resolve();
               return;
             }
-            try {
-              this.finishInitialization(sections, initialUnitId, renderer, scene, camera, sceneGen);
-              this.initResolve = undefined;
-              resolve();
-            } catch (error: unknown) {
-              this.initResolve = undefined;
-              reject(error instanceof Error ? error : new Error(String(error)));
-            }
+            // The first frame is visible already, but callers may apply progress only once
+            // animation and updateSections are ready, including slow shader compilation.
+            void this.finishInitialization(
+              sections,
+              initialUnitId,
+              renderer,
+              scene,
+              camera,
+              sceneGen,
+            ).then(
+              () => {
+                if (this.initResolve === resolve) this.initResolve = undefined;
+                resolve();
+              },
+              (error: unknown) => {
+                if (this.initResolve === resolve) this.initResolve = undefined;
+                reject(error instanceof Error ? error : new Error(String(error)));
+              },
+            );
           });
         } catch (error: unknown) {
           this.initResolve = undefined;
@@ -393,15 +399,25 @@ export class Archipelago3dService {
     });
   }
 
+  /** Creates the GPU renderer for the current canvas. */
+  private createRenderer(canvas: HTMLCanvasElement): THREE.WebGLRenderer {
+    return new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      powerPreference: 'high-performance',
+      alpha: false,
+    });
+  }
+
   /** Adds navigation and decoration after the first board frame is already on screen. */
-  private finishInitialization(
+  private async finishInitialization(
     sections: ArchipelagoSection[],
     initialUnitId: string | undefined,
     renderer: THREE.WebGLRenderer,
     scene: THREE.Scene,
     camera: THREE.PerspectiveCamera,
     sceneGen: number,
-  ): void {
+  ): Promise<void> {
     this.routesGroup = new THREE.Group();
     this.scene.add(this.routesGroup);
     this.updateOceanBaseCoastalColors();
@@ -427,16 +443,12 @@ export class Archipelago3dService {
     // Precompile the remaining programs asynchronously, then start animation. If the
     // browser lacks KHR_parallel_shader_compile, Three.js still waits without blocking
     // the already-visible first frame.
-    void renderer
-      .compileAsync(scene, camera)
-      .catch(error => {
-        this.logger.warn('Archipelago shader precompilation failed; rendering anyway', error);
-      })
-      .finally(() => {
-        if (sceneGen !== this.sceneGen || renderer !== this.renderer) return;
-        this.running = true;
-        this.ngZone.runOutsideAngular(() => this.loop(0));
-      });
+    await renderer.compileAsync(scene, camera).catch(error => {
+      this.logger.warn('Archipelago shader precompilation failed; rendering anyway', error);
+    });
+    if (sceneGen !== this.sceneGen || renderer !== this.renderer) return;
+    this.running = true;
+    this.ngZone.runOutsideAngular(() => this.loop(0));
   }
 
   // -------------------------------------------------------------
@@ -3194,6 +3206,10 @@ export class Archipelago3dService {
   }
 
   private async loadShipModel(): Promise<void> {
+    // A current scene accepts the model even while its shaders are compiling. Generation
+    // and boat identity, rather than animation readiness, discard loads after teardown/reinit.
+    const sceneGen = this.sceneGen;
+    const boatGroup = this.boatGroup;
     try {
       // Load or reuse the pirate fleet's specific colormap texture
       let colormapTex = Archipelago3dService.cachedColormapTex;
@@ -3228,7 +3244,7 @@ export class Archipelago3dService {
           rawScene = gltf.scene;
         }
       }
-      if (!this.running || !this.scene || !rawScene) return;
+      if (sceneGen !== this.sceneGen || boatGroup !== this.boatGroup || !rawScene) return;
 
       const shipScene = this.cloneShipScene(rawScene);
 
@@ -3265,7 +3281,7 @@ export class Archipelago3dService {
 
       // Remove and free the procedural placeholder
       if (this.boatPlaceholder) {
-        this.boatGroup.remove(this.boatPlaceholder);
+        boatGroup.remove(this.boatPlaceholder);
         this.boatPlaceholder.traverse(c => {
           if ((c as THREE.Mesh).isMesh) {
             (c as THREE.Mesh).geometry?.dispose();
@@ -3280,7 +3296,7 @@ export class Archipelago3dService {
         this.boatPlaceholder = null;
       }
 
-      this.boatGroup.add(shipScene);
+      boatGroup.add(shipScene);
     } catch (err) {
       this.logger.warn(
         '[Archipelago3D] Could not load ship-large.glb, keeping the procedural boat:',
