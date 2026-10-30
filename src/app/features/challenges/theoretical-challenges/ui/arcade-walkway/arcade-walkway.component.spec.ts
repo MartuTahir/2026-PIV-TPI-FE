@@ -1333,6 +1333,64 @@ describe('ArcadeWalkwayComponent', () => {
       expect(walkway.promptLabel()).toBe('Ya está en B');
     });
 
+    it('places saved pairs only when the player arrives at each pedestal', () => {
+      vi.useFakeTimers();
+      const response = {
+        pairs: [
+          { left: 'WHERE', right: 'Filtra' },
+          { left: 'GROUP BY', right: 'Agrupa' },
+        ],
+      };
+      renderMatching({ 6: response });
+      const arrivals: (() => void)[] = [];
+      const destinations: number[] = [];
+      const walker = walkway as unknown as {
+        autoWalkTo: (x: number, arrive: () => void) => void;
+      };
+      const walk = vi.spyOn(walker, 'autoWalkTo').mockImplementation((x, arrive) => {
+        destinations.push(x);
+        arrivals.push(arrive);
+      });
+      try {
+        walkway.openIndex.set(0);
+        walkway.closeDialog();
+
+        expect(walkway.occupant(0, 'Filtra')).toBeNull();
+        expect(walkway.occupant(0, 'Agrupa')).toBeNull();
+        expect(walkway.itemOnFloor(0, 'WHERE')).toBe(true);
+        expect(walkway.itemOnFloor(0, 'GROUP BY')).toBe(true);
+        expect(walkway.busy()).toBe(true);
+
+        arrivals.shift()?.();
+        expect(walkway.carried()?.label).toBe('WHERE');
+        expect(walkway.itemOnFloor(0, 'WHERE')).toBe(false);
+        expect(walkway.occupant(0, 'Filtra')).toBeNull();
+        vi.advanceTimersByTime(500 / walkway.speedFactor());
+        arrivals.shift()?.();
+        expect(walkway.occupant(0, 'Filtra')).toBe('WHERE');
+        expect(walkway.occupant(0, 'Agrupa')).toBeNull();
+        expect(walkway.carried()).toBeNull();
+
+        vi.advanceTimersByTime(500 / walkway.speedFactor());
+        arrivals.shift()?.();
+        expect(walkway.carried()?.label).toBe('GROUP BY');
+        expect(walkway.occupant(0, 'Agrupa')).toBeNull();
+        vi.advanceTimersByTime(500 / walkway.speedFactor());
+        arrivals.shift()?.();
+        expect(walkway.occupant(0, 'Agrupa')).toBe('GROUP BY');
+        expect(walkway.carried()).toBeNull();
+        vi.advanceTimersByTime(500 / walkway.speedFactor());
+
+        expect(destinations).toEqual([0, 2, 1, 3].map(spot => walkway.spotX(0, spot)));
+        expect(walkway.busy()).toBe(false);
+        expect(walkway.answers()[6]).toEqual(response);
+        expect(answered).not.toHaveBeenCalled();
+      } finally {
+        walk.mockRestore();
+        vi.useRealTimers();
+      }
+    });
+
     it('sends the crate a pedestal held back to the floor when another one goes on it', () => {
       renderMatching({ 6: { pairs: [{ left: 'GROUP BY', right: 'Agrupa' }] } });
 

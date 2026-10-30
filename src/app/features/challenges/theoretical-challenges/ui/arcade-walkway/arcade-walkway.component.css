@@ -79,6 +79,7 @@
 }
 
 /* The correction: the picked option reads light blue, a wrong pick red, the right one green. */
+
 /* The correction is read-only: no hover, no pointer, nothing to press. */
 .question-dialog.review .dialog-scroll ::ng-deep .tpi-choice {
   pointer-events: none;
@@ -308,7 +309,7 @@
 
   /* The body takes the panel's height, not its content's, so it is the body that scrolls. */
   grid-template-columns: auto minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
 }
 
 /* A long question or one with code: about half of the screen, as the design allows. */
@@ -368,7 +369,7 @@
 }
 
 .question-dialog .dialog-body {
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr);
   min-width: 0;
   min-height: 0;
 }
@@ -400,9 +401,11 @@
   line-height: 1.5;
 }
 
-/* "Omitir" on the left, opposite "Entregar"; its warning takes the whole bar. */
-.dialog-actions:has(.skip, .skip-warning) {
+/* Both actions align with the panel's inner edges, including the portrait column. */
+.question-dialog > .dialog-actions {
+  grid-column: 1 / -1;
   justify-self: stretch;
+  justify-content: flex-end;
 }
 
 .dialog-actions .skip {
@@ -452,10 +455,19 @@
 .question-dialog .pixel-button {
   color: var(--sign-accent-ink, var(--walk-night));
   background: var(--sign-accent, var(--walk-gold));
-  border-color: var(--sign-edge, var(--walk-night));
+  border-color: var(--sign-button-edge, var(--sign-edge, var(--walk-night)));
 
   /* On the right: it is the way out of the question, where a form ends. */
   justify-self: end;
+}
+
+.scene[data-scene='CYBERPUNK'] {
+  --sign-button-edge: transparent;
+}
+
+/* The ribbon artwork includes a neon top rule; trim that decorative pixel row. */
+.scene[data-scene='CYBERPUNK'] .question-dialog.art .dialog-ribbon {
+  clip-path: inset(var(--px) 0 0);
 }
 
 @media (prefers-reduced-motion: reduce) {

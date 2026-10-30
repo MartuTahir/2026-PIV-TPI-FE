@@ -1,6 +1,7 @@
 <div
   #scene
   class="scene"
+  [attr.data-scene]="art().key"
   [class.still]="!interactive()"
   [style.background-color]="art().backdrop"
   [style.--backdrop]="art().backdrop"
@@ -486,64 +487,64 @@
             (responseChange)="!dialog.review && answerFromDialog(dialog.index, $event)"
           />
         </div>
-        <!-- "Entregar" closes the question. In the review the same board has its options off (the
+      </div>
+      <!-- "Entregar" closes the question. In the review the same board has its options off (the
              tick marks the right ones): the state says how it went and the buttons walk the
              questions. -->
-        <div class="dialog-actions" [class.review-bar]="dialog.review">
-          @if (dialog.review) {
-            <!-- The board already marks every option: the verdict is only said to screen readers. -->
-            <span class="review-status visually-hidden" aria-live="polite">
-              {{ reviewView()?.status }}
-            </span>
-          }
-          @if (!dialog.review && skipWarning() === dialog.index) {
-            <p class="skip-warning" role="alert">
-              {{ 'theoretical.arcade.walkway.skipWarning' | t }}
-            </p>
-            <button type="button" class="pixel-button skip-back" (click)="cancelSkip()">
-              {{ 'theoretical.arcade.walkway.skipBack' | t }}
+      <div class="dialog-actions" [class.review-bar]="dialog.review">
+        @if (dialog.review) {
+          <!-- The board already marks every option: the verdict is only said to screen readers. -->
+          <span class="review-status visually-hidden" aria-live="polite">
+            {{ reviewView()?.status }}
+          </span>
+        }
+        @if (!dialog.review && skipWarning() === dialog.index) {
+          <p class="skip-warning" role="alert">
+            {{ 'theoretical.arcade.walkway.skipWarning' | t }}
+          </p>
+          <button type="button" class="pixel-button skip-back" (click)="cancelSkip()">
+            {{ 'theoretical.arcade.walkway.skipBack' | t }}
+          </button>
+          <button type="button" class="pixel-button skip-confirm" (click)="skipQuestion()">
+            {{ 'theoretical.arcade.walkway.skipConfirm' | t }}
+          </button>
+        } @else {
+          @if (!dialog.review && !disabled() && !isAnswered(dialog.question.itemVersionId)) {
+            <button
+              type="button"
+              class="pixel-button skip"
+              [attr.title]="
+                navigation() === 'FREE' ? ('theoretical.arcade.walkway.skipFreeHint' | t) : null
+              "
+              (click)="skipQuestion()"
+            >
+              {{ 'theoretical.arcade.walkway.skip' | t }}
             </button>
-            <button type="button" class="pixel-button skip-confirm" (click)="skipQuestion()">
-              {{ 'theoretical.arcade.walkway.skipConfirm' | t }}
+          }
+        }
+        @for (action of dialogActions(dialog.review); track action) {
+          @if (skipWarning() !== dialog.index || dialog.review) {
+            <button
+              type="button"
+              class="pixel-button"
+              [class.review-previous]="action === 'previous'"
+              [class.review-next]="action === 'next'"
+              [class.review-close]="action === 'close'"
+              [disabled]="dialogActionOff(action, dialog.index)"
+              [attr.aria-label]="dialog.review ? (dialogActionLabel(action) | t) : null"
+              [attr.title]="dialog.review ? (dialogActionLabel(action) | t) : null"
+              (click)="runDialogAction(action)"
+            >
+              @if (dialog.review && action === 'previous') {
+                <span aria-hidden="true">◀</span>
+              } @else if (dialog.review && action === 'next') {
+                <span aria-hidden="true">▶</span>
+              } @else {
+                {{ dialogActionLabel(action) | t }}
+              }
             </button>
-          } @else {
-            @if (!dialog.review && !disabled() && !isAnswered(dialog.question.itemVersionId)) {
-              <button
-                type="button"
-                class="pixel-button skip"
-                [attr.title]="
-                  navigation() === 'FREE' ? ('theoretical.arcade.walkway.skipFreeHint' | t) : null
-                "
-                (click)="skipQuestion()"
-              >
-                {{ 'theoretical.arcade.walkway.skip' | t }}
-              </button>
-            }
           }
-          @for (action of dialogActions(dialog.review); track action) {
-            @if (skipWarning() !== dialog.index || dialog.review) {
-              <button
-                type="button"
-                class="pixel-button"
-                [class.review-previous]="action === 'previous'"
-                [class.review-next]="action === 'next'"
-                [class.review-close]="action === 'close'"
-                [disabled]="dialogActionOff(action, dialog.index)"
-                [attr.aria-label]="dialog.review ? (dialogActionLabel(action) | t) : null"
-                [attr.title]="dialog.review ? (dialogActionLabel(action) | t) : null"
-                (click)="runDialogAction(action)"
-              >
-                @if (dialog.review && action === 'previous') {
-                  <span aria-hidden="true">◀</span>
-                } @else if (dialog.review && action === 'next') {
-                  <span aria-hidden="true">▶</span>
-                } @else {
-                  {{ dialogActionLabel(action) | t }}
-                }
-              </button>
-            }
-          }
-        </div>
+        }
       </div>
     </section>
   }

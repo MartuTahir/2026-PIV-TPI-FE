@@ -499,6 +499,20 @@ export class ArcadeWalkwayComponent {
   /** What the player carries: a plank to a hole of its bridge, or an object to a pedestal. */
   readonly carried = signal<Carried | null>(null);
 
+  /** Objects physically placed or collected so far while the player acts out a saved answer. */
+  private readonly answerReplay = signal<{
+    question: number;
+    response: unknown;
+    collected: readonly string[];
+  } | null>(null);
+
+  /** The physical scene before edits in the dialog; draft changes must not move its objects. */
+  private readonly dialogScene = signal<{
+    question: number;
+    response: unknown;
+    collected: readonly string[];
+  } | null>(null);
+
   /** The student answered a question in a dialog, through a door or on a bridge. */
   readonly answer = output<WalkwayAnswer>();
 
@@ -794,6 +808,7 @@ export class ArcadeWalkwayComponent {
       this.machineIndex() !== null ||
       this.choiceIndex() !== null ||
       this.confirmingExit() ||
+      this.answerReplay() !== null ||
       this.tourX() !== null,
   );
 
@@ -1454,7 +1469,7 @@ export class ArcadeWalkwayComponent {
       }
       const start = this.startIndex();
       if (start > 0 && start < this.questions().length) {
-        this.placeOnGround(this.npcX(start) - this.talkDistance());
+        this.placeOnGround(this.questionStandX(start, -1));
       }
       // The keys work as soon as the scene shows: nobody has to click it first.
       if (this.interactive()) {
@@ -1542,6 +1557,13 @@ export class ArcadeWalkwayComponent {
    * @param response the answer of the dialog
    */
   protected answerFromDialog(index: number, response: unknown): void {
+    if (this.dialogScene()?.question !== index) {
+      this.dialogScene.set({
+        question: index,
+        response: this.visibleSceneAnswer(index),
+        collected: this.collectedOf(index),
+      });
+    }
     this.setChestsUnopened(index, true);
     this.emitAnswer(index, response);
   }
@@ -1654,7 +1676,7 @@ export class ArcadeWalkwayComponent {
    * @returns the word, or null when the hole is empty
    */
   plankIn(index: number, gap: number): string | null {
-    const option = placedPlank(this.answers()[this.questions()[index].itemVersionId], gap);
+    const option = placedPlank(this.visibleSceneAnswer(index), gap);
     const plank = this.stations()[index]?.spots.find(
       spot => spot.kind === 'plank' && spot.gap === gap && spot.option === option,
     );
@@ -1669,7 +1691,7 @@ export class ArcadeWalkwayComponent {
    */
   plankOnFloor(index: number, plank: PlankSpot): boolean {
     const inHands = this.carriesPlank(index, plank.gap, plank.option);
-    const placed = placedPlank(this.answers()[this.questions()[index].itemVersionId], plank.gap);
+    const placed = placedPlank(this.visibleSceneAnswer(index), plank.gap);
     return !inHands && placed !== plank.option;
   }
 
@@ -2137,7 +2159,7 @@ export class ArcadeWalkwayComponent {
    * @returns true when it is drawn on the floor
    */
   itemOnFloor(index: number, left: string): boolean {
-    const response = this.answers()[this.questions()[index].itemVersionId];
+    const response = this.visibleSceneAnswer(index);
     const onPedestal = this.pedestals(index).some(right => occupantOf(response, right) === left);
     return !onPedestal && !this.carriesItem(index, left);
   }
@@ -2149,7 +2171,15 @@ export class ArcadeWalkwayComponent {
    * @returns the left element on it, or null when it is empty
    */
   occupant(index: number, right: string): string | null {
-    return occupantOf(this.answers()[this.questions()[index].itemVersionId], right);
+    return occupantOf(this.visibleSceneAnswer(index), right);
+  }
+
+  /** Keeps the saved answer intact while the scene reveals its objects one at a time. */
+  private visibleSceneAnswer(index: number): unknown {
+    const replay = this.answerReplay() ?? this.dialogScene();
+    return replay?.question === index
+      ? replay.response
+      : this.answers()[this.questions()[index].itemVersionId];
   }
 
   /**
@@ -2215,6 +2245,10 @@ export class ArcadeWalkwayComponent {
    * @returns the elements collected, in order
    */
   collectedOf(index: number): readonly string[] {
+    const replay = this.answerReplay() ?? this.dialogScene();
+    if (replay?.question === index) {
+      return replay.collected;
+    }
     const items = this.orderItems(index);
     const saved = savedOrder(this.answers()[this.questions()[index].itemVersionId], items);
     const local = this.collected()[index];
@@ -2412,7 +2446,12 @@ export class ArcadeWalkwayComponent {
 
   /** Whether the student can go back to any question: only in `FREE`, and while the attempt is open. */
   readonly canJump = computed(
-    () => this.autopilot() && this.navigation() === 'FREE' && !this.submitted() && !this.disabled(),
+    () =>
+      this.autopilot() &&
+      this.navigation() === 'FREE' &&
+      !this.submitted() &&
+      !this.disabled() &&
+      this.answerReplay() === null,
   );
 
   /** One chip of the HUD per question: answered or not, and the one the player is at. */
@@ -2787,7 +2826,7 @@ export class ArcadeWalkwayComponent {
   private talkTo(index: number): void {
     const npc = this.npcX(index);
     const side = this.playerX() <= npc ? -1 : 1;
-    this.placeOnGround(npc + side * this.talkDistance());
+    this.placeOnGround(this.questionStandX(index, side));
     this.facingLeft.set(side > 0);
     this.talkOrShowSign(index);
     if (this.signIndex() === index) {
@@ -2810,9 +2849,16 @@ export class ArcadeWalkwayComponent {
     }
     const before = this.anchors();
     const x = this.playerX();
+    const conversation = this.openIndex();
+    const conversationX = conversation === null ? null : this.npcX(conversation);
     this.viewportWidth.set(width);
     if (height > 0) {
       this.viewportHeight.set(height);
+    }
+    if (conversation !== null && conversationX !== null) {
+      const side = x <= conversationX ? -1 : 1;
+      this.placeOnGround(this.questionStandX(conversation, side));
+      return;
     }
     const after = this.anchors();
     let nearest = 0;
@@ -3160,6 +3206,16 @@ export class ArcadeWalkwayComponent {
     this.playerLadder.set(null);
   }
 
+  /** Keeps the standing point on the character's platform, even with large sprites on tall screens. */
+  private questionStandX(index: number, side: -1 | 1): number {
+    const npc = this.npcX(index);
+    const desired = npc + side * this.talkDistance();
+    const platform = this.terrain().segments.find(
+      segment => segment.from <= npc && npc < segment.to,
+    );
+    return platform ? Math.max(platform.from + 1, Math.min(platform.to - 1, desired)) : desired;
+  }
+
   /**
    * Whether the player is at the height of a point of the walkway, so the point is in reach.
    * @param x the point, in px
@@ -3218,7 +3274,12 @@ export class ArcadeWalkwayComponent {
     if (this.submitted() || this.isLocked(index) || this.autoFrame !== null) {
       return;
     }
-    this.autoWalkTo(this.npcX(index) - this.talkDistance(), () => this.openDialog(index));
+    this.autoWalkTo(
+      this.questionStandX(index, -1),
+      () => this.openDialog(index),
+      undefined,
+      () => this.questionStandX(index, -1),
+    );
   }
 
   /**
@@ -3227,8 +3288,9 @@ export class ArcadeWalkwayComponent {
    * @param x where the player ends, in world pixels
    * @param arrive what happens once there
    * @param seconds the longest the walk takes; the leg's usual limit when left out
+   * @param target recalculates an anchored destination when the scene is resized during the walk
    */
-  private autoWalkTo(x: number, arrive: () => void, seconds?: number): void {
+  private autoWalkTo(x: number, arrive: () => void, seconds?: number, target?: () => number): void {
     this.stopAutoWalk();
     const limit = seconds ?? AUTO_LEG_SECONDS;
     const distance = Math.abs(x - this.playerX());
@@ -3249,25 +3311,28 @@ export class ArcadeWalkwayComponent {
       const seconds = Math.min((time - last) / 1000, 0.05);
       last = time;
       const before = this.playerX();
-      const moved = this.autoStep(x, speed, seconds);
+      const destination = target?.() ?? x;
+      const moved = this.autoStep(destination, speed, seconds);
       stalled = moved ? 0 : stalled + 1;
       if (moved === null || stalled > AUTO_STALL_FRAMES) {
         // Nothing can bring the player there (no ladder, a wall): it is placed, not left stuck.
         this.autoFrame = null;
         this.direction.set(0);
-        this.placeOnGround(x);
+        this.placeOnGround(destination);
         arrive();
         return;
       }
-      this.direction.set(moved ? (this.playerX() === before ? 0 : Math.sign(x - before)) : 0);
+      this.direction.set(
+        moved ? (this.playerX() === before ? 0 : Math.sign(destination - before)) : 0,
+      );
       if (
         this.playerMode() === 'walk' &&
-        this.playerLevel() === levelAt(this.terrain(), x) &&
-        Math.abs(x - this.playerX()) < 0.5
+        this.playerLevel() === levelAt(this.terrain(), destination) &&
+        Math.abs(destination - this.playerX()) < 0.5
       ) {
         this.autoFrame = null;
         this.direction.set(0);
-        this.placeOnGround(x);
+        this.placeOnGround(destination);
         arrive();
         return;
       }
@@ -3348,22 +3413,94 @@ export class ArcadeWalkwayComponent {
   /**
    * Shows the answer of a question on the scene once its dialog closes: the player walks to the
    * door (the chest) the student chose, or across the bridge they filled, stops a moment there, and
-   * then goes on. The mechanics that have nothing to walk to (scrolls, crates, machines) just go on.
+   * then goes on. Scrolls are collected in the chosen order; crates and planks are carried to their places.
    * @param index the question, from 0
    * @param then what happens once the answer was shown
    */
   private enactAnswer(index: number, then: () => void): void {
     const stops = this.answerStops(index);
+    const spots = this.stations()[index]?.spots ?? [];
+    const stopSpots = stops.map(x => spots.findIndex((_, spot) => this.spotX(index, spot) === x));
+    const response = this.answers()[this.questions()[index]?.itemVersionId];
+    const replaying = stops.length > 0;
+    if (replaying) {
+      this.carried.set(null);
+      this.answerReplay.set({ question: index, response: undefined, collected: [] });
+    }
+    this.dialogScene.set(null);
     const visit = (k: number): void => {
       if (k >= stops.length) {
+        if (replaying) {
+          if (spots.some(spot => spot.kind === 'scroll')) {
+            this.collected.update(current => ({
+              ...current,
+              [index]: savedOrder(response, this.orderItems(index)),
+            }));
+          }
+          this.carried.set(null);
+          this.answerReplay.set(null);
+        }
         this.setChestsUnopened(index, false);
         then();
         return;
       }
-      this.autoWalkTo(stops[k], () => {
-        this.openChestsAt(index, stops[k]);
-        this.enactTimer = setTimeout(() => visit(k + 1), ANSWER_PAUSE_MS / this.speedFactor());
-      });
+      this.autoWalkTo(
+        stops[k],
+        () => {
+          if (replaying) {
+            const spot = spots[stopSpots[k]];
+            if (spot?.kind === 'item') {
+              this.carried.set({
+                kind: 'item',
+                question: index,
+                left: spot.left,
+                label: spot.left,
+              });
+            } else if (spot?.kind === 'pedestal') {
+              const left = occupantOf(response, spot.right);
+              if (left !== null) {
+                this.answerReplay.update(replay => ({
+                  question: index,
+                  response: withDelivery(replay?.response, left, spot.right),
+                  collected: replay?.collected ?? [],
+                }));
+                this.carried.set(null);
+              }
+            } else if (spot?.kind === 'plank') {
+              this.carried.set({
+                kind: 'plank',
+                question: index,
+                gap: spot.gap,
+                option: spot.option,
+                label: spot.label,
+              });
+            } else if (spot?.kind === 'hole') {
+              const holes = spots.filter(candidate => candidate.kind === 'hole').length;
+              this.answerReplay.update(replay => ({
+                question: index,
+                response: withPlank(
+                  replay?.response,
+                  holes,
+                  spot.gap,
+                  placedPlank(response, spot.gap),
+                ),
+                collected: replay?.collected ?? [],
+              }));
+              this.carried.set(null);
+            } else if (spot?.kind === 'scroll') {
+              this.answerReplay.update(replay => ({
+                question: index,
+                response: replay?.response,
+                collected: [...(replay?.collected ?? []), spot.item],
+              }));
+            }
+          }
+          this.openChestsAt(index, this.spotX(index, stopSpots[k]));
+          this.enactTimer = setTimeout(() => visit(k + 1), ANSWER_PAUSE_MS / this.speedFactor());
+        },
+        undefined,
+        () => this.spotX(index, stopSpots[k]),
+      );
     };
     visit(0);
   }
@@ -3398,6 +3535,7 @@ export class ArcadeWalkwayComponent {
     spots.forEach((spot, k) => {
       if (
         (spot.kind === 'door' && isChosen(spot, response)) ||
+        (spot.kind === 'plank' && placedPlank(response, spot.gap) === spot.option) ||
         (spot.kind === 'hole' && placedPlank(response, spot.gap) !== -1) ||
         (machineMechanic(spot) !== null && this.machineAnswered(spot, response))
       ) {
@@ -3405,7 +3543,7 @@ export class ArcadeWalkwayComponent {
       }
     });
     const scrolls = spots.some(spot => spot.kind === 'scroll')
-      ? this.collectedOf(index).flatMap(item => {
+      ? savedOrder(response, this.orderItems(index)).flatMap(item => {
           const k = spots.findIndex(spot => spot.kind === 'scroll' && spot.item === item);
           return k === -1 ? [] : [at(k)];
         })

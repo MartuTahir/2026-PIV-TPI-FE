@@ -115,7 +115,7 @@
   padding: 1cqh 2cqh;
   color: var(--sign-accent-ink);
   background: var(--sign-accent);
-  border: 0.6cqh solid var(--sign-edge);
+  border: 0.6cqh solid var(--sign-button-edge, var(--sign-edge));
   text-shadow: none;
 }
 
