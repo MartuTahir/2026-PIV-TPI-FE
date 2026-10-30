@@ -13,6 +13,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { resetOnOrganizationScopeChange } from '../../../../core/organization/organization-scope-reset';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { AllowedDomainListComponent } from '../../ui/allowed-domain-list/allowed-domain-list.component';
@@ -51,7 +52,10 @@ function domainFieldIssues(error: unknown): DomainFieldIssue[] {
   });
 }
 
-/** Edits the active organization's email-domain policy and previews its impact. */
+/**
+ * Edits the active organization's email-domain policy (saved in the Backoffice; an empty list
+ * means no restriction) and previews its impact.
+ */
 @Component({
   selector: 'app-organization-domains-page',
   standalone: true,
@@ -92,6 +96,20 @@ export class OrganizationDomainsPageComponent {
   readonly impactLoading = signal(false);
   readonly saving = signal(false);
   readonly impactConfirmationOpen = signal(false);
+
+  /** Another organization or account: the typed domains and the preview of the previous one go. */
+  private readonly dropPreviousScope = resetOnOrganizationScopeChange(() => {
+    this.domainInput.set('');
+    this.domainDraft.set(null);
+    this.domainFieldErrorKey.set(null);
+    this.mutationErrorKey.set(null);
+    this.impactErrorKey.set(null);
+    this.impact.set(null);
+    this.impactDomains.set(null);
+    this.impactLoading.set(false);
+    this.saving.set(false);
+    this.impactConfirmationOpen.set(false);
+  });
 
   protected readonly domains = computed(
     () => this.domainDraft() ?? this.organizationDomains.value()?.allowedEmailDomains ?? [],

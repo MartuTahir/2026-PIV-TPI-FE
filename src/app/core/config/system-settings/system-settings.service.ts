@@ -28,10 +28,11 @@ export class SystemSettingsService {
   private readonly tokenStore = inject(TokenStoreService);
 
   // Settings belong to an organization: a platform account has none and the Gateway answers 404,
-  // so it keeps the defaults without asking.
+  // so it keeps the defaults without asking. The request is an object, not the bare URL, so a
+  // change of organization asks again instead of keeping the settings of the previous one.
   private readonly settingsResource = this.httpService.resource<SystemSetting[]>(() =>
     this.tokenStore.isAuthenticated() && this.tokenStore.organizationId()
-      ? SYSTEM_SETTINGS_ENDPOINT
+      ? { url: SYSTEM_SETTINGS_ENDPOINT }
       : undefined,
   );
 

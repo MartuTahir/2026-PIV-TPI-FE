@@ -35,6 +35,8 @@ import {
 } from '../../../../../../core/config/system-settings';
 import { I18nPort, TPipe, isSupportedLang } from '../../../../../../core/i18n';
 import { OrganizationContextService } from '../../../../../../core/organization/organization-context.service';
+import { resetOnOrganizationScopeChange } from '../../../../../../core/organization/organization-scope-reset';
+import { OrganizationScopedStorageService } from '../../../../../../core/organization/organization-scoped-storage.service';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../../../core/services/token-store.service';
 import { ApiError, httpStatusOf } from '../../../../../../core/models/problem-details.model';
@@ -205,6 +207,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   private readonly organizationGitService = inject(OrganizationGitIntegrationService);
   private readonly organizationContext = inject(OrganizationContextService);
   private readonly tokenStore = inject(TokenStoreService);
+  private readonly organizationScope = inject(OrganizationScopedStorageService).scope;
   private readonly trustedDevicesService = inject(TrustedDevicesSettingsService);
   private readonly i18n = inject(I18nPort);
   /** Dictionary loads are serialized so an older selection cannot finish last. */
@@ -218,11 +221,11 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   private readonly parametersService = inject(ParametersService);
 
   /**
-   * The Users git-link switch is a platform policy: only a platform session whose validated
-   * snapshot holds `users.platform-settings.write` may read or write it.
+   * The Users git-link switch belongs to the organization: only a session of that organization
+   * whose validated snapshot holds `users.organization.write` may read or write it.
    */
-  protected readonly canManagePlatformGitLink = computed(() =>
-    this.permissions.can('managePlatformGitLinkSettings'),
+  protected readonly canManageOrganizationGitLink = computed(() =>
+    this.permissions.can('manageOrganizationGitLinkSettings'),
   );
 
   /** The SYS write owns every settings section; the Git grant only sees its own fieldset. */
@@ -247,11 +250,27 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
     () => this.systemSettings()?.settings() ?? DEFAULT_SYSTEM_SETTINGS,
   );
 
+  /**
+   * Creating a parameter is `backoffice.parameters.write`, the same grant as in the parameter
+   * catalog, and not the settings grant: the button and drawer follow it on both screens.
+   */
+  protected readonly canCreateParameters = computed(() => this.permissions.can('manageParameters'));
+
   /** Parameter creation drawer controls */
-  protected readonly isReadOnly = computed(() => !this.canManageSystemSettings());
+  protected readonly isReadOnly = computed(() => !this.canCreateParameters());
+  /** The drawer pairs with organization capabilities or creates a free `org.` parameter. */
+  protected readonly organizationMode = computed(() => !!this.tokenStore.organizationId());
   protected readonly isCreateDrawerOpen = signal(false);
   protected readonly isCreatingParameter = signal(false);
   protected readonly createParameterError = signal<string | null>(null);
+
+  /** Another organization or account: no open drawer or typed value of the previous one survives. */
+  private readonly dropPreviousScope = resetOnOrganizationScopeChange(() => {
+    this.isCreateDrawerOpen.set(false);
+    this.isCreatingParameter.set(false);
+    this.createParameterError.set(null);
+    this.capabilityOwner.set('T12_BACKOFFICE');
+  });
   protected readonly capabilityOwner = signal('T12_BACKOFFICE');
   protected readonly capabilitiesResource = this.parametersService.capabilitiesResource(() =>
     this.isCreateDrawerOpen() ? this.capabilityOwner() : undefined,
@@ -334,6 +353,9 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
               key: payload.param_key,
             }),
           );
+          // This screen lists nothing the new parameter could join, but a created setting can
+          // change what the settings show: read them again, as the catalog reloads its list.
+          this.reloadSettings();
         },
         error: (err: unknown) => {
           this.isCreatingParameter.set(false);
@@ -350,7 +372,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   /** One placeholder per group of the form while the settings load. */
   protected readonly skeletonGroups = computed(() => [
     'organization',
-    ...(this.canManagePlatformGitLink() ? ['gitLink'] : []),
+    ...(this.canManageOrganizationGitLink() ? ['gitLink'] : []),
     'trustedDevices',
     'region',
     'formats',
@@ -366,12 +388,18 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   /**
    * What the admin is editing. When the saved settings change, the fields the admin edited keep
    * the edit and the rest follow the new values: a reload must neither wipe an edit nor bring
-   * back a value someone else replaced.
+   * back a value someone else replaced. That only holds inside one organization and account: a
+   * new scope starts from its own values, so an edit made for organization A never reaches B.
    */
-  protected readonly draft = linkedSignal<SystemSettings, SystemSettingsDraft>({
-    source: this.settingsValues,
-    computation: (settings, previous) =>
-      previous ? rebaseDraft(previous.value, previous.source, settings) : toDraft(settings),
+  protected readonly draft = linkedSignal<
+    { settings: SystemSettings; scope: string },
+    SystemSettingsDraft
+  >({
+    source: () => ({ settings: this.settingsValues(), scope: this.organizationScope() }),
+    computation: (source, previous) =>
+      previous?.source.scope === source.scope
+        ? rebaseDraft(previous.value, previous.source.settings, source.settings)
+        : toDraft(source.settings),
   });
 
   /**
@@ -381,7 +409,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
    * read goes through hasValue().
    */
   private readonly gitLinkSettings = this.gitLinkService.settingsResource(
-    this.canManagePlatformGitLink,
+    this.canManageOrganizationGitLink,
   );
 
   /** What the switch shows; null until the stored value arrives. A reload resets it. */
@@ -391,7 +419,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
 
   private readonly gitLinkDirty = computed(
     () =>
-      this.canManagePlatformGitLink() &&
+      this.canManageOrganizationGitLink() &&
       this.gitLinkSettings.hasValue() &&
       this.gitLinkDraft() !== this.gitLinkSettings.value().gitLinkRequired,
   );
@@ -625,7 +653,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
           : null,
       institutionalDomains: this.domainError() === null ? draft.institutionalDomains : null,
       institutionalDomain: this.domainError() === null ? draft.institutionalDomain.trim() : null,
-      gitLinkRequired: this.canManagePlatformGitLink() ? this.gitLinkDraft() : null,
+      gitLinkRequired: this.canManageOrganizationGitLink() ? this.gitLinkDraft() : null,
       trustedDevices:
         trustedDevicesDraft === null ? null : parseTrustedDevices(trustedDevicesDraft),
     };
@@ -834,7 +862,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
   }
 
   protected onGitLinkChange(required: boolean): void {
-    if (!this.canManagePlatformGitLink()) return;
+    if (!this.canManageOrganizationGitLink()) return;
     this.gitLinkDraft.set(required);
     this.gitLinkError.set(null);
   }
@@ -1002,7 +1030,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
       ),
     );
     const gitLinkRequired = this.gitLinkDraft();
-    if (this.canManagePlatformGitLink() && this.gitLinkDirty() && gitLinkRequired !== null) {
+    if (this.canManageOrganizationGitLink() && this.gitLinkDirty() && gitLinkRequired !== null) {
       requests.push(
         this.gitLinkService.update(gitLinkRequired).pipe(
           // The answer carries who changed it and when, so it replaces the stored value as is.

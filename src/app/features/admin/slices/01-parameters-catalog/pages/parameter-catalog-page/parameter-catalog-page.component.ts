@@ -32,6 +32,8 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { resetOnOrganizationScopeChange } from '../../../../../../core/organization/organization-scope-reset';
+import { TokenStoreService } from '../../../../../../core/services/token-store.service';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ToastService } from '../../../../../../core/services/toast.service';
@@ -122,6 +124,7 @@ export class ParameterCatalogPageComponent {
   private readonly parametersService = inject(ParametersService);
   private readonly mutationService = inject(ParameterMutationService);
   private readonly permissions = inject(PermissionsService);
+  private readonly tokenStore = inject(TokenStoreService);
   private readonly exportService = inject(ExportService);
   private readonly historyService = inject(ParameterHistoryService);
   private readonly userLookup = inject(UserLookupService);
@@ -242,6 +245,27 @@ export class ParameterCatalogPageComponent {
   });
   readonly isCreating = signal(false);
   readonly createError = signal<string | null>(null);
+
+  /**
+   * Parameters are created for the signed-in organization: the drawer pairs only with capabilities
+   * that admit an organization, or creates a free `org.` parameter. A session without an
+   * organization keeps the platform contract.
+   */
+  readonly organizationMode = computed(() => !!this.tokenStore.organizationId());
+
+  /** Another organization or account: nothing opened or typed for the previous one survives. */
+  private readonly dropPreviousScope = resetOnOrganizationScopeChange(() => {
+    this.isCreateDrawerOpen.set(false);
+    this.isCreating.set(false);
+    this.createError.set(null);
+    this.capabilityOwner.set('T12_BACKOFFICE');
+    this.paramToRestore.set(null);
+    this.restoreError.set(null);
+    this.selectedParamForEdit.set(null);
+    this.historyKey.set(null);
+    this.saveError.set('');
+    this.searchQuery.set('');
+  });
 
   /** Parameter whose shared value is pending restore confirmation; null keeps the modal closed. */
   readonly paramToRestore = signal<GlobalParameter | null>(null);

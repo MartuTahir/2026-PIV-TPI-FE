@@ -4,6 +4,7 @@ import { Observable, map } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
 import { skipCaseConversion } from '../../../../../core/interceptors/case-converter.interceptor';
+import { OrganizationScopedStorageService } from '../../../../../core/organization/organization-scoped-storage.service';
 import { PARAMETERS_ENDPOINT } from '../../01-parameters-catalog/data-access/parameters.service';
 import { ParameterMutationService } from '../../02-parameter-mutation/data-access/parameter-mutation.service';
 import { MAX_TRUSTED_DEVICES } from './system-settings-form';
@@ -45,6 +46,7 @@ export function toTrustedDevicesSetting(raw: unknown): TrustedDevicesSetting {
 export class TrustedDevicesSettingsService {
   private readonly http = inject(HttpGenericService);
   private readonly mutation = inject(ParameterMutationService);
+  private readonly scope = inject(OrganizationScopedStorageService).scope;
 
   /**
    * Skips the case converter like the rest of the parameters: only single-word fields are read.
@@ -55,13 +57,16 @@ export class TrustedDevicesSettingsService {
     enabled: () => boolean = () => true,
   ): HttpResourceRef<TrustedDevicesSetting | undefined> {
     return this.http.resource<TrustedDevicesSetting>(
-      () =>
-        enabled()
+      () => {
+        // Another organization or account reads its own value instead of keeping this one.
+        this.scope();
+        return enabled()
           ? {
               url: `${PARAMETERS_ENDPOINT}/${encodeURIComponent(TRUSTED_DEVICES_PARAMETER_KEY)}`,
               context: skipCaseConversion(),
             }
-          : undefined,
+          : undefined;
+      },
       { parse: toTrustedDevicesSetting },
     );
   }

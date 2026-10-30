@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { of, throwError } from 'rxjs';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { OrganizationScopedStorageService } from '../../../../core/organization/organization-scoped-storage.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { OrganizationDomainsService } from '../../data-access/organization-domains.service';
 import { OrganizationDomainsPageComponent } from './organization-domains-page.component';
@@ -21,6 +22,7 @@ describe('OrganizationDomainsPageComponent', () => {
   };
   const canRead = signal(true);
   const canWrite = signal(false);
+  const scope = signal('tpi:o:org-a:u:ana:');
   const previewImpact = vi.fn(() =>
     of({
       accountsTotal: 12,
@@ -37,6 +39,7 @@ describe('OrganizationDomainsPageComponent', () => {
     resource.reload.mockClear();
     canRead.set(true);
     canWrite.set(false);
+    scope.set('tpi:o:org-a:u:ana:');
     previewImpact.mockClear();
     updateDomains.mockClear();
     previewImpact.mockImplementation(() =>
@@ -51,6 +54,7 @@ describe('OrganizationDomainsPageComponent', () => {
       imports: [OrganizationDomainsPageComponent],
       providers: [
         provideSpanishI18n(),
+        { provide: OrganizationScopedStorageService, useValue: { scope: scope.asReadonly() } },
         {
           provide: PermissionsService,
           useValue: {
@@ -77,6 +81,12 @@ describe('OrganizationDomainsPageComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
+  function removeDomainChip(): void {
+    const remove = root().querySelector<HTMLElement>('app-allowed-domain-list generic-button');
+    remove?.dispatchEvent(new Event('click', { bubbles: true }));
+    fixture.detectChanges();
+  }
+
   function clickByText(parent: ParentNode, selector: string, text: string): void {
     const control = Array.from(parent.querySelectorAll<HTMLElement>(selector)).find(element =>
       element.textContent?.includes(text),
@@ -85,7 +95,7 @@ describe('OrganizationDomainsPageComponent', () => {
     fixture.detectChanges();
   }
 
-  it('keeps the domain policy read-only without users.organization.write', () => {
+  it('keeps the domain policy read-only without the settings write grant (backoffice.settings.write)', () => {
     resource.value.set({ organizationId: 'org-1', allowedEmailDomains: ['frc.utn.edu.ar'] });
     resource.hasValue.set(true);
     fixture.detectChanges();
@@ -180,5 +190,49 @@ describe('OrganizationDomainsPageComponent', () => {
     clickByText(root(), 'generic-button', 'Reintentar');
     expect(root().textContent).toContain('No pudimos cargar los dominios permitidos');
     expect(resource.reload).toHaveBeenCalledOnce();
+  });
+
+  it('saves an empty list: removing every domain lifts the restriction', () => {
+    canWrite.set(true);
+    resource.value.set({ organizationId: 'org-1', allowedEmailDomains: ['frc.utn.edu.ar'] });
+    resource.hasValue.set(true);
+    previewImpact.mockReturnValue(
+      of({ accountsTotal: 12, accountsOutside: 0, domainsInUseElsewhere: { 'frc.utn.edu.ar': 0 } }),
+    );
+    fixture.detectChanges();
+
+    removeDomainChip();
+    expect(root().textContent).toContain('No hay restricción por dominio');
+
+    clickByText(root(), 'generic-button', 'Ver impacto');
+    expect(previewImpact).toHaveBeenCalledWith([]);
+    clickByText(root(), 'generic-button', 'Guardar cambios');
+
+    expect(updateDomains).toHaveBeenCalledWith([]);
+  });
+
+  it('does not show the draft of organization A after the scope changes to B', () => {
+    canWrite.set(true);
+    resource.value.set({ organizationId: 'org-a', allowedEmailDomains: ['a.edu'] });
+    resource.hasValue.set(true);
+    fixture.detectChanges();
+
+    fixture.componentInstance.domainInput.set('typed-for-a.edu');
+    removeDomainChip();
+    clickByText(root(), 'generic-button', 'Ver impacto');
+    fixture.detectChanges();
+    expect(fixture.componentInstance.impact()).not.toBeNull();
+
+    resource.value.set({ organizationId: 'org-b', allowedEmailDomains: ['b.edu'] });
+    scope.set('tpi:o:org-b:u:ana:');
+    fixture.detectChanges();
+    TestBed.tick();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.domainInput()).toBe('');
+    expect(fixture.componentInstance.domainDraft()).toBeNull();
+    expect(fixture.componentInstance.impact()).toBeNull();
+    expect(root().textContent).toContain('b.edu');
+    expect(root().textContent).not.toContain('typed-for-a.edu');
   });
 });
