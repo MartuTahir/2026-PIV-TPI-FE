@@ -11,7 +11,6 @@ import {
   output,
   signal,
   untracked,
-  viewChild,
 } from '@angular/core';
 
 import {
@@ -135,8 +134,6 @@ export class ParameterCreateDrawerComponent {
   readonly retryCapabilities = output<void>();
 
   readonly currentStep = signal<number>(0);
-
-  private readonly drawer = viewChild.required(GenericDrawer);
 
   /** The "leave without saving?" question is open. */
   readonly confirmingDiscard = signal(false);
@@ -812,18 +809,6 @@ export class ParameterCreateDrawerComponent {
       return;
     }
     this.discard();
-  }
-
-  /**
-   * The kit drawer closes itself on its X, on Esc and on the backdrop. With work to lose it is
-   * opened again at once, before it is drawn, and the question decides, as with Cancel.
-   */
-  protected onDismiss(): void {
-    if (!this.submitting() && this.hasUnsavedWork()) {
-      // TODO(ui-kit): needs a beforeClose hook; this reopen relies on the kit closing synchronously.
-      this.drawer().open.set(true);
-    }
-    this.onCancel();
   }
 
   /** "Salir sin guardar": the form is dropped and the drawer closes. */
