@@ -150,6 +150,8 @@ export interface PostResponse {
 export interface PostAttachment {
   id: string;
   postId?: string;
+  answerId?: string | null;
+  commentId?: string | null;
   filename: string;
   fileSize: number;
   contentType: string;
@@ -225,6 +227,7 @@ export interface PostComment {
   authorUserId: string;
   author: PostAuthor;
   contentText: string | null;
+  attachments?: PostAttachment[];
   isHidden: boolean;
   isDeleted: boolean;
   createdAt: string;
@@ -255,6 +258,7 @@ export interface ThreadAnswer {
   createdAt: string;
   updatedAt: string;
   comments?: PostComment[];
+  attachments?: PostAttachment[];
 }
 
 /** Statuses of a note of the agent, as community stores them (2026-10-22). */

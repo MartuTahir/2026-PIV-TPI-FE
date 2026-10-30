@@ -6906,7 +6906,26 @@
           "publishedSuccess": "Chest published successfully.",
           "deactivatedSuccess": "Chest deactivated successfully.",
           "deletedSuccess": "Chest discarded successfully.",
-          "prizesFrozenNotice": "Prizes and weights are frozen because the chest has already been published."
+          "prizesFrozenNotice": "Prizes and weights are frozen because the chest has already been published.",
+          "groups": {
+            "prizesLabel": "Prizes",
+            "prizesInRarities": "{{ prizes }} in {{ rarities }}",
+            "raritiesOne": "1 rarity",
+            "raritiesMany": "{{ count }} rarities",
+            "averageLabel": "Average value",
+            "averageOfPrice": "{{ percent }} of the price",
+            "abovePrice": "Above the price",
+            "noAverage": "No possible draw",
+            "caption": "Chest prizes grouped by rarity, from Legendary to Common, with their probability",
+            "empty": "The chest has no prizes yet.",
+            "columnPrize": "Prize",
+            "columnType": "Type",
+            "columnValue": "Store price",
+            "columnProbability": "Probability",
+            "share": "Weight {{ weight }} · {{ share }} of the draw",
+            "notDrawn": "Weight 0 · never drawn",
+            "worthMore": "(worth more than the chest)"
+          }
         },
         "status": {
           "DRAFT": "Draft",
@@ -20919,8 +20938,6 @@
     "visitedCount": "{{ n }} visited",
     "edit": "Edit",
     "delete": "Delete",
-    "deleteConfirmTitle": "Delete this node?",
-    "deleteConfirmMessage": "You are about to delete \"{{ name }}\" from the roadmap. This cannot be undone.",
     "moveUp": "↑ Move up",
     "moveDown": "↓ Move down",
     "newNodeHere": "+ Node in this unit",
@@ -21017,8 +21034,11 @@
     "factVisited": "Visited",
     "deleteBlockedTitle": "This node cannot be deleted",
     "deleteBlockedBody": "It would leave these without a path from the start: {{ names }}. Connect that content to the rest of the path and try again.",
-    "deleteConnectedTitle": "This node is connected",
-    "deleteConnectedBody": "It is a prerequisite of: {{ names }}. Deleting it removes that relationship from the path.",
+    "deleteDependentsTitle": "«{{ name }}» is a prerequisite of other nodes",
+    "deleteDependentsLead": "These nodes need it to open:",
+    "deleteDependentsAnywayNote": "You can edit their rules first: we take you to each one and then back here. Or remove it anyway: it leaves the plain prerequisites of those nodes; if one uses it inside a rule group, it is not removed from there.",
+    "deleteAnyway": "Remove anyway",
+    "editDependents": "Edit dependents",
     "deleteChangePrerequisites": "Change prerequisites",
     "deleteBackToPrerequisites": "Choose prerequisites again",
     "deleteSure": "Are you sure?",
@@ -27007,7 +27027,11 @@
           "position": "Image {{ current }} of {{ total }}",
           "loading": "Loading preview",
           "error": "Could not show {{ filename }}. Try downloading it.",
-          "thumbnailError": "No preview"
+          "thumbnailError": "No preview",
+          "viewPdf": "View PDF",
+          "viewPdfAria": "Open preview of {{ filename }}",
+          "openInNewTab": "Open in new tab",
+          "pdfError": "Could not display the PDF \"{{ filename }}\". Try downloading it."
         },
         "text": {
           "copy": "Copy",
