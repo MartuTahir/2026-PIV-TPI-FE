@@ -223,16 +223,16 @@ describe('CohortParticipantsTableComponent', () => {
     expect(groupTriggerStudent).not.toBeNull();
   });
 
-  it('automatically enables edit mode for selected rows', () => {
+  it('does not enable edit mode merely because a row is selected', () => {
     fixture.componentRef.setInput('canEdit', true);
     fixture.componentRef.setInput('selectedIds', [mockParticipants[1].id]);
     fixture.detectChanges();
 
-    expect(component.isRowEditing(mockParticipants[1])).toBe(true);
+    expect(component.isRowEditing(mockParticipants[1])).toBe(false);
     expect(component.isRowEditing(mockParticipants[0])).toBe(false);
 
     const rows = element.querySelectorAll<HTMLTableRowElement>('.participant-row');
-    expect(rows[1].classList.contains('editing-row')).toBe(true);
+    expect(rows[1].classList.contains('editing-row')).toBe(false);
     expect(rows[0].classList.contains('editing-row')).toBe(false);
   });
 

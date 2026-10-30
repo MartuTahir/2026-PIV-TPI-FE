@@ -270,9 +270,6 @@ export class CohortParticipantsTableComponent {
     if (this.isInactive(participant)) {
       return false;
     }
-    if (this.selectedIds().includes(participant.id)) {
-      return true;
-    }
     return this.activeEditId() === participant.id;
   }
 
