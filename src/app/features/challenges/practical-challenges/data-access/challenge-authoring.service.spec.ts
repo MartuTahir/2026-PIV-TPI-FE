@@ -6,7 +6,7 @@ import {
   HttpResponse,
 } from '@angular/common/http';
 
-import { Observable, Subject, firstValueFrom, of, throwError } from 'rxjs';
+import { NEVER, Observable, Subject, firstValueFrom, of, throwError } from 'rxjs';
 import { it, vi } from 'vitest';
 
 import { HttpGenericService, RequestOptions } from '../../../../core/http';
@@ -977,6 +977,30 @@ describe('ChallengeAuthoringService', () => {
             },
           });
         await vi.advanceTimersByTimeAsync(330_000);
+        expect(post).toHaveBeenCalledTimes(1);
+        expect(failure).toBeInstanceOf(ChallengeAuthoringWriteError);
+        expect((failure as ChallengeAuthoringWriteError).status).toBe(408);
+      } finally {
+        vi.restoreAllMocks();
+        vi.useRealTimers();
+      }
+    });
+
+    it('also bounds the initial save request when no response arrives', async () => {
+      vi.useFakeTimers();
+      try {
+        const service = TestBed.inject(ChallengeAuthoringService);
+        service.select('challenge-1');
+        const post = vi.spyOn(httpStub, 'post').mockReturnValue(NEVER);
+        let failure: unknown;
+        service
+          .syncTemplate([{ path: 'Main.java', content: 'draft' }], [], 'Fix the starter')
+          .subscribe({
+            error: error => {
+              failure = error;
+            },
+          });
+        await vi.advanceTimersByTimeAsync(330_001);
         expect(post).toHaveBeenCalledTimes(1);
         expect(failure).toBeInstanceOf(ChallengeAuthoringWriteError);
         expect((failure as ChallengeAuthoringWriteError).status).toBe(408);

@@ -329,9 +329,12 @@ export class ChallengeAuthoringService {
   retryStoredBugFixBaseline(): Observable<BugFixBaseline> {
     const id = this.challengeId();
     if (!id) return throwError(() => new Error('No challenge selected: call select() first'));
-    return this.writeJson<BugFixBaseline>('POST', `${bugFixBaselineEndpoint(id)}/runs`, {}).pipe(
-      tap(() => this.bugFixBaseline.reload()),
-    );
+    return this.writeJson<BugFixBaseline>(
+      'POST',
+      `${bugFixBaselineEndpoint(id)}/runs`,
+      {},
+      { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
+    ).pipe(tap(() => this.bugFixBaseline.reload()));
   }
 
   /**
@@ -352,10 +355,15 @@ export class ChallengeAuthoringService {
       return throwError(() => new Error('No challenge selected: call select() first'));
     }
     this.bugFixPreviewId.set(undefined);
-    return this.writeJson<BugFixPreview>('POST', `${bugFixBaselineEndpoint(id)}/previews`, {
-      files,
-      testSource,
-    }).pipe(
+    return this.writeJson<BugFixPreview>(
+      'POST',
+      `${bugFixBaselineEndpoint(id)}/previews`,
+      {
+        files,
+        testSource,
+      },
+      { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
+    ).pipe(
       tap(preview => {
         this.bugFixPreviewId.set(preview.previewId);
         this.bugFixPreview.reload();
@@ -596,28 +604,42 @@ export class ChallengeAuthoringService {
       commitMessage,
     };
     const path = templateSyncEndpoint(id);
-    return this.writeJson<WorkspaceSyncResult | TemplateSavePending>('POST', path, body).pipe(
+    const options = { context: new HttpContext().set(SKIP_ERROR_TOAST, true) };
+    return this.writeJson<WorkspaceSyncResult | TemplateSavePending>(
+      'POST',
+      path,
+      body,
+      options,
+    ).pipe(
       switchMap(result => {
         if (!('validationId' in result)) return of(result);
         return timer(0, 4000).pipe(
           exhaustMap(() =>
-            this.httpService.get<BugFixPreview>(bugFixPreviewEndpoint(id, result.validationId)),
+            this.httpService.get<BugFixPreview>(
+              bugFixPreviewEndpoint(id, result.validationId),
+              options,
+            ),
           ),
           filter(validation => validation.status !== 'PENDING'),
           take(1),
           timeout({ first: 330_000 }),
           switchMap(() =>
-            this.writeJson<WorkspaceSyncResult>('POST', path, {
-              ...body,
-              operationId: result.operationId,
-            }),
+            this.writeJson<WorkspaceSyncResult>(
+              'POST',
+              path,
+              {
+                ...body,
+                operationId: result.operationId,
+              },
+              options,
+            ),
           ),
           catchError((failure: unknown) => {
             if (failure instanceof TimeoutError) {
               return throwError(
                 () =>
                   new ChallengeAuthoringWriteError(408, 'Save validation timed out', {
-                    code: 'PRACTICAL_BUG_FIX_PREVIEW_FAILED',
+                    code: 'PRACTICAL_BUG_FIX_PREVIEW_TIMEOUT',
                     type: undefined,
                     title: undefined,
                     detail: undefined,
@@ -654,6 +676,7 @@ export class ChallengeAuthoringService {
         ? this.httpService.post<T>(path, body, options)
         : this.httpService.patch<T>(path, body, options);
     return request$.pipe(
+      timeout({ first: 330_000 }),
       catchError(error => throwError(() => this.toWriteError(error, operation))),
       map(value => {
         if (value === null || value === undefined) {
@@ -675,6 +698,12 @@ export class ChallengeAuthoringService {
     error: unknown,
     operation: string,
   ): ChallengeAuthoringWriteError | WriteHttpResponseError {
+    if (error instanceof TimeoutError) {
+      return new ChallengeAuthoringWriteError(
+        408,
+        'The authoring request exceeded its waiting time',
+      );
+    }
     return toWriteHttpError(
       error,
       operation,

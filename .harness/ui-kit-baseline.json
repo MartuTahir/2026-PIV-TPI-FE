@@ -42,9 +42,6 @@
     "input": 1,
     "button": 1
   },
-  "src/app/features/challenges/theoretical-challenges/ui/arcade-walkway/arcade-finish-sign.component.html": {
-    "button": 1
-  },
   "src/app/features/challenges/theoretical-challenges/ui/arcade-walkway/arcade-hud.component.html": {
     "button": 7
   },
