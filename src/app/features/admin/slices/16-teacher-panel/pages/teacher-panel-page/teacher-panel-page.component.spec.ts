@@ -38,7 +38,7 @@ import { SourceFreshness, StudentActivitySummary } from '../../../../data-access
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
 import { BackofficeStatusService } from '../../../07-admin-dashboard-shell/data-access/backoffice-status.service';
-import { Alert } from '../../../14-alerts/data-access/alerts.models';
+import { Alert, ManualAlertRequest } from '../../../14-alerts/data-access/alerts.models';
 import { CsatKpi } from '../../../15-kpi-dashboard/data-access/csat-kpi.models';
 import { KpiDashboardService } from '../../../15-kpi-dashboard/data-access/kpi-dashboard.service';
 import { SourceIngestionStats } from '../../../06-ingestion-monitor/data-access/ingestion-event.model';
@@ -3133,9 +3133,10 @@ describe('TeacherPanelPageComponent', () => {
 
       // THEN: one call, all the ids, and the toast says how many
       const req = http.expectOne('/api/backoffice/reports/alerts/manual');
-      expect(req.request.body.studentIds).toEqual(listed);
-      expect(req.request.body.recipients).toBe('SELECTED');
-      expect(req.request.body.message).toBe('Recordatorio para todos');
+      const body = req.request.body as ManualAlertRequest;
+      expect(body.studentIds).toEqual(listed);
+      expect(body.recipients).toBe('SELECTED');
+      expect(body.message).toBe('Recordatorio para todos');
       req.flush(FLUSHED_ALERT);
       expect(comp.remindModalOpen()).toBe(false);
       expect(toastSpy).toHaveBeenCalledWith('admin.teacherPanel.notice.sentMany');
