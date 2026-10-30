@@ -656,7 +656,9 @@ describe('QuestionEditorPageComponent', () => {
 
       expect(page.workspaceOpen()).toBe(false);
       expect(host().querySelector('app-question-workspace [role="dialog"]')).toBeNull();
-      expect(query('generic-callout').textContent).toContain('La pregunta no existe o no es tuya');
+      expect(query('generic-callout').textContent).toContain(
+        'Esta pregunta no está disponible para abrirla',
+      );
       expect(query<HTMLAnchorElement>('a[href="/courses/course-1/question-bank"]')).not.toBeNull();
     });
   });
@@ -768,7 +770,9 @@ describe('QuestionEditorPageComponent', () => {
       );
       render('7');
 
-      expect(query('generic-callout').textContent).toContain('La pregunta no existe o no es tuya.');
+      expect(query('generic-callout').textContent).toContain(
+        'Esta pregunta no está disponible para abrirla.',
+      );
     });
 
     [403, 404].forEach(status =>
@@ -785,7 +789,9 @@ describe('QuestionEditorPageComponent', () => {
         render('7');
 
         expect(query('generic-callout').textContent).toContain(
-          'La pregunta no existe o no es tuya.',
+          status === 403
+            ? 'No tenés permiso para abrir esta pregunta.'
+            : 'Esta pregunta no está disponible para abrirla.',
         );
       }),
     );
@@ -805,7 +811,7 @@ describe('QuestionEditorPageComponent', () => {
       render('7');
 
       expect(query('generic-callout').textContent).toContain(
-        'No pudimos cargar los datos de la pregunta. Verificá el identificador o probá de nuevo.',
+        'No pudimos cargar la pregunta. Volvé a abrirla desde el banco o intentá nuevamente.',
       );
     });
 
@@ -860,7 +866,7 @@ describe('QuestionEditorPageComponent', () => {
         'El enunciado no puede estar vacío',
       );
       expect(query('.field-error-banner p').textContent?.trim()).toBe(
-        'Debe ingresar al menos 2 opciones',
+        'Ingresá al menos 2 opciones.',
       );
     });
 
@@ -959,7 +965,7 @@ describe('QuestionEditorPageComponent', () => {
       submitForm();
 
       expect(query('.field-error-banner p').textContent?.trim()).toBe(
-        'Debe ingresar al menos 2 elementos para ordenar',
+        'Agregá al menos 2 elementos para ordenar.',
       );
     });
 
@@ -2001,7 +2007,7 @@ describe('QuestionEditorPageComponent', () => {
       typeInto(query('generic-textarea textarea'), 'Capital of Argentina?');
       typeInto(shortAnswerRow(1), '   ');
 
-      expect(form().problems()).toEqual(['Ingrese al menos una respuesta válida.']);
+      expect(form().problems()).toEqual(['Ingresá al menos una respuesta válida.']);
     });
 
     it('creates a numeric question with expected value and tolerance', () => {
@@ -2028,7 +2034,7 @@ describe('QuestionEditorPageComponent', () => {
       typeInto(query('input[placeholder="Ej: 42 o 3.14"]'), '');
       typeInto(query('input[placeholder="0"]'), '-1');
 
-      expect(form().problems()).toContain('Ingrese un valor numérico esperado válido.');
+      expect(form().problems()).toContain('Ingresá un número como valor esperado.');
       expect(form().problems()).toContain('La tolerancia no puede ser negativa.');
     });
 
@@ -2148,7 +2154,7 @@ describe('QuestionEditorPageComponent', () => {
       // The gaps follow the markers of the text: without one there are no gaps to configure.
       expect(form().mwGaps().length).toBe(0);
       expect(form().problems()).toContain('El texto debe contener al menos un marcador «_».');
-      expect(form().problems()).toContain('Debe configurar al menos un hueco.');
+      expect(form().problems()).toContain('Configurá al menos un hueco.');
     });
 
     it('opens and edits a saved missing word item', () => {

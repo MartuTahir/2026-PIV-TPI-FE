@@ -74,7 +74,6 @@ import {
 import { GradingPlanService, GradingPlanWriteError } from '../../data-access/grading-plan.service';
 import { JAVA_LANGUAGE } from '../../data-access/language-registry';
 import { LanguageCatalogService } from '../../data-access/language-catalog.service';
-import { LlmGradingInstructionSection } from '../../data-access/llm-grading-rubric.models';
 import { RubricStyleCheck } from '../../data-access/rubric-authoring.models';
 import { CatalogCriterion, paramKey } from '../../data-access/rubric-document.models';
 import { CriterionSupport, criterionSupport, defaultParams } from '../../data-access/rubric-draft';
@@ -85,7 +84,6 @@ import {
   GradingPlanAddDialogComponent,
   NewAiCriterion,
 } from '../../ui/grading-plan-add-dialog/grading-plan-add-dialog.component';
-import { GradingPlanInstructionsComponent } from '../../ui/grading-plan-instructions/grading-plan-instructions.component';
 import {
   GradingPlanItemPanelComponent,
   PlanItemChange,
@@ -105,6 +103,9 @@ interface SummaryLine {
   readonly where: string;
   readonly text: string;
 }
+
+/** Pause after the last edit before the draft prompts are asked for again. */
+const DRAFT_PROMPT_DEBOUNCE_MS = 600;
 
 /**
  * Container of the rubric tab when the hybrid grading plan is on. One plan holds the items the
@@ -129,7 +130,6 @@ interface SummaryLine {
     GenericSkeleton,
     GenericTabs,
     GradingPlanAddDialogComponent,
-    GradingPlanInstructionsComponent,
     GradingPlanItemPanelComponent,
     GradingPlanPromptComponent,
     GradingPlanSimulationComponent,
@@ -148,6 +148,8 @@ export class GradingPlanTabComponent {
   readonly challengeId = input.required<string>();
   /** Whether the course lets the AI grade: without it no AI criterion can be added. */
   readonly aiEnabled = input<boolean | undefined>(false);
+  /** Whether an AI criterion can be added: the course (and the node) allow the AI. */
+  readonly aiOffered = computed(() => this.aiEnabled() === true);
   /** Language of the challenge; the plan only applies to it. */
   readonly language = input('JAVA');
 
@@ -280,6 +282,10 @@ export class GradingPlanTabComponent {
   readonly activeVersion = computed(() => this.stored()?.active?.version ?? null);
   readonly candidateVersion = computed(() => this.stored()?.candidate?.version ?? null);
   readonly pendingItemIds = computed(() => this.stored()?.pendingPromptItemIds ?? []);
+  /** The saved plan was read, so `promptPending` is an answer and not a blank. */
+  readonly promptKnown = computed(() => this.state.hasValue());
+  /** A saved AI prompt still waits for the teacher: leaving now would strand the plan half-approved. */
+  readonly promptPending = computed(() => this.pendingItemIds().length > 0);
   readonly waiting = computed(
     () =>
       !!this.stored()?.candidate &&
@@ -472,8 +478,21 @@ export class GradingPlanTabComponent {
     this.destroyRef.onDestroy(() => {
       this.promptRequest?.unsubscribe();
       this.simulationRequest?.unsubscribe();
+      this.draftRequest?.unsubscribe();
+      if (this.draftTimer) clearTimeout(this.draftTimer);
     });
     effect(() => this.templates.language.set(this.language()));
+    // The preview follows the draft once the teacher pauses typing.
+    effect(() => {
+      this.draft();
+      const shown = this.showDraftPreview();
+      untracked(() => {
+        if (this.draftTimer) clearTimeout(this.draftTimer);
+        this.draftTimer = shown
+          ? setTimeout(() => this.refreshDraftPrompts(), DRAFT_PROMPT_DEBOUNCE_MS)
+          : null;
+      });
+    });
     // The prompts to review belong to the saved candidate, whenever AI items wait for approval.
     effect(() => {
       const stored = this.stored();
@@ -497,6 +516,15 @@ export class GradingPlanTabComponent {
         this.saving.set(false);
         this.serverIssues.set([]);
         this.rejectedAsWhole.set(false);
+        // A backend that does not know the teacher's rules ignores them and answers the plan it already
+        // had: say so and keep the text, instead of showing a prompt that is not the one that was written.
+        const sent = draft.promptInstructions ?? null;
+        if (sent !== null && (saved.candidate?.document.promptInstructions ?? null) !== sent) {
+          this.draft.set(draft);
+          this.toast.error(this.i18n.t('rubricAuthoring.gradingPlan.prompt.notStored'));
+          options?.onSettled?.(false);
+          return;
+        }
         if (!options?.quietSuccess) {
           const active =
             !!saved.active && saved.active.planVersionId === saved.candidate?.planVersionId;
@@ -605,10 +633,12 @@ export class GradingPlanTabComponent {
     this.edit({ ...draft, items: remaining });
     if (this.activeKey() !== planItemKey(gone.itemId)) return;
     const neighbour = remaining[index] ?? remaining[index - 1];
-    const key = neighbour ? planItemKey(neighbour.itemId) : 'instructions';
-    this.selectedKey.set(key);
+    this.selectedKey.set(neighbour ? planItemKey(neighbour.itemId) : null);
     // The button that had the focus went with its row: hand the focus to the open one.
-    afterNextRender(() => this.nav()?.focusItem(key), { injector: this.injector });
+    if (neighbour) {
+      const key = planItemKey(neighbour.itemId);
+      afterNextRender(() => this.nav()?.focusItem(key), { injector: this.injector });
+    }
   }
 
   addDimension(dimension: PlanDimension): void {
@@ -648,11 +678,6 @@ export class GradingPlanTabComponent {
 
   addAi(criterion: NewAiCriterion): void {
     this.append(newLlmItem(criterion.label, criterion.description, this.usedIds()));
-  }
-
-  changeSections(sections: readonly LlmGradingInstructionSection[]): void {
-    const draft = this.draft();
-    if (draft) this.edit({ ...draft, instructionSections: sections });
   }
 
   changeThreshold(text: string): void {
@@ -795,15 +820,32 @@ export class GradingPlanTabComponent {
   );
 
   /**
-   * The prompt review of the plan: shown while an AI item waits for approval, and only once every
-   * AI item on screen is the saved one, so what is read is what would be approved.
+   * The saved prompt of the plan, waiting for approval or already approved: shown only once every AI
+   * item on screen and the rules are the saved ones, so what is read is what would be (or was)
+   * approved. Anything else is the draft.
    */
   readonly showReview = computed(
     () =>
-      this.pendingItemIds().length > 0 &&
+      this.savedHasAi() &&
       this.reviewItems().length > 0 &&
-      this.reviewItems().every(item => this.matchesSaved(item)),
+      this.reviewItems().every(item => this.matchesSaved(item)) &&
+      (this.draft()?.promptInstructions ?? null) ===
+        (this.stored()?.candidate?.document.promptInstructions ?? null),
   );
+  /** The saved plan has criteria the AI grades, so it has a saved prompt: waiting for approval or approved. */
+  private readonly savedHasAi = computed(
+    () =>
+      this.stored()?.candidate?.document.items.some(item => item.source === 'NON_DETERMINISTIC') ??
+      false,
+  );
+  /** The prompt panel: the saved prompt to approve, or the draft while it is being written. */
+  readonly showPromptPanel = computed(() => this.showReview() || this.showDraftPreview());
+
+  /** An edit of the base rules of the prompt, made in the prompt itself. */
+  changePromptInstructions(text: string | null): void {
+    const draft = this.draft();
+    if (draft && !this.saving()) this.edit({ ...draft, promptInstructions: text });
+  }
 
   /** The prompts of the AI items, in the order of the plan. */
   readonly reviewEntries = computed<readonly PlanPromptEntry[]>(() =>
@@ -816,6 +858,42 @@ export class GradingPlanTabComponent {
   readonly reviewWeights = computed<ReadonlyMap<string, number>>(
     () => new Map(this.reviewItems().map(item => [item.itemId, item.weight])),
   );
+
+  // Live preview of the prompts of the plan being edited, before anything is saved.
+  readonly draftPrompts = signal<readonly PlanPromptEntry[]>([]);
+  readonly draftLoading = signal(false);
+  readonly draftFailed = signal(false);
+  private draftRequest: Subscription | null = null;
+  private draftTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** The prompt of the plan being edited is shown while there is no saved prompt to approve. */
+  readonly showDraftPreview = computed(
+    () => this.activeView() === 'edit' && this.reviewItems().length > 0 && !this.showReview(),
+  );
+
+  /** Asks for the prompts of the draft now. */
+  refreshDraftPrompts(): void {
+    const draft = this.draft();
+    this.draftRequest?.unsubscribe();
+    if (!draft || this.reviewItems().length === 0) {
+      this.draftPrompts.set([]);
+      this.draftLoading.set(false);
+      this.draftFailed.set(false);
+      return;
+    }
+    this.draftLoading.set(true);
+    this.draftFailed.set(false);
+    this.draftRequest = this.service.previewPrompts(this.challengeId(), draft).subscribe({
+      next: entries => {
+        this.draftPrompts.set(entries);
+        this.draftLoading.set(false);
+      },
+      error: () => {
+        this.draftLoading.set(false);
+        this.draftFailed.set(true);
+      },
+    });
+  }
 
   retryPrompts(): void {
     this.loadPrompts(this.challengeId(), this.stored());
@@ -875,10 +953,6 @@ export class GradingPlanTabComponent {
 
   issuesOfItem(index: number): readonly PlanIssue[] {
     return this.issues().filter(issue => issue.target === 'item' && issue.index === index);
-  }
-
-  sectionIssues(): readonly PlanIssue[] {
-    return this.issues().filter(issue => issue.target === 'section');
   }
 
   thresholdError(): string {
@@ -950,7 +1024,10 @@ export class GradingPlanTabComponent {
     this.promptRequest?.unsubscribe();
     const version = stored?.candidate?.planVersionId;
     this.promptsFailed.set(false);
-    if (!version || (stored?.pendingPromptItemIds.length ?? 0) === 0) {
+    const hasAi = stored?.candidate?.document.items.some(
+      item => item.source === 'NON_DETERMINISTIC',
+    );
+    if (!version || !hasAi) {
       this.prompts.set([]);
       this.promptsLoading.set(false);
       return;

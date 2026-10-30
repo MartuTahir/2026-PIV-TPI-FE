@@ -39,7 +39,7 @@ function asAccountingUnit(item: InventoryItemView): BackendEquipSummaryItem {
     itemName: item.itemName,
     itemType: item.itemType,
     itemEffect: item.itemEffect,
-    // The mapper reads a scope it does not know as `OTHER`, so the cast loses nothing.
+    // The mapper leaves out a unit whose scope it does not know, so the cast loses nothing.
     applicableChallengeScope: item.applicableChallengeScope as BackendChallengeScope,
     // Narrowed by the status filter of `equippableStacks`.
     status: item.status as BackendItemStatus,

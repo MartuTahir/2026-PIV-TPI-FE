@@ -38,29 +38,15 @@ import {
   normalizeText,
   socialLinkError,
 } from '../../data-access/profile-details.models';
-import { SocialNetwork, describeSocialLink } from '../../../../core/utils/social-link.util';
 import {
-  countryLabel,
   cityOptions,
   countryOptions,
-  timeZoneLabel,
   timeZoneOptions,
 } from '../../data-access/profile-details.options';
-import { SocialNetworkIconComponent } from '../../../../shared/ui/social-network-icon/social-network-icon.component';
-
-/** A cleared text field is stored blank, so empty counts as not set too. */
-function textOrNull(value: string | null): string | null {
-  return value !== null && value.trim() !== '' ? value : null;
-}
+import { ProfileDetailsViewComponent } from '../profile-details-view/profile-details-view.component';
 
 /** Form fields drawn with the kit's select. */
 type KitSelectField = 'country' | 'city' | 'timeZone';
-
-interface SocialRow {
-  network: SocialNetwork;
-  visible: string;
-  href: string | null;
-}
 
 /**
  * Presentational card for the caller's extended profile: a read view and an
@@ -78,7 +64,7 @@ interface SocialRow {
     GenericSelect,
     GenericSwitch,
     TPipe,
-    SocialNetworkIconComponent,
+    ProfileDetailsViewComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './profile-details-card.component.html',
@@ -150,50 +136,6 @@ export class ProfileDetailsCardComponent {
     labelKey: `profile.details.networks.${network}`,
     placeholderKey: `profile.details.placeholders.${network}`,
   }));
-
-  /** Read view rows; `value: null` renders as "not set". */
-  protected readonly rows = computed(() => {
-    const details = this.details();
-    return [
-      {
-        key: 'country',
-        label: 'profile.details.country',
-        // Named on its own: the read view does not need the whole list, only this country.
-        value: details.country ? countryLabel(details.country, this.i18n.locale()) : null,
-        wide: false,
-      },
-      {
-        key: 'city',
-        label: 'profile.details.city',
-        value: textOrNull(details.city),
-        wide: false,
-      },
-      {
-        key: 'timeZone',
-        label: 'profile.details.timeZone',
-        value: details.timeZone
-          ? timeZoneLabel(details.timeZone, this.i18n, this.offsetDate())
-          : null,
-        wide: false,
-      },
-      {
-        key: 'workplace',
-        label: 'profile.details.workplace',
-        value: textOrNull(details.workplace),
-        wide: false,
-      },
-      {
-        key: 'emailVisibleToCourse',
-        label: 'profile.details.emailVisible',
-        value: this.i18n.t(
-          details.emailVisibleToCourse ? 'profile.details.yes' : 'profile.details.no',
-        ),
-        wide: true,
-      },
-    ];
-  });
-
-  protected readonly socialRows = computed(() => networkRows(this.details().socialLinks));
 
   constructor() {
     // Each time the edit opens, start from the stored values.
@@ -325,15 +267,4 @@ export class ProfileDetailsCardComponent {
     if (containsHtml(value)) return this.i18n.t('profile.details.errors.html');
     return '';
   }
-}
-
-/** One row per network. A missing address has no href; the template shows "not set". */
-function networkRows(links: readonly string[] | null | undefined): SocialRow[] {
-  const slots = assignLinkSlots(links);
-  return PROFILE_NETWORKS.map(network => {
-    const stored = slots[network] ? describeSocialLink(slots[network]) : null;
-    return stored
-      ? { network, visible: stored.visible, href: stored.href }
-      : { network, visible: '', href: null };
-  });
 }

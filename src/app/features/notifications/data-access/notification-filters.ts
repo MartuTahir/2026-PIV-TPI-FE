@@ -1,4 +1,6 @@
 import type { UserNotification } from './models/notification.model';
+import { tabForCategory } from './notification-filter-tabs';
+import { presentedCategory } from './notification-presentation';
 
 /**
  * Filters of the notification history, as the user picked them.
@@ -52,7 +54,7 @@ export function activeFilterCount(filters: NotificationFilters): number {
 export function toFilterParams(filters: NotificationFilters): FilterParams {
   const params: FilterParams = {};
   if (filters.categories.length > 0) {
-    params['categories'] = filters.categories;
+    params['categories'] = serverCategories(filters.categories);
   }
   if (filters.unreadOnly) {
     params['unreadOnly'] = true;
@@ -82,10 +84,36 @@ export function acceptsLiveNotification(
   if (filters.q.trim().length > 0 || filters.from !== null || filters.to !== null) {
     return false;
   }
+  return matchesCategoryFilter(filters, notification);
+}
+
+/**
+ * Whether a notice belongs to the picked categories by the tab it shows under, not by the code
+ * stored on the server. Grades and alerts are both stored as `NOTAS`, so the server's answer for
+ * Calificaciones also brings the inactivity alerts; this keeps each one under its own tab.
+ */
+export function matchesCategoryFilter(
+  filters: NotificationFilters,
+  notification: UserNotification,
+): boolean {
   if (filters.categories.length === 0) {
     return true;
   }
-  return filters.categories.includes(notification.category ?? 'OTHER');
+  const tabs = new Set(filters.categories.map(code => tabForCategory(code)));
+  return tabs.has(tabForCategory(presentedCategory(notification)));
+}
+
+/**
+ * Codes sent to the server for the picked categories. Alerts stored as `NOTAS` only come back
+ * under Calificaciones, so asking for Alertas also asks for grades, and
+ * {@link matchesCategoryFilter} drops the grades on arrival.
+ */
+function serverCategories(categories: readonly string[]): readonly string[] {
+  const tabs = new Set(categories.map(code => tabForCategory(code)));
+  if (!tabs.has('ALERTS') || tabs.has('GRADES')) {
+    return categories;
+  }
+  return [...categories, 'GRADES'];
 }
 
 /** Two filter sets select the same history. */

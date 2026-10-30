@@ -1,17 +1,30 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 
-import { GenericStatusIcon } from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericItemIcon, GenericStatusIcon } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../../core/format';
 import { I18nParams, I18nPort, TPipe } from '../../../../../core/i18n';
 
 import { BreakdownRow, ResultBreakdown } from '../../data-access/attempt-feedback.rules';
 import { MotorExperienceBreakdown } from '../../data-access/attempt-feedback.models';
-import { breakdownRowName } from '../../data-access/breakdown-row-name';
+import { breakdownRowName, humanizeCriterionId } from '../../data-access/breakdown-row-name';
 import { breakdownColor } from '../result-breakdown/breakdown-colors';
 
 /** Prefix of every text of the summary. */
 const KEY = 'practicalReview.resultSummary';
+const TEXT_COUNT_DURATION_MS = 800;
+const XP_SEGMENT_FILL_DURATION_MS = 1050;
+const XP_ADJUSTMENT_DURATION_MS = 150;
 
 /** Tells apart the summaries of the two tabs, which are both in the page. */
 let nextSummaryId = 0;
@@ -31,11 +44,25 @@ interface CheckView {
 /** One segment of the bar: what an evaluation added, in its own colour. */
 interface SegmentView {
   readonly id: string;
+  readonly label: string;
   readonly width: number;
   readonly color: string;
   readonly pending: boolean;
   readonly failed: boolean;
   readonly title: string;
+}
+
+/** One base-XP contribution, shown as a segment before modifiers are applied. */
+interface ExperienceSegmentView {
+  readonly id: string;
+  readonly criterionId: string | null;
+  readonly label: string;
+  readonly xp: number;
+  readonly xpText: string;
+  readonly width: number;
+  readonly center: number;
+  readonly delay: number;
+  readonly color: string;
 }
 
 /** Tone of the glyph of each reason; the reason also says it in words. */
@@ -53,7 +80,7 @@ const STATUS_TONES: Readonly<Record<CheckStatus, 'success' | 'danger' | 'warning
  */
 @Component({
   selector: 'app-result-summary',
-  imports: [GenericStatusIcon, TPipe],
+  imports: [GenericButtonStyle, GenericItemIcon, GenericStatusIcon, TPipe],
   templateUrl: './result-summary.component.html',
   styleUrl: './result-summary.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -61,6 +88,7 @@ const STATUS_TONES: Readonly<Record<CheckStatus, 'success' | 'danger' | 'warning
 export class ResultSummaryComponent {
   private readonly i18n = inject(I18nPort);
   private readonly regional = inject(RegionalFormatService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly breakdown = input<ResultBreakdown | null>(null);
   /** Motor's academic verdict, `PASSED` or `FAILED`; null while it is not known. */
@@ -72,16 +100,139 @@ export class ResultSummaryComponent {
   readonly maxExperience = input<number | null>(null);
   readonly coins = input<number | null>(null);
   readonly experienceBreakdown = input<MotorExperienceBreakdown | null>(null);
+  readonly courseId = input<string | null>(null);
+  readonly selectedCriterionId = input<string | null>(null);
+  readonly activeCriterionId = input<string | null>(null);
+  readonly criteriaInteractive = input(false);
+  readonly criterionSelected = output<string>();
+  readonly criterionHovered = output<string | null>();
+  readonly reviewRequested = output<void>();
+  readonly textAnimationActive = input(false);
+  readonly textAnimationKey = input<string | null>(null);
+  private readonly animationPlayedThisEntry = signal(false);
+  private readonly runningAnimationKey = signal<string | null>(null);
+  private readonly animatedResult = signal<number | null>(null);
+  private readonly animatedExperience = signal<number | null>(null);
+  private readonly animatedCoins = signal<number | null>(null);
+  readonly animatedXpColor = signal<string | null>(null);
+  private animationTimer: ReturnType<typeof setTimeout> | null = null;
+  private animationStartedAt = 0;
+  private animationDurationMs = TEXT_COUNT_DURATION_MS;
+  private animationExperienceSegments: ExperienceSegmentView[] = [];
+  private animationAdjustmentDelta = 0;
+  private animationAdjustmentStartMs = 0;
+  private animationAdjustmentDurationMs = 0;
+  private animationResultTarget: number | null = null;
+  private animationExperienceTarget: number | null = null;
+  private animationCoinsTarget: number | null = null;
+  private animationEntryActive = false;
+  private lastAnimationKey: string | null = null;
+
+  private readonly textAnimationEffect = effect(() => {
+    const key = this.textAnimationKey();
+    const active = this.textAnimationActive();
+    const result = this.resultValue();
+    const experience = this.experience();
+    if (!active || !key) {
+      this.animationEntryActive = false;
+      this.animationPlayedThisEntry.set(false);
+      this.animatedXpColor.set(null);
+      this.animatedCoins.set(null);
+      this.animationCoinsTarget = null;
+      this.stopTextAnimation();
+      return;
+    }
+    if (this.animationEntryActive && this.lastAnimationKey === key) return;
+    if (result === null && experience === null) return;
+
+    this.stopTextAnimation();
+    this.animationEntryActive = true;
+    this.lastAnimationKey = key;
+    this.animationPlayedThisEntry.set(true);
+    if (this.prefersReducedMotion()) return;
+
+    this.animationResultTarget = this.compact() ? result : null;
+    this.animationExperienceTarget = experience;
+    this.animationCoinsTarget = this.compact() ? null : this.coins();
+    this.animatedResult.set(result === null || !this.compact() ? null : 0);
+    this.animatedExperience.set(experience === null ? null : 0);
+    this.animatedCoins.set(this.animationCoinsTarget === null ? null : 0);
+    this.animationExperienceSegments = this.compact() ? [] : this.experienceSegments();
+    this.animationAdjustmentDelta = this.compact()
+      ? 0
+      : (this.experienceBreakdown()?.modifiers ?? []).reduce(
+          (total, modifier) =>
+            modifier.type === 'ITEM_XP_BOOST' ? total : total + modifier.bonusXp,
+          0,
+        );
+    const rowSegments = this.animationExperienceSegments.filter(
+      segment => segment.criterionId !== 'boost',
+    );
+    this.animationAdjustmentStartMs = Math.max(
+      0,
+      ...rowSegments.map(segment => segment.delay + XP_SEGMENT_FILL_DURATION_MS),
+    );
+    const boostSegment = this.animationExperienceSegments.find(
+      segment => segment.criterionId === 'boost',
+    );
+    this.animationAdjustmentDurationMs =
+      this.animationAdjustmentDelta === 0
+        ? 0
+        : boostSegment
+          ? Math.max(1, boostSegment.delay - this.animationAdjustmentStartMs)
+          : XP_ADJUSTMENT_DURATION_MS;
+    this.animatedXpColor.set(this.animationExperienceSegments[0]?.color ?? null);
+    this.animationDurationMs = this.compact()
+      ? TEXT_COUNT_DURATION_MS
+      : Math.max(
+          TEXT_COUNT_DURATION_MS,
+          ...this.animationExperienceSegments.map(
+            segment => segment.delay + XP_SEGMENT_FILL_DURATION_MS,
+          ),
+          this.animationAdjustmentStartMs + this.animationAdjustmentDurationMs,
+        );
+    this.animationStartedAt = Date.now();
+    this.runningAnimationKey.set(key);
+    this.animateTextValues();
+  });
+
+  constructor() {
+    this.destroyRef.onDestroy(() => this.stopTextAnimation());
+  }
+
+  readonly showAnimatedText = computed(() => {
+    const key = this.textAnimationKey();
+    if (!key || this.prefersReducedMotion()) return false;
+    return (
+      this.runningAnimationKey() === key ||
+      (this.textAnimationActive() && !this.animationPlayedThisEntry())
+    );
+  });
+
+  readonly displayedResultText = computed(() => {
+    const key = this.textAnimationKey();
+    const value =
+      this.compact() && this.showAnimatedText()
+        ? this.runningAnimationKey() === key
+          ? (this.animatedResult() ?? 0)
+          : 0
+        : this.resultValue();
+    return value === null ? null : this.regional.number(value, '1.0-1');
+  });
+
+  readonly displayedExperienceText = computed(() => {
+    const key = this.textAnimationKey();
+    const value = this.showAnimatedText()
+      ? this.runningAnimationKey() === key
+        ? (this.animatedExperience() ?? 0)
+        : 0
+      : this.experience();
+    return value === null ? null : this.regional.number(value, '1.0-0');
+  });
   readonly bonusLabels = computed(() => {
     this.i18n.lang();
     return (this.experienceBreakdown()?.modifiers ?? []).flatMap(modifier => {
-      if (modifier.type === 'ITEM_XP_BOOST' && modifier.bonusXp === 0) {
-        return [
-          this.t('boostNoGain', {
-            multiplier: this.regional.number(modifier.multiplier, '1.0-2'),
-          }),
-        ];
-      }
+      if (modifier.type === 'ITEM_XP_BOOST') return [];
       if (modifier.bonusXp === 0) return [];
       const delta = this.signedXp(modifier.bonusXp);
       if (modifier.type === 'AI_ADJUSTMENT') {
@@ -92,13 +243,7 @@ export class ResultSummaryComponent {
           }),
         ];
       }
-      if (modifier.type === 'CAP') return [this.t('capAdjustment', { delta })];
-      return [
-        this.t('boostBonus', {
-          multiplier: this.regional.number(modifier.multiplier, '1.0-2'),
-          delta,
-        }),
-      ];
+      return [this.t('capAdjustment', { delta })];
     });
   });
   readonly baseExperienceLabel = computed(() => {
@@ -109,6 +254,182 @@ export class ResultSummaryComponent {
           value: this.regional.number(baseRow.xpAwarded, '1.0-0'),
         })
       : null;
+  });
+  readonly experienceSegments = computed<ExperienceSegmentView[]>(() => {
+    this.i18n.lang();
+    const breakdown = this.experienceBreakdown();
+    const rows =
+      breakdown?.rows.filter(row => Number.isFinite(row.xpAwarded) && row.xpAwarded > 0) ?? [];
+    const total = rows.reduce((sum, row) => sum + row.xpAwarded, 0);
+    if (total <= 0) return [];
+
+    const boost = breakdown?.modifiers.find(
+      modifier => modifier.type === 'ITEM_XP_BOOST' && modifier.bonusXp > 0,
+    );
+    const maximum = this.maxExperience();
+    // Negative modifiers can make the final award fit the cap even when raw rows plus boost do not.
+    const scale = Math.max(maximum ?? 0, total + (boost?.bonusXp ?? 0));
+    const rubricRows = this.breakdown()?.rows ?? [];
+    const matchedCriteria = rows.map(row => {
+      if (row.rowId === 'base') return null;
+      if (row.rowId.startsWith('dimension-')) {
+        const dimension = row.rowId.slice('dimension-'.length);
+        return rubricRows.find(item => item.dimension === dimension) ?? null;
+      }
+      const rawId = row.rowId.startsWith('criterion-')
+        ? row.rowId.slice('criterion-'.length)
+        : row.rowId;
+      return (
+        rubricRows.find(item => item.dimension === null && item.id === rawId) ??
+        rubricRows.find(item => item.dimension === null && item.id === row.rowId) ??
+        null
+      );
+    });
+    let offset = 0;
+    const segments = rows.map((row, index) => {
+      const criterion = matchedCriteria[index] ?? undefined;
+      const criterionId = criterion?.id ?? null;
+      const criterionIndex = criterion
+        ? rubricRows.findIndex(item => item.id === criterion.id)
+        : -1;
+      const label =
+        row.rowId === 'base'
+          ? this.t('baseCriterion')
+          : criterion
+            ? this.nameOf(criterion)
+            : humanizeCriterionId(
+                row.rowId.startsWith('criterion-')
+                  ? row.rowId.slice('criterion-'.length)
+                  : row.rowId.startsWith('dimension-')
+                    ? row.rowId.slice('dimension-'.length)
+                    : row.rowId,
+              );
+      const width = Math.max(0, Math.min(100 - offset, (row.xpAwarded / scale) * 100));
+      const segment: ExperienceSegmentView = {
+        id: row.rowId,
+        criterionId: criterion ? criterionId : null,
+        label,
+        xp: row.xpAwarded,
+        xpText: this.regional.number(row.xpAwarded, '1.0-1'),
+        width,
+        center: offset + width / 2,
+        delay: index * 1200,
+        color: criterionIndex >= 0 ? breakdownColor(criterionIndex) : 'var(--tpi-text-secondary)',
+      };
+      offset += width;
+      return segment;
+    });
+    if (boost?.type === 'ITEM_XP_BOOST') {
+      const width = Math.max(0, Math.min(100 - offset, (boost.bonusXp / scale) * 100));
+      segments.push({
+        id: 'boost',
+        criterionId: 'boost',
+        label: this.t('xpBoostName', {
+          multiplier: this.regional.number(boost.multiplier, '1.0-2'),
+        }),
+        xp: boost.bonusXp,
+        xpText: this.regional.number(boost.bonusXp, '1.0-1'),
+        width,
+        center: offset + width / 2,
+        delay: segments.length * 1200,
+        color: 'var(--accent-gold-fill)',
+      });
+    }
+    return segments;
+  });
+  readonly experienceBaseTotalText = computed(() => {
+    const total = this.experienceBreakdown()?.rows.reduce((sum, row) => sum + row.xpAwarded, 0);
+    return total === undefined ? null : this.regional.number(total, '1.0-1');
+  });
+  readonly xpHeader = computed(() => {
+    this.i18n.lang();
+    const activeId = this.activeCriterionId();
+    const active = this.experienceSegments().find(segment => segment.criterionId === activeId);
+    const baseTotal = this.experienceBaseTotalText();
+    if (!active || !activeId) {
+      return {
+        label: this.t('xpBeforeBoost'),
+        value: baseTotal === null ? '' : `+${baseTotal} / ${this.maxExperienceText() ?? baseTotal}`,
+      };
+    }
+    if (activeId === 'boost') {
+      return { label: active.label, value: `${this.signedXp(active.xp)} XP` };
+    }
+    return {
+      label: active.label,
+      value: `${this.signedXp(active.xp)} / ${baseTotal ?? this.regional.number(active.xp, '1.0-1')}`,
+    };
+  });
+  readonly xpHighlightColor = computed(() => {
+    const activeId = this.activeCriterionId();
+    if (!activeId) return this.animatedXpColor();
+    return (
+      this.experienceSegments().find(segment => segment.criterionId === activeId)?.color ?? null
+    );
+  });
+  readonly activeXpLabel = computed(() => {
+    this.i18n.lang();
+    const activeId = this.activeCriterionId();
+    const active = this.experienceSegments().find(segment => segment.criterionId === activeId);
+    if (!active || !activeId) return null;
+    if (activeId === 'boost') {
+      return {
+        name: active.label,
+        xp: this.signedXp(active.xp),
+        detail: this.t('xpBoostAnnotation'),
+        color: active.color,
+      };
+    }
+    return {
+      name: active.label,
+      xp: this.signedXp(active.xp),
+      detail: this.t('xpCriterionTotal', { total: this.experienceBaseTotalText() ?? '' }),
+      color: active.color,
+    };
+  });
+  readonly activeXpLabelPosition = computed(() => {
+    const active = this.experienceSegments().find(
+      segment => segment.criterionId === this.activeCriterionId(),
+    );
+    return active ? Math.max(8, Math.min(92, active.center)) : 50;
+  });
+  xpSegmentAriaLabel(segment: ExperienceSegmentView): string {
+    return this.t(this.compact() ? 'goToReview' : 'xpSegmentAria', {
+      name: segment.label,
+      xp: segment.xpText,
+    });
+  }
+
+  barSegmentAriaLabel(segment: SegmentView): string {
+    return this.compact()
+      ? this.t('goToReview', {
+          name: segment.label,
+          xp: this.regional.number(segment.width, '1.0-1'),
+        })
+      : this.t('openCriterion', { name: segment.label });
+  }
+
+  readonly experienceBarLabel = computed(() => {
+    this.i18n.lang();
+    const base = this.experienceBaseTotalText();
+    if (base === null) return '';
+    const awarded = this.experienceText() ?? base;
+    const max = this.maxExperienceText() ?? awarded;
+    const criteria = this.experienceSegments()
+      .map(segment => `${segment.label}: +${segment.xpText} XP`)
+      .join('. ');
+    return this.t('xpBarAria', { base, awarded, max, criteria });
+  });
+  readonly xpBoostItem = computed(() => {
+    const boost = this.experienceBreakdown()?.modifiers.find(
+      modifier => modifier.type === 'ITEM_XP_BOOST',
+    );
+    if (boost?.type !== 'ITEM_XP_BOOST') return null;
+    return {
+      tier: Math.max(1, Math.min(3, Math.round(boost.multiplier))),
+      multiplier: this.regional.number(boost.multiplier, '1.0-2'),
+      delta: this.signedXp(boost.bonusXp),
+    };
   });
   /** Only the verdict, the two numbers and the bar, for the summary tab; no reasons, no notes. */
   readonly compact = input(false);
@@ -145,10 +466,31 @@ export class ResultSummaryComponent {
   });
   readonly coinsText = computed(() => {
     this.i18n.lang();
-    const coins = this.coins();
-    return coins === null || coins === 0
-      ? null
-      : this.t('coins', { value: this.regional.number(coins, '1.0-2') });
+    const targetCoins = this.coins();
+    const isAnimating =
+      !this.compact() &&
+      this.showAnimatedText() &&
+      this.runningAnimationKey() === this.textAnimationKey();
+    if (targetCoins === null || targetCoins === 0) return null;
+    const coins = isAnimating ? (this.animatedCoins() ?? 0) : targetCoins;
+    return this.t('coins', { value: this.regional.number(coins, '1.0-2') });
+  });
+  readonly displayedBoostXpText = computed(() => {
+    const boost = this.xpBoostItem();
+    if (!boost) return null;
+    const key = this.textAnimationKey();
+    const isAnimating =
+      !this.compact() && this.showAnimatedText() && this.runningAnimationKey() === key;
+    if (!isAnimating || this.animatedExperience() === null) return boost.delta;
+    const segment = this.animationExperienceSegments.find(item => item.criterionId === 'boost');
+    if (!segment) return boost.delta;
+    const elapsed = Date.now() - this.animationStartedAt;
+    const progress = Math.max(
+      0,
+      Math.min(1, (elapsed - segment.delay) / XP_SEGMENT_FILL_DURATION_MS),
+    );
+    const animatedBoostXp = segment.xp * progress;
+    return animatedBoostXp === 0 ? '+0' : this.signedXp(animatedBoostXp);
   });
 
   private readonly failingRows = computed(() =>
@@ -240,6 +582,7 @@ export class ResultSummaryComponent {
       return [
         {
           id: row.id,
+          label: this.nameOf(row),
           width,
           color: breakdownColor(index),
           pending,
@@ -314,5 +657,70 @@ export class ResultSummaryComponent {
   private signedXp(value: number): string {
     const formatted = this.regional.number(value, '1.0-0');
     return value > 0 ? `+${formatted}` : formatted;
+  }
+
+  private animateTextValues(): void {
+    const progress = Math.min(1, (Date.now() - this.animationStartedAt) / this.animationDurationMs);
+    const eased = progress;
+    if (this.animationResultTarget !== null) {
+      this.animatedResult.set(this.animationResultTarget * eased);
+    }
+    if (this.animationExperienceTarget !== null) {
+      const elapsed = Date.now() - this.animationStartedAt;
+      const segmentProgress = (segment: ExperienceSegmentView): number =>
+        Math.max(0, Math.min(1, (elapsed - segment.delay) / XP_SEGMENT_FILL_DURATION_MS));
+      const rowXp = this.animationExperienceSegments.reduce((total, segment) => {
+        if (segment.criterionId === 'boost') return total;
+        return total + segment.xp * segmentProgress(segment);
+      }, 0);
+      const boostXp = this.animationExperienceSegments.reduce((total, segment) => {
+        if (segment.criterionId !== 'boost') return total;
+        return total + segment.xp * segmentProgress(segment);
+      }, 0);
+      const adjustmentProgress =
+        this.animationAdjustmentDurationMs === 0
+          ? 0
+          : Math.max(
+              0,
+              Math.min(
+                1,
+                (elapsed - this.animationAdjustmentStartMs) / this.animationAdjustmentDurationMs,
+              ),
+            );
+      const activeSegment = [...this.animationExperienceSegments]
+        .reverse()
+        .find(segment => elapsed >= segment.delay);
+      if (activeSegment) this.animatedXpColor.set(activeSegment.color);
+      const experienceValue =
+        this.animationExperienceSegments.length > 0
+          ? progress >= 1
+            ? this.animationExperienceTarget
+            : rowXp + this.animationAdjustmentDelta * adjustmentProgress + boostXp
+          : this.animationExperienceTarget * eased;
+      this.animatedExperience.set(experienceValue);
+    }
+    if (this.animationCoinsTarget !== null) {
+      this.animatedCoins.set(this.animationCoinsTarget * progress);
+    }
+
+    if (progress >= 1) {
+      this.stopTextAnimation();
+      return;
+    }
+    this.animationTimer = setTimeout(() => this.animateTextValues(), 32);
+  }
+
+  private stopTextAnimation(): void {
+    if (this.animationTimer !== null) clearTimeout(this.animationTimer);
+    this.animationTimer = null;
+    this.runningAnimationKey.set(null);
+  }
+
+  private prefersReducedMotion(): boolean {
+    return (
+      typeof window === 'undefined' ||
+      (typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+    );
   }
 }

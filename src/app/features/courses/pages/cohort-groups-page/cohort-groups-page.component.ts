@@ -300,7 +300,7 @@ const DELETE_GROUP_ACTION = 'delete';
             type="button"
             variant="danger"
             size="sm"
-            [disabled]="isDeletingGroup()"
+            [disabled]="isDeletingGroup() || deletingGroupHasMembers()"
             (click)="confirmDeleteGroup()"
           >
             {{ 'courses.groups.deleteConfirmAction' | t }}
@@ -630,9 +630,19 @@ export class CohortGroupsPageComponent {
       });
   }
 
+  /** Students still in the group being deleted; they must be moved before it can go. */
+  readonly deletingGroupHasMembers = computed(() => {
+    const group = this.deletingGroup();
+    // Unknown counts (for example, a multi-page cohort) defer the final check to the server.
+    return !!group && (this.groupMemberCounts()?.get(group.id) ?? 0) > 0;
+  });
+
   openDeleteModal(group: CohortGroup): void {
     if (!this.canWrite()) return;
-    this.deleteError.set('');
+    const members = this.groupMemberCounts()?.get(group.id) ?? 0;
+    this.deleteError.set(
+      members > 0 ? this.i18n.t('courses.groups.errors.hasMembers', { n: members }) : '',
+    );
     this.deletingGroup.set(group);
   }
 
@@ -647,7 +657,7 @@ export class CohortGroupsPageComponent {
   confirmDeleteGroup(): void {
     const cohortId = this.activeCohortId();
     const group = this.deletingGroup();
-    if (!cohortId || !group || this.isDeletingGroup()) return;
+    if (!cohortId || !group || this.isDeletingGroup() || this.deletingGroupHasMembers()) return;
 
     this.isDeletingGroup.set(true);
     this.deleteError.set('');

@@ -8,7 +8,7 @@
   position: relative;
   display: grid;
   grid-template-areas: 'bag items';
-  grid-template-columns: minmax(0, 27.5rem) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 28.7rem) minmax(0, 1fr);
   gap: var(--space-4);
   align-items: start;
 }
@@ -45,6 +45,18 @@
 .drag {
   display: inline-flex;
   touch-action: pan-y;
+}
+
+/* The placeholder of a list tile is a copy of it, so this component's styles reach it. Besides the
+   list, where it stays as the faded ghost of the tile, the CDK puts one straight into the slot the
+   tile is dragged over, and there it would show a square more than the slot has until the drop
+   animation ends. The slots draw in another component, so their own styles do not reach it. */
+.drag.cdk-drag-placeholder {
+  display: none;
+}
+
+.pool .drag.cdk-drag-placeholder {
+  display: inline-flex;
 }
 
 /* With a slot chosen, the items that cannot go in its row fade so the ones that can stand out. */
@@ -107,11 +119,6 @@
 
 .cdk-drag-preview {
   opacity: 0.9;
-}
-
-.results {
-  min-height: 1lh;
-  margin: var(--space-3) 0 0;
 }
 
 .pool {
@@ -210,6 +217,14 @@
    row hints to wrap in two lines and its slots in use to sit beside the backpack. */
 @media (width < 1400px) {
   .inventory {
+    grid-template-columns: minmax(0, 25.2rem) minmax(0, 1fr);
+  }
+}
+
+/* The half centimetre the suitcase gained goes back below 1100px, so the list does not get narrower
+   than it was. */
+@media (width < 1100px) {
+  .inventory {
     grid-template-columns: minmax(0, 24rem) minmax(0, 1fr);
   }
 }
@@ -226,4 +241,40 @@
     position: relative;
     top: 0;
   }
+}
+
+/* The map menu reuses only the suitcase; the full inventory retains its catalog. */
+.inventory.menu-layout {
+  grid-template-areas: 'bag' 'items';
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* A compact available-items strip below the course backpack in the menu. */
+.menu-layout .pool {
+  flex: none;
+  min-height: 0;
+  max-height: 5rem;
+  contain: none;
+  overflow: auto;
+  grid-template-columns: repeat(auto-fill, minmax(4rem, 1fr));
+  padding: var(--space-2);
+  gap: var(--space-3);
+  justify-items: start;
+  border-top: 0;
+}
+
+.menu-layout .catalog-flat {
+  display: block;
+  min-width: 0;
+}
+
+.catalog-flat-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-weight: 600;
+}
+
+.menu-layout .pool app-accounting-item-slot {
+  zoom: 1;
 }

@@ -38,7 +38,7 @@ button.hud-chip.is-active {
   background: var(--hud-accent-bg);
   border-color: var(--hud-accent);
   color: var(--hud-accent-light);
-  box-shadow: 0 0 10px var(--hud-accent-icon-bg);
+  box-shadow: 0 0 10px var(--hud-selected-chip-glow);
 }
 
 .hud-swatches {
@@ -73,6 +73,49 @@ button.hud-swatch.is-active {
 
 button.hud-chip:focus-visible,
 button.hud-swatch:focus-visible {
+  outline: 2px solid var(--tpi-warning);
+  outline-offset: 2px;
+}
+
+.hud-tray-head.compact {
+  gap: var(--space-1);
+  padding-bottom: var(--space-1);
+}
+
+.compact .hud-subtabs,
+.compact .hud-swatches {
+  gap: var(--space-1);
+}
+
+.compact .hud-chip {
+  min-height: calc(var(--space-3) * 2);
+  padding: 0 var(--space-2);
+}
+
+/* ui-review: rainbow represents selectable avatar pigment, not a theme surface. */
+.hud-custom-color {
+  position: relative;
+  display: block;
+  width: 1.5rem;
+  height: 1.5rem;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red);
+  border: 2px solid var(--hud-border-swatch);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.hud-custom-color generic-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.hud-custom-color:focus-within {
   outline: 2px solid var(--tpi-warning);
   outline-offset: 2px;
 }

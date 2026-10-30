@@ -476,7 +476,6 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
         this.patchError.set(null);
         this.savedYaml.set(null);
         this.store.reset();
-        this.store.setChallengeId(currentId);
         this.store.setLanguage(this.languageCode());
         this.applyGradingYaml(this.gradingYaml());
         this.store.loadProfiles();

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@angular/compiler';
 import { HttpContext, HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { Observable, of } from 'rxjs';
@@ -15,6 +15,7 @@ try {
 
 import { HttpGenericService } from '../../../../../core/http/http-generic.service';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
+import { TokenStoreService } from '../../../../../core/services/token-store.service';
 
 import { CsatKpi } from './csat-kpi.models';
 import {
@@ -54,11 +55,13 @@ class HttpGenericServiceStub {
   readonly hasValue = signal<boolean>(true);
   readonly isLoading = signal(false);
   readonly error = signal<unknown>(undefined);
-  capturedRequestFn?: () => string;
+  capturedRequestFn?: () => string | { url: string; context: HttpContext } | undefined;
   getBlobMock = vi.fn();
   reloadMock = vi.fn(() => true);
 
-  resource<T>(urlOrRequestFn: () => string): HttpResourceRef<T | undefined> {
+  resource<T>(
+    urlOrRequestFn: () => string | { url: string; context: HttpContext } | undefined,
+  ): HttpResourceRef<T | undefined> {
     this.capturedRequestFn = urlOrRequestFn;
     return {
       value: (() => {
@@ -82,11 +85,24 @@ class HttpGenericServiceStub {
 describe('KpiDashboardService', () => {
   let httpService: HttpGenericServiceStub;
   let service: KpiDashboardService;
+  let authenticated: ReturnType<typeof signal<boolean>>;
+  let scopeRevision: ReturnType<typeof signal<number>>;
 
   beforeEach(() => {
     httpService = new HttpGenericServiceStub();
+    authenticated = signal(true);
+    scopeRevision = signal(0);
     TestBed.configureTestingModule({
-      providers: [{ provide: HttpGenericService, useValue: httpService }],
+      providers: [
+        { provide: HttpGenericService, useValue: httpService },
+        {
+          provide: TokenStoreService,
+          useValue: {
+            isAuthenticated: authenticated.asReadonly(),
+            scopeRevision: scopeRevision.asReadonly(),
+          },
+        },
+      ],
     });
     service = TestBed.inject(KpiDashboardService);
   });
@@ -104,6 +120,21 @@ describe('KpiDashboardService', () => {
     expect(request.url).toBe(KPI_ENDPOINT);
     expect(request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(KPI_ENDPOINT).toBe('/backoffice/reports/platform');
+  });
+
+  it('asks nothing while nobody is signed in', () => {
+    authenticated.set(false);
+
+    expect(httpService.capturedRequestFn?.()).toBeUndefined();
+  });
+
+  it('asks again when the session scope changes, so the next account never sees old KPIs', () => {
+    const request = computed(() => httpService.capturedRequestFn?.());
+    const first = request();
+
+    scopeRevision.update(revision => revision + 1);
+
+    expect(request()).not.toBe(first);
   });
 
   it('exposes no KPI while the platform view is empty', () => {

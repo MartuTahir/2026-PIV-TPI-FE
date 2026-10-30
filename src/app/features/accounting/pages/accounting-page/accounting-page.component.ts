@@ -34,6 +34,7 @@ import { AccountingApiService } from '../../data-access/accounting-http/accounti
 import {
   CUSTOM_PERIOD,
   customWindow,
+  hasChallengeMovements,
   isMovementResourceFilter,
   isMovementScope,
   periodMonths,
@@ -60,6 +61,7 @@ import type {
 import type { CourseRef } from '../../data-access/accounting.models';
 import { CourseAccountingService } from '../../data-access/course-accounting.service';
 import { courseSwitcherNames } from './course-switcher-names';
+import { MovementChallengeService, toChallengeTitles } from '../../data-access/movement-challenge';
 import {
   MovementItemService,
   matchPurchaseOrders,
@@ -167,6 +169,7 @@ export class AccountingPageComponent {
   private readonly data = inject(CourseAccountingService);
   private readonly api = inject(AccountingApiService);
   private readonly movementItems = inject(MovementItemService);
+  private readonly movementChallenges = inject(MovementChallengeService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
@@ -358,7 +361,8 @@ export class AccountingPageComponent {
   });
   /** Why the picked course could not be read: no account yet, forbidden or unavailable. */
   protected readonly courseError = computed(() => {
-    const error = this.accounting.error();
+    // Enrollment failures are already logged through `coursesError`; do not log them twice.
+    const error = this.accounting.accountingError();
     return error ? toAccountingLoadError(error) : undefined;
   });
 
@@ -416,11 +420,27 @@ export class AccountingPageComponent {
   private readonly coinsResource = this.api.myCoinsMovementsResource(() => this.movementsQuery());
   private readonly livesResource = this.api.myLivesMovementsResource(() => this.movementsQuery());
 
+  /**
+   * The own attempts of Motor, read only when the period holds a challenge movement: the ledgers
+   * keep the attempt id and no name. Its failure answers an empty page, so the movements keep
+   * the name of their kind.
+   */
+  private readonly attemptsResource = this.movementChallenges.attemptsResource(() =>
+    hasChallengeMovements(
+      this.coinsResource.value()?.content ?? [],
+      this.livesResource.value()?.content ?? [],
+    ),
+  );
+  private readonly challengeTitles = computed(() =>
+    toChallengeTitles(this.attemptsResource.value()?.content ?? []),
+  );
+
   protected readonly movements = computed(() =>
     toWalletMovements(
       this.coinsResource.value()?.content ?? [],
       this.livesResource.value()?.content ?? [],
-      key => this.label(key),
+      (key, params) => this.label(key, params),
+      this.challengeTitles(),
     ),
   );
   /** Movements of the full list: every one, or only the auctions won. */
@@ -500,9 +520,9 @@ export class AccountingPageComponent {
   }
 
   /** Translation that follows the active language. */
-  private label(key: string): string {
+  private label(key: string, params?: Record<string, string>): string {
     this.i18n.lang();
-    return this.i18n.t(key);
+    return this.i18n.t(key, params);
   }
 
   /** Query params of the full list of movements, keeping the course. */

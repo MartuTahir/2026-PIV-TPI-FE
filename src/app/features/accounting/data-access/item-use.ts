@@ -64,8 +64,8 @@ function boughtAt(item: AccountingItem, id: string): number {
  * Units of the backpack that no challenge would use: a challenge reserves one unit of each effect,
  * the one it picks first, so another unit of the same effect waits as a spare in every challenge
  * where both apply. A unit counts as spare only when it waits in all of them; units with no effect
- * or a scope this screen does not know never compete, so they are never spare. A null scope is not
- * an unknown one: the mapper reads it as `ALL`, as Accounting does, so its unit competes. When a
+ * never compete, so they are never spare. A null scope is read by the mapper as `ALL`, as
+ * Accounting does, so its unit competes. When a
  * unit of an effect has no purchase date here, which of them goes first is unknown, so none of them
  * is spare.
  * @param layout the backpack as the student arranged it, saved or not
@@ -79,7 +79,7 @@ export function spareUnits(
   const units: EquippedUnit[] = [];
   for (const id of layoutSelection(layout)) {
     const item = itemOf.get(id);
-    if (!item?.effect || item.scope === 'OTHER') continue;
+    if (!item?.effect) continue;
     units.push({
       id,
       effect: item.effect,

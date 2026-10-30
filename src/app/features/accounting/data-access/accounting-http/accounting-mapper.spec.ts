@@ -3,6 +3,7 @@ import {
   backendItemsToAccountingItems,
   itemsByStatus,
   toCourseAccounting,
+  unknownScopes,
 } from './accounting-mapper';
 import { BackendAccountState, BackendInventoryItem } from './backend-accounting.dto';
 
@@ -103,14 +104,17 @@ describe('backendItemsToAccountingItems', () => {
     expect(item.scope).toBe('ALL');
   });
 
-  it('keeps an item with a scope this screen does not know as another scope', () => {
-    const [item] = backendItemsToAccountingItems([
-      instance('i-1', {
-        applicableChallengeScope: 'EXAMS_ONLY' as BackendInventoryItem['applicableChallengeScope'],
-      }),
-    ]);
+  it('leaves out an item with a scope outside the closed set and names that scope once', () => {
+    const odd = 'EXAMS_ONLY' as BackendInventoryItem['applicableChallengeScope'];
+    const instances = [
+      instance('i-1', { applicableChallengeScope: odd }),
+      instance('i-2', { applicableChallengeScope: odd, catalogItemId: 'other' }),
+      instance('i-3', { applicableChallengeScope: 'NO_EXAMS', catalogItemId: 'kept' }),
+    ];
 
-    expect(item.scope).toBe('OTHER');
+    expect(backendItemsToAccountingItems(instances).map(i => i.scope)).toEqual(['NO_EXAMS']);
+    expect(unknownScopes(instances)).toEqual(['EXAMS_ONLY']);
+    expect(unknownScopes([instance('i-4', { applicableChallengeScope: null })])).toEqual([]);
   });
 
   it('groups by type and name when the catalog id is missing, with a default sprite', () => {

@@ -1,0 +1,190 @@
+:host {
+  display: block;
+}
+
+.section-heading,
+.access-content {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.section-heading {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+h2 {
+  font-size: var(--fs-h2);
+}
+
+h3 {
+  font-size: var(--fs-h3);
+}
+
+.section-heading p,
+.pack-details > p {
+  color: var(--tpi-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.account-identifier {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.account-identifier code,
+.permission-detail code,
+.pack-details code {
+  color: var(--tpi-text);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.tab-panel,
+.access-content {
+  min-width: 0;
+}
+
+.access-content {
+  gap: var(--space-5);
+}
+
+.exception-controls {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.exception-title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.exception-title-row app-help-hint {
+  flex-shrink: 0;
+}
+
+.exception-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(12rem, 0.7fr) auto;
+  align-items: end;
+  gap: var(--space-3);
+}
+
+.effect-tooltip {
+  display: block;
+  min-width: 0;
+}
+
+.permission-picker {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.permission-groups {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.permission-status-counts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.pack-assignment {
+  display: grid;
+  grid-template-columns: minmax(14rem, 1fr) auto;
+  align-items: end;
+  gap: var(--space-3);
+}
+
+.pack-toolbar {
+  display: grid;
+  justify-items: end;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.row-actions {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  min-width: 12rem;
+}
+
+.permission-detail {
+  display: grid;
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.pack-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(22rem, 100%), 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pack-card,
+.pack-details {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.pack-card {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+}
+
+.pagination > generic-pagination {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+
+.loading {
+  display: grid;
+  gap: var(--space-4);
+}
+
+@media (width <= 40rem) {
+  .section-heading {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .permission-status-counts {
+    justify-content: flex-start;
+  }
+
+  .exception-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pack-assignment {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pack-toolbar {
+    justify-items: stretch;
+  }
+
+  .pack-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

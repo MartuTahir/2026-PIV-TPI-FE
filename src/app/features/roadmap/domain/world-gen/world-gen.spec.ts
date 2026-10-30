@@ -17,6 +17,7 @@ import {
   withCourseMentor,
   WORLD_BIOMES,
 } from './world-gen';
+import { CYBER, cyberFitOf, isCyberModel } from './cyberpunk-kit';
 import { zombieThin } from './zombie-assets';
 import { LIBRARIAN } from '../npc/npc-dialogue';
 import { DEFAULT_MENTOR_LOOK } from '../npc/mentor-look';
@@ -122,6 +123,18 @@ describe('world-gen v2 (world per section)', () => {
     expect(market?.model).toContain('market');
     expect(market?.model).toContain('/green/');
     expect(dd(market as { q: number; r: number }, w.spawn)).toBe(2);
+  });
+
+  it('turns only the cyberpunk market toward the approach road', () => {
+    const defaultRotation = faceDoor(-2, -2, -2, -1);
+    for (const biome of WORLD_BIOMES) {
+      const market = genSectionWorld(section({ biome }), 'a1').modules.find(m =>
+        m.moduleId.startsWith('__market'),
+      );
+      expect(market).toBeDefined();
+      expect({ q: market?.q, r: market?.r }).toEqual({ q: -2, r: -2 });
+      expect(market?.rotY).toBeCloseTo(defaultRotation + (biome === 'cyberpunk' ? Math.PI : 0));
+    }
   });
 
   it('continuous road network with trunk and branches from spawn to castle', () => {
@@ -633,7 +646,7 @@ describe('world-gen v2 (world per section)', () => {
     expect(zombieThin(1)).toBe(1);
   });
 
-  it('cyberpunk: deterministic, only kit GLBs on buildings/decor, floating decks, no volcanoes', () => {
+  it('cyberpunk: deterministic city buildings, kit props and scenic decks, no volcanoes', () => {
     expect(biomeOf({ biome: 'cyberpunk' })).toBe('cyberpunk');
     const w1 = genSectionWorld(section({ biome: 'cyberpunk' }), 'a1');
     const w2 = genSectionWorld(section({ biome: 'cyberpunk' }), 'a1');
@@ -646,15 +659,30 @@ describe('world-gen v2 (world per section)', () => {
       ...w1.decor.filter(d => !d.model.startsWith('proc:')),
       ...w1.ridge,
     ];
-    expect(kit.every(p => p.model.includes('/decoration/cyberpunk/'))).toBe(true);
+    expect(kit.every(p => isCyberModel(p.model))).toBe(true);
+    expect(w1.castle.model).toBe(CYBER.castle);
+    expect(w1.castle.model).toContain('/zombie/city/building-skyscraper-');
+    const homes = new Set<string>(CYBER.homes);
+    const towerModels = new Set<string>(Object.values(CYBER.towers));
+    expect(w1.attachments.every(p => homes.has(p.model))).toBe(true);
+    expect(
+      w1.modules.filter(m => !m.moduleId.startsWith('__')).every(m => towerModels.has(m.model)),
+    ).toBe(true);
     expect(w1.ridge.every(p => p.model.includes('/platform-'))).toBe(true);
     expect(w1.volcanoes).toEqual([]);
-    // Challenge towers are platforms, each with at least 3 robots around/on it
+    const looseAppliances = /\/(?:ac-stacked|air-conditioner-wide|tank|computer|tv-wide)\.glb$/;
+    expect(
+      [...CYBER.decor, ...CYBER.marketProps].every(model => !looseAppliances.test(model)),
+    ).toBe(true);
+    expect(w1.decor.every(prop => !looseAppliances.test(prop.model))).toBe(true);
+    // Open platforms remain scenery, not challenge buildings; robots guard from adjacent tiles.
     const towers = w1.modules.filter(m => !m.moduleId.startsWith('__'));
-    expect(towers.every(m => m.model.includes('/platform-'))).toBe(true);
+    expect(towers.every(m => m.model.includes('/building-skyscraper-'))).toBe(true);
     const robots = w1.decor.filter(d => d.model.includes('/robot-'));
     expect(robots.length).toBeGreaterThanOrEqual(towers.length * 2);
-    expect(robots.filter(d => d.y !== undefined).length).toBe(towers.length);
+    expect(robots.every(d => d.y === undefined)).toBe(true);
+    expect(robots.every(d => towers.every(t => d.q !== t.q || d.r !== t.r))).toBe(true);
+    expect(cyberFitOf(CYBER.castle).lift).toBe(0);
   });
 
   it('cyberpunk: same layout as meadow for the same seed (only the models change, HU-55)', () => {

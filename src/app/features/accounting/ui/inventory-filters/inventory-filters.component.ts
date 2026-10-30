@@ -1,81 +1,87 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
-import {
-  GenericButton,
-  GenericCheckbox,
-  GenericIcon,
-  GenericPopover,
-  GenericRadioGroup,
-  GenericSearchField,
+import { GenericFilter, GenericSearchField, GenericSelect } from '@2026-p4-fe/ui';
+import type {
+  GenericFilterGroup,
+  GenericFilterSelection,
+  GenericSelectOption,
 } from '@2026-p4-fe/ui';
-import type { GenericRadioOption } from '@2026-p4-fe/ui';
 
-import type { InventoryFilters, InventorySort } from '../../data-access/inventory-filters';
-import { TPipe } from '../../../../core/i18n';
+import type {
+  InventoryFacet,
+  InventoryFilters,
+  InventorySort,
+} from '../../data-access/inventory-filters';
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ListFilterBarComponent } from '../../../../shared/ui/list-filter-bar/list-filter-bar.component';
 
-/** One checkbox of a filter menu, with the free units it matches in its label. */
+/** One option of a group, with the items it would list. */
 export interface FilterMenuOption {
   value: string;
   label: string;
+  count: number;
 }
 
-/** A filter of the available items: a group of checkboxes of the filters menu. */
+/** A filter of the available items: a titled group of options. Nothing picked means the group does
+ * not narrow the list; each option says how many items it would list. */
 export interface FilterMenu {
-  id: 'scopes' | 'kinds';
+  id: InventoryFacet;
   label: string;
-  /** Checkbox that clears the filter, e.g. "Todos los tipos". */
-  anyLabel: string;
   options: FilterMenuOption[];
 }
 
 /**
- * Toolbar of the available items: the search, and beside it a menu with the scope and type
- * filters, "only what fits now", the order and "Limpiar filtros". It reports every change; the
- * inventory keeps the filters and the order.
+ * Filters of the available items on the standard filter bar: the search, the kit filter button with
+ * its panel of titled groups, and the order. It reports every change; the inventory keeps the
+ * filters and the order, and says how many items are left. The list goes below, inside it.
  */
 @Component({
   selector: 'app-inventory-filters',
-  imports: [
-    TPipe,
-    GenericButton,
-    GenericCheckbox,
-    GenericIcon,
-    GenericPopover,
-    GenericRadioGroup,
-    GenericSearchField,
-  ],
+  imports: [TPipe, GenericFilter, GenericSearchField, GenericSelect, ListFilterBarComponent],
   templateUrl: './inventory-filters.component.html',
   styleUrl: './inventory-filters.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class InventoryFiltersComponent {
+  private readonly i18n = inject(I18nPort);
+
+  /** The map menu keeps the available strip compact without the full filter toolbar. */
+  readonly compact = input(false);
   readonly filters = input.required<InventoryFilters>();
   readonly menus = input.required<FilterMenu[]>();
-  readonly sortOptions = input.required<GenericRadioOption[]>();
+  readonly sortOptions = input.required<GenericSelectOption[]>();
   readonly sort = input.required<InventorySort>();
-  /** What the trigger of the menu says: how many filters are on and the order in use. */
-  readonly summary = input.required<string>();
-  readonly hasFilters = input(false);
+  /** Items the filters leave, for the count the bar announces. */
+  readonly total = input.required<number>();
 
   readonly filtersChange = output<Partial<InventoryFilters>>();
-  readonly sortChange = output<string | undefined>();
-  readonly cleared = output<void>();
+  readonly sortChange = output<string>();
 
-  protected isFiltered(menu: FilterMenu['id'], value: string): boolean {
-    return this.filters()[menu].includes(value);
-  }
-
-  /** The "Todos" checkbox of a filter menu: the filter stops narrowing the list. */
-  protected clearMenu(menu: FilterMenu['id']): void {
-    this.filtersChange.emit({ [menu]: [] });
-  }
-
-  /** A checkbox of a filter menu: adds or takes out its value, keeping the menu order. */
-  protected toggle(menu: FilterMenu, value: string, checked: boolean): void {
-    const current = this.filters()[menu.id];
-    const next = menu.options
-      .map(option => option.value)
-      .filter(known => (known === value ? checked : current.includes(known)));
-    this.filtersChange.emit({ [menu.id]: next });
+  /** The groups of the filter button; each option says in its label how many items it lists. */
+  protected readonly groups = computed((): GenericFilterGroup[] => {
+    this.i18n.lang();
+    return this.menus().map(menu => ({
+      key: menu.id,
+      label: menu.label,
+      options: menu.options.map(option => ({
+        value: option.value,
+        label: this.i18n.t('accounting.inventory.filters.option', {
+          label: option.label,
+          count: option.count,
+        }),
+      })),
+    }));
+  });
+  /** What the filter button shows as picked, keyed by group. */
+  protected readonly selection = computed((): GenericFilterSelection => ({
+    scopes: this.filters().scopes,
+    kinds: this.filters().kinds,
+  }));
+  /** The kit button reports the whole selection, so both groups are sent, an empty one included. */
+  protected select(selection: GenericFilterSelection): void {
+    this.filtersChange.emit({
+      scopes: [...(selection['scopes'] ?? [])],
+      kinds: [...(selection['kinds'] ?? [])],
+    });
   }
 }

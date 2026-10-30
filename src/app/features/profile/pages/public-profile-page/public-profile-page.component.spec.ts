@@ -13,6 +13,7 @@ import { MiniProfileService } from '../../../../core/services/mini-profile.servi
 import { AdminUser } from '../../../admin/data-access/admin-users.model';
 import { AdminUsersService } from '../../../admin/data-access/admin-users.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { OtherProfileDetails } from '../../data-access/profile-details.models';
 import { ProfileService } from '../../data-access/profile.service';
 import { PublicProfilePageComponent } from './public-profile-page.component';
 
@@ -55,7 +56,30 @@ describe('PublicProfilePageComponent', () => {
     lastAccessAt: '2026-10-09T00:19:00Z',
   };
 
+  /** What users-service answers an ADMIN about the optional profile of an account. */
+  const adminDetails: OtherProfileDetails = {
+    country: 'AR',
+    city: 'Córdoba',
+    timeZone: 'America/Argentina/Cordoba',
+    description: null,
+    workplace: 'UTN FRC',
+    socialLinks: ['https://www.linkedin.com/in/betoq'],
+    emailVisibleToCourse: true,
+    email: 'beto@frc.utn.edu.ar',
+    firstAccessAt: '2026-10-04T20:22:00Z',
+    lastAccessAt: '2026-10-09T00:19:00Z',
+  };
+
+  /** What it answers a PROFESSOR: no e-mail and no access dates. */
+  const professorDetails: OtherProfileDetails = {
+    ...adminDetails,
+    email: null,
+    firstAccessAt: null,
+    lastAccessAt: null,
+  };
+
   let profileRequests = 0;
+  let detailsRequests = 0;
   let adminListings = 0;
   /** How the mini profile fails when the test gives no mini profile. */
   let miniFailure: () => unknown = () => new Error('404');
@@ -89,8 +113,10 @@ describe('PublicProfilePageComponent', () => {
     viewerRole = 'ADMIN',
     mini: MiniProfile | null = miniOf(profile),
     i18n: Provider = provideSpanishI18n(),
+    details: OtherProfileDetails | null = null,
   ): void {
     profileRequests = 0;
+    detailsRequests = 0;
     adminListings = 0;
     miniRequests = 0;
 
@@ -101,6 +127,11 @@ describe('PublicProfilePageComponent', () => {
         return viewerRole === 'STUDENT'
           ? throwError(() => new Error('403: closed to a STUDENT'))
           : of(profile);
+      }
+
+      getOtherProfileDetails(): Observable<OtherProfileDetails> {
+        detailsRequests += 1;
+        return details ? of(details) : throwError(() => new Error('403'));
       }
     }
 
@@ -136,6 +167,8 @@ describe('PublicProfilePageComponent', () => {
           useValue: {
             roles: (): string[] => [viewerRole],
             hasAnyRole: (allowed: readonly string[]): boolean => allowed.includes(viewerRole),
+            // An organization session: the platform one (null) gets the platform menu instead.
+            organizationId: (): string | null => 'org-1',
           },
         },
         i18n,
@@ -154,7 +187,7 @@ describe('PublicProfilePageComponent', () => {
     expect(compiled.textContent).toContain('Ana');
     expect(compiled.textContent).toContain('Perez');
     expect(compiled.textContent).toContain('perfil público');
-    expect(compiled.querySelector('.admin-fields')).toBeFalsy();
+    expect(compiled.querySelector('.extended-fields')).toBeFalsy();
   });
 
   it('does not offer the users directory to a PROFESSOR, who cannot open it', () => {
@@ -172,7 +205,14 @@ describe('PublicProfilePageComponent', () => {
   });
 
   it('shows the details in the language of the page, labels and values together', () => {
-    setUp(adminViewOfProfile, [], 'ADMIN', miniOf(adminViewOfProfile), provideEnglishI18n());
+    setUp(
+      adminViewOfProfile,
+      [],
+      'ADMIN',
+      miniOf(adminViewOfProfile),
+      provideEnglishI18n(),
+      adminDetails,
+    );
 
     const text = compiled.textContent ?? '';
     expect(text).toContain('Time zone');
@@ -186,7 +226,10 @@ describe('PublicProfilePageComponent', () => {
     // Brazil reads differently in the two languages, so a stale Spanish name would show.
     const brazilian = { ...adminViewOfProfile, country: 'BR' };
 
-    setUp(brazilian, [], 'ADMIN', miniOf(brazilian), provideEnglishI18n());
+    setUp(brazilian, [], 'ADMIN', miniOf(brazilian), provideEnglishI18n(), {
+      ...adminDetails,
+      country: 'BR',
+    });
     expect(compiled.textContent).toContain('Brazil');
     expect(compiled.textContent).not.toContain('Brasil');
   });
@@ -194,7 +237,10 @@ describe('PublicProfilePageComponent', () => {
   it('shows a country code that is not an ISO one as it is, like the profile card', () => {
     const legacy = { ...adminViewOfProfile, country: 'zz' };
 
-    setUp(legacy, [], 'ADMIN', miniOf(legacy));
+    setUp(legacy, [], 'ADMIN', miniOf(legacy), provideSpanishI18n(), {
+      ...adminDetails,
+      country: 'zz',
+    });
 
     expect(compiled.textContent).toContain('zz');
   });
@@ -202,13 +248,23 @@ describe('PublicProfilePageComponent', () => {
   it('names the country in Spanish when the page is in Spanish', () => {
     const brazilian = { ...adminViewOfProfile, country: 'BR' };
 
-    setUp(brazilian, [], 'ADMIN', miniOf(brazilian));
+    setUp(brazilian, [], 'ADMIN', miniOf(brazilian), provideSpanishI18n(), {
+      ...adminDetails,
+      country: 'BR',
+    });
     expect(compiled.textContent).toContain('Brasil');
     expect(compiled.textContent).not.toContain('Brazil');
   });
 
   it('adds email, legajo and accountStatus for an ADMIN caller', () => {
-    setUp(adminViewOfProfile);
+    setUp(
+      adminViewOfProfile,
+      [],
+      'ADMIN',
+      miniOf(adminViewOfProfile),
+      provideSpanishI18n(),
+      adminDetails,
+    );
 
     expect(compiled.textContent).toContain('beto@frc.utn.edu.ar');
     expect(compiled.textContent).toContain('12345');
@@ -217,7 +273,14 @@ describe('PublicProfilePageComponent', () => {
   });
 
   it('displays description, role badge, details grid, breadcrumb and activity timestamps when available', () => {
-    setUp(adminViewOfProfile);
+    setUp(
+      adminViewOfProfile,
+      [],
+      'ADMIN',
+      miniOf(adminViewOfProfile),
+      provideSpanishI18n(),
+      adminDetails,
+    );
 
     expect(crumbs()).toContain('Usuarios');
     expect(compiled.textContent).toContain('Docente apasionado de Programación IV.');
@@ -248,6 +311,75 @@ describe('PublicProfilePageComponent', () => {
     expect(compiled.querySelector('.profile-banner img')).toBeNull();
   });
 
+  it('shows the personal links and workplace the account filled in, like its own profile', () => {
+    setUp(
+      adminViewOfProfile,
+      [],
+      'ADMIN',
+      miniOf(adminViewOfProfile),
+      provideSpanishI18n(),
+      adminDetails,
+    );
+
+    const links = compiled.querySelectorAll<HTMLAnchorElement>('.extended-fields a.social-link');
+    expect(links.length).toBe(1);
+    expect(links[0].href).toBe('https://www.linkedin.com/in/betoq');
+    expect(compiled.textContent).toContain('UTN FRC');
+  });
+
+  it('offers no way to edit the account, since the cards are read only', () => {
+    setUp(
+      adminViewOfProfile,
+      [],
+      'ADMIN',
+      miniOf(adminViewOfProfile),
+      provideSpanishI18n(),
+      adminDetails,
+    );
+
+    expect(compiled.querySelector('.extended-fields button')).toBeNull();
+    expect(compiled.querySelector('.extended-fields form')).toBeNull();
+    expect(compiled.querySelector('.extended-fields input')).toBeNull();
+    expect(compiled.textContent).not.toContain('Editar');
+  });
+
+  describe('a PROFESSOR looking at an account', () => {
+    it('draws the optional data and the flag, but no e-mail and no activity', () => {
+      setUp(
+        publicProfile,
+        [],
+        'PROFESSOR',
+        miniOf(publicProfile),
+        provideSpanishI18n(),
+        professorDetails,
+      );
+
+      expect(compiled.querySelector('.extended-fields')).not.toBeNull();
+      expect(compiled.textContent).toContain('Datos del perfil');
+      expect(compiled.textContent).toContain('Email visible para el curso');
+      expect(compiled.textContent).not.toContain('beto@frc.utn.edu.ar');
+      expect(compiled.textContent).not.toContain('Actividad de la cuenta');
+    });
+  });
+
+  describe('a GESTOR looking at an account', () => {
+    it('shows the e-mail the backend sent when the person made it visible', () => {
+      const withEmail = { ...professorDetails, email: 'ana@frc.utn.edu.ar' };
+      setUp(publicProfile, [], 'GESTOR', miniOf(publicProfile), provideSpanishI18n(), withEmail);
+
+      expect(compiled.textContent).toContain('ana@frc.utn.edu.ar');
+      expect(compiled.textContent).not.toContain('Actividad de la cuenta');
+    });
+  });
+
+  it('shows the hint, and no cards, when the backend gave no extended profile', () => {
+    setUp(publicProfile, [], 'PROFESSOR');
+
+    expect(detailsRequests).toBe(1);
+    expect(compiled.querySelector('.extended-fields')).toBeNull();
+    expect(compiled.querySelector('.hint')).not.toBeNull();
+  });
+
   describe('a STUDENT looking at a classmate', () => {
     const classmate: PublicProfile = {
       ...publicProfile,
@@ -267,7 +399,7 @@ describe('PublicProfilePageComponent', () => {
       expect(compiled.textContent).toContain('brunod');
       expect(compiled.textContent).toContain('Cursando Programación IV.');
       expect(compiled.textContent).toContain('perfil público');
-      expect(compiled.querySelector('.admin-fields')).toBeFalsy();
+      expect(compiled.querySelector('.extended-fields')).toBeFalsy();
       expect(compiled.querySelector<HTMLImageElement>('.profile-banner img')?.src).toBe(
         'https://storage.example/classmate-banner.webp',
       );
@@ -277,6 +409,7 @@ describe('PublicProfilePageComponent', () => {
       setUp(classmate, [], 'STUDENT');
 
       expect(profileRequests).toBe(0);
+      expect(detailsRequests).toBe(0);
       expect(adminListings).toBe(0);
     });
 
@@ -320,9 +453,17 @@ describe('PublicProfilePageComponent', () => {
   });
 
   it('still asks staff for the full profile and the directory', () => {
-    setUp(adminViewOfProfile, [], 'ADMIN');
+    setUp(
+      adminViewOfProfile,
+      [],
+      'ADMIN',
+      miniOf(adminViewOfProfile),
+      provideSpanishI18n(),
+      adminDetails,
+    );
 
     expect(profileRequests).toBe(1);
+    expect(detailsRequests).toBe(1);
     expect(profileOptions).toEqual({ quiet: true });
     expect(adminListings).toBe(1);
   });

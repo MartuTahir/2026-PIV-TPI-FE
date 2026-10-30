@@ -32,6 +32,8 @@ export interface TemplateSyncRequest {
   readonly expectedRefs: readonly TemplateRefExpectation[];
   /** Continuation of the same save after its fresh validation finishes. */
   readonly operationId?: string;
+  /** Message the professor wrote for this save. It is required and travels only in the body. */
+  readonly commitMessage: string;
 }
 
 /** A save has started its own execution; no template content has been committed. */
@@ -151,6 +153,10 @@ export interface RefactoringBaseline {
   readonly status: RefactoringBaselineStatus;
   readonly templateCommitSha: string;
   readonly testsCommitSha: string | null;
+  /** Starter identity hash; absent on a pre-source-hash response. */
+  readonly sourceHash?: string | null;
+  /** Language of the starter; absent on a pre-source-hash response. */
+  readonly language?: string | null;
   readonly failingTests: readonly string[];
   readonly passingTests: readonly string[];
   readonly metrics: RefactoringMetrics | null;
@@ -237,6 +243,12 @@ export const CHALLENGE_PROVISIONING_PROBLEM = 'challenge-provisioning';
 
 /** `code` of the same refusal when the body carries no usable `type`. */
 export const CHALLENGE_PROVISIONING_CODE = 'PRACTICAL_CHALLENGE_PROVISIONING';
+
+/** Problem type slug of a template sync whose expected refs are not the current ones. */
+export const TEMPLATE_REPOSITORY_CONFLICT_PROBLEM = 'repository-conflict';
+
+/** `code` of the same refusal when the body carries no usable `type`. */
+export const TEMPLATE_REPOSITORY_CONFLICT_CODE = 'PRACTICAL_REPOSITORY_CONFLICT';
 
 /**
  * Whether a failed read is the transient "repository still being created" refusal: a 409 whose

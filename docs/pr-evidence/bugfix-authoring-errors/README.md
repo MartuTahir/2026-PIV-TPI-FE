@@ -5,6 +5,11 @@ the actual frontend with fixed API responses, not real Java compilation, Sandbox
 GitHub commits, or production publication. The UI uses its Spanish locale; captions and review
 documentation are in English.
 
+These historical captures predate the required commit-message save prompt. The updated
+flow asks for that message before starting validation; the screenshots document feedback
+states rather than the complete current save interaction. Current behavior is covered by
+the authoring component, service and mock tests.
+
 The mock recipes and scenario limitations are documented in
 [practical-authoring-api.md](../../../mock-server/practical-authoring-api.md).
 

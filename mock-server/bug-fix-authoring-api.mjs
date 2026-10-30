@@ -172,6 +172,10 @@ export function registerBugFixAuthoringMock(app, { requireSession }) {
   });
   router.post('/template/sync', (req, res) => {
     const state = stateOf(req);
+    const commitMessage = req.body?.commit_message;
+    if (typeof commitMessage !== 'string' || !commitMessage.trim()) {
+      return problem(res, 400, 'VALIDATION_ERROR');
+    }
     const files = req.body?.files ?? [];
     if (misplaced(files)) return problem(res, 400, 'PRACTICAL_TEST_SOURCE_MISPLACED');
     const operationId = req.body?.operation_id;
