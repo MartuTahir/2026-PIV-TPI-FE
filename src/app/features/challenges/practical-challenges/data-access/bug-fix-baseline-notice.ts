@@ -100,6 +100,22 @@ export function bugFixAuthoringRequestProblem(failure: unknown, fallback: string
   }
 }
 
+/**
+ * Text for a failed read of the template files. A lapsed session and a denied permission say what
+ * happened, but the rest of {@link bugFixAuthoringRequestProblem} speaks of a draft or of saving,
+ * which a read has neither of, so every other failure keeps the plain load error.
+ */
+export function bugFixAuthoringReadProblem(failure: unknown, fallback: string): string {
+  switch (httpStatus(failure)) {
+    case 401:
+      return `${KEY}.errors.sessionExpired`;
+    case 403:
+      return `${KEY}.errors.forbidden`;
+    default:
+      return fallback;
+  }
+}
+
 /** Maps authoritative save refusals to localized recovery instructions. */
 export function bugFixSaveRequestProblem(failure: unknown): string | undefined {
   const code = requestCode(failure);
