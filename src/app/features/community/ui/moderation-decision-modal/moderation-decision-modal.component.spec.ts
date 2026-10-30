@@ -65,11 +65,31 @@ describe('ModerationDecisionModalComponent', () => {
     expect(confirmed).toEqual([]);
   });
 
+  it('restores without a reason: the field says it is optional and the host gets it empty', () => {
+    open('restore');
+
+    expect(host.querySelector('generic-textarea')?.textContent).toContain('Opcional');
+    button('Restaurar contenido').click();
+    fixture.detectChanges();
+
+    expect(reasonError()).toBe('');
+    expect(confirmed).toEqual(['']);
+  });
+
+  it('still asks for a reason to reject a report', () => {
+    open('dismiss');
+    button('Rechazar reporte').click();
+    fixture.detectChanges();
+
+    expect(reasonError()).toContain('La razón es obligatoria');
+    expect(confirmed).toEqual([]);
+  });
+
   it('hands the trimmed reason to the host', () => {
     open('dismiss');
     type('   no incumple las normas   ');
 
-    button('Desestimar reporte').click();
+    button('Rechazar reporte').click();
     fixture.detectChanges();
 
     expect(confirmed).toEqual(['no incumple las normas']);
@@ -89,7 +109,7 @@ describe('ModerationDecisionModalComponent', () => {
     expect(host.textContent).toContain('todos los reportes pendientes sobre él se resuelven');
 
     open('dismiss');
-    expect(host.textContent).toContain('se desestiman todos los reportes pendientes');
+    expect(host.textContent).toContain('se rechazan todos los reportes pendientes');
   });
 
   it('quotes the content at stake so the moderator confirms what it is', () => {

@@ -160,6 +160,7 @@ export class AttendanceQrProjectorComponent {
       organizationSlugFromUrl(this.router.url),
       this.tokenStore.organizationSlug(),
     );
+    if (!slug) return '';
     return `${origin}${attendanceScanPath(slug)}#c=${encodeURIComponent(this.classId())}&t=${encodeURIComponent(token)}`;
   });
 

@@ -143,6 +143,8 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
       value: computed(() => (loaded ? courses.find(c => c.courseId === courseId()) : undefined)),
       isLoading: signal(options.accounting?.loading ?? false),
       error: signal(failureOf(options.accounting)),
+      accountingError: signal(failureOf(options.accounting)),
+      noCourse: signal(false),
       reload: vi.fn<() => void>(),
       applyEquipped: vi.fn<(equipped: readonly string[]) => void>(),
       reloadItems: vi.fn<() => void>(),

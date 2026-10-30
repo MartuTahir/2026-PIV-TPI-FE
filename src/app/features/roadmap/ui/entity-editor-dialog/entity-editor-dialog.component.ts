@@ -121,6 +121,12 @@ import { Icon3dComponent } from '../icon-3d/icon-3d.component';
 import { MonacoEditorComponent } from '../../../challenges/practical-challenges/ui/monaco/monaco-editor.component';
 import { ATTACHMENT_TYPE_LABEL, ICON_KEY_LABEL, NODE_TYPE_LABEL } from '../labels';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { QuizEditActionComponent } from '../../../challenges/ui/quiz-edit-action/quiz-edit-action.component';
+import {
+  QuizEditAvailability,
+  offersQuizEdit,
+  quizEditAvailability,
+} from '../../../challenges/utils/quiz-edit-availability.util';
 import {
   countIsInvalid,
   countOf,
@@ -262,6 +268,7 @@ interface PublishedResource {
   standalone: true,
   imports: [
     AllowedItemsPickerComponent,
+    QuizEditActionComponent,
     OverlayFocusDirective,
     GenericBadge,
     GenericButton,
@@ -317,6 +324,10 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly initialAvailable = input(true);
   /** The Motor archived the saved challenge (T-32.1): the dialog explains how to fix the node. */
   readonly challengeUnavailable = input(false);
+  /** Who is editing the node: the quiz questions of a challenge are offered only to its author. */
+  readonly currentUserId = input<string | null>(null);
+  /** An administrator manages every challenge, as in the catalog. */
+  readonly isAdmin = input(false);
   readonly initialIconKey = input<IconKey | undefined>(undefined);
   /** Courses material the reading node is linked to (HU-04); undefined when none. */
   readonly initialContentId = input<string | undefined>(undefined);
@@ -859,6 +870,31 @@ export class EntityEditorDialogComponent implements OnInit {
 
   readonly createdChallengeType = computed(() =>
     this.nodeType() === 'practical-challenge' ? 'PRACTICAL' : 'THEORETICAL',
+  );
+
+  /**
+   * The "Editar preguntas" action of the chosen theoretical challenge, with the same rule as the
+   * catalog panel: only its author or an administrator gets it, and an archived one shows it closed
+   * while it is still the chosen one; a replacement picked for it is judged on its own.
+   * Null when the action is not offered, so the generic "Editar" stays for practical challenges.
+   */
+  readonly chosenQuizEdit = computed<QuizEditAvailability | null>(() => {
+    if (!this.canAuthorChallenge() || this.createdChallengeType() !== 'THEORETICAL') return null;
+    const id = this.challengeId();
+    const item = this.challengeCatalog().challenges.find(c => c.challengeId === id);
+    const canManage = this.isAdmin() || (!!item && item.authorId === this.currentUserId());
+    if (!offersQuizEdit({ type: 'THEORETICAL' }, canManage)) return null;
+    return quizEditAvailability({
+      status: this.archivedChallengeChosen() ? 'ARCHIVED' : 'PUBLISHED',
+    });
+  });
+
+  /** A theoretical challenge someone else authored: neither its data nor its questions are ours. */
+  readonly chosenChallengeLocked = computed(
+    () =>
+      this.canAuthorChallenge() &&
+      this.createdChallengeType() === 'THEORETICAL' &&
+      this.chosenQuizEdit() === null,
   );
 
   chooseAnotherChallenge(): void {
