@@ -991,6 +991,34 @@ describe('BadgesCatalogPageComponent', () => {
       expect(comp.repeatedRule()).toBeNull();
     });
 
+    it('does not take «complete node Y» for a repeat of «complete node X»', async () => {
+      const nodeX = {
+        ...NODE_BADGE,
+        badgeId: 'b-x',
+        type: 'CROSS_CUTTING' as const,
+        nodeId: 'n-x',
+      };
+      const comp = await open([nodeX]);
+
+      comp.type.set('CROSS_CUTTING');
+      comp.criterion.set('SPECIFIC_MANDATORY_NODE');
+      comp.nodeId.set('n-y');
+      expect(comp.repeatedRule()).toBeNull();
+
+      comp.nodeId.set('n-x');
+      expect(comp.repeatedRule()?.badgeId).toBe('b-x');
+    });
+
+    it('warns when a «complete node» badge targets a node that already has a badge of a node', async () => {
+      const comp = await open([NODE_BADGE]);
+
+      comp.type.set('CROSS_CUTTING');
+      comp.criterion.set('SPECIFIC_MANDATORY_NODE');
+      comp.nodeId.set(NODE_BADGE.nodeId ?? null);
+
+      expect(comp.repeatedRule()?.badgeId).toBe(NODE_BADGE.badgeId);
+    });
+
     it('warns when the node chosen already has a badge', async () => {
       const comp = await open([NODE_BADGE]);
 

@@ -771,7 +771,9 @@ export class BadgesCatalogPageComponent {
     if (this.ruleLocked() || this.ruleUnchanged()) return null;
     const self = this.editing()?.badgeId;
     const nodeId = this.nodeId();
-    if (this.type() === 'PER_NODE') {
+    // A rule with a node (a badge of a node or «complete this node») is the same node and criterion,
+    // whatever its type, as in the backend: another node is another rule.
+    if (this.showNode()) {
       if (!nodeId) return null;
       return (
         this.badges().find(
@@ -799,7 +801,7 @@ export class BadgesCatalogPageComponent {
 
   /** Editing a badge and leaving its rule as it was saved. */
   private ruleUnchanged(): boolean {
-    const baseline = this.editBaseline;
+    const baseline = this.editBaseline();
     if (!this.editing() || !baseline) return false;
     return (
       this.type() === baseline.type &&
@@ -920,7 +922,7 @@ export class BadgesCatalogPageComponent {
     this.ruleLocked.set(
       badge.type === 'CROSS_CUTTING' && !REWARD_KINDS.some(kind => kind === badge.criterion),
     );
-    this.editBaseline = {
+    this.editBaseline.set({
       name: badge.name,
       description: badge.description ?? '',
       icon: this.iconSel(),
@@ -929,7 +931,7 @@ export class BadgesCatalogPageComponent {
       criterion: badge.criterion ?? null,
       value: badge.valueCriterion ?? null,
       nodeId: badge.nodeId ?? null,
-    };
+    });
     this.type.set(badge.type);
     this.criterion.set(badge.criterion ?? null);
     this.valueCriterion.set(badge.valueCriterion ?? null);
@@ -1271,7 +1273,7 @@ export class BadgesCatalogPageComponent {
     this.showForm.set(false);
     this.editing.set(null);
     this.ruleLocked.set(false);
-    this.editBaseline = null;
+    this.editBaseline.set(null);
     this.discardOpen.set(false);
     this.description.set('');
     this.errorKey.set(null);
@@ -1324,7 +1326,7 @@ export class BadgesCatalogPageComponent {
   }
 
   /** What the edit form opened with, to tell whether the teacher changed something. */
-  private editBaseline: {
+  private readonly editBaseline = signal<{
     name: string;
     description: string;
     icon: string | null;
@@ -1333,12 +1335,12 @@ export class BadgesCatalogPageComponent {
     criterion: BadgeCriterion | null;
     value: number | null;
     nodeId: string | null;
-  } | null = null;
+  } | null>(null);
 
   /** The form holds something the teacher typed or chose that closing would lose. */
   protected readonly formDirty = computed(() => {
     if (!this.showForm()) return false;
-    const baseline = this.editBaseline;
+    const baseline = this.editBaseline();
     if (this.editing() && baseline) {
       return (
         this.name() !== baseline.name ||
