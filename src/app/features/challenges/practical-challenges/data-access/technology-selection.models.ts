@@ -26,6 +26,8 @@ export interface TechnologyOption {
   readonly name: string;
   /** Challenge language code (`JAVA`), null for a framework entry such as Angular. */
   readonly language: string | null;
+  /** Framework on top of the language (`angular`); absent or null for a standalone language. */
+  readonly framework?: string | null;
   readonly kind: TechnologyKind;
   readonly available: boolean;
   /** Free text published by the backend while the technology is unavailable. */
@@ -124,6 +126,18 @@ export function technologyKindOf(
 }
 
 /**
+ * Whether a catalog entry is a language a challenge can be written in on its own, as the backend
+ * defines it: it has a language and no framework. A framework (Angular) and an application
+ * persistence (H2) are not: each needs a host, so it is never the one file a bug hunting or code
+ * completion challenge shows.
+ * @param option the catalog entry
+ * @returns true for a standalone language
+ */
+export function isStandaloneLanguage(option: TechnologyOption): boolean {
+  return option.language !== null && !option.framework && option.kind !== 'persistence';
+}
+
+/**
  * Reads the technologies the catalog lists, available or not, in backend order.
  * @param entries the `technologies` array of the camel-cased catalog payload
  * @returns the options; an entry without id or availability rejects the catalog, one without a
@@ -155,6 +169,7 @@ export function parseTechnologyOptions(entries: readonly unknown[]): readonly Te
       id: entry['id'],
       name: typeof entry['displayName'] === 'string' ? entry['displayName'] : entry['id'],
       language: optionalString(entry['language']),
+      framework: optionalString(entry['framework']),
       kind: technologyKindOf(roles, capabilities),
       available: entry['available'],
       reason: optionalString(entry['availabilityReason']),
