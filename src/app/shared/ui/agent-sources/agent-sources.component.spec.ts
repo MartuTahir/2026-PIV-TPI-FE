@@ -118,7 +118,7 @@ describe('AgentSourcesComponent', () => {
     fixture.detectChanges();
     expect(component.isOpen()).toBe(true);
 
-    button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     fixture.detectChanges();
 
     expect(component.isOpen()).toBe(false);

@@ -588,6 +588,10 @@ export interface CourseChannelMessage {
       word-break: normal;
       hyphens: none;
       line-height: 1.4;
+    }
+
+    /* Only the plain-text spans keep their line breaks: the template's own spaces stay collapsed. */
+    .message__text > span {
       white-space: pre-wrap;
     }
 
@@ -646,8 +650,7 @@ export interface CourseChannelMessage {
       font-weight: 700;
       text-decoration: underline;
       text-underline-offset: 0.2em;
-      overflow-wrap: break-word;
-      word-break: break-all;
+      overflow-wrap: anywhere;
       min-width: 0;
     }
 
@@ -737,9 +740,6 @@ export interface CourseChannelMessage {
     .message--agent app-agent-sources {
       display: block;
       min-width: 0;
-      margin-top: 0.25rem;
-      padding-top: 0.35rem;
-      border-top: 1px solid color-mix(in srgb, var(--tpi-primary, #6366f1) 20%, transparent);
     }
   `,
   host: { '[class.message-compact]': 'compact' },
@@ -901,8 +901,8 @@ export class ChannelMessageItemComponent {
   }
 
   protected readonly cleanText = computed(() => {
-    const raw = this.message().text;
-    return this.message().agent ? stripInlineCitations(raw) : raw;
+    const { text, agent, citations } = this.message();
+    return agent && (citations?.length ?? 0) > 0 ? stripInlineCitations(text) : text;
   });
 
   private async copyText(): Promise<void> {

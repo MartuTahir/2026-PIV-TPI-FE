@@ -14,8 +14,8 @@ let nextSourcesId = 0;
  */
 @Component({
   selector: 'app-agent-sources',
-  standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(document:keydown.escape)': 'onEscape()' },
   imports: [GenericIcon, GenericIconButton, GenericTooltip, TPipe],
   templateUrl: './agent-sources.component.html',
   styleUrl: './agent-sources.component.css',
@@ -32,12 +32,11 @@ export class AgentSourcesComponent {
 
   protected readonly contentId = `agent-sources-content-${++nextSourcesId}`;
 
-  /** Names of the cited documents, once each, for reference. */
-  readonly documents = computed(() => [
-    ...new Set(this.citations().map(citation => citation.documentName)),
-  ]);
-
   onMouseEnter(): void {
+    // Touch screens emulate mouseenter on tap: there only the click (pin) opens the sources.
+    if (typeof matchMedia === 'function' && !matchMedia('(hover: hover)').matches) {
+      return;
+    }
     this.hovered.set(true);
   }
 

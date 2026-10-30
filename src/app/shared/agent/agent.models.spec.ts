@@ -96,4 +96,14 @@ describe('agent models', () => {
     expect(stripInlineCitations('(ver guia.pdf) Inicio de texto.')).toBe('Inicio de texto.');
     expect(stripInlineCitations('Sin citas en el texto')).toBe('Sin citas en el texto');
   });
+
+  it('keeps parentheticals that are not file citations and the line breaks of the text', () => {
+    expect(stripInlineCitations('Mirá el esquema (ver Figura 3) y seguí.')).toBe(
+      'Mirá el esquema (ver Figura 3) y seguí.',
+    );
+    expect(stripInlineCitations('Paso 1\n\n: detalle (ver guia.pdf)')).toBe('Paso 1\n\n: detalle');
+    expect(stripInlineCitations('Ver (ver apunte (v2).pdf) aparte')).toBe(
+      'Ver (ver apunte (v2).pdf) aparte',
+    );
+  });
 });

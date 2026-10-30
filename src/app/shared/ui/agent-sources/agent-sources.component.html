@@ -14,9 +14,8 @@
           class="agent-sources-toggle"
           [attr.aria-expanded]="isOpen()"
           [attr.aria-label]="'agent.sources.toggleAria' | t"
-          [attr.aria-controls]="contentId"
+          [attr.aria-controls]="isOpen() ? contentId : null"
           (click)="togglePin()"
-          (keydown.escape)="onEscape()"
         >
           <generic-icon
             class="agent-sources-chevron"
@@ -32,8 +31,6 @@
       <div
         [id]="contentId"
         class="agent-sources-content"
-        role="region"
-        [attr.aria-label]="'agent.sources.toggleAria' | t"
       >
         <ol class="sources">
           @for (citation of citations(); track $index) {

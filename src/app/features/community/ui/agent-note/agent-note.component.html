@@ -14,7 +14,7 @@
           <span>{{ statusKey() | t }}</span>
         </p>
       } @else if (hasText()) {
-        <div class="agent-note-text">{{ note().contentMarkdown }}</div>
+        <div class="agent-note-text">{{ text() }}</div>
         <app-agent-sources [citations]="note().citations ?? []" />
       } @else {
         <p class="agent-note-status">{{ statusKey() | t }}</p>

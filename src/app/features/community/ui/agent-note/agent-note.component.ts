@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import { GenericBadge, GenericCard, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { stripInlineCitations } from '../../../../shared/agent/agent.models';
 import { AgentSourcesComponent } from '../../../../shared/ui/agent-sources/agent-sources.component';
 import {
   AGENT_NOTE_STATUSES,
@@ -34,6 +35,12 @@ export class AgentNoteComponent {
   readonly hasText = computed(
     () => this.status() === 'READY' && !!this.note().contentMarkdown?.trim(),
   );
+
+  /** The answer without its inline `(ver archivo.pdf)`: the sources are listed below it. */
+  readonly text = computed(() => {
+    const { contentMarkdown, citations } = this.note();
+    return (citations?.length ?? 0) > 0 ? stripInlineCitations(contentMarkdown ?? '') : contentMarkdown;
+  });
 
   /** i18n key of the line shown instead of a text. */
   readonly statusKey = computed(() => `community.agentNote.status.${this.status()}`);
