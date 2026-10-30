@@ -20989,7 +20989,11 @@
       "items": "Itens do mercado que o aluno pode usar neste desafio."
     },
     "editResourceAria": "Editar {{ name }}",
-    "replaceResourceAria": "Substituir {{ name }}"
+    "replaceResourceAria": "Substituir {{ name }}",
+    "wizard": {
+      "previous": "Voltar",
+      "next": "Avançar"
+    }
   },
   "courseEditor": {
     "backToCourse": "Voltar ao curso",

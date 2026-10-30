@@ -86,7 +86,10 @@ export class Icon3dComponent implements AfterViewInit, OnDestroy {
       return;
     }
 
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    // One renderer per instance, reused: creating a new one on every icon change leaked a WebGL
+    // context each time, and browsers cap them (after that the canvas falls back to software).
+    const renderer =
+      this.renderer ?? new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     renderer.setSize(size, size, false);
     this.renderer = renderer;
 
@@ -106,6 +109,16 @@ export class Icon3dComponent implements AfterViewInit, OnDestroy {
     scene.add(orientIconForCamera(iconKey, buildIconObject(iconKey), ICON_CAMERA_POSITION));
 
     renderer.render(scene, camera);
+
+    // The scene is rebuilt per icon: release its geometry and materials so the cache — not the GPU —
+    // is what keeps a rendered icon around.
+    scene.traverse(object => {
+      const mesh = object as THREE.Mesh;
+      mesh.geometry?.dispose();
+      const material = mesh.material;
+      if (Array.isArray(material)) material.forEach(entry => entry.dispose());
+      else material?.dispose();
+    });
 
     try {
       const copy = document.createElement('canvas');

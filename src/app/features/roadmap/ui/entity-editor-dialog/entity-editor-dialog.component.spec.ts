@@ -2532,6 +2532,42 @@ describe('EntityEditorDialogComponent — icon of the node', () => {
     fixture.detectChanges();
   }
 
+  it('walks the tabs with next and back, and saves only at the end', async () => {
+    await open();
+
+    // This node has no prerequisites, so configuration is the last step.
+    expect(component.activeTab()).toBe('identity');
+    expect(component.isFirstStep()).toBe(true);
+    expect(component.isLastStep()).toBe(false);
+
+    component.nextStep();
+    expect(component.activeTab()).toBe('availability');
+    expect(component.isLastStep()).toBe(true);
+
+    fixture.detectChanges();
+    const lastStep = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(lastStep).toContain(es.entityEditor.save);
+
+    component.previousStep();
+    expect(component.activeTab()).toBe('identity');
+
+    fixture.detectChanges();
+    const firstStep = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(firstStep).toContain(es.entityEditor.wizard.next);
+    expect(firstStep).not.toContain(es.entityEditor.wizard.previous);
+  });
+
+  it('does not move forward while the node has no title', async () => {
+    await open();
+    component.title.set('');
+
+    component.nextStep();
+
+    // Information is the step that gates the way forward; the form says what is missing.
+    expect(component.activeTab()).toBe('identity');
+    expect(component.titleFieldError()).not.toBe('');
+  });
+
   it('offers the catalogue as a compact select, one choice per icon', async () => {
     await open();
     const select = (fixture.nativeElement as HTMLElement).querySelector('generic-select');

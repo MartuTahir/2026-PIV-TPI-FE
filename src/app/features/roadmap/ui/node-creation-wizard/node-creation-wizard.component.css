@@ -91,3 +91,11 @@
   font-weight: 600;
   overflow-wrap: anywhere;
 }
+
+/*
+ * Text fields keep their height: dragging the corner grew the drawer and hid the buttons below.
+ * TODO(ui-kit): expose a `resize` input on `GenericTextarea` instead of reaching into it.
+ */
+generic-textarea ::ng-deep textarea {
+  resize: none;
+}

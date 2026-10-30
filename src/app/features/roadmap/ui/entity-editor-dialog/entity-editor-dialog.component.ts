@@ -1062,6 +1062,47 @@ export class EntityEditorDialogComponent implements OnInit {
     return tabs;
   });
 
+  /** Position of the current step among the tabs, or -1 for the panels without tabs. */
+  private readonly stepIndex = computed(() =>
+    this.tabs().findIndex(tab => tab.id === this.activeTab()),
+  );
+
+  /** First step of the wizard: nothing to go back to. */
+  readonly isFirstStep = computed(() => this.stepIndex() <= 0);
+
+  /** Last step: the only one that saves. A node without prerequisites ends on configuration. */
+  readonly isLastStep = computed(() => {
+    if (!this.showTabs()) return true;
+    const tabs = this.tabs();
+    return this.stepIndex() === tabs.length - 1;
+  });
+
+  /**
+   * Whether the current step can be left. Only the information tab gates the way forward: a node
+   * without a name cannot be saved, and saying it here saves the trip to the last step. The rest of
+   * the form is checked when it is saved, where the blocking error already covers every tab.
+   */
+  readonly canAdvance = computed(() => !this.titleError() && !!this.title().trim());
+
+  /** Moves to the next step, or says what the current one is missing. */
+  nextStep(): void {
+    if (this.isLastStep()) return;
+    if (!this.canAdvance()) {
+      this.submitted.set(true);
+      return;
+    }
+    const tabs = this.tabs();
+    const next = tabs[this.stepIndex() + 1];
+    if (next) this.activeTab.set(next.id as NodeEditorTab);
+  }
+
+  /** Moves to the previous step; the first one has nowhere to go. */
+  previousStep(): void {
+    if (this.isFirstStep()) return;
+    const previous = this.tabs()[this.stepIndex() - 1];
+    if (previous) this.activeTab.set(previous.id as NodeEditorTab);
+  }
+
   /** `id` of the panel a tab controls; `GenericTabs` derives the tab's own id the same way. */
   tabPanelId(tab: NodeEditorTab): string {
     return `${TAB_PREFIX}-panel-${tab}`;

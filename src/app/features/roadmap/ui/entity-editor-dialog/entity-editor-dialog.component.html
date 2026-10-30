@@ -1320,9 +1320,20 @@
       <generic-button variant="ghost" size="sm" (click)="requestCancel()">
         {{ 'entityEditor.cancel' | t }}
       </generic-button>
-      <generic-button size="sm" [disabled]="saveBlocked()" (click)="save()">
-        {{ 'entityEditor.save' | t }}
-      </generic-button>
+      @if (showTabs() && !isLastStep()) {
+        @if (!isFirstStep()) {
+          <generic-button variant="ghost" size="sm" (click)="previousStep()">
+            {{ 'entityEditor.wizard.previous' | t }}
+          </generic-button>
+        }
+        <generic-button size="sm" (click)="nextStep()">
+          {{ 'entityEditor.wizard.next' | t }}
+        </generic-button>
+      } @else {
+        <generic-button size="sm" [disabled]="saveBlocked()" (click)="save()">
+          {{ 'entityEditor.save' | t }}
+        </generic-button>
+      }
     }
   </div>
 </generic-drawer>

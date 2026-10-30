@@ -20991,7 +20991,11 @@
       "items": "Market items the student may use in this challenge."
     },
     "editResourceAria": "Edit {{ name }}",
-    "replaceResourceAria": "Replace {{ name }}"
+    "replaceResourceAria": "Replace {{ name }}",
+    "wizard": {
+      "previous": "Back",
+      "next": "Next"
+    }
   },
   "courseEditor": {
     "backToCourse": "Back to the course",

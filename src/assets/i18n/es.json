@@ -20991,7 +20991,11 @@
       "items": "Ítems del mercado que el alumno puede usar en este desafío."
     },
     "editResourceAria": "Editar {{ name }}",
-    "replaceResourceAria": "Reemplazar {{ name }}"
+    "replaceResourceAria": "Reemplazar {{ name }}",
+    "wizard": {
+      "previous": "Atrás",
+      "next": "Siguiente"
+    }
   },
   "courseEditor": {
     "backToCourse": "Volver al curso",
