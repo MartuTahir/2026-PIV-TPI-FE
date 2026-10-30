@@ -3472,6 +3472,11 @@
         "title": "Não foi possível criar a insígnia",
         "titleEdit": "Não foi possível salvar a insígnia",
         "duplicateName": "Já existe uma insígnia com este nome no curso. Escolha outro nome.",
+        "duplicateRule": "Já existe uma insígnia com esta regra no curso. Altere o valor ou edite a que já existe.",
+        "valueOutOfRange": "O valor não está dentro do permitido. Revise e tente novamente.",
+        "criterionNotAllowed": "Esse critério já vem com uma insígnia da plataforma. Escolha outro.",
+        "visibilityTitle": "Não foi possível alterar a insígnia",
+        "visibilityGeneric": "Não conseguimos ocultar ou mostrar a insígnia. Tente novamente em alguns minutos.",
         "forbidden": "Você não tem permissões de edição neste curso.",
         "invalid": "O critério, valor ou ícone é inválido. Verifique-os e tente novamente.",
         "invalidEdit": "O nome, a descrição ou o ícone são inválidos. Verifique-os e tente novamente.",
@@ -3484,11 +3489,31 @@
       },
       "bar": "Catálogo de insígnias",
       "total": "{{ n }} no total",
+      "searchLabel": "Buscar insígnias",
+      "searchPlaceholder": "Buscar por nome ou descrição",
+      "clearSearch": "Limpar busca",
+      "viewLabel": "Visualização das insígnias",
+      "viewCards": "Cartões",
+      "viewCardsTitle": "Ver como cartões",
+      "viewList": "Lista",
+      "viewListTitle": "Ver como lista",
+      "tableCaption": "Insígnias do curso",
+      "colName": "Insígnia",
+      "colDescription": "Descrição",
+      "colCategory": "Categoria",
+      "colOrigin": "Origem",
+      "colActions": "Ações",
       "back": "◀ Voltar ao curso",
       "newTitle": "Nova insígnia",
       "editTitle": "Editar insígnia",
       "edit": "Editar",
       "editAria": "Editar a insígnia {{ name }}",
+      "openAria": "Ver o detalhe de {{ name }}",
+      "detail": {
+        "how": "Como se conquista",
+        "about": "Sobre esta insígnia",
+        "close": "Fechar"
+      },
       "editBlocked": "Não é possível editar: falta o critério na regra dela.",
       "delete": "Excluir",
       "deleteAria": "Excluir a insígnia {{ name }}",
@@ -3506,6 +3531,18 @@
       "criterion": "Critério",
       "pickCriterion": "Escolher critério…",
       "value": "Valor",
+      "valueXp": "XP que o aluno deve acumular (por exemplo, 500).",
+      "valueLevel": "Nível que o aluno deve alcançar (por exemplo, 3).",
+      "valueLevelOf": "Nível que o aluno deve alcançar (seu curso tem {{ max }} níveis).",
+      "valueTopPercent": "Percentual superior do ranking, de 1 a 50 (por exemplo, 10).",
+      "hide": "Ocultar",
+      "hideAria": "Ocultar a insígnia {{ name }} neste curso",
+      "show": "Mostrar novamente",
+      "showAria": "Mostrar novamente a insígnia {{ name }} neste curso",
+      "hiddenTag": "Oculta",
+      "hiddenExplanation": "Está desligada neste curso: não é concedida nem aparece para os alunos. Quem já a ganhou a mantém.",
+      "showHidden": "Ver ocultas ({{ count }})",
+      "hideHidden": "Não ver as ocultas",
       "valueStreakDays": "Dias de sequência (por exemplo, 7).",
       "node": "Nó",
       "pickNode": "Escolher nó…",
@@ -3514,20 +3551,54 @@
       "cancel": "Cancelar",
       "new": "＋ Nova insígnia",
       "loading": "Carregando...",
-      "typePerNodeLabel": "por nó",
-      "typeCrossLabel": "transversal",
-      "origin": {
-        "SYSTEM": "Sistema",
-        "TEACHER": "Professor"
+      "category": {
+        "PROGRESS": "Progresso",
+        "PERFORMANCE": "Desempenho",
+        "NODES": "Nós e tempos"
       },
+      "origin": {
+        "SYSTEM": "Da plataforma",
+        "TEACHER": "Do curso"
+      },
+      "systemExplanation": "Vem incluída na plataforma e é igual em todos os cursos. Não pode ser editada nem excluída.",
       "help": {
         "teacherBadge": {
           "title": "Insígnia editável",
           "step1": "Insígnia criada por um professor; pode ser editada."
+        },
+        "purpose": {
+          "title": "Para que servem as insígnias",
+          "step1": "As insígnias reconhecem o que os alunos conquistam no curso: avançar, jogar bem ou concluir certos nós.",
+          "step2": "Servem para desempatar no ranking: se dois alunos têm o mesmo XP, fica acima quem tem mais insígnias; depois se vê quem perdeu menos vidas."
         }
-      }
+      },
+      "categoryExplanation": {
+        "PROGRESS": "Ganha-se pelo que o aluno acumula no curso: XP, nível, sequência ou sua posição no ranking.",
+        "PERFORMANCE": "Ganha-se pela forma como joga: sem perder vidas, sem tentativas extras ou recuperando-se de um erro.",
+        "NODES": "Ganha-se pelos nós que conclui: um específico, um opcional, ser o primeiro ou uma seção em um dia."
+      },
+      "teacherExplanation": "Foi criada pela equipe docente deste curso. Pode ser editada e excluída.",
+      "filterAll": "Todas",
+      "filterCategoryLabel": "Filtrar por categoria",
+      "sortLabel": "Ordenar",
+      "sortNameAsc": "Nome (A–Z)",
+      "sortNameDesc": "Nome (Z–A)",
+      "discardTitle": "Descartar as alterações?",
+      "discardMessage": "O que você escreveu não será salvo.",
+      "discardConfirm": "Descartar",
+      "discardKeep": "Continuar editando",
+      "filterCategoryShort": "Categoria",
+      "filterOriginShort": "Origem",
+      "filterOriginLabel": "Filtrar por origem",
+      "sortShort": "Ordem"
     },
     "mine": {
+      "backLabel": "Curso",
+      "help": {
+        "title": "Para que servem as insígnias",
+        "step1": "As insígnias reconhecem o que você conquista no curso: avançar, jogar bem ou concluir certos nós.",
+        "step2": "Servem para desempatar no ranking: se dois alunos têm o mesmo XP, fica acima quem tem mais insígnias; depois se vê quem perdeu menos vidas."
+      },
       "earned": "Insígnias obtidas",
       "loading": "Carregando suas insígnias...",
       "pending": "Insígnias pendentes",
@@ -3541,7 +3612,200 @@
       "openFromCourse": "Abra o ranking a partir de um dos seus cursos para ver suas insígnias",
       "title": "Minhas insígnias",
       "earnedCount": "Insígnias obtidas ({{ n }})",
+      "viewLabel": "Visualização das insígnias",
+      "viewCards": "Cartões",
+      "viewCardsTitle": "Ver como cartões",
+      "viewList": "Lista",
+      "viewListTitle": "Ver como lista",
+      "tableCaption": "Suas insígnias do curso",
+      "col": {
+        "name": "Insígnia",
+        "how": "Como se conquista",
+        "date": "Data de obtenção"
+      },
+      "detail": {
+        "how": "Como se conquista",
+        "about": "Sobre esta insígnia",
+        "close": "Fechar"
+      },
+      "earnedLabel": "Obtido",
+      "lockedLabel": "Bloqueado",
+      "badgeLabel": "Insígnia",
       "pendingCount": "Insígnias pendentes ({{ n }})"
+    },
+    "rule": {
+      "MIN_XP": "Ganha-se ao acumular {{ value }} XP no curso.",
+      "SECTION_NO_LIVES_LOST": "Ganha-se ao concluir uma seção inteira sem perder nenhuma vida.",
+      "NODE_NO_RETRIES": "Ganha-se ao superar um nó sem precisar de novas tentativas.",
+      "LIFE_RECOVERED": "Ganha-se ao recuperar uma vida com um desafio de recuperação.",
+      "LEVEL_REACHED": "Ganha-se ao chegar ao nível {{ value }}.",
+      "ZONE_P90": "Ganha-se ao entrar nos {{ value }} % melhores do ranking do curso (por XP).",
+      "SPECIFIC_MANDATORY_NODE": "Ganha-se ao concluir o nó obrigatório «{{ node }}».",
+      "OPTIONAL_NODE_COMPLETED": "Ganha-se ao concluir um nó opcional.",
+      "SECTION_IN_ONE_DAY": "Ganha-se ao concluir uma seção inteira no mesmo dia.",
+      "FIRST_ON_NODE": "Ganha-se ao ser o primeiro do curso a superar um nó.",
+      "MAX_STREAK": "Ganha-se ao manter uma sequência de {{ value }} dias seguidos.",
+      "perNodeAuto": "Insígnia por nó — concedida ao concluir o nó escolhido.",
+      "perNode": "Ganha-se ao concluir o nó «{{ node }}».",
+      "perNodeInUnit": "Ganha-se ao concluir o nó «{{ node }}» da unidade «{{ unit }}».",
+      "specificNodeInUnit": "Ganha-se ao concluir o nó obrigatório «{{ node }}» da unidade «{{ unit }}»."
+    },
+    "stats": {
+      "title": "Estatísticas das insígnias",
+      "summary": "Quantos alunos ganharam cada uma, quais ninguém ganhou ainda e qual é a mais ganha.",
+      "loading": "Carregando as estatísticas…",
+      "errorTitle": "Não foi possível carregar as estatísticas",
+      "errorDescription": "Tente novamente em alguns minutos.",
+      "noStudentsTitle": "Ainda não há alunos ativos",
+      "noStudentsDescription": "Quando houver alunos matriculados você verá quantos ganharam cada insígnia.",
+      "awarded": "Insígnias concedidas",
+      "neverEarned": "Que ninguém ganhou ainda",
+      "mostEarned": "A mais ganha",
+      "none": "Nenhuma ainda",
+      "earnedOf": "{{ earned }} de {{ total }} alunos",
+      "nobody": "Ninguém ganhou ainda"
+    },
+    "celebration": {
+      "titleOne": "Você ganhou uma insígnia!",
+      "titleMany": "Você ganhou {{ n }} insígnias!",
+      "subtitle": "Veja o que você conquistou desde a última vez.",
+      "view": "Ver minhas insígnias",
+      "close": "Fechar"
+    },
+    "system": {
+      "badge_first_steps": {
+        "name": "Primeiros passos",
+        "description": "Você concluiu seu primeiro nó obrigatório."
+      },
+      "badge_explorer": {
+        "name": "Explorador",
+        "description": "Você concluiu um nó opcional."
+      },
+      "badge_marathon": {
+        "name": "Maratona",
+        "description": "Você concluiu uma seção inteira em um único dia."
+      },
+      "badge_pioneer": {
+        "name": "Pioneiro",
+        "description": "Você foi o primeiro do curso a concluir um nó."
+      },
+      "badge_perfect_section": {
+        "name": "Seção perfeita",
+        "description": "Você concluiu uma seção inteira sem perder vidas."
+      },
+      "badge_first_try": {
+        "name": "De primeira",
+        "description": "Você passou um nó sem usar novas tentativas."
+      },
+      "badge_second_chance": {
+        "name": "Segunda chance",
+        "description": "Você recuperou uma vida perdida."
+      },
+      "badge_elite_zone": {
+        "name": "Zona de elite",
+        "description": "Você entrou nos 10 % melhores do ranking do curso."
+      }
+    },
+    "tier": {
+      "label": "Metal do ícone",
+      "none": "Original",
+      "BRONZE": "Bronze",
+      "SILVER": "Prata",
+      "GOLD": "Ouro",
+      "PLATINUM": "Platina",
+      "EMERALD": "Esmeralda",
+      "RUBY": "Rubi"
+    },
+    "iconPicker": {
+      "recommendedHint": "Estes combinam melhor com o que a insígnia premia.",
+      "pickRewardHint": "Escolha o que a insígnia premia e os ícones que combinam melhor aparecem primeiro.",
+      "showAll": "Ver todos os ícones ({{ n }})",
+      "showRecommended": "Ver só os recomendados"
+    },
+    "suggested": {
+      "title": "Seu curso não tem insígnias de XP, nível nem sequência",
+      "description": "Comece criando as insígnias sugeridas. Depois você pode alterá-las ou removê-las.",
+      "create": "Criar insígnias sugeridas",
+      "creating": "Criando…",
+      "panelTitle": "Insígnias sugeridas",
+      "cardPick": "Escolher",
+      "cardPicked": "Escolhida",
+      "panelHelp": "Escolha quais criar neste curso. Depois você pode editá-las ou removê-las.",
+      "selectAll": "Escolher todas",
+      "selectNone": "Nenhuma",
+      "selected": "{{ count }} de {{ total }} escolhidas",
+      "createSelected": "Criar {{ count }} insígnias",
+      "exists": "Já existe",
+      "doneTitle": "Insígnias sugeridas",
+      "done": "Insígnias criadas: {{ created }}. Já existiam: {{ existing }}.",
+      "failedTitle": "Não foi possível criar todas as sugeridas",
+      "items": {
+        "xpBronze": "Marco de XP · Bronze",
+        "xpSilver": "Marco de XP · Prata",
+        "xpGold": "Marco de XP · Ouro",
+        "level": "Você subiu de nível",
+        "streak30": "Constância · 30 dias",
+        "streak60": "Constância · 60 dias",
+        "streak90": "Constância · 90 dias"
+      }
+    },
+    "editor": {
+      "groupProgress": "Progresso do aluno",
+      "groupPerformance": "Desempenho",
+      "groupNodes": "Nós e prazos",
+      "pickIconPreview": "Escolha um ícone para ver a insígnia.",
+      "section2": "Quando se ganha",
+      "previewTitle": "Como o aluno a vê",
+      "previewName": "Nome da insígnia",
+      "icon": {
+        "generic_star": "Estrela",
+        "generic_gem": "Gema",
+        "generic_sword": "Espada",
+        "generic_book": "Livro",
+        "generic_lightning": "Raio",
+        "generic_medal": "Medalha",
+        "generic_key": "Chave",
+        "generic_skull": "Caveira",
+        "badge_milestone_xp_bronze": "Troféu de bronze",
+        "badge_milestone_xp_silver": "Troféu de prata",
+        "badge_milestone_xp_gold": "Troféu de ouro",
+        "badge_level_up": "Subida de nível",
+        "badge_streak_flame": "Chama de sequência",
+        "badge_first_steps": "Primeiros passos",
+        "badge_explorer": "Explorador",
+        "badge_marathon": "Maratona",
+        "badge_pioneer": "Pioneiro",
+        "badge_perfect_section": "Seção perfeita",
+        "badge_first_try": "De primeira",
+        "badge_second_chance": "Segunda chance",
+        "badge_elite_zone": "Zona de elite",
+        "badge_boss": "Chefão",
+        "badge_event": "Evento"
+      },
+      "rewardLabel": "O que premia?",
+      "rewardPick": "Escolha o que premia e aqui aparece o que é pedido.",
+      "valueInvalid": "Informe um número inteiro entre 1 e {{ max }}.",
+      "repeatedRuleTitle": "Já existe uma insígnia com esta regra",
+      "repeatedRule": "«{{ name }}» já tem esta regra: não é possível salvar outra igual.",
+      "reward": {
+        "MIN_XP": "XP",
+        "LEVEL_REACHED": "Nível",
+        "MAX_STREAK": "Sequência",
+        "ZONE_P90": "Ranking",
+        "NODE": "Concluir um nó"
+      },
+      "rewardHint": {
+        "MIN_XP": "Ganha-se ao acumular uma quantidade de XP no curso.",
+        "LEVEL_REACHED": "Ganha-se ao chegar a um nível.",
+        "MAX_STREAK": "Ganha-se ao manter uma sequência de dias seguidos com atividade.",
+        "ZONE_P90": "Ganha-se ao entrar nos X % melhores do ranking do curso. São necessários pelo menos 10 alunos.",
+        "NODE": "Ganha-se ao concluir um nó específico do roadmap."
+      },
+      "pickRule": "Escolha quando se ganha e aqui você verá a regra.",
+      "ruleLocked": "A regra não pode ser alterada depois de criar a insígnia. Se precisar de outra regra, crie uma nova insígnia.",
+      "ruleEditNote": "Você pode alterar a regra. Os alunos que já a ganharam a mantêm; a mudança vale para quem ainda não ganhou.",
+      "noMatches": "Sem correspondências",
+      "searchOption": "Digite para buscar"
     },
     "criteria": {
       "MIN_XP": "XP acumulado mínimo",

@@ -3472,6 +3472,11 @@
         "title": "The badge could not be created",
         "titleEdit": "The badge could not be saved",
         "duplicateName": "A badge with this name already exists in the course. Choose another name.",
+        "duplicateRule": "A badge with this rule already exists in the course. Change the value or edit the existing one.",
+        "valueOutOfRange": "The value is not within what is allowed. Check it and try again.",
+        "criterionNotAllowed": "That criterion already comes with a platform badge. Pick another.",
+        "visibilityTitle": "The badge could not be changed",
+        "visibilityGeneric": "We could not hide or show the badge. Try again in a few minutes.",
         "forbidden": "You do not have edit permissions in this course.",
         "invalid": "The criterion, value or icon is not valid. Check them and try again.",
         "invalidEdit": "The name, description or icon are not valid. Check them and try again.",
@@ -3484,11 +3489,31 @@
       },
       "bar": "Badge catalog",
       "total": "{{ n }} in total",
+      "searchLabel": "Search badges",
+      "searchPlaceholder": "Search by name or description",
+      "clearSearch": "Clear search",
+      "viewLabel": "Badges view",
+      "viewCards": "Cards",
+      "viewCardsTitle": "View as cards",
+      "viewList": "List",
+      "viewListTitle": "View as list",
+      "tableCaption": "Course badges",
+      "colName": "Badge",
+      "colDescription": "Description",
+      "colCategory": "Category",
+      "colOrigin": "Origin",
+      "colActions": "Actions",
       "back": "◀ Back to the course",
       "newTitle": "New badge",
       "editTitle": "Edit badge",
       "edit": "Edit",
       "editAria": "Edit the badge {{ name }}",
+      "openAria": "See the detail of {{ name }}",
+      "detail": {
+        "how": "How to earn it",
+        "about": "About this badge",
+        "close": "Close"
+      },
       "editBlocked": "It cannot be edited: its rule has no criterion.",
       "delete": "Delete",
       "deleteAria": "Delete the badge {{ name }}",
@@ -3506,6 +3531,18 @@
       "criterion": "Criterion",
       "pickCriterion": "Pick a criterion…",
       "value": "Value",
+      "valueXp": "XP the student must gather (for example, 500).",
+      "valueLevel": "Level the student must reach (for example, 3).",
+      "valueLevelOf": "Level the student must reach (your course has {{ max }} levels).",
+      "valueTopPercent": "Top percentage of the ranking, from 1 to 50 (for example, 10).",
+      "hide": "Hide",
+      "hideAria": "Hide the badge {{ name }} in this course",
+      "show": "Show again",
+      "showAria": "Show the badge {{ name }} again in this course",
+      "hiddenTag": "Hidden",
+      "hiddenExplanation": "It is turned off in this course: it is not awarded nor shown to students. Those who already earned it keep it.",
+      "showHidden": "Show hidden ({{ count }})",
+      "hideHidden": "Do not show hidden",
       "valueStreakDays": "Streak days (for example, 7).",
       "node": "Node",
       "pickNode": "Pick a node…",
@@ -3514,20 +3551,54 @@
       "cancel": "Cancel",
       "new": "＋ New badge",
       "loading": "Loading...",
-      "typePerNodeLabel": "per node",
-      "typeCrossLabel": "cross-cutting",
-      "origin": {
-        "SYSTEM": "System",
-        "TEACHER": "Teacher"
+      "category": {
+        "PROGRESS": "Progress",
+        "PERFORMANCE": "Performance",
+        "NODES": "Nodes and timing"
       },
+      "origin": {
+        "SYSTEM": "From the platform",
+        "TEACHER": "Of the course"
+      },
+      "systemExplanation": "Included in the platform and the same in every course. It cannot be edited or deleted.",
       "help": {
         "teacherBadge": {
           "title": "Editable badge",
           "step1": "This badge was created by a teacher and can be edited."
+        },
+        "purpose": {
+          "title": "What badges are for",
+          "step1": "Badges recognise what students achieve in the course: making progress, playing well or completing certain nodes.",
+          "step2": "They break ties in the ranking: if two students have the same XP, the one with more badges ranks higher; after that, whoever lost fewer lives."
         }
-      }
+      },
+      "categoryExplanation": {
+        "PROGRESS": "Earned for what the student gathers in the course: XP, level, streak or their place in the ranking.",
+        "PERFORMANCE": "Earned for how they play: without losing lives, without retries or recovering from a mistake.",
+        "NODES": "Earned for the nodes they complete: a specific one, an optional one, being first or a section in one day."
+      },
+      "teacherExplanation": "Created by the teaching team of this course. It can be edited and deleted.",
+      "filterAll": "All",
+      "filterCategoryLabel": "Filter by category",
+      "sortLabel": "Sort",
+      "sortNameAsc": "Name (A–Z)",
+      "sortNameDesc": "Name (Z–A)",
+      "discardTitle": "Discard the changes?",
+      "discardMessage": "What you wrote will not be saved.",
+      "discardConfirm": "Discard",
+      "discardKeep": "Keep editing",
+      "filterCategoryShort": "Category",
+      "filterOriginShort": "Origin",
+      "filterOriginLabel": "Filter by origin",
+      "sortShort": "Order"
     },
     "mine": {
+      "backLabel": "Course",
+      "help": {
+        "title": "What badges are for",
+        "step1": "Badges recognise what you achieve in the course: making progress, playing well or completing certain nodes.",
+        "step2": "They break ties in the ranking: if two students have the same XP, the one with more badges ranks higher; after that, whoever lost fewer lives."
+      },
       "earned": "Earned badges",
       "loading": "Loading your badges...",
       "pending": "Pending badges",
@@ -3541,7 +3612,200 @@
       "openFromCourse": "Open the ranking from one of your courses to see your badges",
       "title": "My badges",
       "earnedCount": "Earned badges ({{ n }})",
+      "viewLabel": "Badges view",
+      "viewCards": "Cards",
+      "viewCardsTitle": "View as cards",
+      "viewList": "List",
+      "viewListTitle": "View as list",
+      "tableCaption": "Your badges of the course",
+      "col": {
+        "name": "Badge",
+        "how": "How to earn it",
+        "date": "Date earned"
+      },
+      "detail": {
+        "how": "How to earn it",
+        "about": "About this badge",
+        "close": "Close"
+      },
+      "earnedLabel": "Earned",
+      "lockedLabel": "Locked",
+      "badgeLabel": "Badge",
       "pendingCount": "Pending badges ({{ n }})"
+    },
+    "rule": {
+      "MIN_XP": "Earned on reaching {{ value }} XP in the course.",
+      "SECTION_NO_LIVES_LOST": "Earned on completing a whole section without losing a life.",
+      "NODE_NO_RETRIES": "Earned on passing a node without needing retries.",
+      "LIFE_RECOVERED": "Earned on recovering a life with a recovery challenge.",
+      "LEVEL_REACHED": "Earned on reaching level {{ value }}.",
+      "ZONE_P90": "Earned on entering the top {{ value }} % of the course ranking (by XP).",
+      "SPECIFIC_MANDATORY_NODE": "Earned on completing the mandatory node «{{ node }}».",
+      "OPTIONAL_NODE_COMPLETED": "Earned on completing an optional node.",
+      "SECTION_IN_ONE_DAY": "Earned on completing a whole section in a single day.",
+      "FIRST_ON_NODE": "Earned on being the first in the course to pass a node.",
+      "MAX_STREAK": "Earned on keeping a streak of {{ value }} days in a row.",
+      "perNodeAuto": "Badge for a node — earned on completing the chosen node.",
+      "perNode": "Earned on completing the node «{{ node }}».",
+      "perNodeInUnit": "Earned on completing the node «{{ node }}» of the unit «{{ unit }}».",
+      "specificNodeInUnit": "Earned on completing the mandatory node «{{ node }}» of the unit «{{ unit }}»."
+    },
+    "stats": {
+      "title": "Badge statistics",
+      "summary": "How many students earned each one, which nobody has earned yet and which is earned the most.",
+      "loading": "Loading the statistics…",
+      "errorTitle": "The statistics could not be loaded",
+      "errorDescription": "Try again in a few minutes.",
+      "noStudentsTitle": "There are no active students yet",
+      "noStudentsDescription": "Once students are enrolled you will see how many earned each badge.",
+      "awarded": "Badges awarded",
+      "neverEarned": "Nobody has earned yet",
+      "mostEarned": "Most earned",
+      "none": "None yet",
+      "earnedOf": "{{ earned }} of {{ total }} students",
+      "nobody": "Nobody has earned it yet"
+    },
+    "celebration": {
+      "titleOne": "You earned a badge!",
+      "titleMany": "You earned {{ n }} badges!",
+      "subtitle": "Look at what you achieved since last time.",
+      "view": "See my badges",
+      "close": "Close"
+    },
+    "system": {
+      "badge_first_steps": {
+        "name": "First steps",
+        "description": "You completed your first mandatory node."
+      },
+      "badge_explorer": {
+        "name": "Explorer",
+        "description": "You completed an optional node."
+      },
+      "badge_marathon": {
+        "name": "Marathon",
+        "description": "You completed a whole section in a single day."
+      },
+      "badge_pioneer": {
+        "name": "Pioneer",
+        "description": "You were the first in the course to complete a node."
+      },
+      "badge_perfect_section": {
+        "name": "Perfect section",
+        "description": "You completed a whole section without losing lives."
+      },
+      "badge_first_try": {
+        "name": "First try",
+        "description": "You passed a node without using retries."
+      },
+      "badge_second_chance": {
+        "name": "Second chance",
+        "description": "You recovered a lost life."
+      },
+      "badge_elite_zone": {
+        "name": "Elite zone",
+        "description": "You entered the top 10 % of the course ranking."
+      }
+    },
+    "tier": {
+      "label": "Icon metal",
+      "none": "Original",
+      "BRONZE": "Bronze",
+      "SILVER": "Silver",
+      "GOLD": "Gold",
+      "PLATINUM": "Platinum",
+      "EMERALD": "Emerald",
+      "RUBY": "Ruby"
+    },
+    "iconPicker": {
+      "recommendedHint": "These fit best with what the badge rewards.",
+      "pickRewardHint": "Pick what the badge rewards and the icons that fit best show first.",
+      "showAll": "See all icons ({{ n }})",
+      "showRecommended": "See only the recommended"
+    },
+    "suggested": {
+      "title": "Your course has no XP, level or streak badges",
+      "description": "Start by creating the suggested badges. You can change or remove them afterwards.",
+      "create": "Create suggested badges",
+      "creating": "Creating…",
+      "panelTitle": "Suggested badges",
+      "cardPick": "Pick",
+      "cardPicked": "Picked",
+      "panelHelp": "Pick which ones to create in this course. You can edit or remove them later.",
+      "selectAll": "Select all",
+      "selectNone": "None",
+      "selected": "{{ count }} of {{ total }} selected",
+      "createSelected": "Create {{ count }} badges",
+      "exists": "Already exists",
+      "doneTitle": "Suggested badges",
+      "done": "Badges created: {{ created }}. Already there: {{ existing }}.",
+      "failedTitle": "Not all the suggested badges could be created",
+      "items": {
+        "xpBronze": "XP milestone · Bronze",
+        "xpSilver": "XP milestone · Silver",
+        "xpGold": "XP milestone · Gold",
+        "level": "You leveled up",
+        "streak30": "Consistency · 30 days",
+        "streak60": "Consistency · 60 days",
+        "streak90": "Consistency · 90 days"
+      }
+    },
+    "editor": {
+      "groupProgress": "Student progress",
+      "groupPerformance": "Performance",
+      "groupNodes": "Nodes and timing",
+      "pickIconPreview": "Pick an icon to see the badge.",
+      "section2": "When it is earned",
+      "previewTitle": "How the student sees it",
+      "previewName": "Badge name",
+      "icon": {
+        "generic_star": "Star",
+        "generic_gem": "Gem",
+        "generic_sword": "Sword",
+        "generic_book": "Book",
+        "generic_lightning": "Lightning",
+        "generic_medal": "Medal",
+        "generic_key": "Key",
+        "generic_skull": "Skull",
+        "badge_milestone_xp_bronze": "Bronze trophy",
+        "badge_milestone_xp_silver": "Silver trophy",
+        "badge_milestone_xp_gold": "Gold trophy",
+        "badge_level_up": "Level up",
+        "badge_streak_flame": "Streak flame",
+        "badge_first_steps": "First steps",
+        "badge_explorer": "Explorer",
+        "badge_marathon": "Marathon",
+        "badge_pioneer": "Pioneer",
+        "badge_perfect_section": "Perfect section",
+        "badge_first_try": "First try",
+        "badge_second_chance": "Second chance",
+        "badge_elite_zone": "Elite zone",
+        "badge_boss": "Final boss",
+        "badge_event": "Event"
+      },
+      "rewardLabel": "What does it reward?",
+      "rewardPick": "Pick what it rewards and what it asks for shows up here.",
+      "valueInvalid": "Enter a whole number between 1 and {{ max }}.",
+      "repeatedRuleTitle": "A badge with this rule already exists",
+      "repeatedRule": "«{{ name }}» already has this rule: another one with the same rule cannot be saved.",
+      "reward": {
+        "MIN_XP": "XP",
+        "LEVEL_REACHED": "Level",
+        "MAX_STREAK": "Streak",
+        "ZONE_P90": "Ranking",
+        "NODE": "Completing a node"
+      },
+      "rewardHint": {
+        "MIN_XP": "Earned on gathering an amount of XP in the course.",
+        "LEVEL_REACHED": "Earned on reaching a level.",
+        "MAX_STREAK": "Earned on keeping a streak of days in a row with activity.",
+        "ZONE_P90": "Earned on entering the top X % of the course ranking. At least 10 students are needed.",
+        "NODE": "Earned on finishing a specific node of the roadmap."
+      },
+      "pickRule": "Pick when it is earned and the rule shows up here.",
+      "ruleLocked": "The rule cannot be changed after the badge is created. If you need another rule, create a new badge.",
+      "ruleEditNote": "You can change the rule. Students who already earned it keep it; the change applies to those who have not yet.",
+      "noMatches": "No matches",
+      "searchOption": "Type to search"
     },
     "criteria": {
       "MIN_XP": "Minimum accumulated XP",
