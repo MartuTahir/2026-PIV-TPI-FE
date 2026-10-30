@@ -343,6 +343,8 @@
       "BACKOFFICE_EXPORT_EXPIRED": "El enlace de la exportación venció. Pedí una nueva descarga.",
       "BACKOFFICE_EXPORT_NOT_READY": "La exportación todavía se está generando. Esperá unos segundos y volvé a intentar.",
       "BACKOFFICE_EXPORT_FAILED": "No se pudo generar la exportación. Pedí una nueva.",
+      "BACKOFFICE_EXPORT_COURSE_MISMATCH": "El curso de la exportación no coincide con el del reporte. Pedí la exportación de nuevo desde el reporte que está en pantalla.",
+      "BACKOFFICE_EXPORT_DEFINITION_NOT_ALLOWED": "Este tipo de reporte no admite una definición propia. Para exportar un reporte del constructor, elegí «Métricas dinámicas».",
       "BACKOFFICE_LLM_NOT_CONFIGURED": "La evaluación con IA todavía no está configurada. Configurá un proveedor de IA e intentá de nuevo.",
       "BACKOFFICE_LLM_REJECTED": "El servicio de IA rechazó la solicitud. Revisá los datos e intentá de nuevo.",
       "BACKOFFICE_LLM_CREDENTIALS_REJECTED": "El proveedor de IA rechazó las credenciales. Revisá la clave configurada.",
@@ -2264,6 +2266,30 @@
           "name": "Pegado en el editor informado",
           "help": "El agente informó un pegado. No identifica por sí solo el origen del texto ni demuestra uso indebido de asistencia."
         },
+        "previewWindowOpened": {
+          "name": "Se abrió la vista previa de la aplicación",
+          "help": "La aplicación informó que se abrió la ventana de vista previa de la página web del alumno. Indica que la ejecutó, no que funcione bien ni qué se vio en ella."
+        },
+        "previewWindowClosed": {
+          "name": "Se cerró la vista previa de la aplicación",
+          "help": "La aplicación informó el cierre de la ventana de vista previa y cuánto tiempo estuvo abierta. No describe lo que se vio ni lo que se hizo en ella."
+        },
+        "devtoolsOpened": {
+          "name": "Se abrieron las herramientas del navegador",
+          "help": "La aplicación informó que se abrieron las herramientas para desarrolladores en la vista previa. Están permitidas: no se registra qué se hizo en ellas, y modificar la página desde ahí no deja otro rastro."
+        },
+        "devtoolsClosed": {
+          "name": "Se cerraron las herramientas del navegador",
+          "help": "La aplicación informó el cierre de las herramientas para desarrolladores y cuánto tiempo estuvieron abiertas. Lo que se vea en la vista previa durante ese tramo no prueba por sí solo qué hace el código."
+        },
+        "browserConsoleSummary": {
+          "name": "Resumen de la consola de la vista previa",
+          "help": "La aplicación informó cuántos errores y advertencias escribió la página en la consola, con los errores más frecuentes acortados y sin secretos. No incluye el resto de los mensajes ni demuestra por sí solo una falla del alumno."
+        },
+        "appQuit": {
+          "name": "La aplicación se cerró durante el trabajo",
+          "help": "La aplicación informó que se cerró mientras había un intento o una preparación en curso. Explica una pausa en la evidencia posterior; no es una sanción ni prueba una conducta indebida."
+        },
         "sessionStarted": {
           "name": "Sesión iniciada por el servidor",
           "help": "El servidor registró el inicio de sesión. El ciclo de vida y la conectividad son ejes distintos; iniciar no significa estar en línea todo el tiempo."
@@ -2985,10 +3011,10 @@
     },
     "remove": "Archivar",
     "loadContent": "Cargar contenido",
-    "editQuestions": "Editar preguntas",
+    "editQuestions": "Editar cuestionario",
     "quizEdit": {
       "title": "Cuestionario",
-      "action": "Editar preguntas",
+      "action": "Editar cuestionario",
       "archived": "Este desafío está archivado: sus preguntas ya no se pueden editar."
     },
     "create": "Crear desafío",
@@ -3472,6 +3498,11 @@
         "title": "No se pudo crear la insignia",
         "titleEdit": "No se pudo guardar la insignia",
         "duplicateName": "Ya existe una insignia con este nombre en el curso. Elegí otro nombre.",
+        "duplicateRule": "Ya existe una insignia con esta regla en el curso. Cambiá el valor o editá la que ya existe.",
+        "valueOutOfRange": "El valor no está dentro de lo permitido. Revisalo y volvé a intentar.",
+        "criterionNotAllowed": "Ese criterio ya lo trae una insignia de la plataforma. Elegí otro.",
+        "visibilityTitle": "No se pudo cambiar la insignia",
+        "visibilityGeneric": "No pudimos ocultar o mostrar la insignia. Probá de nuevo en unos minutos.",
         "forbidden": "No tenés permisos de edición en este curso.",
         "invalid": "El criterio, el valor o el ícono no son válidos. Revisalos y volvé a intentar.",
         "invalidEdit": "El nombre, la descripción o el ícono no son válidos. Revisalos y volvé a intentar.",
@@ -3484,11 +3515,31 @@
       },
       "bar": "Catálogo de insignias",
       "total": "{{ n }} en total",
+      "searchLabel": "Buscar insignias",
+      "searchPlaceholder": "Buscar por nombre o descripción",
+      "clearSearch": "Borrar búsqueda",
+      "viewLabel": "Vista de las insignias",
+      "viewCards": "Tarjetas",
+      "viewCardsTitle": "Ver como tarjetas",
+      "viewList": "Lista",
+      "viewListTitle": "Ver como lista",
+      "tableCaption": "Insignias del curso",
+      "colName": "Insignia",
+      "colDescription": "Descripción",
+      "colCategory": "Categoría",
+      "colOrigin": "Origen",
+      "colActions": "Acciones",
       "back": "◀ Volver al curso",
       "newTitle": "Nueva insignia",
       "editTitle": "Editar insignia",
       "edit": "Editar",
       "editAria": "Editar la insignia {{ name }}",
+      "openAria": "Ver el detalle de {{ name }}",
+      "detail": {
+        "how": "Cómo se consigue",
+        "about": "Sobre esta insignia",
+        "close": "Cerrar"
+      },
       "editBlocked": "No se puede editar: a su regla le falta el criterio.",
       "delete": "Eliminar",
       "deleteAria": "Eliminar la insignia {{ name }}",
@@ -3506,6 +3557,18 @@
       "criterion": "Criterio",
       "pickCriterion": "Elegir criterio…",
       "value": "Valor",
+      "valueXp": "XP que el alumno debe acumular (por ejemplo, 500).",
+      "valueLevel": "Nivel que el alumno debe alcanzar (por ejemplo, 3).",
+      "valueLevelOf": "Nivel que el alumno debe alcanzar (tu curso tiene {{ max }} niveles).",
+      "valueTopPercent": "Porcentaje superior del ranking, de 1 a 50 (por ejemplo, 10).",
+      "hide": "Ocultar",
+      "hideAria": "Ocultar la insignia {{ name }} en este curso",
+      "show": "Volver a mostrar",
+      "showAria": "Volver a mostrar la insignia {{ name }} en este curso",
+      "hiddenTag": "Oculta",
+      "hiddenExplanation": "Está apagada en este curso: no se otorga ni aparece a los alumnos. Quienes ya la ganaron la conservan.",
+      "showHidden": "Ver ocultas ({{ count }})",
+      "hideHidden": "No ver las ocultas",
       "valueStreakDays": "Días de racha (por ejemplo, 7).",
       "node": "Nodo",
       "pickNode": "Elegir nodo…",
@@ -3514,20 +3577,54 @@
       "cancel": "Cancelar",
       "new": "＋ Nueva insignia",
       "loading": "Cargando...",
-      "typePerNodeLabel": "por nodo",
-      "typeCrossLabel": "transversal",
-      "origin": {
-        "SYSTEM": "Sistema",
-        "TEACHER": "Profesor"
+      "category": {
+        "PROGRESS": "Progreso",
+        "PERFORMANCE": "Desempeño",
+        "NODES": "Nodos y tiempos"
       },
+      "origin": {
+        "SYSTEM": "De la plataforma",
+        "TEACHER": "Del curso"
+      },
+      "systemExplanation": "Viene incluida en la plataforma y es igual en todos los cursos. No se puede editar ni eliminar.",
       "help": {
         "teacherBadge": {
           "title": "Insignia editable",
           "step1": "Insignia creada por un profesor; puede editarse."
+        },
+        "purpose": {
+          "title": "Para qué sirven las insignias",
+          "step1": "Las insignias reconocen lo que logran los alumnos en el curso: avanzar, jugar bien o completar ciertos nodos.",
+          "step2": "Sirven para desempatar en el ranking: si dos alumnos tienen el mismo XP, queda arriba quien tiene más insignias; después se mira quién perdió menos vidas."
         }
-      }
+      },
+      "categoryExplanation": {
+        "PROGRESS": "Se gana por lo que el alumno acumula en el curso: XP, nivel, racha o su lugar en el ranking.",
+        "PERFORMANCE": "Se gana por cómo juega: sin perder vidas, sin reintentos o recuperándose de un error.",
+        "NODES": "Se gana por los nodos que completa: uno concreto, uno opcional, ser el primero o una sección en un día."
+      },
+      "teacherExplanation": "La creó el equipo docente de este curso. Se puede editar y eliminar.",
+      "filterAll": "Todas",
+      "filterCategoryLabel": "Filtrar por categoría",
+      "sortLabel": "Ordenar",
+      "sortNameAsc": "Nombre (A–Z)",
+      "sortNameDesc": "Nombre (Z–A)",
+      "discardTitle": "¿Descartar los cambios?",
+      "discardMessage": "Lo que escribiste no se va a guardar.",
+      "discardConfirm": "Descartar",
+      "discardKeep": "Seguir editando",
+      "filterCategoryShort": "Categoría",
+      "filterOriginShort": "Origen",
+      "filterOriginLabel": "Filtrar por origen",
+      "sortShort": "Orden"
     },
     "mine": {
+      "backLabel": "Curso",
+      "help": {
+        "title": "Para qué sirven las insignias",
+        "step1": "Las insignias reconocen lo que lográs en el curso: avanzar, jugar bien o completar ciertos nodos.",
+        "step2": "Sirven para desempatar en el ranking: si dos alumnos tienen el mismo XP, queda arriba quien tiene más insignias; después se mira quién perdió menos vidas."
+      },
       "earned": "Insignias obtenidas",
       "loading": "Cargando tus insignias...",
       "pending": "Insignias pendientes",
@@ -3541,7 +3638,200 @@
       "openFromCourse": "Abrí el ranking desde uno de tus cursos para ver tus insignias",
       "title": "Mis insignias",
       "earnedCount": "Insignias obtenidas ({{ n }})",
+      "viewLabel": "Vista de las insignias",
+      "viewCards": "Tarjetas",
+      "viewCardsTitle": "Ver como tarjetas",
+      "viewList": "Lista",
+      "viewListTitle": "Ver como lista",
+      "tableCaption": "Tus insignias del curso",
+      "col": {
+        "name": "Insignia",
+        "how": "Cómo se consigue",
+        "date": "Fecha de obtención"
+      },
+      "detail": {
+        "how": "Cómo se consigue",
+        "about": "Sobre esta insignia",
+        "close": "Cerrar"
+      },
+      "earnedLabel": "Obtenida",
+      "lockedLabel": "Bloqueada",
+      "badgeLabel": "Insignia",
       "pendingCount": "Insignias pendientes ({{ n }})"
+    },
+    "rule": {
+      "MIN_XP": "Se gana al acumular {{ value }} XP en el curso.",
+      "SECTION_NO_LIVES_LOST": "Se gana al completar una sección entera sin perder ninguna vida.",
+      "NODE_NO_RETRIES": "Se gana al superar un nodo sin necesitar reintentos.",
+      "LIFE_RECOVERED": "Se gana al recuperar una vida con un desafío de recuperación.",
+      "LEVEL_REACHED": "Se gana al llegar al nivel {{ value }}.",
+      "ZONE_P90": "Se gana al entrar en el {{ value }} % superior del ranking del curso (por XP).",
+      "SPECIFIC_MANDATORY_NODE": "Se gana al completar el nodo obligatorio «{{ node }}».",
+      "OPTIONAL_NODE_COMPLETED": "Se gana al completar un nodo opcional.",
+      "SECTION_IN_ONE_DAY": "Se gana al completar una sección entera en un mismo día.",
+      "FIRST_ON_NODE": "Se gana al ser el primero del curso en superar un nodo.",
+      "MAX_STREAK": "Se gana al mantener una racha de {{ value }} días seguidos.",
+      "perNodeAuto": "Insignia por nodo — se otorga al completar el nodo elegido.",
+      "perNode": "Se gana al completar el nodo «{{ node }}».",
+      "perNodeInUnit": "Se gana al completar el nodo «{{ node }}» de la unidad «{{ unit }}».",
+      "specificNodeInUnit": "Se gana al completar el nodo obligatorio «{{ node }}» de la unidad «{{ unit }}»."
+    },
+    "stats": {
+      "title": "Estadísticas de las insignias",
+      "summary": "Cuántos alumnos ganaron cada una, cuáles nadie ganó todavía y cuál se gana más.",
+      "loading": "Cargando las estadísticas…",
+      "errorTitle": "No se pudieron cargar las estadísticas",
+      "errorDescription": "Probá de nuevo en unos minutos.",
+      "noStudentsTitle": "Todavía no hay alumnos activos",
+      "noStudentsDescription": "Cuando haya alumnos inscriptos vas a ver cuántos ganaron cada insignia.",
+      "awarded": "Insignias entregadas",
+      "neverEarned": "Que nadie ganó todavía",
+      "mostEarned": "La más ganada",
+      "none": "Ninguna todavía",
+      "earnedOf": "{{ earned }} de {{ total }} alumnos",
+      "nobody": "Nadie la ganó todavía"
+    },
+    "celebration": {
+      "titleOne": "¡Ganaste una insignia!",
+      "titleMany": "¡Ganaste {{ n }} insignias!",
+      "subtitle": "Mirá lo que lograste desde la última vez.",
+      "view": "Ver mis insignias",
+      "close": "Cerrar"
+    },
+    "system": {
+      "badge_first_steps": {
+        "name": "Primeros pasos",
+        "description": "Completaste tu primer nodo obligatorio."
+      },
+      "badge_explorer": {
+        "name": "Explorador",
+        "description": "Completaste un nodo opcional."
+      },
+      "badge_marathon": {
+        "name": "Maratón",
+        "description": "Completaste una sección entera en un solo día."
+      },
+      "badge_pioneer": {
+        "name": "Pionero",
+        "description": "Fuiste el primero del curso en completar un nodo."
+      },
+      "badge_perfect_section": {
+        "name": "Sección perfecta",
+        "description": "Completaste una sección entera sin perder vidas."
+      },
+      "badge_first_try": {
+        "name": "A la primera",
+        "description": "Superaste un nodo sin usar reintentos."
+      },
+      "badge_second_chance": {
+        "name": "Segunda oportunidad",
+        "description": "Recuperaste una vida perdida."
+      },
+      "badge_elite_zone": {
+        "name": "Zona de élite",
+        "description": "Entraste en el 10 % superior del ranking del curso."
+      }
+    },
+    "tier": {
+      "label": "Metal del ícono",
+      "none": "Original",
+      "BRONZE": "Bronce",
+      "SILVER": "Plata",
+      "GOLD": "Oro",
+      "PLATINUM": "Platino",
+      "EMERALD": "Esmeralda",
+      "RUBY": "Rubí"
+    },
+    "iconPicker": {
+      "recommendedHint": "Estos son los que mejor van con lo que premia.",
+      "pickRewardHint": "Elegí qué premia la insignia y te mostramos primero los íconos que mejor van.",
+      "showAll": "Ver todos los íconos ({{ n }})",
+      "showRecommended": "Ver solo los recomendados"
+    },
+    "suggested": {
+      "title": "Tu curso no tiene insignias de XP, nivel ni racha",
+      "description": "Empezá creando las insignias sugeridas. Después podés cambiarlas o quitarlas.",
+      "create": "Crear insignias sugeridas",
+      "creating": "Creando…",
+      "panelTitle": "Insignias sugeridas",
+      "cardPick": "Elegir",
+      "cardPicked": "Elegida",
+      "panelHelp": "Elegí cuáles querés crear en este curso. Después podés editarlas o quitarlas.",
+      "selectAll": "Elegir todas",
+      "selectNone": "Ninguna",
+      "selected": "{{ count }} de {{ total }} elegidas",
+      "createSelected": "Crear {{ count }} insignias",
+      "exists": "Ya existe",
+      "doneTitle": "Insignias sugeridas",
+      "done": "Insignias creadas: {{ created }}. Ya existían: {{ existing }}.",
+      "failedTitle": "No se pudieron crear todas las sugeridas",
+      "items": {
+        "xpBronze": "Hito de XP · Bronce",
+        "xpSilver": "Hito de XP · Plata",
+        "xpGold": "Hito de XP · Oro",
+        "level": "Subiste de nivel",
+        "streak30": "Constancia · 30 días",
+        "streak60": "Constancia · 60 días",
+        "streak90": "Constancia · 90 días"
+      }
+    },
+    "editor": {
+      "groupProgress": "Progreso del alumno",
+      "groupPerformance": "Desempeño",
+      "groupNodes": "Nodos y tiempos",
+      "pickIconPreview": "Elegí un ícono para ver la insignia.",
+      "section2": "Cuándo se gana",
+      "previewTitle": "Así la ve el alumno",
+      "previewName": "Nombre de la insignia",
+      "icon": {
+        "generic_star": "Estrella",
+        "generic_gem": "Gema",
+        "generic_sword": "Espada",
+        "generic_book": "Libro",
+        "generic_lightning": "Rayo",
+        "generic_medal": "Medalla",
+        "generic_key": "Llave",
+        "generic_skull": "Calavera",
+        "badge_milestone_xp_bronze": "Trofeo de bronce",
+        "badge_milestone_xp_silver": "Trofeo de plata",
+        "badge_milestone_xp_gold": "Trofeo de oro",
+        "badge_level_up": "Subida de nivel",
+        "badge_streak_flame": "Llama de racha",
+        "badge_first_steps": "Primeros pasos",
+        "badge_explorer": "Explorador",
+        "badge_marathon": "Maratón",
+        "badge_pioneer": "Pionero",
+        "badge_perfect_section": "Sección perfecta",
+        "badge_first_try": "A la primera",
+        "badge_second_chance": "Segunda oportunidad",
+        "badge_elite_zone": "Zona de élite",
+        "badge_boss": "Jefe final",
+        "badge_event": "Evento"
+      },
+      "rewardLabel": "¿Qué premia?",
+      "rewardPick": "Elegí qué premia y acá vas a ver qué te pide.",
+      "valueInvalid": "Poné un número entero entre 1 y {{ max }}.",
+      "repeatedRuleTitle": "Ya existe una insignia con esta regla",
+      "repeatedRule": "Ya existe «{{ name }}» con esta regla: no se puede guardar otra igual.",
+      "reward": {
+        "MIN_XP": "XP",
+        "LEVEL_REACHED": "Nivel",
+        "MAX_STREAK": "Racha",
+        "ZONE_P90": "Ranking",
+        "NODE": "Completar un nodo"
+      },
+      "rewardHint": {
+        "MIN_XP": "Se gana al acumular una cantidad de XP en el curso.",
+        "LEVEL_REACHED": "Se gana al llegar a un nivel.",
+        "MAX_STREAK": "Se gana al mantener una racha de días seguidos con actividad.",
+        "ZONE_P90": "Se gana al entrar en el X % superior del ranking del curso. Hace falta un mínimo de 10 alumnos.",
+        "NODE": "Se gana al terminar un nodo concreto del roadmap."
+      },
+      "pickRule": "Elegí cuándo se gana y acá vas a ver la regla.",
+      "ruleLocked": "La regla no se puede cambiar después de crear la insignia. Si necesitás otra regla, creá una insignia nueva.",
+      "ruleEditNote": "Podés cambiar la regla. Los alumnos que ya la ganaron la conservan; el cambio vale para quienes todavía no.",
+      "noMatches": "Sin coincidencias",
+      "searchOption": "Escribí para buscar"
     },
     "criteria": {
       "MIN_XP": "XP mínimo acumulado",
@@ -3764,6 +4054,24 @@
           "invalid": "Ese código no coincide o ya se usó. Revisá que la hora de tu celular sea automática, esperá al próximo código o probá con un código de recuperación."
         }
       }
+    },
+    "invitationFlow": {
+      "progress": "Progreso",
+      "steps": {
+        "invitation": "Invitación",
+        "data": "Tus datos",
+        "photo": "Foto",
+        "verification": "Verificación",
+        "course": "Curso",
+        "done": "Listo"
+      },
+      "back": "Volver",
+      "skip": "Omitir por ahora",
+      "finish": "Finalizar",
+      "photoTitle": "Sumá tu foto de perfil",
+      "photoPick": "Elegí una foto de tu dispositivo",
+      "changePhoto": "Cambiar foto",
+      "resendCode": "Reenviar código"
     },
     "staffInvitation": {
       "title": "Activá tu acceso",
@@ -4702,7 +5010,7 @@
       "scaleOption": "0 a {{ scale }}",
       "scoreLabel": "Puntaje asignado sobre {{ total }}",
       "scoreValue": "{{ sum }} / {{ total }}",
-      "splitEvenly": "Repartir parejo",
+      "splitEvenly": "Repartir equitativamente",
       "newQuestion": "Nueva pregunta",
       "moveQuestion": "Mover la pregunta {{ position }}",
       "moveHint": "Arrastrá, o usá las flechas arriba y abajo",
@@ -4723,7 +5031,7 @@
         "MATCHING": "Une cada elemento con su par.",
         "ORDERING": "Pone los elementos en orden.",
         "SHORT_ANSWER": "Escribe una palabra o frase corta.",
-        "MISSING_WORD": "Completa los huecos de un texto.",
+        "MISSING_WORD": "Completa los espacios de un texto.",
         "OPEN_ANSWER": "Desarrolla; la corregís a mano.",
         "CLOZE": "Varias respuestas dentro de un texto.",
         "TRUE_FALSE": "Elige verdadero o falso.",
@@ -4754,6 +5062,7 @@
       "removeQuestion": "Quitar la pregunta {{ position }}",
       "bankTitle": "Banco de preguntas",
       "bankToggle": "Banco de preguntas",
+      "aiQuiz": "Crear con IA",
       "closeBank": "Cerrar el banco",
       "closeBankBack": "Volver al cuestionario",
       "toolsLabel": "Herramientas de la lista",
@@ -4798,8 +5107,8 @@
           "title": "Clásico"
         }
       },
-      "splitEvenlyTitle": "Vuelve a repartir el total en partes iguales y quita los puntajes fijos",
-      "splitEvenlyHelp": "¿Qué hace «Repartir parejo»?",
+      "splitEvenlyTitle": "Divide el 100 en partes iguales entre todas las preguntas y libera los puntajes que habías fijado.",
+      "splitEvenlyHelp": "¿Qué hace «Repartir equitativamente»?",
       "automaticHint": "Puntaje automático: se reparte solo. Tocá para fijarlo",
       "fixedHint": "Puntaje fijo. Tocá para devolverlo al reparto automático",
       "steps": {
@@ -4827,7 +5136,9 @@
         "penaltyYes": "Resta lo que vale la pregunta",
         "penaltyNo": "Vale 0"
       },
-      "previousStep": "Volver al paso anterior"
+      "previousStep": "Volver al paso anterior",
+      "classicOnly": "Solo Clásico",
+      "classicOnlyHint": "Tiene texto largo o código: en el arcade no entra entero, así que el alumno la responde en la vista Clásico."
     },
     "back": "Catálogo de desafíos",
     "title": "Mi cuestionario",
@@ -4835,11 +5146,16 @@
       "title": "Editar cuestionario",
       "loading": "Cargando el cuestionario…",
       "attemptsTitle": "Este cuestionario ya tiene intentos",
-      "attempts": "En curso: {{ open }} · Entregados: {{ submitted }}. Conservan su versión y su nota; los próximos intentos reciben la que guardes.",
       "failedTitle": "No pudimos cargar el cuestionario",
       "failed": "Reintentá en unos momentos. Si el problema sigue, volvé al listado.",
       "retry": "Reintentar",
-      "backToCatalog": "Volver a los desafíos"
+      "backToCatalog": "Volver a los desafíos",
+      "submittedCount": "Este cuestionario tiene {{ count }} entregas.",
+      "submittedCountOne": "Este cuestionario tiene 1 entrega.",
+      "openCount": "{{ count }} intentos abiertos conservan las preguntas y puntajes con los que empezaron.",
+      "openCountOne": "1 intento abierto conserva las preguntas y puntajes con los que empezó.",
+      "addingQuestions": "Agregar preguntas no cambia las notas ya dadas: los intentos que empiecen después las reciben.",
+      "correctingKey": "Corregir la clave de una pregunta recalcula las notas de sus entregas: pueden subir o bajar. Antes de guardar vas a ver cuántas."
     },
     "information": {
       "title": "Información del cuestionario",
@@ -4998,15 +5314,15 @@
     "mode": {
       "navigation": "Navegación",
       "navigationFree": "Libre",
-      "navigationForward": "Solo avanzar",
+      "navigationForward": "Secuencial",
       "navigationFreeHint": "Puede volver a preguntas anteriores y cambiar sus respuestas.",
       "navigationForwardHint": "Cada respuesta queda fija al pasar a la siguiente pregunta.",
       "randomOrder": "Orden aleatorio",
       "randomOrderOnHint": "Cada intento ve su propio orden, que queda guardado.",
-      "randomOrderOffHint": "Todos ven el orden en que las armaste.",
+      "randomOrderOffHint": "Todos ven el orden de carga.",
       "randomOrderReview": "Orden de las preguntas",
       "randomOrderOn": "Aleatorio, uno por intento",
-      "randomOrderOff": "El que armaste",
+      "randomOrderOff": "Predeterminado",
       "level": "Forma del nivel",
       "walkway": "Pasarela",
       "towerSoon": "Torre (Próximamente)",
@@ -7104,6 +7420,76 @@
         "confirmedTitle": "¡Compra confirmada!",
         "confirmedPrizePending": "¡Compra realizada con éxito! Tu premio aparecerá en tu inventario o en tus órdenes de compra.",
         "retryLoadPrize": "Reintentar cargar premio"
+      },
+      "editor": {
+        "titleCreate": "Armar cofre",
+        "titleEdit": "Editar cofre",
+        "subtitleCreate": "Configurá un cofre con premios del catálogo y sus probabilidades.",
+        "subtitleEdit": "Modificá la configuración del cofre.",
+        "cancel": "Cancelar",
+        "next": "Siguiente: {{ step }}",
+        "back": "Volver a {{ step }}",
+        "steps": {
+          "data": "Datos",
+          "prizes": "Premios",
+          "rarities": "Rarezas",
+          "review": "Revisar"
+        },
+        "pending": {
+          "prizes": "Acá vas a elegir los premios del cofre. Este paso todavía no está disponible.",
+          "rarities": "Acá vas a definir el peso de cada rareza. Este paso todavía no está disponible.",
+          "review": "Acá vas a revisar el cofre antes de guardarlo o publicarlo. Este paso todavía no está disponible."
+        },
+        "frozenNotice": "Los premios y pesos de rareza quedan fijos porque este cofre ya fue publicado.",
+        "data": {
+          "title": "Datos del cofre",
+          "nameLabel": "Nombre del cofre",
+          "namePlaceholder": "Ej. Cofre del Saber",
+          "descriptionLabel": "Descripción",
+          "descriptionPlaceholder": "Explicá brevemente qué ofrece este cofre...",
+          "priceLabel": "Precio en monedas",
+          "pricePlaceholder": "Ej. 150",
+          "showProbabilitiesLabel": "Mostrar probabilidades a los alumnos",
+          "limitSectionTitle": "Límite por alumno",
+          "limitSwitchLabel": "Limitar compras por alumno",
+          "limitUnlimited": "Sin límite de compras",
+          "limitMaxLabel": "Cantidad máxima",
+          "limitMaxPlaceholder": "Ej. 3",
+          "limitPeriodLabel": "Período del límite",
+          "periods": {
+            "DAY": "Por día",
+            "WEEK": "Por semana",
+            "COHORT": "Por cursada"
+          }
+        },
+        "help": {
+          "showProbabilities": {
+            "title": "Mostrar probabilidades",
+            "step1": "Si está activo, los alumnos ven qué porcentaje de chances tienen de sacar cada premio antes de abrir el cofre.",
+            "step2": "Si lo desactivás, los alumnos solo verán la lista de premios posibles sin las probabilidades numéricas."
+          }
+        },
+        "preview": {
+          "title": "Vista previa",
+          "badge": "En vivo",
+          "defaultName": "Cofre sin nombre",
+          "coins": "{{ price }} monedas",
+          "unlimited": "Sin límite por alumno",
+          "limit": "Hasta {{ max }} {{ period }}",
+          "probabilitiesVisible": "Probabilidades visibles",
+          "probabilitiesHidden": "Probabilidades ocultas",
+          "prizesCountOne": "1 premio",
+          "prizesCountMany": "{{ count }} premios",
+          "noPrizes": "Sin premios todavía"
+        },
+        "errors": {
+          "nameRequired": "El nombre es obligatorio.",
+          "nameTooLong": "El nombre no puede superar los 50 caracteres.",
+          "descriptionTooLong": "La descripción no puede superar los 500 caracteres.",
+          "priceRequired": "El precio es obligatorio.",
+          "priceRange": "El precio debe ser un número entero entre 1 y 999.999 monedas.",
+          "limitMaxRequired": "Ingresá un número entero mayor que cero."
+        }
       }
     }
   },
@@ -7243,6 +7629,7 @@
       "openError": "No se pudo abrir el chat.",
       "institutionalLabel": "Mensaje Institucional Docente",
       "institutionalAria": "Mensaje institucional enviado por el docente",
+      "broadcastLabel": "Mensaje de difusión",
       "conversationTitle": "Conversación con el docente",
       "loadingConversation": "Cargando conversación",
       "errorTitle": "Error",
@@ -7675,7 +8062,7 @@
       "presetPlaceholder": "Elegí una rúbrica...",
       "defaultOption": "{{ title }} (recomendada)",
       "fieldLabel": "Criterio de corrección para la IA (opcional)",
-      "fieldHint": "Lo aplica la IA al sugerir una nota. Es aparte de la rúbrica de arriba, que lee quien corrige. El alumno nunca lo ve.",
+      "fieldHint": "Lo aplica la IA al sugerir una nota. Es aparte de la rúbrica, que lee quien corrige. El alumno nunca lo ve.",
       "fieldPlaceholder": "Qué tiene que decir una buena respuesta y cómo se reparte la nota",
       "improve": "Mejorar con IA",
       "suggesting": "Pidiéndole una propuesta al asistente...",
@@ -7776,7 +8163,7 @@
         "sequentialHint": "Se avanza en orden con «Siguiente»."
       },
       "errors": {
-        "forwardOnly": "Este cuestionario es de solo avanzar: una respuesta ya fijada no se puede cambiar ni borrar.",
+        "forwardOnly": "Este cuestionario es secuencial: una respuesta ya fijada no se puede cambiar ni borrar.",
         "save": "No pudimos confirmar que tus últimas respuestas se hayan guardado. Volvé a intentar guardarlas.",
         "submit": "No pudimos confirmar la entrega. Volvé a abrir el intento desde el desafío para consultar su estado antes de entregar otra vez.",
         "notFound": "No encontramos un intento disponible para vos. Volvé a abrirlo desde el desafío.",
@@ -7853,7 +8240,7 @@
         "noChoice": "Sin elegir",
         "true": "Verdadero",
         "false": "Falso",
-        "gap": "Hueco {{ number }}",
+        "gap": "Espacio {{ number }}",
         "blank": "Espacio {{ number }}",
         "pendingNote": "Esta pregunta la corrige un profesor; vas a ver el puntaje cuando lo haga.",
         "noKeyNote": "Por ahora no se muestra la respuesta correcta.",
@@ -7865,7 +8252,8 @@
           "incorrect": "Incorrecta",
           "penalized": "Incorrecta, con penalización",
           "pending": "Pendiente de corrección"
-        }
+        },
+        "manuallyAdjusted": "Nota ajustada por el profesor"
       },
       "result": {
         "title": "Resultado",
@@ -7965,9 +8353,9 @@
         "itemDistinct": "Los elementos tienen que ser distintos entre sí.",
         "itemLength": "Cada elemento admite hasta {{ max }} caracteres.",
         "text": "El texto tiene que tener entre {{ min }} y {{ max }} caracteres.",
-        "gapCount": "El texto tiene que tener entre {{ min }} y {{ max }} huecos marcados con ___.",
-        "markers": "El texto tiene {{ markers }} huecos marcados con ___ y hay {{ count }} definidos.",
-        "gap": "Hueco {{ number }}: {{ message }}",
+        "gapCount": "El texto tiene que tener entre {{ min }} y {{ max }} espacios marcados con ___.",
+        "markers": "El texto tiene {{ markers }} espacios marcados con ___ y hay {{ count }} definidos.",
+        "gap": "Espacio {{ number }}: {{ message }}",
         "gapOptions": "Tiene que tener entre {{ min }} y {{ max }} opciones completas.",
         "expectedValue": "El valor esperado tiene que ser un número.",
         "tolerance": "El margen tiene que ser un número mayor o igual a 0.",
@@ -8087,6 +8475,38 @@
       "restoreSelected": "Volver a pendiente ({{ count }})",
       "backToTop": "Volver arriba",
       "dismissImport": "Cerrar el resumen de la importación"
+    },
+    "aiQuiz": {
+      "title": "Crear cuestionario con IA",
+      "subtitle": "Pedí las preguntas y el cuestionario queda armado para que lo revises antes de guardarlo.",
+      "close": "Cerrar",
+      "notice": "Las preguntas se aprueban solas y se guardan en el banco de este curso. El cuestionario recién se crea cuando lo guardás.",
+      "loadingMaterial": "Cargando el material del curso…",
+      "noMaterialTitle": "Este curso no tiene material",
+      "noMaterial": "Para generar preguntas hace falta material en el curso. Subí documentos y volvé a intentarlo.",
+      "progressLabel": "Avance de la creación del cuestionario",
+      "steps": {
+        "requesting": "Enviando el pedido",
+        "generating": "Generando las preguntas",
+        "reviewing": "Revisando las preguntas",
+        "reviewingCount": "Revisando las preguntas ({{ done }} de {{ total }})",
+        "importing": "Guardando las preguntas en el banco",
+        "importingCount": "Guardando las preguntas en el banco ({{ done }} de {{ total }})"
+      },
+      "cancel": "Cancelar",
+      "cancelHint": "Si cancelás, el generador sigue con el pedido, pero no se arma el cuestionario.",
+      "failedTitle": "No se pudo crear el cuestionario",
+      "back": "Volver al pedido",
+      "reviewDraft": "Revisar el borrador",
+      "errors": {
+        "nothing": "El generador no dejó ninguna pregunta que se pueda aprobar sola. Revisá el borrador a mano.",
+        "importAll": "Ninguna de las preguntas se pudo guardar en el banco del curso. Revisá el borrador e importalas desde ahí."
+      },
+      "done": {
+        "added": "Se agregaron {{ count }} preguntas generadas con IA. Revisalas antes de guardar el cuestionario.",
+        "partial": "Se agregaron {{ count }} preguntas generadas con IA. {{ missing }} no entraron: las que no se pudieron generar, las que el generador marcó como sospechosas y las que el banco rechazó. Revisalas antes de guardar el cuestionario.",
+        "title": "Cuestionario armado con IA"
+      }
     },
     "generator": {
       "validation": {
@@ -8267,9 +8687,9 @@
         "OPEN_ANSWER": "Desarrollar la respuesta con sus palabras.",
         "MATCHING": "Unir cada elemento con su par.",
         "ORDERING": "Poner los pasos o elementos en orden.",
-        "MISSING_WORD": "Elegir la palabra que falta en cada hueco.",
+        "MISSING_WORD": "Elegir la palabra que falta en cada espacio.",
         "NUMERIC": "Responder con un número, con margen de error.",
-        "CLOZE": "Completar un texto con varios huecos."
+        "CLOZE": "Completar un texto con varios espacios."
       },
       "dismiss": "Cerrar el aviso",
       "materialLoadFailed": "No se pudo cargar el material del curso. Volvé a consultar la lista para continuar."
@@ -8334,29 +8754,29 @@
       "removeItemLabel": "Quitar el elemento de la posición {{ number }}",
       "addItem": "Agregar elemento",
       "moved": "Elemento movido a la posición {{ number }}.",
-      "text": "Texto con huecos",
-      "textHint": "Marcá cada hueco con ___ (tres guiones bajos).",
+      "text": "Texto con espacios",
+      "textHint": "Marcá cada espacio con ___ (tres guiones bajos).",
       "textLabel": "Texto:",
-      "gap": "Hueco {{ number }}",
-      "gapOption": "Opción {{ option }} del hueco {{ number }}",
-      "gapCorrect": "Opción correcta del hueco {{ number }}",
+      "gap": "Espacio {{ number }}",
+      "gapOption": "Opción {{ option }} del espacio {{ number }}",
+      "gapCorrect": "Opción correcta del espacio {{ number }}",
       "addOption": "Agregar opción",
       "removeOption": "Quitar la última opción",
-      "removeOptionLabel": "Quitar la última opción del hueco {{ number }}",
+      "removeOptionLabel": "Quitar la última opción del espacio {{ number }}",
       "expectedValue": "Valor esperado",
       "tolerance": "Margen (±)",
       "expectedValueLabel": "Valor esperado:",
       "toleranceLabel": "Margen: ± {{ value }}",
       "exact": "Valor exacto, sin margen",
-      "blankType": "Tipo del hueco {{ number }}",
-      "points": "Puntos del hueco {{ number }}",
+      "blankType": "Tipo del espacio {{ number }}",
+      "points": "Puntos del espacio {{ number }}",
       "blankSummary": "{{ type }} · Puntos: {{ points }}",
       "total": "Total de puntos: {{ total }}",
-      "blankOption": "Opción {{ option }} del hueco {{ number }}",
-      "blankCorrect": "Opción correcta del hueco {{ number }}",
-      "blankWord": "Respuesta esperada del hueco {{ number }} (una palabra)",
-      "blankValue": "Valor esperado del hueco {{ number }}",
-      "blankTolerance": "Margen (±) del hueco {{ number }}",
+      "blankOption": "Opción {{ option }} del espacio {{ number }}",
+      "blankCorrect": "Opción correcta del espacio {{ number }}",
+      "blankWord": "Respuesta esperada del espacio {{ number }} (una palabra)",
+      "blankValue": "Valor esperado del espacio {{ number }}",
+      "blankTolerance": "Margen (±) del espacio {{ number }}",
       "pairTitle": "Par {{ number }}",
       "sourceLine": "Fuente: {{ name }}, pág. {{ page }}",
       "select": "Seleccionar la pregunta {{ number }}"
@@ -9246,6 +9666,19 @@
         "parametersAudit": "Auditoría de parámetros"
       },
       "platformOnlyHint": "Este reporte abarca toda la plataforma.",
+      "dynamic": {
+        "courseHint": "El curso sale del reporte que generaste.",
+        "readyTitle": "Se exporta el reporte que generaste",
+        "missingTitle": "Primero generá un reporte",
+        "missingBody": "Este export usa el reporte que generaste en la pestaña “Constructor dinámico”. Generalo ahí y volvé a esta pestaña.",
+        "summary": {
+          "metrics": "Métricas: {{ metrics }}.",
+          "grouping": "Agrupado por: {{ grouping }}.",
+          "ungrouped": "Sin agrupar.",
+          "risk": "Niveles de riesgo: {{ levels }}.",
+          "period": "Período: del {{ from }} al {{ to }}."
+        }
+      },
       "courseRequired": "El curso es obligatorio para este reporte.",
       "wholePlatform": "Toda la plataforma",
       "unnamedCourse": "Curso sin nombre",
@@ -9279,6 +9712,7 @@
         "expired": "El enlace de descarga venció. Volvé a generar el archivo."
       },
       "failedDetail": "La exportación del reporte no pudo completarse. Por favor, solicitá una nueva descarga.",
+      "failedDynamicDetail": "La exportación del reporte no pudo completarse. Si abarca muchos datos, probá con un período más corto o con un solo curso y pedila de nuevo.",
       "toast": {
         "ready": "Tu {{ format }} está listo",
         "failed": "No se pudo generar el {{ format }}"
@@ -16921,7 +17355,7 @@
         "title": "Agente del curso",
         "lede": "Cuando alguien escribe @agente en el canal del curso o en un foro, el agente responde con el material del curso que ven todos los alumnos y cita sus fuentes.",
         "switch": "El agente responde en el canal y en los foros",
-        "hint": "Apagado, nadie del curso puede usar el @agente.",
+        "hint": "Apagado, el @agente no aparece para mencionarlo en el canal ni en los foros del curso.",
         "turnedOn": "El agente quedó encendido en el curso",
         "turnedOff": "El agente quedó apagado en el curso",
         "saveError": "No se pudo cambiar el agente del curso. Probá de nuevo.",
@@ -19055,15 +19489,15 @@
     "expectedNumeric": "Valor correcto",
     "numericPlaceholder": "Ej: 42 o 3.14",
     "tolerance": "Tolerancia (±)",
-    "mwTitle": "Texto con huecos",
-    "mwHelp": "Escribí el texto y marcá cada hueco con «___» (o con el botón). Cada hueco trae sus opciones: marcá la correcta. Para sacar un hueco, borrá su «___».",
-    "insertMarker": "+ Insertar hueco «___»",
+    "mwTitle": "Texto con espacios",
+    "mwHelp": "Escribí el texto y marcá cada espacio con «___» (o con el botón). Cada espacio trae sus opciones: marcá la correcta. Para sacar un espacio, borrá su «___».",
+    "insertMarker": "+ Insertar espacio «___»",
     "paragraphPlaceholder": "Ej: En la arquitectura limpia, las entidades ___ de los frameworks, mientras que los casos de uso ___ la lógica de aplicación.",
-    "gapsConfig": "Configuración de huecos ({{ count }})",
-    "gapN": "Hueco",
-    "removeGap": "Eliminar hueco",
-    "markCorrectForGap": "Marcar como respuesta correcta para este hueco",
-    "openTitle": "Consigna y rúbrica",
+    "gapsConfig": "Configuración de espacios ({{ count }})",
+    "gapN": "Espacio",
+    "removeGap": "Eliminar espacio",
+    "markCorrectForGap": "Marcar como respuesta correcta para este espacio",
+    "openTitle": "Respuesta abierta",
     "openHelp": "La corregís vos: el cuestionario se corrige en diferido.",
     "aiCorrectionLabel": "Corregir con IA",
     "aiCorrectionHint": "La IA propone una nota y una devolución para cada respuesta; vos decidís en la cola de corrección.",
@@ -19071,16 +19505,16 @@
     "promptPlaceholder": "Ej.: «Explicalo con un ejemplo propio»",
     "rubricLabel": "Rúbrica (opcional)",
     "rubricPlaceholder": "Qué vas a mirar al corregir. El alumno no la ve.",
-    "clozeTitle": "Texto con huecos",
-    "clozeHelp": "Escribí _ (un guion bajo suelto, con espacio alrededor; podés poner más para que se vea el espacio) donde va cada hueco. Cada hueco tiene su propio tipo de respuesta y sus puntos; los puntos de todos los huecos tienen que sumar {{ total }}.",
+    "clozeTitle": "Texto con espacios",
+    "clozeHelp": "Escribí _ (un guion bajo suelto, con espacio alrededor; podés poner más para que se vea el espacio) donde va cada espacio. Cada espacio tiene su propio tipo de respuesta y sus puntos; los puntos de todos los espacios tienen que sumar {{ total }}.",
     "clozePlaceholder": "Por ejemplo: Java corre sobre la ___ y lo creó ___.",
-    "clozeSumOk": "Los huecos suman {{ total }} puntos",
-    "clozeSumBad": "Los huecos suman {{ sum }} de {{ total }} puntos",
-    "blankN": "Hueco",
+    "clozeSumOk": "Los espacios suman {{ total }} puntos",
+    "clozeSumBad": "Los espacios suman {{ sum }} de {{ total }} puntos",
+    "blankN": "Espacio",
     "answerType": "Tipo de respuesta",
     "points": "Puntos",
     "markCorrectOption": "Marcar como opción correcta",
-    "blankCorrectAnswer": "Respuesta correcta del hueco",
+    "blankCorrectAnswer": "Respuesta correcta del espacio",
     "acceptedAny": "Se acepta cualquiera de estas respuestas, sin distinguir mayúsculas.",
     "removeAnswer": "Eliminar la respuesta {{ n }}",
     "addAcceptedAnswer": "+ Agregar respuesta",
@@ -19165,12 +19599,12 @@
       "varMinMax": "La variable {{ n }} tiene que tener un mínimo menor que su máximo.",
       "varIntegerBounds": "La variable {{ n }} es entera: sus límites tienen que ser enteros.",
       "varDecimalBounds": "La variable {{ n }} es decimal: sus límites admiten hasta 2 decimales.",
-      "blankPoints": "El hueco {{ n }} tiene que valer un número entero de puntos, mayor que 0.",
-      "blankMinOptions": "El hueco {{ n }} necesita al menos 2 opciones.",
-      "blankPrefix": "Hueco {{ n }}: {{ message }}",
-      "blankNeedsAnswer": "El hueco {{ n }} necesita al menos una respuesta aceptada.",
-      "blankExpectedNumber": "El valor esperado del hueco {{ n }} tiene que ser un número.",
-      "blankTolerance": "La tolerancia del hueco {{ n }} tiene que ser un número mayor o igual que 0.",
+      "blankPoints": "El espacio {{ n }} tiene que valer un número entero de puntos, mayor que 0.",
+      "blankMinOptions": "El espacio {{ n }} necesita al menos 2 opciones.",
+      "blankPrefix": "Espacio {{ n }}: {{ message }}",
+      "blankNeedsAnswer": "El espacio {{ n }} necesita al menos una respuesta aceptada.",
+      "blankExpectedNumber": "El valor esperado del espacio {{ n }} tiene que ser un número.",
+      "blankTolerance": "La tolerancia del espacio {{ n }} tiene que ser un número mayor o igual que 0.",
       "calcSimpleOneVar": "La calculada simple tiene una sola variable.",
       "calcNeedVariable": "Falta declarar al menos una variable.",
       "calcMaxVars": "Puede tener como máximo {{ max }} variables.",
@@ -19188,17 +19622,16 @@
       "numExpected": "Ingresá un número como valor esperado.",
       "numToleranceInvalid": "Ingresá un número mayor o igual que 0 como tolerancia.",
       "numToleranceNegative": "La tolerancia no puede ser negativa.",
-      "mwMissingText": "Falta el texto con huecos.",
+      "mwMissingText": "Falta el texto con espacios.",
       "mwNoMarker": "El texto debe contener al menos un marcador «_».",
       "mwNoGaps": "Configurá al menos un hueco.",
-      "mwMismatch": "La cantidad de marcadores «_» ({{ markers }}) no coincide con los huecos configurados ({{ gaps }}).",
-      "mwGapMinOptions": "El hueco {{ n }} necesita al menos 2 opciones.",
-      "mwGapBlank": "En el hueco {{ n }}, faltan completar opciones.",
-      "openMissingPrompt": "Falta la consigna.",
-      "clozeMissingText": "Falta el texto con los huecos.",
-      "clozeNoBlanks": "El texto no tiene huecos: escribí _ donde va cada hueco.",
-      "clozeCountMismatch": "Huecos en el texto: {{ count }}; huecos configurados: {{ rows }}. Revisá el texto.",
-      "clozeSum": "Los huecos suman {{ sum }} puntos y tienen que sumar {{ total }}.",
+      "mwMismatch": "La cantidad de marcadores «_» ({{ markers }}) no coincide con los espacios configurados ({{ gaps }}).",
+      "mwGapMinOptions": "El espacio {{ n }} necesita al menos 2 opciones.",
+      "mwGapBlank": "En el espacio {{ n }}, faltan completar opciones.",
+      "clozeMissingText": "Falta el texto con los espacios.",
+      "clozeNoBlanks": "El texto no tiene espacios: escribí _ donde va cada espacio.",
+      "clozeCountMismatch": "Espacios en el texto: {{ count }}; espacios configurados: {{ rows }}. Revisá el texto.",
+      "clozeSum": "Los espacios suman {{ sum }} puntos y tienen que sumar {{ total }}.",
       "scoringCorrectRequired": "Marcá al menos una opción correcta.",
       "weightOne": "El peso de la opción {{ n }} tiene que ser un número entero entre -100 y 100 %.",
       "weightMany": "Los pesos de las opciones {{ positions }} tienen que ser números enteros entre -100 y 100 %.",
@@ -19220,7 +19653,10 @@
       "WEIGHTED": "Con pesos"
     },
     "partialLabel": "Dar puntaje parcial por cada acierto",
-    "partialDescription": "Si la apagás, solo suma si marca exactamente todas las correctas. En los dos casos, una incorrecta anula la pregunta."
+    "partialDescription": "Si la apagás, solo suma si marca exactamente todas las correctas. En los dos casos, una incorrecta anula la pregunta.",
+    "openManualHint": "El enunciado es la consigna: el alumno lo lee y vos corregís su respuesta.",
+    "correctorTitle": "Para el corrector (IA)",
+    "correctorSummary": "Viene de la IA o de la importación. Revisalo antes de guardar."
   },
   "contentPage": {
     "editStatement": "Editar consigna",
@@ -19370,7 +19806,7 @@
     "yourChoice": "(tu elección)",
     "notCollected": "(sin juntar)",
     "keepWalking": "Seguir caminando",
-    "gapN": "Hueco {{ n }}",
+    "gapN": "Espacio {{ n }}",
     "soundOn": "Sonido: sí",
     "soundOff": "Sonido: no",
     "exitQuestion": "¿Estás seguro de que querés entregar?",
@@ -19417,12 +19853,16 @@
       "scrollDone": "Ya lo juntaste: n.º {{ n }}",
       "altarReturn": "Devolver los pergaminos (E)",
       "altarCollect": "Juntá los pergaminos en orden",
-      "plankOther": "Esa tabla va en otro hueco",
+      "plankOther": "Esa tabla va en otro espacio",
       "plankPut": "Poner «{{ carried }}» (E)",
       "plankTake": "Sacar «{{ word }}» (E)",
       "plankBring": "Traé una tabla"
     },
-    "roleDescription": "pasarela"
+    "roleDescription": "pasarela",
+    "rewardCalculating": "Calculando tus monedas…",
+    "rewardHeading": "Recompensas",
+    "rewardCoins": "monedas",
+    "rewardLives": "vidas"
   },
   "arcadeAssets": {
     "scene": {
@@ -19474,7 +19914,7 @@
       },
       "BRIDGE": {
         "label": "Puente",
-        "hint": "Puente: el alumno completa los huecos del puente con las tablas del suelo."
+        "hint": "Puente: el alumno completa los espacios del puente con las tablas del suelo."
       },
       "SCROLLS": {
         "label": "Pergaminos",
@@ -19497,8 +19937,8 @@
         "hint": "Atril: el alumno escribe la respuesta en el pergamino del atril."
       },
       "CLOZE": {
-        "label": "Huecos",
-        "hint": "Huecos: el alumno completa cada hueco del texto con su puerta, su máquina de escribir o su calculadora."
+        "label": "Espacios",
+        "hint": "Espacios: el alumno completa cada espacio del texto con su puerta, su máquina de escribir o su calculadora."
       },
       "DIALOG": {
         "label": "Diálogo",
@@ -21942,10 +22382,10 @@
           },
           "missing_word": {
             "interaction_invalid": "El tipo de interacción no es válido",
-            "text_required": "El texto con marcadores de hueco es obligatorio",
+            "text_required": "El texto con marcadores de espacio es obligatorio",
             "gaps_min_size": "Configurá al menos un hueco.",
-            "gaps_marker_mismatch": "La cantidad de marcadores ___ no coincide con los huecos configurados",
-            "options_min_size": "Cada hueco debe tener al menos 2 opciones"
+            "gaps_marker_mismatch": "La cantidad de marcadores ___ no coincide con los espacios configurados",
+            "options_min_size": "Cada espacio debe tener al menos 2 opciones"
           },
           "drag_and_drop_image": {
             "image_url_required": "Falta la imagen de fondo",
@@ -21960,7 +22400,7 @@
             "duplicated": "Hay identificadores de opción repetidos"
           },
           "cloze": {
-            "text_required": "El texto con los huecos no puede estar vacío",
+            "text_required": "El texto con los espacios no puede estar vacío",
             "blanks_mismatch": "Tiene que haber una configuración por cada ___ del texto"
           },
           "calculated": {
@@ -22032,17 +22472,17 @@
             "tolerance_negative": "La tolerancia no puede ser negativa"
           },
           "missing_word": {
-            "gaps_count_mismatch": "Los criterios de corrección no coinciden con los huecos",
-            "correct_index_out_of_range": "La opción correcta de un hueco está fuera de rango"
+            "gaps_count_mismatch": "Los criterios de corrección no coinciden con los espacios",
+            "correct_index_out_of_range": "La opción correcta de un espacio está fuera de rango"
           },
           "colliding_keys": "El criterio de corrección trae el mismo dato dos veces",
           "cloze": {
-            "blanks_required": "Tiene que haber al menos un hueco",
-            "unsupported_subtype": "El tipo de un hueco no es válido",
+            "blanks_required": "Tiene que haber al menos un espacio",
+            "unsupported_subtype": "El tipo de un espacio no es válido",
             "total_points_required": "Falta el puntaje total",
-            "points_required": "Cada hueco necesita sus puntos",
-            "points_must_be_positive": "Los puntos de cada hueco tienen que ser mayores que 0",
-            "points_sum_mismatch": "Los puntos de los huecos tienen que sumar el total"
+            "points_required": "Cada espacio necesita sus puntos",
+            "points_must_be_positive": "Los puntos de cada espacio tienen que ser mayores que 0",
+            "points_sum_mismatch": "Los puntos de los espacios tienen que sumar el total"
           },
           "calculated": {
             "must_be_object": "El criterio de la pregunta calculada no es válido",
@@ -22096,6 +22536,12 @@
         "course_cohort": {
           "not_member": "No sos docente con permiso de edición en el curso de este desafío",
           "mismatch": "Este desafío ya está publicado en otro curso"
+        },
+        "points": {
+          "has_attempts": "Hay intentos abiertos: sus puntajes ya vistos quedan congelados. Cerrá esos intentos antes de cambiar los puntajes. Las entregas existentes se recalculan y su nota puede subir o bajar."
+        },
+        "edit": {
+          "type_change_with_open_attempts": "Hay intentos abiertos: no se puede cambiar el tipo de una pregunta hasta que se cierren. Podés corregir la clave sin cambiar el tipo."
         }
       },
       "item_import": {
@@ -22239,13 +22685,13 @@
           "step1": "El alumno responde con un número; con tolerancia 0 solo vale el valor exacto."
         },
         "MISSING_WORD": {
-          "step1": "Escribís un párrafo con huecos «___» y el alumno elige la opción correcta de cada uno."
+          "step1": "Escribís un párrafo con espacios «___» y el alumno elige la opción correcta de cada uno."
         },
         "OPEN_ANSWER": {
           "step1": "El alumno responde con sus palabras y la corregís vos, en diferido."
         },
         "CLOZE": {
-          "step1": "Un texto con varios huecos, cada uno con su propio tipo de respuesta y sus puntos."
+          "step1": "Un texto con varios espacios, cada uno con su propio tipo de respuesta y sus puntos."
         },
         "CALCULATED": {
           "step1": "El sistema sortea valores para las variables del enunciado y corrige con tu fórmula."
@@ -22372,7 +22818,30 @@
       "question": "Pregunta {{ number }}: {{ statement }}",
       "recalculations": "{{ count }} recálculos",
       "recalculationsOne": "1 recálculo",
-      "cancel": "Cancelar"
+      "cancel": "Cancelar",
+      "confirmQuiz": "Confirmar y recalcular",
+      "studentsTitle": "Entregas que cambian de nota",
+      "increased": "Suben {{ count }} entregas.",
+      "increasedOne": "Sube 1 entrega.",
+      "decreased": "Bajan {{ count }} entregas.",
+      "decreasedOne": "Baja 1 entrega.",
+      "unchanged": "Quedan igual {{ count }} entregas.",
+      "unchangedOne": "Queda igual 1 entrega.",
+      "passedToFailed": "Pasan de aprobado a desaprobado: {{ count }}.",
+      "passedToFailedOne": "Pasa de aprobado a desaprobado: 1.",
+      "failedToPassed": "Pasan de desaprobado a aprobado: {{ count }}.",
+      "failedToPassedOne": "Pasa de desaprobado a aprobado: 1.",
+      "incompatible": "{{ count }} entregas no se pueden recalcular.",
+      "incompatibleOne": "1 entrega no se puede recalcular.",
+      "manualTotal": "{{ count }} entregas tienen la nota total fijada a mano: se conserva y queda para que decidas.",
+      "manualTotalOne": "1 entrega tiene la nota total fijada a mano: se conserva y queda para que decidas.",
+      "studentsCaption": "Notas por entrega",
+      "studentsDelivery": "Entrega",
+      "studentsPrevious": "Nota anterior",
+      "studentsNext": "Nota nueva",
+      "studentsNoGrade": "Sin nota",
+      "studentsManualTotal": "Se conserva la nota manual",
+      "studentsMore": "Y {{ count }} más, que no se listan."
     },
     "categories": {
       "manage": "Categorías",
@@ -22429,7 +22898,9 @@
       "noMatch": "Sin resultados para «{{ q }}»",
       "editorTitle": "Categorías",
       "savedNoVersion": "Se guardaron las categorías. La pregunta sigue en la versión {{ number }}.",
-      "assignFailedDetail": "No se pudieron actualizar las categorías de la pregunta. Revisá la selección e intentá de nuevo."
+      "assignFailedDetail": "No se pudieron actualizar las categorías de la pregunta. Revisá la selección e intentá de nuevo.",
+      "prevPage": "Categorías anteriores",
+      "nextPage": "Más categorías"
     },
     "questionsNoun": "preguntas",
     "clearSearchLabel": "Borrar la búsqueda",
@@ -22575,7 +23046,7 @@
     "pairFor": "Pareja de {{ item }}",
     "moveUp": "Subir",
     "moveDown": "Bajar",
-    "gap": "Hueco {{ n }}",
+    "gap": "Espacio {{ n }}",
     "gapUnavailable": "Este hueco no se puede responder desde esta pantalla.",
     "viewShort": "Respuesta corta",
     "viewNumeric": "Respuesta numérica",
@@ -22631,7 +23102,21 @@
     "correctOne": "{{ correct }} de {{ total }} pregunta correcta",
     "correctMany": "{{ correct }} de {{ total }} preguntas correctas",
     "detail": "Detalle por pregunta",
-    "points": "{{ points }} pts"
+    "points": "{{ points }} pts",
+    "reward": {
+      "title": "Recompensa del intento",
+      "heading": "Recompensas",
+      "correcting": "Corrigiendo tu entrega…",
+      "settling": "Calculando tus monedas y tus vidas…",
+      "coinsLabel": "Monedas",
+      "livesLabel": "Vidas",
+      "xpLabel": "XP",
+      "adjusted": "Ajuste por cambio de nota",
+      "nothing": "Tu entrega no cambió tus monedas ni tus vidas.",
+      "pendingManual": "Pendiente de corrección. Vas a ver tus monedas y tus vidas cuando el profesor corrija tu entrega.",
+      "timeout": "Tus monedas y tus vidas todavía no llegaron. Se suman a tu cuenta apenas se procesen."
+    },
+    "manuallyAdjusted": "Nota ajustada por el profesor"
   },
   "quizList": {
     "gradeScaleRange": "0 a {{ max }}",
@@ -22667,7 +23152,9 @@
     "emptyTitle": "Todavía no tenés desafíos teóricos",
     "emptyDescription": "Creá un desafío teórico desde el catálogo para verlo acá.",
     "open": "Abrir",
-    "openNamed": "Abrir {{ title }}"
+    "openNamed": "Abrir {{ title }}",
+    "editQuiz": "Editar cuestionario",
+    "editQuizNamed": "Editar el cuestionario de {{ title }}"
   },
   "presentationMode": {
     "legend": "Modo de juego",
@@ -22675,7 +23162,8 @@
     "classicDescription": "Las preguntas de a una, en una pantalla simple.",
     "arcadeLabel": "Arcade",
     "arcadeDescription": "Una pasarela 2D: su mascota camina y los personajes le hacen las preguntas.",
-    "sampleQuestion": "{{ n }}. ¿Qué protocolo es orientado a conexión?"
+    "sampleQuestion": "{{ n }}. ¿Qué protocolo es orientado a conexión?",
+    "arcadeBlocked": "Este cuestionario tiene preguntas largas o con código: solo se puede resolver en modo Clásico."
   },
   "typewriter": {
     "saved": "Respuesta guardada: {{ text }}",
@@ -22718,7 +23206,8 @@
     "quizzes": "Mis desafíos teóricos",
     "bank": "Banco de preguntas",
     "corrections": "Corrección pendiente",
-    "integrity": "Revisión de integridad"
+    "integrity": "Revisión de integridad",
+    "recalculation": "Conflictos de recálculo"
   },
   "teacherAppeals": {
     "title": "Apelaciones pendientes",
@@ -27939,20 +28428,27 @@
       "refreshFailed": "No pudimos actualizar los créditos. Se muestran los últimos datos obtenidos."
     },
     "administration": {
-      "title": "Agregar Créditos",
-      "allocation": "Asignar total",
-      "topUp": "Sumar recarga",
+      "title": "Distribuir créditos",
+      "allocation": "Fijar total asignado",
+      "topUp": "Agregar créditos",
+      "topUpDescription": "Suma la cantidad a lo que ya tiene asignado cada alumno.",
+      "allocationDescription": "Reemplaza el total asignado de cada alumno. Puede bajarlo hasta el mínimo que permite su consumo.",
+      "amountAllocation": "Nuevo total asignado por alumno",
+      "reviewAllocation": "Revisar asignación",
+      "confirmAllocationAction": "Fijar total",
+      "confirmReason": "Motivo: {{ reason }}",
+      "retryAllocation": "Revisar y reintentar la misma asignación",
       "operation": "Operación",
       "amount": "Créditos a agregar por alumno",
       "amountHint": "Ingresá un entero positivo múltiplo de 10, de hasta 13 dígitos y sin separadores. Ejemplo: 50000.",
       "reason": "Comentarios",
-      "allocationHint": "La asignación reemplaza el total asignado a cada destinatario. No se suma al saldo anterior.",
+      "allocationHint": "Reemplaza el total de cada alumno seleccionado; no se suma a lo anterior. Seleccionar todos incluye toda la cohorte, sin importar la búsqueda o la página.",
       "topUpHint": "La recarga suma esta cantidad a la asignación vigente del alumno.",
       "incomplete": "La administración requiere cargar la nómina completa. Reintentá su carga antes de continuar.",
       "readOnly": "Tenés permiso de consulta. La administración requiere un profesor con permiso de escritura.",
       "review": "Revisar recarga",
       "confirm": "Agregar Créditos",
-      "confirmAllocation": "Se fijará el total asignado en {{ credits }} créditos para {{ count }} alumno(s). Esto reemplaza su asignación anterior.",
+      "confirmAllocation": "Se fijará en {{ credits }} créditos el total asignado de {{ count }} alumno(s). Reemplaza su asignación anterior.",
       "confirmTopUp": "Se sumarán {{ credits }} créditos a la asignación vigente del alumno.",
       "success": "Operación confirmada. Se están actualizando los saldos de créditos.",
       "saving": "Aplicando créditos…",
@@ -27961,6 +28457,10 @@
       "reasonTooLong": "Los comentarios pueden tener hasta {{ max }} caracteres.",
       "tooManyRecipients": "Seleccionaste {{ count }} alumnos y una operación admite hasta {{ max }}. Elegí menos destinatarios.",
       "budgetExceeded": "El curso no tiene créditos suficientes para esta operación. Todavía se pueden asignar {{ available }} créditos; revisá la cantidad o los destinatarios.",
+      "belowMinimum": "El total no puede bajar de {{ minimum }} créditos para este alumno: ya los consumió o reservó.",
+      "idempotencyConflict": "Esta operación todavía se está procesando o ya se registró con otros datos. Esperá unos segundos y revisá los saldos antes de reintentar.",
+      "retryAfter": "Probá de nuevo en {{ seconds }} segundos.",
+      "timeout": "No hubo respuesta a tiempo y no sabemos si se aplicó. Reintentá la misma operación para conocer su resultado.",
       "recipientRequired": "Elegí al menos un alumno.",
       "fieldInvalid": "Revisá este campo y volvé a intentarlo.",
       "recipients": "Destinatarios",
@@ -27971,6 +28471,9 @@
       "search": "Buscar alumno",
       "searchPlaceholder": "Escribí un nombre",
       "noMatches": "Ningún alumno activo coincide con la búsqueda.",
+      "noStudents": "Todavía no hay alumnos activos en la cohorte. Los alumnos con la inscripción pendiente no reciben créditos.",
+      "unconfiguredTitle": "Todavía no podés distribuir créditos",
+      "unconfigured": "El curso todavía no tiene presupuesto de Créditos.",
       "moreMatches": "Hay {{ count }} más. Seguí escribiendo para acotar.",
       "allChosen": "Todos los alumnos activos seleccionados ({{ count }})",
       "moreSelected": "y {{ count }} más",
@@ -29984,6 +30487,130 @@
       "previous": "Recomendación anterior",
       "next": "Recomendación siguiente",
       "page": "Recomendación {{page}}"
+    }
+  },
+  "recalculationConflicts": {
+    "title": "Conflictos de recálculo",
+    "subtitle": "Cuando un cambio en las preguntas recalcula notas, puede chocar con una nota que pusiste a mano o con un puntaje manual. Resolvelos acá. El alumno no aparece en esta pantalla.",
+    "emptyTitle": "No hay conflictos pendientes",
+    "emptyDescription": "Cuando un recálculo choque con una nota o un puntaje tuyo, lo vas a ver acá.",
+    "loading": "Buscando conflictos de recálculo…",
+    "loadErrorTitle": "No pudimos cargar los conflictos",
+    "loadErrorDescription": "Revisá tu conexión y volvé a intentar.",
+    "retry": "Reintentar",
+    "errorTitle": "No pudimos guardar tu decisión",
+    "resolveFailed": "La decisión no se aplicó. Revisá la lista: si el conflicto ya no está, desapareció porque se resolvió en otro lado.",
+    "keptNotice": "Conservaste tu nota.",
+    "usedCalculatedNotice": "La nota volvió a la calculada.",
+    "totalGrades": {
+      "title": "Notas totales cargadas a mano",
+      "description": "Un recálculo propone otra nota total para estos intentos. Elegí cuál queda vigente.",
+      "attempt": "Intento {{ id }}",
+      "content": "Contenido {{ id }}",
+      "yours": "Tu nota: {{ grade }}",
+      "calculated": "Nota calculada: {{ grade }}",
+      "keep": "Conservar mi nota",
+      "keepAria": "Conservar mi nota del intento {{ id }}",
+      "useCalculated": "Volver a la calculada",
+      "useCalculatedAria": "Volver a la nota calculada del intento {{ id }}",
+      "keepTitle": "¿Conservar tu nota?",
+      "keepMessage": "La nota que cargaste a mano sigue vigente y el recálculo no la cambia. La decisión queda registrada.",
+      "useCalculatedTitle": "¿Volver a la nota calculada?",
+      "useCalculatedMessage": "La nota cargada a mano se reemplaza por la calculada, y el alumno ve el cambio. La decisión queda registrada.",
+      "confirm": "Confirmar",
+      "cancel": "Cancelar"
+    },
+    "points": {
+      "title": "Puntajes manuales por encima del máximo nuevo",
+      "description": "Un recálculo bajó el máximo de estas respuestas y tu puntaje ya no entra. Corregilas desde la cola de corrección.",
+      "answer": "Respuesta {{ id }}",
+      "yours": "Tu puntaje: {{ points }}",
+      "newMax": "Máximo nuevo: {{ points }}",
+      "currentMax": "Máximo vigente: {{ points }}",
+      "hint": "Tu puntaje supera el máximo nuevo, así que hay que volver a corregir la respuesta.",
+      "goCorrections": "Ir a la corrección pendiente"
+    }
+  },
+  "teacherAttempt": {
+    "title": "Entrega del intento",
+    "back": "Volver a las calificaciones",
+    "loading": "Cargando la entrega...",
+    "loadErrorTitle": "No pudimos abrir la entrega",
+    "loadError": "El servicio de desafíos teóricos no respondió. Probá de nuevo en un rato.",
+    "retry": "Reintentar",
+    "summary": "Resumen de la entrega",
+    "student": "Alumno",
+    "studentUnknown": "Alumno sin nombre disponible",
+    "status": {
+      "OPEN": "En curso",
+      "DEADLINE_PASSED": "Vencido sin entregar",
+      "UNDER_REVIEW": "En corrección",
+      "GRADED": "Calificado",
+      "NO_ANSWERS": "Sin respuestas",
+      "CORRECTION_EXPIRED": "Corrección vencida",
+      "CLOSED_BY_ENGINE": "Cerrado por el motor",
+      "LATE_REJECTED": "Entrega tardía rechazada"
+    },
+    "effectiveGrade": "Nota total efectiva",
+    "manuallyAdjusted": "Nota ajustada por el profesor",
+    "savedTitle": "Cambios guardados",
+    "saved": "La nota quedó registrada en el historial de rectificaciones.",
+    "questionsTitle": "Preguntas",
+    "answerHidden": "Esta entrega no muestra la clave de las respuestas.",
+    "question": "Pregunta {{ number }}",
+    "studentAnswer": "Respuesta del alumno",
+    "answerKey": "Clave",
+    "points": "{{ obtained }} de {{ possible }}",
+    "pointsPending": "Sin puntaje de {{ possible }}",
+    "noCorrection": "Esta pregunta no tiene una corrección que se pueda cambiar desde acá.",
+    "feedback": "Devolución al alumno",
+    "pointsLabel": "Puntaje (máximo {{ max }})",
+    "preview": {
+      "title": "Vista previa de la nota",
+      "pending": "Cambios sin aplicar",
+      "change": "{{ from }} → {{ to }} ({{ delta }})",
+      "firstGrade": "Con estos puntajes la nota total quedaría en {{ to }}.",
+      "noChanges": "Sin cambios en los puntajes.",
+      "manualTitle": "La nota la ajustó el profesor",
+      "manualNote": "Cambiar una pregunta no modifica la nota ajustada. Esta vista previa no cambia la nota hasta que la corrijas."
+    },
+    "rectify": {
+      "title": "Corregir la nota"
+    },
+    "totalLabel": "Nota total (de {{ max }})",
+    "reasonLabel": "Motivo del cambio",
+    "reasonHint": "Opcional. Queda en el historial de rectificaciones.",
+    "actions": {
+      "discard": "Descartar",
+      "correct": "Corregir",
+      "saving": "Guardando..."
+    },
+    "rectifications": {
+      "title": "Historial de rectificaciones",
+      "empty": "Todavía no hubo rectificaciones.",
+      "change": "{{ previous }} → {{ next }}",
+      "noReason": "sin motivo indicado",
+      "actor": "Docente",
+      "origin": {
+        "MANUAL_UPDATE": "Puntaje de una pregunta",
+        "TOTAL_ADJUSTMENT": "Nota total ajustada",
+        "RECALCULATION": "Recalculada",
+        "INTEGRITY": "Por integridad",
+        "OTHER": "Cambio de nota"
+      }
+    },
+    "errors": {
+      "title": "No se guardó la corrección",
+      "invalid": "Revisá este dato.",
+      "saveFailed": "No pudimos guardar los cambios. Revisá los datos e intentá de nuevo.",
+      "pointsRange": "El puntaje tiene que estar entre 0 y {{ max }}.",
+      "totalRange": "La nota total tiene que estar entre 0 y {{ max }}."
+    },
+    "leave": {
+      "title": "Salir con cambios sin aplicar",
+      "message": "Tenés cambios que no corregiste. Si salís ahora se pierden.",
+      "confirm": "Salir igual",
+      "cancel": "Seguir editando"
     }
   }
 }

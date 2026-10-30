@@ -45,14 +45,14 @@
         class="filters-date"
         type="date"
         [label]="'notifications.filters.from' | t"
-        [value]="filters().from ?? ''"
+        [value]="fromDraft()"
         (valueChange)="setFrom($event)"
       />
       <generic-input
         class="filters-date"
         type="date"
         [label]="'notifications.filters.to' | t"
-        [value]="filters().to ?? ''"
+        [value]="toDraft()"
         (valueChange)="setTo($event)"
       />
     </div>

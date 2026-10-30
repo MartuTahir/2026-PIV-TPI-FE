@@ -150,6 +150,7 @@ import {
   bugFixPreviewStatus,
   bugFixRunStatus,
   bugFixSaveRequestProblem,
+  bugFixAuthoringReadProblem,
   bugFixAuthoringRequestProblem,
 } from '../../data-access/bug-fix-baseline-notice';
 import { bugFixTestMarks } from '../../data-access/bug-fix-test-marks';
@@ -2709,7 +2710,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.reportedFilesError = error;
       untracked(() =>
         this.toast.error(
-          this.i18n.t(bugFixAuthoringRequestProblem(error, 'practicalAuthoringV2.loadError')),
+          this.i18n.t(bugFixAuthoringReadProblem(error, 'practicalAuthoringV2.loadError')),
         ),
       );
     });

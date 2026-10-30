@@ -184,6 +184,24 @@ describe('backofficeErrorText', () => {
     );
   });
 
+  it('words the two refusals of an export request, in both languages', () => {
+    const mismatch = backofficeError(400, 'BACKOFFICE_EXPORT_COURSE_MISMATCH');
+    const notAllowed = backofficeError(400, 'BACKOFFICE_EXPORT_DEFINITION_NOT_ALLOWED');
+
+    expect(backofficeErrorText(mismatch, es).message).toBe(
+      'El curso de la exportación no coincide con el del reporte. Pedí la exportación de nuevo desde el reporte que está en pantalla.',
+    );
+    expect(backofficeErrorText(notAllowed, es).message).toBe(
+      'Este tipo de reporte no admite una definición propia. Para exportar un reporte del constructor, elegí «Métricas dinámicas».',
+    );
+    expect(backofficeErrorText(mismatch, englishI18n()).message).toBe(
+      'The course of the export does not match the course of the report. Request the export again from the report on screen.',
+    );
+    expect(backofficeErrorText(notAllowed, englishI18n()).message).toBe(
+      'This type of report does not take its own definition. To export a report from the builder, choose “Dynamic metrics”.',
+    );
+  });
+
   it('keeps every Backoffice code in errors.byCode and only the generic validation ones under admin', () => {
     for (const dictionary of [es, englishI18n()]) {
       expect(dictionary.has('errors.byCode.BACKOFFICE_ALERT_THRESHOLD_DUPLICATE')).toBe(true);
