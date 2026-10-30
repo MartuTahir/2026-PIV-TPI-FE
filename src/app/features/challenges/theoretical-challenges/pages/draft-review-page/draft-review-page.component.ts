@@ -727,7 +727,7 @@ export class DraftReviewPageComponent {
           },
           {
             label: this.t('theoretical.draftReview.countDiscarded', { count: counts.discarded }),
-            view: statusView('idle'),
+            view: statusView('failed'),
           },
         ]
       : [];

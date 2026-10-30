@@ -112,9 +112,9 @@ describe('DraftQuestionCardComponent (HU86)', () => {
     render(question());
 
     expect(text()).toContain('Pregunta 2');
-    expect(text()).toContain('Media');
+    expect(text()).toContain('Pedida: media');
     expect(text()).toContain('LIFO');
-    expect(text()).toContain('(correcta)');
+    expect(text()).toContain('Correcta');
     expect(text()).toContain('Fuente: Apuntes.pdf, pág. 4');
     expect(text()).toContain('Pendiente');
   });
@@ -309,6 +309,52 @@ describe('DraftQuestionCardComponent (HU86)', () => {
         },
       },
     ]);
+  });
+
+  describe('an approved question during the review (HU92)', () => {
+    const approved = (): DraftQuestion => question({ reviewStatus: 'APPROVED' });
+
+    it('folds to its statement and one way back', () => {
+      render(approved());
+
+      expect(text()).toContain(approved().statement);
+      expect(text()).not.toContain('Correcta');
+      expect(text()).not.toContain('Fuente:');
+      expect(button('Editar')).toBeUndefined();
+      expect(button('Descartar')).toBeUndefined();
+
+      click('Deshacer');
+
+      expect(actions).toEqual([{ kind: 'review', status: 'PENDING' }]);
+    });
+
+    it('stays whole while the page asks to look at it', () => {
+      render(approved());
+      fixture.componentRef.setInput('highlighted', true);
+      fixture.detectChanges();
+
+      expect(button('Deshacer')).toBeUndefined();
+      expect(text()).toContain('Correcta');
+    });
+
+    it('stays whole while its fragment carries a warning', () => {
+      render(
+        question({
+          reviewStatus: 'APPROVED',
+          source: { ...question().source!, instructionSuspect: true },
+        }),
+      );
+
+      expect(button('Deshacer')).toBeUndefined();
+      expect(text()).toContain('Correcta');
+    });
+
+    it('stays whole once the version is approved, where it can be read before the import', () => {
+      render(approved(), false);
+
+      expect(button('Deshacer')).toBeUndefined();
+      expect(text()).toContain('Correcta');
+    });
   });
 
   it('CA6 - an approved version is read-only', () => {
@@ -651,6 +697,14 @@ describe('DraftQuestionCardComponent AI correction switch', () => {
     fixture.detectChanges();
 
     expect(changes).toEqual([false]);
+  });
+
+  it('keeps the switch on an approved question folded during the review (HU92)', () => {
+    render(question({ ...OPEN, reviewStatus: 'APPROVED' } as Partial<DraftQuestion>), {
+      editable: true,
+    });
+
+    expect(aiSwitch()?.disabled()).toBe(false);
   });
 
   it('keeps the switch usable once the version is approved, and locks it while busy', () => {

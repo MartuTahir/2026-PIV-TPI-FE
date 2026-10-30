@@ -1,3 +1,4 @@
+import { LowerCasePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -16,6 +17,7 @@ import {
   GenericCallout,
   GenericCheckbox,
   GenericConfirmModal,
+  GenericIcon,
   GenericInput,
   GenericRadioGroup,
   GenericRadioOption,
@@ -24,6 +26,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { StatusFamily, statusView } from '../../../../../core/ui/status/status-tone';
 import { TheoryTranslate } from '../../data-access/theory-translate';
 
 import {
@@ -53,10 +56,11 @@ export const REVIEW_STATUS_LABELS: Record<DraftQuestionReviewStatus, string> = {
   DISCARDED: 'theoretical.draftQuestion.status.DISCARDED',
 };
 
-const REVIEW_STATUS_TONES: Record<DraftQuestionReviewStatus, 'neutral' | 'success' | 'danger'> = {
-  PENDING: 'neutral',
-  APPROVED: 'success',
-  DISCARDED: 'danger',
+/** The family of each review state in the shared status map, which decides how it looks. */
+const REVIEW_STATUS_FAMILIES: Record<DraftQuestionReviewStatus, StatusFamily> = {
+  PENDING: 'attention',
+  APPROVED: 'done',
+  DISCARDED: 'failed',
 };
 
 const TRUE_FALSE_OPTIONS: GenericRadioOption[] = [
@@ -79,6 +83,7 @@ export type DraftQuestionAction =
 @Component({
   selector: 'app-draft-question-card',
   imports: [
+    LowerCasePipe,
     TPipe,
     DraftAnswerEditorComponent,
     DraftAnswerViewComponent,
@@ -87,6 +92,7 @@ export type DraftQuestionAction =
     GenericCallout,
     GenericCheckbox,
     GenericConfirmModal,
+    GenericIcon,
     GenericInput,
     GenericRadioGroup,
     GenericSwitch,
@@ -105,9 +111,16 @@ export type DraftQuestionAction =
           {{ 'theoretical.draftQuestion.question' | t: { number: q.position } }}
         </h3>
         <span class="meta">
-          {{ typeLabels[q.type] | t }} · {{ difficultyLabels[q.difficulty] | t }}
+          {{ typeLabels[q.type] | t }} ·
+          {{
+            'theoretical.draftQuestion.requestedDifficulty'
+              | t: { difficulty: difficultyLabels[q.difficulty] | t | lowercase }
+          }}
         </span>
-        <generic-badge [tone]="statusTones[q.reviewStatus]" appearance="outline" size="sm">
+        <generic-badge [tone]="status().tone" [appearance]="status().appearance" size="sm">
+          @if (status().icon; as icon) {
+            <generic-icon [name]="icon" [size]="14" />
+          }
           {{ statusLabels[q.reviewStatus] | t }}
         </generic-badge>
         @if (highlighted()) {
@@ -122,6 +135,17 @@ export type DraftQuestionAction =
             [checked]="selected()"
             (checkedChange)="selected.set($event)"
           />
+        }
+        @if (compact()) {
+          <generic-button
+            variant="ghost"
+            size="sm"
+            [ariaLabel]="'theoretical.draftQuestion.undoApproval' | t: { number: q.position }"
+            [disabled]="busy()"
+            (click)="action.emit({ kind: 'review', status: 'PENDING' })"
+          >
+            {{ 'theoretical.draftQuestion.undo' | t }}
+          </generic-button>
         }
       </header>
 
@@ -216,6 +240,9 @@ export type DraftQuestionAction =
         </div>
       } @else {
         <p class="statement">{{ q.statement }}</p>
+      }
+
+      @if (!editing() && !compact()) {
         <div class="answer">
           @switch (q.type) {
             @case ('MULTIPLE_CHOICE') {
@@ -224,7 +251,9 @@ export type DraftQuestionAction =
                   <li [class.correct]="$index === q.correctOptionIndex">
                     {{ option }}
                     @if ($index === q.correctOptionIndex) {
-                      <strong>{{ 'theoretical.draftQuestion.correct' | t }}</strong>
+                      <generic-badge tone="success" appearance="soft" size="sm">
+                        {{ 'theoretical.draftQuestion.correctBadge' | t }}
+                      </generic-badge>
                     }
                   </li>
                 }
@@ -259,6 +288,9 @@ export type DraftQuestionAction =
             }
           }
         </div>
+      }
+
+      @if (!editing()) {
         @if (asksAiCorrection()) {
           <!-- Still choosable on an approved version: the import is what carries it to the bank. -->
           <generic-switch
@@ -271,7 +303,7 @@ export type DraftQuestionAction =
         }
       }
 
-      @if (q.source; as source) {
+      @if (!compact() && q.source; as source) {
         <!-- HU120: a quiet line, not a card; the warning stays in sight without opening it. -->
         <div class="source-block">
           @if (source.instructionSuspect) {
@@ -302,7 +334,7 @@ export type DraftQuestionAction =
         </div>
       }
 
-      @if (editable() && !editing()) {
+      @if (editable() && !editing() && !compact()) {
         <div class="actions">
           @if (q.reviewStatus !== 'APPROVED') {
             <generic-button
@@ -506,7 +538,6 @@ export class DraftQuestionCardComponent {
   protected readonly typeLabels = GENERATED_QUESTION_TYPE_LABELS;
   protected readonly difficultyLabels = GENERATED_QUESTION_DIFFICULTY_LABELS;
   protected readonly statusLabels = REVIEW_STATUS_LABELS;
-  protected readonly statusTones = REVIEW_STATUS_TONES;
   protected readonly trueFalseOptions = computed(() =>
     TRUE_FALSE_OPTIONS.map(option => ({ ...option, label: this.t(option.label) })),
   );
@@ -520,6 +551,26 @@ export class DraftQuestionCardComponent {
   protected readonly draft = linkedSignal<DraftQuestion, DraftQuestionForm>({
     source: this.question,
     computation: question => editOf(question),
+  });
+
+  /** How the review state looks, from the shared status map. */
+  protected readonly status = computed(() =>
+    statusView(REVIEW_STATUS_FAMILIES[this.question().reviewStatus]),
+  );
+
+  /**
+   * HU92: during the review an approved question folds to its statement and one way back, leaving
+   * attention for the pending ones. It stays whole while it carries a warning to read.
+   */
+  protected readonly compact = computed(() => {
+    const q = this.question();
+    return (
+      this.editable() &&
+      !this.editing() &&
+      q.reviewStatus === 'APPROVED' &&
+      !this.highlighted() &&
+      !q.source?.instructionSuspect
+    );
   });
 
   private readonly triedToSave = signal(false);
