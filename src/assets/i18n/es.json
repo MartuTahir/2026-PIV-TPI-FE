@@ -7656,6 +7656,10 @@
       "emptyDescription": "Todavía no hay mensajes en esta conversación.",
       "readOnlyTitle": "Solo lectura",
       "readOnlyNotice": "No podés enviar mensajes en esta conversación.",
+      "requestPendingTitle": "Solicitud pendiente",
+      "requestPendingNotice": "Todavía no aceptaron tu solicitud. Vas a poder escribir cuando lo hagan.",
+      "requestDeclinedTitle": "Solicitud rechazada",
+      "requestDeclinedNotice": "La persona rechazó tu solicitud, así que no podés enviarle más mensajes.",
       "sendError": "No se pudo enviar el mensaje.",
       "inputLabel": "Mensaje",
       "placeholder": "Escribí un mensaje…",
@@ -7698,6 +7702,7 @@
       },
       "unknownPerson": "Persona",
       "requestPending": "Pendiente",
+      "requestDeclined": "Rechazada",
       "loading": "Cargando conversaciones…",
       "error": {
         "title": "No pudimos cargar tus chats",

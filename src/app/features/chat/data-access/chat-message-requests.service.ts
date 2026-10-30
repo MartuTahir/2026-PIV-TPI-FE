@@ -43,10 +43,19 @@ export class ChatMessageRequestsService {
     this.loadSent();
   }
 
-  /** Reads the requests the caller sent again, after sending one or when the panel opens. */
+  /**
+   * Reads the requests the caller sent again: after sending one, when the panel opens, when the
+   * person refuses, and on every refresh of the counts. A request that left the list was accepted,
+   * so the rooms are read again: the person who accepted is a member of the room only from then on.
+   */
   loadSent(): void {
     this.chat.sentMessageRequests().subscribe({
-      next: page => this.sentState.set(page.content),
+      next: page => {
+        const stillThere = new Set(page.content.map(request => request.requestId));
+        const answered = this.sentState().some(request => !stillThere.has(request.requestId));
+        this.sentState.set(page.content);
+        if (answered) this.chat.conversations.reload();
+      },
       error: () => undefined,
     });
   }

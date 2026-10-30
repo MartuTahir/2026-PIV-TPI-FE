@@ -237,9 +237,14 @@ export class ChatPanelDataService {
       });
   }
 
-  /** Refreshes only the unread counts, leaving the loaded lists untouched. */
+  /**
+   * Refreshes the unread counts and the requests the caller sent, leaving the loaded lists untouched.
+   * A person may accept or refuse a request at any time and nothing pushes the acceptance, so reading
+   * them with every refresh keeps "Pendiente" from outliving the answer.
+   */
   refreshUnread(): void {
     this.loadUnread();
+    this.messageRequests.loadSent();
   }
 
   /**
@@ -447,15 +452,28 @@ export class ChatPanelDataService {
     return [...courseRows, ...unbound];
   }
 
-  /** Who each room with an unanswered request of the caller waits for, by room id. */
+  /** Who each room with a request of the caller that nobody accepted was addressed to, by room id. */
   private pendingRecipients(): ReadonlyMap<string, PendingRecipient> {
     return new Map(
-      this.messageRequests
-        .sent()
-        .map(request => [
-          request.channelId,
-          { recipientId: request.recipientId, recipientName: request.recipientName },
-        ]),
+      this.messageRequests.sent().map(request => [
+        request.channelId,
+        {
+          recipientId: request.recipientId,
+          recipientName: request.recipientName,
+          status: request.status,
+        },
+      ]),
+    );
+  }
+
+  /**
+   * State of the caller's request in a direct room that nobody accepted, or null for any other room:
+   * the composer stays shut while the person has not answered, and for good once they refused.
+   */
+  sentRequestStatus(channelId: string | null | undefined): 'PENDING' | 'DECLINED' | null {
+    if (!channelId) return null;
+    return (
+      this.messageRequests.sent().find(request => request.channelId === channelId)?.status ?? null
     );
   }
 

@@ -74,6 +74,8 @@ export interface SentMessageRequest {
   /** First message of the request. */
   readonly preview: string | null;
   readonly requestedAt: string;
+  /** Still waiting for an answer, or refused by the person (an accepted one leaves the list). */
+  readonly status: 'PENDING' | 'DECLINED';
 }
 
 /** One page of the requests the signed-in person sent. */

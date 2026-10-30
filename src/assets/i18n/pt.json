@@ -7655,6 +7655,10 @@
       "emptyDescription": "Ainda não há mensagens nesta conversa.",
       "readOnlyTitle": "Somente leitura",
       "readOnlyNotice": "Você não pode enviar mensagens nesta conversa.",
+      "requestPendingTitle": "Solicitação pendente",
+      "requestPendingNotice": "Ainda não aceitaram sua solicitação. Você poderá escrever quando aceitarem.",
+      "requestDeclinedTitle": "Solicitação recusada",
+      "requestDeclinedNotice": "A pessoa recusou sua solicitação, então você não pode enviar mais mensagens.",
       "sendError": "A mensagem não pôde ser enviada.",
       "inputLabel": "Mensagem",
       "placeholder": "Escreva uma mensagem...",
@@ -7697,6 +7701,7 @@
       },
       "unknownPerson": "Pessoa",
       "requestPending": "Pendente",
+      "requestDeclined": "Recusada",
       "loading": "Carregando conversas…",
       "error": {
         "title": "Não foi possível carregar seus bate-papos",

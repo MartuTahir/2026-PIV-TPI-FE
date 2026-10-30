@@ -125,9 +125,13 @@
                     {{ row.courseTag }}
                   </generic-badge>
                 }
-                @if (row.requestPending) {
+                @if (row.requestStatus === 'PENDING') {
                   <generic-badge tone="gold" appearance="soft" size="sm" class="conv-pending">
                     {{ 'chat.panel.requestPending' | t }}
+                  </generic-badge>
+                } @else if (row.requestStatus === 'DECLINED') {
+                  <generic-badge tone="danger" appearance="soft" size="sm" class="conv-declined">
+                    {{ 'chat.panel.requestDeclined' | t }}
                   </generic-badge>
                 }
                 @if (row.muted) {

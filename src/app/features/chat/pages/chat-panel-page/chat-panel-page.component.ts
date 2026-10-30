@@ -58,6 +58,7 @@ import {
 import { ChatPanelStateService } from '../../data-access/chat-panel-state.service';
 import { ChatDirectorySearchService } from '../../data-access/chat-directory-search.service';
 import { ChatGroupInvitationsService } from '../../data-access/chat-group-invitations.service';
+import { NotificationsService } from '../../../notifications/data-access/services/notifications.service';
 import { ChatMessageRequestsService } from '../../data-access/chat-message-requests.service';
 import {
   BroadcastRecipient,
@@ -142,6 +143,7 @@ export class ChatPanelPageComponent {
   readonly data = inject(ChatPanelDataService);
   readonly invitations = inject(ChatGroupInvitationsService);
   readonly requests = inject(ChatMessageRequestsService);
+  private readonly notifications = inject(NotificationsService);
 
   private readonly presence = inject(PresenceService);
   private readonly auth = inject(AuthService);
@@ -448,6 +450,13 @@ export class ChatPanelPageComponent {
           this.invitations.load();
           this.requests.load();
         });
+      }
+    });
+
+    // Somebody declined a request of the caller: its room stops saying "Pendiente" and shuts for good.
+    effect(() => {
+      if (this.notifications.requestDeclinedNotices() > 0) {
+        untracked(() => this.requests.loadSent());
       }
     });
 

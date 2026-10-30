@@ -7656,6 +7656,10 @@
       "emptyDescription": "There are no messages in this conversation yet.",
       "readOnlyTitle": "Read only",
       "readOnlyNotice": "You cannot send messages in this conversation.",
+      "requestPendingTitle": "Request pending",
+      "requestPendingNotice": "They have not accepted your request yet. You can write once they do.",
+      "requestDeclinedTitle": "Request declined",
+      "requestDeclinedNotice": "The person declined your request, so you cannot send them more messages.",
       "sendError": "Could not send the message.",
       "inputLabel": "Message",
       "placeholder": "Type a message…",
@@ -7698,6 +7702,7 @@
       },
       "unknownPerson": "Person",
       "requestPending": "Pending",
+      "requestDeclined": "Declined",
       "loading": "Loading conversations…",
       "error": {
         "title": "We could not load your chats",

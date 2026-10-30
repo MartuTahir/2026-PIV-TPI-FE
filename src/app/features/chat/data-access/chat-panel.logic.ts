@@ -45,15 +45,20 @@ export interface PanelRow {
   readonly unread: number;
   /** Whether the person silenced the notices of the room (HU3/17). */
   readonly muted: boolean;
-  /** Whether the room waits for the other person to accept the caller's message request. */
-  readonly requestPending?: boolean;
+  /**
+   * State of the caller's message request in this room while nobody accepted it: waiting for the
+   * other person, or declined by them. Absent once the request was accepted.
+   */
+  readonly requestStatus?: 'PENDING' | 'DECLINED';
 }
 
-/** The person a sent message request is waiting for, found by the room of the request. */
+/** The person a sent message request was addressed to, found by the room of the request. */
 export interface PendingRecipient {
   readonly recipientId: string;
   /** Display name Users gave, or null. */
   readonly recipientName: string | null;
+  /** Whether the person has not answered yet or refused. */
+  readonly status: 'PENDING' | 'DECLINED';
 }
 
 /** Everything the individual tab needs to build its rows. */
@@ -170,7 +175,7 @@ export function individualRows(args: IndividualRowsArgs): readonly PanelRow[] {
       memberCount: null,
       unread: args.unread.get(conversation.id) ?? 0,
       muted: args.muted.get(conversation.id) ?? conversation.muted,
-      ...(waitingFor ? { requestPending: true } : {}),
+      ...(waitingFor ? { requestStatus: waitingFor.status } : {}),
     });
   }
   return rows.sort((a, b) => compareRows(a, b, args.locale));

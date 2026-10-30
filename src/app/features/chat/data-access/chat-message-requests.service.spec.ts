@@ -40,6 +40,7 @@ class ChatServiceStub {
         recipientName: 'Bruno Alumno',
         preview: 'Hola Bruno',
         requestedAt: '2026-10-23T12:00:00Z',
+        status: 'PENDING',
       },
     ],
     totalElements: 1,
@@ -81,6 +82,26 @@ describe('ChatMessageRequestsService', () => {
     expect(service.sent().map(item => [item.channelId, item.recipientName])).toEqual([
       ['room-s-1', 'Bruno Alumno'],
     ]);
+  });
+
+  it('reads the rooms again when a sent request left the list, because it was accepted', () => {
+    service.loadSent();
+    chat.conversations.reload.mockClear();
+    chat.sentPage = of({ content: [], totalElements: 0 });
+
+    service.loadSent();
+
+    expect(service.sent()).toEqual([]);
+    expect(chat.conversations.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the rooms as they are while the same requests are still there', () => {
+    service.loadSent();
+    chat.conversations.reload.mockClear();
+
+    service.loadSent();
+
+    expect(chat.conversations.reload).not.toHaveBeenCalled();
   });
 
   it('keeps the sent requests on screen when reading them again fails', () => {

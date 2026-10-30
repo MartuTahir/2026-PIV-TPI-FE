@@ -234,7 +234,7 @@ describe('chat panel individual rows', () => {
       ...individualArgs(conversations, new Map(), new Map()),
       courseId: null,
       pendingRecipients: new Map([
-        ['conv-wait', { recipientId: 'bruno', recipientName: 'Bruno Alumno' }],
+        ['conv-wait', { recipientId: 'bruno', recipientName: 'Bruno Alumno', status: 'PENDING' }],
       ]),
     };
 
@@ -243,7 +243,24 @@ describe('chat panel individual rows', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0].title).toBe('Bruno Alumno');
     expect(rows[0].peerId).toBe('bruno');
-    expect(rows[0].requestPending).toBe(true);
+    expect(rows[0].requestStatus).toBe('PENDING');
+  });
+
+  it('tells a declined request from one still waiting', () => {
+    const conversations = [direct('conv-no', null, ['me']), direct('conv-wait', null, ['me'])];
+    const args: IndividualRowsArgs = {
+      ...individualArgs(conversations, new Map(), new Map()),
+      courseId: null,
+      pendingRecipients: new Map([
+        ['conv-no', { recipientId: 'bruno', recipientName: 'Bruno Alumno', status: 'DECLINED' }],
+        ['conv-wait', { recipientId: 'sofia', recipientName: 'Sofía Alumna', status: 'PENDING' }],
+      ]),
+    };
+
+    const byKey = new Map(individualRows(args).map(entry => [entry.key, entry.requestStatus]));
+
+    expect(byKey.get('direct:conv-no')).toBe('DECLINED');
+    expect(byKey.get('direct:conv-wait')).toBe('PENDING');
   });
 
   it('prefers the directory name over the one the request carried', () => {
@@ -251,7 +268,9 @@ describe('chat panel individual rows', () => {
     const args: IndividualRowsArgs = {
       ...individualArgs(conversations, new Map([['bruno', 'Bruno A.']]), new Map()),
       courseId: null,
-      pendingRecipients: new Map([['conv-wait', { recipientId: 'bruno', recipientName: 'Bruno' }]]),
+      pendingRecipients: new Map([
+        ['conv-wait', { recipientId: 'bruno', recipientName: 'Bruno', status: 'PENDING' }],
+      ]),
     };
 
     expect(individualRows(args)[0].title).toBe('Bruno A.');
@@ -268,7 +287,7 @@ describe('chat panel individual rows', () => {
 
     const [row] = individualRows(args);
 
-    expect(row.requestPending).toBeUndefined();
+    expect(row.requestStatus).toBeUndefined();
     expect(row.title).toBe('Bruno Alumno');
   });
 
