@@ -1,9 +1,11 @@
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
-import { vi } from 'vitest';
+import { it, vi } from 'vitest';
+import { ApiError } from '../../../../../core/models/problem-details.model';
 
 import { TeacherContent } from '../../data-access/content-catalog.models';
 import { TeacherContentViewService } from '../../data-access/teacher-content-view.service';
@@ -22,6 +24,7 @@ describe('QuizPreviewPageComponent', () => {
       value: contentValue,
       isLoading: contentLoading,
       error: contentError,
+      reload: vi.fn(),
     },
     view: viewFn,
   };
@@ -42,6 +45,7 @@ describe('QuizPreviewPageComponent', () => {
     contentLoading.set(false);
     contentError.set(undefined);
     viewFn.mockClear();
+    serviceStub.content.reload.mockClear();
 
     TestBed.configureTestingModule({
       providers: [
@@ -88,13 +92,68 @@ describe('QuizPreviewPageComponent', () => {
     expect(questionInstance.payload()).toEqual({ options: ['3', '4', '5'] });
   });
 
-  it('shows an error state if the content does not exist or does not belong to the teacher', () => {
+  it('shows a contextual error without inferring the cause of an unknown load failure', () => {
     contentError.set(new Error('Not found'));
     const { fixture } = render();
 
     const callout = (fixture.nativeElement as HTMLElement).querySelector('generic-callout');
     expect(callout).toBeTruthy();
-    expect(callout?.textContent).toContain('El cuestionario no existe o no es tuyo.');
+    expect(callout?.textContent).toContain('No pudimos cargar la vista previa. Volvé a intentar.');
+  });
+
+  it.each([
+    [403, 'No tenés permiso para abrir la vista previa'],
+    [404, 'no está disponible para abrir su vista previa'],
+    [500, 'No pudimos cargar la vista previa'],
+  ])(
+    'explains a resource cause with status %s without exposing its diagnostic text',
+    (status, expected) => {
+      contentError.set(
+        new Error('Resource failed', {
+          cause: new HttpErrorResponse({ status, error: { detail: 'SQL exception secret-id' } }),
+        }),
+      );
+      const { fixture } = render();
+      const message = (fixture.nativeElement as HTMLElement).textContent ?? '';
+      expect(message).toContain(expected);
+      expect(message).not.toContain('SQL exception');
+      expect(message).not.toContain('no es tuyo');
+    },
+  );
+
+  it('lets the reader retry the failed preview query', () => {
+    contentError.set(new Error('Resource failed'));
+    const { fixture } = render();
+    const retry = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].find(
+      button => button.textContent?.includes('Reintentar'),
+    );
+    expect(retry).toBeTruthy();
+    retry?.click();
+    expect(serviceStub.content.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads an interceptor error wrapped by the resource without exposing its unavailable resource', () => {
+    contentError.set(
+      new Error('Resource failed', {
+        cause: new ApiError(
+          {
+            type: 'about:blank',
+            title: 'Internal missing resource',
+            status: 404,
+            detail: 'SQL exception secret-id',
+            instance: '',
+            requestId: '',
+          },
+          null,
+        ),
+      }),
+    );
+    const { fixture } = render();
+    const message = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(message).toContain('no está disponible para abrir su vista previa');
+    expect(message).not.toContain('SQL exception');
+    expect(message).not.toContain('secret-id');
+    expect(message).not.toContain('Internal missing resource');
   });
 
   describe('points in the scale of the content (HU71, CA5)', () => {
