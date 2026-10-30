@@ -17,6 +17,9 @@ import { formatAuctionDateTime } from '../../data-access/auction-manage-view';
 import { AuctionDetailManagePageComponent } from './auction-detail-manage-page.component';
 
 const DETAIL_URL = '/api/market/courses/C1/auctions/a1/detail';
+const BIDS_URL = '/api/market/courses/C1/auctions/a1/bids';
+
+const NO_BIDS = { content: [], page: { size: 100, number: 0, total_elements: 0, total_pages: 0 } };
 
 const OPEN_DETAIL = {
   id: 'a1',
@@ -44,7 +47,7 @@ describe('AuctionDetailManagePageComponent', () => {
   let fixture: ComponentFixture<AuctionDetailManagePageComponent>;
   let http: HttpTestingController;
 
-  async function render(readOnly = false): Promise<void> {
+  async function render(readOnly = false, bids: object = NO_BIDS): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [AuctionDetailManagePageComponent],
       providers: [
@@ -65,6 +68,7 @@ describe('AuctionDetailManagePageComponent', () => {
     fixture.componentRef.setInput('auctionId', 'a1');
     fixture.detectChanges();
     TestBed.tick();
+    http.expectOne(request => request.url === BIDS_URL).flush(bids);
   }
 
   async function settle(): Promise<void> {
@@ -93,6 +97,47 @@ describe('AuctionDetailManagePageComponent', () => {
     expect(element.querySelector('app-back-link')?.textContent).toContain('Volver a Subastas');
     expect(element.querySelector('h1')?.textContent?.trim()).toBe('Escudo del final');
     expect(text()).toContain('Programación II');
+  });
+
+  it('lists who bid, how much and when, in the order the backend sends (newest first)', async () => {
+    await render(false, {
+      content: [
+        {
+          bid_id: 2,
+          student_id: 'u-2',
+          display_name: 'Ana Pérez',
+          amount: 300,
+          placed_at: '2026-10-20T10:00:00Z',
+          status: 'ACTIVE',
+        },
+        {
+          bid_id: 1,
+          student_id: 'u-1',
+          display_name: null,
+          amount: 260,
+          placed_at: '2026-10-20T09:00:00Z',
+          status: 'REPLACED',
+        },
+      ],
+      page: { size: 100, number: 0, total_elements: 2, total_pages: 1 },
+    });
+    http.expectOne(DETAIL_URL).flush(OPEN_DETAIL);
+    await settle();
+
+    const rows = Array.from(elementOf(fixture).querySelectorAll('app-auction-bids-table tbody tr'));
+    expect(rows.length).toBe(2);
+    expect(rows[0].textContent).toContain('Ana Pérez');
+    expect(rows[1].textContent).toContain('Alumno sin nombre');
+    expect(rows[0].textContent).toContain('300');
+    expect(rows[0].textContent).toContain('Vigente');
+    expect(rows[1].textContent).toContain('Reemplazada');
+  });
+
+  it('says so when nobody bid yet', async () => {
+    await render();
+    http.expectOne(DETAIL_URL).flush(OPEN_DETAIL);
+    await settle();
+    expect(text()).toContain('Todavía nadie pujó en esta subasta.');
   });
 
   it('shows the state, the lot, the bidding figures and the timeline', async () => {

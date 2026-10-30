@@ -7142,7 +7142,23 @@
           "hourLabel": "Hora",
           "minuteLabel": "Minutos"
         },
-        "viewLabel": "Vista de las subastas"
+        "viewLabel": "Vista de las subastas",
+        "bids": {
+          "title": "Pujas",
+          "empty": "Todavía nadie pujó en esta subasta.",
+          "error": "No pudimos cargar las pujas.",
+          "retry": "Reintentar",
+          "student": "Alumno",
+          "amount": "Monto",
+          "placedAt": "Fecha y hora",
+          "statusHeader": "Estado",
+          "status": {
+            "ACTIVE": "Vigente",
+            "REPLACED": "Reemplazada",
+            "WITHDRAWN": "Retirada",
+            "UNKNOWN": "Sin estado"
+          }
+        }
       },
       "time": {
         "dayUnit": "d",
@@ -7273,6 +7289,7 @@
           "descriptionLabel": "Descripción",
           "descriptionPlaceholder": "Explicá brevemente qué ofrece este cofre...",
           "priceLabel": "Precio en monedas",
+          "pricePlaceholder": "Ej. 150",
           "showProbabilitiesLabel": "Mostrar probabilidades a los estudiantes",
           "showProbabilitiesHint": "Los estudiantes podrán ver las probabilidades de cada premio antes de abrir el cofre.",
           "weightsSectionTitle": "Pesos de rareza",
@@ -7427,6 +7444,7 @@
         "limitReached": "Alcanzaste el límite de compras permitido para este período.",
         "spinning": "Sorteando recompensa...",
         "youWon": "¡Obtuviste: {{ name }}!",
+        "lifeNotCredited": "Te tocó {{ name }}, pero no se pudo acreditar: ya tenés el máximo de vidas.",
         "emptyTitle": "No hay cofres disponibles",
         "emptyDescription": "El docente todavía no publicó cofres para este curso.",
         "errorTitle": "Error al cargar los cofres",
@@ -13828,7 +13846,45 @@
         "REJECTED": "La reserva de monedas fue rechazada"
       }
     },
-    "footnote": "Los pedidos rechazados al crearse por falta de stock no se registran, así que no aparecen en esta lista."
+    "footnote": "Los pedidos rechazados al crearse por falta de stock no se registran, así que no aparecen en esta lista.",
+    "history": {
+      "title": "Historial de compras",
+      "hint": "Quién compró qué y cuándo. Filtrá por persona o por ítem para ver cuánto gastó y cuántas unidades compró.",
+      "filters": {
+        "student": "Persona",
+        "item": "Ítem",
+        "sort": "Ordenar por",
+        "allStudents": "Todas las personas",
+        "allItems": "Todos los ítems",
+        "clear": "Limpiar filtros",
+        "optionWithCoins": "{{ label }} · {{ coins }} monedas"
+      },
+      "sort": {
+        "purchased_at_desc": "Más recientes primero",
+        "purchased_at_asc": "Más antiguas primero",
+        "coins_spent_desc": "Más monedas primero",
+        "coins_spent_asc": "Menos monedas primero"
+      },
+      "totals": {
+        "orders": "Compras",
+        "units": "Unidades",
+        "coins": "Monedas gastadas"
+      },
+      "columns": {
+        "purchasedAt": "Fecha y hora",
+        "student": "Persona",
+        "item": "Ítem",
+        "units": "Unidades",
+        "coins": "Monedas"
+      },
+      "chestItem": "Cofre: {{ name }}",
+      "empty": "Todavía no hay compras en este período.",
+      "noMatch": "Ninguna compra coincide con los filtros.",
+      "error": "No pudimos cargar el historial de compras.",
+      "pager": {
+        "noun": "compras"
+      }
+    }
   },
   "ranking": {
     "groups": {
