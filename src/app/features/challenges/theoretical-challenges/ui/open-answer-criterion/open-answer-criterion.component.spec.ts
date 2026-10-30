@@ -152,6 +152,18 @@ describe('OpenAnswerCriterionComponent (D19)', () => {
     expect(text()).toContain('¿Reemplazar tu criterio?');
   });
 
+  it('marks the replace confirmation as destructive, since it drops what was written', () => {
+    setup({ text: 'Mi criterio' });
+
+    select()?.value.set('comparison');
+    fixture.detectChanges();
+    const confirm = [...host().querySelectorAll('generic-confirm-modal button')].find(
+      button => button.textContent?.trim() === 'Reemplazar',
+    );
+
+    expect(confirm?.classList.contains('tpi-btn-danger')).toBe(true);
+  });
+
   it('drops the reference once the professor edits the text of a predefined rubric', () => {
     setup({ applyDefault: true });
 

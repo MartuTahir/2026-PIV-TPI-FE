@@ -103,6 +103,7 @@
   [title]="'theoretical.rubric.replaceTitle' | t"
   [message]="'theoretical.rubric.replaceMessage' | t: { title: pendingRubric()?.title ?? '' }"
   [confirmLabel]="'theoretical.rubric.replaceConfirm' | t"
+  [destructive]="true"
   [cancelLabel]="'theoretical.rubric.cancel' | t"
   (confirmed)="confirmReplace()"
   (cancelled)="cancelReplace()"
