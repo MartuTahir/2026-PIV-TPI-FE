@@ -192,7 +192,7 @@
                       <a
                         miniProfileLink
                         class="user-link"
-                        [routerLink]="['/profile/public', user.publicRef ?? user.id]"
+                        [routerLink]="profilePath(user.publicRef ?? user.id)"
                       >
                         <span class="user-name">{{ user.firstNames }} {{ user.lastNames }}</span>
                       </a>

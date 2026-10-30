@@ -1,3 +1,6 @@
+import { WorldSettingsComponent } from '../../ui/world-settings/world-settings.component';
+import { ThemeService } from '../../data-access/theme/theme.service';
+import { WorldUiSoundDirective } from '../../ui/world-ui-sound.directive';
 import {
   Component,
   ElementRef,
@@ -16,6 +19,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subscription, catchError, map, of } from 'rxjs';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LoggerService } from '../../../../core/logger/logger.service';
+import { StageMusicService } from '../../../../core/services/stage-music.service';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import { CoursesService } from '../../../courses/data-access/courses.service';
@@ -85,6 +89,7 @@ function supportsWebgl(): boolean {
 // interactive navigation by little boat on the 3D diorama.
 @Component({
   selector: 'app-worlds-page',
+  hostDirectives: [WorldUiSoundDirective],
   standalone: true,
   host: {
     '[attr.data-shell-mode]': "'fullbleed'",
@@ -95,6 +100,7 @@ function supportsWebgl(): boolean {
     IslandHoverCardComponent,
     IslandDockCardComponent,
     InventoryLinkComponent,
+    WorldSettingsComponent,
     LevelHudComponent,
     StreakComponent,
     UnlockBannerComponent,
@@ -168,6 +174,14 @@ function supportsWebgl(): boolean {
             @if (studentSession()) {
               <app-inventory-link [courseId]="courseId" />
             }
+            <generic-button
+              variant="secondary"
+              [ariaLabel]="'worldMenu.title' | t"
+              [ariaExpanded]="settingsOpen()"
+              (click)="settingsOpen.set(true)"
+            >
+              {{ 'worldMenu.title' | t }}
+            </generic-button>
           </div>
         </header>
 
@@ -314,10 +328,27 @@ function supportsWebgl(): boolean {
     } @else {
       <generic-page-loading [title]="'worldsPage.loading' | t" [level]="1" />
     }
+    @if (settingsOpen()) {
+      <app-world-settings
+        [(open)]="settingsOpen"
+        [courseId]="courseId"
+        [roadmapId]="activeRoadmapId()"
+        [xpTotal]="xpTotal()"
+        [level]="level()"
+        [overview]="true"
+        [camera]="optionsTheme.cameraView()"
+        [effects]="optionsTheme.effects()"
+        (cameraChange)="optionsTheme.setCameraView($event)"
+        (effectsChange)="optionsTheme.setEffects($event)"
+      />
+    }
   `,
   styleUrl: './worlds-page.component.css',
 })
 export class WorldsPageComponent implements OnDestroy {
+  protected readonly settingsOpen = signal(false);
+  protected readonly optionsTheme = inject(ThemeService);
+  private readonly stageMusic = inject(StageMusicService);
   private readonly i18n = inject(I18nPort);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -596,6 +627,7 @@ export class WorldsPageComponent implements OnDestroy {
 
   ngOnDestroy(): void {
     this.destroyed = true;
+    this.stageMusic.stop();
     document.removeEventListener('visibilitychange', this.onUnlockVisibility);
     this.syncSub?.unsubscribe();
     if (this.toastTimer) clearTimeout(this.toastTimer);
@@ -705,6 +737,7 @@ export class WorldsPageComponent implements OnDestroy {
 
     const sections = this.sections3d();
     this.drawnProgressKey = this.progressKey(sections);
+    this.stageMusic.select('archipelago');
     await this.archipelago3d.init(
       canvas,
       sections,
@@ -761,6 +794,15 @@ export class WorldsPageComponent implements OnDestroy {
 
   @HostListener('document:keydown', ['$event'])
   protected onKeyGlobal(e: KeyboardEvent): void {
+    if (this.settingsOpen()) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        this.settingsOpen.set(false);
+      }
+      return;
+    }
+    if (e.defaultPrevented || (e.target instanceof Element && e.target.closest('[role="dialog"]')))
+      return;
     const tag = (e.target as HTMLElement | null)?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
@@ -774,7 +816,11 @@ export class WorldsPageComponent implements OnDestroy {
     } else if (e.key === 'Escape') {
       // The unlock celebration is the topmost layer: Escape drops it (and the queue) first.
       if (this.cancelCelebrations()) return;
-      this.closeCard();
+      if (this.chosenId()) this.closeCard();
+      else {
+        e.preventDefault();
+        this.settingsOpen.set(true);
+      }
     }
   }
 

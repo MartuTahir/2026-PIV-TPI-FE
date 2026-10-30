@@ -7,6 +7,7 @@ import { By } from '@angular/platform-browser';
 import { NEVER, type Observable, map, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WorldsPageComponent } from './worlds-page.component';
+import { StageMusicService } from '../../../../core/services/stage-music.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { signal, computed } from '@angular/core';
 import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
@@ -106,6 +107,7 @@ describe('WorldsComponent (island map)', () => {
       imports: [WorldsPageComponent],
       providers: [
         provideSpanishI18n(),
+        { provide: StageMusicService, useValue: { select: vi.fn(), stop: vi.fn() } },
         provideRouter([]),
         { provide: RoadmapDataPort, useClass: port },
         { provide: Archipelago3dService, useValue: mock3d },
@@ -147,6 +149,27 @@ describe('WorldsComponent (island map)', () => {
   function text(fixture: ComponentFixture<WorldsPageComponent>): string {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   }
+
+  it('opens Menú next to inventory with a text button and closes it with Escape', async () => {
+    const fixture = await create();
+    const root = fixture.nativeElement as HTMLElement;
+    const button = root.querySelector<HTMLButtonElement>(
+      '.worlds-hud-right button[aria-label="Menú"]',
+    );
+    expect(button).not.toBeNull();
+    expect(button?.querySelector('svg')).toBeNull();
+    expect(button?.textContent?.trim()).toBe('Menú');
+    expect(root.querySelector('app-inventory-link')?.nextElementSibling?.contains(button)).toBe(
+      true,
+    );
+    button?.click();
+    fixture.detectChanges();
+    expect(root.querySelector('app-world-settings [role=dialog]')?.textContent).toContain('Menú');
+    expect(root.querySelectorAll('app-world-settings input[type=range]')).toHaveLength(2);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+    expect(root.querySelector('app-world-settings [role=dialog]')).toBeNull();
+  });
 
   it('pins the dark tokens on its own container, never on the document', async () => {
     const before = document.documentElement.dataset['theme'];
@@ -252,6 +275,30 @@ describe('WorldsComponent (island map)', () => {
     expect(fixture.debugElement.query(By.css('canvas'))).toBeTruthy();
     expect(mock3d.init).toHaveBeenCalledTimes(1);
     expect(islandsDrawn()).toHaveLength(comp.store.sections().length);
+    expect(TestBed.inject(StageMusicService).select).toHaveBeenCalledWith('archipelago');
+  });
+
+  it('stops music and ignores initialization finishing after the page is destroyed', async () => {
+    let finishInitialization!: () => void;
+    mock3d.init.mockReturnValueOnce(
+      new Promise<void>(resolve => {
+        finishInitialization = resolve;
+      }),
+    );
+    const fixture = await create();
+    const music = TestBed.inject(StageMusicService);
+
+    fixture.destroy();
+    expect(music.stop).toHaveBeenCalled();
+    expect(mock3d.destroy).toHaveBeenCalled();
+    mock3d.setSelectedSection.mockClear();
+    mock3d.updateSections.mockClear();
+
+    finishInitialization();
+    await Promise.resolve();
+
+    expect(mock3d.setSelectedSection).not.toHaveBeenCalled();
+    expect(mock3d.updateSections).not.toHaveBeenCalled();
   });
 
   it('draws the islands of a course created in the node model (not in the legacy model)', async () => {

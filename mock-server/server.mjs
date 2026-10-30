@@ -43,6 +43,7 @@ import { registerLlmCalibrationMock } from './llm-calibration-api.mjs';
 import { registerPracticalLaunchMock } from './practical-launch-api.mjs';
 import { registerPracticalAuthoringMock } from './practical-authoring-api.mjs';
 import { registerPracticalRubricMock } from './practical-rubric-api.mjs';
+import { registerPracticalReviewMock } from './practical-review-api.mjs';
 import { registerTheoryCorrectionsMock } from './theory-corrections-api.mjs';
 import { registerSqlAttemptMock } from './sql-attempt-api.mjs';
 import { resolveMockPort } from './mock-port.mjs';
@@ -884,6 +885,11 @@ if (process.env.PRACTICAL_AUTHORING_MOCK === '1') {
 }
 // Always on (routes only): rubric tab preview, see mock-server/practical-rubric-api.mjs and PROXY.md.
 registerPracticalRubricMock(app, { requireSession });
+
+// Opt-in: PRACTICAL_REVIEW_MOCK=1 provides a corrected attempt for the practical review screen.
+if (process.env.PRACTICAL_REVIEW_MOCK === '1') {
+  registerPracticalReviewMock(app, { requireSession });
+}
 
 // Opt-in: THEORY_CORRECTIONS_MOCK=1 (see mock-server/theory-corrections-api.mjs).
 if (process.env.THEORY_CORRECTIONS_MOCK === '1') {

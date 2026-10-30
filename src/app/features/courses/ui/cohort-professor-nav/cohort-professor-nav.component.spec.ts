@@ -109,6 +109,21 @@ describe('CohortProfessorNavComponent', () => {
     ).toBeNull();
   });
 
+  it('hides the tabs the member cannot open', () => {
+    fixture.componentRef.setInput('hiddenTabs', ['general', 'attendance', 'question-bank']);
+    fixture.detectChanges();
+
+    const hrefs = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('a.nav-link'),
+    ).map(link => link.getAttribute('href'));
+
+    expect(hrefs).not.toContain('/courses/test-cohort-123/general');
+    expect(hrefs).not.toContain('/courses/test-cohort-123/attendance');
+    expect(hrefs).not.toContain('/courses/test-cohort-123/question-bank');
+    expect(hrefs).toContain('/courses/test-cohort-123/participants');
+    expect(hrefs).toContain('/courses/test-cohort-123/grades');
+  });
+
   it('shows student navigation with community and wellbeing', () => {
     fixture.componentRef.setInput('isStudent', true);
     fixture.detectChanges();
@@ -121,6 +136,7 @@ describe('CohortProfessorNavComponent', () => {
     expect(hrefs).toEqual([
       '/courses/test-cohort-123/general',
       '/courses/test-cohort-123/progress',
+      '/courses/test-cohort-123/market',
       '/courses/test-cohort-123/my-attempts',
       '/courses/test-cohort-123/my-attendance',
       '/courses/test-cohort-123/community',

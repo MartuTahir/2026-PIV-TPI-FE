@@ -167,6 +167,8 @@ describe('PublicProfilePageComponent', () => {
           useValue: {
             roles: (): string[] => [viewerRole],
             hasAnyRole: (allowed: readonly string[]): boolean => allowed.includes(viewerRole),
+            // An organization session: the platform one (null) gets the platform menu instead.
+            organizationId: (): string | null => 'org-1',
           },
         },
         i18n,

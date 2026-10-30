@@ -19,6 +19,7 @@ import {
 
 import { HttpGenericService, RequestOptions } from '../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 
 import {
   BugFixBaseline,
@@ -68,14 +69,12 @@ export const templateFilesEndpoint = (challengeId: string): string =>
 
 /**
  * Endpoint that commits the professor content and removes the deleted paths.
+ * The commit message travels in the JSON body, never as a query parameter.
  * @param challengeId challenge identifier
- * @param message optional commit message
  * @returns the template sync endpoint
  */
-export const templateSyncEndpoint = (challengeId: string, message?: string): string => {
-  const base = `${challengeEndpoint(challengeId)}/template/sync`;
-  return message ? `${base}?message=${encodeURIComponent(message)}` : base;
-};
+export const templateSyncEndpoint = (challengeId: string): string =>
+  `${challengeEndpoint(challengeId)}/template/sync`;
 
 /**
  * Endpoint that reports the authoring content readiness of a challenge.
@@ -150,6 +149,7 @@ export function templateRefsFromHeaders(
  */
 @Injectable({ providedIn: 'root' })
 export class ChallengeAuthoringService {
+  private readonly permissions = inject(PermissionsService);
   private readonly httpService = inject(HttpGenericService);
   private readonly challengeId = signal<string | undefined>(undefined);
   private readonly provisioningHintState = signal<ChallengeProvisioningHint | undefined>(undefined);
@@ -245,7 +245,7 @@ export class ChallengeAuthoringService {
     const id = this.challengeId();
     const isBugFixing =
       this.challenge.hasValue() && this.challenge.value()?.type === ChallengeType.BugFixing;
-    return id && isBugFixing
+    return id && isBugFixing && this.permissions.can('readBugFixBaseline')
       ? {
           url: bugFixBaselineEndpoint(id),
           context: new HttpContext().set(SKIP_ERROR_TOAST, true),
@@ -256,7 +256,7 @@ export class ChallengeAuthoringService {
   readonly bugFixPreview = this.httpService.resource<BugFixPreview>(() => {
     const id = this.challengeId();
     const previewId = this.bugFixPreviewId();
-    return id && previewId
+    return id && previewId && this.permissions.can('readBugFixBaseline')
       ? {
           url: bugFixPreviewEndpoint(id, previewId),
           context: new HttpContext().set(SKIP_ERROR_TOAST, true),
@@ -272,7 +272,7 @@ export class ChallengeAuthoringService {
     const id = this.challengeId();
     const isRefactoring =
       this.challenge.hasValue() && this.challenge.value()?.type === ChallengeType.Refactoring;
-    return id && isRefactoring
+    return id && isRefactoring && this.permissions.can('readRefactoringBaseline')
       ? {
           url: refactoringBaselineEndpoint(id),
           context: new HttpContext().set(SKIP_ERROR_TOAST, true),
@@ -283,7 +283,7 @@ export class ChallengeAuthoringService {
   readonly refactoringPreview = this.httpService.resource<RefactoringPreview>(() => {
     const id = this.challengeId();
     const previewId = this.refactoringPreviewId();
-    return id && previewId
+    return id && previewId && this.permissions.can('readRefactoringBaseline')
       ? {
           url: refactoringPreviewEndpoint(id, previewId),
           context: new HttpContext().set(SKIP_ERROR_TOAST, true),
@@ -538,6 +538,18 @@ export class ChallengeAuthoringService {
   }
 
   /**
+   * Whether the editor baseline was read from the repository: its `main` ref carries a commit.
+   * A baseline read from the template snapshot (or none adopted yet) has no `main` commit, and a
+   * save with it is always rejected once the repository exists.
+   * @returns true when the adopted refs name the observed `main` commit
+   */
+  holdsRepositoryRefs(): boolean {
+    return !!this.baselineRefs?.some(
+      expectation => expectation.ref === MAIN_REF && expectation.sha,
+    );
+  }
+
+  /**
    * Edits the statement of the selected challenge. The backend re-derives the
    * `consigna.md` file on the challenge template.
    * @param statement new statement written by the professor
@@ -555,27 +567,35 @@ export class ChallengeAuthoringService {
   /**
    * Commits the professor content of the selected challenge and removes the
    * given paths. Removing the only required piece is rejected by the backend
-   * with a `400`.
+   * with a `400`. A save without a nonblank message is never sent.
    * @param files current content of every authoring file
    * @param deletedPaths repository relative paths to remove
-   * @param message optional commit message
+   * @param commitMessage message the professor wrote for this save
    * @returns the resulting commit
    */
   syncTemplate(
     files: readonly WorkspaceFileDto[],
-    deletedPaths: readonly string[] = [],
-    message?: string,
+    deletedPaths: readonly string[],
+    commitMessage: string,
   ): Observable<WorkspaceSyncResult> {
     const id = this.challengeId();
     if (!id) {
       return throwError(() => new Error('No challenge selected: call select() first'));
     }
+    if (!commitMessage?.trim()) {
+      return throwError(() => new Error('A commit message is required'));
+    }
+    // The body is the snapshot of this save: a caller that keeps editing the same arrays while the
+    // fresh validation runs cannot change what the continuation sends.
     const body: TemplateSyncRequest = {
-      files,
-      deletedPaths,
-      expectedRefs: this.baselineRefs ?? templateRefsFromHeaders(undefined),
+      files: files.map(file => ({ ...file })),
+      deletedPaths: [...deletedPaths],
+      expectedRefs: (this.baselineRefs ?? templateRefsFromHeaders(undefined)).map(ref => ({
+        ...ref,
+      })),
+      commitMessage,
     };
-    const path = templateSyncEndpoint(id, message);
+    const path = templateSyncEndpoint(id);
     return this.writeJson<WorkspaceSyncResult | TemplateSavePending>('POST', path, body).pipe(
       switchMap(result => {
         if (!('validationId' in result)) return of(result);
