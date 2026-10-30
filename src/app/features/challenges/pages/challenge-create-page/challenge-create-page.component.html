@@ -87,7 +87,6 @@
           [(programmingLanguage)]="programmingLanguage"
           [(frontendKind)]="frontendKind"
           [practicalTypeOptions]="practicalTypeOptions()"
-          [languageOptions]="languageOptions()"
           [disabled]="fieldsDisabled()"
           [isTypeLocked]="isEditing() || isTypeLocked()"
           [hidePracticalFields]="isEditing()"
@@ -98,6 +97,22 @@
           [difficultyError]="difficultyError()"
           [modalityHint]="practicalTypeHint()"
         />
+        @if (pendingType(); as replacement) {
+          <generic-callout tone="warning" [title]="'technologySelector.typeReplace.title' | t">
+            <p>
+              {{ 'technologySelector.typeReplace.body' | t: { type: typeLabel(replacement) } }}
+            </p>
+            <generic-button
+              action
+              variant="secondary"
+              size="sm"
+              type="button"
+              (click)="confirmTypeReplacement()"
+            >
+              {{ 'technologySelector.typeReplace.confirm' | t: { type: typeLabel(replacement) } }}
+            </generic-button>
+          </generic-callout>
+        }
         @if (cohortPickerVisible()) {
           <app-teaching-destination-picker
             [(selection)]="manualDestination"

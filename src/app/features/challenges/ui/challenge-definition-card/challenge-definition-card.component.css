@@ -17,9 +17,15 @@
   height: 40px;
 }
 
-/* Why a constrained select stays locked: the field says it instead of hiding the choice. */
-.field-hint {
-  margin: var(--space-1) 0 0;
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
+/* Type, difficulty and modality: two columns while the card is narrow, as the grid always had them. */
+.def-side {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px var(--space-4);
+  min-width: 0;
+}
+
+.card {
+  container: definition-card / inline-size;
 }
