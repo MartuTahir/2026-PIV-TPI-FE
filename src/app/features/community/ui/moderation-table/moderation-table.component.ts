@@ -11,7 +11,6 @@ import {
 import {
   GenericAvatar,
   GenericBadge,
-  GenericButtonStyle,
   GenericCellName,
   GenericDropdown,
   GenericEmptyState,
@@ -85,7 +84,6 @@ const BADGE_TONES: ReadonlySet<string> = new Set<Tone>([
   imports: [
     GenericAvatar,
     GenericBadge,
-    GenericButtonStyle,
     GenericCellName,
     GenericDropdown,
     GenericEmptyState,
@@ -103,24 +101,7 @@ const BADGE_TONES: ReadonlySet<string> = new Set<Tone>([
         <generic-skeleton [lines]="8" />
       </div>
     } @else if (!rows().length) {
-      @if (hasFilter()) {
-        <generic-empty-state
-          [title]="'community.moderation.search.noResultsTitle' | t"
-          [description]="filteredEmptyDescription()"
-        >
-          <button
-            action
-            genericButton
-            type="button"
-            variant="secondary"
-            (click)="resetFilters.emit()"
-          >
-            {{ 'community.moderation.search.clear' | t }}
-          </button>
-        </generic-empty-state>
-      } @else {
-        <generic-empty-state [title]="emptyTitle()" [description]="emptyDescription()" />
-      }
+      <generic-empty-state [title]="emptyTitle()" [description]="emptyDescription()" />
     } @else {
       <generic-table
         [columns]="columns()"
@@ -254,15 +235,6 @@ export class ModerationTableComponent {
   /** Whether the reader may run decisions; a graded community takes no writes. */
   readonly canDecide = input(true);
 
-  /** Whether search or other filters narrowed results to zero. */
-  readonly hasFilter = input(false);
-
-  /** Filter term applied, for the no-results description. */
-  readonly filterTerm = input<string>('');
-
-  /** Emitted when the user asks to reset filters from the empty state. */
-  readonly resetFilters = output<void>();
-
   /** Action the moderator picked on a row. */
   readonly actionSelected = output<ModerationRowEvent>();
 
@@ -348,13 +320,6 @@ export class ModerationTableComponent {
   protected readonly emptyDescription = computed(() => {
     this.i18n.lang();
     return this.i18n.t(`community.moderation.empty.${this.status().toLowerCase()}.description`);
-  });
-
-  protected readonly filteredEmptyDescription = computed(() => {
-    this.i18n.lang();
-    return this.i18n.t('community.moderation.search.noResultsDescription', {
-      term: this.filterTerm(),
-    });
   });
 
   /** Accessible name of the table, so a screen reader announces which tab it is reading. */

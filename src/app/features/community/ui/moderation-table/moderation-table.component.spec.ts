@@ -325,27 +325,7 @@ describe('ModerationTableComponent', () => {
     const empty = host.querySelector('generic-empty-state');
     expect(empty).not.toBeNull();
     expect(empty?.textContent).toContain('No hay reportes rechazados');
-    expect(empty?.textContent).toContain('Los reportes que desestimes van a quedar listados acá.');
-  });
-
-  it('shows filtered empty state with reset button when hasFilter is true', () => {
-    let resetCalls = 0;
-    fixture.componentRef.setInput('items', []);
-    fixture.componentRef.setInput('status', 'PENDING');
-    fixture.componentRef.setInput('hasFilter', true);
-    fixture.componentRef.setInput('filterTerm', 'spam');
-    fixture.componentRef.instance.resetFilters.subscribe(() => resetCalls++);
-    fixture.detectChanges();
-
-    const empty = host.querySelector('generic-empty-state');
-    expect(empty).not.toBeNull();
-    expect(empty?.textContent).toContain('La búsqueda no encontró reportes');
-    expect(empty?.textContent).toContain('«spam»');
-
-    const button = host.querySelector<HTMLButtonElement>('generic-empty-state button');
-    expect(button).not.toBeNull();
-    button?.click();
-    expect(resetCalls).toBe(1);
+    expect(empty?.textContent).toContain('Los reportes que rechaces van a quedar listados acá.');
   });
 
   it('quotes the description of the report in the expandable row detail', () => {
