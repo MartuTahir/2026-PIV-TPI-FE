@@ -28,6 +28,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import {
   catchError,
   concatMap,
+  EMPTY,
   forkJoin,
   from,
   map,
@@ -352,8 +353,8 @@ export class ComposeQuizPageComponent {
 
   /** Whether the "Crear con IA" dialog is open. */
   readonly aiQuizOpen = signal(false);
-  private readonly queryParamMap = toSignal(this.route!.queryParamMap, {
-    initialValue: this.route!.snapshot.queryParamMap,
+  private readonly queryParamMap = toSignal(this.route?.queryParamMap ?? EMPTY, {
+    initialValue: this.route?.snapshot.queryParamMap ?? null,
   });
 
   /** What the last AI quiz added, to tell the professor to review it. */
