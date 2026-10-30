@@ -452,6 +452,38 @@ describe('ThreadPageComponent', () => {
     component = fixture.componentInstance;
   });
 
+  it('provides fresh, isolated coordinator instances per component instance (no singleton leakage)', () => {
+    const fixture1 = TestBed.createComponent(ThreadPageComponent);
+    const fixture2 = TestBed.createComponent(ThreadPageComponent);
+
+    const comp1 = fixture1.componentInstance;
+    const comp2 = fixture2.componentInstance;
+
+    // Coordinators are scoped to each component instance
+    expect(comp1.attachments).not.toBe(comp2.attachments);
+    expect(comp1.reactions).not.toBe(comp2.reactions);
+    expect(comp1.agent).not.toBe(comp2.agent);
+    expect(comp1.moderation).not.toBe(comp2.moderation);
+
+    // Modifying state in comp1 does not affect comp2
+    comp1.moderation.isEditingPost.set(true);
+    expect(comp2.moderation.isEditingPost()).toBe(false);
+
+    comp1.attachments.attachmentUploads.set([
+      {
+        id: 'upload-1',
+        file: new File([], 'test.png'),
+        status: 'queued',
+        progress: 0,
+        errorKey: null,
+      },
+    ]);
+    expect(comp2.attachments.attachmentUploads()).toEqual([]);
+
+    fixture1.destroy();
+    fixture2.destroy();
+  });
+
   it('shows a single comments counter in the post footer and no separate answers counter', async () => {
     fixture.detectChanges();
     await fixture.whenStable();
@@ -1156,7 +1188,7 @@ describe('ThreadPageComponent', () => {
     await fixture.whenStable();
 
     const downloadSpy = vi
-      .spyOn(component, 'triggerBrowserDownload')
+      .spyOn(component.attachments, 'triggerBrowserDownload')
       .mockImplementation(() => undefined);
 
     component.onDownloadAttachment(mockPost.attachments[0]);
