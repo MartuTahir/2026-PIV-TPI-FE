@@ -31279,5 +31279,157 @@
       "confirm": "Sair mesmo assim",
       "cancel": "Continuar editando"
     }
+  },
+  "challengeRetest": {
+    "routeTitle": "Reavaliar tentativas",
+    "title": "Reavaliar tentativas entregues",
+    "subtitle": "Corrija de novo as tentativas que foram corrigidas com testes ou uma rubrica anteriores.",
+    "intro": {
+      "title": "Nada muda até você confirmar",
+      "body": "Primeiro cada tentativa é executada de novo e você vê quantas notas sobem, descem ou ficam iguais. As notas novas só são aplicadas quando você confirma o lote, e cada uma vira uma revisão nova: a nota anterior é mantida."
+    },
+    "candidates": {
+      "heading": "Tentativas do desafio",
+      "caption": "Tentativas entregues do desafio e se podem ser corrigidas de novo",
+      "empty": "Este desafio ainda não tem tentativas entregues.",
+      "loadFailed": "Não conseguimos carregar as tentativas.",
+      "retry": "Tentar de novo",
+      "selectOutdated": "Escolher as desatualizadas",
+      "clearSelection": "Limpar a seleção",
+      "selectedCount": "{{ count }} escolhidas",
+      "noneSelected": "Se você não escolher nenhuma, todas as desatualizadas são reavaliadas.",
+      "column": {
+        "select": "Escolher",
+        "student": "Aluno",
+        "grade": "Nota atual",
+        "tests": "Testes",
+        "rubric": "Rubrica",
+        "status": "Estado"
+      },
+      "outdated": "Desatualizada",
+      "current": "Em dia",
+      "eligible": "Pode ser corrigida",
+      "noGrade": "Sem nota",
+      "selectRow": "Escolher a tentativa de {{ student }}",
+      "unknownStudent": "Aluno não identificado"
+    },
+    "options": {
+      "reasonLabel": "Motivo da reavaliação",
+      "reasonHelp": "Fica registrado no lote e em cada revisão de nota. Até 2000 caracteres.",
+      "reasonRequired": "Escreva o motivo para pedir a reavaliação.",
+      "rubricLabel": "Avaliar com a rubrica atual do desafio",
+      "rubricHelp": "Por padrão cada tentativa mantém a rubrica com a qual começou. Ative só se você mudou a rubrica e quer aplicá-la a estas tentativas.",
+      "reinferLabel": "Pedir de novo a nota à IA se o que ela vê mudou",
+      "reinferHelp": "Só para tentativas com plano de avaliação. Se os resultados dos testes mudaram, os critérios de IA são pontuados de novo. Gasta cota de IA e você poderá autorizar antes, vendo quantas chamadas são."
+    },
+    "request": {
+      "submit": "Reavaliar tentativas",
+      "submitting": "Pedindo a reavaliação…",
+      "failed": "Não conseguimos pedir a reavaliação. Tente de novo; se já tinha sido pedida, é o mesmo lote.",
+      "conflict": "Não há tentativas para reavaliar ou já existe um pedido com outros dados.",
+      "notFound": "Não encontramos o desafio ou você não é quem o criou."
+    },
+    "skipReason": {
+      "ADJUSTED_BY_PROFESSOR": "Um professor já definiu a nota à mão; ela não é sobrescrita.",
+      "NOT_GRADED": "Ainda não tem nota.",
+      "UNSUPPORTED_GRADING": "A IA corrige sem plano; não pode ser reavaliada.",
+      "BASELINE_NOT_READY": "Falta preparar a base de comparação dos testes novos. Tente de novo em alguns minutos.",
+      "STILL_EVALUATING": "Está sendo corrigida agora. Espere terminar.",
+      "NOT_A_REPOSITORY_ATTEMPT": "Não é uma tentativa com repositório.",
+      "DISPATCH_FAILED": "Não foi possível iniciar a execução.",
+      "RUN_FAILED": "A execução terminou sem nota.",
+      "COURSE_CLOSED": "O curso está fechado; as notas não podem mudar.",
+      "GRADE_CHANGED": "A nota mudou nesse meio tempo; não foi aplicada.",
+      "MINIMUMS_NOT_MET": "Não cumpriu um mínimo do plano; só um professor pode dispensá-lo.",
+      "AI_UNAVAILABLE": "Não foi possível pontuar de novo com a IA (falta cota, permissão ou dados).",
+      "ADJUSTMENT_REFUSED": "O sistema de notas não aceitou a mudança."
+    },
+    "batch": {
+      "heading": "Resultado da reavaliação",
+      "running": "Corrigindo as tentativas… Esta tela se atualiza sozinha.",
+      "loadFailed": "Não conseguimos ler o lote.",
+      "confirmedBy": "Confirmado em {{ date }}.",
+      "summary": {
+        "total": "Tentativas",
+        "ready": "Com nota nova",
+        "rising": "Sobem",
+        "falling": "Descem",
+        "unchanged": "Iguais",
+        "noLongerCompiling": "Não compilam mais",
+        "failed": "Falharam",
+        "skipped": "Não corrigidas",
+        "firstGraded": "Primeira nota",
+        "awaitingAi": "Esperam a IA"
+      },
+      "column": {
+        "student": "Tentativa",
+        "previous": "Nota anterior",
+        "proposed": "Nota nova",
+        "change": "Mudança",
+        "status": "Estado",
+        "exclude": "Deixar de fora"
+      },
+      "change": {
+        "UP": "Sobe",
+        "DOWN": "Desce",
+        "SAME": "Igual",
+        "NEW": "Primeira nota",
+        "UNKNOWN": "Sem resultado"
+      },
+      "status": {
+        "QUEUED": "Na fila",
+        "CLAIMED": "Executando",
+        "DISPATCHED": "Pronta para confirmar",
+        "SKIPPED": "Não corrigida",
+        "FAILED": "Falhou",
+        "UNCHANGED": "Sem mudanças",
+        "APPLIED": "Nota aplicada",
+        "SUPERSEDED": "Mudou nesse meio tempo",
+        "EXCLUDED": "Deixada de fora",
+        "CONFLICT": "Não pôde ser aplicada",
+        "GRADED": "Com a primeira nota"
+      },
+      "aiState": {
+        "AWAITING_AUTHORIZATION": "Espera sua autorização",
+        "RUNNING": "A IA está pontuando",
+        "READY": "Pontuada de novo",
+        "UNAVAILABLE": "Não pôde ser pontuada"
+      },
+      "excludeRow": "Deixar de fora a tentativa de {{ student }}",
+      "noNewGrade": "Sem nota nova"
+    },
+    "ai": {
+      "title": "Falta sua autorização para usar a IA",
+      "body": "Os resultados dos testes mudaram, então {{ attempts }} tentativas precisam que a IA pontue de novo seus critérios. São {{ calls }} chamadas no total e gastam a cota de IA do curso. Até você autorizar, nenhuma nota do lote é confirmada.",
+      "authorize": "Autorizar {{ calls }} chamadas",
+      "authorizing": "Autorizando…",
+      "failed": "Não conseguimos autorizar o gasto. Tente de novo.",
+      "running": "A IA está pontuando as tentativas autorizadas. Esta tela se atualiza sozinha."
+    },
+    "confirm": {
+      "button": "Confirmar e aplicar as notas",
+      "title": "Confirmar o lote",
+      "message": "Serão aplicadas {{ ready }} notas novas: {{ rising }} sobem, {{ falling }} descem e {{ unchanged }} ficam iguais. Cada uma vira uma revisão nova e os alunos verão que a nota foi revisada. Não dá para desfazer em bloco.",
+      "cancel": "Ainda não",
+      "submit": "Aplicar as notas",
+      "submitting": "Aplicando…",
+      "done": "As notas foram aplicadas. Os alunos já veem que foram revisadas.",
+      "failed": "Não conseguimos confirmar o lote. Confira o estado e tente de novo.",
+      "notReady": "Ainda não dá para confirmar: há tentativas executando ou esperando a autorização da IA.",
+      "nothing": "Não há notas novas para aplicar."
+    },
+    "gradeReview": {
+      "title": "Sua nota foi revisada",
+      "testsChanged": "O professor corrigiu os testes do desafio e corrigiu sua entrega de novo com eles. Sua nota foi atualizada em {{ date }}.",
+      "rubricChanged": "O professor mudou a rubrica do desafio e corrigiu sua entrega de novo com ela. Sua nota foi atualizada em {{ date }}.",
+      "times": "Sua nota foi revisada {{ count }} vezes. Vale sempre a última.",
+      "keepsHistory": "Sua entrega não mudou: é a mesma que você enviou. A nota anterior fica guardada no histórico."
+    },
+    "back": "Voltar ao desafio",
+    "notice": {
+      "title": "Há tentativas corrigidas com versões anteriores",
+      "body": "{{ count }} tentativas entregues foram corrigidas com testes ou uma rubrica que o desafio não tem mais. Você pode corrigi-las de novo; nada muda até você confirmar.",
+      "action": "Reavaliar tentativas"
+    }
   }
 }
