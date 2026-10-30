@@ -462,7 +462,7 @@ describe('CourseListPageComponent', () => {
           },
         ] as CourseCohortItem[],
         page: 0,
-        size: 100,
+        size: 12,
         totalElements: 2,
         totalPages: 1,
       });
@@ -482,11 +482,62 @@ describe('CourseListPageComponent', () => {
       expect(coursesService.staffIds()).toEqual(['cohort-201', 'cohort-202']);
     });
 
-    it('loads every cohort in one page with the ALL filter', () => {
+    it('loads the first active student page with a bounded page size', () => {
       const facade = studentFixture.componentInstance.facade;
 
-      expect(facade.selectedTab()).toBe('ALL');
-      expect(facade.pageSize()).toBe(100);
+      expect(facade.selectedTab()).toBe('ACTIVE');
+      expect(facade.pageSize()).toBe(12);
+    });
+
+    it('can navigate beyond the first hundred courses even when a search hides the page', () => {
+      const component = studentFixture.componentInstance;
+      const current = coursesService.mockCohortsSignal();
+      coursesService.mockCohortsSignal.set({
+        ...current,
+        content: current?.content ?? [],
+        page: 0,
+        size: 12,
+        totalElements: 125,
+        totalPages: 11,
+      });
+      component.search.set('no matching course');
+      studentFixture.detectChanges();
+
+      expect(studentEl.querySelector('generic-pagination')).not.toBeNull();
+      const section = studentEl.querySelector('section')!;
+      const focus = vi.spyOn(section, 'focus');
+      studentFixture.debugElement
+        .query(By.css('generic-pagination'))
+        .triggerEventHandler('pageChange', 10);
+      expect(component.facade.page()).toBe(10);
+      expect(focus).toHaveBeenCalled();
+      coursesService.mockCohortsSignal.set({
+        content: [
+          { id: 'cohort-125', courseBaseName: 'Last course', status: 'ACTIVE' } as CourseCohortItem,
+        ],
+        page: 10,
+        size: 12,
+        totalElements: 125,
+        totalPages: 11,
+      });
+      component.search.set('');
+      studentFixture.detectChanges();
+      expect(studentEl.textContent).toContain('Last course');
+    });
+
+    it('requests archived courses from page zero and retains the selected tab after loading', () => {
+      const component = studentFixture.componentInstance;
+      component.facade.page.set(3);
+      component.onStudentTabChange('history');
+
+      expect(component.facade.selectedTab()).toBe('ARCHIVED');
+      expect(component.facade.page()).toBe(0);
+      coursesService.isLoadingSignal.set(true);
+      studentFixture.detectChanges();
+      coursesService.isLoadingSignal.set(false);
+      studentFixture.detectChanges();
+      expect(component.studentTab()).toBe('history');
+      expect(studentEl.textContent).toContain('Curso Viejo');
     });
 
     it('opens the course cohort detail with the cohort id', () => {

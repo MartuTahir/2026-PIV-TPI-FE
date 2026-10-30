@@ -1,11 +1,13 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   computed,
   effect,
   inject,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
 import { Observable, catchError, finalize, forkJoin, of, switchMap, tap } from 'rxjs';
@@ -52,7 +54,7 @@ import {
 } from '../../data-access/http-error.utils';
 import { errorCodeMessageKey } from '../../../../core/models/problem-details.model';
 import { CohortFacade } from '../../data-access/cohort.facade';
-import { toStudentCourse } from '../../data-access/student-courses.models';
+import { StudentCourseTab, toStudentCourse } from '../../data-access/student-courses.models';
 import { CohortCardComponent } from '../../ui/cohort-card/cohort-card.component';
 import { CourseBaseFormModalComponent } from '../../ui/course-base-form-modal/course-base-form-modal.component';
 import {
@@ -68,8 +70,8 @@ import { compareText } from '../../../../core/format';
 
 const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
 
-/** Upper bound of cohorts a student loads at once for the "Mis Cursos" list. */
-const STUDENT_COHORTS_PAGE_SIZE = 100;
+/** Server page size for the student course cards. */
+const STUDENT_COHORTS_PAGE_SIZE = 12;
 
 /**
  * Home page "Mis Cursos".
@@ -100,7 +102,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
   ],
   template: `
     @if (isStudentView()) {
-      <section class="course-page">
+      <section #studentList class="course-page" tabindex="-1">
         @if (surveyLoadError()) {
           <div class="pending-survey-banner">
             <generic-callout tone="danger" [title]="'surveys.error.loadTitle' | t">
@@ -150,10 +152,34 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
           <app-student-courses
             [courses]="studentCourses()"
             [enterLabel]="enterLabel()"
+            [(tab)]="studentTab"
+            (tabChange)="onStudentTabChange($event)"
+            [(search)]="search"
+            [(sort)]="sort"
+            [(view)]="view"
             (opened)="openStudentCourse($event)"
             (openRoadmap)="onOpenRoadmapId($event)"
             (homeClicked)="onHomeClicked()"
           />
+          @if (totalPages() > 1) {
+            <div class="student-pagination" aria-live="polite">
+              <generic-pagination
+                [page]="page()"
+                (pageChange)="goToStudentPage($event)"
+                [pageSize]="pageSize()"
+                [pageSizeOptions]="[]"
+                [total]="totalElements()"
+                [noun]="'courses.list.paginationNoun' | t"
+                [showingLabel]="'common.pagination.showing' | t"
+                [ofLabel]="'common.pagination.of' | t"
+                [pageSizeLabel]="'common.pagination.pageSize' | t"
+                [navLabel]="'common.pagination.nav' | t"
+                [previousLabel]="'common.pagination.previous' | t"
+                [nextLabel]="'common.pagination.next' | t"
+                [pageLabel]="'common.pagination.page' | t"
+              />
+            </div>
+          }
         }
       </section>
 
@@ -487,6 +513,12 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
       align-items: stretch;
     }
 
+    .student-pagination {
+      display: flex;
+      justify-content: center;
+      padding-block: var(--space-4);
+    }
+
     .pagination {
       display: block;
       margin-top: 1.5rem;
@@ -606,15 +638,27 @@ export class CourseListPageComponent {
       const isStudent = this.isStudentView();
       untracked(() => {
         if (isStudent) {
-          // The student list tabs (En curso / Historial) filter client-side, so
-          // load every cohort in one page instead of the board's paginated view.
-          this.facade.reset('ALL', STUDENT_COHORTS_PAGE_SIZE);
+          this.studentTab.set('active');
+          this.facade.reset('ACTIVE', STUDENT_COHORTS_PAGE_SIZE);
           this.checkPendingSurveys();
         } else {
           this.facade.reset('ACTIVE', 10);
         }
       });
     });
+  }
+
+  readonly studentTab = signal<StudentCourseTab>('active');
+  private readonly studentList = viewChild<ElementRef<HTMLElement>>('studentList');
+
+  onStudentTabChange(tab: StudentCourseTab): void {
+    this.studentTab.set(tab);
+    this.facade.setTab(tab === 'active' ? 'ACTIVE' : tab === 'history' ? 'ARCHIVED' : 'ALL');
+  }
+
+  goToStudentPage(page: number): void {
+    this.facade.goToPage(page);
+    this.studentList()?.nativeElement.focus();
   }
 
   checkPendingSurveys(): void {
