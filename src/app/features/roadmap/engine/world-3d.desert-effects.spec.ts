@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LoggerService } from '../../../core/logger/logger.service';
 import { AssetCacheService } from './asset-cache.service';
+import { AudioService } from './audio.service';
 import { AvatarModularService } from './avatar-modular.service';
 import { World3dService } from './world-3d.service';
 import { WorldTextures } from './world-3d.textures';
@@ -71,6 +72,7 @@ describe('desert immersive scenery', () => {
           useValue: { load, dispose: vi.fn() },
         },
         { provide: AvatarModularService, useValue: { resetCaches: vi.fn() } },
+        { provide: AudioService, useValue: { playFootstep: vi.fn() } },
         { provide: LoggerService, useValue: { error: vi.fn(), warn } },
       ],
     });
