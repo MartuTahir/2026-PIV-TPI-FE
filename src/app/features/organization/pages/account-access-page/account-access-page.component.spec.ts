@@ -229,7 +229,7 @@ describe('AccountAccessPageComponent', () => {
 
     const permissionGroup = root().querySelector('.permission-group');
     const disclosure = permissionGroup?.querySelector('generic-disclosure');
-    const summary = disclosure?.querySelector('summary .tpi-disc-sum');
+    const summary = disclosure?.querySelector('button .tpi-disc-sum');
     const statusCounts = disclosure?.querySelector('.permission-status-counts');
     const caption = permissionGroup?.querySelector('generic-table caption');
     expect(summary?.textContent).toContain('Permitidos: 1 · Denegados: 1');
@@ -302,12 +302,12 @@ describe('AccountAccessPageComponent', () => {
     ]);
     fixture.detectChanges();
 
-    const defaultGroups = root().querySelectorAll<HTMLDetailsElement>(
-      '.permission-group generic-disclosure details',
+    const defaultGroups = root().querySelectorAll<HTMLButtonElement>(
+      '.permission-group generic-disclosure button[aria-expanded]',
     );
     expect(defaultGroups.length).toBeGreaterThan(1);
-    expect(defaultGroups[0].open).toBe(true);
-    expect(defaultGroups[1].open).toBe(false);
+    expect(defaultGroups[0].getAttribute('aria-expanded')).toBe('true');
+    expect(defaultGroups[1].getAttribute('aria-expanded')).toBe('false');
 
     const search = root().querySelector<HTMLInputElement>(
       '.permission-controls generic-search-field input',
@@ -322,7 +322,12 @@ describe('AccountAccessPageComponent', () => {
     expect(groups).toHaveLength(2);
     expect(groups[0].textContent).toContain('Contabilidad');
     expect(groups[1].textContent).toContain('Plataforma');
-    expect(Array.from(groups).every(group => group.querySelector('details')?.open)).toBe(true);
+    expect(
+      Array.from(groups).every(
+        group =>
+          group.querySelector('button[aria-expanded]')?.getAttribute('aria-expanded') === 'true',
+      ),
+    ).toBe(true);
     expect(root().textContent).toContain('Consultar factura 0');
     expect(root().textContent).toContain('Leer cuentas');
     expect(root().textContent).not.toContain('Notificaciones');
@@ -348,11 +353,13 @@ describe('AccountAccessPageComponent', () => {
     expect(helpButton).not.toBeNull();
     expect(helpButton?.closest('h3')).toBeNull();
 
-    const effectTooltip = root().querySelector('generic-tooltip');
+    const effectTooltip = root().querySelector('generic-tooltip.effect-tooltip');
     expect(effectTooltip).not.toBeNull();
     effectTooltip?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
     fixture.detectChanges();
-    expect(effectTooltip?.querySelector('[role="tooltip"]')?.textContent).toContain(
+    expect(
+      document.querySelector('.cdk-overlay-container [role="tooltip"]')?.textContent,
+    ).toContain(
       'Otorgar habilita este permiso para la cuenta; Denegar lo bloquea aunque venga de un rol o pack; Restablecer elimina la excepción.',
     );
   });

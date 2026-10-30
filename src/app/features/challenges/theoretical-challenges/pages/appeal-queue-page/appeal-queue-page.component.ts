@@ -43,6 +43,7 @@ import {
   StatementTextPipe,
   StatementViewComponent,
 } from '../../ui/statement-view/statement-view.component';
+import { OpenAnswerTextPipe } from '../../ui/open-answer-text.pipe';
 
 /** The errors of the form of one appeal, by field. */
 interface AppealFormErrors {
@@ -61,6 +62,7 @@ interface AppealFormErrors {
 @Component({
   selector: 'app-appeal-queue-page',
   imports: [
+    OpenAnswerTextPipe,
     StatementTextPipe,
     StatementViewComponent,
     GenericBadge,

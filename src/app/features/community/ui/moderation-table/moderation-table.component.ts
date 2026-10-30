@@ -13,6 +13,7 @@ import {
   GenericBadge,
   GenericCellName,
   GenericDropdown,
+  GenericEmptyState,
   GenericSkeleton,
   GenericTable,
   GenericTableCell,
@@ -85,6 +86,7 @@ const BADGE_TONES: ReadonlySet<string> = new Set<Tone>([
     GenericBadge,
     GenericCellName,
     GenericDropdown,
+    GenericEmptyState,
     GenericSkeleton,
     GenericTable,
     GenericTableCell,
@@ -98,6 +100,8 @@ const BADGE_TONES: ReadonlySet<string> = new Set<Tone>([
       <div role="status" [attr.aria-label]="'community.moderation.loading' | t">
         <generic-skeleton [lines]="8" />
       </div>
+    } @else if (!rows().length) {
+      <generic-empty-state [title]="emptyTitle()" [description]="emptyDescription()" />
     } @else {
       <generic-table
         [columns]="columns()"
@@ -106,7 +110,6 @@ const BADGE_TONES: ReadonlySet<string> = new Set<Tone>([
         [caption]="caption()"
         [searchable]="false"
         [emptyCell]="notAvailable()"
-        [emptyMessage]="emptyMessage()"
         [expandToggle]="true"
         [singleExpand]="true"
         [(expandedRowKeys)]="expandedKeys"
@@ -144,7 +147,7 @@ const BADGE_TONES: ReadonlySet<string> = new Set<Tone>([
           </div>
         </ng-template>
 
-        <ng-template genericTableCell="date" let-row>{{ text(row['date']) }}</ng-template>
+        <ng-template genericTableCell="date" let-row>{{ text(row['dateLabel']) }}</ng-template>
 
         <!-- ui-review: per-row menu (pending offers hide/dismiss, resolved offers restore); the kit's [actions] is fixed per table -->
         <ng-template genericTableCell="actions" let-row>
@@ -239,11 +242,13 @@ export class ModerationTableComponent {
 
   protected readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
+    // Same order as the other tabs: date, person, content, reason, actions.
+    const header = (key: string): string => this.i18n.t(`community.moderation.column.${key}`);
     return [
-      { key: 'content', header: this.i18n.t('community.moderation.column.content') },
-      { key: 'reason', header: this.i18n.t('community.moderation.column.reason') },
-      { key: 'reporter', header: this.i18n.t('community.moderation.column.reporter') },
-      { key: 'date', header: this.i18n.t('community.moderation.column.date') },
+      { key: 'date', header: header('date'), sortable: true },
+      { key: 'reporter', header: header('reporter'), sortable: true },
+      { key: 'content', header: header('content'), sortable: true },
+      { key: 'reason', header: header('reason'), sortable: true },
       {
         key: 'actions',
         header: this.i18n.t('community.moderation.column.actions'),
@@ -265,6 +270,9 @@ export class ModerationTableComponent {
         excerpt,
         // The collapsed row keeps to one short line; the detail shows the whole excerpt.
         excerptShort: clip(excerpt, ROW_EXCERPT_MAX),
+        // Values the sortable columns order by: the table sorts the page it has.
+        content: excerpt,
+        reason: this.i18n.t(reasonLabelKey(item.reason)),
         kindLabel: this.i18n.t(kindLabelKey(item.targetType)),
         reasonLabel: this.i18n.t(reasonLabelKey(item.reason)),
         reasonTone: reasonTone(item.reason),
@@ -277,7 +285,9 @@ export class ModerationTableComponent {
         targetAuthorAvatar: item.targetAuthorAvatarUrl,
         reviewer: reviewerName || notAvailable,
         hasReviewer: reviewerName.length > 0 || item.reviewedByUserId !== null,
-        date: this.format.dateTime(item.createdAt),
+        // ISO, so the column sorts by time; the cell shows the formatted one.
+        date: item.createdAt,
+        dateLabel: this.format.dateTime(item.createdAt),
         status: item.status,
         statusLabel: this.i18n.t(statusLabelKey(item.status)),
         statusTone: statusTone(item.status),
@@ -302,7 +312,12 @@ export class ModerationTableComponent {
     return this.i18n.t('community.moderation.table.notAvailable');
   });
 
-  protected readonly emptyMessage = computed(() => {
+  protected readonly emptyTitle = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(`community.moderation.empty.${this.status().toLowerCase()}.title`);
+  });
+
+  protected readonly emptyDescription = computed(() => {
     this.i18n.lang();
     return this.i18n.t(`community.moderation.empty.${this.status().toLowerCase()}.description`);
   });

@@ -51,7 +51,18 @@ interface BankCard {
           <generic-card padding="md">
             <div class="card">
               <div class="card-top">
-                <generic-badge size="sm" [tone]="toneOf(card.item)">{{ card.type }}</generic-badge>
+                <div class="card-badges">
+                  <generic-badge size="sm" [tone]="toneOf(card.item)">
+                    {{ card.type }}
+                  </generic-badge>
+                  <generic-badge
+                    size="sm"
+                    [tone]="card.used ? 'primary' : 'neutral'"
+                    [appearance]="card.used ? 'soft' : 'outline'"
+                  >
+                    {{ card.usage }}
+                  </generic-badge>
+                </div>
                 <span class="card-version">{{ card.version }}</span>
                 <generic-dropdown
                   class="card-menu"
@@ -75,13 +86,6 @@ interface BankCard {
               </h3>
               <p class="card-categories">{{ card.categories }}</p>
               <div class="card-foot">
-                <generic-badge
-                  size="sm"
-                  [tone]="card.used ? 'primary' : 'neutral'"
-                  [appearance]="card.used ? 'soft' : 'outline'"
-                >
-                  {{ card.usage }}
-                </generic-badge>
                 <span class="card-date">{{ card.edited }}</span>
               </div>
             </div>
@@ -125,6 +129,7 @@ interface BankCard {
       }
 
       .card {
+        position: relative;
         display: flex;
         flex-direction: column;
         gap: var(--space-3);
@@ -138,13 +143,24 @@ interface BankCard {
         gap: var(--space-2);
       }
 
+      .card-badges {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-2);
+        min-width: 0;
+      }
+
       .card-version {
+        margin-left: auto;
         color: var(--tpi-text-secondary);
         font-size: var(--fs-small);
       }
 
       .card-menu {
-        margin-left: auto;
+        position: relative;
+        z-index: 2;
+        flex: 0 0 auto;
       }
 
       .card-title {
@@ -178,6 +194,24 @@ interface BankCard {
         text-decoration: underline;
       }
 
+      /* The existing title button owns the full card hit area; the action menu stays above it. */
+      .card-title .card-open::after {
+        position: absolute;
+        z-index: 1;
+        inset: 0;
+        content: '';
+      }
+
+      .card-title .card-open:focus-visible {
+        outline: none;
+      }
+
+      .card-title .card-open:focus-visible::after {
+        border-radius: var(--tpi-radius-md);
+        outline: 2px solid var(--tpi-primary);
+        outline-offset: 2px;
+      }
+
       .card-categories {
         margin: 0;
         color: var(--tpi-text-secondary);
@@ -188,7 +222,7 @@ interface BankCard {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        justify-content: space-between;
+        justify-content: flex-end;
         gap: var(--space-2);
         margin-top: auto;
       }

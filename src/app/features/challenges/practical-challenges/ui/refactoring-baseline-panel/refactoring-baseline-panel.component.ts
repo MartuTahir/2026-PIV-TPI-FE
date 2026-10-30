@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 
 import { GenericCallout, GenericDataList, GenericText, GenericTitle } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 import {
@@ -196,6 +197,7 @@ const KEY = 'practicalAuthoringV2.refactoringBaseline';
 })
 export class RefactoringBaselinePanelComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regional = inject(RegionalFormatService);
 
   readonly baseline = input<RefactoringBaseline | null>(null);
   readonly preview = input<RefactoringPreview | null>(null);
@@ -293,9 +295,6 @@ export class RefactoringBaselinePanelComponent {
   }
 
   private formatDecimal(value: number, digits: number): string {
-    return new Intl.NumberFormat(this.i18n.locale(), {
-      minimumFractionDigits: digits,
-      maximumFractionDigits: digits,
-    }).format(value);
+    return this.regional.number(value, `1.${digits}-${digits}`);
   }
 }

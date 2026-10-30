@@ -65,7 +65,7 @@ describe('TotpCardComponent', () => {
 
     expect(host.textContent).toContain('Desactivada');
     expect(button('Activar')).toBeDefined();
-    expect(button('Códigos nuevos')).toBeUndefined();
+    expect(button('Regenerar')).toBeUndefined();
   });
 
   it('shows the state and the codes left when it is on', () => {
@@ -74,7 +74,7 @@ describe('TotpCardComponent', () => {
     expect(host.textContent).toContain('Activada');
     expect(host.textContent).toContain('Códigos de recuperación disponibles: 8');
     expect(host.textContent).not.toContain('Pocos códigos');
-    expect(button('Códigos nuevos')).toBeDefined();
+    expect(button('Regenerar')).toBeDefined();
     expect(button('Desactivar')).toBeDefined();
   });
 
@@ -199,7 +199,7 @@ describe('TotpCardComponent', () => {
     fixture.componentInstance.regenerateSubmit.subscribe(regenerate);
     fixture.componentInstance.setupSubmit.subscribe(setup);
 
-    click('Códigos nuevos');
+    click('Regenerar');
     expect(host.textContent).toContain('dejan de funcionar');
     expect(host.textContent).not.toContain('confirmá tu contraseña');
 
@@ -356,7 +356,7 @@ describe('TotpCardComponent', () => {
     it('does not offer to go back to the key when only the recovery codes are replaced', () => {
       create(ON);
 
-      click('Códigos nuevos');
+      click('Regenerar');
 
       expect(button('Volver a ver la clave')).toBeUndefined();
     });
