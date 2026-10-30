@@ -24,8 +24,8 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { PageComponent } from '../../../../../../core/layout/page/page.component';
 import { ToastService } from '../../../../../../core/services/toast.service';
-import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-link.component';
 
 import {
   CreateRetestRequest,
@@ -69,7 +69,7 @@ type FailureKey =
   selector: 'tpi-challenge-retest-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    BackLinkComponent,
+    PageComponent,
     GenericButton,
     GenericCallout,
     GenericConfirmModal,
@@ -81,104 +81,107 @@ type FailureKey =
     TPipe,
   ],
   template: `
-    <app-back-link
-      [to]="['/challenges', 'practical', 'edit', challengeId()]"
-      [label]="'challengeRetest.back' | t"
-    />
-    <h1>{{ 'challengeRetest.title' | t }}</h1>
-    <p>{{ 'challengeRetest.subtitle' | t }}</p>
+    <app-page
+      [title]="'challengeRetest.title' | t"
+      [subtitle]="'challengeRetest.subtitle' | t"
+      [backLink]="['/challenges', 'practical', 'edit', challengeId()]"
+      [backLabel]="'challengeRetest.back' | t"
+      [focusTitle]="true"
+    >
+      <generic-callout tone="info" [title]="'challengeRetest.intro.title' | t">
+        {{ 'challengeRetest.intro.body' | t }}
+      </generic-callout>
 
-    <generic-callout tone="info" [title]="'challengeRetest.intro.title' | t">
-      {{ 'challengeRetest.intro.body' | t }}
-    </generic-callout>
+      @if (failure(); as key) {
+        <generic-callout tone="danger">{{ key | t }}</generic-callout>
+      }
 
-    @if (failure(); as key) {
-      <generic-callout tone="danger">{{ key | t }}</generic-callout>
-    }
-
-    @if (loading()) {
-      <generic-spinner [label]="'challengeRetest.candidates.heading' | t" />
-    } @else if (loadFailed()) {
-      <generic-button variant="secondary" (click)="loadCandidates()">
-        {{ 'challengeRetest.candidates.retry' | t }}
-      </generic-button>
-    } @else if (batch() === null) {
-      <section [attr.aria-label]="'challengeRetest.candidates.heading' | t">
-        <h2>{{ 'challengeRetest.candidates.heading' | t }}</h2>
-        <div class="retest-page__bar">
-          <generic-button variant="secondary" (click)="selectOutdated()">
-            {{ 'challengeRetest.candidates.selectOutdated' | t }}
-          </generic-button>
-          <generic-button
-            variant="quiet"
-            [disabled]="selected().size === 0"
-            (click)="clearSelection()"
-          >
-            {{ 'challengeRetest.candidates.clearSelection' | t }}
-          </generic-button>
-          <span aria-live="polite">
-            {{
-              selected().size > 0
-                ? ('challengeRetest.candidates.selectedCount' | t: { count: selected().size })
-                : ('challengeRetest.candidates.noneSelected' | t)
-            }}
-          </span>
-        </div>
-        <tpi-retest-candidates
-          [candidates]="candidates()"
-          [selectedIds]="selected()"
-          (selectionChange)="selected.set($event)"
-        />
-
-        <generic-textarea
-          [label]="'challengeRetest.options.reasonLabel' | t"
-          [hint]="'challengeRetest.options.reasonHelp' | t"
-          [error]="reasonError()"
-          [required]="true"
-          [maxLength]="maxReasonLength"
-          [showCount]="true"
-          [rows]="3"
-          [(value)]="reason"
-        />
-        <generic-switch
-          [label]="'challengeRetest.options.rubricLabel' | t"
-          [hint]="'challengeRetest.options.rubricHelp' | t"
-          [(checked)]="rubricCurrent"
-        />
-        <generic-switch
-          [label]="'challengeRetest.options.reinferLabel' | t"
-          [hint]="'challengeRetest.options.reinferHelp' | t"
-          [(checked)]="reinfer"
-        />
-        <generic-button variant="primary" [disabled]="requesting()" (click)="request()">
-          {{
-            (requesting() ? 'challengeRetest.request.submitting' : 'challengeRetest.request.submit')
-              | t
-          }}
+      @if (loading()) {
+        <generic-spinner [label]="'challengeRetest.candidates.heading' | t" />
+      } @else if (loadFailed()) {
+        <generic-button variant="secondary" (click)="loadCandidates()">
+          {{ 'challengeRetest.candidates.retry' | t }}
         </generic-button>
-      </section>
-    } @else {
-      <section [attr.aria-label]="'challengeRetest.batch.heading' | t">
-        <h2>{{ 'challengeRetest.batch.heading' | t }}</h2>
-        @if (batch(); as current) {
-          @if (current.confirmedAt) {
-            <generic-callout tone="success">
-              {{ 'challengeRetest.confirm.done' | t }}
-            </generic-callout>
-          }
-          <tpi-retest-batch
-            [batch]="current"
-            [students]="students()"
-            [excludedIds]="excluded()"
-            [authorizing]="authorizing()"
-            [confirming]="confirming()"
-            (excludedChange)="excluded.set($event)"
-            (authorize)="authorizeAi()"
-            (confirm)="confirmOpen.set(true)"
+      } @else if (batch() === null) {
+        <section [attr.aria-label]="'challengeRetest.candidates.heading' | t">
+          <h2>{{ 'challengeRetest.candidates.heading' | t }}</h2>
+          <div class="retest-page__bar">
+            <generic-button variant="secondary" (click)="selectOutdated()">
+              {{ 'challengeRetest.candidates.selectOutdated' | t }}
+            </generic-button>
+            <generic-button
+              variant="quiet"
+              [disabled]="selected().size === 0"
+              (click)="clearSelection()"
+            >
+              {{ 'challengeRetest.candidates.clearSelection' | t }}
+            </generic-button>
+            <span aria-live="polite">
+              {{
+                selected().size > 0
+                  ? ('challengeRetest.candidates.selectedCount' | t: { count: selected().size })
+                  : ('challengeRetest.candidates.noneSelected' | t)
+              }}
+            </span>
+          </div>
+          <tpi-retest-candidates
+            [candidates]="candidates()"
+            [selectedIds]="selected()"
+            (selectionChange)="selected.set($event)"
           />
-        }
-      </section>
-    }
+
+          <generic-textarea
+            [label]="'challengeRetest.options.reasonLabel' | t"
+            [hint]="'challengeRetest.options.reasonHelp' | t"
+            [error]="reasonError()"
+            [required]="true"
+            [maxLength]="maxReasonLength"
+            [showCount]="true"
+            [rows]="3"
+            [(value)]="reason"
+          />
+          <generic-switch
+            [label]="'challengeRetest.options.rubricLabel' | t"
+            [hint]="'challengeRetest.options.rubricHelp' | t"
+            [(checked)]="rubricCurrent"
+          />
+          <generic-switch
+            [label]="'challengeRetest.options.reinferLabel' | t"
+            [hint]="'challengeRetest.options.reinferHelp' | t"
+            [(checked)]="reinfer"
+          />
+          <generic-button variant="primary" [disabled]="requesting()" (click)="request()">
+            {{
+              (requesting()
+                ? 'challengeRetest.request.submitting'
+                : 'challengeRetest.request.submit'
+              ) | t
+            }}
+          </generic-button>
+        </section>
+      } @else {
+        <section [attr.aria-label]="'challengeRetest.batch.heading' | t">
+          <h2>{{ 'challengeRetest.batch.heading' | t }}</h2>
+          @if (batch(); as current) {
+            @if (current.confirmedAt) {
+              <generic-callout tone="success">
+                {{ 'challengeRetest.confirm.done' | t }}
+              </generic-callout>
+            }
+            <tpi-retest-batch
+              [batch]="current"
+              [students]="students()"
+              [excludedIds]="excluded()"
+              [authorizing]="authorizing()"
+              [confirming]="confirming()"
+              (excludedChange)="excluded.set($event)"
+              (authorize)="authorizeAi()"
+              (confirm)="confirmOpen.set(true)"
+            />
+          }
+        </section>
+      }
+    </app-page>
 
     <generic-confirm-modal
       [(open)]="confirmOpen"
