@@ -14,6 +14,23 @@
       [activeFilters]="activeFiltersCount()"
       (filtersCleared)="clearPanelFilters()"
     >
+      <div search class="search">
+        <generic-search-field
+          #searchField
+          [label]="'marketplace.chests.manage.list.searchLabel' | t"
+          [clearLabel]="'marketplace.manage.clearSearch' | t"
+          [placeholder]="'marketplace.chests.manage.list.searchPlaceholder' | t"
+          [(value)]="searchQuery"
+          (keydown.enter)="applySearchNow()"
+        />
+        <!-- Mounted from the start, so a screen reader announces the hint when it appears. -->
+        <p class="search-hint" role="status">
+          @if (searchTruncated()) {
+            {{ 'marketplace.chests.manage.list.searchTruncated' | t: { max: searchMaxLength } }}
+          }
+        </p>
+      </div>
+
       <ng-container filters>
         <app-manage-market-filter
           [label]="'marketplace.chests.manage.list.statusLabel' | t"
@@ -44,7 +61,13 @@
         }
       </ng-container>
 
-      <div class="chests-results" [attr.aria-busy]="chestsResource.isLoading()">
+      <!-- Focus target while an action runs and after it: it stays mounted when the cards change. -->
+      <div
+        #results
+        class="chests-results"
+        tabindex="-1"
+        [attr.aria-busy]="chestsResource.isLoading()"
+      >
         @if (chestsResource.isLoading() && allChests().length === 0) {
           <div aria-busy="true">
             <div
@@ -74,7 +97,12 @@
         } @else if (allChests().length === 0) {
           @if (hasFilters()) {
             <generic-empty-state
-              [title]="'marketplace.chests.manage.list.filteredEmptyTitle' | t"
+              [title]="
+                quotedSearch()
+                  ? ('marketplace.chests.manage.list.searchEmptyTitle'
+                    | t: { term: quotedSearch() })
+                  : ('marketplace.chests.manage.list.filteredEmptyTitle' | t)
+              "
               [description]="'marketplace.chests.manage.list.filteredEmptyDescription' | t"
             >
               <generic-button action variant="ghost" size="sm" (click)="clearFilters()">
@@ -102,6 +130,12 @@
                     [courseId]="courseId()"
                     [chest]="chest"
                     [readOnly]="readOnly()"
+                    [busy]="inFlight() !== null"
+                    [running]="runningOn(chest)"
+                    (publish)="openPublishModal($event)"
+                    (discard)="openDiscardModal($event)"
+                    (deactivate)="deactivate($event)"
+                    (reactivate)="reactivate($event)"
                   />
                 </li>
               }
@@ -114,6 +148,12 @@
                     [courseId]="courseId()"
                     [chest]="chest"
                     [readOnly]="readOnly()"
+                    [busy]="inFlight() !== null"
+                    [running]="runningOn(chest)"
+                    (publish)="openPublishModal($event)"
+                    (discard)="openDiscardModal($event)"
+                    (deactivate)="deactivate($event)"
+                    (reactivate)="reactivate($event)"
                   />
                 </li>
               }
@@ -132,4 +172,29 @@
       </div>
     </app-manage-market-frame>
   </section>
+
+  <generic-confirm-modal
+    [(open)]="publishModalOpen"
+    [title]="'marketplace.chests.manage.list.modals.publishTitle' | t"
+    [message]="
+      'marketplace.chests.manage.list.modals.publishBody' | t: { name: pendingChest()?.name ?? '' }
+    "
+    [confirmLabel]="'marketplace.chests.manage.list.modals.publishConfirm' | t"
+    [cancelLabel]="'marketplace.chests.manage.list.modals.publishKeep' | t"
+    (confirmed)="confirmPublish()"
+    (cancelled)="dismissDialog()"
+  />
+
+  <generic-confirm-modal
+    destructive
+    [(open)]="discardModalOpen"
+    [title]="'marketplace.chests.manage.list.modals.discardTitle' | t"
+    [message]="
+      'marketplace.chests.manage.list.modals.discardBody' | t: { name: pendingChest()?.name ?? '' }
+    "
+    [confirmLabel]="'marketplace.chests.manage.list.modals.discardConfirm' | t"
+    [cancelLabel]="'marketplace.chests.manage.list.modals.keepDraft' | t"
+    (confirmed)="confirmDiscard()"
+    (cancelled)="dismissDialog()"
+  />
 }

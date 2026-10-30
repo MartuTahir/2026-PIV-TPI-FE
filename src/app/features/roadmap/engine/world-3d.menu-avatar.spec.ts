@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LoggerService } from '../../../core/logger/logger.service';
 import { sanitizeModularConfig } from '../../harbor/data-access/avatar-config';
 import { AssetCacheService } from './asset-cache.service';
-import { AudioService } from './audio.service';
+import { provideWorldAudioTesting } from './world-audio.testing';
 import { AvatarModularService, type AvatarBuild } from './avatar-modular.service';
 import { CharacterController } from './character-controller';
 import { World3dService } from './world-3d.service';
@@ -23,6 +23,7 @@ describe('WorldMenu live avatar', () => {
   let character: CharacterController;
   let build: AvatarBuild;
   const avatars = { read: vi.fn(), buildAvatar: vi.fn() };
+  const playFootstep = vi.fn();
 
   beforeEach(() => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
@@ -36,7 +37,7 @@ describe('WorldMenu live avatar', () => {
       providers: [
         World3dService,
         { provide: AssetCacheService, useValue: {} },
-        { provide: AudioService, useValue: {} },
+        provideWorldAudioTesting(playFootstep),
         { provide: AvatarModularService, useValue: avatars },
         { provide: LoggerService, useValue: { error: vi.fn() } },
       ],
@@ -51,6 +52,14 @@ describe('WorldMenu live avatar', () => {
     character.char.rotation.y = 0.8;
     state.charController = character;
     state.scene.add(character.char);
+  });
+
+  it('plays the character footsteps through the world audio', () => {
+    const controller = (
+      world as unknown as { createCharacterController(): CharacterController }
+    ).createCharacterController();
+    (controller as unknown as { onFootstep(running: boolean): void }).onFootstep(true);
+    expect(playFootstep).toHaveBeenCalledWith(true);
   });
 
   it('changes appearance while preserving position, rotation and first-person visibility', async () => {

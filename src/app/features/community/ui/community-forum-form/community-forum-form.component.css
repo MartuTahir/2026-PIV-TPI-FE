@@ -11,6 +11,11 @@
 /* The kit's link colour fails AA on the dark danger callout; the text colour does not (axe, dark modes). */
 .summary-link {
   color: var(--tpi-text);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.summary-link:is(:hover, :focus-visible) {
   text-decoration: underline;
 }
 

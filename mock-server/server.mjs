@@ -176,9 +176,12 @@ const CALIBRATION_WIRE =
   /^\/api\/llm\/(admin\/(audit-events|calibration-verification-policy|calibration-limits|golden-sets|evaluator-models)|rubric-templates|evaluator-skills|evaluator-skill-context|evaluation-presets|courses\/[^/]+\/(evaluator-skills|rubric-packs|shadow-runs|rubrics|golden-sets|calibrations|calibration-history|active-calibration|challenge-calibrations|challenge-calibration-assignments|pending-evaluations|golden-set-imports|calibration-drafts|calibration-verifications|calibration-limits))(\/|$)/;
 // The prompts of the grading plan carry free JSON (input and schema) that the front reads raw.
 const PLAN_PROMPTS_WIRE = /\/grading-plan\/versions\/[^/]+\/prompts$/;
+// The Sandbox grading profiles are mapped from their snake_case wire by the front (skipCaseConversion).
+const SANDBOX_PROFILES_WIRE = /^\/api\/sandbox\/grading\/profiles$/;
 app.use((req, res, next) => {
   if (CALIBRATION_WIRE.test(req.path)) return next();
   if (PLAN_PROMPTS_WIRE.test(req.path)) return next();
+  if (SANDBOX_PROFILES_WIRE.test(req.path)) return next();
   if (req.body && typeof req.body === 'object') req.body = deepKeys(req.body, toSnake);
   const json = res.json.bind(res);
   res.json = body => json(deepKeys(body, toCamel));

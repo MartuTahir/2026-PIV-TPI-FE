@@ -47,7 +47,11 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
-import { CONTENT_FILE_ACCEPT } from '../../../courses/data-access/course-content.models';
+import {
+  CONTENT_FILE_ACCEPT,
+  MAX_CONTENT_FILE_BYTES,
+  validateContentFile,
+} from '../../../courses/data-access/course-content.models';
 import { CourseContentService } from '../../../courses/data-access/course-content.service';
 import { CourseHtmlPageService } from '../../../courses/data-access/course-html-page.service';
 import {
@@ -486,6 +490,7 @@ export class EntityEditorDialogComponent implements OnInit {
   /** New readings wait for the teacher to explicitly choose their content source. */
   readonly materialSource = signal<MaterialSource | undefined>(undefined);
   readonly uploadModalOpen = signal(false);
+  readonly isUploadDragging = signal(false);
   readonly selectedUploadFiles = signal<File[]>([]);
   readonly uploadingResource = signal(false);
   readonly uploadError = signal('');
@@ -1320,13 +1325,46 @@ export class EntityEditorDialogComponent implements OnInit {
   closeUploadModal(): void {
     if (this.uploadingResource()) return;
     this.uploadModalOpen.set(false);
+    this.isUploadDragging.set(false);
     this.selectedUploadFiles.set([]);
+    this.uploadError.set('');
     this.clearMaterialSourceSelection();
   }
 
   onUploadModalOpenChange(open: boolean): void {
     if (open) this.uploadModalOpen.set(true);
     else this.closeUploadModal();
+  }
+
+  onUploadDragOver(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!this.uploadingResource()) {
+      this.isUploadDragging.set(true);
+    }
+  }
+
+  onUploadDragLeave(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    const currentTarget = event.currentTarget as HTMLElement | null;
+    const relatedTarget = event.relatedTarget as Node | null;
+    if (currentTarget && relatedTarget && currentTarget.contains(relatedTarget)) {
+      return;
+    }
+    this.isUploadDragging.set(false);
+  }
+
+  onUploadDrop(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.isUploadDragging.set(false);
+    if (this.uploadingResource()) return;
+
+    const files = event.dataTransfer?.files;
+    if (files && files.length > 0) {
+      this.selectUploadFiles(Array.from(files));
+    }
   }
 
   closeExternalModal(): void {
@@ -1360,9 +1398,9 @@ export class EntityEditorDialogComponent implements OnInit {
       .subscribe({
         next: content => {
           this.contentId.set(content.id);
-          // Keep the URL on the roadmap node as well as on the Courses resource. This makes
-          // external links/videos immediately openable and lets older node contracts resolve them.
-          this.url.set(url);
+          // The published Courses resource is the node's single source of truth. Keeping the raw
+          // URL here as well would make the roadmap save two representations of the same resource.
+          this.url.set('');
           this.recordPublishedResource(content.id, content.title);
           this.externalModalOpen.set(false);
           this.clearMaterialSourceSelection();
@@ -1382,6 +1420,17 @@ export class EntityEditorDialogComponent implements OnInit {
 
   selectUploadFiles(files: File[]): void {
     const selected = files.slice(0, 1);
+    const [file] = selected;
+    if (file) {
+      const fileErrorKey = validateContentFile(file);
+      if (fileErrorKey) {
+        this.uploadError.set(
+          this.i18n.t(fileErrorKey, { maxMb: MAX_CONTENT_FILE_BYTES / (1024 * 1024) }),
+        );
+        this.selectedUploadFiles.set([]);
+        return;
+      }
+    }
     this.selectedUploadFiles.set(selected);
     if (selected[0]) this.adoptTitleFromFile(selected[0]);
     this.uploadError.set('');
@@ -1393,6 +1442,14 @@ export class EntityEditorDialogComponent implements OnInit {
     const sectionId = normalizeCourseSectionId(this.courseSectionId());
     const service = this.courseContentService;
     if (!file || !cohortId || !service || this.uploadingResource()) return;
+
+    const fileErrorKey = validateContentFile(file);
+    if (fileErrorKey) {
+      this.uploadError.set(
+        this.i18n.t(fileErrorKey, { maxMb: MAX_CONTENT_FILE_BYTES / (1024 * 1024) }),
+      );
+      return;
+    }
 
     this.uploadingResource.set(true);
     this.uploadError.set('');

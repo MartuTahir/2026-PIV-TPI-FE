@@ -116,6 +116,15 @@ describe('buildAttentionItems', () => {
     expect(queue.items[0].route).toBe('/admin/reports/teacher');
   });
 
+  it('counts the enrollments of the whole platform when no course is selected', () => {
+    const one = buildAttentionItems(input({ highRiskStudents: 1 }), t, NOW);
+    const many = buildAttentionItems(input({ highRiskStudents: 4 }), t, NOW);
+
+    expect(one.items[0].title).toContain('risk.titlePlatformOne');
+    expect(many.items[0].title).toContain('risk.titlePlatformMany');
+    expect(many.items[0].detail).toBe('admin.backoffice.home.attention.risk.detailPlatform');
+  });
+
   it('words an alert of the whole platform apart from one of a course', () => {
     const queue = buildAttentionItems(
       input({ alerts: [alert('c', 5, 'C-9'), alert('p', 10, null)] }),

@@ -316,3 +316,42 @@
     scrollbar-gutter: auto;
   }
 }
+
+/*
+ * Wide card (about 1500px of screen and up): the title and description sit at the left and
+ * type, difficulty and modality stack in a column beside them, so the technologies keep the
+ * full width below without pushing the form past one screen. The editor then takes whatever
+ * height that column leaves, and never less than the reserve below.
+ * Lives here, unscoped, because the card sheet is emulated: `.create-page` belongs to the page template,
+ * so a selector prefixed with it in the card sheet can never match.
+ *
+ * Floor of the editor: the screen height minus 943px. That is 258px of shell and page chrome, 653px
+ * for the rest of the card (header, title, the technologies with a resolved composition) and a
+ * 32px margin, all measured on the static layout page at 1920x1080. It is a floor, not a fixed
+ * height: a taller column or screen only gives the editor more room, and below it the page scrolls.
+ */
+@container definition-card (min-width: 48rem) {
+  .create-page .grid2 {
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+
+    --rt-doc-height: auto;
+    --rt-doc-grow: 1;
+    --rt-doc-min: clamp(120px, calc(100dvh - 943px), 300px);
+  }
+
+  .create-page .grid2 > .rt-field {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .create-page .grid2 > .def-side {
+    grid-column: 2;
+    grid-row: 1;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+  }
+
+  .create-page .grid2 > .practical-only.full {
+    grid-row: 2;
+  }
+}

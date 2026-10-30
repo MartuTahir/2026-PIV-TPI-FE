@@ -14,6 +14,7 @@ import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { elementOf, textOf } from '../../../../../testing/dom.testing';
 import { InlineAttemptViewWire, InlineResultWire } from '../../data-access/inline-attempt.models';
 import { ChallengeType, ResolutionMode } from '../../data-access/practical-challenges.models';
+import { provideChallengeRetestStub } from '../../retest/data-access/challenge-retest.testing';
 import { AttemptEntryComponent } from '../attempt-entry/attempt-entry.component';
 import { SqlAttemptComponent } from '../sql-attempt/sql-attempt.component';
 
@@ -71,6 +72,7 @@ describe('PracticalAttemptPageComponent', () => {
         provideHttpClientTesting(),
         provideSpanishI18n(),
         provideRouter([]),
+        provideChallengeRetestStub(),
         { provide: AuthService, useValue: { clearLocalSession: vi.fn() } },
         { provide: ToastService, useValue: toast },
       ],

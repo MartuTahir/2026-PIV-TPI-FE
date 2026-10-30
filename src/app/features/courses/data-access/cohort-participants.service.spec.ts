@@ -1,4 +1,4 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 
@@ -13,9 +13,11 @@ class HttpGenericServiceStub {
   putBody: unknown;
   resourceEndpoint = '';
 
-  resource<T>(urlOrRequestFn: () => string | undefined): HttpResourceRef<T | undefined> {
+  resource<T>(
+    urlOrRequestFn: () => string | HttpResourceRequest | undefined,
+  ): HttpResourceRef<T | undefined> {
     const res = urlOrRequestFn();
-    this.resourceEndpoint = typeof res === 'string' ? res : '';
+    this.resourceEndpoint = typeof res === 'string' ? res : (res?.url ?? '');
     return {} as HttpResourceRef<T | undefined>;
   }
 

@@ -46,13 +46,22 @@ export class TrustedDevicesSettingsService {
   private readonly http = inject(HttpGenericService);
   private readonly mutation = inject(ParameterMutationService);
 
-  /** Skips the case converter like the rest of the parameters: only single-word fields are read. */
-  settingResource(): HttpResourceRef<TrustedDevicesSetting | undefined> {
+  /**
+   * Skips the case converter like the rest of the parameters: only single-word fields are read.
+   * `enabled` keeps the request off a session that may not edit the SYS settings (for example a
+   * person who only holds the organization Git grant).
+   */
+  settingResource(
+    enabled: () => boolean = () => true,
+  ): HttpResourceRef<TrustedDevicesSetting | undefined> {
     return this.http.resource<TrustedDevicesSetting>(
-      () => ({
-        url: `${PARAMETERS_ENDPOINT}/${encodeURIComponent(TRUSTED_DEVICES_PARAMETER_KEY)}`,
-        context: skipCaseConversion(),
-      }),
+      () =>
+        enabled()
+          ? {
+              url: `${PARAMETERS_ENDPOINT}/${encodeURIComponent(TRUSTED_DEVICES_PARAMETER_KEY)}`,
+              context: skipCaseConversion(),
+            }
+          : undefined,
       { parse: toTrustedDevicesSetting },
     );
   }
