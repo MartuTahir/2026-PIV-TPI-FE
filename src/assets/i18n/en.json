@@ -343,6 +343,8 @@
       "BACKOFFICE_EXPORT_EXPIRED": "The export link expired. Request a new download.",
       "BACKOFFICE_EXPORT_NOT_READY": "The export is still being generated. Wait a few seconds and try again.",
       "BACKOFFICE_EXPORT_FAILED": "The export could not be generated. Request a new one.",
+      "BACKOFFICE_EXPORT_COURSE_MISMATCH": "The course of the export does not match the course of the report. Request the export again from the report on screen.",
+      "BACKOFFICE_EXPORT_DEFINITION_NOT_ALLOWED": "This type of report does not take its own definition. To export a report from the builder, choose “Dynamic metrics”.",
       "BACKOFFICE_LLM_NOT_CONFIGURED": "AI evaluation is not configured yet. Configure an AI provider and try again.",
       "BACKOFFICE_LLM_REJECTED": "The AI service rejected the request. Check the data and try again.",
       "BACKOFFICE_LLM_CREDENTIALS_REJECTED": "The AI provider rejected the credentials. Check the configured key.",
@@ -9664,6 +9666,19 @@
         "parametersAudit": "Parameters audit"
       },
       "platformOnlyHint": "This report covers the whole platform.",
+      "dynamic": {
+        "courseHint": "The course comes from the report you generated.",
+        "readyTitle": "The report you generated is exported",
+        "missingTitle": "Generate a report first",
+        "missingBody": "This export uses the report you generated in the “Dynamic builder” tab. Generate it there and come back to this tab.",
+        "summary": {
+          "metrics": "Metrics: {{ metrics }}.",
+          "grouping": "Grouped by: {{ grouping }}.",
+          "ungrouped": "Not grouped.",
+          "risk": "Risk levels: {{ levels }}.",
+          "period": "Period: from {{ from }} to {{ to }}."
+        }
+      },
       "courseRequired": "The course is required for this report.",
       "wholePlatform": "The whole platform",
       "unnamedCourse": "Unnamed course",
@@ -9697,6 +9712,7 @@
         "expired": "The download link has expired. Generate the file again."
       },
       "failedDetail": "The report export could not be completed. Please request a new download.",
+      "failedDynamicDetail": "The report export could not be completed. If it covers a lot of data, try a shorter period or a single course and request it again.",
       "toast": {
         "ready": "Your {{ format }} is ready",
         "failed": "The {{ format }} could not be generated"

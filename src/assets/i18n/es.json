@@ -343,6 +343,8 @@
       "BACKOFFICE_EXPORT_EXPIRED": "El enlace de la exportación venció. Pedí una nueva descarga.",
       "BACKOFFICE_EXPORT_NOT_READY": "La exportación todavía se está generando. Esperá unos segundos y volvé a intentar.",
       "BACKOFFICE_EXPORT_FAILED": "No se pudo generar la exportación. Pedí una nueva.",
+      "BACKOFFICE_EXPORT_COURSE_MISMATCH": "El curso de la exportación no coincide con el del reporte. Pedí la exportación de nuevo desde el reporte que está en pantalla.",
+      "BACKOFFICE_EXPORT_DEFINITION_NOT_ALLOWED": "Este tipo de reporte no admite una definición propia. Para exportar un reporte del constructor, elegí «Métricas dinámicas».",
       "BACKOFFICE_LLM_NOT_CONFIGURED": "La evaluación con IA todavía no está configurada. Configurá un proveedor de IA e intentá de nuevo.",
       "BACKOFFICE_LLM_REJECTED": "El servicio de IA rechazó la solicitud. Revisá los datos e intentá de nuevo.",
       "BACKOFFICE_LLM_CREDENTIALS_REJECTED": "El proveedor de IA rechazó las credenciales. Revisá la clave configurada.",
@@ -9664,6 +9666,19 @@
         "parametersAudit": "Auditoría de parámetros"
       },
       "platformOnlyHint": "Este reporte abarca toda la plataforma.",
+      "dynamic": {
+        "courseHint": "El curso sale del reporte que generaste.",
+        "readyTitle": "Se exporta el reporte que generaste",
+        "missingTitle": "Primero generá un reporte",
+        "missingBody": "Este export usa el reporte que generaste en la pestaña “Constructor dinámico”. Generalo ahí y volvé a esta pestaña.",
+        "summary": {
+          "metrics": "Métricas: {{ metrics }}.",
+          "grouping": "Agrupado por: {{ grouping }}.",
+          "ungrouped": "Sin agrupar.",
+          "risk": "Niveles de riesgo: {{ levels }}.",
+          "period": "Período: del {{ from }} al {{ to }}."
+        }
+      },
       "courseRequired": "El curso es obligatorio para este reporte.",
       "wholePlatform": "Toda la plataforma",
       "unnamedCourse": "Curso sin nombre",
@@ -9697,6 +9712,7 @@
         "expired": "El enlace de descarga venció. Volvé a generar el archivo."
       },
       "failedDetail": "La exportación del reporte no pudo completarse. Por favor, solicitá una nueva descarga.",
+      "failedDynamicDetail": "La exportación del reporte no pudo completarse. Si abarca muchos datos, probá con un período más corto o con un solo curso y pedila de nuevo.",
       "toast": {
         "ready": "Tu {{ format }} está listo",
         "failed": "No se pudo generar el {{ format }}"
