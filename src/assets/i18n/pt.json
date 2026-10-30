@@ -7299,6 +7299,8 @@
           "prizesCountMany": "{{ count }} prêmios",
           "searchPlaceholder": "Buscar por nome...",
           "searchLabel": "Buscar baús",
+          "searchEmptyTitle": "Nenhum baú corresponde a “{{ term }}”",
+          "searchTruncated": "São buscados os primeiros {{ max }} caracteres.",
           "statusLabel": "Status",
           "statusAll": "Todos",
           "emptyTitle": "Nenhum baú criado",

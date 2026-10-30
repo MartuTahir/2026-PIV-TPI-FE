@@ -7300,6 +7300,8 @@
           "prizesCountMany": "{{ count }} prizes",
           "searchPlaceholder": "Search by name...",
           "searchLabel": "Search chests",
+          "searchEmptyTitle": "No chests match “{{ term }}”",
+          "searchTruncated": "Only the first {{ max }} characters are searched.",
           "statusLabel": "Status",
           "statusAll": "All",
           "emptyTitle": "No chests created",
