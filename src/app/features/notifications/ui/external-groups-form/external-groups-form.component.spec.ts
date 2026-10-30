@@ -25,6 +25,20 @@ describe('ExternalGroupsFormComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
+  it('renders a spinner only while saving', async () => {
+    fixture.componentRef.setInput('saving', false);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(host().querySelector('generic-spinner')).toBeNull();
+
+    fixture.componentRef.setInput('saving', true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(host().querySelector('generic-spinner')).not.toBeNull();
+  });
+
   it('initializes invite and thread fields with provided initial values', async () => {
     fixture.componentRef.setInput('initialTelegramUrl', 'https://t.me/course');
     fixture.componentRef.setInput('initialTelegramThreadId', 12345);

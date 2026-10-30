@@ -7,7 +7,13 @@ import {
   output,
 } from '@angular/core';
 
-import { GenericBadge, GenericButton, GenericButtonStyle, GenericInput } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericButton,
+  GenericButtonStyle,
+  GenericInput,
+  GenericSpinner,
+} from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
@@ -27,6 +33,7 @@ import { telegramAppHref } from '../../data-access/telegram-app-link';
     GenericButton,
     GenericButtonStyle,
     GenericInput,
+    GenericSpinner,
     HelpHintComponent,
     TPipe,
   ],

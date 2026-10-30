@@ -8817,10 +8817,12 @@
   "technologySelector": {
     "legend": "Technologies",
     "hint": "Tick every technology the challenge uses. The platform checks the combination for you.",
+    "singleHint": "A challenge of this type shows one file: pick a single language.",
     "group": {
       "languages": "Languages and frameworks",
       "query": "SQL query and persistence",
-      "queryHint": "SQL is a standalone query challenge: it is picked on its own. H2 persistence is different: the database of a Java application, and it shows up only when the platform offers it. If ticking an option changes the modality, you are asked to confirm first and nothing is lost."
+      "queryHint": "SQL is a standalone query challenge: it is picked on its own. H2 persistence is different: the database of a Java application, and it shows up only when the platform offers it. If ticking an option changes the modality, you are asked to confirm first and nothing is lost.",
+      "queryHintSingle": "In a bug hunting or code completion challenge, SQL is the language of the file the student sees: picking it does not change the mode."
     },
     "kind": {
       "frontend": "Frontend",
@@ -8831,9 +8833,12 @@
     },
     "unavailableWithReason": "Not available: {{ reason }}",
     "notOffered": "Not offered for this challenge type",
+    "unavailable": "Not available",
+    "dropped": "{{ names }} was removed: a challenge of this type is written in one language.",
     "role": {
       "BACKEND": "Runs as backend",
-      "FRONTEND": "Runs as frontend"
+      "FRONTEND": "Runs as frontend",
+      "INLINE": "Solved in the browser"
     },
     "function": {
       "label": "What does the JavaScript challenge run as?",
@@ -8850,6 +8855,7 @@
       "csharp_standalone_only": "C# is used on its own; it cannot be combined with another technology.",
       "sql_query_is_distinct": "A SQL query challenge is chosen on its own, apart from application persistence.",
       "single_frontend_only": "A challenge has one frontend at most.",
+      "inline_single_technology_only": "A bug hunting or code completion challenge shows one file: it is written in a single language, without a frontend or a persistence.",
       "js_backend_with_frontend_not_supported": "JavaScript with a frontend means a JavaScript backend, which is not available yet.",
       "execution_function_not_applicable": "The execution function only applies to a standalone JavaScript challenge.",
       "technology_unavailable": "One of the selected technologies is not available right now.",

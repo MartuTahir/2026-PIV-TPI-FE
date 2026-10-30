@@ -372,9 +372,16 @@ const writeEditorHeight = (key: string, height: number): void => {
               [options]="selection.options()"
               [selection]="selection.selection()"
               [reasons]="technologyReasons()"
+              [unavailable]="notStandaloneTechnologies()"
               [disabled]="ensuring()"
+              [single]="selection.singleTechnology()"
               (toggled)="selection.toggle($event.id, $event.checked)"
             />
+            @if (droppedTechnologies()) {
+              <generic-callout tone="info" density="compact" [live]="true">
+                <p>{{ 'technologySelector.dropped' | t: { names: droppedTechnologies() } }}</p>
+              </generic-callout>
+            }
             <app-language-catalog-notice
               [state]="languageCatalog.state()"
               [availableCount]="availableTechnologyCount()"
@@ -388,6 +395,7 @@ const writeEditorHeight = (key: string, height: number): void => {
               [questions]="selection.questions()"
               [asksFunction]="selection.asksFunction()"
               [chosenFunction]="selection.chosenFunction()"
+              [inline]="selection.singleTechnology()"
               (functionChosen)="selection.chooseFunction($event)"
               (technologyChosen)="selection.answerWithTechnology($event)"
               (retry)="selection.retry()"
@@ -1287,6 +1295,11 @@ const writeEditorHeight = (key: string, height: number): void => {
         justify-items: start;
       }
 
+      /* A size container has no intrinsic width, so it takes the whole row instead of shrinking to 0. */
+      app-technology-selector {
+        justify-self: stretch;
+      }
+
       input,
       select {
         padding: 0.5rem;
@@ -1972,6 +1985,20 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
     Object.fromEntries(
       this.selection.options().map(option => [option.id, this.selection.disabledReason(option)]),
     ),
+  );
+  /** Frameworks and persistence under a single-language type: shown as just "not available". */
+  readonly notStandaloneTechnologies = computed(() =>
+    this.selection
+      .options()
+      .filter(option => this.selection.notStandaloneForType(option))
+      .map(option => option.id),
+  );
+  /** Names of the technologies taken out when the type became one that takes a single language. */
+  readonly droppedTechnologies = computed(() =>
+    this.selection
+      .dropped()
+      .map(id => this.selection.options().find(option => option.id === id)?.name ?? id)
+      .join(', '),
   );
   readonly availableTechnologyCount = computed(
     () => this.selection.options().filter(option => option.available).length,

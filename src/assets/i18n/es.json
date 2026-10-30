@@ -8817,10 +8817,12 @@
   "technologySelector": {
     "legend": "Tecnologías",
     "hint": "Marcá todas las tecnologías que usa el desafío. La plataforma verifica la combinación por vos.",
+    "singleHint": "Un desafío de este tipo muestra un solo archivo: elegí un único lenguaje.",
     "group": {
       "languages": "Lenguajes y frameworks",
       "query": "Consulta SQL y persistencia",
-      "queryHint": "SQL es un desafío de consulta independiente: se elige solo. La persistencia H2 es otra cosa: la base de datos de una aplicación Java, y aparece solo si la plataforma la ofrece. Si marcar una opción cambia la modalidad, se te pide confirmación antes y no se pierde nada."
+      "queryHint": "SQL es un desafío de consulta independiente: se elige solo. La persistencia H2 es otra cosa: la base de datos de una aplicación Java, y aparece solo si la plataforma la ofrece. Si marcar una opción cambia la modalidad, se te pide confirmación antes y no se pierde nada.",
+      "queryHintSingle": "En un desafío de búsqueda de errores o de completar código, SQL es el lenguaje del archivo que ve el alumno: elegirlo no cambia la modalidad."
     },
     "kind": {
       "frontend": "Frontend",
@@ -8831,9 +8833,12 @@
     },
     "unavailableWithReason": "No disponible: {{ reason }}",
     "notOffered": "No se ofrece para este tipo de desafío",
+    "unavailable": "No disponible",
+    "dropped": "Se quitó {{ names }}: un desafío de este tipo se escribe en un solo lenguaje.",
     "role": {
       "BACKEND": "Se ejecuta como backend",
-      "FRONTEND": "Se ejecuta como frontend"
+      "FRONTEND": "Se ejecuta como frontend",
+      "INLINE": "Se resuelve en el navegador"
     },
     "function": {
       "label": "¿Como qué se ejecuta el desafío de JavaScript?",
@@ -8850,6 +8855,7 @@
       "csharp_standalone_only": "C# se usa solo; no se combina con otra tecnología.",
       "sql_query_is_distinct": "Un desafío de consulta SQL se elige solo, aparte de la persistencia de una aplicación.",
       "single_frontend_only": "Un desafío tiene un frontend como máximo.",
+      "inline_single_technology_only": "Un desafío de búsqueda de errores o de completar código muestra un solo archivo: se escribe en un único lenguaje, sin frontend ni persistencia.",
       "js_backend_with_frontend_not_supported": "JavaScript con un frontend implica un backend en JavaScript, que todavía no está disponible.",
       "execution_function_not_applicable": "La función de ejecución solo aplica a un desafío de JavaScript solo.",
       "technology_unavailable": "Una de las tecnologías elegidas no está disponible por ahora.",
