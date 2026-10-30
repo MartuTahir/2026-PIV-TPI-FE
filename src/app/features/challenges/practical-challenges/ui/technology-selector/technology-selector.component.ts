@@ -84,6 +84,7 @@ const KIND_TONE = {
       >
         @if (single()) {
           <!-- One kit radio per card; the shared name makes every card one native radio group. -->
+          <!-- ui-review: each radio is named by its option label, and the group by the selector's legend; a label here would repeat the name. -->
           <generic-radio-group
             class="box"
             [name]="radioName"
