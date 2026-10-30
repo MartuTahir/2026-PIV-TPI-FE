@@ -180,7 +180,7 @@
         "
       />
       @if (message()) {
-        @if (verificationUncertain()) {
+        @if (verificationUncertain() || resendFailed()) {
           <generic-callout tone="danger">{{ message() }}</generic-callout>
         } @else {
           <p class="meta" role="status" aria-live="polite">{{ message() }}</p>

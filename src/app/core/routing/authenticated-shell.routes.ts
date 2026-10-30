@@ -7,6 +7,7 @@ import { permissionGuard } from '../guards/permission.guard';
 import { I18nPort } from '../i18n';
 import { MainLayoutComponent } from '../layout/main-layout/main-layout.component';
 import { organizationSessionGuard } from '../organization/organization-context.guard';
+import { TokenStoreService } from '../services/token-store.service';
 import { onboardingGuard } from '../../features/onboarding/onboarding.guard';
 
 /**
@@ -128,6 +129,18 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
           title: sectionTitle('dashboard'),
           loadChildren: () =>
             import('../../features/dashboard/dashboard.routes').then(m => m.DASHBOARD_ROUTES),
+        },
+
+        // ── Unknown path with a session: the 404 keeps the topbar and the sidebar ──
+        // Without a session it does not match: the namespace's own fallback answers, instead of the
+        // shell's authGuard sending the visitor to login.
+        {
+          path: '**',
+          canMatch: [(): boolean => inject(TokenStoreService).isAuthenticated()],
+          loadComponent: () =>
+            import('../ui/not-found-page/not-found-page.component').then(
+              m => m.NotFoundPageComponent,
+            ),
         },
       ],
     },

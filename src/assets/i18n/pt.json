@@ -3968,6 +3968,12 @@
         "currentIncorrect": "A senha atual está incorreta.",
         "policy": "A nova senha não atende à política exigida.",
         "generic": "Não foi possível alterar a senha. Tente novamente."
+      },
+      "signOut": "Sair",
+      "signOutConfirm": {
+        "title": "Sair sem trocar a senha?",
+        "text": "Você vai sair da sua conta. Na próxima vez que fizer login, vamos pedir que você a troque.",
+        "confirm": "Sair"
       }
     },
     "navigation": {
@@ -17691,10 +17697,8 @@
         "emptyTitle": "Ainda não há execuções",
         "emptyBody": "Quando você iniciar uma calibração, as execuções dela aparecem aqui.",
         "filterLabel": "Filtrar execuções por status",
-        "filterHint": "O filtro é aplicado à página que você está vendo ({{ page }} de {{ pages }}, {{ total }} execuções no total).",
         "noMatchTitle": "Sem resultados nesta página",
         "noMatchBody": "Nenhuma execução desta página tem esse estado.",
-        "noMatchOtherPages": "Nenhuma execução desta página tem esse estado. O histórico tem {{ pages }} páginas: pode haver execuções assim nas outras.",
         "caption": "Execuções de calibração do curso",
         "open": "Ver detalhes",
         "noun": "execuções",
@@ -18136,6 +18140,12 @@
           "createInvalid": "O servidor rejeitou a rubrica do desafio. Verifique os dados e tente novamente.",
           "createFailed": "Não foi possível criar a rubrica do desafio. Tente de novo em alguns minutos."
         }
+      },
+      "leave": {
+        "title": "Sair sem salvar as alterações?",
+        "body": "As alterações que você não salvou nesta página serão perdidas.",
+        "stay": "Continuar editando",
+        "confirm": "Sair sem salvar"
       }
     },
     "groupEdit": {

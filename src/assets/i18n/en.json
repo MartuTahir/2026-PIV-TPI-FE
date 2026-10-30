@@ -3964,6 +3964,12 @@
         "currentIncorrect": "The current password is incorrect.",
         "policy": "The new password does not meet the required policy.",
         "generic": "We couldn't change the password. Please try again."
+      },
+      "signOut": "Sign out",
+      "signOutConfirm": {
+        "title": "Sign out without changing your password?",
+        "text": "You'll leave your account. We'll ask you to change it the next time you sign in.",
+        "confirm": "Sign out"
       }
     },
     "gates": {
@@ -17693,10 +17699,8 @@
         "emptyTitle": "No runs yet",
         "emptyBody": "When you start a calibration, its runs show up here.",
         "filterLabel": "Filter runs by state",
-        "filterHint": "The filter applies to the page on screen ({{ page }} of {{ pages }}, {{ total }} runs in all).",
         "noMatchTitle": "No results on this page",
         "noMatchBody": "No run on this page has that state.",
-        "noMatchOtherPages": "No run on this page has that state. The history has {{ pages }} pages: the others may have such runs.",
         "caption": "Calibration runs of the course",
         "open": "View detail",
         "noun": "runs",
@@ -18138,6 +18142,12 @@
           "createInvalid": "The server rejected the challenge rubric. Check the details and try again.",
           "createFailed": "Could not create the challenge rubric. Try again in a few minutes."
         }
+      },
+      "leave": {
+        "title": "Leave without saving your changes?",
+        "body": "The changes you did not save on this page will be lost.",
+        "stay": "Keep editing",
+        "confirm": "Leave without saving"
       }
     },
     "groupEdit": {

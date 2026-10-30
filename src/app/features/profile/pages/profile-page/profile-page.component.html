@@ -378,6 +378,20 @@
                     </div>
                   </generic-callout>
                 }
+                @if (currentTermsResource.error()) {
+                  <!-- Without the version in force there is no grace, upcoming or accept to offer. -->
+                  <generic-callout tone="danger">
+                    {{ 'termsAcceptance.loadError' | t }}
+                    <generic-button
+                      action
+                      variant="ghost"
+                      size="sm"
+                      (click)="currentTermsResource.reload()"
+                    >
+                      {{ 'common.actions.retry' | t }}
+                    </generic-button>
+                  </generic-callout>
+                }
                 @if (currentGracePending(); as current) {
                   <generic-callout tone="warning" [title]="'profile.terms.graceTitle' | t">
                     <p>
