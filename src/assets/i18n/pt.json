@@ -3778,6 +3778,24 @@
         }
       }
     },
+    "invitationFlow": {
+      "progress": "Progresso",
+      "steps": {
+        "invitation": "Convite",
+        "data": "Seus dados",
+        "photo": "Foto",
+        "verification": "Verificação",
+        "course": "Curso",
+        "done": "Pronto"
+      },
+      "back": "Voltar",
+      "skip": "Pular por agora",
+      "finish": "Concluir",
+      "photoTitle": "Adicione sua foto de perfil",
+      "photoPick": "Escolha uma foto do seu dispositivo",
+      "changePhoto": "Trocar foto",
+      "resendCode": "Reenviar código"
+    },
     "staffInvitation": {
       "title": "Ative seu acesso",
       "subtitle": "Preencha seus dados para continuar.",

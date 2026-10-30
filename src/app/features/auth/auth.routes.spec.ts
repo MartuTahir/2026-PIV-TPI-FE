@@ -17,8 +17,18 @@ import { rootAuthNamespaceGuard } from '../../core/auth/auth.guard';
 
 afterEach(() => TestBed.resetTestingModule());
 
+/** Finds a route by path, including the ones nested under the shared auth stage. */
+function findRoute(routes: Route[], path: string): Route | undefined {
+  for (const candidate of routes) {
+    if (candidate.path === path) return candidate;
+    const nested = candidate.children ? findRoute(candidate.children, path) : undefined;
+    if (nested) return nested;
+  }
+  return undefined;
+}
+
 function routeAt(path: string): Route {
-  const route = AUTH_ROUTES.find(candidate => candidate.path === path);
+  const route = findRoute(AUTH_ROUTES, path);
   if (!route) {
     throw new Error(`Route "${path}" is not defined`);
   }
