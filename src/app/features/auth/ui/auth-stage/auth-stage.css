@@ -64,6 +64,11 @@
   margin-top: clamp(0px, 3vh, 28px);
 }
 
+/* Steps with two columns of fields (the invitation flows) ask for a roomier card. */
+.wrap.wide {
+  width: min(600px, 100%);
+}
+
 /* The card and the hanging mascot spin a full turn together between steps. */
 .rig {
   position: relative;

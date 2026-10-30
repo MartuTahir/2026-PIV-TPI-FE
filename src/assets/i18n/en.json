@@ -3765,6 +3765,24 @@
         }
       }
     },
+    "invitationFlow": {
+      "progress": "Progress",
+      "steps": {
+        "invitation": "Invitation",
+        "data": "Your details",
+        "photo": "Photo",
+        "verification": "Verification",
+        "course": "Course",
+        "done": "Done"
+      },
+      "back": "Back",
+      "skip": "Skip for now",
+      "finish": "Finish",
+      "photoTitle": "Add your profile photo",
+      "photoPick": "Choose a photo from your device",
+      "changePhoto": "Change photo",
+      "resendCode": "Resend code"
+    },
     "staffInvitation": {
       "title": "Activate your access",
       "subtitle": "Complete your details to continue.",
