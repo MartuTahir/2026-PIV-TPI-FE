@@ -1,13 +1,16 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HttpGenericService } from '../../../../core/http';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import type { BackendInventoryItem } from '../../data-access/accounting-http/backend-accounting.dto';
 import { readAttemptItems, saveAttemptItems } from '../../data-access/attempt-items';
+import { SETTLE_RETRY_MS } from '../../data-access/attempt-rewards';
 import { AttemptItemsComponent } from './attempt-items.component';
 
 const ITEMS_URL = '/api/accounting/courses/c-1/accounts/me/items';
@@ -49,6 +52,7 @@ describe('AttemptItemsComponent', () => {
   afterEach(() => {
     http.verify();
     sessionStorage.clear();
+    vi.useRealTimers();
   });
 
   function render(inputs: { courseId?: string | null; settled?: boolean } = {}): void {
@@ -72,7 +76,13 @@ describe('AttemptItemsComponent', () => {
     (fixture.nativeElement as HTMLElement).querySelector('[data-testid="attempt-items"]');
   const text = (): string => box()?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
   const toggle = (): HTMLButtonElement | null =>
-    box()?.querySelector<HTMLButtonElement>('button[aria-expanded]') ?? null;
+    box()?.querySelector<HTMLButtonElement>('.toggle button') ?? null;
+  /** What the "i" next to the hide button explains right now, as its dictionary keys. */
+  const helpSteps = (): readonly string[] =>
+    (
+      fixture.debugElement.query(By.directive(HelpHintComponent))?.componentInstance as
+        HelpHintComponent | undefined
+    )?.topic()?.stepKeys ?? [];
   const rowsText = (): (string | undefined)[] =>
     [...(box()?.querySelectorAll('li') ?? [])].map(li =>
       li.textContent?.replace(/\s+/g, ' ').trim(),
@@ -98,25 +108,19 @@ describe('AttemptItemsComponent', () => {
 
     expect(text()).toContain('Entraste con estos ítems');
     expect(rowsText()).toEqual(['Escudo', 'Poción No entró']);
-    expect(text()).toContain('El desafío no tomó los ítems marcados «No entró»');
-    expect(text()).toContain('se gastan según el resultado');
+    // The explanations live in the "i", not under the list.
+    expect(text()).not.toContain('se gastan según el resultado');
+    expect(helpSteps()).toEqual(['attemptItems.spentNote', 'attemptItems.notTakenNote']);
     expect(toggle()?.getAttribute('aria-expanded')).toBe('false');
   });
 
-  it('keeps showing the items when the reservation is not visible yet, and reads again on demand', async () => {
+  it('keeps showing the items the challenge did not take, with no button to read again', async () => {
     enteredWith(['a', 'Escudo']);
     render();
     await answer([unit('a', 'Escudo', 'EQUIPPED')]);
 
     expect(rowsText()).toEqual(['Escudo No entró']);
-    const refresh = [...(box()?.querySelectorAll('button') ?? [])].find(
-      b => b.textContent?.trim() === 'Actualizar',
-    );
-    refresh?.click();
-    fixture.detectChanges();
-    await answer([unit('a', 'Escudo', 'RESERVED')]);
-
-    expect(rowsText()).toEqual(['Escudo']);
+    expect(text()).not.toContain('Actualizar');
   });
 
   it('reads the course and challenge kept on entry when the address does not bring them', async () => {
@@ -162,24 +166,48 @@ describe('AttemptItemsComponent', () => {
     expect(rowsText()).toEqual(['Escudo Usado', 'Bomba Volvió a tu mochila']);
   });
 
-  it('offers to read again while Accounting has not settled the attempt', async () => {
+  it('reads again on its own while Accounting has not settled the attempt', async () => {
     enteredWith(['a', 'Escudo']);
     render();
     await answer([unit('a', 'Escudo', 'RESERVED')]);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     fixture.componentRef.setInput('settled', true);
     fixture.detectChanges();
     await answer([unit('a', 'Escudo', 'RESERVED')]);
 
     expect(text()).toContain('Liquidando');
-    const refresh = [...(box()?.querySelectorAll('button') ?? [])].find(
-      b => b.textContent?.trim() === 'Actualizar',
-    );
-    refresh?.click();
+    expect(helpSteps()).toEqual(['attemptItems.pendingNote']);
+    expect(text()).not.toContain('Actualizar');
+    http.expectNone(ITEMS_URL);
+
+    vi.advanceTimersByTime(SETTLE_RETRY_MS[0]);
     fixture.detectChanges();
     await answer([unit('a', 'Escudo', 'CONSUMED')]);
 
     expect(text()).toContain('Usado');
     expect(text()).not.toContain('Liquidando');
+    expect(helpSteps()).toEqual(['attemptItems.settledNote']);
+  });
+
+  it('stops reading again once the retries run out', async () => {
+    enteredWith(['a', 'Escudo']);
+    render();
+    await answer([unit('a', 'Escudo', 'RESERVED')]);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    fixture.componentRef.setInput('settled', true);
+    fixture.detectChanges();
+    await answer([unit('a', 'Escudo', 'RESERVED')]);
+
+    for (const wait of SETTLE_RETRY_MS) {
+      vi.advanceTimersByTime(wait);
+      fixture.detectChanges();
+      await answer([unit('a', 'Escudo', 'RESERVED')]);
+    }
+    vi.advanceTimersByTime(60_000);
+    fixture.detectChanges();
+
+    http.expectNone(ITEMS_URL);
+    expect(text()).toContain('Liquidando');
   });
 
   it('uses Accounting record when the result is opened without the entry of this tab', async () => {
@@ -205,11 +233,12 @@ describe('AttemptItemsComponent', () => {
         button => button.textContent?.trim() === label,
       );
 
-    // The hide button leads the line, and the line carries no help hint.
-    expect(box()?.querySelector('.bar')?.firstElementChild?.getAttribute('aria-label')).toBe(
+    // The hide button leads the line, and the help comes right after it.
+    const bar = box()?.querySelector('.bar');
+    expect(bar?.firstElementChild?.getAttribute('aria-label')).toBe(
       'Ocultar los ítems del intento',
     );
-    expect(box()?.querySelector('app-help-hint')).toBeNull();
+    expect(bar?.children[1]?.tagName.toLowerCase()).toBe('app-help-hint');
     box()
       ?.querySelector<HTMLButtonElement>('button[aria-label="Ocultar los ítems del intento"]')
       ?.click();

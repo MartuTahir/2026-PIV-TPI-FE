@@ -90,6 +90,7 @@ import { ARCADE_ENABLED } from '../../data-access/presentation-features';
 import { QuestionOutcome } from '../../ui/arcade-walkway/question-outcome';
 import { AttemptResultComponent } from '../../ui/attempt-result/attempt-result.component';
 import { AttemptItemsComponent } from '../../../../accounting/pages/attempt-items/attempt-items.component';
+import { AttemptRewardsComponent } from '../../../../accounting/pages/attempt-rewards/attempt-rewards.component';
 import { PresentationModePickerComponent } from '../../ui/presentation-mode-picker/presentation-mode-picker.component';
 import { SentCheckComponent } from '../../ui/sent-check/sent-check.component';
 import {
@@ -207,6 +208,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
     TPipe,
     NgTemplateOutlet,
     AttemptItemsComponent,
+    AttemptRewardsComponent,
   ],
   host: {
     '[class.arcade]': 'shownArcade()',
@@ -266,6 +268,16 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
             </span>
           </div>
         }
+      </ng-template>
+      <!-- What the result gave (coins, experience, a life), under the result in both modes. -->
+      <ng-template #rewards>
+        <app-attempt-rewards
+          class="attempt-rewards"
+          [courseId]="entryCourseId"
+          [challengeId]="view()?.challengeId ?? null"
+          [attemptId]="attemptId()"
+          [settled]="submitted()"
+        />
       </ng-template>
       <!-- HU97: Clásico or Arcade while answering, the same control in the header and over the scene.
            The pressed option moves at once, so the click is seen before the view changes. -->
@@ -457,6 +469,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
           @if (arcadeDetail(); as attempt) {
             <div #detail class="attempt-detail" tabindex="-1">
               <app-attempt-result [result]="attempt" [questions]="view()?.questions ?? []" />
+              <ng-container [ngTemplateOutlet]="rewards" />
               @if (attempt.items.length > 0) {
                 <div class="detail-actions">
                   <generic-button variant="primary" (click)="openReview()">
@@ -482,6 +495,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                     [detail]="showDetail()"
                     [onTimeLimit]="view()?.onTimeLimit ?? null"
                   />
+                  <ng-container [ngTemplateOutlet]="rewards" />
                   @if (attempt.submitted && !showDetail()) {
                     <div class="detail-actions">
                       <generic-button variant="primary" (click)="openReview()">

@@ -1,0 +1,144 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { HttpGenericService } from '../../../../core/http';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import type { BackendLivesMovement } from '../../data-access/accounting-http/backend-accounting.dto';
+import { SETTLE_RETRY_MS } from '../../data-access/attempt-rewards';
+import { AttemptRewardsComponent } from './attempt-rewards.component';
+
+const MOTOR_URL = '/api/engine-challenge/challenges/chal-1/intentos/att-1';
+const LIVES_URL = '/api/accounting/courses/c-1/accounts/me/lives-movements';
+
+function deduction(attemptId: string): BackendLivesMovement {
+  return {
+    id: `m-${attemptId}`,
+    quantity: -1,
+    livesAfter: 2,
+    movementType: 'CHALLENGE_DEDUCT',
+    sourceReferenceId: attemptId,
+    description: null,
+    createdDatetime: '2026-10-30T07:45:54Z',
+    reversionOfId: null,
+    reversedByEntryId: null,
+  };
+}
+
+describe('AttemptRewardsComponent', () => {
+  let fixture: ComponentFixture<AttemptRewardsComponent>;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [AttemptRewardsComponent],
+      providers: [
+        provideSpanishI18n(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        HttpGenericService,
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(AttemptRewardsComponent);
+  });
+
+  afterEach(() => {
+    http.verify();
+    vi.useRealTimers();
+  });
+
+  function render(settled: boolean): void {
+    fixture.componentRef.setInput('courseId', 'c-1');
+    fixture.componentRef.setInput('challengeId', 'chal-1');
+    fixture.componentRef.setInput('attemptId', 'att-1');
+    fixture.componentRef.setInput('settled', settled);
+    fixture.detectChanges();
+  }
+
+  async function settle(): Promise<void> {
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  /**
+   * Motor's answer opens the read of the lives ledger, which the test answers next: `whenStable`
+   * would wait for it, so only the effects are run here.
+   */
+  async function motorAnswers(body: object): Promise<void> {
+    http.expectOne(MOTOR_URL).flush(body);
+    for (let turn = 0; turn < 5; turn++) {
+      await Promise.resolve();
+      TestBed.tick();
+    }
+    fixture.detectChanges();
+  }
+
+  async function livesAnswer(content: BackendLivesMovement[]): Promise<void> {
+    http
+      .expectOne(req => req.url === LIVES_URL)
+      .flush({ content, page: 0, size: 100, totalElements: content.length, totalPages: 1 });
+    await settle();
+  }
+
+  const card = (): HTMLElement | null =>
+    (fixture.nativeElement as HTMLElement).querySelector('[data-testid="attempt-rewards"]');
+  const text = (): string => card()?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+
+  it('renders nothing and reads nothing while the attempt runs', () => {
+    render(false);
+
+    expect(card()).toBeNull();
+    http.expectNone(MOTOR_URL);
+  });
+
+  it('shows the coins, the experience and the life the attempt cost', async () => {
+    render(true);
+    await motorAnswers({ status: 'COMPLETED', coins: '500.00', experience: 250 });
+    await livesAnswer([deduction('att-1')]);
+
+    expect(text()).toContain('Recompensas del intento');
+    expect(text()).toContain('+500');
+    expect(text()).toContain('+250');
+    expect(text()).toContain('Perdiste 1 vida');
+  });
+
+  it('waits for the correction, reading Motor again on its own', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    render(true);
+    await motorAnswers({ status: 'SUBMITTED', coins: null, experience: null });
+
+    expect(card()?.querySelector('[role="status"]')?.getAttribute('aria-label')).toBe(
+      'Calculando las recompensas del intento',
+    );
+    http.expectNone(req => req.url === LIVES_URL);
+
+    vi.advanceTimersByTime(SETTLE_RETRY_MS[0]);
+    fixture.detectChanges();
+    await motorAnswers({ status: 'COMPLETED', coins: 0, experience: 100 });
+    await livesAnswer([deduction('att-1')]);
+
+    expect(text()).toContain('+0');
+    expect(text()).toContain('+100');
+  });
+
+  it('says no life was lost once Accounting settled without a deduction for the attempt', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    render(true);
+    await motorAnswers({ status: 'COMPLETED', coins: 500, experience: 250 });
+    await livesAnswer([deduction('another-attempt')]);
+
+    expect(text()).not.toContain('No perdiste vidas');
+    for (const wait of SETTLE_RETRY_MS) {
+      vi.advanceTimersByTime(wait);
+      fixture.detectChanges();
+      await livesAnswer([deduction('another-attempt')]);
+    }
+
+    expect(text()).toContain('No perdiste vidas');
+    vi.advanceTimersByTime(60_000);
+    http.expectNone(req => req.url === LIVES_URL);
+  });
+});

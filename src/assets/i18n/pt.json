@@ -21964,8 +21964,8 @@
     "settledTitle": "Itens da tentativa",
     "spentNote": "Ficam reservados para esta tentativa e são gastos conforme o resultado.",
     "pendingNote": "A tentativa ainda está sendo liquidada: os itens continuam reservados.",
+    "settledNote": "Com o resultado, cada item diz se foi usado ou voltou para a sua mochila.",
     "notTakenNote": "O desafio não usou os itens marcados «Não entrou»: continuam equipados.",
-    "refresh": "Atualizar",
     "hide": "Ocultar os itens da tentativa",
     "hideConfirm": {
       "title": "Ocultar os itens da tentativa?",
@@ -21980,6 +21980,15 @@
       "returned": "Voltou para a sua mochila",
       "pending": "Liquidando"
     }
+  },
+  "attemptRewards": {
+    "title": "Recompensas da tentativa",
+    "coins": "Moedas",
+    "experience": "Experiência",
+    "lives": "Vidas",
+    "lifeLost": "Você perdeu 1 vida",
+    "lifeKept": "Você não perdeu vidas",
+    "loading": "Calculando as recompensas da tentativa"
   },
   "avatarEditor": {
     "toCourses": "Meus cursos",

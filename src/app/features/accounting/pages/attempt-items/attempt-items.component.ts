@@ -22,6 +22,8 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import type { HelpTopic } from '../../../../core/ui/help-hint/help-hint.models';
 import { AccountingApiService } from '../../data-access/accounting-http/accounting-api.service';
 import {
   type AttemptEntry,
@@ -36,6 +38,7 @@ import {
   saveAttemptItems,
   stateOf,
 } from '../../data-access/attempt-items';
+import { SETTLE_RETRY_MS } from '../../data-access/attempt-rewards';
 
 /** An item of the attempt with where it stands; no outcome while the inventory is being read. */
 interface AttemptItemRow extends AttemptItem {
@@ -63,8 +66,9 @@ let nextId = 0;
  * them out of RESERVED. Each one shows where it stands, read from the inventory; reserved, the
  * normal state while the attempt runs, gets no badge.
  *
- * Closed it is a single line: the hide button, then a button with the sprites and the count that
- * opens the detail.
+ * Closed it is a single line: the hide button and the help, then a button with the sprites and the
+ * count that opens the detail. The help says what happens to the items at each moment. While the
+ * result is being settled the inventory is read again on its own, a few times.
  * `inline` opens it below the line (classic view, open by default once there is a result);
  * `overlay` opens it floating under the button (arcade view, over the scene). The student can
  * hide it for the attempt after a confirmation. The entry kept by the roadmap draws it at once,
@@ -84,6 +88,7 @@ let nextId = 0;
     GenericIconButton,
     GenericItemIcon,
     GenericSkeleton,
+    HelpHintComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -104,6 +109,7 @@ let nextId = 0;
           >
             <generic-icon name="close" [size]="16" />
           </button>
+          <app-help-hint [topic]="help()" [placement]="mode() === 'overlay' ? 'bottom' : 'right'" />
           <generic-button
             class="toggle"
             variant="ghost"
@@ -147,22 +153,6 @@ let nextId = 0;
               </li>
             }
           </ul>
-          @if (settled() ? pending() : notTaken()) {
-            <p class="note">
-              {{ (settled() ? 'attemptItems.pendingNote' : 'attemptItems.notTakenNote') | t }}
-            </p>
-            <generic-button
-              variant="link"
-              size="sm"
-              [disabled]="items.isLoading()"
-              (click)="items.reload()"
-            >
-              {{ 'attemptItems.refresh' | t }}
-            </generic-button>
-          }
-          @if (!settled()) {
-            <p class="note">{{ 'attemptItems.spentNote' | t }}</p>
-          }
         </div>
       </div>
       <generic-confirm-modal
@@ -246,6 +236,19 @@ export class AttemptItemsComponent {
       if (settled && !wasSettled) untracked(() => this.items.reload());
       wasSettled = settled;
     });
+    // Items still being settled: read again after a growing wait, until none is left or the
+    // retries run out. A new answer of the inventory schedules the next one.
+    let retries = 0;
+    effect(onCleanup => {
+      if (!this.settled() || !this.pending() || this.items.isLoading()) return;
+      const wait = SETTLE_RETRY_MS[retries];
+      if (wait === undefined) return;
+      const timer = setTimeout(() => {
+        retries++;
+        this.items.reload();
+      }, wait);
+      onCleanup(() => clearTimeout(timer));
+    });
   }
 
   /**
@@ -285,6 +288,17 @@ export class AttemptItemsComponent {
   protected readonly title = computed(() =>
     this.settled() ? 'attemptItems.settledTitle' : 'attemptItems.enteredTitle',
   );
+
+  /** What the help says now: how the items are spent, or why they still wait. */
+  protected readonly help = computed((): HelpTopic => ({
+    id: 'attemptItems',
+    titleKey: this.title(),
+    stepKeys: this.settled()
+      ? [this.pending() ? 'attemptItems.pendingNote' : 'attemptItems.settledNote']
+      : this.notTaken()
+        ? ['attemptItems.spentNote', 'attemptItems.notTakenNote']
+        : ['attemptItems.spentNote'],
+  }));
 
   protected toneOf(outcome: AttemptItemOutcome): 'primary' | 'gold' | 'success' | 'neutral' {
     return OUTCOME_TONE[outcome];

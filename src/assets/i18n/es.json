@@ -21966,8 +21966,8 @@
     "settledTitle": "Ítems del intento",
     "spentNote": "Quedan reservados para este intento y se gastan según el resultado.",
     "pendingNote": "Todavía se está liquidando el intento: los ítems siguen reservados.",
+    "settledNote": "Con el resultado, cada ítem dice si se usó o volvió a tu mochila.",
     "notTakenNote": "El desafío no tomó los ítems marcados «No entró»: siguen equipados.",
-    "refresh": "Actualizar",
     "hide": "Ocultar los ítems del intento",
     "hideConfirm": {
       "title": "¿Ocultar los ítems del intento?",
@@ -21982,6 +21982,15 @@
       "returned": "Volvió a tu mochila",
       "pending": "Liquidando"
     }
+  },
+  "attemptRewards": {
+    "title": "Recompensas del intento",
+    "coins": "Monedas",
+    "experience": "Experiencia",
+    "lives": "Vidas",
+    "lifeLost": "Perdiste 1 vida",
+    "lifeKept": "No perdiste vidas",
+    "loading": "Calculando las recompensas del intento"
   },
   "avatarEditor": {
     "toCourses": "Mis cursos",

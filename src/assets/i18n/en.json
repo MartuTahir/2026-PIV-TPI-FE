@@ -21966,8 +21966,8 @@
     "settledTitle": "Items of the attempt",
     "spentNote": "They are reserved for this attempt and spent by its result.",
     "pendingNote": "The attempt is still being settled: the items are still reserved.",
+    "settledNote": "With the result, each item says whether it was used or went back to your backpack.",
     "notTakenNote": "The challenge did not take the items marked “Not taken”: they are still equipped.",
-    "refresh": "Refresh",
     "hide": "Hide the attempt items",
     "hideConfirm": {
       "title": "Hide the attempt items?",
@@ -21982,6 +21982,15 @@
       "returned": "Back in your backpack",
       "pending": "Settling"
     }
+  },
+  "attemptRewards": {
+    "title": "Attempt rewards",
+    "coins": "Coins",
+    "experience": "Experience",
+    "lives": "Lives",
+    "lifeLost": "You lost 1 life",
+    "lifeKept": "You lost no lives",
+    "loading": "Working out the rewards of the attempt"
   },
   "avatarEditor": {
     "toCourses": "My courses",
