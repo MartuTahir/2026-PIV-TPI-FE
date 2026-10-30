@@ -7130,7 +7130,7 @@
         "subtitleEdit": "Modifique a configuração do baú.",
         "cancel": "Cancelar",
         "next": "Próximo: {{ step }}",
-        "back": "Volver para {{ step }}",
+        "back": "Voltar para {{ step }}",
         "steps": {
           "data": "Dados",
           "prizes": "Prêmios",
