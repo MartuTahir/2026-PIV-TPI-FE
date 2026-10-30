@@ -1,13 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { GenericBadge, GenericIcon, GenericTooltip } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericDropdown, GenericIcon, GenericTooltip } from '@2026-p4-fe/ui';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../core/services/toast.service';
 import { FeedCard } from '../../data-access/feed-view';
+import { ThreadViewerContext } from '../../data-access/thread-permissions';
 import { CommunityPostCardComponent, tagTone } from './community-post-card.component';
 
 const card = (overrides: Partial<FeedCard> = {}): FeedCard => ({
@@ -504,6 +505,105 @@ describe('CommunityPostCardComponent', () => {
       fixture.componentRef.setInput('showForumName', true);
       const host = render(card({ forumTitle: undefined }));
       expect(host.querySelector('.forum-badge')).toBeNull();
+    });
+  });
+
+  describe('⋮ menu of the post', () => {
+    const viewer = (overrides: Partial<ThreadViewerContext> = {}): ThreadViewerContext => ({
+      userId: 'someone',
+      cohortRole: 'STUDENT',
+      isStaff: false,
+      isReadOnly: false,
+      permissions: null,
+      ...overrides,
+    });
+
+    const dropdown = (): GenericDropdown | null =>
+      (fixture.debugElement.query(By.directive(GenericDropdown))?.componentInstance as
+        GenericDropdown | undefined) ?? null;
+
+    const itemIds = (): string[] =>
+      dropdown()
+        ?.items()
+        .map(item => item.id) ?? [];
+
+    function renderWith(value: FeedCard, context: ThreadViewerContext | null): HTMLElement {
+      fixture.componentRef.setInput('viewer', context);
+      return render(value);
+    }
+
+    it('is not there without a viewer, nor for another student', () => {
+      renderWith(card(), null);
+      expect(dropdown()).toBeNull();
+
+      renderWith(card(), viewer());
+      expect(dropdown()).toBeNull();
+    });
+
+    it('lists Edit and Delete (danger, last) for the author, in the meta row next to the icon actions', () => {
+      const host = renderWith(card({ authorUserId: 'me' }), viewer({ userId: 'me' }));
+
+      expect(dropdown()?.items()).toEqual([
+        { id: 'edit', label: 'community.thread.actions.edit' },
+        { id: 'delete', label: 'community.thread.actions.delete', danger: true },
+      ]);
+      expect(dropdown()?.iconOnly()).toBe(true);
+      expect(dropdown()?.label()).toBe('community.thread.actions.postLabel');
+      expect(host.querySelector('.meta .icon-actions generic-dropdown')).not.toBeNull();
+    });
+
+    it('lists both for staff on a post of someone else, also when it is locked', () => {
+      renderWith(card({ isLocked: true }), viewer({ cohortRole: 'PROFESSOR', isStaff: true }));
+
+      expect(itemIds()).toEqual(['edit', 'delete']);
+    });
+
+    it('lists only Delete for the author of a locked post', () => {
+      renderWith(card({ authorUserId: 'me', isLocked: true }), viewer({ userId: 'me' }));
+
+      expect(itemIds()).toEqual(['delete']);
+    });
+
+    it('lists only Edit for who may edit titles and tags', () => {
+      renderWith(
+        card(),
+        viewer({
+          permissions: { canEditTagsAndTitles: true } as ThreadViewerContext['permissions'],
+        }),
+      );
+
+      expect(itemIds()).toEqual(['edit']);
+    });
+
+    it('is not there in a read-only community', () => {
+      renderWith(card({ authorUserId: 'me' }), viewer({ userId: 'me', isReadOnly: true }));
+
+      expect(dropdown()).toBeNull();
+    });
+
+    it('asks to edit or delete with the id of the post', () => {
+      renderWith(card({ id: 'p9', authorUserId: 'me' }), viewer({ userId: 'me' }));
+      const edits: string[] = [];
+      const deletes: string[] = [];
+      fixture.componentInstance.editRequested.subscribe(id => edits.push(id));
+      fixture.componentInstance.deleteRequested.subscribe(id => deletes.push(id));
+
+      dropdown()?.itemSelect.emit({ id: 'edit', label: 'x' });
+      dropdown()?.itemSelect.emit({ id: 'delete', label: 'x' });
+
+      expect(edits).toEqual(['p9']);
+      expect(deletes).toEqual(['p9']);
+    });
+
+    it('does not open the thread when the menu is used', () => {
+      const host = renderWith(card({ authorUserId: 'me' }), viewer({ userId: 'me' }));
+      const router = TestBed.inject(Router);
+      const navigate = vi.spyOn(router, 'navigateByUrl');
+
+      host.querySelector<HTMLButtonElement>('generic-dropdown button')?.click();
+
+      expect(navigate).not.toHaveBeenCalled();
+      expect(host.querySelectorAll('article a')).toHaveLength(1);
     });
   });
 });

@@ -48,7 +48,21 @@ export class TranslocoI18nAdapter extends I18nPort {
     return computed(() => this.t(key, params));
   }
 
+  /**
+   * Looks the key up in the loaded dictionaries instead of translating it: a translation of a
+   * missing key goes through Transloco's missing handler, which warns on the console, and
+   * `resolveErrorMessage` asks for `errors.byCode.<code>` on every error. The fallback language
+   * counts too, as `t()` falls back to it (`useFallbackTranslation`).
+   */
   has(key: string): boolean {
-    return this.t(key) !== key;
+    const fallback = this.transloco.config.fallbackLang ?? [];
+    const langs = [
+      this.transloco.getActiveLang(),
+      ...(Array.isArray(fallback) ? fallback : [fallback]),
+    ];
+    return langs.some(lang => {
+      const value: unknown = this.transloco.getTranslation(lang)[key];
+      return typeof value === 'string' && value !== '';
+    });
   }
 }

@@ -155,6 +155,12 @@ const PREVIEW_DEBOUNCE_MS = 400;
 const STATEMENT_FILE_PATH = 'consigna.md';
 
 /**
+ * Temporary user-authorized commit text for this setup page, whose message field has not been
+ * designed yet. It is not UI copy: /practical/edit collects the professor's real message.
+ */
+const SETUP_COMMIT_MESSAGE = 'Update challenge content';
+
+/**
  * Tells whether a template path is the statement file.
  * @param path the repository relative path of a template file
  * @returns whether the file is the statement
@@ -633,6 +639,7 @@ const writeEditorHeight = (key: string, height: number): void => {
                   [source]="inlineSource()"
                   [keyDraft]="inlineKey()"
                   [theme]="monacoTheme()"
+                  [language]="language().monacoId"
                   [showBugList]="false"
                   (sourceChange)="onInlineSource($event)"
                   (keyChange)="onInlineKey($event)"
@@ -734,6 +741,7 @@ const writeEditorHeight = (key: string, height: number): void => {
                 [source]="inlineSource()"
                 [keyDraft]="inlineKey()"
                 [theme]="monacoTheme()"
+                [language]="language().monacoId"
                 (sourceChange)="onInlineSource($event)"
                 (keyChange)="onInlineKey($event)"
               >
@@ -1635,8 +1643,8 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   readonly testPlaceholder = computed(() => this.language().setupExamples['test-public']);
 
   /**
-   * Type options shown in the hand-off selector for the chosen language: bug fixing and the
-   * inline ones (bug hunting, code completion) need Java.
+   * Type options shown in the hand-off selector for the chosen language: bug fixing needs Java;
+   * the inline ones (bug hunting, code completion) take any language, SQL included.
    */
   readonly typeOptions = computed(() => creatablePracticalTypes(this.selectedLanguage()));
 
@@ -1654,9 +1662,12 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       this.inlineProblems().length === 0,
   );
 
+  /** Repository path of the code of an inline challenge: the main source of its language. */
+  readonly inlineSourcePath = computed(() => this.language().mainSource || INLINE_SOURCE_PATH);
+
   /** Code the student of an inline challenge reads. */
   readonly inlineSource = computed(
-    () => this.draft().find(file => file.path === INLINE_SOURCE_PATH)?.content ?? '',
+    () => this.draft().find(file => file.path === this.inlineSourcePath())?.content ?? '',
   );
 
   /** Content of the answer key file of an inline challenge, if any. */
@@ -1802,9 +1813,12 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
    * @param content the code
    */
   onInlineSource(content: string): void {
-    this.upsertDraftFile(INLINE_SOURCE_PATH, content);
+    this.upsertDraftFile(this.inlineSourcePath(), content);
     if (this.inlineType() === ChallengeType.CodeCompletion && this.inlineKeyEditable()) {
-      this.upsertDraftFile(ANSWER_KEY_PATH, toAnswerKeyFile(this.inlineKey()));
+      this.upsertDraftFile(
+        ANSWER_KEY_PATH,
+        toAnswerKeyFile(this.inlineKey(), this.inlineSourcePath()),
+      );
     }
   }
 
@@ -1814,7 +1828,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
    */
   onInlineKey(key: AnswerKeyDraft): void {
     this.editedInlineKey.set(key);
-    this.upsertDraftFile(ANSWER_KEY_PATH, toAnswerKeyFile(key));
+    this.upsertDraftFile(ANSWER_KEY_PATH, toAnswerKeyFile(key, this.inlineSourcePath()));
   }
 
   /** Removes a marked bug from the sidebar and renumbers the remaining ranges. */
@@ -2942,14 +2956,23 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
           }),
         )
       : of(undefined);
+    // An isolated statement/title edit stays a PATCH: it must not create an artificial file save.
+    const original = this.originalFiles().filter(file => !isStatementFile(file.path));
+    const contentChanged =
+      files.length !== original.length ||
+      files.some(
+        file =>
+          original.find(originalFile => originalFile.path === file.path)?.content !== file.content,
+      );
     const saved = titleSaved.pipe(
       switchMap(() => {
         step = 'saveStatement';
         return statementSaved;
       }),
       switchMap(() => {
+        if (!contentChanged && deletedPaths.length === 0) return of(undefined);
         step = 'saveContent';
-        return this.service.syncTemplate(files, deletedPaths);
+        return this.service.syncTemplate(files, deletedPaths, SETUP_COMMIT_MESSAGE);
       }),
     );
     saved.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({

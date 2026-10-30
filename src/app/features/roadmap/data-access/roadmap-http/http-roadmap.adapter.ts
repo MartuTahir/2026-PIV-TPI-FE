@@ -339,15 +339,6 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
       );
   }
 
-  override initFromTemplate(courseCohortId: string): Observable<void> {
-    return this.http
-      .post<unknown>(`${ROADMAP_API_PREFIX}/courses/${courseCohortId}/init-mvp`, {})
-      .pipe(
-        map(() => undefined),
-        this.fail('initFromTemplate'),
-      );
-  }
-
   override syncSections(courseCohortId: string): Observable<Roadmap> {
     return this.http
       .post<ApiResponse<BackendRoadmapResponse>>(

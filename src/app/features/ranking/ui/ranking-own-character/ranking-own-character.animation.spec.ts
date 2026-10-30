@@ -19,19 +19,6 @@ import {
 import { RankingOwnCharacterComponent } from './ranking-own-character.component';
 
 const graphics = vi.hoisted(() => ({ render: vi.fn(), dispose: vi.fn() }));
-vi.mock('three', async () => {
-  const { vi: mockTools } = await import('vitest');
-  const actual = await mockTools.importActual<typeof import('three')>('three');
-  return Object.assign({}, actual, {
-    WebGLRenderer: class {
-      setPixelRatio = vi.fn();
-      setSize = vi.fn();
-      render = graphics.render;
-      dispose = graphics.dispose;
-      forceContextLoss = vi.fn();
-    },
-  });
-});
 
 /** Exercise the rendering lifecycle with real Three animation bindings, without a GPU. */
 describe('Ranking character idle animation', () => {
@@ -68,6 +55,19 @@ describe('Ranking character idle animation', () => {
     reduced = false;
     frame = undefined;
     vi.stubGlobal('WebGL2RenderingContext', class {});
+    const renderer = {
+      setPixelRatio: vi.fn(),
+      setSize: vi.fn(),
+      render: graphics.render,
+      forceContextLoss: vi.fn(),
+      dispose: graphics.dispose,
+    } as unknown as THREE.WebGLRenderer;
+    vi.spyOn(
+      RankingOwnCharacterComponent.prototype as unknown as {
+        createRenderer(canvas: HTMLCanvasElement): THREE.WebGLRenderer;
+      },
+      'createRenderer',
+    ).mockReturnValue(renderer);
     vi.stubGlobal('matchMedia', () => ({ matches: reduced }));
     vi.stubGlobal(
       'requestAnimationFrame',

@@ -42,6 +42,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AccentService } from '../../../../core/accent/accent.service';
+import { signOutLoginPath } from '../../../../core/auth/auth-navigation.util';
 import { LocalDayPipe } from '../../../../core/format';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -982,11 +983,12 @@ export class ProfilePageComponent {
   protected confirmRevoke(): void {
     if (this.revoking()) return;
     this.revoking.set(true);
+    const loginPath = signOutLoginPath(this.router, this.tokenStore);
     this.termsService.revokeTerms().subscribe({
       next: () => {
         this.revoking.set(false);
         this.authService.clearLocalSession();
-        void this.router.navigateByUrl('/login');
+        void this.router.navigateByUrl(loginPath);
       },
       error: () => {
         this.revoking.set(false);
@@ -1009,9 +1011,10 @@ export class ProfilePageComponent {
   /** Closes the confirm dialog and ends the session. */
   protected confirmLogout(): void {
     this.logoutConfirmOpen.set(false);
+    const loginPath = signOutLoginPath(this.router, this.tokenStore);
     this.authService.logout().subscribe({
-      next: () => void this.router.navigateByUrl('/login'),
-      error: () => void this.router.navigateByUrl('/login'),
+      next: () => void this.router.navigateByUrl(loginPath),
+      error: () => void this.router.navigateByUrl(loginPath),
     });
   }
 }

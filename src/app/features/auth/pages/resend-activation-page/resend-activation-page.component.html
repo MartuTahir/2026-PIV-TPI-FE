@@ -7,7 +7,7 @@
       <div class="notice-icon" aria-hidden="true">📨</div>
       <p>{{ 'auth.resendActivation.successText' | t }}</p>
     </div>
-    <a genericButton variant="ghost" class="submit" routerLink="/login">
+    <a genericButton variant="ghost" class="submit" [routerLink]="loginUrl">
       {{ 'auth.resendActivation.backToLogin' | t }}
     </a>
   } @else {
@@ -41,7 +41,7 @@
       </generic-button>
     </form>
     <p class="footer-line">
-      <a routerLink="/login">{{ 'auth.resendActivation.backToLogin' | t }}</a>
+      <a [routerLink]="loginUrl">{{ 'auth.resendActivation.backToLogin' | t }}</a>
     </p>
   }
 </app-auth-shell>

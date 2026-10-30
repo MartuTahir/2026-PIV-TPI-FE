@@ -178,4 +178,21 @@ describe('IntegrityFlagActionsComponent (HU116)', () => {
     );
     expect(fixture.componentInstance.open()).toBe(false);
   });
+
+  it('preserves the reason when the same failed decision is opened again and associates its error', () => {
+    const host = render();
+    buttonWith(host, 'Anular pregunta').click();
+    fixture.detectChanges();
+    fixture.componentInstance.reason.set(REASON);
+    confirmDialog(host);
+    page(true);
+    page(false, 'integrityResolution.errors.invalid');
+    buttonWith(host, 'Anular pregunta').click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.reason()).toBe(REASON);
+    const textarea = host.querySelector('textarea');
+    expect(textarea?.value).toBe(REASON);
+    expect(textarea?.getAttribute('aria-invalid')).toBe('true');
+    expect(textarea?.getAttribute('aria-describedby')).toBeTruthy();
+  });
 });

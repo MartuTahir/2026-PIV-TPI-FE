@@ -183,7 +183,7 @@ function isoDay(date: Date): string {
               </div>
               <div>
                 <dt class="tpi-k">
-                  <generic-icon name="coin" [size]="14" />
+                  <generic-item-icon kind="coin" [size]="14" aria-hidden="true" />
                   {{ 'marketplace.manage.statCoins' | t }}
                 </dt>
                 <dd class="tpi-v tpi-num tpi-coin">{{ catalogStat(coinsSpent()) }}</dd>

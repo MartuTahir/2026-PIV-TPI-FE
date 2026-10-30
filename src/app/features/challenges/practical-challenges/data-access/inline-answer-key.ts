@@ -13,7 +13,10 @@ import { InlineBlankKind, LineRange, linesOf } from './inline-attempt.models';
 /** Repository path of the answer key, on the hidden branch. */
 export const ANSWER_KEY_PATH = 'tests/answer-key.yml';
 
-/** Repository path of the code shown to the student. Inline types are Java-only by backend policy. */
+/**
+ * Repository path of the Java code shown to the student. Other languages use the main source of
+ * their layout, which the authoring page passes to {@link toAnswerKeyFile}.
+ */
 export const INLINE_SOURCE_PATH = 'src/main/java/ar/edu/utn/Main.java';
 
 /** Repository path of the README the template requires. */
@@ -86,10 +89,11 @@ const filled = (texts: readonly string[]): string[] =>
 /**
  * Writes the answer key file.
  * @param key the answer key
+ * @param source repository path of the code shown to the student
  * @returns the file content, JSON (valid YAML)
  */
-export const toAnswerKeyFile = (key: AnswerKeyDraft): string => {
-  const base = { schema_version: 1, type: key.type, source: INLINE_SOURCE_PATH };
+export const toAnswerKeyFile = (key: AnswerKeyDraft, source = INLINE_SOURCE_PATH): string => {
+  const base = { schema_version: 1, type: key.type, source };
   const body =
     key.type === ChallengeType.BugHunting
       ? {

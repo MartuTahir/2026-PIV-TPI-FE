@@ -118,6 +118,22 @@ describe('ChestDetailManagePageComponent', () => {
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
+  it('shows its own warning texts naming the prize, never the backend message', () => {
+    chestSignal.set({
+      ...MOCK_CHEST_DRAFT,
+      warnings: [
+        { code: 'PRIZE_WORTH_MORE_THAN_CHEST', message: 'Mensaje del backend', prizePosition: 1 },
+        { code: 'EMPTY_RARITY_WITH_WEIGHT', message: 'Mensaje del backend', rarity: 'LEGENDARY' },
+      ],
+    });
+    fixture.detectChanges();
+
+    const text = host().textContent ?? '';
+    expect(text).toContain('Poción de Vida vale más que el cofre.');
+    expect(text).toContain('La rareza Legendaria tiene peso pero ningún premio');
+    expect(text).not.toContain('Mensaje del backend');
+  });
+
   it('renders the chest details, summary and prizes table', () => {
     expect(host().textContent).toContain('Cofre en Borrador');
     expect(host().textContent).toContain('Borrador');
@@ -125,6 +141,12 @@ describe('ChestDetailManagePageComponent', () => {
     expect(host().textContent).toContain('Escudo Simple');
     expect(host().textContent).toContain('Poción de Vida');
     expect(host().textContent).toContain('Hasta 5 por estudiante (por semana)');
+  });
+
+  it('shows each prize probability in the es-AR format', () => {
+    const text = host().textContent ?? '';
+    expect(text).toContain('60 %');
+    expect(text).toContain('40 %');
   });
 
   it('opens publish confirm modal and calls publish when confirmed', () => {
