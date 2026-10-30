@@ -1,7 +1,7 @@
 <generic-confirm-modal
   [(open)]="open"
   [title]="'theoryBankUi.impact.title' | t"
-  [confirmLabel]="'theoryBankUi.impact.confirm' | t"
+  [confirmLabel]="confirmKey() | t"
   [cancelLabel]="'theoryBankUi.impact.cancel' | t"
   destructive
   (confirmed)="confirmed.emit()"
@@ -54,6 +54,46 @@
           </li>
         }
       </ul>
+    </section>
+  }
+
+  @if (studentImpact(); as preview) {
+    <section class="impact-students" aria-labelledby="impact-students-title">
+      <h3 id="impact-students-title" class="impact-contents-title">
+        {{ 'theoryBankUi.impact.studentsTitle' | t }}
+      </h3>
+      <ul class="impact-students-counts">
+        <li>{{ impactCount('increased', preview.increased) }}</li>
+        <li>{{ impactCount('decreased', preview.decreased) }}</li>
+        <li>{{ impactCount('unchanged', preview.unchanged) }}</li>
+        @if (preview.passedToFailed !== null) {
+          <li>{{ impactCount('passedToFailed', preview.passedToFailed) }}</li>
+        }
+        @if (preview.failedToPassed !== null) {
+          <li>{{ impactCount('failedToPassed', preview.failedToPassed) }}</li>
+        }
+        @if (preview.incompatibleCount > 0) {
+          <li>{{ impactCount('incompatible', preview.incompatibleCount) }}</li>
+        }
+        @if (preview.manualTotalCount > 0) {
+          <li>{{ impactCount('manualTotal', preview.manualTotalCount) }}</li>
+        }
+      </ul>
+      @if (preview.students.length > 0) {
+        <generic-table
+          class="impact-students-table"
+          [caption]="'theoryBankUi.impact.studentsCaption' | t"
+          [columns]="studentColumns()"
+          [rows]="studentRows()"
+          [searchable]="false"
+          [pageSize]="studentRows().length"
+        />
+        @if (studentsMore() > 0) {
+          <p class="impact-students-more">
+            {{ 'theoryBankUi.impact.studentsMore' | t: { count: studentsMore() } }}
+          </p>
+        }
+      }
     </section>
   }
 

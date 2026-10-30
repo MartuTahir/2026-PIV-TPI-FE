@@ -76,4 +76,23 @@ describe('CohortGradesCardsComponent', () => {
     expect(host.querySelector('.expanded')).toBeNull();
     expect(host.querySelectorAll('ul.cards > li')).toHaveLength(2);
   });
+
+  it('displays challenge score and badge instead of progress when challengeCount is 1', () => {
+    fixture.componentRef.setInput('challengeCount', 1);
+    fixture.componentRef.setInput('singleChallengeFiltered', true);
+    fixture.componentRef.setInput('rows', [
+      row({
+        cells: [{ challengeId: 'c1', score: 85, state: 'passed' }],
+      }),
+    ]);
+    fixture.detectChanges();
+
+    const card = (host.querySelector('ul.cards > li')?.textContent ?? '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    expect(card).toContain('Desafío');
+    expect(card).toContain('85');
+    expect(card).toContain('Aprobado');
+    expect(card).not.toContain('desafíos aprobados');
+  });
 });

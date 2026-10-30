@@ -1,3 +1,5 @@
+import { ReportConfig } from '../../../data-access/reports.models';
+
 /**
  * Report the backend exports asynchronously (HU09, ExportType). AI_CONSUMPTION_METRICS is left
  * out on purpose: the backend answers 501 until the T07 consumption data is integrated.
@@ -73,6 +75,11 @@ export interface ReportExportRequest {
   format?: ReportExportFormat;
   /** Only for PARAMETERS_AUDIT: the backend refuses them on any other report. */
   filters?: ReportExportAuditFilters;
+  /**
+   * Only for DYNAMIC_METRICS, which requires it: the report to run, as the builder ran it. Its
+   * course travels inside it, so no `courseId` is sent beside it.
+   */
+  config?: ReportConfig;
 }
 
 /**
@@ -87,12 +94,15 @@ export interface ReportExportOption {
   requiresCourse: boolean;
   /** True when the report is strictly platform-wide and never filters by course. */
   platformOnly?: boolean;
+  /** True when the report cannot be exported without the definition of a report to run. */
+  needsDefinition?: boolean;
 }
 
 /**
  * Reports offered in the export panel. Cohort, teacher panel and students at risk
- * are per course (the backend answers 400 without one); dynamic metrics without a
- * course cover the whole platform; parameters audit is strictly platform-wide.
+ * are per course (the backend answers 400 without one); dynamic metrics export the report the
+ * builder ran, whose course is part of it (the backend answers 400 without that definition);
+ * parameters audit is strictly platform-wide.
  */
 export const REPORT_EXPORT_OPTIONS: readonly ReportExportOption[] = [
   {
@@ -118,6 +128,7 @@ export const REPORT_EXPORT_OPTIONS: readonly ReportExportOption[] = [
     label: 'Métricas dinámicas',
     labelKey: 'admin.reportExport.types.dynamicMetrics',
     requiresCourse: false,
+    needsDefinition: true,
   },
   {
     type: 'PARAMETERS_AUDIT',
@@ -146,6 +157,17 @@ export function requiresCourse(type: ReportExportType): boolean {
  */
 export function isPlatformOnly(type: ReportExportType): boolean {
   return REPORT_EXPORT_OPTIONS.find(option => option.type === type)?.platformOnly ?? false;
+}
+
+/**
+ * Whether a report is exported from the definition of a report the builder ran, not from a course
+ * picked in the panel.
+ *
+ * @param type the report type
+ * @returns true when the report needs that definition (dynamic metrics)
+ */
+export function needsDefinition(type: ReportExportType): boolean {
+  return REPORT_EXPORT_OPTIONS.find(option => option.type === type)?.needsDefinition ?? false;
 }
 
 /**

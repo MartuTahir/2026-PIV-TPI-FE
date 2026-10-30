@@ -1,9 +1,9 @@
 <!-- One nested container under the parent: the comments read as replies to it. -->
-@if (comments().length > 0 || composerOpen()) {
+@if (visibleComments().length > 0 || composerOpen()) {
   <div class="comment-nest">
-    @if (comments().length > 0) {
+    @if (visibleComments().length > 0) {
       <ul class="comment-list" [attr.aria-label]="'community.thread.comments.listLabel' | t">
-        @for (comment of comments(); track comment.id) {
+        @for (comment of visibleComments(); track comment.id) {
           <li class="comment" [id]="'comment-' + comment.id" tabindex="-1">
             <div class="comment-head">
               <app-community-author
@@ -17,7 +17,7 @@
                 {{ comment.createdAt | relativeTime }}
               </time>
 
-              @if (canDeleteComment(comment) && confirmingCommentId() !== comment.id) {
+              @if (canDeleteComment(comment)) {
                 <generic-tooltip
                   class="comment-head-action"
                   [text]="'community.thread.comments.delete' | t"
@@ -25,10 +25,8 @@
                   <button
                     type="button"
                     class="comment-delete"
-                    genericButton
-                    variant="quiet"
+                    genericIconButton
                     size="sm"
-                    iconOnly
                     [attr.aria-label]="'community.thread.comments.delete' | t"
                     (click)="deleteRequested.emit(comment)"
                   >
@@ -38,62 +36,23 @@
               }
             </div>
 
-            @if (comment.isDeleted) {
-              <p class="comment-note">{{ 'community.thread.comments.deleted' | t }}</p>
-            } @else if (comment.contentText === null) {
+            @if (comment.contentText === null) {
               <p class="comment-note">{{ 'community.thread.comments.hidden' | t }}</p>
             } @else {
               @if (comment.isHidden) {
                 <p class="comment-note">{{ 'community.hidden.reason' | t }}</p>
               }
               <p class="comment-text">{{ comment.contentText }}</p>
-            }
-
-            @if (confirmingCommentId() === comment.id) {
-              <div
-                class="comment-confirm"
-                role="group"
-                [attr.aria-labelledby]="'comment-confirm-' + comment.id"
-                (keydown.escape)="cancelDelete(comment)"
-              >
-                <p class="comment-confirm-question" [id]="'comment-confirm-' + comment.id">
-                  {{ 'community.thread.comments.deleteConfirm.question' | t }}
-                </p>
-
-                @if (deleteFailure()?.commentId === comment.id) {
-                  <generic-callout tone="danger" density="compact" role="alert">
-                    {{ deleteFailure()?.message }}
-                  </generic-callout>
-                }
-
-                <div class="comment-confirm-actions">
-                  <button
-                    type="button"
-                    class="comment-confirm-cancel"
-                    genericButton
-                    variant="ghost"
-                    size="sm"
-                    [disabled]="deleting()"
-                    (click)="cancelDelete(comment)"
-                  >
-                    {{ 'community.thread.comments.deleteConfirm.cancel' | t }}
-                  </button>
-                  <button
-                    type="button"
-                    genericButton
-                    variant="danger"
-                    size="sm"
-                    [disabled]="deleting()"
-                    (click)="deleteConfirmed.emit(comment)"
-                  >
-                    {{
-                      deleting()
-                        ? ('community.thread.comments.deleteConfirm.deleting' | t)
-                        : ('community.thread.comments.deleteConfirm.confirm' | t)
-                    }}
-                  </button>
-                </div>
-              </div>
+              @if (comment.attachments && comment.attachments.length > 0) {
+                <app-post-attachments
+                  [attachments]="comment.attachments"
+                  [currentUserId]="currentUserId()"
+                  [isReadOnly]="isReadOnly()"
+                  [isLocked]="isLocked()"
+                  (downloadRequested)="downloadAttachmentRequested.emit($event)"
+                  (deleteRequested)="deleteAttachmentRequested.emit($event)"
+                />
+              }
             }
           </li>
         }
@@ -149,4 +108,28 @@
       </div>
     }
   </div>
+
+  <generic-confirm-modal
+    [open]="confirmingComment() !== null"
+    [title]="'community.thread.comments.deleteConfirm.question' | t"
+    [confirmLabel]="
+      (deleting()
+        ? 'community.thread.comments.deleteConfirm.deleting'
+        : 'community.thread.comments.deleteConfirm.confirm'
+      ) | t
+    "
+    [cancelLabel]="'community.thread.comments.deleteConfirm.cancel' | t"
+    [destructive]="true"
+    [closeOnConfirm]="false"
+    [confirmDisabled]="deleting()"
+    [cancelDisabled]="deleting()"
+    (confirmed)="confirmDelete()"
+    (cancelled)="cancelDelete()"
+  >
+    @if (activeDeleteFailure(); as failure) {
+      <generic-callout tone="danger" density="compact" role="alert">
+        {{ failure }}
+      </generic-callout>
+    }
+  </generic-confirm-modal>
 }
