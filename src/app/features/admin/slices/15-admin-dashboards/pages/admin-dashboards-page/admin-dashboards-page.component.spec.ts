@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import '@angular/compiler';
-import { signal } from '@angular/core';
+import { signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute } from '@angular/router';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
@@ -25,13 +25,24 @@ import {
   UserMetricsData,
 } from '../../data-access/admin-dashboards.models';
 
+type CatalogState = 'idle' | 'loading' | 'ready' | 'error';
+
+interface FakeDashboardsService {
+  courseCatalogState: WritableSignal<CatalogState>;
+  getCourseMetrics: () => Observable<CourseMetricsData>;
+  getUserMetrics: () => Observable<UserMetricsData>;
+  getAccountingMetrics: () => Observable<AccountingMetricsData>;
+  getMarketMetrics: () => Observable<MarketMetricsData>;
+}
+
 describe('AdminDashboardsPageComponent', () => {
   let component: AdminDashboardsPageComponent;
   let fixture: ComponentFixture<AdminDashboardsPageComponent>;
   let i18n: I18nPort;
   let catalogStateSignal: ReturnType<typeof signal<'idle' | 'loading' | 'ready' | 'error'>>;
 
-  const fakeDashboardsService = {
+  // A fresh fake per test: a test that makes a read fail must not leak into the next one.
+  const createFakeDashboardsService = (): FakeDashboardsService => ({
     courseCatalogState: signal<'idle' | 'loading' | 'ready' | 'error'>('ready'),
     getCourseMetrics: (): Observable<CourseMetricsData> =>
       of<CourseMetricsData>({
@@ -91,11 +102,13 @@ describe('AdminDashboardsPageComponent', () => {
           { label: 'FAILED', value: 1 },
         ],
       }),
-  };
+  });
+  let fakeDashboardsService: FakeDashboardsService;
 
   beforeEach(async () => {
     TestBed.resetTestingModule();
     catalogStateSignal = signal<'idle' | 'loading' | 'ready' | 'error'>('ready');
+    fakeDashboardsService = createFakeDashboardsService();
     fakeDashboardsService.courseCatalogState = catalogStateSignal;
 
     await TestBed.configureTestingModule({
