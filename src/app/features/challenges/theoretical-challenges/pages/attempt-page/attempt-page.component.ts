@@ -68,7 +68,6 @@ import {
   engineClosesAtTimeUp,
   isDeadlinePassed,
 } from '../../data-access/student-attempt.models';
-import { isArcadeCompatible } from '../../data-access/arcade-compatibility';
 import { readPreferredMode, storePreferredMode } from '../../data-access/preferred-mode';
 import { StudentAttemptService } from '../../data-access/student-attempt.service';
 import {
@@ -283,7 +282,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
             <!-- The same small "?" as "Repartir equitativamente" in the composer, left of the control: what
                  each view is. -->
             <generic-tooltip
-              [text]="arcadeBlockedReason() ?? ('theoretical.attempt.modeSwitch.helpText' | t)"
+              [text]="'theoretical.attempt.modeSwitch.helpText' | t"
               position="bottom"
             >
               <button
@@ -588,11 +587,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         [title]="'theoretical.attempt.modeChoice.title' | t"
       >
         <p class="mode-choice-hint">{{ 'theoretical.attempt.modeChoice.hint' | t }}</p>
-        <app-presentation-mode-picker
-          [(value)]="pendingMode"
-          [world]="worlds.world()"
-          [blockedReason]="arcadeBlockedReason()"
-        />
+        <app-presentation-mode-picker [(value)]="pendingMode" [world]="worlds.world()" />
         @if (roadmapLink) {
           <generic-button footer variant="ghost" (click)="backToRoadmap()">
             {{ 'theoretical.attempt.header.backToRoadmap' | t }}
@@ -1200,38 +1195,20 @@ export class AttemptPageComponent {
     () => this.arcadeEnabled && this.chosenMode() !== null && !this.submitted(),
   );
 
-  /**
-   * Why the arcade is not offered for this quiz: one of its questions is long or has code, so only
-   * the classic view can answer it (D-D). Null when the arcade is offered or not enabled at all.
-   */
-  readonly arcadeBlockedReason = computed<string | null>(() => {
-    this.i18n.lang();
-    const questions = this.view()?.questions ?? [];
-    if (!this.arcadeEnabled || questions.every(question => isArcadeCompatible(question))) {
-      return null;
-    }
-    return this.i18n.t('presentationMode.arcadeBlocked');
-  });
-
-  /** The two views of the mode control, in the language of the page (HU97, D-D). */
+  /** The two views of the mode control, in the language of the page (HU97). */
   readonly modeOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
-    const blocked = this.arcadeBlockedReason() !== null;
     return [
       { value: 'CLASSIC', label: this.i18n.t('theoretical.attempt.modeSwitch.classic') },
       {
         value: 'ARCADE',
         label: this.i18n.t('theoretical.attempt.modeSwitch.arcade'),
-        disabled: blocked,
       },
     ];
   });
 
-  /** Whether the walkway is shown: the student picked the arcade view and the quiz allows it (HU97). */
-  readonly arcade = computed(
-    () =>
-      this.arcadeEnabled && this.arcadeBlockedReason() === null && this.chosenMode() === 'ARCADE',
-  );
+  /** Whether the walkway is shown: the student picked the arcade view (HU97). */
+  readonly arcade = computed(() => this.arcadeEnabled && this.chosenMode() === 'ARCADE');
 
   /**
    * Whether the page is drawn as the arcade: when the student plays it and, while they still choose,

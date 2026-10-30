@@ -86,7 +86,7 @@ describe('PresentationModePickerComponent', () => {
     expect(walkway.world()).toBe('SNOW');
   });
 
-  it('disables the arcade card and shows why when the quiz cannot be played there (D-D)', () => {
+  it('disables the arcade card and shows why when the caller gives a reason', () => {
     fixture = TestBed.createComponent(PresentationModePickerComponent);
     fixture.componentRef.setInput('blockedReason', 'Solo modo Clásico');
     fixture.detectChanges();

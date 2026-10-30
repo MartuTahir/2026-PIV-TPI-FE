@@ -228,7 +228,7 @@ export class PresentationModePickerComponent {
   readonly world = input<RoadmapWorld>(DEFAULT_WORLD);
 
   /**
-   * Why the arcade cannot be chosen for this quiz (its questions are long or have code, D-D), or
+   * Why the arcade cannot be chosen for this quiz (the caller knows a reason), or
    * null when it can. The arcade card then stays visible, disabled, with this reason.
    */
   readonly blockedReason = input<string | null>(null);

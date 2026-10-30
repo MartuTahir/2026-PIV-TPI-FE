@@ -4701,8 +4701,6 @@
       "addToQuiz": "Adicionar ao questionário",
       "keepChanges": "Salvar alterações",
       "pendingBankWrite": "Será salvo no banco",
-      "classicOnly": "Somente Clássico",
-      "classicOnlyHint": "Tem código: o arcade não mostra, então o aluno responde na vista Clássica.",
       "lockPoints": "Definir a pontuação da pergunta {{ position }}",
       "unlockPoints": "Liberar a pontuação da pergunta {{ position }}: volta à distribuição automática",
       "fixed": "Fixo",
@@ -22449,8 +22447,7 @@
     "classicDescription": "As perguntas uma a uma, em uma tela simples.",
     "arcadeLabel": "Arcade",
     "arcadeDescription": "Uma passarela 2D: o mascote caminha e os personagens fazem as perguntas a ele.",
-    "sampleQuestion": "{{ n }}. Qual protocolo é orientado à conexão?",
-    "arcadeBlocked": "Este questionário tem perguntas com código: só pode ser respondido no modo Clássico."
+    "sampleQuestion": "{{ n }}. Qual protocolo é orientado à conexão?"
   },
   "typewriter": {
     "saved": "Resposta salva: {{ text }}",

@@ -86,7 +86,6 @@ import {
   rebalancePoints,
   toCents,
 } from '../../data-access/quiz-points';
-import { isArcadeCompatible } from '../../data-access/arcade-compatibility';
 import { statementText } from '../../data-access/statement-code';
 import {
   BANK_PAGE_SIZE,
@@ -701,7 +700,6 @@ export class ComposeQuizPageComponent {
       pointsError: this.pointsFieldError(selection.pointsInput),
       locked: selection.locked,
       pendingBankWrite: selection.kind === 'draft' || !!selection.request,
-      classicOnly: this.isClassicOnly(selection),
     }));
   });
 
@@ -1652,23 +1650,6 @@ export class ComposeQuizPageComponent {
 
   private typeOf(selection: QuizSelection): TheoryItemType {
     return selection.kind === 'draft' ? selection.type : selection.item.type;
-  }
-
-  /**
-   * D-D (6.3): whether the arcade could not show the question whole. The bank listing carries no
-   * options, so a bank question is judged by its statement until its detail has been opened.
-   * @param selection a question of the quiz
-   * @returns true when the student can only answer it in the classic view
-   */
-  private isClassicOnly(selection: QuizSelection): boolean {
-    const statement =
-      selection.request?.statement ?? (selection.kind === 'bank' ? selection.item.statement : '');
-    const payload =
-      selection.request?.payload ??
-      (selection.kind === 'bank'
-        ? this.previewItems().get(selection.item.itemVersionId)?.payload
-        : undefined);
-    return !isArcadeCompatible({ statement, payload });
   }
 
   private selectionStatement(selection: QuizSelection): string {

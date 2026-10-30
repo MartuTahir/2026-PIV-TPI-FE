@@ -1118,18 +1118,6 @@ describe('ComposeQuizPageComponent', () => {
       );
     });
 
-    it('marks only a question with a code block as classic only, not a long one (D-D, 6.3)', async () => {
-      await start();
-      page.addItem(firstQuestion);
-      page.addItem({ ...secondQuestion, statement: 'x'.repeat(400) });
-      page.addItem({
-        ...thirdQuestion,
-        statement: '¿Qué imprime?\n```java\nx();\n```',
-      });
-
-      expect(page.questionRows().map(row => row.classicOnly)).toEqual([false, false, true]);
-    });
-
     it('creates no version when a bank question is opened but not changed', async () => {
       await start();
       page.addItem(firstQuestion);
