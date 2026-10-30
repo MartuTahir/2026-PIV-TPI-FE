@@ -232,3 +232,72 @@
     text-align: center;
   }
 }
+
+/* Field layout: label, a free bar and the box with the exact number, note below. */
+.field-block {
+  display: grid;
+  grid-template-columns: max-content minmax(8rem, 14rem) max-content;
+  align-items: center;
+  justify-content: end;
+  gap: 0.25rem 0.75rem;
+}
+
+.field-heading {
+  grid-column: 1;
+  grid-row: 1;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.field-control {
+  display: contents;
+}
+
+.field-block .track {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.field-input {
+  grid-column: 3;
+  grid-row: 1;
+  width: 7rem;
+}
+
+.field-note {
+  grid-column: 2 / -1;
+  grid-row: 2;
+  justify-self: start;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-micro);
+}
+
+@media (width <= 40rem) {
+  .field-block {
+    grid-template-columns: minmax(0, 1fr) max-content;
+    justify-content: stretch;
+  }
+
+  .field-heading,
+  .field-note {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+
+  .field-block .track,
+  .field-input {
+    grid-row: auto;
+  }
+
+  .field-block .track {
+    grid-column: 1;
+  }
+
+  .field-input {
+    grid-column: 2;
+  }
+}
