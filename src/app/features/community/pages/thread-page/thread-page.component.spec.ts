@@ -858,7 +858,7 @@ describe('ThreadPageComponent', () => {
     expect(
       compiled.querySelector('app-post-attachment-upload .attachment-upload-compact'),
     ).not.toBeNull();
-    expect(compiled.querySelector('app-post-attachment-upload .attachment-upload')).toBeNull();
+    expect(compiled.querySelector('app-post-attachment-upload .upload-copy')).toBeNull();
   });
 
   it('automatically initiates upload when author selects files in thread without separate upload step', async () => {

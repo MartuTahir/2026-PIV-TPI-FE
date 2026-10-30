@@ -233,10 +233,56 @@ describe('PostAttachmentUploadComponent', () => {
     fixture.detectChanges();
 
     const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelector('.attachment-upload')).toBeNull();
+    expect(element.querySelector('.upload-copy')).toBeNull();
     const compactContainer = element.querySelector('.attachment-upload-compact');
     expect(compactContainer).not.toBeNull();
     expect(compactContainer?.querySelector('generic-button')).not.toBeNull();
+  });
+
+  it('keeps the same picker button element when the queue goes from empty to filled', () => {
+    fixture.componentRef.setInput('compact', true);
+    fixture.componentRef.setInput('items', []);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    const before = element.querySelector('.upload-header generic-button');
+
+    fixture.componentRef.setInput('items', [
+      {
+        id: 'item-1',
+        file: new File(['x'], 'doc.pdf', { type: 'application/pdf' }),
+        progress: 0,
+        status: 'queued',
+        errorKey: null,
+      } satisfies AttachmentUploadItem,
+    ]);
+    fixture.detectChanges();
+
+    expect(before?.isConnected).toBe(true);
+    expect(element.querySelector('.upload-header generic-button')).toBe(before);
+  });
+
+  it('keeps file selection enabled while actionsDisabled locks remove, retry and upload', () => {
+    fixture.componentRef.setInput('showUploadAction', true);
+    fixture.componentRef.setInput('actionsDisabled', true);
+    fixture.componentRef.setInput('items', [
+      {
+        id: 'item-1',
+        file: new File(['x'], 'doc.pdf', { type: 'application/pdf' }),
+        progress: 0,
+        status: 'queued',
+        errorKey: null,
+      } satisfies AttachmentUploadItem,
+    ]);
+    fixture.detectChanges();
+
+    const buttons = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('button'),
+    ) as HTMLButtonElement[];
+    const choose = buttons.find(b => b.textContent?.includes('Elegir archivos'));
+    expect(choose?.disabled).toBe(false);
+    const others = buttons.filter(b => b !== choose);
+    expect(others.length).toBeGreaterThan(0);
+    expect(others.every(b => b.disabled)).toBe(true);
   });
 
   it('expands the full section when compact is true but there are queue items', () => {
@@ -252,7 +298,7 @@ describe('PostAttachmentUploadComponent', () => {
     fixture.detectChanges();
 
     const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelector('.attachment-upload')).not.toBeNull();
+    expect(element.querySelector('.upload-copy')).not.toBeNull();
     expect(element.querySelector('.attachment-upload-compact')).toBeNull();
   });
 

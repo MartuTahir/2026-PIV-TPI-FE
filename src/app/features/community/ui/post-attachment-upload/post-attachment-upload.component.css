@@ -2,11 +2,6 @@
   display: block;
 }
 
-.attachment-upload-compact {
-  display: flex;
-  align-items: center;
-}
-
 .attachment-upload {
   display: grid;
   gap: var(--space-3);
@@ -14,6 +9,17 @@
   border: var(--border-width, 1px) solid var(--border-subtle);
   border-radius: var(--radius-card);
   background: var(--bg-surface);
+}
+
+/* Collapsed state: only the picker button remains, without the card chrome. */
+.attachment-upload-compact {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.attachment-upload-compact .upload-header {
+  justify-content: flex-start;
 }
 
 .upload-header,

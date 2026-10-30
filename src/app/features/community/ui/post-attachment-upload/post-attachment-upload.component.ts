@@ -67,6 +67,16 @@ export class PostAttachmentUploadComponent {
   /** Collapses the section into a compact button when the queue is empty. */
   readonly compact = input(false);
 
+  /**
+   * Locks only retry, remove and upload while a host transfer runs, keeping file selection
+   * available (unlike `disabled`, which also blocks the picker).
+   */
+  readonly actionsDisabled = input(false);
+
+  /** True when the compact layout is requested and nothing is queued yet. */
+  readonly collapsed = computed(() => this.compact() && this.items().length === 0);
+
+  /** Translation key of the picker's confirm button, depending on whether the host uploads at once. */
   readonly resolvedConfirmLabel = computed(() =>
     this.showUploadAction() ? 'community.attachments.upload' : 'community.attachments.addSelected',
   );
