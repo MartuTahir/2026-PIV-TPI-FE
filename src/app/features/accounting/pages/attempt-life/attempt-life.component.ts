@@ -23,7 +23,7 @@ const LIVES_PAGE_SIZE = 100;
  * the deduction keeps the attempt as its source. Accounting settles a moment after the correction,
  * so without the deduction the ledger is read again on its own, a few times; once the retries run
  * out the attempt cost no life (a non-final attempt, a shield, or an approval). A placeholder
- * holds its place meanwhile.
+ * holds its place meanwhile. If the ledger cannot be read, the box says so instead of loading.
  *
  * Reads nothing until `ready` and the course are there.
  */
@@ -51,6 +51,16 @@ const LIVES_PAGE_SIZE = 100;
           [label]="'attemptRewards.lives' | t"
           value="0"
           [hint]="'attemptRewards.lifeKept' | t"
+        />
+      }
+      @case ('unknown') {
+        <generic-stat
+          layout="inline"
+          itemKind="heart"
+          tone="neutral"
+          [label]="'attemptRewards.lives' | t"
+          value="—"
+          [hint]="'attemptRewards.lifeUnknown' | t"
         />
       }
       @default {
@@ -83,9 +93,14 @@ export class AttemptLifeComponent {
   /** Times the ledger was read again looking for the deduction; a new attempt starts over. */
   private readonly retries = linkedSignal({ source: this.attemptId, computation: () => 0 });
 
-  /** `lost` once the deduction shows up, `kept` when the retries ran out without it. */
-  protected readonly life = computed((): 'lost' | 'kept' | null => {
-    if (!this.ready() || !this.lives.hasValue() || this.lives.isLoading()) return null;
+  /**
+   * `lost` once the deduction shows up, `kept` when the retries ran out without it, `unknown` when
+   * the ledger could not be read.
+   */
+  protected readonly life = computed((): 'lost' | 'kept' | 'unknown' | null => {
+    if (!this.ready() || this.lives.isLoading()) return null;
+    if (this.lives.error()) return 'unknown';
+    if (!this.lives.hasValue()) return null;
     if (lostALife(this.lives.value()?.content, this.attemptId())) return 'lost';
     return this.retries() >= SETTLE_RETRY_MS.length ? 'kept' : null;
   });

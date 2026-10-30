@@ -86,6 +86,19 @@ describe('AttemptLifeComponent', () => {
     expect(text()).toContain('−1');
   });
 
+  it('says it could not check the life, instead of loading, when the ledger fails', async () => {
+    render(true);
+    http
+      .expectOne(req => req.url === LIVES_URL)
+      .flush(null, { status: 500, statusText: 'Server Error' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(host().querySelector('generic-skeleton')).toBeNull();
+    expect(text()).toContain('No pudimos revisar si el intento te costó una vida');
+    expect(text()).toContain('—');
+  });
+
   it('says no life was lost once the retries ran out without a deduction for the attempt', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     render(true);
